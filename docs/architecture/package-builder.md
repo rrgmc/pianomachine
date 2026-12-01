@@ -36,12 +36,21 @@ FTS5 tables `songs_fts` (title search) and `lyrics_fts` (the Lyrics page). Trigg
 `file_count`, the FTS tables and `updated_at` in step. PianoMachine's own columns: the suggested
 `parts` (manifest JSON) and `part_count`, the automatic `fixes`, the four suitability components,
 the lyrics suitability (`lyrics_suitability`, its components `suitability_lyrics` and
-`suitability_sync`, and `lyrics_warnings`, KaraokeMachine's column names) and `fingerprint`. KaraokeMachine's volumes, held numbers, lyric and video columns are left out.
+`suitability_sync`, and `lyrics_warnings`, KaraokeMachine's column names) and `fingerprint`;
+`favorites.imported_from` and `imported_at` mark a favorite imported from KaraokeMachine. KaraokeMachine's volumes, held numbers, lyric and video columns are left out.
 
 One connection per open folder (`server::State`), WAL, a 10 s busy timeout; a scan opens its own,
 so pages read while it writes. `Db` is split into `impl` blocks per subject (`db/songs.rs`,
 `favorites.rs`, `packages.rs`, `scan.rs`, `dupes.rs`) over shared SQL in `db/sql.rs` and the browse
 filter in `db/filter.rs` (`Filter` keeps the form's own text, so the bar is drawn back from it).
+
+`db/import.rs` imports from a KaraokeMachine `.kmbuild`, opened read-only and told from a `.pmbuild`
+by its songs' `melody_channel`. A KaraokeMachine id is 32 hex digits, the start of this database's
+64, so it is matched with a range on the primary key (`id >= km AND id < km || 'g'`). Names and
+favorites go in one transaction, then `refold`. `favorites.rs` refuses filing, renaming and the
+working-list mark on a favorite with `imported_from` set, so every route is covered by the database
+rather than by the pages, which only grey those controls out. On the real corpus (8,600 names,
+43 favorites) the first import takes about 30 s, mostly reading the two files cold; a second, 0.4 s.
 
 ## The scan
 
@@ -54,7 +63,8 @@ writes them from one thread. A file is read again when its stored analysis revis
 `scan::ANALYSIS_REVISION`, raised with either rubric's revision.
 
 `SCHEMA_VERSION` is in `PRAGMA user_version`; `db::MIGRATIONS` brings an older database up a version
-at a time (version 2 added the lyrics suitability's columns), and a newer one is refused. A song's name comes from the best-looking file name among its copies
+at a time (version 2 added the lyrics suitability's columns, version 3 the mark of an imported
+favorite), and a newer one is refused. A song's name comes from the best-looking file name among its copies
 (`Artist - Title` beats a bare name), whatever order they are read in. Then it forgets files that
 are gone, regroups near-identical songs (`Db::cluster`: same fingerprint, the first 128 notes'
 channels and keys) and rebuilds the folder counts. `Progress` (atomics) is what the Scan page polls

@@ -193,3 +193,27 @@ forward.
   [its port](repository.md#pianomachine-never-uses-karaokemachines-ports). Settings says whether the
   app answers when the address is saved and when the page is drawn.
 - **Test play in the Builder stays**, for a curator with no app running.
+
+## Song names and favorites are imported from KaraokeMachine, and imported favorites are read-only
+
+**The Package Builder imports the titles and artists typed in a KaraokeMachine `.kmbuild`, and its
+favorites with their songs; a favorite imported is marked with the file it came from and cannot be
+changed here: no song is filed in it or taken out, and it is not renamed or made a working list**
+(2026-12-01). The same person curates the same corpus in both tools, and should not type a name or
+file a song twice. KaraokeMachine stays where those decisions are made, so an imported list follows
+it rather than forking from it.
+
+- **Songs are matched by their bytes.** KaraokeMachine's song id is the SHA-256 of the file cut to
+  16 bytes, the start of this database's id, so a song is found whatever its folder or file name.
+  A song only KaraokeMachine knows is counted and said, never created.
+- **The `.kmbuild` is only read.** Settings offers the one in the same folder and takes any path.
+- **Names fill blanks, unless the run is asked to overwrite**, field by field, as KaraokeMachine's
+  restore does; overwriting asks first. A field KaraokeMachine never set is never touched.
+- **Importing again replaces an imported favorite's songs and working-list mark.** A favorite made
+  here under the same name is left alone and named in the result. A KaraokeMachine favorite none of
+  whose songs are in this folder (its videos) is not made. A list deleted in KaraokeMachine stays
+  here until deleted, and the result names it: a package may be sourced from it.
+- **An imported favorite can be deleted**, which leaves its songs; the next import brings it back.
+  It can source a package like any other.
+- **Not imported (yet)**: the curator's rating, which rates singing along, not playing along; the
+  language, notes, tags, thrown-away songs and merges, which could follow the same way.
