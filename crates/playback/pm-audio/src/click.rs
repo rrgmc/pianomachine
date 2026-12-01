@@ -3,6 +3,10 @@
 //! It is not a note of the synthesizer, so it sounds the same whatever the SoundFont, whatever the
 //! song does to its drum channel, and whatever parts are muted; and it needs nothing but a few
 //! numbers, so making it allocates nothing.
+//!
+//! While the song goes to a MIDI port the click goes there too, as a wood block on the drum
+//! channel ([`CLICK_NOTES`]), so it sounds from the same instrument as the song; the player sends
+//! it past the part mutes.
 
 /// How long a click lasts, in seconds.
 const LENGTH_S: f32 = 0.03;
@@ -12,6 +16,17 @@ const PITCH_HZ: (f32, f32) = (1_760.0, 1_320.0);
 
 /// How loud a click on the first beat of a bar is, and the others, in full scale.
 const GAIN: (f32, f32) = (0.45, 0.3);
+
+/// The velocity of a click on the first beat of a bar, and of the others, when it goes to a MIDI
+/// port as a drum note, at 100%.
+const VELOCITY: (u8, u8) = (90, 60);
+
+/// The GM drum notes a click is sent as to a MIDI port, on the first beat of a bar and the
+/// others: the high and low wood blocks, in every GM kit.
+pub const CLICK_NOTES: (u8, u8) = (76, 77);
+
+/// The channel of the GM drum kit, counted from 0.
+pub const DRUM_CHANNEL: u8 = 9;
 
 /// The quietest and loudest the click is set to, in percent of its own level.
 pub const CLICK_VOLUME_RANGE: std::ops::RangeInclusive<u16> = 10..=200;
@@ -84,6 +99,13 @@ impl Click {
         }
     }
 
+    /// The velocity of a click sent as a drum note to a MIDI port, `accent` for the first beat of
+    /// a bar, scaled by the volume set as the tone is.
+    pub fn velocity(&self, accent: bool) -> u8 {
+        let base = if accent { VELOCITY.0 } else { VELOCITY.1 };
+        (f32::from(base) * self.volume).round().clamp(1.0, 127.0) as u8
+    }
+
     /// Whether a click is sounding.
     pub fn sounding(&self) -> bool {
         self.left > 0
@@ -124,5 +146,15 @@ mod tests {
         assert!((peak(200) - full * 2.0).abs() < 1e-4);
         assert!(peak(1_000) < 0.91, "clamped to 200%");
         assert!((peak(0) - full / 10.0).abs() < 1e-4, "clamped to 10%");
+    }
+
+    #[test]
+    fn the_volume_scales_the_midi_velocity() {
+        let mut click = Click::new(48_000);
+        assert_eq!((click.velocity(true), click.velocity(false)), (90, 60));
+        click.set_volume(200);
+        assert_eq!((click.velocity(true), click.velocity(false)), (127, 120));
+        click.set_volume(10);
+        assert_eq!((click.velocity(true), click.velocity(false)), (9, 6));
     }
 }

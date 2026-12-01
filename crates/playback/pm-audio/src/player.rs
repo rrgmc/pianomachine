@@ -8,7 +8,7 @@ use pm_song::{Parts, Song};
 use rtrb::{Consumer, Producer};
 use rustysynth::Synthesizer;
 
-use crate::click::Click;
+use crate::click::{CLICK_NOTES, Click, DRUM_CHANNEL};
 use crate::midi::{MidiEvent, MidiMessage, PlayerQueues};
 use crate::mutes::Mutes;
 use crate::sequencer::{MidiSink, Sequencer};
@@ -417,7 +417,7 @@ impl Player {
 const PEDALS: [u8; 2] = [64, 66];
 
 /// Where the player's sound goes: the synthesizer, or the MIDI queue; and the click, which
-/// always sounds on the built-in audio.
+/// follows the song (the built-in tone, or a drum note on the MIDI queue).
 struct Out {
     synth: Option<Box<Synthesizer>>,
     click: Click,
@@ -508,7 +508,17 @@ impl MidiSink for Sink<'_> {
         }
     }
 
+    /// Starts the built-in click, or, while the song goes to the MIDI port, sends it there as a
+    /// drum note, so it sounds from the same instrument as the song. The note's end follows at
+    /// once: a drum sound plays out whatever its note-off.
     fn click(&mut self, accent: bool) {
+        if self.out.to_midi() {
+            let note = if accent { CLICK_NOTES.0 } else { CLICK_NOTES.1 };
+            let velocity = self.out.click.velocity(accent);
+            self.push(MidiMessage::channel(DRUM_CHANNEL, 0x90, note, velocity));
+            self.push(MidiMessage::channel(DRUM_CHANNEL, 0x80, note, 0));
+            return;
+        }
         self.out.click.start(accent);
     }
 }
@@ -635,6 +645,34 @@ mod tests {
         commands.push(Command::Pause).ok();
         player.render(&mut [0.0; 128], 2);
         assert_eq!(shared.counting_in.load(Ordering::Acquire), 0);
+    }
+
+    #[test]
+    fn on_midi_out_the_count_in_clicks_on_the_port_and_not_the_built_in_audio() {
+        let (mut player, mut commands, mut events, _thru) = midi_player();
+        commands.push(load(song(), 1)).ok();
+        commands.push(Command::CountIn(true)).ok();
+        commands.push(Command::Play).ok();
+        let mut out = vec![0.0; 4_800 * 2];
+        player.render(&mut out, 2);
+        assert!(out.iter().all(|s| *s == 0.0), "no built-in click");
+        assert_eq!(
+            sent(&mut events),
+            vec![
+                MidiMessage::Reset,
+                channel([0x99, 76, 90]),
+                channel([0x89, 76, 0]),
+            ],
+            "the accented first beat, as a high wood block on the drum channel"
+        );
+        for _ in 0..5 {
+            player.render(&mut out, 2);
+        }
+        assert_eq!(
+            sent(&mut events),
+            vec![channel([0x99, 77, 60]), channel([0x89, 77, 0])],
+            "the second beat, lower and softer"
+        );
     }
 
     #[test]

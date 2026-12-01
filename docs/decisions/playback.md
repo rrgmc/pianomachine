@@ -61,7 +61,9 @@ together.
 - **The click is a short tone the player generates, not a drum note** (2026-11-30). A note on the
   drum channel would depend on the bank's kit, on what the song does to that channel's volume and
   program, and on whether the drum part is muted; a generated click is the same everywhere, cannot
-  be muted by a part's switch, and needs no synthesizer. A bar's first beat is higher and louder.
+  be muted by a part's switch, and needs no synthesizer. A bar's first beat is higher and louder. On
+  the built-in synthesizer, that is; on MIDI out the click is a drum note after all
+  ([below](#midi-in-and-out-are-a-build-feature)).
   Its volume is the player's to set, 10%–200% of its own level (2026-11-30;
   [the keys](interface.md#the-keys-for-the-practice-aids)).
 
@@ -76,9 +78,14 @@ synthesizer with a notice and switches back when the port returns. Built in mile
   timing, mutes, speed, loop, transpose and seeking, because the audio output stays the clock and
   only where the sequencer's messages go changes. A seek or the loop's jump resets the port (notes
   off, controllers and programs back to their defaults) and sends the instruments of the new
-  position, as for the synthesizer. **The count-in and metronome click stay on the built-in
-  audio**: a generated click is the same whatever synthesizer plays the song (see
-  [the click](#practice-aids)).
+  position, as for the synthesizer.
+- **The count-in and metronome click follow the song to MIDI out** (2026-12-01; until then they
+  stayed on the built-in audio). A player at an external instrument expects the beat from it, not
+  from the computer's speakers, which may be off. On the port the click is a GM wood block on the
+  drum channel, high (76) on a bar's first beat and low (77) on the others, its velocity scaled
+  by the click's volume; it is sent past the part mutes, so muting the drums does not silence it.
+  The cost the generated click avoided is accepted: its sound is the instrument's kit's, and a
+  song that turns its drum channel down or changes its kit changes the click too.
 - **MIDI out is as late as the audio output** (2026-11-30): each message is sent when the audio it
   stands for would have been heard, about 30 ms after the moment the sequencer reaches it on a
   typical Windows device. Sending it at once would put the song ahead of the click and of the

@@ -76,8 +76,8 @@ until the next message is due, at most 1 ms with an output open (10 ms without).
 
 Messages are due when the audio they stand for would be heard: the callback's time plus the
 output latency the device reports (see [audio.md](audio.md#midi-out-from-the-audio-thread)). So
-**MIDI out adds the audio output's latency**, which keeps it in step with the built-in click and
-with the screen, which leads the sound by the same amount on the built-in synthesizer. Measured
+**MIDI out adds the audio output's latency**, which keeps it in step with the screen (and with the click, which goes
+to the port with the song), which leads the sound by the same amount on the built-in synthesizer. Measured
 on Windows (WASAPI shared mode, 48 kHz) with `pm-midi`'s `play` example on 2026-11-30:
 
 | | |
