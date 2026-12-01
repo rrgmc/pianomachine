@@ -1,0 +1,250 @@
+//! `manifest.json`: what a package holds, song by song.
+
+use pm_song::{Part, Selector};
+use serde::{Deserialize, Serialize};
+
+/// The manifest schema this build writes, and the newest it reads.
+pub const FORMAT_VERSION: u32 = 1;
+
+/// The schemas this build reads. An older one leaves this list when it is no longer supported.
+pub const FORMAT_VERSIONS_READ: &[u32] = &[1];
+
+/// The whole manifest.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Manifest {
+    /// The schema version: [`FORMAT_VERSION`] when written by this build. New optional fields do
+    /// not raise it.
+    pub format: u32,
+    /// The package itself.
+    pub package: PackageMeta,
+    /// Its songs.
+    pub songs: Vec<SongEntry>,
+}
+
+/// What a package is, apart from its songs.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PackageMeta {
+    /// Stays the same across versions of one package.
+    pub id: String,
+    /// What the player sees, such as "Beatles songbook".
+    pub name: String,
+    /// The curator's version of the package.
+    pub version: String,
+    /// Who made it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub publisher: Option<String>,
+    /// When it was built, as an ISO date.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub created: Option<String>,
+}
+
+/// One song in a package.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SongEntry {
+    /// Its number in the package, from 1, unique within it.
+    pub number: u32,
+    /// The song's title.
+    pub title: String,
+    /// Who performs it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub artist: Option<String>,
+    /// Its lyrics' language, as a BCP 47 tag such as `en`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub language: Option<String>,
+    /// The entry holding its MIDI file, unchanged from the source. Filled in by
+    /// [`crate::PackageBuilder::add`].
+    #[serde(default)]
+    pub file: String,
+    /// How long it plays. Filled in by [`crate::PackageBuilder::add`].
+    #[serde(default)]
+    pub duration_ms: u32,
+    /// `sha256:` and the hex SHA-256 of the MIDI file, to trace it to its source.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub content_hash: Option<String>,
+    /// Semitones to transpose by when played. Kept, applied from milestone 4.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub default_transpose: i8,
+    /// Play-time corrections, as KM's `km-fixes`. Kept as written, applied from milestone 4.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fixes: Vec<serde_json::Value>,
+    /// Free tags, such as a genre.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tags: Vec<String>,
+    /// The suitability score and its breakdown; written by the Builder from milestone 4.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub suitability: Option<serde_json::Value>,
+    /// The parts the player picks from. At least one.
+    pub parts: Vec<PartRecord>,
+}
+
+fn is_zero(n: &i8) -> bool {
+    *n == 0
+}
+
+/// A part as the manifest records it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PartRecord {
+    /// What the player sees, such as "Piano, right hand".
+    pub name: String,
+    /// The GM program it plays, 0–127; absent for percussion.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub program: Option<u8>,
+    /// The notes it covers. At least one.
+    pub selectors: Vec<SelectorRecord>,
+}
+
+/// A selector as the manifest records it: `(track?, channel, time range?, note range?)`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SelectorRecord {
+    /// MIDI channel, 0–15.
+    pub channel: u8,
+    /// The track the notes come from; absent for every track.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub track: Option<u16>,
+    /// Lowest and highest key, inclusive, 0–127; absent for every key.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub keys: Option<[u8; 2]>,
+    /// `[from, to)` in milliseconds, by the note's start; absent for the whole song.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub time_ms: Option<[u64; 2]>,
+}
+
+impl From<&SelectorRecord> for Selector {
+    fn from(record: &SelectorRecord) -> Self {
+        Self {
+            track: record.track,
+            channel: record.channel,
+            time_us: record.time_ms.map(|[from, to]| (from * 1000, to * 1000)),
+            keys: record.keys.map(|[lo, hi]| (lo, hi)),
+        }
+    }
+}
+
+impl From<&PartRecord> for Part {
+    fn from(record: &PartRecord) -> Self {
+        Self {
+            name: record.name.clone(),
+            program: record.program,
+            selectors: record.selectors.iter().map(Selector::from).collect(),
+        }
+    }
+}
+
+impl Manifest {
+    /// Everything wrong with it, in words a curator can act on; empty when it can be read.
+    pub fn problems(&self) -> Vec<String> {
+        let mut problems = Vec::new();
+        if !FORMAT_VERSIONS_READ.contains(&self.format) {
+            problems.push(if self.format > FORMAT_VERSION {
+                format!("needs a newer PianoMachine (schema {})", self.format)
+            } else {
+                format!(
+                    "schema {} is no longer supported by this PianoMachine",
+                    self.format
+                )
+            });
+            // A schema this build does not know says nothing about what its fields mean.
+            return problems;
+        }
+        if self.songs.is_empty() {
+            problems.push("it holds no songs".to_owned());
+        }
+        let mut numbers = std::collections::BTreeSet::new();
+        for song in &self.songs {
+            let name = format!("song {} ({})", song.number, song.title);
+            if song.number == 0 {
+                problems.push(format!("{name}: song numbers start at 1"));
+            }
+            if !numbers.insert(song.number) {
+                problems.push(format!("{name}: its number is used twice"));
+            }
+            if song.file.is_empty() {
+                problems.push(format!("{name}: it names no MIDI file"));
+            }
+            if song.parts.is_empty() {
+                problems.push(format!("{name}: it has no parts"));
+            }
+            if song.parts.len() > pm_song::MAX_PARTS {
+                problems.push(format!(
+                    "{name}: it has {} parts, more than the {} a song may have",
+                    song.parts.len(),
+                    pm_song::MAX_PARTS
+                ));
+            }
+            for part in &song.parts {
+                let name = format!("{name}, part \"{}\"", part.name);
+                if part.selectors.is_empty() {
+                    problems.push(format!("{name}: it has no selectors"));
+                }
+                if part.program.is_some_and(|p| p > 127) {
+                    problems.push(format!("{name}: programs are 0-127"));
+                }
+                for s in &part.selectors {
+                    if s.channel > 15 {
+                        problems.push(format!("{name}: channel {} is not 0-15", s.channel));
+                    }
+                    if let Some([lo, hi]) = s.keys
+                        && (lo > hi || hi > 127)
+                    {
+                        problems.push(format!("{name}: keys {lo}-{hi} are not a range of 0-127"));
+                    }
+                    if let Some([from, to]) = s.time_ms
+                        && from >= to
+                    {
+                        problems.push(format!("{name}: time {from}-{to} ms is empty"));
+                    }
+                }
+            }
+        }
+        problems
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn manifest(json: &str) -> Manifest {
+        serde_json::from_str(json).unwrap()
+    }
+
+    const SONG: &str = r#"{
+        "format": 1,
+        "package": { "id": "p1", "name": "Test", "version": "1" },
+        "songs": [{
+            "number": 1, "title": "Song", "file": "midi/1.mid", "duration_ms": 1000,
+            "parts": [{ "name": "Right hand", "program": 0,
+                        "selectors": [{ "channel": 0, "keys": [60, 127], "time_ms": [0, 500] }] }]
+        }]
+    }"#;
+
+    #[test]
+    fn a_manifest_reads_and_its_selectors_become_microseconds() {
+        let m = manifest(SONG);
+        assert!(m.problems().is_empty(), "{:?}", m.problems());
+        let part = Part::from(&m.songs[0].parts[0]);
+        assert_eq!(part.selectors[0].time_us, Some((0, 500_000)));
+        assert_eq!(part.selectors[0].keys, Some((60, 127)));
+        assert_eq!(part.selectors[0].track, None);
+        // Written back, the optional fields it lacks stay out.
+        let json = serde_json::to_string(&m).unwrap();
+        assert!(
+            !json.contains("fixes") && !json.contains("artist"),
+            "{json}"
+        );
+    }
+
+    #[test]
+    fn a_newer_schema_or_a_bad_part_is_a_problem() {
+        let newer = manifest(&SONG.replace(r#""format": 1"#, r#""format": 9"#));
+        assert_eq!(newer.problems(), ["needs a newer PianoMachine (schema 9)"]);
+        let bad = manifest(
+            &SONG
+                .replace(r#""channel": 0"#, r#""channel": 16"#)
+                .replace("[60, 127]", "[70, 60]"),
+        );
+        let problems = bad.problems();
+        assert_eq!(problems.len(), 2, "{problems:?}");
+        assert!(problems[0].contains("channel 16"));
+    }
+}

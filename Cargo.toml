@@ -3,11 +3,14 @@ resolver = "3"
 members = [
     # What a song is.
     "crates/song/pm-song",
+    "crates/song/pm-pkg",
     # Turning one into sound and picture.
     "crates/playback/pm-audio",
     "crates/playback/pm-display",
     # The application.
     "crates/machine/pianomachine",
+    # Builds packages until the Package Builder exists.
+    "crates/machine/pm-pack",
 ]
 
 [workspace.package]
@@ -21,6 +24,7 @@ publish = false
 
 [workspace.dependencies]
 pm-song = { path = "crates/song/pm-song" }
+pm-pkg = { path = "crates/song/pm-pkg" }
 pm-audio = { path = "crates/playback/pm-audio" }
 pm-display = { path = "crates/playback/pm-display" }
 
@@ -33,6 +37,12 @@ cpal = "0.18.2"
 rtrb = "0.4.1"
 sdl3 = { version = "0.18.4", features = ["build-from-source-static"] }
 thiserror = "2.0.20"
+# Packages: the container (copied from KaraokeMachine's `.kmpkg`) and its JSON manifest.
+crc32fast = "1.5.1"
+flate2 = "1.1.9"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.151"
+sha2 = "0.11.0"
 anyhow = "1.0.104"
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }

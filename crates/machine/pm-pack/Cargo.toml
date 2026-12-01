@@ -1,0 +1,19 @@
+[package]
+name = "pm-pack"
+description = "Build and describe .pmpkg packages until the Package Builder exists"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+pm-pkg = { workspace = true }
+pm-song = { workspace = true }
+anyhow = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }

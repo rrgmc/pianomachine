@@ -1,0 +1,271 @@
+//! `.pmpkg` packages: curated songs, each a MIDI file shipped unchanged plus its parts.
+//!
+//! A package is KaraokeMachine's container ([`container`]) holding `manifest.json` ([`Manifest`])
+//! and one `midi/<number>.mid` per song. [`Package::open`] reads only the manifest; a song's MIDI
+//! is read when it is played, with [`Package::load`]. [`PackageBuilder`] writes one.
+
+mod container;
+mod manifest;
+
+use std::fs::File;
+use std::io::BufReader;
+use std::path::{Path, PathBuf};
+
+use pm_song::{NO_PART, Part, Parts, Song, SongError};
+use sha2::{Digest, Sha256};
+
+pub use container::ContainerError;
+use container::{Container, Method, Writer};
+pub use manifest::{
+    FORMAT_VERSION, FORMAT_VERSIONS_READ, Manifest, PackageMeta, PartRecord, SelectorRecord,
+    SongEntry,
+};
+
+/// The file extension of a package.
+pub const EXTENSION: &str = "pmpkg";
+
+/// Where the manifest is in the container.
+const MANIFEST_PATH: &str = "manifest.json";
+
+/// The largest manifest this build reads.
+const MAX_MANIFEST_BYTES: u64 = 16 * 1024 * 1024;
+
+/// The largest MIDI file this build reads from a package.
+const MAX_SONG_BYTES: u64 = 32 * 1024 * 1024;
+
+/// Why a package could not be read or written.
+#[derive(Debug, thiserror::Error)]
+pub enum PackageError {
+    /// The file could not be opened or written.
+    #[error("{path}: {source}")]
+    Io {
+        /// The package.
+        path: PathBuf,
+        /// What failed.
+        source: std::io::Error,
+    },
+    /// The container is not a package, or is damaged.
+    #[error(transparent)]
+    Container(#[from] ContainerError),
+    /// It has no manifest.
+    #[error("it has no manifest")]
+    NoManifest,
+    /// The manifest is not valid JSON for this schema.
+    #[error("its manifest does not read: {0}")]
+    Manifest(#[from] serde_json::Error),
+    /// The manifest reads but is refused, with every reason.
+    #[error("{}", .0.join("; "))]
+    Refused(Vec<String>),
+    /// No song of that number.
+    #[error("it has no song {0}")]
+    NoSong(u32),
+    /// The song's MIDI file is missing from the package.
+    #[error("{0} is missing from the package")]
+    MissingFile(String),
+    /// The song's MIDI file does not parse.
+    #[error("song {number}: {source}")]
+    Song {
+        /// The song.
+        number: u32,
+        /// Why it does not parse.
+        source: SongError,
+    },
+}
+
+/// An opened package: where it is, and its manifest.
+#[derive(Debug, Clone)]
+pub struct Package {
+    /// The package file.
+    pub path: PathBuf,
+    /// What it holds.
+    pub manifest: Manifest,
+}
+
+/// A song read from a package, ready to play.
+#[derive(Debug)]
+pub struct LoadedSong {
+    /// The song.
+    pub song: Song,
+    /// Its parts, as the package curates them.
+    pub parts: Parts,
+}
+
+impl Package {
+    /// Opens a package and reads its manifest, refusing it whole if anything is wrong.
+    pub fn open(path: &Path) -> Result<Self, PackageError> {
+        let mut container = open_container(path)?;
+        let bytes = container
+            .read(MANIFEST_PATH, MAX_MANIFEST_BYTES)
+            .ok_or(PackageError::NoManifest)??;
+        let manifest: Manifest = serde_json::from_slice(&bytes)?;
+        let problems = manifest.problems();
+        if !problems.is_empty() {
+            return Err(PackageError::Refused(problems));
+        }
+        Ok(Self {
+            path: path.to_owned(),
+            manifest,
+        })
+    }
+
+    /// Reads song `number` and works out its parts. A package whose parts overlap is refused, as
+    /// the Builder refuses to write one.
+    pub fn load(&self, number: u32) -> Result<LoadedSong, PackageError> {
+        let entry = self
+            .manifest
+            .songs
+            .iter()
+            .find(|s| s.number == number)
+            .ok_or(PackageError::NoSong(number))?;
+        let mut container = open_container(&self.path)?;
+        let bytes = container
+            .read(&entry.file, MAX_SONG_BYTES)
+            .ok_or_else(|| PackageError::MissingFile(entry.file.clone()))??;
+        let song =
+            Song::from_bytes(&bytes).map_err(|source| PackageError::Song { number, source })?;
+        let parts: Vec<Part> = entry.parts.iter().map(Part::from).collect();
+        let overlaps = overlaps(&song, &parts);
+        if !overlaps.is_empty() {
+            return Err(PackageError::Refused(overlaps));
+        }
+        let parts = Parts::new(&song, parts);
+        Ok(LoadedSong { song, parts })
+    }
+}
+
+fn open_container(path: &Path) -> Result<Container<BufReader<File>>, PackageError> {
+    let file = File::open(path).map_err(|source| PackageError::Io {
+        path: path.to_owned(),
+        source,
+    })?;
+    Ok(Container::open(BufReader::new(file))?)
+}
+
+/// Notes two parts select, described for the curator; empty when the parts do not overlap. At most
+/// a few are named.
+pub fn overlaps(song: &Song, parts: &[Part]) -> Vec<String> {
+    const NAMED: usize = 5;
+    let mut found = Vec::new();
+    let mut count = 0usize;
+    for note in &song.notes {
+        let mut matching = parts.iter().filter(|p| {
+            p.selectors
+                .iter()
+                .any(|s| s.matches(note.track, note.channel, note.key, note.start_us))
+        });
+        if let (Some(a), Some(b)) = (matching.next(), matching.next()) {
+            count += 1;
+            if found.len() < NAMED {
+                found.push(format!(
+                    "parts \"{}\" and \"{}\" both select key {} on channel {} at {:.1} s",
+                    a.name,
+                    b.name,
+                    note.key,
+                    note.channel,
+                    note.start_us as f64 / 1e6
+                ));
+            }
+        }
+    }
+    if count > NAMED {
+        found.push(format!("and {} more overlapping notes", count - NAMED));
+    }
+    found
+}
+
+/// Parts that select no note of `song`, by name.
+pub fn empty_parts(song: &Song, parts: &[Part]) -> Vec<String> {
+    let assigned = Parts::new(song, parts.to_vec());
+    let mut used = vec![false; parts.len()];
+    for &part in &assigned.note_part {
+        if part != NO_PART {
+            used[part as usize] = true;
+        }
+    }
+    parts
+        .iter()
+        .zip(used)
+        .filter(|(_, used)| !used)
+        .map(|(part, _)| part.name.clone())
+        .collect()
+}
+
+/// Builds a package, song by song.
+#[derive(Debug)]
+pub struct PackageBuilder {
+    meta: PackageMeta,
+    songs: Vec<(SongEntry, Vec<u8>)>,
+}
+
+impl PackageBuilder {
+    /// A package with no songs yet.
+    pub fn new(meta: PackageMeta) -> Self {
+        Self {
+            meta,
+            songs: Vec::new(),
+        }
+    }
+
+    /// Adds a song from its MIDI bytes, filling in its file, duration and content hash.
+    ///
+    /// Refused, with every reason, if the MIDI does not parse, a part selects no note, or two parts
+    /// select the same note.
+    pub fn add(&mut self, mut entry: SongEntry, midi: Vec<u8>) -> Result<(), PackageError> {
+        let number = entry.number;
+        let song =
+            Song::from_bytes(&midi).map_err(|source| PackageError::Song { number, source })?;
+        let parts: Vec<Part> = entry.parts.iter().map(Part::from).collect();
+        let mut problems = overlaps(&song, &parts);
+        problems.extend(
+            empty_parts(&song, &parts)
+                .into_iter()
+                .map(|name| format!("part \"{name}\" selects no notes")),
+        );
+        if !problems.is_empty() {
+            let title = &entry.title;
+            return Err(PackageError::Refused(
+                problems
+                    .into_iter()
+                    .map(|p| format!("song {number} ({title}): {p}"))
+                    .collect(),
+            ));
+        }
+        entry.file = format!("midi/{number}.mid");
+        entry.duration_ms = u32::try_from(song.duration_us / 1000).unwrap_or(u32::MAX);
+        let hex: String = Sha256::digest(&midi)
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect();
+        entry.content_hash = Some(format!("sha256:{hex}"));
+        self.songs.push((entry, midi));
+        Ok(())
+    }
+
+    /// Writes the package to `path`, returning its manifest. Refused if the manifest has problems,
+    /// such as two songs with one number.
+    pub fn write(self, path: &Path) -> Result<Manifest, PackageError> {
+        let manifest = Manifest {
+            format: FORMAT_VERSION,
+            package: self.meta,
+            songs: self.songs.iter().map(|(entry, _)| entry.clone()).collect(),
+        };
+        let problems = manifest.problems();
+        if !problems.is_empty() {
+            return Err(PackageError::Refused(problems));
+        }
+        let io = |source| PackageError::Io {
+            path: path.to_owned(),
+            source,
+        };
+        let file = std::io::BufWriter::new(File::create(path).map_err(io)?);
+        let mut writer = Writer::new(file)?;
+        for (entry, midi) in &self.songs {
+            writer.write_entry(&entry.file, Method::Deflate, midi)?;
+        }
+        // Last, before the directory, as in `.kmpkg`.
+        let json = serde_json::to_vec_pretty(&manifest)?;
+        writer.write_entry(MANIFEST_PATH, Method::Deflate, &json)?;
+        writer.finish()?;
+        Ok(manifest)
+    }
+}
