@@ -86,3 +86,19 @@ sound works.
 and closing the window or the tab with unsaved changes asks first. Problems (overlaps, parts with no
 notes, selectors naming a channel or track the file lacks, an unreadable file) and the suitability
 are worked out again after every edit; a build shows every reason it was refused.
+
+**Songs keep the order of the list, and their numbers are the curator's** (2026-11-30). A song is
+moved up and down the list (buttons, or Alt with an arrow key on its row) without its number
+changing, and "Renumber 1–N" numbers them 1, 2, 3… in the order listed, so a songbook can be put in
+order first and numbered once. Numbers stay unique: a move keeps them, a renumber makes a fresh run,
+and typing a number already used is refused.
+
+**Paths are picked in native dialogs in the Builder's window, and can always be typed**
+(2026-11-30). The spec to open or create, a folder of songs or the songs themselves, and the
+package to write each have a Browse button that opens the platform's own open or save dialog over
+the window. A browser tab cannot open one, so with `--browser` (and on Linux) the buttons are not
+shown and the boxes are typed into, as they always can be.
+
+**The Builder has an icon of its own: note bars falling onto piano keys** (2026-11-30), drawn
+for PianoMachine rather than taken from KaraokeMachine, so the two products' builders, often open
+side by side, are told apart at a glance. It is in the Windows executable and on the window.

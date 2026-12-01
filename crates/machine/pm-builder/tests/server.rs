@@ -8,6 +8,7 @@ use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use midly::num::{u4, u7, u15, u28};
 use midly::{Format, Header, MidiMessage, Smf, Timing, TrackEvent, TrackEventKind};
+use pm_builder::dialog::{self, Ask, Dialogs};
 use pm_builder::{Player, State, router};
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -393,6 +394,69 @@ async fn songs_are_added_and_removed_and_a_missing_file_is_a_problem() {
     assert!(view["suitability"].is_null());
 }
 
+fn numbers(state: &Value) -> Vec<u64> {
+    state["songs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| s["number"].as_u64().unwrap())
+        .collect()
+}
+
+#[tokio::test]
+async fn songs_are_moved_and_renumbered_in_list_order() {
+    let dir = scratch("order");
+    let app = app();
+    let spec = new_spec(&app, &dir).await;
+    ok(
+        &app,
+        "POST",
+        "/api/songs",
+        Some(json!({ "paths": [dir.join("first.mid")] })),
+    )
+    .await;
+    ok(&app, "POST", "/api/save", None).await;
+
+    // Down one, keeping its number; and an edge stops the move rather than failing it.
+    ok(&app, "POST", "/api/songs/1/move", Some(json!({ "by": 1 }))).await;
+    let state = ok(&app, "GET", "/api/state", None).await;
+    assert_eq!(numbers(&state), [2, 1, 3]);
+    assert_eq!(state["dirty"], true);
+    ok(
+        &app,
+        "POST",
+        "/api/songs/3/move",
+        Some(json!({ "by": -10 })),
+    )
+    .await;
+    ok(&app, "POST", "/api/songs/2/move", Some(json!({ "by": -1 }))).await;
+    assert_eq!(
+        numbers(&ok(&app, "GET", "/api/state", None).await),
+        [2, 3, 1]
+    );
+    let (status, _) = call(&app, "POST", "/api/songs/9/move", Some(json!({ "by": 1 }))).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+
+    // Renumbering follows the list, says which number became which, and the order is saved.
+    let done = ok(&app, "POST", "/api/renumber", None).await;
+    assert_eq!(done["numbers"], json!([[2, 1], [3, 2], [1, 3]]));
+    assert_eq!(
+        numbers(&ok(&app, "GET", "/api/state", None).await),
+        [1, 2, 3]
+    );
+    let view = ok(&app, "GET", "/api/songs/1", None).await;
+    assert!(
+        view["midi_path"].as_str().unwrap().contains("second"),
+        "{view}"
+    );
+    ok(&app, "POST", "/api/save", None).await;
+    let again = self::app();
+    ok(&again, "POST", "/api/open", Some(json!({ "path": spec }))).await;
+    let state = ok(&again, "GET", "/api/state", None).await;
+    assert_eq!(numbers(&state), [1, 2, 3]);
+    assert!(state["problems"].as_array().unwrap().is_empty(), "{state}");
+}
+
 #[tokio::test]
 async fn play_without_audio_says_why_and_other_hosts_are_refused() {
     let dir = scratch("play");
@@ -424,4 +488,79 @@ async fn play_without_audio_says_why_and_other_hosts_are_refused() {
         .unwrap();
     let response = app.clone().oneshot(request).await.unwrap();
     assert_eq!(response.status(), StatusCode::OK);
+}
+
+/// The dialogs asked for, with where each started.
+type Asked = std::sync::Arc<std::sync::Mutex<Vec<(Ask, Option<PathBuf>)>>>;
+
+/// Answers every dialog with the paths it was made with, and remembers what was asked.
+struct FakeDialogs {
+    answer: Vec<PathBuf>,
+    asked: Asked,
+}
+
+impl Dialogs for FakeDialogs {
+    fn show(&self, request: dialog::Request) -> tokio::sync::oneshot::Receiver<Vec<PathBuf>> {
+        self.asked
+            .lock()
+            .unwrap()
+            .push((request.ask, request.start.clone()));
+        let (send, receive) = tokio::sync::oneshot::channel();
+        let answer = self.answer.clone();
+        // Answered later, from elsewhere, as a real dialog is.
+        tokio::spawn(async move {
+            tokio::task::yield_now().await;
+            let _ = send.send(answer);
+        });
+        receive
+    }
+}
+
+#[tokio::test]
+async fn dialogs_are_shown_by_the_window_and_refused_in_a_browser() {
+    let app = app();
+    let state = ok(&app, "GET", "/api/state", None).await;
+    assert_eq!(state["dialogs"], false);
+    let (status, error) = call(
+        &app,
+        "POST",
+        "/api/dialog",
+        Some(json!({ "ask": "open_spec" })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NOT_IMPLEMENTED);
+    assert!(error["error"].as_str().unwrap().contains("type the path"));
+
+    let asked = Asked::default();
+    let state = State::new(Player::none("no audio in tests"));
+    state.set_dialogs(Box::new(FakeDialogs {
+        answer: vec![PathBuf::from("a.mid"), PathBuf::from("b.kar")],
+        asked: std::sync::Arc::clone(&asked),
+    }));
+    let app = router(state);
+    assert_eq!(ok(&app, "GET", "/api/state", None).await["dialogs"], true);
+    let picked = ok(
+        &app,
+        "POST",
+        "/api/dialog",
+        Some(json!({ "ask": "songs", "start": "songs" })),
+    )
+    .await;
+    assert_eq!(picked["paths"], json!(["a.mid", "b.kar"]));
+    ok(
+        &app,
+        "POST",
+        "/api/dialog",
+        Some(json!({ "ask": "save_package" })),
+    )
+    .await;
+    assert_eq!(
+        *asked.lock().unwrap(),
+        [
+            (Ask::Songs, Some(PathBuf::from("songs"))),
+            (Ask::SavePackage, None)
+        ]
+    );
+    let (status, _) = call(&app, "POST", "/api/dialog", Some(json!({ "ask": "x" }))).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
 }

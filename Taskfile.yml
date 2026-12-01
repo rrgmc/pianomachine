@@ -11,6 +11,7 @@
 #   task survey DIR=path/to/songs LIMIT=5000  # read every MIDI/KAR under DIR and count failures
 #   task score-survey DIR=path/to/songs LIMIT=500  # suggest parts and score every file under DIR
 #   task builder SPEC=path/to/book.json    # the Package Builder, on a spec or on its start page
+#   task builder-icon                      # draw the Builder's icon files again after changing it
 #
 # **The SoundFont comes from `PM_SOUNDFONT`**, set in your shell to a General MIDI `.sf2`. Nothing
 # here names one: where a bank lives is a fact about a machine, not about the repository.
@@ -123,6 +124,11 @@ tasks:
     desc: 'The PM Package Builder on SPEC (or its start page), in a window on Windows and macOS; `-- --browser` for a browser tab'
     cmds:
       - cargo run --release -q -p pm-builder {{if ne OS "linux"}}--features desktop{{end}} -- {{if .SPEC}}"{{.SPEC}}"{{end}} {{.CLI_ARGS}}
+
+  builder-icon:
+    desc: 'Draw the Builder''s icon (src/icon.rs) into crates/machine/pm-builder/icon: the .ico build.rs puts in the executable, and a 256 px PNG'
+    cmds:
+      - cargo run -q -p pm-builder --example icon -- crates/machine/pm-builder/icon
 
   pack:
     desc: 'Run pm-pack, the command line over specs for scripts: `task pack -- spec S.json A.mid B.kar`, `-- build S.json OUT.pmpkg`, `-- score S.json`, `-- describe P.pmpkg`'
