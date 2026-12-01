@@ -7,6 +7,8 @@ members = [
     "crates/song/pm-suitability",
     # The Package Builder's database, scan and package writer.
     "crates/song/pm-curation",
+    # Which language a surface speaks, and its messages: KaraokeMachine's `km-locale`.
+    "crates/platform/pm-locale",
     # Turning one into sound and picture.
     "crates/playback/pm-audio",
     "crates/playback/pm-display",
@@ -41,6 +43,7 @@ pm-display = { path = "crates/playback/pm-display" }
 pm-midi = { path = "crates/playback/pm-midi" }
 pm-bank = { path = "crates/playback/pm-bank" }
 pm-curation = { path = "crates/song/pm-curation" }
+pm-locale = { path = "crates/platform/pm-locale" }
 
 midly = "0.5.3"
 # Taken from a git branch rather than crates.io, as KaraokeMachine does: the fork keeps SF2
@@ -82,6 +85,12 @@ askama = "0.16.0"
 serde_urlencoded = "0.7.1"
 # The Package Builder's database, SQLite compiled in, at KaraokeMachine's version.
 rusqlite = { version = "0.41.1", features = ["bundled"] }
+# Translation, behind `pm-locale`, at KaraokeMachine's versions. Fluent because Portuguese needs a
+# plural chosen by the number beside it, which a table of format strings cannot say;
+# `fluent-syntax` is named only to list a catalog's keys for the parity tests.
+fluent-bundle = "0.16.0"
+fluent-syntax = "0.12.0"
+unic-langid = { version = "0.9.6", features = ["macros"] }
 # The Package Builder's window: `tao` owns it, `wry` puts the platform webview in it (WebView2 on
 # Windows, WKWebView on macOS). Only ever reached on those two; see `pm-spec-editor`'s Cargo.toml.
 wry = "0.56.1"
