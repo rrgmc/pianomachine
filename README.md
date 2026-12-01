@@ -136,9 +136,10 @@ overlap or select nothing, a missing file) and the suitability score update afte
 was refused. Sound needs `PM_SOUNDFONT` or `--soundfont`; without it everything else works.
 
 Text is drawn in a system font (Segoe UI, Helvetica or DejaVu Sans); set `PM_FONT` to a `.ttf` file
-to use another. Japanese, Korean, Chinese and (on Windows) Thai are drawn in a system font for that
-script where the main one lacks them: MS Gothic, Malgun Gothic, Microsoft YaHei and Leelawadee UI on
-Windows, Hiragino or Apple SD Gothic Neo on macOS, Noto Sans CJK on Linux if it is installed.
+to use another. Japanese, Korean, Chinese and Thai are drawn in a system font for that script where
+the main one lacks them: MS Gothic, Malgun Gothic, Microsoft YaHei and Leelawadee UI on Windows,
+Hiragino or Apple SD Gothic Neo and Thonburi on macOS, Noto Sans CJK and Noto Sans Thai (or TLWG
+Loma) on Linux if they are installed.
 
 ### Parts
 

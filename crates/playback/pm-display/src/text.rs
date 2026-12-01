@@ -104,9 +104,12 @@ const ALL: Scripts = CJK | TH;
 /// Korean song seldom has Han characters at all. **Korean second, where KaraokeMachine has it
 /// last**: its corpus scan found no Korean, and PianoMachine's finds Korean files by the hundred.
 ///
-/// The Windows names were checked on a stock Windows 11; the macOS and Linux paths are
-/// KaraokeMachine's, which it read off those systems. Thai is looked for on Windows only, where
-/// Segoe UI lacks it; its paths elsewhere were not checked. A file that is not there is skipped.
+/// The Windows names were checked on a stock Windows 11; the macOS and Linux CJK paths are
+/// KaraokeMachine's, which it read off those systems. **Thai is looked for everywhere**, since
+/// Segoe UI, Helvetica and DejaVu Sans all lack it: the Debian and Arch Noto Sans Thai paths and
+/// Debian's TLWG Loma were read off their packages' file lists (2026-12-01); the macOS faces
+/// (Thonburi, Ayuthaya) and Fedora's Noto paths are where those systems are known to keep them, not
+/// checked on one. A file that is not there is skipped, so a wrong path costs nothing but the face.
 const FALLBACK_CANDIDATES: &[(Scripts, &str)] = &[
     // Windows: `.ttc` collections, of which SDL3_ttf opens face 0, the regular weight.
     (JA, "msgothic.ttc"),
@@ -122,6 +125,8 @@ const FALLBACK_CANDIDATES: &[(Scripts, &str)] = &[
     (CJK, "/System/Library/Fonts/Supplemental/Arial Unicode.ttf"),
     (JA | SC | TC, "/System/Library/Fonts/Hiragino Sans GB.ttc"),
     (JA | KO, "/System/Library/Fonts/AppleSDGothicNeo.ttc"),
+    (TH, "/System/Library/Fonts/Thonburi.ttc"),
+    (TH, "/System/Library/Fonts/Supplemental/Ayuthaya.ttf"),
     // Linux: Debian, Arch, Fedora. The same file in three folders, all four scripts in face 0.
     (
         CJK,
@@ -132,12 +137,25 @@ const FALLBACK_CANDIDATES: &[(Scripts, &str)] = &[
         CJK,
         "/usr/share/fonts/google-noto-sans-cjk-fonts/NotoSansCJK-Regular.ttc",
     ),
+    // Thai: Noto Sans Thai on Debian (`fonts-noto-core`), Arch (`noto-fonts`) and Fedora
+    // (`google-noto-sans-thai-fonts`, in either of its folders), then Debian's TLWG Loma.
+    (
+        TH,
+        "/usr/share/fonts/truetype/noto/NotoSansThai-Regular.ttf",
+    ),
+    (TH, "/usr/share/fonts/noto/NotoSansThai-Regular.ttf"),
+    (
+        TH,
+        "/usr/share/fonts/google-noto-sans-thai-fonts/NotoSansThai-Regular.ttf",
+    ),
+    (TH, "/usr/share/fonts/google-noto/NotoSansThai-Regular.ttf"),
+    (TH, "/usr/share/fonts/truetype/tlwg/Loma.ttf"),
 ];
 
 /// The most fallback files put behind a font.
 ///
 /// Each is another face per size, from a file of 8 to 20 MB; four covers Japanese, Korean, one
-/// Chinese and Thai on Windows, and [`pick_fallbacks`] spends them on scripts, not on list order.
+/// Chinese and Thai on Windows (macOS takes three, Linux two), and [`pick_fallbacks`] spends them on scripts, not on list order.
 const MAX_FALLBACKS: usize = 4;
 
 /// The fallback files on this system, from [`FALLBACK_CANDIDATES`].
@@ -450,5 +468,25 @@ mod tests {
         assert_eq!(pick_fallbacks(&linux, |_| true), ["noto-cjk", "everything"]);
         let one = [(ALL, "everything"), (JA, "other")];
         assert_eq!(pick_fallbacks(&one, |_| true), ["everything"]);
+    }
+
+    #[test]
+    fn thai_is_looked_for_on_every_system() {
+        for unix in [true, false] {
+            let thai = FALLBACK_CANDIDATES
+                .iter()
+                .filter(|(scripts, entry)| scripts & TH != 0 && entry.starts_with('/') == unix)
+                .count();
+            assert!(thai > 0, "no Thai face listed (unix: {unix})");
+        }
+        // Behind Noto Sans CJK, the first Thai face present takes the second slot.
+        let linux = [
+            (CJK, "noto-cjk"),
+            (TH, "missing"),
+            (TH, "noto-thai"),
+            (TH, "loma"),
+        ];
+        let present = |p: &str| p != "missing";
+        assert_eq!(pick_fallbacks(&linux, present), ["noto-cjk", "noto-thai"]);
     }
 }
