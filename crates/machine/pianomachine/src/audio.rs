@@ -116,18 +116,30 @@ pub fn restore_commands(
     let mut commands = Vec::from(practice.lasting());
     if let Some(song) = song {
         commands.push(Command::Load(song.song, song.parts, song.number));
-        if let (Some(a), Some(b)) = (practice.loop_a, practice.loop_b) {
-            commands.push(Command::Loop(Some((a, b))));
-        }
-        if practice.transpose != 0 {
-            commands.push(Command::Transpose(practice.transpose));
-        }
-        if song.position_us > 0 {
-            commands.push(Command::Seek(song.position_us));
-        }
+        commands.extend(carry_on_commands(practice, song.position_us, false));
     }
     if to_midi {
         commands.push(Command::MidiOut(true));
+    }
+    commands
+}
+
+/// The orders that bring a song just loaded to where it was: its loop and transpose from
+/// `practice`, at `position_us`, playing on when `playing`. A song regrouped is loaded again and
+/// carries on with these, as an output opened again does.
+pub fn carry_on_commands(practice: &Practice, position_us: u64, playing: bool) -> Vec<Command> {
+    let mut commands = Vec::new();
+    if let (Some(a), Some(b)) = (practice.loop_a, practice.loop_b) {
+        commands.push(Command::Loop(Some((a, b))));
+    }
+    if practice.transpose != 0 {
+        commands.push(Command::Transpose(practice.transpose));
+    }
+    if position_us > 0 {
+        commands.push(Command::Seek(position_us));
+    }
+    if playing {
+        commands.push(Command::Play);
     }
     commands
 }
@@ -213,6 +225,33 @@ mod tests {
                 "Seek 30000000",
                 "MidiOut true",
             ]
+        );
+    }
+
+    #[test]
+    fn a_song_regrouped_carries_on_where_it_was() {
+        let practice = Practice {
+            loop_a: Some(10_000_000),
+            loop_b: Some(20_000_000),
+            transpose: 3,
+            ..Practice::default()
+        };
+        let names: Vec<String> = carry_on_commands(&practice, 15_000_000, true)
+            .iter()
+            .map(describe)
+            .collect();
+        assert_eq!(
+            names,
+            [
+                "Loop 10000000-20000000",
+                "Transpose 3",
+                "Seek 15000000",
+                "Play"
+            ]
+        );
+        assert!(
+            carry_on_commands(&Practice::default(), 0, false).is_empty(),
+            "paused at the start with nothing set: the load alone"
         );
     }
 
