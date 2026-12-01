@@ -376,9 +376,66 @@ impl PartView for DrumLanes {
             canvas.fill_rect(rect)?;
             canvas.set_draw_color(rgb(shade(fill, 0.55)));
             canvas.draw_rect(rect)?;
+            let level = HitLevel::of_velocity(note.velocity);
+            let ink = if muted {
+                shade(text_on(fill), 0.6)
+            } else {
+                text_on(fill)
+            };
+            canvas.set_draw_color(rgb(ink));
+            for dot in level_dots(rect, level) {
+                canvas.fill_rect(dot)?;
+            }
         }
         Ok(())
     }
+}
+
+/// How hard a drum is hit, in TickTapDrum's three levels: soft, normal and strong.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HitLevel {
+    /// A ghost note or a quiet hi-hat.
+    Soft,
+    /// An ordinary hit.
+    Normal,
+    /// An accent.
+    Strong,
+}
+
+impl HitLevel {
+    /// The level of a hit at MIDI `velocity`, by TickTapDrum's bands: soft up to 60, its soft
+    /// velocity; strong above 100, its normal one, as it rounds any louder step up to an accent.
+    pub fn of_velocity(velocity: u8) -> Self {
+        match velocity {
+            0..=60 => Self::Soft,
+            61..=100 => Self::Normal,
+            _ => Self::Strong,
+        }
+    }
+
+    /// How many dots mark it in a falling hit: one, two or three.
+    pub fn dots(self) -> usize {
+        self as usize + 1
+    }
+}
+
+/// The dots marking `level` in a falling drum hit `rect`, in a row across its middle; none when
+/// the box is too small for the row.
+fn level_dots(rect: FRect, level: HitLevel) -> Vec<FRect> {
+    let n = level.dots() as f32;
+    // Dots and gaps the same size, as large as the box allows three of, up to 4 pixels: one size
+    // for every level, so a soft hit's single dot does not look the heaviest.
+    let size = (rect.h - 2.0).min((rect.w - 4.0) / 5.0).min(4.0).floor();
+    if size < 2.0 {
+        return Vec::new();
+    }
+    let gap = size;
+    let row = n * size + (n - 1.0) * gap;
+    let x = rect.x + (rect.w - row) / 2.0;
+    let y = rect.y + (rect.h - size) / 2.0;
+    (0..level.dots())
+        .map(|i| FRect::new(x + i as f32 * (size + gap), y, size, size))
+        .collect()
 }
 
 pub(crate) fn rgb((r, g, b): Rgb) -> Color {
@@ -575,6 +632,35 @@ mod tests {
         };
         assert_eq!(strip.width(), 300.0);
         assert_eq!(strip.lane_x(DrumLane::Kick), 110.0);
+    }
+
+    #[test]
+    fn a_hit_is_marked_with_its_level_in_dots() {
+        assert_eq!(HitLevel::of_velocity(40), HitLevel::Soft);
+        assert_eq!(HitLevel::of_velocity(60), HitLevel::Soft);
+        assert_eq!(HitLevel::of_velocity(61), HitLevel::Normal);
+        assert_eq!(HitLevel::of_velocity(100), HitLevel::Normal);
+        assert_eq!(HitLevel::of_velocity(101), HitLevel::Strong);
+        assert_eq!(HitLevel::of_velocity(127), HitLevel::Strong);
+        let rect = FRect::new(0.0, 0.0, 40.0, 10.0);
+        assert_eq!(level_dots(rect, HitLevel::Soft).len(), 1);
+        assert_eq!(level_dots(rect, HitLevel::Normal).len(), 2);
+        let strong = level_dots(rect, HitLevel::Strong);
+        assert_eq!(strong.len(), 3);
+        assert!(
+            strong
+                .iter()
+                .all(|d| d.x >= rect.x && d.x + d.w <= rect.x + rect.w)
+        );
+        // The narrowest lane still fits three dots in the shortest hit.
+        let narrow = FRect::new(0.0, 0.0, 14.0, 6.0);
+        assert_eq!(level_dots(narrow, HitLevel::Strong).len(), 3);
+        assert!(level_dots(FRect::new(0.0, 0.0, 8.0, 6.0), HitLevel::Strong).is_empty());
+        // Every level's dots are one size.
+        assert_eq!(
+            level_dots(narrow, HitLevel::Soft)[0].w,
+            level_dots(narrow, HitLevel::Strong)[0].w
+        );
     }
 
     #[test]

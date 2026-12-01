@@ -77,8 +77,9 @@ part by `Screen::for_song`:
 - `PianoRoll`: notes fall in the key's column. It skips the drum channel.
 - `DrumLanes`, for a part with any note on the drum channel (and for notes in no part): drum notes
   fall in the lane of their `DrumLane` (`DrumLane::of_key` groups the General MIDI drum keys:
-  hi-hat, snare, kick, toms, cymbals, other), in `DrumLane::color` whatever the scheme; its
-  melodic notes, if any, go to the piano roll.
+  hi-hat, snare, kick, toms, cymbals, other), in `DrumLane::color` whatever the scheme, each
+  hit carrying a row of one to three dots for its `HitLevel` (`level_dots`, left off a box too
+  small for them); its melodic notes, if any, go to the piano roll.
 
 **The drum strip** (`DrumStrip`, in `Frame::drums`) is laid out by the screen for each frame: left
 of the keyboard, which `Keyboard::within` lays out in the rest of the width, and only when the frame
