@@ -25,18 +25,23 @@ and an allocation or a lock in the callback is how one happens. So:
   runs inside the callback.
 - **`click`**: `Click`, the metronome's click, a 30 ms tone with a quick fall (1760 Hz on a bar's
   first beat, 1320 Hz on the others), generated in the callback and mixed over the synthesizer.
+  `set_volume` scales the next click's level by a percent within `CLICK_VOLUME_RANGE` (10–200).
 - **`midi`**: the song sent to an external MIDI port instead of the synthesizer, through a queue
   to the MIDI thread, and notes from a MIDI input played through (thru); see
   [MIDI out from the audio thread](#midi-out-from-the-audio-thread). It needs no `midir`: that is
   in `pm-midi` ([`midi.md`](midi.md)).
 - **`output`**: `AudioOutput::open` opens the default output device with `cpal` and runs a player on
   it; `open_with_midi` also gives the player the MIDI queues and returns their other ends.
+  `failure` gives the first error the stream reported (`cpal`'s error callback keeps it in a
+  `OnceLock`, read without a lock). An output that failed is of no more use: the app drops it and
+  opens another, which starts with a new player, queues and `Shared`
+  ([the app](app.md#the-audio-device-lost-and-opened-again)).
 
 ## Commands and shared state
 
 `Command`: `Load(song, parts, number)`, `Play`, `Pause`, `Seek(us)`, `Synth(synthesizer)`, and the
 practice aids' settings: `Speed(percent)`, `Loop(Option<(A, B)>)`, `Transpose(semitones)`,
-`Metronome(on)`, `CountIn(on)`; and `MidiOut(on)`, which sends the song to the MIDI port or back
+`Metronome(on)`, `CountIn(on)`, `ClickVolume(percent)`; and `MidiOut(on)`, which sends the song to the MIDI port or back
 to the synthesizer. The player keeps the speed, the metronome and the count-in and gives them to every
 song loaded; the loop and the transpose belong to the song.
 
@@ -97,9 +102,34 @@ together, and are tested with no device.
 
 ## Seeking
 
-`Sequencer::seek` resets the synthesizer, then sends again every program, controller and pitch bend
-before the new position, so the instruments are the ones the song has there. Notes already sounding
-at the new position are not struck again. The table of sounding notes is reset.
+`Sequencer::seek` resets the synthesizer, then brings the instruments to where the song has them at
+the new position. Notes already sounding there are not struck again. The table of sounding notes is
+reset.
+
+**A seek sends the state, not the history.** `chase::Chase` hears every program, controller,
+channel pressure and pitch bend before the position and keeps the last of each per channel, in
+fixed arrays inside the sequencer (filled in place: nothing allocates on the audio thread, where
+the player makes a sequencer for each song loaded). Then it sends, channel by channel:
+
+1. the bank (controllers 0 and 32) as it was when the program was chosen, the program, and the
+   bank as it is at the position if it changed since: a synthesizer that applies the bank at the
+   program change and one that applies it at the next note (`rustysynth`) both end up right;
+2. every other controller's last value, by number;
+3. each RPN and NRPN parameter given data (pitch-bend range, tuning, a GS drum key's pitch), in the
+   order first used: its number, then its last data entry MSB (6) and LSB (38); up to
+   `chase::PARAMS` (32) per channel;
+4. the parameter selection as the song left it, the kind selected last sent last, so a later data
+   entry goes where it would have;
+5. the channel pressure and the pitch bend.
+
+Reset All Controllers (121) makes it forget what 121 resets (modulation, expression, the four
+pedals, the selection, pressure and bend), which the sink's own reset has left at the same
+defaults. All Sound Off and All Notes Off are left out: nothing sounds after a reset. Data
+increment and decrement (96, 97), whose result depends on the value before, and a 33rd parameter
+on a channel make the seek send everything in order instead, as it did before.
+
+Over 3,000 real MIDI and KAR files, a seek to the middle sent on average 560 messages
+and at most 13,996 before; it sends 72 and at most 886 (2026-11-30).
 
 ## MIDI out from the audio thread
 
@@ -118,16 +148,17 @@ of the synthesizer, which is no longer rendered. The callback calls no MIDI API:
 - **Resetting a port**: a synthesizer's `reset` becomes `MidiMessage::Reset`, which the MIDI thread
   turns into messages (note-offs for what it sent, then per channel All Sound Off, All Notes Off,
   Reset All Controllers, bank 0, program 0, volume 100, pan centre, bend centre). A seek or the
-  loop's jump to A is that reset followed, as for the synthesizer, by every program, controller
-  and bend before the position. Pausing sends `NotesOff`.
+  loop's jump to A is that reset followed, as for the synthesizer, by the instruments of the
+  position ([Seeking](#seeking)): a few dozen messages per channel at most, so it goes out
+  quickly even on a 31.25 kbaud DIN port. Pausing sends `NotesOff`.
 - **Switching**: `MidiOut(on)` resets the output left, so nothing hangs on it, and seeks to the
   position, which brings the output taken to the song's instruments there. A new synthesizer
   while the song is on MIDI is brought there when it comes back.
 - **Thru**: a second queue, from the MIDI input, holds channel messages played where the song goes
   (the synthesizer or the port), every block.
 - **A full queue** drops the message and counts it in `Shared::midi_dropped`; it only fills if the
-  MIDI thread stops or a seek in a song with tens of thousands of controller messages before the
-  position sends them all at once.
+  MIDI thread stops, or a seek that has to replay everything (see [Seeking](#seeking)) in a
+  song with tens of thousands of controller messages.
 
 ## The synthesizer
 

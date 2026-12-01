@@ -15,7 +15,7 @@ without saying so.
 | Failure | Handling |
 |---|---|
 | No SoundFont configured, or the bank does not load | Play with the bundled GM bank; a notice gives the reason, says Colombo is recommended and how to set it. *Today: the notice only, no bundled bank yet.* |
-| Audio device fails to open or disappears | Pause the song, show the error, retry opening on the next play. *Today: shown, and a restart is needed.* |
+| Audio device fails to open or disappears | Pause the song, show the error, retry opening on the next play ([below](#a-lost-audio-device-is-opened-again-on-the-next-play)). |
 | MIDI file does not parse | The song is listed but marked unplayable, with the reason when it is selected and when it is opened; the rest of the catalog works. |
 | MIDI file parses but has no notes | As above: unplayable, "no notes". |
 | Package is corrupt or truncated | Refuse the package as a whole, naming the file and the reason; other packages load. |
@@ -26,9 +26,23 @@ without saying so.
 | A selector names a channel or track the file lacks | The Builder refuses; at play time the selector is ignored and logged. |
 | MIDI out port missing or disconnected (`midi` feature) | Fall back to the built-in synthesizer with a notice; switch back when the port returns, with a notice. The port list is looked at every second; a failed send counts at once. The status line says which plays. |
 | MIDI out port listed but will not open (another program holds it) | As missing, with the system's reason in the notice; tried again every second. |
-| MIDI in port missing or disconnected | Stop lighting keys (none stays lit), show a notice; reconnect when it returns, with a notice. |
+| MIDI in port missing or disconnected | Stop lighting keys (none stays lit) and end the notes and pedal thru was playing from it (none hangs), show a notice; reconnect when it returns, with a notice. |
 | A loose file has more than 16 channels' worth of parts (several ports) | Automatic parts are per channel, as the synthesizer hears them, so ports sharing a channel share a part; a package's selectors can still split them by track. |
 | No system font found | Draw text in SDL's debug font, with a notice saying to set `PM_FONT`. |
+
+## A lost audio device is opened again on the next play
+
+**When the audio stream reports an error, or no device opened at the start, the song stops where it
+was and the reason stays on the screen; the next Play (Space) opens the output again and, if it
+opens, carries on from there as if nothing had happened** (2026-11-30): the same SoundFont, the same
+song with its mutes, speed, loop, transpose, metronome and count-in, at the same position, and on
+the MIDI output if it was playing there. A try that fails says why and leaves the song waiting.
+
+The device is not watched or retried on a timer. Opening one can take seconds, a device being
+switched over may come back as a different one, and the moment the player wants sound is the
+moment they press Play; a retry then is one they asked for and see the answer to. While the output
+is gone the arrows and Home still move where the song waits, so the player can go back a few
+seconds before playing again. A restart is never needed.
 
 ## Unplayable songs are found after the list opens
 

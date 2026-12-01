@@ -34,6 +34,10 @@ const PORT_CHECK: Duration = Duration::from_secs(1);
 pub(crate) enum Control {
     Output(Option<String>),
     Input(Option<String>),
+    /// The queue of a new audio output's player, which replaces the old one.
+    Events(MidiEvents),
+    /// End the notes sounding, as a pause does.
+    NotesOff,
     Stop,
 }
 
@@ -45,9 +49,10 @@ pub(crate) struct Tap {
     pub(crate) held_drums: SharedKeys,
     /// Whether the input's notes are played through.
     pub(crate) thru_on: AtomicBool,
-    /// Where they go. Locked by the callback for a push, never by the audio thread, which holds
-    /// the other end.
-    thru: Mutex<Thru>,
+    /// Where they go, and what was let through. Locked by the callback for each message, by the
+    /// thread when it closes the input, and by the app when a new audio output replaces the
+    /// queue; never by the audio thread, which holds the other end of the queue.
+    pub(crate) thru: Mutex<ThruOut>,
     /// The number of the connection whose messages count; 0 for none. A callback of a connection
     /// being closed may still run; it is ignored.
     current: AtomicU64,
@@ -59,13 +64,16 @@ impl Tap {
             held: SharedKeys::default(),
             held_drums: SharedKeys::default(),
             thru_on: AtomicBool::new(false),
-            thru: Mutex::new(thru),
+            thru: Mutex::new(ThruOut {
+                queue: thru,
+                filter: ThruFilter::default(),
+            }),
             current: AtomicU64::new(0),
         }
     }
 
     /// Handles one message from connection `id`, on `midir`'s thread.
-    fn hear(&self, id: u64, held: &mut HeldKeys, filter: &mut ThruFilter, message: &[u8]) {
+    fn hear(&self, id: u64, held: &mut HeldKeys, message: &[u8]) {
         if self.current.load(Ordering::Acquire) != id {
             return;
         }
@@ -74,12 +82,33 @@ impl Tap {
             self.held_drums.store(held.drums());
         }
         let on = self.thru_on.load(Ordering::Acquire);
-        if let Some(bytes) = filter.pass(on, message)
-            && lock(&self.thru).push(bytes).is_err()
+        let mut thru = lock(&self.thru);
+        if let Some(bytes) = thru.filter.pass(on, message)
+            && thru.queue.push(bytes).is_err()
         {
             tracing::debug!("MIDI in: the thru queue is full; dropped {bytes:?}");
         }
     }
+
+    /// Ends the notes and pedals thru let through that are still down: the input that would
+    /// have ended them is gone.
+    fn end_thru(&self) {
+        let mut thru = lock(&self.thru);
+        let ThruOut { queue, filter } = &mut *thru;
+        filter.release(|bytes| {
+            if queue.push(bytes).is_err() {
+                tracing::debug!("MIDI in: the thru queue is full; dropped {bytes:?}");
+            }
+        });
+    }
+}
+
+/// The thru queue and the filter that says what goes into it, behind one mutex.
+pub(crate) struct ThruOut {
+    /// The player's thru queue.
+    pub(crate) queue: Thru,
+    /// What thru let through and has not ended yet.
+    filter: ThruFilter,
 }
 
 /// How late the messages sent to the output went: from when each was due (when the audio it
@@ -238,6 +267,21 @@ impl Worker {
                 match control {
                     Control::Output(pattern) => self.select_output(pattern),
                     Control::Input(pattern) => self.select_input(pattern),
+                    Control::Events(events) => {
+                        // What the old player sent before it stopped still goes out.
+                        self.take_events();
+                        self.events = events;
+                    }
+                    Control::NotesOff => {
+                        self.take_events();
+                        let event = MidiEvent {
+                            at: Instant::now(),
+                            message: MidiMessage::NotesOff,
+                        };
+                        if self.connection.is_some() && !self.pending.push(event) {
+                            tracing::warn!("MIDI out: too many messages waiting; dropped one");
+                        }
+                    }
                     Control::Stop => {
                         self.close_output();
                         self.close_input();
@@ -391,9 +435,8 @@ impl Worker {
         let id = self.last_id;
         let tap = Arc::clone(&self.tap);
         let mut held = HeldKeys::default();
-        let mut filter = ThruFilter::default();
         let callback = move |_stamp: u64, message: &[u8], _: &mut ()| {
-            tap.hear(id, &mut held, &mut filter, message);
+            tap.hear(id, &mut held, message);
         };
         let connection = MidiInput::new(CLIENT_NAME)
             .map_err(|e| e.to_string())
@@ -423,6 +466,7 @@ impl Worker {
         if let Some(connection) = self.input_connection.take() {
             connection.close();
         }
+        self.tap.end_thru();
         self.tap.held.store(0);
         self.tap.held_drums.store(0);
         self.input.open = None;
@@ -562,6 +606,79 @@ mod tests {
         );
         drop(midi);
         assert!(ours.is_abandoned(), "dropping ends the thread");
+    }
+
+    #[test]
+    fn a_new_audio_output_replaces_the_queues() {
+        let (old, queues) = queues();
+        let midi = Midi::start(queues);
+        drop(old);
+        let (mut ours, queues) = queues_with_thru();
+        midi.replace_queues(queues.0);
+        for _ in 0..16 {
+            let event = MidiEvent {
+                at: Instant::now(),
+                message: MidiMessage::Channel([0x90, 60, 100]),
+            };
+            ours.push(event).ok();
+        }
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while ours.slots() < pm_audio::midi::MIDI_QUEUE_CAPACITY && Instant::now() < deadline {
+            thread::sleep(Duration::from_millis(5));
+        }
+        assert_eq!(
+            ours.slots(),
+            pm_audio::midi::MIDI_QUEUE_CAPACITY,
+            "the thread drains the new queue"
+        );
+        // The input's thru goes to the new queue too.
+        let mut thru_rx = queues.1;
+        midi.set_thru(true);
+        let mut held = HeldKeys::default();
+        midi.tap.current.store(7, Ordering::Release);
+        midi.tap.hear(7, &mut held, &[0x90, 64, 90]);
+        assert_eq!(thru_rx.pop(), Ok([0x90, 64, 90]));
+    }
+
+    #[test]
+    fn closing_the_input_ends_the_thru_notes_still_down() {
+        let (thru, mut thru_rx) = rtrb::RingBuffer::new(16);
+        let tap = Tap::new(thru);
+        tap.thru_on.store(true, Ordering::Release);
+        tap.current.store(1, Ordering::Release);
+        let mut held = HeldKeys::default();
+        tap.hear(1, &mut held, &[0x90, 60, 100]);
+        tap.hear(1, &mut held, &[0xB0, 64, 127]);
+        tap.hear(1, &mut held, &[0x90, 62, 100]);
+        tap.hear(1, &mut held, &[0x80, 62, 0]);
+        let passed: Vec<_> = std::iter::from_fn(|| thru_rx.pop().ok()).collect();
+        assert_eq!(passed.len(), 4);
+        // The input is lost with 60 and the pedal down.
+        tap.current.store(0, Ordering::Release);
+        tap.end_thru();
+        let ended: Vec<_> = std::iter::from_fn(|| thru_rx.pop().ok()).collect();
+        assert_eq!(ended, vec![[0x80, 60, 0], [0xB0, 64, 0]]);
+        tap.end_thru();
+        assert!(thru_rx.pop().is_err(), "only once");
+    }
+
+    /// A queue like the audio thread's and the thru queue, with the ends the test keeps.
+    fn queues_with_thru() -> (
+        rtrb::Producer<MidiEvent>,
+        (pm_audio::MidiQueues, rtrb::Consumer<[u8; 3]>),
+    ) {
+        let (events, events_rx) = rtrb::RingBuffer::new(pm_audio::midi::MIDI_QUEUE_CAPACITY);
+        let (thru, thru_rx) = rtrb::RingBuffer::new(16);
+        (
+            events,
+            (
+                pm_audio::MidiQueues {
+                    events: events_rx,
+                    thru,
+                },
+                thru_rx,
+            ),
+        )
     }
 
     /// A queue like the audio thread's, with its sending end.

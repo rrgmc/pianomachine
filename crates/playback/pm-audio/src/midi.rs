@@ -15,9 +15,10 @@
 
 use std::time::Instant;
 
-/// How many messages the queue to the MIDI thread holds. A seek sends every program, controller
-/// and pitch bend before the new position at once, which in a song full of bends can be
-/// thousands; what does not fit is dropped and counted in [`crate::Shared::midi_dropped`].
+/// How many messages the queue to the MIDI thread holds. A seek sends the instruments of the new
+/// position at once, a few dozen messages per channel ([`crate::chase`]), or, in the rare song it
+/// must replay in full, every program, controller and bend before it; what does not fit is
+/// dropped and counted in [`crate::Shared::midi_dropped`].
 pub const MIDI_QUEUE_CAPACITY: usize = 32_768;
 
 /// How many messages the thru queue, from the MIDI input to the player, holds.
