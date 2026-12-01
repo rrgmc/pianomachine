@@ -509,20 +509,32 @@ impl Worker {
     }
 
     /// Sends one event: a channel message, or what a pause or a reset stands for.
+    ///
+    /// Only the song's own messages count in [`Lateness`] and in [`Sounding::track`]: a batch
+    /// goes out back to back, so its last message is late by the time the rest took, and
+    /// [`Sounding::notes_off`] and [`Sounding::reset`] have already updated what sounds.
     fn send(&mut self, event: &MidiEvent, lateness: &mut Lateness) -> Result<(), String> {
         let Some(connection) = self.connection.as_mut() else {
             return Ok(());
         };
-        let batch = match event.message {
-            MidiMessage::Channel(bytes) => vec![bytes],
-            MidiMessage::NotesOff => self.sounding.notes_off(),
-            MidiMessage::Reset => self.sounding.reset(),
-        };
-        for bytes in batch {
-            let message = &bytes[..message_len(bytes[0])];
-            lateness.record(Instant::now().saturating_duration_since(event.at));
-            connection.send(message).map_err(|e| e.to_string())?;
-            self.sounding.track(message);
+        match event.message {
+            MidiMessage::Channel(bytes) => {
+                let message = &bytes[..message_len(bytes[0])];
+                lateness.record(Instant::now().saturating_duration_since(event.at));
+                connection.send(message).map_err(|e| e.to_string())?;
+                self.sounding.track(message);
+            }
+            MidiMessage::NotesOff | MidiMessage::Reset => {
+                let batch = if event.message == MidiMessage::Reset {
+                    self.sounding.reset()
+                } else {
+                    self.sounding.notes_off()
+                };
+                for bytes in batch {
+                    let message = &bytes[..message_len(bytes[0])];
+                    connection.send(message).map_err(|e| e.to_string())?;
+                }
+            }
         }
         Ok(())
     }

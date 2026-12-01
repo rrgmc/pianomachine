@@ -42,12 +42,20 @@ until the next message is due, at most 1 ms with an output open (10 ms without).
 - **Late messages**: a note-on more than 50 ms late is dropped, so a stall does not burst stale
   notes; everything else goes however late, since programs and controllers are the instruments'
   state and note-offs end notes.
-- **Reset and pause**: `Sounding` keeps which notes the port has sounding. `NotesOff` (a pause)
-  (also the song's end) sends a note-off for each, then on every channel the sustain and
-  sostenuto pedals lifted and All Notes Off; `Reset` (a seek, the loop's jump,
-  a new song, leaving the port) sends that, then per channel All Sound Off, Reset All Controllers,
-  bank 0, program 0, volume 100, pan center and bend center, as `rustysynth`'s `reset` leaves a
-  channel. The sequencer then sends the instruments of the new position, as for the synthesizer.
+- **Reset and pause**: `Sounding` keeps which notes the port has sounding, and which channels
+  the song has sent to since the last reset (*touched*). `NotesOff` (a pause, also the song's
+  end) sends a note-off for each note, then on every touched channel the sustain and sostenuto
+  pedals lifted and All Notes Off; `Reset` (a seek, the loop's jump, a new song, leaving the
+  port) sends that, then per touched channel All Sound Off, Reset All Controllers, bank 0,
+  program 0, volume 100, pan center and bend center, as `rustysynth`'s `reset` leaves a channel,
+  and leaves no channel touched. The sequencer then sends the instruments of the new position,
+  as for the synthesizer.
+- **Only touched channels**: a port just opened counts all sixteen as touched, since another
+  program may have left any of them changed, so the first reset is the full 176 messages. Later
+  ones cover only the song's channels. A full reset at every seek held up the notes after it:
+  over a Bluetooth MIDI adapter, 176 messages take 2.5 to 6 ms to hand over, and the first
+  notes waited behind them. The batch's own messages are not passed to `Sounding::track`, which
+  would mark every channel touched again.
 - **Choosing another output** silences the old one (note-offs) before closing it.
 
 ### Latency
@@ -61,11 +69,17 @@ on Windows (WASAPI shared mode, 48 kHz) with `pm-midi`'s `play` example on 2026-
 | | |
 |---|---|
 | Output latency the device reports | about 32 ms |
-| Lateness of sending, from due to handed to the system | mean 1.4–1.5 ms, max 2.7–3.1 ms, all within 5 ms (358–390 messages, to the Microsoft GS Wavetable Synth and to the Windows MIDI Services loopback) |
+| Lateness of the song's messages, from due to handed to the system (2026-12-01) | mean 0.39–0.44 ms; a song of 912 messages all within 2 ms (worst 1.9 ms), a scale's 100 within 5 ms, to a keyboard through a Yamaha MD-BT01 Bluetooth adapter |
+
+`Lateness` counts only the song's own messages. A reset or pause batch goes out back to back, so
+counting it measured the time the batch took, not the thread: the 2026-11-30 figures (mean
+1.4–1.5 ms, max about 3 ms, to the GS Wavetable Synth and the Windows MIDI Services loopback)
+were mostly that. TickTapDrum's `engine` example, run on the same PC to the same adapter the same
+day, gave a median of 0.38 ms and a worst of 0.70 ms, so the thread's sleep is not the limit. The
+worst cases left are the first notes after the full reset on opening a port.
 
 What the receiving synthesizer adds is its own and was not measured (the GS Wavetable Synth is
-known for a large one). The lateness of sending is the thread's sleep; spinning the last
-millisecond would cut it, at a core's cost.
+known for a large one), nor was the Bluetooth radio's time after sending.
 
 ## In
 
