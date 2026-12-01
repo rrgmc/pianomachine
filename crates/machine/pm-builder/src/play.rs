@@ -2,10 +2,12 @@
 //!
 //! A `cpal` stream may not be moved between threads, so the output is opened on a thread of its own
 //! and driven over a channel; the server reads the position and whether it plays from atomics the
-//! thread keeps up to date. **Audio is optional**: with no device or no SoundFont, [`Player`] says
-//! why and every request to it is refused with that reason, while the rest of the Builder works.
+//! thread keeps up to date. With no SoundFont set, or one that does not load, the bundled
+//! GeneralUser GS plays and [`Player::notice`] says why. **Audio is optional**: with no device,
+//! [`Player`] says why and every request to it is refused with that reason, while the rest of the
+//! Builder works.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
@@ -49,6 +51,8 @@ pub struct Player {
     status: Arc<Status>,
     /// Why there is no sound, when there is none.
     problem: Option<String>,
+    /// Why the bundled bank plays rather than one set, when it does.
+    notice: Option<String>,
 }
 
 impl Player {
@@ -58,15 +62,14 @@ impl Player {
             orders: None,
             status: Arc::default(),
             problem: Some(reason.into()),
+            notice: None,
         }
     }
 
-    /// Opens the default output device on a thread of its own with the SoundFont at `soundfont`.
-    /// Never fails: what went wrong is kept as [`Player::problem`].
+    /// Opens the default output device on a thread of its own with the SoundFont at `soundfont`,
+    /// else the bundled one. Never fails: what went wrong is kept as [`Player::problem`], and why
+    /// the bundled bank plays as [`Player::notice`].
     pub fn start(soundfont: Option<PathBuf>) -> Self {
-        let Some(path) = soundfont else {
-            return Self::none("No SoundFont: pass --soundfont BANK.sf2 or set PM_SOUNDFONT");
-        };
         let status = Arc::new(Status::default());
         let (orders, receive) = std::sync::mpsc::channel();
         let (opened, wait) = std::sync::mpsc::channel();
@@ -74,9 +77,9 @@ impl Player {
         let spawned = std::thread::Builder::new()
             .name("audio".to_owned())
             .spawn(move || {
-                let mut output = match open(&path) {
-                    Ok(output) => {
-                        let _ = opened.send(Ok(()));
+                let mut output = match open(soundfont.as_deref()) {
+                    Ok((output, notice)) => {
+                        let _ = opened.send(Ok(notice));
                         output
                     }
                     Err(why) => {
@@ -86,21 +89,30 @@ impl Player {
                 };
                 serve(&mut output, &receive, &thread_status);
             });
-        let problem = match spawned {
-            Err(e) => Some(format!("No sound: cannot start the audio thread: {e}")),
+        let opened = match spawned {
+            Err(e) => Err(format!("No sound: cannot start the audio thread: {e}")),
             Ok(_) => wait
                 .recv()
-                .unwrap_or_else(|_| Err("No sound: the audio thread stopped".to_owned()))
-                .err(),
+                .unwrap_or_else(|_| Err("No sound: the audio thread stopped".to_owned())),
         };
-        if let Some(problem) = &problem {
-            tracing::error!("{problem}");
-        }
+        let (problem, notice) = match opened {
+            Ok(notice) => (None, notice),
+            Err(problem) => {
+                tracing::error!("{problem}");
+                (Some(problem), None)
+            }
+        };
         Self {
             orders: problem.is_none().then_some(orders),
             status,
             problem,
+            notice,
         }
+    }
+
+    /// Why the bundled bank plays rather than one set, when it does.
+    pub fn notice(&self) -> Option<&str> {
+        self.notice.as_deref()
     }
 
     /// Why there is no sound, when there is none.
@@ -179,17 +191,45 @@ fn with_unassigned(song: &Song, mut parts: Parts) -> Parts {
     parts
 }
 
-fn open(path: &std::path::Path) -> Result<AudioOutput, String> {
-    let soundfont = std::fs::File::open(path)
-        .map_err(|e| e.to_string())
-        .and_then(|mut file| SoundFont::new(&mut file).map_err(|e| e.to_string()))
-        .map_err(|e| format!("Cannot load SoundFont {}: {e}", path.display()))?;
+/// Opens the output with the SoundFont at `path`, else the bundled one, and says why when it is the
+/// bundled one.
+fn open(path: Option<&Path>) -> Result<(AudioOutput, Option<String>), String> {
+    let (soundfont, notice) = choose_soundfont(path)?;
     let mut output = AudioOutput::open().map_err(|e| format!("No sound: {e}"))?;
     output
-        .set_soundfont(&Arc::new(soundfont))
+        .set_soundfont(&soundfont)
         .map_err(|e| format!("SoundFont refused: {e}"))?;
-    tracing::info!(soundfont = %path.display(), "audio ready");
-    Ok(output)
+    tracing::info!("audio ready");
+    Ok((output, notice))
+}
+
+/// The bank set, else the bundled one with why it plays instead.
+fn choose_soundfont(path: Option<&Path>) -> Result<(Arc<SoundFont>, Option<String>), String> {
+    let reason = match path {
+        None => "No SoundFont set".to_owned(),
+        Some(path) => match std::fs::File::open(path)
+            .map_err(|e| e.to_string())
+            .and_then(|mut file| SoundFont::new(&mut file).map_err(|e| e.to_string()))
+        {
+            Ok(soundfont) => {
+                tracing::info!(soundfont = %path.display(), "SoundFont loaded");
+                return Ok((Arc::new(soundfont), None));
+            }
+            Err(e) => format!("Cannot load SoundFont {}: {e}", path.display()),
+        },
+    };
+    let soundfont = pm_bank::load().map_err(|e| {
+        format!(
+            "{reason}, and the bundled {} did not load: {e}",
+            pm_bank::NAME
+        )
+    })?;
+    let notice = format!(
+        "{reason}: test play uses the bundled {}. Colombo is recommended: pass --soundfont          BANK.sf2 or set PM_SOUNDFONT",
+        pm_bank::NAME
+    );
+    tracing::warn!("{notice}");
+    Ok((soundfont, Some(notice)))
 }
 
 /// The audio thread's loop: carries out orders and reports the position until the server goes.
@@ -254,6 +294,19 @@ fn serve(output: &mut AudioOutput, orders: &Receiver<Order>, status: &Status) {
 mod tests {
     use super::*;
     use pm_song::{Event, Note, Selector};
+
+    #[test]
+    fn without_a_bank_test_play_uses_the_bundled_one_and_says_why() {
+        let (_, notice) = choose_soundfont(None).expect("the bundled bank");
+        let notice = notice.expect("a notice");
+        assert!(notice.starts_with("No SoundFont set: test play uses the bundled GeneralUser GS"));
+        assert!(notice.contains("Colombo") && notice.contains("PM_SOUNDFONT"));
+
+        let missing = Path::new("no-such-bank.sf2");
+        let (_, notice) = choose_soundfont(Some(missing)).expect("the bundled bank");
+        let notice = notice.expect("a notice");
+        assert!(notice.starts_with("Cannot load SoundFont no-such-bank.sf2: "));
+    }
 
     #[test]
     fn notes_in_no_part_get_a_last_part_of_their_own() {

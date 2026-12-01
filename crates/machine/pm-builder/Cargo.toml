@@ -24,6 +24,7 @@ pm-song = { workspace = true }
 pm-pkg = { workspace = true }
 pm-suitability = { workspace = true }
 pm-audio = { workspace = true }
+pm-bank = { workspace = true }
 rustysynth = { workspace = true }
 axum = { workspace = true }
 tokio = { workspace = true }
