@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
-use pm_song::{Parts, Song};
+use pm_song::{DRUM_PART, Parts, Song};
 use rtrb::{Consumer, Producer};
 use rustysynth::Synthesizer;
 
@@ -486,6 +486,18 @@ impl Sink<'_> {
 
 impl MidiSink for Sink<'_> {
     fn message(&mut self, channel: u8, command: u8, data1: u8, data2: u8) {
+        if command == DRUM_PART {
+            let message = MidiMessage::DrumPart {
+                channel,
+                map: data1,
+            };
+            if !self.push(message)
+                && let Some(synth) = &mut self.out.synth
+            {
+                synth.set_percussion_channel(i32::from(channel), data1 != 0);
+            }
+            return;
+        }
         if self.push(MidiMessage::channel(channel, command, data1, data2)) {
             return;
         }
@@ -700,6 +712,42 @@ mod tests {
         commands.push(Command::Pause).ok();
         player.render(&mut [0.0; 256], 2);
         assert_eq!(sent(&mut events), vec![MidiMessage::NotesOff]);
+    }
+
+    #[test]
+    fn midi_out_sends_a_drum_part_as_such_and_a_seek_sends_it_again() {
+        let (mut player, mut commands, mut events, _thru) = midi_player();
+        let event = |time_us, command, data1, data2| Event {
+            time_us,
+            channel: 10,
+            command,
+            data1,
+            data2,
+            track: 0,
+        };
+        let song = Arc::new(Song {
+            events: vec![
+                event(0, DRUM_PART, 1, 0),
+                event(0, 0x90, 36, 100),
+                event(200_000, 0x80, 36, 0),
+            ],
+            duration_us: 300_000,
+            ..Song::default()
+        });
+        commands.push(load(song, 1)).ok();
+        commands.push(Command::Play).ok();
+        player.render(&mut [0.0; 256], 2);
+        let drum_part = MidiMessage::DrumPart {
+            channel: 10,
+            map: 1,
+        };
+        assert_eq!(
+            sent(&mut events),
+            vec![MidiMessage::Reset, drum_part, channel([0x9A, 36, 100])]
+        );
+        commands.push(Command::Seek(100_000)).ok();
+        player.render(&mut [0.0; 256], 2);
+        assert_eq!(sent(&mut events)[..2], [MidiMessage::Reset, drum_part]);
     }
 
     /// A song holding the sustain pedal down from its start to its end.

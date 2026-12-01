@@ -9,7 +9,7 @@
 //! Package Builder runs it as it scans, to show which channel carries the sung line; nothing plays
 //! differently for it.
 
-use pm_song::{DRUM_CHANNEL, Song};
+use pm_song::Song;
 use serde::Serialize;
 
 use crate::channel::{ChannelStats, ms};
@@ -183,7 +183,7 @@ enum Voices {
 fn decide(song: &Song, channels: &[ChannelStats], voices: Voices) -> MelodyOutcome {
     let eligible: Vec<&ChannelStats> = channels
         .iter()
-        .filter(|stats| stats.channel != DRUM_CHANNEL && stats.note_count > 0)
+        .filter(|stats| !stats.is_drums() && stats.note_count > 0)
         .collect();
 
     if eligible.is_empty() {
@@ -296,7 +296,7 @@ pub fn rank(song: &Song, channels: &[ChannelStats]) -> Vec<MelodyEvidence> {
 
     let mut ranked: Vec<MelodyEvidence> = channels
         .iter()
-        .filter(|stats| stats.channel != DRUM_CHANNEL && stats.note_count > 0)
+        .filter(|stats| !stats.is_drums() && stats.note_count > 0)
         .map(|stats| {
             let candidate = score(song, stats, &sung_ms);
             let gated = plays_one_line(song, stats, &sung_ms)
@@ -574,7 +574,7 @@ fn evidence_of(score: f32) -> f32 {
 
 #[cfg(test)]
 mod tests {
-    use pm_song::{LyricLine, Note, Syllable};
+    use pm_song::{DRUM_CHANNEL, LyricLine, Note, Syllable};
 
     use super::*;
     use crate::{detect_melody, rank_melody};
@@ -592,6 +592,7 @@ mod tests {
             velocity: 100,
             channel,
             track,
+            drums: channel == pm_song::DRUM_CHANNEL,
         }
     }
 

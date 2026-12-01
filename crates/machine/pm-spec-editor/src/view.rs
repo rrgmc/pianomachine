@@ -11,7 +11,7 @@ use std::time::SystemTime;
 
 use pm_pkg::spec::{SpecSong, rating};
 use pm_pkg::{FORMAT_VERSION, Manifest, PackageMeta, SongEntry, empty_parts, missing_sources};
-use pm_song::{DRUM_CHANNEL, NO_PART, Part, Parts, Song, automatic_fixes};
+use pm_song::{NO_PART, Part, Parts, Song, automatic_fixes};
 use pm_suitability::Suitability;
 use serde::Serialize;
 
@@ -313,6 +313,7 @@ pub fn song_view(song: &SpecSong, midi_path: PathBuf, source: &Read) -> SongView
 
 /// What each channel plays on each track, in channel then track order.
 fn channels(song: &Song, assigned: &Parts) -> Vec<ChannelRow> {
+    let drum_channels = song.drum_channels();
     let mut programs: [Vec<ProgramAt>; 16] = Default::default();
     for e in &song.events {
         if e.command == 0xC0 {
@@ -347,7 +348,7 @@ fn channels(song: &Song, assigned: &Parts) -> Vec<ChannelRow> {
             ChannelRow {
                 channel,
                 track,
-                drums: channel == DRUM_CHANNEL,
+                drums: pm_song::is_drums(drum_channels, channel),
                 notes: notes.len(),
                 keys,
                 polyphony,

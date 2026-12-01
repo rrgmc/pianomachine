@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 use midir::{Ignore, MidiInput, MidiInputConnection, MidiOutput, MidiOutputConnection};
 use pm_audio::midi::message_len;
 use pm_audio::{MidiEvent, MidiEvents, MidiMessage, Thru};
+use pm_song::{DrumPartChange, GM_DRUM_CHANNELS, drum_part_sysex, is_drums};
 
 use crate::channels::{effective, is_yamaha_sysex, passes};
 use crate::held::{HeldKeys, SharedKeys, ThruFilter};
@@ -144,6 +145,11 @@ impl Tap {
         if message.first() == Some(&0xF0) {
             if is_yamaha_sysex(message) && !self.yamaha.swap(true, Ordering::AcqRel) {
                 tracing::info!("MIDI in: a Yamaha instrument; reading its hands, channels 1 to 4");
+            }
+            // A GS instrument may make another channel a drum part.
+            if held.hear(message) {
+                self.held.store(held.melodic());
+                self.held_drums.store(held.drums());
             }
             return;
         }
@@ -291,6 +297,9 @@ pub(crate) struct Worker {
     connection: Option<MidiOutputConnection>,
     pending: Pending,
     sounding: Sounding,
+    /// The channels the port's device is told are drum parts, one bit per channel: General
+    /// MIDI's until a song changes them ([`MidiMessage::DrumPart`]); a reset puts them back.
+    drum_parts: u16,
     /// The values sent, while thinning is on; `None` while it is off.
     thinner: Option<Thinner>,
     output_lister: Option<MidiOutput>,
@@ -334,6 +343,7 @@ impl Worker {
             connection: None,
             pending: Pending::default(),
             sounding: Sounding::default(),
+            drum_parts: GM_DRUM_CHANNELS,
             thinner: None,
             output_lister: None,
             input: Link::default(),
@@ -794,8 +804,24 @@ impl Worker {
                 connection.send(message).map_err(|e| e.to_string())?;
                 self.sounding.track(message);
             }
+            MidiMessage::DrumPart { channel, map } => {
+                connection
+                    .send(&drum_part_sysex(channel, map))
+                    .map_err(|e| e.to_string())?;
+                self.drum_parts = DrumPartChange::Part { channel, map }.apply(self.drum_parts);
+            }
             MidiMessage::NotesOff | MidiMessage::Reset => {
                 let batch = if event.message == MidiMessage::Reset {
+                    // The drum parts the song changed go back first, so the reset's banks and
+                    // programs reach a channel of the kind General MIDI has it.
+                    let changed = self.drum_parts ^ GM_DRUM_CHANNELS;
+                    for channel in (0..16u8).filter(|&c| is_drums(changed, c)) {
+                        let map = u8::from(is_drums(GM_DRUM_CHANNELS, channel));
+                        connection
+                            .send(&drum_part_sysex(channel, map))
+                            .map_err(|e| e.to_string())?;
+                    }
+                    self.drum_parts = GM_DRUM_CHANNELS;
                     self.sounding.reset()
                 } else {
                     self.sounding.notes_off()

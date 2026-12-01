@@ -11,7 +11,7 @@
 
 use std::fmt;
 
-use crate::{DRUM_CHANNEL, Event, Song};
+use crate::{Event, Song, is_drums};
 
 /// The number of MIDI channels.
 pub const CHANNELS: usize = 16;
@@ -109,11 +109,12 @@ impl fmt::Display for Fix {
 pub fn automatic_fixes(song: &Song) -> Vec<Fix> {
     let mut flagged = [false; CHANNELS];
     let mut sounds = [false; CHANNELS];
+    let drums = song.drum_channels();
     for e in &song.events {
         let channel = usize::from(e.channel & 0x0F);
         if e.command == 0xB0
             && e.data1 == CC_BANK_SELECT_MSB
-            && e.channel != DRUM_CHANNEL
+            && !is_drums(drums, e.channel)
             && e.data2 >= FIRST_KIT_BANK
         {
             flagged[channel] = true;
@@ -187,7 +188,7 @@ impl Song {
     /// Inserts a bend to center before each note on `channel` that starts at least
     /// [`RECENTER_GAP_US`] after the channel's last bend, while that bend is off center.
     fn recenter_bend(&mut self, channel: u8) {
-        if channel == DRUM_CHANNEL {
+        if self.is_drums(channel) {
             return;
         }
         let mut bend = BEND_CENTER;
@@ -250,7 +251,7 @@ mod tests {
 
     /// A song from its events; notes are paired from them.
     fn song(events: Vec<Event>) -> Song {
-        let notes: Vec<Note> = crate::pair_notes(&events);
+        let notes: Vec<Note> = crate::pair_notes(&events, crate::drum_channels(&events));
         let mut song = Song {
             events,
             notes,

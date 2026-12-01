@@ -20,7 +20,7 @@
 //! either end, before anything here reads them; KaraokeMachine keeps them and sets them aside here
 //! as credits. A line whose contact details were masked is still set aside, as KaraokeMachine does.
 
-use pm_song::{DRUM_CHANNEL, Song};
+use pm_song::Song;
 use serde::{Deserialize, Serialize};
 
 use crate::thresholds;
@@ -459,7 +459,7 @@ fn sync_alignment(song: &Song, syllable_ms: &[u64]) -> f32 {
     alignment(
         song.notes
             .iter()
-            .filter(|n| n.channel != DRUM_CHANNEL)
+            .filter(|n| !n.drums)
             .map(|n| n.start_us / 1000)
             .collect(),
         syllable_ms,
@@ -470,7 +470,7 @@ fn sync_alignment(song: &Song, syllable_ms: &[u64]) -> f32 {
 /// channel that would carry the tune, were there one. `None` without a melodic note.
 fn best_channel(song: &Song, syllable_ms: &[u64]) -> Option<(u8, f32)> {
     let mut by_channel: [Vec<u64>; 16] = Default::default();
-    for note in song.notes.iter().filter(|n| n.channel != DRUM_CHANNEL) {
+    for note in song.notes.iter().filter(|n| !n.drums) {
         by_channel[usize::from(note.channel & 15)].push(note.start_us / 1000);
     }
     by_channel
@@ -530,6 +530,7 @@ mod tests {
                 velocity: 100,
                 channel: 0,
                 track: 0,
+                drums: false,
             })
             .collect();
         let offset = if synced { 0 } else { 250_000 };

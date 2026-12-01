@@ -17,6 +17,17 @@ about ticks or tempo. Every event and note keeps the track it came from, which s
 Events that come after `MAX_SILENCE_US` of nothing are dropped as debris of a damaged track
 rather than music, and counted in `discarded_events`, so one bad tail cannot stretch a song to hours.
 
+**Drum parts come from the file, not only channel 10.** Roland GS's "Use for Rhythm Part" SysEx
+(`drum_part_change`), and GS Reset or GM System On putting the parts back, become events of their
+own in `Song::events`, with the command `DRUM_PART` (`0xF0`, not a channel status): the channel,
+and the drum map (1 or 2) or 0 for melodic. Only changes are kept, so the common GS Reset at the
+start of a file leaves nothing. At one tick they sort after note-offs and before the other
+messages, so the bank and program after them find the channel's kind set. `Song::drum_channels`
+(a bit per channel, worked out from the events at each call) says which channels are drums: what a
+channel is for most of its notes. Each `Note` carries `drums` from it, which the display, the
+parts, the key ranges and transpose read instead of the channel; code that has only events asks
+`Song::is_drums` or `is_drums(mask, channel)`.
+
 **The tempo map is kept too** (`Song::tempo_map`, module `tempo`): the tempo changes and time
 signatures in microseconds, and every beat up to the end of the song (`Beat`: time, bar, place in
 the bar, beats in the bar), worked out at load. A beat is the signature's lower note (an eighth in
@@ -71,7 +82,7 @@ letter a capital, per syllable.
 to draw as the current one: the first that has not ended. The `survey` example counts files with
 lyrics, and lists them with `SURVEY_LYRICS` set.
 
-`melodic_key_range` gives the lowest and highest key outside the drum channel, which the screen fits
+`melodic_key_range` gives the lowest and highest key outside the drum parts, which the screen fits
 its keyboard to. `notes_between` gives the notes sounding in a window, with their index, so the
 screen can look up each note's part.
 
@@ -98,7 +109,7 @@ notes, which `IgnoreBankSelect` makes every bank play the same way.
 ## Transposing
 
 `Song::transpose(semitones)` shifts the key of every note event (note-on, note-off, key pressure)
-and note outside the drum channel, clamping at 0 and 127. **Every index stays where it was**, so a
+and note outside the drum parts, clamping at 0 and 127. **Every index stays where it was**, so a
 `Parts` worked out before it stays valid: a package's selectors name the file's own keys, and
 `Package::load` transposes by `default_transpose` after working out the parts.
 
@@ -136,6 +147,6 @@ the channels that play it**. A channel whose program changes after its first not
 stretches, each selected by a time range by note start (the first from 0, the last to `u64::MAX`),
 the boundary at the program change rounded up to a whole millisecond so a manifest records it
 exactly; a change too close to the previous note to fit one is ignored. Stretches of every channel
-on one program become one part with a selector each; the drum channel is "Drums" on its own. Parts
+on one program become one part with a selector each; the drum channels are "Drums" on their own. Parts
 are ordered by first note and named from `GM_PROGRAMS`. Every note falls in exactly one stretch and
 a stretch starts at a note, so the parts never overlap and none is empty.

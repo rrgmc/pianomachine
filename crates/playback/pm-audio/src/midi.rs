@@ -36,6 +36,14 @@ pub enum MidiMessage {
     /// End every note and put every channel back as a synthesizer's reset does: what a seek
     /// starts with, before the instruments of the new position are sent.
     Reset,
+    /// Make `channel` a drum part with drum map `map` (1 or 2), or melodic with 0: a
+    /// [`pm_song::DRUM_PART`] event, sent as GS "Use for Rhythm Part" ([`pm_song::drum_part_sysex`]).
+    DrumPart {
+        /// The channel, 0–15.
+        channel: u8,
+        /// The drum map, or 0.
+        map: u8,
+    },
 }
 
 impl MidiMessage {
@@ -52,7 +60,7 @@ impl MidiMessage {
     pub fn bytes(&self) -> Option<&[u8]> {
         match self {
             Self::Channel(bytes) => Some(&bytes[..message_len(bytes[0])]),
-            Self::NotesOff | Self::Reset => None,
+            Self::NotesOff | Self::Reset | Self::DrumPart { .. } => None,
         }
     }
 }

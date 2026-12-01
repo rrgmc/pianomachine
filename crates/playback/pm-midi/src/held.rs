@@ -3,27 +3,44 @@
 
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use pm_song::{GM_DRUM_CHANNELS, drum_part_change, is_drums};
+
 /// Controller 120, All Sound Off.
 const ALL_SOUND_OFF: u8 = 120;
 /// Controller 123, All Notes Off.
 const ALL_NOTES_OFF: u8 = 123;
 
-/// Channel 10, counted from 0: General MIDI's drum channel.
-const DRUM_CHANNEL: usize = 9;
-
 /// The keys held on each channel of one input. The sustain pedal is not a key held: a key lights
 /// while it is down, which is what the player did, whatever still sounds.
-#[derive(Debug, Default, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HeldKeys {
     /// One bit per key, one word per channel.
     keys: [u128; 16],
+    /// The channels that are drum parts, one bit per channel: channel 10, as General MIDI has
+    /// it, until the input sends a GS "Use for Rhythm Part" SysEx or a reset.
+    drums: u16,
+}
+
+impl Default for HeldKeys {
+    fn default() -> Self {
+        Self {
+            keys: [0; 16],
+            drums: GM_DRUM_CHANNELS,
+        }
+    }
 }
 
 impl HeldKeys {
-    /// Learns from one message. Returns whether the keys held changed.
+    /// Learns from one message. Returns whether the keys held, or which of them are drums,
+    /// changed.
     pub fn hear(&mut self, message: &[u8]) -> bool {
-        let before = self.keys;
+        let before = (self.keys, self.drums);
         match *message {
+            [0xF0, ..] => {
+                if let Some(change) = drum_part_change(message) {
+                    self.drums = change.apply(self.drums);
+                }
+            }
             [status, key, velocity, ..] => {
                 let channel = usize::from(status & 0x0F);
                 let bit = 1u128 << (key & 0x7F);
@@ -41,7 +58,7 @@ impl HeldKeys {
             [0xFF] => self.keys = [0; 16],
             _ => {}
         }
-        self.keys != before
+        (self.keys, self.drums) != before
     }
 
     /// Every key held, on any channel, one bit per key.
@@ -49,18 +66,22 @@ impl HeldKeys {
         self.keys.iter().fold(0, |all, keys| all | keys)
     }
 
-    /// The keys held outside the drum channel (10), one bit per key: what lights piano keys.
+    /// The keys held outside the drum channels (10, unless the input said otherwise), one bit per
+    /// key: what lights piano keys.
     pub fn melodic(&self) -> u128 {
-        self.keys
-            .iter()
-            .enumerate()
-            .filter(|(channel, _)| *channel != DRUM_CHANNEL)
-            .fold(0, |all, (_, keys)| all | keys)
+        self.on_channels(|channel| !is_drums(self.drums, channel))
     }
 
-    /// The keys held on the drum channel (10), one bit per key: drum sounds, not pitches.
+    /// The keys held on the drum channels, one bit per key: drum sounds, not pitches.
     pub fn drums(&self) -> u128 {
-        self.keys[DRUM_CHANNEL]
+        self.on_channels(|channel| is_drums(self.drums, channel))
+    }
+
+    fn on_channels(&self, take: impl Fn(u8) -> bool) -> u128 {
+        (0..16u8)
+            .zip(self.keys)
+            .filter(|&(channel, _)| take(channel))
+            .fold(0, |all, (_, keys)| all | keys)
     }
 }
 
@@ -201,6 +222,23 @@ mod tests {
         assert_eq!(held.melodic(), keys(&[60]));
         assert_eq!(held.drums(), keys(&[36]));
         assert_eq!(held.all(), keys(&[36, 60]));
+    }
+
+    #[test]
+    fn a_gs_rhythm_part_sysex_makes_its_channel_drums() {
+        let mut held = HeldKeys::default();
+        // Part 11 (channel 11) to drum map 1.
+        let part_11_drums = [
+            0xF0, 0x41, 0x10, 0x42, 0x12, 0x40, 0x1A, 0x15, 0x01, 0x10, 0xF7,
+        ];
+        assert!(held.hear(&part_11_drums));
+        held.hear(&[0x9A, 36, 100]);
+        held.hear(&[0x90, 60, 100]);
+        assert_eq!(held.drums(), keys(&[36]));
+        assert_eq!(held.melodic(), keys(&[60]));
+        // GM System On puts it back.
+        assert!(held.hear(&[0xF0, 0x7E, 0x7F, 0x09, 0x01, 0xF7]));
+        assert_eq!(held.melodic(), keys(&[36, 60]));
     }
 
     #[test]

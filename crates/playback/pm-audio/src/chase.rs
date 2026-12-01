@@ -5,6 +5,8 @@
 //! slow on a 31.25 kbaud MIDI port and needless work for the synthesizer. Keeping the last of each
 //! is the same state, except where order matters, which is handled here:
 //!
+//! * **Drum parts**: the last drum part change on a channel ([`DRUM_PART`]) is sent first, so the
+//!   bank and program after it find the channel's kind set.
 //! * **Bank select and program**: the bank (controllers 0 and 32) is sent as it was when the
 //!   program was chosen, then the program, then the bank as it is at the position if it changed
 //!   since; so both a synthesizer that applies the bank at the program change and one that
@@ -20,6 +22,8 @@
 //! depends on the value before them, or more parameters on a channel than [`PARAMS`]) makes the
 //! seek send everything in order, as before. All of it lives in fixed arrays, filled in place:
 //! nothing allocates on the audio thread.
+
+use pm_song::DRUM_PART;
 
 use crate::sequencer::MidiSink;
 
@@ -55,6 +59,9 @@ struct Channel {
     controllers: [Option<u8>; 128],
     /// The program, with the bank (controllers 0 and 32) as it was when it was chosen.
     program: Option<(Option<u8>, Option<u8>, u8)>,
+    /// The last drum part change ([`DRUM_PART`]): sent first, so the bank and program after it
+    /// find the channel's kind set.
+    drum_part: Option<u8>,
     pressure: Option<u8>,
     bend: Option<(u8, u8)>,
     rpn: (u8, u8),
@@ -69,6 +76,7 @@ impl Default for Channel {
         Self {
             controllers: [None; 128],
             program: None,
+            drum_part: None,
             pressure: None,
             bend: None,
             rpn: (NULL, NULL),
@@ -167,6 +175,9 @@ impl Channel {
         };
         let bank = (self.controllers[0], self.controllers[32]);
         let mut bank_sent = (None, None);
+        if let Some(map) = self.drum_part {
+            sink.message(channel, DRUM_PART, map, 0);
+        }
         if let Some((msb, lsb, program)) = self.program {
             if let Some(msb) = msb {
                 cc(sink, 0, msb);
@@ -250,8 +261,8 @@ impl Chase {
         self.replay_all = false;
     }
 
-    /// Takes one channel message other than a note: a controller, program, channel pressure or
-    /// pitch bend. Notes and key pressure are ignored.
+    /// Takes one channel message other than a note: a controller, program, channel pressure,
+    /// pitch bend or drum part change ([`DRUM_PART`]). Notes and key pressure are ignored.
     pub fn hear(&mut self, channel: u8, command: u8, data1: u8, data2: u8) {
         let state = &mut self.channels[usize::from(channel & 0x0F)];
         let (data1, data2) = (data1 & 0x7F, data2 & 0x7F);
@@ -264,6 +275,7 @@ impl Chase {
             0xC0 => state.program = Some((state.controllers[0], state.controllers[32], data1)),
             0xD0 => state.pressure = Some(data1),
             0xE0 => state.bend = Some((data1, data2)),
+            DRUM_PART => state.drum_part = Some(data1),
             _ => {}
         }
     }

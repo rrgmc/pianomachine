@@ -35,7 +35,7 @@ pub fn rank_melody(song: &Song) -> Vec<MelodyEvidence> {
     melody::rank(song, &channel::measure(song))
 }
 
-use pm_song::{DRUM_CHANNEL, NO_PART, Part, Parts, Song};
+use pm_song::{NO_PART, Part, Parts, Song, is_drums};
 use serde::{Deserialize, Serialize};
 
 use thresholds::{FAMILIES, Family};
@@ -173,11 +173,15 @@ pub fn assess(song: &Song, parts: &[Part], transpose: i8, rating: Option<u8>) ->
 /// and notes.
 fn arrangement(song: &Song, warnings: &mut Vec<Warning>) -> u8 {
     let mut channels = [false; 16];
+    let mut drums = false;
     for n in &song.notes {
-        channels[usize::from(n.channel & 0x0F)] = true;
+        if n.drums {
+            drums = true;
+        } else {
+            channels[usize::from(n.channel & 0x0F)] = true;
+        }
     }
-    let drums = channels[usize::from(DRUM_CHANNEL)];
-    let melodic = channels.iter().filter(|c| **c).count() - usize::from(drums);
+    let melodic = channels.iter().filter(|c| **c).count();
     let enough_channels = melodic >= thresholds::MIN_MELODIC_CHANNELS
         || (drums && melodic >= thresholds::MIN_MELODIC_CHANNELS_WITH_DRUMS);
     if !enough_channels {
@@ -224,11 +228,12 @@ fn channels(song: &Song, warnings: &mut Vec<Warning>) -> u8 {
     let mut program = [0u8; 16];
     let mut first_family: [Option<u8>; 16] = [None; 16];
     let mut mixed = [false; 16];
+    let drums = song.drum_channels();
     for e in &song.events {
         let c = usize::from(e.channel & 0x0F);
         if e.command == 0xC0 {
             program[c] = e.data1 & 0x7F;
-        } else if e.is_note_on() && e.channel != DRUM_CHANNEL {
+        } else if e.is_note_on() && !is_drums(drums, e.channel) {
             let family = program[c] / 8;
             match first_family[c] {
                 None => first_family[c] = Some(family),
@@ -306,9 +311,7 @@ fn range(song: &Song, parts: &[Part], transpose: i8, warnings: &mut Vec<Warning>
             .notes
             .iter()
             .zip(&assigned.note_part)
-            .filter(|(n, p)| {
-                **p != NO_PART && usize::from(**p) == index && n.channel != DRUM_CHANNEL
-            })
+            .filter(|(n, p)| **p != NO_PART && usize::from(**p) == index && !n.drums)
             .map(|(n, _)| {
                 let key = (i16::from(n.key) + i16::from(transpose)).clamp(0, 127) as u8;
                 (n.start_us, n.end_us, key)
@@ -417,6 +420,7 @@ mod tests {
                 velocity: 100,
                 channel,
                 track: 0,
+                drums: channel == pm_song::DRUM_CHANNEL,
             };
             for (time_us, command, data2) in [(note.start_us, 0x90, 100), (note.end_us, 0x80, 0)] {
                 events.push(Event {
