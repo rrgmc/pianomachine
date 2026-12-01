@@ -1215,6 +1215,8 @@ impl Screen {
         ));
         let side = Self::light_side(text);
         let soloing = overlay.parts.iter().any(|p| p.solo);
+        // Notes fall bright only for the parts played, and only when one is.
+        let playing = overlay.parts.iter().any(|p| p.played);
         let in_view = overlay.parts.iter().enumerate().skip(panel.first);
         for (line, (i, part)) in (1..).zip(in_view.take(panel.rows)) {
             if overlay.parts_cursor == Some(i) {
@@ -1266,10 +1268,30 @@ impl Screen {
                     canvas.draw_line(FPoint::new(l, b), FPoint::new(r, t))?;
                 }
             }
-            // The part's own color, when notes take it, dimmed while it is silent.
+            // With notes in the part's own color, the name sits on a chip drawn as its falling
+            // notes are, dim or bright with them, so the two are matched at a glance; its writing
+            // is dimmed while the part is silent.
             let name = match part.color {
-                Some(color) if silent => shade(color, 0.55),
-                Some(color) => color,
+                Some(color) => {
+                    let look = if playing && part.played {
+                        Look::Bright
+                    } else {
+                        Look::Dim
+                    };
+                    let (fill, edge) = view::note_box(color, look, false);
+                    let chip = FRect::new(
+                        panel.name_x - 3.0,
+                        panel.line_y(line) + 1.0,
+                        small.width(&part.name) + 6.0,
+                        panel.line_h - 2.0,
+                    );
+                    canvas.set_draw_color(rgb(fill));
+                    canvas.fill_rect(chip)?;
+                    canvas.set_draw_color(rgb(edge));
+                    canvas.draw_rect(chip)?;
+                    let ink = text_on(fill);
+                    if silent { shade(ink, 0.6) } else { ink }
+                }
                 None => state,
             };
             if let Some(sounding) = part.sounding {

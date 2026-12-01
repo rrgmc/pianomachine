@@ -333,7 +333,7 @@ fn first_of_runs(notes: &[Note], now_us: u64, fits: impl Fn(&Note) -> bool) -> V
 /// A falling note's fill and edge: in the part's look while it falls, and lit once it reaches the
 /// keys and sounds. Lit, the fill stays as it was, so the note reads as easily, and only the edge
 /// changes: a lighter shade of the note's own color, drawn twice as thick.
-fn note_box(color: Rgb, look: Look, sounding: bool) -> (Rgb, Rgb) {
+pub(crate) fn note_box(color: Rgb, look: Look, sounding: bool) -> (Rgb, Rgb) {
     let fill = match look {
         Look::Bright => color,
         Look::Dim => shade(color, 0.45),
