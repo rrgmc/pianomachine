@@ -119,17 +119,22 @@ template does not replace it) runs on a pushed `v*` tag:
    missing carrier, writes the notes (the version's `CHANGELOG.md` section and a downloads table),
    and creates the **draft** release with every file and `SHA256SUMS.txt`.
 
-The `macos` job reads five values; without all of them it builds nothing, warns, and `release` passes
+The `macos` job reads these secrets, all but the optional one together; without all of them it builds nothing, warns, and `release` passes
 `--elsewhere macos`, so the notes say a Mac adds the package (`task release:macos`, which runs
 `release.sh --add` after building the notarized package):
 
-| Name | Kind | What |
-|---|---|---|
-| `PM_MACOS_CERTIFICATES_P12_B64` | secret | a `.p12` holding both Developer ID identities (Application and Installer), base64 |
-| `PM_MACOS_CERTIFICATES_PASSWORD` | secret | its password |
-| `PM_NOTARY_APPLE_ID` | secret | the Apple ID that notarizes |
-| `PM_NOTARY_PASSWORD` | secret | an app-specific password for it |
-| `PM_APPLE_TEAM_ID` | variable | the team id, not a secret since every signature prints it |
+| Name | What |
+|---|---|
+| `MACOS_CERTIFICATE_P12` | a `.p12` in base64 with the Developer ID identities: Application (signs the programs) and Installer (signs the `.pkg`), both here or one in the next |
+| `MACOS_CERTIFICATES_P12_B64` | optional: a second `.p12` in base64, for an identity the first lacks (the Installer one, say) |
+| `MACOS_CERTIFICATE_PASSWORD` | the password of both |
+| `NOTARY_API_KEY` | an App Store Connect API key for notarytool, the `.p8` as text or in base64 |
+| `NOTARY_API_KEY_ID` | that key's ID |
+| `NOTARY_API_ISSUER` | its issuer ID |
+
+They are repository secrets, under the names the owner's other repositories use for macOS releases.
+The job checks that the `.p12` holds both identities, without printing their names, and fails if
+one is missing.
 
 **Run by hand with no tag it is a dry run**: `gh workflow run release.yml --ref <branch>` builds
 and checks every carrier from that branch, keeps them as the run's artifacts (`windows`, `linux`,
