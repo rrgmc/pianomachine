@@ -10,7 +10,7 @@ const FIX_KINDS = {
   ignore_bank_select: "Ignore bank select",
   mute_channel: "Mute channel",
   force_program: "Force program",
-  recentre_bend: "Recentre pitch bend",
+  recentre_bend: "Recenter pitch bend", // KaraokeMachine's wire name
 };
 const POLL_MS = 250;
 
@@ -309,7 +309,7 @@ function browseButton(onclick, title) {
   return h("button", { type: "button", class: "browse", hidden: true, onclick, title }, "Browse…");
 }
 
-/** Asks the server for a dialog; the path picked, or null if it was cancelled. */
+/** Asks the server for a dialog; the path picked, or null if it was canceled. */
 async function pickPath(ask, start) {
   const picked = await api("POST", "/api/dialog", { ask, start: start || null });
   return picked.paths.length ? picked.paths[0] : null;

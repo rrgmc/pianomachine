@@ -2317,7 +2317,7 @@ dependencies = [
 
 [[package]]
 name = "pianomachine"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "anyhow",
  "directories",
@@ -2347,7 +2347,7 @@ checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
 
 [[package]]
 name = "pm-audio"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "cpal",
  "pm-song",
@@ -2359,14 +2359,14 @@ dependencies = [
 
 [[package]]
 name = "pm-bank"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "rustysynth",
 ]
 
 [[package]]
 name = "pm-curation"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "directories",
  "midly",
@@ -2384,7 +2384,7 @@ dependencies = [
 
 [[package]]
 name = "pm-display"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "pm-song",
  "sdl3",
@@ -2394,7 +2394,7 @@ dependencies = [
 
 [[package]]
 name = "pm-locale"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "askama",
  "fluent-bundle",
@@ -2404,7 +2404,7 @@ dependencies = [
 
 [[package]]
 name = "pm-midi"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "anyhow",
  "midir",
@@ -2417,7 +2417,7 @@ dependencies = [
 
 [[package]]
 name = "pm-pack"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "anyhow",
  "pm-pkg",
@@ -2426,7 +2426,7 @@ dependencies = [
 
 [[package]]
 name = "pm-package-builder"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "anyhow",
  "askama",
@@ -2457,7 +2457,7 @@ dependencies = [
 
 [[package]]
 name = "pm-pkg"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "crc32fast",
  "flate2",
@@ -2473,7 +2473,7 @@ dependencies = [
 
 [[package]]
 name = "pm-song"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "chardetng",
  "encoding_rs",
@@ -2483,7 +2483,7 @@ dependencies = [
 
 [[package]]
 name = "pm-spec-editor"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "anyhow",
  "axum",
@@ -2511,7 +2511,7 @@ dependencies = [
 
 [[package]]
 name = "pm-suitability"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "pm-song",
  "serde",

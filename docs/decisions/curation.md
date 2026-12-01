@@ -28,7 +28,7 @@ channel is always a part of its own. The Builder suggests them for every song it
 **A song's suitability is KaraokeMachine's file-quality rubric plus a part-separation component**
 (2026-11-30), made of:
 
-- **one instrument per channel**: program changes to another family mid-song are penalised;
+- **one instrument per channel**: program changes to another family mid-song are penalized;
 - **selectors needed**: parts that need fewer, simpler selectors score higher;
 - **playable range**: the part fits its instrument's real range and polyphony;
 - **a curator's rating**, 0–10, of how cleanly it separates.

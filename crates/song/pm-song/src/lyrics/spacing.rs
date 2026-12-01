@@ -1,6 +1,6 @@
 //! The underscore a karaoke writer uses to say something about a space.
 //!
-//! Copied from KaraokeMachine's `km-song` (`spacing.rs`), with the whole-file judgement of word
+//! Copied from KaraokeMachine's `km-song` (`spacing.rs`), with the whole-file judgment of word
 //! ends from its `timeline.rs` below it.
 //!
 //! A great many files carry underscores inside their lyric events, and every one of them is markup
@@ -13,7 +13,7 @@
 //! - **An elided space**, where the word carries on either side of the mark. Portuguese sings two
 //!   words across one note and the writer joins them so the syllable stays one timing point:
 //!   `Se_a` + `pron` + `ta ` is `Se apronta`. This is nearly all of it.
-//! - **A cancelled space**, where nothing but whitespace follows the mark. A writer who ends every
+//! - **A canceled space**, where nothing but whitespace follows the mark. A writer who ends every
 //!   syllable with a space needs a way to say *not this one*: `MEL_ ` + `O_ ` + `DY ` is `MELODY`,
 //!   and reading the mark as a space instead would give `MEL O DY`.
 //!
@@ -30,8 +30,8 @@
 enum SpaceMark {
     /// A space the writer elided: alphanumeric text on both sides of the mark.
     Elided,
-    /// A space the writer cancelled: nothing but whitespace after the mark.
-    Cancelled,
+    /// A space the writer canceled: nothing but whitespace after the mark.
+    Canceled,
     /// A mark that asks for neither, and whose spacing is already as it should be.
     Stray,
 }
@@ -67,9 +67,9 @@ pub(super) fn resolve(text: &str) -> String {
         if mark == SpaceMark::Elided {
             out.push(' ');
         }
-        // The whitespace after a cancelled space is the space it cancels, so it goes with the mark.
+        // The whitespace after a canceled space is the space it cancels, so it goes with the mark.
         // Nothing but whitespace can follow one, which is what made it that shape.
-        copied = if mark == SpaceMark::Cancelled {
+        copied = if mark == SpaceMark::Canceled {
             chars.len()
         } else {
             end
@@ -98,7 +98,7 @@ fn walk(chars: &[char], mut found: impl FnMut(SpaceMark, usize, usize)) {
         let after = chars.get(i).copied();
         let mark = match (before, after) {
             (Some(b), Some(a)) if b.is_alphanumeric() && a.is_alphanumeric() => SpaceMark::Elided,
-            _ if chars[i..].iter().all(|c| c.is_whitespace()) => SpaceMark::Cancelled,
+            _ if chars[i..].iter().all(|c| c.is_whitespace()) => SpaceMark::Canceled,
             _ => SpaceMark::Stray,
         };
         found(mark, start, i);
@@ -273,11 +273,11 @@ mod tests {
         // The three syllables of MELODY, from a file that ends every syllable with a space.
         let joined: String = ["MEL_ ", "O_ ", "DY "].iter().map(|s| resolve(s)).collect();
         assert_eq!(joined, "MELODY ");
-        assert_eq!(marks("MEL_ "), vec![SpaceMark::Cancelled]);
+        assert_eq!(marks("MEL_ "), vec![SpaceMark::Canceled]);
     }
 
     #[test]
-    fn an_underscore_at_the_very_end_is_a_cancelled_space_too() {
+    fn an_underscore_at_the_very_end_is_a_canceled_space_too() {
         assert_eq!(resolve("TO_"), "TO");
     }
 
@@ -322,10 +322,7 @@ mod tests {
 
     #[test]
     fn several_marks_in_one_syllable_are_each_read_on_their_own() {
-        assert_eq!(
-            marks("a_b_ "),
-            vec![SpaceMark::Elided, SpaceMark::Cancelled]
-        );
+        assert_eq!(marks("a_b_ "), vec![SpaceMark::Elided, SpaceMark::Canceled]);
         assert_eq!(resolve("a_b_ "), "a b");
     }
 

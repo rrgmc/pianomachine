@@ -1,7 +1,7 @@
 # PianoMachine
 
 Learn to play songs from MIDI and KAR files, on any instrument. Notes fall toward a keyboard in time
-with the music, each pitch in its own colour. Pick the parts you want to play yourself, mute the
+with the music, each pitch in its own color. Pick the parts you want to play yourself, mute the
 ones you want silent, and the rest of the song plays along as your accompaniment.
 
 > **Status: early.** Pick a song from your `.pmpkg` packages, or open any MIDI or KAR file, and it
@@ -28,8 +28,8 @@ or `cargo run --release -p pianomachine -- --soundfont bank.sf2 song.kar`. A fil
 dropped onto the window. **Space** plays and pauses, **Left** and **Right** move five seconds,
 **Home** goes back to the start, **Esc** goes back to the song list. If the audio device stops
 or is missing, the song waits where it was and **Space** tries the device again. `task` lists everything else
-that can be run. Keys and falling notes are labelled with their note name (C, D, E...); sharps are
-labelled where the key or note is wide enough. The two small lines under the title list every key.
+that can be run. Keys and falling notes are labeled with their note name (C, D, E...); sharps are
+labeled where the key or note is wide enough. The two small lines under the title list every key.
 
 ### Songs and packages
 
@@ -60,7 +60,7 @@ task pack -- describe songs.pmpkg
 instrument per channel, parts that are whole channels and fit their instrument's range, and your
 rating, given in the spec as `"suitability": {"rating": 8}`), with the reasons; `build` stores the
 score in the package. A song's `fixes` (KaraokeMachine's: mute a channel, ignore its bank select,
-force its program, recentre a stray pitch bend) and its `default_transpose` are applied when it
+force its program, recenter a stray pitch bend) and its `default_transpose` are applied when it
 plays; `spec` adds the bank-select fix itself where a file needs it.
 
 ### The PM Spec Editor
@@ -120,15 +120,15 @@ set. **[** and **]** make the click quieter and louder (10% to 200%); `--click-v
 
 The same aids are on buttons in a strip under the help, for the mouse: speed and transpose − and
 +, the loop's A, B and "No loop", the metronome and count-in (lit when on), the lyrics and the
-colours. Beside them a seek bar shows where the song is, and the loop; click it, or drag along it,
+colors. Beside them a seek bar shows where the song is, and the loop; click it, or drag along it,
 to move. **Tab** hides the strip with the parts list.
 
-### Colours
+### Colors
 
-**C** cycles how notes are coloured: by pitch class (every C one colour, every F another), by pitch
-class shaded darker in low octaves and lighter in high ones, a colour per part, or by hand (blue
+**C** cycles how notes are colored: by pitch class (every C one color, every F another), by pitch
+class shaded darker in low octaves and lighter in high ones, a color per part, or by hand (blue
 left, green right: a part split by key range is one hand, any other is split at middle C).
-`--colours part` starts with one.
+`--colors part` starts with one.
 
 ### MIDI
 
@@ -144,7 +144,7 @@ task midi-ports                  # what MIDI outputs and inputs there are
 synthesizer or module, or another program). Timing, mutes, speed, the loop and transpose are the
 same either way; the count-in and metronome click stay on the computer's audio. **I** cycles the
 MIDI input: the keys you press on it are marked on the on-screen keyboard with an outline and a bar,
-over the colour of the note the song plays there. Nothing grades what you play. **T** turns thru on:
+over the color of the note the song plays there. Nothing grades what you play. **T** turns thru on:
 what you play on the input sounds with the song (useful with a keyboard that has no sound of its
 own; it plays on the channel the keyboard sends, with the song's instrument there). `--midi-out
 NAME`, `--midi-in NAME` (a name or part of it, any case) and `--midi-thru` set them at the start. The
@@ -160,7 +160,7 @@ A KAR or MIDI file with lyrics shows them over the falling notes, as a karaoke s
 being sung and the next, the words turning amber as they are sung. What the file carries that is
 not sung is left out: a sequencer's credits and contact details, publishers' notices, and chord or
 key notation; words written all in capitals are shown in sentence case. Words in Cyrillic, Greek,
-Japanese, Chinese, Korean and other non-Latin 8-bit encodings are recognised and drawn, and a
+Japanese, Chinese, Korean and other non-Latin 8-bit encodings are recognized and drawn, and a
 package can name a song's encoding where they are not. In a package, a song's language also tells
 Central European, Turkish and Baltic 8-bit encodings apart from Western ones. **L** hides and shows
 them, **Shift+L** moves them between the top and the middle of the screen; `--lyrics middle` or
@@ -198,6 +198,6 @@ It runs on Windows, macOS and Linux first. It is built in Rust with SDL3, follow
 ## Credits
 
 The bundled SoundFont is [GeneralUser GS](https://github.com/mrbumpy409/GeneralUser-GS) 2.0.3 by
-S. Christian Collins, under its own licence, which allows bundling it:
+S. Christian Collins, under its own license, which allows bundling it:
 [`crates/playback/pm-bank/assets/LICENSE-GeneralUser-GS.txt`](crates/playback/pm-bank/assets/LICENSE-GeneralUser-GS.txt).
 PianoMachine itself is MIT.

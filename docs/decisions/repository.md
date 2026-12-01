@@ -4,7 +4,7 @@
 > it is that way. Part of [`docs/decisions/`](README.md); how the thing is built is in
 > [`docs/ARCHITECTURE.md`](../ARCHITECTURE.md).
 
-## How the documents are organised
+## How the documents are organized
 
 **The documents follow KaraokeMachine's layout** (2026-11-30), each answering one question:
 
@@ -29,3 +29,40 @@ settling a design; once code exists, the decisions outlive it and the plan does 
 of it is committed** (2026-11-30). It is not redistributable and far too large. When a file exposes a
 bug, a minimal synthetic fixture that reproduces its shape is added instead. No committed file names
 where the library is, or anything else about the machine it is on.
+
+## The code mirrors KaraokeMachine's
+
+**A new piece of PianoMachine that has a KaraokeMachine counterpart takes that counterpart's
+shape** (2026-12-01): the same crate split, folder placement, module names, type and function
+names, route paths, page structure and stack wherever they mean the same thing, with `pm-` for
+`km-`. KaraokeMachine's `crates/song/km-curation` (the database, the scan, the package writer) is
+PianoMachine's `crates/song/pm-curation`; its `tools/cmd/km-package-builder` (server, handlers,
+views, askama templates, htmx, `static/style.css`, `ui.js`, the desktop window) is
+`tools/cmd/pm-package-builder`; its `km-package-builder.kmbuild` SQLite database in the curated
+root is `pm-package-builder.pmbuild`.
+
+The two products' tools are used alike by the same person, so they should work alike; the code is
+[copied from KaraokeMachine](foundations.md#code-from-karaokemachine-is-copied-not-shared) rather
+than reinvented, and a copy that keeps its shape stays easy to compare with the original. A piece
+that ends up the same in both can later be extracted into a crate both use. Nothing is shared yet.
+
+Where PianoMachine's domain differs, it departs, and keeps KaraokeMachine's names for whatever
+remains the same: parts and how well they separate instead of lyrics and their sync, no karaoke
+machine to reach, one package file instead of volumes.
+
+The rule applies to new work and to code being ported; existing crates are not moved for it. The
+first, spec-based builder was renamed `pm-spec-editor` and kept for editing a song's parts, so that
+`pm-package-builder` is free for the tool shaped like KaraokeMachine's.
+
+## Everything is written in US English
+
+**The app's text, the code's identifiers (types, functions, variables, modules, files, flags), its
+comments and the documents are all in US English** (2026-12-01): `color`, `center`, `canceled`,
+`license` (the noun), `-ize`, not `colour`, `centre`, `cancelled`, `licence`, `-ise`.
+
+One spelling throughout keeps search and naming predictable, and the app's users read US English.
+This overrides [mirroring KaraokeMachine's names](#the-code-mirrors-karaokemachines) where
+KaraokeMachine spells a word the UK way: the code takes the US spelling. A name on the wire stays
+as KaraokeMachine writes it, so packages remain shared: the fix `recentre_bend` in a package's
+JSON is `Fix::RecenterBend` in the code. A UK spelling a user may already type is still accepted,
+such as `--colours` beside `--colors`.

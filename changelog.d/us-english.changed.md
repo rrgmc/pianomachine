@@ -1,0 +1,1 @@
+- The app and its help now use US spelling throughout: the **Colors** button and notice, `--colors` (`--colours` is still accepted), "Recenter pitch bend" in the Package Builder.

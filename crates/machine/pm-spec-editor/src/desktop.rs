@@ -247,7 +247,7 @@ fn open_outside(url: String) {
     });
 }
 
-/// The window's size, fitted to the primary screen, and its position, centred on it.
+/// The window's size, fitted to the primary screen, and its position, centered on it.
 fn geometry(event_loop: &EventLoop<Wake>) -> (LogicalSize<f64>, Option<LogicalPosition<f64>>) {
     let Some(monitor) = event_loop.primary_monitor() else {
         return (LogicalSize::new(WANTED.0, WANTED.1), None);

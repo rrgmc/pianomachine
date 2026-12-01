@@ -79,7 +79,7 @@ read, and the rest load. A package whose id was already found is skipped and rep
 `songs` is every song, sorted by title then artist, each with its package's index and a folded
 `title artist` string. `search(query)` folds the query and keeps the songs containing every word.
 `fold` lower-cases and takes the accents off Latin letters ("Coração" folds to "coracao") with a
-table, not a Unicode normalisation crate.
+table, not a Unicode normalization crate.
 
 **Whether each song plays is checked after the scan.** `Catalog::checker` copies the packages and
 each song's package and number into a `Checker`, which can be sent to a thread; `Checker::run` loads

@@ -329,7 +329,7 @@
   }
 
   // Shift with a mouse button is also how a browser is asked to select text, and without this the
-  // run is ticked with every row between its ends painted in the selection colour. A checkbox's own
+  // run is ticked with every row between its ends painted in the selection color. A checkbox's own
   // toggle is on `click`, so refusing the `mousedown` costs none of it -- it costs the focus ring,
   // which is the cheaper of the two and the only one of them a keyboard cannot get back.
   document.body.addEventListener("mousedown", (event) => {

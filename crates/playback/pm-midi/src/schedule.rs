@@ -121,7 +121,7 @@ impl Sounding {
 
     /// What a reset sends: [`Sounding::notes_off`], then on every channel what a synthesizer's
     /// reset does: All Sound Off, Reset All Controllers, bank 0, program 0, volume 100, pan in
-    /// the centre and the pitch bend in the centre. A seek or the loop's jump starts with this,
+    /// the center and the pitch bend in the center. A seek or the loop's jump starts with this,
     /// before the instruments of the new position are sent.
     pub(crate) fn reset(&mut self) -> Vec<[u8; 3]> {
         let mut messages = self.notes_off();

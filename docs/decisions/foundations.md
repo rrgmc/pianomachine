@@ -25,7 +25,7 @@ Not in v1:
 - **Instrument views** other than the piano roll and the drum lanes (a fretboard); see
   [A piano roll for every melodic part](display.md#a-piano-roll-for-every-melodic-part-behind-a-view-per-part).
 - **A phone remote**, and Android, iOS, TV and headset ports.
-- **Importing favourites or user ratings** from KaraokeMachine's Package Builder (a later version).
+- **Importing favorites or user ratings** from KaraokeMachine's Package Builder (a later version).
 - **A crate repository shared with KaraokeMachine**; see
   [Code from KaraokeMachine is copied](#code-from-karaokemachine-is-copied-not-shared).
 

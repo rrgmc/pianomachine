@@ -20,8 +20,8 @@ mod tempo;
 use std::path::Path;
 
 pub use fixes::{
-    BEND_CENTRE, CC_BANK_SELECT_LSB, CC_BANK_SELECT_MSB, CHANNELS, FIRST_KIT_BANK, Fix,
-    RECENTRE_GAP_US, automatic_fixes,
+    BEND_CENTER, CC_BANK_SELECT_LSB, CC_BANK_SELECT_MSB, CHANNELS, FIRST_KIT_BANK, Fix,
+    RECENTER_GAP_US, automatic_fixes,
 };
 pub use lyrics::{LyricLine, LyricsHints, SYLLABLE_DIVIDER, Syllable, is_known_encoding};
 pub use parts::{GM_PROGRAMS, MAX_PARTS, NO_PART, Part, Parts, Selector, suggest_parts};

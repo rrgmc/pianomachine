@@ -7,7 +7,7 @@
 //!
 //! Only one kind is detected ([`automatic_fixes`]): a bank select naming a drum or effects bank on
 //! a melodic channel, which every bank then plays the same way once it is dropped. The others are a
-//! curator's judgement and are only ever written by hand.
+//! curator's judgment and are only ever written by hand.
 
 use std::fmt;
 
@@ -26,16 +26,16 @@ pub const CC_BANK_SELECT_LSB: u8 = 32;
 /// A bank below this is an ordinary variation and is left alone.
 pub const FIRST_KIT_BANK: u8 = 126;
 
-/// The centre of a 14-bit pitch bend, where a note plays at its written pitch.
-pub const BEND_CENTRE: u16 = 8192;
+/// The center of a 14-bit pitch bend, where a note plays at its written pitch.
+pub const BEND_CENTER: u16 = 8192;
 
 /// How long after a channel's last bend a note must start for that bend to count as left behind.
 ///
 /// KaraokeMachine uses one beat of the file. A [`Song`] keeps no tempo, so this is one beat at
 /// 120 bpm: a bend moved within it is the note's own expression.
-pub const RECENTRE_GAP_US: u64 = 500_000;
+pub const RECENTER_GAP_US: u64 = 500_000;
 
-/// Reset All Controllers, which returns a channel's bend to centre.
+/// Reset All Controllers, which returns a channel's bend to center.
 const CC_RESET_ALL_CONTROLLERS: u8 = 121;
 
 /// One correction to a song's events.
@@ -58,8 +58,8 @@ pub enum Fix {
         /// The General MIDI program, 0–127.
         program: u8,
     },
-    /// Return one channel's pitch bend to centre when a note starts on a bend the file left behind.
-    RecentreBend {
+    /// Return one channel's pitch bend to center when a note starts on a bend the file left behind.
+    RecenterBend {
         /// The channel, 0–15.
         channel: u8,
     },
@@ -75,7 +75,7 @@ impl Fix {
             Self::IgnoreBankSelect { channel }
             | Self::MuteChannel { channel }
             | Self::ForceProgram { channel, .. }
-            | Self::RecentreBend { channel } => Some(*channel),
+            | Self::RecenterBend { channel } => Some(*channel),
             Self::Unknown(_) => None,
         }
     }
@@ -96,8 +96,8 @@ impl fmt::Display for Fix {
                     .unwrap_or("an unknown program");
                 write!(f, "channel {channel}: played as {name}")
             }
-            Self::RecentreBend { channel } => {
-                write!(f, "channel {channel}: a bend left off centre is recentred")
+            Self::RecenterBend { channel } => {
+                write!(f, "channel {channel}: a bend left off center is recentered")
             }
             Self::Unknown(json) => write!(f, "unknown fix {json}, not applied"),
         }
@@ -151,7 +151,7 @@ impl Song {
                     notes_changed = true;
                 }
                 Fix::ForceProgram { channel, program } => self.force_program(channel, program),
-                Fix::RecentreBend { channel } => self.recentre_bend(channel),
+                Fix::RecenterBend { channel } => self.recenter_bend(channel),
                 Fix::Unknown(_) => {}
             }
         }
@@ -184,13 +184,13 @@ impl Song {
         );
     }
 
-    /// Inserts a bend to centre before each note on `channel` that starts at least
-    /// [`RECENTRE_GAP_US`] after the channel's last bend, while that bend is off centre.
-    fn recentre_bend(&mut self, channel: u8) {
+    /// Inserts a bend to center before each note on `channel` that starts at least
+    /// [`RECENTER_GAP_US`] after the channel's last bend, while that bend is off center.
+    fn recenter_bend(&mut self, channel: u8) {
         if channel == DRUM_CHANNEL {
             return;
         }
-        let mut bend = BEND_CENTRE;
+        let mut bend = BEND_CENTER;
         let mut last_bend_us: Option<u64> = None;
         let mut out = Vec::with_capacity(self.events.len());
         for e in self.events.drain(..) {
@@ -199,18 +199,18 @@ impl Song {
                     bend = u16::from(e.data1 & 0x7F) | (u16::from(e.data2 & 0x7F) << 7);
                     last_bend_us = Some(e.time_us);
                 } else if e.command == 0xB0 && e.data1 == CC_RESET_ALL_CONTROLLERS {
-                    bend = BEND_CENTRE;
+                    bend = BEND_CENTER;
                 } else if e.is_note_on()
-                    && bend != BEND_CENTRE
-                    && last_bend_us.is_some_and(|t| e.time_us >= t + RECENTRE_GAP_US)
+                    && bend != BEND_CENTER
+                    && last_bend_us.is_some_and(|t| e.time_us >= t + RECENTER_GAP_US)
                 {
                     out.push(Event {
                         command: 0xE0,
-                        data1: (BEND_CENTRE & 0x7F) as u8,
-                        data2: (BEND_CENTRE >> 7) as u8,
+                        data1: (BEND_CENTER & 0x7F) as u8,
+                        data2: (BEND_CENTER >> 7) as u8,
                         ..e
                     });
-                    bend = BEND_CENTRE;
+                    bend = BEND_CENTER;
                 }
             }
             out.push(e);
@@ -348,25 +348,25 @@ mod tests {
     }
 
     #[test]
-    fn a_bend_left_behind_is_recentred_before_the_next_note() {
+    fn a_bend_left_behind_is_recentered_before_the_next_note() {
         let mut s = song(vec![
             event(0, 0, 0xE0, 0, 0x30),
             event(100, 0, 0x90, 60, 100),
             event(200, 0, 0x80, 60, 0),
-            // A second after the bend, still off centre.
+            // A second after the bend, still off center.
             event(1_000_000, 0, 0x90, 62, 100),
             event(1_100_000, 0, 0x80, 62, 0),
             event(1_200_000, 0, 0x90, 64, 100),
             event(1_300_000, 0, 0x80, 64, 0),
         ]);
-        s.apply_fixes(&[Fix::RecentreBend { channel: 0 }]);
+        s.apply_fixes(&[Fix::RecenterBend { channel: 0 }]);
         let bends: Vec<_> = s
             .events
             .iter()
             .filter(|e| e.command == 0xE0)
             .map(|e| (e.time_us, e.data1, e.data2))
             .collect();
-        // The note within the gap keeps its bend; the next is recentred once.
+        // The note within the gap keeps its bend; the next is recentered once.
         assert_eq!(bends, [(0, 0, 0x30), (1_000_000, 0, 0x40)]);
         assert_eq!(s.notes.len(), 3);
     }

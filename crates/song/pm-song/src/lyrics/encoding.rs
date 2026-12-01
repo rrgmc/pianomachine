@@ -18,7 +18,7 @@ use encoding_rs::{
 ///
 /// **This exists so packaging can refuse what playback has to tolerate**, and the asymmetry is
 /// deliberate. [`TextDecoder::resolve`] falls through to ordinary detection when a declared label
-/// is unrecognised — it must, because refusing to play a song over a manifest typo would be the
+/// is unrecognized — it must, because refusing to play a song over a manifest typo would be the
 /// worse failure. But that leniency meant, in KaraokeMachine, that a packager who wrote `cp-1252`
 /// got detection's guess silently: the symptom was mojibake on exactly the songs the field had
 /// been set to fix. So `pm_pkg::Manifest::problems` asks this.
@@ -71,7 +71,7 @@ const BALTIC: &[&Encoding] = &[WINDOWS_1257, ISO_8859_13, ISO_8859_4];
 
 /// The domain hint for `language`, a BCP 47 tag such as `pl` or `cs-CZ`, and the Latin encodings
 /// a guess for it may be; `None` for a language whose legacy files are Windows-1252, or whose
-/// script [`reads_as_another_script`] already recognises.
+/// script [`reads_as_another_script`] already recognizes.
 fn latin_language(language: &str) -> Option<(&'static [u8], &'static [&'static Encoding])> {
     let primary = language.split(['-', '_']).next()?.trim();
     LATIN_LANGUAGES
@@ -214,7 +214,7 @@ impl TextDecoder {
     ///
     /// **The label vocabulary is the WHATWG Encoding Standard's, not the platform's codepage
     /// names**, and the difference bites: `cp1252` is a label and `cp-1252` is not, `windows-949`
-    /// and `euc-kr` are labels and `cp949` is not one at all. An unrecognised label falls through
+    /// and `euc-kr` are labels and `cp949` is not one at all. An unrecognized label falls through
     /// to detection here, deliberately; see [`is_known_encoding`].
     pub(super) fn resolve(
         samples: &[&[u8]],
@@ -522,7 +522,7 @@ mod tests {
         // A declared encoding still wins over the language.
         let declared = TextDecoder::resolve(&samples, Some("windows-1252"), Some("pl"));
         assert_eq!(declared.name(), "windows-1252");
-        // And a language does not stop another script being recognised.
+        // And a language does not stop another script being recognized.
         let russian = TextDecoder::resolve(&RUSSIAN_WINDOWS_1251, None, Some("pl"));
         assert_eq!(russian.name(), "windows-1251");
     }
