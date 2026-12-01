@@ -1,0 +1,1 @@
+- The octave and hand color schemes: notes are colored by pitch class or by part, chosen with **F1** and **F2** (or the Pitch and Part buttons, or `--colors pitch|part`).

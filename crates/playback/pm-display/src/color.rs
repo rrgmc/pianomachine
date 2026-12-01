@@ -1,5 +1,5 @@
 //! Note colors, in one of the [`Scheme`]s: by pitch class (each has its own, the same in every
-//! octave), by pitch class shaded by octave, by part, or by hand.
+//! octave) or by part.
 
 /// An RGB color.
 pub type Rgb = (u8, u8, u8);
@@ -41,25 +41,19 @@ pub enum Scheme {
     /// Each pitch class its own color, the same in every octave.
     #[default]
     PitchClass,
-    /// The pitch class's color, darker in low octaves and lighter in high ones.
-    Octave,
     /// A color per part.
     Part,
-    /// One color for the left hand, one for the right: see [`Hand`].
-    Hand,
 }
 
 impl Scheme {
-    /// Every scheme, in the order the control strip shows them and F1 to F4 choose them.
-    pub const ALL: [Self; 4] = [Self::PitchClass, Self::Octave, Self::Part, Self::Hand];
+    /// Every scheme, in the order the control strip shows them and F1 and F2 choose them.
+    pub const ALL: [Self; 2] = [Self::PitchClass, Self::Part];
 
     /// Its button's label in the control strip.
     pub fn label(self) -> &'static str {
         match self {
             Self::PitchClass => "Pitch",
-            Self::Octave => "Octave",
             Self::Part => "Part",
-            Self::Hand => "Hand",
         }
     }
 
@@ -67,62 +61,16 @@ impl Scheme {
     pub fn name(self) -> &'static str {
         match self {
             Self::PitchClass => "by pitch class",
-            Self::Octave => "by pitch class and octave",
             Self::Part => "by part",
-            Self::Hand => "by hand",
         }
     }
 
-    /// The scheme a command line names: `pitch`, `octave`, `part` or `hand`.
+    /// The scheme a command line names: `pitch` or `part`.
     pub fn from_name(name: &str) -> Option<Self> {
         match name {
             "pitch" => Some(Self::PitchClass),
-            "octave" => Some(Self::Octave),
             "part" => Some(Self::Part),
-            "hand" => Some(Self::Hand),
             _ => None,
-        }
-    }
-}
-
-/// Which hand plays a note, in the [`Scheme::Hand`] scheme.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Hand {
-    /// Below middle C, or a part whose key range lies mostly below it.
-    Left,
-    /// From middle C up, or a part whose key range lies mostly there.
-    Right,
-}
-
-/// Middle C: the split between the hands.
-pub const MIDDLE_C: u8 = 60;
-
-impl Hand {
-    /// The hand that plays `key` with nothing else to go by.
-    pub fn of_key(key: u8) -> Self {
-        if key < MIDDLE_C {
-            Self::Left
-        } else {
-            Self::Right
-        }
-    }
-
-    /// The hand a part plays, when every one of its selectors names a key range, as a piano split
-    /// into a left-hand and a right-hand part does: the side of middle C its range's middle is on.
-    /// `None` for a part not split by keys, whose notes go by their own key.
-    pub fn of_part(part: &pm_song::Part) -> Option<Self> {
-        let mut ranges = part.selectors.iter().map(|s| s.keys);
-        let first = ranges.next()??;
-        let (lo, hi) = ranges.try_fold(first, |(lo, hi), keys| {
-            keys.map(|(l, h)| (lo.min(l), hi.max(h)))
-        })?;
-        Some(Self::of_key(((u16::from(lo) + u16::from(hi)) / 2) as u8))
-    }
-
-    fn color(self) -> Rgb {
-        match self {
-            Self::Left => (80, 140, 245),
-            Self::Right => (90, 205, 110),
         }
     }
 }
@@ -156,8 +104,6 @@ pub struct Coloring {
     pub scheme: Scheme,
     /// The part, by number; `None` for notes in no part.
     pub part: Option<usize>,
-    /// The hand the part plays, if it is split by keys.
-    pub hand: Option<Hand>,
 }
 
 impl Coloring {
@@ -165,21 +111,8 @@ impl Coloring {
     pub fn of(&self, key: u8) -> Rgb {
         match self.scheme {
             Scheme::PitchClass => pitch_class(key),
-            Scheme::Octave => by_octave(pitch_class(key), key),
             Scheme::Part => self.part.map_or(NO_PART_COLOR, part_color),
-            Scheme::Hand => self.hand.unwrap_or_else(|| Hand::of_key(key)).color(),
         }
-    }
-}
-
-/// `color` darker for a low `key` and lighter for a high one: from half its brightness two
-/// octaves below middle C to half way to white two octaves above it.
-pub fn by_octave(color: Rgb, key: u8) -> Rgb {
-    let octave = (f32::from(key / 12) - 5.0).clamp(-2.0, 2.0) / 2.0;
-    if octave < 0.0 {
-        shade(color, 1.0 + octave * 0.5)
-    } else {
-        tint(color, octave * 0.5)
     }
 }
 
@@ -223,51 +156,20 @@ mod tests {
     }
 
     #[test]
-    fn schemes_color_by_octave_part_and_hand() {
-        assert_eq!(Scheme::from_name("octave"), Some(Scheme::Octave));
-        let coloring = |scheme, part, hand| Coloring { scheme, part, hand };
-        let octave = coloring(Scheme::Octave, None, None);
-        assert_eq!(
-            octave.of(60),
-            pitch_class(60),
-            "middle C's octave is the pitch color"
-        );
-        assert!(octave.of(36).1 < octave.of(60).1 && octave.of(60).0 < octave.of(84).0);
-        let part = coloring(Scheme::Part, Some(1), None);
-        assert_eq!(part.of(30), part.of(90), "one color for a part");
-        assert_ne!(part.of(60), coloring(Scheme::Part, Some(2), None).of(60));
-        let unsplit = coloring(Scheme::Hand, Some(0), None);
-        assert_ne!(unsplit.of(59), unsplit.of(60), "split at middle C");
-        let left = coloring(Scheme::Hand, Some(0), Some(Hand::Left));
-        assert_eq!(
-            left.of(72),
-            unsplit.of(48),
-            "a left-hand part is left all over"
-        );
-    }
-
-    #[test]
-    fn a_part_split_by_keys_has_a_hand() {
-        use pm_song::{Part, Selector};
-        let part = |keys: &[Option<(u8, u8)>]| Part {
-            name: String::new(),
-            program: None,
-            selectors: keys
-                .iter()
-                .map(|&keys| Selector {
-                    keys,
-                    ..Selector::channel(0)
-                })
-                .collect(),
+    fn a_part_has_one_color() {
+        assert_eq!(Scheme::from_name("part"), Some(Scheme::Part));
+        assert_eq!(Scheme::from_name("octave"), None);
+        let coloring = |part| Coloring {
+            scheme: Scheme::Part,
+            part,
         };
-        assert_eq!(Hand::of_part(&part(&[Some((0, 59))])), Some(Hand::Left));
         assert_eq!(
-            Hand::of_part(&part(&[Some((60, 127)), Some((55, 70))])),
-            Some(Hand::Right)
+            coloring(Some(1)).of(30),
+            coloring(Some(1)).of(90),
+            "one color for a part"
         );
-        assert_eq!(Hand::of_part(&part(&[Some((0, 59)), None])), None);
-        assert_eq!(Hand::of_part(&part(&[None])), None);
-        assert_eq!(Hand::of_part(&part(&[])), None);
+        assert_ne!(coloring(Some(1)).of(60), coloring(Some(2)).of(60));
+        assert_eq!(coloring(None).of(60), NO_PART_COLOR);
     }
 
     #[test]

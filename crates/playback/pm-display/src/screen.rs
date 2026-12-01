@@ -23,7 +23,7 @@ use sdl3::pixels::Color;
 use sdl3::render::{BlendMode, FPoint, FRect, WindowCanvas};
 
 use crate::choices::{ChoiceHit, ChoiceLayout, ChoiceList};
-use crate::color::{Coloring, Hand, Scheme};
+use crate::color::{Coloring, Scheme};
 use crate::color::{Rgb, shade, text_on, tint};
 use crate::controls::{self, ControlHit, Controls, Strip};
 use crate::keyboard::{KeyRange, Keyboard, note_name};
@@ -149,8 +149,6 @@ pub struct Screen {
     lookahead_us: u64,
     /// How each part is drawn, by part number.
     views: Vec<Box<dyn PartView>>,
-    /// The hand each part plays, by part number, where its selectors split it by keys.
-    hands: Vec<Option<Hand>>,
     /// Whether each part, by part number, has drum notes.
     drum_parts: Vec<bool>,
     /// Whether the song has drum notes, in a part or in none.
@@ -243,7 +241,6 @@ impl Screen {
             range,
             lookahead_us: 3_000_000,
             views: Vec::new(),
-            hands: Vec::new(),
             drum_parts: Vec::new(),
             has_drums: false,
             part_keys: Vec::new(),
@@ -326,7 +323,6 @@ impl Screen {
                 }
             })
             .collect();
-        screen.hands = parts.parts.iter().map(Hand::of_part).collect();
         screen
     }
 
@@ -818,7 +814,6 @@ impl Screen {
                 coloring: Coloring {
                     scheme: shown.scheme,
                     part: (part < self.views.len()).then_some(part),
-                    hand: self.hands.get(part).copied().flatten(),
                 },
             };
             let on_second = shown.second.get(part).copied().unwrap_or(false);
@@ -1281,10 +1276,7 @@ mod tests {
             |(r, g, b): Rgb| 0.299 * f32::from(r) + 0.587 * f32::from(g) + 0.114 * f32::from(b);
         let fills = [(235, 235, 230), (20, 20, 24)]
             .into_iter()
-            .chain((0..128).map(crate::color::pitch_class))
-            .chain(
-                (0..128).map(|key| crate::color::by_octave(crate::color::pitch_class(key), key)),
-            );
+            .chain((0..128).map(crate::color::pitch_class));
         for fill in fills {
             let mark = held_mark(fill);
             assert!(

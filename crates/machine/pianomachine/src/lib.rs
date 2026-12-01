@@ -61,9 +61,8 @@
 //! them, giving the row back to the notes. `--lyrics on|off` at the start.
 //! Each falling note carries its note's name, stacked where it is too wide for the note; **K**, or
 //! the Names button, hides and shows them. `--note-names on|off` at the start.
-//! **F1** to **F4**, or the Pitch, Octave, Part and Hand buttons, choose the color scheme: by
-//! pitch class, by pitch class and octave, by part, by hand; `--colors pitch|octave|part|hand` at
-//! the start.
+//! **F1** and **F2**, or the Pitch and Part buttons, choose the color scheme: by pitch class or by
+//! part; `--colors pitch|part` at the start.
 //!
 //! Built with the `midi` feature, the song can play through an external synthesizer and the keys
 //! pressed on a MIDI instrument light up: **O** cycles the output (the built-in synthesizer, then
@@ -132,7 +131,7 @@ const HELP: &str = "Space play/pause  Left/Right 5s  Home start (or A)  1-9 play
                     Tab parts and controls  Esc songs\n\
                     -/= slower/faster  Up/Down transpose  A/B loop  Backspace clear loop  \
                     M metronome  Shift+M count-in  [/] click volume  L lyrics  K note names  \
-                    F1-F4 colors by pitch/octave/part/hand  N part lights  D drum lanes always";
+                    F1/F2 colors by pitch/part  N part lights  D drum lanes always";
 
 /// The MIDI keys, added to the help's second line.
 #[cfg(feature = "midi")]
@@ -161,7 +160,7 @@ const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] 
                      [--transpose N] \
                      [--loop A,B] [--metronome] [--no-count-in] [--click-volume PERCENT] \
                      [--lyrics on|off] [--note-names on|off] [--no-lights] [--drums] \
-                     [--colors pitch|octave|part|hand] [--api-port N | --no-api] [SONG.mid | PACKAGE.pmpkg]\n       \
+                     [--colors pitch|part] [--api-port N | --no-api] [SONG.mid | PACKAGE.pmpkg]\n       \
                      pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT] \
                      [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--second N,N] \
                      [--speed PERCENT] \
@@ -348,7 +347,7 @@ fn parse_args() -> Result<Args> {
                     .as_ref()
                     .and_then(|s| s.to_str())
                     .and_then(Scheme::from_name)
-                    .context("--colors needs pitch, octave, part or hand")?;
+                    .context("--colors needs pitch or part")?;
             }
             Some("--lyrics") => {
                 args.lyrics = match it.next().as_ref().and_then(|s| s.to_str()) {
@@ -1515,9 +1514,7 @@ impl App {
                 }
             }
             Keycode::F1 => self.control(ControlHit::Scheme(Scheme::PitchClass)),
-            Keycode::F2 => self.control(ControlHit::Scheme(Scheme::Octave)),
-            Keycode::F3 => self.control(ControlHit::Scheme(Scheme::Part)),
-            Keycode::F4 => self.control(ControlHit::Scheme(Scheme::Hand)),
+            Keycode::F2 => self.control(ControlHit::Scheme(Scheme::Part)),
             Keycode::L => self.control(ControlHit::Lyrics),
             Keycode::K => self.control(ControlHit::Names),
             Keycode::M if shift => self.control(ControlHit::CountIn),

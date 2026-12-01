@@ -63,7 +63,7 @@ pub enum ControlHit {
     Lyrics,
     /// The note names on the falling notes shown or hidden, as `K`.
     Names,
-    /// This color scheme, as F1 to F4.
+    /// This color scheme, as F1 or F2.
     Scheme(Scheme),
     /// The seek bar, at this position in microseconds.
     Seek(u64),
@@ -304,8 +304,8 @@ mod tests {
         let controls = controls();
         let strip = layout(&text, FRect::new(8.0, 50.0, 1264.0, 20.0), &controls);
         let hits: Vec<ControlHit> = strip.items.iter().filter_map(|i| i.hit).collect();
-        assert_eq!(hits.len(), 15, "every button fits a wide window");
-        assert!(hits.contains(&ControlHit::Scheme(Scheme::Hand)));
+        assert_eq!(hits.len(), 13, "every button fits a wide window");
+        assert!(hits.contains(&ControlHit::Scheme(Scheme::Part)));
         for item in &strip.items {
             let (x, y) = center(item.rect);
             assert_eq!(strip.hit(&controls, x, y), item.hit, "{}", item.label);

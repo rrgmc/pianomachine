@@ -221,10 +221,8 @@ to move. **Tab** hides the strip with the parts list.
 
 ### Colors
 
-**F1** to **F4**, or the Pitch, Octave, Part and Hand buttons, choose how notes are colored: by
-pitch class (every C one color, every F another), by pitch class shaded darker in low octaves and
-lighter in high ones, a color per part, or by hand (blue left, green right: a part split by key
-range is one hand, any other is split at middle C).
+**F1** and **F2**, or the Pitch and Part buttons, choose how notes are colored: by pitch class
+(every C one color, every F another) or a color per part.
 `--colors part` starts with one.
 
 ### MIDI
