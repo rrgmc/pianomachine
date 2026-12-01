@@ -78,7 +78,8 @@ impl Db {
                     coalesce(line_count, 0), parts, fixes, suitability_arrangement,
                     suitability_channels, suitability_selectors, suitability_range,
                     coalesce(default_transpose, 0), notes, lyrics, first_seen, updated_at,
-                    suitability_lyrics, suitability_sync, lyrics_warnings
+                    suitability_lyrics, suitability_sync, lyrics_warnings, melody_channel,
+                    melody_confidence, melody_abstained, melody_signals
                FROM songs WHERE id = ?1",
             [id],
             |r| {
@@ -102,6 +103,10 @@ impl Db {
                     updated_at: r.get(16)?,
                     lyrics_components: [component(17)?, component(18)?],
                     lyrics_warnings: r.get(19)?,
+                    melody_channel: component(20)?,
+                    melody_confidence: r.get(21)?,
+                    melody_abstained: r.get(22)?,
+                    melody_signals: r.get(23)?,
                     ..SongDetail::default()
                 })
             },

@@ -482,8 +482,9 @@ pub struct SongPage {
     pub song: SongDetail,
     /// What its row needs.
     pub ctx: RowContext,
-    /// Its suggested parts: name, program, how its notes are picked.
-    pub parts: Vec<(String, String, String)>,
+    /// Its suggested parts: name, program, how its notes are picked, and whether it plays the
+    /// channel of the sung line.
+    pub parts: Vec<(String, String, String, bool)>,
     /// Its fixes, in words.
     pub fixes: Vec<String>,
     /// Its warnings.
@@ -498,6 +499,8 @@ pub struct SongPage {
     pub favorites: Vec<PickFavorite>,
     /// Its notes and channels, said.
     pub notes_said: String,
+    /// Which channel plays the sung line, said.
+    pub melody_said: String,
 }
 
 impl SongPage {

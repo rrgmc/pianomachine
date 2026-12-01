@@ -162,7 +162,7 @@ the song plays there; the mark says what the player is pressing, so where the tw
 **Keys held on the instrument's drum channel (10) mark the drum pads, not piano keys**
 (2026-11-30): an electronic drum kit sends drum sounds there, which on the piano would mark
 meaningless keys. Each held drum key marks its lane's pad (hi-hat, snare, kick...) while the drum
-strip is shown, that is while a drum part is played; otherwise it marks nothing.
+strip is shown, that is while a drum part is played (or always, with D); otherwise it marks nothing.
 
 ## The app has a control API, on the loopback address only
 

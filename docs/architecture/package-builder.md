@@ -46,7 +46,9 @@ FTS5 tables `songs_fts` (title search) and `lyrics_fts` (the Lyrics page). Trigg
 `file_count`, the FTS tables and `updated_at` in step. PianoMachine's own columns: the suggested
 `parts` (manifest JSON) and `part_count`, the automatic `fixes`, the four suitability components,
 the lyrics suitability (`lyrics_suitability`, its components `suitability_lyrics` and
-`suitability_sync`, and `lyrics_warnings`, KaraokeMachine's column names) and `fingerprint`;
+`suitability_sync`, and `lyrics_warnings`, KaraokeMachine's column names), the melody channel
+(`melody_channel`, `melody_confidence` and `melody_abstained`, KaraokeMachine's, and
+`melody_signals`, which it does not keep) and `fingerprint`;
 `favorites.imported_from`, `imported_id` and `imported_at` mark a favorite imported from
 KaraokeMachine: the file's absolute path and KaraokeMachine's id for the list. KaraokeMachine's volumes, held numbers, lyric and video columns are left out.
 
@@ -80,7 +82,7 @@ writes them from one thread. A file is read again when its stored analysis revis
 
 `SCHEMA_VERSION` is in `PRAGMA user_version`; `db::MIGRATIONS` brings an older database up a version
 at a time (version 2 added the lyrics suitability's columns, version 3 the mark of an imported
-favorite), and a newer one is refused. A song's name comes from the best-looking file name among its copies
+favorite, version 4 the melody channel), and a newer one is refused. A song's name comes from the best-looking file name among its copies
 (`Artist - Title` beats a bare name), whatever order they are read in. Then it forgets files that
 are gone, regroups near-identical songs (`Db::cluster`: same fingerprint, the first 128 notes'
 channels and keys) and rebuilds the folder counts. `Progress` (atomics) is what the Scan page polls

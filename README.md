@@ -124,7 +124,9 @@ lyrics, favorites, copies, newest, every version, in no package, thrown away), a
 row: ▶ to hear it with its suggested parts, ☆ to file it in a favorite, ✎ to rename it, its language and your 0–10
 rating (part of its suitability). Beside the suitability, each song shows a **lyrics suitability**:
 how well its words serve singing along, rated as KaraokeMachine rates them, which never counts
-toward the suitability; a backing track, whose words no part plays, is flagged and can be filtered. The tabs above the list act on the ticked songs or on everything
+toward the suitability; a backing track, whose words no part plays, is flagged and can be filtered.
+A song's page also says which channel plays the sung line, found as KaraokeMachine finds it, and
+marks the part that plays it. The tabs above the list act on the ticked songs or on everything
 the filter matches: put them in a favorite, add them to a package (or make one from the filter),
 tag them, set their language, throw them away. **Favorites**, **Packages** (sourced from favorites,
 numbered, built to a `.pmpkg` in `_pmout` with each song's suggested parts), **Folders** (songs and
@@ -188,7 +190,9 @@ and **Page Down** move it, **Enter** plays the part under it, **Shift+Enter** mu
 long for the window scrolls with the cursor or the mouse wheel. A light beside each name lights
 while the part has a note sounding, so you can see which parts are playing; **N** turns the lights
 off and on. With the colors by part, each name is drawn in its part's color. Drums fall in a strip of lanes left of the keyboard, one lane per kind of
-drum (hi-hat, snare, kick, toms, cymbals, other), onto pads that show a picture of the drum and light as they are hit.
+drum (hi-hat, snare, kick, toms, cymbals, other), onto pads that show a picture of the drum and light as they are hit. The strip shows while a
+part with drums is played; **D** (or `--drums`) keeps it shown whenever the song has drums, with
+the drums of the parts you are not playing falling dimmed, to keep time by.
 
 ### Practice
 
