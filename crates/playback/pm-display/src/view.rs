@@ -7,7 +7,7 @@ use pm_song::{DRUM_CHANNEL, Note};
 use sdl3::pixels::Color;
 use sdl3::render::{FPoint, FRect, WindowCanvas};
 
-use crate::color::{Coloring, Rgb, Scheme, shade, text_on};
+use crate::color::{Coloring, Rgb, Scheme, shade, text_on, tint};
 use crate::keyboard::{Keyboard, note_name};
 
 /// How strongly a part's notes are drawn.
@@ -217,26 +217,43 @@ impl PartView for PianoRoll {
                     continue;
                 }
                 let color = paint.coloring.of(note.key);
-                if note.start_us <= frame.now_us {
+                let sounding = note.start_us <= frame.now_us;
+                if sounding {
                     lit[usize::from(note.key)] = Some(color);
                 }
-                let fill = match paint.look {
-                    Look::Bright => color,
-                    Look::Dim => shade(color, 0.45),
-                };
+                let (fill, edge) = note_box(color, paint.look, sounding);
                 let y_top = frame.y_of(note.end_us).max(frame.top);
                 let y_bottom = frame.y_of(note.start_us).min(frame.hit_y);
                 let h = (y_bottom - y_top).max(2.0);
                 let rect = FRect::new(span.x + 1.0, y_top, (span.w - 2.0).max(1.0), h);
                 canvas.set_draw_color(rgb(fill));
                 canvas.fill_rect(rect)?;
-                canvas.set_draw_color(rgb(shade(fill, 0.55)));
+                canvas.set_draw_color(rgb(edge));
                 canvas.draw_rect(rect)?;
+                if sounding && rect.w > 4.0 && rect.h > 4.0 {
+                    // A second line inside the first, so the lit edge reads at a glance.
+                    let inner = FRect::new(rect.x + 1.0, rect.y + 1.0, rect.w - 2.0, rect.h - 2.0);
+                    canvas.draw_rect(inner)?;
+                }
                 // The note's name at its lower end, the end that reaches the keys first.
                 draw_label(canvas, note_name(note.key), rect, rgb(text_on(fill)))?;
             }
         }
         Ok(())
+    }
+}
+
+/// A falling note's fill and edge: in the part's look while it falls, and lit once it reaches the
+/// keys and sounds, a lighter fill in its own color inside an edge of that color at full strength.
+fn note_box(color: Rgb, look: Look, sounding: bool) -> (Rgb, Rgb) {
+    let fill = match look {
+        Look::Bright => color,
+        Look::Dim => shade(color, 0.45),
+    };
+    if sounding {
+        (tint(fill, 0.45), color)
+    } else {
+        (fill, shade(fill, 0.55))
     }
 }
 
@@ -343,6 +360,20 @@ pub(crate) fn draw_label(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_note_lights_up_in_its_own_color_once_it_sounds() {
+        let color = (200, 60, 40);
+        let (falling, falling_edge) = note_box(color, Look::Bright, false);
+        assert_eq!(falling, color);
+        assert_ne!(falling_edge, color);
+        let (lit, lit_edge) = note_box(color, Look::Bright, true);
+        assert_eq!(lit_edge, color, "the edge is the note's color");
+        assert!(lit.0 > color.0 && lit.1 > color.1, "the fill is lighter");
+        let (dim_lit, dim_edge) = note_box(color, Look::Dim, true);
+        assert_eq!(dim_edge, color, "watched notes light in full color too");
+        assert!(dim_lit.0 < lit.0);
+    }
 
     #[test]
     fn drum_keys_fall_in_the_lane_of_their_drum() {
