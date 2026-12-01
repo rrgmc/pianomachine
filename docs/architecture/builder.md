@@ -1,0 +1,110 @@
+# The Package Builder: `pm-builder`
+
+> Part of the [architecture notes](../ARCHITECTURE.md). Product decisions live in
+> [`docs/decisions/`](../decisions/); why the Builder is a local web page is
+> [The Package Builder is a local web page](../decisions/curation.md#the-package-builder-is-a-local-web-page).
+
+## The shape
+
+`crates/machine/pm-builder` is a library (the server, the song views, the part operations, test
+play) and a binary (the command line, the window, opening a browser). `task builder SPEC=…` runs it.
+
+```text
+pm-builder [--soundfont BANK.sf2] [--browser] [--port N] [SPEC.json]
+```
+
+- **The server** is `axum` on a `tokio` runtime, bound to `127.0.0.1` only (port 0, any free one,
+  unless `--port`). A request whose `Host` is not `127.0.0.1`, `localhost` or `[::1]` is refused, so
+  a page elsewhere cannot reach it through a DNS name rebound to loopback; the API takes JSON bodies
+  only, which a cross-site form cannot send.
+- **The page** is `index.html`, `app.js` and `style.css` under `src/page`, compiled in with
+  `include_str!`: plain JavaScript, no build step and no network fetches.
+- **The window** (`desktop` feature, `src/desktop.rs`) is `tao` and `wry`, KaraokeMachine's package
+  builder window copied and cut down to the window, its geometry (fitted to 90% of the screen and
+  centred) and its title, which follows the page's `document.title`. Links to anywhere but the
+  Builder open in the default browser. The webview's profile is in the user's cache folder
+  (`PianoMachine/cache/builder-webview` on Windows), not beside the executable.
+- **Without the window** (no feature, Linux, `--browser`, or the window failing to open) it opens
+  the default browser (`cmd /c start`, `open`, `xdg-open`, copied from KaraokeMachine's
+  `km-osopen`) and serves until Ctrl+C.
+
+`wry` and `tao` are optional dependencies **and** target-gated to Windows and macOS, as in
+KaraokeMachine's `km-webshell`, so `--workspace --all-features` still builds on Linux, where the
+feature turns nothing on. The binary keeps its console on Windows: the Builder is started from a
+terminal or `task`, and its log is worth seeing.
+
+## State
+
+`server::State` holds one `Session` behind a mutex: the spec's path, the `Spec` itself, whether it
+is dirty, the MIDI files read so far (`view::Sources`, kept by path until the file's modification
+time changes) and which song is loaded in the player. **Edits change the spec in memory**; only
+`POST /api/save` writes it. A new spec is saved at once, so its path is known to be writable.
+
+## The API
+
+| Route | Does |
+|---|---|
+| `GET /api/state` | the spec's path, dirty flag, package metadata, spec-level problems, every song's summary (number, title, artist, parts, suitability value, problems), the default build path, why there is no sound, the GM program names |
+| `POST /api/open`, `/api/new`, `/api/close`, `/api/save` | open a spec; create one for picked files (`Spec::for_files` per file, so one unreadable file is skipped with its reason rather than failing all); forget it; write it |
+| `POST /api/folder` | the `.mid`, `.midi` and `.kar` files of a folder and its subfolders, one level down, at most 5,000 |
+| `PUT /api/package` | the package metadata |
+| `POST /api/songs`, `DELETE /api/songs/{n}` | add songs (numbered after the highest) or remove one |
+| `GET /api/songs/{n}`, `PUT /api/songs/{n}` | a song in full (`view::SongView`); replace it with the page's edited copy |
+| `POST /api/songs/{n}/parts` | a part operation (`edit::PartOp`) |
+| `POST /api/build` | `Spec::build` to the path given, or `<package id>.pmpkg` beside the spec; a refusal is 422 with every reason |
+| `GET`/`POST /api/play`, `POST /api/play/mutes` | test play: status; play, pause, seek; the mutes |
+| `POST /api/quit` | stop the server (and so the window) |
+
+A failure is `{"error": "…"}` with the reason, which the page shows at the top.
+
+**The page edits a song by sending it whole**: renaming a part, changing its program, editing a
+selector, the song's fields, the rating (written as `suitability.rating`, which `spec::rating`
+reads) and the fixes are changes to the `SpecSong` JSON, `PUT` back. The server deserialises it
+through the manifest's own serde, so a fix with a channel past 15 is refused with the manifest's
+reason. **Operations that work out new selectors are on the server** (`edit.rs`): split by key
+(each selector's key range cut at the key), by time (cut at a moment, by note start; a selector
+with no range gets `[0, end + 1)` first), by track (one part per track the part's notes come from,
+each selector given that track), merge (selectors moved, duplicates dropped), add (a whole channel,
+named by its first program) and re-suggest (`spec::suggested_parts`). A split that leaves one side
+with no selector is refused; one that leaves a side with no notes is done, and the problem shows.
+
+## What a song shows
+
+`view::song_view` works everything out from the song with its fixes applied, on the file's own keys,
+every time:
+
+- **problems**: the manifest's checks for that song (`Manifest::problems`), `missing_sources`,
+  `overlaps` and `empty_parts`; an unreadable file is its own problem;
+- **suitability**: `pm_suitability::assess` with the song's transpose and rating;
+- **parts**: each part's note count, channels, tracks and key range, and the notes in no part;
+- **channels**: per channel and track, the note count, key range, polyphony (the most notes sounding
+  at once), the channel's program changes with their times, and how many of its notes each part
+  (or no part) takes;
+- **automatic fixes**: `automatic_fixes` of the file, which the page marks in the list and offers
+  to add when missing.
+
+## Test play
+
+`play::Player` owns a thread that opens the SoundFont and `AudioOutput` and keeps it: a `cpal`
+stream may not move between threads, so the server sends it orders over a channel and reads the
+position and the playing flag from atomics the thread copies from `Shared` every 30 ms (only once
+the player has taken the song last loaded, so a reload does not flash back to the start).
+
+- **A song is loaded as a package plays it**: `pm_pkg::prepare` on the file's bytes and the edited
+  entry. Overlapping parts are refused there, so the transport shows why instead of playing.
+- **The notes in no part get one more part, last** (`play::with_unassigned`): their note-ons and
+  note-offs are given its number, so they can be muted like any part. Mutes are a list of booleans,
+  one per part and that one; the page sends solo as "everything else muted".
+- **After an edit to the loaded song it is loaded again with `keep`**: the thread sends `Load`, the
+  mutes, a `Seek` to where it was and `Play` if it was playing.
+- **No device or no SoundFont** makes `Player::none(reason)`: every order is refused with that
+  reason, the page shows it and disables the transport, and everything else works. The API tests
+  run that way, with no audio device.
+
+## Tests
+
+`tests/server.rs` drives the router with `tower::ServiceExt::oneshot` over specs made from
+synthetic MIDI written with `midly` in a temp folder: listing a folder, creating a spec, every part
+operation and the problems they cause, editing and saving a song, opening it again, building a
+package and opening it with `Package::open`, adding and removing songs, a missing file, play with no
+audio, and the host check.

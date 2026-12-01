@@ -47,12 +47,14 @@ played. SQLite can come later if catalogs grow.
 `~/.local/share/pianomachine` on Linux; its `packages` folder is created on first start. The default
 works out of the box; the overrides make test packages easy to point at.
 
-## pm-pack builds packages until the Builder exists
+## pm-pack is the command line over specs
 
 **A `pm-pack` command builds packages from a JSON spec: each song's MIDI file, its metadata and its
 parts** (2026-11-30). `pm-pack spec` writes one with the Builder's suggested parts, a person edits
 the parts, and `pm-pack build` builds it, scoring each song's suitability. Real packages can be made
-from the corpus before the Package Builder exists, and the Builder reuses the same writer.
+from the corpus before the Package Builder existed, and the Builder reuses the same writer.
+**`pm-pack` stays once the Builder exists** (2026-11-30), as the command line for scripts and
+batch builds over the same specs.
 
 **The spec lives in `pm-pkg`, with `pm-pack` a thin command line over it** (2026-11-30), so the
 Builder app reads, writes, scores and builds the same specs. A curator's rating is given in the

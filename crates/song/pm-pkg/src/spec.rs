@@ -2,7 +2,7 @@
 //!
 //! A spec is a manifest whose songs name a `midi` path, relative to the spec, instead of a `file`;
 //! `file`, `duration_ms`, `content_hash` and `suitability` are filled in from the MIDI when it is
-//! built. `pm-pack` reads and writes them today, and the Package Builder will.
+//! built. `pm-pack` and the Package Builder read and write them.
 
 use std::path::{Path, PathBuf};
 
@@ -115,22 +115,7 @@ impl Spec {
             })?;
             let fixes = automatic_fixes(&song);
             song.apply_fixes(&fixes);
-            let end_ms = song.duration_us / 1000 + 1;
-            let parts = suggest_parts(&song)
-                .iter()
-                .map(|part| {
-                    let mut record = PartRecord::from(part);
-                    // "To the end of time" is written as just past the song's end.
-                    for s in &mut record.selectors {
-                        if let Some([_, to]) = &mut s.time_ms
-                            && *to > end_ms
-                        {
-                            *to = end_ms;
-                        }
-                    }
-                    record
-                })
-                .collect();
+            let parts = suggested_parts(&song);
             let absolute = std::path::absolute(path).unwrap_or_else(|_| path.clone());
             let midi = base
                 .as_ref()
@@ -215,6 +200,26 @@ pub fn score(entry: &SongEntry, midi: &[u8]) -> Result<Suitability, SongError> {
         entry.default_transpose,
         rating(entry),
     ))
+}
+
+/// The parts [`suggest_parts`] suggests for `song` (with its fixes applied), as a spec records them:
+/// a time range "to the end of time" is written as just past the song's end.
+pub fn suggested_parts(song: &Song) -> Vec<PartRecord> {
+    let end_ms = song.duration_us / 1000 + 1;
+    suggest_parts(song)
+        .iter()
+        .map(|part| {
+            let mut record = PartRecord::from(part);
+            for s in &mut record.selectors {
+                if let Some([_, to]) = &mut s.time_ms
+                    && *to > end_ms
+                {
+                    *to = end_ms;
+                }
+            }
+            record
+        })
+        .collect()
 }
 
 /// The curator's rating in a song's suitability, 0 to 10.

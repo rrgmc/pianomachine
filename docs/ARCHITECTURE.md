@@ -20,6 +20,7 @@ Two neighbours worth knowing before you start:
 | [`suitability.md`](architecture/suitability.md) | `pm-suitability`: the 0–10 score of how well a song and its parts suit PianoMachine |
 | [`packaging.md`](architecture/packaging.md) | `pm-pkg` and `pm-pack`: the container, the manifest, the catalog, specs, building packages |
 | [`app.md`](architecture/app.md) | `pianomachine`: the window, the two screens, the data folder, the command line |
+| [`builder.md`](architecture/builder.md) | `pm-builder`: the Package Builder's server, page, test play and window |
 
 ## The crates
 
@@ -30,7 +31,8 @@ crates/song/pm-pkg              .pmpkg packages, the catalog, specs      -> pm-s
 crates/playback/pm-audio        sequencer, player, cpal output           -> pm-song
 crates/playback/pm-display      the screen and the browser, with SDL3    -> pm-song
 crates/machine/pianomachine     the app                                  -> all of the above
-crates/machine/pm-pack          builds packages until the Builder exists -> pm-pkg
+crates/machine/pm-builder       the Package Builder                      -> pm-pkg, pm-audio
+crates/machine/pm-pack          the command line over specs              -> pm-pkg
 ```
 
 **Song crates know nothing of sound or screens**, so parsing, parts and packages are tested without
