@@ -93,8 +93,19 @@ pub struct Package {
 pub struct LoadedSong {
     /// The song.
     pub song: Song,
-    /// Its parts, as the package curates them.
+    /// Its parts: as the package curates them, or one per channel (see [`Grouping`]).
     pub parts: Parts,
+}
+
+/// How a packaged song's notes are grouped into parts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Grouping {
+    /// The parts its entry curates.
+    #[default]
+    Curated,
+    /// One part per channel, as a loose file gets ([`Parts::automatic`]), so every line in the
+    /// file can be picked. The fixes and the default transpose apply as to the curated parts.
+    ByChannel,
 }
 
 impl Package {
@@ -119,6 +130,13 @@ impl Package {
     /// `default_transpose`. A package whose parts overlap is refused, as the Builder refuses to
     /// write one.
     pub fn load(&self, number: u32) -> Result<LoadedSong, PackageError> {
+        let (midi, entry) = self.read(number)?;
+        prepare(&midi, &entry)
+    }
+
+    /// Song `number`'s MIDI bytes and its entry, unprepared: to [`prepare_as`] it, perhaps again
+    /// with the other [`Grouping`].
+    pub fn read(&self, number: u32) -> Result<(Vec<u8>, SongEntry), PackageError> {
         let entry = self
             .manifest
             .songs
@@ -129,7 +147,7 @@ impl Package {
         let bytes = container
             .read(&entry.file, MAX_SONG_BYTES)
             .ok_or_else(|| PackageError::MissingFile(entry.file.clone()))??;
-        prepare(&bytes, entry)
+        Ok((bytes, entry.clone()))
     }
 }
 
@@ -143,6 +161,16 @@ impl Package {
 /// A selector naming a channel or track on which the file plays no note is dropped, with a warning
 /// in the log. Parts that overlap are refused, with the notes named.
 pub fn prepare(midi: &[u8], entry: &SongEntry) -> Result<LoadedSong, PackageError> {
+    prepare_as(midi, entry, Grouping::Curated)
+}
+
+/// As [`prepare`], its notes grouped as `grouping` says. By channel, the entry's parts are not
+/// read, so neither checked nor refused; the fixes and the default transpose apply all the same.
+pub fn prepare_as(
+    midi: &[u8],
+    entry: &SongEntry,
+    grouping: Grouping,
+) -> Result<LoadedSong, PackageError> {
     let number = entry.number;
     let hints = LyricsHints {
         encoding: entry.lyrics_encoding.as_deref(),
@@ -157,6 +185,12 @@ pub fn prepare(midi: &[u8], entry: &SongEntry) -> Result<LoadedSong, PackageErro
         }
     }
     song.apply_fixes(&entry.fixes);
+    if grouping == Grouping::ByChannel {
+        // Worked out before transposing, as the curated parts are below.
+        let parts = Parts::automatic(&song);
+        song.transpose(entry.default_transpose);
+        return Ok(LoadedSong { song, parts });
+    }
     let mut parts: Vec<Part> = entry.parts.iter().map(Part::from).collect();
     // A selector naming a channel or track the file lacks is ignored here, and logged; the
     // Builder refuses to write one.
