@@ -7,7 +7,7 @@
 #   tools/platform/macos/app-bundle.sh --no-build   # bundle what dist/bin/macos already holds
 #   tools/platform/macos/app-bundle.sh -v
 #
-#   -> dist/macos/PianoMachine.app, PM Package Builder.app, PM Spec Editor.app
+#   -> dist/macos/PianoMachine.app, PM Package Builder.app
 #
 # Each bundle is the executable bin.sh staged, its Info.plist (with the document type it opens) and
 # its icon as an `.icns`, drawn from the program's 256-pixel PNG with sips and iconutil, so no
@@ -61,7 +61,6 @@ plist_of() { # <program>
   case "$1" in
     pianomachine) printf 'tools/platform/macos/Info.plist' ;;
     pm-package-builder) printf 'tools/platform/macos/Info.package-builder.plist' ;;
-    pm-spec-editor) printf 'tools/platform/macos/Info.spec-editor.plist' ;;
   esac
 }
 

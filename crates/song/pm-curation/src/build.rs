@@ -1,13 +1,14 @@
 //! Writing a package from the database.
 //!
-//! Each song goes in as the scan read it: its file's bytes unchanged, its automatic fixes, and the
-//! parts the Builder suggests (until a song's parts are edited by hand, which is the next
-//! milestone), scored with the curator's rating. Every reason a song cannot go in is collected and
-//! the package is refused with all of them, as `pm-spec-editor` refuses a spec.
+//! Each song goes in with its file's bytes unchanged and the parts, fixes and transpose a curator
+//! gave it on its page, or the suggested parts, the automatic fixes and no transpose where nobody
+//! did, scored with the curator's rating. Every reason a song cannot go in is collected and the
+//! package is refused with all of them.
 
 use std::path::{Path, PathBuf};
 
-use pm_pkg::{Manifest, PackageBuilder, PackageMeta, PartRecord, SongEntry};
+use pm_pkg::{Manifest, PackageBuilder, PackageMeta, SongEntry};
+use pm_song::Song;
 use rusqlite::params;
 
 use crate::db::{Db, DbError};
@@ -91,6 +92,16 @@ pub fn build(db: &Db, id: &str, out: &Path) -> Result<Built, BuildError> {
                     problems.push(problem(Said::new("build-no-parts")));
                     continue;
                 }
+                let found = Song::from_bytes(&midi)
+                    .map(|raw| {
+                        let song = crate::inspect::fixed(&raw, &entry.fixes);
+                        crate::parts::problems(&song, &entry.parts)
+                    })
+                    .unwrap_or_default();
+                if !found.is_empty() {
+                    problems.extend(found.into_iter().map(problem));
+                    continue;
+                }
                 if let Err(e) = builder.add(entry, midi) {
                     problems.push(problem(Said::new("build-other").with("reason", e)));
                 }
@@ -112,15 +123,15 @@ pub fn build(db: &Db, id: &str, out: &Path) -> Result<Built, BuildError> {
     })
 }
 
-/// A song as a package entry, and its file's bytes.
+/// A song as a package entry, and its file's bytes: what a package holds of it, and what plays
+/// when it is tried, here or on the app.
 pub fn entry_of(db: &Db, song_id: &str, number: u32) -> Result<(SongEntry, Vec<u8>), Said> {
     let other = |e: &dyn std::fmt::Display| Said::new("build-other").with("reason", e);
     let row = db
         .conn
         .query_row(
             &format!(
-                "SELECT {}, {}, language, coalesce(default_transpose, 0), fixes, parts, user_score,
-                        (SELECT group_concat(path, char(10)) FROM files WHERE song_id = s.id),
+                "SELECT {}, {}, language,
                         (SELECT group_concat(tag, char(10)) FROM song_tags WHERE song_id = s.id)
                    FROM songs s WHERE s.id = ?1",
                 crate::db::sql::eff_title("s."),
@@ -132,30 +143,20 @@ pub fn entry_of(db: &Db, song_id: &str, number: u32) -> Result<(SongEntry, Vec<u
                     r.get::<_, String>(0)?,
                     r.get::<_, Option<String>>(1)?,
                     r.get::<_, Option<String>>(2)?,
-                    r.get::<_, i64>(3)?,
-                    r.get::<_, String>(4)?,
-                    r.get::<_, String>(5)?,
-                    r.get::<_, Option<i64>>(6)?,
-                    r.get::<_, Option<String>>(7)?,
-                    r.get::<_, Option<String>>(8)?,
+                    r.get::<_, Option<String>>(3)?,
                 ))
             },
         )
         .map_err(|e| other(&e))?;
-    let (title, artist, language, transpose, fixes, parts, score, paths, tags) = row;
-    let midi = paths
-        .unwrap_or_default()
-        .lines()
-        .filter_map(|p| db.absolute(p))
-        .find_map(|p| std::fs::read(p).ok())
+    let (title, artist, language, tags) = row;
+    let edits = db
+        .edits(song_id)
+        .map_err(|e| other(&e))?
+        .ok_or_else(|| Said::new("refused-no-song").with("id", song_id))?;
+    let midi = db
+        .midi_of(song_id)
+        .map_err(|e| other(&e))?
         .ok_or_else(|| Said::new("build-no-file"))?;
-    let fixes: Vec<serde_json::Value> = serde_json::from_str(&fixes).unwrap_or_default();
-    let fixes = fixes
-        .into_iter()
-        .map(pm_pkg::fixes::from_json)
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(|e| other(&e))?;
-    let parts: Vec<PartRecord> = serde_json::from_str(&parts).map_err(|e| other(&e))?;
     let mut tags: Vec<String> = tags
         .unwrap_or_default()
         .lines()
@@ -171,12 +172,12 @@ pub fn entry_of(db: &Db, song_id: &str, number: u32) -> Result<(SongEntry, Vec<u
         file: String::new(),
         duration_ms: 0,
         content_hash: None,
-        default_transpose: i8::try_from(transpose).unwrap_or(0),
-        fixes,
+        default_transpose: edits.transpose,
+        fixes: edits.fixes,
         tags,
-        suitability: score.map(|s| serde_json::json!({ "rating": s })),
+        suitability: edits.rating.map(|s| serde_json::json!({ "rating": s })),
         lyrics_suitability: None,
-        parts,
+        parts: edits.parts,
     };
     let scored = pm_pkg::spec::score(&entry, &midi).map_err(|e| other(&e))?;
     entry.suitability = Some(serde_json::to_value(&scored).expect("a suitability serializes"));

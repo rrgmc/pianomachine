@@ -41,7 +41,6 @@ dpkg -L pianomachine | grep -E '^/usr/(bin|share/(applications|mime/packages|ico
 echo
 echo "== every program starts"
 pianomachine --help | head -1
-pm-spec-editor --help | head -1
 pm-package-builder --version
 out="$(pm-pack 2>&1 || true)"
 case "$out" in *usage*) echo "pm-pack: usage, as without arguments" ;; *) fail "pm-pack: $out" ;; esac
@@ -55,7 +54,7 @@ echo "  ok   $(wc -c </tmp/frame.bmp) bytes"
 
 echo
 echo "== desktop entries and file types"
-for entry in pianomachine pm-package-builder pm-spec-editor; do
+for entry in pianomachine pm-package-builder; do
   desktop-file-validate "/usr/share/applications/$entry.desktop" || fail "$entry.desktop does not validate"
   [ -f "/usr/share/icons/hicolor/256x256/apps/$entry.png" ] || fail "no icon for $entry"
   echo "  ok   $entry.desktop and its icon"
@@ -94,7 +93,7 @@ echo "  ok   written, then removed"
 echo
 echo "== remove"
 apt-get remove -y -qq pianomachine >/dev/null
-for program in pianomachine pm-package-builder pm-spec-editor pm-pack; do
+for program in pianomachine pm-package-builder pm-pack; do
   [ ! -e "/usr/bin/$program" ] || fail "/usr/bin/$program survived the removal"
 done
 echo "  ok   the programs are gone"

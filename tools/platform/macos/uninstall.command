@@ -5,7 +5,7 @@
 # remove them. As KaraokeMachine's uninstall.command.
 
 here=$(cd "$(dirname "$0")" && pwd)
-echo "This removes PianoMachine, the PM Package Builder, the PM Spec Editor and pm-pack."
+echo "This removes PianoMachine, the PM Package Builder and pm-pack."
 echo "Your packages and settings are left alone."
 echo
 printf 'Remove them? [y/N] '

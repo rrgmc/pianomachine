@@ -29,7 +29,6 @@
     <choices-outline>
         <line choice="app"/>
         <line choice="builder"/>
-        <line choice="speceditor"/>
         <line choice="tools"/>
         <line choice="docs"/>
     </choices-outline>
@@ -43,11 +42,6 @@
             title="PM Package Builder"
             description="Curates a folder of MIDI and KAR files into packages. Opens .pmbuild files.">
         <pkg-ref id="com.rrgmc.pianomachine.builder"/>
-    </choice>
-    <choice id="speceditor" visible="true" start_selected="true" start_enabled="true"
-            title="PM Spec Editor"
-            description="Curates songs into packages from a spec.">
-        <pkg-ref id="com.rrgmc.pianomachine.speceditor"/>
     </choice>
     <choice id="tools" visible="true" start_selected="true" start_enabled="true"
             title="Command-line tools"
@@ -64,8 +58,6 @@
              auth="Root" onConclusion="None">#pianomachine-app.pkg</pkg-ref>
     <pkg-ref id="com.rrgmc.pianomachine.builder" version="@VERSION@"
              auth="Root" onConclusion="None">#pianomachine-builder.pkg</pkg-ref>
-    <pkg-ref id="com.rrgmc.pianomachine.speceditor" version="@VERSION@"
-             auth="Root" onConclusion="None">#pianomachine-speceditor.pkg</pkg-ref>
     <pkg-ref id="com.rrgmc.pianomachine.tools" version="@VERSION@"
              auth="Root" onConclusion="None">#pianomachine-tools.pkg</pkg-ref>
     <pkg-ref id="com.rrgmc.pianomachine.docs" version="@VERSION@"

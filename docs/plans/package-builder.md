@@ -3,8 +3,9 @@
 **What**: `pm-package-builder`, PianoMachine's curation tool, built the way KaraokeMachine's
 `km-package-builder` is: a local web server over a **root folder** of MIDI and KAR files, with its
 own SQLite database in that folder (`pm-package-builder.pmbuild`), a scan that reads every file
-and scores its suitability, and pages to browse, file into favorites and build packages. The first,
-spec-based builder is kept as `pm-spec-editor` for the per-song part editing, which comes after.
+and scores its suitability, and pages to browse, file into favorites and build packages, and a song page that edits its
+parts. The first, spec-based builder (`pm-spec-editor`) did that editing until it moved here, and is
+retired.
 
 **Layout, mirrored from KaraokeMachine so code can later be shared**:
 
@@ -35,21 +36,15 @@ routes keep KM's paths, so a piece moves between the two with the least translat
    [the decision](../decisions/curation.md#the-builder-plays-a-song-on-the-pianomachine-app-when-settings-says-so)):
    a song from the Builder opens and plays in a running PianoMachine, with its parts, fixes and
    transpose, so a curator tries it where it will be played.
-3. **Per-song editing**: the song page edits parts, fixes and transpose as `pm-spec-editor` does,
-   stored in the database; a package uses them in place of the suggestion.
-   Proposed, and to be settled as decisions before it is built:
-   - **edits sit beside the suggestion**: the scan's parts and fixes in `det_` columns, the
-     curator's in the bare ones, empty meaning "use the suggestion", so a rescan never touches an
-     edit and *back to the suggestion* clears it;
-   - **edits belong to the song** (its hash), not to a package; a per-package override only if a
-     need shows;
-   - **every edit is written at once**, KaraokeMachine's way, the database being the document, with
-     *back to the suggestion* in place of the Spec Editor's Save;
-   - **server-rendered forms** (htmx and askama): the Spec Editor's part operations (`edit.rs`) move
-     to a library both can call, and the problems and the suitability are worked out and stored
-     after every edit;
-   - **lists mark edited songs**, with a filter for them;
-   - **copying parts from another version** of a song, checked against its file, first cut or later;
-   - **whether the Spec Editor is retired** once the Builder does all it does.
-4. **Remaining KM features as they prove useful**: saved filters, backup and restore, similar-song
+3. **Per-song editing** (*done* 2026-12-01; what it found is in
+   [`architecture/package-builder.md`](../architecture/package-builder.md#editing-a-songs-parts),
+   why in [the decision](../decisions/curation.md#a-songs-parts-are-edited-on-its-page-in-the-builder)):
+   the song page edits parts, fixes and transpose as the Spec Editor did, stored beside the
+   suggestion; a package uses them in place of it; the Spec Editor is
+   [retired](../decisions/curation.md#the-spec-editor-is-retired).
+4. **A usability pass on the parts editor**: the curator found the Spec Editor's screen confusing,
+   and the song page's panel carries its controls over. To be looked at with the curator, on real
+   songs: what a part's row says at a glance, whether splitting and selectors read as what they do,
+   how test play and solo sit beside the parts, and the words throughout.
+5. **Remaining KM features as they prove useful**: saved filters, backup and restore, similar-song
    search, title tools.

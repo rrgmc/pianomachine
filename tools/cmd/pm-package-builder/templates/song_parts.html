@@ -1,0 +1,249 @@
+{# A song's parts, fixes and transpose, as a curator edits them on its page. Every form posts one
+   edit and gets this panel back, drawn again; the suitability panel comes with it, out of band. #}
+<div class="panel parts-editor" id="parts-panel" data-song="{{ id }}" data-parts="{{ rows.len() }}">
+  <div class="spread">
+    <h3 style="margin-top:0">{{ "parts-title"|t }}
+      {% if parts_edited || fixes_edited %}<span class="tag edit" title="{{ "parts-edited-title"|t }}">{{ "parts-edited"|t }}</span>
+      {% else %}<span class="tag" title="{{ "parts-suggested-title"|t }}">{{ "parts-suggested"|t }}</span>{% endif %}</h3>
+    {% if parts_edited || fixes_edited %}
+    <button type="button" hx-post="/songs/{{ id }}/parts/suggestion" hx-target="#parts-panel" hx-swap="outerHTML"
+            hx-confirm="{{ "parts-back-confirm"|t }}">{{ "parts-back"|t }}</button>
+    {% endif %}
+  </div>
+  <p class="dim">{{ "parts-note"|t }}</p>
+  {% match refused %}{% when Some with (why) %}<p class="message error" role="alert">{{ why }}</p>{% when None %}{% endmatch %}
+
+  {% match unreadable %}
+  {% when Some with (why) %}
+  <p class="message error">{{ why }}</p>
+  {% when None %}
+
+  {% if problems.is_empty() %}
+  <p class="good">{{ "parts-no-problems"|t }}</p>
+  {% else %}
+  <p class="bad"><strong>{{ "parts-problems"|t }}</strong></p>
+  <ul class="bad">{% for p in problems %}<li>{{ p }}</li>{% endfor %}</ul>
+  {% endif %}
+
+  {% if plays_here %}
+  <div class="test-bar" id="test-bar" data-song="{{ id }}" data-duration="{{ duration_ms }}">
+    <button type="button" class="primary" data-test="toggle" title="{{ "parts-test-play"|t }}">&#9654;</button>
+    <input type="range" min="0" max="{{ duration_ms }}" value="0" step="100" data-test="seek" aria-label="{{ "parts-test-position"|t }}">
+    <span class="mono" data-test="time" data-length="{{ length }}">0:00 / {{ length }}</span>
+  </div>
+  <p class="dim">{{ "parts-test-note"|t }}</p>
+  {% else %}
+  {% match no_sound %}{% when Some with (why) %}<p class="dim">{{ why }}</p>{% when None %}{% endmatch %}
+  {% endif %}
+
+  <table class="parts">
+    <thead><tr>
+      <th class="num">#</th>
+      {% if plays_here %}<th>{{ "parts-hear"|t }}</th>{% endif %}
+      <th>{{ "parts-name-and-instrument"|t }}</th>
+      <th class="num">{{ "parts-notes"|t }}</th>
+      <th>{{ "parts-keys"|t }}</th>
+      <th>{{ "parts-channels"|t }}</th>
+      <th>{{ "parts-tracks"|t }}</th>
+      <th></th>
+    </tr></thead>
+    <tbody>
+    {% for p in rows %}
+    <tr>
+      <td class="num">{{ p.index + 1 }}</td>
+      {% if plays_here %}
+      <td class="nowrap">
+        <button type="button" class="small" data-solo="{{ p.index }}" aria-pressed="false" title="{{ "parts-solo-title"|t }}">{{ "parts-solo"|t }}</button>
+        <button type="button" class="small" data-mute="{{ p.index }}" aria-pressed="false" title="{{ "parts-mute-title"|t }}">{{ "parts-mute"|t }}</button>
+      </td>
+      {% endif %}
+      <td>
+        <form class="part-fields" hx-post="/songs/{{ id }}/parts" hx-trigger="change" hx-target="#parts-panel" hx-swap="outerHTML">
+          <input type="hidden" name="op" value="part">
+          <input type="hidden" name="part" value="{{ p.index }}">
+          <input name="name" value="{{ p.name }}" class="medium" aria-label="{{ "parts-name"|t }}" required>
+          <select name="program" aria-label="{{ "parts-instrument"|t }}">
+            <option value=""{% if p.program.is_none() %} selected{% endif %}>{{ "parts-percussion"|t }}</option>
+            {% for (n, name) in programs %}
+            <option value="{{ n }}"{% if p.has_program(n) %} selected{% endif %}>{{ n }} {{ name }}</option>
+            {% endfor %}
+          </select>
+          {% if p.sings %}<span class="tag good" title="{{ "song-sings-title"|t }}">{{ "song-sings"|t }}</span>{% endif %}
+        </form>
+      </td>
+      <td class="num">{{ p.notes }}</td>
+      <td class="nowrap">{{ p.keys }}</td>
+      <td>{{ p.channels }}</td>
+      <td>{{ p.tracks }}</td>
+      <td class="actions">
+        <span class="nowrap">
+          <button type="button" class="small" title="{{ "parts-up"|t }}" {% if p.index == 0 %}disabled{% endif %}
+                  hx-post="/songs/{{ id }}/parts" hx-vals='{"op": "up", "part": "{{ p.index }}"}' hx-target="#parts-panel" hx-swap="outerHTML">&uarr;</button>
+          <button type="button" class="small" title="{{ "parts-down"|t }}" {% if p.index + 1 == rows.len() %}disabled{% endif %}
+                  hx-post="/songs/{{ id }}/parts" hx-vals='{"op": "down", "part": "{{ p.index }}"}' hx-target="#parts-panel" hx-swap="outerHTML">&darr;</button>
+        </span>
+        <details class="part-actions">
+          <summary>{{ "parts-change"|t }}</summary>
+          <div class="part-menu">
+            <form class="row" hx-post="/songs/{{ id }}/parts" hx-target="#parts-panel" hx-swap="outerHTML">
+              <input type="hidden" name="op" value="split_key"><input type="hidden" name="part" value="{{ p.index }}">
+              <label>{{ "parts-split-key"|t }} <input name="key" value="{{ p.middle_key }}" size="5"></label>
+              <button>{{ "parts-split"|t }}</button>
+              <span class="dim">{{ "parts-split-key-note"|t }}</span>
+            </form>
+            <form class="row" hx-post="/songs/{{ id }}/parts" hx-target="#parts-panel" hx-swap="outerHTML">
+              <input type="hidden" name="op" value="split_time"><input type="hidden" name="part" value="{{ p.index }}">
+              <label>{{ "parts-split-time"|t }} <input name="seconds" value="0" size="7" data-now></label>
+              <button>{{ "parts-split"|t }}</button>
+              <span class="dim">{{ "parts-split-time-note"|t }}</span>
+            </form>
+            <div class="row">
+              <button type="button" hx-post="/songs/{{ id }}/parts" hx-vals='{"op": "split_track", "part": "{{ p.index }}"}'
+                      hx-target="#parts-panel" hx-swap="outerHTML">{{ "parts-split-track"|t }}</button>
+              <span class="dim">{{ "parts-split-track-note"|t }}</span>
+            </div>
+            {% if !p.others.is_empty() %}
+            <form class="row" hx-post="/songs/{{ id }}/parts" hx-target="#parts-panel" hx-swap="outerHTML">
+              <input type="hidden" name="op" value="merge"><input type="hidden" name="part" value="{{ p.index }}">
+              <label>{{ "parts-merge-into"|t }}
+                <select name="into">{% for (j, name) in p.others %}<option value="{{ j }}">{{ name }}</option>{% endfor %}</select>
+              </label>
+              <button>{{ "parts-merge"|t }}</button>
+            </form>
+            {% endif %}
+            <h4>{{ "parts-selectors"|t }}</h4>
+            <p class="dim">{{ "parts-selectors-note"|t }}</p>
+            {% for s in p.selectors %}
+            <form class="row selector" hx-post="/songs/{{ id }}/parts" hx-target="#parts-panel" hx-swap="outerHTML">
+              <input type="hidden" name="op" value="selector"><input type="hidden" name="part" value="{{ p.index }}">
+              <input type="hidden" name="index" value="{{ s.index }}">
+              <label>{{ "parts-channel-label"|t }}
+                <select name="channel">{% for (c, label) in all_channels %}<option value="{{ c }}"{% if *c == s.channel %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+              <label>{{ "parts-track"|t }} <input name="track" value="{{ s.track }}" size="3" placeholder="{{ "parts-any"|t }}"></label>
+              <label>{{ "parts-low"|t }} <input name="low" value="{{ s.low }}" size="4" placeholder="{{ "parts-any"|t }}"></label>
+              <label>{{ "parts-high"|t }} <input name="high" value="{{ s.high }}" size="4" placeholder="{{ "parts-any"|t }}"></label>
+              <label>{{ "parts-from"|t }} <input name="from" value="{{ s.from }}" size="6" placeholder="{{ "parts-start"|t }}"></label>
+              <label>{{ "parts-to"|t }} <input name="to" value="{{ s.to }}" size="6" placeholder="{{ "parts-end"|t }}"></label>
+              <button>{{ "action-save"|t }}</button>
+              {% if p.selectors.len() > 1 %}
+              <button type="button" class="danger" hx-post="/songs/{{ id }}/parts"
+                      hx-vals='{"op": "remove_selector", "part": "{{ p.index }}", "index": "{{ s.index }}"}'
+                      hx-target="#parts-panel" hx-swap="outerHTML">{{ "action-remove"|t }}</button>
+              {% endif %}
+            </form>
+            {% endfor %}
+            <form class="row" hx-post="/songs/{{ id }}/parts" hx-target="#parts-panel" hx-swap="outerHTML">
+              <input type="hidden" name="op" value="add_selector"><input type="hidden" name="part" value="{{ p.index }}">
+              <label>{{ "parts-add-selector"|t }}
+                <select name="channel">{% for (c, label) in all_channels %}<option value="{{ c }}"{% if *c == p.first_channel %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+              <button>{{ "parts-add"|t }}</button>
+            </form>
+            <div class="row">
+              <button type="button" class="danger" hx-post="/songs/{{ id }}/parts" hx-vals='{"op": "delete", "part": "{{ p.index }}"}'
+                      hx-target="#parts-panel" hx-swap="outerHTML">{{ "parts-delete"|t }}</button>
+              <span class="dim">{{ "parts-delete-note"|t }}</span>
+            </div>
+          </div>
+        </details>
+      </td>
+    </tr>
+    {% endfor %}
+    <tr class="unassigned">
+      <td></td>
+      {% if plays_here %}
+      <td class="nowrap">
+        <button type="button" class="small" data-solo="{{ rows.len() }}" aria-pressed="false" title="{{ "parts-solo-title"|t }}">{{ "parts-solo"|t }}</button>
+        <button type="button" class="small" data-mute="{{ rows.len() }}" aria-pressed="false" title="{{ "parts-mute-title"|t }}">{{ "parts-mute"|t }}</button>
+      </td>
+      {% endif %}
+      <td class="dim">{{ "parts-unassigned"|t }}</td>
+      <td class="num">{{ unassigned }}</td>
+      <td colspan="4" class="dim">{{ "parts-unassigned-note"|t }}</td>
+    </tr>
+    </tbody>
+  </table>
+
+  <div class="spread">
+    <form class="row" hx-post="/songs/{{ id }}/parts" hx-target="#parts-panel" hx-swap="outerHTML">
+      <input type="hidden" name="op" value="add">
+      <label>{{ "parts-add-part"|t }}
+        <select name="channel">{% for (c, label) in add_choices %}<option value="{{ c }}"{% if *c == add_first %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+      <button>{{ "parts-add"|t }}</button>
+    </form>
+    <button type="button" hx-post="/songs/{{ id }}/parts" hx-vals='{"op": "resuggest"}' hx-target="#parts-panel" hx-swap="outerHTML"
+            hx-confirm="{{ "parts-resuggest-confirm"|t }}" title="{{ "parts-resuggest-title"|t }}">{{ "parts-resuggest"|t }}</button>
+  </div>
+
+  <details class="channels" open>
+    <summary><strong>{{ "parts-file-channels"|t }}</strong> <span class="dim">{{ "parts-file-channels-note"|t }}</span></summary>
+    <table>
+      <thead><tr><th class="num">{{ "parts-channel-label"|t }}</th><th class="num">{{ "parts-track"|t }}</th><th class="num">{{ "parts-notes"|t }}</th>
+        <th>{{ "parts-keys"|t }}</th><th class="num" title="{{ "parts-at-once-title"|t }}">{{ "parts-at-once"|t }}</th><th>{{ "parts-instruments"|t }}</th><th>{{ "parts-goes-to"|t }}</th></tr></thead>
+      <tbody>
+      {% for c in channels %}
+      <tr{% if c.loose %} class="loose"{% endif %}>
+        <td class="num">{{ c.channel }}</td><td class="num">{{ c.track }}</td><td class="num">{{ c.notes }}</td>
+        <td class="nowrap">{{ c.keys }}</td><td class="num">{{ c.polyphony }}</td><td>{{ c.programs }}</td>
+        <td{% if c.loose %} class="warn"{% endif %}>{{ c.parts }}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </details>
+
+  <div class="grid">
+    <div>
+      <h4>{{ "parts-fixes"|t }}</h4>
+      <p class="dim">{{ "parts-fixes-note"|t }}</p>
+      {% if fixes.is_empty() %}<p class="dim">{{ "parts-no-fixes"|t }}</p>{% endif %}
+      {% for f in fixes %}
+      <div class="row">
+        <span>{{ f.said }}</span>
+        {% if f.automatic %}<span class="tag" title="{{ "parts-fix-automatic-title"|t }}">{{ "parts-fix-automatic"|t }}</span>{% endif %}
+        <button type="button" class="small danger" hx-post="/songs/{{ id }}/fixes" hx-vals='{"op": "remove", "index": "{{ f.index }}"}'
+                hx-target="#parts-panel" hx-swap="outerHTML">{{ "action-remove"|t }}</button>
+      </div>
+      {% endfor %}
+      {% for (json, what) in missing_fixes %}
+      <form class="row" hx-post="/songs/{{ id }}/fixes" hx-target="#parts-panel" hx-swap="outerHTML">
+        <input type="hidden" name="op" value="add_json"><input type="hidden" name="fix" value="{{ json }}">
+        <span class="dim">{{ "parts-fix-suggested"|t }} {{ what }}</span>
+        <button class="small">{{ "parts-add"|t }}</button>
+      </form>
+      {% endfor %}
+      <form class="row" hx-post="/songs/{{ id }}/fixes" hx-target="#parts-panel" hx-swap="outerHTML">
+        <input type="hidden" name="op" value="add">
+        <select name="kind" aria-label="{{ "parts-fix-kind"|t }}">
+          <option value="mute_channel">{{ "parts-fix-kind-mute"|t }}</option>
+          <option value="force_program">{{ "parts-fix-kind-program"|t }}</option>
+          <option value="ignore_bank_select">{{ "parts-fix-kind-bank"|t }}</option>
+          <option value="recentre_bend">{{ "parts-fix-kind-bend"|t }}</option>
+        </select>
+        <select name="channel" aria-label="{{ "parts-channel-label"|t }}">{% for (c, label) in all_channels %}<option value="{{ c }}">{{ label }}</option>{% endfor %}</select>
+        <select name="program" aria-label="{{ "parts-fix-program"|t }}" title="{{ "parts-fix-program"|t }}">
+          {% for (n, name) in programs %}<option value="{{ n }}">{{ n }} {{ name }}</option>{% endfor %}
+        </select>
+        <button>{{ "parts-add-fix"|t }}</button>
+      </form>
+    </div>
+    <div>
+      <h4>{{ "parts-transpose"|t }}</h4>
+      <form class="row" hx-post="/songs/{{ id }}/transpose" hx-trigger="change" hx-target="#parts-panel" hx-swap="outerHTML">
+        <label><input type="number" name="semitones" min="-24" max="24" value="{{ transpose }}" size="4"> {{ "parts-semitones"|t }}</label>
+      </form>
+      <p class="dim">{{ "parts-transpose-note"|t }}</p>
+      {% if !versions.is_empty() %}
+      <h4>{{ "parts-copy"|t }}</h4>
+      <p class="dim">{{ "parts-copy-note"|t }}</p>
+      {% for (vid, title, count) in versions %}
+      <div class="row">
+        <button type="button" hx-post="/songs/{{ id }}/parts/copy" hx-vals='{"from": "{{ vid }}"}' hx-target="#parts-panel" hx-swap="outerHTML"
+                hx-confirm="{{ "parts-copy-confirm"|t }}">{{ "parts-copy-from"|t }}</button>
+        <a href="/songs/{{ vid }}">{{ title }}</a> <span class="dim">{{ crate::views::counted("parts-count", *count as usize) }}</span>
+      </div>
+      {% endfor %}
+      {% endif %}
+    </div>
+  </div>
+  {% endmatch %}
+</div>

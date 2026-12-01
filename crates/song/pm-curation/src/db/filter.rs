@@ -49,8 +49,10 @@ pub struct Filter {
     pub language: String,
     /// Tags every song must carry, comma-separated.
     pub tags: String,
-    /// `1`, `2-4` or `5+` suggested parts.
+    /// `1`, `2-4` or `5+` parts.
     pub parts: String,
+    /// `edited` for songs whose parts or fixes a curator edited, `suggested` for the rest.
+    pub curated: String,
     /// `yes` with words, `no` without, `backing` with words no part plays (the `no_melody`
     /// warning).
     pub words: String,
@@ -103,6 +105,7 @@ impl Filter {
                 "tags" => f.tags = v,
                 "add_tag" if !v.is_empty() => add_tags.push(v),
                 "parts" => f.parts = v,
+                "curated" => f.curated = v,
                 "words" => f.words = v,
                 "filename" => f.filename = !v.is_empty(),
                 "firstwords" => f.firstwords = !v.is_empty(),
@@ -157,6 +160,7 @@ impl Filter {
         text("language", &self.language);
         text("tags", &self.tags);
         text("parts", &self.parts);
+        text("curated", &self.curated);
         text("words", &self.words);
         for (key, on) in [
             ("unpackaged", self.unpackaged),
@@ -312,6 +316,11 @@ impl Filter {
             "1" => clauses.push("s.part_count <= 1".to_owned()),
             "2-4" => clauses.push("s.part_count BETWEEN 2 AND 4".to_owned()),
             "5+" => clauses.push("s.part_count >= 5".to_owned()),
+            _ => {}
+        }
+        match self.curated.as_str() {
+            "edited" => clauses.push("(s.parts IS NOT NULL OR s.fixes IS NOT NULL)".to_owned()),
+            "suggested" => clauses.push("(s.parts IS NULL AND s.fixes IS NULL)".to_owned()),
             _ => {}
         }
         match self.words.as_str() {

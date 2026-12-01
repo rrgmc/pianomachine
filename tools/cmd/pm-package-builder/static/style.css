@@ -1337,3 +1337,52 @@ details.held-fill > summary::marker, details.held-fill > summary::-webkit-detail
 details.held-fill > summary:hover { border-color: var(--accent); }
 details.held-fill[open] { display: block; margin: 0.4rem 0 0; }
 details.held-fill[open] > summary { margin-bottom: 0.4rem; }
+
+/* The song page's parts editor ------------------------------------------- */
+
+/* The transport for trying the parts: play, where it is, how long. The position takes the room, so
+   a seek lands where it is aimed. */
+.test-bar { display: flex; gap: 0.6rem; align-items: center; margin: 0.6rem 0 0.2rem; }
+.test-bar input[type="range"] { flex: 1; }
+.test-bar [data-test="time"] { min-width: 7rem; text-align: right; }
+
+button.small { padding: 0.1rem 0.45rem; font-size: 0.85rem; }
+
+/* A part's name and its instrument side by side, both editable in place: a change of either is
+   saved when the field is left. */
+.part-fields { display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; }
+.part-fields select { max-width: 14rem; }
+table.parts td { vertical-align: top; }
+table.parts tr.unassigned td { border-bottom: 0; }
+
+/* Everything else a part can have done to it waits behind "Change…", so a row reads as the part it
+   is rather than as eleven buttons. Open, it floats over the rows below on the panel's second
+   ground, anchored to the row's right edge, so the table keeps its columns while it is open. */
+table.parts td.actions { white-space: nowrap; }
+table.parts td.nowrap { white-space: nowrap; }
+details.part-actions { display: inline-block; margin-left: 0.3rem; position: relative; }
+details.part-actions > summary { cursor: pointer; color: var(--accent); width: fit-content; }
+details.part-actions[open] > .part-menu {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 0.3rem);
+    z-index: 20;
+    width: min(44rem, 90vw);
+    white-space: normal;
+    padding: 0.7rem;
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+    display: grid;
+    gap: 0.45rem;
+}
+.part-menu h4 { margin: 0.4rem 0 0; }
+.part-menu p { margin: 0; }
+form.selector label { font-size: 0.85rem; color: var(--dim); }
+form.selector input, form.selector select { margin-left: 0.2rem; }
+
+/* A channel with notes no part takes is where a curator looks next. */
+details.channels { margin-top: 0.8rem; }
+details.channels > summary { cursor: pointer; }
+tr.loose td.warn { color: var(--warn); }

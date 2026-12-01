@@ -1,0 +1,28 @@
+{# A song's suitability: in its page, and swapped in again out of band after every edit of its parts. #}
+<div class="panel" id="score-panel"{% if oob %} hx-swap-oob="true"{% endif %}>
+  <h3 style="margin-top:0">{{ "song-suitability"|t }}
+    <span class="suitability {{ crate::views::suitability_class(song.row.suitability) }}">{% match song.row.suitability %}{% when Some with (s) %}{{ s }}{% when None %}&mdash;{% endmatch %}</span></h3>
+  <table>
+    <tbody>
+    {% for (name, value) in self.components() %}
+      <tr><td>{{ name }}</td><td class="num">{{ value }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <form class="row" hx-post="/songs/{{ song.row.id }}/user-score?as=page" hx-target="#action-result" hx-swap="innerHTML">
+    <label>{{ "songs-your-score"|t }}
+      <select name="score">
+        <option value=""></option>
+        {% for n in ctx.ratings %}
+        <option value="{{ n }}" {% if crate::views::score_is(song.row.user_score, n) %}selected{% endif %}>{{ n }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button>{{ "song-rate"|t }}</button>
+  </form>
+  {% if !warnings.is_empty() %}
+  <ul class="warnings">
+    {% for (code, message) in warnings %}<li><span class="tag warn">{{ code }}</span> {{ message }}</li>{% endfor %}
+  </ul>
+  {% endif %}
+</div>

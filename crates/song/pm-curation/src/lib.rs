@@ -8,13 +8,16 @@
 //! A root folder of MIDI and KAR files is curated through `pm-package-builder.pmbuild`, an SQLite
 //! database in that folder ([`workspace`]). The [`scan`] reads every file once (again only when it
 //! changes), and records each song with its suggested parts and its suitability; the [`db`] holds
-//! what a person decided about it (title, artist, rating, favorites, packages); [`build`] writes a
-//! package from it. The module names are KaraokeMachine's, so code can move between the two.
+//! what a person decided about it (title, artist, rating, its parts, fixes and transpose,
+//! favorites, packages); [`parts`] are the operations on a song's parts and [`inspect`] what its
+//! page shows of them; [`build`] writes a package from it. The module names are KaraokeMachine's, so code can move between the two.
 
 pub mod build;
 pub mod db;
 pub mod dupes;
+pub mod inspect;
 pub mod model;
+pub mod parts;
 pub mod recent;
 pub mod scan;
 pub mod settings;

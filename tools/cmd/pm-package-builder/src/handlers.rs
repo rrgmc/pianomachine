@@ -16,7 +16,6 @@ use pm_curation::model::FavoriteNode;
 use pm_curation::settings::Settings;
 use pm_curation::words::Said;
 use pm_curation::{build, recent, scan, workspace};
-use pm_pkg::PartRecord;
 
 use crate::server::{Refusal, State};
 use crate::views::{
@@ -534,6 +533,7 @@ pub async fn play(AxumState(state): Shared, UrlPath(id): UrlPath<String>) -> Ans
         let title = entry.title.clone();
         let loaded = pm_pkg::prepare(&midi, &entry).map_err(|e| e.to_string())?;
         state.player.load(loaded, false)?;
+        state.set_loaded(Some(id.clone()));
         state.player.play()?;
         Ok(title)
     })();
@@ -560,7 +560,7 @@ pub async fn play(AxumState(state): Shared, UrlPath(id): UrlPath<String>) -> Ans
 }
 
 /// The row's ▶ with Settings saying the app: the song and its package entry, built as a package
-/// would hold it (the suggested parts, the fixes, the transpose), are sent to the PianoMachine app,
+/// would hold it (its parts, fixes and transpose), are sent to the PianoMachine app,
 /// which shows and plays it. As KaraokeMachine's ▶ plays on its machine. Whatever plays here
 /// stops, so two copies do not sound at once. The song sent stays lit, as KaraokeMachine's does:
 /// the app is not asked whether it still plays, so the button says what was last sent there.
@@ -615,58 +615,8 @@ pub async fn song(AxumState(state): Shared, UrlPath(id): UrlPath<String>) -> Res
         let song = state.with_db(|db| db.song(&id))?.ok_or_else(|| {
             Refusal::not_found(sentence(&Said::new("refused-no-song").with("id", &*id)))
         })?;
-        let records: Vec<PartRecord> = serde_json::from_str(&song.parts).unwrap_or_default();
-        let parts = records
-            .iter()
-            .map(|p| {
-                let program = p.program.map_or_else(
-                    || say("song-drums"),
-                    |n| pm_song::GM_PROGRAMS[usize::from(n & 0x7F)].to_owned(),
-                );
-                let selectors = p
-                    .selectors
-                    .iter()
-                    .map(|s| {
-                        let mut out = vec![sentence(
-                            &Said::new("selector-channel").with("channel", s.channel + 1),
-                        )];
-                        if let Some(track) = s.track {
-                            out.push(sentence(&Said::new("selector-track").with("track", track)));
-                        }
-                        if let Some([a, b]) = s.keys {
-                            out.push(sentence(
-                                &Said::new("selector-keys").with("from", a).with("to", b),
-                            ));
-                        }
-                        if let Some([a, b]) = s.time_ms {
-                            out.push(sentence(
-                                &Said::new("selector-time")
-                                    .with("from", format!("{:.1}", a as f64 / 1000.0))
-                                    .with("to", format!("{:.1}", b as f64 / 1000.0)),
-                            ));
-                        }
-                        out.join(", ")
-                    })
-                    .collect::<Vec<_>>()
-                    .join("; ");
-                let sings = song
-                    .melody_channel
-                    .is_some_and(|c| p.selectors.iter().any(|s| s.channel == c));
-                (p.name.clone(), program, selectors, sings)
-            })
-            .collect();
-        let fixes: Vec<serde_json::Value> = serde_json::from_str(&song.fixes).unwrap_or_default();
-        let fixes = fixes
-            .into_iter()
-            .filter_map(|f| pm_pkg::fixes::from_json(f).ok())
-            .map(|f| f.to_string())
-            .collect();
-        let warnings = song
-            .row
-            .parsed_warnings()
-            .into_iter()
-            .map(|w| (w.code, w.message))
-            .collect();
+        let score_panel = views::ScorePanel::of(&song, row_context(&state), false).draw()?;
+        let parts_panel = crate::song_parts::panel_drawn(&state, &id)?;
         let lyrics_warnings = song
             .parsed_lyrics_warnings()
             .into_iter()
@@ -686,9 +636,8 @@ pub async fn song(AxumState(state): Shared, UrlPath(id): UrlPath<String>) -> Res
         html(&SongPage {
             chrome: state.chrome("songs"),
             ctx: row_context(&state),
-            parts,
-            fixes,
-            warnings,
+            score_panel,
+            parts_panel,
             lyrics_warnings,
             files,
             lyrics,

@@ -8,7 +8,7 @@
 //!
 //! (`task icon`). As KaraokeMachine's `km-display` example: one place renders the icons, and the
 //! output is byte for byte the same on every run, so a changed drawing shows up as changed files and
-//! nothing else does. The `.ico` writer is the Spec Editor's (`examples/icon.rs`): 32-bit BMP
+//! nothing else does. The `.ico` writer is the Package Builder's (`examples/builder-icon.rs`): 32-bit BMP
 //! frames below 128 and PNG frames from 128 up.
 
 use std::io::Write;

@@ -7,7 +7,7 @@
 #   tools/dist/bin.sh --no-build       # gather what target/release already holds; build nothing
 #   tools/dist/bin.sh --zip            # also produce a versioned archive of each folder
 #   tools/dist/bin.sh --no-midi        # the app without MIDI out and in
-#   tools/dist/bin.sh --no-desktop     # the Package Builder and the Spec Editor without their windows
+#   tools/dist/bin.sh --no-desktop     # the Package Builder without its window
 #   tools/dist/bin.sh -v               # watch the build; quiet is the default
 #
 #   dist/bin/<platform>/           the windowed form of anything that has one, and pm-pack
@@ -73,10 +73,10 @@ TRIPLE="$(rustc -vV | while read -r k v; do if [ "$k" = "host:" ]; then echo "$v
 
 FEATURES=()
 if [ "$MIDI" -eq 1 ]; then FEATURES+=(pianomachine/midi); fi
-if [ "$DESKTOP" -eq 1 ]; then FEATURES+=(pm-package-builder/desktop pm-spec-editor/desktop); fi
+if [ "$DESKTOP" -eq 1 ]; then FEATURES+=(pm-package-builder/desktop); fi
 
 if [ "$BUILD" -eq 1 ]; then
-  args=(build --release --locked -p pianomachine -p pm-pack -p pm-package-builder -p pm-spec-editor)
+  args=(build --release --locked -p pianomachine -p pm-pack -p pm-package-builder)
   if [ "${#FEATURES[@]}" -gt 0 ]; then
     args+=(--features "$(IFS=,; echo "${FEATURES[*]}")")
   fi
@@ -119,7 +119,6 @@ gather() {
 
 gather pianomachine 1
 gather pm-package-builder "$DESKTOP"
-gather pm-spec-editor "$DESKTOP"
 gather pm-pack 0
 
 for dir in "$BIN" "$CONSOLE"; do
@@ -146,7 +145,6 @@ readme() {
       case "$exe" in
         pianomachine*) line="the app: the song browser, and a song's falling notes over a keyboard" ;;
         pm-package-builder*) line="the Package Builder: curate a folder of MIDI and KAR files into .pmpkg packages" ;;
-        pm-spec-editor*) line="the Spec Editor, the first builder: curate songs into packages from a spec" ;;
         pm-pack*) line="the command line over specs: build, score and describe .pmpkg packages" ;;
         *) continue ;;
       esac

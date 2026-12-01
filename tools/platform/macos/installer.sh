@@ -109,11 +109,10 @@ esac
 STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
 mkdir -p "$STAGE/pkgs" "$STAGE/resources"
-for comp in app builder speceditor tools docs; do mkdir -p "$STAGE/root/$comp" "$STAGE/scripts/$comp"; done
+for comp in app builder tools docs; do mkdir -p "$STAGE/root/$comp" "$STAGE/scripts/$comp"; done
 
 ditto "$APPS/PianoMachine.app" "$STAGE/root/app/PianoMachine.app"
 ditto "$APPS/PM Package Builder.app" "$STAGE/root/builder/PM Package Builder.app"
-ditto "$APPS/PM Spec Editor.app" "$STAGE/root/speceditor/PM Spec Editor.app"
 ditto "$APPS/pm-pack" "$STAGE/root/tools/pm-pack"
 cp tools/platform/macos/uninstall.sh "$STAGE/root/docs/uninstall.sh"
 cp tools/platform/macos/uninstall.command "$STAGE/root/docs/Uninstall PianoMachine.command"
@@ -123,8 +122,8 @@ cp crates/playback/pm-bank/assets/LICENSE-GeneralUser-GS.txt "$STAGE/root/docs/"
 cat >"$STAGE/root/docs/README.txt" <<README
 PianoMachine $VERSION
 
-The programs are in /Applications: PianoMachine, PM Package Builder and PM Spec Editor. pm-pack,
-and the commands pianomachine, pm-package-builder and pm-spec-editor, are in /usr/local/bin.
+The programs are in /Applications: PianoMachine and PM Package Builder. pm-pack, and the
+commands pianomachine and pm-package-builder, are in /usr/local/bin.
 
 Song packages go in ~/Library/Application Support/PianoMachine/packages; double-clicking a .pmpkg
 puts it there. To remove everything this installed, open "Uninstall PianoMachine.command" in this
@@ -144,7 +143,22 @@ POST
 }
 shim app pianomachine "PianoMachine"
 shim builder pm-package-builder "PM Package Builder"
-shim speceditor pm-spec-editor "PM Spec Editor"
+# The PM Spec Editor, which earlier versions installed, is retired: an upgrade takes away its bundle
+# and its command, and only those this package put there.
+cat >"$STAGE/scripts/docs/postinstall" <<'POST'
+#!/bin/sh
+bundle="/Applications/PM Spec Editor.app"
+if [ -d "$bundle" ]; then
+  case "$(plutil -extract CFBundleIdentifier raw -o - "$bundle/Contents/Info.plist" 2>/dev/null)" in
+    com.rrgmc.pianomachine*) rm -rf "$bundle" ;;
+  esac
+fi
+if grep -q "PM Spec Editor" /usr/local/bin/pm-spec-editor 2>/dev/null; then
+  rm -f /usr/local/bin/pm-spec-editor
+fi
+pkgutil --forget com.rrgmc.pianomachine.speceditor >/dev/null 2>&1 || true
+exit 0
+POST
 cat >"$STAGE/scripts/tools/postinstall" <<'POST'
 #!/bin/sh
 set -eu
@@ -157,17 +171,17 @@ for script in "$STAGE"/scripts/*/postinstall; do sh -n "$script"; done
 
 location() { # <component>
   case "$1" in
-    app | builder | speceditor) printf '/Applications' ;;
+    app | builder) printf '/Applications' ;;
     tools | docs) printf '/usr/local/pianomachine' ;;
   esac
 }
 
 dist_step "pkgbuild"
-for comp in app builder speceditor tools docs; do
+for comp in app builder tools docs; do
   args=(--root "$STAGE/root/$comp" --identifier "com.rrgmc.pianomachine.$comp" --version "$VERSION"
     --install-location "$(location "$comp")" --ownership recommended)
   case "$comp" in
-    app | builder | speceditor)
+    app | builder)
       # Installed where it is put, never moved after a copy found elsewhere: an upgrade lands in
       # /Applications even when a person once dragged the bundle somewhere else.
       plist="$STAGE/$comp.plist"
@@ -206,7 +220,7 @@ fail() {
   echo "installer: $*" >&2
   exit 1
 }
-for pair in "app:PianoMachine" "builder:PM Package Builder" "speceditor:PM Spec Editor"; do
+for pair in "app:PianoMachine" "builder:PM Package Builder"; do
   comp="${pair%%:*}" app="${pair#*:}.app"
   bundle="$EXPANDED/pianomachine-$comp.pkg/Payload/$app"
   [ -d "$bundle" ] || fail "$app is not in the $comp component"

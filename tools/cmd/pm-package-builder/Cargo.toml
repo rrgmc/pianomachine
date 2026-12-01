@@ -48,7 +48,7 @@ pm-locale = { workspace = true, features = ["askama"] }
 pm-song = { workspace = true }
 pm-pkg = { workspace = true }
 pm-suitability = { workspace = true }
-# Test play, in-process, as `pm-spec-editor` does it.
+# Test play, in-process.
 pm-audio = { workspace = true }
 pm-bank = { workspace = true }
 rustysynth = { workspace = true }

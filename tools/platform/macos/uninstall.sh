@@ -14,6 +14,7 @@ if [ "$(id -u)" -ne 0 ]; then
   exit 1
 fi
 
+# The PM Spec Editor is retired, and listed for what an earlier version left.
 for app in "PianoMachine" "PM Package Builder" "PM Spec Editor"; do
   bundle="/Applications/$app.app"
   [ -d "$bundle" ] || continue
