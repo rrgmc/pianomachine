@@ -267,6 +267,7 @@ row-favorite-some = { $count ->
    *[other] In { $count } favorites
  }
 row-edit-title = Edit the title and artist
+row-parts-title = Edit its parts, fixes and transpose
 row-words-title = Other songs with these words
 row-only-artist-title = Only this artist
 row-deleted = thrown away
@@ -393,7 +394,7 @@ song-never = never
 song-id = Id
 song-suitability = Suitability
 component-arrangement = Arrangement
-component-channels = One instrument per channel
+component-channels = One instrument per part
 component-selectors = Selectors needed
 component-range = Playable range
 component-curator = Curator's rating
@@ -428,6 +429,11 @@ song-rate = Rate
 song-drums = Drums
 ## The song page's parts editor.
 parts-title = Parts
+parts-edit = Edit the parts
+parts-page-back = ← The song
+parts-send = Play on the app
+parts-send-title = Send it to the PianoMachine app, to play with the parts, fixes and transpose shown here
+parts-no-transpose = none
 parts-edited = edited
 parts-edited-title = A curator changed these parts or fixes: a package plays them.
 parts-suggested = suggested

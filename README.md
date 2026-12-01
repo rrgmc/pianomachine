@@ -100,7 +100,8 @@ of a solo, lights no keys.
 - **K** (or the **Names** button) hides the names on the falling notes. Start with
   `--note-names off` to have them hidden from the start.
 - **Shift+K** (or the **Repeats** button) names only the first note of a run of the same note in a
-  part. Start with `--repeated-names off` for this.
+  part; after a rest of a second or more, the note is named again. Start with
+  `--repeated-names off` for this.
 - **F1** and **F2** (or the **Pitch** and **Part** buttons) color the notes by pitch (every C one
   color, every F another) or by part. Start with `--colors part` to color by part.
 
@@ -408,6 +409,7 @@ thrown away. Each row has:
 - ▶ to hear the song with its parts;
 - ☆ to file it in a favorite;
 - ✎ to rename it;
+- ♫ to edit its parts;
 - its language, and your 0–10 rating, which counts toward its suitability.
 
 The tabs above the list act on the ticked songs, or on everything the filter matches: add them to a
@@ -421,7 +423,8 @@ flagged and can be filtered. A song's page also says which channel plays the sun
 the part that plays it.
 
 **Editing a song's parts.** The parts are what a package plays of the song, and what a player picks
-from. On a song's page you can:
+from. A song's page shows its parts, fixes and transpose as they stand; **Edit the parts** there, or
+♫ in the song list, opens its parts page, where you can:
 
 - rename a part, or give it another instrument;
 - under **Change…**, split it by key (typed as C4 or 60), by time (from where the song is playing)
@@ -437,8 +440,10 @@ from. On a song's page you can:
 A table shows what each channel and track of the file plays and which part takes it, and marks the
 channels whose notes are in no part. Every change is saved at once, the problems (parts that overlap,
 or take no notes) and the suitability are worked out again, and a playing song carries on where it
-was. The player above the parts has **Solo** and **Mute** for each part. In the song list, ✎ beside
-the part count marks songs whose parts were edited; a scan never undoes an edit.
+was. The player above the parts has **Solo** and **Mute** for each part, and **Play on the app**
+sends the song to a running PianoMachine with the parts, fixes and transpose on the page, whichever
+way Settings' "Where songs play" is set. In the song list, ✎ beside the part count marks songs whose
+parts were edited; a scan never undoes an edit.
 
 **Playing in PianoMachine.** On Settings, "Where songs play" can send a song to a running
 PianoMachine instead of playing it in the page. PianoMachine opens it with its parts, fixes and
@@ -467,7 +472,7 @@ pm-pack describe songs.pmpkg                   # show what a package holds
 2. **Edit the spec**: rename parts, or split a channel with `keys`, `track` or `time_ms` ranges. Add
    your own rating as `"suitability": {"rating": 8}`.
 3. **`score`** rates each song from 0 to 10, with the reasons: a full arrangement, one instrument
-   per channel, parts that are whole channels and fit their instrument's range, and your rating. It
+   per part, parts picked out without key ranges that fit their instrument's range, and your rating. It
    also rates the lyrics for singing along, separately.
 4. **`build`** writes the package, with both ratings.
 

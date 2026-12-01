@@ -17,8 +17,11 @@ stores in `suitability`:
   [the decision](../decisions/curation.md#suitability-also-rates-how-well-the-parts-separate).
 - `Warning { code, message }`: the code is a snake-case `WarningCode`, stable across rewordings;
   a code from a newer rubric reads as `other`.
-- `revision` is `REVISION` (1), raised whenever a component or threshold changes meaning, so a
-  package scored by an older rubric can be found and rescored.
+- `revision` is `REVISION` (2), raised whenever a component or threshold changes meaning, so a
+  package scored by an older rubric can be found and rescored. Revision 2 scored instruments per
+  part, freed track and time ranges, counted polyphony from chord starts and left tiny parts out of
+  the range; the Package Builder's `ANALYSIS_REVISION` rose with it (5), so a scan reads every
+  file again.
 
 **`value` is the sum scaled to 10**: `round(total × 10 / max)`, where `max` is 10 with a rating and 8
 without, so an unrated song still spans the whole scale. An unrated song gets the warning "not
@@ -28,15 +31,23 @@ rated by a curator".
 
 - **`arrangement`**: one point for enough instrument channels (3 melodic, or 2 and drums), one for
   being at least 60 s long with at least 60 notes a minute.
-- **`channels`**: a melodic channel is mixed when its notes are played under programs of more than
-  one GM family (program / 8). 2 with none mixed, 1 with one, 0 with more.
-- **`selectors`**: a part needs ranges when any of its selectors has a track, time or key range. 2
-  when none does, 1 when at most half do, 0 otherwise (and 0 for no parts at all).
+- **`channels`** (named for what it checked before revision 2, as stored): a part is mixed when its
+  melodic note-ons (`Parts::event_part`) are played under programs of more than one GM family
+  (program / 8), warning `mixed_part`. 2 with none mixed, 1 with one, 0 with more. A song with no
+  parts is checked per channel instead, warning `mixed_channel`. Suggested parts split a channel
+  where its program changes, so they are never mixed.
+- **`selectors`**: a part needs ranges when any of its selectors has a key range; track and time
+  ranges are exact cuts and cost nothing. 2 when none does, 1 when at most half do, 0 otherwise
+  (and 0 for no parts at all).
 - **`range`**: each melodic part (a part with a program; drum-channel notes skipped) is checked
-  against its family's row of `thresholds::FAMILIES`: lowest and highest key and polyphony, the most
-  of its notes sounding at once (a note ending as another starts does not overlap it). A part fits,
-  misses a little (at most 5% of its notes out of range and polyphony over by at most 1), or misses;
-  the component is 2 minus the worst part's miss.
+  against its family's row of `thresholds::FAMILIES`: lowest and highest key and polyphony. A part's
+  polyphony is counted chord by chord: notes starting within `CHORD_SPREAD_US` (50 ms) of a chord's
+  first note are one chord, and the most of them sounding at once is its size (a note ending as
+  another starts does not overlap it). So a strum's tails ringing under the next strum, and a grace
+  note ending before its note, do not count. A part fits, misses a little (at most 5% of its notes
+  out of range and polyphony over by at most 1), or misses; the component is 2 minus the worst
+  miss among the parts with at least `MIN_PART_SHARE` (5%) of the parts' melodic notes. Smaller
+  parts are still warned about.
 - **`curator`**: `round(rating / 5)`, absent without a rating.
 
 Every tuning number is in the `thresholds` module. The family table is a first guess from the real

@@ -139,8 +139,13 @@ asks the app's `discover`, and refreshes the page.
 
 ## Editing a song's parts
 
-The song page's parts panel (`song_parts.rs`, `song_parts.html`) edits a song's parts, fixes and
-default transpose, as the Spec Editor did, against the database rather than a spec.
+A song's parts page, `GET /songs/{id}/parts` (`handlers::song_parts_page`, `song_parts_page.html`,
+reached by ♫ on a song row and *Edit the parts* on the song page), holds the parts panel
+(`song_parts.rs`, `song_parts.html`), which edits a song's parts, fixes and default transpose, as
+the Spec Editor did, against the database rather than a spec, and the suitability panel its edits
+redraw. The song page shows the same data read only (`song_parts::summary_drawn`,
+`song_parts_summary.html`, `#parts-summary`), so the page script's test play, which looks for
+`#parts-panel`, starts only on the parts page.
 
 - **The operations** are `pm_curation::parts`: `PartOp` (split by key, time or track, merge, delete,
   move, add a channel, rename, instrument, one selector set, added or removed, re-suggest) and
@@ -173,6 +178,10 @@ default transpose, as the Spec Editor did, against the database rather than a sp
   muted and sends them whole, and starts again with every part heard when the panel is redrawn. A
   split by time starts at where the song is playing. With Settings' "Where songs play" on the app,
   the panel says solo and mute are the app's and shows no transport.
+- **Play on the app** is `POST /songs/{id}/send` (`handlers::send_to_app`), the ▶ row button's
+  `play_on_app` whatever Settings say: it stops what plays here, uploads `build::entry_of`'s entry
+  and file, and answers a toast. With Settings on "here" it lights no ▶ for the app and redraws
+  only the buttons of what it stopped.
 - **The lists** mark an edited song (`SongRow::parts_edited`, ✎ by the part count), and the filter's
   `curated` (`edited` or `suggested`) finds either.
 

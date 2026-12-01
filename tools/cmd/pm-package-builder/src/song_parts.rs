@@ -1,5 +1,6 @@
-//! The song page's parts: a curator edits a song's parts, fixes and default transpose there, and
-//! tries them with test play, solo and mute, as the Spec Editor did.
+//! A song's parts page: a curator edits a song's parts, fixes and default transpose there, tries
+//! them with test play, solo and mute, as the Spec Editor did, and sends the song to the
+//! PianoMachine app to play with them. The song page only shows them, with a way here.
 //!
 //! Every edit is written to the database at once and answered with the parts panel drawn again,
 //! problems and score worked out anew, and the suitability panel beside it swapped out of band. A
@@ -106,6 +107,15 @@ pub struct PartRow {
 }
 
 impl PartRow {
+    /// Its instrument, by name, or drums.
+    #[must_use]
+    pub fn instrument(&self) -> String {
+        self.program.map_or_else(
+            || say("song-drums"),
+            |p| GM_PROGRAMS[usize::from(p & 0x7F)].to_owned(),
+        )
+    }
+
     /// Whether it plays program `n`.
     #[must_use]
     pub fn has_program(&self, n: &u8) -> bool {
@@ -488,9 +498,26 @@ fn join<T: ToString>(items: impl Iterator<Item = T>) -> String {
     }
 }
 
-/// The parts panel of song `id`, drawn, for its page.
+/// The parts panel of song `id`, drawn, for its parts page.
 pub fn panel_drawn(state: &State, id: &str) -> Result<String, Refusal> {
     Ok(panel(state, id, None)?.draw()?)
+}
+
+/// What the song page shows of its parts: the settings as they stand, and the way to the parts
+/// page that edits them.
+#[derive(Template)]
+#[template(path = "song_parts_summary.html")]
+pub struct PartsSummary {
+    /// The parts, as the editor sees them.
+    pub parts: PartsPanel,
+}
+
+/// The parts summary of song `id`, drawn, for its song page.
+pub fn summary_drawn(state: &State, id: &str) -> Result<String, Refusal> {
+    Ok(PartsSummary {
+        parts: panel(state, id, None)?,
+    }
+    .draw()?)
 }
 
 /// The parts panel, and the suitability panel swapped out of band beside it.

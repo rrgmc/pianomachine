@@ -28,7 +28,8 @@ channel is always a part of its own. The Builder suggests them for every song it
 **A song's suitability is KaraokeMachine's file-quality rubric plus a part-separation component**
 (2026-11-30), made of:
 
-- **one instrument per channel**: program changes to another family mid-song are penalized;
+- **one instrument per part** (per channel until 2026-12-01): a part whose notes change to another
+  family mid-song is penalized;
 - **selectors needed**: parts that need fewer, simpler selectors score higher;
 - **playable range**: the part fits its instrument's real range and polyphony;
 - **a curator's rating**, 0–10, of how cleanly it separates.
@@ -43,14 +44,17 @@ instruments are tangled across channels.
   [scored apart](#the-words-are-scored-apart-and-never-move-the-suitability)): a point
   for at least three instrument channels, or two and drums, and a point for at least 60 s with at
   least 60 notes a minute;
-- **one instrument per channel**: 2 when no channel plays notes in more than one GM family, 1 when
-  one channel does, 0 when more do. A change within a family (one piano to another) is free;
-- **selectors needed**: 2 when every part is whole channels, 1 when at most half the parts need a
-  track, time or key range, 0 otherwise;
-- **playable range**: each melodic part is checked against its GM family's keys and the notes it can
-  sound at once (a first-guess table, such as a guitar's 35–88 and six strings, a bass's 23–67 and
-  two). 2 when every part fits, 1 when the worst misses by a little (at most 5% of its notes out of
-  range, polyphony over by one), 0 otherwise. Drums are not checked;
+- **one instrument per part**: 2 when no part plays notes in more than one GM family, 1 when one
+  part does, 0 when more do. A change within a family (one piano to another) is free. A song with
+  no parts is checked per channel;
+- **selectors needed**: 2 when no part needs a key range, 1 when at most half the parts do, 0
+  otherwise. Track and time ranges are free;
+- **playable range**: each melodic part is checked against its GM family's keys and the notes it
+  plays at once, counted chord by chord from the notes starting together (a first-guess table, such
+  as a guitar's 35–88 and six strings, a bass's 23–67 and two). 2 when every part fits, 1 when the
+  worst misses by a little (at most 5% of its notes out of range, polyphony over by one), 0
+  otherwise. A part with less than 5% of the melodic notes is warned about but not counted. Drums
+  are not checked;
 - **a curator's rating**: round(rating / 5).
 
 The score is the sum scaled to 0–10, out of 10 with a rating and out of 8 without, so an unrated
@@ -58,6 +62,16 @@ song is not capped at 8; it carries the warning "not rated by a curator". Every 
 breakdown, its warnings and the rubric's revision, so a low score explains itself and packages can
 be rescored when the rubric changes. Ratings and the default transpose count: the range is checked
 on the keys as they will play.
+
+**The rubric was revised once the Builder suggested and edited parts** (2026-12-01, revision 2).
+A suggested part splits a channel where its program changes, so a channel moving to another family
+cost points twice, under one instrument per channel and again under selectors, for parts that
+separate exactly. So the instruments are checked per part, and only key ranges cost a selector:
+a track or time range is an exact cut, while a key range guesses where one hand ends and the other
+begins. Polyphony counted every note still sounding, so a sequenced strum ringing into the next one
+read as nine notes on a six-string guitar; it is now counted from the notes that start together.
+And the worst part decided the range, so 18 effect notes in a 7,800-note song could zero it; parts
+too small to matter now only warn.
 
 ## The Package Builder is a local web page
 
@@ -148,10 +162,19 @@ build with every reason listed.
 
 ## A song's parts are edited on its page in the Builder
 
-**The Package Builder's song page edits a song's parts, fixes and default transpose, as the Spec
+**The Package Builder's song parts page edits a song's parts, fixes and default transpose, as the Spec
 Editor did: renaming a part and changing its instrument, editing its selectors, splitting it by
 key, by time or by track, merging two, deleting one, adding a channel and putting the suggestion
 back, with test play, solo and mute beside them** (2026-12-01).
+
+**Changed 2026-12-01**: the editing moved from the song page to **a page of its own**, reached by
+*Edit the parts* on the song page and by ♫ on every row of the song list: the editor is the
+largest thing the Builder shows, and it crowded out the song's other facts. **The song page only
+shows the settings**: the parts (name, instrument, notes, keys, channels, tracks), the problems,
+the fixes and the transpose. **The parts page sends the song to the PianoMachine app** with the
+parts, fixes and transpose it shows (every edit is already saved, so these are what a package would
+hold), whichever way Settings' "Where songs play" points, since trying a part on the instrument is
+what the page is for; whatever plays in the Builder stops first.
 
 - **The edits sit beside the suggestion**: the scan's parts and fixes are kept as found and the
   curator's are stored apart, none meaning "the suggestion". A scan, even one re-analyzing
