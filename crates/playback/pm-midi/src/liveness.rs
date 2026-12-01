@@ -12,7 +12,7 @@
 //! A device that never sends Active Sensing is never judged this way.
 //!
 //! Copied from TickTapDrum's `dm-midi` and renamed: its `Action` is [`Verdict`] here, beside
-//! `link`'s, and there is no file transfer to excuse a pause.
+//! `link`'s. What excuses a pause here is GM System On, not a file transfer.
 
 use std::time::{Duration, Instant};
 
@@ -63,6 +63,14 @@ impl Watch {
     /// Forgets the Active Sensing of the input that just closed. A new input must show its own.
     pub(crate) fn input_closed(&mut self) {
         self.last = None;
+    }
+
+    /// Counts `now` as if Active Sensing had arrived. A keyboard may pause it while it resets
+    /// after GM System On, and the pause must not count as the keyboard going away.
+    pub(crate) fn excuse(&mut self, now: Instant) {
+        if self.sends_sensing {
+            self.heard(now);
+        }
     }
 
     /// What Active Sensing says about the keyboard at `now`.
@@ -140,6 +148,18 @@ mod tests {
         watch.heard(t + ms(3200));
         assert_eq!(watch.action(false, true, t + ms(4000)), Verdict::Open);
         assert_eq!(watch.action(true, false, t + ms(4000)), Verdict::Keep);
+    }
+
+    #[test]
+    fn a_reset_excuses_a_pause() {
+        let t = Instant::now();
+        let mut watch = Watch::default();
+        watch.excuse(t + ms(5000));
+        assert_eq!(watch.presence(t + ms(5000)), Presence::Unknown);
+        watch.heard(t);
+        watch.excuse(t + ms(5000));
+        assert_eq!(watch.action(true, false, t + ms(5500)), Verdict::Keep);
+        assert_eq!(watch.action(true, false, t + ms(6500)), Verdict::Drop);
     }
 
     #[test]

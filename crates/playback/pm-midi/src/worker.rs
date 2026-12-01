@@ -32,6 +32,13 @@ const IDLE_NAP: Duration = Duration::from_millis(10);
 /// How often the thread looks at the port lists: for a chosen port to open, or an open one gone.
 const PORT_CHECK: Duration = Duration::from_secs(1);
 
+/// General MIDI System On, the universal SysEx that puts a device in General MIDI mode.
+const GM_SYSTEM_ON: [u8; 6] = [0xF0, 0x7E, 0x7F, 0x09, 0x01, 0xF7];
+
+/// How long a device is given after GM System On before anything else: the General MIDI
+/// recommendation, since some devices drop what comes while they reset.
+const GM_SYSTEM_ON_PAUSE: Duration = Duration::from_millis(100);
+
 /// The status byte of Active Sensing.
 const ACTIVE_SENSING: u8 = 0xFE;
 
@@ -542,7 +549,20 @@ impl Worker {
 
     fn open_output(&mut self, name: String) {
         match connect_output(&name) {
-            Ok(connection) => {
+            Ok(mut connection) => {
+                // Songs are General MIDI: put an XG or GS instrument in General MIDI mode, where
+                // channel 10 is drums and bank selects are ignored. A Yamaha keyboard otherwise
+                // turns channel 10 into a piano at a song's own bank 0, program 0.
+                let reset = match connection.send(&GM_SYSTEM_ON) {
+                    Ok(()) => {
+                        thread::sleep(GM_SYSTEM_ON_PAUSE);
+                        true
+                    }
+                    Err(e) => {
+                        tracing::debug!("MIDI out: GM System On not sent to {name:?}: {e}");
+                        false
+                    }
+                };
                 self.connection = Some(connection);
                 self.pending.clear();
                 self.sounding = Sounding::default();
@@ -554,6 +574,10 @@ impl Worker {
                     self.watch = Watch::default();
                     self.watched = Some(name.clone());
                     self.follow_sensing(false);
+                }
+                // A device may pause Active Sensing while it resets: that is not it going away.
+                if reset {
+                    self.watch.excuse(Instant::now());
                 }
                 self.set_output_status(Status::Connected(name));
             }
@@ -721,6 +745,10 @@ impl Worker {
             MidiMessage::Channel(bytes) => {
                 let message = &bytes[..message_len(bytes[0])];
                 lateness.record(Instant::now().saturating_duration_since(event.at));
+                if let Some(off) = self.sounding.end_first(bytes) {
+                    connection.send(&off).map_err(|e| e.to_string())?;
+                    self.sounding.track(&off);
+                }
                 connection.send(message).map_err(|e| e.to_string())?;
                 self.sounding.track(message);
             }

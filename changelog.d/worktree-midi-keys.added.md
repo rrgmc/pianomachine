@@ -1,0 +1,1 @@
+- With MIDI out, **O** and **I** pass over the system's own software synthesizers and loopback ports (the port lists still have them), and **W** turns thinning for a slow link on and off while playing.

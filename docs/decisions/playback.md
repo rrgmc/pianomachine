@@ -97,6 +97,14 @@ synthesizer with a notice and switches back when the port returns. Built in mile
   instrument there, so setting the keyboard to the channel of the part being practiced plays it
   with that part's sound. Programs and other controllers from the instrument are not played,
   so they cannot change the song's instruments.
+- **MIDI out puts the device in General MIDI mode when it opens** (2026-12-01): GM System On
+  (`F0 7E 7F 09 01 F7`), then 100 ms before anything else. Songs are General MIDI files, and a
+  Yamaha keyboard in its own (XG) mode takes a bank select 0 on channel 10 for a melodic bank:
+  the drums play as a piano, from the song's own bank select or from the reset's. In General
+  MIDI mode channel 10 is drums and bank selects are ignored; heard on a keyboard, the same song
+  played its drums as a piano before and as drums after. A song's XG or GS bank variations are
+  lost on such a device, which a General MIDI player does not miss. The reset sends no bank
+  select on channel 10 either, for a device that ignores GM System On.
 - **MIDI out can thin the song for a slow link, off by default** (2026-12-01): `--midi-thin`
   leaves out a controller or pitch bend that repeats the value its channel already has, and a
   pitch bend that a newer one on the same channel replaces within 5 ms. Over a Bluetooth MIDI

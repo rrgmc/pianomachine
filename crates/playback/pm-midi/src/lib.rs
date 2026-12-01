@@ -37,7 +37,9 @@ mod worker;
 
 pub use crate::follow::{Direction, Follow, Update, status_tag};
 pub use crate::held::{HeldKeys, ThruFilter};
-pub use crate::ports::{find_port, next_choice, short_name, unique_names};
+pub use crate::ports::{
+    device_ports, find_port, is_software_port, next_choice, short_name, unique_names,
+};
 pub use crate::worker::Lateness;
 
 use crate::worker::{Control, Tap, Worker};

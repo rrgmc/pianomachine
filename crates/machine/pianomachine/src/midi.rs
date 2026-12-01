@@ -4,7 +4,7 @@
 
 use pm_audio::{Command, MidiQueues};
 use pm_display::ChoiceList;
-use pm_midi::{Direction, Follow, Midi, Status, find_port, next_choice, status_tag};
+use pm_midi::{Direction, Follow, Midi, Status, device_ports, find_port, next_choice, status_tag};
 
 /// The app's MIDI: the thread, what is chosen, and how each status was last seen.
 pub struct MidiState {
@@ -13,6 +13,8 @@ pub struct MidiState {
     output: Option<String>,
     /// The input chosen; `None` for none.
     input: Option<String>,
+    /// Whether the song's messages are thinned for a slow link.
+    thin: bool,
     output_follow: Follow,
     input_follow: Follow,
 }
@@ -62,6 +64,7 @@ impl MidiState {
             midi,
             output,
             input,
+            thin,
             output_follow: Follow::new(Direction::Out),
             input_follow: Follow::new(Direction::In),
         }
@@ -98,17 +101,19 @@ impl MidiState {
         changes
     }
 
-    /// Chooses the next output: the built-in synthesizer, then each port. Returns a notice when
-    /// the choice is the built-in synthesizer; a port's comes when it opens.
+    /// Chooses the next output: the built-in synthesizer, then each device's port, passing over
+    /// the system's software ports (the list has them). Returns a notice when the choice is the
+    /// built-in synthesizer; a port's comes when it opens.
     pub fn next_output(&mut self) -> Option<String> {
-        let ports = Midi::outputs();
+        let ports = device_ports(Midi::outputs());
         let next = next_choice(&ports, self.output.as_deref());
         self.choose(Direction::Out, next, ports.is_empty())
     }
 
-    /// Chooses the next input: none, then each port. Returns a notice when the choice is none.
+    /// Chooses the next input: none, then each device's port, as [`MidiState::next_output`].
+    /// Returns a notice when the choice is none.
     pub fn next_input(&mut self) -> Option<String> {
-        let ports = Midi::inputs();
+        let ports = device_ports(Midi::inputs());
         let next = next_choice(&ports, self.input.as_deref());
         self.choose(Direction::In, next, ports.is_empty())
     }
@@ -142,9 +147,11 @@ impl MidiState {
                 self.output = choice;
                 self.midi.select_output(self.output.clone());
                 match (&self.output, no_ports) {
-                    (None, true) => {
-                        Some("No MIDI outputs: playing on the built-in synthesizer".into())
-                    }
+                    (None, true) => Some(
+                        "No MIDI devices: playing on the built-in synthesizer (Shift+O lists \
+                         every port)"
+                            .into(),
+                    ),
                     (None, false) => Some("Playing on the built-in synthesizer".into()),
                     (Some(_), _) => None,
                 }
@@ -153,7 +160,7 @@ impl MidiState {
                 self.input = choice;
                 self.midi.select_input(self.input.clone());
                 match (&self.input, no_ports) {
-                    (None, true) => Some("No MIDI inputs".into()),
+                    (None, true) => Some("No MIDI input devices (Shift+I lists every port)".into()),
                     (None, false) => Some("MIDI in off".into()),
                     (Some(_), _) => None,
                 }
@@ -172,12 +179,24 @@ impl MidiState {
         }
     }
 
+    /// Turns thinning the song for a slow link on or off; returns the notice.
+    pub fn toggle_thin(&mut self) -> String {
+        self.thin = !self.thin;
+        self.midi.set_thin(self.thin);
+        match (self.thin, &self.output) {
+            (true, None) => "Thin on: choose a MIDI output with O".into(),
+            (true, Some(_)) => "Thin on: fewer messages for a slow link such as Bluetooth".into(),
+            (false, _) => "Thin off".into(),
+        }
+    }
+
     /// The keys held on the input, one bit per key: outside the drum channel, and on it.
     pub fn held(&self) -> (u128, u128) {
         (self.midi.held(), self.midi.held_drums())
     }
 
-    /// The status line's tags: the output always, the input when one is chosen, and thru.
+    /// The status line's tags: the output always, the input when one is chosen, thinning while
+    /// a port is chosen, and thru.
     pub fn tags(&self) -> Vec<String> {
         let mut tags: Vec<String> = [
             status_tag(
@@ -194,6 +213,9 @@ impl MidiState {
         .into_iter()
         .flatten()
         .collect();
+        if self.thin && self.output.is_some() {
+            tags.push("Thin".into());
+        }
         if self.midi.thru() {
             tags.push("Thru".into());
         }
