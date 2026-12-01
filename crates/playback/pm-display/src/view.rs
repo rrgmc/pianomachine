@@ -351,12 +351,14 @@ impl std::ops::IndexMut<usize> for Lit {
 /// Draws the notes of one part.
 pub trait PartView: std::fmt::Debug {
     /// Draws `notes`, those of one part that sound within the frame, and lights the keys of
-    /// those sounding now.
+    /// those sounding now. `starts` says of each note whether it starts a run of its key, as
+    /// [`run_starts`] finds over the whole song; a note past it counts as starting one.
     fn draw(
         &self,
         canvas: &mut WindowCanvas,
         frame: &Frame,
         notes: &[Note],
+        starts: &[bool],
         paint: Paint,
         lit: &mut Lit,
     ) -> Result<(), sdl3::Error>;
@@ -364,7 +366,8 @@ pub trait PartView: std::fmt::Debug {
 
 /// Falling notes over the keyboard, colored by the scheme and named at their lower end, with
 /// [`Frame::names`], stacked where the name is too wide for the note; without
-/// [`Frame::repeated_names`], only the first of a run of the same key is named. Percussion is left to [`DrumLanes`]: drum keys are sounds, not pitches.
+/// [`Frame::repeated_names`], only the first of a run of the same key is named (see
+/// [`run_starts`]). Percussion is left to [`DrumLanes`]: drum keys are sounds, not pitches.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct PianoRoll;
 
@@ -374,16 +377,19 @@ impl PartView for PianoRoll {
         canvas: &mut WindowCanvas,
         frame: &Frame,
         notes: &[Note],
+        starts: &[bool],
         paint: Paint,
         lit: &mut Lit,
     ) -> Result<(), sdl3::Error> {
         let named = if frame.repeated_names {
             vec![true; notes.len()]
         } else {
-            first_of_runs(notes, frame.now_us, |note| {
+            first_of_runs(notes, starts, |note| {
+                // The whole note, not the part on screen: a run's first note keeps its name as it
+                // passes the keys, rather than handing it to the next.
                 frame.keyboard.span(note.key).is_some_and(|span| {
-                    let rect = note_rect(frame, span, note);
-                    label_fit(note_name(note.key), rect.w, rect.h).is_some()
+                    let h = frame.y_of(note.start_us) - frame.y_of(note.end_us);
+                    label_fit(note_name(note.key), (span.w - 2.0).max(1.0), h).is_some()
                 })
             })
         };
@@ -440,33 +446,74 @@ fn note_rect(frame: &Frame, span: crate::keyboard::KeySpan, note: &Note) -> FRec
     FRect::new(span.x + 1.0, y_top, (span.w - 2.0).max(1.0), h)
 }
 
-/// Whether each of `notes`, one part's in start order, is named when only the first of a run of
-/// one key is: a run is the notes of a key in chord after chord of the part, and its first note
-/// with room for the name, by `fits`, is named, so a run is not left bare because it starts too
-/// short. Notes that have ended by `now_us` are left out, so the first note still falling is
-/// named; drum notes are left out, as they fall in lanes.
-fn first_of_runs(notes: &[Note], now_us: u64, fits: impl Fn(&Note) -> bool) -> Vec<bool> {
-    let mut named = vec![true; notes.len()];
-    // The keys of the chord before and of the one being read, one bit per key; and of each, the
-    // keys whose run already has a name.
-    let (mut before, mut chord) = (0u128, 0u128);
-    let (mut named_before, mut named_chord) = (0u128, 0u128);
-    let mut chord_start: Option<u64> = None;
-    for (note, named) in notes.iter().zip(&mut named) {
-        if note.drums || note.end_us <= now_us {
+/// How long a key rests before the same key again starts a new run, in microseconds: after a
+/// rest that long, the name of the note before is too far up to read.
+const REST_US: u64 = 1_000_000;
+
+/// Whether each of `notes`, a song's in start order, starts a run of its key in its part (by
+/// `note_part`; a note past it is in no part): a run is the notes of a key in chord after chord of
+/// the part, each starting less than [`REST_US`] after the one before it ends. Drum notes each
+/// start one, as they fall in lanes.
+pub(crate) fn run_starts(notes: &[Note], note_part: &[u8]) -> Vec<bool> {
+    /// One part's chords as they are read: the keys of the chord before and of the one being
+    /// read, one bit per key, and when each key last ended.
+    #[derive(Clone)]
+    struct Read {
+        before: u128,
+        chord: u128,
+        chord_start: Option<u64>,
+        ends: [u64; 128],
+    }
+    let fresh = Read {
+        before: 0,
+        chord: 0,
+        chord_start: None,
+        ends: [0; 128],
+    };
+    let mut parts = vec![fresh; 256];
+    let mut starts = vec![true; notes.len()];
+    for (i, (note, starts)) in notes.iter().zip(&mut starts).enumerate() {
+        if note.drums {
             continue;
         }
-        if chord_start.is_none_or(|start| note.start_us > start + CHORD_US) {
-            (before, named_before) = (chord, named_chord);
-            (chord, named_chord) = (0, 0);
-            chord_start = Some(note.start_us);
+        let part = &mut parts[usize::from(note_part.get(i).copied().unwrap_or(u8::MAX))];
+        if part
+            .chord_start
+            .is_none_or(|start| note.start_us > start + CHORD_US)
+        {
+            part.before = part.chord;
+            part.chord = 0;
+            part.chord_start = Some(note.start_us);
         }
-        let bit = 1u128 << note.key;
-        let run_named = before & named_before & bit != 0;
-        *named = !run_named;
-        chord |= bit;
-        if run_named || fits(note) {
-            named_chord |= bit;
+        let key = usize::from(note.key.min(127));
+        let bit = 1u128 << key;
+        *starts = part.before & bit == 0 || note.start_us >= part.ends[key] + REST_US;
+        part.chord |= bit;
+        part.ends[key] = part.ends[key].max(note.end_us);
+    }
+    starts
+}
+
+/// Whether each of `notes`, one part's in start order, is named when only the first of a run of
+/// one key is, by `starts` (see [`run_starts`]): a run's first note with room for the name, by
+/// `fits`, is named, so a run is not left bare because it starts too short. A run that started
+/// before `notes` is taken as named, so its name does not move on to a later note once the first
+/// has gone. Drum notes are left out, as they fall in lanes.
+fn first_of_runs(notes: &[Note], starts: &[bool], fits: impl Fn(&Note) -> bool) -> Vec<bool> {
+    let mut named = vec![true; notes.len()];
+    // The keys whose current run has a name, one bit per key.
+    let mut has_name = u128::MAX;
+    for (i, (note, named)) in notes.iter().zip(&mut named).enumerate() {
+        if note.drums {
+            continue;
+        }
+        let bit = 1u128 << note.key.min(127);
+        if starts.get(i).copied().unwrap_or(true) {
+            has_name &= !bit;
+        }
+        *named = has_name & bit == 0;
+        if *named && fits(note) {
+            has_name |= bit;
         }
     }
     named
@@ -505,10 +552,11 @@ impl PartView for DrumLanes {
         canvas: &mut WindowCanvas,
         frame: &Frame,
         notes: &[Note],
+        starts: &[bool],
         paint: Paint,
         lit: &mut Lit,
     ) -> Result<(), sdl3::Error> {
-        PianoRoll.draw(canvas, frame, notes, paint, lit)?;
+        PianoRoll.draw(canvas, frame, notes, starts, paint, lit)?;
         // The strip's lanes overlap no key, so they are drawn once, in the first pass.
         let Some(strip) = frame.drums.filter(|_| paint.keys == Keys::White) else {
             return Ok(());
@@ -764,22 +812,44 @@ mod tests {
             at(1500, 68),
             at(2000, 69),
         ];
-        let named = first_of_runs(&notes, 0, |_| true);
+        let starts = run_starts(&notes, &[0; 9]);
         assert_eq!(
-            named,
+            starts,
             [true, true, false, false, true, false, false, false, true]
         );
-        // Once the first E has ended, the next one still falling is named.
-        let later = first_of_runs(&notes, 300_000, |_| true);
-        assert!(later[2], "the E now first is named");
-        assert!(!later[5], "the E after it is not");
+        let named = first_of_runs(&notes, &starts, |_| true);
+        assert_eq!(named, starts);
+        // Once the first E has gone from the list, the E after it is still not named: the name
+        // does not move down the run.
+        let later = first_of_runs(&notes[2..], &starts[2..], |_| true);
+        assert_eq!(later, [false, false, true, false, false, false, true]);
         // A run whose first E is too short for its name names the next E instead.
         let roomy = |note: &Note| note.start_us != 0;
-        let named = first_of_runs(&notes, 0, roomy);
+        let named = first_of_runs(&notes, &starts, roomy);
         assert_eq!(
             named,
             [true, true, true, true, true, false, false, false, true]
         );
+    }
+
+    #[test]
+    fn a_key_after_a_long_rest_starts_a_new_run() {
+        // E, then E again after a rest of over a second; then E at once after it.
+        let mut notes = [at(0, 64), at(1_500, 64), at(1_800, 64)];
+        notes[0].end_us = 400_000;
+        notes[1].end_us = 1_700_000;
+        assert_eq!(run_starts(&notes, &[0; 3]), [true, true, false]);
+    }
+
+    #[test]
+    fn runs_are_kept_apart_by_part() {
+        // E in part 0, then E in part 1, which is its part's first; then part 0's next chord,
+        // which goes on with its run.
+        let notes = [at(0, 64), at(500, 64), at(1000, 64)];
+        assert_eq!(run_starts(&notes, &[0, 1, 0]), [true, true, false]);
+        // Part 0 plays a G between: its E after that starts a new run.
+        let notes = [at(0, 64), at(500, 67), at(1000, 64)];
+        assert_eq!(run_starts(&notes, &[0, 0, 0]), [true, true, true]);
     }
 
     #[test]

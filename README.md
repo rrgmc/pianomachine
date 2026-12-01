@@ -100,7 +100,8 @@ of a solo, lights no keys.
 - **K** (or the **Names** button) hides the names on the falling notes. Start with
   `--note-names off` to have them hidden from the start.
 - **Shift+K** (or the **Repeats** button) names only the first note of a run of the same note in a
-  part. Start with `--repeated-names off` for this.
+  part; after a rest of a second or more, the note is named again. Start with
+  `--repeated-names off` for this.
 - **F1** and **F2** (or the **Pitch** and **Part** buttons) color the notes by pitch (every C one
   color, every F another) or by part. Start with `--colors part` to color by part.
 
