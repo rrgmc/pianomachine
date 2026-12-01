@@ -282,6 +282,7 @@ mod tests {
             duration_us: 500_000,
             longest_note_us: 500_000,
             discarded_events: 0,
+            ..Song::default()
         })
     }
 

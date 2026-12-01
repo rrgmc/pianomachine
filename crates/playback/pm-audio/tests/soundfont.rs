@@ -33,6 +33,7 @@ fn song() -> Arc<Song> {
         duration_us: 2_000_000,
         longest_note_us: 2_000_000,
         discarded_events: 0,
+        ..Song::default()
     })
 }
 

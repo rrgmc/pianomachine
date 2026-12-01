@@ -17,6 +17,13 @@ about ticks or tempo. Every event and note keeps the track it came from, which s
 Events that come after `MAX_SILENCE_US` of nothing are dropped as debris of a damaged track
 rather than music, and counted in `discarded_events`, so one bad tail cannot stretch a song to hours.
 
+**The tempo map is kept too** (`Song::tempo_map`, module `tempo`): the tempo changes and time
+signatures in microseconds, and every beat up to the end of the song (`Beat`: time, bar, place in
+the bar, beats in the bar), worked out at load. A beat is the signature's lower note (an eighth in
+6/8); a file with no signature is 4/4, one timed in SMPTE frames counts 4/4 at 120 bpm, and a
+signature that changes mid-bar starts a new bar. The sequencer walks `beats` for the metronome, and
+`count_in_at` gives the bar a count-in into a position plays: its beats and the length of one.
+
 `melodic_key_range` gives the lowest and highest key outside the drum channel, which the screen fits
 its keyboard to. `notes_between` gives the notes sounding in a window, with their index, so the
 screen can look up each note's part.
@@ -35,7 +42,7 @@ in memory**; the MIDI bytes stay as the file has them.
   set-up messages there and before the first note.
 - Recentring a bend inserts a bend to centre before a note that starts `RECENTRE_GAP_US` or more
   after the channel's last bend while it is off centre. KaraokeMachine's gap is a beat of the file;
-  a `Song` keeps no tempo, so here it is half a second, a beat at 120 bpm.
+  the fix keeps it at half a second, a beat at 120 bpm, rather than reading the tempo map.
 
 Indices change, so fixes are applied before `Parts` are worked out. `automatic_fixes` is KM's one
 detector: a bank select of 126 or above (an XG kit or effects bank) on a melodic channel that plays

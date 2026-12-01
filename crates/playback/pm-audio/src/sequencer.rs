@@ -172,6 +172,7 @@ mod tests {
             duration_us: 3_000,
             longest_note_us: 1_000,
             discarded_events: 0,
+            ..Song::default()
         })
     }
 
@@ -232,6 +233,7 @@ mod tests {
             duration_us: 1_000,
             longest_note_us: 1_000,
             discarded_events: 0,
+            ..Song::default()
         });
         let part = |channel| Part {
             name: String::new(),
