@@ -424,28 +424,23 @@ impl HitLevel {
     }
 }
 
-/// White, for the line marking a strong or soft hit.
+/// White, for the line marking a strong hit.
 const WHITE: Rgb = (255, 255, 255);
-/// How thick the line marking a strong or soft hit is, in pixels.
+/// How thick the line marking a strong hit is, in pixels.
 const LEVEL_LINE: f32 = 2.0;
 /// The shortest hit, in pixels, that the line is drawn in.
 const LEVEL_LINE_MIN_H: f32 = 10.0;
 
-/// The line marking `level` in a falling drum hit `rect`, so the level does not rest on color
-/// alone: across its top when strong, its bottom when soft, inside its edge; none when normal,
-/// and none when the hit is too short for it, where the line would hide the hit's color.
+/// The line marking a strong hit in a falling drum hit `rect`: across its top, inside its edge.
+/// None when normal or soft, whose darker shade says enough, and none when the hit is too short
+/// for it, where the line would hide the hit's color.
 fn level_line(rect: FRect, level: HitLevel) -> Option<FRect> {
-    if rect.h < LEVEL_LINE_MIN_H {
+    if level != HitLevel::Strong || rect.h < LEVEL_LINE_MIN_H {
         return None;
     }
-    let y = match level {
-        HitLevel::Normal => return None,
-        HitLevel::Strong => rect.y + 1.0,
-        HitLevel::Soft => rect.y + rect.h - 1.0 - LEVEL_LINE,
-    };
     Some(FRect::new(
         rect.x + 1.0,
-        y,
+        rect.y + 1.0,
         (rect.w - 2.0).max(1.0),
         LEVEL_LINE,
     ))
@@ -673,17 +668,14 @@ mod tests {
         // Too short a hit has no line: it would hide the color.
         let short = FRect::new(10.0, 100.0, 14.0, LEVEL_LINE_MIN_H - 1.0);
         assert_eq!(level_line(short, HitLevel::Strong), None);
-        assert_eq!(level_line(short, HitLevel::Soft), None);
-        // The shortest hit with a line: at its top when strong, at its bottom when soft, inside it.
+        // The shortest hit with a line, only when strong: at its top, inside it.
         let rect = FRect::new(10.0, 100.0, 14.0, LEVEL_LINE_MIN_H);
         assert_eq!(level_line(rect, HitLevel::Normal), None);
-        let top = level_line(rect, HitLevel::Strong).unwrap();
-        let bottom = level_line(rect, HitLevel::Soft).unwrap();
-        assert!(top.y < bottom.y);
-        for line in [top, bottom] {
-            assert!(line.y > rect.y && line.y + line.h < rect.y + rect.h);
-            assert!(line.x > rect.x && line.x + line.w < rect.x + rect.w);
-        }
+        assert_eq!(level_line(rect, HitLevel::Soft), None);
+        let line = level_line(rect, HitLevel::Strong).unwrap();
+        assert!(line.y > rect.y && line.y < rect.y + rect.h / 2.0);
+        assert!(line.y + line.h < rect.y + rect.h);
+        assert!(line.x > rect.x && line.x + line.w < rect.x + rect.w);
     }
 
     #[test]
