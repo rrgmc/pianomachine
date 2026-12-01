@@ -182,10 +182,13 @@ jobs:
   # when they are not**, exactly as KaraokeMachine's: a package Gatekeeper refuses is never
   # published, so there is no unsigned fallback. A Mac adds the package instead (`task release:macos`).
   #
-  # The certificates arrive as one base64 .p12 holding both identities, the Developer ID Application
-  # and the Developer ID Installer. They go into a keychain made for this job, which also holds the
-  # notarytool profile under the name installer.sh defaults to; PM_NOTARY_KEYCHAIN points notarytool
-  # at it. The team id is a variable, because every signature prints it.
+  # The secrets are the ones every macOS release of the owner's repositories reads:
+  # MACOS_CERTIFICATE_P12 (a .p12 in base64) and MACOS_CERTIFICATE_PASSWORD, and an App Store Connect
+  # API key for notarytool, NOTARY_API_KEY (the .p8, as text or in base64), NOTARY_API_KEY_ID and
+  # NOTARY_API_ISSUER. A package needs two identities from the .p12: the Developer ID Application,
+  # which signs the programs, and the Developer ID Installer, which signs the .pkg. They go into a
+  # keychain made for this job, which also holds the notarytool profile under the name installer.sh
+  # defaults to; PM_NOTARY_KEYCHAIN points notarytool at it.
   macos:
     needs: tag
     runs-on: macos-latest
@@ -193,18 +196,17 @@ jobs:
     outputs:
       enabled: ${{ steps.signing.outputs.enabled }}
     env:
-      PM_MACOS_CERTIFICATES_P12_B64: ${{ secrets.PM_MACOS_CERTIFICATES_P12_B64 }}
-      PM_MACOS_CERTIFICATES_PASSWORD: ${{ secrets.PM_MACOS_CERTIFICATES_PASSWORD }}
-      PM_NOTARY_APPLE_ID: ${{ secrets.PM_NOTARY_APPLE_ID }}
-      PM_NOTARY_PASSWORD: ${{ secrets.PM_NOTARY_PASSWORD }}
-      PM_APPLE_TEAM_ID: ${{ vars.PM_APPLE_TEAM_ID }}
+      MACOS_CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
+      MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+      NOTARY_API_KEY: ${{ secrets.NOTARY_API_KEY }}
+      NOTARY_API_KEY_ID: ${{ secrets.NOTARY_API_KEY_ID }}
+      NOTARY_API_ISSUER: ${{ secrets.NOTARY_API_ISSUER }}
     steps:
       - name: Signing
         id: signing
         run: |
           set=0
-          for v in PM_MACOS_CERTIFICATES_P12_B64 PM_MACOS_CERTIFICATES_PASSWORD \
-                   PM_NOTARY_APPLE_ID PM_NOTARY_PASSWORD PM_APPLE_TEAM_ID; do
+          for v in MACOS_CERTIFICATE_P12 MACOS_CERTIFICATE_PASSWORD                    NOTARY_API_KEY NOTARY_API_KEY_ID NOTARY_API_ISSUER; do
             [ -n "${!v}" ] && set=$((set + 1))
           done
           if [ "$set" -eq 0 ]; then
@@ -213,10 +215,9 @@ jobs:
             exit 0
           fi
           if [ "$set" -lt 5 ]; then
-            echo "release: some of the macOS signing values are set and some are not. The secrets" >&2
-            echo "         PM_MACOS_CERTIFICATES_P12_B64, PM_MACOS_CERTIFICATES_PASSWORD," >&2
-            echo "         PM_NOTARY_APPLE_ID and PM_NOTARY_PASSWORD, and the variable" >&2
-            echo "         PM_APPLE_TEAM_ID, are needed together." >&2
+            echo "release: some of the macOS signing secrets are set and some are not." >&2
+            echo "         MACOS_CERTIFICATE_P12, MACOS_CERTIFICATE_PASSWORD, NOTARY_API_KEY," >&2
+            echo "         NOTARY_API_KEY_ID and NOTARY_API_ISSUER are needed together." >&2
             exit 1
           fi
           echo "enabled=true" >> "$GITHUB_OUTPUT"
@@ -227,24 +228,42 @@ jobs:
           ref: ${{ needs.tag.outputs.ref }}
 
       # The keychain password protects a file deleted when the job ends, so a random one serves. The
-      # partition list lets codesign and productbuild use the keys without a dialog.
+      # partition list lets codesign and productbuild use the keys without a dialog. The identities'
+      # names are not printed: they carry the owner's name.
       - name: Keychain
         if: steps.signing.outputs.enabled == 'true'
         run: |
           keychain="$RUNNER_TEMP/signing.keychain-db"
           password="$(openssl rand -hex 24)"
-          printf '%s' "$PM_MACOS_CERTIFICATES_P12_B64" | base64 -d > "$RUNNER_TEMP/signing.p12"
+          printf '%s' "$MACOS_CERTIFICATE_P12" | base64 -d > "$RUNNER_TEMP/signing.p12"
           security create-keychain -p "$password" "$keychain"
           security set-keychain-settings -lut 21600 "$keychain"
           security unlock-keychain -p "$password" "$keychain"
-          security import "$RUNNER_TEMP/signing.p12" -k "$keychain" -f pkcs12 -A \
-            -P "$PM_MACOS_CERTIFICATES_PASSWORD"
+          security import "$RUNNER_TEMP/signing.p12" -k "$keychain" -f pkcs12 -A             -P "$MACOS_CERTIFICATE_PASSWORD"
           rm -f "$RUNNER_TEMP/signing.p12"
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain" > /dev/null
           security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
-          xcrun notarytool store-credentials pianomachine --keychain "$keychain" \
-            --apple-id "$PM_NOTARY_APPLE_ID" --team-id "$PM_APPLE_TEAM_ID" --password "$PM_NOTARY_PASSWORD"
           echo "PM_NOTARY_KEYCHAIN=$keychain" >> "$GITHUB_ENV"
+          missing=""
+          for kind in "Developer ID Application" "Developer ID Installer"; do
+            if security find-identity -v "$keychain" | grep -q "\"$kind: "; then
+              echo "release: the certificate holds a $kind identity"
+            else
+              missing="$missing, $kind"
+            fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::MACOS_CERTIFICATE_P12 holds no ${missing#, } identity; a .pkg needs both the Developer ID Application and the Developer ID Installer, exported into one .p12."
+            exit 1
+          fi
+          # The key may be stored as the .p8 file's text or as the file in base64.
+          case "$NOTARY_API_KEY" in
+            *"BEGIN PRIVATE KEY"*) printf '%s
+' "$NOTARY_API_KEY" > "$RUNNER_TEMP/notary.p8" ;;
+            *) printf '%s' "$NOTARY_API_KEY" | base64 -d > "$RUNNER_TEMP/notary.p8" ;;
+          esac
+          xcrun notarytool store-credentials pianomachine --keychain "$keychain"             --key "$RUNNER_TEMP/notary.p8" --key-id "$NOTARY_API_KEY_ID" --issuer "$NOTARY_API_ISSUER"
+          rm -f "$RUNNER_TEMP/notary.p8"
 
       - if: steps.signing.outputs.enabled == 'true'
         run: rustup toolchain install --no-self-update
@@ -261,7 +280,7 @@ jobs:
 
       - if: always()
         run: |
-          rm -f "$RUNNER_TEMP/signing.p12"
+          rm -f "$RUNNER_TEMP/signing.p12" "$RUNNER_TEMP/notary.p8"
           if [ -n "${PM_NOTARY_KEYCHAIN:-}" ]; then
             security delete-keychain "$PM_NOTARY_KEYCHAIN" || true
           fi
