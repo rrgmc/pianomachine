@@ -218,14 +218,11 @@ fn choose_soundfont(path: Option<&Path>) -> Result<(Arc<SoundFont>, Option<Strin
             Err(e) => format!("Cannot load SoundFont {}: {e}", path.display()),
         },
     };
-    let soundfont = pm_bank::load().map_err(|e| {
-        format!(
-            "{reason}, and the bundled {} did not load: {e}",
-            pm_bank::NAME
-        )
-    })?;
+    let soundfont = pm_bank::load()
+        .map_err(|e| format!("{reason}. The bundled {} did not load: {e}", pm_bank::NAME))?;
     let notice = format!(
-        "{reason}: test play uses the bundled {}. Colombo is recommended: pass --soundfont          BANK.sf2 or set PM_SOUNDFONT",
+        "{reason}. Test play uses the bundled {}; Colombo is recommended: pass --soundfont \
+         BANK.sf2 or set PM_SOUNDFONT",
         pm_bank::NAME
     );
     tracing::warn!("{notice}");
@@ -299,7 +296,7 @@ mod tests {
     fn without_a_bank_test_play_uses_the_bundled_one_and_says_why() {
         let (_, notice) = choose_soundfont(None).expect("the bundled bank");
         let notice = notice.expect("a notice");
-        assert!(notice.starts_with("No SoundFont set: test play uses the bundled GeneralUser GS"));
+        assert!(notice.starts_with("No SoundFont set. Test play uses the bundled GeneralUser GS"));
         assert!(notice.contains("Colombo") && notice.contains("PM_SOUNDFONT"));
 
         let missing = Path::new("no-such-bank.sf2");

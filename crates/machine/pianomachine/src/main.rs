@@ -1388,14 +1388,14 @@ fn load_soundfont(path: &Path) -> Result<Arc<SoundFont>> {
 }
 
 /// The bank to play with: the one set, else the bundled one, with a notice saying why when it is
-/// the bundled one (or why there is none at all).
-fn choose_soundfont(path: Option<&Path>) -> (Option<Arc<SoundFont>>, Option<String>) {
+/// the bundled one (or why there is none at all), a line each for the reason and the advice.
+fn choose_soundfont(path: Option<&Path>) -> (Option<Arc<SoundFont>>, Vec<String>) {
     let reason = match path {
         None => "No SoundFont set".to_owned(),
         Some(path) => match load_soundfont(path) {
             Ok(soundfont) => {
                 tracing::info!(path = %path.display(), "SoundFont loaded");
-                return (Some(soundfont), None);
+                return (Some(soundfont), Vec::new());
             }
             Err(e) => {
                 tracing::error!(path = %path.display(), "SoundFont: {e}");
@@ -1405,28 +1405,20 @@ fn choose_soundfont(path: Option<&Path>) -> (Option<Arc<SoundFont>>, Option<Stri
     };
     match pm_bank::load() {
         Ok(soundfont) => {
-            let notice = fallback_notice(&reason);
-            tracing::warn!("{notice}");
-            (Some(soundfont), Some(notice))
+            let advice = format!(
+                "Playing the bundled {}; Colombo is recommended: pass --soundfont BANK.sf2 or set \
+                 PM_SOUNDFONT",
+                pm_bank::NAME
+            );
+            tracing::warn!("{reason}. {advice}");
+            (Some(soundfont), vec![reason, advice])
         }
         Err(e) => {
             tracing::error!("bundled SoundFont: {e}");
-            let problem = format!(
-                "{reason}, and the bundled {} did not load: {e}",
-                pm_bank::NAME
-            );
-            (None, Some(problem))
+            let problem = format!("The bundled {} did not load: {e}", pm_bank::NAME);
+            (None, vec![reason, problem])
         }
     }
-}
-
-/// What is shown while the bundled bank plays: why, and how to set a better one.
-fn fallback_notice(reason: &str) -> String {
-    format!(
-        "{reason}: playing the bundled {}. Colombo is recommended: pass --soundfont BANK.sf2 or \
-         set PM_SOUNDFONT",
-        pm_bank::NAME
-    )
 }
 
 /// Draws one frame at `--at` into a BMP, with no sound, and returns: the song given, or the
@@ -1577,16 +1569,18 @@ fn main() -> Result<()> {
         port_list: None,
     };
 
+    // Shown with the problems, on both screens, for as long as the app runs: the bank is only set
+    // at the start, and the player should not miss that it is not the one chosen. Chosen before a
+    // screenshot too, so the browser's shows the notice as the app would.
+    let (soundfont, notice) = choose_soundfont(args.soundfont.as_deref());
+    app.soundfont = soundfont;
+    app.problems.extend(notice);
+
     if let Some(out) = &args.screenshot {
         return screenshot(&mut canvas, &mut app, &args, out);
     }
 
     app.check_songs();
-    // Shown with the problems, on both screens, for as long as the app runs: the bank is only set
-    // at the start, and the player should not miss that it is not the one chosen.
-    let (soundfont, notice) = choose_soundfont(args.soundfont.as_deref());
-    app.soundfont = soundfont;
-    app.problems.extend(notice);
     if let Err(e) = app.open_audio() {
         tracing::error!("no audio: {e}");
         app.device = Device::never_opened(e);
@@ -1734,17 +1728,18 @@ mod tests {
     fn without_a_bank_the_bundled_one_plays_and_says_why() {
         let (soundfont, notice) = choose_soundfont(None);
         assert!(soundfont.is_some());
-        let notice = notice.expect("a notice");
-        assert!(notice.starts_with("No SoundFont set: playing the bundled GeneralUser GS"));
-        assert!(notice.contains("Colombo") && notice.contains("PM_SOUNDFONT"));
+        assert_eq!(notice.len(), 2);
+        assert_eq!(notice[0], "No SoundFont set");
+        assert!(notice[1].starts_with("Playing the bundled GeneralUser GS"));
+        assert!(notice[1].contains("Colombo") && notice[1].contains("PM_SOUNDFONT"));
     }
 
     #[test]
     fn a_bank_that_does_not_load_falls_back_to_the_bundled_one() {
         let (soundfont, notice) = choose_soundfont(Some(Path::new("no-such-bank.sf2")));
         assert!(soundfont.is_some());
-        let notice = notice.expect("a notice");
-        assert!(notice.starts_with("Cannot load SoundFont no-such-bank.sf2: "));
-        assert!(notice.contains("playing the bundled"));
+        assert_eq!(notice.len(), 2);
+        assert!(notice[0].starts_with("Cannot load SoundFont no-such-bank.sf2: "));
+        assert!(notice[1].starts_with("Playing the bundled"));
     }
 }

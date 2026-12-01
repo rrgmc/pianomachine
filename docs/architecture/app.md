@@ -17,8 +17,9 @@
    `BaseDirs::data_dir`, with `PianoMachine` (`pianomachine` on Linux) and `packages` under it,
    created when missing.
 4. Load the SoundFont, kept in `App::soundfont`: the one set, else `pm_bank`'s (`choose_soundfont`),
-   whose notice saying why joins the problems for as long as the app runs. Then open the audio output with
-   `App::open_audio`. With the `midi` feature the output is opened with its MIDI queues
+   whose notice (a line for why, a line for Colombo and how to set a bank) joins the problems for
+   as long as the app runs. It is chosen before a screenshot too, so the browser's shows the
+   notice. Then open the audio output with `App::open_audio`. With the `midi` feature the output is opened with its MIDI queues
    (`AudioOutput::open_with_midi`) and the MIDI thread is started on them, choosing the ports
    given. Problems from any step are kept and shown, not fatal; no device leaves the song waiting
    for Play to try again (below).
