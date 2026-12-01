@@ -1,4 +1,8 @@
-//! Sends a song's events at the right moment, leaving out muted parts, and seeks.
+//! Sends a song's events at the right moment, leaving out muted parts, and seeks; and applies the
+//! practice aids, so the screen, which follows the position, and the sound stay together.
+//!
+//! * **Speed**: [`Sequencer::advance`] takes the time that passed and moves the song by that
+//!   times the speed. The position stays in the song's own microseconds.
 
 use std::sync::Arc;
 
@@ -26,7 +30,15 @@ pub struct Sequencer {
     /// The part of each note sounding now, by channel and key; [`NO_PART`] where none sounds or
     /// the note is in no part.
     sounding: [[u8; 128]; 16],
+    /// How fast the song plays, in percent of its own tempo.
+    speed_percent: u32,
+    /// What scaling by the speed left over, in hundredths of a microsecond, so time does not
+    /// drift.
+    speed_remainder: u64,
 }
+
+/// The slowest and fastest speeds the sequencer takes, in percent.
+pub const SPEED_RANGE: std::ops::RangeInclusive<u16> = 10..=400;
 
 impl Sequencer {
     /// A sequencer at the start of `song`, split into `parts`.
@@ -37,7 +49,30 @@ impl Sequencer {
             next: 0,
             position_us: 0,
             sounding: [[NO_PART; 128]; 16],
+            speed_percent: 100,
+            speed_remainder: 0,
         }
+    }
+
+    /// Plays at `percent` of the song's tempo, clamped to [`SPEED_RANGE`].
+    pub fn set_speed(&mut self, percent: u16) {
+        let percent = percent.clamp(*SPEED_RANGE.start(), *SPEED_RANGE.end());
+        self.speed_percent = u32::from(percent);
+    }
+
+    /// The speed, in percent of the song's tempo.
+    pub fn speed(&self) -> u16 {
+        self.speed_percent as u16
+    }
+
+    /// How far the song moves in `elapsed_us` of real time, at the speed.
+    fn scale(&mut self, elapsed_us: u64) -> u64 {
+        if self.speed_percent == 100 {
+            return elapsed_us;
+        }
+        let scaled = elapsed_us * u64::from(self.speed_percent) + self.speed_remainder;
+        self.speed_remainder = scaled % 100;
+        scaled / 100
     }
 
     /// The song being played.
@@ -60,10 +95,11 @@ impl Sequencer {
         self.position_us >= self.song.duration_us
     }
 
-    /// Moves forward by `elapsed_us`, sending every event up to the new position except the
-    /// note-ons of muted parts.
+    /// Moves forward by `elapsed_us` of real time, scaled by the speed, sending every event up to
+    /// the new position except the note-ons of muted parts.
     pub fn advance(&mut self, elapsed_us: u64, mutes: &Mutes, sink: &mut impl MidiSink) {
-        self.position_us = self.position_us.saturating_add(elapsed_us);
+        let song_us = self.scale(elapsed_us);
+        self.position_us = self.position_us.saturating_add(song_us);
         let events = &self.song.events;
         while let Some(e) = events.get(self.next) {
             if e.time_us > self.position_us {
@@ -262,5 +298,23 @@ mod tests {
         sink.sent.clear();
         seq.silence_muted(&mutes, &mut sink);
         assert!(sink.sent.is_empty(), "only once");
+    }
+
+    #[test]
+    fn speed_scales_how_far_the_song_moves() {
+        let mut seq = sequencer();
+        let mut sink = Recorder::default();
+        seq.set_speed(50);
+        seq.advance(1_999, &Mutes::default(), &mut sink);
+        assert_eq!(seq.position_us(), 999);
+        assert_eq!(sink.sent.len(), 2, "the note-off at 1 000 is not due yet");
+        seq.advance(1, &Mutes::default(), &mut sink);
+        assert_eq!(seq.position_us(), 1_000, "the half microsecond is carried");
+        assert_eq!(sink.sent.len(), 3);
+        seq.set_speed(150);
+        seq.advance(1_000, &Mutes::default(), &mut sink);
+        assert_eq!(seq.position_us(), 2_500);
+        seq.set_speed(1);
+        assert_eq!(seq.speed(), 10, "clamped");
     }
 }

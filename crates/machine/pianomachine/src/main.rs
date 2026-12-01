@@ -21,8 +21,12 @@
 //! (it is silent). A number key, or a click on the part's name or Play box, toggles play; Shift
 //! with the number, or a click on the Mute box, toggles mute. `--part` and `--mute` set them by
 //! part number, from 1, at the start.
+//!
+//! The practice aids: **-** and **=** slow the song down and speed it up in 5% steps (25% to
+//! 150%); `--speed PERCENT` sets the speed at the start.
 
 mod browser;
+mod practice;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -43,6 +47,7 @@ use sdl3::mouse::MouseButton;
 use sdl3::render::WindowCanvas;
 
 use crate::browser::Browser;
+use crate::practice::Practice;
 
 /// How far the arrow keys move.
 const SEEK_STEP_US: u64 = 5_000_000;
@@ -51,14 +56,15 @@ const SEEK_STEP_US: u64 = 5_000_000;
 const TEXT_PT: f32 = 20.0;
 
 const HELP: &str = "Space play/pause  Left/Right 5s  Home start  1-9 play a part  Shift+1-9 mute \
-                    it  0 play none  Shift+0 unmute all  Tab parts list  Esc songs";
+                    it  0 play none  Shift+0 unmute all  Tab parts list  Esc songs\n\
+                    -/= slower/faster";
 
 const BROWSER_KEYS: &str = "Type to search  Up/Down choose  Enter play  Esc quit";
 
 const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2] [--packages DIR]... [--play] \
-                     [--part N,N] [--mute N,N] [SONG.mid]\n       \
+                     [--part N,N] [--mute N,N] [--speed PERCENT] [SONG.mid]\n       \
                      pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT] \
-                     [--at SECONDS] [--part N,N] [--mute N,N] [SONG.mid]";
+                     [--at SECONDS] [--part N,N] [--mute N,N] [--speed PERCENT] [SONG.mid]";
 
 struct Args {
     soundfont: Option<PathBuf>,
@@ -74,6 +80,8 @@ struct Args {
     part: Vec<usize>,
     /// Parts muted at the start, numbered from 0.
     mute: Vec<usize>,
+    /// The practice aids at the start.
+    practice: Practice,
 }
 
 /// Part numbers from a `--part` or `--mute` list such as `1,3`, numbered from 0.
@@ -106,6 +114,7 @@ fn parse_args() -> Result<Args> {
         at_us: 0,
         part: Vec::new(),
         mute: Vec::new(),
+        practice: Practice::default(),
     };
     let mut it = std::env::args_os().skip(1);
     while let Some(arg) = it.next() {
@@ -137,6 +146,19 @@ fn parse_args() -> Result<Args> {
             }
             Some("--part") => args.part = part_numbers("--part", it.next())?,
             Some("--mute") => args.mute = part_numbers("--mute", it.next())?,
+            Some("--speed") => {
+                args.practice.speed = it
+                    .next()
+                    .and_then(|s| s.to_str()?.trim_end_matches('%').parse().ok())
+                    .filter(|p| pm_audio::SPEED_RANGE.contains(p))
+                    .with_context(|| {
+                        format!(
+                            "--speed needs a percent from {} to {}",
+                            pm_audio::SPEED_RANGE.start(),
+                            pm_audio::SPEED_RANGE.end()
+                        )
+                    })?;
+            }
             Some("-h" | "--help") => {
                 println!("{USAGE}");
                 std::process::exit(0);
@@ -189,8 +211,8 @@ struct Clock {
 
 impl Clock {
     /// The audio thread reports once per buffer; between reports, time is carried forward from
-    /// the last one, never more than a buffer's worth.
-    fn now(&mut self, reported_us: u64, playing: bool) -> u64 {
+    /// the last one at `speed` percent, never more than a buffer's worth.
+    fn now(&mut self, reported_us: u64, playing: bool, speed: u16) -> u64 {
         if reported_us != self.reported_us || self.at.is_none() {
             self.reported_us = reported_us;
             self.at = Some(Instant::now());
@@ -199,7 +221,7 @@ impl Clock {
             return reported_us;
         }
         let since = self.at.map_or(0, |at| at.elapsed().as_micros() as u64);
-        reported_us + since.min(50_000)
+        reported_us + (since * u64::from(speed) / 100).min(50_000)
     }
 }
 
@@ -273,6 +295,8 @@ struct App {
     /// Whether the browser is shown rather than the song.
     browsing: bool,
     text: Text,
+    /// The practice aids as set.
+    practice: Practice,
 }
 
 impl App {
@@ -411,7 +435,10 @@ impl App {
         }
         let playing = shared.playing.load(Ordering::Acquire);
         let reported = shared.position_us.load(Ordering::Acquire);
-        (self.clock.now(reported, playing), playing)
+        (
+            self.clock.now(reported, playing, self.practice.speed),
+            playing,
+        )
     }
 
     fn send(&mut self, command: Command) {
@@ -435,11 +462,11 @@ impl App {
                 if !playing && now == 0 && message.is_empty() {
                     message.push("Press Space to play".into());
                 }
-                format!(
-                    "{}{} / {}",
+                status(
+                    &self.practice,
                     if playing { "" } else { "Paused  " },
-                    clock_time(now),
-                    clock_time(loaded.song.duration_us)
+                    now,
+                    loaded.song.duration_us,
                 )
             }
             None => String::new(),
@@ -542,6 +569,16 @@ impl App {
             Keycode::_0 | Keycode::Kp0 if shift => self.unmute_all(),
             Keycode::_0 | Keycode::Kp0 => self.play_none(),
             Keycode::Tab => self.show_parts = !self.show_parts,
+            Keycode::Minus | Keycode::KpMinus => {
+                if let Some(command) = self.practice.step_speed(false) {
+                    self.send(command);
+                }
+            }
+            Keycode::Equals | Keycode::Plus | Keycode::KpPlus => {
+                if let Some(command) = self.practice.step_speed(true) {
+                    self.send(command);
+                }
+            }
             key => match part_key(key) {
                 Some(part) if shift => self.toggle_muted(part),
                 Some(part) => self.toggle_played(part),
@@ -566,6 +603,21 @@ fn part_key(key: Keycode) -> Option<usize> {
         _ => return None,
     };
     Some(n - 1)
+}
+
+/// The status line: the practice aids set, then `state` (such as "Paused  ") and the position.
+fn status(practice: &Practice, state: &str, now_us: u64, duration_us: u64) -> String {
+    let mut status = String::new();
+    for tag in practice.tags() {
+        status.push_str(&tag);
+        status.push_str("    ");
+    }
+    status.push_str(&format!(
+        "{state}{} / {}",
+        clock_time(now_us),
+        clock_time(duration_us)
+    ));
+    status
 }
 
 fn clock_time(us: u64) -> String {
@@ -603,11 +655,7 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
                     .file_name()
                     .map(|n| n.to_string_lossy().into_owned())
                     .unwrap_or_default(),
-                status: format!(
-                    "{} / {}",
-                    clock_time(args.at_us),
-                    clock_time(loaded.song.duration_us)
-                ),
+                status: status(&args.practice, "", args.at_us, loaded.song.duration_us),
                 message: Vec::new(),
                 help: HELP.into(),
                 parts: loaded.part_lines(),
@@ -680,6 +728,7 @@ fn main() -> Result<()> {
         packages_dir,
         browsing: true,
         text,
+        practice: args.practice.clone(),
     };
 
     if let Some(out) = &args.screenshot {
@@ -693,6 +742,8 @@ fn main() -> Result<()> {
             app.problems.push(format!("No sound: {e}"));
         }
     }
+    let speed = app.practice.speed;
+    app.send(Command::Speed(speed));
     match &args.soundfont {
         None => app
             .problems

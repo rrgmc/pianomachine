@@ -62,6 +62,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [The song list is one list, searched as you type](interface.md#the-song-list-is-one-list-searched-as-you-type)
 - [The keys for parts](interface.md#the-keys-for-parts)
 - [Text is drawn in a system font](interface.md#text-is-drawn-in-a-system-font)
+- [The keys for the practice aids](interface.md#the-keys-for-the-practice-aids)
 
 ## [Failures](failures.md)
 

@@ -25,7 +25,8 @@ pub struct Overlay {
     pub status: String,
     /// A message in the middle of the screen, such as an error or how to start.
     pub message: Vec<String>,
-    /// Small line under the title: the keys.
+    /// Small lines under the title: the keys, at most [`Screen::HELP_LINES`] lines, one per line
+    /// of the string.
     pub help: String,
     /// The parts list, top right; empty to hide it.
     pub parts: Vec<PartLine>,
@@ -106,6 +107,10 @@ impl Screen {
     const PANEL_HEADING: &str = "  Play Mute Part";
     /// The columns of the Mute box, heading included.
     const MUTE_COLUMNS: std::ops::Range<usize> = 6..11;
+    /// Lines of help under the title.
+    pub const HELP_LINES: usize = 2;
+    /// Height of a help line, in pixels.
+    const HELP_LINE_H: f32 = Self::GLYPH + 4.0;
 
     /// A screen showing `range`.
     pub fn new(range: KeyRange) -> Self {
@@ -145,7 +150,7 @@ impl Screen {
 
     /// Top of the falling area, under the title and help lines.
     fn top(&self) -> f32 {
-        self.help_y() + Self::GLYPH + 12.0
+        self.help_y() + Self::HELP_LINES as f32 * Self::HELP_LINE_H + 8.0
     }
 
     fn keys_h(height: f32) -> f32 {
@@ -384,7 +389,10 @@ impl Screen {
 
         // The keys, small, under the title, where no note falls.
         canvas.set_draw_color(Color::RGB(140, 140, 150));
-        canvas.draw_debug_text(&overlay.help, FPoint::new(8.0, self.help_y()))?;
+        for (i, line) in overlay.help.lines().take(Self::HELP_LINES).enumerate() {
+            let y = self.help_y() + i as f32 * Self::HELP_LINE_H;
+            canvas.draw_debug_text(line, FPoint::new(8.0, y))?;
+        }
         Ok(())
     }
 }

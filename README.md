@@ -68,6 +68,11 @@ goes silent. They are separate, so you can play along with a part still sounding
 it and carry it alone. **0** plays none (every note is then drawn dimmed), **Shift+0** unmutes all,
 **Tab** hides the list. Drum parts can be muted but are not drawn yet.
 
+### Practice
+
+**-** and **=** slow the song down and speed it up, in 5% steps from 25% to 150%; the notes fall at
+the same pace as the sound. What is set is shown at the top right. `--speed 75` starts at 75%.
+
 ## What the first version will do
 
 - **Play a song with falling notes**, using a built-in SoundFont synthesizer. A small bank comes with

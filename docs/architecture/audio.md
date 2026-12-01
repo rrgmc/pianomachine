@@ -28,7 +28,9 @@ and an allocation or a lock in the callback is how one happens. So:
 
 ## Commands and shared state
 
-`Command`: `Load(song, parts, number)`, `Play`, `Pause`, `Seek(us)`, `Synth(synthesizer)`.
+`Command`: `Load(song, parts, number)`, `Play`, `Pause`, `Seek(us)`, `Synth(synthesizer)`, and the
+practice aids' settings: `Speed(percent)`. The player keeps the speed and gives it to every song
+loaded.
 
 `Shared`: `song` (the `Load` number the position belongs to), `position_us`, `playing`, `mutes`. The
 UI reads the position only when `song` matches the song it shows, so a position from the previous
@@ -48,6 +50,17 @@ sounding on each channel and key (`[[u8; 128]; 16]`), so this needs no allocatio
 
 `Load` must be preceded by clearing the mutes on the UI thread, since they are read as the new
 song's.
+
+## The practice aids
+
+**They are applied by the sequencer**, so the sound and the position the screen draws from move
+together, and are tested with no device.
+
+- **Speed**: `advance` takes the real time that passed and moves the song by that times the speed
+  (`set_speed`, percent, clamped to `SPEED_RANGE`, 10–400), carrying the remainder so time does not
+  drift. **The position stays in the song's microseconds**, so nothing else changes: the screen
+  draws notes at the song's times, and the UI's clock carries the position forward between the
+  audio thread's reports at the same speed.
 
 ## Seeking
 

@@ -27,6 +27,8 @@ pub enum Command {
     Seek(u64),
     /// Replace the synthesizer.
     Synth(Box<Synthesizer>),
+    /// Play at this percent of the song's tempo; kept for the songs loaded after.
+    Speed(u16),
 }
 
 /// Something the player replaced, handed back so it is dropped off the audio thread.
@@ -61,6 +63,8 @@ pub struct Player {
     /// [`Mutes::generation`] when muted notes were last silenced.
     mute_generation: u64,
     sample_rate: u32,
+    /// The speed, in percent, given to every song loaded.
+    speed: u16,
     /// Sub-microsecond remainder carried between blocks, so time does not drift.
     remainder: u64,
     left: Vec<f32>,
@@ -84,6 +88,7 @@ impl Player {
             playing: false,
             mute_generation: 0,
             sample_rate: sample_rate.max(1),
+            speed: 100,
             remainder: 0,
             left: vec![0.0; BLOCK_FRAMES],
             right: vec![0.0; BLOCK_FRAMES],
@@ -165,7 +170,9 @@ impl Player {
         while let Ok(command) = self.commands.pop() {
             match command {
                 Command::Load(song, parts, number) => {
-                    if let Some(old) = self.sequencer.replace(Sequencer::new(song, parts)) {
+                    let mut sequencer = Sequencer::new(song, parts);
+                    sequencer.set_speed(self.speed);
+                    if let Some(old) = self.sequencer.replace(sequencer) {
                         let (song, parts) = (Arc::clone(old.song()), Arc::clone(old.parts()));
                         drop(old);
                         self.retire(Retired::Song(song, parts));
@@ -196,6 +203,12 @@ impl Player {
                     }
                 }
                 Command::Seek(position_us) => self.seek(position_us),
+                Command::Speed(percent) => {
+                    self.speed = percent;
+                    if let Some(sequencer) = &mut self.sequencer {
+                        sequencer.set_speed(percent);
+                    }
+                }
                 Command::Synth(synth) => {
                     if let Some(old) = self.synth.replace(synth) {
                         self.retire(Retired::Synth(old));

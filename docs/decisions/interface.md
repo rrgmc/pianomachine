@@ -35,3 +35,11 @@ Helvetica on macOS, DejaVu Sans on Linux); `PM_FONT` picks another** (milestone 
 Titles with accents and other scripts must show as written, and lyrics will need it. A system font,
 as KaraokeMachine uses, rather than one bundled, leaves no font file to vendor. With none found, text
 falls back to SDL's built-in debug font, with a notice.
+
+## The keys for the practice aids
+
+**`-` and `=` slow the song down and speed it up, in 5% steps from 25% to 150%** (milestone 5,
+2026-11-30). They sit together at the top right of the main block, need no Shift on any common
+layout, and read as minus and plus; the keypad's `-` and `+` do the same. What is set leads the
+status line, so the player always sees the song is not at its own tempo. `--speed PERCENT` sets it
+from the command line.

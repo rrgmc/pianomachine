@@ -19,4 +19,4 @@ pub mod sequencer;
 pub use crate::mutes::Mutes;
 pub use crate::output::{AudioError, AudioOutput};
 pub use crate::player::{Command, Player, Retired, Shared};
-pub use crate::sequencer::{MidiSink, Sequencer};
+pub use crate::sequencer::{MidiSink, SPEED_RANGE, Sequencer};
