@@ -81,3 +81,4 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [How the documents are organised](repository.md#how-the-documents-are-organised)
 - [The order things are built in](repository.md#the-order-things-are-built-in)
 - [The song corpus is used, never copied](repository.md#the-song-corpus-is-used-never-copied)
+- [The code mirrors KaraokeMachine's](repository.md#the-code-mirrors-karaokemachines)

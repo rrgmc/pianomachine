@@ -45,6 +45,9 @@ package or a loose file alike. Only the app joins them.
 The layout follows KaraokeMachine's (`crates/song`, `crates/playback`, `crates/machine`), and code
 taken from it is copied into the `pm-*` crates, not shared; see
 [Code from KaraokeMachine is copied](decisions/foundations.md#code-from-karaokemachine-is-copied-not-shared).
+New pieces with a KaraokeMachine counterpart go further and take its crate split, folders and
+names, so they can later be shared; see
+[The code mirrors KaraokeMachine's](decisions/repository.md#the-code-mirrors-karaokemachines).
 
 ## Threads
 
