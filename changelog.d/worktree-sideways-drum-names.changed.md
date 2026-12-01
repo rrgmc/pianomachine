@@ -1,0 +1,1 @@
+- The drum pads' names read sideways when the drum lanes are narrow, instead of shrinking out of legibility.

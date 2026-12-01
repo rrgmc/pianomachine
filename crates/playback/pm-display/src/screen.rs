@@ -697,7 +697,8 @@ impl Screen {
     /// drums and no part is played or [`Shown::drums_always`] is on. Its lanes are as wide as the
     /// widest label in `text`'s small size needs, narrower when the keys shown, on one roll or
     /// two, would otherwise get less than [`Screen::COMFORT_WHITE`] a white key, or with note names
-    /// shown [`view::WHITE_FOR_NAMES`]; the pads' labels and pictures shrink to fit.
+    /// shown [`view::WHITE_FOR_NAMES`]; the pads' pictures shrink to fit, and their labels too,
+    /// or turn sideways where shrinking would cramp them.
     fn drum_strip(&self, text: &Text, shown: Shown, width: f32) -> Option<DrumStrip> {
         if !self.shows_drums(shown.played, shown.second, shown.drums_always) {
             return None;
@@ -1261,6 +1262,7 @@ fn draw_pads(
     pads: Pads,
 ) -> Result<(), sdl3::Error> {
     let small = text.small();
+    let sideways = sideways_labels(small, strip.lane_w, h);
     // The lanes of the drum keys held on a MIDI instrument's drum channel.
     let mut held_lanes = [false; DrumLane::ALL.len()];
     for key in (0..128u8).filter(|key| pads.held & (1u128 << key) != 0) {
@@ -1290,10 +1292,19 @@ fn draw_pads(
         };
         let name = lane.name();
         let w = small.width(name);
-        let scale = shrink_to_fit(w, rect.w - 4.0);
-        let x = rect.x + (rect.w - w * scale) / 2.0;
-        let label_y = y + h - small.line_height() * scale - 6.0;
-        small.draw_scaled(canvas, name, x, label_y, rgb(label), scale)?;
+        let label_y = if let Some(scale) = sideways {
+            // Turned to read upward, centered across the lane, ending above the pad's foot.
+            let x = rect.x + (rect.w - small.line_height() * scale) / 2.0;
+            let label_y = y + h - w * scale - 6.0;
+            small.draw_sideways(canvas, name, x, label_y, rgb(label), scale)?;
+            label_y
+        } else {
+            let scale = shrink_to_fit(w, rect.w - 4.0);
+            let x = rect.x + (rect.w - w * scale) / 2.0;
+            let label_y = y + h - small.line_height() * scale - 6.0;
+            small.draw_scaled(canvas, name, x, label_y, rgb(label), scale)?;
+            label_y
+        };
         // The drum's picture between the stripe and the name: in the lane's color on an unlit
         // pad, lighter than the hit's color on a lit one.
         let (picture, ink) = match lit {
@@ -1316,6 +1327,27 @@ fn draw_pads(
     }
     Ok(())
 }
+
+/// The scale the pads' names are drawn turned sideways at, when lanes `lane_w` wide would shrink
+/// the widest of them below [`SIDEWAYS_BELOW`] its size across and the font can turn; `None`
+/// draws them across. Turned, every name takes one scale, so the longest fits in at most half a
+/// pad `pad_h` high and a line fits across the lane.
+fn sideways_labels(small: &Text, lane_w: f32, pad_h: f32) -> Option<f32> {
+    let widest = DrumLane::ALL
+        .iter()
+        .map(|lane| small.width(lane.name()))
+        .fold(0.0, f32::max);
+    let across = shrink_to_fit(widest, lane_w - 4.0);
+    if across >= SIDEWAYS_BELOW || !small.turns() {
+        return None;
+    }
+    let along = shrink_to_fit(widest, pad_h * 0.5);
+    let thick = shrink_to_fit(small.line_height(), lane_w - 4.0);
+    Some(along.min(thick))
+}
+
+/// How far a pad's name may shrink across its lane before it is turned sideways instead.
+const SIDEWAYS_BELOW: f32 = 0.8;
 
 /// How much lines `widest` pixels wide are shrunk to fit `room`: never grown.
 fn shrink_to_fit(widest: f32, room: f32) -> f32 {
