@@ -118,6 +118,7 @@ mod tests {
             start_us: syllables.first().map_or(0, |s| s.start_us),
             end_us: syllables.last().map_or(0, |s| s.end_us),
             syllables,
+            contact_redacted: false,
         }
     }
 
