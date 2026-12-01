@@ -32,7 +32,7 @@
       <p class="hint">Pick MIDI and KAR files from a folder (and its subfolders, one level down). Each
         song gets suggested parts, one per instrument, to edit afterwards.</p>
       <form id="new-form">
-        <label>Save the spec as <input id="new-spec" placeholder="C:\songs\book.json" required></label>
+        <div class="row"><label class="grow">Save the spec as <input id="new-spec" placeholder="C:\songs\book.json" required></label></div>
         <div id="new-picker"></div>
         <div class="row"><button type="submit">Create spec</button></div>
       </form>
@@ -57,6 +57,12 @@
           <thead><tr><th>#</th><th>Title</th><th>Parts</th><th title="Suitability, 0–10">Score</th><th>Problems</th></tr></thead>
           <tbody></tbody>
         </table>
+        <div class="row">
+          <button id="song-up" type="button" class="small" title="Move the song up the list (Alt+Up)" aria-keyshortcuts="Alt+ArrowUp">Move up</button>
+          <button id="song-down" type="button" class="small" title="Move the song down the list (Alt+Down)" aria-keyshortcuts="Alt+ArrowDown">Move down</button>
+          <span class="grow"></span>
+          <button id="renumber" type="button" class="small" title="Number the songs 1, 2, 3… in the order they are listed">Renumber 1–N</button>
+        </div>
         <details id="add-songs">
           <summary>Add songs</summary>
           <div id="add-picker"></div>
@@ -66,7 +72,7 @@
       <section>
         <h2>Build</h2>
         <form id="build-form">
-          <label>Package file <input id="build-out"></label>
+          <div class="row"><label class="grow">Package file <input id="build-out"></label></div>
           <div class="row"><button type="submit">Build package</button></div>
         </form>
         <div id="build-result"></div>

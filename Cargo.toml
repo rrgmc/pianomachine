@@ -68,6 +68,13 @@ tower = "0.5.3"
 # Windows, WKWebView on macOS). Only ever reached on those two; see `pm-builder`'s Cargo.toml.
 wry = "0.56.1"
 tao = "0.37.0"
+# The Builder window's native open and save dialogs, behind the same `desktop` feature and target
+# gate as `wry` and `tao`: a page cannot open one, so the server asks the window to. Windows and
+# macOS only, so its default GTK backend is never built.
+rfd = { version = "0.18.0", default-features = false }
+# Build-time only, and Windows-only: puts the Builder's icon and version information in its
+# executable, at KaraokeMachine's version. See `crates/machine/pm-builder/build.rs`.
+winresource = "0.1.31"
 
 [workspace.lints.rust]
 unsafe_code = "deny"
