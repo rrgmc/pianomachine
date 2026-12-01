@@ -140,6 +140,29 @@ pub struct Paint {
     pub silent: bool,
     /// The color of each note.
     pub coloring: Coloring,
+    /// Which keys' notes this draw paints.
+    pub keys: Keys,
+}
+
+/// Which keys' notes one draw paints. The notes are drawn in two passes over every part,
+/// white-key notes first, so a black-key note, narrower, is drawn over a white-key note of any
+/// part, as the black keys sit over the white ones.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Keys {
+    /// The white keys' notes, and the drum strip's hits.
+    White,
+    /// The black keys' notes.
+    Black,
+}
+
+impl Keys {
+    /// Both passes, in the order they are drawn.
+    pub const PASSES: [Self; 2] = [Self::White, Self::Black];
+
+    /// Whether this pass paints the notes of a key, black or not.
+    pub fn paints(self, black: bool) -> bool {
+        black == (self == Self::Black)
+    }
 }
 
 impl Frame<'_> {
@@ -222,42 +245,41 @@ impl PartView for PianoRoll {
                 })
             })
         };
-        // White-key notes first, so black-key notes, narrower, are drawn over them.
-        for black_pass in [false, true] {
-            for (note, named) in notes.iter().zip(&named) {
-                if note.channel == DRUM_CHANNEL {
-                    continue;
-                }
-                // A note that has ended is only in the list so a short drum hit stays lit.
-                if note.end_us <= frame.now_us {
-                    continue;
-                }
-                let Some(span) = frame.keyboard.span(note.key) else {
-                    continue;
-                };
-                if span.black != black_pass {
-                    continue;
-                }
-                let color = paint.coloring.of(note.key);
-                let sounding = !paint.silent && note.start_us <= frame.now_us;
-                if sounding {
-                    lit[usize::from(note.key)] = Some(color);
-                }
-                let (fill, edge) = note_box(color, paint.look, sounding);
-                let rect = note_rect(frame, span, note);
-                canvas.set_draw_color(rgb(fill));
-                canvas.fill_rect(rect)?;
-                canvas.set_draw_color(rgb(edge));
-                canvas.draw_rect(rect)?;
-                if sounding && rect.w > 4.0 && rect.h > 4.0 {
-                    // A second line inside the first, so the light edge reads at a glance.
-                    let inner = FRect::new(rect.x + 1.0, rect.y + 1.0, rect.w - 2.0, rect.h - 2.0);
-                    canvas.draw_rect(inner)?;
-                }
-                // The note's name at its lower end, the end that reaches the keys first.
-                if frame.names && *named {
-                    draw_label(canvas, note_name(note.key), rect, rgb(text_on(fill)))?;
-                }
+        // Only the pass's keys: the names are found over every note, so a run is named alike in
+        // both passes.
+        for (note, named) in notes.iter().zip(&named) {
+            if note.channel == DRUM_CHANNEL {
+                continue;
+            }
+            // A note that has ended is only in the list so a short drum hit stays lit.
+            if note.end_us <= frame.now_us {
+                continue;
+            }
+            let Some(span) = frame.keyboard.span(note.key) else {
+                continue;
+            };
+            if !paint.keys.paints(span.black) {
+                continue;
+            }
+            let color = paint.coloring.of(note.key);
+            let sounding = !paint.silent && note.start_us <= frame.now_us;
+            if sounding {
+                lit[usize::from(note.key)] = Some(color);
+            }
+            let (fill, edge) = note_box(color, paint.look, sounding);
+            let rect = note_rect(frame, span, note);
+            canvas.set_draw_color(rgb(fill));
+            canvas.fill_rect(rect)?;
+            canvas.set_draw_color(rgb(edge));
+            canvas.draw_rect(rect)?;
+            if sounding && rect.w > 4.0 && rect.h > 4.0 {
+                // A second line inside the first, so the light edge reads at a glance.
+                let inner = FRect::new(rect.x + 1.0, rect.y + 1.0, rect.w - 2.0, rect.h - 2.0);
+                canvas.draw_rect(inner)?;
+            }
+            // The note's name at its lower end, the end that reaches the keys first.
+            if frame.names && *named {
+                draw_label(canvas, note_name(note.key), rect, rgb(text_on(fill)))?;
             }
         }
         Ok(())
@@ -345,7 +367,8 @@ impl PartView for DrumLanes {
         lit: &mut Lit,
     ) -> Result<(), sdl3::Error> {
         PianoRoll.draw(canvas, frame, notes, paint, lit)?;
-        let Some(strip) = frame.drums else {
+        // The strip's lanes overlap no key, so they are drawn once, in the first pass.
+        let Some(strip) = frame.drums.filter(|_| paint.keys == Keys::White) else {
             return Ok(());
         };
         for note in notes.iter().filter(|n| n.channel == DRUM_CHANNEL) {
@@ -556,6 +579,13 @@ pub(crate) fn draw_octave(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn each_pass_paints_its_own_keys_and_the_white_pass_comes_first() {
+        assert_eq!(Keys::PASSES, [Keys::White, Keys::Black]);
+        assert!(Keys::White.paints(false) && !Keys::White.paints(true));
+        assert!(Keys::Black.paints(true) && !Keys::Black.paints(false));
+    }
 
     fn at(start_ms: u64, key: u8) -> Note {
         Note {

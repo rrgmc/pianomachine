@@ -168,6 +168,12 @@ middle C (MIDI 60), as scientific pitch notation counts. The C itself is drawn e
 other key's letter, at its size and place, so the row of letters stays even; the digit, at the
 smallest text scale, is left off a key too small for it.
 
+**A black-key note is always drawn over the white-key notes beside it, whatever their part**
+(2026-12-01; before, only within a part, so another part's white-key note could cover a black-key
+note and its name). It is how the keys themselves sit, and the black-key note is the narrower:
+drawn on top it hides only the edge of a white-key note, never the other way round. The dimmed
+layers still go under the bright one, each drawn white keys first, then black.
+
 Selectable schemes come with the practice aids: pitch class (the default) and a color per part
 (built 2026-11-30):
 
