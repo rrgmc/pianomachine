@@ -45,13 +45,18 @@ CREATE TABLE IF NOT EXISTS songs (
     language            TEXT,
     default_transpose   INTEGER,
     -- The fixes that apply themselves, as the manifest writes them (JSON array).
-    fixes               TEXT    NOT NULL DEFAULT '[]',
+    det_fixes           TEXT    NOT NULL DEFAULT '[]',
     duration_ms         INTEGER NOT NULL,
     note_count          INTEGER,
     channel_count       INTEGER,
     line_count          INTEGER,
-    -- The suggested parts, as the manifest writes them (JSON array), and how many.
-    parts               TEXT    NOT NULL DEFAULT '[]',
+    -- The suggested parts, as the manifest writes them (JSON array).
+    det_parts           TEXT    NOT NULL DEFAULT '[]',
+    -- The parts and the fixes a curator gave it on its page, in the same shapes; NULL is the
+    -- suggestion, `det_parts` and `det_fixes`.
+    parts               TEXT,
+    fixes               TEXT,
+    -- How many parts it has: the curator's, else the suggested.
     part_count          INTEGER NOT NULL DEFAULT 0,
     -- The suitability, 0-10, and its components, 0-2 each.
     suitability             INTEGER,
@@ -170,8 +175,10 @@ END;
 DROP TRIGGER IF EXISTS songs_stamp_update;
 CREATE TRIGGER songs_stamp_update
 AFTER UPDATE OF title, artist, language, default_transpose, user_score, notes, merged_into,
-                deleted_at ON songs
+                deleted_at, parts, fixes ON songs
 WHEN old.title             IS NOT new.title
+  OR old.parts             IS NOT new.parts
+  OR old.fixes             IS NOT new.fixes
   OR old.artist            IS NOT new.artist
   OR old.language          IS NOT new.language
   OR old.default_transpose IS NOT new.default_transpose

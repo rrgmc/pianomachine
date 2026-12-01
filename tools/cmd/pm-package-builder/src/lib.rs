@@ -24,6 +24,7 @@ pub mod icon;
 pub mod play;
 mod register;
 pub mod server;
+mod song_parts;
 pub mod views;
 mod words;
 

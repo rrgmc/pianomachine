@@ -115,7 +115,7 @@ that met still meet, and a `time_ms` too large for microseconds saturates.
 ## `pm-pack`
 
 `crates/machine/pm-pack`, a thin command line over `pm_pkg::spec` for scripts; `task pack -- …`
-runs it. The Spec Editor ([`spec-editor.md`](spec-editor.md)) edits the same specs.
+runs it.
 
 - `spec SPEC.json SONG...`: `Spec::for_files`, saved.
 - `build SPEC.json OUT.pmpkg`: `Spec::build`.

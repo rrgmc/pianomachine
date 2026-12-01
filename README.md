@@ -15,7 +15,7 @@ ones you want silent, and the rest of the song plays along as your accompaniment
 ## Installing
 
 From the release after 0.3.0, each [release](https://github.com/rrgmc/pianomachine/releases) holds
-every program (the app, the PM Package Builder, the PM Spec Editor and `pm-pack`), in the carrier
+every program (the app, the PM Package Builder and `pm-pack`), in the carrier
 each platform expects:
 
 | Platform | File | |
@@ -71,7 +71,7 @@ task dist:bin          # dist/bin/<platform> and dist/bin-console/<platform>
 task dist:bin ZIP=1    # ...and a versioned archive of each
 ```
 
-builds the release and gathers the app, the Package Builder, the Spec Editor and `pm-pack` into one
+builds the release and gathers the app, the Package Builder and `pm-pack` into one
 folder, with nothing to install: the instrument bank and the pages are inside them. On Windows,
 `dist/bin` holds the ones to double-click, which open no console beside their window, and
 `dist/bin-console` their `-console` twins, which print `--help` and the log to the terminal.
@@ -127,9 +127,9 @@ The curation tool, laid out as KaraokeMachine's package builder: point it at a f
 its own database there (`pm-package-builder.pmbuild`; giving the tool a `.pmbuild` opens its folder), never
 touching the songs. Its pages are at `http://127.0.0.1:7371/` (`--port` for another). **Scan** reads every MIDI and KAR file (again only when one changes), suggests
 each song's parts and scores how well they separate. **Songs** lists them with KaraokeMachine's
-filter bar (words, artist, A–Z, suitability, lyrics suitability, your score, parts, language, tags,
+filter bar (words, artist, A–Z, suitability, lyrics suitability, your score, parts, edited parts, language, tags,
 lyrics, favorites, copies, newest, every version, in no package, thrown away), a pager, and on each
-row: ▶ to hear it with its suggested parts, ☆ to file it in a favorite, ✎ to rename it, its language and your 0–10
+row: ▶ to hear it with its parts, ☆ to file it in a favorite, ✎ to rename it, its language and your 0–10
 rating (part of its suitability). Beside the suitability, each song shows a **lyrics suitability**:
 how well its words serve singing along, rated as KaraokeMachine rates them, which never counts
 toward the suitability; a backing track, whose words no part plays, is flagged and can be filtered.
@@ -137,46 +137,33 @@ A song's page also says which channel plays the sung line, found as KaraokeMachi
 marks the part that plays it. The tabs above the list act on the ticked songs or on everything
 the filter matches: put them in a favorite, add them to a package (or make one from the filter),
 tag them, set their language, throw them away. **Favorites**, **Packages** (sourced from favorites,
-numbered, built to a `.pmpkg` in `_pmout` with each song's suggested parts), **Folders** (songs and
+numbered, built to a `.pmpkg` in `_pmout` with each song's parts), **Folders** (songs and
 mean suitability per folder), **Duplicates** (identical files are one song; songs playing the same
 notes are grouped, the best shown), **Lyrics** (search the words) and **Settings** complete it. It
 speaks English or Brazilian Portuguese: the browser's language, or the one chosen on Settings.
 Settings also imports the song names, languages, notes and chosen favorites typed in
 KaraokeMachine's Package Builder (its `.kmbuild`); an imported favorite is named `KM: …`, follows
 KaraokeMachine's, renames included, and is not changed here.
-Editing a song's parts is still the Spec Editor's, below.
+
+**A song's page edits its parts**, which are what a package plays of it and what a player picks
+from. Each part can be renamed and given another instrument; under **Change…** it is split by key
+(a key is typed as C4 or 60), by time (from where the song is playing) or by track, merged into
+another, given other selectors (which channel, track, keys and seconds it takes) or deleted. A part
+can be added for a channel, and **Suggest again** puts the suggestion back; so does **Back to the
+suggestion**, which also restores the automatic fixes. The song's **fixes** (silence a channel,
+play it as another instrument, and two more) and its **transpose** are edited beside them, and a
+near-identical version of the song can give it its parts. A table shows what each channel and track
+of the file plays and which part takes it, with the channels that have notes in no part marked.
+Every change is saved at once, the problems (parts that overlap or take no note) and the
+suitability are worked out again, and the song, if it is playing, carries on where it was. The
+transport above the parts plays it here, with **Solo** and **Mute** on each part. The list marks
+songs whose parts were edited (✎ beside the part count), and a scan never undoes an edit.
 
 **▶ plays here, or on PianoMachine.** On Settings, "Where songs play" sends a song from its row to a
-running PianoMachine instead, which opens it with its suggested parts, fixes and transpose and plays
+running PianoMachine instead, which opens it with its parts, fixes and transpose and plays
 it, so you try it where it will be played. The header says which (▶ here, ▶ PianoMachine). The app
 listens for this on `127.0.0.1:7370`, from this computer only; `--api-port N` moves it and
 `--no-api` turns it off.
-
-### The PM Spec Editor
-
-The first builder, kept for editing one song's parts by hand until the Package Builder does it.
-
-```sh
-task spec-editor                 # the start page: open a spec or make a new one
-task spec-editor SPEC=book.json  # straight to a spec
-```
-
-or `cargo run --release -p pm-spec-editor --features desktop -- [--soundfont bank.sf2] [book.json]`. It
-opens in a window of its own on Windows and macOS (WebView2, which Windows 11 has, or WKWebView), and
-in your default browser on Linux or with `-- --browser`; it serves only this machine (`127.0.0.1`).
-The window has its own icon. In it, **Browse…** buttons pick the spec, the songs and the package file in the system's
-file dialogs; in a browser the paths are typed. Make a new spec by picking MIDI and KAR files from a
-folder: every song gets suggested parts. Move
-songs up and down the list (**Alt+Up**, **Alt+Down**) and **Renumber 1–N** in that order. Then,
-song by song, set its title, artist, language, tags, default transposition and your 0–10 rating,
-its fixes, and its parts: rename them, change their program, split one by key, by time or by track,
-merge two, add or delete one, edit their selectors, or put the suggestion back. A channel table
-shows what each channel and track plays (programs, notes, key range, polyphony, and which parts take
-them). Press **Play** (or **Space**) to hear the song as the package will play it, with **Solo** and
-**Mute** on each part and on the notes no part takes; edits are heard at once. Problems (parts that
-overlap or select nothing, a missing file) and the suitability score update after every edit.
-**Save** (Ctrl+S) writes the spec; **Build package** writes the `.pmpkg`, or lists every reason it
-was refused. Sound needs `PM_SOUNDFONT` or `--soundfont`; without it everything else works.
 
 Text is drawn in a system font (Segoe UI, Helvetica or DejaVu Sans); set `PM_FONT` to a `.ttf` file
 to use another. Japanese, Korean, Chinese and Thai are drawn in a system font for that script where
@@ -305,8 +292,7 @@ them, giving their line back to the notes; `--lyrics off` at the start.
 - **Curated song packages** (`.pmpkg`), each song rated for file quality and for how cleanly its
   instruments can be separated. A loose `.mid` or `.kar` file plays too, with one part per channel.
 - **PM Package Builder**, a tool for curators to scan a folder of songs, rate, file and package
-  them, listen to them, and define and test their parts. *Curation built; part editing is in the
-  PM Spec Editor until it moves in.*
+  them, listen to them, and define and test their parts. *Built.*
 - **MIDI in and out**, optional at build time: play through an external synthesizer, and see the keys
   you press light up on screen. *Built.*
 

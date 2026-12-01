@@ -23,7 +23,6 @@ members = [
     # Its HTTP control API, laid out as KaraokeMachine's `km-api`.
     "crates/machine/pm-api",
     # The first, spec-based builder, and the command line over its specs for scripts.
-    "crates/machine/pm-spec-editor",
     "crates/machine/pm-pack",
     # The Package Builder, laid out as KaraokeMachine's `tools/cmd/km-package-builder`.
     "tools/cmd/pm-package-builder",
@@ -105,15 +104,11 @@ fluent-bundle = "0.16.0"
 fluent-syntax = "0.12.0"
 unic-langid = { version = "0.9.6", features = ["macros"] }
 # The Package Builder's window: `tao` owns it, `wry` puts the platform webview in it (WebView2 on
-# Windows, WKWebView on macOS). Only ever reached on those two; see `pm-spec-editor`'s Cargo.toml.
+# Windows, WKWebView on macOS). Only ever reached on those two; see `pm-package-builder`'s Cargo.toml.
 wry = "0.56.1"
 tao = "0.37.0"
-# The Builder window's native open and save dialogs, behind the same `desktop` feature and target
-# gate as `wry` and `tao`: a page cannot open one, so the server asks the window to. Windows and
-# macOS only, so its default GTK backend is never built.
-rfd = { version = "0.18.0", default-features = false }
 # Build-time only, and Windows-only: puts the Builder's icon and version information in its
-# executable, at KaraokeMachine's version. See `crates/machine/pm-spec-editor/build.rs`.
+# executable, at KaraokeMachine's version. See `tools/cmd/pm-package-builder/build.rs`.
 winresource = "0.1.31"
 # `--register` writes file associations under HKEY_CURRENT_USER, at KaraokeMachine's version.
 windows-registry = "0.6.1"

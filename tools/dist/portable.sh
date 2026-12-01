@@ -143,8 +143,6 @@ fi
       pianomachine*) line="the app: the song browser, and a song's falling notes over a keyboard" ;;
       pm-package-builder-console*) line="the Package Builder, printing to its terminal" ;;
       pm-package-builder*) line="the Package Builder: curate a folder of MIDI and KAR files into packages" ;;
-      pm-spec-editor-console*) line="the Spec Editor, printing to its terminal" ;;
-      pm-spec-editor*) line="the Spec Editor: curate songs into packages from a spec" ;;
       pm-pack*) line="the command line over specs: build, score and describe packages" ;;
       *) continue ;;
     esac

@@ -22,9 +22,8 @@ Two neighbors worth knowing before you start:
 | [`packaging.md`](architecture/packaging.md) | `pm-pkg` and `pm-pack`: the container, the manifest, the catalog, specs, building packages |
 | [`app.md`](architecture/app.md) | `pianomachine`: the window, the two screens, the data folder, the command line |
 | [`api.md`](architecture/api.md) | `pm-api`: the app's loopback HTTP API, KaraokeMachine's `km-api` in shape; how the app and the Builder use it |
-| [`package-builder.md`](architecture/package-builder.md) | `pm-package-builder`, `pm-curation`, `pm-locale`: the curation tool over a folder, its database, scan, pages and translations |
+| [`package-builder.md`](architecture/package-builder.md) | `pm-package-builder`, `pm-curation`, `pm-locale`: the curation tool over a folder, its database, scan, pages, song editing and translations |
 | [`from-karaokemachine.md`](architecture/from-karaokemachine.md) | What was copied from KaraokeMachine, what changed since, and what could be shared |
-| [`spec-editor.md`](architecture/spec-editor.md) | `pm-spec-editor`: the first, spec-based builder, kept for its per-song editing: server, page, test play and window |
 | [`releases.md`](architecture/releases.md) | The release carriers (setup programs, `.pkg`, `.deb`, tarball, portable copies), their scripts and `release.yml`; `pm-register`, the file associations |
 
 ## The crates
@@ -42,7 +41,6 @@ crates/playback/pm-midi         MIDI out and in, with midir (`midi`)     -> pm-a
 crates/playback/pm-bank         the bundled GM bank, GeneralUser GS
 crates/machine/pm-api           the app's HTTP API (axum)                 -> pm-pkg
 crates/machine/pianomachine     the app                                  -> all of the above
-crates/machine/pm-spec-editor   the spec-based builder (kept)            -> pm-pkg, pm-audio, pm-bank
 crates/machine/pm-pack          the command line over specs              -> pm-pkg
 tools/cmd/pm-package-builder    the Package Builder                      -> pm-curation, pm-audio, pm-bank, pm-api
 ```

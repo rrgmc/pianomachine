@@ -52,7 +52,8 @@ impl Db {
     }
 
     /// Records a file that was read, and the song it is: the song's row is made, or its analysis
-    /// brought up to date, keeping what a person decided about it.
+    /// brought up to date, keeping what a person decided about it (the parts, fixes and transpose
+    /// a curator gave it among them, which it is scored with).
     pub fn record_song(
         &self,
         path: &str,
@@ -73,8 +74,8 @@ impl Db {
         let (suitability, warnings) = analysis.scored_with(rating);
         let tx = self.conn.unchecked_transaction()?;
         tx.execute(
-            &format!("INSERT INTO songs (id, det_title, det_artist, stem, fixes, duration_ms, note_count,
-                    channel_count, line_count, parts, part_count, suitability,
+            &format!("INSERT INTO songs (id, det_title, det_artist, stem, det_fixes, duration_ms, note_count,
+                    channel_count, line_count, det_parts, part_count, suitability,
                     suitability_arrangement, suitability_channels, suitability_selectors,
                     suitability_range, warnings, analysis_revision, lyrics, fingerprint,
                     first_seen, last_scanned, lyrics_suitability, suitability_lyrics,
@@ -86,9 +87,9 @@ impl Db {
                 det_title = CASE WHEN {NEW_NAME} THEN excluded.det_title ELSE det_title END,
                 det_artist = CASE WHEN {NEW_NAME} THEN excluded.det_artist ELSE det_artist END,
                 stem = CASE WHEN {NEW_NAME} THEN excluded.stem ELSE stem END,
-                fixes = excluded.fixes, duration_ms = excluded.duration_ms,
+                det_fixes = excluded.det_fixes, duration_ms = excluded.duration_ms,
                 note_count = excluded.note_count, channel_count = excluded.channel_count,
-                line_count = excluded.line_count, parts = excluded.parts,
+                line_count = excluded.line_count, det_parts = excluded.det_parts,
                 part_count = excluded.part_count, suitability = excluded.suitability,
                 suitability_arrangement = excluded.suitability_arrangement,
                 suitability_channels = excluded.suitability_channels,
@@ -154,6 +155,11 @@ impl Db {
             ],
         )?;
         tx.commit()?;
+        // The analysis scored the suggestion; a curator's parts, fixes or transpose are scored
+        // with, from the file just read.
+        if self.has_edits(&analysis.id)? {
+            self.rescore_song(&analysis.id)?;
+        }
         Ok(())
     }
 

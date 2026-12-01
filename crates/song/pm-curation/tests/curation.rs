@@ -241,7 +241,12 @@ fn a_database_from_before_the_lyrics_suitability_gains_it_and_is_read_again() {
     {
         let conn = rusqlite::Connection::open(root.join(workspace::DB_FILE)).unwrap();
         conn.execute_batch(
-            "DROP INDEX songs_lyrics_suitability;
+            "DROP TRIGGER songs_stamp_update;
+             ALTER TABLE songs DROP COLUMN parts;
+             ALTER TABLE songs DROP COLUMN fixes;
+             ALTER TABLE songs RENAME COLUMN det_parts TO parts;
+             ALTER TABLE songs RENAME COLUMN det_fixes TO fixes;
+             DROP INDEX songs_lyrics_suitability;
              ALTER TABLE songs DROP COLUMN lyrics_suitability;
              ALTER TABLE songs DROP COLUMN suitability_lyrics;
              ALTER TABLE songs DROP COLUMN suitability_sync;
@@ -272,6 +277,117 @@ fn a_database_from_before_the_lyrics_suitability_gains_it_and_is_read_again() {
     // And the favorites gained the mark of an import.
     let made = db.create_favorite("Mine").unwrap();
     assert!(!db.favorite(made).unwrap().unwrap().imported());
+    // And the scan's parts are kept as the suggestion, none edited.
+    let edits = db.edits(&after.rows[0].id).unwrap().unwrap();
+    assert!(!edits.parts.is_empty() && !edits.edited());
+}
+
+#[test]
+fn a_songs_parts_are_edited_kept_by_a_scan_and_packaged() {
+    use pm_curation::parts::{PartOp, apply};
+    use pm_locale::Locale;
+
+    let root = corpus("edit");
+    let db = Db::open(&root, true).unwrap();
+    scan_all(&root, false);
+    let only = |pairs: &[(&str, &str)]| {
+        db.song_rows(&Filter::from_pairs(pairs.iter().copied()))
+            .unwrap()
+            .total
+    };
+    let id = db
+        .song_rows(&Filter::from_pairs([("q", "bohem")]))
+        .unwrap()
+        .rows[0]
+        .id
+        .clone();
+    let before = db.song_row(&id).unwrap().unwrap();
+    assert!(!before.parts_edited);
+    assert_eq!(only(&[("curated", "suggested")]), 2);
+    assert_eq!(only(&[("curated", "edited")]), 0);
+
+    // The piano, on keys 48-59, split at 54 into two hands.
+    let edits = db.edits(&id).unwrap().unwrap();
+    assert_eq!(edits.parts.len(), 2);
+    let raw = db.raw_song(&id).unwrap().unwrap();
+    let song = pm_curation::inspect::fixed(&raw, &edits.fixes);
+    let mut parts = edits.parts.clone();
+    let english = pm_curation::words::messages(Locale::English);
+    apply(
+        &mut parts,
+        &song,
+        &PartOp::SplitKey { part: 0, key: 54 },
+        english,
+    )
+    .unwrap();
+    assert_eq!(parts.len(), 3);
+    assert!(parts[0].name.ends_with("below F#3"), "{}", parts[0].name);
+    assert!(pm_curation::parts::problems(&song, &parts).is_empty());
+    // An operation that cannot be done says why and changes nothing.
+    let unchanged = parts.clone();
+    let refused = apply(&mut parts, &song, &PartOp::SplitTrack { part: 0 }, english);
+    assert_eq!(refused.unwrap_err().key, "part-refused-one-track");
+    assert_eq!(parts, unchanged);
+    db.set_parts(&id, Some(&parts)).unwrap();
+    db.set_transpose(&id, Some(2)).unwrap();
+
+    let edited = db.song_row(&id).unwrap().unwrap();
+    assert!(edited.parts_edited);
+    assert_eq!(edited.part_count, 3);
+    assert_eq!(only(&[("curated", "edited")]), 1);
+
+    // A scan, even one reading everything again, keeps the edits and scores with them.
+    scan_all(&root, true);
+    let kept = db.edits(&id).unwrap().unwrap();
+    assert!(kept.parts_edited);
+    assert_eq!(kept.parts, parts);
+    assert_eq!(kept.transpose, 2);
+    assert_eq!(db.song_row(&id).unwrap().unwrap().part_count, 3);
+
+    // A package takes them.
+    let package = db.create_package("Hands", None, "1", 1).unwrap();
+    db.add_to_package(&package, std::slice::from_ref(&id))
+        .unwrap();
+    let out = workspace::out_dir(&root).join(build::file_name(&package, "1"));
+    let built = build::build(&db, &package, &out).unwrap();
+    assert_eq!(built.manifest.songs[0].parts, parts);
+    assert_eq!(built.manifest.songs[0].default_transpose, 2);
+
+    // Parts that overlap stop the build, with why.
+    let mut overlapping = parts.clone();
+    overlapping[1].selectors = overlapping[0].selectors.clone();
+    overlapping[1].selectors[0].keys = None;
+    db.set_parts(&id, Some(&overlapping)).unwrap();
+    let Err(build::BuildError::Refused(problems)) = build::build(&db, &package, &out) else {
+        panic!("overlapping parts were packaged");
+    };
+    assert!(problems.iter().any(|p| p.why.key == "problem-overlap"));
+
+    // Back to the suggestion.
+    db.back_to_suggestion(&id).unwrap();
+    let back = db.edits(&id).unwrap().unwrap();
+    assert!(!back.edited());
+    assert_eq!(back.parts.len(), 2);
+    assert_eq!(db.song_row(&id).unwrap().unwrap().part_count, 2);
+
+    // The near-identical version takes this one's parts; parts naming a channel its file lacks
+    // are refused.
+    let other = db
+        .song_rows(&Filter::from_pairs([("versions", "all"), ("q", "piano 2")]))
+        .unwrap()
+        .rows[0]
+        .id
+        .clone();
+    db.set_parts(&id, Some(&parts)).unwrap();
+    db.copy_parts(&id, &other).unwrap();
+    assert_eq!(db.edits(&other).unwrap().unwrap().parts, parts);
+    let mut foreign = parts.clone();
+    foreign[0].selectors[0].channel = 5;
+    db.set_parts(&id, Some(&foreign)).unwrap();
+    assert!(db.copy_parts(&id, &other).is_err());
+
+    drop(db);
+    let _ = std::fs::remove_dir_all(&root);
 }
 
 #[test]

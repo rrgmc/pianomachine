@@ -7,17 +7,17 @@
 #   -> dist/deb/linux/pianomachine_<version>-1_<arch>.deb
 #
 # **One package, not KaraokeMachine's machine and tools pair.** KaraokeMachine splits them so a
-# television box can leave the curation tools out; PianoMachine has no appliance, and its four
+# television box can leave the curation tools out; PianoMachine has no appliance, and its three
 # programs together are smaller than one of KaraokeMachine's.
 #
 # **Built with dpkg-deb from a staged tree rather than with cargo-deb**, because the programs are
 # built already (by bin.sh, with the features every carrier shares) and cargo-deb's metadata lives in
-# one crate's manifest while this package holds four.
+# one crate's manifest while this package holds three.
 #
 # The package installs:
 #
-#   /usr/bin/{pianomachine,pm-package-builder,pm-spec-editor,pm-pack}
-#   /usr/share/applications/{pianomachine,pm-package-builder,pm-spec-editor}.desktop
+#   /usr/bin/{pianomachine,pm-package-builder,pm-pack}
+#   /usr/share/applications/{pianomachine,pm-package-builder}.desktop
 #   /usr/share/mime/packages/{pianomachine-package,pm-package-builder}.xml   (.pmpkg, .pmbuild)
 #   /usr/share/icons/hicolor/256x256/apps/<program>.png
 #   /usr/share/doc/pianomachine/copyright
@@ -60,8 +60,6 @@ install -Dm644 crates/machine/pianomachine/linux/pianomachine.desktop \
   "$ROOT/usr/share/applications/pianomachine.desktop"
 install -Dm644 tools/cmd/pm-package-builder/linux/pm-package-builder.desktop \
   "$ROOT/usr/share/applications/pm-package-builder.desktop"
-install -Dm644 crates/machine/pm-spec-editor/linux/pm-spec-editor.desktop \
-  "$ROOT/usr/share/applications/pm-spec-editor.desktop"
 install -Dm644 crates/machine/pianomachine/linux/pianomachine-package.xml \
   "$ROOT/usr/share/mime/packages/pianomachine-package.xml"
 install -Dm644 tools/cmd/pm-package-builder/linux/pm-package-builder.xml \
@@ -128,9 +126,9 @@ Description: learn to play songs from MIDI and KAR files, on any instrument
  faster, loops, transposing and a metronome. Songs come in .pmpkg packages,
  or as plain MIDI and KAR files.
  .
- The package also holds the PM Package Builder and the PM Spec Editor, which
- curate MIDI and KAR files into packages in the browser, and pm-pack, their
- command line. Double-clicking a .pmpkg adds it to the app, and a .pmbuild
+ The package also holds the PM Package Builder, which curates MIDI and KAR
+ files into packages in the browser, and pm-pack, the command line over
+ specs. Double-clicking a .pmpkg adds it to the app, and a .pmbuild
  opens its folder in the Package Builder.
 CONTROL
 

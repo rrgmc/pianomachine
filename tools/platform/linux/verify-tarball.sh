@@ -54,7 +54,7 @@ command -v tar >/dev/null 2>&1 || dnf install -y -q tar gzip >/dev/null
 
 check_folder() { # <folder>
   cd "$1"
-  for program in pianomachine pm-spec-editor; do
+  for program in pianomachine pm-package-builder; do
     env -i HOME=/tmp PATH=/usr/bin:/bin "./$program" --help >/dev/null || fail "$program will not start"
   done
   env -i HOME=/tmp PATH=/usr/bin:/bin ./pm-package-builder --version

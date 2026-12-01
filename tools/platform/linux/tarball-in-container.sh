@@ -74,7 +74,6 @@ anywhere and run it.
     ./pianomachine song.mid       play a MIDI or KAR file at once
     ./pianomachine songs.pmpkg    add a song package and list its songs
     ./pm-package-builder DIR      curate a folder of MIDI and KAR files into packages, in the browser
-    ./pm-spec-editor              curate songs into packages from a spec, in the browser
     ./pm-pack                     the command line over specs: build, score and describe packages
 
 Adding them to the menus
@@ -115,7 +114,7 @@ README
 } >"$DEST/README.txt"
 
 # The folder runs with nothing inherited from this shell.
-for program in pianomachine pm-spec-editor; do
+for program in pianomachine pm-package-builder; do
   (cd "$DEST" && env -i HOME=/tmp PATH=/usr/bin:/bin "./$program" --help >/dev/null) \
     || {
       echo "tarball: ./$program would not start from the staged folder." >&2

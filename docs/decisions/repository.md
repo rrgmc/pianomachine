@@ -52,7 +52,8 @@ machine to reach, one package file instead of volumes.
 
 The rule applies to new work and to code being ported; existing crates are not moved for it. The
 first, spec-based builder was renamed `pm-spec-editor` and kept for editing a song's parts, so that
-`pm-package-builder` is free for the tool shaped like KaraokeMachine's.
+`pm-package-builder` is free for the tool shaped like KaraokeMachine's; it is
+[retired](curation.md#the-spec-editor-is-retired) now that the Builder edits parts.
 
 ## What is copied from KaraokeMachine is listed
 

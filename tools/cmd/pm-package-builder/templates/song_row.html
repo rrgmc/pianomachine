@@ -70,7 +70,7 @@
       </select>
     </td>
     <td class="num">{{ song.duration() }}</td>
-    <td class="num">{{ song.part_count }}</td>
+    <td class="num">{% if song.parts_edited %}<span class="tag edit" title="{{ "row-parts-edited-title"|t }}">&#9998;</span> {% endif %}{{ song.part_count }}</td>
     <td class="num">{% if song.file_count > 1 %}<span class="tag warn">{{ song.file_count }}</span>{% else %}1{% endif %}</td>
     <td class="num">{% if song.version_count > 1 %}<a class="tag" title="{{ "row-versions-title"|t }}"
         href="/songs/{{ song.id }}">{{ song.version_count }}</a>{% else %}<span class="dim">&mdash;</span>{% endif %}
