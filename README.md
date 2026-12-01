@@ -31,6 +31,18 @@ or is missing, the song waits where it was and **Space** tries the device again.
 that can be run. Keys and falling notes are labeled with their note name (C, D, E...); sharps are
 labeled where the key or note is wide enough. The two small lines under the title list every key.
 
+### Every program in one folder
+
+```sh
+task dist:bin          # dist/bin/<platform> and dist/bin-console/<platform>
+task dist:bin ZIP=1    # ...and a versioned archive of each
+```
+
+builds the release and gathers the app, the Package Builder, the Spec Editor and `pm-pack` into one
+folder, with nothing to install: the instrument bank and the pages are inside them. On Windows,
+`dist/bin` holds the ones to double-click, which open no console beside their window, and
+`dist/bin-console` their `-console` twins, which print `--help` and the log to the terminal.
+
 ### Songs and packages
 
 Started without a song, PianoMachine opens on the song list: every song of every `.pmpkg` package

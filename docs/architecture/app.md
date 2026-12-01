@@ -5,6 +5,14 @@
 
 `crates/machine/pianomachine` joins the other crates: one window, one event loop, two screens.
 
+Everything is in the library (`src/lib.rs`, `pianomachine::main`); the two executables are a line
+each on it, because `#![windows_subsystem]` belongs to a binary's crate root. `pianomachine`
+(`src/main.rs`) is GUI-subsystem on Windows, so a double-click opens no console, and
+`pianomachine-console` (`src/bin/`) keeps one for `--help` and the log; `default-run` makes
+`cargo run -p pianomachine` the first. `build.rs` puts `icon/pianomachine.ico` in the Windows
+executable, and the window gets the same drawing at run time from `pm_display::set_window_icon`
+(`pm-display/src/icon.rs`, drawn at 64 pixels; a failure only warns).
+
 ## Starting
 
 1. Parse the command line (`--soundfont`, `--packages`, `--play`, `--part`, `--mute`, `--solo`,
@@ -12,7 +20,7 @@
    `--transpose`, `--loop`, `--metronome`, `--no-count-in`, `--click-volume`, `--lyrics`, `--colors`, `--screenshot`,
    `--search`, `--at`, `--api-port`, `--no-api`, a song; with the `midi` feature also `--midi-out`, `--midi-in`,
    `--midi-thru`, `--held` and `--port-list`). `PM_SOUNDFONT` and `PM_PACKAGES` fill in what is not given.
-2. Open the window (1280×720, resizable, high pixel density) and load the font at 20 pt times the
+2. Open the window (1280×720, resizable, high pixel density, with the app's icon) and load the font at 20 pt times the
    display scale, and the lyrics' font at 1.6 times that.
 3. Work out the package folders and scan the catalog. The data folder comes from `directories`'
    `BaseDirs::data_dir`, with `PianoMachine` (`pianomachine` on Linux) and `packages` under it,

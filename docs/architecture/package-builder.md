@@ -20,7 +20,9 @@ pm-package-builder [--soundfont BANK.sf2] [--browser] [--port N] [--pick] [--ini
 `task builder DIR=…` runs it. With no folder it reopens the one opened last (the recent list in
 the per-user data folder; `PM_PACKAGE_BUILDER_RECENT` names another file, empty for none). The
 window (`desktop` feature, Windows and macOS), the icon, `build.rs` and test play (`play.rs`) are
-the Spec Editor's, unchanged but for the window having no dialogs and no unsaved state.
+the Spec Editor's, unchanged but for the window having no dialogs and no unsaved state. With the
+window it is two executables, as `km-package-builder`: `pm-package-builder`, GUI-subsystem on
+Windows, and `pm-package-builder-console` for a terminal, both a line on `pm_package_builder::main`.
 
 ## The database
 

@@ -106,6 +106,9 @@ Written for the Spec Editor (23e8559, 2026-11-30) and taken from it by the Packa
 | PianoMachine | KaraokeMachine | Copied | Changed |
 |---|---|---|---|
 | `.github/workflows/release.yml`, the Linux packages (4de22bd) | `tools/platform/linux/apt-deps.sh` | SDL's full dependency list | — |
+| `tools/dist/bin.sh`, `task dist:bin` (2026-12-01) | `tools/dist/bin.sh`, `task dist:bin` | `dist/bin/<platform>` and `dist/bin-console/<platform>`, unversioned folders and versioned archives; the Taskfile's `SH` finding Git Bash on Windows | A rewrite, far smaller: it builds once and copies, since nothing but the executables and licenses has to travel; no `--no-video`, `--no-console` or per-product folders; adds `--no-midi`; `.tar.gz` off Windows |
+| The `-console` twins: `src/main.rs` and `src/bin/<program>-console.rs` of the app, the Package Builder and the Spec Editor (2026-12-01) | `karaokemachine`'s and `km-package-builder`'s | `#![windows_subsystem]` on the windowed one (on the tools only with `desktop`), a twin without it, `default-run`, `required-features = ["desktop"]` on the tools' twins | No `Shell` argument telling the library which one runs |
+| `pm-display/src/icon.rs`, `examples/icon.rs`, `icon/`, the app's and `pm-pack`'s `build.rs` (2026-12-01) | `km-display`'s icon example, `set_window_icon`, `icon/` | One crate draws the icons and renders them into a root `icon/`; `set_window_icon`, warning rather than failing | Temporary drawings of rounded rectangles, as the tools' icons; drawn at run time, so no PNG and no `image` |
 | Root `Cargo.toml` | KaraokeMachine's workspace | Dependency versions, the `rustysynth` fork, `sdl3-ttf-sys` without HarfBuzz and plutosvg | Versions and choices only, no code |
 
 ## Layout and names only

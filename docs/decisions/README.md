@@ -17,6 +17,9 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [What the first version does, and does not](foundations.md#what-the-first-version-does-and-does-not)
 - [Language and toolkit](foundations.md#language-and-toolkit)
 - [Desktop first](foundations.md#desktop-first)
+- [A folder with everything in it](foundations.md#a-folder-with-everything-in-it)
+- [Two executables on Windows](foundations.md#two-executables-on-windows)
+- [Every program has its own icon](foundations.md#every-program-has-its-own-icon)
 - [Code from KaraokeMachine is copied, not shared](foundations.md#code-from-karaokemachine-is-copied-not-shared)
 - [No grading of the player](foundations.md#no-grading-of-the-player)
 

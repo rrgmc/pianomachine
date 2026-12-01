@@ -17,6 +17,8 @@ pm-spec-editor [--soundfont BANK.sf2] [--browser] [--port N] [SPEC.json]
   unless `--port`). A request whose `Host` is not `127.0.0.1`, `localhost` or `[::1]` is refused, so
   a page elsewhere cannot reach it through a DNS name rebound to loopback; the API takes JSON bodies
   only, which a cross-site form cannot send.
+- **Two executables** with the `desktop` feature: `pm-spec-editor` (GUI-subsystem on Windows) and
+  `pm-spec-editor-console`, both a line on `pm_spec_editor::cli::main`, as the Package Builder's.
 - **The page** is `index.html`, `app.js` and `style.css` under `src/page`, compiled in with
   `include_str!`: plain JavaScript, no build step and no network fetches.
 - **The window** (`desktop` feature, `src/desktop.rs`) is `tao` and `wry`, KaraokeMachine's package
