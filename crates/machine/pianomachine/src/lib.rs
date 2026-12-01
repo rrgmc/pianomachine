@@ -565,6 +565,8 @@ impl Loaded {
             parts: &self.parts,
             played: &self.played,
             second: &self.second,
+            muted: &self.muted,
+            solo: &self.solo,
             loop_marks: [practice.loop_a, practice.loop_b],
             transpose: practice.transpose,
             held,

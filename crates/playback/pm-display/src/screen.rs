@@ -107,6 +107,11 @@ pub struct Shown<'a> {
     pub played: &'a [bool],
     /// Whether each part's notes fall on the second piano roll, by part number.
     pub second: &'a [bool],
+    /// Whether each part is muted, by part number.
+    pub muted: &'a [bool],
+    /// Whether each part is soloed, by part number. A part that is muted, or not soloed while
+    /// another is, is silent: its notes fall as usual but light neither themselves nor any key.
+    pub solo: &'a [bool],
     /// The loop's A and B, in microseconds, drawn across the falling notes as they come.
     pub loop_marks: [Option<u64>; 2],
     /// Semitones the player transposes by: melodic notes are drawn on the keys they sound on.
@@ -782,6 +787,8 @@ impl Screen {
             if notes.is_empty() {
                 continue;
             }
+            // The last list, past the parts, is the notes in no part.
+            let silent = silent((part < self.views.len()).then_some(part), shown);
             let view: &dyn PartView = if look == Look::Dim && !watching {
                 // Only drum notes are guides: the drum lanes draw them, whatever the part's view.
                 &self.unassigned
@@ -790,6 +797,7 @@ impl Screen {
             };
             let paint = Paint {
                 look,
+                silent,
                 coloring: Coloring {
                     scheme: shown.scheme,
                     part: (part < self.views.len()).then_some(part),
@@ -1103,6 +1111,13 @@ fn draw_lane_guides(
     Ok(())
 }
 
+/// Whether `part` is silent as switched: muted, or not soloed while another part is. `None`, the
+/// notes in no part, is never muted and is silent during any solo, as the player has it.
+fn silent(part: Option<usize>, shown: Shown) -> bool {
+    let on = |of: &[bool]| part.and_then(|p| of.get(p).copied()).unwrap_or(false);
+    on(shown.muted) || shown.solo.contains(&true) && !on(shown.solo)
+}
+
 /// What the drum pads show: the lanes lit by a hit, the drum keys held on a MIDI instrument, the
 /// lanes silent and the lanes soloed.
 struct Pads<'a> {
@@ -1303,6 +1318,8 @@ mod tests {
             parts: &parts,
             played: &played,
             second: &[],
+            muted: &played,
+            solo: &played,
             loop_marks: [None; 2],
             transpose: 0,
             lyrics: None,
@@ -1324,6 +1341,43 @@ mod tests {
         let x = strip.lane_x(DrumLane::ALL[0]) + 2.0;
         assert_eq!(hit(x, 200.0), None, "above the pads, in the falling area");
         assert_eq!(hit(strip.width() + 2.0, pad_y), None, "on the keyboard");
+    }
+
+    #[test]
+    fn only_the_parts_that_sound_light_their_notes() {
+        let song = Song::default();
+        let parts = Parts::automatic(&song);
+        let off = [false; 3];
+        let shown = |muted: &'static [bool], solo: &'static [bool]| Shown {
+            song: &song,
+            parts: &parts,
+            played: &off,
+            second: &off,
+            muted,
+            solo,
+            loop_marks: [None; 2],
+            transpose: 0,
+            lyrics: None,
+            scheme: Scheme::default(),
+            held: 0,
+            held_drums: 0,
+            drums_always: false,
+            muted_lanes: [false; DrumLane::ALL.len()],
+            solo_lanes: [false; DrumLane::ALL.len()],
+        };
+        let plain = shown(&[false; 3], &[false; 3]);
+        assert!(!silent(Some(0), plain) && !silent(None, plain));
+        let muted = shown(&[false, true, false], &[false; 3]);
+        assert!(silent(Some(1), muted) && !silent(Some(0), muted));
+        assert!(!silent(None, muted), "notes in no part are never muted");
+        let soloed = shown(&[false; 3], &[false, false, true]);
+        assert!(!silent(Some(2), soloed));
+        assert!(silent(Some(0), soloed) && silent(None, soloed));
+        let both = shown(&[false, false, true], &[false, false, true]);
+        assert!(
+            silent(Some(2), both),
+            "a muted part stays silent when soloed"
+        );
     }
 
     #[test]
@@ -1505,6 +1559,8 @@ mod tests {
                 parts: &parts,
                 played: &played,
                 second,
+                muted: &played,
+                solo: &played,
                 loop_marks: [None; 2],
                 transpose: 0,
                 lyrics: None,

@@ -1,1 +1,1 @@
-A falling note lights up in its own color once it reaches the keys and sounds: a lighter fill inside an edge of the note's color.
+A falling note lights up once it reaches the keys and sounds: its color stays as it is, inside a thick edge in a lighter shade of that color.
