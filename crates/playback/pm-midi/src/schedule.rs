@@ -22,6 +22,10 @@ const ALL_SOUND_OFF: u8 = 120;
 const RESET_CONTROLLERS: u8 = 121;
 /// Controller 123, All Notes Off.
 const ALL_NOTES_OFF: u8 = 123;
+/// The sustain (damper) pedal.
+const SUSTAIN: u8 = 64;
+/// The sostenuto pedal.
+const SOSTENUTO: u8 = 66;
 
 /// The messages waiting to be sent, in the order the player sent them. Each goes when it and
 /// every message before it are due, so a reset can never overtake the notes before it, however
@@ -105,8 +109,9 @@ impl Sounding {
         self.keys.iter().all(|&k| k == 0)
     }
 
-    /// What pausing sends: a note-off for every note sounding (some devices ignore All Notes
-    /// Off), then All Notes Off on every channel. Forgets the notes.
+    /// What pausing and the song's end send: a note-off for every note sounding (some devices
+    /// ignore All Notes Off), then on every channel the sustain and sostenuto pedals lifted (a
+    /// pedal down holds what All Notes Off ends) and All Notes Off. Forgets the notes.
     pub(crate) fn notes_off(&mut self) -> Vec<[u8; 3]> {
         let mut messages = Vec::new();
         for (channel, keys) in (0u8..).zip(self.keys.iter()) {
@@ -114,7 +119,13 @@ impl Sounding {
                 messages.push([0x80 | channel, key, 0]);
             }
         }
-        messages.extend((0..16u8).map(|channel| [0xB0 | channel, ALL_NOTES_OFF, 0]));
+        for control in (0..16u8).map(|channel| 0xB0 | channel) {
+            messages.extend([
+                [control, SUSTAIN, 0],
+                [control, SOSTENUTO, 0],
+                [control, ALL_NOTES_OFF, 0],
+            ]);
+        }
         self.keys = [0; 16];
         messages
     }
@@ -221,9 +232,12 @@ mod tests {
         sounding.track(&[0xC0, 5]);
         let messages = sounding.notes_off();
         assert_eq!(&messages[..2], &[[0x80, 60, 0], [0x82, 64, 0]]);
-        assert_eq!(messages.len(), 2 + 16);
-        assert_eq!(messages[2], [0xB0, 123, 0]);
-        assert_eq!(messages[17], [0xBF, 123, 0]);
+        assert_eq!(messages.len(), 2 + 16 * 3);
+        assert_eq!(
+            &messages[2..5],
+            &[[0xB0, 64, 0], [0xB0, 66, 0], [0xB0, 123, 0]]
+        );
+        assert_eq!(messages[49], [0xBF, 123, 0]);
         assert!(sounding.is_empty());
     }
 
@@ -233,8 +247,8 @@ mod tests {
         sounding.track(&[0x90, 60, 100]);
         let messages = sounding.reset();
         assert_eq!(messages[0], [0x80, 60, 0], "the note sounding ends first");
-        assert_eq!(messages.len(), 1 + 16 + 16 * 8);
-        let channel_3: Vec<_> = messages[17..]
+        assert_eq!(messages.len(), 1 + 16 * 3 + 16 * 8);
+        let channel_3: Vec<_> = messages[1 + 16 * 3..]
             .iter()
             .filter(|m| m[0] & 0x0F == 3)
             .copied()

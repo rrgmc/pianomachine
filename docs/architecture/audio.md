@@ -157,7 +157,11 @@ of the synthesizer, which is no longer rendered. The callback calls no MIDI API:
   Reset All Controllers, bank 0, program 0, volume 100, pan center, bend center). A seek or the
   loop's jump to A is that reset followed, as for the synthesizer, by the instruments of the
   position ([Seeking](#seeking)): a few dozen messages per channel at most, so it goes out
-  quickly even on a 31.25 kbaud DIN port. Pausing sends `NotesOff`.
+  quickly even on a 31.25 kbaud DIN port. Pausing and the song's end send `NotesOff`.
+- **Pausing and the end**: both end every note sounding, with the sustain (64) and sostenuto (66)
+  pedals lifted on every channel first: `rustysynth`, like a MIDI device, holds a note it is told
+  to end while a pedal is down, and songs do end with the pedal down. Playing on after a pause
+  seeks to the position, which puts the pedals, and every other controller, back.
 - **Switching**: `MidiOut(on)` resets the output left, so nothing hangs on it, and seeks to the
   position, which brings the output taken to the song's instruments there. A new synthesizer
   while the song is on MIDI is brought there when it comes back.
