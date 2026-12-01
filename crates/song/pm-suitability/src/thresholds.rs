@@ -23,6 +23,11 @@ pub const SMALL_OUT_OF_RANGE: f64 = 0.05;
 /// small violation.
 pub const SMALL_POLYPHONY_EXCESS: usize = 1;
 
+/// How much of a note's end may overlap the next note's start without the two counting as
+/// sounding at once, in microseconds: a sequenced legato line overlaps by a few ticks, and is still
+/// one note at a time.
+pub const LEGATO_OVERLAP_US: u64 = 50_000;
+
 /// What one General MIDI family can play: its keys and how many notes at once.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Family {
@@ -49,13 +54,15 @@ const fn family(name: &'static str, lowest: u8, highest: u8, polyphony: usize) -
 ///
 /// **A first guess**, from the real instruments the family's programs name, with the solo winds
 /// and synth leads monophonic and the families a keyboard plays as ten fingers. The corpus will
-/// suggest revisions.
+/// suggest revisions. Guitars reach down to a seven-string's B (35) and basses to a five-string's
+/// (23): the first 3,000 files of a corpus played below the four- and six-string low E so often
+/// that the standard tunings flagged one bass part in three.
 pub const FAMILIES: [Family; 16] = [
     family("piano", 21, 108, 10),
     family("chromatic percussion", 48, 108, 4),
     family("organ", 24, 108, 10),
-    family("guitar", 40, 88, 6),
-    family("bass", 28, 67, 2),
+    family("guitar", 35, 88, 6),
+    family("bass", 23, 67, 2),
     family("solo string", 28, 103, 4),
     family("ensemble", 28, 103, 10),
     family("brass", 28, 84, 2),

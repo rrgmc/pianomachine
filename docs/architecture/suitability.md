@@ -40,4 +40,21 @@ rated by a curator".
 - **`curator`**: `round(rating / 5)`, absent without a rating.
 
 Every tuning number is in the `thresholds` module. The family table is a first guess from the real
-instruments each family names, with the solo winds and synth leads monophonic.
+instruments each family names, with the solo winds and synth leads monophonic. A note ending up to
+50 ms after the next starts does not count as sounding with it, since a sequenced legato line
+overlaps by a few ticks.
+
+## Checking it against a library
+
+`task score-survey DIR=… LIMIT=…` (the `score_survey` example) suggests parts for every MIDI and
+KAR file under a folder, applies the automatic fixes, scores the result unrated, and counts
+suggestions that broke a promise (a note in two parts, a part with no notes), panics, and the spread
+of scores, components and warnings.
+
+Over the first 20,000 files of a large mixed library (2026-11-30): 19,934 read, no broken
+suggestion and no panic, 7.7 suggested parts a song. Values spread 3–10, most at 8–10. `range` is
+the harshest component (0 for 43% of songs), nearly all from polyphony: wind, brass and synth lead
+channels voiced in chords, and same-program channels merged into one part. That is what the rubric
+is meant to say (a trumpet does not play chords), but the brass family's section programs may need
+their own row. The guitar and bass rows were widened to seven- and five-string range after the
+first 3,000 files flagged one bass part in three for a few notes below the low E.

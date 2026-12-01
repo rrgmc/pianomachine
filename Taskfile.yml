@@ -6,6 +6,7 @@
 #   task run SONG=path/to/song.kar         # play a song (needs PM_SOUNDFONT, see below)
 #   task screenshot SONG=... AT=30 PART=1  # draw the screen 30 s into a song, playing part 1, into OUT
 #   task survey DIR=path/to/songs LIMIT=5000  # read every MIDI/KAR under DIR and count failures
+#   task score-survey DIR=path/to/songs LIMIT=500  # suggest parts and score every file under DIR
 #
 # **The SoundFont comes from `PM_SOUNDFONT`**, set in your shell to a General MIDI `.sf2`. Nothing
 # here names one: where a bank lives is a fact about a machine, not about the repository.
@@ -92,6 +93,13 @@ tasks:
       vars: [DIR]
     cmds:
       - cargo run --release -q -p pm-song --example survey -- "{{.DIR}}" {{.LIMIT}}
+
+  score-survey:
+    desc: 'Suggest parts for every MIDI/KAR file under DIR (at most LIMIT), score them, and count broken suggestions'
+    requires:
+      vars: [DIR]
+    cmds:
+      - cargo run --release -q -p pm-suitability --example score_survey -- "{{.DIR}}" {{.LIMIT}}
 
   clean:
     desc: 'Remove the build output'

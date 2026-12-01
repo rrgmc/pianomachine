@@ -340,13 +340,17 @@ fn fit(name: &str, family: &Family, notes: &[(u64, u64, u8)], warnings: &mut Vec
     }
 }
 
-/// The most notes sounding at once. A note ending as another starts does not overlap it; a note
-/// with no length counts as one sounding at its start.
+/// The most notes sounding at once. A note ending as another starts does not overlap it, nor does
+/// one ending up to [`thresholds::LEGATO_OVERLAP_US`] after; a note with no length counts as one
+/// sounding at its start.
 fn polyphony(notes: &[(u64, u64, u8)]) -> usize {
     let mut edges: Vec<(u64, i32)> = Vec::with_capacity(notes.len() * 2);
     for &(start, end, _) in notes {
+        let end = end
+            .saturating_sub(thresholds::LEGATO_OVERLAP_US)
+            .max(start + 1);
         edges.push((start, 1));
-        edges.push((end.max(start + 1), -1));
+        edges.push((end, -1));
     }
     // Ends before starts at the same moment.
     edges.sort_unstable();
@@ -566,8 +570,21 @@ mod tests {
 
     #[test]
     fn polyphony_counts_overlaps_not_neighbours() {
-        assert_eq!(polyphony(&[(0, 10, 60), (10, 20, 62), (15, 16, 64)]), 2);
+        let ms = 1000;
+        assert_eq!(
+            polyphony(&[
+                (0, 500 * ms, 60),
+                (500 * ms, 900 * ms, 62),
+                (600 * ms, 700 * ms, 64)
+            ]),
+            2
+        );
         assert_eq!(polyphony(&[(5, 5, 60), (5, 5, 62)]), 2);
+        // A legato line overlapping by a few milliseconds is one note at a time.
+        assert_eq!(
+            polyphony(&[(0, 520 * ms, 60), (500 * ms, 1020 * ms, 62)]),
+            1
+        );
     }
 
     #[test]

@@ -47,7 +47,7 @@ instruments are tangled across channels.
 - **selectors needed**: 2 when every part is whole channels, 1 when at most half the parts need a
   track, time or key range, 0 otherwise;
 - **playable range**: each melodic part is checked against its GM family's keys and the notes it can
-  sound at once (a first-guess table, such as a guitar's 40–88 and six strings, a bass's 28–67 and
+  sound at once (a first-guess table, such as a guitar's 35–88 and six strings, a bass's 23–67 and
   two). 2 when every part fits, 1 when the worst misses by a little (at most 5% of its notes out of
   range, polyphony over by one), 0 otherwise. Drums are not checked;
 - **a curator's rating**: round(rating / 5).
