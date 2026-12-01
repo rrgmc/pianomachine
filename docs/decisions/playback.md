@@ -14,9 +14,9 @@ the box.
 **The bundled bank is GeneralUser GS 2.0.3, by S. Christian Collins, compiled into the programs**
 (2026-12-01). The Package Builder falls back on it too, for test play.
 
-- **Its licence allows bundling with an MIT app**: free use in software projects, bundling and
+- **Its license allows bundling with an MIT app**: free use in software projects, bundling and
   modification, with no attribution required. The author asks that his downloads not be linked
-  to, so the repository keeps its own copy, with the licence beside it.
+  to, so the repository keeps its own copy, with the license beside it.
 - **It is a plain `.sf2`, which `rustysynth` reads**; the compressed `.sf3` banks it does not.
 - **It is about 32 MB**, a fraction of FluidR3's 141 MB, and still a complete General MIDI bank
   with a GS drum set, which is what a fallback needs.
@@ -79,6 +79,6 @@ synthesizer with a notice and switches back when the port returns. Built in mile
   controller keyboard with no sound of its own needs it. It plays note-ons, note-offs and the
   sustain pedal, on the channel the instrument sends, where the song goes (the built-in
   synthesizer or the MIDI out port): on the song's own channel the player hears the song's
-  instrument there, so setting the keyboard to the channel of the part being practised plays it
+  instrument there, so setting the keyboard to the channel of the part being practiced plays it
   with that part's sound. Programs and other controllers from the instrument are not played,
   so they cannot change the song's instruments.

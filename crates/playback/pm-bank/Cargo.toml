@@ -4,7 +4,7 @@ description = "The General MIDI SoundFont that comes with PianoMachine, played w
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-# The crate's code is MIT; the bank it embeds is GeneralUser GS, under its author's own licence,
+# The crate's code is MIT; the bank it embeds is GeneralUser GS, under its author's own license,
 # which allows bundling. See assets/README.md.
 license.workspace = true
 repository.workspace = true

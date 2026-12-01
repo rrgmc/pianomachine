@@ -21,7 +21,7 @@ pm-builder [--soundfont BANK.sf2] [--browser] [--port N] [SPEC.json]
   `include_str!`: plain JavaScript, no build step and no network fetches.
 - **The window** (`desktop` feature, `src/desktop.rs`) is `tao` and `wry`, KaraokeMachine's package
   builder window copied and cut down to the window, its geometry (fitted to 90% of the screen and
-  centred) and its title, which follows the page's `document.title`. Links to anywhere but the
+  centered) and its title, which follows the page's `document.title`. Links to anywhere but the
   Builder open in the default browser. The webview's profile is in the user's cache folder
   (`PianoMachine/cache/builder-webview` on Windows), not beside the executable.
 - **The icon** is drawn in code (`src/icon.rs`: three note bars falling onto five keys, on a dark
@@ -77,14 +77,14 @@ time changes) and which song is loaded in the player. **Edits change the spec in
 | `POST /api/songs/{n}/parts` | a part operation (`edit::PartOp`) |
 | `POST /api/build` | `Spec::build` to the path given, or `<package id>.pmpkg` beside the spec; a refusal is 422 with every reason |
 | `GET`/`POST /api/play`, `POST /api/play/mutes` | test play: status; play, pause, seek; the mutes |
-| `POST /api/dialog` | a native dialog (`open_spec`, `save_spec`, `folder`, `songs`, `save_package`) starting at `start`; the paths picked, none when cancelled; 501 in a browser |
+| `POST /api/dialog` | a native dialog (`open_spec`, `save_spec`, `folder`, `songs`, `save_package`) starting at `start`; the paths picked, none when canceled; 501 in a browser |
 | `POST /api/quit` | stop the server (and so the window) |
 
 A failure is `{"error": "…"}` with the reason, which the page shows at the top.
 
 **The page edits a song by sending it whole**: renaming a part, changing its program, editing a
 selector, the song's fields, the rating (written as `suitability.rating`, which `spec::rating`
-reads) and the fixes are changes to the `SpecSong` JSON, `PUT` back. The server deserialises it
+reads) and the fixes are changes to the `SpecSong` JSON, `PUT` back. The server deserializes it
 through the manifest's own serde, so a fix with a channel past 15 is refused with the manifest's
 reason. **Operations that work out new selectors are on the server** (`edit.rs`): split by key
 (each selector's key range cut at the key), by time (cut at a moment, by note start; a selector

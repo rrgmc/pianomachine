@@ -7,13 +7,13 @@ use pm_song::{DRUM_CHANNEL, Note};
 use sdl3::pixels::Color;
 use sdl3::render::{FPoint, FRect, WindowCanvas};
 
-use crate::colour::{Colouring, Rgb, Scheme, shade, text_on};
+use crate::color::{Coloring, Rgb, Scheme, shade, text_on};
 use crate::keyboard::{Keyboard, note_name};
 
 /// How strongly a part's notes are drawn.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Look {
-    /// A part the player plays: full colour.
+    /// A part the player plays: full color.
     Bright,
     /// Watch mode, no part played: every part is shown, dimmed.
     Dim,
@@ -109,8 +109,8 @@ impl DrumLane {
         }
     }
 
-    /// Its colour, in every scheme but [`Scheme::Part`].
-    pub fn colour(self) -> Rgb {
+    /// Its color, in every scheme but [`Scheme::Part`].
+    pub fn color(self) -> Rgb {
         match self {
             Self::HiHat => (235, 215, 80),
             Self::Snare => (230, 90, 110),
@@ -122,13 +122,13 @@ impl DrumLane {
     }
 }
 
-/// How a part's notes are drawn: how strongly, and in which colours.
+/// How a part's notes are drawn: how strongly, and in which colors.
 #[derive(Debug, Clone, Copy)]
 pub struct Paint {
-    /// Full colour or dimmed.
+    /// Full color or dimmed.
     pub look: Look,
-    /// The colour of each note.
-    pub colouring: Colouring,
+    /// The color of each note.
+    pub coloring: Coloring,
 }
 
 impl Frame<'_> {
@@ -140,7 +140,7 @@ impl Frame<'_> {
 }
 
 /// What is lit at this moment: the keys, by key number, and the drum lanes' pads, each in the
-/// colour of the note lighting it. Indexing it by a key number reaches the keys.
+/// color of the note lighting it. Indexing it by a key number reaches the keys.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Lit {
     /// The keys, by key number.
@@ -186,7 +186,7 @@ pub trait PartView: std::fmt::Debug {
     ) -> Result<(), sdl3::Error>;
 }
 
-/// Falling notes over the keyboard, coloured by the scheme and named at their lower end where
+/// Falling notes over the keyboard, colored by the scheme and named at their lower end where
 /// the name fits. Percussion is left to [`DrumLanes`]: drum keys are sounds, not pitches.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct PianoRoll;
@@ -216,13 +216,13 @@ impl PartView for PianoRoll {
                 if span.black != black_pass {
                     continue;
                 }
-                let colour = paint.colouring.of(note.key);
+                let color = paint.coloring.of(note.key);
                 if note.start_us <= frame.now_us {
-                    lit[usize::from(note.key)] = Some(colour);
+                    lit[usize::from(note.key)] = Some(color);
                 }
                 let fill = match paint.look {
-                    Look::Bright => colour,
-                    Look::Dim => shade(colour, 0.45),
+                    Look::Bright => color,
+                    Look::Dim => shade(color, 0.45),
                 };
                 let y_top = frame.y_of(note.end_us).max(frame.top);
                 let y_bottom = frame.y_of(note.start_us).min(frame.hit_y);
@@ -267,19 +267,19 @@ impl PartView for DrumLanes {
         };
         for note in notes.iter().filter(|n| n.channel == DRUM_CHANNEL) {
             let lane = DrumLane::of_key(note.key);
-            let colour = match paint.colouring.scheme {
-                Scheme::Part => paint.colouring.of(note.key),
-                _ => lane.colour(),
+            let color = match paint.coloring.scheme {
+                Scheme::Part => paint.coloring.of(note.key),
+                _ => lane.color(),
             };
             if note.start_us <= frame.now_us {
                 if frame.now_us < note.end_us.max(note.start_us + Self::FLASH_US) {
-                    lit.lanes[lane as usize] = Some(colour);
+                    lit.lanes[lane as usize] = Some(color);
                 }
                 continue;
             }
             let fill = match paint.look {
-                Look::Bright => colour,
-                Look::Dim => shade(colour, 0.45),
+                Look::Bright => color,
+                Look::Dim => shade(color, 0.45),
             };
             let y_bottom = frame.y_of(note.start_us).min(frame.hit_y);
             let y_top = frame.y_of(note.end_us).max(frame.top);
@@ -319,13 +319,13 @@ pub(crate) fn label_scale(text: &str, w: f32, h: f32) -> Option<f32> {
         .find(|s| chars * GLYPH * s + LABEL_MARGIN_X <= w && GLYPH * s + LABEL_MARGIN_Y <= h)
 }
 
-/// Draws `text` centred across `rect`, its baseline just above `rect`'s bottom, in `colour`, as
+/// Draws `text` centered across `rect`, its baseline just above `rect`'s bottom, in `color`, as
 /// large as fits; draws nothing if it does not fit.
 pub(crate) fn draw_label(
     canvas: &mut WindowCanvas,
     text: &str,
     rect: FRect,
-    colour: Color,
+    color: Color,
 ) -> Result<(), sdl3::Error> {
     let Some(s) = label_scale(text, rect.w, rect.h) else {
         return Ok(());
@@ -333,7 +333,7 @@ pub(crate) fn draw_label(
     let text_w = text.chars().count() as f32 * GLYPH * s;
     let x = rect.x + (rect.w - text_w) / 2.0;
     let y = rect.y + rect.h - GLYPH * s - LABEL_MARGIN_Y / 2.0;
-    canvas.set_draw_color(colour);
+    canvas.set_draw_color(color);
     canvas.set_scale(s, s)?;
     canvas.draw_debug_text(text, FPoint::new(x / s, y / s))?;
     canvas.set_scale(1.0, 1.0)?;

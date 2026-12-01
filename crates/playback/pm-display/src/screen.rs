@@ -2,13 +2,13 @@
 //! Keys and falling notes carry their note's name (C, D, E...) wherever it fits; a sharp's name
 //! is left off a black key too narrow for it.
 //!
-//! **Only the parts the player plays are drawn.** Their notes fall in full colour; the rest of the
+//! **Only the parts the player plays are drawn.** Their notes fall in full color; the rest of the
 //! song is not drawn. With no part chosen, every note is drawn dimmed (watch mode). Whether a part
 //! sounds is a separate switch: a part being played can stay audible as a guide, and a part not
 //! being played can be muted.
 //!
 //! **Drum notes fall in a strip of lanes left of the keyboard**, one lane per kind of drum, onto
-//! pads labelled with its name: drum keys are sounds, not pitches, so they do not fall on piano
+//! pads labeled with its name: drum keys are sounds, not pitches, so they do not fall on piano
 //! keys. The strip is there while a part with drums is played, or in watch mode when the song has
 //! drums; the keyboard takes the rest of the width.
 
@@ -17,8 +17,8 @@ use sdl3::pixels::Color;
 use sdl3::render::{BlendMode, FPoint, FRect, WindowCanvas};
 
 use crate::choices::{ChoiceHit, ChoiceLayout, ChoiceList};
-use crate::colour::{Colouring, Hand, Scheme};
-use crate::colour::{Rgb, text_on};
+use crate::color::{Coloring, Hand, Scheme};
+use crate::color::{Rgb, text_on};
 use crate::controls::{self, ControlHit, Controls, Strip};
 use crate::keyboard::{KeyRange, Keyboard, note_name};
 use crate::lyrics::{LyricsView, draw_lyrics};
@@ -91,10 +91,10 @@ pub struct Shown<'a> {
     pub transpose: i8,
     /// How the song's lyrics are drawn; `None` hides them.
     pub lyrics: Option<LyricsView<'a>>,
-    /// How notes are coloured.
+    /// How notes are colored.
     pub scheme: Scheme,
     /// Keys held down on a MIDI instrument, outside its drum channel, one bit per key: drawn with
-    /// an outline and a mark, over whatever colour the key has. 0 with no MIDI input.
+    /// an outline and a mark, over whatever color the key has. 0 with no MIDI input.
     pub held: u128,
     /// Keys held on the instrument's drum channel (10), one bit per key: their drum lanes' pads are
     /// marked as held keys are, when the drum strip is shown; otherwise they mark nothing.
@@ -569,7 +569,7 @@ impl Screen {
             let view: &dyn PartView = self.views.get(part).map_or(&self.unassigned, |v| &**v);
             let paint = Paint {
                 look,
-                colouring: Colouring {
+                coloring: Coloring {
                     scheme: shown.scheme,
                     part: (part < self.views.len()).then_some(part),
                     hand: self.hands.get(part).copied().flatten(),
@@ -608,7 +608,7 @@ impl Screen {
                 canvas.set_draw_color(Color::RGB(60, 60, 66));
                 canvas.draw_rect(rect)?;
                 let label = match (lit, span.black) {
-                    (Some(colour), _) => text_on(colour),
+                    (Some(color), _) => text_on(color),
                     (None, true) => (150, 150, 158),
                     (None, false) => (110, 110, 118),
                 };
@@ -638,12 +638,12 @@ impl Screen {
         canvas.set_blend_mode(BlendMode::None);
 
         let box_w = panel.mute_x - panel.play_x;
-        let centred = |label: &str, column: f32| column + (box_w - small.width(label)) / 2.0;
+        let centered = |label: &str, column: f32| column + (box_w - small.width(label)) / 2.0;
         let text_y = |line: usize| panel.line_y(line) + 3.0;
         let heading = Color::RGB(140, 140, 150);
         for (label, x) in [
-            ("Play", centred("Play", panel.play_x)),
-            ("Mute", centred("Mute", panel.mute_x)),
+            ("Play", centered("Play", panel.play_x)),
+            ("Mute", centered("Mute", panel.mute_x)),
         ] {
             small.draw(canvas, label, x, text_y(0), heading)?;
         }
@@ -666,14 +666,14 @@ impl Screen {
                 let y = panel.line_y(line);
                 canvas.fill_rect(FRect::new(panel.x, y, panel.w, panel.line_h))?;
             }
-            let colour = match (part.played, part.muted) {
+            let color = match (part.played, part.muted) {
                 (true, _) => Color::RGB(255, 220, 120),
                 (false, false) => Color::RGB(170, 170, 180),
                 (false, true) => Color::RGB(100, 100, 110),
             };
             if let Some(key) = part.key {
                 let key = key.encode_utf8(&mut [0; 4]).to_owned();
-                small.draw(canvas, &key, panel.x + Panel::PAD, text_y(line), colour)?;
+                small.draw(canvas, &key, panel.x + Panel::PAD, text_y(line), color)?;
             }
             let box_y = panel.line_y(line) + (panel.line_h - side) / 2.0;
             for (on, column, fill) in [
@@ -688,7 +688,7 @@ impl Screen {
                 canvas.set_draw_color(Color::RGB(150, 150, 160));
                 canvas.draw_rect(rect)?;
             }
-            small.draw(canvas, &part.name, panel.name_x, text_y(line), colour)?;
+            small.draw(canvas, &part.name, panel.name_x, text_y(line), color)?;
         }
         canvas.set_clip_rect(previous);
         Ok(())
@@ -732,8 +732,8 @@ impl Screen {
     }
 }
 
-/// The colour that marks a held key whose fill is `fill`: near black on a light fill, near
-/// white on a dark one, so it reads over a white or black key and over every pitch colour.
+/// The color that marks a held key whose fill is `fill`: near black on a light fill, near
+/// white on a dark one, so it reads over a white or black key and over every pitch color.
 fn held_mark(fill: Rgb) -> Rgb {
     let (r, g, b) = fill;
     let luma = 0.299 * f32::from(r) + 0.587 * f32::from(g) + 0.114 * f32::from(b);
@@ -748,7 +748,7 @@ fn held_mark(fill: Rgb) -> Rgb {
 const HELD_LABEL_ROOM: f32 = 22.0;
 
 /// Marks a key held on a MIDI instrument: a thick outline just inside the key, and a bar across
-/// it above its name, in [`held_mark`]'s colour. The key keeps its fill, so a key lit by a note and held
+/// it above its name, in [`held_mark`]'s color. The key keeps its fill, so a key lit by a note and held
 /// shows both: the player's key matches the note's.
 fn draw_held(canvas: &mut WindowCanvas, key: FRect, fill: Rgb) -> Result<(), sdl3::Error> {
     let mark = rgb(held_mark(fill));
@@ -795,8 +795,8 @@ fn draw_lane_guides(
     Ok(())
 }
 
-/// The drum lanes' pads under the line notes reach, each labelled with its drum and lit in the
-/// colour of a hit.
+/// The drum lanes' pads under the line notes reach, each labeled with its drum and lit in the
+/// color of a hit.
 fn draw_pads(
     canvas: &mut WindowCanvas,
     text: &Text,
@@ -820,8 +820,8 @@ fn draw_pads(
         canvas.fill_rect(rect)?;
         canvas.set_draw_color(Color::RGB(20, 20, 26));
         canvas.draw_rect(rect)?;
-        // A stripe of the lane's colour along the top, so an unlit pad still says which it is.
-        canvas.set_draw_color(rgb(lane.colour()));
+        // A stripe of the lane's color along the top, so an unlit pad still says which it is.
+        canvas.set_draw_color(rgb(lane.color()));
         canvas.fill_rect(FRect::new(rect.x + 1.0, y, rect.w - 2.0, 4.0))?;
         let label = if lit.is_some() {
             text_on(fill)
@@ -850,7 +850,7 @@ fn shrink_to_fit(widest: f32, room: f32) -> f32 {
     }
 }
 
-/// The loop's A and B, as lines across the falling area at their moment, labelled at the left.
+/// The loop's A and B, as lines across the falling area at their moment, labeled at the left.
 fn draw_loop_marks(
     canvas: &mut WindowCanvas,
     frame: &Frame,
@@ -877,14 +877,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_held_mark_stands_out_on_every_key_colour() {
+    fn the_held_mark_stands_out_on_every_key_color() {
         let luma =
             |(r, g, b): Rgb| 0.299 * f32::from(r) + 0.587 * f32::from(g) + 0.114 * f32::from(b);
         let fills = [(235, 235, 230), (20, 20, 24)]
             .into_iter()
-            .chain((0..128).map(crate::colour::pitch_class))
+            .chain((0..128).map(crate::color::pitch_class))
             .chain(
-                (0..128).map(|key| crate::colour::by_octave(crate::colour::pitch_class(key), key)),
+                (0..128).map(|key| crate::color::by_octave(crate::color::pitch_class(key), key)),
             );
         for fill in fills {
             let mark = held_mark(fill);

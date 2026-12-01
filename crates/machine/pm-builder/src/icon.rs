@@ -13,7 +13,7 @@
 /// resample of another.
 pub const ICO_SIZES: &[u32] = &[16, 24, 32, 48, 64, 128, 256];
 
-/// A rounded rectangle in the unit square, and its colour.
+/// A rounded rectangle in the unit square, and its color.
 struct Shape {
     x0: f32,
     y0: f32,
@@ -47,8 +47,8 @@ const fn key_x(i: usize) -> f32 {
 
 /// A falling note over white key `i`, from `top` to `bottom`.
 const fn bar(i: usize, top: f32, bottom: f32, rgb: [u8; 3]) -> Shape {
-    let centre = key_x(i) + KEY_WIDTH / 2.0;
-    shape(centre - 0.06, top, centre + 0.06, bottom, 0.035, rgb)
+    let center = key_x(i) + KEY_WIDTH / 2.0;
+    shape(center - 0.06, top, center + 0.06, bottom, 0.035, rgb)
 }
 
 /// A black key between white keys `i` and `i + 1`.

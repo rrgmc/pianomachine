@@ -4,7 +4,7 @@
 > it is that way. Part of [`docs/decisions/`](README.md); how the thing is built is in
 > [`docs/ARCHITECTURE.md`](../ARCHITECTURE.md).
 
-## How the documents are organised
+## How the documents are organized
 
 **The documents follow KaraokeMachine's layout** (2026-11-30), each answering one question:
 
@@ -53,3 +53,16 @@ machine to reach, one package file instead of volumes.
 The rule applies to new work and to code being ported; existing crates are not moved for it. The
 first, spec-based builder was renamed `pm-spec-editor` and kept for editing a song's parts, so that
 `pm-package-builder` is free for the tool shaped like KaraokeMachine's.
+
+## Everything is written in US English
+
+**The app's text, the code's identifiers (types, functions, variables, modules, files, flags), its
+comments and the documents are all in US English** (2026-12-01): `color`, `center`, `canceled`,
+`license` (the noun), `-ize`, not `colour`, `centre`, `cancelled`, `licence`, `-ise`.
+
+One spelling throughout keeps search and naming predictable, and the app's users read US English.
+This overrides [mirroring KaraokeMachine's names](#the-code-mirrors-karaokemachines) where
+KaraokeMachine spells a word the UK way: the code takes the US spelling. A name on the wire stays
+as KaraokeMachine writes it, so packages remain shared: the fix `recentre_bend` in a package's
+JSON is `Fix::RecenterBend` in the code. A UK spelling a user may already type is still accepted,
+such as `--colours` beside `--colors`.

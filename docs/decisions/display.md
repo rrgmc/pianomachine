@@ -25,7 +25,7 @@ instrument (2026-11-30). The renderer draws each part through a per-part view, s
 ## Drums fall in lanes beside the keyboard
 
 **A part with drum notes is drawn as drum lanes: a strip left of the keyboard with one lane per
-kind of drum (hi-hat, snare, kick, toms, cymbals, other), each falling onto a pad labelled with its
+kind of drum (hi-hat, snare, kick, toms, cymbals, other), each falling onto a pad labeled with its
 name that lights when it is hit** (2026-11-30). Drum keys are sounds, not pitches: drawn on the
 piano keys they are numbered as, a kick would land on a B and a snare on a D, which tells the player
 nothing. Grouping General MIDI's 47 drum sounds into six lanes keeps the strip narrow and reads as a
@@ -35,29 +35,29 @@ a kit is laid out from the drummer's seat.
 - **The strip is there only when drums are drawn**: while a part with drums is played, or in watch
   mode when the song has drums, dimmed like every other note. Otherwise the keyboard has the whole
   width.
-- Each lane has its own colour; in the colour-per-part scheme drums take their part's colour.
+- Each lane has its own color; in the color-per-part scheme drums take their part's color.
 - A hit stays lit on its pad for at least 150 ms, so a drum note shorter than a frame is still seen.
 - It is the one instrument view in v1, drawn through the same per-part view as the piano roll.
 
-## A note's colour is its pitch class
+## A note's color is its pitch class
 
-**Each pitch class has a fixed colour, the same in every octave**: every C one colour, every F
-another (2026-11-30). Keys and falling notes are labelled with the note name; sharps where the key
+**Each pitch class has a fixed color, the same in every octave**: every C one color, every F
+another (2026-11-30). Keys and falling notes are labeled with the note name; sharps where the key
 or note is wide enough.
 
 Selectable schemes come with the practice aids: pitch class (the default), pitch class shaded by
-octave, a colour per part, and a colour per hand or key range (built 2026-11-30):
+octave, a color per part, and a color per hand or key range (built 2026-11-30):
 
-- **Pitch class and octave**: the pitch class's colour, darker in each octave below middle C's and
-  lighter in each above, two octaves either way; the octave of middle C is the plain colour.
-- **Part**: a colour per part from a palette of ten, in part order; notes in no part grey.
+- **Pitch class and octave**: the pitch class's color, darker in each octave below middle C's and
+  lighter in each above, two octaves either way; the octave of middle C is the plain color.
+- **Part**: a color per part from a palette of ten, in part order; notes in no part gray.
 - **Hand**: blue for the left hand, green for the right. **A part whose every selector names a key
   range is one hand**, the side of middle C its range's middle is on, so a piano a curator split
-  into left- and right-hand parts by keys is coloured as split; **any other part goes note by note,
+  into left- and right-hand parts by keys is colored as split; **any other part goes note by note,
   left below middle C and right from it.** It is the simplest rule that serves a split part and an
   unsplit one alike.
 
-The colours follow the keys notes sound on, so a transposed song is coloured as it sounds.
+The colors follow the keys notes sound on, so a transposed song is colored as it sounds.
 
 ## Lyrics are shown as KaraokeMachine shows them
 

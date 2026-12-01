@@ -56,8 +56,8 @@ pub enum ControlHit {
     CountIn,
     /// The lyrics shown or hidden, as `L`.
     Lyrics,
-    /// The next colour scheme, as `C`.
-    Colours,
+    /// The next color scheme, as `C`.
+    Colors,
     /// The seek bar, at this position in microseconds.
     Seek(u64),
 }
@@ -116,7 +116,7 @@ fn groups(controls: &Controls) -> Vec<Vec<(String, Option<ControlHit>, bool)>> {
         ],
         vec![
             button("Lyrics", ControlHit::Lyrics, controls.lyrics),
-            button("Colours", ControlHit::Colours, false),
+            button("Colors", ControlHit::Colors, false),
         ],
     ]
 }
@@ -173,7 +173,7 @@ pub(crate) fn seek_position(seek: FRect, controls: &Controls, x: f32) -> u64 {
     (f64::from(fraction) * controls.duration_us as f64) as u64
 }
 
-/// The seek bar's track inside its area: thin, centred, with room at the ends for the knob.
+/// The seek bar's track inside its area: thin, centered, with room at the ends for the knob.
 fn seek_track(seek: FRect) -> FRect {
     let h = (seek.h * 0.3).max(4.0);
     FRect::new(
@@ -277,7 +277,7 @@ mod tests {
         }
     }
 
-    fn centre(r: FRect) -> (f32, f32) {
+    fn center(r: FRect) -> (f32, f32) {
         (r.x + r.w / 2.0, r.y + r.h / 2.0)
     }
 
@@ -289,7 +289,7 @@ mod tests {
         let hits: Vec<ControlHit> = strip.items.iter().filter_map(|i| i.hit).collect();
         assert_eq!(hits.len(), 11, "every button fits a wide window");
         for item in &strip.items {
-            let (x, y) = centre(item.rect);
+            let (x, y) = center(item.rect);
             assert_eq!(strip.hit(&controls, x, y), item.hit, "{}", item.label);
         }
         assert_eq!(strip.hit(&controls, 4.0, 60.0), None, "left of the strip");

@@ -27,7 +27,7 @@
 //!   marks in a file that writes them as `%` events beside `<`-opened lines, and harmonica tabs
 //!   stacked over the syllables or on a track of their own.
 //! - **Space marks** ([`spacing`]): `_` between two letters is a space, and before the end a
-//!   cancelled one. A file that spaces every syllable, or none, has its syllables drawn apart on a
+//!   canceled one. A file that spaces every syllable, or none, has its syllables drawn apart on a
 //!   narrow [`SYLLABLE_DIVIDER`] instead, since where its words end cannot be known.
 //! - **Contact details** ([`redact`]): an email or web address, and a telephone number beside one,
 //!   are masked with a dash; the rest of the line stays.

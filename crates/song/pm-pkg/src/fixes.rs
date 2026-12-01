@@ -13,10 +13,21 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 #[derive(Serialize, Deserialize)]
 #[serde(tag = "fix", rename_all = "snake_case", deny_unknown_fields)]
 enum Known {
-    IgnoreBankSelect { channel: u8 },
-    MuteChannel { channel: u8 },
-    ForceProgram { channel: u8, program: u8 },
-    RecentreBend { channel: u8 },
+    IgnoreBankSelect {
+        channel: u8,
+    },
+    MuteChannel {
+        channel: u8,
+    },
+    ForceProgram {
+        channel: u8,
+        program: u8,
+    },
+    // KaraokeMachine's wire name, in its UK spelling: packages are shared with it.
+    #[serde(rename = "recentre_bend")]
+    RecenterBend {
+        channel: u8,
+    },
 }
 
 /// A fix as JSON.
@@ -25,7 +36,7 @@ pub fn to_json(fix: &Fix) -> serde_json::Value {
         Fix::IgnoreBankSelect { channel } => Known::IgnoreBankSelect { channel },
         Fix::MuteChannel { channel } => Known::MuteChannel { channel },
         Fix::ForceProgram { channel, program } => Known::ForceProgram { channel, program },
-        Fix::RecentreBend { channel } => Known::RecentreBend { channel },
+        Fix::RecenterBend { channel } => Known::RecenterBend { channel },
         Fix::Unknown(ref text) => {
             return serde_json::from_str(text)
                 .unwrap_or_else(|_| serde_json::Value::String(text.clone()));
@@ -62,7 +73,7 @@ pub fn from_json(value: serde_json::Value) -> Result<Fix, String> {
                 program,
             }
         }
-        Ok(Known::RecentreBend { channel: c }) => Fix::RecentreBend {
+        Ok(Known::RecenterBend { channel: c }) => Fix::RecenterBend {
             channel: channel(c)?,
         },
         Err(_) => Fix::Unknown(value.to_string()),
@@ -107,6 +118,14 @@ mod tests {
             read(r#"{"fix":"mute_channel","channel":3}"#),
             Ok(Fix::MuteChannel { channel: 3 })
         );
+    }
+
+    #[test]
+    fn a_recentered_bend_keeps_karaokemachines_name() {
+        let fix = Fix::RecenterBend { channel: 2 };
+        let json = to_json(&fix).to_string();
+        assert_eq!(json, r#"{"channel":2,"fix":"recentre_bend"}"#);
+        assert_eq!(read(&json), Ok(fix));
     }
 
     #[test]

@@ -45,7 +45,7 @@ until the next message is due, at most 1 ms with an output open (10 ms without).
 - **Reset and pause**: `Sounding` keeps which notes the port has sounding. `NotesOff` (a pause)
   sends a note-off for each, then All Notes Off on every channel; `Reset` (a seek, the loop's jump,
   a new song, leaving the port) sends that, then per channel All Sound Off, Reset All Controllers,
-  bank 0, program 0, volume 100, pan centre and bend centre, as `rustysynth`'s `reset` leaves a
+  bank 0, program 0, volume 100, pan center and bend center, as `rustysynth`'s `reset` leaves a
   channel. The sequencer then sends the instruments of the new position, as for the synthesizer.
 - **Choosing another output** silences the old one (note-offs) before closing it.
 

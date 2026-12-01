@@ -570,7 +570,7 @@ mod tests {
     }
 
     #[test]
-    fn polyphony_counts_overlaps_not_neighbours() {
+    fn polyphony_counts_overlaps_not_neighbors() {
         let ms = 1000;
         assert_eq!(
             polyphony(&[

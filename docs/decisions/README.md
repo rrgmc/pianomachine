@@ -33,7 +33,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [With no part played, every note is drawn dimmed](display.md#with-no-part-played-every-note-is-drawn-dimmed)
 - [A piano roll for every melodic part, behind a view per part](display.md#a-piano-roll-for-every-melodic-part-behind-a-view-per-part)
 - [Drums fall in lanes beside the keyboard](display.md#drums-fall-in-lanes-beside-the-keyboard)
-- [A note's colour is its pitch class](display.md#a-notes-colour-is-its-pitch-class)
+- [A note's color is its pitch class](display.md#a-notes-color-is-its-pitch-class)
 - [Lyrics are shown as KaraokeMachine shows them](display.md#lyrics-are-shown-as-karaokemachine-shows-them)
 
 ## [Playback](playback.md)
@@ -78,7 +78,8 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 
 ## [The repository itself](repository.md)
 
-- [How the documents are organised](repository.md#how-the-documents-are-organised)
+- [How the documents are organized](repository.md#how-the-documents-are-organized)
 - [The order things are built in](repository.md#the-order-things-are-built-in)
 - [The song corpus is used, never copied](repository.md#the-song-corpus-is-used-never-copied)
 - [The code mirrors KaraokeMachine's](repository.md#the-code-mirrors-karaokemachines)
+- [Everything is written in US English](repository.md#everything-is-written-in-us-english)
