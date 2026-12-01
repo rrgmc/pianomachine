@@ -166,6 +166,21 @@ impl Practice {
     }
 }
 
+/// A loop given as `A,B` in seconds (`--loop 10,20.5`), in microseconds; `None` unless B is at
+/// least [`MIN_LOOP_US`] after A, as the B key requires.
+pub fn parse_loop(text: &str) -> Option<(u64, u64)> {
+    let (a, b) = text.split_once(',')?;
+    let seconds = |s: &str| {
+        s.trim()
+            .parse::<f64>()
+            .ok()
+            .filter(|s| s.is_finite() && *s >= 0.0)
+            .map(|s| (s * 1_000_000.0).round() as u64)
+    };
+    let (a, b) = (seconds(a)?, seconds(b)?);
+    (b >= a + MIN_LOOP_US).then_some((a, b))
+}
+
 /// `m:ss`.
 pub fn clock_time(us: u64) -> String {
     let s = us / 1_000_000;
@@ -222,6 +237,17 @@ mod tests {
         practice.clear_loop();
         assert_eq!(practice.home(), 0);
         assert!(practice.tags().is_empty());
+    }
+
+    #[test]
+    fn a_loop_is_given_in_seconds() {
+        assert_eq!(parse_loop("10,20.5"), Some((10_000_000, 20_500_000)));
+        assert_eq!(parse_loop(" 0 , 0.25 "), Some((0, 250_000)));
+        assert_eq!(parse_loop("10,10.1"), None, "too short");
+        assert_eq!(parse_loop("20,10"), None, "B before A");
+        assert_eq!(parse_loop("-1,10"), None);
+        assert_eq!(parse_loop("10"), None);
+        assert_eq!(parse_loop("a,b"), None);
     }
 
     #[test]

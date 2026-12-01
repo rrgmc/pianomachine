@@ -1,0 +1,1 @@
+- `--loop A,B` sets an A–B loop at the start, in seconds (`--loop 30,45.5`); a screenshot shows it too.

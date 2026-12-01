@@ -8,7 +8,7 @@
 ## Starting
 
 1. Parse the command line (`--soundfont`, `--packages`, `--play`, `--part`, `--mute`, `--speed`,
-   `--transpose`, `--metronome`, `--no-count-in`, `--lyrics`, `--colours`, `--screenshot`,
+   `--transpose`, `--loop`, `--metronome`, `--no-count-in`, `--lyrics`, `--colours`, `--screenshot`,
    `--search`, `--at`, a song; with the `midi` feature also `--midi-out`, `--midi-in`,
    `--midi-thru` and `--held`). `PM_SOUNDFONT` and `PM_PACKAGES` fill in what is not given.
 2. Open the window (1280×720, resizable, high pixel density) and load the font at 20 pt times the
@@ -65,7 +65,9 @@ count-in the status says "Count-in 3". `lasting` gives the commands for the sett
 from song to song, sent once the audio output is open. The speed carries over from song to song;
 `--speed` sets it at the start, and a screenshot's status line shows it. The loop and the transpose
 belong to the song: `for_new_song` clears them, and a changed transpose makes the screen again. B is refused, with a notice, without an A at least a quarter of a
-second before it; setting it sends the loop and a seek to A. `Shown::loop_marks` gives the screen
+second before it; setting it sends the loop and a seek to A. `--loop A,B` (seconds,
+`practice::parse_loop`, held to the same quarter second) sets both for the song given, through
+the same `set_a` and `set_b`, and a screenshot draws them. `Shown::loop_marks` gives the screen
 A and B, which it draws as lines across the falling notes as they come.
 
 ## The audio device lost and opened again

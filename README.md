@@ -102,7 +102,8 @@ drum (hi-hat, snare, kick, toms, cymbals, other), onto pads that light as they a
 **-** and **=** slow the song down and speed it up, in 5% steps from 25% to 150%; the notes fall at
 the same pace as the sound. What is set is shown at the top right. `--speed 75` starts at 75%.
 **A** marks the start of a loop and **B** its end: the song goes back to A each time it reaches B,
-and **Home** goes to A. **Backspace** clears the loop. **Up** and **Down** transpose by a semitone,
+and **Home** goes to A. **Backspace** clears the loop. `--loop 30,45.5` starts with a loop from
+0:30 to 0:45.5. **Up** and **Down** transpose by a semitone,
 up to an octave either way (drums stay as they are), and the notes fall onto the keys they now sound
 on; `--transpose -2` starts two semitones down. Playing from the start or from A counts a bar of
 clicks in first (**Shift+M** turns that off); **M** turns on a metronome that clicks every beat,

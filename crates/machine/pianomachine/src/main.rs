@@ -26,7 +26,8 @@
 //!
 //! The practice aids: **-** and **=** slow the song down and speed it up in 5% steps (25% to
 //! 150%); `--speed PERCENT` sets the speed at the start. **A** sets a loop's start, **B** its end
-//! (and goes back to A), **Backspace** clears it; Home goes to A while one is set. **Up** and
+//! (and goes back to A), **Backspace** clears it; Home goes to A while one is set; `--loop A,B`
+//! (seconds) sets one at the start, and shows it in a screenshot. **Up** and
 //! **Down** transpose by a semitone, up to an octave either way; `--transpose N` at the start.
 //! **M** turns the metronome on and off (`--metronome`); **Shift+M** the bar counted in before
 //! playing from the start or from A, which is on unless `--no-count-in`.
@@ -114,11 +115,11 @@ const BROWSER_KEYS: &str = "Type to search  Up/Down choose  Enter play  Esc quit
 
 const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2] [--packages DIR]... [--play] \
                      [--part N,N] [--mute N,N] [--speed PERCENT] [--transpose N] \
-                     [--metronome] [--no-count-in] [--lyrics top|middle|off] \
+                     [--loop A,B] [--metronome] [--no-count-in] [--lyrics top|middle|off] \
                      [--colours pitch|octave|part|hand] [SONG.mid]\n       \
                      pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT] \
                      [--at SECONDS] [--part N,N] [--mute N,N] [--speed PERCENT] \
-                     [--transpose N] [SONG.mid]";
+                     [--transpose N] [--loop A,B] [SONG.mid]";
 
 struct Args {
     soundfont: Option<PathBuf>,
@@ -272,6 +273,16 @@ fn parse_args() -> Result<Args> {
                 };
             }
             Some("--no-count-in") => args.practice.count_in = false,
+            Some("--loop") => {
+                let (a, b) = it
+                    .next()
+                    .as_ref()
+                    .and_then(|s| s.to_str())
+                    .and_then(practice::parse_loop)
+                    .context("--loop needs A,B in seconds, B at least a quarter second after A")?;
+                args.practice.loop_a = Some(a);
+                args.practice.loop_b = Some(b);
+            }
             Some("--transpose") => {
                 args.practice.transpose = it
                     .next()
@@ -1316,6 +1327,18 @@ fn main() -> Result<()> {
             app.practice.transpose = args.practice.transpose;
             app.send(Command::Transpose(args.practice.transpose));
             app.refit_screen();
+        }
+        if let (Some(a), Some(b), true) = (
+            args.practice.loop_a,
+            args.practice.loop_b,
+            app.loaded.is_some(),
+        ) {
+            app.practice.set_a(a);
+            if let LoopSet::Set(commands) = app.practice.set_b(b) {
+                for command in commands {
+                    app.send(command);
+                }
+            }
         }
         if args.play && app.loaded.is_some() {
             app.send(Command::Play);
