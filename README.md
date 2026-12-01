@@ -192,7 +192,9 @@ and **Page Down** move it, **Enter** plays the part under it, **Shift+Enter** mu
 **Ctrl+Enter** solos it. **2nd**: press **Alt** with the number, click its 2nd box, or
 **Alt+Enter** on the cursor, and the part's notes fall on a second piano roll right of the first, so
 a part with many notes does not get in the way of the others; each roll shows only the keys its own
-parts play (of those, the parts you play, so the keys are as wide as the parts allow), and a roll with none of the parts you play shows its own notes dimmed. Right-click a
+parts play (of those, the parts you play, so the keys are as wide as the parts allow), and a roll with none of the parts you play shows its own notes dimmed. Right-click a part's 2nd box to
+put every other part on the second roll and leave that one alone on the first (and again to put
+them all back on one roll). Right-click a
 part's Mute box to mute it and hide it too (the box is crossed): while you do not play it, its notes
 are not drawn at all. A plain click only mutes.
 **Alt+0** puts every part back on one roll. **R**, or the **Reset** button at the

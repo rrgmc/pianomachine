@@ -49,6 +49,11 @@ neither** (2026-12-01). Taking a part over on one's own instrument usually means
 song's copy of it too, so one click does both, and the same click undoes both; a left-click still
 toggles play alone.
 
+**A right-click on a part's 2nd box puts every other part on the second piano roll and that part
+on the first; when they already are, it puts every part back on the first** (2026-12-01). Keeping
+the one part being learned on a roll of its own, clear of the rest of the song, is the common case,
+and moving the others one box at a time is a chore; a left-click still moves the part alone.
+
 **R, or the Reset button at the right of the parts list's heading, puts every part back as the
 song opened: none played, muted or soloed, all on the first roll, every drum lane sounding**
 (2026-12-01). After trying parts out the switches are scattered over several columns and the drum
