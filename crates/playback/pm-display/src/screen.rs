@@ -95,7 +95,7 @@ impl Screen {
             };
             // White-key notes first, so black-key notes, narrower, are drawn over them.
             for black_pass in [false, true] {
-                for note in song.notes_between(now_us, until) {
+                for (_, note) in song.notes_between(now_us, until) {
                     if note.channel == DRUM_CHANNEL {
                         continue;
                     }
