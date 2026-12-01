@@ -5,3 +5,5 @@
   screen together; `--transpose N` sets it at the start.
 - Count-in and metronome: a bar of clicks before playing from the start or from A (`Shift+M`
   turns it off), and a click on every beat with `M`, following the song's tempo and time signature.
+- Lyrics: a KAR or MIDI file's words are shown over the falling notes, two lines at a time with
+  the sung part highlighted; `L` hides them, `Shift+L` moves them to the middle.

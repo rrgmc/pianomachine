@@ -28,6 +28,9 @@
 //! **Down** transpose by a semitone, up to an octave either way; `--transpose N` at the start.
 //! **M** turns the metronome on and off (`--metronome`); **Shift+M** the bar counted in before
 //! playing from the start or from A, which is on unless `--no-count-in`.
+//!
+//! A song's lyrics are drawn over the falling notes, at the top; **L** hides and shows them and
+//! **Shift+L** moves them between the top and the middle. `--lyrics top|middle|off` at the start.
 
 mod browser;
 mod practice;
@@ -40,7 +43,8 @@ use std::time::{Duration, Instant};
 use anyhow::{Context, Result, bail};
 use pm_audio::{AudioOutput, Command};
 use pm_display::{
-    BrowserLayout, BrowserView, Overlay, PanelHit, PartLine, Screen, Shown, Text, draw_browser,
+    BrowserLayout, BrowserView, LyricsPlace, LyricsView, Overlay, PanelHit, PartLine, Screen,
+    Shown, Text, draw_browser,
 };
 use pm_pkg::Catalog;
 use pm_song::{Parts, Song};
@@ -56,6 +60,9 @@ use crate::practice::{LoopSet, Practice, clock_time};
 /// How far the arrow keys move.
 const SEEK_STEP_US: u64 = 5_000_000;
 
+/// How much larger lyrics are than the rest of the text.
+const LYRICS_SCALE: f32 = 1.6;
+
 /// How long a notice stays on the screen.
 const NOTICE_FOR: Duration = Duration::from_millis(2_500);
 
@@ -65,13 +72,13 @@ const TEXT_PT: f32 = 20.0;
 const HELP: &str = "Space play/pause  Left/Right 5s  Home start  1-9 play a part  Shift+1-9 mute \
                     it  0 play none  Shift+0 unmute all  Tab parts list  Esc songs\n\
                     -/= slower/faster  A/B loop start/end  Backspace clear loop  Up/Down transpose  M metronome  \
-                    Shift+M count-in";
+                    Shift+M count-in  L lyrics  Shift+L lyrics top/middle";
 
 const BROWSER_KEYS: &str = "Type to search  Up/Down choose  Enter play  Esc quit";
 
 const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2] [--packages DIR]... [--play] \
                      [--part N,N] [--mute N,N] [--speed PERCENT] [--transpose N] \
-                     [--metronome] [--no-count-in] [SONG.mid]\n       \
+                     [--metronome] [--no-count-in] [--lyrics top|middle|off] [SONG.mid]\n       \
                      pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT] \
                      [--at SECONDS] [--part N,N] [--mute N,N] [--speed PERCENT] \
                      [--transpose N] [SONG.mid]";
@@ -92,6 +99,8 @@ struct Args {
     mute: Vec<usize>,
     /// The practice aids at the start.
     practice: Practice,
+    /// Where lyrics are drawn at the start; `None` hides them.
+    lyrics: Option<LyricsPlace>,
 }
 
 /// Part numbers from a `--part` or `--mute` list such as `1,3`, numbered from 0.
@@ -125,6 +134,7 @@ fn parse_args() -> Result<Args> {
         part: Vec::new(),
         mute: Vec::new(),
         practice: Practice::default(),
+        lyrics: Some(LyricsPlace::Top),
     };
     let mut it = std::env::args_os().skip(1);
     while let Some(arg) = it.next() {
@@ -157,6 +167,14 @@ fn parse_args() -> Result<Args> {
             Some("--part") => args.part = part_numbers("--part", it.next())?,
             Some("--mute") => args.mute = part_numbers("--mute", it.next())?,
             Some("--metronome") => args.practice.metronome = true,
+            Some("--lyrics") => {
+                args.lyrics = match it.next().as_ref().and_then(|s| s.to_str()) {
+                    Some("top") => Some(LyricsPlace::Top),
+                    Some("middle") => Some(LyricsPlace::Middle),
+                    Some("off") => None,
+                    _ => bail!("--lyrics needs top, middle or off"),
+                };
+            }
             Some("--no-count-in") => args.practice.count_in = false,
             Some("--transpose") => {
                 args.practice.transpose = it
@@ -277,8 +295,9 @@ impl Loaded {
         Self::new(song, parts)
     }
 
-    fn shown(&self, practice: &Practice) -> Shown<'_> {
+    fn shown<'a>(&'a self, practice: &Practice, lyrics: Option<LyricsView<'a>>) -> Shown<'a> {
         Shown {
+            lyrics,
             song: &self.song,
             parts: &self.parts,
             played: &self.played,
@@ -323,6 +342,12 @@ struct App {
     text: Text,
     /// The practice aids as set.
     practice: Practice,
+    /// The lyrics' font, larger than [`App::text`].
+    lyric_text: Text,
+    /// Whether lyrics are drawn.
+    lyrics_shown: bool,
+    /// Where lyrics are drawn.
+    lyrics_place: LyricsPlace,
     /// A short notice and when it was given, shown for [`NOTICE_FOR`].
     notice: Option<(String, Instant)>,
 }
@@ -476,6 +501,14 @@ impl App {
         if let Some(audio) = &mut self.audio {
             audio.send(command);
         }
+    }
+
+    /// How lyrics are drawn, if they are.
+    fn lyrics_view(&self) -> Option<LyricsView<'_>> {
+        self.lyrics_shown.then_some(LyricsView {
+            font: &self.lyric_text,
+            place: self.lyrics_place,
+        })
     }
 
     /// Fits the screen's keyboard to the song as transposed now.
@@ -635,6 +668,25 @@ impl App {
                 }
                 LoopSet::Refused(why) => self.notify(why),
             },
+            Keycode::L if shift => {
+                self.lyrics_shown = true;
+                self.lyrics_place = match self.lyrics_place {
+                    LyricsPlace::Top => LyricsPlace::Middle,
+                    LyricsPlace::Middle => LyricsPlace::Top,
+                };
+            }
+            Keycode::L => {
+                self.lyrics_shown = !self.lyrics_shown;
+                let has_lyrics = self
+                    .loaded
+                    .as_ref()
+                    .is_some_and(|l| !l.song.lyrics.is_empty());
+                match (self.lyrics_shown, has_lyrics) {
+                    (true, false) => self.notify("This song has no lyrics"),
+                    (true, true) => self.notify("Lyrics on"),
+                    (false, _) => self.notify("Lyrics off"),
+                }
+            }
             Keycode::M if shift => {
                 let command = self.practice.toggle_count_in();
                 self.send(command);
@@ -750,7 +802,7 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
                 .draw(
                     canvas,
                     &app.text,
-                    Some(loaded.shown(&args.practice)),
+                    Some(loaded.shown(&args.practice, app.lyrics_view())),
                     args.at_us,
                     &overlay,
                 )
@@ -787,7 +839,9 @@ fn main() -> Result<()> {
         .high_pixel_density()
         .build()
         .context("opening the window")?;
-    let (text, font_problem) = Text::system(TEXT_PT * window.display_scale().max(1.0));
+    let scale = window.display_scale().max(1.0);
+    let (text, font_problem) = Text::system(TEXT_PT * scale);
+    let (lyric_text, _) = Text::system(TEXT_PT * LYRICS_SCALE * scale);
     let mut canvas = window.into_canvas();
     let mut events = sdl.event_pump().context("SDL events")?;
 
@@ -816,6 +870,9 @@ fn main() -> Result<()> {
         text,
         practice: args.practice.clone(),
         notice: None,
+        lyric_text,
+        lyrics_shown: args.lyrics.is_some(),
+        lyrics_place: args.lyrics.unwrap_or_default(),
     };
 
     if let Some(out) = &args.screenshot {
@@ -949,7 +1006,9 @@ fn main() -> Result<()> {
                 .draw(
                     &mut canvas,
                     &app.text,
-                    app.loaded.as_ref().map(|l| l.shown(&app.practice)),
+                    app.loaded
+                        .as_ref()
+                        .map(|l| l.shown(&app.practice, app.lyrics_view())),
                     now,
                     &overlay,
                 )

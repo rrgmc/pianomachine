@@ -60,3 +60,6 @@ so they share a key; the metronome, turned on and off more, takes it without Shi
 is confirmed briefly on the screen, and the status line says when the metronome is on or the
 count-in off, and counts the count-in down. `--metronome` and `--no-count-in` set them at the
 start.
+
+**`L` hides and shows the lyrics; `Shift+L` moves them between the top and the middle**
+(2026-11-30). `--lyrics top|middle|off` sets them at the start.

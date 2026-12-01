@@ -80,6 +80,13 @@ clicks in first (**Shift+M** turns that off); **M** turns on a metronome that cl
 the first of each bar higher. Both follow the song's own tempo and time signature, at the speed
 set.
 
+### Lyrics
+
+A KAR or MIDI file with lyrics shows them over the falling notes, as a karaoke screen does: the line
+being sung and the next, the words turning amber as they are sung. **L** hides and shows them,
+**Shift+L** moves them between the top and the middle of the screen; `--lyrics middle` or
+`--lyrics off` at the start.
+
 ## What the first version will do
 
 - **Play a song with falling notes**, using a built-in SoundFont synthesizer. A small bank comes with

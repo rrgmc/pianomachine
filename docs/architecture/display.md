@@ -24,6 +24,18 @@ keyboard, the parts list and the text.
   on before they reach the views, and `Screen::for_song(song, parts, transpose)` fits the keyboard
   to the transposed range; the app makes the screen again when the transpose changes.
 - The loop's A and B (`Shown::loop_marks`) are lines across the falling area as they come.
+- **Lyrics** (`Shown::lyrics`, a `LyricsView`: the font and the `LyricsPlace`, top or middle) are
+  drawn by the `lyrics` module over the notes, left of the parts list.
+
+## Lyrics
+
+`lyrics::visible(song, now)` decides, with no SDL, which lines are on the screen: the current line
+(`Song::lyric_line_at`, unless it is more than 6 s away) and the next, each in row `index % 2`, as
+KaraokeMachine's alternating rows; and how far the wipe has gone, as syllables sung and the
+fraction of the next. `draw_lyrics` draws a dark band, the waiting line dim, and the current line
+twice: in the pending colour, then in amber clipped (`set_clip_rect`) to the width of what is sung,
+measured in the font syllable by syllable so the wipe stays on the words. The font is a second
+`Text` the app loads at 1.6 times the size.
 
 ## Part views
 

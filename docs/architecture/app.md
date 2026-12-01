@@ -8,10 +8,11 @@
 ## Starting
 
 1. Parse the command line (`--soundfont`, `--packages`, `--play`, `--part`, `--mute`, `--speed`,
-   `--transpose`, `--metronome`, `--no-count-in`, `--screenshot`, `--search`, `--at`, a song). `PM_SOUNDFONT` and `PM_PACKAGES` fill in what is not
+   `--transpose`, `--metronome`, `--no-count-in`, `--lyrics`, `--screenshot`, `--search`, `--at`,
+   a song). `PM_SOUNDFONT` and `PM_PACKAGES` fill in what is not
    given.
 2. Open the window (1280×720, resizable, high pixel density) and load the font at 20 pt times the
-   display scale.
+   display scale, and the lyrics' font at 1.6 times that.
 3. Work out the package folders and scan the catalog. The data folder comes from `directories`'
    `BaseDirs::data_dir`, with `PianoMachine` (`pianomachine` on Linux) and `packages` under it,
    created when missing.

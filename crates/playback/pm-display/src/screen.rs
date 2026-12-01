@@ -13,6 +13,7 @@ use sdl3::render::{BlendMode, FPoint, FRect, WindowCanvas};
 
 use crate::colour::{Rgb, text_on};
 use crate::keyboard::{KeyRange, Keyboard, note_name};
+use crate::lyrics::{LyricsView, draw_lyrics};
 use crate::text::Text;
 use crate::view::{Frame, Lit, Look, PartView, PianoRoll, draw_label, rgb};
 
@@ -67,6 +68,8 @@ pub struct Shown<'a> {
     pub loop_marks: [Option<u64>; 2],
     /// Semitones the player transposes by: melodic notes are drawn on the keys they sound on.
     pub transpose: i8,
+    /// How the song's lyrics are drawn; `None` hides them.
+    pub lyrics: Option<LyricsView<'a>>,
 }
 
 /// The falling-notes screen for one song.
@@ -253,6 +256,12 @@ impl Screen {
             };
             self.draw_notes(canvas, &frame, shown, &mut lit)?;
             draw_loop_marks(canvas, &frame, shown.loop_marks, width)?;
+            if let Some(view) = shown.lyrics {
+                // Left of the parts list, so neither hides the other.
+                let right = self.panel(width, overlay).map_or(width, |p| p.x);
+                let area = FRect::new(0.0, top, right, hit_y - top);
+                draw_lyrics(canvas, view, shown.song, now_us, area)?;
+            }
         }
 
         // The line notes reach.
