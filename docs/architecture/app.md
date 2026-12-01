@@ -8,7 +8,7 @@
 ## Starting
 
 1. Parse the command line (`--soundfont`, `--packages`, `--play`, `--part`, `--mute`, `--speed`,
-   `--transpose`, `--loop`, `--metronome`, `--no-count-in`, `--click-volume`, `--lyrics`, `--colours`, `--screenshot`,
+   `--transpose`, `--loop`, `--metronome`, `--no-count-in`, `--click-volume`, `--lyrics`, `--colors`, `--screenshot`,
    `--search`, `--at`, a song; with the `midi` feature also `--midi-out`, `--midi-in`,
    `--midi-thru`, `--held` and `--port-list`). `PM_SOUNDFONT` and `PM_PACKAGES` fill in what is not given.
 2. Open the window (1280×720, resizable, high pixel density) and load the font at 20 pt times the
@@ -27,7 +27,7 @@
 5. Load the song given, if any.
 
 `--screenshot OUT.bmp` draws one frame and exits before audio is opened: the song at `--at`, or the
-browser searching `--search` when no song is given. The practice aids, lyrics and colour options
+browser searching `--search` when no song is given. The practice aids, lyrics and color options
 given apply to it, so they can be checked too. `task screenshot` wraps it (options after `--`); it
 is how changes to the screens are checked without a person at the window.
 

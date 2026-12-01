@@ -38,8 +38,8 @@
 //!
 //! A song's lyrics are drawn over the falling notes, at the top; **L** hides and shows them and
 //! **Shift+L** moves them between the top and the middle. `--lyrics top|middle|off` at the start.
-//! **C** cycles the colour schemes: by pitch class, by pitch class and octave, by part, by hand;
-//! `--colours pitch|octave|part|hand` at the start.
+//! **C** cycles the color schemes: by pitch class, by pitch class and octave, by part, by hand;
+//! `--colors pitch|octave|part|hand` at the start.
 //!
 //! Built with the `midi` feature, the song can play through an external synthesizer and the keys
 //! pressed on a MIDI instrument light up: **O** cycles the output (the built-in synthesizer, then
@@ -101,7 +101,7 @@ const HELP: &str = "Space play/pause  Left/Right 5s  Home start (or A)  1-9 play
                     mute it  PgUp/PgDn pick a part  Enter play it  Shift+Enter mute it  0 play none  \
                     Shift+0 unmute all  Tab parts and controls  Esc songs\n\
                     -/= slower/faster  Up/Down transpose  A/B loop  Backspace clear loop  \
-                    M metronome  Shift+M count-in  [/] click volume  L lyrics  Shift+L lyrics top/middle  C colours";
+                    M metronome  Shift+M count-in  [/] click volume  L lyrics  Shift+L lyrics top/middle  C colors";
 
 /// The MIDI keys, added to the help's second line.
 #[cfg(feature = "midi")]
@@ -129,7 +129,7 @@ const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2] [--packages DIR]
                      [--part N,N] [--mute N,N] [--speed PERCENT] [--transpose N] \
                      [--loop A,B] [--metronome] [--no-count-in] [--click-volume PERCENT] \
                      [--lyrics top|middle|off] \
-                     [--colours pitch|octave|part|hand] [SONG.mid]\n       \
+                     [--colors pitch|octave|part|hand] [SONG.mid]\n       \
                      pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT] \
                      [--at SECONDS] [--part N,N] [--mute N,N] [--speed PERCENT] \
                      [--transpose N] [--loop A,B] [SONG.mid]";
@@ -152,7 +152,7 @@ struct Args {
     practice: Practice,
     /// Where lyrics are drawn at the start; `None` hides them.
     lyrics: Option<LyricsPlace>,
-    /// How notes are coloured at the start.
+    /// How notes are colored at the start.
     scheme: Scheme,
     /// The MIDI output (`--midi-out`), by name or part of one.
     #[cfg(feature = "midi")]
@@ -274,13 +274,13 @@ fn parse_args() -> Result<Args> {
             Some("--part") => args.part = part_numbers("--part", it.next())?,
             Some("--mute") => args.mute = part_numbers("--mute", it.next())?,
             Some("--metronome") => args.practice.metronome = true,
-            Some("--colours" | "--colors") => {
+            Some("--colors" | "--colours") => {
                 args.scheme = it
                     .next()
                     .as_ref()
                     .and_then(|s| s.to_str())
                     .and_then(Scheme::from_name)
-                    .context("--colours needs pitch, octave, part or hand")?;
+                    .context("--colors needs pitch, octave, part or hand")?;
             }
             Some("--lyrics") => {
                 args.lyrics = match it.next().as_ref().and_then(|s| s.to_str()) {
@@ -528,7 +528,7 @@ struct App {
     lyrics_shown: bool,
     /// Where lyrics are drawn.
     lyrics_place: LyricsPlace,
-    /// How notes are coloured.
+    /// How notes are colored.
     scheme: Scheme,
     /// A short notice and when it was given, shown for [`NOTICE_FOR`].
     notice: Option<(String, Instant)>,
@@ -1128,7 +1128,7 @@ impl App {
                     self.notify(notice);
                 }
             }
-            Keycode::C => self.control(ControlHit::Colours),
+            Keycode::C => self.control(ControlHit::Colors),
             Keycode::L if shift => {
                 self.lyrics_shown = true;
                 self.lyrics_place = match self.lyrics_place {
@@ -1226,9 +1226,9 @@ impl App {
                     (false, _) => self.notify("Lyrics off"),
                 }
             }
-            ControlHit::Colours => {
+            ControlHit::Colors => {
                 self.scheme = self.scheme.next();
-                self.notify(format!("Colours {}", self.scheme.name()));
+                self.notify(format!("Colors {}", self.scheme.name()));
             }
             ControlHit::Seek(position_us) => {
                 self.send(Command::Seek(position_us));

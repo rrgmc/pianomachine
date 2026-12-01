@@ -242,7 +242,7 @@ pub(super) struct Dialect {
 impl Dialect {
     /// Reads the habits of a file from the text of the events one flavor accepts.
     ///
-    /// **The mark is what is recognised, not what is written after it.** Both sampled files spend
+    /// **The mark is what is recognized, not what is written after it.** Both sampled files spend
     /// their marked events on chord symbols, and they spell them differently -- `%SOL` `%LA-`
     /// `%FA7+` in Latin note names, `%Bm7` `%F#m7` `%A7+/D` in English ones, with slash chords and
     /// accidentals. A test for the notation would have read one file and not the other, where the
@@ -287,7 +287,7 @@ impl Dialect {
         Self {
             angle_starts_lines,
             // **A mark is only read as one in a file that also marks its lines**, which is the
-            // second signal that makes dropping an event safe. Recognising the mark rather than the
+            // second signal that makes dropping an event safe. Recognizing the mark rather than the
             // notation is what needs it: `%` alone is a percent sign, and a file that opens every
             // line with `<` and prefixes a quarter of its events with `%` is not writing lyrics
             // that begin with a percent sign a quarter of the time. No file in the corpus sample

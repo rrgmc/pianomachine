@@ -52,7 +52,7 @@ applied as the words are read. `annotations`: the file's `Dialect` is measured o
 its convention reads (`<` opening lines and `%` chord events, from 16 events; harmonica tabs stacked
 over a word); a key annotation (`B=#####`) before the first word goes, chord events go, tabs come
 off each event, and a track of tabs beside the words is left out. `spacing`: `_` between letters is
-a space and before the end a cancelled one; a file that spaces every syllable (95%, short
+a space and before the end a canceled one; a file that spaces every syllable (95%, short
 fragments) or, unmarked, none, gets `SYLLABLE_DIVIDER` (U+2006) between its syllables, which
 `pm-display` draws as a space where its font lacks it. `redact`: contact details are masked with an
 em dash per syllable, times untouched. `notices`: after the lines are formed, a line that is only a
@@ -73,7 +73,7 @@ screen can look up each note's part.
 ## Fixes
 
 `pm_song::Fix` is KaraokeMachine's four corrections, copied: `IgnoreBankSelect`, `MuteChannel`,
-`ForceProgram` and `RecentreBend`, each on a channel, plus `Unknown` for a kind a newer build
+`ForceProgram` and `RecenterBend`, each on a channel, plus `Unknown` for a kind a newer build
 wrote (kept as its JSON text, never applied). **`Song::apply_fixes` rewrites `events` and `notes`
 in memory**; the MIDI bytes stay as the file has them.
 
@@ -82,8 +82,8 @@ in memory**; the MIDI bytes stay as the file has them.
   note.
 - Forcing a program drops the channel's program changes and puts one at time 0, after the other
   set-up messages there and before the first note.
-- Recentring a bend inserts a bend to centre before a note that starts `RECENTRE_GAP_US` or more
-  after the channel's last bend while it is off centre. KaraokeMachine's gap is a beat of the file;
+- Recentering a bend inserts a bend to center before a note that starts `RECENTER_GAP_US` or more
+  after the channel's last bend while it is off center. KaraokeMachine's gap is a beat of the file;
   the fix keeps it at half a second, a beat at 120 bpm, rather than reading the tempo map.
 
 Indices change, so fixes are applied before `Parts` are worked out. `automatic_fixes` is KM's one

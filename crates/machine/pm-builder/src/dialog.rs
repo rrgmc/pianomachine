@@ -88,7 +88,7 @@ impl Request {
 
 /// Shows native dialogs for the server.
 pub trait Dialogs: Send + Sync {
-    /// Shows the dialog asked for and answers the paths picked, none if it was cancelled.
+    /// Shows the dialog asked for and answers the paths picked, none if it was canceled.
     ///
     /// Must not block: the server awaits the answer on its runtime.
     fn show(&self, request: Request) -> oneshot::Receiver<Vec<PathBuf>>;

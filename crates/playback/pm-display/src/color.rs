@@ -1,10 +1,10 @@
-//! Note colours, in one of the [`Scheme`]s: by pitch class (each has its own, the same in every
+//! Note colors, in one of the [`Scheme`]s: by pitch class (each has its own, the same in every
 //! octave), by pitch class shaded by octave, by part, or by hand.
 
-/// An RGB colour.
+/// An RGB color.
 pub type Rgb = (u8, u8, u8);
 
-/// The colour of each white note, C D E F G A B.
+/// The color of each white note, C D E F G A B.
 const WHITE_NOTES: [Rgb; 7] = [
     (70, 200, 100),  // C green
     (235, 205, 60),  // D yellow
@@ -15,7 +15,7 @@ const WHITE_NOTES: [Rgb; 7] = [
     (60, 200, 210),  // B cyan
 ];
 
-/// The colour of `key`'s pitch class. A sharp is a darker shade of the note below it.
+/// The color of `key`'s pitch class. A sharp is a darker shade of the note below it.
 pub fn pitch_class(key: u8) -> Rgb {
     let (white, sharp) = match key % 12 {
         0 => (0, false),
@@ -31,21 +31,21 @@ pub fn pitch_class(key: u8) -> Rgb {
         10 => (5, true),
         _ => (6, false),
     };
-    let colour = WHITE_NOTES[white];
-    if sharp { shade(colour, 0.65) } else { colour }
+    let color = WHITE_NOTES[white];
+    if sharp { shade(color, 0.65) } else { color }
 }
 
-/// How notes are coloured.
+/// How notes are colored.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Scheme {
-    /// Each pitch class its own colour, the same in every octave.
+    /// Each pitch class its own color, the same in every octave.
     #[default]
     PitchClass,
-    /// The pitch class's colour, darker in low octaves and lighter in high ones.
+    /// The pitch class's color, darker in low octaves and lighter in high ones.
     Octave,
-    /// A colour per part.
+    /// A color per part.
     Part,
-    /// One colour for the left hand, one for the right: see [`Hand`].
+    /// One color for the left hand, one for the right: see [`Hand`].
     Hand,
 }
 
@@ -115,7 +115,7 @@ impl Hand {
         Some(Self::of_key(((u16::from(lo) + u16::from(hi)) / 2) as u8))
     }
 
-    fn colour(self) -> Rgb {
+    fn color(self) -> Rgb {
         match self {
             Self::Left => (80, 140, 245),
             Self::Right => (90, 205, 110),
@@ -123,8 +123,8 @@ impl Hand {
     }
 }
 
-/// The colours parts take in [`Scheme::Part`], in turn.
-const PART_COLOURS: [Rgb; 10] = [
+/// The colors parts take in [`Scheme::Part`], in turn.
+const PART_COLORS: [Rgb; 10] = [
     (240, 170, 60),
     (80, 160, 245),
     (110, 205, 100),
@@ -138,11 +138,11 @@ const PART_COLOURS: [Rgb; 10] = [
 ];
 
 /// A note in no part, in [`Scheme::Part`].
-const NO_PART_COLOUR: Rgb = (150, 150, 160);
+const NO_PART_COLOR: Rgb = (150, 150, 160);
 
-/// What a part's notes are coloured by: the scheme, and the part.
+/// What a part's notes are colored by: the scheme, and the part.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Colouring {
+pub struct Coloring {
     /// The scheme.
     pub scheme: Scheme,
     /// The part, by number; `None` for notes in no part.
@@ -151,45 +151,45 @@ pub struct Colouring {
     pub hand: Option<Hand>,
 }
 
-impl Colouring {
-    /// The colour of a note on `key`.
+impl Coloring {
+    /// The color of a note on `key`.
     pub fn of(&self, key: u8) -> Rgb {
         match self.scheme {
             Scheme::PitchClass => pitch_class(key),
             Scheme::Octave => by_octave(pitch_class(key), key),
             Scheme::Part => self
                 .part
-                .map_or(NO_PART_COLOUR, |p| PART_COLOURS[p % PART_COLOURS.len()]),
-            Scheme::Hand => self.hand.unwrap_or_else(|| Hand::of_key(key)).colour(),
+                .map_or(NO_PART_COLOR, |p| PART_COLORS[p % PART_COLORS.len()]),
+            Scheme::Hand => self.hand.unwrap_or_else(|| Hand::of_key(key)).color(),
         }
     }
 }
 
-/// `colour` darker for a low `key` and lighter for a high one: from half its brightness two
+/// `color` darker for a low `key` and lighter for a high one: from half its brightness two
 /// octaves below middle C to half way to white two octaves above it.
-pub fn by_octave(colour: Rgb, key: u8) -> Rgb {
+pub fn by_octave(color: Rgb, key: u8) -> Rgb {
     let octave = (f32::from(key / 12) - 5.0).clamp(-2.0, 2.0) / 2.0;
     if octave < 0.0 {
-        shade(colour, 1.0 + octave * 0.5)
+        shade(color, 1.0 + octave * 0.5)
     } else {
-        tint(colour, octave * 0.5)
+        tint(color, octave * 0.5)
     }
 }
 
-/// `colour` moved toward white by `amount` (0 keeps it, 1 is white).
+/// `color` moved toward white by `amount` (0 keeps it, 1 is white).
 pub fn tint((r, g, b): Rgb, amount: f32) -> Rgb {
     let lift = |c: u8| (f32::from(c) + (255.0 - f32::from(c)) * amount).clamp(0.0, 255.0) as u8;
     (lift(r), lift(g), lift(b))
 }
 
-/// `colour` scaled toward black by `factor` (1.0 keeps it).
+/// `color` scaled toward black by `factor` (1.0 keeps it).
 pub fn shade((r, g, b): Rgb, factor: f32) -> Rgb {
     let scale = |c: u8| (f32::from(c) * factor).clamp(0.0, 255.0) as u8;
     (scale(r), scale(g), scale(b))
 }
 
-/// The colour to write on `fill` so the text reads: a dark shade of it on a light fill, a light
-/// grey on a dark one.
+/// The color to write on `fill` so the text reads: a dark shade of it on a light fill, a light
+/// gray on a dark one.
 pub fn text_on(fill: Rgb) -> Rgb {
     let (r, g, b) = fill;
     // Perceived brightness, 0-255 (ITU-R BT.601 weights).
@@ -216,23 +216,23 @@ mod tests {
     }
 
     #[test]
-    fn schemes_cycle_and_colour_by_octave_part_and_hand() {
+    fn schemes_cycle_and_color_by_octave_part_and_hand() {
         assert_eq!(Scheme::Hand.next(), Scheme::PitchClass);
         assert_eq!(Scheme::from_name("octave"), Some(Scheme::Octave));
-        let colouring = |scheme, part, hand| Colouring { scheme, part, hand };
-        let octave = colouring(Scheme::Octave, None, None);
+        let coloring = |scheme, part, hand| Coloring { scheme, part, hand };
+        let octave = coloring(Scheme::Octave, None, None);
         assert_eq!(
             octave.of(60),
             pitch_class(60),
-            "middle C's octave is the pitch colour"
+            "middle C's octave is the pitch color"
         );
         assert!(octave.of(36).1 < octave.of(60).1 && octave.of(60).0 < octave.of(84).0);
-        let part = colouring(Scheme::Part, Some(1), None);
-        assert_eq!(part.of(30), part.of(90), "one colour for a part");
-        assert_ne!(part.of(60), colouring(Scheme::Part, Some(2), None).of(60));
-        let unsplit = colouring(Scheme::Hand, Some(0), None);
+        let part = coloring(Scheme::Part, Some(1), None);
+        assert_eq!(part.of(30), part.of(90), "one color for a part");
+        assert_ne!(part.of(60), coloring(Scheme::Part, Some(2), None).of(60));
+        let unsplit = coloring(Scheme::Hand, Some(0), None);
         assert_ne!(unsplit.of(59), unsplit.of(60), "split at middle C");
-        let left = colouring(Scheme::Hand, Some(0), Some(Hand::Left));
+        let left = coloring(Scheme::Hand, Some(0), Some(Hand::Left));
         assert_eq!(
             left.of(72),
             unsplit.of(48),
@@ -265,7 +265,7 @@ mod tests {
     }
 
     #[test]
-    fn same_colour_in_every_octave_and_sharps_darker() {
+    fn same_color_in_every_octave_and_sharps_darker() {
         assert_eq!(pitch_class(60), pitch_class(72));
         assert_eq!(pitch_class(60), (70, 200, 100));
         assert_eq!(pitch_class(65), (70, 130, 240));

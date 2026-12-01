@@ -7,7 +7,7 @@
 #   task run-midi SONG=... -- --midi-out NAME --midi-in NAME  # the same, built with MIDI out and in
 #   task midi-ports                        # list the MIDI outputs and inputs
 #   task screenshot SONG=... AT=30 PART=1  # draw the screen 30 s into a song, playing part 1, into OUT
-#   task screenshot SONG=... -- --speed 75 --colours hand  # with practice aids and display options
+#   task screenshot SONG=... -- --speed 75 --colors hand  # with practice aids and display options
 #   task survey DIR=path/to/songs LIMIT=5000  # read every MIDI/KAR under DIR and count failures
 #   task score-survey DIR=path/to/songs LIMIT=500  # suggest parts and score every file under DIR
 #   task builder SPEC=path/to/book.json    # the Package Builder, on a spec or on its start page

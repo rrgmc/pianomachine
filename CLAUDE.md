@@ -44,6 +44,8 @@ A Rust + SDL3 app for learning to play songs from MIDI/KAR files, on any instrum
   `pm-` for `km-`) for anything with a KaraokeMachine counterpart; see
   [the decision](docs/decisions/repository.md#the-code-mirrors-karaokemachines).
 - Nothing reached from the audio callback allocates, locks or does I/O; see `pm-audio`'s crate docs.
+- **Write US English everywhere**: text, identifiers, comments and docs (`color`, `center`, `-ize`); see
+  [the decision](docs/decisions/repository.md#everything-is-written-in-us-english).
 
 ## README
 

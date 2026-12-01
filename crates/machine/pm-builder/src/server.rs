@@ -531,7 +531,7 @@ async fn delete_song(AxumState(state): Shared, UrlPath(number): UrlPath<u32>) ->
 
 #[derive(Debug, Deserialize)]
 struct MoveBody {
-    /// Places to move by: negative is up the list, towards the first song.
+    /// Places to move by: negative is up the list, toward the first song.
     by: i64,
 }
 
@@ -762,7 +762,7 @@ async fn build(AxumState(state): Shared, Json(body): Json<BuildBody>) -> Respons
 /// The paths a dialog picked.
 #[derive(Debug, Serialize)]
 struct Picked {
-    /// None when it was cancelled.
+    /// None when it was canceled.
     paths: Vec<PathBuf>,
 }
 
