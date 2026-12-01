@@ -55,8 +55,10 @@ A record converts to a `pm_song::Part`; `time_ms` becomes microseconds.
 ## Reading and writing
 
 - `Package::open(path)` reads the manifest only and refuses the package if it has problems.
-- `Package::load(number)` reads that song's MIDI, parses it, applies its fixes, works out its parts
-  on the file's keys, then transposes it by `default_transpose`. **A selector naming a channel or
+- `Package::load(number)` reads that song's MIDI and hands it to `prepare(midi, entry)`, which
+  parses it, applies its fixes, works out its parts on the file's keys, then transposes it by
+  `default_transpose`. The Builder test-plays through `prepare` too, so it plays what a package
+  will. **A selector naming a channel or
   track on which the file plays no note is dropped, with a warning in the log** (`missing_sources`
   says which). **Overlapping parts are refused here**, with the notes named (`overlaps`).
 - `PackageBuilder::new(meta)`, `.add(entry, midi)`, `.write(path)`. `add` parses the MIDI, applies
@@ -84,8 +86,8 @@ a `midi` path (relative to the spec unless absolute) instead of `file` (`SongEnt
 
 - `Spec::load(path)` and `spec.save(path)` read and write it as pretty JSON.
 - `Spec::for_files(spec_path, files)`: songs numbered in order and titled by file name, with
-  `automatic_fixes` and `suggest_parts`'s parts (a time range "to the end" written as just past the
-  song's end), MIDI paths relative to the spec when they are below it, and the package named after
+  `automatic_fixes` and `suggested_parts` (`suggest_parts`'s parts as records, a time range "to the
+  end" written as just past the song's end), MIDI paths relative to the spec when they are below it, and the package named after
   the spec.
 - `spec.score(spec_path)`: each song's `Suitability`, by `spec::score(entry, midi)`: the song with
   its fixes, its parts, its `default_transpose` and the curator's rating read from its current
@@ -98,7 +100,8 @@ that met still meet, and a `time_ms` too large for microseconds saturates.
 
 ## `pm-pack`
 
-`crates/machine/pm-pack`, a thin command line over `pm_pkg::spec`; `task pack -- …` runs it.
+`crates/machine/pm-pack`, a thin command line over `pm_pkg::spec` for scripts; `task pack -- …`
+runs it. The Package Builder ([`builder.md`](builder.md)) edits the same specs.
 
 - `spec SPEC.json SONG...`: `Spec::for_files`, saved.
 - `build SPEC.json OUT.pmpkg`: `Spec::build`.
