@@ -16,6 +16,7 @@ use crate::link::{Action, Link};
 use crate::liveness::{Presence, Verdict, Watch};
 use crate::ports::unique_names;
 use crate::schedule::{Pending, Sounding, should_send};
+use crate::thin::{BEND_WINDOW, Thinner, is_bend};
 use crate::{Status, lock};
 
 /// The name the app gives itself as a MIDI client.
@@ -42,6 +43,8 @@ pub(crate) enum Control {
     Events(MidiEvents),
     /// End the notes sounding, as a pause does.
     NotesOff,
+    /// Thin the song's messages for a slow link, or stop.
+    Thin(bool),
     Stop,
 }
 
@@ -147,6 +150,8 @@ pub struct Lateness {
     pub sent: u64,
     /// Note-ons dropped as too late (over 50 ms).
     pub dropped: u64,
+    /// Messages left out by thinning.
+    pub thinned: u64,
     /// The sum of the lateness of every message sent, in microseconds.
     pub total_us: u64,
     /// The latest a message went, in microseconds.
@@ -244,6 +249,8 @@ pub(crate) struct Worker {
     connection: Option<MidiOutputConnection>,
     pending: Pending,
     sounding: Sounding,
+    /// The values sent, while thinning is on; `None` while it is off.
+    thinner: Option<Thinner>,
     output_lister: Option<MidiOutput>,
     input: Link,
     input_status: Arc<Mutex<Status>>,
@@ -285,6 +292,7 @@ impl Worker {
             connection: None,
             pending: Pending::default(),
             sounding: Sounding::default(),
+            thinner: None,
             output_lister: None,
             input: Link::default(),
             input_status,
@@ -325,6 +333,10 @@ impl Worker {
                         if self.connection.is_some() && !self.pending.push(event) {
                             tracing::warn!("MIDI out: too many messages waiting; dropped one");
                         }
+                    }
+                    Control::Thin(on) => {
+                        self.thinner = on.then(Thinner::default);
+                        tracing::info!("MIDI out: thinning {}", if on { "on" } else { "off" });
                     }
                     Control::Stop => {
                         self.close_output();
@@ -534,6 +546,9 @@ impl Worker {
                 self.connection = Some(connection);
                 self.pending.clear();
                 self.sounding = Sounding::default();
+                if let Some(thinner) = &mut self.thinner {
+                    thinner.forget();
+                }
                 self.output.open = Some(name.clone());
                 if self.watched.as_ref() != Some(&name) {
                     self.watch = Watch::default();
@@ -664,6 +679,10 @@ impl Worker {
                 lateness.dropped += 1;
                 continue;
             }
+            if self.thinned(&event) {
+                lateness.thinned += 1;
+                continue;
+            }
             if let Err(e) = self.send(&event, &mut lateness) {
                 failed = Some(e);
                 break;
@@ -674,6 +693,19 @@ impl Worker {
             tracing::warn!("MIDI out: send failed: {e}");
             self.lose_output();
         }
+    }
+
+    /// Whether thinning leaves out this song message: a pitch bend a newer one replaces soon,
+    /// or a value the channel already has.
+    fn thinned(&mut self, event: &MidiEvent) -> bool {
+        let (Some(thinner), MidiMessage::Channel(bytes)) = (&mut self.thinner, event.message)
+        else {
+            return false;
+        };
+        if is_bend(bytes) && self.pending.bend_waits(bytes, event.at + BEND_WINDOW) {
+            return true;
+        }
+        !thinner.keep(bytes)
     }
 
     /// Sends one event: a channel message, or what a pause or a reset stands for.
@@ -698,6 +730,11 @@ impl Worker {
                 } else {
                     self.sounding.notes_off()
                 };
+                // A reset puts values back and a pause lifts the pedals: what was sent before
+                // is no longer known to be set.
+                if let Some(thinner) = &mut self.thinner {
+                    thinner.forget();
+                }
                 for bytes in batch {
                     let message = &bytes[..message_len(bytes[0])];
                     connection.send(message).map_err(|e| e.to_string())?;

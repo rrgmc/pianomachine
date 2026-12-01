@@ -1,0 +1,1 @@
+- `--midi-thin` thins the song sent to a MIDI output over a slow link such as Bluetooth MIDI: repeated controller values and runs of pitch bends are left out, so busy songs no longer drag. Off by default.

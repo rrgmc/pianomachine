@@ -254,7 +254,9 @@ MIDI input: the keys you press on it are marked on the on-screen keyboard with a
 over the color of the note the song plays there. Nothing grades what you play. **T** turns thru on:
 what you play on the input sounds with the song (useful with a keyboard that has no sound of its
 own; it plays on the channel the keyboard sends, with the song's instrument there). `--midi-out
-NAME`, `--midi-in NAME` (a name or part of it, any case) and `--midi-thru` set them at the start. The
+NAME`, `--midi-in NAME` (a name or part of it, any case) and `--midi-thru` set them at the start.
+Over a slow link such as Bluetooth MIDI, busy songs can drag; `--midi-thin` leaves out repeated
+controller values and runs of pitch bends that change nothing audible, so they keep time. The
 top right always says where the song plays. **Shift+O** and **Shift+I**, or a click on "Out:" or
 "In:" there, open a list of the outputs or inputs: pick one with the arrows and **Enter**, or a
 click; **Esc** closes it. If the output is unplugged, or is a keyboard that sends Active Sensing

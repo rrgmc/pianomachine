@@ -32,6 +32,7 @@ mod link;
 mod liveness;
 mod ports;
 mod schedule;
+mod thin;
 mod worker;
 
 pub use crate::follow::{Direction, Follow, Update, status_tag};
@@ -187,6 +188,13 @@ impl Midi {
     /// Whether thru is on.
     pub fn thru(&self) -> bool {
         self.tap.thru_on.load(Ordering::Acquire)
+    }
+
+    /// Thins the song's messages for a slow link, such as Bluetooth MIDI, or stops: repeated
+    /// controller and pitch bend values are left out, and so is a pitch bend a newer one replaces
+    /// within 5 ms. Off at the start. Never blocks.
+    pub fn set_thin(&self, on: bool) {
+        let _ = self.control.send(Control::Thin(on));
     }
 
     /// How late the messages sent to the output went, since it was chosen.

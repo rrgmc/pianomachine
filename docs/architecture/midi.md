@@ -88,10 +88,21 @@ by USB and through the Bluetooth adapter, back to back: the person heard USB tig
 dragging a little in the busy parts, while a sparse scale sounded even over Bluetooth. `Lateness`
 was the same both ways (every message within about 5 ms), so the delay is added after the
 message leaves the app, in Windows MIDI Services' Bluetooth transport (a preview) or the radio.
-Leaving out the pitch bends and volume changes made Bluetooth only a little better. Thinning the
-song on the way out (collapsing runs of pitch bends, skipping repeated values) was weighed and
-left out: sequencers send what the file holds and leave the link to the transport, and USB shows
-the app's side is right. A keyboard that plays dense songs should be connected by USB.
+The 5-pin cable behind a DIN adapter is part of it: 31,250 baud carries about 1,000 three-byte
+messages a second, so the song's busiest 100 ms fill about 80% of it before the radio. The
+thinning below, in the same passage, left out 1,440 of 3,634 messages and sounded tighter; USB
+needs none. A keyboard that plays dense songs is best connected by USB.
+
+### Thinning for a slow link
+
+`--midi-thin` ([decision](../decisions/playback.md#midi-in-and-out-are-a-build-feature)),
+`Midi::set_thin`, off by default. `thin::Thinner` keeps the last controller values and pitch bend
+per channel and leaves out a song message that repeats one; controllers whose repeat means
+something always go (`always_sent`: bank select, data entry, its increments, RPN/NRPN numbers,
+channel mode), and Reset All Controllers forgets its channel. A reset, a pause or a port opened
+forgets everything. A pitch bend is also left out when `Pending::bend_waits` finds a newer bend
+on its channel due within `BEND_WINDOW` (5 ms): the player queues a callback ahead, so the newer
+one is usually already waiting. Left-out messages count in `Lateness::thinned`, not as sent.
 
 On that PC the keyboard's USB port first did not appear: an old vendor USB-MIDI driver (2015)
 had taken it and failed to load (Device Manager's Code 39). Removing that driver package

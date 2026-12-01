@@ -97,3 +97,12 @@ synthesizer with a notice and switches back when the port returns. Built in mile
   instrument there, so setting the keyboard to the channel of the part being practiced plays it
   with that part's sound. Programs and other controllers from the instrument are not played,
   so they cannot change the song's instruments.
+- **MIDI out can thin the song for a slow link, off by default** (2026-12-01): `--midi-thin`
+  leaves out a controller or pitch bend that repeats the value its channel already has, and a
+  pitch bend that a newer one on the same channel replaces within 5 ms. Over a Bluetooth MIDI
+  link, a busy song's runs of pitch bends back up and its notes drag; USB plays them tight.
+  Sequencers send what the file holds and leave the link to the transport, so by default MIDI out
+  does too; thinning is for a player who has only the slow link. Heard on a keyboard through a
+  Bluetooth adapter: in a busy passage it left out 40% of the messages and played tighter.
+  Controllers whose repeat means something (bank select, data entry and RPN/NRPN, channel mode)
+  always go.

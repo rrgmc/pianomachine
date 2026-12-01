@@ -17,6 +17,19 @@ pub struct MidiState {
     input_follow: Follow,
 }
 
+/// What the command line chose for MIDI, kept until an audio output opens and MIDI starts.
+#[derive(Debug, Clone, Default)]
+pub struct Choices {
+    /// The output: a name or part of one (`--midi-out`).
+    pub output: Option<String>,
+    /// The input (`--midi-in`).
+    pub input: Option<String>,
+    /// Whether thru is on at the start (`--midi-thru`).
+    pub thru: bool,
+    /// Whether the song's messages are thinned for a slow link (`--midi-thin`).
+    pub thin: bool,
+}
+
 /// What a frame's look at the MIDI thread asks of the app.
 #[derive(Default)]
 pub struct Changes {
@@ -27,15 +40,16 @@ pub struct Changes {
 }
 
 impl MidiState {
-    /// Starts the MIDI thread on the audio output's queues, with the output and input given on
-    /// the command line (`--midi-out`, `--midi-in`) and thru on or off.
-    pub fn start(
-        queues: MidiQueues,
-        output: Option<String>,
-        input: Option<String>,
-        thru: bool,
-    ) -> Self {
+    /// Starts the MIDI thread on the audio output's queues, with what the command line chose.
+    pub fn start(queues: MidiQueues, choices: Choices) -> Self {
+        let Choices {
+            output,
+            input,
+            thru,
+            thin,
+        } = choices;
         let midi = Midi::start(queues);
+        midi.set_thin(thin);
         tracing::info!(outputs = ?Midi::outputs(), inputs = ?Midi::inputs(), "MIDI ports");
         if output.is_some() {
             midi.select_output(output.clone());

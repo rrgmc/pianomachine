@@ -80,7 +80,8 @@
 //! (what is played on the input sounds with the song). **Shift+O** and **Shift+I**, or a click on
 //! "Out:" or "In:" in the status line, open a list of the outputs or inputs to pick from with the
 //! arrows and Enter, or a click; `--port-list out|in` draws one in a screenshot. `--midi-out NAME` and `--midi-in NAME`
-//! choose them at the start by name or part of one, `--midi-thru` turns thru on; `--held KEYS`
+//! choose them at the start by name or part of one, `--midi-thru` turns thru on, `--midi-thin`
+//! thins the song's messages for a slow link such as Bluetooth MIDI; `--held KEYS`
 //! and `--held-drums KEYS` draw keys and drum pads as held in a screenshot.
 
 mod audio;
@@ -157,7 +158,7 @@ fn help() -> String {
 
 /// The MIDI options, added to the usage.
 #[cfg(feature = "midi")]
-const MIDI_USAGE: &str = "\n       MIDI: [--midi-out NAME] [--midi-in NAME] [--midi-thru]; \
+const MIDI_USAGE: &str = "\n       MIDI: [--midi-out NAME] [--midi-in NAME] [--midi-thru] [--midi-thin]; \
                           with --screenshot, [--held KEY,KEY] [--held-drums KEY,KEY] \
                           [--port-list out|in]";
 #[cfg(not(feature = "midi"))]
@@ -224,6 +225,9 @@ struct Args {
     /// Whether thru is on at the start (`--midi-thru`).
     #[cfg(feature = "midi")]
     midi_thru: bool,
+    /// Whether the song's messages are thinned for a slow link (`--midi-thin`).
+    #[cfg(feature = "midi")]
+    midi_thin: bool,
     /// Keys drawn as held in a screenshot, one bit per key: `--held`, and on the drum channel
     /// `--held-drums`.
     #[cfg(feature = "midi")]
@@ -308,6 +312,8 @@ fn parse_args() -> Result<Args> {
         midi_in: None,
         #[cfg(feature = "midi")]
         midi_thru: false,
+        #[cfg(feature = "midi")]
+        midi_thin: false,
         #[cfg(feature = "midi")]
         held: (0, 0),
         #[cfg(feature = "midi")]
@@ -448,6 +454,8 @@ fn parse_args() -> Result<Args> {
             Some("--midi-in") => args.midi_in = Some(port_arg("--midi-in", it.next())?),
             #[cfg(feature = "midi")]
             Some("--midi-thru") => args.midi_thru = true,
+            #[cfg(feature = "midi")]
+            Some("--midi-thin") => args.midi_thin = true,
             #[cfg(feature = "midi")]
             Some("--held") => args.held.0 = held_keys("--held", it.next())?,
             #[cfg(feature = "midi")]
@@ -784,10 +792,9 @@ struct App {
     /// MIDI out and in, once the audio output is open.
     #[cfg(feature = "midi")]
     midi: Option<midi::MidiState>,
-    /// The output, input and thru given on the command line, for starting MIDI once an audio
-    /// output opens.
+    /// What the command line chose for MIDI, for starting it once an audio output opens.
     #[cfg(feature = "midi")]
-    midi_choices: (Option<String>, Option<String>, bool),
+    midi_choices: midi::Choices,
     /// The list of MIDI ports open to pick from, if one is.
     #[cfg(feature = "midi")]
     port_list: Option<midi::PortList>,
@@ -1185,8 +1192,8 @@ impl App {
             match &mut self.midi {
                 Some(midi) => midi.replace_queues(queues),
                 None => {
-                    let (output, input, thru) = self.midi_choices.clone();
-                    self.midi = Some(midi::MidiState::start(queues, output, input, thru));
+                    let choices = self.midi_choices.clone();
+                    self.midi = Some(midi::MidiState::start(queues, choices));
                 }
             }
             audio
@@ -2190,7 +2197,12 @@ pub fn main() -> Result<()> {
         #[cfg(feature = "midi")]
         midi: None,
         #[cfg(feature = "midi")]
-        midi_choices: (args.midi_out.clone(), args.midi_in.clone(), args.midi_thru),
+        midi_choices: midi::Choices {
+            output: args.midi_out.clone(),
+            input: args.midi_in.clone(),
+            thru: args.midi_thru,
+            thin: args.midi_thin,
+        },
         #[cfg(feature = "midi")]
         port_list: None,
         orders: None,

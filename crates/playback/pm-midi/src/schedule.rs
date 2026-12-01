@@ -64,6 +64,14 @@ impl Pending {
         self.events.clear();
     }
 
+    /// Whether a pitch bend on `bytes`' channel waits, due by `by`: one that replaces it.
+    pub(crate) fn bend_waits(&self, bytes: [u8; 3], by: Instant) -> bool {
+        self.events
+            .iter()
+            .take_while(|e| e.at <= by)
+            .any(|e| matches!(e.message, MidiMessage::Channel(b) if b[0] == bytes[0]))
+    }
+
     /// How many messages wait.
     #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn len(&self) -> usize {
@@ -236,6 +244,26 @@ mod tests {
             assert!(pending.push(event(t, [0x90, 60, 100])));
         }
         assert!(!pending.push(event(t, [0x90, 60, 100])));
+    }
+
+    #[test]
+    fn a_bend_waits_only_on_its_own_channel_and_in_time() {
+        let t = Instant::now();
+        let mut pending = Pending::default();
+        pending.push(event(t + ms(1), [0x90, 60, 100]));
+        pending.push(event(t + ms(2), [0xE1, 0, 70]));
+        pending.push(event(t + ms(4), [0xE0, 0, 70]));
+        pending.push(event(t + ms(9), [0xE2, 0, 70]));
+        assert!(pending.bend_waits([0xE0, 0, 64], t + ms(5)));
+        assert!(pending.bend_waits([0xE1, 0, 64], t + ms(5)));
+        assert!(
+            !pending.bend_waits([0xE2, 0, 64], t + ms(5)),
+            "too late to replace it"
+        );
+        assert!(
+            !pending.bend_waits([0xE3, 0, 64], t + ms(50)),
+            "none on that channel"
+        );
     }
 
     #[test]
