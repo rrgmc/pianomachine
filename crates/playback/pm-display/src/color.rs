@@ -75,8 +75,9 @@ impl Scheme {
     }
 }
 
-/// The colors parts take in [`Scheme::Part`], in turn.
-const PART_COLORS: [Rgb; 10] = [
+/// The colors parts take in [`Scheme::Part`], in turn: sixteen, one per MIDI channel, so no
+/// two parts share one unless a song has more parts than a file has channels.
+const PART_COLORS: [Rgb; 16] = [
     (240, 170, 60),
     (80, 160, 245),
     (110, 205, 100),
@@ -87,6 +88,12 @@ const PART_COLORS: [Rgb; 10] = [
     (240, 130, 190),
     (150, 190, 90),
     (200, 140, 100),
+    (250, 105, 65),
+    (130, 135, 250),
+    (150, 230, 200),
+    (210, 70, 200),
+    (175, 215, 255),
+    (255, 195, 150),
 ];
 
 /// The color of part `part`, by number, in [`Scheme::Part`].
@@ -170,6 +177,18 @@ mod tests {
         );
         assert_ne!(coloring(Some(1)).of(60), coloring(Some(2)).of(60));
         assert_eq!(coloring(None).of(60), NO_PART_COLOR);
+    }
+
+    #[test]
+    fn sixteen_parts_have_sixteen_colors() {
+        let colors: Vec<Rgb> = (0..16).map(part_color).collect();
+        for (i, a) in colors.iter().enumerate() {
+            assert_ne!(*a, NO_PART_COLOR);
+            for b in &colors[i + 1..] {
+                assert_ne!(a, b, "two parts share a color");
+            }
+        }
+        assert_eq!(part_color(16), part_color(0), "past sixteen, they repeat");
     }
 
     #[test]
