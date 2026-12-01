@@ -40,6 +40,9 @@ A Rust + SDL3 app for learning to play songs from MIDI/KAR files, on any instrum
   out and in, for the app's `midi` feature), `crates/playback/pm-bank` (the bundled GM bank,
   GeneralUser GS), `crates/machine/pianomachine` (the app),
   `crates/machine/pm-pack` (builds packages until the Package Builder exists).
+- **Mirror KaraokeMachine's layout and names** (crates, folders, modules, types, routes, pages;
+  `pm-` for `km-`) for anything with a KaraokeMachine counterpart; see
+  [the decision](docs/decisions/repository.md#the-code-mirrors-karaokemachines).
 - Nothing reached from the audio callback allocates, locks or does I/O; see `pm-audio`'s crate docs.
 
 ## README
