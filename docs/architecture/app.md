@@ -15,9 +15,9 @@ executable, and the window gets the same drawing at run time from `pm_display::s
 
 ## Starting
 
-1. Parse the command line (`--soundfont`, `--packages`, `--play`, `--part`, `--mute`, `--solo`,
+1. Parse the command line (`--soundfont`, `--packages`, `--play`, `--part`, `--mute`, `--solo`, `--second`,
    `--no-lights`, `--drums`, `--speed`,
-   `--transpose`, `--loop`, `--metronome`, `--no-count-in`, `--click-volume`, `--lyrics`, `--colors`, `--screenshot`,
+   `--transpose`, `--loop`, `--metronome`, `--no-count-in`, `--click-volume`, `--lyrics`, `--note-names`, `--colors`, `--screenshot`,
    `--search`, `--at`, `--api-port`, `--no-api`, a song; with the `midi` feature also `--midi-out`, `--midi-in`,
    `--midi-thru`, `--held` and `--port-list`). `PM_SOUNDFONT` and `PM_PACKAGES` fill in what is not given.
 2. Open the window (1280×720, resizable, high pixel density, with the app's icon) and load the font at 20 pt times the
@@ -80,7 +80,9 @@ it makes the screen, clears the mutes, sends `Load`, and leaves the browser.
 
 ## Parts' switches
 
-`Loaded` holds the song, its parts and three `Vec<bool>`: `played` (drawn), `muted` and `solo`.
+`Loaded` holds the song, its parts and four `Vec<bool>`: `played` (drawn), `muted`, `solo` and
+`second` (on the second piano roll, given to `Shown::second`; Alt with a number, Alt+Enter, a click
+on the 2nd box, Alt+0 for none, `--second`).
 `muted` and `solo` are the UI's copy; `set_muted` and `set_solo` call `sync_mutes`, which sets every
 part's bit in `Shared::mutes` from `Loaded::audible` (not muted, and soloed if any part is), and
 `NO_PART`'s bit while a part is soloed, so the audio thread knows nothing of solo. The same runs when

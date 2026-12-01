@@ -28,6 +28,8 @@ pub struct Controls {
     pub count_in: bool,
     /// Whether the lyrics are shown.
     pub lyrics: bool,
+    /// Whether falling notes carry their note's name.
+    pub names: bool,
     /// The color scheme, its button lit.
     pub scheme: Scheme,
     /// The position, in microseconds.
@@ -59,6 +61,8 @@ pub enum ControlHit {
     CountIn,
     /// The lyrics shown or hidden, as `L`.
     Lyrics,
+    /// The note names on the falling notes shown or hidden, as `K`.
+    Names,
     /// This color scheme, as F1 to F4.
     Scheme(Scheme),
     /// The seek bar, at this position in microseconds.
@@ -117,7 +121,10 @@ fn groups(controls: &Controls) -> Vec<Vec<(String, Option<ControlHit>, bool)>> {
             button("Metronome", ControlHit::Metronome, controls.metronome),
             button("Count-in", ControlHit::CountIn, controls.count_in),
         ],
-        vec![button("Lyrics", ControlHit::Lyrics, controls.lyrics)],
+        vec![
+            button("Lyrics", ControlHit::Lyrics, controls.lyrics),
+            button("Names", ControlHit::Names, controls.names),
+        ],
         Scheme::ALL
             .iter()
             .map(|&scheme| {
@@ -297,7 +304,7 @@ mod tests {
         let controls = controls();
         let strip = layout(&text, FRect::new(8.0, 50.0, 1264.0, 20.0), &controls);
         let hits: Vec<ControlHit> = strip.items.iter().filter_map(|i| i.hit).collect();
-        assert_eq!(hits.len(), 14, "every button fits a wide window");
+        assert_eq!(hits.len(), 15, "every button fits a wide window");
         assert!(hits.contains(&ControlHit::Scheme(Scheme::Hand)));
         for item in &strip.items {
             let (x, y) = center(item.rect);

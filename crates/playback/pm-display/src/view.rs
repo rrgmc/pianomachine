@@ -38,6 +38,8 @@ pub struct Frame<'a> {
     /// The drum lanes silent, muted or left out of a solo, in [`DrumLane::ALL`]'s order: their
     /// notes fall dimmed and light nothing.
     pub muted_lanes: [bool; DrumLane::ALL.len()],
+    /// Whether falling notes carry their note's name.
+    pub names: bool,
 }
 
 /// The strip of drum lanes beside the keyboard, in pixels.
@@ -192,8 +194,8 @@ pub trait PartView: std::fmt::Debug {
     ) -> Result<(), sdl3::Error>;
 }
 
-/// Falling notes over the keyboard, colored by the scheme and named at their lower end where
-/// the name fits. Percussion is left to [`DrumLanes`]: drum keys are sounds, not pitches.
+/// Falling notes over the keyboard, colored by the scheme and named at their lower end, with
+/// [`Frame::names`], stacked where the name is too wide for the note. Percussion is left to [`DrumLanes`]: drum keys are sounds, not pitches.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct PianoRoll;
 
@@ -242,7 +244,9 @@ impl PartView for PianoRoll {
                     canvas.draw_rect(inner)?;
                 }
                 // The note's name at its lower end, the end that reaches the keys first.
-                draw_label(canvas, note_name(note.key), rect, rgb(text_on(fill)))?;
+                if frame.names {
+                    draw_label(canvas, note_name(note.key), rect, rgb(text_on(fill)))?;
+                }
             }
         }
         Ok(())
@@ -333,32 +337,66 @@ const LABEL_MARGIN_X: f32 = 2.0;
 /// Room left above and below a label inside its box, in pixels.
 const LABEL_MARGIN_Y: f32 = 4.0;
 
-/// The largest text scale, 2 or 1, at which `text` fits a box `w` by `h`; `None` if it does not
-/// fit even at 1, as a sharp's name on a narrow black key.
-pub(crate) fn label_scale(text: &str, w: f32, h: f32) -> Option<f32> {
-    let chars = text.chars().count() as f32;
-    [2.0, 1.0]
-        .into_iter()
-        .find(|s| chars * GLYPH * s + LABEL_MARGIN_X <= w && GLYPH * s + LABEL_MARGIN_Y <= h)
+/// The white key's width at which a sharp's name fits across a falling black-key note at text
+/// scale 1, so every note's name reads on one line: the room the drum lanes leave the keys while
+/// note names are shown.
+pub const WHITE_FOR_NAMES: f32 =
+    (2.0 * GLYPH + LABEL_MARGIN_X + 3.0) / crate::keyboard::Keyboard::BLACK_WIDTH;
+
+/// How a label is laid out in its box: its text scale, and whether its characters are stacked one
+/// above the other.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct LabelFit {
+    pub(crate) scale: f32,
+    pub(crate) stacked: bool,
 }
 
-/// Draws `text` centered across `rect`, its baseline just above `rect`'s bottom, in `color`, as
-/// large as fits; draws nothing if it does not fit.
+/// The largest text scale, 2 or 1, at which `text` fits a box `w` by `h` on one line; failing
+/// that, its characters stacked, as a sharp's name on a narrow black key, so the whole name is
+/// always shown; `None` only when the box is too small for even that, as a very short note.
+pub(crate) fn label_fit(text: &str, w: f32, h: f32) -> Option<LabelFit> {
+    let chars = text.chars().count() as f32;
+    let across =
+        |s: f32| chars * GLYPH * s + LABEL_MARGIN_X <= w && GLYPH * s + LABEL_MARGIN_Y <= h;
+    let stacked =
+        |s: f32| GLYPH * s + LABEL_MARGIN_X <= w && chars * GLYPH * s + LABEL_MARGIN_Y <= h;
+    let fit = |stacked| move |scale| LabelFit { scale, stacked };
+    [2.0, 1.0]
+        .into_iter()
+        .find(|s| across(*s))
+        .map(fit(false))
+        .or_else(|| [2.0, 1.0].into_iter().find(|s| stacked(*s)).map(fit(true)))
+}
+
+/// Draws `text` centered across `rect`, its last line just above `rect`'s bottom, in `color`, as
+/// large as fits, its characters stacked when it does not fit on one line; draws nothing if it
+/// does not fit at all.
 pub(crate) fn draw_label(
     canvas: &mut WindowCanvas,
     text: &str,
     rect: FRect,
     color: Color,
 ) -> Result<(), sdl3::Error> {
-    let Some(s) = label_scale(text, rect.w, rect.h) else {
+    let Some(LabelFit { scale: s, stacked }) = label_fit(text, rect.w, rect.h) else {
         return Ok(());
     };
-    let text_w = text.chars().count() as f32 * GLYPH * s;
-    let x = rect.x + (rect.w - text_w) / 2.0;
-    let y = rect.y + rect.h - GLYPH * s - LABEL_MARGIN_Y / 2.0;
+    let chars = text.chars().count() as f32;
+    let bottom = rect.y + rect.h - LABEL_MARGIN_Y / 2.0;
     canvas.set_draw_color(color);
     canvas.set_scale(s, s)?;
-    canvas.draw_debug_text(text, FPoint::new(x / s, y / s))?;
+    if stacked {
+        let x = rect.x + (rect.w - GLYPH * s) / 2.0;
+        let mut y = bottom - chars * GLYPH * s;
+        let mut buf = [0; 4];
+        for c in text.chars() {
+            canvas.draw_debug_text(c.encode_utf8(&mut buf), FPoint::new(x / s, y / s))?;
+            y += GLYPH * s;
+        }
+    } else {
+        let x = rect.x + (rect.w - chars * GLYPH * s) / 2.0;
+        let y = bottom - GLYPH * s;
+        canvas.draw_debug_text(text, FPoint::new(x / s, y / s))?;
+    }
     canvas.set_scale(1.0, 1.0)?;
     Ok(())
 }
@@ -403,10 +441,37 @@ mod tests {
 
     #[test]
     fn a_label_takes_the_largest_scale_that_fits() {
-        assert_eq!(label_scale("C", 60.0, 40.0), Some(2.0));
-        assert_eq!(label_scale("C#", 30.0, 40.0), Some(1.0), "too narrow for 2");
-        assert_eq!(label_scale("C", 60.0, 14.0), Some(1.0), "too short for 2");
-        assert_eq!(label_scale("C#", 17.0, 40.0), None, "no room at all");
-        assert_eq!(label_scale("C", 60.0, 8.0), None, "a short note");
+        let across = |scale| {
+            Some(LabelFit {
+                scale,
+                stacked: false,
+            })
+        };
+        let stacked = |scale| {
+            Some(LabelFit {
+                scale,
+                stacked: true,
+            })
+        };
+        assert_eq!(label_fit("C", 60.0, 40.0), across(2.0));
+        assert_eq!(label_fit("C#", 30.0, 40.0), across(1.0), "too narrow for 2");
+        assert_eq!(label_fit("C", 60.0, 14.0), across(1.0), "too short for 2");
+        assert_eq!(
+            label_fit("C#", 17.0, 40.0),
+            stacked(1.0),
+            "a sharp on a black key"
+        );
+        assert_eq!(label_fit("C#", 18.0, 40.0), across(1.0));
+        assert_eq!(
+            label_fit("C#", 18.0, 60.0),
+            across(1.0),
+            "one line before a larger stack"
+        );
+        assert_eq!(label_fit("C#", 12.0, 30.0), stacked(1.0));
+        assert_eq!(label_fit("C#", 12.0, 12.0), None, "no room either way");
+        assert_eq!(label_fit("C", 60.0, 8.0), None, "a short note");
+        // At the white key's width the drum lanes leave for names, a sharp fits on one line.
+        let black_note = WHITE_FOR_NAMES * 0.6 - 2.0;
+        assert_eq!(label_fit("C#", black_note, 40.0), across(1.0));
     }
 }

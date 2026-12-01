@@ -32,6 +32,15 @@ keyboard, the parts list and the text.
   on before they reach the views, and `Screen::for_song(song, parts, transpose)` fits the keyboard
   to the transposed range; the app makes the screen again when the transpose changes.
 - The loop's A and B (`Shown::loop_marks`) are lines across the falling area as they come.
+- **The second piano roll** (`Shown::second`, by part number): `for_song` records each part's
+  lowest and highest melodic key, transposed, within `Song::shown_key_range` so stray keys
+  stretch neither roll (`part_keys`, the notes in no part last), so the
+  layout costs nothing per frame. `roll_ranges` unites them for the parts on each roll: with a
+  part on each, both are `KeyRange::fitting` (C to C, at least an octave); otherwise the one
+  roll keeps `KeyRange::around`. `lay_out_rolls` gives both one white-key width, the second right
+  of the first past `ROLL_GAP`, centered together when capped. Each roll has its own `Frame` and
+  its own `Lit`, since the two keyboards share key numbers; `draw_notes` sends a part's notes to
+  the second frame when it is on it, and the drum pads take lit lanes from both.
 - **Lyrics** (`Shown::lyrics`, a `LyricsView`: the font) are drawn by the `lyrics` module in a row
   of their own between the control strip's row and the falling area. `Screen::with_lyrics` (and
   `set_lyrics`, when `L` toggles them) keeps the row, `lyrics::row_height` high, when the song has
@@ -68,7 +77,8 @@ draws drums (a part with drums played, or watch mode or `Shown::drums_always` in
 drums; `Screen::shows_drums`). With `drums_always` and parts played, `draw_notes` gathers the drum
 notes of the parts not played into guide lists, drawn first with `Look::Dim` through `DrumLanes`
 whatever the part's view. Its lanes are as wide
-as the widest label needs in the small font, at most 35% of the window between them. Under the hit
+as the widest label needs in the small font, at most 35% of the window between them, and narrower,
+down to `MIN_LANE`, when the white keys of both rolls would get less than `COMFORT_WHITE` each. Under the hit
 line each lane has a pad with its name, a stripe of its color and a picture of its drum (`pictures`,
 shapes from TickTapDrum's drum pictures drawn as triangles with `render_geometry`, no image files).
 `Lit` holds the lit keys and the
@@ -87,12 +97,16 @@ piano roll skips notes that have ended.
   of a part split by key ranges, which `Screen::for_song` works out once per part; the screen
   hands each part's view a `Paint` (the `Look` and the `Coloring`), and `Shown::scheme` says
   which scheme a frame uses.
-- Keys and notes are labeled with `draw_label`, which draws only if the name fits.
+- Keys and notes are labeled with `draw_label`: on one line at text scale 2 or 1 where it fits
+  (`label_fit`), else its characters stacked, else not at all. `Frame::names` (from
+  `Shown::note_names`) turns the falling notes' names off; `view::WHITE_FOR_NAMES` is the white
+  key's width at which a sharp fits across a black-key note on one line, which the drum strip
+  leaves the keys while names are shown.
 
 ## The parts list
 
 Top right, in the font's small size. A heading, then a line per part: its key, a Play box, a Mute
-box, a Solo box (drawn squares, filled when on), its light and its name. The light's column is there
+box, a Solo box, a 2nd box (drawn squares, filled when on), its light and its name. The light's column is there
 only while `PartLine::sounding` is `Some` (the lights on); the light is a `pictures::disc`, lit in
 `PartLine::color` or green, dimmed while the part is silent (muted, or another part soloed).
 `PartLine::color` is set by the app in the colors by part (`color::part_color`), and the name is
@@ -100,7 +114,8 @@ drawn in it. The columns are measured in the font, so the
 layout needs the `Text`; the list is at most 45% of the window wide, and longer names are cut at its
 edge. **Hits are worked out from the same layout that draws it** (`Screen::panel_hit`, given the
 `Text`), so a click on the key, the light, the name or the Play box is `PanelHit::Play`, one on the
-Mute box `PanelHit::Mute`, one on the Solo box `PanelHit::Solo`. Mouse positions come in window points and the screen lays out in pixels; the app
+Mute box `PanelHit::Mute`, one on the Solo box `PanelHit::Solo`, one on the 2nd box
+`PanelHit::Second`. Mouse positions come in window points and the screen lays out in pixels; the app
 converts.
 
 The list ends above the keyboard: `Screen::part_rows(text, height, parts)` says how many parts fit,

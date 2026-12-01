@@ -2,9 +2,9 @@
 //!
 //! ```text
 //! pianomachine [--soundfont BANK.sf2] [--packages DIR]... [--play] [--part N,N] [--mute N,N]
-//!              [--solo N,N] [--no-lights] [--drums] [SONG.mid]
+//!              [--solo N,N] [--second N,N] [--no-lights] [--drums] [SONG.mid]
 //! pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT]
-//!              [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [SONG.mid]
+//!              [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--second N,N] [SONG.mid]
 //! ```
 //!
 //! The app opens on the **song browser**: every song of every `.pmpkg` package in the data
@@ -33,6 +33,11 @@
 //! the mouse wheel. `0` plays none, Shift+`0` unmutes all and Ctrl+`0` unsolos all. `--part`,
 //! `--mute` and `--solo` set them by part number, from 1, at the start.
 //!
+//! A part with many notes can be moved to a **second piano roll**, right of the first, so it does
+//! not bury the others: a click on its 2nd box, Alt with its number, or Alt+Enter on the cursor.
+//! Each roll's keys run over only the notes of its own parts. Alt+`0` moves every part back;
+//! `--second` moves parts at the start.
+//!
 //! Beside each part's name a light is lit while a note of the part sounds, so the parts playing
 //! can be told apart by ear and eye; **N** turns the lights off and on (`--no-lights` at the
 //! start). In the colors by part, each part's name is drawn in its color.
@@ -54,6 +59,8 @@
 //!
 //! A song's lyrics are drawn in a row of their own above the falling notes; **L** hides and shows
 //! them, giving the row back to the notes. `--lyrics on|off` at the start.
+//! Each falling note carries its note's name, stacked where it is too wide for the note; **K**, or
+//! the Names button, hides and shows them. `--note-names on|off` at the start.
 //! **F1** to **F4**, or the Pitch, Octave, Part and Hand buttons, choose the color scheme: by
 //! pitch class, by pitch class and octave, by part, by hand; `--colors pitch|octave|part|hand` at
 //! the start.
@@ -120,10 +127,11 @@ const TEXT_PT: f32 = 20.0;
 
 const HELP: &str = "Space play/pause  Left/Right 5s  Home start (or A)  1-9 play a part  Shift+1-9 \
                     mute it  Ctrl+1-9 solo it  PgUp/PgDn pick a part  Enter play it  \
-                    Shift/Ctrl+Enter mute/solo it  0 play none  Shift+0 unmute all  \
-                    Ctrl+0 unsolo all  Tab parts and controls  Esc songs\n\
+                    Shift/Ctrl+Enter mute/solo it  Alt+1-9 2nd roll  0 play none  \
+                    Shift+0 unmute all  Ctrl+0 unsolo all  Alt+0 one roll  \
+                    Tab parts and controls  Esc songs\n\
                     -/= slower/faster  Up/Down transpose  A/B loop  Backspace clear loop  \
-                    M metronome  Shift+M count-in  [/] click volume  L lyrics  \
+                    M metronome  Shift+M count-in  [/] click volume  L lyrics  K note names  \
                     F1-F4 colors by pitch/octave/part/hand  N part lights  D drum lanes always";
 
 /// The MIDI keys, added to the help's second line.
@@ -149,12 +157,14 @@ const MIDI_USAGE: &str = "";
 const BROWSER_KEYS: &str = "Type to search  Up/Down choose  Enter play  Esc quit";
 
 const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] [--packages DIR]...                      [--play] \
-                     [--part N,N] [--mute N,N] [--solo N,N] [--speed PERCENT] [--transpose N] \
+                     [--part N,N] [--mute N,N] [--solo N,N] [--second N,N] [--speed PERCENT] \
+                     [--transpose N] \
                      [--loop A,B] [--metronome] [--no-count-in] [--click-volume PERCENT] \
-                     [--lyrics on|off] [--no-lights] [--drums] \
+                     [--lyrics on|off] [--note-names on|off] [--no-lights] [--drums] \
                      [--colors pitch|octave|part|hand] [--api-port N | --no-api] [SONG.mid | PACKAGE.pmpkg]\n       \
                      pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT] \
-                     [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--speed PERCENT] \
+                     [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--second N,N] \
+                     [--speed PERCENT] \
                      [--transpose N] [--loop A,B] [SONG.mid]\n       \
                      pianomachine --register | --unregister   (.pmpkg packages open with this app)";
 
@@ -174,6 +184,8 @@ struct Args {
     part: Vec<usize>,
     /// Parts soloed at the start, numbered from 0.
     solo: Vec<usize>,
+    /// Parts on the second piano roll at the start, numbered from 0.
+    second: Vec<usize>,
     /// Whether the parts list has its lights, lit while a part's note sounds.
     lights: bool,
     /// Whether the drum lanes are shown whenever the song has drums (`--drums`).
@@ -184,6 +196,8 @@ struct Args {
     practice: Practice,
     /// Whether lyrics are shown at the start.
     lyrics: bool,
+    /// Whether falling notes carry their names at the start.
+    note_names: bool,
     /// How notes are colored at the start.
     scheme: Scheme,
     /// The port the API listens on, on the loopback address; `None` with `--no-api`.
@@ -265,10 +279,12 @@ fn parse_args() -> Result<Args> {
         part: Vec::new(),
         mute: Vec::new(),
         solo: Vec::new(),
+        second: Vec::new(),
         lights: true,
         drums: false,
         practice: Practice::default(),
         lyrics: true,
+        note_names: true,
         scheme: Scheme::default(),
         api_port: Some(pm_api::DEFAULT_PORT),
         #[cfg(feature = "midi")]
@@ -313,6 +329,7 @@ fn parse_args() -> Result<Args> {
             Some("--part") => args.part = part_numbers("--part", it.next())?,
             Some("--mute") => args.mute = part_numbers("--mute", it.next())?,
             Some("--solo") => args.solo = part_numbers("--solo", it.next())?,
+            Some("--second") => args.second = part_numbers("--second", it.next())?,
             Some("--no-lights") => args.lights = false,
             Some("--drums") => args.drums = true,
             Some("--no-api") => args.api_port = None,
@@ -338,6 +355,13 @@ fn parse_args() -> Result<Args> {
                     Some("on") => true,
                     Some("off") => false,
                     _ => bail!("--lyrics needs on or off"),
+                };
+            }
+            Some("--note-names") => {
+                args.note_names = match it.next().as_ref().and_then(|s| s.to_str()) {
+                    Some("on") => true,
+                    Some("off") => false,
+                    _ => bail!("--note-names needs on or off"),
                 };
             }
             Some("--no-count-in") => args.practice.count_in = false,
@@ -503,6 +527,8 @@ struct Loaded {
     /// Whether each part is soloed, by part number: while any is, the others and the notes in no
     /// part are silent too. [`App::sync_mutes`] gives the audio thread what results.
     solo: Vec<bool>,
+    /// Whether each part's notes fall on the second piano roll, by part number.
+    second: Vec<bool>,
     /// The part the parts list's cursor is on, once it has been moved.
     cursor: Option<usize>,
     /// The first part in view in the parts list.
@@ -522,6 +548,7 @@ impl Loaded {
             played: vec![false; count],
             muted: vec![false; count],
             solo: vec![false; count],
+            second: vec![false; count],
             cursor: None,
             first: 0,
             drum_muted: [false; DrumLane::ALL.len()],
@@ -541,7 +568,7 @@ impl Loaded {
         lyrics: Option<LyricsView<'a>>,
         scheme: Scheme,
         (held, held_drums): (u128, u128),
-        drums_always: bool,
+        (drums_always, note_names): (bool, bool),
     ) -> Shown<'a> {
         Shown {
             lyrics,
@@ -549,6 +576,8 @@ impl Loaded {
             song: &self.song,
             parts: &self.parts,
             played: &self.played,
+            second: &self.second,
+            note_names,
             muted: &self.muted,
             solo: &self.solo,
             loop_marks: [practice.loop_a, practice.loop_b],
@@ -575,6 +604,7 @@ impl Loaded {
                 played: self.played[i],
                 muted: self.muted[i],
                 solo: self.solo[i],
+                second: self.second[i],
                 color: (scheme == Scheme::Part).then(|| pm_display::color::part_color(i)),
                 sounding: sounding.as_ref().map(|s| s[i]),
             })
@@ -669,6 +699,8 @@ struct App {
     lyric_text: Text,
     /// Whether lyrics are drawn.
     lyrics_shown: bool,
+    /// Whether falling notes carry their note's name.
+    note_names: bool,
     /// How notes are colored.
     scheme: Scheme,
     /// A short notice and when it was given, shown for [`NOTICE_FOR`].
@@ -969,8 +1001,28 @@ impl App {
     /// The drum lane whose pad is at `x`, `y` in a frame `size`, when the drum strip is shown.
     fn pad_hit(&self, size: (f32, f32), x: f32, y: f32) -> Option<DrumLane> {
         let loaded = self.loaded.as_ref()?;
-        let shown = loaded.shown(&self.practice, None, self.scheme, (0, 0), self.drums_always);
+        let shown = loaded.shown(
+            &self.practice,
+            None,
+            self.scheme,
+            (0, 0),
+            (self.drums_always, self.note_names),
+        );
         self.screen.pad_hit(&self.text, size, shown, x, y)
+    }
+
+    /// Moves `part` to the second piano roll, or back to the first.
+    fn toggle_second(&mut self, part: usize) {
+        if let Some(slot) = self.loaded.as_mut().and_then(|l| l.second.get_mut(part)) {
+            *slot ^= true;
+        }
+    }
+
+    /// Moves every part back to the first piano roll.
+    fn one_roll(&mut self) {
+        if let Some(loaded) = &mut self.loaded {
+            loaded.second.fill(false);
+        }
     }
 
     fn unmute_all(&mut self) {
@@ -1233,7 +1285,7 @@ impl App {
         let controls = match &self.loaded {
             Some(loaded) if self.show_parts => Some(controls(
                 &self.practice,
-                self.lyrics_shown,
+                (self.lyrics_shown, self.note_names),
                 self.scheme,
                 now,
                 loaded.song.duration_us,
@@ -1412,6 +1464,7 @@ impl App {
     fn song_key(&mut self, key: Keycode, scancode: Option<Scancode>, keymod: Mod, height: f32) {
         let shift = keymod.intersects(Mod::LSHIFTMOD | Mod::RSHIFTMOD);
         let ctrl = keymod.intersects(Mod::LCTRLMOD | Mod::RCTRLMOD);
+        let alt = keymod.intersects(Mod::LALTMOD | Mod::RALTMOD);
         if let Some(up) = click_volume_key(key, scancode) {
             if let Some(command) = self.practice.step_click_volume(up) {
                 self.send(command);
@@ -1466,11 +1519,13 @@ impl App {
             Keycode::F3 => self.control(ControlHit::Scheme(Scheme::Part)),
             Keycode::F4 => self.control(ControlHit::Scheme(Scheme::Hand)),
             Keycode::L => self.control(ControlHit::Lyrics),
+            Keycode::K => self.control(ControlHit::Names),
             Keycode::M if shift => self.control(ControlHit::CountIn),
             Keycode::M => self.control(ControlHit::Metronome),
             Keycode::Up => self.control(ControlHit::TransposeUp),
             Keycode::Down => self.control(ControlHit::TransposeDown),
             Keycode::Backspace => self.control(ControlHit::ClearLoop),
+            Keycode::_0 | Keycode::Kp0 if alt => self.one_roll(),
             Keycode::_0 | Keycode::Kp0 if ctrl => self.unsolo_all(),
             Keycode::_0 | Keycode::Kp0 if shift => self.unmute_all(),
             Keycode::_0 | Keycode::Kp0 => self.play_none(),
@@ -1479,7 +1534,9 @@ impl App {
             Keycode::PageDown => self.move_part_cursor(1, height),
             Keycode::Return | Keycode::KpEnter => {
                 if let Some(part) = self.loaded.as_ref().and_then(|l| l.cursor) {
-                    if ctrl {
+                    if alt {
+                        self.toggle_second(part);
+                    } else if ctrl {
                         self.toggle_solo(part);
                     } else if shift {
                         self.toggle_muted(part);
@@ -1506,6 +1563,7 @@ impl App {
             Keycode::Minus | Keycode::KpMinus => self.control(ControlHit::Slower),
             Keycode::Equals | Keycode::Plus | Keycode::KpPlus => self.control(ControlHit::Faster),
             key => match part_key(key) {
+                Some(part) if alt => self.toggle_second(part),
                 Some(part) if ctrl => self.toggle_solo(part),
                 Some(part) if shift => self.toggle_muted(part),
                 Some(part) => self.toggle_played(part),
@@ -1575,6 +1633,11 @@ impl App {
                     (true, true) => self.notify("Lyrics on"),
                     (false, _) => self.notify("Lyrics off"),
                 }
+            }
+            ControlHit::Names => {
+                self.note_names = !self.note_names;
+                let state = if self.note_names { "on" } else { "off" };
+                self.notify(format!("Note names {state}"));
             }
             ControlHit::Scheme(scheme) => {
                 self.scheme = scheme;
@@ -1681,6 +1744,7 @@ impl App {
             Some(PanelHit::Play(part)) => self.toggle_played(part),
             Some(PanelHit::Mute(part)) => self.toggle_muted(part),
             Some(PanelHit::Solo(part)) => self.toggle_solo(part),
+            Some(PanelHit::Second(part)) => self.toggle_second(part),
             None => {}
         }
     }
@@ -1701,11 +1765,11 @@ impl App {
     }
 }
 
-/// The control strip's view of the practice aids, `lyrics` shown or not, at `now_us` of a song
-/// `duration_us` long.
+/// The control strip's view of the practice aids, the lyrics and the note names shown or not, at
+/// `now_us` of a song `duration_us` long.
 fn controls(
     practice: &Practice,
-    lyrics: bool,
+    (lyrics, names): (bool, bool),
     scheme: Scheme,
     now_us: u64,
     duration_us: u64,
@@ -1719,6 +1783,7 @@ fn controls(
         metronome: practice.metronome,
         count_in: practice.count_in,
         lyrics,
+        names,
         now_us,
         duration_us,
     }
@@ -1829,6 +1894,11 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
                     *slot = true;
                 }
             }
+            for &part in &args.second {
+                if let Some(slot) = loaded.second.get_mut(part) {
+                    *slot = true;
+                }
+            }
             let screen = Screen::for_song(&loaded.song, &loaded.parts, args.practice.transpose)
                 .with_text(&app.text)
                 .with_lyrics(app.lyrics_font());
@@ -1845,7 +1915,7 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
                 parts_cursor: None,
                 controls: Some(controls(
                     &args.practice,
-                    app.lyrics_shown,
+                    (app.lyrics_shown, args.note_names),
                     args.scheme,
                     args.at_us,
                     loaded.song.duration_us,
@@ -1875,7 +1945,7 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
                         app.lyrics_view(),
                         args.scheme,
                         held,
-                        app.drums_always,
+                        (app.drums_always, args.note_names),
                     )),
                     args.at_us,
                     &overlay,
@@ -1965,6 +2035,7 @@ pub fn main() -> Result<()> {
         dragging: None,
         lyric_text,
         lyrics_shown: args.lyrics,
+        note_names: args.note_names,
         scheme: args.scheme,
         #[cfg(feature = "midi")]
         midi: None,
@@ -2040,6 +2111,9 @@ pub fn main() -> Result<()> {
         }
         for &part in &args.solo {
             app.set_solo(part, true);
+        }
+        for &part in &args.second {
+            app.toggle_second(part);
         }
         if args.practice.transpose != 0 && app.loaded.is_some() {
             app.practice.transpose = args.practice.transpose;
@@ -2171,7 +2245,7 @@ pub fn main() -> Result<()> {
                             app.lyrics_view(),
                             app.scheme,
                             held,
-                            app.drums_always,
+                            (app.drums_always, app.note_names),
                         )
                     }),
                     now,
@@ -2246,7 +2320,13 @@ mod tests {
         set_mutes(&mutes, &loaded);
         assert!(mutes.is_drum_key_muted(36), "left out of the solo");
         assert!(!mutes.is_drum_key_muted(38), "soloed");
-        let shown = loaded.shown(&Practice::default(), None, Scheme::default(), (0, 0), false);
+        let shown = loaded.shown(
+            &Practice::default(),
+            None,
+            Scheme::default(),
+            (0, 0),
+            (false, true),
+        );
         assert!(shown.muted_lanes[kick] && !shown.muted_lanes[snare]);
         assert!(shown.solo_lanes[snare]);
     }
