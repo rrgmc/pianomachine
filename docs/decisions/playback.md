@@ -9,7 +9,20 @@
 **Songs play through `rustysynth` and a General MIDI SoundFont; Colombo is the recommended bank.**
 **A small free GM bank comes with the app**, and plays when none is set or the chosen one fails to
 load, with a notice saying why and how to set Colombo (2026-11-30). The app should make sound out of
-the box. Not built yet: today a missing bank is reported and nothing sounds.
+the box.
+
+**The bundled bank is GeneralUser GS 2.0.3, by S. Christian Collins, compiled into the programs**
+(2026-12-01). The Package Builder falls back on it too, for test play.
+
+- **Its licence allows bundling with an MIT app**: free use in software projects, bundling and
+  modification, with no attribution required. The author asks that his downloads not be linked
+  to, so the repository keeps its own copy, with the licence beside it.
+- **It is a plain `.sf2`, which `rustysynth` reads**; the compressed `.sf3` banks it does not.
+- **It is about 32 MB**, a fraction of FluidR3's 141 MB, and still a complete General MIDI bank
+  with a GS drum set, which is what a fallback needs.
+- **TimGM6mb was rejected for its GPL**, despite being smaller: it would not sit in an MIT program.
+- **Compiled in, not a file beside the program**: nothing to find or lose at run time, and a build
+  from source plays the same as a release.
 
 ## Practice aids
 

@@ -166,6 +166,10 @@ of the synthesizer, which is no longer rendered. The callback calls no MIDI API:
 loads banks leniently. It is unusable unoptimised, so the dev profile builds it at `opt-level = 2`;
 a debug build otherwise underruns the device.
 
+The bank the apps fall back on, GeneralUser GS, is the `pm-bank` crate: the `.sf2` compiled in
+with `include_bytes!` and `pm_bank::load` parsing it, once, at startup. Its test checks the
+embedded file has every General MIDI program and the drum kit.
+
 The real-SoundFont test (`tests/soundfont.rs`) reads the bank from `PM_SOUNDFONT` and is skipped
 without it: it checks that notes sound, and that muting, unmuting with a seek, and pausing silence
 them.

@@ -110,7 +110,8 @@ every time:
 
 ## Test play
 
-`play::Player` owns a thread that opens the SoundFont and `AudioOutput` and keeps it: a `cpal`
+`play::Player` owns a thread that opens the SoundFont (the one set, else `pm_bank`'s, with
+`Player::notice` saying why, which the page shows) and `AudioOutput` and keeps it: a `cpal`
 stream may not move between threads, so the server sends it orders over a channel and reads the
 position and the playing flag from atomics the thread copies from `Shared` every 30 ms (only once
 the player has taken the song last loaded, so a reload does not flash back to the start).
@@ -122,7 +123,7 @@ the player has taken the song last loaded, so a reload does not flash back to th
   one per part and that one; the page sends solo as "everything else muted".
 - **After an edit to the loaded song it is loaded again with `keep`**: the thread sends `Load`, the
   mutes, a `Seek` to where it was and `Play` if it was playing.
-- **No device or no SoundFont** makes `Player::none(reason)`: every order is refused with that
+- **No device** (or not even the bundled bank) makes `Player::none(reason)`: every order is refused with that
   reason, the page shows it and disables the transport, and everything else works. The API tests
   run that way, with no audio device.
 
