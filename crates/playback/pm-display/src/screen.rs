@@ -452,8 +452,11 @@ fn held_mark(fill: Rgb) -> Rgb {
     }
 }
 
+/// Room left under a held key's bar for the key's name, in pixels.
+const HELD_LABEL_ROOM: f32 = 22.0;
+
 /// Marks a key held on a MIDI instrument: a thick outline just inside the key, and a bar across
-/// its bottom, in [`held_mark`]'s colour. The key keeps its fill, so a key lit by a note and held
+/// it above its name, in [`held_mark`]'s colour. The key keeps its fill, so a key lit by a note and held
 /// shows both: the player's key matches the note's.
 fn draw_held(canvas: &mut WindowCanvas, key: FRect, fill: Rgb) -> Result<(), sdl3::Error> {
     let mark = rgb(held_mark(fill));
@@ -469,10 +472,11 @@ fn draw_held(canvas: &mut WindowCanvas, key: FRect, fill: Rgb) -> Result<(), sdl
             inner.h - 2.0 * i,
         ))?;
     }
-    let bar_h = (key.h * 0.1).max(4.0);
+    // Above the key's name, which stays readable.
+    let bar_h = (key.h * 0.07).clamp(5.0, 12.0);
     let bar = FRect::new(
         inner.x + edge + 1.0,
-        inner.y + inner.h - edge - bar_h - 2.0,
+        inner.y + inner.h - edge - HELD_LABEL_ROOM - bar_h,
         (inner.w - 2.0 * edge - 2.0).max(1.0),
         bar_h,
     );
