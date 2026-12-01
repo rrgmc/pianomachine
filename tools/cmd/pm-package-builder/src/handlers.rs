@@ -347,7 +347,11 @@ pub async fn songs(AxumState(state): Shared, Query(pairs): Query<Pairs>) -> Resp
     let drawn = (|| {
         let filter = filter_of(&pairs);
         state.set_songs_href(&filter.query_string(false));
-        let rows = rows_of(&state, &filter)?.draw()?;
+        let rows = SongRows {
+            oob_chips: false,
+            ..rows_of(&state, &filter)?
+        }
+        .draw()?;
         let favorites = state.with_db(Db::favorites)?;
         html(&SongsPage {
             chrome: state.chrome("songs"),
