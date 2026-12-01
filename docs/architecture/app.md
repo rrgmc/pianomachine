@@ -8,7 +8,7 @@
 ## Starting
 
 1. Parse the command line (`--soundfont`, `--packages`, `--play`, `--part`, `--mute`, `--speed`,
-   `--transpose`, `--screenshot`, `--search`, `--at`, a song). `PM_SOUNDFONT` and `PM_PACKAGES` fill in what is not
+   `--transpose`, `--metronome`, `--no-count-in`, `--screenshot`, `--search`, `--at`, a song). `PM_SOUNDFONT` and `PM_PACKAGES` fill in what is not
    given.
 2. Open the window (1280×720, resizable, high pixel density) and load the font at 20 pt times the
    display scale.
@@ -46,7 +46,9 @@ UI's copy; `set_muted` also sets the bit in `Shared::mutes` for the audio thread
 
 `Practice` (`practice.rs`) is the UI's copy of the practice aids' settings: each key changes it and
 returns the `Command` that tells the audio thread, and `tags` gives what is set as short tags that
-lead the status line ("Speed 75%", "Loop 0:10-0:20"). The speed carries over from song to song;
+lead the status line ("Speed 75%", "Loop 0:10-0:20", "Metronome", "No count-in"); during a
+count-in the status says "Count-in 3". `lasting` gives the commands for the settings that carry
+from song to song, sent once the audio output is open. The speed carries over from song to song;
 `--speed` sets it at the start, and a screenshot's status line shows it. The loop and the transpose
 belong to the song: `for_new_song` clears them, and a changed transpose makes the screen again. B is refused, with a notice, without an A at least a quarter of a
 second before it; setting it sends the loop and a seek to A. `Shown::loop_marks` gives the screen

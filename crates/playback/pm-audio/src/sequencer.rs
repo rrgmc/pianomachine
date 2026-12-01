@@ -4,6 +4,9 @@
 //! * **Speed**: [`Sequencer::advance`] takes the time that passed and moves the song by that
 //!   times the speed. The position stays in the song's own microseconds.
 //! * **Transpose**: melodic keys are shifted as they are sent, clamped to 0–127; drums are not.
+//! * **Count-in and metronome**: a bar of clicks before the song plays on, and a click on every
+//!   beat while it plays, both from the song's tempo map. Clicks go to [`MidiSink::click`], not
+//!   to the synthesizer, so no part's mute or the song's own drums change them.
 //! * **A–B loop**: when the position reaches B it goes back to A, as a seek does, so nothing is
 //!   left sounding.
 
@@ -19,6 +22,23 @@ pub trait MidiSink {
     fn message(&mut self, channel: u8, command: u8, data1: u8, data2: u8);
     /// Silences every voice at once and resets every channel to its power-on state.
     fn reset(&mut self);
+    /// A metronome click, `accent` on the first beat of a bar. A sink with no click ignores it.
+    fn click(&mut self, accent: bool) {
+        let _ = accent;
+    }
+}
+
+/// A count-in under way: a bar of clicks before the song moves.
+#[derive(Debug, Clone, Copy)]
+struct CountIn {
+    /// Clicks in the bar.
+    beats: u8,
+    /// Song microseconds between clicks.
+    beat_us: u64,
+    /// Song microseconds counted so far.
+    elapsed_us: u64,
+    /// Clicks given so far.
+    clicked: u8,
 }
 
 /// Plays a song's events in order from a position.
@@ -43,6 +63,12 @@ pub struct Sequencer {
     loop_us: Option<(u64, u64)>,
     /// Semitones every melodic key is shifted by as it is sent.
     transpose: i8,
+    /// Whether a click is sent on every beat.
+    metronome: bool,
+    /// Index of the next beat in the song's tempo map.
+    next_beat: usize,
+    /// The count-in under way, if any.
+    count_in: Option<CountIn>,
 }
 
 /// `key` shifted by `semitones`, clamped to 0–127.
@@ -66,7 +92,56 @@ impl Sequencer {
             speed_remainder: 0,
             loop_us: None,
             transpose: 0,
+            metronome: false,
+            next_beat: 0,
+            count_in: None,
         }
+    }
+
+    /// Clicks on every beat while playing, or stops.
+    pub fn set_metronome(&mut self, on: bool) {
+        self.metronome = on;
+    }
+
+    /// Starts a count-in: the next [`Sequencer::advance`]s click one bar, as the bar at the
+    /// position goes at the speed, and only then move the song.
+    pub fn start_count_in(&mut self) {
+        let (beats, beat_us) = self.song.tempo_map.count_in_at(self.position_us);
+        self.count_in = Some(CountIn {
+            beats,
+            beat_us: beat_us.max(1),
+            elapsed_us: 0,
+            clicked: 0,
+        });
+    }
+
+    /// Stops a count-in under way.
+    pub fn cancel_count_in(&mut self) {
+        self.count_in = None;
+    }
+
+    /// The clicks a count-in under way has still to give; 0 when there is none.
+    pub fn counting_in(&self) -> u8 {
+        self.count_in.map_or(0, |c| c.beats - c.clicked)
+    }
+
+    /// Clicks the count-in for `song_us` and returns what is left of it once the bar is over.
+    fn count(&mut self, song_us: u64, sink: &mut impl MidiSink) -> Option<u64> {
+        let Some(count) = &mut self.count_in else {
+            return Some(song_us);
+        };
+        let to = count.elapsed_us + song_us;
+        while count.clicked < count.beats && u64::from(count.clicked) * count.beat_us <= to {
+            sink.click(count.clicked == 0);
+            count.clicked += 1;
+        }
+        let bar = count.beat_us * u64::from(count.beats);
+        if to < bar {
+            count.elapsed_us = to;
+            return None;
+        }
+        self.count_in = None;
+        Some(to - bar)
     }
 
     /// Shifts melodic keys by `semitones` from now on. The notes sounding are ended first: their
@@ -146,6 +221,9 @@ impl Sequencer {
     /// goes on from there with the time left over.
     pub fn advance(&mut self, elapsed_us: u64, mutes: &Mutes, sink: &mut impl MidiSink) {
         let song_us = self.scale(elapsed_us);
+        let Some(song_us) = self.count(song_us, sink) else {
+            return;
+        };
         let mut target = self.position_us.saturating_add(song_us);
         if let Some((a, b)) = self.loop_us
             && self.position_us < b
@@ -190,6 +268,16 @@ impl Sequencer {
             }
             sink.message(e.channel, e.command, key, e.data2);
         }
+        let beats = &self.song.tempo_map.beats;
+        while let Some(beat) = beats.get(self.next_beat) {
+            if beat.time_us > until_us {
+                break;
+            }
+            self.next_beat += 1;
+            if self.metronome {
+                sink.click(beat.is_downbeat());
+            }
+        }
     }
 
     /// Ends the notes of muted parts that are still sounding.
@@ -219,6 +307,8 @@ impl Sequencer {
             }
         }
         self.next = next;
+        self.next_beat = self.song.tempo_map.next_beat(position_us);
+        self.count_in = None;
         self.position_us = position_us;
     }
 }
@@ -232,6 +322,7 @@ mod tests {
     struct Recorder {
         sent: Vec<(u8, u8, u8)>,
         resets: usize,
+        clicks: Vec<bool>,
     }
 
     impl MidiSink for Recorder {
@@ -240,6 +331,9 @@ mod tests {
         }
         fn reset(&mut self) {
             self.resets += 1;
+        }
+        fn click(&mut self, accent: bool) {
+            self.clicks.push(accent);
         }
     }
 
@@ -457,5 +551,73 @@ mod tests {
             vec![(0x80, 65, 0), (0x90, 127, 0)],
             "clamped at the top"
         );
+    }
+
+    #[test]
+    fn a_count_in_clicks_a_bar_before_the_song_moves() {
+        // No tempo map: four beats at 120 bpm, half a second each.
+        let mut seq = sequencer();
+        let mut sink = Recorder::default();
+        let mutes = Mutes::default();
+        seq.start_count_in();
+        assert_eq!(seq.counting_in(), 4);
+        seq.advance(0, &mutes, &mut sink);
+        assert_eq!(sink.clicks, vec![true], "the first at once, accented");
+        seq.advance(1_000_000, &mutes, &mut sink);
+        assert_eq!(sink.clicks, vec![true, false, false], "at 0.5 s and 1 s");
+        assert_eq!(seq.position_us(), 0);
+        assert!(sink.sent.is_empty(), "the song waits");
+        assert_eq!(seq.counting_in(), 1);
+        seq.advance(1_000_100, &mutes, &mut sink);
+        assert_eq!(sink.clicks, vec![true, false, false, false]);
+        assert_eq!(seq.counting_in(), 0);
+        assert_eq!(
+            seq.position_us(),
+            100,
+            "the time past the bar plays the song"
+        );
+        assert_eq!(sink.sent.len(), 2);
+    }
+
+    #[test]
+    fn a_count_in_goes_at_the_speed() {
+        let mut seq = sequencer();
+        let mut sink = Recorder::default();
+        seq.set_speed(50);
+        seq.start_count_in();
+        seq.advance(999_999, &Mutes::default(), &mut sink);
+        assert_eq!(
+            sink.clicks.len(),
+            1,
+            "half speed: the second click is 1 s away"
+        );
+        seq.advance(1, &Mutes::default(), &mut sink);
+        assert_eq!(sink.clicks.len(), 2);
+    }
+
+    #[test]
+    fn the_metronome_clicks_every_beat_and_accents_bars() {
+        let beat = |time_us, bar, beat| pm_song::Beat {
+            time_us,
+            bar,
+            beat,
+            beats_in_bar: 2,
+        };
+        let mut song = (*song()).clone();
+        song.tempo_map.beats = vec![beat(0, 0, 0), beat(1_000, 0, 1), beat(2_000, 1, 0)];
+        let song = Arc::new(song);
+        let parts = Arc::new(Parts::automatic(&song));
+        let mut seq = Sequencer::new(song, parts);
+        let mut sink = Recorder::default();
+        let mutes = Mutes::default();
+        seq.advance(0, &mutes, &mut sink);
+        assert!(sink.clicks.is_empty(), "off until turned on");
+        seq.set_metronome(true);
+        seq.advance(2_500, &mutes, &mut sink);
+        assert_eq!(sink.clicks, vec![false, true]);
+        sink.clicks.clear();
+        seq.seek(500, &mut sink);
+        seq.advance(600, &mutes, &mut sink);
+        assert_eq!(sink.clicks, vec![false], "from the beat after the seek");
     }
 }

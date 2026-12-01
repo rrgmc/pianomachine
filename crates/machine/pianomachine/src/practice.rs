@@ -27,6 +27,10 @@ pub struct Practice {
     pub loop_b: Option<u64>,
     /// Semitones the player transposes by, on top of a package's own transpose.
     pub transpose: i8,
+    /// Whether a click sounds on every beat.
+    pub metronome: bool,
+    /// Whether playing from the start or from A counts a bar in first.
+    pub count_in: bool,
 }
 
 impl Default for Practice {
@@ -36,6 +40,8 @@ impl Default for Practice {
             loop_a: None,
             loop_b: None,
             transpose: 0,
+            metronome: false,
+            count_in: true,
         }
     }
 }
@@ -96,6 +102,27 @@ impl Practice {
         Command::Loop(None)
     }
 
+    /// Turns the metronome on or off.
+    pub fn toggle_metronome(&mut self) -> Command {
+        self.metronome = !self.metronome;
+        Command::Metronome(self.metronome)
+    }
+
+    /// Turns the count-in on or off.
+    pub fn toggle_count_in(&mut self) -> Command {
+        self.count_in = !self.count_in;
+        Command::CountIn(self.count_in)
+    }
+
+    /// The commands that give the audio thread every setting that carries from song to song.
+    pub fn lasting(&self) -> [Command; 3] {
+        [
+            Command::Speed(self.speed),
+            Command::Metronome(self.metronome),
+            Command::CountIn(self.count_in),
+        ]
+    }
+
     /// Where Home goes: A when it is set, else the start.
     pub fn home(&self) -> u64 {
         self.loop_a.unwrap_or(0)
@@ -128,6 +155,12 @@ impl Practice {
             (Some(a), Some(b)) => tags.push(format!("Loop {}-{}", clock_time(a), clock_time(b))),
             (Some(a), None) => tags.push(format!("A {}", clock_time(a))),
             _ => {}
+        }
+        if self.metronome {
+            tags.push("Metronome".to_owned());
+        }
+        if !self.count_in {
+            tags.push("No count-in".to_owned());
         }
         tags
     }

@@ -1,12 +1,13 @@
 //! Joins a sequencer to a synthesizer and fills audio buffers, inside the audio callback.
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering};
 
 use pm_song::{Parts, Song};
 use rtrb::{Consumer, Producer};
 use rustysynth::Synthesizer;
 
+use crate::click::Click;
 use crate::mutes::Mutes;
 use crate::sequencer::{MidiSink, Sequencer};
 
@@ -35,6 +36,11 @@ pub enum Command {
     /// Shift melodic keys by this many semitones, on top of what the song was loaded with. A new
     /// song starts at 0.
     Transpose(i8),
+    /// Click on every beat while playing, or stop; kept for the songs loaded after.
+    Metronome(bool),
+    /// Count a bar in when playing from the start or from the loop's A; kept for the songs
+    /// loaded after.
+    CountIn(bool),
 }
 
 /// Something the player replaced, handed back so it is dropped off the audio thread.
@@ -52,8 +58,10 @@ pub struct Shared {
     pub song: AtomicU64,
     /// Microseconds from the start of the song.
     pub position_us: AtomicU64,
-    /// Whether the song is playing.
+    /// Whether the song is playing. It is during a count-in, though the position does not move.
     pub playing: AtomicBool,
+    /// The clicks a count-in under way has still to give; 0 when there is none.
+    pub counting_in: AtomicU8,
     /// The parts not played, set by the UI thread.
     pub mutes: Mutes,
 }
@@ -71,6 +79,12 @@ pub struct Player {
     sample_rate: u32,
     /// The speed, in percent, given to every song loaded.
     speed: u16,
+    /// Whether the metronome clicks, for every song loaded.
+    metronome: bool,
+    /// Whether playing from the start or from A counts a bar in.
+    count_in: bool,
+    /// The metronome's click, mixed over the synthesizer.
+    click: Click,
     /// Sub-microsecond remainder carried between blocks, so time does not drift.
     remainder: u64,
     left: Vec<f32>,
@@ -95,6 +109,9 @@ impl Player {
             mute_generation: 0,
             sample_rate: sample_rate.max(1),
             speed: 100,
+            metronome: false,
+            count_in: false,
+            click: Click::new(sample_rate),
             remainder: 0,
             left: vec![0.0; BLOCK_FRAMES],
             right: vec![0.0; BLOCK_FRAMES],
@@ -117,6 +134,7 @@ impl Player {
                     right.fill(0.0);
                 }
             }
+            self.click.mix(left, right);
             for (frame, (l, r)) in chunk
                 .chunks_mut(channels)
                 .zip(left.iter().zip(right.iter()))
@@ -146,11 +164,14 @@ impl Player {
         let sample_rate = u64::from(self.sample_rate);
         self.remainder = scaled % sample_rate;
         let elapsed = scaled / sample_rate;
-        let mutes = &self.shared.mutes;
-        match &mut self.synth {
-            Some(synth) => sequencer.advance(elapsed, mutes, &mut SynthSink(synth)),
-            None => sequencer.advance(elapsed, mutes, &mut NullSink),
-        }
+        let mut sink = Sink {
+            synth: self.synth.as_deref_mut(),
+            click: &mut self.click,
+        };
+        sequencer.advance(elapsed, &self.shared.mutes, &mut sink);
+        self.shared
+            .counting_in
+            .store(sequencer.counting_in(), Ordering::Release);
         if sequencer.finished() {
             self.playing = false;
             self.shared.playing.store(false, Ordering::Release);
@@ -167,8 +188,12 @@ impl Player {
             return;
         }
         self.mute_generation = generation;
-        if let (Some(sequencer), Some(synth)) = (&mut self.sequencer, &mut self.synth) {
-            sequencer.silence_muted(&self.shared.mutes, &mut SynthSink(synth));
+        if let Some(sequencer) = &mut self.sequencer {
+            let mut sink = Sink {
+                synth: self.synth.as_deref_mut(),
+                click: &mut self.click,
+            };
+            sequencer.silence_muted(&self.shared.mutes, &mut sink);
         }
     }
 
@@ -178,6 +203,7 @@ impl Player {
                 Command::Load(song, parts, number) => {
                     let mut sequencer = Sequencer::new(song, parts);
                     sequencer.set_speed(self.speed);
+                    sequencer.set_metronome(self.metronome);
                     if let Some(old) = self.sequencer.replace(sequencer) {
                         let (song, parts) = (Arc::clone(old.song()), Arc::clone(old.parts()));
                         drop(old);
@@ -190,19 +216,16 @@ impl Player {
                     self.remainder = 0;
                     self.shared.position_us.store(0, Ordering::Release);
                     self.shared.playing.store(false, Ordering::Release);
+                    self.shared.counting_in.store(0, Ordering::Release);
                     self.shared.song.store(number, Ordering::Release);
                 }
-                Command::Play => {
-                    if let Some(sequencer) = &mut self.sequencer {
-                        if sequencer.finished() {
-                            self.seek(0);
-                        }
-                        self.playing = true;
-                        self.shared.playing.store(true, Ordering::Release);
-                    }
-                }
+                Command::Play => self.play(),
                 Command::Pause => {
                     self.playing = false;
+                    if let Some(sequencer) = &mut self.sequencer {
+                        sequencer.cancel_count_in();
+                    }
+                    self.shared.counting_in.store(0, Ordering::Release);
                     self.shared.playing.store(false, Ordering::Release);
                     if let Some(synth) = &mut self.synth {
                         synth.note_off_all(false);
@@ -211,14 +234,20 @@ impl Player {
                 Command::Seek(position_us) => self.seek(position_us),
                 Command::Transpose(semitones) => {
                     if let Some(sequencer) = &mut self.sequencer {
-                        match &mut self.synth {
-                            Some(synth) => {
-                                sequencer.set_transpose(semitones, &mut SynthSink(synth));
-                            }
-                            None => sequencer.set_transpose(semitones, &mut NullSink),
-                        }
+                        let mut sink = Sink {
+                            synth: self.synth.as_deref_mut(),
+                            click: &mut self.click,
+                        };
+                        sequencer.set_transpose(semitones, &mut sink);
                     }
                 }
+                Command::Metronome(on) => {
+                    self.metronome = on;
+                    if let Some(sequencer) = &mut self.sequencer {
+                        sequencer.set_metronome(on);
+                    }
+                }
+                Command::CountIn(on) => self.count_in = on,
                 Command::Loop(loop_us) => {
                     if let Some(sequencer) = &mut self.sequencer {
                         sequencer.set_loop(loop_us);
@@ -244,14 +273,42 @@ impl Player {
         }
     }
 
+    /// Starts or resumes playing, counting a bar in from the start or the loop's A.
+    fn play(&mut self) {
+        if self.playing {
+            return;
+        }
+        let Some(sequencer) = &mut self.sequencer else {
+            return;
+        };
+        if sequencer.finished() {
+            self.seek(0);
+        }
+        let Some(sequencer) = &mut self.sequencer else {
+            return;
+        };
+        let position = sequencer.position_us();
+        let at_a = sequencer.loop_us().is_some_and(|(a, _)| a == position);
+        if self.count_in && (position == 0 || at_a) {
+            sequencer.start_count_in();
+            self.shared
+                .counting_in
+                .store(sequencer.counting_in(), Ordering::Release);
+        }
+        self.playing = true;
+        self.shared.playing.store(true, Ordering::Release);
+    }
+
     fn seek(&mut self, position_us: u64) {
         let Some(sequencer) = &mut self.sequencer else {
             return;
         };
-        match &mut self.synth {
-            Some(synth) => sequencer.seek(position_us, &mut SynthSink(synth)),
-            None => sequencer.seek(position_us, &mut NullSink),
-        }
+        let mut sink = Sink {
+            synth: self.synth.as_deref_mut(),
+            click: &mut self.click,
+        };
+        sequencer.seek(position_us, &mut sink);
+        self.shared.counting_in.store(0, Ordering::Release);
         self.remainder = 0;
         self.shared
             .position_us
@@ -265,30 +322,33 @@ impl Player {
     }
 }
 
-/// Sends MIDI into a `rustysynth` synthesizer.
-struct SynthSink<'a>(&'a mut Synthesizer);
+/// Sends MIDI into the `rustysynth` synthesizer, if there is one, and clicks into the click.
+struct Sink<'a> {
+    synth: Option<&'a mut Synthesizer>,
+    click: &'a mut Click,
+}
 
-impl MidiSink for SynthSink<'_> {
+impl MidiSink for Sink<'_> {
     fn message(&mut self, channel: u8, command: u8, data1: u8, data2: u8) {
-        self.0.process_midi_message(
-            i32::from(channel),
-            i32::from(command),
-            i32::from(data1),
-            i32::from(data2),
-        );
+        if let Some(synth) = &mut self.synth {
+            synth.process_midi_message(
+                i32::from(channel),
+                i32::from(command),
+                i32::from(data1),
+                i32::from(data2),
+            );
+        }
     }
 
     fn reset(&mut self) {
-        self.0.reset();
+        if let Some(synth) = &mut self.synth {
+            synth.reset();
+        }
     }
-}
 
-/// Keeps time with no synthesizer.
-struct NullSink;
-
-impl MidiSink for NullSink {
-    fn message(&mut self, _channel: u8, _command: u8, _data1: u8, _data2: u8) {}
-    fn reset(&mut self) {}
+    fn click(&mut self, accent: bool) {
+        self.click.start(accent);
+    }
 }
 
 #[cfg(test)]
@@ -362,5 +422,36 @@ mod tests {
         commands.push(Command::Play).ok();
         player.render(&mut [0.0; 128], 2);
         assert!(shared.position_us.load(Ordering::Acquire) < 10_000);
+    }
+
+    #[test]
+    fn a_count_in_clicks_before_the_song_moves_even_without_a_synthesizer() {
+        let (mut player, mut commands, _retired, shared) = player();
+        commands.push(load(song(), 1)).ok();
+        commands.push(Command::CountIn(true)).ok();
+        commands.push(Command::Play).ok();
+        let mut out = vec![0.0; 4_800 * 2];
+        player.render(&mut out, 2);
+        assert!(out.iter().any(|s| *s != 0.0), "the first click");
+        assert_eq!(shared.counting_in.load(Ordering::Acquire), 3);
+        assert_eq!(shared.position_us.load(Ordering::Acquire), 0);
+        // Four beats of half a second: 2 s, 20 renders of 0.1 s.
+        for _ in 0..20 {
+            player.render(&mut out, 2);
+        }
+        assert_eq!(shared.counting_in.load(Ordering::Acquire), 0);
+        assert!(shared.position_us.load(Ordering::Acquire) > 0);
+    }
+
+    #[test]
+    fn pausing_stops_a_count_in() {
+        let (mut player, mut commands, _retired, shared) = player();
+        commands.push(load(song(), 1)).ok();
+        commands.push(Command::CountIn(true)).ok();
+        commands.push(Command::Play).ok();
+        player.render(&mut [0.0; 128], 2);
+        commands.push(Command::Pause).ok();
+        player.render(&mut [0.0; 128], 2);
+        assert_eq!(shared.counting_in.load(Ordering::Acquire), 0);
     }
 }

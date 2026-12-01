@@ -26,6 +26,8 @@
 //! 150%); `--speed PERCENT` sets the speed at the start. **A** sets a loop's start, **B** its end
 //! (and goes back to A), **Backspace** clears it; Home goes to A while one is set. **Up** and
 //! **Down** transpose by a semitone, up to an octave either way; `--transpose N` at the start.
+//! **M** turns the metronome on and off (`--metronome`); **Shift+M** the bar counted in before
+//! playing from the start or from A, which is on unless `--no-count-in`.
 
 mod browser;
 mod practice;
@@ -62,13 +64,14 @@ const TEXT_PT: f32 = 20.0;
 
 const HELP: &str = "Space play/pause  Left/Right 5s  Home start  1-9 play a part  Shift+1-9 mute \
                     it  0 play none  Shift+0 unmute all  Tab parts list  Esc songs\n\
-                    -/= slower/faster  A/B loop start/end  Backspace clear loop  Up/Down transpose";
+                    -/= slower/faster  A/B loop start/end  Backspace clear loop  Up/Down transpose  M metronome  \
+                    Shift+M count-in";
 
 const BROWSER_KEYS: &str = "Type to search  Up/Down choose  Enter play  Esc quit";
 
 const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2] [--packages DIR]... [--play] \
                      [--part N,N] [--mute N,N] [--speed PERCENT] [--transpose N] \
-                     [SONG.mid]\n       \
+                     [--metronome] [--no-count-in] [SONG.mid]\n       \
                      pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT] \
                      [--at SECONDS] [--part N,N] [--mute N,N] [--speed PERCENT] \
                      [--transpose N] [SONG.mid]";
@@ -153,6 +156,8 @@ fn parse_args() -> Result<Args> {
             }
             Some("--part") => args.part = part_numbers("--part", it.next())?,
             Some("--mute") => args.mute = part_numbers("--mute", it.next())?,
+            Some("--metronome") => args.practice.metronome = true,
+            Some("--no-count-in") => args.practice.count_in = false,
             Some("--transpose") => {
                 args.practice.transpose = it
                     .next()
@@ -459,8 +464,10 @@ impl App {
         }
         let playing = shared.playing.load(Ordering::Acquire);
         let reported = shared.position_us.load(Ordering::Acquire);
+        // During a count-in the song waits: nothing to carry forward.
+        let moving = playing && shared.counting_in.load(Ordering::Acquire) == 0;
         (
-            self.clock.now(reported, playing, self.practice.speed),
+            self.clock.now(reported, moving, self.practice.speed),
             playing,
         )
     }
@@ -504,12 +511,16 @@ impl App {
                 if !playing && now == 0 && message.is_empty() {
                     message.push("Press Space to play".into());
                 }
-                status(
-                    &self.practice,
-                    if playing { "" } else { "Paused  " },
-                    now,
-                    loaded.song.duration_us,
-                )
+                let counting_in = self
+                    .audio
+                    .as_ref()
+                    .map_or(0, |a| a.shared().counting_in.load(Ordering::Acquire));
+                let state = match (playing, counting_in) {
+                    (false, _) => "Paused  ".to_owned(),
+                    (true, 0) => String::new(),
+                    (true, n) => format!("Count-in {n}  "),
+                };
+                status(&self.practice, &state, now, loaded.song.duration_us)
             }
             None => String::new(),
         };
@@ -624,6 +635,18 @@ impl App {
                 }
                 LoopSet::Refused(why) => self.notify(why),
             },
+            Keycode::M if shift => {
+                let command = self.practice.toggle_count_in();
+                self.send(command);
+                let state = if self.practice.count_in { "on" } else { "off" };
+                self.notify(format!("Count-in {state}"));
+            }
+            Keycode::M => {
+                let command = self.practice.toggle_metronome();
+                self.send(command);
+                let state = if self.practice.metronome { "on" } else { "off" };
+                self.notify(format!("Metronome {state}"));
+            }
             Keycode::Up | Keycode::Down => {
                 if let Some(command) = self.practice.step_transpose(key == Keycode::Up) {
                     self.send(command);
@@ -806,8 +829,9 @@ fn main() -> Result<()> {
             app.problems.push(format!("No sound: {e}"));
         }
     }
-    let speed = app.practice.speed;
-    app.send(Command::Speed(speed));
+    for command in app.practice.lasting() {
+        app.send(command);
+    }
     match &args.soundfont {
         None => app
             .problems

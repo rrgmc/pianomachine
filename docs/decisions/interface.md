@@ -54,3 +54,9 @@ restarted, and counted in, with one key. A and B are drawn across the falling no
 pitch; the arrows were free on the song's screen, Left and Right being the seek. The transpose is
 the player's, on top of the one a package's curator set, so a loose file starts at 0 and so does
 every song opened; `--transpose N` sets it at the start.
+
+**`M` turns the metronome on and off; `Shift+M` the count-in** (2026-11-30). The two are both clicks,
+so they share a key; the metronome, turned on and off more, takes it without Shift. Each change
+is confirmed briefly on the screen, and the status line says when the metronome is on or the
+count-in off, and counts the count-in down. `--metronome` and `--no-count-in` set them at the
+start.

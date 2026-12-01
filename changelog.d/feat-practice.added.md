@@ -3,3 +3,5 @@
 - A–B loop: `A` and `B` mark a section, which plays over and over; `Backspace` clears it.
 - Transpose: `Up` and `Down` shift the song by a semitone, up to an octave either way, sound and
   screen together; `--transpose N` sets it at the start.
+- Count-in and metronome: a bar of clicks before playing from the start or from A (`Shift+M`
+  turns it off), and a click on every beat with `M`, following the song's tempo and time signature.

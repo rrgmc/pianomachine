@@ -75,7 +75,10 @@ the same pace as the sound. What is set is shown at the top right. `--speed 75` 
 **A** marks the start of a loop and **B** its end: the song goes back to A each time it reaches B,
 and **Home** goes to A. **Backspace** clears the loop. **Up** and **Down** transpose by a semitone,
 up to an octave either way (drums stay as they are), and the notes fall onto the keys they now sound
-on; `--transpose -2` starts two semitones down.
+on; `--transpose -2` starts two semitones down. Playing from the start or from A counts a bar of
+clicks in first (**Shift+M** turns that off); **M** turns on a metronome that clicks every beat,
+the first of each bar higher. Both follow the song's own tempo and time signature, at the speed
+set.
 
 ## What the first version will do
 

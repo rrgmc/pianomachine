@@ -23,16 +23,20 @@ and an allocation or a lock in the callback is how one happens. So:
   sequencer; a `generation` counter rises on every change.
 - **`player`**: `Player` joins a sequencer to a `rustysynth` synthesizer and fills audio buffers. It
   runs inside the callback.
+- **`click`**: `Click`, the metronome's click, a 30 ms tone with a quick fall (1760 Hz on a bar's
+  first beat, 1320 Hz on the others), generated in the callback and mixed over the synthesizer.
 - **`output`**: `AudioOutput::open` opens the default output device with `cpal` and runs a player on
   it.
 
 ## Commands and shared state
 
 `Command`: `Load(song, parts, number)`, `Play`, `Pause`, `Seek(us)`, `Synth(synthesizer)`, and the
-practice aids' settings: `Speed(percent)`, `Loop(Option<(A, B)>)`, `Transpose(semitones)`. The player keeps the speed and gives it to every song
-loaded.
+practice aids' settings: `Speed(percent)`, `Loop(Option<(A, B)>)`, `Transpose(semitones)`,
+`Metronome(on)`, `CountIn(on)`. The player keeps the speed, the metronome and the count-in and gives them to every
+song loaded; the loop and the transpose belong to the song.
 
-`Shared`: `song` (the `Load` number the position belongs to), `position_us`, `playing`, `mutes`. The
+`Shared`: `song` (the `Load` number the position belongs to), `position_us`, `playing`,
+`counting_in` (the clicks a count-in has still to give), `mutes`. The
 UI reads the position only when `song` matches the song it shows, so a position from the previous
 song is never drawn. It smooths the position between buffer reports with its own clock, never by
 more than a buffer's worth.
@@ -72,6 +76,18 @@ together, and are tested with no device.
   `Song::transpose` has already applied to the song. Changing it first ends every note sounding,
   since their note-offs would go to the new keys. The sounding table is kept by the key sent, so
   muting ends the right key too.
+- **Metronome**: with `set_metronome(true)`, every beat of `Song::tempo_map` the position passes
+  is a `MidiSink::click`, accented on a bar's first beat. The sequencer keeps the index of the next
+  beat as it keeps the next event's; a seek finds it again.
+- **Count-in**: `start_count_in` gives the next `advance`s a bar to click before the song moves:
+  the bar at the position (`TempoMap::count_in_at`: its beats, and the length of the beat there),
+  at the speed. The first click is accented; the time past the bar plays the song. The player
+  starts one on `Play` when the count-in is on and the position is the start or the loop's A;
+  `Pause` and a seek cancel it. `Shared::playing` is true during it, and the UI's clock does not
+  carry the position forward while `counting_in` is above 0.
+- **Clicks are not MIDI**: `MidiSink::click` reaches the player's `Click`, mixed over whatever the
+  synthesizer renders. So the click is the same with any bank, a song's drum kit or a muted drum
+  part cannot change or silence it, and it sounds with no synthesizer at all.
 
 ## Seeking
 
