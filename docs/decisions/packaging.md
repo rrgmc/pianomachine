@@ -27,8 +27,9 @@ optional fields do not raise it.
 transposition) are metadata applied at play time**, as KaraokeMachine's fixes (2026-11-30). A song
 can always be traced to its source by its content hash.
 
-Schema 1 already has `fixes` and `default_transpose`; they are kept as written and applied from
-milestone 4, when the Builder starts writing them.
+Schema 1 has `fixes` and `default_transpose`. **Fixes are applied when a song is loaded**
+(milestone 4, 2026-11-30): KaraokeMachine's four kinds, in its JSON, with a kind this build does not
+know kept in the manifest and skipped. `default_transpose` is kept as written.
 
 ## The catalog is held in memory
 

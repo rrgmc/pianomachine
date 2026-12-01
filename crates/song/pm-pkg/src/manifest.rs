@@ -1,6 +1,6 @@
 //! `manifest.json`: what a package holds, song by song.
 
-use pm_song::{Part, Selector};
+use pm_song::{Fix, Part, Selector};
 use serde::{Deserialize, Serialize};
 
 /// The manifest schema this build writes, and the newest it reads.
@@ -64,9 +64,14 @@ pub struct SongEntry {
     /// Semitones to transpose by when played. Kept, applied from milestone 4.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub default_transpose: i8,
-    /// Play-time corrections, as KM's `km-fixes`. Kept as written, applied from milestone 4.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub fixes: Vec<serde_json::Value>,
+    /// Play-time corrections, as KM's `km-fixes`, applied by [`crate::Package::load`]. Written as
+    /// `{"fix":"mute_channel","channel":3}`; a kind this build does not know is kept as it was.
+    #[serde(
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        with = "crate::fixes::list"
+    )]
+    pub fixes: Vec<Fix>,
     /// Free tags, such as a genre.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tags: Vec<String>,

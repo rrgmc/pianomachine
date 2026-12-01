@@ -40,8 +40,11 @@ are. They change apart.
 - `PartRecord { name, program?, selectors }`; `SelectorRecord { channel, track?, keys: [lo, hi]?,
   time_ms: [from, to)? }`.
 
-Optional fields are left out when empty, so new ones do not raise `format`. `fixes` and
-`suitability` are kept as raw JSON until the code that reads them exists. `Manifest::problems` lists
+Optional fields are left out when empty, so new ones do not raise `format`. `fixes` is a list of
+`pm_song::Fix`, written as KaraokeMachine writes them (`{"fix":"mute_channel","channel":3}`, by
+`pm_pkg::fixes`): a kind this build does not know is kept whole as `Fix::Unknown`, and a known kind
+with a channel past 15 or a program past 127 makes the manifest unreadable. `suitability` is kept as
+raw JSON. `Manifest::problems` lists
 everything wrong in words a curator can act on: an unsupported schema, duplicate or zero song
 numbers, songs without parts, parts without selectors, channels, keys or times out of range.
 `FORMAT_VERSIONS_READ` lists the schemas this build reads.
@@ -51,9 +54,11 @@ A record converts to a `pm_song::Part`; `time_ms` becomes microseconds.
 ## Reading and writing
 
 - `Package::open(path)` reads the manifest only and refuses the package if it has problems.
-- `Package::load(number)` reads that song's MIDI, parses it, and works out its parts. **Overlapping
+- `Package::load(number)` reads that song's MIDI, parses it, applies its fixes, and works out its
+  parts. **Overlapping
   parts are refused here**, with the notes named (`overlaps`).
-- `PackageBuilder::new(meta)`, `.add(entry, midi)`, `.write(path)`. `add` parses the MIDI, refuses
+- `PackageBuilder::new(meta)`, `.add(entry, midi)`, `.write(path)`. `add` parses the MIDI, applies
+  the fixes, refuses
   overlapping parts and parts that select nothing (`empty_parts`), and fills in `file`
   (`midi/<number>.mid`), `duration_ms` and `content_hash` (`sha256:` and hex). `write` checks the
   manifest and writes every song, then the manifest.

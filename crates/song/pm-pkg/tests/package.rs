@@ -3,7 +3,7 @@
 use midly::num::{u4, u7, u15, u28};
 use midly::{Format, Header, MidiMessage, Smf, Timing, TrackEvent, TrackEventKind};
 use pm_pkg::{
-    Package, PackageBuilder, PackageError, PackageMeta, PartRecord, SelectorRecord, SongEntry,
+    Fix, Package, PackageBuilder, PackageError, PackageMeta, PartRecord, SelectorRecord, SongEntry,
 };
 
 fn note(key: u8, on: bool, delta: u32) -> TrackEvent<'static> {
@@ -156,4 +156,40 @@ fn overlapping_or_empty_parts_are_refused_by_the_builder() {
             .any(|p| p.contains("\"Nothing\" selects no notes")),
         "{problems:?}"
     );
+}
+
+#[test]
+fn fixes_are_kept_in_the_manifest_and_applied_when_a_song_loads() {
+    let dir = std::env::temp_dir().join(format!("pm-pkg-fixes-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("fixes.pmpkg");
+
+    let mut song = entry(1, vec![part("Both", [0, 127])]);
+    let unknown: serde_json::Value =
+        serde_json::from_str(r#"{"fix":"swap_channels","from":3,"to":11}"#).unwrap();
+    song.fixes = vec![
+        Fix::ForceProgram {
+            channel: 0,
+            program: 40,
+        },
+        pm_pkg::fixes::from_json(unknown.clone()).unwrap(),
+    ];
+    let mut builder = PackageBuilder::new(meta());
+    builder.add(song, two_hands()).unwrap();
+    builder.write(&path).unwrap();
+
+    let package = Package::open(&path).unwrap();
+    let fixes = &package.manifest.songs[0].fixes;
+    assert_eq!(pm_pkg::fixes::to_json(&fixes[1]), unknown);
+    let loaded = package.load(1).unwrap();
+    let programs: Vec<_> = loaded
+        .song
+        .events
+        .iter()
+        .filter(|e| e.command == 0xC0)
+        .map(|e| (e.channel, e.data1))
+        .collect();
+    assert_eq!(programs, [(0, 40)]);
+
+    std::fs::remove_dir_all(&dir).unwrap();
 }

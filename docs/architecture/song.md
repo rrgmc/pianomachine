@@ -21,6 +21,26 @@ rather than music, and counted in `discarded_events`, so one bad tail cannot str
 its keyboard to. `notes_between` gives the notes sounding in a window, with their index, so the
 screen can look up each note's part.
 
+## Fixes
+
+`pm_song::Fix` is KaraokeMachine's four corrections, copied: `IgnoreBankSelect`, `MuteChannel`,
+`ForceProgram` and `RecentreBend`, each on a channel, plus `Unknown` for a kind a newer build
+wrote (kept as its JSON text, never applied). **`Song::apply_fixes` rewrites `events` and `notes`
+in memory**; the MIDI bytes stay as the file has them.
+
+- Ignoring bank select drops CC 0 and CC 32 on the channel.
+- Muting drops the channel's note events and notes, then recomputes the duration and the longest
+  note.
+- Forcing a program drops the channel's program changes and puts one at time 0, after the other
+  set-up messages there and before the first note.
+- Recentring a bend inserts a bend to centre before a note that starts `RECENTRE_GAP_US` or more
+  after the channel's last bend while it is off centre. KaraokeMachine's gap is a beat of the file;
+  a `Song` keeps no tempo, so here it is half a second, a beat at 120 bpm.
+
+Indices change, so fixes are applied before `Parts` are worked out. `automatic_fixes` is KM's one
+detector: a bank select of 126 or above (an XG kit or effects bank) on a melodic channel that plays
+notes, which `IgnoreBankSelect` makes every bank play the same way.
+
 `task survey DIR=… LIMIT=…` (the `survey` example) reads every MIDI and KAR file under a folder and
 counts what fails and why, for checking the parser against a large library.
 

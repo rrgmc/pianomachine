@@ -7,12 +7,18 @@
 //! * [`Song::notes`]: note-on/note-off pairs, sorted by start, which is what the display draws.
 //!
 //! Ticks are converted once, at load, through the file's tempo map, so nothing downstream needs to
-//! know about ticks or tempo. [`Parts`] split a song into what the player toggles.
+//! know about ticks or tempo. [`Parts`] split a song into what the player toggles; [`Fix`]es are a
+//! package's corrections, applied in memory when a song is loaded.
 
+mod fixes;
 mod parts;
 
 use std::path::Path;
 
+pub use fixes::{
+    BEND_CENTRE, CC_BANK_SELECT_LSB, CC_BANK_SELECT_MSB, CHANNELS, FIRST_KIT_BANK, Fix,
+    RECENTRE_GAP_US, automatic_fixes,
+};
 pub use parts::{GM_PROGRAMS, MAX_PARTS, NO_PART, Part, Parts, Selector};
 
 use midly::{MetaMessage, MidiMessage, Smf, Timing, TrackEventKind};

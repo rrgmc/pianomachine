@@ -6,6 +6,7 @@
 
 mod catalog;
 mod container;
+pub mod fixes;
 mod manifest;
 
 use std::fs::File;
@@ -22,6 +23,8 @@ pub use manifest::{
     FORMAT_VERSION, FORMAT_VERSIONS_READ, Manifest, PackageMeta, PartRecord, SelectorRecord,
     SongEntry,
 };
+/// A fix, as [`SongEntry::fixes`] holds it.
+pub use pm_song::Fix;
 
 /// The file extension of a package.
 pub const EXTENSION: &str = "pmpkg";
@@ -110,8 +113,8 @@ impl Package {
         })
     }
 
-    /// Reads song `number` and works out its parts. A package whose parts overlap is refused, as
-    /// the Builder refuses to write one.
+    /// Reads song `number`, applies its fixes and works out its parts. A package whose parts
+    /// overlap is refused, as the Builder refuses to write one.
     pub fn load(&self, number: u32) -> Result<LoadedSong, PackageError> {
         let entry = self
             .manifest
@@ -123,8 +126,15 @@ impl Package {
         let bytes = container
             .read(&entry.file, MAX_SONG_BYTES)
             .ok_or_else(|| PackageError::MissingFile(entry.file.clone()))??;
-        let song =
+        let mut song =
             Song::from_bytes(&bytes).map_err(|source| PackageError::Song { number, source })?;
+        for fix in &entry.fixes {
+            match fix {
+                Fix::Unknown(_) => tracing::warn!(song = number, "{fix}"),
+                _ => tracing::debug!(song = number, "{fix}"),
+            }
+        }
+        song.apply_fixes(&entry.fixes);
         let parts: Vec<Part> = entry.parts.iter().map(Part::from).collect();
         let overlaps = overlaps(&song, &parts);
         if !overlaps.is_empty() {
@@ -208,14 +218,16 @@ impl PackageBuilder {
         }
     }
 
-    /// Adds a song from its MIDI bytes, filling in its file, duration and content hash.
+    /// Adds a song from its MIDI bytes, filling in its file, duration and content hash. Its parts
+    /// are checked against the song with its fixes applied, as it will play.
     ///
     /// Refused, with every reason, if the MIDI does not parse, a part selects no note, or two parts
     /// select the same note.
     pub fn add(&mut self, mut entry: SongEntry, midi: Vec<u8>) -> Result<(), PackageError> {
         let number = entry.number;
-        let song =
+        let mut song =
             Song::from_bytes(&midi).map_err(|source| PackageError::Song { number, source })?;
+        song.apply_fixes(&entry.fixes);
         let parts: Vec<Part> = entry.parts.iter().map(Part::from).collect();
         let mut problems = overlaps(&song, &parts);
         problems.extend(
