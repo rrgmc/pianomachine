@@ -6,7 +6,7 @@
 <div class="spread">
   <h2>{{ song.row.title }}{% match song.row.artist %}{% when Some with (a) %} <span class="dim">&mdash; {{ a }}</span>{% when None %}{% endmatch %}</h2>
   <span class="row">
-    {% call play::button(song.row.id, ctx.is_playing(song.row.id), false) %}{% endcall %}
+    {% call play::button(song.row.id, ctx.is_playing(song.row.id), ctx.on_app, false) %}{% endcall %}
   </span>
 </div>
 <div id="action-result"></div>

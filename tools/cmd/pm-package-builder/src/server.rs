@@ -287,6 +287,20 @@ impl State {
             .unwrap_or_default()
     }
 
+    /// The song last sent to the app, whose ▶ stays lit.
+    pub fn last_sent(&self) -> Option<String> {
+        self.with_db(|db| db.setting(pm_curation::settings::LAST_PLAYED))
+            .ok()
+            .flatten()
+            .filter(|id| !id.is_empty())
+    }
+
+    /// Records the song sent to the app. Failing to remember it does not turn a play that worked
+    /// into an error.
+    pub fn set_last_sent(&self, id: &str) {
+        let _ = self.with_db(|db| db.set_setting(pm_curation::settings::LAST_PLAYED, id));
+    }
+
     /// The app's address: the one set, or the app on this computer.
     pub fn app_url(&self) -> String {
         let set = self.playing_on().app_url;
