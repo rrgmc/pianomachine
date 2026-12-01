@@ -31,11 +31,11 @@ use crate::controls::{self, ControlHit, Controls, Strip};
 use crate::keyboard::{KeyRange, Keyboard, note_name};
 use crate::lyrics::{self, LyricsView, draw_lyrics};
 use crate::pictures;
-use crate::sections::Sections;
+use crate::sections::{Change, Glide, Sections};
 use crate::text::Text;
 use crate::view::{
-    self, DrumLane, DrumLanes, DrumStrip, Frame, Lit, Look, Paint, PartView, PianoRoll, draw_label,
-    draw_octave, rgb,
+    self, DrumLane, DrumLanes, DrumStrip, Frame, Keys, Lit, Look, Paint, PartView, PianoRoll,
+    draw_label, draw_octave, rgb,
 };
 
 /// The text drawn over the screen.
@@ -210,6 +210,17 @@ struct Fitted {
     main: Sections,
     /// The second roll's, when there is one.
     second: Option<Sections>,
+}
+
+/// What auto-fit shows at a moment.
+#[derive(Debug, Clone, Copy)]
+struct FitNow {
+    /// The first roll's keys.
+    main: Glide,
+    /// The second roll's, when there is one.
+    second: Option<Glide>,
+    /// The change of keys coming into view on each roll, first and second.
+    coming: [Option<Change>; 2],
 }
 
 /// Where the parts list lies, in pixels.
@@ -623,19 +634,33 @@ impl Screen {
 
         let drums = shown.and_then(|shown| self.drum_strip(text, shown, width));
         let strip_w = drums.map_or(0.0, |d| d.width());
-        let (main, second) = shown.map_or((self.range, None), |s| {
-            if s.auto_fit {
-                self.fitted_ranges(&s, now_us)
-            } else {
-                self.roll_ranges(s.played, s.hidden, s.second)
+        let fit = shown
+            .filter(|s| s.auto_fit)
+            .map(|s| self.fitted_at(&s, now_us));
+        let lay_out = |ranges| {
+            lay_out_rolls(
+                ranges,
+                strip_w,
+                width - strip_w,
+                keys_h * Self::MAX_WHITE_SHARE,
+            )
+        };
+        let (keyboard, second) = match &fit {
+            // Each roll glides between its sections' keys; laid out at either end, as the
+            // second roll's place depends on the first's keys.
+            Some(fit) => {
+                let (from, from_second) = lay_out((fit.main.from, fit.second.map(|g| g.from)));
+                let (to, to_second) = lay_out((fit.main.to, fit.second.map(|g| g.to)));
+                let second = from_second
+                    .zip(to_second)
+                    .zip(fit.second)
+                    .map(|((a, b), glide)| Keyboard::blend(&a, &b, glide.progress));
+                (Keyboard::blend(&from, &to, fit.main.progress), second)
             }
-        });
-        let (keyboard, second) = lay_out_rolls(
-            (main, second),
-            strip_w,
-            width - strip_w,
-            keys_h * Self::MAX_WHITE_SHARE,
-        );
+            None => lay_out(shown.map_or((self.range, None), |s| {
+                self.roll_ranges(s.played, s.hidden, s.second)
+            })),
+        };
         let mut lit = Lit::default();
         let mut lit_second = Lit::default();
         let held = shown.map_or(0, |s| s.held);
@@ -677,6 +702,14 @@ impl Screen {
                 second: second_frame.as_ref(),
             };
             self.draw_notes(canvas, rolls, shown, (&mut lit, &mut lit_second))?;
+            if let Some(fit) = &fit {
+                let frames = [Some(&frame), second_frame.as_ref()];
+                for (frame, change) in frames.into_iter().zip(fit.coming) {
+                    if let (Some(frame), Some(change)) = (frame, change) {
+                        draw_fit_change(canvas, frame, change)?;
+                    }
+                }
+            }
             // A drum hit lights its pad whichever roll its part is on.
             for (lane, hit) in lit.lanes.iter_mut().zip(lit_second.lanes) {
                 *lane = lane.or(hit);
@@ -875,8 +908,9 @@ impl Screen {
     }
 
     /// As [`Screen::roll_ranges`], at `now_us` with auto-fit on: each roll's keys are those of
-    /// the [section](Sections) of the song it is in, made once for each choice of parts.
-    fn fitted_ranges(&self, shown: &Shown, now_us: u64) -> (KeyRange, Option<KeyRange>) {
+    /// the [section](Sections) of the song it is in, made once for each choice of parts, gliding
+    /// between sections; with the change of keys each roll has coming into view, if any.
+    fn fitted_at(&self, shown: &Shown, now_us: u64) -> FitNow {
         let key = (
             shown.played.to_vec(),
             shown.hidden.to_vec(),
@@ -908,10 +942,18 @@ impl Screen {
             });
         }
         let fitted = fitted.as_ref().expect("made above");
-        (
-            fitted.main.at(now_us),
-            fitted.second.as_ref().map(|s| s.at(now_us)),
-        )
+        let until = now_us + self.lookahead_us;
+        FitNow {
+            main: fitted.main.glide_at(now_us),
+            second: fitted.second.as_ref().map(|s| s.glide_at(now_us)),
+            coming: [
+                fitted.main.change_within(now_us, until),
+                fitted
+                    .second
+                    .as_ref()
+                    .and_then(|s| s.change_within(now_us, until)),
+            ],
+        }
     }
 
     /// `second`, the parts on the second piano roll, when there is one; none when its parts play
@@ -987,19 +1029,15 @@ impl Screen {
                 watched[list].push(note);
             }
         }
-        let guides = guide
-            .iter()
-            .enumerate()
-            .map(|(part, notes)| (part, notes, Look::Dim, true));
-        let watched = watched
-            .iter()
-            .enumerate()
-            .map(|(part, notes)| (part, notes, Look::Dim, false));
-        let played = by_part
-            .iter()
-            .enumerate()
-            .map(|(part, notes)| (part, notes, look, false));
-        for (part, notes, look, is_guide) in guides.chain(watched).chain(played) {
+        // Each list with its look, and whether it holds guides.
+        let layers = [
+            (&guide, Look::Dim, true),
+            (&watched, Look::Dim, false),
+            (&by_part, look, false),
+        ];
+        for (layer, keys, part) in draw_order(layers.len(), self.views.len() + 1) {
+            let (lists, look, is_guide) = layers[layer];
+            let notes = &lists[part];
             if notes.is_empty() {
                 continue;
             }
@@ -1018,6 +1056,7 @@ impl Screen {
                     scheme: shown.scheme,
                     part: (part < self.views.len()).then_some(part),
                 },
+                keys,
             };
             let on_second = shown.second.get(part).copied().unwrap_or(false);
             match rolls.second.filter(|_| on_second) {
@@ -1231,6 +1270,18 @@ impl Screen {
         }
         Ok(())
     }
+}
+
+/// The order the note lists are drawn in, as (layer, keys, part), for `layers` layers of
+/// `parts` lists each: layer by layer, so a brighter layer covers a dimmer one; in each, the
+/// white-key notes of every part before the black-key notes of any, so a black-key note,
+/// narrower, is never hidden under another part's white-key note; and part by part in a pass.
+fn draw_order(layers: usize, parts: usize) -> impl Iterator<Item = (usize, Keys, usize)> {
+    (0..layers).flat_map(move |layer| {
+        Keys::PASSES
+            .into_iter()
+            .flat_map(move |keys| (0..parts).map(move |part| (layer, keys, part)))
+    })
 }
 
 /// Whether a piano roll watches, the second when `on_second` and the first otherwise, with
@@ -1500,6 +1551,80 @@ fn shrink_to_fit(widest: f32, room: f32) -> f32 {
     }
 }
 
+/// Auto-fit's next change of keys on a roll, falling with the notes toward the keyboard: a line
+/// across the roll at the moment it comes, the keys it drops shaded from the top down to it, and
+/// at each end that moves, an arrow pointing outward where keys come in, inward where they go.
+fn draw_fit_change(
+    canvas: &mut WindowCanvas,
+    frame: &Frame,
+    change: Change,
+) -> Result<(), sdl3::Error> {
+    let keyboard = frame.keyboard;
+    let (left, right) = keyboard.edges();
+    let y = frame.y_of(change.at_us);
+    let (from, to) = (change.from, change.to);
+    let mark = Color::RGB(120, 175, 240);
+
+    canvas.set_blend_mode(BlendMode::Blend);
+    canvas.set_draw_color(Color::RGBA(0, 0, 0, 120));
+    let shade_from_top = |canvas: &mut WindowCanvas, x0: f32, x1: f32| {
+        canvas.fill_rect(FRect::new(x0, frame.top, (x1 - x0).max(0.0), y - frame.top))
+    };
+    if to.first > from.first
+        && let Some(span) = keyboard.span(to.first)
+    {
+        shade_from_top(canvas, left, span.x)?;
+    }
+    if to.last < from.last
+        && let Some(span) = keyboard.span(to.last)
+    {
+        shade_from_top(canvas, span.x + span.w, right)?;
+    }
+    canvas.set_blend_mode(BlendMode::None);
+
+    canvas.set_draw_color(mark);
+    canvas.fill_rect(FRect::new(left, y - 1.0, right - left, 2.0))?;
+    const ARROW: f32 = 9.0;
+    let arrow_y = y - ARROW - 5.0;
+    // -1 points left, 1 right, 0 leaves the end as it is.
+    let left_way = f32::from(i8::from(to.first > from.first) - i8::from(to.first < from.first));
+    let right_way = f32::from(i8::from(to.last > from.last) - i8::from(to.last < from.last));
+    for (way, inner_x) in [(left_way, left + 6.0), (right_way, right - 6.0)] {
+        if way == 0.0 {
+            continue;
+        }
+        // Two chevrons from the end inward, their points the way the end moves.
+        let inward = if inner_x < (left + right) / 2.0 {
+            1.0
+        } else {
+            -1.0
+        };
+        for n in 0..2u8 {
+            let base = inner_x + inward * (f32::from(n) * (ARROW + 3.0) + ARROW / 2.0);
+            draw_chevron(canvas, (base, arrow_y), way, ARROW)?;
+        }
+    }
+    Ok(())
+}
+
+/// A chevron centered on `center`, `size` pixels from its point to its arms, its point toward
+/// `way`: -1 left, 1 right; three pixels thick.
+fn draw_chevron(
+    canvas: &mut WindowCanvas,
+    (x, y): (f32, f32),
+    way: f32,
+    size: f32,
+) -> Result<(), sdl3::Error> {
+    let half = size / 2.0;
+    for d in [-1.0, 0.0, 1.0] {
+        let tip = FPoint::new(x + way * half + d, y);
+        let arm = x - way * half + d;
+        canvas.draw_line(FPoint::new(arm, y - size), tip)?;
+        canvas.draw_line(tip, FPoint::new(arm, y + size))?;
+    }
+    Ok(())
+}
+
 /// The loop's A and B, as lines across the falling area at their moment, labeled at the left.
 fn draw_loop_marks(
     canvas: &mut WindowCanvas,
@@ -1526,6 +1651,24 @@ fn draw_loop_marks(
 mod tests {
     use super::*;
     use pm_song::DRUM_CHANNEL;
+
+    #[test]
+    fn black_key_notes_of_every_part_are_drawn_after_the_white_key_notes_of_their_layer() {
+        let order: Vec<_> = draw_order(2, 2).collect();
+        assert_eq!(
+            order,
+            [
+                (0, Keys::White, 0),
+                (0, Keys::White, 1),
+                (0, Keys::Black, 0),
+                (0, Keys::Black, 1),
+                (1, Keys::White, 0),
+                (1, Keys::White, 1),
+                (1, Keys::Black, 0),
+                (1, Keys::Black, 1),
+            ]
+        );
+    }
 
     #[test]
     fn the_drum_strip_shows_with_a_drum_part_played_or_always_when_asked() {

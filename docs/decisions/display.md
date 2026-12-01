@@ -80,6 +80,12 @@ player gets in the way, so it is a switch, and it changes seldom:
   about as many changes for the same gain. In watch mode it makes the keys about 1.2 times as wide
   with a change every forty seconds or so; with one part played, about 1.9 times against 1.8 for
   the part's own range, a change every three or four minutes.
+- **A change is announced and glides** (2026-12-01): a change swapped every key in one frame,
+  too sudden to follow. Now it falls with the notes as a blue line across the roll, the keys it
+  drops shaded above it and arrows at each end that moves, pointing out where keys come in and in
+  where they go; then the keys slide and zoom to the new range over 0.7 seconds of the song. A
+  change that only adds keys glides just before its section starts, so the keys are there as its
+  notes arrive; any other glides just after, once the notes needing the dropped keys are past.
 - **The drum lanes keep the width the whole song's keys give them**, so only the keys change.
 - Sections are made again when the parts played, hidden or on the second roll change; with two
   rolls, each has its own, C to C.
@@ -161,6 +167,12 @@ and the first note still falling is always named, so the note at the keys keeps 
 middle C (MIDI 60), as scientific pitch notation counts. The C itself is drawn exactly as every
 other key's letter, at its size and place, so the row of letters stays even; the digit, at the
 smallest text scale, is left off a key too small for it.
+
+**A black-key note is always drawn over the white-key notes beside it, whatever their part**
+(2026-12-01; before, only within a part, so another part's white-key note could cover a black-key
+note and its name). It is how the keys themselves sit, and the black-key note is the narrower:
+drawn on top it hides only the edge of a white-key note, never the other way round. The dimmed
+layers still go under the bright one, each drawn white keys first, then black.
 
 Selectable schemes come with the practice aids: pitch class (the default) and a color per part
 (built 2026-11-30):

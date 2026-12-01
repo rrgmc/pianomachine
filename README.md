@@ -59,7 +59,9 @@ falling notes (`--note-names off` at the start); **Shift+K**, or the Repeats but
 the first of a run of the same note in a part (`--repeated-names off` at the start). **Z**, or the
 Auto-fit button, fits the keyboard to the part of the song being played instead of the whole song,
 in sections of at least fifteen seconds, so the keys get wider where the notes stay close together
-and the keyboard does not keep changing (`--auto-fit on` at the start; off by default). Each C on
+and the keyboard does not keep changing (`--auto-fit on` at the start; off by default). A change
+falls toward the keyboard as a blue line, with arrows showing which way each end will move, and
+the keys then slide smoothly to the new range. Each C on
 the keyboard carries its octave number (C4 is middle C) in small digits above its letter. A note keeps its color while it sounds, edged in a lighter shade of it; a muted part, or one left out of a solo, lights nothing. The two small lines under the title list every key.
 
 ### Every program in one folder

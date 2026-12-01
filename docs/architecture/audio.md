@@ -177,7 +177,8 @@ of the synthesizer, which is no longer rendered. The callback calls no MIDI API:
 
 ## The synthesizer
 
-`rustysynth` comes from a fork on a git branch, as KaraokeMachine's: it keeps SF2 modulators and
+`rustysynth` comes from a fork on a git branch, as KaraokeMachine's: it keeps SF2 modulators,
+falls back to the same drum kit in bank 128 when a file names a drum bank the font lacks, and
 loads banks leniently. It is unusable unoptimized, so the dev profile builds it at `opt-level = 2`;
 a debug build otherwise underruns the device.
 
