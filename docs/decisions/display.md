@@ -51,6 +51,11 @@ the Play heading could show every part, the option was removed.
 - **The parts list gets a timeline column: where in the song each part plays, with a line at the
   current moment.** The rest of the arrangement is still seen (where the strings come in, where
   the guitar drops out) without its notes on the keys.
+- **Each bar of the timeline stands as high as how many of the part's notes start there**
+  (2026-12-01), on one scale for all the parts, the square root of the busiest stretch's count, so
+  a dense drum part does not flatten the rest; a stretch with only held notes is a low bar. An
+  on-or-off bar drew a held chord and a run of quick notes alike; notes started per stretch is
+  what a player feels as busy, where time sounding would favor long held notes.
 - The focus changes only what is drawn, never what sounds or which parts are played.
 
 ## A part's notes fall in one color, played or not
