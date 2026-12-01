@@ -20,6 +20,11 @@ keyboard, the parts list and the text.
   drawn by its part's view. **With no part played, every note is drawn dimmed** through the view for
   unassigned notes.
 - Keys a note is sounding on are lit in its colour (`Lit`).
+- **Keys held on a MIDI instrument** (`Shown::held`, one bit per key, from the `midi` feature's
+  input) are marked over whatever colour the key has: a thick outline just inside the key and a
+  bar across its bottom, near black on a light fill and near white on a dark one (`held_mark`), so
+  the mark reads on white and black keys and over every pitch colour, and a key both lit by a note
+  and held shows the two. Keys outside the keyboard's range are not drawn.
 - **The player's transpose** (`Shown::transpose`) moves melodic notes onto the keys they sound
   on before they reach the views, and `Screen::for_song(song, parts, transpose)` fits the keyboard
   to the transposed range; the app makes the screen again when the transpose changes.

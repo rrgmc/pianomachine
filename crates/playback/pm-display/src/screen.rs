@@ -73,6 +73,9 @@ pub struct Shown<'a> {
     pub lyrics: Option<LyricsView<'a>>,
     /// How notes are coloured.
     pub scheme: Scheme,
+    /// Keys held down on a MIDI instrument, one bit per key: drawn with an outline and a mark,
+    /// over whatever colour the key has. 0 with no MIDI input.
+    pub held: u128,
 }
 
 /// The falling-notes screen for one song.
@@ -245,6 +248,7 @@ impl Screen {
 
         let keyboard = Keyboard::new(self.range, width);
         let mut lit: Lit = [None; 128];
+        let held = shown.map_or(0, |s| s.held);
 
         if let Some(shown) = shown {
             // Octave guides: a faint line at each C.
@@ -275,7 +279,7 @@ impl Screen {
         canvas.set_draw_color(Color::RGB(200, 200, 210));
         canvas.fill_rect(FRect::new(0.0, hit_y - 2.0, width, 2.0))?;
 
-        self.draw_keyboard(canvas, &keyboard, hit_y, keys_h, &lit)?;
+        self.draw_keyboard(canvas, &keyboard, hit_y, keys_h, &lit, held)?;
         self.draw_parts(canvas, overlay, width)?;
         self.draw_text(canvas, text, overlay, width, height, keys_h)?;
         Ok(())
@@ -336,6 +340,7 @@ impl Screen {
         y: f32,
         h: f32,
         lit: &Lit,
+        held: u128,
     ) -> Result<(), sdl3::Error> {
         for black_pass in [false, true] {
             for key in self.range.first..=self.range.last {
@@ -361,6 +366,9 @@ impl Screen {
                     (None, false) => (110, 110, 118),
                 };
                 draw_label(canvas, note_name(key), rect, rgb(label))?;
+                if held & (1u128 << key) != 0 {
+                    draw_held(canvas, rect, lit.unwrap_or(base))?;
+                }
             }
         }
         Ok(())
@@ -432,6 +440,45 @@ impl Screen {
     }
 }
 
+/// The colour that marks a held key whose fill is `fill`: near black on a light fill, near
+/// white on a dark one, so it reads over a white or black key and over every pitch colour.
+fn held_mark(fill: Rgb) -> Rgb {
+    let (r, g, b) = fill;
+    let luma = 0.299 * f32::from(r) + 0.587 * f32::from(g) + 0.114 * f32::from(b);
+    if luma > 110.0 {
+        (16, 16, 20)
+    } else {
+        (250, 250, 250)
+    }
+}
+
+/// Marks a key held on a MIDI instrument: a thick outline just inside the key, and a bar across
+/// its bottom, in [`held_mark`]'s colour. The key keeps its fill, so a key lit by a note and held
+/// shows both: the player's key matches the note's.
+fn draw_held(canvas: &mut WindowCanvas, key: FRect, fill: Rgb) -> Result<(), sdl3::Error> {
+    let mark = rgb(held_mark(fill));
+    canvas.set_draw_color(mark);
+    let edge = (key.w * 0.12).clamp(2.0, 4.0);
+    let inner = FRect::new(key.x + 1.0, key.y + 1.0, key.w - 2.0, key.h - 2.0);
+    for i in 0..edge as i32 {
+        let i = i as f32;
+        canvas.draw_rect(FRect::new(
+            inner.x + i,
+            inner.y + i,
+            inner.w - 2.0 * i,
+            inner.h - 2.0 * i,
+        ))?;
+    }
+    let bar_h = (key.h * 0.1).max(4.0);
+    let bar = FRect::new(
+        inner.x + edge + 1.0,
+        inner.y + inner.h - edge - bar_h - 2.0,
+        (inner.w - 2.0 * edge - 2.0).max(1.0),
+        bar_h,
+    );
+    canvas.fill_rect(bar)
+}
+
 /// The loop's A and B, as lines across the falling area at their moment, labelled at the left.
 fn draw_loop_marks(
     canvas: &mut WindowCanvas,
@@ -457,6 +504,25 @@ fn draw_loop_marks(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_held_mark_stands_out_on_every_key_colour() {
+        let luma =
+            |(r, g, b): Rgb| 0.299 * f32::from(r) + 0.587 * f32::from(g) + 0.114 * f32::from(b);
+        let fills = [(235, 235, 230), (20, 20, 24)]
+            .into_iter()
+            .chain((0..128).map(crate::colour::pitch_class))
+            .chain(
+                (0..128).map(|key| crate::colour::by_octave(crate::colour::pitch_class(key), key)),
+            );
+        for fill in fills {
+            let mark = held_mark(fill);
+            assert!(
+                (luma(mark) - luma(fill)).abs() > 90.0,
+                "{fill:?} against {mark:?}"
+            );
+        }
+    }
 
     fn overlay(parts: usize) -> Overlay {
         Overlay {

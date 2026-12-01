@@ -323,6 +323,7 @@ impl Loaded {
             played: &self.played,
             loop_marks: [practice.loop_a, practice.loop_b],
             transpose: practice.transpose,
+            held: 0,
         }
     }
 
