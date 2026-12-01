@@ -1,0 +1,1 @@
+- **Z**, or the **Auto-fit** button, fits the keyboard to the section of the song being played (at least fifteen seconds) instead of the whole song, so the keys are wider where the notes stay close together (`--auto-fit on` at the start).

@@ -38,6 +38,8 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [With no part played, every note is drawn dimmed](display.md#with-no-part-played-every-note-is-drawn-dimmed)
 - [A piano roll for every melodic part, behind a view per part](display.md#a-piano-roll-for-every-melodic-part-behind-a-view-per-part)
 - [A busy part can fall on a second piano roll](display.md#a-busy-part-can-fall-on-a-second-piano-roll)
+- [The keyboard fits the parts played](display.md#the-keyboard-fits-the-parts-played)
+- [Auto-fit: the keys can follow the song, in sections of fifteen seconds](display.md#auto-fit-the-keys-can-follow-the-song-in-sections-of-fifteen-seconds)
 - [The keyboard leaves out stray notes](display.md#the-keyboard-leaves-out-stray-notes)
 - [Drums fall in lanes beside the keyboard](display.md#drums-fall-in-lanes-beside-the-keyboard)
 - [A note's color is its pitch class](display.md#a-notes-color-is-its-pitch-class)

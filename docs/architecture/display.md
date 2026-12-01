@@ -42,7 +42,16 @@ keyboard, the parts list and the text.
   roll is `KeyRange::around` them. A frame without `Shown` keeps the whole song's range. The
   `roll_fit` example of `pm-song` (`task roll-fit`) measured this against resizing as the song
   plays: over 8,000 songs, fitting a single played part makes the keys about 1.8 times as wide,
-  with no change while it plays, where the best resizing added only about 0.1 more. `lay_out_rolls` gives both one white-key width, the second right
+  with no change while it plays, where the best resizing added only about 0.1 more.
+  **Auto-fit** (`Shown::auto_fit`) takes each roll's keys at the frame's time from `Sections`
+  (`sections.rs`): a dynamic programme over half-second steps, each needing the keys of the notes
+  in view during it (`part_notes`, kept by `for_song` beside `part_keys`), that splits the song into
+  sections of at least `MIN_SECTION_US` minimizing white keys shown over time plus a fixed cost per
+  change; once a stretch needs the roll's whole range, every longer one does too, so a running
+  minimum ends the inner loop. `roll_parts` names the parts each roll covers for both this and
+  `roll_ranges`; `fitted_ranges` keeps the sections in a `RefCell` keyed by the parts played,
+  hidden and on the second roll, so they are made once per choice. `drum_strip` still sizes the
+  lanes from `roll_ranges`. `lay_out_rolls` gives both one white-key width, the second right
   of the first past `ROLL_GAP`, centered together when capped. Each roll has its own `Frame` and
   its own `Lit`, since the two keyboards share key numbers; `draw_notes` sends a part's notes to
   the second frame when it is on it, and the drum pads take lit lanes from both. A roll with no
