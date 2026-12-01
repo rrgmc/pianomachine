@@ -10,7 +10,8 @@ members = [
     "crates/playback/pm-display",
     # The application.
     "crates/machine/pianomachine",
-    # Builds packages until the Package Builder exists.
+    # The Package Builder, and the command line over its specs for scripts.
+    "crates/machine/pm-builder",
     "crates/machine/pm-pack",
 ]
 
@@ -54,6 +55,14 @@ sha2 = "0.11.0"
 anyhow = "1.0.104"
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+# The Package Builder's local web server, at KaraokeMachine's versions.
+axum = "0.8.9"
+tokio = { version = "1.53.1", features = ["rt-multi-thread", "macros", "net", "signal", "sync"] }
+tower = "0.5.3"
+# The Package Builder's window: `tao` owns it, `wry` puts the platform webview in it (WebView2 on
+# Windows, WKWebView on macOS). Only ever reached on those two; see `pm-builder`'s Cargo.toml.
+wry = "0.56.1"
+tao = "0.37.0"
 
 [workspace.lints.rust]
 unsafe_code = "deny"

@@ -129,37 +129,49 @@ impl Package {
         let bytes = container
             .read(&entry.file, MAX_SONG_BYTES)
             .ok_or_else(|| PackageError::MissingFile(entry.file.clone()))??;
-        let mut song =
-            Song::from_bytes(&bytes).map_err(|source| PackageError::Song { number, source })?;
-        for fix in &entry.fixes {
-            match fix {
-                Fix::Unknown(_) => tracing::warn!(song = number, "{fix}"),
-                _ => tracing::debug!(song = number, "{fix}"),
-            }
-        }
-        song.apply_fixes(&entry.fixes);
-        let mut parts: Vec<Part> = entry.parts.iter().map(Part::from).collect();
-        // A selector naming a channel or track the file lacks is ignored here, and logged; the
-        // Builder refuses to write one.
-        let sources = Sources::of(&song);
-        for part in &mut parts {
-            part.selectors.retain(|s| match sources.missing(s) {
-                Some(why) => {
-                    tracing::warn!(song = number, part = %part.name, "selector ignored: {why}");
-                    false
-                }
-                None => true,
-            });
-        }
-        let overlaps = overlaps(&song, &parts);
-        if !overlaps.is_empty() {
-            return Err(PackageError::Refused(overlaps));
-        }
-        // Selectors name the file's own keys, so parts are worked out before transposing.
-        let parts = Parts::new(&song, parts);
-        song.transpose(entry.default_transpose);
-        Ok(LoadedSong { song, parts })
+        prepare(&bytes, entry)
     }
+}
+
+/// Makes a song ready to play as a package plays it, from its MIDI bytes and its entry: parses it,
+/// applies its fixes, works out its parts on the file's own keys, then transposes it by its
+/// `default_transpose`. [`Package::load`] reads songs with it, and the Package Builder test-plays
+/// with it, so what a curator hears is what the package will play.
+///
+/// A selector naming a channel or track on which the file plays no note is dropped, with a warning
+/// in the log. Parts that overlap are refused, with the notes named.
+pub fn prepare(midi: &[u8], entry: &SongEntry) -> Result<LoadedSong, PackageError> {
+    let number = entry.number;
+    let mut song =
+        Song::from_bytes(midi).map_err(|source| PackageError::Song { number, source })?;
+    for fix in &entry.fixes {
+        match fix {
+            Fix::Unknown(_) => tracing::warn!(song = number, "{fix}"),
+            _ => tracing::debug!(song = number, "{fix}"),
+        }
+    }
+    song.apply_fixes(&entry.fixes);
+    let mut parts: Vec<Part> = entry.parts.iter().map(Part::from).collect();
+    // A selector naming a channel or track the file lacks is ignored here, and logged; the
+    // Builder refuses to write one.
+    let sources = Sources::of(&song);
+    for part in &mut parts {
+        part.selectors.retain(|s| match sources.missing(s) {
+            Some(why) => {
+                tracing::warn!(song = number, part = %part.name, "selector ignored: {why}");
+                false
+            }
+            None => true,
+        });
+    }
+    let overlaps = overlaps(&song, &parts);
+    if !overlaps.is_empty() {
+        return Err(PackageError::Refused(overlaps));
+    }
+    // Selectors name the file's own keys, so parts are worked out before transposing.
+    let parts = Parts::new(&song, parts);
+    song.transpose(entry.default_transpose);
+    Ok(LoadedSong { song, parts })
 }
 
 fn open_container(path: &Path) -> Result<Container<BufReader<File>>, PackageError> {

@@ -8,6 +8,7 @@
 #   task screenshot SONG=... -- --speed 75 --colours hand  # with practice aids and display options
 #   task survey DIR=path/to/songs LIMIT=5000  # read every MIDI/KAR under DIR and count failures
 #   task score-survey DIR=path/to/songs LIMIT=500  # suggest parts and score every file under DIR
+#   task builder SPEC=path/to/book.json    # the Package Builder, on a spec or on its start page
 #
 # **The SoundFont comes from `PM_SOUNDFONT`**, set in your shell to a General MIDI `.sf2`. Nothing
 # here names one: where a bank lives is a fact about a machine, not about the repository.
@@ -29,6 +30,7 @@ vars:
   OUT: 'screenshot.bmp'
   DIR: ''
   LIMIT: ''
+  SPEC: ''
 
 env:
   # SDL3's CMake build still declares an old minimum; newer CMake refuses it without this.
@@ -55,9 +57,12 @@ tasks:
       - cargo pm-test {{.CLI_ARGS}}
 
   lint:
-    desc: 'Clippy over everything, warnings as errors -- `cargo pm-lint`'
+    desc: 'Clippy over everything, warnings as errors -- `cargo pm-lint`; on Windows and macOS also the Builder''s window'
     cmds:
       - cargo pm-lint
+      # The `desktop` feature is target-gated to the two platforms that have its webview.
+      - cmd: cargo clippy -p pm-builder --all-targets --locked --features desktop -- -D warnings
+        platforms: [windows, darwin]
 
   fmt:
     desc: 'Format the workspace'
@@ -83,8 +88,13 @@ tasks:
     cmds:
       - cargo run --release -p pianomachine -- --screenshot "{{.OUT}}" --at {{.AT}} {{if .PART}}--part {{.PART}}{{end}} {{if .MUTE}}--mute {{.MUTE}}{{end}} {{.CLI_ARGS}} "{{.SONG}}"
 
+  builder:
+    desc: 'The PM Package Builder on SPEC (or its start page), in a window on Windows and macOS; `-- --browser` for a browser tab'
+    cmds:
+      - cargo run --release -q -p pm-builder {{if ne OS "linux"}}--features desktop{{end}} -- {{if .SPEC}}"{{.SPEC}}"{{end}} {{.CLI_ARGS}}
+
   pack:
-    desc: 'Run pm-pack: `task pack -- spec S.json A.mid B.kar`, `-- build S.json OUT.pmpkg`, `-- score S.json`, `-- describe P.pmpkg`'
+    desc: 'Run pm-pack, the command line over specs for scripts: `task pack -- spec S.json A.mid B.kar`, `-- build S.json OUT.pmpkg`, `-- score S.json`, `-- describe P.pmpkg`'
     cmds:
       - cargo run --release -q -p pm-pack -- {{.CLI_ARGS}}
 

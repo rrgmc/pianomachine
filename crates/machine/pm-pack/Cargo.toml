@@ -1,6 +1,6 @@
 [package]
 name = "pm-pack"
-description = "Build and describe .pmpkg packages until the Package Builder exists"
+description = "Build, score and describe .pmpkg packages from the command line"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

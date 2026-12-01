@@ -1,5 +1,5 @@
-//! Builds, scores and describes `.pmpkg` packages until the Package Builder exists; a thin command
-//! line over `pm_pkg::spec`.
+//! Builds, scores and describes `.pmpkg` packages from the command line, for scripts and batch
+//! builds; a thin command line over `pm_pkg::spec`, whose specs the Package Builder edits too.
 //!
 //! ```text
 //! pm-pack spec SPEC.json SONG.mid...      a spec for these songs, with suggested parts

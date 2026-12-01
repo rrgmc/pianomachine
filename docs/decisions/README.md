@@ -48,13 +48,14 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [A song's MIDI file ships unchanged](packaging.md#a-songs-midi-file-ships-unchanged)
 - [The catalog is held in memory](packaging.md#the-catalog-is-held-in-memory)
 - [Where packages are found](packaging.md#where-packages-are-found)
-- [pm-pack builds packages until the Builder exists](packaging.md#pm-pack-builds-packages-until-the-builder-exists)
+- [pm-pack is the command line over specs](packaging.md#pm-pack-is-the-command-line-over-specs)
 
 ## [Curation](curation.md)
 
 - [Parts are required to package a song](curation.md#parts-are-required-to-package-a-song)
 - [The Builder suggests parts, the curator decides](curation.md#the-builder-suggests-parts-the-curator-decides)
 - [Suitability also rates how well the parts separate](curation.md#suitability-also-rates-how-well-the-parts-separate)
+- [The Package Builder is a local web page](curation.md#the-package-builder-is-a-local-web-page)
 
 ## [The interface](interface.md)
 
