@@ -24,6 +24,17 @@ pm-builder [--soundfont BANK.sf2] [--browser] [--port N] [SPEC.json]
   centred) and its title, which follows the page's `document.title`. Links to anywhere but the
   Builder open in the default browser. The webview's profile is in the user's cache folder
   (`PianoMachine/cache/builder-webview` on Windows), not beside the executable.
+- **The icon** is drawn in code (`src/icon.rs`: three note bars falling onto five keys, on a dark
+  rounded square, sampled 4×4 a pixel), so every size is the same drawing. `examples/icon.rs`
+  (`task builder-icon`) writes it to `icon/pm-builder.ico` (BMP frames 16–64, PNG 128 and 256, the
+  same bytes every run) and `icon/pm-builder-256.png`, both committed. `build.rs` puts the `.ico`
+  and version information in the Windows executable with `winresource`, a missing `rc.exe` being a
+  warning, as in KaraokeMachine. The window reads both of Windows' icon slots back out of the
+  executable: the 16-pixel frame for the title bar (`ICON_SMALL`) and the system's large size for
+  the taskbar and Alt+Tab (`ICON_BIG`); `tao` clears the big one unless it is given, and the
+  taskbar then stretches the small one, which KaraokeMachine found out. An executable built without
+  `rc.exe` gets the icon drawn at 32 pixels instead. macOS has no title bar icon and takes an
+  application's from its bundle, which the Builder does not have yet.
 - **File dialogs** (`src/dialog.rs`, shown in `desktop.rs`) are `rfd`'s native ones, behind the same
   feature and target gate as the window. A page cannot open one (and a webview's file input gives a
   name, not a path), so the page sends `POST /api/dialog` and the server asks the window through

@@ -9,6 +9,7 @@
 
 pub mod dialog;
 pub mod edit;
+pub mod icon;
 pub mod play;
 pub mod server;
 pub mod view;

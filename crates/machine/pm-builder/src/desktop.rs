@@ -119,7 +119,7 @@ fn open_window(
     proxy: &EventLoopProxy<Wake>,
 ) -> Result<(Window, WebView), String> {
     let (size, position) = geometry(event_loop);
-    let mut builder = WindowBuilder::new().with_title(TITLE).with_inner_size(size);
+    let mut builder = with_icons(WindowBuilder::new().with_title(TITLE).with_inner_size(size));
     if let Some(position) = position {
         builder = builder.with_position(position);
     }
@@ -148,6 +148,53 @@ fn open_window(
         .build(&window)
         .map_err(|e| format!("could not open a webview: {e}"))?;
     Ok((window, webview))
+}
+
+/// Which resource holds the icon: `winresource`'s default icon id, which `build.rs`'s `set_icon`
+/// writes. Named, because the two have to agree and nothing checks that they do.
+#[cfg(windows)]
+const ICON_ORDINAL: u16 = 1;
+
+/// Gives the window its icons.
+///
+/// **Windows keeps two, and both have to be filled**, as KaraokeMachine found the hard way:
+/// `ICON_SMALL` is the title bar, `ICON_BIG` the taskbar button and Alt+Tab. `tao` sets the small one
+/// from `with_window_icon` and *clears* the big one unless `with_taskbar_icon` is given, and with
+/// only the small one set the taskbar stretches a 16-pixel drawing. So the small metric goes to the
+/// title bar and the large one (`None`: the system's, scaled with the display) to the taskbar, both
+/// read out of the executable's own icon, which carries an exact frame for each size.
+///
+/// An executable built without `rc.exe` has no icon to read; the icon is then drawn
+/// ([`pm_builder::icon`]) at 32 pixels for both, which is coarser but not Windows' default.
+///
+/// macOS has no title bar icon and takes the application's from its bundle, so the builder comes
+/// back untouched there.
+fn with_icons(builder: WindowBuilder) -> WindowBuilder {
+    #[cfg(windows)]
+    {
+        use tao::platform::windows::{IconExtWindows, WindowBuilderExtWindows};
+        use tao::window::Icon;
+
+        let from_resource = |size| Icon::from_resource(ICON_ORDINAL, size).ok();
+        let small = from_resource(Some(tao::dpi::PhysicalSize::new(16, 16)));
+        let big = from_resource(None);
+        let drawn = || {
+            const SIZE: u32 = 32;
+            Icon::from_rgba(pm_builder::icon::rgba(SIZE), SIZE, SIZE)
+                .map_err(|e| tracing::debug!("cannot draw the icon: {e}"))
+                .ok()
+        };
+        if small.is_none() {
+            tracing::debug!("no icon in this executable (built without rc.exe?): drawing it");
+        }
+        builder
+            .with_window_icon(small.or_else(drawn))
+            .with_taskbar_icon(big.or_else(drawn))
+    }
+    #[cfg(not(windows))]
+    {
+        builder
+    }
 }
 
 /// Opens the dialog asked for over `window`, and answers a future of the paths picked.

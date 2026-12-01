@@ -98,3 +98,7 @@ and typing a number already used is refused.
 package to write each have a Browse button that opens the platform's own open or save dialog over
 the window. A browser tab cannot open one, so with `--browser` (and on Linux) the buttons are not
 shown and the boxes are typed into, as they always can be.
+
+**The Builder has an icon of its own: note bars falling onto piano keys** (2026-11-30), drawn
+for PianoMachine rather than taken from KaraokeMachine, so the two products' builders, often open
+side by side, are told apart at a glance. It is in the Windows executable and on the window.

@@ -45,7 +45,16 @@ rfd = { workspace = true, optional = true }
 # Where the webview keeps its profile, so it is not beside the executable.
 directories = { workspace = true }
 
+# `build.rs` puts the icon and version information in the Windows executable. Under the Windows
+# target because build-dependencies resolve for the host, so no other build carries it; as in
+# KaraokeMachine's package builder.
+[target.'cfg(windows)'.build-dependencies]
+winresource = { workspace = true }
+
 [dev-dependencies]
+# `examples/icon.rs` writes the icon's PNG with them.
+flate2 = { workspace = true }
+crc32fast = { workspace = true }
 midly = { workspace = true }
 tower = { workspace = true, features = ["util"] }
 tokio = { workspace = true }
