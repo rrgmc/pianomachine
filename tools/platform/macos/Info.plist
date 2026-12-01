@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  PianoMachine.app's manifest. tools/platform/macos/app-bundle.sh substitutes @VERSION@ and copies
+  this in; everything else is fixed. As KaraokeMachine's tools/platform/macos/Info.plist.
+-->
+<plist version="1.0">
+<dict>
+    <key>CFBundleName</key>
+    <string>PianoMachine</string>
+    <key>CFBundleDisplayName</key>
+    <string>PianoMachine</string>
+    <key>CFBundleIdentifier</key>
+    <string>com.rrgmc.pianomachine</string>
+    <key>CFBundleExecutable</key>
+    <string>pianomachine</string>
+    <!-- Without extension: macOS looks for `<this>.icns` in Contents/Resources. -->
+    <key>CFBundleIconFile</key>
+    <string>pianomachine</string>
+    <key>CFBundleShortVersionString</key>
+    <string>@VERSION@</string>
+    <key>CFBundleVersion</key>
+    <string>@VERSION@</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>11.0</string>
+    <key>LSApplicationCategoryType</key>
+    <string>public.app-category.music</string>
+    <key>NSHighResolutionCapable</key>
+    <true/>
+    <!--
+      The document type. **Both halves are needed.** `CFBundleDocumentTypes` says this application
+      opens files of a type; `UTExportedTypeDeclarations` defines the type: that `.pmpkg` is how it
+      is recognized, and that it is ordinary data. Exported, because PianoMachine invents it.
+
+      **There is no argv on macOS for a double-clicked document.** LaunchServices delivers it to the
+      running application as an open-document Apple Event. SDL3's Cocoa backend answers
+      `application:openFile:` with SDL_EVENT_DROP_FILE, which the app handles as it handles a file
+      dropped on its window (it adds a package), so a double-clicked package reaches the same code.
+      As KaraokeMachine notes for its machine, whether the event that *launches* the app is
+      delivered before SDL installs its delegate is still to be checked on a Mac.
+
+      Only `.pmpkg`: MIDI and KAR files are left to the programs that already own them. See
+      `File associations` in docs/decisions/distribution.md.
+    -->
+    <key>CFBundleDocumentTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleTypeName</key>
+            <string>PianoMachine song package</string>
+            <key>LSItemContentTypes</key>
+            <array>
+                <string>com.rrgmc.pianomachine.pmpkg</string>
+            </array>
+            <!-- Viewer: the app adds a package and reads it; pm-pack and the builders write them. -->
+            <key>CFBundleTypeRole</key>
+            <string>Viewer</string>
+            <key>LSHandlerRank</key>
+            <string>Owner</string>
+            <key>CFBundleTypeIconFile</key>
+            <string>pianomachine</string>
+        </dict>
+    </array>
+    <key>UTExportedTypeDeclarations</key>
+    <array>
+        <dict>
+            <key>UTTypeIdentifier</key>
+            <string>com.rrgmc.pianomachine.pmpkg</string>
+            <key>UTTypeDescription</key>
+            <string>PianoMachine song package</string>
+            <!-- public.data rather than public.archive, though a package is a zip: an archive type
+                 invites every unarchiver to offer to open one. -->
+            <key>UTTypeConformsTo</key>
+            <array>
+                <string>public.data</string>
+            </array>
+            <key>UTTypeIconFile</key>
+            <string>pianomachine</string>
+            <key>UTTypeTagSpecification</key>
+            <dict>
+                <key>public.filename-extension</key>
+                <array>
+                    <string>pmpkg</string>
+                </array>
+            </dict>
+        </dict>
+    </array>
+</dict>
+</plist>

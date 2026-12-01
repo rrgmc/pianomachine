@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The setup package's outline: what Installer shows, what it offers to leave out, and which
+  component package answers each tick. As KaraokeMachine's tools/platform/macos/pkg/distribution.xml.
+
+  Compiled by tools/platform/macos/installer.sh, which builds the component packages and substitutes
+  @VERSION@ and @ARCHS@ (asked of the staged executable with `lipo -archs`).
+
+  **System domain**: the bundles go in /Applications and the commands in /usr/local/bin, both
+  machine-wide by convention on macOS, and the document types are declared by the bundles. One
+  administrator prompt is what that costs, as with every installer there.
+-->
+<installer-gui-script minSpecVersion="2">
+    <title>PianoMachine</title>
+    <organization>com.rrgmc</organization>
+    <!-- `customize="always"` opens the components page, macOS's answer to Inno's; a failed
+         postinstall is a failed install. -->
+    <options customize="always" require-scripts="true" hostArchitectures="@ARCHS@"/>
+    <domains enable_anywhere="false" enable_currentUserHome="false" enable_localSystem="true"/>
+    <volume-check>
+        <allowed-os-versions>
+            <os-version min="11.0"/>
+        </allowed-os-versions>
+    </volume-check>
+
+    <readme file="readme.html" mime-type="text/html"/>
+    <conclusion file="conclusion.html" mime-type="text/html"/>
+
+    <choices-outline>
+        <line choice="app"/>
+        <line choice="builder"/>
+        <line choice="speceditor"/>
+        <line choice="tools"/>
+        <line choice="docs"/>
+    </choices-outline>
+
+    <choice id="app" visible="true" start_selected="true" start_enabled="true"
+            title="PianoMachine"
+            description="Learn to play songs from MIDI and KAR files. Opens .pmpkg song packages.">
+        <pkg-ref id="com.rrgmc.pianomachine.app"/>
+    </choice>
+    <choice id="builder" visible="true" start_selected="true" start_enabled="true"
+            title="PM Package Builder"
+            description="Curates a folder of MIDI and KAR files into packages. Opens .pmbuild files.">
+        <pkg-ref id="com.rrgmc.pianomachine.builder"/>
+    </choice>
+    <choice id="speceditor" visible="true" start_selected="true" start_enabled="true"
+            title="PM Spec Editor"
+            description="Curates songs into packages from a spec.">
+        <pkg-ref id="com.rrgmc.pianomachine.speceditor"/>
+    </choice>
+    <choice id="tools" visible="true" start_selected="true" start_enabled="true"
+            title="Command-line tools"
+            description="pm-pack, the command line over specs and packages, in /usr/local/bin.">
+        <pkg-ref id="com.rrgmc.pianomachine.tools"/>
+    </choice>
+    <!-- Always installed and not offered: the README and the only way to take any of this off. -->
+    <choice id="docs" visible="false" start_selected="true" enabled="false"
+            title="Documentation and the uninstaller">
+        <pkg-ref id="com.rrgmc.pianomachine.docs"/>
+    </choice>
+
+    <pkg-ref id="com.rrgmc.pianomachine.app" version="@VERSION@"
+             auth="Root" onConclusion="None">#pianomachine-app.pkg</pkg-ref>
+    <pkg-ref id="com.rrgmc.pianomachine.builder" version="@VERSION@"
+             auth="Root" onConclusion="None">#pianomachine-builder.pkg</pkg-ref>
+    <pkg-ref id="com.rrgmc.pianomachine.speceditor" version="@VERSION@"
+             auth="Root" onConclusion="None">#pianomachine-speceditor.pkg</pkg-ref>
+    <pkg-ref id="com.rrgmc.pianomachine.tools" version="@VERSION@"
+             auth="Root" onConclusion="None">#pianomachine-tools.pkg</pkg-ref>
+    <pkg-ref id="com.rrgmc.pianomachine.docs" version="@VERSION@"
+             auth="Root" onConclusion="None">#pianomachine-docs.pkg</pkg-ref>
+</installer-gui-script>

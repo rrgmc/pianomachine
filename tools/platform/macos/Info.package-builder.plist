@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  PM Package Builder.app's manifest, as KaraokeMachine's Info.package-builder.plist. app-bundle.sh
+  substitutes @VERSION@.
+-->
+<plist version="1.0">
+<dict>
+    <key>CFBundleName</key>
+    <string>PM Package Builder</string>
+    <key>CFBundleDisplayName</key>
+    <string>PM Package Builder</string>
+    <key>CFBundleIdentifier</key>
+    <string>com.rrgmc.pianomachine.package-builder</string>
+    <key>CFBundleExecutable</key>
+    <string>pm-package-builder</string>
+    <key>CFBundleIconFile</key>
+    <string>pm-package-builder</string>
+    <key>CFBundleShortVersionString</key>
+    <string>@VERSION@</string>
+    <key>CFBundleVersion</key>
+    <string>@VERSION@</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>11.0</string>
+    <key>LSApplicationCategoryType</key>
+    <string>public.app-category.utilities</string>
+    <key>NSHighResolutionCapable</key>
+    <true/>
+    <!--
+      `.pmbuild`, the database of a folder the Builder curates. **argv is not where a double-clicked
+      one arrives**: LaunchServices sends an open-document Apple Event, which `tao` turns into
+      `Event::Opened`, and the window's event loop opens the file's folder (desktop.rs). That is also
+      how a second double-click reaches a copy already running.
+    -->
+    <key>CFBundleDocumentTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleTypeName</key>
+            <string>PianoMachine curated folder</string>
+            <key>LSItemContentTypes</key>
+            <array>
+                <string>com.rrgmc.pianomachine.pmbuild</string>
+            </array>
+            <!-- Editor: the Builder writes to the database it opens. -->
+            <key>CFBundleTypeRole</key>
+            <string>Editor</string>
+            <key>LSHandlerRank</key>
+            <string>Owner</string>
+            <key>CFBundleTypeIconFile</key>
+            <string>pm-package-builder</string>
+        </dict>
+    </array>
+    <key>UTExportedTypeDeclarations</key>
+    <array>
+        <dict>
+            <key>UTTypeIdentifier</key>
+            <string>com.rrgmc.pianomachine.pmbuild</string>
+            <key>UTTypeDescription</key>
+            <string>PianoMachine curated folder</string>
+            <!-- public.data, not public.database: nothing else should offer to open it. -->
+            <key>UTTypeConformsTo</key>
+            <array>
+                <string>public.data</string>
+            </array>
+            <key>UTTypeIconFile</key>
+            <string>pm-package-builder</string>
+            <key>UTTypeTagSpecification</key>
+            <dict>
+                <key>public.filename-extension</key>
+                <array>
+                    <string>pmbuild</string>
+                </array>
+            </dict>
+        </dict>
+    </array>
+</dict>
+</plist>
