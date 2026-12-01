@@ -45,18 +45,6 @@
          title="{{ warning.message }}">{{ warning.code }}</span>{% endfor %}
     </td>
     {% endif %}
-    <td class="firstwords">{% match song.first_words %}{% when Some with (words) %}{{ words }}{% when None %}{% endmatch %}</td>
-    <td class="lang">
-      <select class="mini" name="row_language"
-              hx-post="/songs/{{ song.id }}/language"
-              hx-target="closest tbody" hx-swap="outerHTML">
-        <option value="" {% if song.language.is_none() %}selected{% endif %}>&mdash;</option>
-        {% for tag in ctx.languages %}
-        <option value="{{ tag }}" {% if song.language.as_deref() == Some(tag.as_str()) %}selected{% endif %}>{{ tag }}</option>
-        {% endfor %}
-      </select>
-    </td>
-    <td class="num">{{ song.duration() }}</td>
     <td class="num"><span class="suitability {{ crate::views::suitability_class(song.suitability) }}">{% match song.suitability %}{% when Some with (s) %}{{ s }}{% when None %}&mdash;{% endmatch %}</span></td>
     <td class="num"><span class="suitability words {{ crate::views::suitability_class(song.lyrics_suitability) }}">{% match song.lyrics_suitability %}{% when Some with (s) %}{{ s }}{% when None %}&mdash;{% endmatch %}</span></td>
     <td class="num">
@@ -70,6 +58,18 @@
         {% endfor %}
       </select>
     </td>
+    <td class="firstwords">{% match song.first_words %}{% when Some with (words) %}{{ words }}{% when None %}{% endmatch %}</td>
+    <td class="lang">
+      <select class="mini" name="row_language"
+              hx-post="/songs/{{ song.id }}/language"
+              hx-target="closest tbody" hx-swap="outerHTML">
+        <option value="" {% if song.language.is_none() %}selected{% endif %}>&mdash;</option>
+        {% for tag in ctx.languages %}
+        <option value="{{ tag }}" {% if song.language.as_deref() == Some(tag.as_str()) %}selected{% endif %}>{{ tag }}</option>
+        {% endfor %}
+      </select>
+    </td>
+    <td class="num">{{ song.duration() }}</td>
     <td class="num">{{ song.part_count }}</td>
     <td class="num">{% if song.file_count > 1 %}<span class="tag warn">{{ song.file_count }}</span>{% else %}1{% endif %}</td>
     <td class="num">{% if song.version_count > 1 %}<a class="tag" title="{{ "row-versions-title"|t }}"

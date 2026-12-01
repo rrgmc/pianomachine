@@ -1,0 +1,1 @@
+- The Package Builder's song list and lyric search show the suitability, lyrics suitability and your score right after the title.
