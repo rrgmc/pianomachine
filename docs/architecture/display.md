@@ -113,4 +113,5 @@ debug C runtime and break the link. Complex-script shaping and SVG glyphs are no
   footer, as arithmetic, so `row_at(y)` maps a click to a row and is tested without a window.
 - `draw_browser(canvas, text, layout, view)`: `BrowserView` gives the query, the rows in view
   (`BrowserRow`: title, and artist and package dimmed), the selected row, the footer and any
-  messages, drawn over the bottom of the list.
+  messages, drawn over the bottom of the list. A row with a `problem` (a song found unplayable) is
+  drawn dimmed and marked "Unplayable", followed by the reason when it is selected.

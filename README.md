@@ -32,7 +32,9 @@ labelled where the key or note is wide enough. The two small lines under the tit
 Started without a song, PianoMachine opens on the song list: every song of every `.pmpkg` package
 it finds. Type to search titles and artists (case and accents do not matter), move with the arrows,
 Page Up/Down or the mouse wheel, and press **Enter** or click to open a song; **Esc** clears the
-search, then quits. Packages are read from the `packages` folder of PianoMachine's data folder
+search, then quits. Songs that cannot be played (a damaged file, one with no notes) are found in
+the background once the app has started, and shown dimmed and marked unplayable, with the reason
+when selected. Packages are read from the `packages` folder of PianoMachine's data folder
 (`%APPDATA%\PianoMachine` on Windows, `~/Library/Application Support/PianoMachine` on macOS,
 `~/.local/share/pianomachine` on Linux), from folders given with `--packages DIR` and from the
 `PM_PACKAGES` path list.

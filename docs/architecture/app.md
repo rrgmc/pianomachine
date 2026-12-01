@@ -36,6 +36,12 @@ is how changes to the screens are checked without a person at the window.
 - **The song**: key events and clicks on the parts list toggle the switches, Space and the arrows
   drive the transport, Esc pauses and goes back to the browser (Tab returns).
 
+Once the window is up and the catalog scanned, `App::check_songs` starts a thread running the catalog's `Checker`, which
+sends each song's `Playable` down a channel; `collect_checks`, once a frame, records them in the
+catalog and drops the channel when the thread is done. `Browser::rows` gives a song found
+unplayable its reason, and the browser draws it dimmed. A browser screenshot checks every song first,
+on the main thread, so it shows them.
+
 `App::show(loaded, title)` is the one way a song becomes current, from a package or a loose file:
 it makes the screen, clears the mutes, sends `Load`, and leaves the browser.
 

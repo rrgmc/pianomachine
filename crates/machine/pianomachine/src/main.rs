@@ -42,6 +42,7 @@ mod practice;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
+use std::sync::mpsc::Receiver;
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail};
@@ -50,7 +51,7 @@ use pm_display::{
     BrowserLayout, BrowserView, LyricsPlace, LyricsView, Overlay, PanelHit, PartLine, Scheme,
     Screen, Shown, Text, draw_browser,
 };
-use pm_pkg::Catalog;
+use pm_pkg::{Catalog, Playable};
 use pm_song::{Parts, Song};
 use rustysynth::SoundFont;
 use sdl3::event::Event;
@@ -363,6 +364,8 @@ struct App {
     /// Why the last song did not open; cleared when one does.
     song_problem: Option<String>,
     catalog: Catalog,
+    /// What the thread checking the catalog's songs finds, song by song, until it is done.
+    checks: Option<Receiver<(usize, Playable)>>,
     /// Where the data folder's packages go, for the hint when there are none.
     packages_dir: Option<PathBuf>,
     browser: Browser,
@@ -661,8 +664,12 @@ impl App {
                 None => "No songs yet: drop a MIDI or KAR file here".into(),
             });
         }
+        let unplayable = match self.catalog.unplayable() {
+            0 => String::new(),
+            n => format!(" ({n} unplayable)"),
+        };
         let footer = format!(
-            "{} of {} songs    {BROWSER_KEYS}{}",
+            "{} of {} songs{unplayable}    {BROWSER_KEYS}{}",
             self.browser.results.len(),
             self.catalog.songs.len(),
             if self.loaded.is_some() {
@@ -683,6 +690,46 @@ impl App {
                 messages: &messages,
             },
         )
+    }
+
+    /// Checks whether each song of the catalog plays, on a thread, so the browser can mark those
+    /// that do not before they are opened; [`App::collect_checks`] records what it finds.
+    fn check_songs(&mut self) {
+        if self.catalog.songs.is_empty() {
+            return;
+        }
+        let checker = self.catalog.checker();
+        let (found, checks) = std::sync::mpsc::channel();
+        let spawned = std::thread::Builder::new()
+            .name("song-check".into())
+            .spawn(move || {
+                checker.run(|index, playable| {
+                    // The app may be gone; nothing is left to tell.
+                    let _ = found.send((index, playable));
+                });
+            });
+        match spawned {
+            Ok(_) => self.checks = Some(checks),
+            Err(e) => tracing::warn!("songs not checked: {e}"),
+        }
+    }
+
+    /// Records what the check of the songs has found since the last frame.
+    fn collect_checks(&mut self) {
+        let Some(checks) = &self.checks else {
+            return;
+        };
+        loop {
+            match checks.try_recv() {
+                Ok((index, playable)) => self.catalog.set_playable(index, playable),
+                Err(std::sync::mpsc::TryRecvError::Empty) => break,
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                    tracing::info!(unplayable = self.catalog.unplayable(), "songs checked");
+                    self.checks = None;
+                    break;
+                }
+            }
+        }
     }
 
     /// A key pressed in the browser. Returns `false` to quit.
@@ -897,6 +944,14 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
                 .context("drawing")?;
         }
         None => {
+            // Every song checked first, so the screenshot shows those that do not play.
+            let mut found = Vec::new();
+            app.catalog
+                .checker()
+                .run(|index, playable| found.push((index, playable)));
+            for (index, playable) in found {
+                app.catalog.set_playable(index, playable);
+            }
             app.browser.set_query(&app.catalog, args.search.clone());
             app.draw_browser(canvas).context("drawing")?;
         }
@@ -953,6 +1008,7 @@ fn main() -> Result<()> {
         song_problem: None,
         browser: Browser::new(&catalog),
         catalog,
+        checks: None,
         packages_dir,
         browsing: true,
         text,
@@ -968,6 +1024,7 @@ fn main() -> Result<()> {
         return screenshot(&mut canvas, &mut app, &args, out);
     }
 
+    app.check_songs();
     match AudioOutput::open() {
         Ok(audio) => app.audio = Some(audio),
         Err(e) => {
@@ -1082,6 +1139,7 @@ fn main() -> Result<()> {
             }
         }
 
+        app.collect_checks();
         if let Some(audio) = &mut app.audio {
             audio.collect_retired();
             if audio.failed() && !audio_failure_shown {

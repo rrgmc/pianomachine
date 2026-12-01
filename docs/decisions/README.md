@@ -70,6 +70,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 
 - [Every failure is shown, with its reason](failures.md#every-failure-is-shown-with-its-reason)
 - [What each failure does](failures.md#what-each-failure-does)
+- [Unplayable songs are found after the list opens](failures.md#unplayable-songs-are-found-after-the-list-opens)
 
 ## [The repository itself](repository.md)
 

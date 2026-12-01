@@ -15,6 +15,9 @@ pub struct BrowserRow {
     pub title: String,
     /// Artist and package, drawn dim after the title.
     pub detail: String,
+    /// Why the song does not play, if it was checked and does not: the row is drawn dimmed,
+    /// marked unplayable, with the reason when it is selected.
+    pub problem: Option<String>,
 }
 
 /// What the browser shows this frame.
@@ -136,15 +139,30 @@ pub fn draw_browser(
             canvas.fill_rect(rect)?;
         }
         let y = rect.y + 7.0;
-        let title = if selected {
-            Color::RGB(255, 220, 120)
-        } else {
-            Color::RGB(230, 230, 235)
+        let title = match (selected, row.problem.is_some()) {
+            (true, false) => Color::RGB(255, 220, 120),
+            (false, false) => Color::RGB(230, 230, 235),
+            (true, true) => Color::RGB(170, 150, 120),
+            (false, true) => Color::RGB(110, 110, 120),
         };
         text.draw(canvas, &row.title, m, y, title)?;
+        let mut x = m + text.width(&row.title) + 24.0;
         if !row.detail.is_empty() {
-            let x = m + text.width(&row.title) + 24.0;
-            text.draw(canvas, &row.detail, x, y, Color::RGB(130, 130, 145))?;
+            let detail = if row.problem.is_some() {
+                Color::RGB(85, 85, 98)
+            } else {
+                Color::RGB(130, 130, 145)
+            };
+            text.draw(canvas, &row.detail, x, y, detail)?;
+            x += text.width(&row.detail) + 24.0;
+        }
+        if let Some(problem) = &row.problem {
+            let mark = if selected {
+                format!("Unplayable: {problem}")
+            } else {
+                "Unplayable".to_owned()
+            };
+            text.draw(canvas, &mark, x, y, Color::RGB(220, 120, 100))?;
         }
     }
 

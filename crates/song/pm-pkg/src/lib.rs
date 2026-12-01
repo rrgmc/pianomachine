@@ -18,7 +18,7 @@ use std::path::{Path, PathBuf};
 use pm_song::{NO_PART, Part, Parts, Selector, Song, SongError};
 use sha2::{Digest, Sha256};
 
-pub use catalog::{Catalog, CatalogSong, fold};
+pub use catalog::{Catalog, CatalogSong, Checker, Playable, fold};
 pub use container::ContainerError;
 use container::{Container, Method, Writer};
 pub use manifest::{
