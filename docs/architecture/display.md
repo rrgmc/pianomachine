@@ -58,7 +58,8 @@ part by `Screen::for_song`:
 - `PianoRoll`: notes fall in the key's column. It skips the drum channel.
 - `DrumLanes`, for a part with any note on the drum channel (and for notes in no part): drum notes
   fall in the lane of their `DrumLane` (`DrumLane::of_key` groups the General MIDI drum keys:
-  hi-hat, snare, kick, toms, cymbals, other); its melodic notes, if any, go to the piano roll.
+  hi-hat, snare, kick, toms, cymbals, other), in `DrumLane::color` whatever the scheme; its
+  melodic notes, if any, go to the piano roll.
 
 **The drum strip** (`DrumStrip`, in `Frame::drums`) is laid out by the screen for each frame: left
 of the keyboard, which `Keyboard::within` lays out in the rest of the width, and only when the frame
@@ -110,11 +111,12 @@ view; `panel_hit` counts lines from the first part in view.
 ## The control strip
 
 A row under the help lines, in the font's small size, given by `Overlay::controls` (`Controls`:
-the speed, transpose, loop, metronome, count-in, lyrics, position and length); `None` hides it but
-keeps its row (`Screen::controls_row`), so `top`, the falling area's top, never moves. The
-`controls` module lays it out with no drawing (`controls::layout`): groups of buttons from the left
-(speed − value +, transpose − value +, A B "No loop", Metronome Count-in, Lyrics Colors), as many
-as leave 120 px for the seek bar, which takes the rest. Switches that are on are drawn lit.
+the speed, transpose, loop, metronome, count-in, lyrics, color scheme, position and length); `None`
+hides it but keeps its row (`Screen::controls_row`), so `top`, the falling area's top, never moves.
+The `controls` module lays it out with no drawing (`controls::layout`): groups of buttons from the
+left (speed − value +, transpose − value +, A B "No loop", Metronome Count-in, Lyrics, then Pitch
+Octave Part Hand, one per `Scheme::ALL`), as many as leave 120 px for the seek bar, which takes
+the rest. Switches that are on, and the scheme in use, are drawn lit.
 **Hits come from the same layout** (`Screen::control_hit`, a `ControlHit` per button, or
 `ControlHit::Seek(us)` on the bar); `Screen::seek_at(x)` gives the bar's position at any `x`,
 clamped to its ends, for a drag that leaves it.

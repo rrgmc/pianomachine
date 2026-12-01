@@ -21,7 +21,8 @@
 #   - a "Developer ID Installer" identity (PM_SIGN_INSTALLER_IDENTITY, else the first found), which
 #     signs the package;
 #   - a notarytool profile, PM_NOTARY_PROFILE (default `pianomachine`), made once with
-#       xcrun notarytool store-credentials pianomachine --apple-id ... --team-id ... --password ...
+#       xcrun notarytool store-credentials pianomachine --key KEY.p8 --key-id ... --issuer ...
+#     (an App Store Connect API key, as the release workflow uses; --apple-id ... works too)
 #     and looked up in PM_NOTARY_KEYCHAIN when that is set (the release workflow's own keychain).
 #
 # Components: the three bundles in /Applications, pm-pack in /usr/local/pianomachine with a link in

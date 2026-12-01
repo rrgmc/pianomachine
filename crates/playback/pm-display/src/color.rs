@@ -50,13 +50,17 @@ pub enum Scheme {
 }
 
 impl Scheme {
-    /// Every scheme, in the order a key cycles them.
+    /// Every scheme, in the order the control strip shows them and F1 to F4 choose them.
     pub const ALL: [Self; 4] = [Self::PitchClass, Self::Octave, Self::Part, Self::Hand];
 
-    /// The scheme after this one.
-    pub fn next(self) -> Self {
-        let i = Self::ALL.iter().position(|s| *s == self).unwrap_or(0);
-        Self::ALL[(i + 1) % Self::ALL.len()]
+    /// Its button's label in the control strip.
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::PitchClass => "Pitch",
+            Self::Octave => "Octave",
+            Self::Part => "Part",
+            Self::Hand => "Hand",
+        }
     }
 
     /// Its name, as the screen shows it.
@@ -219,8 +223,7 @@ mod tests {
     }
 
     #[test]
-    fn schemes_cycle_and_color_by_octave_part_and_hand() {
-        assert_eq!(Scheme::Hand.next(), Scheme::PitchClass);
+    fn schemes_color_by_octave_part_and_hand() {
         assert_eq!(Scheme::from_name("octave"), Some(Scheme::Octave));
         let coloring = |scheme, part, hand| Coloring { scheme, part, hand };
         let octave = coloring(Scheme::Octave, None, None);
