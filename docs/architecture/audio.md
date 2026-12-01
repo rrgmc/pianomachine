@@ -152,7 +152,7 @@ of the synthesizer, which is no longer rendered. The callback calls no MIDI API:
 - **When a message is due**: `output` reads the device's timestamps in each callback (from the
   callback to playback, at most 0.5 s) and calls `Player::set_heard_at`; each 64-frame block's
   messages are due when that block would be heard. So a note sent to the port sounds when the
-  synthesizer's would have, in step with the click and the screen; the cost is that MIDI out is
+  synthesizer's would have, in step with the screen; the cost is that MIDI out is
   as late as the audio output is. Reading the clock takes no lock and does no I/O.
 - **Resetting a port**: a synthesizer's `reset` becomes `MidiMessage::Reset`, which the MIDI thread
   turns into messages (note-offs for what it sent, then per channel All Sound Off, All Notes Off,

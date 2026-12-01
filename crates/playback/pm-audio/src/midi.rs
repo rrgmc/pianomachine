@@ -4,7 +4,8 @@
 //! play through MIDI ([`crate::Command::MidiOut`]), what the sequencer sends goes into a lock-free
 //! queue of [`MidiEvent`]s instead of the synthesizer, each stamped with the moment the audio it
 //! replaces would have been heard. A thread elsewhere (the `pm-midi` crate) sends each when it
-//! falls due. The metronome's click stays on the built-in audio.
+//! falls due. The metronome's and the count-in's clicks go there too, as a wood block on the
+//! drum channel ([`crate::click::CLICK_NOTES`]).
 //!
 //! The other way, notes played on a MIDI instrument can be played into the song's output
 //! (MIDI thru): the MIDI input pushes them into a second queue, which the player drains every

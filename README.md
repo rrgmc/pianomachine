@@ -250,7 +250,8 @@ task midi-ports                  # what MIDI outputs and inputs there are
 **O** cycles where the song plays: the built-in synthesizer, then each MIDI device (a hardware
 synthesizer, module or keyboard; the system's own software synthesizers and loopback ports are
 passed over, and the list below has them). Timing, mutes, speed, the loop and transpose are the
-same either way; the count-in and metronome click stay on the computer's audio. **I** cycles the
+same either way, and the count-in and metronome click move with the song: on a MIDI device they
+play as a wood block on the drum channel. **I** cycles the
 MIDI input: the keys you press on it are marked on the on-screen keyboard with an outline and a bar,
 over the color of the note the song plays there. Nothing grades what you play. **T** turns thru on:
 what you play on the input sounds with the song (useful with a keyboard that has no sound of its
