@@ -261,6 +261,7 @@ pager-next = Próximas →
 pager-last-title = a última página
 row-play-title = tocar, com as partes sugeridas, onde o cabeçalho diz
 row-playing-title = Tocando — aperte para parar
+row-sent-title = A última música enviada ao PianoMachine — aperte para tocar de novo
 row-favorite-none = Pôr numa lista
 row-favorite-some = { $count ->
     [0] Em { $count } listas

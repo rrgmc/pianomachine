@@ -159,8 +159,10 @@ pub struct PickFavorite {
 /// What a row of the song list needs besides the song.
 #[derive(Debug, Clone, Default)]
 pub struct RowContext {
-    /// The song playing.
+    /// The song whose ▶ is lit: the one playing here, or the one last sent to the app.
     pub playing: Option<String>,
+    /// Whether the ▶ sends to the app, where a lit button plays its song again rather than stops it.
+    pub on_app: bool,
     /// The ratings a row's select offers.
     pub ratings: Vec<String>,
     /// The languages a row's select offers.

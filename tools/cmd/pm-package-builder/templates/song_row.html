@@ -4,7 +4,7 @@
     <td class="tick"><input type="checkbox" name="song_id" value="{{ song.id }}"></td>
     <td class="actions">
       <span class="row">
-        {% call play::button(song.id, ctx.is_playing(song.id), false) %}{% endcall %}
+        {% call play::button(song.id, ctx.is_playing(song.id), ctx.on_app, false) %}{% endcall %}
         <button type="button" class="star{% if song.permanent_count > 0 %} filed{% endif %}"
                 title="{% if song.favorite_count == 0 %}{{ "row-favorite-none"|t }}{% else %}{{ crate::views::counted("row-favorite-some", song.favorite_count as usize) }}{% endif %}"
                 hx-get="/songs/{{ song.id }}/row{% if !picking %}?picking=1{% endif %}"

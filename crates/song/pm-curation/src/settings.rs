@@ -63,6 +63,10 @@ impl Settings {
 pub const PLAY_ON: &str = "play_on";
 /// The PianoMachine app's address, when the ▶ plays there.
 pub const APP_URL: &str = "app_url";
+/// The song last sent to the app, whose ▶ stays lit: KaraokeMachine's `last_played`. Kept in the
+/// database, as there, because which song was last tried is what somebody wants to see after
+/// closing the window and coming back to the same list.
+pub const LAST_PLAYED: &str = "last_played";
 
 /// Where a song is played when its ▶ is pressed, as KaraokeMachine's Builder keeps its machine's
 /// address: in the folder's database.
