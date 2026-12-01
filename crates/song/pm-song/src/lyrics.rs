@@ -18,7 +18,8 @@
 //! reads in the bytes, which for nearly every older file is Windows-1252 (Latin-1 with the
 //! printable characters Windows adds), and for others Windows-1251, Shift-JIS and the like. A
 //! package song's language hints the guess, as KaraokeMachine's does, so a Polish, Czech, Turkish
-//! or Baltic song is read in its own legacy encoding.
+//! or Baltic song is read in its own legacy encoding; a loose file is, where Windows-1252 reads
+//! its letters as no Western language writes them and that encoding reads them right.
 //!
 //! KaraokeMachine's clean-ups of the words are applied as they are read, so the screen draws what
 //! is sung and not the file's markup or its maker's advertisement:
