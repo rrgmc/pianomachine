@@ -72,6 +72,9 @@ pub struct Shared {
     pub mutes: Mutes,
     /// Messages for the MIDI port dropped because its queue was full, since the player started.
     pub midi_dropped: AtomicU64,
+    /// The output latency the device reported in the last callback, in microseconds: how far
+    /// ahead of being heard the audio is rendered, and so how far ahead MIDI messages are due.
+    pub output_latency_us: AtomicU64,
 }
 
 /// Plays a song through a synthesizer into audio buffers.

@@ -8,6 +8,8 @@ members = [
     # Turning one into sound and picture.
     "crates/playback/pm-audio",
     "crates/playback/pm-display",
+    # MIDI out and in, for the app's optional `midi` feature.
+    "crates/playback/pm-midi",
     # The application.
     "crates/machine/pianomachine",
     # The Package Builder, and the command line over its specs for scripts.
@@ -30,6 +32,7 @@ pm-pkg = { path = "crates/song/pm-pkg" }
 pm-suitability = { path = "crates/song/pm-suitability" }
 pm-audio = { path = "crates/playback/pm-audio" }
 pm-display = { path = "crates/playback/pm-display" }
+pm-midi = { path = "crates/playback/pm-midi" }
 
 midly = "0.5.3"
 # Taken from a git branch rather than crates.io, as KaraokeMachine does: the fork keeps SF2
@@ -38,6 +41,8 @@ rustysynth = { git = "https://github.com/rrgmc/rustysynth", branch = "custom" }
 cpal = "0.18.2"
 # Lock-free queues between the UI thread and the audio callback.
 rtrb = "0.4.1"
+# MIDI ports, for the optional `midi` feature only, at TickTapDrum's version.
+midir = "0.11.1"
 sdl3 = { version = "0.18.4", features = ["build-from-source-static", "ttf"] }
 # Named only to turn features off on the dependency `ttf` brings, as KaraokeMachine does: SDL3_ttf's
 # vendored HarfBuzz and plutosvg compile against the debug CRT on MSVC and break the link. Complex

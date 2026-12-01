@@ -90,20 +90,21 @@ impl AudioOutput {
             }
         };
 
+        let timing = Arc::clone(&shared);
         let stream = match sample_format {
             cpal::SampleFormat::F32 => device.build_output_stream(
                 config,
                 move |data: &mut [f32], info: &cpal::OutputCallbackInfo| {
-                    player.set_heard_at(heard_at(info));
+                    player.set_heard_at(heard_at(info, &timing));
                     player.render(data, channels);
                 },
                 on_error,
                 Some(ACTIVATION_TIMEOUT),
             ),
-            cpal::SampleFormat::I16 => converting::<i16>(&device, config, player, on_error),
-            cpal::SampleFormat::I32 => converting::<i32>(&device, config, player, on_error),
-            cpal::SampleFormat::U16 => converting::<u16>(&device, config, player, on_error),
-            cpal::SampleFormat::F64 => converting::<f64>(&device, config, player, on_error),
+            cpal::SampleFormat::I16 => converting::<i16>(&device, config, player, timing, on_error),
+            cpal::SampleFormat::I32 => converting::<i32>(&device, config, player, timing, on_error),
+            cpal::SampleFormat::U16 => converting::<u16>(&device, config, player, timing, on_error),
+            cpal::SampleFormat::F64 => converting::<f64>(&device, config, player, timing, on_error),
             other => return Err(AudioError::SampleFormat(other)),
         }
         .map_err(|e| AudioError::Device(e.to_string()))?;
@@ -162,10 +163,16 @@ impl AudioOutput {
 
 /// When the first frame of a callback's buffer will be heard: now, plus the time from the
 /// callback to playback that the device's timestamps give. Reading the clock takes no lock.
-fn heard_at(info: &cpal::OutputCallbackInfo) -> Instant {
+fn heard_at(info: &cpal::OutputCallbackInfo, shared: &Shared) -> Instant {
     let timestamp = info.timestamp();
-    let latency = timestamp.playback.duration_since(timestamp.callback);
-    Instant::now() + latency.min(MAX_LATENCY)
+    let latency = timestamp
+        .playback
+        .duration_since(timestamp.callback)
+        .min(MAX_LATENCY);
+    shared
+        .output_latency_us
+        .store(latency.as_micros() as u64, Ordering::Relaxed);
+    Instant::now() + latency
 }
 
 /// An output stream in a sample format other than `f32`, converting each sample.
@@ -173,6 +180,7 @@ fn converting<T>(
     device: &cpal::Device,
     config: cpal::StreamConfig,
     mut player: Player,
+    timing: Arc<Shared>,
     on_error: impl FnMut(cpal::Error) + Send + 'static,
 ) -> Result<cpal::Stream, cpal::Error>
 where
@@ -183,7 +191,7 @@ where
     device.build_output_stream(
         config,
         move |data: &mut [T], info: &cpal::OutputCallbackInfo| {
-            player.set_heard_at(heard_at(info));
+            player.set_heard_at(heard_at(info, &timing));
             // Grows only if the device hands a larger buffer than ever before.
             scratch.resize(data.len(), 0.0);
             player.render(&mut scratch, channels);

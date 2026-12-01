@@ -1,0 +1,199 @@
+//! The keys held down on a MIDI instrument, from its messages, apart from any device: what the
+//! input's callback keeps, and what the screen lights.
+
+use std::sync::atomic::{AtomicU64, Ordering};
+
+/// Controller 120, All Sound Off.
+const ALL_SOUND_OFF: u8 = 120;
+/// Controller 123, All Notes Off.
+const ALL_NOTES_OFF: u8 = 123;
+
+/// The keys held on each channel of one input. The sustain pedal is not a key held: a key lights
+/// while it is down, which is what the player did, whatever still sounds.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct HeldKeys {
+    /// One bit per key, one word per channel.
+    keys: [u128; 16],
+}
+
+impl HeldKeys {
+    /// Learns from one message. Returns whether the keys held changed.
+    pub fn hear(&mut self, message: &[u8]) -> bool {
+        let before = self.keys;
+        match *message {
+            [status, key, velocity, ..] => {
+                let channel = usize::from(status & 0x0F);
+                let bit = 1u128 << (key & 0x7F);
+                match status & 0xF0 {
+                    0x90 if velocity > 0 => self.keys[channel] |= bit,
+                    // A note-on with velocity 0 is a note-off.
+                    0x80 | 0x90 => self.keys[channel] &= !bit,
+                    0xB0 if matches!(key, ALL_SOUND_OFF | ALL_NOTES_OFF) => {
+                        self.keys[channel] = 0;
+                    }
+                    _ => {}
+                }
+            }
+            // System Reset.
+            [0xFF] => self.keys = [0; 16],
+            _ => {}
+        }
+        self.keys != before
+    }
+
+    /// Every key held, on any channel, one bit per key.
+    pub fn all(&self) -> u128 {
+        self.keys.iter().fold(0, |all, keys| all | keys)
+    }
+}
+
+/// Controller 64, the sustain pedal.
+const SUSTAIN: u8 = 64;
+
+/// Which of an input's messages are played through (thru): note-ons and the sustain pedal while
+/// thru is on, and whatever ends a note or a pedal it let through, even once thru is off, so no
+/// note is left hanging when it is turned off with a key down.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct ThruFilter {
+    /// The keys let through and not yet released, one word per channel.
+    keys: [u128; 16],
+    /// The channels whose pedal was let through down, one bit per channel.
+    pedals: u16,
+}
+
+impl ThruFilter {
+    /// The message to play for `message`, with thru `on` or off, if any.
+    pub fn pass(&mut self, on: bool, message: &[u8]) -> Option<[u8; 3]> {
+        let [status, data1, data2] = *message else {
+            return None;
+        };
+        let channel = usize::from(status & 0x0F);
+        let bit = 1u128 << (data1 & 0x7F);
+        let pedal = 1u16 << channel;
+        let pass = match status & 0xF0 {
+            0x90 if data2 > 0 => {
+                if on {
+                    self.keys[channel] |= bit;
+                }
+                on
+            }
+            0x80 | 0x90 => {
+                let was = self.keys[channel] & bit != 0;
+                self.keys[channel] &= !bit;
+                was
+            }
+            0xB0 if data1 == SUSTAIN => {
+                let was = self.pedals & pedal != 0;
+                if on && data2 >= 64 {
+                    self.pedals |= pedal;
+                } else {
+                    self.pedals &= !pedal;
+                }
+                on || was
+            }
+            _ => false,
+        };
+        pass.then_some([status, data1, data2])
+    }
+}
+
+/// The keys held, shared between the input's callback and the screen without a lock: the low
+/// and high 64 keys.
+#[derive(Debug, Default)]
+pub(crate) struct SharedKeys([AtomicU64; 2]);
+
+impl SharedKeys {
+    pub(crate) fn store(&self, keys: u128) {
+        self.0[0].store(keys as u64, Ordering::Release);
+        self.0[1].store((keys >> 64) as u64, Ordering::Release);
+    }
+
+    pub(crate) fn load(&self) -> u128 {
+        u128::from(self.0[0].load(Ordering::Acquire))
+            | (u128::from(self.0[1].load(Ordering::Acquire)) << 64)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn keys(list: &[u8]) -> u128 {
+        list.iter().fold(0, |all, key| all | (1u128 << key))
+    }
+
+    #[test]
+    fn keys_light_while_held() {
+        let mut held = HeldKeys::default();
+        assert!(held.hear(&[0x90, 60, 100]));
+        assert!(held.hear(&[0x90, 64, 1]));
+        assert_eq!(held.all(), keys(&[60, 64]));
+        assert!(held.hear(&[0x80, 60, 64]));
+        assert!(held.hear(&[0x90, 64, 0]), "velocity 0 is a release");
+        assert_eq!(held.all(), 0);
+        assert!(!held.hear(&[0x80, 70, 0]), "nothing to release");
+    }
+
+    #[test]
+    fn the_pedal_and_other_messages_change_nothing() {
+        let mut held = HeldKeys::default();
+        held.hear(&[0x90, 60, 100]);
+        assert!(!held.hear(&[0xB0, 64, 127]), "sustain down");
+        held.hear(&[0x80, 60, 0]);
+        assert_eq!(held.all(), 0, "released under the pedal: not held");
+        for message in [&[0xC0, 5][..], &[0xE0, 0, 64], &[0xD0, 90], &[0xFE], &[]] {
+            assert!(!held.hear(message), "{message:?}");
+        }
+    }
+
+    #[test]
+    fn a_key_held_on_two_channels_lights_until_both_let_go() {
+        let mut held = HeldKeys::default();
+        held.hear(&[0x90, 60, 100]);
+        held.hear(&[0x91, 60, 100]);
+        held.hear(&[0x80, 60, 0]);
+        assert_eq!(held.all(), keys(&[60]));
+        held.hear(&[0x81, 60, 0]);
+        assert_eq!(held.all(), 0);
+    }
+
+    #[test]
+    fn all_notes_off_and_reset_let_go() {
+        let mut held = HeldKeys::default();
+        held.hear(&[0x90, 60, 100]);
+        held.hear(&[0x91, 62, 100]);
+        held.hear(&[0xB0, 123, 0]);
+        assert_eq!(held.all(), keys(&[62]), "only on its channel");
+        held.hear(&[0xB1, 120, 0]);
+        assert_eq!(held.all(), 0);
+        held.hear(&[0x90, 0, 100]);
+        held.hear(&[0x90, 127, 100]);
+        assert_eq!(held.all(), keys(&[0, 127]));
+        held.hear(&[0xFF]);
+        assert_eq!(held.all(), 0);
+    }
+
+    #[test]
+    fn thru_passes_notes_and_the_pedal_and_never_leaves_one_hanging() {
+        let mut thru = ThruFilter::default();
+        assert_eq!(thru.pass(false, &[0x90, 60, 100]), None, "off");
+        assert_eq!(thru.pass(false, &[0x80, 60, 0]), None, "never let through");
+        assert_eq!(thru.pass(true, &[0x90, 62, 100]), Some([0x90, 62, 100]));
+        assert_eq!(thru.pass(true, &[0xB0, 64, 127]), Some([0xB0, 64, 127]));
+        assert_eq!(thru.pass(true, &[0xB0, 7, 20]), None, "other controllers");
+        assert_eq!(thru.pass(true, &[0xC0, 5]), None, "programs");
+        // Turned off with the key and the pedal down: their ends still go through, once.
+        assert_eq!(thru.pass(false, &[0x90, 62, 0]), Some([0x90, 62, 0]));
+        assert_eq!(thru.pass(false, &[0x80, 62, 0]), None);
+        assert_eq!(thru.pass(false, &[0xB0, 64, 0]), Some([0xB0, 64, 0]));
+        assert_eq!(thru.pass(false, &[0xB0, 64, 0]), None);
+    }
+
+    #[test]
+    fn shared_keys_keep_all_128() {
+        let shared = SharedKeys::default();
+        let all = keys(&[0, 63, 64, 127]);
+        shared.store(all);
+        assert_eq!(shared.load(), all);
+    }
+}
