@@ -39,6 +39,10 @@ pub struct Overlay {
     pub help: String,
     /// The parts list, top right; empty to hide it.
     pub parts: Vec<PartLine>,
+    /// The first part in view, when the list is longer than the room for it: it scrolls.
+    pub parts_first: usize,
+    /// The part the cursor is on, highlighted, if the cursor has been moved.
+    pub parts_cursor: Option<usize>,
 }
 
 /// One line of the parts list.
@@ -117,8 +121,12 @@ struct Panel {
     y: f32,
     w: f32,
     h: f32,
-    /// Height of a line; line 0 is the heading, line `n + 1` is part `n`.
+    /// Height of a line; line 0 is the heading, line `n + 1` is part `first + n`.
     line_h: f32,
+    /// The first part in view.
+    first: usize,
+    /// How many parts are in view.
+    rows: usize,
     /// Left edges of the Play box's column, the Mute box's, and the name's; the key's column is
     /// left of the Play box.
     play_x: f32,
@@ -219,11 +227,31 @@ impl Screen {
         (height * 0.18).clamp(60.0, 200.0)
     }
 
-    /// Where the parts list lies in a frame `width` wide, its text in `text`'s small size.
-    fn panel(&self, text: &Text, width: f32, overlay: &Overlay) -> Option<Panel> {
+    /// How many parts the list shows at once in a frame `height` high, its text in `text`'s small
+    /// size, out of `parts`: the list scrolls when there are more.
+    pub fn part_rows(&self, text: &Text, height: f32, parts: usize) -> usize {
+        let line_h = Self::panel_line_h(text);
+        let room = height - Self::keys_h(height) - 8.0 - self.panel_y() - Panel::PAD;
+        // Less one line for the heading.
+        let rows = ((room / line_h).floor() as usize).saturating_sub(1).max(1);
+        rows.min(parts)
+    }
+
+    fn panel_line_h(text: &Text) -> f32 {
+        text.small().line_height() + 6.0
+    }
+
+    fn panel_y(&self) -> f32 {
+        self.top() + 6.0
+    }
+
+    /// Where the parts list lies in a frame `size` (width, height), its text in `text`'s small
+    /// size.
+    fn panel(&self, text: &Text, size: (f32, f32), overlay: &Overlay) -> Option<Panel> {
         if overlay.parts.is_empty() {
             return None;
         }
+        let (width, height) = size;
         let small = text.small();
         let pad = Panel::PAD;
         let key_w = overlay
@@ -239,39 +267,55 @@ impl Screen {
             .iter()
             .map(|p| small.width(&p.name))
             .fold(small.width("Part"), f32::max);
-        let line_h = small.line_height() + 6.0;
+        let line_h = Self::panel_line_h(text);
+        let count = overlay.parts.len();
+        let rows = self.part_rows(text, height, count);
+        let first = overlay.parts_first.min(count - rows);
+        let heading_w = small.width(&Self::parts_heading(first, rows, count));
+        let name_w = name_w.max(heading_w);
         let w = (key_w + 2.0 * box_w + name_w + 2.0 * pad).min(width * Self::PANEL_SHARE);
-        let h = (overlay.parts.len() + 1) as f32 * line_h + pad;
+        let h = (rows + 1) as f32 * line_h + pad;
         let x = (width - w - 8.0).max(0.0);
         let play_x = x + pad + key_w;
         Some(Panel {
             x,
-            y: self.top() + 6.0,
+            y: self.panel_y(),
             w,
             h,
             line_h,
+            first,
+            rows,
             play_x,
             mute_x: play_x + box_w,
             name_x: play_x + 2.0 * box_w,
         })
     }
 
-    /// What is at `(x, y)` in the parts list, in pixels of a frame `width` wide whose text is
-    /// drawn with `text`.
+    /// The list's heading over the names: "Part", or which parts are in view when it scrolls.
+    fn parts_heading(first: usize, rows: usize, count: usize) -> String {
+        if rows < count {
+            format!("Part  ({}-{} of {count})", first + 1, first + rows)
+        } else {
+            "Part".to_owned()
+        }
+    }
+
+    /// What is at `(x, y)` in the parts list, in pixels of a frame `size` (width, height) whose
+    /// text is drawn with `text`.
     pub fn panel_hit(
         &self,
         text: &Text,
-        width: f32,
+        size: (f32, f32),
         overlay: &Overlay,
         x: f32,
         y: f32,
     ) -> Option<PanelHit> {
-        let panel = self.panel(text, width, overlay)?;
+        let panel = self.panel(text, size, overlay)?;
         if x < panel.x || x > panel.x + panel.w || y < panel.line_y(0) {
             return None;
         }
         let line = ((y - panel.line_y(0)) / panel.line_h) as usize;
-        let part = line.checked_sub(1).filter(|p| *p < overlay.parts.len())?;
+        let part = line.checked_sub(1).filter(|p| *p < panel.rows)? + panel.first;
         Some(if (panel.mute_x..panel.name_x).contains(&x) {
             PanelHit::Mute(part)
         } else {
@@ -326,7 +370,9 @@ impl Screen {
             draw_loop_marks(canvas, &frame, shown.loop_marks, width)?;
             if let Some(view) = shown.lyrics {
                 // Left of the parts list, so neither hides the other.
-                let right = self.panel(text, width, overlay).map_or(width, |p| p.x);
+                let right = self
+                    .panel(text, (width, height), overlay)
+                    .map_or(width, |p| p.x);
                 let area = FRect::new(0.0, top, right, hit_y - top);
                 draw_lyrics(canvas, view, shown.song, now_us, area)?;
             }
@@ -340,7 +386,7 @@ impl Screen {
         if let Some(strip) = drums {
             draw_pads(canvas, text, strip, hit_y, keys_h, &lit)?;
         }
-        self.draw_parts(canvas, text, overlay, width)?;
+        self.draw_parts(canvas, text, overlay, (width, height))?;
         self.draw_text(canvas, text, overlay, width, height, keys_h)?;
         Ok(())
     }
@@ -462,9 +508,9 @@ impl Screen {
         canvas: &mut WindowCanvas,
         text: &Text,
         overlay: &Overlay,
-        width: f32,
+        size: (f32, f32),
     ) -> Result<(), sdl3::Error> {
-        let Some(panel) = self.panel(text, width, overlay) else {
+        let Some(panel) = self.panel(text, size, overlay) else {
             return Ok(());
         };
         let small = text.small();
@@ -480,10 +526,12 @@ impl Screen {
         for (label, x) in [
             ("Play", centred("Play", panel.play_x)),
             ("Mute", centred("Mute", panel.mute_x)),
-            ("Part", panel.name_x),
         ] {
             small.draw(canvas, label, x, text_y(0), heading)?;
         }
+        let count = overlay.parts.len();
+        let names = Self::parts_heading(panel.first, panel.rows, count);
+        small.draw(canvas, &names, panel.name_x, text_y(0), heading)?;
         // Names longer than the list is wide are cut at its edge.
         let previous = canvas.clip_rect();
         canvas.set_clip_rect(sdl3::rect::Rect::new(
@@ -493,8 +541,13 @@ impl Screen {
             panel.h as u32,
         ));
         let side = (small.line_height() * 0.6).max(6.0);
-        for (i, part) in overlay.parts.iter().enumerate() {
-            let line = i + 1;
+        let in_view = overlay.parts.iter().enumerate().skip(panel.first);
+        for (line, (i, part)) in (1..).zip(in_view.take(panel.rows)) {
+            if overlay.parts_cursor == Some(i) {
+                canvas.set_draw_color(Color::RGB(52, 52, 70));
+                let y = panel.line_y(line);
+                canvas.fill_rect(FRect::new(panel.x, y, panel.w, panel.line_h))?;
+            }
             let colour = match (part.played, part.muted) {
                 (true, _) => Color::RGB(255, 220, 120),
                 (false, false) => Color::RGB(170, 170, 180),
@@ -672,9 +725,10 @@ mod tests {
         let screen = Screen::default();
         let text = Text::debug();
         let overlay = overlay(3);
-        let panel = screen.panel(&text, 1280.0, &overlay).expect("panel");
+        let size = (1280.0, 720.0);
+        let panel = screen.panel(&text, size, &overlay).expect("panel");
         let line = |l: usize| panel.line_y(l) + panel.line_h / 2.0;
-        let hit = |x, y| screen.panel_hit(&text, 1280.0, &overlay, x, y);
+        let hit = |x, y| screen.panel_hit(&text, size, &overlay, x, y);
         assert_eq!(hit(panel.play_x + 2.0, line(1)), Some(PanelHit::Play(0)));
         assert_eq!(hit(panel.mute_x + 2.0, line(1)), Some(PanelHit::Mute(0)));
         assert_eq!(
@@ -686,9 +740,37 @@ mod tests {
         assert_eq!(hit(panel.play_x + 2.0, line(4)), None, "below");
         assert_eq!(hit(5.0, line(1)), None, "left of the list");
         assert_eq!(
-            screen.panel_hit(&text, 1280.0, &Overlay::default(), panel.play_x, line(1)),
+            screen.panel_hit(&text, size, &Overlay::default(), panel.play_x, line(1)),
             None
         );
+    }
+
+    #[test]
+    fn a_long_parts_list_scrolls_and_clicks_find_the_part_in_view() {
+        let screen = Screen::default();
+        let text = Text::debug();
+        let size = (1280.0, 400.0);
+        let mut overlay = overlay(40);
+        let rows = screen.part_rows(&text, size.1, 40);
+        assert!((1..40).contains(&rows), "{rows}");
+        assert_eq!(
+            screen.part_rows(&text, size.1, 2),
+            2,
+            "a short list all shows"
+        );
+        overlay.parts_first = 10;
+        let panel = screen.panel(&text, size, &overlay).expect("panel");
+        assert_eq!((panel.first, panel.rows), (10, rows));
+        assert!(
+            panel.y + panel.h <= size.1 - Screen::keys_h(size.1),
+            "{panel:?}"
+        );
+        let line = |l: usize| panel.line_y(l) + panel.line_h / 2.0;
+        let hit = screen.panel_hit(&text, size, &overlay, panel.play_x + 2.0, line(1));
+        assert_eq!(hit, Some(PanelHit::Play(10)));
+        overlay.parts_first = 1000;
+        let panel = screen.panel(&text, size, &overlay).expect("panel");
+        assert_eq!(panel.first, 40 - rows, "scrolled no further than the end");
     }
 
     #[test]

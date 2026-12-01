@@ -19,7 +19,9 @@
 //!
 //! Each part has two switches: **play** (the player plays it, so its notes are drawn) and **mute**
 //! (it is silent). A number key, or a click on the part's name or Play box, toggles play; Shift
-//! with the number, or a click on the Mute box, toggles mute. `--part` and `--mute` set them by
+//! with the number, or a click on the Mute box, toggles mute. Any part, past 9 too, is reached
+//! with the parts list's cursor: Page Up and Page Down move it, Enter toggles play and Shift+Enter
+//! mute; the list scrolls with it, and with the mouse wheel. `--part` and `--mute` set them by
 //! part number, from 1, at the start.
 //!
 //! The practice aids: **-** and **=** slow the song down and speed it up in 5% steps (25% to
@@ -72,7 +74,8 @@ const NOTICE_FOR: Duration = Duration::from_millis(2_500);
 const TEXT_PT: f32 = 20.0;
 
 const HELP: &str = "Space play/pause  Left/Right 5s  Home start (or A)  1-9 play a part  Shift+1-9 \
-                    mute it  0 play none  Shift+0 unmute all  Tab parts list  Esc songs\n\
+                    mute it  PgUp/PgDn pick a part  Enter play it  Shift+Enter mute it  0 play none  \
+                    Shift+0 unmute all  Tab parts list  Esc songs\n\
                     -/= slower/faster  Up/Down transpose  A/B loop  Backspace clear loop  \
                     M metronome  Shift+M count-in  L lyrics  Shift+L lyrics top/middle  C colours";
 
@@ -290,6 +293,10 @@ struct Loaded {
     /// Whether each part is silent, by part number. The UI's copy; the audio thread reads
     /// [`pm_audio::Shared::mutes`].
     muted: Vec<bool>,
+    /// The part the parts list's cursor is on, once it has been moved.
+    cursor: Option<usize>,
+    /// The first part in view in the parts list.
+    first: usize,
 }
 
 impl Loaded {
@@ -300,6 +307,8 @@ impl Loaded {
             parts: Arc::new(parts),
             played: vec![false; count],
             muted: vec![false; count],
+            cursor: None,
+            first: 0,
         }
     }
 
@@ -578,9 +587,9 @@ impl App {
             }
             None => String::new(),
         };
-        let parts = match &self.loaded {
-            Some(loaded) if self.show_parts => loaded.part_lines(),
-            _ => Vec::new(),
+        let (parts, parts_first, parts_cursor) = match &self.loaded {
+            Some(loaded) if self.show_parts => (loaded.part_lines(), loaded.first, loaded.cursor),
+            _ => (Vec::new(), 0, None),
         };
         Overlay {
             title: self.title.clone(),
@@ -588,7 +597,48 @@ impl App {
             message,
             help: HELP.into(),
             parts,
+            parts_first,
+            parts_cursor,
         }
+    }
+
+    /// Moves the parts list's cursor by `delta` parts (onto the first, the first time), showing
+    /// the list and scrolling it to keep the cursor in view of a frame `height` pixels high.
+    fn move_part_cursor(&mut self, delta: isize, height: f32) {
+        let Some(loaded) = &mut self.loaded else {
+            return;
+        };
+        let count = loaded.played.len();
+        let Some(last) = count.checked_sub(1) else {
+            return;
+        };
+        let cursor = loaded
+            .cursor
+            .map_or(0, |c| c.saturating_add_signed(delta).min(last));
+        loaded.cursor = Some(cursor);
+        let rows = self.screen.part_rows(&self.text, height, count).max(1);
+        let first = loaded.first.min(count - rows);
+        loaded.first = if cursor < first {
+            cursor
+        } else if cursor >= first + rows {
+            cursor + 1 - rows
+        } else {
+            first
+        };
+        self.show_parts = true;
+    }
+
+    /// Scrolls the parts list by `delta` parts in a frame `height` pixels high.
+    fn scroll_parts(&mut self, delta: isize, height: f32) {
+        let Some(loaded) = &mut self.loaded else {
+            return;
+        };
+        let count = loaded.played.len();
+        let rows = self.screen.part_rows(&self.text, height, count);
+        loaded.first = loaded
+            .first
+            .saturating_add_signed(delta)
+            .min(count.saturating_sub(rows));
     }
 
     /// The browser's layout in a frame of `canvas`.
@@ -657,8 +707,8 @@ impl App {
         true
     }
 
-    /// A key pressed with a song shown.
-    fn song_key(&mut self, key: Keycode, keymod: Mod) {
+    /// A key pressed with a song shown in a frame `height` pixels high.
+    fn song_key(&mut self, key: Keycode, keymod: Mod, height: f32) {
         let shift = keymod.intersects(Mod::LSHIFTMOD | Mod::RSHIFTMOD);
         let (now, playing) = self.position();
         match key {
@@ -737,6 +787,17 @@ impl App {
             Keycode::_0 | Keycode::Kp0 if shift => self.unmute_all(),
             Keycode::_0 | Keycode::Kp0 => self.play_none(),
             Keycode::Tab => self.show_parts = !self.show_parts,
+            Keycode::PageUp => self.move_part_cursor(-1, height),
+            Keycode::PageDown => self.move_part_cursor(1, height),
+            Keycode::Return | Keycode::KpEnter => {
+                if let Some(part) = self.loaded.as_ref().and_then(|l| l.cursor) {
+                    if shift {
+                        self.toggle_muted(part);
+                    } else {
+                        self.toggle_played(part);
+                    }
+                }
+            }
             Keycode::Minus | Keycode::KpMinus => {
                 if let Some(command) = self.practice.step_speed(false) {
                     self.send(command);
@@ -822,6 +883,8 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
                 message: Vec::new(),
                 help: HELP.into(),
                 parts: loaded.part_lines(),
+                parts_first: 0,
+                parts_cursor: None,
             };
             screen
                 .draw(
@@ -959,6 +1022,8 @@ fn main() -> Result<()> {
     'running: loop {
         for event in events.poll_iter() {
             let rows = app.browser_layout(&canvas).rows;
+            let (pixels_w, pixels_h) = canvas.output_size().unwrap_or((1280, 720));
+            let pixels = (pixels_w as f32, pixels_h as f32);
             match event {
                 Event::Quit { .. } => break 'running,
                 Event::KeyDown {
@@ -971,7 +1036,7 @@ fn main() -> Result<()> {
                             break 'running;
                         }
                     } else {
-                        app.song_key(key, keymod);
+                        app.song_key(key, keymod, pixels.1);
                     }
                 }
                 Event::TextInput { text, .. } if app.browsing => {
@@ -980,6 +1045,7 @@ fn main() -> Result<()> {
                 Event::MouseWheel { y, .. } if app.browsing => {
                     app.browser.move_by(-(y.round() as isize) * 3, rows);
                 }
+                Event::MouseWheel { y, .. } => app.scroll_parts(-(y.round() as isize), pixels.1),
                 Event::MouseButtonDown {
                     mouse_btn: MouseButton::Left,
                     x,
@@ -988,8 +1054,7 @@ fn main() -> Result<()> {
                 } => {
                     // Mouse positions are in window points; the screens lay out in pixels.
                     let (points_w, _) = canvas.window().size();
-                    let (pixels_w, _) = canvas.output_size().unwrap_or((points_w, 0));
-                    let scale = pixels_w as f32 / points_w.max(1) as f32;
+                    let scale = pixels.0 / points_w.max(1) as f32;
                     if app.browsing {
                         let layout = app.browser_layout(&canvas);
                         if let Some(row) = layout.row_at(y * scale)
@@ -1001,7 +1066,7 @@ fn main() -> Result<()> {
                         let overlay = app.overlay();
                         match app.screen.panel_hit(
                             &app.text,
-                            pixels_w as f32,
+                            pixels,
                             &overlay,
                             x * scale,
                             y * scale,

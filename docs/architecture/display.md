@@ -80,6 +80,12 @@ edge. **Hits are worked out from the same layout that draws it** (`Screen::panel
 `PanelHit::Mute`. Mouse positions come in window points and the screen lays out in pixels; the app
 converts.
 
+The list ends above the keyboard: `Screen::part_rows(text, height, parts)` says how many parts fit,
+and a longer list shows that many from `Overlay::parts_first` (clamped so the last page is full), with
+"Part (3-12 of 20)" as its heading. The app owns the scroll and the cursor
+(`Overlay::parts_cursor`, drawn as a highlighted line) and uses `part_rows` to keep the cursor in
+view; `panel_hit` counts lines from the first part in view.
+
 ## The help lines
 
 Two lines of keys under the title, in the font's small size. When the wider of them does not fit

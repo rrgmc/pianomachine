@@ -26,7 +26,19 @@ plays on its own.
 
 **A number key, or a click on a part's name or Play box, toggles play; Shift with the number, or a
 click on its Mute box, toggles mute; `0` plays none and Shift+`0` unmutes all** (milestone 2,
-2026-11-30). Only parts 1–9 have keys; the others are reached with the mouse.
+2026-11-30).
+
+**Every part, past 9 too, is reached with a cursor in the parts list: Page Up and Page Down move it
+a part at a time, Enter toggles play and Shift+Enter mute** (2026-11-30). The number keys stay the
+quick way to the first nine. A cursor reaches any number of parts with keys every keyboard has, on
+every layout, and Enter and Shift+Enter mirror a number and Shift with it; function keys would have
+stopped at 21 parts and are taken by the system on many laptops. The cursor appears, on the first
+part, at the first Page Up or Down, and shows the list if Tab had hidden it. Up and Down were taken
+by the transpose.
+
+**A parts list longer than the room under the title scrolls**, so it never runs past the keyboard
+(2026-11-30): it follows the cursor, the mouse wheel scrolls it, and its heading says which parts are
+in view ("Part (3-12 of 20)").
 
 ## Text is drawn in a system font
 

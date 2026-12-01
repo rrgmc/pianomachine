@@ -42,7 +42,10 @@ it makes the screen, clears the mutes, sends `Load`, and leaves the browser.
 ## Parts' switches
 
 `Loaded` holds the song, its parts and two `Vec<bool>`: `played` (drawn) and `muted`. `muted` is the
-UI's copy; `set_muted` also sets the bit in `Shared::mutes` for the audio thread.
+UI's copy; `set_muted` also sets the bit in `Shared::mutes` for the audio thread. It also holds the
+parts list's cursor and its first part in view, so a new song starts with neither: Page Up and Down
+call `move_part_cursor`, which scrolls by `Screen::part_rows` to keep the cursor in view; Enter and
+Shift+Enter toggle the part under it; the mouse wheel on the song's screen calls `scroll_parts`.
 
 ## The practice aids
 
