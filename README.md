@@ -97,7 +97,7 @@ named by its instrument, with two switches each. **Play**: press the part's numb
 name, and its notes fall; only the parts you play are drawn. **Mute**: press **Shift** with the number, or click its Mute box, and it
 goes silent. They are separate, so you can play along with a part still sounding as a guide, or mute
 it and carry it alone. **0** plays none (every note is then drawn dimmed), **Shift+0** unmutes all,
-**Tab** hides the list. Parts past 9, like any other, are reached with the list's cursor: **Page Up**
+**Tab** hides the list (and the control strip). Parts past 9, like any other, are reached with the list's cursor: **Page Up**
 and **Page Down** move it, **Enter** plays the part under it and **Shift+Enter** mutes it. A list too
 long for the window scrolls with the cursor or the mouse wheel. Drums fall in a strip of lanes left of the keyboard, one lane per kind of
 drum (hi-hat, snare, kick, toms, cymbals, other), onto pads that light as they are hit.
@@ -115,6 +115,11 @@ clicks in first (**Shift+M** turns that off); **M** turns on a metronome that cl
 the first of each bar higher. Both follow the song's own tempo and time signature, at the speed
 set. **[** and **]** make the click quieter and louder (10% to 200%); `--click-volume 60` starts at
 60%.
+
+The same aids are on buttons in a strip under the help, for the mouse: speed and transpose − and
++, the loop's A, B and "No loop", the metronome and count-in (lit when on), the lyrics and the
+colours. Beside them a seek bar shows where the song is, and the loop; click it, or drag along it,
+to move. **Tab** hides the strip with the parts list.
 
 ### Colours
 
@@ -141,7 +146,9 @@ over the colour of the note the song plays there. Nothing grades what you play. 
 what you play on the input sounds with the song (useful with a keyboard that has no sound of its
 own; it plays on the channel the keyboard sends, with the song's instrument there). `--midi-out
 NAME`, `--midi-in NAME` (a name or part of it, any case) and `--midi-thru` set them at the start. The
-top right always says where the song plays. If the output is unplugged the song carries on with the
+top right always says where the song plays. **Shift+O** and **Shift+I**, or a click on "Out:" or
+"In:" there, open a list of the outputs or inputs: pick one with the arrows and **Enter**, or a
+click; **Esc** closes it. If the output is unplugged the song carries on with the
 built-in synthesizer and switches back when it returns; an unplugged input stops marking keys, and
 ends the notes it was playing through, until it returns. A build without the feature has none of this and needs no MIDI library.
 

@@ -93,6 +93,31 @@ and a longer list shows that many from `Overlay::parts_first` (clamped so the la
 (`Overlay::parts_cursor`, drawn as a highlighted line) and uses `part_rows` to keep the cursor in
 view; `panel_hit` counts lines from the first part in view.
 
+## The control strip
+
+A row under the help lines, in the font's small size, given by `Overlay::controls` (`Controls`:
+the speed, transpose, loop, metronome, count-in, lyrics, position and length); `None` hides it but
+keeps its row (`Screen::controls_row`), so `top`, the falling area's top, never moves. The
+`controls` module lays it out with no drawing (`controls::layout`): groups of buttons from the left
+(speed − value +, transpose − value +, A B "No loop", Metronome Count-in, Lyrics Colours), as many
+as leave 120 px for the seek bar, which takes the rest. Switches that are on are drawn lit.
+**Hits come from the same layout** (`Screen::control_hit`, a `ControlHit` per button, or
+`ControlHit::Seek(us)` on the bar); `Screen::seek_at(x)` gives the bar's position at any `x`,
+clamped to its ends, for a drag that leaves it.
+
+## The list to pick from
+
+`Overlay::choices` (`ChoiceList`: a heading, the lines, the selected line, the current one and a
+hint) draws a box over the middle of the falling area, on top of everything, for the MIDI ports.
+`ChoiceLayout` lays it out with no drawing: as wide as its longest line (at most 80% of the
+window), as many lines as fit, scrolled to keep the selected line in view, so the app keeps only
+which line is selected. `Screen::choice_hit` gives `ChoiceHit::Item(line)`, `Inside` (the heading
+or the hint) or `Outside`.
+
+**Spots in the status line**: `Overlay::status_spots` are byte ranges of the status a click picks
+out; `Screen::status_hit` measures them in the font where the right-aligned status is drawn and
+says which was clicked.
+
 ## The help lines
 
 Two lines of keys under the title, in the font's small size. When the wider of them does not fit

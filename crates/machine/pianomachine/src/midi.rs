@@ -1,8 +1,10 @@
-//! MIDI out and in, with the `midi` feature: the choices, the keys that change them, the fallback
-//! to the built-in synthesizer while the chosen output is not there, and the status line's tags.
+//! MIDI out and in, with the `midi` feature: the choices, the keys and the port lists that change
+//! them, the fallback to the built-in synthesizer while the chosen output is not there, and the
+//! status line's tags.
 
 use pm_audio::{Command, MidiQueues};
-use pm_midi::{Direction, Follow, Midi, Status, next_choice, status_tag};
+use pm_display::ChoiceList;
+use pm_midi::{Direction, Follow, Midi, Status, find_port, next_choice, status_tag};
 
 /// The app's MIDI: the thread, what is chosen, and how each status was last seen.
 pub struct MidiState {
@@ -86,24 +88,62 @@ impl MidiState {
     /// the choice is the built-in synthesizer; a port's comes when it opens.
     pub fn next_output(&mut self) -> Option<String> {
         let ports = Midi::outputs();
-        self.output = next_choice(&ports, self.output.as_deref());
-        self.midi.select_output(self.output.clone());
-        match (&self.output, ports.is_empty()) {
-            (None, true) => Some("No MIDI outputs: playing on the built-in synthesizer".into()),
-            (None, false) => Some("Playing on the built-in synthesizer".into()),
-            (Some(_), _) => None,
-        }
+        let next = next_choice(&ports, self.output.as_deref());
+        self.choose(Direction::Out, next, ports.is_empty())
     }
 
     /// Chooses the next input: none, then each port. Returns a notice when the choice is none.
     pub fn next_input(&mut self) -> Option<String> {
         let ports = Midi::inputs();
-        self.input = next_choice(&ports, self.input.as_deref());
-        self.midi.select_input(self.input.clone());
-        match (&self.input, ports.is_empty()) {
-            (None, true) => Some("No MIDI inputs".into()),
-            (None, false) => Some("MIDI in off".into()),
-            (Some(_), _) => None,
+        let next = next_choice(&ports, self.input.as_deref());
+        self.choose(Direction::In, next, ports.is_empty())
+    }
+
+    /// The list of the ports of `direction` as they are now, on the one chosen.
+    pub fn port_list(&self, direction: Direction) -> PortList {
+        let (ports, chosen) = match direction {
+            Direction::Out => (Midi::outputs(), &self.output),
+            Direction::In => (Midi::inputs(), &self.input),
+        };
+        PortList::new(direction, ports, chosen.as_deref())
+    }
+
+    /// Chooses what line `line` of `list` is. Returns a notice as [`MidiState::next_output`]
+    /// does.
+    pub fn pick(&mut self, list: &PortList, line: usize) -> Option<String> {
+        let choice = list.choice(line)?;
+        self.choose(list.direction, choice, list.ports.is_empty())
+    }
+
+    /// Chooses `choice` for `direction` (`None`: the built-in synthesizer, or no input), with
+    /// the notice for it; `no_ports` when the system lists none.
+    fn choose(
+        &mut self,
+        direction: Direction,
+        choice: Option<String>,
+        no_ports: bool,
+    ) -> Option<String> {
+        match direction {
+            Direction::Out => {
+                self.output = choice;
+                self.midi.select_output(self.output.clone());
+                match (&self.output, no_ports) {
+                    (None, true) => {
+                        Some("No MIDI outputs: playing on the built-in synthesizer".into())
+                    }
+                    (None, false) => Some("Playing on the built-in synthesizer".into()),
+                    (Some(_), _) => None,
+                }
+            }
+            Direction::In => {
+                self.input = choice;
+                self.midi.select_input(self.input.clone());
+                match (&self.input, no_ports) {
+                    (None, true) => Some("No MIDI inputs".into()),
+                    (None, false) => Some("MIDI in off".into()),
+                    (Some(_), _) => None,
+                }
+            }
         }
     }
 
@@ -160,5 +200,141 @@ impl MidiState {
                 "MIDI out lateness"
             );
         }
+    }
+}
+
+/// A list of ports open to pick from: the built-in synthesizer (or no input) on its first line,
+/// then the ports as the system listed them when it opened.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PortList {
+    /// Outputs or inputs.
+    pub direction: Direction,
+    /// The ports, from the list's second line.
+    ports: Vec<String>,
+    /// The line the arrows are on.
+    selected: usize,
+    /// The line chosen now; `None` when the choice is a port not listed.
+    current: Option<usize>,
+}
+
+impl PortList {
+    /// The list of `ports` for `direction`, on the line `chosen` matches.
+    pub fn new(direction: Direction, ports: Vec<String>, chosen: Option<&str>) -> Self {
+        let current = match chosen {
+            None => Some(0),
+            Some(pattern) => find_port(&ports, pattern)
+                .and_then(|name| ports.iter().position(|p| p == name))
+                .map(|i| i + 1),
+        };
+        Self {
+            direction,
+            ports,
+            selected: current.unwrap_or(0),
+            current,
+        }
+    }
+
+    /// How many lines the list has.
+    fn lines(&self) -> usize {
+        self.ports.len() + 1
+    }
+
+    /// Moves the selection by `delta` lines, stopping at the ends.
+    pub fn move_by(&mut self, delta: isize) {
+        self.selected = self
+            .selected
+            .saturating_add_signed(delta)
+            .min(self.lines() - 1);
+    }
+
+    /// The line the arrows are on.
+    pub fn selected(&self) -> usize {
+        self.selected
+    }
+
+    /// What line `line` chooses: `Some(None)` for the first, `Some(Some(port))` for a port.
+    pub fn choice(&self, line: usize) -> Option<Option<String>> {
+        match line {
+            0 => Some(None),
+            n => self.ports.get(n - 1).cloned().map(Some),
+        }
+    }
+
+    /// The list as the screen draws it.
+    pub fn view(&self) -> ChoiceList {
+        let (title, first) = match self.direction {
+            Direction::Out => ("Play the song on", "Built-in synthesizer"),
+            Direction::In => ("Light the keys played on", "No MIDI input"),
+        };
+        ChoiceList {
+            title: title.into(),
+            items: std::iter::once(first.to_owned())
+                .chain(self.ports.iter().cloned())
+                .collect(),
+            selected: self.selected,
+            current: self.current,
+            hint: "Up/Down choose   Enter or click pick   Esc close".into(),
+        }
+    }
+}
+
+/// The direction a status line tag is about: "Out: ..." or "In: ...".
+pub fn tag_direction(tag: &str) -> Option<Direction> {
+    if tag.starts_with("Out:") {
+        Some(Direction::Out)
+    } else if tag.starts_with("In:") {
+        Some(Direction::In)
+    } else {
+        None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn ports() -> Vec<String> {
+        vec![
+            "Microsoft GS Wavetable Synth".into(),
+            "loopMIDI Port".into(),
+        ]
+    }
+
+    #[test]
+    fn a_port_list_starts_on_the_choice_and_picks_by_line() {
+        let list = PortList::new(Direction::Out, ports(), None);
+        assert_eq!((list.selected(), list.current), (0, Some(0)));
+        assert_eq!(list.choice(0), Some(None), "the built-in synthesizer");
+        assert_eq!(list.choice(2), Some(Some("loopMIDI Port".into())));
+        assert_eq!(list.choice(3), None);
+
+        let list = PortList::new(Direction::Out, ports(), Some("loopmidi"));
+        assert_eq!((list.selected(), list.current), (2, Some(2)), "a pattern");
+        let view = list.view();
+        assert_eq!(view.items[0], "Built-in synthesizer");
+        assert_eq!(view.items.len(), 3);
+
+        let list = PortList::new(Direction::In, ports(), Some("Keystation"));
+        assert_eq!((list.selected(), list.current), (0, None), "not listed");
+        assert_eq!(list.view().items[0], "No MIDI input");
+    }
+
+    #[test]
+    fn the_selection_stops_at_the_ends() {
+        let mut list = PortList::new(Direction::In, ports(), None);
+        list.move_by(-1);
+        assert_eq!(list.selected(), 0);
+        list.move_by(5);
+        assert_eq!(list.selected(), 2);
+        let mut empty = PortList::new(Direction::In, Vec::new(), None);
+        empty.move_by(1);
+        assert_eq!(empty.selected(), 0, "only the first line");
+    }
+
+    #[test]
+    fn status_tags_say_their_direction() {
+        assert_eq!(tag_direction("Out: built-in"), Some(Direction::Out));
+        assert_eq!(tag_direction("In: Keys missing"), Some(Direction::In));
+        assert_eq!(tag_direction("Thru"), None);
     }
 }

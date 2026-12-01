@@ -1,0 +1,341 @@
+//! The control strip: the practice aids as buttons, and a seek bar, in a row under the help
+//! lines, so the mouse reaches what the keys do.
+//!
+//! The strip is laid out by [`layout`], with no drawing, so a click is found from the same layout
+//! that draws it and is tested without a window. Groups that do not fit the window are left off
+//! from the end, keeping room for the seek bar.
+
+use sdl3::pixels::Color;
+use sdl3::render::{BlendMode, FRect, WindowCanvas};
+
+use crate::text::Text;
+
+/// The practice aids as the strip shows them, and where the song is.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Controls {
+    /// The speed, in percent.
+    pub speed: u16,
+    /// The player's transpose, in semitones.
+    pub transpose: i8,
+    /// The loop's A, in microseconds.
+    pub loop_a: Option<u64>,
+    /// The loop's B, in microseconds.
+    pub loop_b: Option<u64>,
+    /// Whether the metronome is on.
+    pub metronome: bool,
+    /// Whether the count-in is on.
+    pub count_in: bool,
+    /// Whether the lyrics are shown.
+    pub lyrics: bool,
+    /// The position, in microseconds.
+    pub now_us: u64,
+    /// The song's length, in microseconds.
+    pub duration_us: u64,
+}
+
+/// What a click on the control strip hit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ControlHit {
+    /// Slower, as `-`.
+    Slower,
+    /// Faster, as `=`.
+    Faster,
+    /// A semitone down, as Down.
+    TransposeDown,
+    /// A semitone up, as Up.
+    TransposeUp,
+    /// The loop's start here, as `A`.
+    LoopA,
+    /// The loop's end here, as `B`.
+    LoopB,
+    /// No loop, as Backspace.
+    ClearLoop,
+    /// The metronome on or off, as `M`.
+    Metronome,
+    /// The count-in on or off, as Shift+M.
+    CountIn,
+    /// The lyrics shown or hidden, as `L`.
+    Lyrics,
+    /// The next colour scheme, as `C`.
+    Colours,
+    /// The seek bar, at this position in microseconds.
+    Seek(u64),
+}
+
+/// One thing in the strip: a button, or a value shown between two.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Item {
+    pub rect: FRect,
+    pub label: String,
+    /// What a click does; `None` for a value, which is only shown.
+    pub hit: Option<ControlHit>,
+    /// Whether a switch is on, drawn lit.
+    pub on: bool,
+}
+
+/// The strip as laid out in a row.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Strip {
+    pub items: Vec<Item>,
+    /// The seek bar's area, if there is room for one.
+    pub seek: Option<FRect>,
+}
+
+/// The narrowest seek bar worth drawing, in pixels.
+const SEEK_MIN: f32 = 120.0;
+/// Room inside a button around its label, each side.
+const PAD: f32 = 7.0;
+/// Room between buttons of a group.
+const GAP: f32 = 3.0;
+/// Room between groups.
+const GROUP_GAP: f32 = 14.0;
+
+/// The groups of the strip, in order: each a list of (label, hit, on).
+fn groups(controls: &Controls) -> Vec<Vec<(String, Option<ControlHit>, bool)>> {
+    let button = |label: &str, hit, on| (label.to_owned(), Some(hit), on);
+    let value = |label: String| (label, None, false);
+    vec![
+        vec![
+            button("\u{2212}", ControlHit::Slower, false),
+            value(format!("Speed {}%", controls.speed)),
+            button("+", ControlHit::Faster, false),
+        ],
+        vec![
+            button("\u{2212}", ControlHit::TransposeDown, false),
+            value(format!("Transpose {:+}", controls.transpose)),
+            button("+", ControlHit::TransposeUp, false),
+        ],
+        vec![
+            button("A", ControlHit::LoopA, controls.loop_a.is_some()),
+            button("B", ControlHit::LoopB, controls.loop_b.is_some()),
+            button("No loop", ControlHit::ClearLoop, false),
+        ],
+        vec![
+            button("Metronome", ControlHit::Metronome, controls.metronome),
+            button("Count-in", ControlHit::CountIn, controls.count_in),
+        ],
+        vec![
+            button("Lyrics", ControlHit::Lyrics, controls.lyrics),
+            button("Colours", ControlHit::Colours, false),
+        ],
+    ]
+}
+
+/// Lays the strip out in `row` (pixels), its labels in `text`'s small size: the groups from the
+/// left, as many as leave room for the seek bar, which takes the rest of the row.
+pub(crate) fn layout(text: &Text, row: FRect, controls: &Controls) -> Strip {
+    let small = text.small();
+    let mut items = Vec::new();
+    let mut x = row.x;
+    let right = row.x + row.w;
+    for group in groups(controls) {
+        let widths: Vec<f32> = group
+            .iter()
+            .map(|(label, hit, _)| small.width(label) + if hit.is_some() { 2.0 * PAD } else { PAD })
+            .collect();
+        let group_w = widths.iter().sum::<f32>() + GAP * (widths.len() - 1) as f32;
+        if x + group_w + GROUP_GAP + SEEK_MIN > right {
+            break;
+        }
+        for ((label, hit, on), w) in group.into_iter().zip(widths) {
+            items.push(Item {
+                rect: FRect::new(x, row.y, w, row.h),
+                label,
+                hit,
+                on,
+            });
+            x += w + GAP;
+        }
+        x += GROUP_GAP - GAP;
+    }
+    let seek = (right - x >= SEEK_MIN).then(|| FRect::new(x, row.y, right - x, row.h));
+    Strip { items, seek }
+}
+
+impl Strip {
+    /// What is at `(x, y)`, if anything.
+    pub fn hit(&self, controls: &Controls, x: f32, y: f32) -> Option<ControlHit> {
+        let inside = |r: &FRect| (r.x..=r.x + r.w).contains(&x) && (r.y..=r.y + r.h).contains(&y);
+        if let Some(seek) = self.seek.filter(inside) {
+            return Some(ControlHit::Seek(seek_position(seek, controls, x)));
+        }
+        self.items
+            .iter()
+            .find(|item| inside(&item.rect))
+            .and_then(|item| item.hit)
+    }
+}
+
+/// The position at `x` along the seek bar `seek`, clamped to the song.
+pub(crate) fn seek_position(seek: FRect, controls: &Controls, x: f32) -> u64 {
+    let inner = seek_track(seek);
+    let fraction = ((x - inner.x) / inner.w.max(1.0)).clamp(0.0, 1.0);
+    (f64::from(fraction) * controls.duration_us as f64) as u64
+}
+
+/// The seek bar's track inside its area: thin, centred, with room at the ends for the knob.
+fn seek_track(seek: FRect) -> FRect {
+    let h = (seek.h * 0.3).max(4.0);
+    FRect::new(
+        seek.x + 6.0,
+        seek.y + (seek.h - h) / 2.0,
+        (seek.w - 12.0).max(1.0),
+        h,
+    )
+}
+
+/// Draws the strip.
+pub(crate) fn draw(
+    canvas: &mut WindowCanvas,
+    text: &Text,
+    strip: &Strip,
+    controls: &Controls,
+) -> Result<(), sdl3::Error> {
+    let small = text.small();
+    canvas.set_blend_mode(BlendMode::Blend);
+    for item in &strip.items {
+        let (fill, edge, ink) = match (item.hit, item.on) {
+            (None, _) => (None, None, Color::RGB(200, 200, 210)),
+            (Some(_), false) => (
+                Some(Color::RGBA(40, 40, 52, 220)),
+                Some(Color::RGB(72, 72, 88)),
+                Color::RGB(190, 190, 200),
+            ),
+            (Some(_), true) => (
+                Some(Color::RGBA(96, 80, 32, 230)),
+                Some(Color::RGB(255, 220, 120)),
+                Color::RGB(255, 220, 120),
+            ),
+        };
+        if let Some(fill) = fill {
+            canvas.set_draw_color(fill);
+            canvas.fill_rect(item.rect)?;
+        }
+        if let Some(edge) = edge {
+            canvas.set_draw_color(edge);
+            canvas.draw_rect(item.rect)?;
+        }
+        let x = item.rect.x + (item.rect.w - small.width(&item.label)) / 2.0;
+        let y = item.rect.y + (item.rect.h - small.line_height()) / 2.0;
+        small.draw(canvas, &item.label, x, y, ink)?;
+    }
+    if let Some(seek) = strip.seek {
+        draw_seek(canvas, seek, controls)?;
+    }
+    canvas.set_blend_mode(BlendMode::None);
+    Ok(())
+}
+
+/// The seek bar: the track, what has played, the loop, and a knob at the position.
+fn draw_seek(
+    canvas: &mut WindowCanvas,
+    seek: FRect,
+    controls: &Controls,
+) -> Result<(), sdl3::Error> {
+    let track = seek_track(seek);
+    let x_of = |us: u64| {
+        let fraction = if controls.duration_us == 0 {
+            0.0
+        } else {
+            (us as f64 / controls.duration_us as f64).clamp(0.0, 1.0) as f32
+        };
+        track.x + fraction * track.w
+    };
+    canvas.set_draw_color(Color::RGB(52, 52, 64));
+    canvas.fill_rect(track)?;
+    let now = x_of(controls.now_us);
+    canvas.set_draw_color(Color::RGB(130, 130, 150));
+    canvas.fill_rect(FRect::new(track.x, track.y, now - track.x, track.h))?;
+    let amber = Color::RGB(255, 220, 120);
+    if let Some(a) = controls.loop_a {
+        let b = controls.loop_b.map_or(x_of(a) + 2.0, x_of);
+        canvas.set_draw_color(Color::RGBA(255, 220, 120, 90));
+        canvas.fill_rect(FRect::new(x_of(a), seek.y + 3.0, b - x_of(a), seek.h - 6.0))?;
+        canvas.set_draw_color(amber);
+        for x in [Some(x_of(a)), controls.loop_b.map(x_of)]
+            .into_iter()
+            .flatten()
+        {
+            canvas.fill_rect(FRect::new(x - 1.0, seek.y + 2.0, 2.0, seek.h - 4.0))?;
+        }
+    }
+    canvas.set_draw_color(Color::RGB(235, 235, 240));
+    canvas.fill_rect(FRect::new(now - 3.0, seek.y + 2.0, 6.0, seek.h - 4.0))?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn controls() -> Controls {
+        Controls {
+            speed: 100,
+            count_in: true,
+            duration_us: 100_000_000,
+            ..Controls::default()
+        }
+    }
+
+    fn centre(r: FRect) -> (f32, f32) {
+        (r.x + r.w / 2.0, r.y + r.h / 2.0)
+    }
+
+    #[test]
+    fn a_click_finds_the_button_under_it() {
+        let text = Text::debug();
+        let controls = controls();
+        let strip = layout(&text, FRect::new(8.0, 50.0, 1264.0, 20.0), &controls);
+        let hits: Vec<ControlHit> = strip.items.iter().filter_map(|i| i.hit).collect();
+        assert_eq!(hits.len(), 11, "every button fits a wide window");
+        for item in &strip.items {
+            let (x, y) = centre(item.rect);
+            assert_eq!(strip.hit(&controls, x, y), item.hit, "{}", item.label);
+        }
+        assert_eq!(strip.hit(&controls, 4.0, 60.0), None, "left of the strip");
+        assert_eq!(strip.hit(&controls, 20.0, 80.0), None, "below it");
+        let on: Vec<&str> = strip
+            .items
+            .iter()
+            .filter(|i| i.on)
+            .map(|i| i.label.as_str())
+            .collect();
+        assert_eq!(on, ["Count-in"]);
+    }
+
+    #[test]
+    fn the_seek_bar_maps_its_width_onto_the_song() {
+        let text = Text::debug();
+        let controls = controls();
+        let strip = layout(&text, FRect::new(8.0, 50.0, 1264.0, 20.0), &controls);
+        let seek = strip.seek.expect("seek bar");
+        let track = seek_track(seek);
+        assert_eq!(
+            strip.hit(&controls, track.x + track.w / 2.0, 60.0),
+            Some(ControlHit::Seek(50_000_000))
+        );
+        assert_eq!(
+            seek_position(seek, &controls, -100.0),
+            0,
+            "clamped at the start"
+        );
+        assert_eq!(
+            seek_position(seek, &controls, 10_000.0),
+            100_000_000,
+            "and at the end"
+        );
+    }
+
+    #[test]
+    fn a_narrow_window_leaves_groups_off_but_keeps_the_seek_bar() {
+        let text = Text::debug();
+        let controls = controls();
+        let strip = layout(&text, FRect::new(8.0, 50.0, 500.0, 20.0), &controls);
+        let seek = strip.seek.expect("seek bar");
+        assert!(seek.w >= SEEK_MIN, "{seek:?}");
+        assert!(strip.items.len() < 13, "{}", strip.items.len());
+        assert_eq!(strip.items[0].hit, Some(ControlHit::Slower), "speed first");
+        let last = strip.items.last().expect("items");
+        assert!(last.rect.x + last.rect.w <= seek.x);
+    }
+}

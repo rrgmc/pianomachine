@@ -32,6 +32,8 @@
 //! **M** turns the metronome on and off (`--metronome`); **Shift+M** the bar counted in before
 //! playing from the start or from A, which is on unless `--no-count-in`. **[** and **]** make the
 //! click quieter and louder in 10% steps (10% to 200%); `--click-volume PERCENT` at the start.
+//! The same aids are buttons in the control strip under the help lines, beside a seek bar that is
+//! clicked or dragged; Tab hides the strip with the parts list.
 //!
 //! A song's lyrics are drawn over the falling notes, at the top; **L** hides and shows them and
 //! **Shift+L** moves them between the top and the middle. `--lyrics top|middle|off` at the start.
@@ -41,7 +43,9 @@
 //! Built with the `midi` feature, the song can play through an external synthesizer and the keys
 //! pressed on a MIDI instrument light up: **O** cycles the output (the built-in synthesizer, then
 //! each MIDI output), **I** the input (none, then each MIDI input), **T** turns thru on and off
-//! (what is played on the input sounds with the song). `--midi-out NAME` and `--midi-in NAME`
+//! (what is played on the input sounds with the song). **Shift+O** and **Shift+I**, or a click on
+//! "Out:" or "In:" in the status line, open a list of the outputs or inputs to pick from with the
+//! arrows and Enter, or a click; `--port-list out|in` draws one in a screenshot. `--midi-out NAME` and `--midi-in NAME`
 //! choose them at the start by name or part of one, `--midi-thru` turns thru on; `--held KEYS`
 //! and `--held-drums KEYS` draw keys and drum pads as held in a screenshot.
 
@@ -59,9 +63,11 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail};
 use pm_audio::{AudioOutput, Command};
+#[cfg(feature = "midi")]
+use pm_display::ChoiceHit;
 use pm_display::{
-    BrowserLayout, BrowserView, LyricsPlace, LyricsView, Overlay, PanelHit, PartLine, Scheme,
-    Screen, Shown, Text, draw_browser,
+    BrowserLayout, BrowserView, ControlHit, Controls, LyricsPlace, LyricsView, Overlay, PanelHit,
+    PartLine, Scheme, Screen, Shown, Text, draw_browser,
 };
 use pm_pkg::{Catalog, Playable};
 use pm_song::{Parts, Song};
@@ -84,18 +90,21 @@ const LYRICS_SCALE: f32 = 1.6;
 /// How long a notice stays on the screen.
 const NOTICE_FOR: Duration = Duration::from_millis(2_500);
 
+/// How far the position must move while the seek bar is dragged before it is sought again.
+const DRAG_SEEK_US: u64 = 50_000;
+
 /// The text size, in points; multiplied by the display's scale.
 const TEXT_PT: f32 = 20.0;
 
 const HELP: &str = "Space play/pause  Left/Right 5s  Home start (or A)  1-9 play a part  Shift+1-9 \
                     mute it  PgUp/PgDn pick a part  Enter play it  Shift+Enter mute it  0 play none  \
-                    Shift+0 unmute all  Tab parts list  Esc songs\n\
+                    Shift+0 unmute all  Tab parts and controls  Esc songs\n\
                     -/= slower/faster  Up/Down transpose  A/B loop  Backspace clear loop  \
                     M metronome  Shift+M count-in  [/] click volume  L lyrics  Shift+L lyrics top/middle  C colours";
 
 /// The MIDI keys, added to the help's second line.
 #[cfg(feature = "midi")]
-const MIDI_HELP: &str = "  O/I MIDI out/in  T thru";
+const MIDI_HELP: &str = "  O/I MIDI out/in  Shift+O/I list them  T thru";
 
 /// What the help line says: [`HELP`], and the MIDI keys when they are built.
 fn help() -> String {
@@ -108,7 +117,8 @@ fn help() -> String {
 /// The MIDI options, added to the usage.
 #[cfg(feature = "midi")]
 const MIDI_USAGE: &str = "\n       MIDI: [--midi-out NAME] [--midi-in NAME] [--midi-thru]; \
-                          with --screenshot, [--held KEY,KEY] [--held-drums KEY,KEY]";
+                          with --screenshot, [--held KEY,KEY] [--held-drums KEY,KEY] \
+                          [--port-list out|in]";
 #[cfg(not(feature = "midi"))]
 const MIDI_USAGE: &str = "";
 
@@ -156,6 +166,9 @@ struct Args {
     /// `--held-drums`.
     #[cfg(feature = "midi")]
     held: (u128, u128),
+    /// The port list a screenshot shows open (`--port-list`).
+    #[cfg(feature = "midi")]
+    port_list: Option<pm_midi::Direction>,
 }
 
 /// A port name given to `--midi-out` or `--midi-in`.
@@ -226,6 +239,8 @@ fn parse_args() -> Result<Args> {
         midi_thru: false,
         #[cfg(feature = "midi")]
         held: (0, 0),
+        #[cfg(feature = "midi")]
+        port_list: None,
     };
     let mut it = std::env::args_os().skip(1);
     while let Some(arg) = it.next() {
@@ -333,6 +348,14 @@ fn parse_args() -> Result<Args> {
             Some("--held") => args.held.0 = held_keys("--held", it.next())?,
             #[cfg(feature = "midi")]
             Some("--held-drums") => args.held.1 = held_keys("--held-drums", it.next())?,
+            #[cfg(feature = "midi")]
+            Some("--port-list") => {
+                args.port_list = match it.next().as_ref().and_then(|s| s.to_str()) {
+                    Some("out") => Some(pm_midi::Direction::Out),
+                    Some("in") => Some(pm_midi::Direction::In),
+                    _ => bail!("--port-list needs out or in"),
+                };
+            }
             Some("-h" | "--help") => {
                 println!("{USAGE}{MIDI_USAGE}");
                 std::process::exit(0);
@@ -505,6 +528,8 @@ struct App {
     scheme: Scheme,
     /// A short notice and when it was given, shown for [`NOTICE_FOR`].
     notice: Option<(String, Instant)>,
+    /// While the seek bar is dragged, the last position sought.
+    dragging: Option<u64>,
     /// MIDI out and in, once the audio output is open.
     #[cfg(feature = "midi")]
     midi: Option<midi::MidiState>,
@@ -512,6 +537,9 @@ struct App {
     /// output opens.
     #[cfg(feature = "midi")]
     midi_choices: (Option<String>, Option<String>, bool),
+    /// The list of MIDI ports open to pick from, if one is.
+    #[cfg(feature = "midi")]
+    port_list: Option<midi::PortList>,
 }
 
 impl App {
@@ -821,6 +849,11 @@ impl App {
         {
             message.push(notice.clone());
         }
+        #[cfg_attr(
+            not(feature = "midi"),
+            allow(unused_mut, reason = "the MIDI tags are clicked only with `midi`")
+        )]
+        let mut status_spots = Vec::new();
         let status = match &self.loaded {
             Some(loaded) => {
                 if !playing && now == 0 && message.is_empty() {
@@ -842,7 +875,15 @@ impl App {
                 let mut status = status(&self.practice, &state, now, loaded.song.duration_us);
                 #[cfg(feature = "midi")]
                 if let Some(midi) = &self.midi {
-                    let mut tags = midi.tags().join("    ");
+                    let tags = midi.tags();
+                    let mut start = 0;
+                    for tag in &tags {
+                        if midi::tag_direction(tag).is_some() {
+                            status_spots.push(start..start + tag.len());
+                        }
+                        start += tag.len() + 4;
+                    }
+                    let mut tags = tags.join("    ");
                     tags.push_str("    ");
                     status.insert_str(0, &tags);
                 }
@@ -854,6 +895,15 @@ impl App {
             Some(loaded) if self.show_parts => (loaded.part_lines(), loaded.first, loaded.cursor),
             _ => (Vec::new(), 0, None),
         };
+        let controls = match &self.loaded {
+            Some(loaded) if self.show_parts => Some(controls(
+                &self.practice,
+                self.lyrics_shown,
+                now,
+                loaded.song.duration_us,
+            )),
+            _ => None,
+        };
         Overlay {
             title: self.title.clone(),
             status,
@@ -862,6 +912,12 @@ impl App {
             parts,
             parts_first,
             parts_cursor,
+            controls,
+            status_spots,
+            #[cfg(feature = "midi")]
+            choices: self.port_list.as_ref().map(midi::PortList::view),
+            #[cfg(not(feature = "midi"))]
+            choices: None,
         }
     }
 
@@ -1025,6 +1081,11 @@ impl App {
             self.notify(format!("Click volume {}%", self.practice.click_volume));
             return;
         }
+        #[cfg(feature = "midi")]
+        if self.port_list.is_some() {
+            self.port_list_key(key);
+            return;
+        }
         let (now, playing) = self.position();
         match key {
             Keycode::Escape => self.back_to_browser(),
@@ -1038,22 +1099,12 @@ impl App {
             Keycode::Left => self.send(Command::Seek(now.saturating_sub(SEEK_STEP_US))),
             Keycode::Right => self.send(Command::Seek(now + SEEK_STEP_US)),
             Keycode::Home => self.send(Command::Seek(self.practice.home())),
-            Keycode::A => {
-                let command = self.practice.set_a(now);
-                self.send(command);
-                self.notify(format!(
-                    "A at {}: press B to close the loop",
-                    clock_time(now)
-                ));
-            }
-            Keycode::B => match self.practice.set_b(now) {
-                LoopSet::Set(commands) => {
-                    for command in commands {
-                        self.send(command);
-                    }
-                }
-                LoopSet::Refused(why) => self.notify(why),
-            },
+            Keycode::A => self.control(ControlHit::LoopA),
+            Keycode::B => self.control(ControlHit::LoopB),
+            #[cfg(feature = "midi")]
+            Keycode::O if shift => self.open_port_list(pm_midi::Direction::Out),
+            #[cfg(feature = "midi")]
+            Keycode::I if shift => self.open_port_list(pm_midi::Direction::In),
             #[cfg(feature = "midi")]
             Keycode::O => {
                 if let Some(notice) = self.midi.as_mut().and_then(midi::MidiState::next_output) {
@@ -1072,10 +1123,7 @@ impl App {
                     self.notify(notice);
                 }
             }
-            Keycode::C => {
-                self.scheme = self.scheme.next();
-                self.notify(format!("Colours {}", self.scheme.name()));
-            }
+            Keycode::C => self.control(ControlHit::Colours),
             Keycode::L if shift => {
                 self.lyrics_shown = true;
                 self.lyrics_place = match self.lyrics_place {
@@ -1083,40 +1131,12 @@ impl App {
                     LyricsPlace::Middle => LyricsPlace::Top,
                 };
             }
-            Keycode::L => {
-                self.lyrics_shown = !self.lyrics_shown;
-                let has_lyrics = self
-                    .loaded
-                    .as_ref()
-                    .is_some_and(|l| !l.song.lyrics.is_empty());
-                match (self.lyrics_shown, has_lyrics) {
-                    (true, false) => self.notify("This song has no lyrics"),
-                    (true, true) => self.notify("Lyrics on"),
-                    (false, _) => self.notify("Lyrics off"),
-                }
-            }
-            Keycode::M if shift => {
-                let command = self.practice.toggle_count_in();
-                self.send(command);
-                let state = if self.practice.count_in { "on" } else { "off" };
-                self.notify(format!("Count-in {state}"));
-            }
-            Keycode::M => {
-                let command = self.practice.toggle_metronome();
-                self.send(command);
-                let state = if self.practice.metronome { "on" } else { "off" };
-                self.notify(format!("Metronome {state}"));
-            }
-            Keycode::Up | Keycode::Down => {
-                if let Some(command) = self.practice.step_transpose(key == Keycode::Up) {
-                    self.send(command);
-                    self.refit_screen();
-                }
-            }
-            Keycode::Backspace => {
-                let command = self.practice.clear_loop();
-                self.send(command);
-            }
+            Keycode::L => self.control(ControlHit::Lyrics),
+            Keycode::M if shift => self.control(ControlHit::CountIn),
+            Keycode::M => self.control(ControlHit::Metronome),
+            Keycode::Up => self.control(ControlHit::TransposeUp),
+            Keycode::Down => self.control(ControlHit::TransposeDown),
+            Keycode::Backspace => self.control(ControlHit::ClearLoop),
             Keycode::_0 | Keycode::Kp0 if shift => self.unmute_all(),
             Keycode::_0 | Keycode::Kp0 => self.play_none(),
             Keycode::Tab => self.show_parts = !self.show_parts,
@@ -1131,22 +1151,190 @@ impl App {
                     }
                 }
             }
-            Keycode::Minus | Keycode::KpMinus => {
-                if let Some(command) = self.practice.step_speed(false) {
-                    self.send(command);
-                }
-            }
-            Keycode::Equals | Keycode::Plus | Keycode::KpPlus => {
-                if let Some(command) = self.practice.step_speed(true) {
-                    self.send(command);
-                }
-            }
+            Keycode::Minus | Keycode::KpMinus => self.control(ControlHit::Slower),
+            Keycode::Equals | Keycode::Plus | Keycode::KpPlus => self.control(ControlHit::Faster),
             key => match part_key(key) {
                 Some(part) if shift => self.toggle_muted(part),
                 Some(part) => self.toggle_played(part),
                 None => {}
             },
         }
+    }
+
+    /// A practice aid changed, by its key or by its button in the control strip.
+    fn control(&mut self, hit: ControlHit) {
+        let (now, _) = self.position();
+        match hit {
+            ControlHit::Slower | ControlHit::Faster => {
+                if let Some(command) = self.practice.step_speed(hit == ControlHit::Faster) {
+                    self.send(command);
+                }
+            }
+            ControlHit::TransposeDown | ControlHit::TransposeUp => {
+                if let Some(command) = self.practice.step_transpose(hit == ControlHit::TransposeUp)
+                {
+                    self.send(command);
+                    self.refit_screen();
+                }
+            }
+            ControlHit::LoopA => {
+                let command = self.practice.set_a(now);
+                self.send(command);
+                self.notify(format!(
+                    "A at {}: press B to close the loop",
+                    clock_time(now)
+                ));
+            }
+            ControlHit::LoopB => match self.practice.set_b(now) {
+                LoopSet::Set(commands) => {
+                    for command in commands {
+                        self.send(command);
+                    }
+                }
+                LoopSet::Refused(why) => self.notify(why),
+            },
+            ControlHit::ClearLoop => {
+                let command = self.practice.clear_loop();
+                self.send(command);
+            }
+            ControlHit::Metronome => {
+                let command = self.practice.toggle_metronome();
+                self.send(command);
+                let state = if self.practice.metronome { "on" } else { "off" };
+                self.notify(format!("Metronome {state}"));
+            }
+            ControlHit::CountIn => {
+                let command = self.practice.toggle_count_in();
+                self.send(command);
+                let state = if self.practice.count_in { "on" } else { "off" };
+                self.notify(format!("Count-in {state}"));
+            }
+            ControlHit::Lyrics => {
+                self.lyrics_shown = !self.lyrics_shown;
+                let has_lyrics = self
+                    .loaded
+                    .as_ref()
+                    .is_some_and(|l| !l.song.lyrics.is_empty());
+                match (self.lyrics_shown, has_lyrics) {
+                    (true, false) => self.notify("This song has no lyrics"),
+                    (true, true) => self.notify("Lyrics on"),
+                    (false, _) => self.notify("Lyrics off"),
+                }
+            }
+            ControlHit::Colours => {
+                self.scheme = self.scheme.next();
+                self.notify(format!("Colours {}", self.scheme.name()));
+            }
+            ControlHit::Seek(position_us) => {
+                self.send(Command::Seek(position_us));
+                self.dragging = Some(position_us);
+            }
+        }
+    }
+
+    /// Opens the list of the MIDI ports of `direction`, read afresh.
+    #[cfg(feature = "midi")]
+    fn open_port_list(&mut self, direction: pm_midi::Direction) {
+        self.port_list = self.midi.as_ref().map(|midi| midi.port_list(direction));
+        if self.port_list.is_none() {
+            self.notify("MIDI starts with the audio output");
+        }
+    }
+
+    /// Chooses line `line` of the open port list and closes it.
+    #[cfg(feature = "midi")]
+    fn pick_port(&mut self, line: usize) {
+        let Some(list) = self.port_list.take() else {
+            return;
+        };
+        if let Some(notice) = self.midi.as_mut().and_then(|midi| midi.pick(&list, line)) {
+            self.notify(notice);
+        }
+    }
+
+    /// A key pressed while the port list is open: it takes every key.
+    #[cfg(feature = "midi")]
+    fn port_list_key(&mut self, key: Keycode) {
+        let Some(list) = &mut self.port_list else {
+            return;
+        };
+        match key {
+            Keycode::Up => list.move_by(-1),
+            Keycode::Down => list.move_by(1),
+            Keycode::PageUp | Keycode::Home => list.move_by(isize::MIN / 2),
+            Keycode::PageDown | Keycode::End => list.move_by(isize::MAX / 2),
+            Keycode::Return | Keycode::KpEnter => {
+                let line = list.selected();
+                self.pick_port(line);
+            }
+            Keycode::Escape => self.port_list = None,
+            _ => {}
+        }
+    }
+
+    /// A click on the song's screen at `(x, y)`, in pixels of a frame `size`.
+    fn song_click(&mut self, size: (f32, f32), x: f32, y: f32) {
+        let overlay = self.overlay();
+        #[cfg(feature = "midi")]
+        match self.screen.choice_hit(&self.text, size, &overlay, x, y) {
+            Some(ChoiceHit::Item(line)) => return self.pick_port(line),
+            Some(ChoiceHit::Outside) => {
+                self.port_list = None;
+                return;
+            }
+            Some(ChoiceHit::Inside) => return,
+            None => {}
+        }
+        #[cfg(feature = "midi")]
+        if let Some(spot) = self.screen.status_hit(&self.text, size, &overlay, x, y)
+            && let Some(direction) = overlay
+                .status_spots
+                .get(spot)
+                .and_then(|range| overlay.status.get(range.clone()))
+                .and_then(midi::tag_direction)
+        {
+            return self.open_port_list(direction);
+        }
+        if let Some(hit) = self.screen.control_hit(&self.text, size, &overlay, x, y) {
+            self.control(hit);
+            return;
+        }
+        match self.screen.panel_hit(&self.text, size, &overlay, x, y) {
+            Some(PanelHit::Play(part)) => self.toggle_played(part),
+            Some(PanelHit::Mute(part)) => self.toggle_muted(part),
+            None => {}
+        }
+    }
+
+    /// The seek bar dragged to `x` (pixels of a frame `size`): seeks there once it has moved far
+    /// enough from the last place sought.
+    fn drag_seek(&mut self, size: (f32, f32), x: f32) {
+        let Some(last) = self.dragging else {
+            return;
+        };
+        let overlay = self.overlay();
+        if let Some(at) = self.screen.seek_at(&self.text, size, &overlay, x)
+            && at.abs_diff(last) >= DRAG_SEEK_US
+        {
+            self.send(Command::Seek(at));
+            self.dragging = Some(at);
+        }
+    }
+}
+
+/// The control strip's view of the practice aids, `lyrics` shown or not, at `now_us` of a song
+/// `duration_us` long.
+fn controls(practice: &Practice, lyrics: bool, now_us: u64, duration_us: u64) -> Controls {
+    Controls {
+        speed: practice.speed,
+        transpose: practice.transpose,
+        loop_a: practice.loop_a,
+        loop_b: practice.loop_b,
+        metronome: practice.metronome,
+        count_in: practice.count_in,
+        lyrics,
+        now_us,
+        duration_us,
     }
 }
 
@@ -1228,6 +1416,23 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
                 parts: loaded.part_lines(),
                 parts_first: 0,
                 parts_cursor: None,
+                controls: Some(controls(
+                    &args.practice,
+                    app.lyrics_shown,
+                    args.at_us,
+                    loaded.song.duration_us,
+                )),
+                status_spots: Vec::new(),
+                #[cfg(feature = "midi")]
+                choices: args.port_list.map(|direction| {
+                    let ports = match direction {
+                        pm_midi::Direction::Out => pm_midi::Midi::outputs(),
+                        pm_midi::Direction::In => pm_midi::Midi::inputs(),
+                    };
+                    midi::PortList::new(direction, ports, None).view()
+                }),
+                #[cfg(not(feature = "midi"))]
+                choices: None,
             };
             #[cfg(feature = "midi")]
             let held = args.held;
@@ -1316,6 +1521,7 @@ fn main() -> Result<()> {
         text,
         practice: args.practice.clone(),
         notice: None,
+        dragging: None,
         lyric_text,
         lyrics_shown: args.lyrics.is_some(),
         lyrics_place: args.lyrics.unwrap_or_default(),
@@ -1324,6 +1530,8 @@ fn main() -> Result<()> {
         midi: None,
         #[cfg(feature = "midi")]
         midi_choices: (args.midi_out.clone(), args.midi_in.clone(), args.midi_thru),
+        #[cfg(feature = "midi")]
+        port_list: None,
     };
 
     if let Some(out) = &args.screenshot {
@@ -1426,20 +1634,18 @@ fn main() -> Result<()> {
                             app.open_selected();
                         }
                     } else {
-                        let overlay = app.overlay();
-                        match app.screen.panel_hit(
-                            &app.text,
-                            pixels,
-                            &overlay,
-                            x * scale,
-                            y * scale,
-                        ) {
-                            Some(PanelHit::Play(part)) => app.toggle_played(part),
-                            Some(PanelHit::Mute(part)) => app.toggle_muted(part),
-                            None => {}
-                        }
+                        app.song_click(pixels, x * scale, y * scale);
                     }
                 }
+                Event::MouseMotion { x, .. } if app.dragging.is_some() && !app.browsing => {
+                    let (points_w, _) = canvas.window().size();
+                    let scale = pixels.0 / points_w.max(1) as f32;
+                    app.drag_seek(pixels, x * scale);
+                }
+                Event::MouseButtonUp {
+                    mouse_btn: MouseButton::Left,
+                    ..
+                } => app.dragging = None,
                 Event::DropFile { filename, .. } => app.load(Path::new(&filename)),
                 _ => {}
             }

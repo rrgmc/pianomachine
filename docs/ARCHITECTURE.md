@@ -17,7 +17,7 @@ Two neighbours worth knowing before you start:
 | [`song.md`](architecture/song.md) | `pm-song`: a MIDI file into a timeline in microseconds, parts and how notes are assigned to them |
 | [`audio.md`](architecture/audio.md) | `pm-audio`: the sequencer, mutes, the player in the audio callback, the real-time rule |
 | [`midi.md`](architecture/midi.md) | `pm-midi`: the optional MIDI out and in, their thread, ports coming and going, latency |
-| [`display.md`](architecture/display.md) | `pm-display`: the falling-notes screen, part views, the keyboard, colours and note names, text, the song browser |
+| [`display.md`](architecture/display.md) | `pm-display`: the falling-notes screen, part views, the keyboard, colours and note names, the control strip, text, the song browser |
 | [`suitability.md`](architecture/suitability.md) | `pm-suitability`: the 0–10 score of how well a song and its parts suit PianoMachine |
 | [`packaging.md`](architecture/packaging.md) | `pm-pkg` and `pm-pack`: the container, the manifest, the catalog, specs, building packages |
 | [`app.md`](architecture/app.md) | `pianomachine`: the window, the two screens, the data folder, the command line |
