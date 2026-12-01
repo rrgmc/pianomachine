@@ -114,6 +114,11 @@ pub struct Shown<'a> {
     /// Whether the drum strip is shown whenever the song has drums, even when the parts played
     /// have none: the drum notes of parts not played fall in it dimmed.
     pub drums_always: bool,
+    /// The drum lanes silent, muted or left out of a solo, in [`DrumLane::ALL`]'s order: their
+    /// pads are drawn switched off.
+    pub muted_lanes: [bool; DrumLane::ALL.len()],
+    /// The drum lanes soloed, in [`DrumLane::ALL`]'s order: their pads are framed.
+    pub solo_lanes: [bool; DrumLane::ALL.len()],
 }
 
 /// The falling-notes screen for one song.
@@ -527,6 +532,8 @@ impl Screen {
         let mut lit = Lit::default();
         let held = shown.map_or(0, |s| s.held);
         let held_drums = shown.map_or(0, |s| s.held_drums);
+        let muted_lanes = shown.map_or([false; DrumLane::ALL.len()], |s| s.muted_lanes);
+        let solo_lanes = shown.map_or([false; DrumLane::ALL.len()], |s| s.solo_lanes);
 
         if let Some(shown) = shown {
             if let Some(strip) = drums {
@@ -546,6 +553,7 @@ impl Screen {
                 now_us,
                 lookahead_us: self.lookahead_us,
                 drums,
+                muted_lanes,
             };
             self.draw_notes(canvas, &frame, shown, &mut lit)?;
             draw_loop_marks(canvas, &frame, shown.loop_marks, width)?;
@@ -560,7 +568,13 @@ impl Screen {
 
         self.draw_keyboard(canvas, &keyboard, hit_y, keys_h, &lit, held)?;
         if let Some(strip) = drums {
-            draw_pads(canvas, text, strip, hit_y, keys_h, &lit, held_drums)?;
+            let pads = Pads {
+                lit: &lit,
+                held: held_drums,
+                muted: muted_lanes,
+                solo: solo_lanes,
+            };
+            draw_pads(canvas, text, strip, hit_y, keys_h, pads)?;
         }
         self.draw_parts(canvas, text, overlay, (width, height))?;
         if let (Some(strip), Some(controls)) = (self.strip(text, width, overlay), &overlay.controls)
@@ -573,6 +587,24 @@ impl Screen {
                 .draw(canvas, text, list)?;
         }
         Ok(())
+    }
+
+    /// The drum lane whose pad is at `(x, y)` in a frame `size`, when `shown` has the drum strip.
+    pub fn pad_hit(
+        &self,
+        text: &Text,
+        size: (f32, f32),
+        shown: Shown,
+        x: f32,
+        y: f32,
+    ) -> Option<DrumLane> {
+        let strip = self.drum_strip(text, shown, size.0)?;
+        let hit_y = size.1 - Self::keys_h(size.1);
+        if y < hit_y || y >= size.1 || x < strip.x || x >= strip.x + strip.width() {
+            return None;
+        }
+        let at = ((x - strip.x) / strip.lane_w) as usize;
+        DrumLane::ALL.get(at).copied()
     }
 
     /// The drum strip, when the frame shows drums: a part with drums is played, or the song has
@@ -912,38 +944,53 @@ fn draw_lane_guides(
     Ok(())
 }
 
+/// What the drum pads show: the lanes lit by a hit, the drum keys held on a MIDI instrument, the
+/// lanes silent and the lanes soloed.
+struct Pads<'a> {
+    lit: &'a Lit,
+    held: u128,
+    muted: [bool; DrumLane::ALL.len()],
+    solo: [bool; DrumLane::ALL.len()],
+}
+
 /// The drum lanes' pads under the line notes reach, each labeled with its drum and lit in the
-/// color of a hit.
+/// color of a hit; a silent lane's pad is dark, its stripe and picture dimmed, and a soloed one is
+/// framed in the parts list's Solo color.
 fn draw_pads(
     canvas: &mut WindowCanvas,
     text: &Text,
     strip: DrumStrip,
     y: f32,
     h: f32,
-    lit: &Lit,
-    held: u128,
+    pads: Pads,
 ) -> Result<(), sdl3::Error> {
     let small = text.small();
     // The lanes of the drum keys held on a MIDI instrument's drum channel.
     let mut held_lanes = [false; DrumLane::ALL.len()];
-    for key in (0..128u8).filter(|key| held & (1u128 << key) != 0) {
+    for key in (0..128u8).filter(|key| pads.held & (1u128 << key) != 0) {
         held_lanes[DrumLane::of_key(key) as usize] = true;
     }
     for lane in DrumLane::ALL {
         let rect = FRect::new(strip.lane_x(lane), y, strip.lane_w, h);
-        let lit = lit.lanes[lane as usize];
-        let fill = lit.unwrap_or((48, 48, 58));
+        let muted = pads.muted[lane as usize];
+        let lit = pads.lit.lanes[lane as usize];
+        let fill = lit.unwrap_or(if muted { (26, 26, 32) } else { (48, 48, 58) });
+        let stripe = if muted {
+            shade(lane.color(), 0.35)
+        } else {
+            lane.color()
+        };
         canvas.set_draw_color(rgb(fill));
         canvas.fill_rect(rect)?;
         canvas.set_draw_color(Color::RGB(20, 20, 26));
         canvas.draw_rect(rect)?;
         // A stripe of the lane's color along the top, so an unlit pad still says which it is.
-        canvas.set_draw_color(rgb(lane.color()));
+        canvas.set_draw_color(rgb(stripe));
         canvas.fill_rect(FRect::new(rect.x + 1.0, y, rect.w - 2.0, 4.0))?;
-        let label = if lit.is_some() {
-            text_on(fill)
-        } else {
-            (190, 190, 200)
+        let label = match (lit, muted) {
+            (Some(_), _) => text_on(fill),
+            (None, true) => (95, 95, 105),
+            (None, false) => (190, 190, 200),
         };
         let name = lane.name();
         let w = small.width(name);
@@ -955,12 +1002,20 @@ fn draw_pads(
         // pad, lighter than the hit's color on a lit one.
         let (picture, ink) = match lit {
             Some(fill) => (tint(fill, 0.55), shade(fill, 0.3)),
-            None => (lane.color(), (20, 20, 26)),
+            None => (stripe, (20, 20, 26)),
         };
         let room = FRect::new(rect.x + 4.0, y + 8.0, rect.w - 8.0, label_y - y - 12.0);
         pictures::draw(canvas, room, lane, picture, ink)?;
         if held_lanes[lane as usize] {
             draw_held(canvas, rect, fill)?;
+        }
+        if pads.solo[lane as usize] {
+            canvas.set_draw_color(Color::RGB(110, 190, 250));
+            for inset in [1.0, 2.0, 3.0] {
+                let w = rect.w - 2.0 * inset;
+                let frame = FRect::new(rect.x + inset, rect.y + inset, w, rect.h - 2.0 * inset);
+                canvas.draw_rect(frame)?;
+            }
         }
     }
     Ok(())
@@ -1063,6 +1118,51 @@ mod tests {
                 .collect(),
             ..Overlay::default()
         }
+    }
+
+    #[test]
+    fn a_click_on_a_drum_pad_finds_its_lane() {
+        let song = Song {
+            notes: vec![pm_song::Note {
+                start_us: 0,
+                end_us: 100_000,
+                key: 36,
+                velocity: 100,
+                channel: DRUM_CHANNEL,
+                track: 0,
+            }],
+            duration_us: 100_000,
+            ..Song::default()
+        };
+        let parts = Parts::automatic(&song);
+        let screen = Screen::for_song(&song, &parts, 0);
+        let text = Text::debug();
+        let played = vec![false; parts.parts.len()];
+        let shown = Shown {
+            song: &song,
+            parts: &parts,
+            played: &played,
+            loop_marks: [None; 2],
+            transpose: 0,
+            lyrics: None,
+            scheme: Scheme::default(),
+            held: 0,
+            held_drums: 0,
+            drums_always: false,
+            muted_lanes: [false; DrumLane::ALL.len()],
+            solo_lanes: [false; DrumLane::ALL.len()],
+        };
+        let size = (1280.0, 720.0);
+        let strip = screen.drum_strip(&text, shown, size.0).expect("drum strip");
+        let pad_y = size.1 - 10.0;
+        let hit = |x, y| screen.pad_hit(&text, size, shown, x, y);
+        for lane in DrumLane::ALL {
+            let x = strip.lane_x(lane) + strip.lane_w / 2.0;
+            assert_eq!(hit(x, pad_y), Some(lane));
+        }
+        let x = strip.lane_x(DrumLane::ALL[0]) + 2.0;
+        assert_eq!(hit(x, 200.0), None, "above the pads, in the falling area");
+        assert_eq!(hit(strip.width() + 2.0, pad_y), None, "on the keyboard");
     }
 
     #[test]

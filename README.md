@@ -54,7 +54,7 @@ dropped onto the window. **Space** plays and pauses, **Left** and **Right** move
 (headphones connected or removed), the sound moves to the new one; if none opens, or it was missing
 from the start, the song waits where it was and **Space** tries the device again. `task` lists everything else
 that can be run. Keys and falling notes are labeled with their note name (C, D, E...); sharps are
-labeled where the key or note is wide enough. The two small lines under the title list every key.
+labeled where the key or note is wide enough. A note lights up in its own color, lighter and edged, while it sounds. The two small lines under the title list every key.
 
 ### Every program in one folder
 
@@ -192,7 +192,8 @@ while the part has a note sounding, so you can see which parts are playing; **N*
 off and on. With the colors by part, each name is drawn in its part's color. Drums fall in a strip of lanes left of the keyboard, one lane per kind of
 drum (hi-hat, snare, kick, toms, cymbals, other), onto pads that show a picture of the drum and light as they are hit. The strip shows while a
 part with drums is played; **D** (or `--drums`) keeps it shown whenever the song has drums, with
-the drums of the parts you are not playing falling dimmed, to keep time by.
+the drums of the parts you are not playing falling dimmed, to keep time by. Click a pad to mute that drum in every part, and right-click it to solo it: while any drum is
+soloed, the others are silent. A silent pad is dark, and a soloed one is framed in blue.
 
 ### Practice
 
