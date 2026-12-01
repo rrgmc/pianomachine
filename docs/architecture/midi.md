@@ -82,6 +82,22 @@ worst cases left are the first notes after the full reset on opening a port.
 What the receiving synthesizer adds is its own and was not measured (the GS Wavetable Synth is
 known for a large one), nor was the Bluetooth radio's time after sending.
 
+**Bluetooth drags in busy passages; USB does not (2026-12-01).** The same keyboard, played the
+same song (about 110 messages a second on average, 82 in its busiest 100 ms, 3,846 pitch bends)
+by USB and through the Bluetooth adapter, back to back: the person heard USB tight and Bluetooth
+dragging a little in the busy parts, while a sparse scale sounded even over Bluetooth. `Lateness`
+was the same both ways (every message within about 5 ms), so the delay is added after the
+message leaves the app, in Windows MIDI Services' Bluetooth transport (a preview) or the radio.
+Leaving out the pitch bends and volume changes made Bluetooth only a little better. Thinning the
+song on the way out (collapsing runs of pitch bends, skipping repeated values) was weighed and
+left out: sequencers send what the file holds and leave the link to the transport, and USB shows
+the app's side is right. A keyboard that plays dense songs should be connected by USB.
+
+On that PC the keyboard's USB port first did not appear: an old vendor USB-MIDI driver (2015)
+had taken it and failed to load (Device Manager's Code 39). Removing that driver package
+(`pnputil /delete-driver <oemN.inf> /uninstall`) let Windows' own class driver take it, and it
+was listed as "Digital Keyboard".
+
 ## In
 
 - **The callback** (on `midir`'s thread) keeps a `HeldKeys` per connection: note-on with a
