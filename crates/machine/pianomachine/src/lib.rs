@@ -41,10 +41,10 @@
 //! Each roll's keys run over only the notes of its own parts: the parts played, unless none of
 //! them is. Alt+`0` moves every part back;
 //! `--second` moves parts at the start.
-//! **R**, or the Reset button on the list's heading line, puts every part back as the song opened.
+//! **R**, or the Reset button in the control strip, puts every part back as the song opened.
 //!
 //! A song from a package, or sent by the Package Builder, opens with its curated parts; **C**, or
-//! the *Curated / By channel* switch beside Reset, opens it again from the start with one part per
+//! the By channel button in the control strip, opens it again from the start with one part per
 //! channel instead, as a loose file gets, and back. Its fixes and default transpose apply both
 //! ways. With `--screenshot`, a `.pmpkg` draws its first song, by channel with `--by-channel`.
 //!
@@ -1606,14 +1606,13 @@ impl App {
             }
             None => String::new(),
         };
-        let (parts, parts_first, parts_cursor, parts_by_channel) = match &self.loaded {
+        let (parts, parts_first, parts_cursor) = match &self.loaded {
             Some(loaded) if self.parts_view != PartsView::Hidden => (
                 loaded.part_lines(now, self.scheme, self.lights),
                 loaded.first,
                 Some(loaded.focus()),
-                loaded.grouping().map(|g| g == Grouping::ByChannel),
             ),
-            _ => (Vec::new(), 0, None, None),
+            _ => (Vec::new(), 0, None),
         };
         let controls = match &self.loaded {
             Some(loaded) if self.parts_view != PartsView::Hidden => Some(controls(
@@ -1626,7 +1625,7 @@ impl App {
                 ),
                 self.scheme,
                 now,
-                loaded.song.duration_us,
+                loaded,
             )),
             _ => None,
         };
@@ -1638,7 +1637,6 @@ impl App {
             parts,
             parts_first,
             parts_cursor,
-            parts_by_channel,
             controls,
             status_spots,
             timeline: (self.parts_view == PartsView::Full).then_some(now),
@@ -1926,6 +1924,8 @@ impl App {
     fn control(&mut self, hit: ControlHit) {
         let (now, _) = self.position();
         match hit {
+            ControlHit::Reset => self.reset_parts(),
+            ControlHit::ByChannel => self.toggle_grouping(),
             ControlHit::Slower | ControlHit::Faster => {
                 if let Some(command) = self.practice.step_speed(hit == ControlHit::Faster) {
                     self.send(command);
@@ -2120,13 +2120,7 @@ impl App {
             Some(PanelHit::Mute(part)) => self.toggle_muted(part),
             Some(PanelHit::Solo(part)) => self.toggle_solo(part),
             Some(PanelHit::Second(part)) => self.toggle_second(part),
-            Some(PanelHit::Reset) => self.reset_parts(),
             Some(PanelHit::PlayAll) => self.toggle_play_all(),
-            Some(PanelHit::ByChannel(by_channel)) => self.set_grouping(if by_channel {
-                Grouping::ByChannel
-            } else {
-                Grouping::Curated
-            }),
             None => {}
         }
     }
@@ -2148,15 +2142,17 @@ impl App {
 }
 
 /// The control strip's view of the practice aids, the lyrics and the note names shown or not, at
-/// `now_us` of a song `duration_us` long.
+/// `now_us` of `loaded`, and how its parts are grouped.
 fn controls(
     practice: &Practice,
     (lyrics, names, repeats, auto_fit): (bool, bool, bool, bool),
     scheme: Scheme,
     now_us: u64,
-    duration_us: u64,
+    loaded: &Loaded,
 ) -> Controls {
     Controls {
+        by_channel: loaded.grouping().map(|g| g == Grouping::ByChannel),
+        duration_us: loaded.song.duration_us,
         scheme,
         speed: practice.speed,
         transpose: practice.transpose,
@@ -2169,7 +2165,6 @@ fn controls(
         repeats,
         auto_fit,
         now_us,
-        duration_us,
     }
 }
 
@@ -2325,7 +2320,6 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
                 },
                 parts_first: 0,
                 parts_cursor: Some(loaded.focus()),
-                parts_by_channel: loaded.grouping().map(|g| g == Grouping::ByChannel),
                 controls: (args.parts_view != PartsView::Hidden).then(|| {
                     controls(
                         &args.practice,
@@ -2337,7 +2331,7 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
                         ),
                         args.scheme,
                         args.at_us,
-                        loaded.song.duration_us,
+                        &loaded,
                     )
                 }),
                 status_spots: Vec::new(),

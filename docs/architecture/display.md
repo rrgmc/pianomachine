@@ -149,8 +149,10 @@ size: `Screen::roll_room` gives the rolls and the drum strip the width left of i
 the list is hidden), and `pad_hit` lays the pads out in the same room. A heading, then a line per
 part: its key, a Play box, a Mute box, a Solo box, a 2nd box (`pictures::check_box`, rounded,
 checked in the switch's color when on, crossed for a hidden part's Mute), its light and its name.
-With `Overlay::parts_names_only` the box columns, Reset and the *Curated / By channel* switch are
-left out (`Panel::reset_x` is `None`), so the list is narrower and the rolls get the rest. The light's column is there
+With `Overlay::parts_names_only` the box columns are left out, so the list is narrower and the
+rolls get the rest. The heading line holds only the boxes' labels and "Part": Reset and By channel
+are in the control strip, so the name column is only as wide as the longest name. The timeline
+column is 6% of the window, from 60 to 120 px (`Screen::timeline_w`). The light's column is there
 only while `PartLine::sounding` is `Some` (the lights on); the light is a `pictures::disc`, lit in
 `PartLine::color` or green, dimmed while the part is silent (muted, or another part soloed).
 `PartLine::color` is set by the app in the colors by part (`color::part_color`), and the name is
@@ -159,8 +161,7 @@ layout needs the `Text`; the list is at most 45% of the window wide, and longer 
 edge. **Hits are worked out from the same layout that draws it** (`Screen::panel_hit`, given the
 `Text`), so a click on the key, the light, the name or the Play box is `PanelHit::Play`, one on the
 Mute box `PanelHit::Mute`, one on the Solo box `PanelHit::Solo`, one on the 2nd box
-`PanelHit::Second`, and one on the Reset button at the heading line's right end (`Panel::reset_x`;
-the list is widened to keep it clear of the heading) `PanelHit::Reset`. Mouse positions come in window points and the screen lays out in pixels; the app
+`PanelHit::Second`, and one on the Play heading `PanelHit::PlayAll`. Mouse positions come in window points and the screen lays out in pixels; the app
 converts.
 
 The list ends above the keyboard: `Screen::part_rows(text, height, parts)` says how many parts fit,
@@ -176,8 +177,8 @@ the speed, transpose, loop, metronome, count-in, lyrics, color scheme, position 
 hides it but keeps its row (`Screen::controls_row`), so `top`, the falling area's top, never moves.
 The `controls` module lays it out with no drawing (`controls::layout`): groups of buttons from the
 left (speed − value +, transpose − value +, A B "No loop", Metronome Count-in, Lyrics, then Pitch
-Part, one per `Scheme::ALL`), as many as leave 120 px for the seek bar, which takes
-the rest. Switches that are on, and the scheme in use, are drawn lit.
+Part, one per `Scheme::ALL`, then Reset and, for a packaged song (`Controls::by_channel`), By
+channel), as many as leave 120 px for the seek bar, which takes the rest. Switches that are on, and the scheme in use, are drawn lit.
 **Hits come from the same layout** (`Screen::control_hit`, a `ControlHit` per button, or
 `ControlHit::Seek(us)` on the bar); `Screen::seek_at(x)` gives the bar's position at any `x`,
 clamped to its ends, for a drag that leaves it.

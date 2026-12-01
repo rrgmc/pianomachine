@@ -65,10 +65,6 @@ pub struct Overlay {
     pub parts_first: usize,
     /// The part the cursor is on, highlighted, if the cursor has been moved.
     pub parts_cursor: Option<usize>,
-    /// The *Curated / By channel* switch on the list's heading line, with the side lit that the
-    /// parts are grouped by: `Some(true)` by channel. `None` draws no switch, as for a loose
-    /// file, whose parts are already by channel.
-    pub parts_by_channel: Option<bool>,
     /// The control strip under the help lines; `None` hides it, leaving its row empty.
     pub controls: Option<Controls>,
     /// A list to pick from, over the middle of the screen, if one is open.
@@ -76,8 +72,7 @@ pub struct Overlay {
     /// The moment the parts list's timeline column marks, in microseconds; `None` leaves the column
     /// out.
     pub timeline: Option<u64>,
-    /// Whether the parts list shows only each part's key, light and name: no switches, no
-    /// Reset, no *Curated / By channel* switch.
+    /// Whether the parts list shows only each part's key, light and name, without the switches.
     pub parts_names_only: bool,
 }
 
@@ -120,12 +115,8 @@ pub enum PanelHit {
     /// A part's 2nd box: toggle whether its notes fall on the second piano roll; a right-click
     /// moves every other part there instead.
     Second(usize),
-    /// The Reset button on the heading line: every part back as the song opened.
-    Reset,
     /// The Play heading over the Play boxes: play every part, or none when all are played.
     PlayAll,
-    /// A side of the *Curated / By channel* switch on the heading line: `true` by channel.
-    ByChannel(bool),
 }
 
 /// A song as the screen shows it: its notes, its parts, and which parts the player plays.
@@ -272,16 +263,11 @@ struct Panel {
     solo_x: f32,
     second_x: f32,
     light_x: f32,
-    /// Left edge of the timeline column, between the light's and the name's; as wide as
-    /// [`Screen::TIMELINE_W`] in focus mode, empty otherwise.
+    /// Left edge of the timeline column, between the light's and the name's, and its width:
+    /// [`Screen::timeline_w`] with the timeline shown, none otherwise.
     timeline_x: f32,
+    timeline_w: f32,
     name_x: f32,
-    /// Left edge of the Reset button, at the heading line's right end; none when only the names
-    /// are shown.
-    reset_x: Option<f32>,
-    /// The *Curated / By channel* switch left of Reset, when it is shown: its left edge, where
-    /// "By channel" starts, and its right edge.
-    switch: Option<(f32, f32, f32)>,
 }
 
 impl Panel {
@@ -310,14 +296,12 @@ impl Screen {
     const MIN_LANE: f32 = 20.0;
     /// The room between the two piano rolls, in pixels.
     const ROLL_GAP: f32 = 16.0;
-    /// The width of the parts list's timeline column, in focus mode, in pixels.
-    const TIMELINE_W: f32 = 120.0;
+    /// The parts list's timeline column's share of the window's width.
+    const TIMELINE_SHARE: f32 = 0.06;
+    /// The narrowest and the widest the timeline column gets, in pixels.
+    const TIMELINE_W: (f32, f32) = (60.0, 120.0);
     /// The labels over the parts list's boxes, left to right.
     const BOXES: [&str; 4] = ["Play", "Mute", "Solo", "2nd"];
-    /// The label of the button that puts every part back as the song opened.
-    const RESET: &str = "Reset";
-    /// The two sides of the switch between a packaged song's curated parts and parts by channel.
-    const GROUPINGS: [&str; 2] = ["Curated", "By channel"];
     /// A white key's widest, against the keyboard's height, so a few octaves on a wide window
     /// do not make fat notes; the keyboard is centered in the room left over.
     const MAX_WHITE_SHARE: f32 = 0.35;
@@ -584,7 +568,7 @@ impl Screen {
             0.0
         };
         let timeline_w = if overlay.timeline.is_some() {
-            Self::TIMELINE_W + pad
+            Self::timeline_w(width) + pad
         } else {
             0.0
         };
@@ -598,18 +582,7 @@ impl Screen {
         let rows = self.part_rows(text, height, count);
         let first = overlay.parts_first.min(count - rows);
         let heading_w = small.width(&Self::parts_heading(first, rows, count));
-        let reset_w = if names_only {
-            0.0
-        } else {
-            small.width(Self::RESET) + pad
-        };
-        let sides = Self::GROUPINGS.map(|label| small.width(label) + pad);
-        let switch_w = if overlay.parts_by_channel.is_some() && !names_only {
-            sides[0] + sides[1] + pad / 2.0
-        } else {
-            0.0
-        };
-        let name_w = name_w.max(heading_w + pad + switch_w + reset_w);
+        let name_w = name_w.max(heading_w);
         let boxes = Self::BOXES.len() as f32;
         let w = (key_w + boxes * box_w + light_w + timeline_w + name_w + 2.0 * pad)
             .min(width * Self::PANEL_SHARE);
@@ -617,12 +590,6 @@ impl Screen {
         let x = (width - w - 8.0).max(0.0);
         let play_x = x + pad + key_w;
         let light_x = play_x + boxes * box_w;
-        let reset_x = x + w - pad / 2.0 - reset_w;
-        let switch = overlay.parts_by_channel.filter(|_| !names_only).map(|_| {
-            let end = reset_x - pad / 2.0;
-            let left = end - sides[0] - sides[1];
-            (left, left + sides[0], end)
-        });
         Some(Panel {
             x,
             y: self.panel_y(),
@@ -637,9 +604,8 @@ impl Screen {
             second_x: play_x + 3.0 * box_w,
             light_x,
             timeline_x: light_x + light_w,
+            timeline_w: overlay.timeline.map_or(0.0, |_| Self::timeline_w(width)),
             name_x: light_x + light_w + timeline_w,
-            reset_x: (!names_only).then_some(reset_x),
-            switch,
         })
     }
 
@@ -648,6 +614,13 @@ impl Screen {
     fn roll_room(&self, text: &Text, size: (f32, f32), overlay: &Overlay) -> f32 {
         self.panel(text, size, overlay)
             .map_or(size.0, |panel| (panel.x - Panel::PAD).max(1.0))
+    }
+
+    /// The width of the parts list's timeline column in a window `width` wide: a share of it,
+    /// within [`Screen::TIMELINE_W`], so a small window gives up some of it to the notes.
+    fn timeline_w(width: f32) -> f32 {
+        let (narrowest, widest) = Self::TIMELINE_W;
+        (width * Self::TIMELINE_SHARE).clamp(narrowest, widest)
     }
 
     /// The side of a check box in the parts list.
@@ -684,17 +657,8 @@ impl Screen {
             return None;
         }
         let line = ((y - panel.line_y(0)) / panel.line_h) as usize;
-        if line == 0 && panel.reset_x.is_some_and(|reset_x| x >= reset_x) {
-            return Some(PanelHit::Reset);
-        }
         if line == 0 && (panel.play_x..panel.mute_x).contains(&x) {
             return Some(PanelHit::PlayAll);
-        }
-        if line == 0
-            && let Some((left, split, end)) = panel.switch
-            && (left..end).contains(&x)
-        {
-            return Some(PanelHit::ByChannel(x >= split));
         }
         let part = line.checked_sub(1).filter(|p| *p < panel.rows)? + panel.first;
         Some(if (panel.mute_x..panel.solo_x).contains(&x) {
@@ -1315,43 +1279,6 @@ impl Screen {
         let count = overlay.parts.len();
         let names = Self::parts_heading(panel.first, panel.rows, count);
         small.draw(canvas, &names, panel.name_x, text_y(0), heading)?;
-        let label = Color::RGB(210, 210, 220);
-        if let Some(reset_x) = panel.reset_x {
-            let reset_w = panel.x + panel.w - Panel::PAD / 2.0 - reset_x;
-            canvas.set_draw_color(Color::RGB(110, 110, 125));
-            canvas.draw_rect(FRect::new(
-                reset_x,
-                panel.line_y(0) + 1.0,
-                reset_w,
-                panel.line_h - 2.0,
-            ))?;
-            let text_x = reset_x + (reset_w - small.width(Self::RESET)) / 2.0;
-            small.draw(canvas, Self::RESET, text_x, text_y(0), label)?;
-        }
-        if let (Some((left, split, end)), Some(by_channel)) =
-            (panel.switch, overlay.parts_by_channel)
-        {
-            let sides = [(left, split, !by_channel), (split, end, by_channel)];
-            for (name, (from, to, on)) in Self::GROUPINGS.into_iter().zip(sides) {
-                let rect = FRect::new(from, panel.line_y(0) + 1.0, to - from, panel.line_h - 2.0);
-                // Lit as the control strip lights a switch that is on.
-                let (fill, edge, ink) = if on {
-                    (
-                        Color::RGB(96, 80, 32),
-                        Color::RGB(255, 220, 120),
-                        Color::RGB(255, 220, 120),
-                    )
-                } else {
-                    (Color::RGB(40, 40, 52), Color::RGB(72, 72, 88), label)
-                };
-                canvas.set_draw_color(fill);
-                canvas.fill_rect(rect)?;
-                canvas.set_draw_color(edge);
-                canvas.draw_rect(rect)?;
-                let x = from + (to - from - small.width(name)) / 2.0;
-                small.draw(canvas, name, x, text_y(0), ink)?;
-            }
-        }
         // Names longer than the list is wide are cut at its edge.
         let previous = canvas.clip_rect();
         canvas.set_clip_rect(sdl3::rect::Rect::new(
@@ -1442,7 +1369,7 @@ impl Screen {
                 let row = FRect::new(
                     panel.timeline_x,
                     panel.line_y(line) + 3.0,
-                    Self::TIMELINE_W,
+                    panel.timeline_w,
                     panel.line_h - 6.0,
                 );
                 let color = part.color.unwrap_or((150, 150, 170));
@@ -2086,13 +2013,11 @@ mod tests {
         let full = overlay(3);
         let names = Overlay {
             parts_names_only: true,
-            parts_by_channel: Some(false),
             ..overlay(3)
         };
         let wide = screen.panel(&text, size, &full).expect("panel");
         let panel = screen.panel(&text, size, &names).expect("panel");
         assert!(panel.w < wide.w, "{} < {}", panel.w, wide.w);
-        assert_eq!((panel.reset_x, panel.switch), (None, None));
         assert_eq!(panel.play_x, panel.light_x, "no box columns");
         // The rolls take what the narrower list leaves.
         assert!(screen.roll_room(&text, size, &names) > screen.roll_room(&text, size, &full));
@@ -2100,38 +2025,25 @@ mod tests {
         let line = |l: usize| panel.line_y(l) + 2.0;
         let hit = |x, y| screen.panel_hit(&text, size, &names, x, y);
         assert_eq!(hit(panel.name_x + 2.0, line(1)), Some(PanelHit::Name(0)));
-        assert_eq!(hit(panel.x + panel.w - 2.0, line(0)), None, "no Reset");
+        assert_eq!(hit(panel.play_x + 2.0, line(0)), None, "no Play heading");
     }
 
     #[test]
-    fn the_grouping_switch_sits_left_of_reset_only_when_given() {
+    fn the_list_is_only_as_wide_as_its_longest_name_needs() {
         let screen = Screen::default();
         let text = Text::debug();
         let size = (1280.0, 720.0);
-        let plain = overlay(3);
-        let panel = screen.panel(&text, size, &plain).expect("panel");
-        assert_eq!(panel.switch, None, "a loose file has no switch");
-
-        let packaged = Overlay {
-            parts_by_channel: Some(false),
-            ..overlay(3)
-        };
-        let panel = screen.panel(&text, size, &packaged).expect("panel");
-        let (left, split, end) = panel.switch.expect("a switch");
-        assert!(
-            left > panel.name_x + text.small().width("Part"),
-            "right of the heading"
-        );
-        assert!(end < panel.reset_x.expect("reset"), "left of Reset");
+        let list = overlay(3);
+        let panel = screen.panel(&text, size, &list).expect("panel");
+        let longest = text.small().width("Part 2");
+        assert_eq!(panel.x + panel.w, panel.name_x + longest + Panel::PAD);
         let y = panel.line_y(0) + panel.line_h / 2.0;
-        let hit = |x| screen.panel_hit(&text, size, &packaged, x, y);
-        assert_eq!(hit(left + 1.0), Some(PanelHit::ByChannel(false)));
-        assert_eq!(hit(split + 1.0), Some(PanelHit::ByChannel(true)));
+        let end = panel.x + panel.w - 2.0;
         assert_eq!(
-            hit(panel.reset_x.expect("reset") + 1.0),
-            Some(PanelHit::Reset)
+            screen.panel_hit(&text, size, &list, end, y),
+            None,
+            "no button there"
         );
-        assert_eq!(hit(panel.name_x + 1.0), None, "the heading");
     }
 
     #[test]
@@ -2302,21 +2214,9 @@ mod tests {
             "the Play heading"
         );
         assert_eq!(hit(panel.mute_x + 2.0, line(0)), None, "the Mute heading");
-        let reset = panel.x + panel.w - Panel::PAD;
-        assert_eq!(
-            hit(reset, line(0)),
-            Some(PanelHit::Reset),
-            "the Reset button"
-        );
-        assert!(
-            panel.reset_x.expect("reset") > panel.name_x + 30.0,
-            "right of the heading"
-        );
-        assert_eq!(
-            hit(reset, line(1)),
-            Some(PanelHit::Name(0)),
-            "a part's line"
-        );
+        let end = panel.x + panel.w - Panel::PAD;
+        assert_eq!(hit(end, line(0)), None, "the heading's end");
+        assert_eq!(hit(end, line(1)), Some(PanelHit::Name(0)), "a part's line");
         assert_eq!(hit(panel.play_x + 2.0, line(4)), None, "below");
         assert_eq!(hit(5.0, line(1)), None, "left of the list");
         assert_eq!(
@@ -2670,7 +2570,7 @@ mod tests {
         assert_eq!(without.timeline_x, without.name_x);
         overlay.timeline = Some(0);
         let panel = screen.panel(&text, size, &overlay).expect("panel");
-        assert!(panel.name_x >= panel.timeline_x + Screen::TIMELINE_W);
+        assert!(panel.name_x >= panel.timeline_x + Screen::timeline_w(size.0));
         let y = panel.line_y(2) + panel.line_h / 2.0;
         assert_eq!(
             screen.panel_hit(&text, size, &overlay, panel.timeline_x + 5.0, y),

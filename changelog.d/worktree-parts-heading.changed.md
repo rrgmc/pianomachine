@@ -1,0 +1,1 @@
+- Reset and the curated / by channel switch moved from the parts list's heading to the control strip, where the switch is one **By channel** button, lit when on; the parts list is narrower for it, and its timeline column takes 6% of the window (60 to 120 pixels) instead of a fixed 120.
