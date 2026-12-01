@@ -181,8 +181,8 @@ For every part at once:
 ### Curated parts or parts by channel
 
 A song from a package has a **By channel** button in the control strip, beside Reset (or press
-**C**); it is lit while the parts are by channel. By channel, the song starts again from the beginning with one part per MIDI channel, as a loose file
-has, so you can pick out a line the curator merged into another part. The song's fixes and transpose
+**C**); it is lit while the parts are by channel. By channel, the song has one part per MIDI channel, as a loose file
+has, and carries on from where it was, so you can pick out a line the curator merged into another part. The song's fixes and transpose
 still apply. Switch back to get the curated parts again.
 
 ### More than nine parts

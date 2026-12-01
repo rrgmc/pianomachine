@@ -44,9 +44,9 @@
 //! **R**, or the Reset button in the control strip, puts every part back as the song opened.
 //!
 //! A song from a package, or sent by the Package Builder, opens with its curated parts; **C**, or
-//! the By channel button in the control strip, opens it again from the start with one part per
-//! channel instead, as a loose file gets, and back. Its fixes and default transpose apply both
-//! ways. With `--screenshot`, a `.pmpkg` draws its first song, by channel with `--by-channel`.
+//! the By channel button in the control strip, opens it again with one part per channel instead,
+//! as a loose file gets, and back, carrying on where it was. Its fixes and default transpose apply
+//! both ways. With `--screenshot`, a `.pmpkg` draws its first song, by channel with `--by-channel`.
 //!
 //! Beside each part's name a light is lit while a note of the part sounds, so the parts playing
 //! can be told apart by ear and eye; **N** turns the lights off and on (`--no-lights` at the
@@ -127,7 +127,7 @@ use sdl3::keyboard::{Keycode, Mod, Scancode};
 use sdl3::mouse::MouseButton;
 use sdl3::render::WindowCanvas;
 
-use crate::audio::{Device, SongPlace, restore_commands};
+use crate::audio::{Device, SongPlace, carry_on_commands, restore_commands};
 use crate::browser::Browser;
 use crate::practice::{LoopSet, Practice, clock_time};
 
@@ -1322,9 +1322,10 @@ impl App {
         self.notify("Parts reset");
     }
 
-    /// Opens the song again from the start with its notes grouped as `grouping` says, its curated
-    /// parts or one per channel. Only a song with curated parts switches; one already grouped so
-    /// is left playing.
+    /// Opens the song again with its notes grouped as `grouping` says, its curated parts or one
+    /// per channel, and carries on where it was: the position, playing or paused, the loop and
+    /// the transpose, as a SoundFont change keeps them. Only a song with curated parts switches;
+    /// one already grouped so is left playing.
     fn set_grouping(&mut self, grouping: Grouping) {
         let Some(curation) = self.loaded.as_ref().and_then(|l| l.curation.as_ref()) else {
             return;
@@ -1335,16 +1336,40 @@ impl App {
         let (midi, entry) = (Arc::clone(&curation.midi), Arc::clone(&curation.entry));
         match Loaded::curated(midi, entry, grouping) {
             Ok(loaded) => {
+                let (now, playing) = self.position();
+                let kept = (
+                    self.practice.loop_a,
+                    self.practice.loop_b,
+                    self.practice.transpose,
+                );
                 self.show(loaded, self.title.clone());
+                self.carry_on(kept, now, playing);
                 self.notify(match grouping {
-                    Grouping::Curated => "Curated parts: from the start",
-                    Grouping::ByChannel => "Parts by channel: from the start",
+                    Grouping::Curated => "Curated parts",
+                    Grouping::ByChannel => "Parts by channel",
                 });
             }
             Err(e) => {
                 tracing::warn!(title = self.title, "cannot regroup: {e}");
                 self.notify(format!("Cannot switch the parts: {e}"));
             }
+        }
+    }
+
+    /// Brings a song just shown again to where it was: its loop (`kept.0` to `kept.1`) and
+    /// transpose (`kept.2`), at `now_us`, playing on when `playing`.
+    fn carry_on(&mut self, kept: (Option<u64>, Option<u64>, i8), now_us: u64, playing: bool) {
+        (
+            self.practice.loop_a,
+            self.practice.loop_b,
+            self.practice.transpose,
+        ) = kept;
+        if self.practice.transpose != 0 {
+            self.refit_screen();
+        }
+        let end = self.loaded.as_ref().map_or(0, |l| l.song.duration_us);
+        for command in carry_on_commands(&self.practice, now_us.min(end), playing) {
+            self.send(command);
         }
     }
 
