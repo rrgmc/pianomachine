@@ -114,28 +114,26 @@ impl Parts {
         }
     }
 
-    /// Parts for a loose file: one per `(track, channel)` that plays notes, named by the GM
-    /// program it starts with, in the order they first play.
+    /// Parts for a loose file: one per channel that plays notes, named by the GM program it
+    /// starts with, in the order they first play. Per channel, not per track: many files put
+    /// each drum on a track of its own, and the synthesizer hears 16 channels anyway.
     pub fn automatic(song: &Song) -> Self {
-        let mut seen: Vec<(u16, u8)> = Vec::new();
+        let mut seen: Vec<u8> = Vec::new();
         for n in &song.notes {
-            if !seen.contains(&(n.track, n.channel)) {
-                seen.push((n.track, n.channel));
+            if !seen.contains(&n.channel) {
+                seen.push(n.channel);
             }
         }
         let parts = seen
             .iter()
-            .map(|&(track, channel)| {
+            .map(|&channel| {
                 let program = (channel != DRUM_CHANNEL).then(|| first_program(song, channel));
                 Part {
                     name: program
                         .map_or("Drums", |p| GM_PROGRAMS[usize::from(p)])
                         .into(),
                     program,
-                    selectors: vec![Selector {
-                        track: Some(track),
-                        ..Selector::channel(channel)
-                    }],
+                    selectors: vec![Selector::channel(channel)],
                 }
             })
             .collect::<Vec<_>>();
@@ -423,15 +421,17 @@ mod tests {
     }
 
     #[test]
-    fn automatic_parts_are_per_track_and_channel_named_by_program() {
+    fn automatic_parts_are_per_channel_named_by_program() {
+        // Two tracks on channel 0 share a part; channel 2 plays the same program as channel 0.
         let song = song(
             &[
                 (0, 60, 0, 1),
                 (0, 36, 9, 2),
                 (100, 40, 1, 3),
                 (200, 62, 0, 4),
+                (300, 64, 2, 5),
             ],
-            &[(0, 0), (1, 33)],
+            &[(0, 0), (1, 33), (2, 0)],
         );
         let parts = Parts::automatic(&song);
         let names: Vec<_> = parts.parts.iter().map(|p| p.name.as_str()).collect();
@@ -445,6 +445,6 @@ mod tests {
             ]
         );
         assert_eq!(parts.parts[1].program, None);
-        assert_eq!(parts.note_part, vec![0, 1, 2, 3]);
+        assert_eq!(parts.note_part, vec![0, 1, 2, 0, 3]);
     }
 }

@@ -114,7 +114,7 @@ logged. Nothing fails silently or falls back to a sound the player did not choos
 | Selector names a channel/track the file lacks | Builder refuses; at play time, the selector is ignored and logged. |
 | MIDI out port missing or disconnected (feature on) | Fall back to the built-in synth with a visible notice; switch back when the port returns. |
 | MIDI in port disconnected | Stop lighting keys, show a notice; reconnect when it returns. |
-| Loose file has more than 16 channels' worth of parts (multi-port) | Parts are per (track, channel), so each still gets its own part. |
+| Loose file has more than 16 channels' worth of parts (multi-port) | Automatic parts are per channel, as the synthesizer hears them, so ports sharing a channel share a part; a package's selectors can still split them by track. |
 
 ## Rollout
 
@@ -171,3 +171,7 @@ logged. Nothing fails silently or falls back to a sound the player did not choos
   decide; asked 2026-11-30).
 - Milestones: player core, parts, packages, Builder, practice aids/lyrics/colours, MIDI (something
   playable first, packaging once parts are proven; asked 2026-11-30).
+- Automatic parts are per channel, not per (track, channel): many files put each drum on its own
+  track, which gave six "Drums" parts (found in milestone 2, 2026-11-30).
+- Parts are muted by number key or by a click on the parts list; `0` unmutes all (milestone 2,
+  2026-11-30).
