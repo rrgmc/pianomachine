@@ -1,0 +1,128 @@
+# From KaraokeMachine: what was copied, and what changed
+
+> Part of the [architecture notes](../ARCHITECTURE.md). Product decisions live in
+> [`docs/decisions/`](../decisions/); this file says how the thing is built.
+
+PianoMachine **copies** KaraokeMachine's code rather than sharing it
+([the decision](../decisions/foundations.md#code-from-karaokemachine-is-copied-not-shared)), and
+names what it copies after the original
+([the other decision](../decisions/repository.md#the-code-mirrors-karaokemachines)). This file
+lists every copy, where it came from and how it has changed since. A shared library may come
+later, once the shared parts settle, and this list is where that work starts. **Update it in the
+same change as any new copy, or as any change to a copy that moves it further from the original.**
+
+KaraokeMachine paths are relative to its repository; `km-` becomes `pm-`. "Changed lines" counts
+the lines `diff` reports as added or removed against KaraokeMachine as of 2026-12-01. A small count
+means the copy still tracks the original; a count near the size of both files means only the ideas
+were kept.
+
+## Copies
+
+### Lyrics (`pm-song`)
+
+PianoMachine's timeline is in **microseconds**. `km-song`'s is in **ticks** with a tempo map, and
+its `LyricLine` carries more (word ends, granularity, a preview). That difference is the main thing
+standing between the two copies and one shared crate.
+
+| PianoMachine | KaraokeMachine | Copied | Changed | Changed lines |
+|---|---|---|---|---|
+| `pm-song/src/lyrics.rs` (54231ea, 2026-11-30) | `km-song/src/{karaoke,timeline,encoding}.rs` | Reading words from Soft Karaoke, lyric meta events or a `Words` track, in that order; the `\` and `/` breaks | Much reduced. A page is just a line. Unmarked files are cut at 1.2 s pauses or about 40 characters. Banners are dropped at both ends (at most 8 lines each), where KaraokeMachine skips them only at the front of a preview. A line that was only contact details is dropped, where KaraokeMachine keeps it | — (a rewrite) |
+| `pm-song/src/lyrics/encoding.rs` | `km-song/src/encoding.rs` | `TextDecoder`: one encoding per file, `chardetng` | No text-file or UltraStar readers. Adds the package's `lyrics_encoding` (abaa65f) and the song's language as a hint (0bcff9d) | 584 of 535 / 378 |
+| `pm-song/src/lyrics/redact.rs` (23b2dfd, 2026-12-01) | `km-song/src/redact.rs` | Masking emails, web addresses and telephone numbers | Docs only: KaraokeMachine's paragraphs about its TV, song book and search are cut | 66 of 256 / 276 |
+| `pm-song/src/lyrics/spacing.rs` (23b2dfd) | `km-song/src/spacing.rs` and the word-end judgment in `timeline.rs` | `_` as a space, `SYLLABLE_DIVIDER` for files that space every syllable or none | The word-end judgment moved in from `timeline.rs` | 231 of 359 / 196 |
+| `pm-song/src/lyrics/annotations.rs` (23b2dfd) | `km-song/src/karaoke.rs` | Key signatures, `%` chord marks and harmonica tabs taken out of the words | Only that part of `karaoke.rs`, which is 2,796 lines | — (an extract) |
+| `pm-song/src/lyrics/notices.rs` (23b2dfd) | `km-song/src/karaoke.rs` and `text.rs`'s fold | Publisher's notices and banners | A cut-down `fold`. The banner test runs at both ends | — (an extract) |
+| `pm-song/src/lyrics/recase.rs` (e86f2d4) | `km-song/src/timeline.rs` `recase_shouted` | Words in capitals drawn in sentence case, taken whole | Runs after banners are dropped | — (an extract) |
+| `LyricLine::contact_redacted`, `Song::lyrics_divided` (15a89f2) | `km-song` `LyricLine::contact_redacted`, `LyricTimeline::word_ends` | What the lyrics suitability reads | A `bool` where KaraokeMachine keeps a `WordEnds` enum | — |
+
+### Fixes (`pm-song`, `pm-pkg`)
+
+| PianoMachine | KaraokeMachine | Copied | Changed |
+|---|---|---|---|
+| `pm-song/src/fixes.rs`, `automatic_fixes` (c74e350, 2026-11-30) | `km-fixes`, and its bank-select detector | `IgnoreBankSelect`, `MuteChannel`, `ForceProgram`, `RecenterBend` (KaraokeMachine's `RecentreBend`), unknown kinds kept whole | A stray bend is recentered after a fixed 0.5 s; KaraokeMachine waits one beat of the file |
+| `pm-pkg/src/fixes.rs` | KaraokeMachine's manifest JSON for fixes | `{"fix":"mute_channel","channel":3}` | The UK name `recentre_bend` is kept in the JSON so the two formats agree |
+
+### Suitability (`pm-suitability`)
+
+| PianoMachine | KaraokeMachine | Copied | Changed | Changed lines |
+|---|---|---|---|---|
+| `lib.rs`, the `arrangement` component (cec06d9, 2026-11-30) | `km-suitability/src/suitability.rs`, its channels and arrangement components | KaraokeMachine's file-quality checks: enough channels, long enough, enough notes | Folded into one 0–2 component. Four part-separation components and the curator's rating are PianoMachine's own | — |
+| `lyrics.rs`, `assess_lyrics` (15a89f2, 2026-12-01) | `km-suitability/src/suitability.rs`, the lyrics and sync components | Both components, their warnings and wording, credit and chord-chart detection | Scored apart from the suitability and scaled to 10. Sync uses every melodic channel (PianoMachine finds no melody channel). No encoding warning. No "lyrics without notes" warning | 1,353 of 630 / 1,398 (the rest of KaraokeMachine's file is its other components and tests) |
+| `thresholds.rs`, the lyrics section | `km-suitability/src/thresholds.rs` | The numbers | Constants rather than a `Thresholds` struct | — |
+
+### Packages (`pm-pkg`)
+
+| PianoMachine | KaraokeMachine | Copied | Changed | Changed lines |
+|---|---|---|---|---|
+| `src/container.rs` (501313d, 2026-11-30) | `km-kmpkg/src/container.rs` | The container format | `.pmpkg` with its own magic number. No linked entries | 915 of 465 / 1,094 |
+| `src/manifest.rs` | `km-kmpkg`'s manifest | The shape: package metadata, then songs | PianoMachine's own schema, with parts | — |
+
+### Translations (`pm-locale`)
+
+| PianoMachine | KaraokeMachine | Copied | Changed | Changed lines |
+|---|---|---|---|---|
+| `crates/platform/pm-locale/src/lib.rs` (d18c2ca, 2026-12-01) | `crates/platform/km-locale/src/lib.rs` | Fluent catalogs, choosing a locale from the cookie and Accept-Language | Re-exports `FluentValue`; comments reworded | 42 of 671 / 669 |
+| `crates/platform/pm-locale/src/filters.rs` | `crates/platform/km-locale/src/filters.rs` | The askama `\|t` filter | Comments only | 14 of 166 / 166 |
+| `pm-curation/i18n/{en,pt-BR}.ftl` (7dc82d2) | KaraokeMachine's catalogs | The style, and the keys wherever the meaning is the same | PianoMachine's own messages | — |
+
+### The Package Builder (`pm-curation`, `pm-package-builder`)
+
+| PianoMachine | KaraokeMachine | Copied | Changed | Changed lines |
+|---|---|---|---|---|
+| `crates/song/pm-curation` (849d374, 2026-12-01) | `crates/song/km-curation` | The database split (`db/sql.rs`, `filter.rs`, `favorites.rs`, `packages.rs`, `dupes.rs`), the scan (a song is the SHA-256 of its bytes), `workspace.rs`, `recent.rs`, `words.rs` | No volume, held-number or video columns. Adds parts, fixes, the suitability's components and a fingerprint. KaraokeMachine's lyrics and sync columns came back as the lyrics suitability (schema 2). One `Filter` instead of `Filter` and `FilterQuery`. A package is one file | `schema.sql` 414 of 245 / 1,042; `db/filter.rs` 1,554 of 396 / 1,324 |
+| `tools/cmd/pm-package-builder` (3711359, 2026-12-01) | `tools/cmd/km-package-builder` | Server routes and their loopback, Host and Origin guards, handlers, views, templates (filter bar, A–Z, tabs, pages), `browse.rs`, `main.rs` | One open folder. No machine to reach, no video or CDG, no volumes. `browse.rs` cut down | — |
+| `pm-package-builder/static/style.css` | `km-package-builder/static/style.css` | Whole | Unchanged | 0 of 1,332 |
+| `pm-package-builder/static/ui.js` | `km-package-builder/static/ui.js` | Whole | One branch added (a bulk action asks for the rows again); US spelling in a comment | 5 of 437 / 434 |
+| `pm-package-builder/static/htmx.min.js` and its license | the same | Whole | Unchanged | 0 |
+
+### Windows and the desktop (`pm-spec-editor`, `pm-package-builder`)
+
+Written for the Spec Editor (23e8559, 2026-11-30) and taken from it by the Package Builder.
+
+| PianoMachine | KaraokeMachine | Copied | Changed |
+|---|---|---|---|
+| `build.rs` | `km-package-builder/build.rs` | The icon and version resource in the Windows executable; a missing `rc.exe` only warns | — |
+| `src/desktop.rs` | `km-package-builder`'s window | The wry/tao window, and the finding that it needs both icon slots | No tray, menu bar or Apple Event documents. Adds `rfd` file dialogs |
+| `src/browser.rs` | `crates/platform/km-osopen/src/lib.rs` | Opening a URL with the system's opener | Trimmed |
+| `Cargo.toml` features gating wry and tao | `crates/platform/km-webshell` | The pattern | No code |
+
+### The screen (`pm-display`)
+
+| PianoMachine | KaraokeMachine | Copied | Changed | Changed lines |
+|---|---|---|---|---|
+| `src/lyrics.rs` (eebb92c, 2026-11-30) | `km-display`'s lyrics | Two alternating rows with a wipe, in KaraokeMachine's amber | Drawn over the falling notes (top or middle), left of the part list, at 1.6× text size | — |
+| `src/text.rs` (2f93edd, 03cd0b6) | `km-display/src/text.rs` | The system font and the `FALLBACK_CANDIDATES` chain | Hangul moved up to second, Thai added; far smaller | 1,902 of 454 / 1,761 |
+
+### Building and releasing
+
+| PianoMachine | KaraokeMachine | Copied | Changed |
+|---|---|---|---|
+| `.github/workflows/release.yml`, the Linux packages (4de22bd) | `tools/platform/linux/apt-deps.sh` | SDL's full dependency list | — |
+| Root `Cargo.toml` | KaraokeMachine's workspace | Dependency versions, the `rustysynth` fork, `sdl3-ttf-sys` without HarfBuzz and plutosvg | Versions and choices only, no code |
+
+## Layout and names only
+
+These follow KaraokeMachine without copying code: the crate folders (`crates/song`, `playback`,
+`machine`, `platform`, `tools/cmd`), the `docs/` split into decisions, architecture, plans and
+research (edef875), and KaraokeMachine's names in general, with US spelling in place of its UK
+spelling except in data the two products both read (d8b9949). `pm-midi` comes from TickTapDrum's
+`dm-midi`, not from KaraokeMachine (d8e6e1c).
+
+## Toward a shared library
+
+What the list says about sharing, roughly from easiest to hardest:
+
+- **Could be shared almost as they are**: `pm-locale` (only comments differ), the Package Builder's
+  `style.css`, `ui.js` and htmx, and the window code (`build.rs`, `desktop.rs`, `browser.rs`), once
+  the two products agree on tray and menu bar.
+- **Could be shared once the lyric model is shared**: the lyric clean-ups (`redact`, `spacing`,
+  `notices`, `recase`, `annotations`), the encoding decoder, and the lyrics suitability. They need
+  one time base (ticks with a tempo map, or microseconds) and one `LyricLine`, and KaraokeMachine's
+  `ANALYSIS_REVISION` would then cover PianoMachine's packages too. It is the largest piece of work,
+  since each product cleans the words a little differently (PianoMachine drops banners at both ends
+  and lines that were only contact details), and the most valuable.
+- **Could share a core with options**: the fixes (the same JSON; the recenter wait as a parameter)
+  and the container (PianoMachine without linked entries).
+- **Better kept apart**: the curation database, its filter and the Builder's handlers, views and
+  templates, which follow KaraokeMachine's shape but hold each product's own columns and pages, and
+  `pm-display`'s text, which kept only the font chain.
