@@ -70,7 +70,9 @@ task builder SPEC=book.json      # straight to a spec
 or `cargo run --release -p pm-builder --features desktop -- [--soundfont bank.sf2] [book.json]`. It
 opens in a window of its own on Windows and macOS (WebView2, which Windows 11 has, or WKWebView), and
 in your default browser on Linux or with `-- --browser`; it serves only this machine (`127.0.0.1`).
-Make a new spec by picking MIDI and KAR files from a folder: every song gets suggested parts. Move
+In the window, **Browse…** buttons pick the spec, the songs and the package file in the system's
+file dialogs; in a browser the paths are typed. Make a new spec by picking MIDI and KAR files from a
+folder: every song gets suggested parts. Move
 songs up and down the list (**Alt+Up**, **Alt+Down**) and **Renumber 1–N** in that order. Then,
 song by song, set its title, artist, language, tags, default transposition and your 0–10 rating,
 its fixes, and its parts: rename them, change their program, split one by key, by time or by track,

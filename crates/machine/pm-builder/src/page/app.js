@@ -136,6 +136,7 @@ function drawFrame() {
   $("spec-name").textContent = app.spec_path || "";
   const name = open ? app.spec_path.split(/[\\/]/).pop() : null;
   document.title = `${app.dirty ? "● " : ""}${name ? name + " — " : ""}PM Package Builder`;
+  for (const button of document.querySelectorAll(".browse")) button.hidden = !app.dialogs;
   const audio = $("audio-notice");
   audio.hidden = !app.audio_problem;
   audio.textContent = app.audio_problem ? `Test play is off: ${app.audio_problem}` : "";
@@ -244,18 +245,29 @@ function picker(container) {
     const n = boxes().filter((b) => b.checked).length;
     count.textContent = `${n} of ${boxes().length} picked`;
   };
-  const listFolder = () =>
+  const show = (listing) => {
+    list.replaceChildren(
+      ...listing.files.map((file) =>
+        h("label", {}, h("input", { type: "checkbox", value: file, checked: true, onchange: update }), file),
+      ),
+    );
+    if (listing.truncated) list.append(h("p", { class: "dim" }, "Only the first files are listed."));
+    if (!listing.files.length) list.append(h("p", { class: "dim" }, "No .mid, .midi or .kar files here."));
+    list.hidden = false;
+    update();
+  };
+  const listFolder = () => attempt(async () => show(await api("POST", "/api/folder", { path: folder.value })));
+  const browseFolder = () =>
     attempt(async () => {
-      const listing = await api("POST", "/api/folder", { path: folder.value });
-      list.replaceChildren(
-        ...listing.files.map((file) =>
-          h("label", {}, h("input", { type: "checkbox", value: file, checked: true, onchange: update }), file),
-        ),
-      );
-      if (listing.truncated) list.append(h("p", { class: "dim" }, "Only the first files are listed."));
-      if (!listing.files.length) list.append(h("p", { class: "dim" }, "No .mid, .midi or .kar files here."));
-      list.hidden = false;
-      update();
+      const path = await pickPath("folder", folder.value);
+      if (path === null) return;
+      folder.value = path;
+      show(await api("POST", "/api/folder", { path }));
+    });
+  const browseFiles = () =>
+    attempt(async () => {
+      const picked = await api("POST", "/api/dialog", { ask: "songs", start: folder.value || null });
+      if (picked.paths.length) show({ files: picked.paths, truncated: false });
     });
   folder.addEventListener("keydown", (e) => {
     if (e.key === "Enter") {
@@ -270,7 +282,9 @@ function picker(container) {
   container.replaceChildren(
     h("div", { class: "row" },
       h("label", { class: "grow" }, "Songs folder", folder),
+      browseButton(browseFolder, "Pick the folder in a dialog and list its songs"),
       h("button", { type: "button", onclick: listFolder }, "List songs"),
+      h("button", { type: "button", class: "browse", hidden: true, onclick: browseFiles, title: "Pick song files in a dialog" }, "Pick files…"),
       h("button", { type: "button", onclick: all(true) }, "All"),
       h("button", { type: "button", onclick: all(false) }, "None"),
       count),
@@ -286,16 +300,45 @@ function picker(container) {
   };
 }
 
+// ---------------------------------------------------------------- native file dialogs
+
+/** A "Browse…" button, shown only when the Builder has native dialogs (in its own window). */
+function browseButton(onclick, title) {
+  return h("button", { type: "button", class: "browse", hidden: true, onclick, title }, "Browse…");
+}
+
+/** Asks the server for a dialog; the path picked, or null if it was cancelled. */
+async function pickPath(ask, start) {
+  const picked = await api("POST", "/api/dialog", { ask, start: start || null });
+  return picked.paths.length ? picked.paths[0] : null;
+}
+
+/** A Browse button that fills `input` from a dialog, then calls `then` if given. */
+function browseInto(input, ask, title, then) {
+  const button = browseButton(() =>
+    attempt(async () => {
+      const path = await pickPath(ask, input.value || input.placeholder);
+      if (path === null) return;
+      input.value = path;
+      if (then) await then();
+    }), title);
+  input.closest("label").after(button);
+}
+
 function setUpStart() {
-  $("open-form").addEventListener("submit", (e) => {
-    e.preventDefault();
+  const openSpec = () =>
     attempt(async () => {
       await api("POST", "/api/open", { path: $("open-path").value });
       ui.selected = null;
       await refresh();
       if (ui.app.songs.length) await selectSong(ui.app.songs[0].number);
     });
+  $("open-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    openSpec();
   });
+  browseInto($("open-path"), "open_spec", "Pick the spec in a dialog and open it", openSpec);
+  browseInto($("new-spec"), "save_spec", "Pick where to save the spec in a dialog");
   const newPicker = picker($("new-picker"));
   $("new-form").addEventListener("submit", (e) => {
     e.preventDefault();
@@ -357,6 +400,7 @@ function setUpWork() {
       if (added.skipped.length) showError(new Error(`Left out:\n${added.skipped.join("\n")}`));
     }),
   );
+  browseInto($("build-out"), "save_package", "Pick where to write the package in a dialog");
   $("build-form").addEventListener("submit", (e) => {
     e.preventDefault();
     build();

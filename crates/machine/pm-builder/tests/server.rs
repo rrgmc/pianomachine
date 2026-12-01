@@ -8,6 +8,7 @@ use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use midly::num::{u4, u7, u15, u28};
 use midly::{Format, Header, MidiMessage, Smf, Timing, TrackEvent, TrackEventKind};
+use pm_builder::dialog::{self, Ask, Dialogs};
 use pm_builder::{Player, State, router};
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -487,4 +488,79 @@ async fn play_without_audio_says_why_and_other_hosts_are_refused() {
         .unwrap();
     let response = app.clone().oneshot(request).await.unwrap();
     assert_eq!(response.status(), StatusCode::OK);
+}
+
+/// The dialogs asked for, with where each started.
+type Asked = std::sync::Arc<std::sync::Mutex<Vec<(Ask, Option<PathBuf>)>>>;
+
+/// Answers every dialog with the paths it was made with, and remembers what was asked.
+struct FakeDialogs {
+    answer: Vec<PathBuf>,
+    asked: Asked,
+}
+
+impl Dialogs for FakeDialogs {
+    fn show(&self, request: dialog::Request) -> tokio::sync::oneshot::Receiver<Vec<PathBuf>> {
+        self.asked
+            .lock()
+            .unwrap()
+            .push((request.ask, request.start.clone()));
+        let (send, receive) = tokio::sync::oneshot::channel();
+        let answer = self.answer.clone();
+        // Answered later, from elsewhere, as a real dialog is.
+        tokio::spawn(async move {
+            tokio::task::yield_now().await;
+            let _ = send.send(answer);
+        });
+        receive
+    }
+}
+
+#[tokio::test]
+async fn dialogs_are_shown_by_the_window_and_refused_in_a_browser() {
+    let app = app();
+    let state = ok(&app, "GET", "/api/state", None).await;
+    assert_eq!(state["dialogs"], false);
+    let (status, error) = call(
+        &app,
+        "POST",
+        "/api/dialog",
+        Some(json!({ "ask": "open_spec" })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NOT_IMPLEMENTED);
+    assert!(error["error"].as_str().unwrap().contains("type the path"));
+
+    let asked = Asked::default();
+    let state = State::new(Player::none("no audio in tests"));
+    state.set_dialogs(Box::new(FakeDialogs {
+        answer: vec![PathBuf::from("a.mid"), PathBuf::from("b.kar")],
+        asked: std::sync::Arc::clone(&asked),
+    }));
+    let app = router(state);
+    assert_eq!(ok(&app, "GET", "/api/state", None).await["dialogs"], true);
+    let picked = ok(
+        &app,
+        "POST",
+        "/api/dialog",
+        Some(json!({ "ask": "songs", "start": "songs" })),
+    )
+    .await;
+    assert_eq!(picked["paths"], json!(["a.mid", "b.kar"]));
+    ok(
+        &app,
+        "POST",
+        "/api/dialog",
+        Some(json!({ "ask": "save_package" })),
+    )
+    .await;
+    assert_eq!(
+        *asked.lock().unwrap(),
+        [
+            (Ask::Songs, Some(PathBuf::from("songs"))),
+            (Ask::SavePackage, None)
+        ]
+    );
+    let (status, _) = call(&app, "POST", "/api/dialog", Some(json!({ "ask": "x" }))).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
 }

@@ -4,8 +4,10 @@
 //! [`pm_pkg::spec::Spec`] held in memory: the songs, their metadata, fixes and parts, with each
 //! song's problems and suitability worked out again after every edit ([`view`], [`edit`]). It
 //! test-plays a song in-process through `pm-audio` ([`play`]), so solo and mute are heard at once.
-//! The binary shows the page in a window of its own or in the default browser.
+//! The binary shows the page in a window of its own, with native file dialogs ([`dialog`]), or in
+//! the default browser.
 
+pub mod dialog;
 pub mod edit;
 pub mod play;
 pub mod server;

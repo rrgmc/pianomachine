@@ -32,7 +32,7 @@
       <p class="hint">Pick MIDI and KAR files from a folder (and its subfolders, one level down). Each
         song gets suggested parts, one per instrument, to edit afterwards.</p>
       <form id="new-form">
-        <label>Save the spec as <input id="new-spec" placeholder="C:\songs\book.json" required></label>
+        <div class="row"><label class="grow">Save the spec as <input id="new-spec" placeholder="C:\songs\book.json" required></label></div>
         <div id="new-picker"></div>
         <div class="row"><button type="submit">Create spec</button></div>
       </form>
@@ -72,7 +72,7 @@
       <section>
         <h2>Build</h2>
         <form id="build-form">
-          <label>Package file <input id="build-out"></label>
+          <div class="row"><label class="grow">Package file <input id="build-out"></label></div>
           <div class="row"><button type="submit">Build package</button></div>
         </form>
         <div id="build-result"></div>

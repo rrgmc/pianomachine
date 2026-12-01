@@ -4,25 +4,51 @@
 //!
 //! Closing the window quits, after the page has asked about unsaved changes. A link to anywhere
 //! but the Builder opens in the default browser, never inside the window.
+//!
+//! **The native file dialogs are shown from here**, because they need the window as their parent
+//! (so they open in front of it and keep it modal) and the window belongs to the event loop. The
+//! server's request comes in as a [`Wake::Dialog`]; the loop builds `rfd`'s *async* dialog over the
+//! window and hands the waiting to the server's runtime, so neither the loop nor a runtime thread
+//! is blocked while the dialog is open. On Windows `rfd` runs the dialog on a thread of its own; on
+//! macOS it is a sheet run by the main thread's event loop, which is this one.
 
-use std::sync::Arc;
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use pm_builder::State;
+use pm_builder::dialog::{Ask, Dialogs, Request};
 use tao::dpi::{LogicalPosition, LogicalSize};
 use tao::event::{Event, WindowEvent};
 use tao::event_loop::{ControlFlow, EventLoop, EventLoopBuilder, EventLoopProxy};
 use tao::window::{Window, WindowBuilder};
 use tokio::runtime::Runtime;
+use tokio::sync::oneshot;
 use tokio::task::JoinHandle;
 use wry::{WebView, WebViewBuilder};
 
 /// What wakes the event loop from elsewhere.
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 enum Wake {
     /// The server stopped: Ctrl+C, or the page asked to quit.
     ServerStopped,
     /// The page's title changed.
     Title(String),
+    /// The page asked for a file dialog; the paths picked go back on the channel.
+    Dialog(Request, oneshot::Sender<Vec<PathBuf>>),
+}
+
+/// The server's way to the dialogs: a message to the event loop.
+struct WindowDialogs(Mutex<EventLoopProxy<Wake>>);
+
+impl Dialogs for WindowDialogs {
+    fn show(&self, request: Request) -> oneshot::Receiver<Vec<PathBuf>> {
+        let (answer, answered) = oneshot::channel();
+        let proxy = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        // If the loop is gone the sender is dropped with the event, which the server takes as a
+        // cancel.
+        let _ = proxy.send_event(Wake::Dialog(request, answer));
+        answered
+    }
 }
 
 /// The size the window asks for, before it is fitted to the screen.
@@ -53,17 +79,23 @@ pub fn run(state: Arc<State>, url: &str, serving: JoinHandle<()>, runtime: Runti
             return NoWindow { serving, runtime };
         }
     };
+    state.set_dialogs(Box::new(WindowDialogs(Mutex::new(proxy.clone()))));
     runtime.spawn(async move {
         let _ = serving.await;
         let _ = proxy.send_event(Wake::ServerStopped);
     });
 
     event_loop.run(move |event, _, control_flow| {
-        let _runtime = &runtime;
         *control_flow = ControlFlow::Wait;
         match event {
             Event::UserEvent(Wake::ServerStopped) => *control_flow = ControlFlow::Exit,
             Event::UserEvent(Wake::Title(title)) => window.set_title(&title),
+            Event::UserEvent(Wake::Dialog(request, answer)) => {
+                let picked = show_dialog(&window, &request);
+                runtime.spawn(async move {
+                    let _ = answer.send(picked.await);
+                });
+            }
             Event::WindowEvent {
                 event: WindowEvent::CloseRequested,
                 ..
@@ -116,6 +148,43 @@ fn open_window(
         .build(&window)
         .map_err(|e| format!("could not open a webview: {e}"))?;
     Ok((window, webview))
+}
+
+/// Opens the dialog asked for over `window`, and answers a future of the paths picked.
+fn show_dialog(
+    window: &Window,
+    request: &Request,
+) -> impl Future<Output = Vec<PathBuf>> + Send + 'static {
+    let mut dialog = rfd::AsyncFileDialog::new()
+        .set_title(request.ask.title())
+        .set_parent(window);
+    let (folder, name) = request.start_at();
+    if let Some(folder) = folder {
+        dialog = dialog.set_directory(folder);
+    }
+    if let Some((label, extensions)) = request.ask.filter() {
+        dialog = dialog.add_filter(label, extensions);
+    }
+    let ask = request.ask;
+    if let (Some(name), Ask::SaveSpec | Ask::SavePackage) = (name, ask) {
+        dialog = dialog.set_file_name(name);
+    }
+    let one =
+        |file: Option<rfd::FileHandle>| file.map(|f| f.path().to_owned()).into_iter().collect();
+    async move {
+        match ask {
+            Ask::OpenSpec => one(dialog.pick_file().await),
+            Ask::SaveSpec | Ask::SavePackage => one(dialog.save_file().await),
+            Ask::Folder => one(dialog.pick_folder().await),
+            Ask::Songs => dialog
+                .pick_files()
+                .await
+                .unwrap_or_default()
+                .iter()
+                .map(|f| f.path().to_owned())
+                .collect(),
+        }
+    }
 }
 
 /// Opens `url` in the default browser, off the event loop.
