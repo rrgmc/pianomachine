@@ -58,6 +58,7 @@
 
 mod audio;
 mod browser;
+mod machine;
 #[cfg(feature = "midi")]
 mod midi;
 mod practice;
@@ -137,7 +138,7 @@ const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2] [--packages DIR]
                      [--part N,N] [--mute N,N] [--solo N,N] [--speed PERCENT] [--transpose N] \
                      [--loop A,B] [--metronome] [--no-count-in] [--click-volume PERCENT] \
                      [--lyrics top|middle|off] [--no-lights] \
-                     [--colors pitch|octave|part|hand] [SONG.mid]\n       \
+                     [--colors pitch|octave|part|hand] [--api-port N | --no-api] [SONG.mid]\n       \
                      pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT] \
                      [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--speed PERCENT] \
                      [--transpose N] [--loop A,B] [SONG.mid]";
@@ -166,6 +167,8 @@ struct Args {
     lyrics: Option<LyricsPlace>,
     /// How notes are colored at the start.
     scheme: Scheme,
+    /// The port the API listens on, on the loopback address; `None` with `--no-api`.
+    api_port: Option<u16>,
     /// The MIDI output (`--midi-out`), by name or part of one.
     #[cfg(feature = "midi")]
     midi_out: Option<String>,
@@ -246,6 +249,7 @@ fn parse_args() -> Result<Args> {
         practice: Practice::default(),
         lyrics: Some(LyricsPlace::Top),
         scheme: Scheme::default(),
+        api_port: Some(pm_api::DEFAULT_PORT),
         #[cfg(feature = "midi")]
         midi_out: None,
         #[cfg(feature = "midi")]
@@ -289,6 +293,14 @@ fn parse_args() -> Result<Args> {
             Some("--mute") => args.mute = part_numbers("--mute", it.next())?,
             Some("--solo") => args.solo = part_numbers("--solo", it.next())?,
             Some("--no-lights") => args.lights = false,
+            Some("--no-api") => args.api_port = None,
+            Some("--api-port") => {
+                let port: u16 = it
+                    .next()
+                    .and_then(|s| s.to_str()?.parse().ok())
+                    .context("--api-port needs a port number")?;
+                args.api_port = Some(port);
+            }
             Some("--metronome") => args.practice.metronome = true,
             Some("--colors" | "--colours") => {
                 args.scheme = it
@@ -606,6 +618,8 @@ struct App {
     /// The list of MIDI ports open to pick from, if one is.
     #[cfg(feature = "midi")]
     port_list: Option<midi::PortList>,
+    /// What the API asks of the main loop, while it serves.
+    orders: Option<Receiver<machine::Order>>,
 }
 
 impl App {
@@ -671,6 +685,23 @@ impl App {
                 self.song_problem = Some(format!("Cannot play {}: {e}", song.title));
             }
         }
+    }
+
+    /// Does what the API asked since the last frame; says whether a song was sent, so the window
+    /// can come forward.
+    fn take_orders(&mut self) -> bool {
+        let mut shown = false;
+        while let Some(order) = self.orders.as_ref().and_then(|o| o.try_recv().ok()) {
+            match order {
+                machine::Order::Play { loaded, title } => {
+                    tracing::info!(title, "playing a song sent to the API");
+                    self.show(Loaded::new(loaded.song, loaded.parts), title);
+                    self.send(Command::Play);
+                    shown = true;
+                }
+            }
+        }
+        shown
     }
 
     /// Back to the browser, pausing the song.
@@ -1683,6 +1714,7 @@ fn main() -> Result<()> {
         midi_choices: (args.midi_out.clone(), args.midi_in.clone(), args.midi_thru),
         #[cfg(feature = "midi")]
         port_list: None,
+        orders: None,
     };
 
     // A bank set that did not load is a problem, shown on both screens; with none set, the notice
@@ -1701,6 +1733,22 @@ fn main() -> Result<()> {
     }
 
     app.check_songs();
+    // The API, on the loopback address: a Builder on this computer sends songs to it. A port in
+    // use (another PianoMachine) leaves it off, with a notice, and the app works without it.
+    let _api = args.api_port.and_then(|port| {
+        let (machine, orders) = machine::Machine::new(app.catalog.songs.len());
+        match pm_api::Server::start(port, Arc::new(machine)) {
+            Ok(server) => {
+                app.orders = Some(orders);
+                Some(server)
+            }
+            Err(e) => {
+                tracing::warn!(port, "the API is off: {e}");
+                app.notify(format!("Remote play is off: port {port} is in use"));
+                None
+            }
+        }
+    });
     if let Err(e) = app.open_audio() {
         tracing::error!("no audio: {e}");
         app.device = Device::never_opened(e);
@@ -1806,6 +1854,10 @@ fn main() -> Result<()> {
         #[cfg(feature = "midi")]
         app.poll_midi();
         app.collect_checks();
+        if app.take_orders() {
+            // A curator pressed Play in the Builder: show them the song where it plays.
+            canvas.window_mut().raise();
+        }
         if let Some(audio) = &mut app.audio {
             audio.collect_retired();
             if let Some(reason) = audio.failure().map(str::to_owned) {

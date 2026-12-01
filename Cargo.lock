@@ -2339,6 +2339,7 @@ version = "0.2.1"
 dependencies = [
  "anyhow",
  "directories",
+ "pm-api",
  "pm-audio",
  "pm-bank",
  "pm-display",
@@ -2347,6 +2348,7 @@ dependencies = [
  "pm-song",
  "rustysynth",
  "sdl3",
+ "serde_json",
  "tracing",
  "tracing-subscriber",
 ]

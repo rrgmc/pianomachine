@@ -23,9 +23,15 @@ pm-audio = { workspace = true }
 pm-bank = { workspace = true }
 pm-display = { workspace = true }
 pm-pkg = { workspace = true }
+# The API a Package Builder on this computer sends songs to.
+pm-api = { workspace = true }
 directories = { workspace = true }
 sdl3 = { workspace = true }
 rustysynth = { workspace = true }
 anyhow = { workspace = true }
 tracing = { workspace = true }
 tracing-subscriber = { workspace = true }
+
+[dev-dependencies]
+# The tests write package entries as a package's JSON.
+serde_json = { workspace = true }
