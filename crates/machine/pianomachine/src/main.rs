@@ -31,6 +31,8 @@
 //!
 //! A song's lyrics are drawn over the falling notes, at the top; **L** hides and shows them and
 //! **Shift+L** moves them between the top and the middle. `--lyrics top|middle|off` at the start.
+//! **C** cycles the colour schemes: by pitch class, by pitch class and octave, by part, by hand;
+//! `--colours pitch|octave|part|hand` at the start.
 
 mod browser;
 mod practice;
@@ -43,8 +45,8 @@ use std::time::{Duration, Instant};
 use anyhow::{Context, Result, bail};
 use pm_audio::{AudioOutput, Command};
 use pm_display::{
-    BrowserLayout, BrowserView, LyricsPlace, LyricsView, Overlay, PanelHit, PartLine, Screen,
-    Shown, Text, draw_browser,
+    BrowserLayout, BrowserView, LyricsPlace, LyricsView, Overlay, PanelHit, PartLine, Scheme,
+    Screen, Shown, Text, draw_browser,
 };
 use pm_pkg::Catalog;
 use pm_song::{Parts, Song};
@@ -69,16 +71,17 @@ const NOTICE_FOR: Duration = Duration::from_millis(2_500);
 /// The text size, in points; multiplied by the display's scale.
 const TEXT_PT: f32 = 20.0;
 
-const HELP: &str = "Space play/pause  Left/Right 5s  Home start  1-9 play a part  Shift+1-9 mute \
-                    it  0 play none  Shift+0 unmute all  Tab parts list  Esc songs\n\
-                    -/= slower/faster  A/B loop start/end  Backspace clear loop  Up/Down transpose  M metronome  \
-                    Shift+M count-in  L lyrics  Shift+L lyrics top/middle";
+const HELP: &str = "Space play/pause  Left/Right 5s  Home start (or A)  1-9 play a part  Shift+1-9 \
+                    mute it  0 play none  Shift+0 unmute all  Tab parts list  Esc songs\n\
+                    -/= slower/faster  Up/Down transpose  A/B loop  Backspace clear loop  \
+                    M metronome  Shift+M count-in  L lyrics  Shift+L lyrics top/middle  C colours";
 
 const BROWSER_KEYS: &str = "Type to search  Up/Down choose  Enter play  Esc quit";
 
 const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2] [--packages DIR]... [--play] \
                      [--part N,N] [--mute N,N] [--speed PERCENT] [--transpose N] \
-                     [--metronome] [--no-count-in] [--lyrics top|middle|off] [SONG.mid]\n       \
+                     [--metronome] [--no-count-in] [--lyrics top|middle|off] \
+                     [--colours pitch|octave|part|hand] [SONG.mid]\n       \
                      pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT] \
                      [--at SECONDS] [--part N,N] [--mute N,N] [--speed PERCENT] \
                      [--transpose N] [SONG.mid]";
@@ -101,6 +104,8 @@ struct Args {
     practice: Practice,
     /// Where lyrics are drawn at the start; `None` hides them.
     lyrics: Option<LyricsPlace>,
+    /// How notes are coloured at the start.
+    scheme: Scheme,
 }
 
 /// Part numbers from a `--part` or `--mute` list such as `1,3`, numbered from 0.
@@ -135,6 +140,7 @@ fn parse_args() -> Result<Args> {
         mute: Vec::new(),
         practice: Practice::default(),
         lyrics: Some(LyricsPlace::Top),
+        scheme: Scheme::default(),
     };
     let mut it = std::env::args_os().skip(1);
     while let Some(arg) = it.next() {
@@ -167,6 +173,14 @@ fn parse_args() -> Result<Args> {
             Some("--part") => args.part = part_numbers("--part", it.next())?,
             Some("--mute") => args.mute = part_numbers("--mute", it.next())?,
             Some("--metronome") => args.practice.metronome = true,
+            Some("--colours" | "--colors") => {
+                args.scheme = it
+                    .next()
+                    .as_ref()
+                    .and_then(|s| s.to_str())
+                    .and_then(Scheme::from_name)
+                    .context("--colours needs pitch, octave, part or hand")?;
+            }
             Some("--lyrics") => {
                 args.lyrics = match it.next().as_ref().and_then(|s| s.to_str()) {
                     Some("top") => Some(LyricsPlace::Top),
@@ -295,9 +309,15 @@ impl Loaded {
         Self::new(song, parts)
     }
 
-    fn shown<'a>(&'a self, practice: &Practice, lyrics: Option<LyricsView<'a>>) -> Shown<'a> {
+    fn shown<'a>(
+        &'a self,
+        practice: &Practice,
+        lyrics: Option<LyricsView<'a>>,
+        scheme: Scheme,
+    ) -> Shown<'a> {
         Shown {
             lyrics,
+            scheme,
             song: &self.song,
             parts: &self.parts,
             played: &self.played,
@@ -348,6 +368,8 @@ struct App {
     lyrics_shown: bool,
     /// Where lyrics are drawn.
     lyrics_place: LyricsPlace,
+    /// How notes are coloured.
+    scheme: Scheme,
     /// A short notice and when it was given, shown for [`NOTICE_FOR`].
     notice: Option<(String, Instant)>,
 }
@@ -668,6 +690,10 @@ impl App {
                 }
                 LoopSet::Refused(why) => self.notify(why),
             },
+            Keycode::C => {
+                self.scheme = self.scheme.next();
+                self.notify(format!("Colours {}", self.scheme.name()));
+            }
             Keycode::L if shift => {
                 self.lyrics_shown = true;
                 self.lyrics_place = match self.lyrics_place {
@@ -802,7 +828,7 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
                 .draw(
                     canvas,
                     &app.text,
-                    Some(loaded.shown(&args.practice, app.lyrics_view())),
+                    Some(loaded.shown(&args.practice, app.lyrics_view(), args.scheme)),
                     args.at_us,
                     &overlay,
                 )
@@ -873,6 +899,7 @@ fn main() -> Result<()> {
         lyric_text,
         lyrics_shown: args.lyrics.is_some(),
         lyrics_place: args.lyrics.unwrap_or_default(),
+        scheme: args.scheme,
     };
 
     if let Some(out) = &args.screenshot {
@@ -1008,7 +1035,7 @@ fn main() -> Result<()> {
                     &app.text,
                     app.loaded
                         .as_ref()
-                        .map(|l| l.shown(&app.practice, app.lyrics_view())),
+                        .map(|l| l.shown(&app.practice, app.lyrics_view(), app.scheme)),
                     now,
                     &overlay,
                 )

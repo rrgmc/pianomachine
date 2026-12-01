@@ -24,7 +24,7 @@ or `cargo run --release -p pianomachine -- --soundfont bank.sf2 song.kar`. A fil
 dropped onto the window. **Space** plays and pauses, **Left** and **Right** move five seconds,
 **Home** goes back to the start, **Esc** goes back to the song list. `task` lists everything else
 that can be run. Keys and falling notes are labelled with their note name (C, D, E...); sharps are
-labelled where the key or note is wide enough.
+labelled where the key or note is wide enough. The two small lines under the title list every key.
 
 ### Songs and packages
 
@@ -79,6 +79,13 @@ on; `--transpose -2` starts two semitones down. Playing from the start or from A
 clicks in first (**Shift+M** turns that off); **M** turns on a metronome that clicks every beat,
 the first of each bar higher. Both follow the song's own tempo and time signature, at the speed
 set.
+
+### Colours
+
+**C** cycles how notes are coloured: by pitch class (every C one colour, every F another), by pitch
+class shaded darker in low octaves and lighter in high ones, a colour per part, or by hand (blue
+left, green right: a part split by key range is one hand, any other is split at middle C).
+`--colours part` starts with one.
 
 ### Lyrics
 

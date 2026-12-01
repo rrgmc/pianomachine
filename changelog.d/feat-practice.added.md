@@ -7,3 +7,5 @@
   turns it off), and a click on every beat with `M`, following the song's tempo and time signature.
 - Lyrics: a KAR or MIDI file's words are shown over the falling notes, two lines at a time with
   the sung part highlighted; `L` hides them, `Shift+L` moves them to the middle.
+- Colour schemes: `C` cycles notes coloured by pitch class, by pitch class and octave, by part,
+  or by hand; `--colours` picks one at the start.

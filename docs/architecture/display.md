@@ -50,6 +50,11 @@ view implements the trait and is chosen per part.
   which lays white and black keys across a width with no drawing, so it is tested on its own.
   `note_name` names a key's pitch class.
 - `colour`: a fixed colour per pitch class, and `text_on` to pick a readable label colour on it.
+  `Scheme` is the colour scheme (`PitchClass`, `Octave`, `Part`, `Hand`; `next` cycles them);
+  `Colouring { scheme, part, hand }` gives a note's colour from its key. `Hand::of_part` is the hand
+  of a part split by key ranges, which `Screen::for_song` works out once per part; the screen
+  hands each part's view a `Paint` (the `Look` and the `Colouring`), and `Shown::scheme` says
+  which scheme a frame uses.
 - Keys and notes are labelled with `draw_label`, which draws only if the name fits.
 
 ## The parts list

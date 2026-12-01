@@ -11,11 +11,12 @@ use pm_song::{DRUM_CHANNEL, NO_PART, Note, Parts, Song};
 use sdl3::pixels::Color;
 use sdl3::render::{BlendMode, FPoint, FRect, WindowCanvas};
 
+use crate::colour::{Colouring, Hand, Scheme};
 use crate::colour::{Rgb, text_on};
 use crate::keyboard::{KeyRange, Keyboard, note_name};
 use crate::lyrics::{LyricsView, draw_lyrics};
 use crate::text::Text;
-use crate::view::{Frame, Lit, Look, PartView, PianoRoll, draw_label, rgb};
+use crate::view::{Frame, Lit, Look, Paint, PartView, PianoRoll, draw_label, rgb};
 
 /// The text drawn over the screen.
 #[derive(Debug, Clone, Default)]
@@ -70,6 +71,8 @@ pub struct Shown<'a> {
     pub transpose: i8,
     /// How the song's lyrics are drawn; `None` hides them.
     pub lyrics: Option<LyricsView<'a>>,
+    /// How notes are coloured.
+    pub scheme: Scheme,
 }
 
 /// The falling-notes screen for one song.
@@ -80,6 +83,8 @@ pub struct Screen {
     lookahead_us: u64,
     /// How each part is drawn, by part number.
     views: Vec<Box<dyn PartView>>,
+    /// The hand each part plays, by part number, where its selectors split it by keys.
+    hands: Vec<Option<Hand>>,
     /// How notes in no part are drawn, in watch mode.
     unassigned: PianoRoll,
     /// Height of a line of [`Text`], which sets the height of the title line.
@@ -125,6 +130,7 @@ impl Screen {
             range,
             lookahead_us: 3_000_000,
             views: Vec::new(),
+            hands: Vec::new(),
             unassigned: PianoRoll,
             line_h: Self::GLYPH * Self::TEXT_SCALE,
         }
@@ -154,6 +160,7 @@ impl Screen {
             .iter()
             .map(|_| Box::new(PianoRoll) as Box<dyn PartView>)
             .collect();
+        screen.hands = parts.parts.iter().map(Hand::of_part).collect();
         screen
     }
 
@@ -309,7 +316,15 @@ impl Screen {
                 continue;
             }
             let view: &dyn PartView = self.views.get(part).map_or(&self.unassigned, |v| &**v);
-            view.draw(canvas, frame, notes, look, lit)?;
+            let paint = Paint {
+                look,
+                colouring: Colouring {
+                    scheme: shown.scheme,
+                    part: (part < self.views.len()).then_some(part),
+                    hand: self.hands.get(part).copied().flatten(),
+                },
+            };
+            view.draw(canvas, frame, notes, paint, lit)?;
         }
         Ok(())
     }

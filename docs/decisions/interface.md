@@ -63,3 +63,7 @@ start.
 
 **`L` hides and shows the lyrics; `Shift+L` moves them between the top and the middle**
 (2026-11-30). `--lyrics top|middle|off` sets them at the start.
+
+**`C` cycles the colour schemes**, naming the new one briefly on the screen (2026-11-30): pitch
+class, pitch class and octave, part, hand. `--colours pitch|octave|part|hand` sets it at the start.
+The scheme carries from song to song.

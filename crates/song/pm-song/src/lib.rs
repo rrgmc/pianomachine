@@ -8,8 +8,9 @@
 //!
 //! Ticks are converted once, at load, through the file's tempo map, so nothing downstream needs to
 //! know about ticks or tempo; the tempo map is kept as beats and bars for the metronome, and a
-//! KAR or MIDI file's words as timed [`LyricLine`]s. [`Parts`] split a song into what the player toggles; [`Fix`]es and
-//! [`Song::transpose`] are a package's corrections, applied in memory when a song is loaded.
+//! KAR or MIDI file's words as timed [`LyricLine`]s. [`Parts`] split a song into what the player
+//! toggles; [`Fix`]es and [`Song::transpose`] are a package's corrections, applied in memory when
+//! a song is loaded.
 
 mod fixes;
 mod lyrics;

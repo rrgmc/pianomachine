@@ -5,7 +5,7 @@ use pm_song::{DRUM_CHANNEL, Note};
 use sdl3::pixels::Color;
 use sdl3::render::{FPoint, FRect, WindowCanvas};
 
-use crate::colour::{Rgb, pitch_class, shade, text_on};
+use crate::colour::{Colouring, Rgb, shade, text_on};
 use crate::keyboard::{Keyboard, note_name};
 
 /// How strongly a part's notes are drawn.
@@ -32,6 +32,15 @@ pub struct Frame<'a> {
     pub lookahead_us: u64,
 }
 
+/// How a part's notes are drawn: how strongly, and in which colours.
+#[derive(Debug, Clone, Copy)]
+pub struct Paint {
+    /// Full colour or dimmed.
+    pub look: Look,
+    /// The colour of each note.
+    pub colouring: Colouring,
+}
+
 impl Frame<'_> {
     /// The height of the moment `t_us`: [`Frame::hit_y`] now, [`Frame::top`] a lookahead ahead.
     pub fn y_of(&self, t_us: u64) -> f32 {
@@ -52,12 +61,12 @@ pub trait PartView: std::fmt::Debug {
         canvas: &mut WindowCanvas,
         frame: &Frame,
         notes: &[Note],
-        look: Look,
+        paint: Paint,
         lit: &mut Lit,
     ) -> Result<(), sdl3::Error>;
 }
 
-/// Falling notes over the keyboard, coloured by pitch class and named at their lower end where
+/// Falling notes over the keyboard, coloured by the scheme and named at their lower end where
 /// the name fits. Percussion is not drawn: drum keys
 /// are sounds, not pitches.
 #[derive(Debug, Clone, Copy, Default)]
@@ -69,7 +78,7 @@ impl PartView for PianoRoll {
         canvas: &mut WindowCanvas,
         frame: &Frame,
         notes: &[Note],
-        look: Look,
+        paint: Paint,
         lit: &mut Lit,
     ) -> Result<(), sdl3::Error> {
         // White-key notes first, so black-key notes, narrower, are drawn over them.
@@ -84,11 +93,11 @@ impl PartView for PianoRoll {
                 if span.black != black_pass {
                     continue;
                 }
-                let colour = pitch_class(note.key);
+                let colour = paint.colouring.of(note.key);
                 if note.start_us <= frame.now_us {
                     lit[usize::from(note.key)] = Some(colour);
                 }
-                let fill = match look {
+                let fill = match paint.look {
                     Look::Bright => colour,
                     Look::Dim => shade(colour, 0.45),
                 };
