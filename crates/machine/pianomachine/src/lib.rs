@@ -707,6 +707,13 @@ impl Loaded {
         self.cursor.unwrap_or(self.busiest)
     }
 
+    /// Plays every part, or none when every part is played already: a click on the Play heading.
+    /// With every part played, focus mode draws them all, as `--view all` does.
+    fn toggle_play_all(&mut self) {
+        let all = self.played.iter().all(|p| *p);
+        self.played.fill(!all);
+    }
+
     /// A loose file, with one automatic part per channel.
     fn loose(song: Song) -> Self {
         let parts = Parts::automatic(&song);
@@ -1145,6 +1152,12 @@ impl App {
         if let Some(played) = played {
             self.set_played(part, !played);
             self.set_muted(part, !played);
+        }
+    }
+
+    fn toggle_play_all(&mut self) {
+        if let Some(loaded) = &mut self.loaded {
+            loaded.toggle_play_all();
         }
     }
 
@@ -2097,6 +2110,7 @@ impl App {
             Some(PanelHit::Solo(part)) => self.toggle_solo(part),
             Some(PanelHit::Second(part)) => self.toggle_second(part),
             Some(PanelHit::Reset) => self.reset_parts(),
+            Some(PanelHit::PlayAll) => self.toggle_play_all(),
             Some(PanelHit::ByChannel(by_channel)) => self.set_grouping(if by_channel {
                 Grouping::ByChannel
             } else {
@@ -2776,6 +2790,16 @@ mod tests {
         );
         assert!(!loaded.drum_muted.contains(&true) && !loaded.drum_solo.contains(&true));
         assert_eq!(loaded.cursor, Some(1), "the cursor stays");
+    }
+
+    #[test]
+    fn the_play_heading_plays_every_part_then_none() {
+        let mut loaded = two_parts();
+        loaded.played[1] = true;
+        loaded.toggle_play_all();
+        assert_eq!(loaded.played, [true, true], "some played: all");
+        loaded.toggle_play_all();
+        assert_eq!(loaded.played, [false, false], "all played: none");
     }
 
     #[test]

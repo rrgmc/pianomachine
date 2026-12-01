@@ -112,7 +112,9 @@ put on the second roll (**2nd**) fall there beside it, so another part can stay 
 The parts list shows a timeline beside each name, marking where in the song that part plays, with a
 line at the current moment.
 
-Start with `--view all` for the earlier screen, where every part falls on the keyboard together.
+To see every part fall at once, click the **Play** heading over the boxes: it plays every part, and
+a second click plays none again. Start with `--view all` for the earlier screen, where every part
+falls on the keyboard together.
 
 ### Auto-fit
 

@@ -42,6 +42,8 @@ trying them shows which one stays, as it would add a control for a choice that m
 - **With no part played, only the part in focus falls, dimmed**, and the keyboard fits it; the
   drum strip shows when the part in focus has drums, or with D. Played parts are drawn as before,
   so playing two hands at once is still two parts played.
+- **A click on the Play heading plays every part**, and so draws them all, as before focus mode;
+  see [the keys for parts](interface.md#the-keys-for-parts).
 - **Parts on the second roll still fall there**, as a reference beside the part in focus; the rest
   are not drawn. The 2nd switch is the way to keep another part in view.
 - **The parts list gets a timeline column: where in the song each part plays, with a line at the

@@ -119,6 +119,8 @@ pub enum PanelHit {
     Second(usize),
     /// The Reset button on the heading line: every part back as the song opened.
     Reset,
+    /// The Play heading over the Play boxes: play every part, or none when all are played.
+    PlayAll,
     /// A side of the *Curated / By channel* switch on the heading line: `true` by channel.
     ByChannel(bool),
 }
@@ -659,6 +661,9 @@ impl Screen {
         let line = ((y - panel.line_y(0)) / panel.line_h) as usize;
         if line == 0 && x >= panel.reset_x {
             return Some(PanelHit::Reset);
+        }
+        if line == 0 && (panel.play_x..panel.mute_x).contains(&x) {
+            return Some(PanelHit::PlayAll);
         }
         if line == 0
             && let Some((left, split, end)) = panel.switch
@@ -2197,7 +2202,12 @@ mod tests {
             Some(PanelHit::Name(2)),
             "the name"
         );
-        assert_eq!(hit(panel.play_x + 2.0, line(0)), None, "heading");
+        assert_eq!(
+            hit(panel.play_x + 2.0, line(0)),
+            Some(PanelHit::PlayAll),
+            "the Play heading"
+        );
+        assert_eq!(hit(panel.mute_x + 2.0, line(0)), None, "the Mute heading");
         let reset = panel.x + panel.w - Panel::PAD;
         assert_eq!(
             hit(reset, line(0)),
