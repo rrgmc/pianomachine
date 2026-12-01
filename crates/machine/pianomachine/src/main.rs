@@ -23,7 +23,8 @@
 //! part number, from 1, at the start.
 //!
 //! The practice aids: **-** and **=** slow the song down and speed it up in 5% steps (25% to
-//! 150%); `--speed PERCENT` sets the speed at the start.
+//! 150%); `--speed PERCENT` sets the speed at the start. **A** sets a loop's start, **B** its end
+//! (and goes back to A), **Backspace** clears it; Home goes to A while one is set.
 
 mod browser;
 mod practice;
@@ -47,17 +48,20 @@ use sdl3::mouse::MouseButton;
 use sdl3::render::WindowCanvas;
 
 use crate::browser::Browser;
-use crate::practice::Practice;
+use crate::practice::{LoopSet, Practice, clock_time};
 
 /// How far the arrow keys move.
 const SEEK_STEP_US: u64 = 5_000_000;
+
+/// How long a notice stays on the screen.
+const NOTICE_FOR: Duration = Duration::from_millis(2_500);
 
 /// The text size, in points; multiplied by the display's scale.
 const TEXT_PT: f32 = 20.0;
 
 const HELP: &str = "Space play/pause  Left/Right 5s  Home start  1-9 play a part  Shift+1-9 mute \
                     it  0 play none  Shift+0 unmute all  Tab parts list  Esc songs\n\
-                    -/= slower/faster";
+                    -/= slower/faster  A/B loop start/end  Backspace clear loop";
 
 const BROWSER_KEYS: &str = "Type to search  Up/Down choose  Enter play  Esc quit";
 
@@ -253,11 +257,12 @@ impl Loaded {
         Self::new(song, parts)
     }
 
-    fn shown(&self) -> Shown<'_> {
+    fn shown(&self, practice: &Practice) -> Shown<'_> {
         Shown {
             song: &self.song,
             parts: &self.parts,
             played: &self.played,
+            loop_marks: [practice.loop_a, practice.loop_b],
         }
     }
 
@@ -297,6 +302,8 @@ struct App {
     text: Text,
     /// The practice aids as set.
     practice: Practice,
+    /// A short notice and when it was given, shown for [`NOTICE_FOR`].
+    notice: Option<(String, Instant)>,
 }
 
 impl App {
@@ -321,6 +328,7 @@ impl App {
                 self.song_number,
             ));
         }
+        self.practice.for_new_song();
         self.loaded = Some(loaded);
         self.title = title;
         self.clock = Clock::default();
@@ -447,6 +455,11 @@ impl App {
         }
     }
 
+    /// Shows `text` briefly in the middle of the song's screen.
+    fn notify(&mut self, text: impl Into<String>) {
+        self.notice = Some((text.into(), Instant::now()));
+    }
+
     /// Every problem to show: sound, packages, the last song that did not open.
     fn messages(&self) -> Vec<String> {
         let mut messages = self.problems.clone();
@@ -457,6 +470,11 @@ impl App {
     fn overlay(&mut self) -> Overlay {
         let (now, playing) = self.position();
         let mut message = self.problems.clone();
+        if let Some((notice, at)) = &self.notice
+            && at.elapsed() < NOTICE_FOR
+        {
+            message.push(notice.clone());
+        }
         let status = match &self.loaded {
             Some(loaded) => {
                 if !playing && now == 0 && message.is_empty() {
@@ -565,7 +583,27 @@ impl App {
             }
             Keycode::Left => self.send(Command::Seek(now.saturating_sub(SEEK_STEP_US))),
             Keycode::Right => self.send(Command::Seek(now + SEEK_STEP_US)),
-            Keycode::Home => self.send(Command::Seek(0)),
+            Keycode::Home => self.send(Command::Seek(self.practice.home())),
+            Keycode::A => {
+                let command = self.practice.set_a(now);
+                self.send(command);
+                self.notify(format!(
+                    "A at {}: press B to close the loop",
+                    clock_time(now)
+                ));
+            }
+            Keycode::B => match self.practice.set_b(now) {
+                LoopSet::Set(commands) => {
+                    for command in commands {
+                        self.send(command);
+                    }
+                }
+                LoopSet::Refused(why) => self.notify(why),
+            },
+            Keycode::Backspace => {
+                let command = self.practice.clear_loop();
+                self.send(command);
+            }
             Keycode::_0 | Keycode::Kp0 if shift => self.unmute_all(),
             Keycode::_0 | Keycode::Kp0 => self.play_none(),
             Keycode::Tab => self.show_parts = !self.show_parts,
@@ -620,11 +658,6 @@ fn status(practice: &Practice, state: &str, now_us: u64, duration_us: u64) -> St
     status
 }
 
-fn clock_time(us: u64) -> String {
-    let s = us / 1_000_000;
-    format!("{}:{:02}", s / 60, s % 60)
-}
-
 fn load_soundfont(path: &Path) -> Result<Arc<SoundFont>> {
     let mut file = std::fs::File::open(path)?;
     let soundfont = SoundFont::new(&mut file).map_err(|e| anyhow::anyhow!("{e}"))?;
@@ -664,7 +697,7 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
                 .draw(
                     canvas,
                     &app.text,
-                    Some(loaded.shown()),
+                    Some(loaded.shown(&args.practice)),
                     args.at_us,
                     &overlay,
                 )
@@ -729,6 +762,7 @@ fn main() -> Result<()> {
         browsing: true,
         text,
         practice: args.practice.clone(),
+        notice: None,
     };
 
     if let Some(out) = &args.screenshot {
@@ -856,7 +890,7 @@ fn main() -> Result<()> {
                 .draw(
                     &mut canvas,
                     &app.text,
-                    app.loaded.as_ref().map(Loaded::shown),
+                    app.loaded.as_ref().map(|l| l.shown(&app.practice)),
                     now,
                     &overlay,
                 )

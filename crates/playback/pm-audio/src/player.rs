@@ -29,6 +29,9 @@ pub enum Command {
     Synth(Box<Synthesizer>),
     /// Play at this percent of the song's tempo; kept for the songs loaded after.
     Speed(u16),
+    /// Loop the song from A to B, `(A, B)` in microseconds, or stop looping. A new song does not
+    /// loop.
+    Loop(Option<(u64, u64)>),
 }
 
 /// Something the player replaced, handed back so it is dropped off the audio thread.
@@ -203,6 +206,11 @@ impl Player {
                     }
                 }
                 Command::Seek(position_us) => self.seek(position_us),
+                Command::Loop(loop_us) => {
+                    if let Some(sequencer) = &mut self.sequencer {
+                        sequencer.set_loop(loop_us);
+                    }
+                }
                 Command::Speed(percent) => {
                     self.speed = percent;
                     if let Some(sequencer) = &mut self.sequencer {

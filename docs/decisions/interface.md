@@ -43,3 +43,9 @@ falls back to SDL's built-in debug font, with a notice.
 layout, and read as minus and plus; the keypad's `-` and `+` do the same. What is set leads the
 status line, so the player always sees the song is not at its own tempo. `--speed PERCENT` sets it
 from the command line.
+
+**`A` sets a loop's start at the current position and `B` its end, which closes the loop and goes
+back to A; `Backspace` clears it** (2026-11-30). A and B are the names everyone uses for the two
+points, so they are the keys. A new A drops B, so a loop is always re-closed by its own B; B before
+A, or without one, is refused with a notice. **Home goes to A while A is set**, so a loop is
+restarted, and counted in, with one key. A and B are drawn across the falling notes as they come.

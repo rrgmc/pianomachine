@@ -10,20 +10,76 @@ pub const SPEED_MIN: u16 = 25;
 /// The fastest speed the keys reach, in percent.
 pub const SPEED_MAX: u16 = 150;
 
+/// The shortest loop B can close, in microseconds.
+pub const MIN_LOOP_US: u64 = 250_000;
+
 /// The practice aids' settings.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Practice {
     /// How fast the song plays, in percent of its tempo.
     pub speed: u16,
+    /// The loop's start, in microseconds; with no B it does not loop yet.
+    pub loop_a: Option<u64>,
+    /// The loop's end, in microseconds, always after A.
+    pub loop_b: Option<u64>,
 }
 
 impl Default for Practice {
     fn default() -> Self {
-        Self { speed: 100 }
+        Self {
+            speed: 100,
+            loop_a: None,
+            loop_b: None,
+        }
     }
 }
 
+/// What setting a loop point did.
+pub enum LoopSet {
+    /// It was set: send these.
+    Set(Vec<Command>),
+    /// It was refused, for this reason.
+    Refused(&'static str),
+}
+
 impl Practice {
+    /// What a newly opened song starts with: the loop is the song's, the rest carries over.
+    pub fn for_new_song(&mut self) {
+        self.loop_a = None;
+        self.loop_b = None;
+    }
+
+    /// Sets A at `now_us`, dropping B: the loop waits for a new B.
+    pub fn set_a(&mut self, now_us: u64) -> Command {
+        self.loop_a = Some(now_us);
+        self.loop_b = None;
+        Command::Loop(None)
+    }
+
+    /// Sets B at `now_us`, closing the loop and going back to A; refused without an A before it.
+    pub fn set_b(&mut self, now_us: u64) -> LoopSet {
+        let Some(a) = self.loop_a else {
+            return LoopSet::Refused("Set A first (A), then B");
+        };
+        if now_us < a + MIN_LOOP_US {
+            return LoopSet::Refused("B must come after A");
+        }
+        self.loop_b = Some(now_us);
+        LoopSet::Set(vec![Command::Loop(Some((a, now_us))), Command::Seek(a)])
+    }
+
+    /// Clears the loop.
+    pub fn clear_loop(&mut self) -> Command {
+        self.loop_a = None;
+        self.loop_b = None;
+        Command::Loop(None)
+    }
+
+    /// Where Home goes: A when it is set, else the start.
+    pub fn home(&self) -> u64 {
+        self.loop_a.unwrap_or(0)
+    }
+
     /// One step faster (`up`) or slower; the command to send, if the speed changed.
     pub fn step_speed(&mut self, up: bool) -> Option<Command> {
         let speed = if up {
@@ -44,8 +100,19 @@ impl Practice {
         if self.speed != 100 {
             tags.push(format!("Speed {}%", self.speed));
         }
+        match (self.loop_a, self.loop_b) {
+            (Some(a), Some(b)) => tags.push(format!("Loop {}-{}", clock_time(a), clock_time(b))),
+            (Some(a), None) => tags.push(format!("A {}", clock_time(a))),
+            _ => {}
+        }
         tags
     }
+}
+
+/// `m:ss`.
+pub fn clock_time(us: u64) -> String {
+    let s = us / 1_000_000;
+    format!("{}:{:02}", s / 60, s % 60)
 }
 
 #[cfg(test)]
@@ -70,5 +137,33 @@ mod tests {
             practice.step_speed(true);
         }
         assert_eq!(practice.speed, SPEED_MAX);
+    }
+
+    #[test]
+    fn b_closes_a_loop_only_after_a() {
+        let mut practice = Practice::default();
+        assert!(matches!(practice.set_b(5_000_000), LoopSet::Refused(_)));
+        practice.set_a(10_000_000);
+        assert_eq!(practice.tags(), vec!["A 0:10"]);
+        assert!(matches!(practice.set_b(10_100_000), LoopSet::Refused(_)));
+        let LoopSet::Set(commands) = practice.set_b(20_000_000) else {
+            panic!("B refused");
+        };
+        assert!(matches!(
+            commands[..],
+            [
+                Command::Loop(Some((10_000_000, 20_000_000))),
+                Command::Seek(10_000_000)
+            ]
+        ));
+        assert_eq!(practice.tags(), vec!["Loop 0:10-0:20"]);
+        assert_eq!(practice.home(), 10_000_000);
+        assert!(
+            matches!(practice.set_a(12_000_000), Command::Loop(None)),
+            "a new A waits for B"
+        );
+        practice.clear_loop();
+        assert_eq!(practice.home(), 0);
+        assert!(practice.tags().is_empty());
     }
 }

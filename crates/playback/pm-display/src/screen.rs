@@ -63,6 +63,8 @@ pub struct Shown<'a> {
     pub parts: &'a Parts,
     /// Whether the player plays each part, by part number.
     pub played: &'a [bool],
+    /// The loop's A and B, in microseconds, drawn across the falling notes as they come.
+    pub loop_marks: [Option<u64>; 2],
 }
 
 /// The falling-notes screen for one song.
@@ -246,6 +248,7 @@ impl Screen {
                 lookahead_us: self.lookahead_us,
             };
             self.draw_notes(canvas, &frame, shown, &mut lit)?;
+            draw_loop_marks(canvas, &frame, shown.loop_marks, width)?;
         }
 
         // The line notes reach.
@@ -395,6 +398,28 @@ impl Screen {
         }
         Ok(())
     }
+}
+
+/// The loop's A and B, as lines across the falling area at their moment, labelled at the left.
+fn draw_loop_marks(
+    canvas: &mut WindowCanvas,
+    frame: &Frame,
+    marks: [Option<u64>; 2],
+    width: f32,
+) -> Result<(), sdl3::Error> {
+    let until = frame.now_us + frame.lookahead_us;
+    for (mark, label) in marks.into_iter().zip(["A", "B"]) {
+        let Some(at) = mark.filter(|at| (frame.now_us..=until).contains(at)) else {
+            continue;
+        };
+        let y = frame.y_of(at);
+        canvas.set_draw_color(Color::RGB(255, 220, 120));
+        canvas.fill_rect(FRect::new(0.0, y - 1.0, width, 2.0))?;
+        canvas.set_scale(2.0, 2.0)?;
+        canvas.draw_debug_text(label, FPoint::new(4.0, (y - 20.0) / 2.0))?;
+        canvas.set_scale(1.0, 1.0)?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]

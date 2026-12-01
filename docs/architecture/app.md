@@ -46,5 +46,11 @@ UI's copy; `set_muted` also sets the bit in `Shared::mutes` for the audio thread
 
 `Practice` (`practice.rs`) is the UI's copy of the practice aids' settings: each key changes it and
 returns the `Command` that tells the audio thread, and `tags` gives what is set as short tags that
-lead the status line ("Speed 75%"). The speed carries over from song to song; `--speed` sets it at
-the start, and a screenshot's status line shows it.
+lead the status line ("Speed 75%", "Loop 0:10-0:20"). The speed carries over from song to song;
+`--speed` sets it at the start, and a screenshot's status line shows it. The loop belongs to the
+song: `for_new_song` clears it. B is refused, with a notice, without an A at least a quarter of a
+second before it; setting it sends the loop and a seek to A. `Shown::loop_marks` gives the screen
+A and B, which it draws as lines across the falling notes as they come.
+
+Notices (`App::notify`) are short messages drawn with the others in the middle of the screen for
+two and a half seconds.

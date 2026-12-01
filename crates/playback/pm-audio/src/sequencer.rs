@@ -3,6 +3,8 @@
 //!
 //! * **Speed**: [`Sequencer::advance`] takes the time that passed and moves the song by that
 //!   times the speed. The position stays in the song's own microseconds.
+//! * **A–B loop**: when the position reaches B it goes back to A, as a seek does, so nothing is
+//!   left sounding.
 
 use std::sync::Arc;
 
@@ -35,6 +37,8 @@ pub struct Sequencer {
     /// What scaling by the speed left over, in hundredths of a microsecond, so time does not
     /// drift.
     speed_remainder: u64,
+    /// The loop, `(A, B)` in microseconds with A before B.
+    loop_us: Option<(u64, u64)>,
 }
 
 /// The slowest and fastest speeds the sequencer takes, in percent.
@@ -51,7 +55,18 @@ impl Sequencer {
             sounding: [[NO_PART; 128]; 16],
             speed_percent: 100,
             speed_remainder: 0,
+            loop_us: None,
         }
+    }
+
+    /// Loops from A to B, `(A, B)` in microseconds; `None`, or a B not after A, plays on.
+    pub fn set_loop(&mut self, loop_us: Option<(u64, u64)>) {
+        self.loop_us = loop_us.filter(|(a, b)| b > a);
+    }
+
+    /// The loop, `(A, B)`, if one is set.
+    pub fn loop_us(&self) -> Option<(u64, u64)> {
+        self.loop_us
     }
 
     /// Plays at `percent` of the song's tempo, clamped to [`SPEED_RANGE`].
@@ -96,13 +111,30 @@ impl Sequencer {
     }
 
     /// Moves forward by `elapsed_us` of real time, scaled by the speed, sending every event up to
-    /// the new position except the note-ons of muted parts.
+    /// the new position except the note-ons of muted parts. Reaching the loop's B seeks to A and
+    /// goes on from there with the time left over.
     pub fn advance(&mut self, elapsed_us: u64, mutes: &Mutes, sink: &mut impl MidiSink) {
         let song_us = self.scale(elapsed_us);
-        self.position_us = self.position_us.saturating_add(song_us);
+        let mut target = self.position_us.saturating_add(song_us);
+        if let Some((a, b)) = self.loop_us
+            && self.position_us < b
+            && target >= b
+        {
+            // What starts at B is not played: the loop is [A, B).
+            self.send_until(b - 1, mutes, sink);
+            let overshoot = (target - b) % (b - a);
+            self.seek(a, sink);
+            target = a + overshoot;
+        }
+        self.send_until(target, mutes, sink);
+        self.position_us = target;
+    }
+
+    /// Sends every event due at or before `until_us`, except the note-ons of muted parts.
+    fn send_until(&mut self, until_us: u64, mutes: &Mutes, sink: &mut impl MidiSink) {
         let events = &self.song.events;
         while let Some(e) = events.get(self.next) {
-            if e.time_us > self.position_us {
+            if e.time_us > until_us {
                 break;
             }
             let part = self
@@ -316,5 +348,39 @@ mod tests {
         assert_eq!(seq.position_us(), 2_500);
         seq.set_speed(1);
         assert_eq!(seq.speed(), 10, "clamped");
+    }
+
+    #[test]
+    fn the_loop_goes_back_to_a_and_leaves_nothing_sounding() {
+        let mut seq = sequencer();
+        let mut sink = Recorder::default();
+        let mutes = Mutes::default();
+        seq.set_loop(Some((500, 2_500)));
+        seq.advance(2_400, &mutes, &mut sink);
+        assert_eq!(sink.sent.len(), 5, "up to the note-on of 62 at 2 000");
+        assert_eq!(sink.resets, 0);
+        sink.sent.clear();
+        seq.advance(200, &mutes, &mut sink);
+        assert_eq!(sink.resets, 1, "B silences what sounds, as a seek does");
+        assert_eq!(seq.position_us(), 600, "A plus the time past B");
+        assert_eq!(
+            sink.sent,
+            vec![(0xC0, 5, 0)],
+            "the program at A, and no note"
+        );
+        sink.sent.clear();
+        seq.advance(500, &mutes, &mut sink);
+        assert_eq!(sink.sent, vec![(0x80, 60, 0)], "plays on from A");
+    }
+
+    #[test]
+    fn a_loop_without_b_after_a_does_not_loop() {
+        let mut seq = sequencer();
+        let mut sink = Recorder::default();
+        seq.set_loop(Some((2_000, 2_000)));
+        assert_eq!(seq.loop_us(), None);
+        seq.advance(3_000, &Mutes::default(), &mut sink);
+        assert!(seq.finished());
+        assert_eq!(sink.resets, 0);
     }
 }

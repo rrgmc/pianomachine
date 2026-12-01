@@ -29,7 +29,7 @@ and an allocation or a lock in the callback is how one happens. So:
 ## Commands and shared state
 
 `Command`: `Load(song, parts, number)`, `Play`, `Pause`, `Seek(us)`, `Synth(synthesizer)`, and the
-practice aids' settings: `Speed(percent)`. The player keeps the speed and gives it to every song
+practice aids' settings: `Speed(percent)`, `Loop(Option<(A, B)>)`. The player keeps the speed and gives it to every song
 loaded.
 
 `Shared`: `song` (the `Load` number the position belongs to), `position_us`, `playing`, `mutes`. The
@@ -61,6 +61,11 @@ together, and are tested with no device.
   drift. **The position stays in the song's microseconds**, so nothing else changes: the screen
   draws notes at the song's times, and the UI's clock carries the position forward between the
   audio thread's reports at the same speed.
+- **A–B loop**: `set_loop(Some((a, b)))`, ignored unless B is after A. When an `advance` would
+  reach B, the events before B are sent, then the sequencer **seeks to A**, which resets the
+  synthesizer, so no note is left hanging, and puts the instruments back as the song has them at
+  A; the time past B is played from A. The loop is `[A, B)`: a note starting at B is not struck.
+  A new song does not loop.
 
 ## Seeking
 
