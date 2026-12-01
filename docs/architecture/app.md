@@ -107,7 +107,9 @@ with seeks, and the button's release ends it. The strip shows while the parts li
 
 `App::device` (`audio.rs`, `Device`) is `Open` or `Lost { reason, paused_at_us }`. Each frame the
 app asks the output for `failure`; when there is one, `lose_audio` keeps the position, drops the
-output, sends the MIDI thread `notes_off`, and shows the reason. While it is lost, `position`
+output, sends the MIDI thread `notes_off`, and calls `open_audio` once at once: on Windows a
+changed default device (headphones connected) is what ended the stream, so the new one is there,
+and the song plays on if it was playing. If that fails, the reason is shown. While it is lost, `position`
 reports where the song waits, `send` turns a seek into a move of that place and drops the rest
 (the settings live in `Practice` and `Loaded` anyway), and `Device::problem` is shown on both
 screens.

@@ -101,6 +101,12 @@ Written for the Spec Editor (23e8559, 2026-11-30) and taken from it by the Packa
 | `src/lyrics.rs` (eebb92c, 2026-11-30) | `km-display`'s lyrics | Two alternating rows with a wipe, in KaraokeMachine's amber | Drawn over the falling notes (top or middle), left of the part list, at 1.6× text size | — |
 | `src/text.rs` (2f93edd, 03cd0b6) | `km-display/src/text.rs` | The system font and the `FALLBACK_CANDIDATES` chain | Hangul moved up to second, Thai added; far smaller | 1,902 of 454 / 1,761 |
 
+### The audio output (`pm-audio`)
+
+| PianoMachine | KaraokeMachine | Copied | Changed |
+|---|---|---|---|
+| `pm-audio/src/output.rs` (2026-12-01) | `km-audio/src/audio.rs` (`ends_the_stream`, `on_error`), `karaokemachine/src/engine.rs` (the audio thread) | Only `DeviceNotAvailable` and `StreamInvalidated` end a stream; other errors are logged and it carries on. The stream is opened, kept and dropped on a thread of its own | No commands over a channel, no idle release, no retries on a timer: the thread only holds the stream, and the app opens another at once when one ends |
+
 ### The bank download (`pianomachine`)
 
 | PianoMachine | KaraokeMachine | Copied | Changed |

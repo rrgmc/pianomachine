@@ -41,8 +41,15 @@ opens, carries on from there as if nothing had happened** (2026-11-30): the same
 song with its mutes, speed, loop, transpose, metronome and count-in, at the same position, and on
 the MIDI output if it was playing there. A try that fails says why and leaves the song waiting.
 
-The device is not watched or retried on a timer. Opening one can take seconds, a device being
-switched over may come back as a different one, and the moment the player wants sound is the
+**When the device goes away or changes, the output is opened again at once, on what is now the
+default device, and the song plays on if it was playing** (2026-12-01). Connecting Bluetooth
+headphones makes them the default and ends the old stream; the sound should follow them, as it
+does in KaraokeMachine, without a key. Only that one try is made at once: if no device opens, the
+song waits for Space as above. Only a device gone or changed ends a stream; an underrun is logged
+and the stream carries on.
+
+The device is not otherwise watched or retried on a timer. Opening one can take seconds, a device
+being switched over may come back as a different one, and the moment the player wants sound is the
 moment they press Play; a retry then is one they asked for and see the answer to. While the output
 is gone the arrows and Home still move where the song waits, so the player can go back a few
 seconds before playing again. A restart is never needed.
