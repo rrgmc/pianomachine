@@ -133,7 +133,8 @@ These follow KaraokeMachine without copying code: the crate folders (`crates/son
 `machine`, `platform`, `tools/cmd`), the `docs/` split into decisions, architecture, plans and
 research (edef875), and KaraokeMachine's names in general, with US spelling in place of its UK
 spelling except in data the two products both read (d8b9949). `pm-midi` comes from TickTapDrum's
-`dm-midi`, not from KaraokeMachine (d8e6e1c).
+`dm-midi`, not from KaraokeMachine (d8e6e1c), and so does its Active Sensing watch,
+`pm-midi`'s `liveness`.
 
 ## Toward a shared library
 

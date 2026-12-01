@@ -15,7 +15,8 @@ MIDI is the app's optional `midi` Cargo feature
 
 Its code is copied from TickTapDrum's `dm-midi` and renamed, not shared
 ([decision](../decisions/foundations.md#code-from-karaokemachine-is-copied-not-shared)), and cut
-down: no virtual port, no Active Sensing watch, no style transfer.
+down: no virtual port, no style transfer. The Active Sensing watch (`liveness`) came over on
+2026-12-01.
 
 ## The thread
 
@@ -42,12 +43,20 @@ until the next message is due, at most 1 ms with an output open (10 ms without).
 - **Late messages**: a note-on more than 50 ms late is dropped, so a stall does not burst stale
   notes; everything else goes however late, since programs and controllers are the instruments'
   state and note-offs end notes.
-- **Reset and pause**: `Sounding` keeps which notes the port has sounding. `NotesOff` (a pause)
-  (also the song's end) sends a note-off for each, then on every channel the sustain and
-  sostenuto pedals lifted and All Notes Off; `Reset` (a seek, the loop's jump,
-  a new song, leaving the port) sends that, then per channel All Sound Off, Reset All Controllers,
-  bank 0, program 0, volume 100, pan center and bend center, as `rustysynth`'s `reset` leaves a
-  channel. The sequencer then sends the instruments of the new position, as for the synthesizer.
+- **Reset and pause**: `Sounding` keeps which notes the port has sounding, and which channels
+  the song has sent to since the last reset (*touched*). `NotesOff` (a pause, also the song's
+  end) sends a note-off for each note, then on every touched channel the sustain and sostenuto
+  pedals lifted and All Notes Off; `Reset` (a seek, the loop's jump, a new song, leaving the
+  port) sends that, then per touched channel All Sound Off, Reset All Controllers, bank 0,
+  program 0, volume 100, pan center and bend center, as `rustysynth`'s `reset` leaves a channel,
+  and leaves no channel touched. The sequencer then sends the instruments of the new position,
+  as for the synthesizer.
+- **Only touched channels**: a port just opened counts all sixteen as touched, since another
+  program may have left any of them changed, so the first reset is the full 176 messages. Later
+  ones cover only the song's channels. A full reset at every seek held up the notes after it:
+  over a Bluetooth MIDI adapter, 176 messages take 2.5 to 6 ms to hand over, and the first
+  notes waited behind them. The batch's own messages are not passed to `Sounding::track`, which
+  would mark every channel touched again.
 - **Choosing another output** silences the old one (note-offs) before closing it.
 
 ### Latency
@@ -61,11 +70,44 @@ on Windows (WASAPI shared mode, 48 kHz) with `pm-midi`'s `play` example on 2026-
 | | |
 |---|---|
 | Output latency the device reports | about 32 ms |
-| Lateness of sending, from due to handed to the system | mean 1.4–1.5 ms, max 2.7–3.1 ms, all within 5 ms (358–390 messages, to the Microsoft GS Wavetable Synth and to the Windows MIDI Services loopback) |
+| Lateness of the song's messages, from due to handed to the system (2026-12-01) | mean 0.39–0.44 ms; a song of 912 messages all within 2 ms (worst 1.9 ms), a scale's 100 within 5 ms, to a keyboard through a Yamaha MD-BT01 Bluetooth adapter |
+
+`Lateness` counts only the song's own messages. A reset or pause batch goes out back to back, so
+counting it measured the time the batch took, not the thread: the 2026-11-30 figures (mean
+1.4–1.5 ms, max about 3 ms, to the GS Wavetable Synth and the Windows MIDI Services loopback)
+were mostly that. TickTapDrum's `engine` example, run on the same PC to the same adapter the same
+day, gave a median of 0.38 ms and a worst of 0.70 ms, so the thread's sleep is not the limit. The
+worst cases left are the first notes after the full reset on opening a port.
 
 What the receiving synthesizer adds is its own and was not measured (the GS Wavetable Synth is
-known for a large one). The lateness of sending is the thread's sleep; spinning the last
-millisecond would cut it, at a core's cost.
+known for a large one), nor was the Bluetooth radio's time after sending.
+
+**Bluetooth drags in busy passages; USB does not (2026-12-01).** The same keyboard, played the
+same song (about 110 messages a second on average, 82 in its busiest 100 ms, 3,846 pitch bends)
+by USB and through the Bluetooth adapter, back to back: the person heard USB tight and Bluetooth
+dragging a little in the busy parts, while a sparse scale sounded even over Bluetooth. `Lateness`
+was the same both ways (every message within about 5 ms), so the delay is added after the
+message leaves the app, in Windows MIDI Services' Bluetooth transport (a preview) or the radio.
+The 5-pin cable behind a DIN adapter is part of it: 31,250 baud carries about 1,000 three-byte
+messages a second, so the song's busiest 100 ms fill about 80% of it before the radio. The
+thinning below, in the same passage, left out 1,440 of 3,634 messages and sounded tighter; USB
+needs none. A keyboard that plays dense songs is best connected by USB.
+
+### Thinning for a slow link
+
+`--midi-thin` ([decision](../decisions/playback.md#midi-in-and-out-are-a-build-feature)),
+`Midi::set_thin`, off by default. `thin::Thinner` keeps the last controller values and pitch bend
+per channel and leaves out a song message that repeats one; controllers whose repeat means
+something always go (`always_sent`: bank select, data entry, its increments, RPN/NRPN numbers,
+channel mode), and Reset All Controllers forgets its channel. A reset, a pause or a port opened
+forgets everything. A pitch bend is also left out when `Pending::bend_waits` finds a newer bend
+on its channel due within `BEND_WINDOW` (5 ms): the player queues a callback ahead, so the newer
+one is usually already waiting. Left-out messages count in `Lateness::thinned`, not as sent.
+
+On that PC the keyboard's USB port first did not appear: an old vendor USB-MIDI driver (2015)
+had taken it and failed to load (Device Manager's Code 39). Removing that driver package
+(`pnputil /delete-driver <oemN.inf> /uninstall`) let Windows' own class driver take it, and it
+was listed as "Digital Keyboard".
 
 ## In
 
@@ -82,7 +124,7 @@ millisecond would cut it, at a core's cost.
   into `pm-audio`'s thru queue, which the player plays where the song goes. The queue's producer
   and the filter share one mutex (`ThruOut`), locked by the callback for each message, by the
   thread when it closes the input, and by `replace_queues`; never by the audio thread. The input
-  ignores SysEx, clock and Active Sensing.
+  ignores SysEx and clock; Active Sensing goes to the watch below and nowhere else.
 - **An input closed** (lost, or another chosen) ends what thru let through and is still down:
   `ThruFilter::release` gives a note-off for each key and the pedal up for each channel, pushed
   into the thru queue, so a note held when the cable is pulled does not sound on.
@@ -101,6 +143,19 @@ millisecond would cut it, at a core's cost.
   open is opened; an open one no longer listed is lost (closed, `Missing`, looked for again); a
   failed send loses the output at once. Windows' MIDI API notices an unplugged device only by its
   absence from the list or a failed send.
+- **A keyboard switched off but still listed**: some keyboards send Active Sensing (`FE`)
+  about 5 times a second, and when one is switched off the messages stop at once, but Windows
+  (and the Bluetooth adapter) may keep the port listed, and sends to it keep "working", for half
+  a minute or more; after that the old connections may stay dead even once it is back. So the
+  thread watches the Active Sensing of the output's own device (`liveness::Watch`, copied from
+  TickTapDrum): heard on the chosen input when that is the same port, or else on a *listener*,
+  an input opened on the output's name only for it (a port takes one connection, so the
+  listener gives way when the same port is chosen as the input). Once Active Sensing has been
+  heard, a second without it drops the output (`Missing`, so the app falls back to the built-in
+  synthesizer), and at each check the input that hears it is opened afresh until Active Sensing
+  returns; only then is the output opened again. A device that never sends Active Sensing is
+  never judged this way. The listener holds the output device's input while an output is chosen,
+  so another program cannot open that input meanwhile.
 - **The app follows the status** with `Follow`, one per direction: when the output's status turns
   connected or not, it sends `Command::MidiOut` (the fallback to the built-in synthesizer and the
   switch back) and shows the notice; `status_tag` gives the status line's "Out: …" and "In: …".
@@ -108,7 +163,8 @@ millisecond would cut it, at a core's cost.
 ## Tests without devices
 
 The pure parts are tested on their own: port matching, numbering and cycling (`ports`), the
-open/keep/lost decisions over fake port lists (`link`), the fallback and its notices (`follow`),
+open/keep/lost decisions over fake port lists (`link`), the Active Sensing verdicts over
+fake times (`liveness`), the fallback and its notices (`follow`),
 ordering, late drops, reset and pause messages (`schedule`), held keys and thru (`held`), and in
 `pm-audio` the order of what the player queues on a seek, a mute, a pause and a switch. The thread
 is tested against a port that is not there. The `play` example checks the rest on real ports: with

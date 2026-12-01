@@ -64,6 +64,14 @@ impl Pending {
         self.events.clear();
     }
 
+    /// Whether a pitch bend on `bytes`' channel waits, due by `by`: one that replaces it.
+    pub(crate) fn bend_waits(&self, bytes: [u8; 3], by: Instant) -> bool {
+        self.events
+            .iter()
+            .take_while(|e| e.at <= by)
+            .any(|e| matches!(e.message, MidiMessage::Channel(b) if b[0] == bytes[0]))
+    }
+
     /// How many messages wait.
     #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn len(&self) -> usize {
@@ -81,16 +89,40 @@ fn is_note_on(message: MidiMessage) -> bool {
     matches!(message, MidiMessage::Channel([status, _, velocity]) if status & 0xF0 == 0x90 && velocity > 0)
 }
 
-/// The notes sounding on the port: sent a note-on and no note-off since.
-#[derive(Debug, Default, Clone, PartialEq, Eq)]
+/// Every channel, as a [`Sounding::touched`] mask.
+const ALL_CHANNELS: u16 = 0xFFFF;
+
+/// The notes sounding on the port, sent a note-on and no note-off since, and the channels the
+/// song has changed since they were last put back.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Sounding {
     /// One bit per key, one word per channel.
     keys: [u128; 16],
+    /// One bit per channel that a message went to since the last reset. Only these are silenced
+    /// and put back: a reset of all sixteen is 176 messages, which over a Bluetooth link holds
+    /// up the notes after it by several milliseconds. A port just opened counts every channel,
+    /// since another program may have left any of them changed.
+    touched: u16,
+}
+
+impl Default for Sounding {
+    fn default() -> Self {
+        Self {
+            keys: [0; 16],
+            touched: ALL_CHANNELS,
+        }
+    }
 }
 
 impl Sounding {
     /// Notes a channel message that went out.
     pub(crate) fn track(&mut self, bytes: &[u8]) {
+        let Some(&status) = bytes.first() else {
+            return;
+        };
+        if (0x80..0xF0).contains(&status) {
+            self.touched |= 1 << (status & 0x0F);
+        }
         let [status, key, velocity] = *bytes else {
             return;
         };
@@ -110,8 +142,9 @@ impl Sounding {
     }
 
     /// What pausing and the song's end send: a note-off for every note sounding (some devices
-    /// ignore All Notes Off), then on every channel the sustain and sostenuto pedals lifted (a
-    /// pedal down holds what All Notes Off ends) and All Notes Off. Forgets the notes.
+    /// ignore All Notes Off), then on every touched channel the sustain and sostenuto pedals
+    /// lifted (a pedal down holds what All Notes Off ends) and All Notes Off. Forgets the notes;
+    /// the channels stay touched, since their instruments are still the song's.
     pub(crate) fn notes_off(&mut self) -> Vec<[u8; 3]> {
         let mut messages = Vec::new();
         for (channel, keys) in (0u8..).zip(self.keys.iter()) {
@@ -119,7 +152,7 @@ impl Sounding {
                 messages.push([0x80 | channel, key, 0]);
             }
         }
-        for control in (0..16u8).map(|channel| 0xB0 | channel) {
+        for control in self.channels().map(|channel| 0xB0 | channel) {
             messages.extend([
                 [control, SUSTAIN, 0],
                 [control, SOSTENUTO, 0],
@@ -130,13 +163,13 @@ impl Sounding {
         messages
     }
 
-    /// What a reset sends: [`Sounding::notes_off`], then on every channel what a synthesizer's
-    /// reset does: All Sound Off, Reset All Controllers, bank 0, program 0, volume 100, pan in
-    /// the center and the pitch bend in the center. A seek or the loop's jump starts with this,
-    /// before the instruments of the new position are sent.
+    /// What a reset sends: [`Sounding::notes_off`], then on every touched channel what a
+    /// synthesizer's reset does: All Sound Off, Reset All Controllers, bank 0, program 0, volume
+    /// 100, pan in the center and the pitch bend in the center. A seek or the loop's jump starts
+    /// with this, before the instruments of the new position are sent. Leaves no channel touched.
     pub(crate) fn reset(&mut self) -> Vec<[u8; 3]> {
         let mut messages = self.notes_off();
-        for channel in 0..16u8 {
+        for channel in self.channels() {
             let control = 0xB0 | channel;
             messages.extend([
                 [control, ALL_SOUND_OFF, 0],
@@ -149,7 +182,14 @@ impl Sounding {
                 [0xE0 | channel, 0, 64],
             ]);
         }
+        self.touched = 0;
         messages
+    }
+
+    /// The touched channels, lowest first.
+    fn channels(&self) -> impl Iterator<Item = u8> + use<> {
+        let touched = self.touched;
+        (0..16u8).filter(move |channel| touched & (1 << channel) != 0)
     }
 }
 
@@ -204,6 +244,26 @@ mod tests {
             assert!(pending.push(event(t, [0x90, 60, 100])));
         }
         assert!(!pending.push(event(t, [0x90, 60, 100])));
+    }
+
+    #[test]
+    fn a_bend_waits_only_on_its_own_channel_and_in_time() {
+        let t = Instant::now();
+        let mut pending = Pending::default();
+        pending.push(event(t + ms(1), [0x90, 60, 100]));
+        pending.push(event(t + ms(2), [0xE1, 0, 70]));
+        pending.push(event(t + ms(4), [0xE0, 0, 70]));
+        pending.push(event(t + ms(9), [0xE2, 0, 70]));
+        assert!(pending.bend_waits([0xE0, 0, 64], t + ms(5)));
+        assert!(pending.bend_waits([0xE1, 0, 64], t + ms(5)));
+        assert!(
+            !pending.bend_waits([0xE2, 0, 64], t + ms(5)),
+            "too late to replace it"
+        );
+        assert!(
+            !pending.bend_waits([0xE3, 0, 64], t + ms(50)),
+            "none on that channel"
+        );
     }
 
     #[test]
@@ -267,5 +327,36 @@ mod tests {
             ]
         );
         assert!(sounding.is_empty());
+    }
+
+    #[test]
+    fn after_the_first_reset_only_the_channels_the_song_used_are_put_back() {
+        let mut sounding = Sounding::default();
+        sounding.reset();
+        assert!(sounding.reset().is_empty(), "nothing touched since");
+
+        sounding.track(&[0xC2, 5]);
+        sounding.track(&[0x99, 36, 100]);
+        let off = sounding.notes_off();
+        assert_eq!(
+            off,
+            vec![
+                [0x89, 36, 0],
+                [0xB2, 64, 0],
+                [0xB2, 66, 0],
+                [0xB2, 123, 0],
+                [0xB9, 64, 0],
+                [0xB9, 66, 0],
+                [0xB9, 123, 0],
+            ]
+        );
+        let reset = sounding.reset();
+        assert_eq!(
+            reset.len(),
+            2 * 3 + 2 * 8,
+            "a pause leaves the channels touched"
+        );
+        assert!(reset.iter().all(|m| matches!(m[0] & 0x0F, 2 | 9)));
+        assert!(sounding.reset().is_empty());
     }
 }

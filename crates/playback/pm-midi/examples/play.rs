@@ -2,13 +2,15 @@
 //! queue and the MIDI thread), seeks and pauses on the way, and reports how late the messages
 //! went out. With no song, plays a two-octave scale.
 //!
-//! `cargo run --release -p pm-midi --example play -- [--in INPUT] [--velocity N] PORT
-//! [SONG.mid] [SECONDS]`
+//! `cargo run --release -p pm-midi --example play -- [--in INPUT] [--velocity N] [--thin]
+//! [--from SECONDS] PORT [SONG.mid] [SECONDS]`
 //!
 //! PORT is a name or part of one, as `--midi-out` takes it. On Windows, "GS Wavetable" is the
 //! system's own synthesizer. `--in` also opens an input and counts the keys it sees held, which
 //! with a loopback port (an output that comes back as an input) checks MIDI in end to end.
-//! `--velocity` plays the scale that loud (1 is all but silent).
+//! `--velocity` plays the scale that loud (1 is all but silent). `--thin` thins the song's
+//! messages as the app's `--midi-thin` does. `--from` starts that far into the song, and the
+//! seek halfway goes back there, so a busy passage can be played twice.
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -26,19 +28,27 @@ fn main() -> Result<()> {
         .init();
     let mut input = None;
     let mut velocity = 96;
+    let mut thin = false;
+    let mut from_us = 0u64;
     let mut positional = Vec::new();
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--in" => input = Some(args.next().context("--in needs a port")?),
             "--velocity" => velocity = args.next().context("--velocity needs a number")?.parse()?,
+            "--thin" => thin = true,
+            "--from" => {
+                let seconds: f64 = args.next().context("--from needs seconds")?.parse()?;
+                from_us = (seconds * 1e6) as u64;
+            }
             _ => positional.push(arg),
         }
     }
     let mut positional = positional.into_iter();
-    let port = positional
-        .next()
-        .context("usage: play [--in INPUT] [--velocity N] PORT [SONG.mid] [SECONDS]")?;
+    let port = positional.next().context(
+        "usage: play [--in INPUT] [--velocity N] [--thin] [--from SECONDS] PORT [SONG.mid] \
+             [SECONDS]",
+    )?;
     let song = match positional.next().filter(|p| p != "-") {
         Some(path) => Song::load(path.as_ref()).with_context(|| format!("reading {path}"))?,
         None => scale(velocity),
@@ -47,6 +57,7 @@ fn main() -> Result<()> {
 
     let (mut audio, queues) = AudioOutput::open_with_midi()?;
     let midi = Midi::start(queues);
+    midi.set_thin(thin);
     midi.select_output(Some(port.clone()));
     let deadline = Instant::now() + Duration::from_secs(5);
     let name = loop {
@@ -67,12 +78,15 @@ fn main() -> Result<()> {
     let parts = Arc::new(Parts::automatic(&song));
     audio.send(Command::MidiOut(true));
     audio.send(Command::Load(Arc::clone(&song), parts, 1));
+    if from_us > 0 {
+        audio.send(Command::Seek(from_us));
+    }
     audio.send(Command::Play);
     let half = Duration::from_secs(seconds) / 2;
     let mut keys = Keys::default();
     keys.watch(&midi, half);
     // A seek back, as the arrows and the loop do: the port is reset and the instruments sent again.
-    audio.send(Command::Seek(0));
+    audio.send(Command::Seek(from_us));
     keys.watch(&midi, half);
     audio.send(Command::Pause);
     keys.watch(&midi, Duration::from_millis(300));
@@ -98,7 +112,7 @@ fn main() -> Result<()> {
     println!("audio output latency {latency} us: messages are due that long after the callback");
     println!(
         "sent {} messages: mean {} us late, max {} us; within 1 ms {}, 2 ms {}, 5 ms {}; \
-         {} late note-ons dropped, {} dropped for a full queue; status {:?}",
+         {} late note-ons dropped, {} thinned, {} dropped for a full queue; status {:?}",
         lateness.sent,
         lateness.mean_us(),
         lateness.max_us,
@@ -106,6 +120,7 @@ fn main() -> Result<()> {
         lateness.within_2ms,
         lateness.within_5ms,
         lateness.dropped,
+        lateness.thinned,
         dropped,
         midi.output_status(),
     );
