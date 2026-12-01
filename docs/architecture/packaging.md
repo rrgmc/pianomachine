@@ -40,8 +40,12 @@ are. They change apart.
 - `PartRecord { name, program?, selectors }`; `SelectorRecord { channel, track?, keys: [lo, hi]?,
   time_ms: [from, to)? }`.
 
-Optional fields are left out when empty, so new ones do not raise `format`. `fixes` and
-`suitability` are kept as raw JSON until the code that reads them exists. `Manifest::problems` lists
+Optional fields are left out when empty, so new ones do not raise `format`. `fixes` is a list of
+`pm_song::Fix`, written as KaraokeMachine writes them (`{"fix":"mute_channel","channel":3}`, by
+`pm_pkg::fixes`): a kind this build does not know is kept whole as `Fix::Unknown`, and a known kind
+with a channel past 15 or a program past 127 makes the manifest unreadable. `suitability` is kept as
+raw JSON, so a field from a newer rubric survives a rewrite; a spec build fills it with
+`pm_suitability::Suitability` (see [`suitability.md`](suitability.md)). `Manifest::problems` lists
 everything wrong in words a curator can act on: an unsupported schema, duplicate or zero song
 numbers, songs without parts, parts without selectors, channels, keys or times out of range.
 `FORMAT_VERSIONS_READ` lists the schemas this build reads.
@@ -51,9 +55,12 @@ A record converts to a `pm_song::Part`; `time_ms` becomes microseconds.
 ## Reading and writing
 
 - `Package::open(path)` reads the manifest only and refuses the package if it has problems.
-- `Package::load(number)` reads that song's MIDI, parses it, and works out its parts. **Overlapping
-  parts are refused here**, with the notes named (`overlaps`).
-- `PackageBuilder::new(meta)`, `.add(entry, midi)`, `.write(path)`. `add` parses the MIDI, refuses
+- `Package::load(number)` reads that song's MIDI, parses it, applies its fixes, works out its parts
+  on the file's keys, then transposes it by `default_transpose`. **A selector naming a channel or
+  track on which the file plays no note is dropped, with a warning in the log** (`missing_sources`
+  says which). **Overlapping parts are refused here**, with the notes named (`overlaps`).
+- `PackageBuilder::new(meta)`, `.add(entry, midi)`, `.write(path)`. `add` parses the MIDI, applies
+  the fixes, refuses selectors naming a channel or track without notes (`missing_sources`),
   overlapping parts and parts that select nothing (`empty_parts`), and fills in `file`
   (`midi/<number>.mid`), `duration_ms` and `content_hash` (`sha256:` and hex). `write` checks the
   manifest and writes every song, then the manifest.
@@ -69,14 +76,33 @@ read, and the rest load. A package whose id was already found is skipped and rep
 `fold` lower-cases and takes the accents off Latin letters ("Coração" folds to "coracao") with a
 table, not a Unicode normalisation crate.
 
+## Specs
+
+`pm_pkg::spec` is what a curator edits: `Spec { package, songs }`, the manifest with, in each song,
+a `midi` path (relative to the spec unless absolute) instead of `file` (`SongEntry` flattened into
+`SpecSong`).
+
+- `Spec::load(path)` and `spec.save(path)` read and write it as pretty JSON.
+- `Spec::for_files(spec_path, files)`: songs numbered in order and titled by file name, with
+  `automatic_fixes` and `suggest_parts`'s parts (a time range "to the end" written as just past the
+  song's end), MIDI paths relative to the spec when they are below it, and the package named after
+  the spec.
+- `spec.score(spec_path)`: each song's `Suitability`, by `spec::score(entry, midi)`: the song with
+  its fixes, its parts, its `default_transpose` and the curator's rating read from its current
+  `suitability.rating`.
+- `spec.build(spec_path, out)`: scores each song into its `suitability`, adds it to a
+  `PackageBuilder` and writes the package, returning the manifest.
+
+`Part` and `PartRecord` convert both ways; times are rounded down to whole milliseconds, so ranges
+that met still meet, and a `time_ms` too large for microseconds saturates.
+
 ## `pm-pack`
 
-`crates/machine/pm-pack`; `task pack -- …` runs it.
+`crates/machine/pm-pack`, a thin command line over `pm_pkg::spec`; `task pack -- …` runs it.
 
-- `spec SPEC.json SONG...`: a spec for these files, titled by file name, with `Parts::automatic`'s
-  parts and the MIDI paths relative to the spec when they are below it.
-- `build SPEC.json OUT.pmpkg`: a package from a spec. A spec is the manifest with, in each song, a
-  `midi` path instead of `file` (`SongEntry` flattened into `SpecSong`).
+- `spec SPEC.json SONG...`: `Spec::for_files`, saved.
+- `build SPEC.json OUT.pmpkg`: `Spec::build`.
+- `score SPEC.json`: each song's value, breakdown and warnings, from `Spec::score`.
 - `describe PACKAGE`: the manifest, pretty-printed.
 
 Tests build packages from synthetic MIDI made with `midly`; no package file is committed.

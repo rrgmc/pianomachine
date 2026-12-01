@@ -2,17 +2,20 @@
 //!
 //! A package is KaraokeMachine's container ([`container`]) holding `manifest.json` ([`Manifest`])
 //! and one `midi/<number>.mid` per song. [`Package::open`] reads only the manifest; a song's MIDI
-//! is read when it is played, with [`Package::load`]. [`PackageBuilder`] writes one.
+//! is read when it is played, with [`Package::load`]. [`PackageBuilder`] writes one, and a
+//! [`spec::Spec`] is what a curator edits to build one.
 
 mod catalog;
 mod container;
+pub mod fixes;
 mod manifest;
+pub mod spec;
 
 use std::fs::File;
 use std::io::BufReader;
 use std::path::{Path, PathBuf};
 
-use pm_song::{NO_PART, Part, Parts, Song, SongError};
+use pm_song::{NO_PART, Part, Parts, Selector, Song, SongError};
 use sha2::{Digest, Sha256};
 
 pub use catalog::{Catalog, CatalogSong, fold};
@@ -22,6 +25,8 @@ pub use manifest::{
     FORMAT_VERSION, FORMAT_VERSIONS_READ, Manifest, PackageMeta, PartRecord, SelectorRecord,
     SongEntry,
 };
+/// A fix, as [`SongEntry::fixes`] holds it.
+pub use pm_song::Fix;
 
 /// The file extension of a package.
 pub const EXTENSION: &str = "pmpkg";
@@ -110,8 +115,9 @@ impl Package {
         })
     }
 
-    /// Reads song `number` and works out its parts. A package whose parts overlap is refused, as
-    /// the Builder refuses to write one.
+    /// Reads song `number`, applies its fixes, works out its parts and transposes it by its
+    /// `default_transpose`. A package whose parts overlap is refused, as the Builder refuses to
+    /// write one.
     pub fn load(&self, number: u32) -> Result<LoadedSong, PackageError> {
         let entry = self
             .manifest
@@ -123,14 +129,35 @@ impl Package {
         let bytes = container
             .read(&entry.file, MAX_SONG_BYTES)
             .ok_or_else(|| PackageError::MissingFile(entry.file.clone()))??;
-        let song =
+        let mut song =
             Song::from_bytes(&bytes).map_err(|source| PackageError::Song { number, source })?;
-        let parts: Vec<Part> = entry.parts.iter().map(Part::from).collect();
+        for fix in &entry.fixes {
+            match fix {
+                Fix::Unknown(_) => tracing::warn!(song = number, "{fix}"),
+                _ => tracing::debug!(song = number, "{fix}"),
+            }
+        }
+        song.apply_fixes(&entry.fixes);
+        let mut parts: Vec<Part> = entry.parts.iter().map(Part::from).collect();
+        // A selector naming a channel or track the file lacks is ignored here, and logged; the
+        // Builder refuses to write one.
+        let sources = Sources::of(&song);
+        for part in &mut parts {
+            part.selectors.retain(|s| match sources.missing(s) {
+                Some(why) => {
+                    tracing::warn!(song = number, part = %part.name, "selector ignored: {why}");
+                    false
+                }
+                None => true,
+            });
+        }
         let overlaps = overlaps(&song, &parts);
         if !overlaps.is_empty() {
             return Err(PackageError::Refused(overlaps));
         }
+        // Selectors name the file's own keys, so parts are worked out before transposing.
         let parts = Parts::new(&song, parts);
+        song.transpose(entry.default_transpose);
         Ok(LoadedSong { song, parts })
     }
 }
@@ -175,6 +202,60 @@ pub fn overlaps(song: &Song, parts: &[Part]) -> Vec<String> {
     found
 }
 
+/// Selectors naming a channel or a track on which `song` plays no note, described for the
+/// curator; empty when every selector names something the file has.
+pub fn missing_sources(song: &Song, parts: &[Part]) -> Vec<String> {
+    let sources = Sources::of(song);
+    parts
+        .iter()
+        .flat_map(|part| {
+            part.selectors
+                .iter()
+                .filter_map(|s| sources.missing(s))
+                .map(move |why| format!("part \"{}\": {why}", part.name))
+        })
+        .collect()
+}
+
+/// The channels and tracks a song plays notes on.
+struct Sources {
+    channels: [bool; 16],
+    tracks: std::collections::BTreeSet<u16>,
+}
+
+impl Sources {
+    fn of(song: &Song) -> Self {
+        let mut channels = [false; 16];
+        let mut tracks = std::collections::BTreeSet::new();
+        for n in &song.notes {
+            channels[usize::from(n.channel & 0x0F)] = true;
+            tracks.insert(n.track);
+        }
+        Self { channels, tracks }
+    }
+
+    /// Why `selector` names something the song lacks, if it does.
+    fn missing(&self, selector: &Selector) -> Option<String> {
+        if !self
+            .channels
+            .get(usize::from(selector.channel))
+            .copied()
+            .unwrap_or(false)
+        {
+            return Some(format!(
+                "the file has no notes on channel {}",
+                selector.channel
+            ));
+        }
+        match selector.track {
+            Some(track) if !self.tracks.contains(&track) => {
+                Some(format!("the file has no notes on track {track}"))
+            }
+            _ => None,
+        }
+    }
+}
+
 /// Parts that select no note of `song`, by name.
 pub fn empty_parts(song: &Song, parts: &[Part]) -> Vec<String> {
     let assigned = Parts::new(song, parts.to_vec());
@@ -208,16 +289,19 @@ impl PackageBuilder {
         }
     }
 
-    /// Adds a song from its MIDI bytes, filling in its file, duration and content hash.
+    /// Adds a song from its MIDI bytes, filling in its file, duration and content hash. Its parts
+    /// are checked against the song with its fixes applied, as it will play.
     ///
-    /// Refused, with every reason, if the MIDI does not parse, a part selects no note, or two parts
-    /// select the same note.
+    /// Refused, with every reason, if the MIDI does not parse, a selector names a channel or track
+    /// the file plays no note on, a part selects no note, or two parts select the same note.
     pub fn add(&mut self, mut entry: SongEntry, midi: Vec<u8>) -> Result<(), PackageError> {
         let number = entry.number;
-        let song =
+        let mut song =
             Song::from_bytes(&midi).map_err(|source| PackageError::Song { number, source })?;
+        song.apply_fixes(&entry.fixes);
         let parts: Vec<Part> = entry.parts.iter().map(Part::from).collect();
-        let mut problems = overlaps(&song, &parts);
+        let mut problems = missing_sources(&song, &parts);
+        problems.extend(overlaps(&song, &parts));
         problems.extend(
             empty_parts(&song, &parts)
                 .into_iter()

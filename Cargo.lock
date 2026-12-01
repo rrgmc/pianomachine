@@ -730,8 +730,6 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "pm-pkg",
- "pm-song",
- "serde",
  "serde_json",
 ]
 
@@ -743,6 +741,7 @@ dependencies = [
  "flate2",
  "midly",
  "pm-song",
+ "pm-suitability",
  "serde",
  "serde_json",
  "sha2",
@@ -756,6 +755,15 @@ version = "0.1.0"
 dependencies = [
  "midly",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "pm-suitability"
+version = "0.1.0"
+dependencies = [
+ "pm-song",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

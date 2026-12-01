@@ -27,8 +27,10 @@ optional fields do not raise it.
 transposition) are metadata applied at play time**, as KaraokeMachine's fixes (2026-11-30). A song
 can always be traced to its source by its content hash.
 
-Schema 1 already has `fixes` and `default_transpose`; they are kept as written and applied from
-milestone 4, when the Builder starts writing them.
+Schema 1 has `fixes` and `default_transpose`. **Fixes are applied when a song is loaded**
+(milestone 4, 2026-11-30): KaraokeMachine's four kinds, in its JSON, with a kind this build does not
+know kept in the manifest and skipped. **`default_transpose` moves every melodic note when the
+song loads**, after its parts are worked out, so selectors keep naming the file's own keys.
 
 ## The catalog is held in memory
 
@@ -48,6 +50,11 @@ works out of the box; the overrides make test packages easy to point at.
 ## pm-pack builds packages until the Builder exists
 
 **A `pm-pack` command builds packages from a JSON spec: each song's MIDI file, its metadata and its
-parts** (2026-11-30). `pm-pack spec` writes one with an automatic part per channel, a person edits
-the parts, and `pm-pack build` builds it. Real packages can be made from the corpus before the
-Package Builder exists, and the Builder reuses the same writer.
+parts** (2026-11-30). `pm-pack spec` writes one with the Builder's suggested parts, a person edits
+the parts, and `pm-pack build` builds it, scoring each song's suitability. Real packages can be made
+from the corpus before the Package Builder exists, and the Builder reuses the same writer.
+
+**The spec lives in `pm-pkg`, with `pm-pack` a thin command line over it** (2026-11-30), so the
+Builder app reads, writes, scores and builds the same specs. A curator's rating is given in the
+spec as the song's `suitability.rating` and kept when the song is scored; `pm-pack score` prints
+each song's score with its breakdown and warnings before a build.

@@ -153,6 +153,107 @@ impl Parts {
     }
 }
 
+/// The parts the Package Builder suggests for `song`: one per instrument, in the order they first
+/// play.
+///
+/// A channel is split into stretches where its program changes, after its first note, to another
+/// one; each stretch is selected by a time range (half-open, by note start, starting on a whole
+/// millisecond so a package records it exactly), the first from 0 and the last to the end of
+/// time. Stretches of every channel playing the same program are merged into one part, a selector
+/// each. The drum channel is one part, "Drums", never merged with a melodic one. Parts are named
+/// from [`GM_PROGRAMS`].
+///
+/// Every note belongs to exactly one stretch, so the parts never overlap, and a stretch only begins
+/// at a note, so each part selects at least one.
+pub fn suggest_parts(song: &Song) -> Vec<Part> {
+    /// A run of one channel on one program.
+    struct Stretch {
+        channel: u8,
+        from_us: u64,
+        program: Option<u8>,
+        first_note_us: u64,
+        last_note_us: u64,
+    }
+
+    let mut program = [0u8; 16];
+    let mut changed_at = [0u64; 16];
+    // Stretches by channel; the last of each is the open one.
+    let mut stretches: Vec<Vec<Stretch>> = (0..16).map(|_| Vec::new()).collect();
+    for e in &song.events {
+        let channel = e.channel & 0x0F;
+        let c = usize::from(channel);
+        if e.command == 0xC0 {
+            program[c] = e.data1 & 0x7F;
+            changed_at[c] = e.time_us;
+            continue;
+        }
+        if !e.is_note_on() {
+            continue;
+        }
+        let now = (channel != DRUM_CHANNEL).then_some(program[c]);
+        let runs = &mut stretches[c];
+        match runs.last_mut() {
+            Some(open) if open.program == now => open.last_note_us = e.time_us,
+            Some(open) => {
+                // The new stretch starts at the program change, on a whole millisecond after the
+                // open stretch's last note; if that is past this note, the change is ignored.
+                let from_us = changed_at[c].max(open.last_note_us + 1).div_ceil(1000) * 1000;
+                if from_us <= e.time_us {
+                    runs.push(Stretch {
+                        channel,
+                        from_us,
+                        program: now,
+                        first_note_us: e.time_us,
+                        last_note_us: e.time_us,
+                    });
+                } else {
+                    open.last_note_us = e.time_us;
+                }
+            }
+            None => runs.push(Stretch {
+                channel,
+                from_us: 0,
+                program: now,
+                first_note_us: e.time_us,
+                last_note_us: e.time_us,
+            }),
+        }
+    }
+
+    // Group by instrument: the drum channel apart, every other by program.
+    let mut groups: Vec<(Option<u8>, u64, Vec<Selector>)> = Vec::new();
+    for runs in &stretches {
+        for (i, run) in runs.iter().enumerate() {
+            let selector = Selector {
+                time_us: (runs.len() > 1).then(|| {
+                    let to = runs.get(i + 1).map_or(u64::MAX, |next| next.from_us);
+                    (run.from_us, to)
+                }),
+                ..Selector::channel(run.channel)
+            };
+            match groups.iter_mut().find(|(p, _, _)| *p == run.program) {
+                Some((_, first, selectors)) => {
+                    *first = (*first).min(run.first_note_us);
+                    selectors.push(selector);
+                }
+                None => groups.push((run.program, run.first_note_us, vec![selector])),
+            }
+        }
+    }
+    groups.sort_by_key(|(_, first, selectors)| (*first, selectors[0].channel));
+    let parts = groups
+        .into_iter()
+        .map(|(program, _, selectors)| Part {
+            name: program
+                .map_or("Drums", |p| GM_PROGRAMS[usize::from(p)])
+                .into(),
+            program,
+            selectors,
+        })
+        .collect();
+    number_repeated_names(parts)
+}
+
 /// The program `channel` has when its first note plays (0, a piano, if none was set).
 fn first_program(song: &Song, channel: u8) -> u8 {
     let mut program = 0;
@@ -446,5 +547,109 @@ mod tests {
         );
         assert_eq!(parts.parts[1].program, None);
         assert_eq!(parts.note_part, vec![0, 1, 2, 0, 3]);
+    }
+
+    /// Checks the promises of [`suggest_parts`]: no note in two parts, and none of them empty.
+    fn assert_sound(song: &Song, parts: &[Part]) {
+        for n in &song.notes {
+            let owners = parts
+                .iter()
+                .filter(|p| {
+                    p.selectors
+                        .iter()
+                        .any(|s| s.matches(n.track, n.channel, n.key, n.start_us))
+                })
+                .count();
+            assert_eq!(owners, 1, "{n:?} is in {owners} parts");
+        }
+        let counts = Parts::new(song, parts.to_vec()).note_counts();
+        assert!(counts.iter().all(|&c| c > 0), "{counts:?}");
+    }
+
+    #[test]
+    fn suggested_parts_merge_channels_playing_one_instrument() {
+        let song = song(
+            &[
+                (0, 60, 0, 1),
+                (0, 36, 9, 2),
+                (1000, 40, 1, 3),
+                (2000, 62, 0, 4),
+                (3000, 64, 2, 5),
+            ],
+            &[(0, 0), (1, 33), (2, 0)],
+        );
+        let parts = suggest_parts(&song);
+        let names: Vec<_> = parts.iter().map(|p| p.name.as_str()).collect();
+        assert_eq!(
+            names,
+            ["Acoustic Grand Piano", "Drums", "Electric Bass (finger)"]
+        );
+        assert_eq!(
+            parts[0].selectors,
+            [Selector::channel(0), Selector::channel(2)]
+        );
+        assert_eq!(parts[1].program, None);
+        assert_sound(&song, &parts);
+    }
+
+    #[test]
+    fn a_program_change_mid_song_splits_the_channel_by_time() {
+        // Channel 0: piano, then strings from 4.5 ms; channel 1 plays strings throughout.
+        let mut song = song(
+            &[
+                (0, 60, 0, 0),
+                (1000, 62, 0, 0),
+                (5000, 64, 0, 0),
+                (7000, 65, 0, 0),
+                (500, 70, 1, 0),
+            ],
+            &[(0, 0), (1, 48)],
+        );
+        song.events.push(event(4_500, 0xC0, 48, 0, 0));
+        song.events
+            .sort_by_key(|e| (e.time_us, u8::from(e.command == 0x90)));
+        let parts = suggest_parts(&song);
+        let names: Vec<_> = parts.iter().map(|p| p.name.as_str()).collect();
+        assert_eq!(names, ["Acoustic Grand Piano", "String Ensemble 1"]);
+        assert_eq!(
+            parts[0].selectors,
+            [Selector {
+                time_us: Some((0, 5000)),
+                ..Selector::channel(0)
+            }]
+        );
+        assert_eq!(
+            parts[1].selectors,
+            [
+                Selector {
+                    time_us: Some((5000, u64::MAX)),
+                    ..Selector::channel(0)
+                },
+                Selector::channel(1)
+            ]
+        );
+        assert_sound(&song, &parts);
+    }
+
+    #[test]
+    fn a_change_too_close_to_the_last_note_does_not_split() {
+        // The change and the next note fall in the millisecond after the last note.
+        let mut song = song(&[(10_100, 60, 0, 0), (10_600, 62, 0, 0)], &[]);
+        song.events.push(event(10_300, 0xC0, 40, 0, 0));
+        song.events
+            .sort_by_key(|e| (e.time_us, u8::from(e.command == 0x90)));
+        let parts = suggest_parts(&song);
+        assert_eq!(parts.len(), 1);
+        assert_sound(&song, &parts);
+    }
+
+    #[test]
+    fn programs_set_before_the_first_note_split_nothing() {
+        let mut song = song(&[(1000, 60, 0, 0), (2000, 62, 0, 0)], &[(0, 5)]);
+        song.events.insert(1, event(500, 0xC0, 24, 0, 0));
+        let parts = suggest_parts(&song);
+        assert_eq!(parts.len(), 1);
+        assert_eq!(parts[0].program, Some(24));
+        assert_eq!(parts[0].selectors, [Selector::channel(0)]);
     }
 }

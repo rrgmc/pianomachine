@@ -21,6 +21,33 @@ rather than music, and counted in `discarded_events`, so one bad tail cannot str
 its keyboard to. `notes_between` gives the notes sounding in a window, with their index, so the
 screen can look up each note's part.
 
+## Fixes
+
+`pm_song::Fix` is KaraokeMachine's four corrections, copied: `IgnoreBankSelect`, `MuteChannel`,
+`ForceProgram` and `RecentreBend`, each on a channel, plus `Unknown` for a kind a newer build
+wrote (kept as its JSON text, never applied). **`Song::apply_fixes` rewrites `events` and `notes`
+in memory**; the MIDI bytes stay as the file has them.
+
+- Ignoring bank select drops CC 0 and CC 32 on the channel.
+- Muting drops the channel's note events and notes, then recomputes the duration and the longest
+  note.
+- Forcing a program drops the channel's program changes and puts one at time 0, after the other
+  set-up messages there and before the first note.
+- Recentring a bend inserts a bend to centre before a note that starts `RECENTRE_GAP_US` or more
+  after the channel's last bend while it is off centre. KaraokeMachine's gap is a beat of the file;
+  a `Song` keeps no tempo, so here it is half a second, a beat at 120 bpm.
+
+Indices change, so fixes are applied before `Parts` are worked out. `automatic_fixes` is KM's one
+detector: a bank select of 126 or above (an XG kit or effects bank) on a melodic channel that plays
+notes, which `IgnoreBankSelect` makes every bank play the same way.
+
+## Transposing
+
+`Song::transpose(semitones)` shifts the key of every note event (note-on, note-off, key pressure)
+and note outside the drum channel, clamping at 0 and 127. **Every index stays where it was**, so a
+`Parts` worked out before it stays valid: a package's selectors name the file's own keys, and
+`Package::load` transposes by `default_transpose` after working out the parts.
+
 `task survey DIR=… LIMIT=…` (the `survey` example) reads every MIDI and KAR file under a folder and
 counts what fails and why, for checking the parser against a large library.
 
@@ -46,3 +73,12 @@ never evaluates a selector.
 note, in channel order, named from `GM_PROGRAMS` by the program in effect at the channel's first
 note, "Drums" for channel 10, repeated names numbered. `note_counts` says how many notes each part
 has.
+
+`suggest_parts(song)` makes the parts the Package Builder suggests: **one per instrument, merging
+the channels that play it**. A channel whose program changes after its first note is split into
+stretches, each selected by a time range by note start (the first from 0, the last to `u64::MAX`),
+the boundary at the program change rounded up to a whole millisecond so a manifest records it
+exactly; a change too close to the previous note to fit one is ignored. Stretches of every channel
+on one program become one part with a selector each; the drum channel is "Drums" on its own. Parts
+are ordered by first note and named from `GM_PROGRAMS`. Every note falls in exactly one stretch and
+a stretch starts at a note, so the parts never overlap and none is empty.

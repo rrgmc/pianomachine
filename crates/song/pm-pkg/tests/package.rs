@@ -3,7 +3,7 @@
 use midly::num::{u4, u7, u15, u28};
 use midly::{Format, Header, MidiMessage, Smf, Timing, TrackEvent, TrackEventKind};
 use pm_pkg::{
-    Package, PackageBuilder, PackageError, PackageMeta, PartRecord, SelectorRecord, SongEntry,
+    Fix, Package, PackageBuilder, PackageError, PackageMeta, PartRecord, SelectorRecord, SongEntry,
 };
 
 fn note(key: u8, on: bool, delta: u32) -> TrackEvent<'static> {
@@ -154,6 +154,97 @@ fn overlapping_or_empty_parts_are_refused_by_the_builder() {
         problems
             .iter()
             .any(|p| p.contains("\"Nothing\" selects no notes")),
+        "{problems:?}"
+    );
+}
+
+#[test]
+fn fixes_are_kept_in_the_manifest_and_applied_when_a_song_loads() {
+    let dir = std::env::temp_dir().join(format!("pm-pkg-fixes-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("fixes.pmpkg");
+
+    let mut song = entry(1, vec![part("Both", [0, 127])]);
+    let unknown: serde_json::Value =
+        serde_json::from_str(r#"{"fix":"swap_channels","from":3,"to":11}"#).unwrap();
+    song.fixes = vec![
+        Fix::ForceProgram {
+            channel: 0,
+            program: 40,
+        },
+        pm_pkg::fixes::from_json(unknown.clone()).unwrap(),
+    ];
+    let mut builder = PackageBuilder::new(meta());
+    builder.add(song, two_hands()).unwrap();
+    builder.write(&path).unwrap();
+
+    let package = Package::open(&path).unwrap();
+    let fixes = &package.manifest.songs[0].fixes;
+    assert_eq!(pm_pkg::fixes::to_json(&fixes[1]), unknown);
+    let loaded = package.load(1).unwrap();
+    let programs: Vec<_> = loaded
+        .song
+        .events
+        .iter()
+        .filter(|e| e.command == 0xC0)
+        .map(|e| (e.channel, e.data1))
+        .collect();
+    assert_eq!(programs, [(0, 40)]);
+
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_song_is_transposed_after_its_parts_are_worked_out_on_the_file_keys() {
+    let dir = std::env::temp_dir().join(format!("pm-pkg-transpose-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("transpose.pmpkg");
+
+    // The left hand ends at 40; transposed by 3 it would be 43, still below the split at 41.
+    let mut song = entry(
+        1,
+        vec![part("Left hand", [0, 40]), part("Right hand", [41, 127])],
+    );
+    song.default_transpose = 3;
+    let mut builder = PackageBuilder::new(meta());
+    builder.add(song, two_hands()).unwrap();
+    builder.write(&path).unwrap();
+
+    let loaded = Package::open(&path).unwrap().load(1).unwrap();
+    let notes: Vec<_> = loaded
+        .song
+        .notes
+        .iter()
+        .zip(&loaded.parts.note_part)
+        .map(|(n, p)| (n.key, *p))
+        .collect();
+    assert_eq!(notes, [(43, 0), (75, 1)]);
+
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_selector_naming_a_channel_the_file_lacks_is_refused_by_the_builder() {
+    let mut elsewhere = part("Elsewhere", [0, 127]);
+    elsewhere.selectors[0].channel = 5;
+    let mut ghost_track = part("Ghost", [0, 127]);
+    ghost_track.selectors[0].track = Some(7);
+    let mut builder = PackageBuilder::new(meta());
+    let Err(PackageError::Refused(problems)) =
+        builder.add(entry(1, vec![elsewhere, ghost_track]), two_hands())
+    else {
+        panic!("a selector on a missing channel was accepted");
+    };
+    assert!(
+        problems
+            .iter()
+            .any(|p| p.contains("\"Elsewhere\": the file has no notes on channel 5")),
+        "{problems:?}"
+    );
+    assert!(
+        problems
+            .iter()
+            .any(|p| p.contains("\"Ghost\": the file has no notes on track 7")),
         "{problems:?}"
     );
 }

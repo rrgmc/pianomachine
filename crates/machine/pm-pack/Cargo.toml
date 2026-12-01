@@ -13,7 +13,5 @@ workspace = true
 
 [dependencies]
 pm-pkg = { workspace = true }
-pm-song = { workspace = true }
 anyhow = { workspace = true }
-serde = { workspace = true }
 serde_json = { workspace = true }

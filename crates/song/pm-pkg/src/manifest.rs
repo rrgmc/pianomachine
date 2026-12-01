@@ -1,6 +1,6 @@
 //! `manifest.json`: what a package holds, song by song.
 
-use pm_song::{Part, Selector};
+use pm_song::{Fix, Part, Selector};
 use serde::{Deserialize, Serialize};
 
 /// The manifest schema this build writes, and the newest it reads.
@@ -61,12 +61,18 @@ pub struct SongEntry {
     /// `sha256:` and the hex SHA-256 of the MIDI file, to trace it to its source.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub content_hash: Option<String>,
-    /// Semitones to transpose by when played. Kept, applied from milestone 4.
+    /// Semitones to transpose by when played, applied by [`crate::Package::load`] to every melodic
+    /// note. Selectors still name the file's own keys.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub default_transpose: i8,
-    /// Play-time corrections, as KM's `km-fixes`. Kept as written, applied from milestone 4.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub fixes: Vec<serde_json::Value>,
+    /// Play-time corrections, as KM's `km-fixes`, applied by [`crate::Package::load`]. Written as
+    /// `{"fix":"mute_channel","channel":3}`; a kind this build does not know is kept as it was.
+    #[serde(
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        with = "crate::fixes::list"
+    )]
+    pub fixes: Vec<Fix>,
     /// Free tags, such as a genre.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tags: Vec<String>,
@@ -114,8 +120,32 @@ impl From<&SelectorRecord> for Selector {
         Self {
             track: record.track,
             channel: record.channel,
-            time_us: record.time_ms.map(|[from, to]| (from * 1000, to * 1000)),
+            time_us: record
+                .time_ms
+                .map(|[from, to]| (from.saturating_mul(1000), to.saturating_mul(1000))),
             keys: record.keys.map(|[lo, hi]| (lo, hi)),
+        }
+    }
+}
+
+impl From<&Selector> for SelectorRecord {
+    /// Times are rounded down to whole milliseconds, so ranges that met still meet.
+    fn from(selector: &Selector) -> Self {
+        Self {
+            channel: selector.channel,
+            track: selector.track,
+            keys: selector.keys.map(|(lo, hi)| [lo, hi]),
+            time_ms: selector.time_us.map(|(from, to)| [from / 1000, to / 1000]),
+        }
+    }
+}
+
+impl From<&Part> for PartRecord {
+    fn from(part: &Part) -> Self {
+        Self {
+            name: part.name.clone(),
+            program: part.program,
+            selectors: part.selectors.iter().map(SelectorRecord::from).collect(),
         }
     }
 }

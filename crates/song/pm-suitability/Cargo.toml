@@ -1,0 +1,19 @@
+[package]
+name = "pm-suitability"
+description = "How well a song suits PianoMachine: its arrangement and how cleanly its parts separate"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+pm-song = { workspace = true }
+serde = { workspace = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }

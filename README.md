@@ -37,15 +37,24 @@ search, then quits. Packages are read from the `packages` folder of PianoMachine
 `PM_PACKAGES` path list.
 
 A package holds songs with their parts as a curator defined them. Until the Package Builder exists,
-`pm-pack` makes one: it writes a spec with one part per channel for a set of files, you edit the
-parts (rename them, or split a channel with `keys`, `track` or `time_ms` ranges), and it builds the
+`pm-pack` makes one: it writes a spec for a set of files with suggested parts (one per instrument,
+merging channels that play the same one and splitting a channel whose instrument changes), you edit
+the parts (rename them, or split a channel with `keys`, `track` or `time_ms` ranges), and it builds the
 package:
 
 ```sh
 task pack -- spec songs.json first.kar second.mid
+task pack -- score songs.json
 task pack -- build songs.json songs.pmpkg
 task pack -- describe songs.pmpkg
 ```
+
+`score` rates each song from 0 to 10 for how well it suits PianoMachine (a full arrangement, one
+instrument per channel, parts that are whole channels and fit their instrument's range, and your
+rating, given in the spec as `"suitability": {"rating": 8}`), with the reasons; `build` stores the
+score in the package. A song's `fixes` (KaraokeMachine's: mute a channel, ignore its bank select,
+force its program, recentre a stray pitch bend) and its `default_transpose` are applied when it
+plays; `spec` adds the bank-select fix itself where a file needs it.
 
 Text is drawn in a system font (Segoe UI, Helvetica or DejaVu Sans); set `PM_FONT` to a `.ttf` file
 to use another.

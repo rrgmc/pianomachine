@@ -7,13 +7,19 @@
 //! * [`Song::notes`]: note-on/note-off pairs, sorted by start, which is what the display draws.
 //!
 //! Ticks are converted once, at load, through the file's tempo map, so nothing downstream needs to
-//! know about ticks or tempo. [`Parts`] split a song into what the player toggles.
+//! know about ticks or tempo. [`Parts`] split a song into what the player toggles; [`Fix`]es and
+//! [`Song::transpose`] are a package's corrections, applied in memory when a song is loaded.
 
+mod fixes;
 mod parts;
 
 use std::path::Path;
 
-pub use parts::{GM_PROGRAMS, MAX_PARTS, NO_PART, Part, Parts, Selector};
+pub use fixes::{
+    BEND_CENTRE, CC_BANK_SELECT_LSB, CC_BANK_SELECT_MSB, CHANNELS, FIRST_KIT_BANK, Fix,
+    RECENTRE_GAP_US, automatic_fixes,
+};
+pub use parts::{GM_PROGRAMS, MAX_PARTS, NO_PART, Part, Parts, Selector, suggest_parts};
 
 use midly::{MetaMessage, MidiMessage, Smf, Timing, TrackEventKind};
 
@@ -193,6 +199,26 @@ impl Song {
             .map(|n| n.key);
         let first = keys.next()?;
         Some(keys.fold((first, first), |(lo, hi), k| (lo.min(k), hi.max(k))))
+    }
+
+    /// Shifts every melodic (non-drum) note by `semitones`, clamping keys to 0–127. Events and notes
+    /// keep their indices, so [`Parts`] worked out before (on the file's own keys, which selectors
+    /// name) stay valid.
+    pub fn transpose(&mut self, semitones: i8) {
+        if semitones == 0 {
+            return;
+        }
+        let shift = |key: u8| (i16::from(key) + i16::from(semitones)).clamp(0, 127) as u8;
+        for e in &mut self.events {
+            if e.channel != DRUM_CHANNEL && matches!(e.command, 0x80 | 0x90 | 0xA0) {
+                e.data1 = shift(e.data1);
+            }
+        }
+        for n in &mut self.notes {
+            if n.channel != DRUM_CHANNEL {
+                n.key = shift(n.key);
+            }
+        }
     }
 
     /// The notes that sound at some point in `[from_us, to_us)`, in start order, each with its
@@ -485,5 +511,30 @@ mod tests {
             .collect();
         assert_eq!(keys, vec![(0, 48)]);
         assert_eq!(song.melodic_key_range(), Some((48, 60)));
+    }
+
+    #[test]
+    fn transposing_moves_melodic_keys_and_leaves_drums_and_indices() {
+        let mut song = Song::from_bytes(&bytes(vec![vec![
+            on(0, 0, 60),
+            on(9, 0, 36),
+            on(1, 0, 125),
+            off(0, 480, 60),
+            off(9, 0, 36),
+            off(1, 0, 125),
+        ]]))
+        .expect("song");
+        let order: Vec<_> = song.notes.iter().map(|n| n.channel).collect();
+        song.transpose(5);
+        let keys: Vec<_> = song.notes.iter().map(|n| (n.channel, n.key)).collect();
+        assert_eq!(
+            song.notes.iter().map(|n| n.channel).collect::<Vec<_>>(),
+            order
+        );
+        assert!(keys.contains(&(0, 65)) && keys.contains(&(9, 36)) && keys.contains(&(1, 127)));
+        let event_keys: Vec<_> = song.events.iter().map(|e| (e.channel, e.data1)).collect();
+        assert!(event_keys.contains(&(0, 65)) && event_keys.contains(&(9, 36)));
+        song.transpose(-70);
+        assert!(song.notes.iter().any(|n| n.channel == 0 && n.key == 0));
     }
 }

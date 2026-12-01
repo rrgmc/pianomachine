@@ -17,18 +17,20 @@ Two neighbours worth knowing before you start:
 | [`song.md`](architecture/song.md) | `pm-song`: a MIDI file into a timeline in microseconds, parts and how notes are assigned to them |
 | [`audio.md`](architecture/audio.md) | `pm-audio`: the sequencer, mutes, the player in the audio callback, the real-time rule |
 | [`display.md`](architecture/display.md) | `pm-display`: the falling-notes screen, part views, the keyboard, colours and note names, text, the song browser |
-| [`packaging.md`](architecture/packaging.md) | `pm-pkg` and `pm-pack`: the container, the manifest, the catalog, building packages |
+| [`suitability.md`](architecture/suitability.md) | `pm-suitability`: the 0–10 score of how well a song and its parts suit PianoMachine |
+| [`packaging.md`](architecture/packaging.md) | `pm-pkg` and `pm-pack`: the container, the manifest, the catalog, specs, building packages |
 | [`app.md`](architecture/app.md) | `pianomachine`: the window, the two screens, the data folder, the command line |
 
 ## The crates
 
 ```text
 crates/song/pm-song             MIDI into a timeline; parts
-crates/song/pm-pkg              .pmpkg packages and the catalog          -> pm-song
+crates/song/pm-suitability      the suitability score                    -> pm-song
+crates/song/pm-pkg              .pmpkg packages, the catalog, specs      -> pm-song, pm-suitability
 crates/playback/pm-audio        sequencer, player, cpal output           -> pm-song
 crates/playback/pm-display      the screen and the browser, with SDL3    -> pm-song
 crates/machine/pianomachine     the app                                  -> all of the above
-crates/machine/pm-pack          builds packages until the Builder exists -> pm-pkg, pm-song
+crates/machine/pm-pack          builds packages until the Builder exists -> pm-pkg
 ```
 
 **Song crates know nothing of sound or screens**, so parsing, parts and packages are tested without
