@@ -37,7 +37,8 @@ FTS5 tables `songs_fts` (title search) and `lyrics_fts` (the Lyrics page). Trigg
 `parts` (manifest JSON) and `part_count`, the automatic `fixes`, the four suitability components,
 the lyrics suitability (`lyrics_suitability`, its components `suitability_lyrics` and
 `suitability_sync`, and `lyrics_warnings`, KaraokeMachine's column names) and `fingerprint`;
-`favorites.imported_from` and `imported_at` mark a favorite imported from KaraokeMachine. KaraokeMachine's volumes, held numbers, lyric and video columns are left out.
+`favorites.imported_from`, `imported_id` and `imported_at` mark a favorite imported from
+KaraokeMachine: the file's absolute path and KaraokeMachine's id for the list. KaraokeMachine's volumes, held numbers, lyric and video columns are left out.
 
 One connection per open folder (`server::State`), WAL, a 10 s busy timeout; a scan opens its own,
 so pages read while it writes. `Db` is split into `impl` blocks per subject (`db/songs.rs`,
@@ -46,11 +47,15 @@ filter in `db/filter.rs` (`Filter` keeps the form's own text, so the bar is draw
 
 `db/import.rs` imports from a KaraokeMachine `.kmbuild`, opened read-only and told from a `.pmbuild`
 by its songs' `melody_channel`. A KaraokeMachine id is 32 hex digits, the start of this database's
-64, so it is matched with a range on the primary key (`id >= km AND id < km || 'g'`). Names and
-favorites go in one transaction, then `refold`. `favorites.rs` refuses filing, renaming and the
+64, so it is matched with a range on the primary key (`id >= km AND id < km || 'g'`). A list is
+found again by `imported_from` and `imported_id`, else by an imported favorite of its name (a moved
+file). `kmbuild_lists` describes KaraokeMachine's lists for Settings' checkboxes; `KmImport::lists`
+says which to import. Fields and favorites go in one transaction, then `refold`, and the
+`kmbuild` setting remembers the file. `favorites.rs` refuses filing, renaming and the
 working-list mark on a favorite with `imported_from` set, so every route is covered by the database
-rather than by the pages, which only grey those controls out. On the real corpus (8,600 names,
-43 favorites) the first import takes about 30 s, mostly reading the two files cold; a second, 0.4 s.
+rather than by the pages, which only grey those controls out. On the real corpus (8,500 names,
+4,300 languages, 6,500 notes, 43 favorites) the first import takes about 30 s, mostly reading the
+two files cold; a second, under a second.
 
 ## The scan
 

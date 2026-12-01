@@ -60,11 +60,17 @@
       <label for="kmbuild">{{ "settings-kmbuild-path"|t }}</label>
       <input id="kmbuild" name="kmbuild" value="{{ kmbuild }}" class="wide"
              placeholder="km-package-builder.kmbuild">
-      <span></span>
+      <span>{{ "settings-kmbuild-songs"|t }}</span>
       <div>
         <label><input type="checkbox" name="names" value="1" checked> {{ "settings-kmbuild-names"|t }}</label><br>
-        <label><input type="checkbox" name="overwrite" value="1"> {{ "settings-kmbuild-overwrite"|t }}</label><br>
-        <label><input type="checkbox" name="favorites" value="1" checked> {{ "settings-kmbuild-favorites"|t }}</label>
+        <label><input type="checkbox" name="language" value="1" checked> {{ "settings-kmbuild-language"|t }}</label><br>
+        <label><input type="checkbox" name="notes" value="1" checked> {{ "settings-kmbuild-notes"|t }}</label><br>
+        <label><input type="checkbox" name="overwrite" value="1"> {{ "settings-kmbuild-overwrite"|t }}</label>
+      </div>
+      <span>{{ "settings-kmbuild-favorites"|t }}</span>
+      <div id="kmbuild-lists" hx-post="/settings/kmbuild/lists" hx-include="#kmbuild"
+           hx-trigger="load, change from:#kmbuild" hx-target="this" hx-swap="innerHTML">
+        <p class="dim">{{ "settings-kmbuild-reading"|t }}</p>
       </div>
       <span></span>
       <div><button class="primary">{{ "settings-kmbuild-import"|t }}</button></div>

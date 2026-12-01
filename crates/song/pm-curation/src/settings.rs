@@ -63,6 +63,8 @@ impl Settings {
 pub const PLAY_ON: &str = "play_on";
 /// The PianoMachine app's address, when the ▶ plays there.
 pub const APP_URL: &str = "app_url";
+/// The KaraokeMachine `.kmbuild` imported from last, offered for the next import.
+pub const KMBUILD: &str = "kmbuild";
 
 /// Where a song is played when its ▶ is pressed, as KaraokeMachine's Builder keeps its machine's
 /// address: in the folder's database.

@@ -188,13 +188,15 @@ CREATE TABLE IF NOT EXISTS folders (
 );
 CREATE INDEX IF NOT EXISTS folders_parent ON folders(parent);
 
--- A favorite imported from a KaraokeMachine `.kmbuild` names that file in `imported_from` and is
+-- A favorite imported from a KaraokeMachine `.kmbuild` names that file in `imported_from`, and
+-- KaraokeMachine's id for the list in `imported_id`, so importing again finds it even renamed. It is
 -- read-only here: its songs and its name are KaraokeMachine's, and the next import replaces them.
 CREATE TABLE IF NOT EXISTS favorites (
     id        INTEGER PRIMARY KEY,
     name      TEXT    NOT NULL,
     temporary INTEGER NOT NULL DEFAULT 0,
     imported_from TEXT,
+    imported_id   INTEGER,
     imported_at   TEXT
 );
 CREATE UNIQUE INDEX IF NOT EXISTS favorites_name ON favorites(name);

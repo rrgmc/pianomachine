@@ -1,3 +1,3 @@
-- The Package Builder imports the song names and favorites typed in KaraokeMachine's Package Builder,
-  from its `.kmbuild` (Settings). Imported favorites follow KaraokeMachine's and cannot be changed
-  here.
+- The Package Builder imports the song names, languages, notes and the favorites you tick from
+  KaraokeMachine's Package Builder, from its `.kmbuild` (Settings). Imported favorites follow
+  KaraokeMachine's, renames included, and cannot be changed here.

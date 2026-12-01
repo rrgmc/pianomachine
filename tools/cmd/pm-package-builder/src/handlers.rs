@@ -1431,7 +1431,7 @@ pub async fn settings(AxumState(state): Shared) -> Response {
             ))
         })?;
         let kmbuild = state
-            .with_db(|db| Ok(pm_curation::db::import::kmbuild_in(db.root())))?
+            .with_db(pm_curation::db::import::kmbuild_offered)?
             .map(|p| p.display().to_string())
             .unwrap_or_default();
         let sound = match (state.player.problem(), state.player.notice()) {
@@ -1492,15 +1492,23 @@ pub async fn import_kmbuild(AxumState(state): Shared, Form(pairs): Form<Pairs>) 
     if path.is_empty() {
         return Err(Refusal::bad(say("said-kmbuild-none")));
     }
+    let lists: Vec<i64> = pairs
+        .iter()
+        .filter(|(k, _)| k == "list")
+        .filter_map(|(_, v)| v.parse().ok())
+        .collect();
     let what = pm_curation::db::import::KmImport {
         names: !value(&pairs, "names").is_empty(),
-        overwrite_names: !value(&pairs, "overwrite").is_empty(),
-        favorites: !value(&pairs, "favorites").is_empty(),
+        language: !value(&pairs, "language").is_empty(),
+        notes: !value(&pairs, "notes").is_empty(),
+        overwrite: !value(&pairs, "overwrite").is_empty(),
+        favorites: !lists.is_empty(),
+        lists: Some(lists),
     };
-    if !what.names && !what.favorites {
+    if !what.fields() && !what.favorites {
         return Err(Refusal::bad(say("said-kmbuild-nothing")));
     }
-    if what.names && what.overwrite_names && value(&pairs, "confirmed") != "1" {
+    if what.fields() && what.overwrite && value(&pairs, "confirmed") != "1" {
         return html(&Confirm {
             said: say("confirm-kmbuild-overwrite"),
             action: "/settings/kmbuild".to_owned(),
@@ -1508,14 +1516,21 @@ pub async fn import_kmbuild(AxumState(state): Shared, Form(pairs): Form<Pairs>) 
             target: "#kmbuild-result".to_owned(),
         });
     }
-    let done = state.with_db(|db| db.import_kmbuild(std::path::Path::new(path), what))?;
+    let done = state.with_db(|db| db.import_kmbuild(std::path::Path::new(path), &what))?;
     let mut text = Vec::new();
-    if what.names {
+    if what.fields() {
         text.push(sentence(
-            &Said::new("said-kmbuild-names")
+            &Said::new("said-kmbuild-songs")
                 .with("renamed", done.renamed)
-                .with("missing", done.names_missing),
+                .with("languages", done.languages)
+                .with("notes", done.notes)
+                .with("missing", done.songs_missing),
         ));
+        if done.languages_refused > 0 {
+            text.push(sentence(
+                &Said::new("said-kmbuild-languages-refused").with("count", done.languages_refused),
+            ));
+        }
     }
     if what.favorites {
         text.push(sentence(
@@ -1542,6 +1557,45 @@ pub async fn import_kmbuild(AxumState(state): Shared, Form(pairs): Form<Pairs>) 
         }
     }
     said(text.join(" "))
+}
+
+/// KaraokeMachine's favorites in the `.kmbuild` typed, as checkboxes. Ticked: the lists imported
+/// before, or, before any was, every list with a song in this folder.
+pub async fn kmbuild_lists(AxumState(state): Shared, Form(pairs): Form<Pairs>) -> Answer {
+    let path = value(&pairs, "kmbuild").trim();
+    if path.is_empty() {
+        return html(&views::KmbuildLists {
+            lists: Vec::new(),
+            problem: say("said-kmbuild-none"),
+        });
+    }
+    let found = state.with_db(|db| db.kmbuild_lists(std::path::Path::new(path)));
+    let lists = match found {
+        Ok(lists) => lists,
+        Err(refusal) => {
+            return html(&views::KmbuildLists {
+                lists: Vec::new(),
+                problem: refusal.message,
+            });
+        }
+    };
+    let any_imported = lists.iter().any(|l| l.imported.is_some());
+    let lists = lists
+        .into_iter()
+        .map(|l| {
+            let ticked = !l.taken
+                && if any_imported {
+                    l.imported.is_some()
+                } else {
+                    l.here > 0
+                };
+            (l, ticked)
+        })
+        .collect();
+    html(&views::KmbuildLists {
+        lists,
+        problem: String::new(),
+    })
 }
 
 /// Whether the app answers at the client's address, in a sentence.

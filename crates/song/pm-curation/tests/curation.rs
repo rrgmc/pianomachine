@@ -247,6 +247,7 @@ fn a_database_from_before_the_lyrics_suitability_gains_it_and_is_read_again() {
              ALTER TABLE songs DROP COLUMN suitability_sync;
              ALTER TABLE songs DROP COLUMN lyrics_warnings;
              ALTER TABLE favorites DROP COLUMN imported_from;
+             ALTER TABLE favorites DROP COLUMN imported_id;
              ALTER TABLE favorites DROP COLUMN imported_at;
              UPDATE files SET analysis_revision = 1;
              PRAGMA user_version = 1;",
@@ -350,7 +351,8 @@ fn kmbuild(
 ) {
     let conn = rusqlite::Connection::open(path).unwrap();
     conn.execute_batch(
-        "CREATE TABLE songs (id TEXT PRIMARY KEY, title TEXT, artist TEXT, melody_channel INTEGER);
+        "CREATE TABLE songs (id TEXT PRIMARY KEY, title TEXT, artist TEXT, language TEXT,
+                             notes TEXT, melody_channel INTEGER);
          CREATE TABLE favorites (id INTEGER PRIMARY KEY, name TEXT NOT NULL, temporary INTEGER NOT NULL DEFAULT 0);
          CREATE TABLE song_favorites (song_id TEXT NOT NULL, favorite_id INTEGER NOT NULL);",
     )
@@ -417,12 +419,62 @@ fn names_and_favorites_are_imported_from_karaokemachine() {
         pm_curation::db::import::kmbuild_in(&root).as_deref(),
         Some(path.as_path())
     );
+    let km_db = rusqlite::Connection::open(&path).unwrap();
+    km_db
+        .execute(
+            "UPDATE songs SET language = 'en', notes = 'song book 12' WHERE id = ?1",
+            [km(&bohemian)],
+        )
+        .unwrap();
+    km_db
+        .execute(
+            "UPDATE songs SET language = 'English' WHERE id = ?1",
+            [km(&another)],
+        )
+        .unwrap();
+    db.set_notes(&another, "mine").unwrap();
 
-    // Filling blanks: the title typed here stays, the artist beside it is filled.
-    let done = db.import_kmbuild(&path, KmImport::default()).unwrap();
-    assert_eq!(done.renamed, 2);
-    assert_eq!(done.names_missing, 1);
-    assert_eq!((done.favorites_made, done.favorites_updated), (2, 0));
+    // Every list described, with what it is here.
+    let lists = db.kmbuild_lists(&path).unwrap();
+    let list = |name: &str| lists.iter().find(|l| l.name == name).unwrap().clone();
+    assert_eq!((list("Rock").songs, list("Rock").here), (2, 1));
+    assert!(list("Piano").taken && list("Rock").imported.is_none());
+    assert_eq!(list("Videos").here, 0);
+
+    // Only the lists chosen; the fields fill blanks: the title typed here stays, the artist
+    // beside it is filled, and a language that is not a code is passed over.
+    let only_rock = KmImport {
+        lists: Some(vec![list("Rock").km_id]),
+        ..KmImport::default()
+    };
+    let first = db.import_kmbuild(&path, &only_rock).unwrap();
+    assert_eq!((first.favorites_made, first.favorites_updated), (1, 0));
+    assert!(db.favorites().unwrap().iter().all(|f| f.name != "TODO"));
+    assert_eq!((first.languages, first.languages_refused), (1, 1));
+    assert_eq!(first.notes, 1);
+    let detail = db.song(&bohemian).unwrap().unwrap();
+    assert_eq!(detail.row.language.as_deref(), Some("en"));
+    assert_eq!(detail.notes.as_deref(), Some("song book 12"));
+    assert_eq!(
+        db.song(&another).unwrap().unwrap().notes.as_deref(),
+        Some("mine")
+    );
+    assert!(
+        db.kmbuild_lists(&path)
+            .unwrap()
+            .iter()
+            .any(|l| l.name == "Rock" && l.imported.is_some())
+    );
+
+    assert_eq!(
+        pm_curation::db::import::kmbuild_offered(&db).unwrap(),
+        Some(std::path::absolute(&path).unwrap()),
+        "the file imported from is offered next"
+    );
+    let done = db.import_kmbuild(&path, &KmImport::default()).unwrap();
+    assert_eq!(done.renamed, 0, "the names came with the first import");
+    assert_eq!(done.songs_missing, 1);
+    assert_eq!((done.favorites_made, done.favorites_updated), (1, 1));
     assert_eq!(done.filed, 2);
     assert_eq!(done.favorites_missing, 1);
     assert_eq!(done.taken, ["Piano"]);
@@ -462,27 +514,42 @@ fn names_and_favorites_are_imported_from_karaokemachine() {
     // Again, overwriting: KaraokeMachine's title replaces the one typed here, and the lists are
     // replaced rather than added to.
     let overwrite = KmImport {
-        overwrite_names: true,
+        overwrite: true,
         ..KmImport::default()
     };
-    let again = db.import_kmbuild(&path, overwrite).unwrap();
+    // Renamed in KaraokeMachine: the same list, renamed here too.
+    km_db
+        .execute(
+            "UPDATE favorites SET name = 'Rock Classics' WHERE name = 'Rock'",
+            [],
+        )
+        .unwrap();
+    let again = db.import_kmbuild(&path, &overwrite).unwrap();
     assert_eq!(again.renamed, 1);
     assert_eq!((again.favorites_made, again.favorites_updated), (0, 2));
     assert_eq!(title(&another), "Theirs");
-    assert_eq!(db.favorite(rock.id).unwrap().unwrap().song_count, 1);
+    let renamed = db.favorite(rock.id).unwrap().unwrap();
+    assert_eq!(
+        (renamed.name.as_str(), renamed.song_count),
+        ("Rock Classics", 1)
+    );
+    assert_eq!(
+        db.song(&another).unwrap().unwrap().notes.as_deref(),
+        Some("mine")
+    );
 
     // A deleted imported list goes, and the next import brings it back.
     db.delete_favorite(todo.id).unwrap();
-    let back = db.import_kmbuild(&path, KmImport::default()).unwrap();
+    let back = db.import_kmbuild(&path, &KmImport::default()).unwrap();
     assert_eq!((back.favorites_made, back.favorites_updated), (1, 1));
 
     // This folder's own database is not a .kmbuild.
     assert!(
-        db.import_kmbuild(&root.join(workspace::DB_FILE), KmImport::default())
+        db.import_kmbuild(&root.join(workspace::DB_FILE), &KmImport::default())
             .is_err()
     );
     assert!(
-        db.import_kmbuild(&root.join("nothing.kmbuild"), KmImport::default())
+        db.import_kmbuild(&root.join("nothing.kmbuild"), &KmImport::default())
             .is_err()
     );
 }

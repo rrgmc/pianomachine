@@ -689,6 +689,16 @@ pub struct FavoritesPage {
     pub table: String,
 }
 
+/// KaraokeMachine's favorites, offered for an import, each ticked or not.
+#[derive(Template)]
+#[template(path = "kmbuild_lists.html")]
+pub struct KmbuildLists {
+    /// Every list, and whether it starts ticked.
+    pub lists: Vec<(pm_curation::db::import::KmList, bool)>,
+    /// Why there are none: the file is not a `.kmbuild`, or none was given.
+    pub problem: String,
+}
+
 /// The favorites table.
 #[derive(Template)]
 #[template(path = "favorites_table.html")]

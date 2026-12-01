@@ -42,6 +42,7 @@ const MIGRATIONS: &[&str] = &[
      ALTER TABLE songs ADD COLUMN suitability_sync INTEGER;
      ALTER TABLE songs ADD COLUMN lyrics_warnings TEXT NOT NULL DEFAULT '[]';",
     "ALTER TABLE favorites ADD COLUMN imported_from TEXT;
+     ALTER TABLE favorites ADD COLUMN imported_id INTEGER;
      ALTER TABLE favorites ADD COLUMN imported_at TEXT;",
 ];
 

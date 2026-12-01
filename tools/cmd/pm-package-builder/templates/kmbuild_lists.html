@@ -1,0 +1,23 @@
+{% if !problem.is_empty() %}
+<p class="dim">{{ problem }}</p>
+{% else if lists.is_empty() %}
+<p class="dim">{{ "settings-kmbuild-no-lists"|t }}</p>
+{% else %}
+<table>
+  <thead><tr><th></th><th>{{ "favorites-name"|t }}</th>
+      <th class="num" title="{{ "settings-kmbuild-here-title"|t }}">{{ "settings-kmbuild-here"|t }}</th>
+      <th>{{ "favorites-working-list"|t }}</th><th></th></tr></thead>
+  <tbody>
+  {% for (l, ticked) in lists %}
+    <tr>
+      <td><input type="checkbox" name="list" value="{{ l.km_id }}" id="km-list-{{ l.km_id }}"
+                 {% if *ticked %}checked{% endif %}{% if l.taken %} disabled{% endif %}></td>
+      <td><label for="km-list-{{ l.km_id }}">{{ l.name }}</label></td>
+      <td class="num">{{ l.here }} / {{ l.songs }}</td>
+      <td>{% if l.temporary %}&check;{% endif %}</td>
+      <td class="dim">{% if l.taken %}{{ "settings-kmbuild-taken"|t }}{% else if l.imported.is_some() %}{{ "settings-kmbuild-imported"|t }}{% else if l.here == 0 %}{{ "settings-kmbuild-none-here"|t }}{% endif %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
