@@ -135,19 +135,13 @@ impl Db {
     pub fn favorites_of(&self, id: &str) -> Result<Vec<FavoriteNode>, DbError> {
         let mut statement = self.conn.prepare(
             "SELECT f.id, f.name, f.temporary,
-                    (SELECT COUNT(*) FROM song_favorites x WHERE x.favorite_id = f.id)
+                    (SELECT COUNT(*) FROM song_favorites x WHERE x.favorite_id = f.id),
+                    f.imported_from
                FROM song_favorites sf JOIN favorites f ON f.id = sf.favorite_id
               WHERE sf.song_id = ?1 ORDER BY f.temporary, f.name",
         )?;
         let rows = statement
-            .query_map([id], |r| {
-                Ok(FavoriteNode {
-                    id: r.get(0)?,
-                    name: r.get(1)?,
-                    temporary: r.get(2)?,
-                    song_count: r.get(3)?,
-                })
-            })?
+            .query_map([id], super::favorites::favorite_node)?
             .collect::<Result<_, _>>()?;
         Ok(rows)
     }

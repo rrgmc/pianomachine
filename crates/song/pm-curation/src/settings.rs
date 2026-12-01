@@ -67,6 +67,8 @@ pub const APP_URL: &str = "app_url";
 /// database, as there, because which song was last tried is what somebody wants to see after
 /// closing the window and coming back to the same list.
 pub const LAST_PLAYED: &str = "last_played";
+/// The KaraokeMachine `.kmbuild` imported from last, offered for the next import.
+pub const KMBUILD: &str = "kmbuild";
 
 /// Where a song is played when its ▶ is pressed, as KaraokeMachine's Builder keeps its machine's
 /// address: in the folder's database.

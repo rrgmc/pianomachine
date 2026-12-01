@@ -193,6 +193,7 @@ fn picks(all: &[FavoriteNode], of: &[FavoriteNode]) -> Vec<PickFavorite> {
                 name: f.name.clone(),
                 filed: of.iter().any(|o| o.id == f.id),
                 rule_before,
+                imported: f.imported(),
             }
         })
         .collect()
@@ -1440,6 +1441,10 @@ pub async fn settings(AxumState(state): Shared) -> Response {
                 workspace::out_dir(db.root()).display().to_string(),
             ))
         })?;
+        let kmbuild = state
+            .with_db(pm_curation::db::import::kmbuild_offered)?
+            .map(|p| p.display().to_string())
+            .unwrap_or_default();
         let sound = match (state.player.problem(), state.player.notice()) {
             (Some(problem), _) => problem.to_owned(),
             (None, Some(notice)) => notice.to_owned(),
@@ -1453,6 +1458,7 @@ pub async fn settings(AxumState(state): Shared) -> Response {
             out_default,
             kept: sentence(&Said::new("settings-kept").with("database", &database)),
             database,
+            kmbuild,
             sound,
             on_app: playing.on_app,
             app_url: playing.app_url.clone(),
@@ -1489,6 +1495,118 @@ pub async fn save_settings(AxumState(state): Shared, Form(pairs): Form<Pairs>) -
         Ok(())
     })?;
     said(say("said-saved"))
+}
+
+/// Imports names and favorites from a KaraokeMachine `.kmbuild`; overwriting names asks first.
+pub async fn import_kmbuild(AxumState(state): Shared, Form(pairs): Form<Pairs>) -> Answer {
+    let path = value(&pairs, "kmbuild").trim();
+    if path.is_empty() {
+        return Err(Refusal::bad(say("said-kmbuild-none")));
+    }
+    let lists: Vec<i64> = pairs
+        .iter()
+        .filter(|(k, _)| k == "list")
+        .filter_map(|(_, v)| v.parse().ok())
+        .collect();
+    let what = pm_curation::db::import::KmImport {
+        names: !value(&pairs, "names").is_empty(),
+        language: !value(&pairs, "language").is_empty(),
+        notes: !value(&pairs, "notes").is_empty(),
+        overwrite: !value(&pairs, "overwrite").is_empty(),
+        favorites: !lists.is_empty(),
+        lists: Some(lists),
+    };
+    if !what.fields() && !what.favorites {
+        return Err(Refusal::bad(say("said-kmbuild-nothing")));
+    }
+    if what.fields() && what.overwrite && value(&pairs, "confirmed") != "1" {
+        return html(&Confirm {
+            said: say("confirm-kmbuild-overwrite"),
+            action: "/settings/kmbuild".to_owned(),
+            include: "#kmbuild-form",
+            target: "#kmbuild-result".to_owned(),
+        });
+    }
+    let done = state.with_db(|db| db.import_kmbuild(std::path::Path::new(path), &what))?;
+    let mut text = Vec::new();
+    if what.fields() {
+        text.push(sentence(
+            &Said::new("said-kmbuild-songs")
+                .with("renamed", done.renamed)
+                .with("languages", done.languages)
+                .with("notes", done.notes)
+                .with("missing", done.songs_missing),
+        ));
+        if done.languages_refused > 0 {
+            text.push(sentence(
+                &Said::new("said-kmbuild-languages-refused").with("count", done.languages_refused),
+            ));
+        }
+    }
+    if what.favorites {
+        text.push(sentence(
+            &Said::new("said-kmbuild-favorites")
+                .with("made", done.favorites_made)
+                .with("updated", done.favorites_updated)
+                .with("filed", done.filed)
+                .with("missing", done.favorites_missing),
+        ));
+        if done.favorites_empty > 0 {
+            text.push(sentence(
+                &Said::new("said-kmbuild-empty").with("count", done.favorites_empty),
+            ));
+        }
+        if !done.taken.is_empty() {
+            text.push(sentence(
+                &Said::new("said-kmbuild-taken").with("names", done.taken.join(", ")),
+            ));
+        }
+        if !done.gone.is_empty() {
+            text.push(sentence(
+                &Said::new("said-kmbuild-gone").with("names", done.gone.join(", ")),
+            ));
+        }
+    }
+    said(text.join(" "))
+}
+
+/// KaraokeMachine's favorites in the `.kmbuild` typed, as checkboxes. Ticked: the lists imported
+/// before, or, before any was, every list with a song in this folder.
+pub async fn kmbuild_lists(AxumState(state): Shared, Form(pairs): Form<Pairs>) -> Answer {
+    let path = value(&pairs, "kmbuild").trim();
+    if path.is_empty() {
+        return html(&views::KmbuildLists {
+            lists: Vec::new(),
+            problem: say("said-kmbuild-none"),
+        });
+    }
+    let found = state.with_db(|db| db.kmbuild_lists(std::path::Path::new(path)));
+    let lists = match found {
+        Ok(lists) => lists,
+        Err(refusal) => {
+            return html(&views::KmbuildLists {
+                lists: Vec::new(),
+                problem: refusal.message,
+            });
+        }
+    };
+    let any_imported = lists.iter().any(|l| l.imported.is_some());
+    let lists = lists
+        .into_iter()
+        .map(|l| {
+            let ticked = !l.taken
+                && if any_imported {
+                    l.imported.is_some()
+                } else {
+                    l.here > 0
+                };
+            (l, ticked)
+        })
+        .collect();
+    html(&views::KmbuildLists {
+        lists,
+        problem: String::new(),
+    })
 }
 
 /// Whether the app answers at the client's address, in a sentence.

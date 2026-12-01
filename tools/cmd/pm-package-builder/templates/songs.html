@@ -216,7 +216,7 @@
       <label>
         <select name="favorite_id">
           {% for f in favorites %}
-          <option value="{{ f.id }}">{{ f.name }}</option>
+          {% if !f.imported() %}<option value="{{ f.id }}">{{ f.name }}</option>{% endif %}
           {% endfor %}
         </select>
       </label>

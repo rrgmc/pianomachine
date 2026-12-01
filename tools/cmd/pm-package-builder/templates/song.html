@@ -104,8 +104,10 @@
     <h3 style="margin-top:0">{{ "song-favorites"|t }}</h3>
     <div class="row">
       {% for f in favorites %}
-      <button type="button" hx-post="/songs/{{ song.row.id }}/favorites/{{ f.id }}?as=page"
-              hx-target="#action-result" hx-swap="innerHTML"
+      <button type="button"
+              {% if f.imported %}disabled title="{{ "favorites-imported-title"|t }}"{% else %}
+              hx-post="/songs/{{ song.row.id }}/favorites/{{ f.id }}?as=page"
+              hx-target="#action-result" hx-swap="innerHTML"{% endif %}
               class="{% if f.filed %}filed{% endif %}">{% if f.filed %}&#9733;{% else %}&#9734;{% endif %} {{ f.name }}</button>
       {% endfor %}
       {% if favorites.is_empty() %}<span class="dim">{{ "row-no-favorites"|t }}</span>{% endif %}

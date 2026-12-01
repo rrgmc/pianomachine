@@ -14,10 +14,14 @@
     {% endif %}
     <tr>
       <td>
+        {% if f.imported() %}
+        {{ f.name }} <span class="badge" title="{{ crate::views::said_named("favorites-imported-from", f.imported_from.as_deref().unwrap_or_default()) }}">{{ "favorites-imported"|t }}</span>
+        {% else %}
         <form class="row" hx-post="/favorites/{{ f.id }}/rename" hx-target="#action-result" hx-swap="innerHTML">
           <input name="name" value="{{ f.name }}" size="24">
           <button>{{ "favorites-rename"|t }}</button>
         </form>
+        {% endif %}
       </td>
       <td class="num"><a href="/songs?favorite={{ f.id }}">{{ f.song_count }}</a></td>
       <td>
@@ -25,6 +29,7 @@
               hx-target="#action-result" hx-swap="innerHTML">
           <label><input type="checkbox" name="temporary" value="1"
                         {% if f.temporary %}checked{% endif %}
+                        {% if f.imported() %}disabled{% endif %}
                         title="{{ "favorites-set-aside-title"|t }}"></label>
         </form>
       </td>

@@ -439,6 +439,9 @@ favorites-rename = Rename
 favorites-none-yet = No favorites yet.
 favorites-note = A favorite is where a decision about a song is put; a package can be sourced from favorites. Mark one a working list for songs waiting to be decided rather than filed: the Songs page's Filed filter tells the two apart.
 favorites-delete-confirm = Delete the favorite { $name }? Its songs stay in the folder.
+favorites-imported = KaraokeMachine
+favorites-imported-from = Imported from { $name }: change it in KaraokeMachine and import again.
+favorites-imported-title = Imported from KaraokeMachine: change it there and import again.
 said-made = Made.
 said-renamed = Renamed.
 said-deleted-one = Deleted.
@@ -629,6 +632,56 @@ app-error-refused = PianoMachine would not play it: { $reason }
 app-error-unexpected = Something other than PianoMachine answered ({ $status }): { $body }
 settings-locale-heading = Language of these pages
 settings-locale-note = Remembered for this computer; until one is chosen, the browser's language is used.
+settings-kmbuild-heading = Import from KaraokeMachine
+settings-kmbuild-path = KaraokeMachine's .kmbuild
+settings-kmbuild-songs = Of its songs
+settings-kmbuild-names = The titles and artists typed there
+settings-kmbuild-language = Their language
+settings-kmbuild-notes = Their notes
+settings-kmbuild-overwrite = Replace what is already set here, rather than only filling blanks
+settings-kmbuild-favorites = Favorites
+settings-kmbuild-reading = Reading its favorites…
+settings-kmbuild-no-lists = It has no favorites.
+settings-kmbuild-here = Here
+settings-kmbuild-here-title = Its songs in this folder, of all it has in KaraokeMachine
+settings-kmbuild-imported = imported before: its songs are replaced
+settings-kmbuild-taken = a favorite made here has its name
+settings-kmbuild-none-here = none of its songs are here
+settings-kmbuild-import = Import
+settings-kmbuild-note = Songs are matched by their bytes, so a song is found whatever its folder or file name. Only what a person typed comes over, and the .kmbuild is only read. Imported favorites follow KaraokeMachine's: they cannot be changed here, and importing again replaces the songs of each one ticked, and its name if it was renamed there. A list not ticked is left as it is.
+said-kmbuild-none = Give the path of a KaraokeMachine .kmbuild.
+said-kmbuild-nothing = Choose something to import: a field of the songs, or a favorite.
+confirm-kmbuild-overwrite = Replace the titles, artists, languages and notes set here with KaraokeMachine's, where it has one?
+said-kmbuild-songs = { $renamed ->
+    [0] No song renamed
+    [one] One song renamed
+   *[other] { $renamed } songs renamed
+}, { $languages ->
+    [0] no language set
+    [one] one language set
+   *[other] { $languages } languages set
+}, { $notes ->
+    [0] no notes
+    [one] one song's notes
+   *[other] { $notes } songs' notes
+}{ $missing ->
+    [0] .
+   *[other] ; { $missing } songs there are not in this folder.
+}
+said-kmbuild-languages-refused = { $count ->
+    [one] One language was not a language code, and was left out.
+   *[other] { $count } languages were not a language code, and were left out.
+}
+said-kmbuild-favorites = { $made } favorites imported, { $updated } brought up to date, { $filed } songs filed{ $missing ->
+    [0] .
+   *[other] ; { $missing } of their songs are not in this folder.
+}
+said-kmbuild-taken = Not imported, because a favorite made here has the name: { $names }.
+said-kmbuild-gone = No longer in KaraokeMachine, kept here until deleted: { $names }.
+said-kmbuild-empty = { $count ->
+    [one] One favorite was left out: none of its songs are in this folder.
+   *[other] { $count } favorites were left out: none of their songs are in this folder.
+}
 
 ## What the database refuses, in words
 
@@ -636,6 +689,9 @@ refused-no-folder = No folder is open: open one first.
 refused-busy = The folder is busy (a scan is writing): try again in a moment.
 refused-favorite-name = A favorite needs a name.
 refused-favorite-taken = There is already a favorite called { $name }.
+refused-favorite-imported = { $name } was imported from KaraokeMachine and cannot be changed here: change it there and import again.
+refused-favorite-km-prefix = A favorite made here cannot start with { $prefix }: that is how imported ones are told apart.
+refused-not-kmbuild = { $path } is not a KaraokeMachine .kmbuild.
 refused-no-song = There is no song { $id }.
 refused-tag-name = A tag needs a name.
 refused-package-name = A package needs a name.
