@@ -18,7 +18,9 @@ pm-package-builder [--soundfont BANK.sf2] [--browser] [--port N] [--pick] [--ini
 pm-package-builder --register | --unregister
 ```
 
-`task builder DIR=…` runs it. With no folder it reopens the one opened last (the recent list in
+`task builder DIR=…` runs it, on `127.0.0.1:7371` (`DEFAULT_PORT`; `--port 0` for any free one,
+see [the port decision](../decisions/repository.md#pianomachine-never-uses-karaokemachines-ports)).
+With no folder it reopens the one opened last (the recent list in
 the per-user data folder; `PM_PACKAGE_BUILDER_RECENT` names another file, empty for none). The
 window (`desktop` feature, Windows and macOS), the icon, `build.rs` and test play (`play.rs`) are
 the Spec Editor's, unchanged but for the window having no dialogs and no unsaved state. With the

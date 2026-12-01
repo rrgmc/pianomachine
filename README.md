@@ -117,7 +117,7 @@ task builder                                # the folder opened last (-- --pick 
 
 The curation tool, laid out as KaraokeMachine's package builder: point it at a folder and it keeps
 its own database there (`pm-package-builder.pmbuild`; giving the tool a `.pmbuild` opens its folder), never
-touching the songs. **Scan** reads every MIDI and KAR file (again only when one changes), suggests
+touching the songs. Its pages are at `http://127.0.0.1:7371/` (`--port` for another). **Scan** reads every MIDI and KAR file (again only when one changes), suggests
 each song's parts and scores how well they separate. **Songs** lists them with KaraokeMachine's
 filter bar (words, artist, A–Z, suitability, lyrics suitability, your score, parts, language, tags,
 lyrics, favorites, copies, newest, every version, in no package, thrown away), a pager, and on each
