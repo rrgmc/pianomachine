@@ -1,0 +1,16 @@
+[package]
+name = "pm-song"
+description = "What a song is: a MIDI file read into timed events and notes"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+midly = { workspace = true }
+thiserror = { workspace = true }

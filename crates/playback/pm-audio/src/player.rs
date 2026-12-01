@@ -1,0 +1,303 @@
+//! Joins a sequencer to a synthesizer and fills audio buffers, inside the audio callback.
+
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+
+use pm_song::Song;
+use rtrb::{Consumer, Producer};
+use rustysynth::Synthesizer;
+
+use crate::sequencer::{MidiSink, Sequencer};
+
+/// Frames rendered between two looks at the sequencer: events land at most this late.
+const BLOCK_FRAMES: usize = 64;
+
+/// An order from the UI thread to the player.
+pub enum Command {
+    /// Replace the song, stopped at its start. The number tells the position apart from the
+    /// previous song's in [`Shared`].
+    Load(Arc<Song>, u64),
+    /// Start or resume.
+    Play,
+    /// Pause, silencing what sounds.
+    Pause,
+    /// Jump to a position, in microseconds.
+    Seek(u64),
+    /// Replace the synthesizer.
+    Synth(Box<Synthesizer>),
+}
+
+/// Something the player replaced, handed back so it is dropped off the audio thread.
+pub enum Retired {
+    /// A song no longer played.
+    Song(Arc<Song>),
+    /// A synthesizer no longer used.
+    Synth(Box<Synthesizer>),
+}
+
+/// What the player tells the UI thread, without locks.
+#[derive(Debug, Default)]
+pub struct Shared {
+    /// The [`Command::Load`] number of the song the position belongs to.
+    pub song: AtomicU64,
+    /// Microseconds from the start of the song.
+    pub position_us: AtomicU64,
+    /// Whether the song is playing.
+    pub playing: AtomicBool,
+}
+
+/// Plays a song through a synthesizer into audio buffers.
+pub struct Player {
+    commands: Consumer<Command>,
+    retired: Producer<Retired>,
+    shared: Arc<Shared>,
+    synth: Option<Box<Synthesizer>>,
+    sequencer: Option<Sequencer>,
+    playing: bool,
+    sample_rate: u32,
+    /// Sub-microsecond remainder carried between blocks, so time does not drift.
+    remainder: u64,
+    left: Vec<f32>,
+    right: Vec<f32>,
+}
+
+impl Player {
+    /// A player with no song and no synthesizer, at `sample_rate`.
+    pub fn new(
+        sample_rate: u32,
+        commands: Consumer<Command>,
+        retired: Producer<Retired>,
+        shared: Arc<Shared>,
+    ) -> Self {
+        Self {
+            commands,
+            retired,
+            shared,
+            synth: None,
+            sequencer: None,
+            playing: false,
+            sample_rate: sample_rate.max(1),
+            remainder: 0,
+            left: vec![0.0; BLOCK_FRAMES],
+            right: vec![0.0; BLOCK_FRAMES],
+        }
+    }
+
+    /// Fills `out`, interleaved with `channels` channels.
+    pub fn render(&mut self, out: &mut [f32], channels: usize) {
+        let channels = channels.max(1);
+        for chunk in out.chunks_mut(BLOCK_FRAMES * channels) {
+            self.take_commands();
+            let frames = chunk.len() / channels;
+            self.step(frames);
+            let (left, right) = (&mut self.left[..frames], &mut self.right[..frames]);
+            match &mut self.synth {
+                Some(synth) => synth.render(left, right),
+                None => {
+                    left.fill(0.0);
+                    right.fill(0.0);
+                }
+            }
+            for (frame, (l, r)) in chunk
+                .chunks_mut(channels)
+                .zip(left.iter().zip(right.iter()))
+            {
+                // A bad bank can diverge; never hand the device more than full scale.
+                let (l, r) = (l.clamp(-1.0, 1.0), r.clamp(-1.0, 1.0));
+                if channels == 1 {
+                    frame[0] = (l + r) * 0.5;
+                } else {
+                    frame[0] = l;
+                    frame[1] = r;
+                    frame[2..].fill(0.0);
+                }
+            }
+        }
+    }
+
+    /// Advances the song by `frames` frames of time, sending what falls due.
+    fn step(&mut self, frames: usize) {
+        if !self.playing {
+            return;
+        }
+        let Some(sequencer) = &mut self.sequencer else {
+            return;
+        };
+        let scaled = frames as u64 * 1_000_000 + self.remainder;
+        let sample_rate = u64::from(self.sample_rate);
+        self.remainder = scaled % sample_rate;
+        let elapsed = scaled / sample_rate;
+        match &mut self.synth {
+            Some(synth) => sequencer.advance(elapsed, &mut SynthSink(synth)),
+            None => sequencer.advance(elapsed, &mut NullSink),
+        }
+        if sequencer.finished() {
+            self.playing = false;
+            self.shared.playing.store(false, Ordering::Release);
+        }
+        self.shared
+            .position_us
+            .store(sequencer.position_us(), Ordering::Release);
+    }
+
+    fn take_commands(&mut self) {
+        while let Ok(command) = self.commands.pop() {
+            match command {
+                Command::Load(song, number) => {
+                    if let Some(old) = self.sequencer.replace(Sequencer::new(song)) {
+                        self.retire(Retired::Song(Arc::clone(old.song())));
+                    }
+                    if let Some(synth) = &mut self.synth {
+                        synth.reset();
+                    }
+                    self.playing = false;
+                    self.remainder = 0;
+                    self.shared.position_us.store(0, Ordering::Release);
+                    self.shared.playing.store(false, Ordering::Release);
+                    self.shared.song.store(number, Ordering::Release);
+                }
+                Command::Play => {
+                    if let Some(sequencer) = &mut self.sequencer {
+                        if sequencer.finished() {
+                            self.seek(0);
+                        }
+                        self.playing = true;
+                        self.shared.playing.store(true, Ordering::Release);
+                    }
+                }
+                Command::Pause => {
+                    self.playing = false;
+                    self.shared.playing.store(false, Ordering::Release);
+                    if let Some(synth) = &mut self.synth {
+                        synth.note_off_all(false);
+                    }
+                }
+                Command::Seek(position_us) => self.seek(position_us),
+                Command::Synth(synth) => {
+                    if let Some(old) = self.synth.replace(synth) {
+                        self.retire(Retired::Synth(old));
+                    }
+                    // Bring the new synthesizer's instruments to where the song is.
+                    let position = self.sequencer.as_ref().map(Sequencer::position_us);
+                    if let Some(position) = position {
+                        self.seek(position);
+                    }
+                }
+            }
+        }
+    }
+
+    fn seek(&mut self, position_us: u64) {
+        let Some(sequencer) = &mut self.sequencer else {
+            return;
+        };
+        match &mut self.synth {
+            Some(synth) => sequencer.seek(position_us, &mut SynthSink(synth)),
+            None => sequencer.seek(position_us, &mut NullSink),
+        }
+        self.remainder = 0;
+        self.shared
+            .position_us
+            .store(sequencer.position_us(), Ordering::Release);
+    }
+
+    fn retire(&mut self, item: Retired) {
+        // The queue is drained every frame; if it is ever full the item is dropped here, which is
+        // a rare deallocation on the audio thread rather than a leak.
+        let _ = self.retired.push(item);
+    }
+}
+
+/// Sends MIDI into a `rustysynth` synthesizer.
+struct SynthSink<'a>(&'a mut Synthesizer);
+
+impl MidiSink for SynthSink<'_> {
+    fn message(&mut self, channel: u8, command: u8, data1: u8, data2: u8) {
+        self.0.process_midi_message(
+            i32::from(channel),
+            i32::from(command),
+            i32::from(data1),
+            i32::from(data2),
+        );
+    }
+
+    fn reset(&mut self) {
+        self.0.reset();
+    }
+}
+
+/// Keeps time with no synthesizer.
+struct NullSink;
+
+impl MidiSink for NullSink {
+    fn message(&mut self, _channel: u8, _command: u8, _data1: u8, _data2: u8) {}
+    fn reset(&mut self) {}
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use pm_song::Event;
+
+    fn song() -> Arc<Song> {
+        let event = |time_us, command, data2| Event {
+            time_us,
+            channel: 0,
+            command,
+            data1: 60,
+            data2,
+            track: 0,
+        };
+        Arc::new(Song {
+            events: vec![event(0, 0x90, 100), event(500_000, 0x80, 0)],
+            notes: Vec::new(),
+            duration_us: 500_000,
+            longest_note_us: 500_000,
+            discarded_events: 0,
+        })
+    }
+
+    fn player() -> (Player, Producer<Command>, Consumer<Retired>, Arc<Shared>) {
+        let (commands, command_rx) = rtrb::RingBuffer::new(8);
+        let (retired_tx, retired) = rtrb::RingBuffer::new(8);
+        let shared = Arc::new(Shared::default());
+        let player = Player::new(48_000, command_rx, retired_tx, Arc::clone(&shared));
+        (player, commands, retired, shared)
+    }
+
+    #[test]
+    fn keeps_time_without_a_synthesizer_and_stops_at_the_end() {
+        let (mut player, mut commands, _retired, shared) = player();
+        commands.push(Command::Load(song(), 7)).ok();
+        commands.push(Command::Play).ok();
+        let mut out = vec![0.0; 4_800 * 2];
+        player.render(&mut out, 2);
+        assert_eq!(shared.song.load(Ordering::Acquire), 7);
+        assert_eq!(shared.position_us.load(Ordering::Acquire), 100_000);
+        assert!(shared.playing.load(Ordering::Acquire));
+        for _ in 0..5 {
+            player.render(&mut out, 2);
+        }
+        assert!(!shared.playing.load(Ordering::Acquire));
+        assert!(out.iter().all(|s| *s == 0.0));
+    }
+
+    #[test]
+    fn a_replaced_song_is_handed_back() {
+        let (mut player, mut commands, mut retired, _shared) = player();
+        commands.push(Command::Load(song(), 1)).ok();
+        commands.push(Command::Load(song(), 2)).ok();
+        player.render(&mut [0.0; 128], 2);
+        assert!(matches!(retired.pop(), Ok(Retired::Song(_))));
+    }
+
+    #[test]
+    fn play_after_the_end_starts_again() {
+        let (mut player, mut commands, _retired, shared) = player();
+        commands.push(Command::Load(song(), 1)).ok();
+        commands.push(Command::Seek(500_000)).ok();
+        commands.push(Command::Play).ok();
+        player.render(&mut [0.0; 128], 2);
+        assert!(shared.position_us.load(Ordering::Acquire) < 10_000);
+    }
+}

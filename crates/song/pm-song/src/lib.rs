@@ -1,0 +1,482 @@
+//! What a song is: a Standard MIDI File read into a timeline the player and the display share.
+//!
+//! A [`Song`] holds two views of the same file, both in microseconds from the start:
+//!
+//! * [`Song::events`]: every channel message, merged across tracks and sorted, which is what the
+//!   sequencer sends to the synthesizer;
+//! * [`Song::notes`]: note-on/note-off pairs, sorted by start, which is what the display draws.
+//!
+//! Ticks are converted once, at load, through the file's tempo map, so nothing downstream needs to
+//! know about ticks or tempo.
+
+use std::path::Path;
+
+use midly::{MetaMessage, MidiMessage, Smf, Timing, TrackEventKind};
+
+/// The General MIDI percussion channel (channel 10, zero-based 9).
+pub const DRUM_CHANNEL: u8 = 9;
+
+/// Why a file could not be read as a song.
+#[derive(Debug, thiserror::Error)]
+pub enum SongError {
+    /// The file could not be read.
+    #[error("cannot read the file: {0}")]
+    Io(#[from] std::io::Error),
+    /// The bytes are not a MIDI file `midly` can parse.
+    #[error("not a readable MIDI file: {0}")]
+    Parse(#[from] midly::Error),
+    /// The file parsed but plays no notes.
+    #[error("the file has no notes")]
+    NoNotes,
+}
+
+/// One channel message at a moment of the song, in the shape a synthesizer takes it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Event {
+    /// Microseconds from the start of the song.
+    pub time_us: u64,
+    /// MIDI channel, 0–15.
+    pub channel: u8,
+    /// Status high nibble: `0x80` note off, `0x90` note on, `0xA0` key pressure, `0xB0`
+    /// controller, `0xC0` program, `0xD0` channel pressure, `0xE0` pitch bend.
+    pub command: u8,
+    /// First data byte.
+    pub data1: u8,
+    /// Second data byte (0 where the message has one data byte).
+    pub data2: u8,
+    /// Index of the track the event came from.
+    pub track: u16,
+}
+
+impl Event {
+    /// Whether this is a note-on with a non-zero velocity.
+    pub fn is_note_on(&self) -> bool {
+        self.command == 0x90 && self.data2 > 0
+    }
+
+    /// Whether this ends a note: a note-off, or a note-on with velocity zero.
+    pub fn is_note_off(&self) -> bool {
+        self.command == 0x80 || (self.command == 0x90 && self.data2 == 0)
+    }
+}
+
+/// A sounding note, from its note-on to its note-off.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Note {
+    /// Start, in microseconds from the start of the song.
+    pub start_us: u64,
+    /// End, in microseconds from the start of the song.
+    pub end_us: u64,
+    /// MIDI key number, 0–127 (60 is middle C).
+    pub key: u8,
+    /// Note-on velocity, 1–127.
+    pub velocity: u8,
+    /// MIDI channel, 0–15.
+    pub channel: u8,
+    /// Index of the track the note came from.
+    pub track: u16,
+}
+
+/// A MIDI file read into a timeline.
+#[derive(Debug, Clone)]
+pub struct Song {
+    /// Every channel message, sorted by time.
+    pub events: Vec<Event>,
+    /// Every note, sorted by start.
+    pub notes: Vec<Note>,
+    /// Microseconds from the start to the last event or note end.
+    pub duration_us: u64,
+    /// The longest note, used to find notes still sounding at a moment without scanning all.
+    pub longest_note_us: u64,
+    /// Events dropped because they came after [`MAX_SILENCE_US`] of nothing: debris of a
+    /// damaged track rather than music.
+    pub discarded_events: usize,
+}
+
+/// The longest silence a song may contain. Everything after a longer one is dropped: in the
+/// corpus such events are a damaged track's debris, hours past the real end of the song.
+pub const MAX_SILENCE_US: u64 = 5 * 60 * 1_000_000;
+
+/// Drops every event after the first silence longer than [`MAX_SILENCE_US`] once the music has
+/// started, returning how many were dropped. A long wait before the first note is left alone:
+/// the corpus has a real song that starts eight minutes in.
+fn cut_after_long_silence(events: &mut Vec<Event>) -> usize {
+    let first_note = events.iter().position(Event::is_note_on).unwrap_or(0);
+    let cut = events[first_note..]
+        .windows(2)
+        .position(|w| w[1].time_us - w[0].time_us > MAX_SILENCE_US)
+        .map_or(events.len(), |i| first_note + i + 1);
+    let dropped = events.len() - cut;
+    events.truncate(cut);
+    dropped
+}
+
+impl Song {
+    /// Reads a song from a file.
+    pub fn load(path: &Path) -> Result<Self, SongError> {
+        let bytes = std::fs::read(path)?;
+        Self::from_bytes(&bytes)
+    }
+
+    /// Reads a song from the bytes of a MIDI file.
+    pub fn from_bytes(bytes: &[u8]) -> Result<Self, SongError> {
+        let smf = Smf::parse(bytes)?;
+        let tempo = TempoMap::new(&smf);
+
+        // Merge the tracks on absolute ticks.
+        let mut raw: Vec<(u64, Event)> = Vec::new();
+        for (track_index, track) in smf.tracks.iter().enumerate() {
+            let track_index = u16::try_from(track_index).unwrap_or(u16::MAX);
+            let mut tick: u64 = 0;
+            for event in track {
+                tick += u64::from(event.delta.as_int());
+                if let TrackEventKind::Midi { channel, message } = event.kind {
+                    let (command, data1, data2) = encode(message);
+                    raw.push((
+                        tick,
+                        Event {
+                            time_us: 0,
+                            channel: channel.as_int(),
+                            command,
+                            data1,
+                            data2,
+                            track: track_index,
+                        },
+                    ));
+                }
+            }
+        }
+        // At the same tick: note-offs first, so a note struck again is not cut by its own end;
+        // then controllers and programs, so a note-on sounds with them already applied.
+        raw.sort_by_key(|(tick, e)| (*tick, order(e)));
+
+        let mut events: Vec<Event> = raw
+            .into_iter()
+            .map(|(tick, mut e)| {
+                e.time_us = tempo.micros(tick);
+                e
+            })
+            .collect();
+        let discarded_events = cut_after_long_silence(&mut events);
+        events.shrink_to_fit();
+
+        let notes = pair_notes(&events);
+        if notes.is_empty() {
+            return Err(SongError::NoNotes);
+        }
+        let last_event = events.last().map_or(0, |e| e.time_us);
+        let last_note = notes.iter().map(|n| n.end_us).max().unwrap_or(0);
+        let longest_note_us = notes
+            .iter()
+            .map(|n| n.end_us - n.start_us)
+            .max()
+            .unwrap_or(0);
+        Ok(Self {
+            events,
+            notes,
+            duration_us: last_event.max(last_note),
+            longest_note_us,
+            discarded_events,
+        })
+    }
+
+    /// The lowest and highest key played on the melodic (non-drum) channels, if any.
+    pub fn melodic_key_range(&self) -> Option<(u8, u8)> {
+        let mut keys = self
+            .notes
+            .iter()
+            .filter(|n| n.channel != DRUM_CHANNEL)
+            .map(|n| n.key);
+        let first = keys.next()?;
+        Some(keys.fold((first, first), |(lo, hi), k| (lo.min(k), hi.max(k))))
+    }
+
+    /// The notes that sound at some point in `[from_us, to_us)`, in start order.
+    pub fn notes_between(&self, from_us: u64, to_us: u64) -> impl Iterator<Item = &Note> {
+        // Notes are sorted by start: nothing starting before `from - longest` can still sound.
+        let earliest = from_us.saturating_sub(self.longest_note_us);
+        let first = self.notes.partition_point(|n| n.start_us < earliest);
+        self.notes[first..]
+            .iter()
+            .take_while(move |n| n.start_us < to_us)
+            .filter(move |n| n.end_us > from_us)
+    }
+}
+
+/// Sort rank of an event among others at the same tick.
+fn order(e: &Event) -> u8 {
+    if e.is_note_off() {
+        0
+    } else if e.is_note_on() {
+        2
+    } else {
+        1
+    }
+}
+
+/// A `midly` message as status nibble and two data bytes.
+fn encode(message: MidiMessage) -> (u8, u8, u8) {
+    match message {
+        MidiMessage::NoteOff { key, vel } => (0x80, key.as_int(), vel.as_int()),
+        MidiMessage::NoteOn { key, vel } => (0x90, key.as_int(), vel.as_int()),
+        MidiMessage::Aftertouch { key, vel } => (0xA0, key.as_int(), vel.as_int()),
+        MidiMessage::Controller { controller, value } => {
+            (0xB0, controller.as_int(), value.as_int())
+        }
+        MidiMessage::ProgramChange { program } => (0xC0, program.as_int(), 0),
+        MidiMessage::ChannelAftertouch { vel } => (0xD0, vel.as_int(), 0),
+        MidiMessage::PitchBend { bend } => {
+            let v = bend.0.as_int();
+            // The low and high seven bits, each below 0x80 by construction.
+            (0xE0, (v & 0x7F) as u8, (v >> 7) as u8)
+        }
+    }
+}
+
+/// Pairs note-ons with note-offs. A key struck again before it was released ends the earlier
+/// note; notes never released end with the song.
+fn pair_notes(events: &[Event]) -> Vec<Note> {
+    let mut open: [[Option<(u64, u8, u16)>; 128]; 16] = [[None; 128]; 16];
+    let mut notes = Vec::new();
+    let end = events.last().map_or(0, |e| e.time_us);
+    for e in events {
+        let slot = &mut open[usize::from(e.channel & 0x0F)][usize::from(e.data1 & 0x7F)];
+        if e.is_note_on() {
+            if let Some((start, velocity, track)) = slot.take() {
+                notes.push(note(start, e.time_us, e, velocity, track));
+            }
+            *slot = Some((e.time_us, e.data2, e.track));
+        } else if e.is_note_off()
+            && let Some((start, velocity, track)) = slot.take()
+        {
+            notes.push(note(start, e.time_us, e, velocity, track));
+        }
+    }
+    for (channel, keys) in open.iter().enumerate() {
+        for (key, slot) in keys.iter().enumerate() {
+            if let Some((start, velocity, track)) = *slot {
+                notes.push(Note {
+                    start_us: start,
+                    end_us: end.max(start),
+                    key: key as u8,
+                    velocity,
+                    channel: channel as u8,
+                    track,
+                });
+            }
+        }
+    }
+    notes.sort_by_key(|n| (n.start_us, n.key));
+    notes
+}
+
+fn note(start: u64, end: u64, e: &Event, velocity: u8, track: u16) -> Note {
+    Note {
+        start_us: start,
+        end_us: end,
+        key: e.data1,
+        velocity,
+        channel: e.channel,
+        track,
+    }
+}
+
+/// Converts absolute ticks to microseconds.
+struct TempoMap {
+    /// `(tick, microseconds at that tick, microseconds per tick from there)`, by tick.
+    segments: Vec<(u64, f64, f64)>,
+}
+
+impl TempoMap {
+    /// Default tempo: 120 beats per minute.
+    const DEFAULT_US_PER_BEAT: f64 = 500_000.0;
+
+    fn new(smf: &Smf) -> Self {
+        match smf.header.timing {
+            Timing::Timecode(fps, subframes) => {
+                let per_tick = 1_000_000.0 / (f64::from(fps.as_f32()) * f64::from(subframes));
+                Self {
+                    segments: vec![(0, 0.0, per_tick)],
+                }
+            }
+            Timing::Metrical(ppq) => {
+                let ppq = f64::from(ppq.as_int().max(1));
+                let mut changes: Vec<(u64, f64)> = Vec::new();
+                for track in &smf.tracks {
+                    let mut tick = 0u64;
+                    for event in track {
+                        tick += u64::from(event.delta.as_int());
+                        if let TrackEventKind::Meta(MetaMessage::Tempo(t)) = event.kind {
+                            changes.push((tick, f64::from(t.as_int())));
+                        }
+                    }
+                }
+                changes.sort_by_key(|(tick, _)| *tick);
+                let mut segments = vec![(0, 0.0, Self::DEFAULT_US_PER_BEAT / ppq)];
+                for (tick, us_per_beat) in changes {
+                    let &(start, at, per_tick) = segments.last().expect("never empty");
+                    let here = at + (tick - start) as f64 * per_tick;
+                    let per_tick = us_per_beat / ppq;
+                    if tick == start {
+                        // A later change at the same tick wins.
+                        *segments.last_mut().expect("never empty") = (tick, at, per_tick);
+                    } else {
+                        segments.push((tick, here, per_tick));
+                    }
+                }
+                Self { segments }
+            }
+        }
+    }
+
+    fn micros(&self, tick: u64) -> u64 {
+        let i = self.segments.partition_point(|(t, _, _)| *t <= tick);
+        let (start, at, per_tick) = self.segments[i.saturating_sub(1)];
+        (at + (tick - start) as f64 * per_tick).round() as u64
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use midly::num::{u4, u7, u15, u24, u28};
+    use midly::{Format, Header, TrackEvent};
+
+    fn midi(channel: u8, delta: u32, message: MidiMessage) -> TrackEvent<'static> {
+        TrackEvent {
+            delta: u28::new(delta),
+            kind: TrackEventKind::Midi {
+                channel: u4::new(channel),
+                message,
+            },
+        }
+    }
+
+    fn on(channel: u8, delta: u32, key: u8) -> TrackEvent<'static> {
+        midi(
+            channel,
+            delta,
+            MidiMessage::NoteOn {
+                key: u7::new(key),
+                vel: u7::new(100),
+            },
+        )
+    }
+
+    fn off(channel: u8, delta: u32, key: u8) -> TrackEvent<'static> {
+        midi(
+            channel,
+            delta,
+            MidiMessage::NoteOff {
+                key: u7::new(key),
+                vel: u7::new(0),
+            },
+        )
+    }
+
+    fn tempo(delta: u32, us_per_beat: u32) -> TrackEvent<'static> {
+        TrackEvent {
+            delta: u28::new(delta),
+            kind: TrackEventKind::Meta(MetaMessage::Tempo(u24::new(us_per_beat))),
+        }
+    }
+
+    fn bytes(tracks: Vec<Vec<TrackEvent<'static>>>) -> Vec<u8> {
+        let smf = Smf {
+            header: Header::new(Format::Parallel, Timing::Metrical(u15::new(480))),
+            tracks,
+        };
+        let mut out = Vec::new();
+        smf.write_std(&mut out).expect("write");
+        out
+    }
+
+    #[test]
+    fn converts_ticks_through_tempo_changes() {
+        // 480 ticks per beat; 120 bpm for one beat, then 60 bpm.
+        let song = Song::from_bytes(&bytes(vec![
+            vec![tempo(0, 500_000), tempo(480, 1_000_000)],
+            vec![on(0, 0, 60), off(0, 480, 60), on(0, 0, 62), off(0, 480, 62)],
+        ]))
+        .expect("song");
+        let starts: Vec<_> = song.notes.iter().map(|n| (n.start_us, n.end_us)).collect();
+        assert_eq!(starts, vec![(0, 500_000), (500_000, 1_500_000)]);
+        assert_eq!(song.duration_us, 1_500_000);
+    }
+
+    #[test]
+    fn restruck_key_at_the_same_tick_is_not_cut() {
+        let song = Song::from_bytes(&bytes(vec![vec![
+            on(0, 0, 60),
+            on(0, 480, 60),
+            off(0, 0, 60),
+            off(0, 480, 60),
+        ]]))
+        .expect("song");
+        assert_eq!(song.notes.len(), 2);
+        assert_eq!(song.notes[1].start_us, 500_000);
+        assert_eq!(song.notes[1].end_us, 1_000_000);
+    }
+
+    #[test]
+    fn unreleased_note_ends_with_the_song() {
+        let song = Song::from_bytes(&bytes(vec![vec![
+            on(0, 0, 60),
+            on(1, 960, 64),
+            off(1, 0, 64),
+        ]]))
+        .expect("song");
+        let held = song.notes.iter().find(|n| n.key == 60).expect("note");
+        assert_eq!(held.end_us, 1_000_000);
+    }
+
+    #[test]
+    fn events_after_a_long_silence_are_dropped() {
+        // 120 bpm: 480 ticks is half a second, so 1_000 beats is 500 s of nothing.
+        let song = Song::from_bytes(&bytes(vec![vec![
+            on(0, 0, 60),
+            off(0, 480, 60),
+            on(0, 480_000, 62),
+            off(0, 480, 62),
+        ]]))
+        .expect("song");
+        assert_eq!(song.notes.len(), 1);
+        assert_eq!(song.discarded_events, 2);
+        assert_eq!(song.duration_us, 500_000);
+    }
+
+    #[test]
+    fn a_long_wait_before_the_first_note_is_kept() {
+        let song = Song::from_bytes(&bytes(vec![vec![
+            tempo(0, 500_000),
+            on(0, 480_000, 60),
+            off(0, 480, 60),
+        ]]))
+        .expect("song");
+        assert_eq!(song.notes.len(), 1);
+        assert_eq!(song.discarded_events, 0);
+    }
+
+    #[test]
+    fn a_file_without_notes_is_refused() {
+        let result = Song::from_bytes(&bytes(vec![vec![tempo(0, 500_000)]]));
+        assert!(matches!(result, Err(SongError::NoNotes)));
+    }
+
+    #[test]
+    fn notes_between_finds_long_notes_still_sounding() {
+        let song = Song::from_bytes(&bytes(vec![vec![
+            on(0, 0, 48),
+            on(0, 480, 60),
+            off(0, 240, 60),
+            off(0, 1200, 48),
+        ]]))
+        .expect("song");
+        let keys: Vec<_> = song
+            .notes_between(1_000_000, 1_100_000)
+            .map(|n| n.key)
+            .collect();
+        assert_eq!(keys, vec![48]);
+        assert_eq!(song.melodic_key_range(), Some((48, 60)));
+    }
+}

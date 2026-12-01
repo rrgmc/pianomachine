@@ -1,0 +1,161 @@
+//! Opens the default output device and runs a [`Player`] on it.
+
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
+
+use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
+use rtrb::{Consumer, Producer, RingBuffer};
+use rustysynth::{SoundFont, Synthesizer, SynthesizerSettings};
+
+use crate::player::{Command, Player, Retired, Shared};
+
+/// How long a stream may take to start.
+const ACTIVATION_TIMEOUT: Duration = Duration::from_secs(5);
+
+/// Why the audio output could not be used.
+#[derive(Debug, thiserror::Error)]
+pub enum AudioError {
+    /// The system has no output device.
+    #[error("no audio output device")]
+    NoDevice,
+    /// The device or its stream refused.
+    #[error("audio device: {0}")]
+    Device(String),
+    /// The device asks for a sample format that carries no samples.
+    #[error("unsupported sample format {0}")]
+    SampleFormat(cpal::SampleFormat),
+    /// The synthesizer refused the SoundFont.
+    #[error("synthesizer: {0}")]
+    Synth(String),
+}
+
+/// A running output stream and the queues to its player.
+pub struct AudioOutput {
+    // Held to keep the stream running; dropped last.
+    _stream: cpal::Stream,
+    sample_rate: u32,
+    commands: Producer<Command>,
+    retired: Consumer<Retired>,
+    shared: Arc<Shared>,
+    failed: Arc<AtomicBool>,
+}
+
+impl AudioOutput {
+    /// Opens the default output device and starts a player on it, silent until it has a song.
+    pub fn open() -> Result<Self, AudioError> {
+        let host = cpal::default_host();
+        let device = host.default_output_device().ok_or(AudioError::NoDevice)?;
+        let supported = device
+            .default_output_config()
+            .map_err(|e| AudioError::Device(e.to_string()))?;
+        let sample_format = supported.sample_format();
+        let config: cpal::StreamConfig = supported.into();
+        let channels = usize::from(config.channels);
+        let sample_rate = config.sample_rate;
+
+        let (commands, command_rx) = RingBuffer::new(64);
+        let (retired_tx, retired) = RingBuffer::new(64);
+        let shared = Arc::new(Shared::default());
+        let mut player = Player::new(sample_rate, command_rx, retired_tx, Arc::clone(&shared));
+        let failed = Arc::new(AtomicBool::new(false));
+        let on_error = {
+            let failed = Arc::clone(&failed);
+            move |e: cpal::Error| {
+                tracing::error!("audio stream: {e}");
+                failed.store(true, Ordering::Release);
+            }
+        };
+
+        let stream = match sample_format {
+            cpal::SampleFormat::F32 => device.build_output_stream(
+                config,
+                move |data: &mut [f32], _: &cpal::OutputCallbackInfo| {
+                    player.render(data, channels);
+                },
+                on_error,
+                Some(ACTIVATION_TIMEOUT),
+            ),
+            cpal::SampleFormat::I16 => converting::<i16>(&device, config, player, on_error),
+            cpal::SampleFormat::I32 => converting::<i32>(&device, config, player, on_error),
+            cpal::SampleFormat::U16 => converting::<u16>(&device, config, player, on_error),
+            cpal::SampleFormat::F64 => converting::<f64>(&device, config, player, on_error),
+            other => return Err(AudioError::SampleFormat(other)),
+        }
+        .map_err(|e| AudioError::Device(e.to_string()))?;
+        stream
+            .play()
+            .map_err(|e| AudioError::Device(e.to_string()))?;
+        tracing::info!(sample_rate, channels, ?sample_format, "audio output open");
+
+        Ok(Self {
+            _stream: stream,
+            sample_rate,
+            commands,
+            retired,
+            shared,
+            failed,
+        })
+    }
+
+    /// The device's sample rate.
+    pub fn sample_rate(&self) -> u32 {
+        self.sample_rate
+    }
+
+    /// What the player reports.
+    pub fn shared(&self) -> &Shared {
+        &self.shared
+    }
+
+    /// Whether the stream reported an error since it opened.
+    pub fn failed(&self) -> bool {
+        self.failed.load(Ordering::Acquire)
+    }
+
+    /// Sends an order to the player. Returns `false` if the queue is full.
+    pub fn send(&mut self, command: Command) -> bool {
+        self.commands.push(command).is_ok()
+    }
+
+    /// Builds a synthesizer for this output's sample rate and hands it to the player.
+    pub fn set_soundfont(&mut self, soundfont: &Arc<SoundFont>) -> Result<(), AudioError> {
+        let settings = SynthesizerSettings::new(self.sample_rate as i32);
+        let synth =
+            Synthesizer::new(soundfont, &settings).map_err(|e| AudioError::Synth(e.to_string()))?;
+        self.send(Command::Synth(Box::new(synth)));
+        Ok(())
+    }
+
+    /// Drops, here, what the player handed back.
+    pub fn collect_retired(&mut self) {
+        while self.retired.pop().is_ok() {}
+    }
+}
+
+/// An output stream in a sample format other than `f32`, converting each sample.
+fn converting<T>(
+    device: &cpal::Device,
+    config: cpal::StreamConfig,
+    mut player: Player,
+    on_error: impl FnMut(cpal::Error) + Send + 'static,
+) -> Result<cpal::Stream, cpal::Error>
+where
+    T: cpal::SizedSample + cpal::FromSample<f32>,
+{
+    let channels = usize::from(config.channels);
+    let mut scratch: Vec<f32> = Vec::with_capacity(8192 * channels.max(1));
+    device.build_output_stream(
+        config,
+        move |data: &mut [T], _: &cpal::OutputCallbackInfo| {
+            // Grows only if the device hands a larger buffer than ever before.
+            scratch.resize(data.len(), 0.0);
+            player.render(&mut scratch, channels);
+            for (out, sample) in data.iter_mut().zip(scratch.iter()) {
+                *out = T::from_sample(sample.clamp(-1.0, 1.0 - f32::EPSILON));
+            }
+        },
+        on_error,
+        Some(ACTIVATION_TIMEOUT),
+    )
+}

@@ -2,3 +2,5 @@ local/
 .claude/worktrees/
 CLAUDE.local.md
 *.local.*
+/target/
+/screenshot.bmp

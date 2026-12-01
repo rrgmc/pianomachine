@@ -1,0 +1,20 @@
+[package]
+name = "pm-audio"
+description = "Sequencing a song into a SoundFont synthesizer, and the audio output"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+pm-song = { workspace = true }
+rustysynth = { workspace = true }
+cpal = { workspace = true }
+rtrb = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }

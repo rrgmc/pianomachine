@@ -1,0 +1,187 @@
+//! Laying the keys of a keyboard out across a width.
+
+/// Whether a MIDI key is a black key.
+pub fn is_black(key: u8) -> bool {
+    matches!(key % 12, 1 | 3 | 6 | 8 | 10)
+}
+
+/// The keys shown, from `first` to `last` inclusive, both white keys.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct KeyRange {
+    /// Lowest key shown.
+    pub first: u8,
+    /// Highest key shown.
+    pub last: u8,
+}
+
+impl KeyRange {
+    /// The 88 keys of a piano, A0 to C8.
+    pub const PIANO: Self = Self {
+        first: 21,
+        last: 108,
+    };
+
+    /// Fewest keys shown before the closing C, so a song in a narrow range still reads as a
+    /// keyboard: three octaves.
+    const MIN_KEYS: u8 = 36;
+
+    /// Whole octaves (C to B) around the keys a song plays, at least three octaves wide.
+    pub fn around(lowest: u8, highest: u8) -> Self {
+        let (lowest, highest) = (lowest.min(highest), highest.max(lowest).min(127));
+        let mut first = lowest - lowest % 12;
+        let mut last = (highest - highest % 12).saturating_add(11).min(127);
+        while last - first + 1 < Self::MIN_KEYS {
+            if first >= 12 && (first + last) / 2 > 60 {
+                first -= 12;
+            } else if last <= 127 - 12 {
+                last += 12;
+            } else {
+                first = first.saturating_sub(12);
+            }
+        }
+        // End on a C, as a real keyboard does.
+        if last < 127 {
+            last += 1;
+        }
+        Self { first, last }
+    }
+
+    /// Whether `key` is shown.
+    pub fn contains(&self, key: u8) -> bool {
+        (self.first..=self.last).contains(&key)
+    }
+}
+
+/// Where a key is drawn.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct KeySpan {
+    /// Left edge.
+    pub x: f32,
+    /// Width.
+    pub w: f32,
+    /// Whether it is a black key, drawn shorter and over the white keys.
+    pub black: bool,
+}
+
+/// A key range laid out across a width.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Keyboard {
+    range: KeyRange,
+    white_width: f32,
+    /// Index of each key's white key (for a black key, the white key to its right).
+    white_index: Vec<u16>,
+}
+
+impl Keyboard {
+    /// Width of a black key, against a white key's.
+    const BLACK_WIDTH: f32 = 0.6;
+
+    /// Lays `range` out across `width`.
+    pub fn new(range: KeyRange, width: f32) -> Self {
+        let mut white_index = Vec::with_capacity(usize::from(range.last - range.first) + 1);
+        let mut whites: u16 = 0;
+        for key in range.first..=range.last {
+            white_index.push(whites);
+            if !is_black(key) {
+                whites += 1;
+            }
+        }
+        Self {
+            range,
+            white_width: width / f32::from(whites.max(1)),
+            white_index,
+        }
+    }
+
+    /// The keys laid out.
+    pub fn range(&self) -> KeyRange {
+        self.range
+    }
+
+    /// Width of a white key.
+    pub fn white_width(&self) -> f32 {
+        self.white_width
+    }
+
+    /// Where `key` is drawn, if it is shown.
+    pub fn span(&self, key: u8) -> Option<KeySpan> {
+        if !self.range.contains(key) {
+            return None;
+        }
+        let index = f32::from(self.white_index[usize::from(key - self.range.first)]);
+        Some(if is_black(key) {
+            let w = self.white_width * Self::BLACK_WIDTH;
+            KeySpan {
+                x: index * self.white_width - w / 2.0,
+                w,
+                black: true,
+            }
+        } else {
+            KeySpan {
+                x: index * self.white_width,
+                w: self.white_width,
+                black: false,
+            }
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn range_covers_whole_octaves_and_ends_on_c() {
+        let range = KeyRange::around(50, 75);
+        assert_eq!(
+            range,
+            KeyRange {
+                first: 48,
+                last: 84
+            }
+        );
+        assert_eq!(range.first % 12, 0);
+        assert_eq!(range.last % 12, 0);
+    }
+
+    #[test]
+    fn a_narrow_song_still_shows_three_octaves() {
+        let range = KeyRange::around(60, 64);
+        assert!(range.last - range.first + 1 >= 37);
+        assert!(range.contains(60) && range.contains(64));
+    }
+
+    #[test]
+    fn extreme_keys_stay_in_midi_range() {
+        let range = KeyRange::around(0, 127);
+        assert_eq!(range.first, 0);
+        assert_eq!(range.last, 127);
+        let low = KeyRange::around(0, 2);
+        assert_eq!(low.first, 0);
+        let high = KeyRange::around(125, 127);
+        assert_eq!(high.last, 127);
+    }
+
+    #[test]
+    fn white_keys_tile_the_width_and_black_keys_sit_on_their_border() {
+        // One octave C4..C5: eight white keys.
+        let keyboard = Keyboard::new(
+            KeyRange {
+                first: 60,
+                last: 72,
+            },
+            800.0,
+        );
+        assert_eq!(keyboard.white_width(), 100.0);
+        let c = keyboard.span(60).expect("C");
+        let c_sharp = keyboard.span(61).expect("C#");
+        let d = keyboard.span(62).expect("D");
+        let top_c = keyboard.span(72).expect("C5");
+        assert_eq!((c.x, c.w, c.black), (0.0, 100.0, false));
+        assert_eq!(d.x, 100.0);
+        assert!(c_sharp.black);
+        assert_eq!(c_sharp.x + c_sharp.w / 2.0, 100.0);
+        assert_eq!(top_c.x + top_c.w, 800.0);
+        assert_eq!(keyboard.span(73), None);
+    }
+}
