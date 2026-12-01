@@ -453,9 +453,13 @@ mod platform {
             if !argument.is_dir() {
                 continue;
             }
+            // Quiet: update-mime-database lectures about XDG_DATA_DIRS on a terminal that only
+            // asked to register.
             match std::process::Command::new(command)
                 .args(flags)
                 .arg(&argument)
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
                 .status()
             {
                 Ok(status) if status.success() => {}
