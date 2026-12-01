@@ -26,7 +26,19 @@ plays on its own.
 
 **A number key, or a click on a part's name or Play box, toggles play; Shift with the number, or a
 click on its Mute box, toggles mute; `0` plays none and Shift+`0` unmutes all** (milestone 2,
-2026-11-30). Only parts 1–9 have keys; the others are reached with the mouse.
+2026-11-30).
+
+**Every part, past 9 too, is reached with a cursor in the parts list: Page Up and Page Down move it
+a part at a time, Enter toggles play and Shift+Enter mute** (2026-11-30). The number keys stay the
+quick way to the first nine. A cursor reaches any number of parts with keys every keyboard has, on
+every layout, and Enter and Shift+Enter mirror a number and Shift with it; function keys would have
+stopped at 21 parts and are taken by the system on many laptops. The cursor appears, on the first
+part, at the first Page Up or Down, and shows the list if Tab had hidden it. Up and Down were taken
+by the transpose.
+
+**A parts list longer than the room under the title scrolls**, so it never runs past the keyboard
+(2026-11-30): it follows the cursor, the mouse wheel scrolls it, and its heading says which parts are
+in view ("Part (3-12 of 20)").
 
 ## Text is drawn in a system font
 
@@ -35,6 +47,11 @@ Helvetica on macOS, DejaVu Sans on Linux); `PM_FONT` picks another** (milestone 
 Titles with accents and other scripts must show as written, and lyrics will need it. A system font,
 as KaraokeMachine uses, rather than one bundled, leaves no font file to vendor. With none found, text
 falls back to SDL's built-in debug font, with a notice.
+
+**The help lines and the parts list are in the same font, smaller (0.7 of the size)** (2026-11-30).
+They are read less than the title and the lyrics, and must leave room for the notes. When the help
+does not fit across the window, it shrinks rather than wraps, so the falling area does not move as
+the window is resized; the parts list is at most 45% of the window wide, cutting long names.
 
 ## The keys for the practice aids
 

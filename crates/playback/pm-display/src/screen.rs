@@ -6,6 +6,11 @@
 //! song is not drawn. With no part chosen, every note is drawn dimmed (watch mode). Whether a part
 //! sounds is a separate switch: a part being played can stay audible as a guide, and a part not
 //! being played can be muted.
+//!
+//! **Drum notes fall in a strip of lanes left of the keyboard**, one lane per kind of drum, onto
+//! pads labelled with its name: drum keys are sounds, not pitches, so they do not fall on piano
+//! keys. The strip is there while a part with drums is played, or in watch mode when the song has
+//! drums; the keyboard takes the rest of the width.
 
 use pm_song::{DRUM_CHANNEL, NO_PART, Note, Parts, Song};
 use sdl3::pixels::Color;
@@ -16,7 +21,9 @@ use crate::colour::{Rgb, text_on};
 use crate::keyboard::{KeyRange, Keyboard, note_name};
 use crate::lyrics::{LyricsView, draw_lyrics};
 use crate::text::Text;
-use crate::view::{Frame, Lit, Look, Paint, PartView, PianoRoll, draw_label, rgb};
+use crate::view::{
+    DrumLane, DrumLanes, DrumStrip, Frame, Lit, Look, Paint, PartView, PianoRoll, draw_label, rgb,
+};
 
 /// The text drawn over the screen.
 #[derive(Debug, Clone, Default)]
@@ -32,6 +39,10 @@ pub struct Overlay {
     pub help: String,
     /// The parts list, top right; empty to hide it.
     pub parts: Vec<PartLine>,
+    /// The first part in view, when the list is longer than the room for it: it scrolls.
+    pub parts_first: usize,
+    /// The part the cursor is on, highlighted, if the cursor has been moved.
+    pub parts_cursor: Option<usize>,
 }
 
 /// One line of the parts list.
@@ -85,10 +96,16 @@ pub struct Screen {
     views: Vec<Box<dyn PartView>>,
     /// The hand each part plays, by part number, where its selectors split it by keys.
     hands: Vec<Option<Hand>>,
+    /// Whether each part, by part number, has drum notes.
+    drum_parts: Vec<bool>,
+    /// Whether the song has drum notes, in a part or in none.
+    has_drums: bool,
     /// How notes in no part are drawn, in watch mode.
-    unassigned: PianoRoll,
+    unassigned: DrumLanes,
     /// Height of a line of [`Text`], which sets the height of the title line.
     line_h: f32,
+    /// Height of a line of [`Text::small`], which sets the height of the help lines.
+    help_line_h: f32,
 }
 
 impl Default for Screen {
@@ -104,8 +121,27 @@ struct Panel {
     y: f32,
     w: f32,
     h: f32,
-    /// Height of a line; line 0 is the heading, line `n + 1` is part `n`.
+    /// Height of a line; line 0 is the heading, line `n + 1` is part `first + n`.
     line_h: f32,
+    /// The first part in view.
+    first: usize,
+    /// How many parts are in view.
+    rows: usize,
+    /// Left edges of the Play box's column, the Mute box's, and the name's; the key's column is
+    /// left of the Play box.
+    play_x: f32,
+    mute_x: f32,
+    name_x: f32,
+}
+
+impl Panel {
+    /// Room left around the list's text, in pixels.
+    const PAD: f32 = 8.0;
+
+    /// Top of line `line`.
+    fn line_y(&self, line: usize) -> f32 {
+        self.y + Self::PAD / 2.0 + line as f32 * self.line_h
+    }
 }
 
 impl Screen {
@@ -113,16 +149,12 @@ impl Screen {
     const GLYPH: f32 = 8.0;
     /// Text scale.
     const TEXT_SCALE: f32 = 2.0;
-    /// Text scale of the parts list, smaller so long instrument names fit.
-    const PANEL_SCALE: f32 = 1.5;
-    /// Laid out over [`Screen::part_label`]'s columns: key, Play box, Mute box, name.
-    const PANEL_HEADING: &str = "  Play Mute Part";
-    /// The columns of the Mute box, heading included.
-    const MUTE_COLUMNS: std::ops::Range<usize> = 6..11;
+    /// The parts list's widest share of the window; longer names are cut.
+    const PANEL_SHARE: f32 = 0.45;
+    /// The drum strip's widest share of the window.
+    const DRUM_SHARE: f32 = 0.35;
     /// Lines of help under the title.
     pub const HELP_LINES: usize = 2;
-    /// Height of a help line, in pixels.
-    const HELP_LINE_H: f32 = Self::GLYPH + 4.0;
 
     /// A screen showing `range`.
     pub fn new(range: KeyRange) -> Self {
@@ -131,14 +163,19 @@ impl Screen {
             lookahead_us: 3_000_000,
             views: Vec::new(),
             hands: Vec::new(),
-            unassigned: PianoRoll,
+            drum_parts: Vec::new(),
+            has_drums: false,
+            unassigned: DrumLanes,
             line_h: Self::GLYPH * Self::TEXT_SCALE,
+            help_line_h: Self::GLYPH + 4.0,
         }
     }
 
-    /// Lays the title line out for text `line_h` pixels high, as [`Text::line_height`] gives it.
-    pub fn with_line_height(mut self, line_h: f32) -> Self {
-        self.line_h = line_h;
+    /// Lays the title and help lines out for `text`: the title in its size, the help in
+    /// [`Text::small`].
+    pub fn with_text(mut self, text: &Text) -> Self {
+        self.line_h = text.line_height();
+        self.help_line_h = text.small().line_height();
         self
     }
 
@@ -148,17 +185,34 @@ impl Screen {
     }
 
     /// A screen fitted to the keys `song` plays transposed by `transpose`, with a piano roll for
-    /// each of `parts`.
+    /// each melodic part of `parts` and drum lanes for each part with drum notes.
     pub fn for_song(song: &Song, parts: &Parts, transpose: i8) -> Self {
         let shift = |key: u8| (i16::from(key) + i16::from(transpose)).clamp(0, 127) as u8;
         let mut screen = match song.melodic_key_range() {
             Some((lo, hi)) => Self::new(KeyRange::around(shift(lo), shift(hi))),
             None => Self::default(),
         };
-        screen.views = parts
-            .parts
+        screen.drum_parts = vec![false; parts.parts.len()];
+        for (i, note) in song.notes.iter().enumerate() {
+            if note.channel != DRUM_CHANNEL {
+                continue;
+            }
+            screen.has_drums = true;
+            let part = parts.note_part.get(i).copied().unwrap_or(NO_PART);
+            if let Some(drums) = screen.drum_parts.get_mut(usize::from(part)) {
+                *drums = true;
+            }
+        }
+        screen.views = screen
+            .drum_parts
             .iter()
-            .map(|_| Box::new(PianoRoll) as Box<dyn PartView>)
+            .map(|&drums| {
+                if drums {
+                    Box::new(DrumLanes) as Box<dyn PartView>
+                } else {
+                    Box::new(PianoRoll)
+                }
+            })
             .collect();
         screen.hands = parts.parts.iter().map(Hand::of_part).collect();
         screen
@@ -166,58 +220,103 @@ impl Screen {
 
     /// Top of the falling area, under the title and help lines.
     fn top(&self) -> f32 {
-        self.help_y() + Self::HELP_LINES as f32 * Self::HELP_LINE_H + 8.0
+        self.help_y() + Self::HELP_LINES as f32 * self.help_line_h + 8.0
     }
 
     fn keys_h(height: f32) -> f32 {
         (height * 0.18).clamp(60.0, 200.0)
     }
 
-    fn panel(&self, width: f32, overlay: &Overlay) -> Option<Panel> {
+    /// How many parts the list shows at once in a frame `height` high, its text in `text`'s small
+    /// size, out of `parts`: the list scrolls when there are more.
+    pub fn part_rows(&self, text: &Text, height: f32, parts: usize) -> usize {
+        let line_h = Self::panel_line_h(text);
+        let room = height - Self::keys_h(height) - 8.0 - self.panel_y() - Panel::PAD;
+        // Less one line for the heading.
+        let rows = ((room / line_h).floor() as usize).saturating_sub(1).max(1);
+        rows.min(parts)
+    }
+
+    fn panel_line_h(text: &Text) -> f32 {
+        text.small().line_height() + 6.0
+    }
+
+    fn panel_y(&self) -> f32 {
+        self.top() + 6.0
+    }
+
+    /// Where the parts list lies in a frame `size` (width, height), its text in `text`'s small
+    /// size.
+    fn panel(&self, text: &Text, size: (f32, f32), overlay: &Overlay) -> Option<Panel> {
         if overlay.parts.is_empty() {
             return None;
         }
-        let glyph = Self::GLYPH * Self::PANEL_SCALE;
-        let chars = overlay
+        let (width, height) = size;
+        let small = text.small();
+        let pad = Panel::PAD;
+        let key_w = overlay
             .parts
             .iter()
-            .map(|p| Self::part_label(p).chars().count())
-            .chain([Self::PANEL_HEADING.len()])
-            .max()
-            .unwrap_or(0);
-        let line_h = glyph + 6.0;
-        let w = chars as f32 * glyph + 16.0;
-        let h = (overlay.parts.len() + 1) as f32 * line_h + 8.0;
+            .filter_map(|p| p.key)
+            .map(|k| small.width(k.encode_utf8(&mut [0; 4])))
+            .fold(0.0, f32::max)
+            + pad;
+        let box_w = small.width("Play").max(small.width("Mute")) + pad * 1.5;
+        let name_w = overlay
+            .parts
+            .iter()
+            .map(|p| small.width(&p.name))
+            .fold(small.width("Part"), f32::max);
+        let line_h = Self::panel_line_h(text);
+        let count = overlay.parts.len();
+        let rows = self.part_rows(text, height, count);
+        let first = overlay.parts_first.min(count - rows);
+        let heading_w = small.width(&Self::parts_heading(first, rows, count));
+        let name_w = name_w.max(heading_w);
+        let w = (key_w + 2.0 * box_w + name_w + 2.0 * pad).min(width * Self::PANEL_SHARE);
+        let h = (rows + 1) as f32 * line_h + pad;
+        let x = (width - w - 8.0).max(0.0);
+        let play_x = x + pad + key_w;
         Some(Panel {
-            x: (width - w - 8.0).max(0.0),
-            y: self.top() + 6.0,
+            x,
+            y: self.panel_y(),
             w,
             h,
             line_h,
+            first,
+            rows,
+            play_x,
+            mute_x: play_x + box_w,
+            name_x: play_x + 2.0 * box_w,
         })
     }
 
-    fn part_label(line: &PartLine) -> String {
-        let mark = |on: bool| if on { 'x' } else { ' ' };
-        format!(
-            "{}  [{}]  [{}] {}",
-            line.key.unwrap_or(' '),
-            mark(line.played),
-            mark(line.muted),
-            line.name
-        )
+    /// The list's heading over the names: "Part", or which parts are in view when it scrolls.
+    fn parts_heading(first: usize, rows: usize, count: usize) -> String {
+        if rows < count {
+            format!("Part  ({}-{} of {count})", first + 1, first + rows)
+        } else {
+            "Part".to_owned()
+        }
     }
 
-    /// What is at `(x, y)` in the parts list, in pixels of a frame `width` wide.
-    pub fn panel_hit(&self, width: f32, overlay: &Overlay, x: f32, y: f32) -> Option<PanelHit> {
-        let panel = self.panel(width, overlay)?;
-        if x < panel.x || x > panel.x + panel.w || y < panel.y + 4.0 {
+    /// What is at `(x, y)` in the parts list, in pixels of a frame `size` (width, height) whose
+    /// text is drawn with `text`.
+    pub fn panel_hit(
+        &self,
+        text: &Text,
+        size: (f32, f32),
+        overlay: &Overlay,
+        x: f32,
+        y: f32,
+    ) -> Option<PanelHit> {
+        let panel = self.panel(text, size, overlay)?;
+        if x < panel.x || x > panel.x + panel.w || y < panel.line_y(0) {
             return None;
         }
-        let line = ((y - panel.y - 4.0) / panel.line_h) as usize;
-        let part = line.checked_sub(1).filter(|p| *p < overlay.parts.len())?;
-        let column = ((x - panel.x - 8.0) / (Self::GLYPH * Self::PANEL_SCALE)).max(0.0) as usize;
-        Some(if Self::MUTE_COLUMNS.contains(&column) {
+        let line = ((y - panel.line_y(0)) / panel.line_h) as usize;
+        let part = line.checked_sub(1).filter(|p| *p < panel.rows)? + panel.first;
+        Some(if (panel.mute_x..panel.name_x).contains(&x) {
             PanelHit::Mute(part)
         } else {
             PanelHit::Play(part)
@@ -243,10 +342,15 @@ impl Screen {
         canvas.set_draw_color(Color::RGB(18, 18, 24));
         canvas.clear();
 
-        let keyboard = Keyboard::new(self.range, width);
-        let mut lit: Lit = [None; 128];
+        let drums = shown.and_then(|shown| self.drum_strip(text, shown, width));
+        let strip_w = drums.map_or(0.0, |d| d.width());
+        let keyboard = Keyboard::within(self.range, strip_w, width - strip_w);
+        let mut lit = Lit::default();
 
         if let Some(shown) = shown {
+            if let Some(strip) = drums {
+                draw_lane_guides(canvas, strip, top, hit_y)?;
+            }
             // Octave guides: a faint line at each C.
             canvas.set_draw_color(Color::RGB(34, 34, 44));
             for key in (self.range.first..=self.range.last).filter(|k| k % 12 == 0) {
@@ -260,12 +364,15 @@ impl Screen {
                 hit_y,
                 now_us,
                 lookahead_us: self.lookahead_us,
+                drums,
             };
             self.draw_notes(canvas, &frame, shown, &mut lit)?;
             draw_loop_marks(canvas, &frame, shown.loop_marks, width)?;
             if let Some(view) = shown.lyrics {
                 // Left of the parts list, so neither hides the other.
-                let right = self.panel(width, overlay).map_or(width, |p| p.x);
+                let right = self
+                    .panel(text, (width, height), overlay)
+                    .map_or(width, |p| p.x);
                 let area = FRect::new(0.0, top, right, hit_y - top);
                 draw_lyrics(canvas, view, shown.song, now_us, area)?;
             }
@@ -276,9 +383,37 @@ impl Screen {
         canvas.fill_rect(FRect::new(0.0, hit_y - 2.0, width, 2.0))?;
 
         self.draw_keyboard(canvas, &keyboard, hit_y, keys_h, &lit)?;
-        self.draw_parts(canvas, overlay, width)?;
+        if let Some(strip) = drums {
+            draw_pads(canvas, text, strip, hit_y, keys_h, &lit)?;
+        }
+        self.draw_parts(canvas, text, overlay, (width, height))?;
         self.draw_text(canvas, text, overlay, width, height, keys_h)?;
         Ok(())
+    }
+
+    /// The drum strip, when the frame shows drums: a part with drums is played, or the song has
+    /// drums and no part is played. Its lanes are as wide as the widest label in `text`'s small
+    /// size needs.
+    fn drum_strip(&self, text: &Text, shown: Shown, width: f32) -> Option<DrumStrip> {
+        let watching = !shown.played.iter().any(|p| *p);
+        let drums_played = shown
+            .played
+            .iter()
+            .zip(&self.drum_parts)
+            .any(|(played, drums)| *played && *drums);
+        if !(drums_played || watching && self.has_drums) {
+            return None;
+        }
+        let small = text.small();
+        let label_w = DrumLane::ALL
+            .iter()
+            .map(|lane| small.width(lane.name()))
+            .fold(0.0, f32::max);
+        let lanes = DrumLane::ALL.len() as f32;
+        let lane_w = (label_w + 12.0)
+            .max(36.0)
+            .min(width * Self::DRUM_SHARE / lanes);
+        Some(DrumStrip { x: 0.0, lane_w })
     }
 
     /// Draws the notes of the parts the player plays, or every note dimmed when they play none.
@@ -294,7 +429,9 @@ impl Screen {
         // One list per part, then one for notes in no part.
         let mut by_part: Vec<Vec<Note>> = vec![Vec::new(); self.views.len() + 1];
         let until = frame.now_us + self.lookahead_us;
-        for (i, note) in shown.song.notes_between(frame.now_us, until) {
+        // From a moment back, so a drum hit shorter than a frame still lights its pad.
+        let from = frame.now_us.saturating_sub(DrumLanes::FLASH_US);
+        for (i, note) in shown.song.notes_between(from, until) {
             let part = shown.parts.note_part.get(i).copied().unwrap_or(NO_PART);
             let played = shown
                 .played
@@ -369,32 +506,73 @@ impl Screen {
     fn draw_parts(
         &self,
         canvas: &mut WindowCanvas,
+        text: &Text,
         overlay: &Overlay,
-        width: f32,
+        size: (f32, f32),
     ) -> Result<(), sdl3::Error> {
-        let Some(panel) = self.panel(width, overlay) else {
+        let Some(panel) = self.panel(text, size, overlay) else {
             return Ok(());
         };
+        let small = text.small();
         canvas.set_blend_mode(BlendMode::Blend);
         canvas.set_draw_color(Color::RGBA(10, 10, 14, 200));
         canvas.fill_rect(FRect::new(panel.x, panel.y, panel.w, panel.h))?;
         canvas.set_blend_mode(BlendMode::None);
 
-        let s = Self::PANEL_SCALE;
-        canvas.set_scale(s, s)?;
-        let x = (panel.x + 8.0) / s;
-        let line_y = |line: usize| (panel.y + 6.0 + line as f32 * panel.line_h) / s;
-        canvas.set_draw_color(Color::RGB(140, 140, 150));
-        canvas.draw_debug_text(Self::PANEL_HEADING, FPoint::new(x, line_y(0)))?;
-        for (i, part) in overlay.parts.iter().enumerate() {
-            canvas.set_draw_color(match (part.played, part.muted) {
+        let box_w = panel.mute_x - panel.play_x;
+        let centred = |label: &str, column: f32| column + (box_w - small.width(label)) / 2.0;
+        let text_y = |line: usize| panel.line_y(line) + 3.0;
+        let heading = Color::RGB(140, 140, 150);
+        for (label, x) in [
+            ("Play", centred("Play", panel.play_x)),
+            ("Mute", centred("Mute", panel.mute_x)),
+        ] {
+            small.draw(canvas, label, x, text_y(0), heading)?;
+        }
+        let count = overlay.parts.len();
+        let names = Self::parts_heading(panel.first, panel.rows, count);
+        small.draw(canvas, &names, panel.name_x, text_y(0), heading)?;
+        // Names longer than the list is wide are cut at its edge.
+        let previous = canvas.clip_rect();
+        canvas.set_clip_rect(sdl3::rect::Rect::new(
+            panel.x as i32,
+            panel.y as i32,
+            (panel.w - Panel::PAD / 2.0).max(1.0) as u32,
+            panel.h as u32,
+        ));
+        let side = (small.line_height() * 0.6).max(6.0);
+        let in_view = overlay.parts.iter().enumerate().skip(panel.first);
+        for (line, (i, part)) in (1..).zip(in_view.take(panel.rows)) {
+            if overlay.parts_cursor == Some(i) {
+                canvas.set_draw_color(Color::RGB(52, 52, 70));
+                let y = panel.line_y(line);
+                canvas.fill_rect(FRect::new(panel.x, y, panel.w, panel.line_h))?;
+            }
+            let colour = match (part.played, part.muted) {
                 (true, _) => Color::RGB(255, 220, 120),
                 (false, false) => Color::RGB(170, 170, 180),
                 (false, true) => Color::RGB(100, 100, 110),
-            });
-            canvas.draw_debug_text(&Self::part_label(part), FPoint::new(x, line_y(i + 1)))?;
+            };
+            if let Some(key) = part.key {
+                let key = key.encode_utf8(&mut [0; 4]).to_owned();
+                small.draw(canvas, &key, panel.x + Panel::PAD, text_y(line), colour)?;
+            }
+            let box_y = panel.line_y(line) + (panel.line_h - side) / 2.0;
+            for (on, column, fill) in [
+                (part.played, panel.play_x, Color::RGB(255, 220, 120)),
+                (part.muted, panel.mute_x, Color::RGB(220, 100, 100)),
+            ] {
+                let rect = FRect::new(column + (box_w - side) / 2.0, box_y, side, side);
+                if on {
+                    canvas.set_draw_color(fill);
+                    canvas.fill_rect(rect)?;
+                }
+                canvas.set_draw_color(Color::RGB(150, 150, 160));
+                canvas.draw_rect(rect)?;
+            }
+            small.draw(canvas, &part.name, panel.name_x, text_y(line), colour)?;
         }
-        canvas.set_scale(1.0, 1.0)?;
+        canvas.set_clip_rect(previous);
         Ok(())
     }
 
@@ -422,13 +600,83 @@ impl Screen {
             y += line_h + 8.0;
         }
 
-        // The keys, small, under the title, where no note falls.
-        canvas.set_draw_color(Color::RGB(140, 140, 150));
-        for (i, line) in overlay.help.lines().take(Self::HELP_LINES).enumerate() {
-            let y = self.help_y() + i as f32 * Self::HELP_LINE_H;
-            canvas.draw_debug_text(line, FPoint::new(8.0, y))?;
+        // The keys, small, under the title, where no note falls; shrunk together to fit a
+        // narrow window.
+        let small = text.small();
+        let help: Vec<&str> = overlay.help.lines().take(Self::HELP_LINES).collect();
+        let widest = help.iter().map(|l| small.width(l)).fold(0.0, f32::max);
+        let scale = shrink_to_fit(widest, width - 16.0);
+        for (i, line) in help.iter().enumerate() {
+            let y = self.help_y() + i as f32 * self.help_line_h;
+            small.draw_scaled(canvas, line, 8.0, y, Color::RGB(140, 140, 150), scale)?;
         }
         Ok(())
+    }
+}
+
+/// Faint lines between the drum lanes, over the falling area.
+fn draw_lane_guides(
+    canvas: &mut WindowCanvas,
+    strip: DrumStrip,
+    top: f32,
+    hit_y: f32,
+) -> Result<(), sdl3::Error> {
+    canvas.set_draw_color(Color::RGB(24, 24, 32));
+    canvas.fill_rect(FRect::new(strip.x, top, strip.width(), hit_y - top))?;
+    canvas.set_draw_color(Color::RGB(44, 44, 56));
+    for lane in DrumLane::ALL.into_iter().skip(1) {
+        let x = strip.lane_x(lane);
+        canvas.draw_line(FPoint::new(x, top), FPoint::new(x, hit_y))?;
+    }
+    let right = strip.x + strip.width();
+    canvas.set_draw_color(Color::RGB(70, 70, 84));
+    canvas.draw_line(FPoint::new(right, top), FPoint::new(right, hit_y))?;
+    Ok(())
+}
+
+/// The drum lanes' pads under the line notes reach, each labelled with its drum and lit in the
+/// colour of a hit.
+fn draw_pads(
+    canvas: &mut WindowCanvas,
+    text: &Text,
+    strip: DrumStrip,
+    y: f32,
+    h: f32,
+    lit: &Lit,
+) -> Result<(), sdl3::Error> {
+    let small = text.small();
+    for lane in DrumLane::ALL {
+        let rect = FRect::new(strip.lane_x(lane), y, strip.lane_w, h);
+        let lit = lit.lanes[lane as usize];
+        let fill = lit.unwrap_or((48, 48, 58));
+        canvas.set_draw_color(rgb(fill));
+        canvas.fill_rect(rect)?;
+        canvas.set_draw_color(Color::RGB(20, 20, 26));
+        canvas.draw_rect(rect)?;
+        // A stripe of the lane's colour along the top, so an unlit pad still says which it is.
+        canvas.set_draw_color(rgb(lane.colour()));
+        canvas.fill_rect(FRect::new(rect.x + 1.0, y, rect.w - 2.0, 4.0))?;
+        let label = if lit.is_some() {
+            text_on(fill)
+        } else {
+            (190, 190, 200)
+        };
+        let name = lane.name();
+        let w = small.width(name);
+        let scale = shrink_to_fit(w, rect.w - 4.0);
+        let x = rect.x + (rect.w - w * scale) / 2.0;
+        let label_y = y + h - small.line_height() * scale - 6.0;
+        small.draw_scaled(canvas, name, x, label_y, rgb(label), scale)?;
+    }
+    Ok(())
+}
+
+/// How much lines `widest` pixels wide are shrunk to fit `room`: never grown.
+fn shrink_to_fit(widest: f32, room: f32) -> f32 {
+    if widest > room && widest > 0.0 {
+        (room / widest).max(0.1)
+    } else {
+        1.0
     }
 }
 
@@ -475,25 +723,60 @@ mod tests {
     #[test]
     fn a_click_on_the_parts_list_finds_the_part_and_the_column() {
         let screen = Screen::default();
+        let text = Text::debug();
         let overlay = overlay(3);
-        let panel = screen.panel(1280.0, &overlay).expect("panel");
-        let column = |c: usize| panel.x + 8.0 + (c as f32 + 0.5) * Screen::GLYPH * 1.5;
-        let line = |l: usize| panel.y + 4.0 + (l as f32 + 0.5) * panel.line_h;
-        let hit = |x, y| screen.panel_hit(1280.0, &overlay, x, y);
-        // "1  [x]  [ ] Part 0": the Play box is columns 3-5, the Mute box 8-10.
-        assert_eq!(hit(column(4), line(1)), Some(PanelHit::Play(0)));
-        assert_eq!(hit(column(9), line(1)), Some(PanelHit::Mute(0)));
+        let size = (1280.0, 720.0);
+        let panel = screen.panel(&text, size, &overlay).expect("panel");
+        let line = |l: usize| panel.line_y(l) + panel.line_h / 2.0;
+        let hit = |x, y| screen.panel_hit(&text, size, &overlay, x, y);
+        assert_eq!(hit(panel.play_x + 2.0, line(1)), Some(PanelHit::Play(0)));
+        assert_eq!(hit(panel.mute_x + 2.0, line(1)), Some(PanelHit::Mute(0)));
         assert_eq!(
-            hit(column(14), line(3)),
+            hit(panel.name_x + 20.0, line(3)),
             Some(PanelHit::Play(2)),
             "the name"
         );
-        assert_eq!(hit(column(4), line(0)), None, "heading");
-        assert_eq!(hit(column(4), line(4)), None, "below");
+        assert_eq!(hit(panel.play_x + 2.0, line(0)), None, "heading");
+        assert_eq!(hit(panel.play_x + 2.0, line(4)), None, "below");
         assert_eq!(hit(5.0, line(1)), None, "left of the list");
         assert_eq!(
-            screen.panel_hit(1280.0, &Overlay::default(), column(4), line(1)),
+            screen.panel_hit(&text, size, &Overlay::default(), panel.play_x, line(1)),
             None
         );
+    }
+
+    #[test]
+    fn a_long_parts_list_scrolls_and_clicks_find_the_part_in_view() {
+        let screen = Screen::default();
+        let text = Text::debug();
+        let size = (1280.0, 400.0);
+        let mut overlay = overlay(40);
+        let rows = screen.part_rows(&text, size.1, 40);
+        assert!((1..40).contains(&rows), "{rows}");
+        assert_eq!(
+            screen.part_rows(&text, size.1, 2),
+            2,
+            "a short list all shows"
+        );
+        overlay.parts_first = 10;
+        let panel = screen.panel(&text, size, &overlay).expect("panel");
+        assert_eq!((panel.first, panel.rows), (10, rows));
+        assert!(
+            panel.y + panel.h <= size.1 - Screen::keys_h(size.1),
+            "{panel:?}"
+        );
+        let line = |l: usize| panel.line_y(l) + panel.line_h / 2.0;
+        let hit = screen.panel_hit(&text, size, &overlay, panel.play_x + 2.0, line(1));
+        assert_eq!(hit, Some(PanelHit::Play(10)));
+        overlay.parts_first = 1000;
+        let panel = screen.panel(&text, size, &overlay).expect("panel");
+        assert_eq!(panel.first, 40 - rows, "scrolled no further than the end");
+    }
+
+    #[test]
+    fn text_shrinks_to_fit_and_never_grows() {
+        assert_eq!(shrink_to_fit(500.0, 1000.0), 1.0);
+        assert_eq!(shrink_to_fit(1000.0, 500.0), 0.5);
+        assert_eq!(shrink_to_fit(0.0, 500.0), 1.0);
     }
 }

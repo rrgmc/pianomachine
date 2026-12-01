@@ -16,11 +16,28 @@ does not change what is drawn; see
 **When the player plays no part, every note of the song falls, dimmed: watch mode** (2026-11-30).
 Otherwise a song just opened would show an empty screen.
 
-## A piano roll for every part, behind a view per part
+## A piano roll for every melodic part, behind a view per part
 
-**Every part is drawn as a piano roll in v1: notes falling over a keyboard**, whatever the instrument
-(2026-11-30). The renderer draws each part through a per-part view, so instrument views (a fretboard,
-drum lanes) can plug in later without changing the screen. Drum parts are not drawn yet.
+**Every melodic part is drawn as a piano roll in v1: notes falling over a keyboard**, whatever the
+instrument (2026-11-30). The renderer draws each part through a per-part view, so instrument views
+(a fretboard) can plug in later without changing the screen.
+
+## Drums fall in lanes beside the keyboard
+
+**A part with drum notes is drawn as drum lanes: a strip left of the keyboard with one lane per
+kind of drum (hi-hat, snare, kick, toms, cymbals, other), each falling onto a pad labelled with its
+name that lights when it is hit** (2026-11-30). Drum keys are sounds, not pitches: drawn on the
+piano keys they are numbered as, a kick would land on a B and a snare on a D, which tells the player
+nothing. Grouping General MIDI's 47 drum sounds into six lanes keeps the strip narrow and reads as a
+kit; a lane per sound would be too many to follow. The lanes, hi-hat to cymbals, run roughly as
+a kit is laid out from the drummer's seat.
+
+- **The strip is there only when drums are drawn**: while a part with drums is played, or in watch
+  mode when the song has drums, dimmed like every other note. Otherwise the keyboard has the whole
+  width.
+- Each lane has its own colour; in the colour-per-part scheme drums take their part's colour.
+- A hit stays lit on its pad for at least 150 ms, so a drum note shorter than a frame is still seen.
+- It is the one instrument view in v1, drawn through the same per-part view as the piano roll.
 
 ## A note's colour is its pitch class
 

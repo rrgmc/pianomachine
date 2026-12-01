@@ -16,7 +16,7 @@ without saying so.
 |---|---|
 | No SoundFont configured, or the bank does not load | Play with the bundled GM bank; a notice gives the reason, says Colombo is recommended and how to set it. *Today: the notice only, no bundled bank yet.* |
 | Audio device fails to open or disappears | Pause the song, show the error, retry opening on the next play. *Today: shown, and a restart is needed.* |
-| MIDI file does not parse | The song is listed but marked unplayable with the reason; the rest of the catalog works. *Today: the reason is shown when it is opened.* |
+| MIDI file does not parse | The song is listed but marked unplayable, with the reason when it is selected and when it is opened; the rest of the catalog works. |
 | MIDI file parses but has no notes | As above: unplayable, "no notes". |
 | Package is corrupt or truncated | Refuse the package as a whole, naming the file and the reason; other packages load. |
 | Package schema newer than the app | Refuse it: "needs a newer PianoMachine (schema N)". |
@@ -28,3 +28,17 @@ without saying so.
 | MIDI in port disconnected | Stop lighting keys, show a notice; reconnect when it returns. |
 | A loose file has more than 16 channels' worth of parts (several ports) | Automatic parts are per channel, as the synthesizer hears them, so ports sharing a channel share a part; a package's selectors can still split them by track. |
 | No system font found | Draw text in SDL's debug font, with a notice saying to set `PM_FONT`. |
+
+## Unplayable songs are found after the list opens
+
+**Every song of the catalog is checked on a thread once the app has started, by loading it as
+opening it would; the browser marks each song found unplayable as the answer arrives**
+(2026-11-30). Reading and parsing every MIDI file before showing the list would make a large
+catalog slow to start, and holding a check in each package would trust what a package says over
+what this build can read. The check goes in title order, so the top of the list is known first;
+until a song is checked it looks playable, and opening it still says why it does not play. Results
+are held in memory only, so a package changed on disk is checked again at the next start.
+
+An unplayable song stays in the list, dimmed and marked "Unplayable", with the reason after it when
+it is selected; the footer counts them. It is not hidden, so a player looking for it learns why it
+does not play.

@@ -75,6 +75,8 @@ pub struct KeySpan {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Keyboard {
     range: KeyRange,
+    /// Left edge of the lowest key.
+    left: f32,
     white_width: f32,
     /// Index of each key's white key (for a black key, the white key to its right).
     white_index: Vec<u16>,
@@ -84,8 +86,13 @@ impl Keyboard {
     /// Width of a black key, against a white key's.
     const BLACK_WIDTH: f32 = 0.6;
 
-    /// Lays `range` out across `width`.
+    /// Lays `range` out across `width`, from the left edge.
     pub fn new(range: KeyRange, width: f32) -> Self {
+        Self::within(range, 0.0, width)
+    }
+
+    /// Lays `range` out across `width`, starting `left` pixels from the left edge.
+    pub fn within(range: KeyRange, left: f32, width: f32) -> Self {
         let mut white_index = Vec::with_capacity(usize::from(range.last - range.first) + 1);
         let mut whites: u16 = 0;
         for key in range.first..=range.last {
@@ -96,6 +103,7 @@ impl Keyboard {
         }
         Self {
             range,
+            left,
             white_width: width / f32::from(whites.max(1)),
             white_index,
         }
@@ -117,16 +125,17 @@ impl Keyboard {
             return None;
         }
         let index = f32::from(self.white_index[usize::from(key - self.range.first)]);
+        let left = self.left;
         Some(if is_black(key) {
             let w = self.white_width * Self::BLACK_WIDTH;
             KeySpan {
-                x: index * self.white_width - w / 2.0,
+                x: left + index * self.white_width - w / 2.0,
                 w,
                 black: true,
             }
         } else {
             KeySpan {
-                x: index * self.white_width,
+                x: left + index * self.white_width,
                 w: self.white_width,
                 black: false,
             }
@@ -201,5 +210,8 @@ mod tests {
         assert_eq!(c_sharp.x + c_sharp.w / 2.0, 100.0);
         assert_eq!(top_c.x + top_c.w, 800.0);
         assert_eq!(keyboard.span(73), None);
+        let moved = Keyboard::within(keyboard.range(), 50.0, 800.0);
+        assert_eq!(moved.span(60).expect("C").x, 50.0);
+        assert_eq!(moved.span(72).map(|s| s.x + s.w), Some(850.0));
     }
 }

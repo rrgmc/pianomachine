@@ -78,6 +78,13 @@ read, and the rest load. A package whose id was already found is skipped and rep
 `fold` lower-cases and takes the accents off Latin letters ("Coração" folds to "coracao") with a
 table, not a Unicode normalisation crate.
 
+**Whether each song plays is checked after the scan.** `Catalog::checker` copies the packages and
+each song's package and number into a `Checker`, which can be sent to a thread; `Checker::run` loads
+every song with `Package::load`, in the catalog's order, and reports each as `Playable::Yes` or
+`Playable::No(reason)`, the reason being the error opening it gives. The catalog records them with
+`set_playable` (a song not yet reported is `Playable::Unchecked`); `unplayable()` counts the songs
+that do not play. Nothing is cached on disk.
+
 ## Specs
 
 `pm_pkg::spec` is what a curator edits: `Spec { package, songs }`, the manifest with, in each song,

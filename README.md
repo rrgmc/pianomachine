@@ -32,7 +32,9 @@ labelled where the key or note is wide enough. The two small lines under the tit
 Started without a song, PianoMachine opens on the song list: every song of every `.pmpkg` package
 it finds. Type to search titles and artists (case and accents do not matter), move with the arrows,
 Page Up/Down or the mouse wheel, and press **Enter** or click to open a song; **Esc** clears the
-search, then quits. Packages are read from the `packages` folder of PianoMachine's data folder
+search, then quits. Songs that cannot be played (a damaged file, one with no notes) are found in
+the background once the app has started, and shown dimmed and marked unplayable, with the reason
+when selected. Packages are read from the `packages` folder of PianoMachine's data folder
 (`%APPDATA%\PianoMachine` on Windows, `~/Library/Application Support/PianoMachine` on macOS,
 `~/.local/share/pianomachine` on Linux), from folders given with `--packages DIR` and from the
 `PM_PACKAGES` path list.
@@ -88,7 +90,10 @@ named by its instrument, with two switches each. **Play**: press the part's numb
 name, and its notes fall; only the parts you play are drawn. **Mute**: press **Shift** with the number, or click its Mute box, and it
 goes silent. They are separate, so you can play along with a part still sounding as a guide, or mute
 it and carry it alone. **0** plays none (every note is then drawn dimmed), **Shift+0** unmutes all,
-**Tab** hides the list. Drum parts can be muted but are not drawn yet.
+**Tab** hides the list. Parts past 9, like any other, are reached with the list's cursor: **Page Up**
+and **Page Down** move it, **Enter** plays the part under it and **Shift+Enter** mutes it. A list too
+long for the window scrolls with the cursor or the mouse wheel. Drums fall in a strip of lanes left of the keyboard, one lane per kind of
+drum (hi-hat, snare, kick, toms, cymbals, other), onto pads that light as they are hit.
 
 ### Practice
 
