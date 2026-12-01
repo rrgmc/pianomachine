@@ -166,7 +166,7 @@ pub struct Shown<'a> {
     /// marked as held keys are, when the drum strip is shown; otherwise they mark nothing.
     pub held_drums: u128,
     /// Whether the drum strip is shown whenever the song has drums, even when the parts played
-    /// have none: the drum notes of parts not played fall in it dimmed.
+    /// have none: the drum notes of parts not played, or out of focus, fall in it dimmed.
     pub drums_always: bool,
     /// Whether each piano roll's keys fit the section of the song it is in, of at least
     /// fifteen seconds, rather than the whole song. The drum lanes keep the width the whole
@@ -1109,9 +1109,9 @@ impl Screen {
 
     /// Draws the notes of the parts the player plays, or every note dimmed when they play none,
     /// each part on its roll, lighting the keys of that roll. A roll with no part played on it
-    /// [watches](roll_watches): its parts' notes are drawn dimmed, so it is not left empty. With [`Shown::drums_always`], the drum notes of the parts not played
-    /// are drawn dimmed too, under the rest. A part hidden and not played is drawn in none of
-    /// these ways.
+    /// [watches](roll_watches): its parts' notes are drawn dimmed, so it is not left empty. With [`Shown::drums_always`], the drum notes of the parts not drawn
+    /// so, hidden or out of focus included, are drawn dimmed too, under the rest, as a guide.
+    /// Otherwise a part hidden and not played is drawn in none of these ways.
     fn draw_notes(
         &self,
         canvas: &mut WindowCanvas,
@@ -1120,58 +1120,16 @@ impl Screen {
         (lit, lit_second): (&mut Lit, &mut Lit),
     ) -> Result<(), sdl3::Error> {
         let frame = rolls.main;
-        let watching = !shown.played.iter().any(|p| *p);
         // With no second roll, every part's notes fall on the first.
         let second: &[bool] = if rolls.second.is_some() {
             shown.second
         } else {
             &[]
         };
-        // Whether the first roll watches, and the second.
-        let roll_watching =
-            [false, true].map(|on_second| roll_watches(shown.played, second, on_second));
         // A part's notes fall in one color, played or not, as its name's chip is drawn: a color
         // that changed at every click read as another part.
         let look = Look::Dim;
-        // One list per part, then one for notes in no part.
-        let mut by_part: Vec<Vec<Note>> = vec![Vec::new(); self.views.len() + 1];
-        // The notes of a watching roll's parts while a part on the other is played.
-        let mut watched: Vec<Vec<Note>> = vec![Vec::new(); self.views.len() + 1];
-        // The drum notes of parts not played, the same way, when they are drawn as a guide.
-        let mut guide: Vec<Vec<Note>> = vec![Vec::new(); self.views.len() + 1];
-        let guide_drums = shown.drums_always && !watching;
-        let until = frame.now_us + self.lookahead_us;
-        // From a moment back, so a drum hit shorter than a frame still lights its pad.
-        let from = frame.now_us.saturating_sub(DrumLanes::FLASH_US);
-        for (i, note) in shown.song.notes_between(from, until) {
-            let part = shown.parts.note_part.get(i).copied().unwrap_or(NO_PART);
-            let played = shown
-                .played
-                .get(usize::from(part))
-                .copied()
-                .unwrap_or(false);
-            let list = usize::from(part).min(self.views.len());
-            if hidden(list, shown) {
-                continue;
-            }
-            let on_second = second.get(usize::from(part)).copied().unwrap_or(false);
-            let roll_watched = roll_watching[usize::from(on_second)];
-            if !(watching || played || roll_watched) {
-                if guide_drums && note.drums {
-                    guide[list].push(*note);
-                }
-                continue;
-            }
-            let mut note = *note;
-            if !note.drums {
-                note.key = (i16::from(note.key) + i16::from(shown.transpose)).clamp(0, 127) as u8;
-            }
-            if watching || played {
-                by_part[list].push(note);
-            } else {
-                watched[list].push(note);
-            }
-        }
+        let [guide, watched, by_part] = self.sort_notes(shown, second, frame.now_us);
         // Each list with its look, and whether it holds guides.
         let layers = [
             (&guide, Look::Dim, true),
@@ -1208,6 +1166,51 @@ impl Screen {
             }
         }
         Ok(())
+    }
+
+    /// The notes falling at `now_us`, sorted for [`Screen::draw_notes`] into the guide drums, the
+    /// notes of a watching roll's parts while a part on the other is played, and the rest drawn,
+    /// each as one list per part and then one for notes in no part. `second` is the parts on the
+    /// second roll, empty when there is none.
+    fn sort_notes(&self, shown: Shown, second: &[bool], now_us: u64) -> [Vec<Vec<Note>>; 3] {
+        let watching = !shown.played.iter().any(|p| *p);
+        // Whether the first roll watches, and the second.
+        let roll_watching =
+            [false, true].map(|on_second| roll_watches(shown.played, second, on_second));
+        let mut by_part: Vec<Vec<Note>> = vec![Vec::new(); self.views.len() + 1];
+        let mut watched: Vec<Vec<Note>> = vec![Vec::new(); self.views.len() + 1];
+        let mut guide: Vec<Vec<Note>> = vec![Vec::new(); self.views.len() + 1];
+        let until = now_us + self.lookahead_us;
+        // From a moment back, so a drum hit shorter than a frame still lights its pad.
+        let from = now_us.saturating_sub(DrumLanes::FLASH_US);
+        for (i, note) in shown.song.notes_between(from, until) {
+            let part = shown.parts.note_part.get(i).copied().unwrap_or(NO_PART);
+            let played = shown
+                .played
+                .get(usize::from(part))
+                .copied()
+                .unwrap_or(false);
+            let list = usize::from(part).min(self.views.len());
+            let on_second = second.get(usize::from(part)).copied().unwrap_or(false);
+            let roll_watched = roll_watching[usize::from(on_second)];
+            // A part out of focus counts as hidden: its drums still fall as a guide.
+            if hidden(list, shown) || !(watching || played || roll_watched) {
+                if shown.drums_always && note.drums {
+                    guide[list].push(*note);
+                }
+                continue;
+            }
+            let mut note = *note;
+            if !note.drums {
+                note.key = (i16::from(note.key) + i16::from(shown.transpose)).clamp(0, 127) as u8;
+            }
+            if watching || played {
+                by_part[list].push(note);
+            } else {
+                watched[list].push(note);
+            }
+        }
+        [guide, watched, by_part]
     }
 
     fn draw_keyboard(
@@ -2539,6 +2542,32 @@ mod tests {
         // The strings on the second roll stay in view beside the melody.
         let second = screen.focus_hidden(&shown(1, &[false, false, true, false]));
         assert_eq!(second, [true, false, false, true, true]);
+
+        // With the drum lanes always shown, the drums out of focus still fall in them, as a guide,
+        // whether a part is played or none is.
+        let drums = usize::from(parts.note_part[5]);
+        let guides = |played: &[bool], drums_always| {
+            let shown = Shown {
+                played,
+                drums_always,
+                ..shown(1, &[])
+            };
+            let hidden = screen.focus_hidden(&shown);
+            let shown = Shown {
+                hidden: &hidden,
+                ..shown
+            };
+            let [guide, _, by_part] = screen.sort_notes(shown, &[], 0);
+            assert!(by_part[drums].is_empty(), "the drums are not in focus");
+            guide[drums].len()
+        };
+        assert_eq!(guides(&off, true), 1, "none played");
+        assert_eq!(
+            guides(&[false, true, false, false], true),
+            1,
+            "the melody played"
+        );
+        assert_eq!(guides(&off, false), 0, "only with the lanes always shown");
     }
 
     #[test]
