@@ -1,0 +1,2 @@
+- **Shift+K**, or the **Repeats** button, names only the first note of a run of the same note in a part (`--repeated-names off` at the start).
+- Each C on the keyboard shows its octave number (C4 is middle C) in small digits above its letter.

@@ -40,6 +40,9 @@ pub struct Frame<'a> {
     pub muted_lanes: [bool; DrumLane::ALL.len()],
     /// Whether falling notes carry their note's name.
     pub names: bool,
+    /// Whether, with [`Frame::names`], a note repeating its key from the chord before it in its
+    /// part is named too; off, only the first of such a run is.
+    pub repeated_names: bool,
 }
 
 /// The strip of drum lanes beside the keyboard, in pixels.
@@ -195,7 +198,8 @@ pub trait PartView: std::fmt::Debug {
 }
 
 /// Falling notes over the keyboard, colored by the scheme and named at their lower end, with
-/// [`Frame::names`], stacked where the name is too wide for the note. Percussion is left to [`DrumLanes`]: drum keys are sounds, not pitches.
+/// [`Frame::names`], stacked where the name is too wide for the note; without
+/// [`Frame::repeated_names`], only the first of a run of the same key is named. Percussion is left to [`DrumLanes`]: drum keys are sounds, not pitches.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct PianoRoll;
 
@@ -208,9 +212,19 @@ impl PartView for PianoRoll {
         paint: Paint,
         lit: &mut Lit,
     ) -> Result<(), sdl3::Error> {
+        let named = if frame.repeated_names {
+            vec![true; notes.len()]
+        } else {
+            first_of_runs(notes, frame.now_us, |note| {
+                frame.keyboard.span(note.key).is_some_and(|span| {
+                    let rect = note_rect(frame, span, note);
+                    label_fit(note_name(note.key), rect.w, rect.h).is_some()
+                })
+            })
+        };
         // White-key notes first, so black-key notes, narrower, are drawn over them.
         for black_pass in [false, true] {
-            for note in notes {
+            for (note, named) in notes.iter().zip(&named) {
                 if note.channel == DRUM_CHANNEL {
                     continue;
                 }
@@ -230,10 +244,7 @@ impl PartView for PianoRoll {
                     lit[usize::from(note.key)] = Some(color);
                 }
                 let (fill, edge) = note_box(color, paint.look, sounding);
-                let y_top = frame.y_of(note.end_us).max(frame.top);
-                let y_bottom = frame.y_of(note.start_us).min(frame.hit_y);
-                let h = (y_bottom - y_top).max(2.0);
-                let rect = FRect::new(span.x + 1.0, y_top, (span.w - 2.0).max(1.0), h);
+                let rect = note_rect(frame, span, note);
                 canvas.set_draw_color(rgb(fill));
                 canvas.fill_rect(rect)?;
                 canvas.set_draw_color(rgb(edge));
@@ -244,13 +255,57 @@ impl PartView for PianoRoll {
                     canvas.draw_rect(inner)?;
                 }
                 // The note's name at its lower end, the end that reaches the keys first.
-                if frame.names {
+                if frame.names && *named {
                     draw_label(canvas, note_name(note.key), rect, rgb(text_on(fill)))?;
                 }
             }
         }
         Ok(())
     }
+}
+
+/// How close two notes' starts are to be one chord, in microseconds: a played chord is rarely
+/// struck at one instant.
+const CHORD_US: u64 = 30_000;
+
+/// Where `note`, on the key at `span`, falls in `frame`, in pixels.
+fn note_rect(frame: &Frame, span: crate::keyboard::KeySpan, note: &Note) -> FRect {
+    let y_top = frame.y_of(note.end_us).max(frame.top);
+    let y_bottom = frame.y_of(note.start_us).min(frame.hit_y);
+    let h = (y_bottom - y_top).max(2.0);
+    FRect::new(span.x + 1.0, y_top, (span.w - 2.0).max(1.0), h)
+}
+
+/// Whether each of `notes`, one part's in start order, is named when only the first of a run of
+/// one key is: a run is the notes of a key in chord after chord of the part, and its first note
+/// with room for the name, by `fits`, is named, so a run is not left bare because it starts too
+/// short. Notes that have ended by `now_us` are left out, so the first note still falling is
+/// named; drum notes are left out, as they fall in lanes.
+fn first_of_runs(notes: &[Note], now_us: u64, fits: impl Fn(&Note) -> bool) -> Vec<bool> {
+    let mut named = vec![true; notes.len()];
+    // The keys of the chord before and of the one being read, one bit per key; and of each, the
+    // keys whose run already has a name.
+    let (mut before, mut chord) = (0u128, 0u128);
+    let (mut named_before, mut named_chord) = (0u128, 0u128);
+    let mut chord_start: Option<u64> = None;
+    for (note, named) in notes.iter().zip(&mut named) {
+        if note.channel == DRUM_CHANNEL || note.end_us <= now_us {
+            continue;
+        }
+        if chord_start.is_none_or(|start| note.start_us > start + CHORD_US) {
+            (before, named_before) = (chord, named_chord);
+            (chord, named_chord) = (0, 0);
+            chord_start = Some(note.start_us);
+        }
+        let bit = 1u128 << note.key;
+        let run_named = before & named_before & bit != 0;
+        *named = !run_named;
+        chord |= bit;
+        if run_named || fits(note) {
+            named_chord |= bit;
+        }
+    }
+    named
 }
 
 /// A falling note's fill and edge: in the part's look while it falls, and lit once it reaches the
@@ -401,9 +456,92 @@ pub(crate) fn draw_label(
     Ok(())
 }
 
+/// The octave of `key`, as scientific pitch notation counts it: middle C (60) is in octave 4.
+pub(crate) fn octave(key: u8) -> i8 {
+    (key / 12) as i8 - 1
+}
+
+/// Draws `key`'s octave in small digits just above where [`draw_label`] puts `name` in `rect`, so
+/// the name itself is drawn exactly as on every other key; draws nothing where there is no room.
+pub(crate) fn draw_octave(
+    canvas: &mut WindowCanvas,
+    key: u8,
+    name: &str,
+    rect: FRect,
+    color: Color,
+) -> Result<(), sdl3::Error> {
+    let Some(LabelFit {
+        scale,
+        stacked: false,
+    }) = label_fit(name, rect.w, rect.h)
+    else {
+        return Ok(());
+    };
+    let digits = octave(key).to_string();
+    let w = digits.chars().count() as f32 * GLYPH;
+    let name_top = rect.y + rect.h - LABEL_MARGIN_Y / 2.0 - GLYPH * scale;
+    let y = name_top - GLYPH - 2.0;
+    if w + LABEL_MARGIN_X > rect.w || y < rect.y + LABEL_MARGIN_Y / 2.0 {
+        return Ok(());
+    }
+    canvas.set_draw_color(color);
+    canvas.draw_debug_text(&digits, FPoint::new(rect.x + (rect.w - w) / 2.0, y))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn at(start_ms: u64, key: u8) -> Note {
+        Note {
+            start_us: start_ms * 1000,
+            end_us: start_ms * 1000 + 250_000,
+            key,
+            velocity: 100,
+            channel: 0,
+            track: 0,
+        }
+    }
+
+    #[test]
+    fn middle_c_is_in_octave_four() {
+        assert_eq!(octave(60), 4);
+        assert_eq!(octave(72), 5);
+        assert_eq!(octave(0), -1);
+        assert_eq!(octave(127), 9);
+    }
+
+    #[test]
+    fn only_the_first_of_a_run_of_one_key_is_named() {
+        // E with A, E with A, E with G#, E with G#, then A again: chords a few ms apart.
+        let notes = [
+            at(0, 64),
+            at(0, 69),
+            at(500, 64),
+            at(510, 69),
+            at(1000, 68),
+            at(1000, 64),
+            at(1500, 64),
+            at(1500, 68),
+            at(2000, 69),
+        ];
+        let named = first_of_runs(&notes, 0, |_| true);
+        assert_eq!(
+            named,
+            [true, true, false, false, true, false, false, false, true]
+        );
+        // Once the first E has ended, the next one still falling is named.
+        let later = first_of_runs(&notes, 300_000, |_| true);
+        assert!(later[2], "the E now first is named");
+        assert!(!later[5], "the E after it is not");
+        // A run whose first E is too short for its name names the next E instead.
+        let roomy = |note: &Note| note.start_us != 0;
+        let named = first_of_runs(&notes, 0, roomy);
+        assert_eq!(
+            named,
+            [true, true, true, true, true, false, false, false, true]
+        );
+    }
 
     #[test]
     fn a_note_lights_up_in_its_own_color_once_it_sounds() {

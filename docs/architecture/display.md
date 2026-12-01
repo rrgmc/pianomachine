@@ -102,7 +102,11 @@ piano roll skips notes that have ended.
   which scheme a frame uses.
 - Keys and notes are labeled with `draw_label`: on one line at text scale 2 or 1 where it fits
   (`label_fit`), else its characters stacked, else not at all. `Frame::names` (from
-  `Shown::note_names`) turns the falling notes' names off; `view::WHITE_FOR_NAMES` is the white
+  `Shown::note_names`) turns the falling notes' names off, and `Frame::repeated_names` (from
+  `Shown::repeated_names`) off names only the first of a run of one key: the `PianoRoll` asks
+  `first_of_runs`, chord by chord, giving it `label_fit` so a run's name moves to its first note
+  with room. A keyboard C gets its octave above its letter from `draw_octave`, which places the
+  digit from the same `label_fit` the letter used and leaves the letter alone. `view::WHITE_FOR_NAMES` is the white
   key's width at which a sharp fits across a black-key note on one line, which the drum strip
   leaves the keys while names are shown.
 
