@@ -258,6 +258,8 @@ own; it plays on the channel the keyboard sends, with the song's instrument ther
 input is also the output, the keyboard sounds its own keys and thru holds back, saying "Thru (same
 device)"). `--midi-out
 NAME`, `--midi-in NAME` (a name or part of it, any case) and `--midi-thru` set them at the start.
+`--midi-in-channels 1-4` reads only those input channels; a Yamaha arranger is read on 1 to 4,
+its hands, by itself, so its style does not light keys.
 Over a slow link such as Bluetooth MIDI, busy songs can drag; **W** (or `--midi-thin`) leaves
 out repeated controller values and runs of pitch bends that change nothing audible, so they keep
 time, and the top right says "Thin". The output is put in General MIDI mode when it opens, so a

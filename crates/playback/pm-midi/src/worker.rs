@@ -1,7 +1,7 @@
 //! The MIDI thread: its connections to the chosen output and input through `midir`, the port
 //! checks, and sending each message when it falls due.
 
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, TryRecvError};
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -11,6 +11,7 @@ use midir::{Ignore, MidiInput, MidiInputConnection, MidiOutput, MidiOutputConnec
 use pm_audio::midi::message_len;
 use pm_audio::{MidiEvent, MidiEvents, MidiMessage, Thru};
 
+use crate::channels::{effective, is_yamaha_sysex, passes};
 use crate::held::{HeldKeys, SharedKeys, ThruFilter};
 use crate::link::{Action, Link};
 use crate::liveness::{Presence, Verdict, Watch};
@@ -78,7 +79,14 @@ pub(crate) struct Tap {
     sensing_id: AtomicU64,
     /// When that connection last sent Active Sensing, until the thread takes it.
     sensing: Mutex<Option<Instant>>,
+    /// The channels chosen for the input (`--midi-in-channels`), or [`NOT_CHOSEN`].
+    chosen_channels: AtomicU32,
+    /// Whether the input open has sent Yamaha SysEx; forgotten when another input opens.
+    yamaha: AtomicBool,
 }
+
+/// [`Tap::chosen_channels`] when no channels were chosen.
+const NOT_CHOSEN: u32 = u32::MAX;
 
 impl Tap {
     pub(crate) fn new(thru: Thru) -> Self {
@@ -94,7 +102,21 @@ impl Tap {
             current: AtomicU64::new(0),
             sensing_id: AtomicU64::new(0),
             sensing: Mutex::new(None),
+            chosen_channels: AtomicU32::new(NOT_CHOSEN),
+            yamaha: AtomicBool::new(false),
         }
+    }
+
+    pub(crate) fn set_chosen_channels(&self, channels: Option<u16>) {
+        let value = channels.map_or(NOT_CHOSEN, u32::from);
+        self.chosen_channels.store(value, Ordering::Release);
+    }
+
+    /// The channels the input is read on now ([`effective`]).
+    pub(crate) fn channels(&self) -> u16 {
+        let chosen = self.chosen_channels.load(Ordering::Acquire);
+        let chosen = (chosen != NOT_CHOSEN).then_some(chosen as u16);
+        effective(chosen, self.yamaha.load(Ordering::Acquire))
     }
 
     /// Notes Active Sensing from connection `id` if it is the one watched. Returns whether the
@@ -117,6 +139,15 @@ impl Tap {
     /// Handles one message from connection `id`, on `midir`'s thread.
     fn hear(&self, id: u64, held: &mut HeldKeys, message: &[u8]) {
         if self.sense(id, message) || self.current.load(Ordering::Acquire) != id {
+            return;
+        }
+        if message.first() == Some(&0xF0) {
+            if is_yamaha_sysex(message) && !self.yamaha.swap(true, Ordering::AcqRel) {
+                tracing::info!("MIDI in: a Yamaha instrument; reading its hands, channels 1 to 4");
+            }
+            return;
+        }
+        if !passes(self.channels(), message) {
             return;
         }
         if held.hear(message) {
@@ -656,8 +687,9 @@ impl Worker {
         let connection = MidiInput::new(CLIENT_NAME)
             .map_err(|e| e.to_string())
             .and_then(|mut input| {
-                // Only notes, controllers and Active Sensing matter: leave out SysEx and clock.
-                input.ignore(Ignore::SysexAndTime);
+                // Notes, controllers, Active Sensing and SysEx (to tell a Yamaha instrument)
+                // matter: leave out clock.
+                input.ignore(Ignore::Time);
                 let port =
                     find_named(&input, &name).ok_or_else(|| "no longer listed".to_owned())?;
                 input
@@ -666,6 +698,8 @@ impl Worker {
             });
         match connection {
             Ok(connection) => {
+                // A new input shows its own SysEx before it counts as Yamaha.
+                self.tap.yamaha.store(false, Ordering::Release);
                 self.tap.current.store(id, Ordering::Release);
                 self.input_connection = Some(connection);
                 self.input.open = Some(name.clone());
