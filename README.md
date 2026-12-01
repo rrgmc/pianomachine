@@ -1,8 +1,8 @@
 # PianoMachine
 
 Learn to play songs from MIDI and KAR files, on any instrument. Notes fall toward a keyboard in time
-with the music, each pitch in its own colour. Turn off the parts you want to play yourself and the
-rest of the song plays along as your accompaniment.
+with the music, each pitch in its own colour. Pick the parts you want to play yourself, mute the
+ones you want silent, and the rest of the song plays along as your accompaniment.
 
 > **Status: early.** Open a MIDI or KAR file and it plays through a SoundFont while its notes fall
 > onto a keyboard; each channel is a part you can take over. Packages and the rest below are still
@@ -22,18 +22,20 @@ or `cargo run --release -p pianomachine -- --soundfont bank.sf2 song.kar`. A fil
 dropped onto the window. **Space** plays and pauses, **Left** and **Right** move five seconds,
 **Home** goes back to the start, **Esc** quits. `task` lists everything else that can be run.
 
-The parts list, top right, has one part per MIDI channel, named by its instrument. Press a part's
-number (or click its line) to play it yourself: it goes silent and only its notes fall. **0** hands
-every part back to the song, which then shows all notes dimmed; **Tab** hides the list. Drum parts
-can be muted but are not drawn yet.
+The parts list, top right, has one part per MIDI channel, named by its instrument, with two
+switches each. **Play**: press the part's number, or click its name, and its notes fall; only the
+parts you play are drawn. **Mute**: press **Shift** with the number, or click its Mute box, and it
+goes silent. They are separate, so you can play along with a part still sounding as a guide, or mute
+it and carry it alone. **0** plays none (every note is then drawn dimmed), **Shift+0** unmutes all,
+**Tab** hides the list. Drum parts can be muted but are not drawn yet.
 
 ## What the first version will do
 
 - **Play a song with falling notes**, using a built-in SoundFont synthesizer. A small bank comes with
   it so it plays out of the box; the Colombo soundfont is recommended.
-- **Turn parts on and off while the song plays.** A part is an instrument as the song's curator
-  defined it, even when it is spread over several MIDI channels or moves between them. The parts you
-  turn off are the ones drawn on screen, because those are the ones you play.
+- **Pick parts to play and to mute while the song plays.** A part is an instrument as the song's
+  curator defined it, even when it is spread over several MIDI channels or moves between them. The
+  parts you play are the ones drawn on screen; muting is a separate switch.
 - **Practice aids**: slow the tempo, loop a section, transpose, and count in with a metronome.
 - **Lyrics**, when the file has them, shown like a karaoke screen.
 - **Curated song packages** (`.pmpkg`), each song rated for file quality and for how cleanly its

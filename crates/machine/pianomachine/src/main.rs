@@ -1,17 +1,18 @@
 //! PianoMachine: plays a MIDI or KAR file as falling notes over a keyboard.
 //!
 //! ```text
-//! pianomachine [--soundfont BANK.sf2] [--play] [--mute N,N] [SONG.mid]
-//! pianomachine --screenshot OUT.bmp [--at SECONDS] [--mute N,N] SONG.mid
+//! pianomachine [--soundfont BANK.sf2] [--play] [--part N,N] [--mute N,N] [SONG.mid]
+//! pianomachine --screenshot OUT.bmp [--at SECONDS] [--part N,N] [--mute N,N] SONG.mid
 //! ```
 //!
 //! The SoundFont comes from `--soundfont`, else from the `PM_SOUNDFONT` environment variable. A
 //! song can also be dropped onto the window. `--play` starts it at once. `--screenshot` draws the
 //! screen at one moment of the song into a BMP and exits, with no sound.
 //!
-//! A song opened on its own gets one part per track and channel. Muting a part (a number key, or
-//! a click on its line) silences it and shows its notes: it is the part the player plays.
-//! `--mute` mutes parts by number, from 1, at the start.
+//! A song opened on its own gets one part per channel. Each part has two switches: **play** (the
+//! player plays it, so its notes are drawn) and **mute** (it is silent). A number key, or a click
+//! on the part's name or Play box, toggles play; Shift with the number, or a click on the Mute
+//! box, toggles mute. `--part` and `--mute` set them by part number, from 1, at the start.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -20,21 +21,23 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail};
 use pm_audio::{AudioOutput, Command};
-use pm_display::{Overlay, PartLine, Screen, Shown};
+use pm_display::{Overlay, PanelHit, PartLine, Screen, Shown};
 use pm_song::{Parts, Song};
 use rustysynth::SoundFont;
 use sdl3::event::Event;
-use sdl3::keyboard::Keycode;
+use sdl3::keyboard::{Keycode, Mod};
 use sdl3::mouse::MouseButton;
 
 /// How far the arrow keys move.
 const SEEK_STEP_US: u64 = 5_000_000;
 
-const HELP: &str = "Space play/pause  Left/Right 5s  Home start  1-9 or click: you play that \
-                    part  0 you play none  Tab parts list  Esc quit";
+const HELP: &str = "Space play/pause  Left/Right 5s  Home start  1-9 play a part  Shift+1-9 mute \
+                    it  0 play none  Shift+0 unmute all  Tab parts list  Esc quit";
 
-const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2] [--play] [--mute N,N] [SONG.mid]\n       \
-                     pianomachine --screenshot OUT.bmp [--at SECONDS] [--mute N,N] SONG.mid";
+const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2] [--play] [--part N,N] [--mute N,N] \
+                     [SONG.mid]\n       \
+                     pianomachine --screenshot OUT.bmp [--at SECONDS] [--part N,N] [--mute N,N] \
+                     SONG.mid";
 
 struct Args {
     soundfont: Option<PathBuf>,
@@ -42,8 +45,27 @@ struct Args {
     play: bool,
     screenshot: Option<PathBuf>,
     at_us: u64,
+    /// Parts the player plays at the start, numbered from 0.
+    part: Vec<usize>,
     /// Parts muted at the start, numbered from 0.
     mute: Vec<usize>,
+}
+
+/// Part numbers from a `--part` or `--mute` list such as `1,3`, numbered from 0.
+fn part_numbers(option: &str, list: Option<std::ffi::OsString>) -> Result<Vec<usize>> {
+    let list = list.with_context(|| format!("{option} needs part numbers"))?;
+    list.to_string_lossy()
+        .split(',')
+        .filter(|n| !n.is_empty())
+        .map(|n| {
+            n.trim()
+                .parse::<usize>()
+                .ok()
+                .filter(|n| *n >= 1)
+                .map(|n| n - 1)
+                .with_context(|| format!("{option}: {n} is not a part number"))
+        })
+        .collect()
 }
 
 fn parse_args() -> Result<Args> {
@@ -55,6 +77,7 @@ fn parse_args() -> Result<Args> {
         play: false,
         screenshot: None,
         at_us: 0,
+        part: Vec::new(),
         mute: Vec::new(),
     };
     let mut it = std::env::args_os().skip(1);
@@ -74,18 +97,8 @@ fn parse_args() -> Result<Args> {
                     .context("--at needs a number of seconds")?;
                 args.at_us = (seconds.max(0.0) * 1_000_000.0) as u64;
             }
-            Some("--mute") => {
-                let list = it.next().context("--mute needs part numbers")?;
-                for n in list.to_string_lossy().split(',').filter(|n| !n.is_empty()) {
-                    let n: usize = n
-                        .trim()
-                        .parse()
-                        .ok()
-                        .filter(|n| *n >= 1)
-                        .with_context(|| format!("--mute: {n} is not a part number"))?;
-                    args.mute.push(n - 1);
-                }
-            }
+            Some("--part") => args.part = part_numbers("--part", it.next())?,
+            Some("--mute") => args.mute = part_numbers("--mute", it.next())?,
             Some("-h" | "--help") => {
                 println!("{USAGE}");
                 std::process::exit(0);
@@ -121,11 +134,13 @@ impl Clock {
     }
 }
 
-/// A song ready to play: its notes, its parts, and which parts the player plays.
+/// A song ready to play: its notes, its parts, and each part's switches.
 struct Loaded {
     song: Arc<Song>,
     parts: Arc<Parts>,
-    /// Whether each part is muted, by part number. The UI's copy; the audio thread reads
+    /// Whether the player plays each part, by part number: its notes are drawn.
+    played: Vec<bool>,
+    /// Whether each part is silent, by part number. The UI's copy; the audio thread reads
     /// [`pm_audio::Shared::mutes`].
     muted: Vec<bool>,
 }
@@ -133,11 +148,12 @@ struct Loaded {
 impl Loaded {
     fn new(song: Song) -> Self {
         let parts = Parts::automatic(&song);
-        let muted = vec![false; parts.parts.len()];
+        let count = parts.parts.len();
         Self {
             song: Arc::new(song),
             parts: Arc::new(parts),
-            muted,
+            played: vec![false; count],
+            muted: vec![false; count],
         }
     }
 
@@ -145,7 +161,7 @@ impl Loaded {
         Shown {
             song: &self.song,
             parts: &self.parts,
-            muted: &self.muted,
+            played: &self.played,
         }
     }
 
@@ -153,12 +169,12 @@ impl Loaded {
         self.parts
             .parts
             .iter()
-            .zip(&self.muted)
             .enumerate()
-            .map(|(i, (part, muted))| PartLine {
+            .map(|(i, part)| PartLine {
                 name: part.name.clone(),
                 key: char::from_digit(i as u32 + 1, 10).filter(|_| i < 9),
-                muted: *muted,
+                played: self.played[i],
+                muted: self.muted[i],
             })
             .collect()
     }
@@ -216,7 +232,30 @@ impl App {
         }
     }
 
-    /// Mutes or unmutes `part`: a muted part is silent and drawn, for the player to play.
+    /// Whether the player plays `part`: its notes are drawn. It still sounds unless muted.
+    fn set_played(&mut self, part: usize, played: bool) {
+        if let Some(slot) = self.loaded.as_mut().and_then(|l| l.played.get_mut(part)) {
+            *slot = played;
+        }
+    }
+
+    fn toggle_played(&mut self, part: usize) {
+        let played = self
+            .loaded
+            .as_ref()
+            .and_then(|l| l.played.get(part).copied());
+        if let Some(played) = played {
+            self.set_played(part, !played);
+        }
+    }
+
+    fn play_none(&mut self) {
+        if let Some(loaded) = &mut self.loaded {
+            loaded.played.fill(false);
+        }
+    }
+
+    /// Mutes or unmutes `part`.
     fn set_muted(&mut self, part: usize, muted: bool) {
         let Some(loaded) = &mut self.loaded else {
             return;
@@ -231,7 +270,7 @@ impl App {
         }
     }
 
-    fn toggle(&mut self, part: usize) {
+    fn toggle_muted(&mut self, part: usize) {
         let muted = self
             .loaded
             .as_ref()
@@ -341,6 +380,11 @@ fn screenshot(canvas: &mut sdl3::render::WindowCanvas, args: &Args, out: &Path) 
     let path = args.song.as_deref().context("--screenshot needs a song")?;
     let song = Song::load(path).with_context(|| format!("reading {}", path.display()))?;
     let mut loaded = Loaded::new(song);
+    for &part in &args.part {
+        if let Some(slot) = loaded.played.get_mut(part) {
+            *slot = true;
+        }
+    }
     for &part in &args.mute {
         if let Some(slot) = loaded.muted.get_mut(part) {
             *slot = true;
@@ -436,6 +480,9 @@ fn main() -> Result<()> {
     }
     if let Some(song) = &args.song {
         app.load(song);
+        for &part in &args.part {
+            app.set_played(part, true);
+        }
         for &part in &args.mute {
             app.set_muted(part, true);
         }
@@ -454,8 +501,11 @@ fn main() -> Result<()> {
                     ..
                 } => break 'running,
                 Event::KeyDown {
-                    keycode: Some(key), ..
+                    keycode: Some(key),
+                    keymod,
+                    ..
                 } if app.loaded.is_some() => {
+                    let shift = keymod.intersects(Mod::LSHIFTMOD | Mod::RSHIFTMOD);
                     let (now, playing) = app.position();
                     match key {
                         Keycode::Space => {
@@ -468,13 +518,14 @@ fn main() -> Result<()> {
                         Keycode::Left => app.send(Command::Seek(now.saturating_sub(SEEK_STEP_US))),
                         Keycode::Right => app.send(Command::Seek(now + SEEK_STEP_US)),
                         Keycode::Home => app.send(Command::Seek(0)),
-                        Keycode::_0 | Keycode::Kp0 => app.unmute_all(),
+                        Keycode::_0 | Keycode::Kp0 if shift => app.unmute_all(),
+                        Keycode::_0 | Keycode::Kp0 => app.play_none(),
                         Keycode::Tab => app.show_parts = !app.show_parts,
-                        key => {
-                            if let Some(part) = part_key(key) {
-                                app.toggle(part);
-                            }
-                        }
+                        key => match part_key(key) {
+                            Some(part) if shift => app.toggle_muted(part),
+                            Some(part) => app.toggle_played(part),
+                            None => {}
+                        },
                     }
                 }
                 Event::MouseButtonDown {
@@ -488,11 +539,13 @@ fn main() -> Result<()> {
                     let (pixels_w, _) = canvas.output_size().unwrap_or((points_w, 0));
                     let scale = pixels_w as f32 / points_w.max(1) as f32;
                     let overlay = app.overlay();
-                    if let Some(part) =
-                        app.screen
-                            .part_at(pixels_w as f32, &overlay, x * scale, y * scale)
+                    match app
+                        .screen
+                        .panel_hit(pixels_w as f32, &overlay, x * scale, y * scale)
                     {
-                        app.toggle(part);
+                        Some(PanelHit::Play(part)) => app.toggle_played(part),
+                        Some(PanelHit::Mute(part)) => app.toggle_muted(part),
+                        None => {}
                     }
                 }
                 Event::DropFile { filename, .. } => app.load(Path::new(&filename)),

@@ -13,7 +13,7 @@ use crate::keyboard::Keyboard;
 pub enum Look {
     /// A part the player plays: full colour.
     Bright,
-    /// Watch mode, no part muted: every part is shown, dimmed.
+    /// Watch mode, no part played: every part is shown, dimmed.
     Dim,
 }
 

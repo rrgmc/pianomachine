@@ -1,8 +1,9 @@
 //! Draws a frame: falling notes, the keyboard they fall onto, the parts, and text over them.
 //!
-//! **Muted parts are drawn; audible parts are hidden.** The parts the player turned off are the
-//! ones they play, so only those notes fall; the accompaniment is heard, not drawn. With no part
-//! muted, every note is drawn dimmed (watch mode).
+//! **Only the parts the player plays are drawn.** Their notes fall in full colour; the rest of the
+//! song is not drawn. With no part chosen, every note is drawn dimmed (watch mode). Whether a part
+//! sounds is a separate switch: a part being played can stay audible as a guide, and a part not
+//! being played can be muted.
 
 use pm_song::{NO_PART, Note, Parts, Song};
 use sdl3::pixels::Color;
@@ -34,19 +35,30 @@ pub struct PartLine {
     pub name: String,
     /// The key that toggles it, if any.
     pub key: Option<char>,
-    /// Whether it is muted, which is to say the player plays it.
+    /// Whether the player plays it, so its notes are drawn.
+    pub played: bool,
+    /// Whether it is silent.
     pub muted: bool,
 }
 
-/// A song as the screen shows it: its notes, its parts, and which parts are muted.
+/// What a click on the parts list hit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PanelHit {
+    /// A part's name or its Play box: toggle whether the player plays it.
+    Play(usize),
+    /// A part's Mute box: toggle whether it sounds.
+    Mute(usize),
+}
+
+/// A song as the screen shows it: its notes, its parts, and which parts the player plays.
 #[derive(Debug, Clone, Copy)]
 pub struct Shown<'a> {
     /// The song.
     pub song: &'a Song,
     /// Its parts.
     pub parts: &'a Parts,
-    /// Whether each part is muted, by part number.
-    pub muted: &'a [bool],
+    /// Whether the player plays each part, by part number.
+    pub played: &'a [bool],
 }
 
 /// The falling-notes screen for one song.
@@ -85,7 +97,10 @@ impl Screen {
     const TEXT_SCALE: f32 = 2.0;
     /// Text scale of the parts list, smaller so long instrument names fit.
     const PANEL_SCALE: f32 = 1.5;
-    const PANEL_HEADING: &str = "Parts  [x] = you play";
+    /// Laid out over [`Screen::part_label`]'s columns: key, Play box, Mute box, name.
+    const PANEL_HEADING: &str = "  Play Mute Part";
+    /// The columns of the Mute box, heading included.
+    const MUTE_COLUMNS: std::ops::Range<usize> = 6..11;
 
     /// A screen showing `range`.
     pub fn new(range: KeyRange) -> Self {
@@ -145,23 +160,30 @@ impl Screen {
     }
 
     fn part_label(line: &PartLine) -> String {
+        let mark = |on: bool| if on { 'x' } else { ' ' };
         format!(
-            "{} [{}] {}",
+            "{}  [{}]  [{}] {}",
             line.key.unwrap_or(' '),
-            if line.muted { 'x' } else { ' ' },
+            mark(line.played),
+            mark(line.muted),
             line.name
         )
     }
 
-    /// The part whose line in the parts list is at `(x, y)`, in pixels of a frame `width` wide.
-    pub fn part_at(&self, width: f32, overlay: &Overlay, x: f32, y: f32) -> Option<usize> {
+    /// What is at `(x, y)` in the parts list, in pixels of a frame `width` wide.
+    pub fn panel_hit(&self, width: f32, overlay: &Overlay, x: f32, y: f32) -> Option<PanelHit> {
         let panel = Self::panel(width, overlay)?;
         if x < panel.x || x > panel.x + panel.w || y < panel.y + 4.0 {
             return None;
         }
         let line = ((y - panel.y - 4.0) / panel.line_h) as usize;
-        let part = line.checked_sub(1)?;
-        (part < overlay.parts.len()).then_some(part)
+        let part = line.checked_sub(1).filter(|p| *p < overlay.parts.len())?;
+        let column = ((x - panel.x - 8.0) / (Self::GLYPH * Self::PANEL_SCALE)).max(0.0) as usize;
+        Some(if Self::MUTE_COLUMNS.contains(&column) {
+            PanelHit::Mute(part)
+        } else {
+            PanelHit::Play(part)
+        })
     }
 
     /// Draws one frame at `now_us` into `canvas`, which is cleared first.
@@ -212,7 +234,7 @@ impl Screen {
         Ok(())
     }
 
-    /// Draws the muted parts' notes, or every note dimmed when no part is muted.
+    /// Draws the notes of the parts the player plays, or every note dimmed when they play none.
     fn draw_notes(
         &self,
         canvas: &mut WindowCanvas,
@@ -220,15 +242,19 @@ impl Screen {
         shown: Shown,
         lit: &mut Lit,
     ) -> Result<(), sdl3::Error> {
-        let watching = !shown.muted.iter().any(|m| *m);
+        let watching = !shown.played.iter().any(|p| *p);
         let look = if watching { Look::Dim } else { Look::Bright };
         // One list per part, then one for notes in no part.
         let mut by_part: Vec<Vec<Note>> = vec![Vec::new(); self.views.len() + 1];
         let until = frame.now_us + self.lookahead_us;
         for (i, note) in shown.song.notes_between(frame.now_us, until) {
             let part = shown.parts.note_part.get(i).copied().unwrap_or(NO_PART);
-            let muted = shown.muted.get(usize::from(part)).copied().unwrap_or(false);
-            if !(watching || muted) {
+            let played = shown
+                .played
+                .get(usize::from(part))
+                .copied()
+                .unwrap_or(false);
+            if !(watching || played) {
                 continue;
             }
             let list = usize::from(part).min(self.views.len());
@@ -295,10 +321,10 @@ impl Screen {
         canvas.set_draw_color(Color::RGB(140, 140, 150));
         canvas.draw_debug_text(Self::PANEL_HEADING, FPoint::new(x, line_y(0)))?;
         for (i, part) in overlay.parts.iter().enumerate() {
-            canvas.set_draw_color(if part.muted {
-                Color::RGB(255, 220, 120)
-            } else {
-                Color::RGB(170, 170, 180)
+            canvas.set_draw_color(match (part.played, part.muted) {
+                (true, _) => Color::RGB(255, 220, 120),
+                (false, false) => Color::RGB(170, 170, 180),
+                (false, true) => Color::RGB(100, 100, 110),
             });
             canvas.draw_debug_text(&Self::part_label(part), FPoint::new(x, line_y(i + 1)))?;
         }
@@ -353,6 +379,7 @@ mod tests {
                 .map(|i| PartLine {
                     name: format!("Part {i}"),
                     key: None,
+                    played: false,
                     muted: false,
                 })
                 .collect(),
@@ -361,31 +388,26 @@ mod tests {
     }
 
     #[test]
-    fn a_click_on_a_part_line_finds_the_part() {
+    fn a_click_on_the_parts_list_finds_the_part_and_the_column() {
         let screen = Screen::default();
         let overlay = overlay(3);
         let panel = Screen::panel(1280.0, &overlay).expect("panel");
-        let x = panel.x + 20.0;
-        let middle_of = |line: usize| panel.y + 4.0 + (line as f32 + 0.5) * panel.line_h;
+        let column = |c: usize| panel.x + 8.0 + (c as f32 + 0.5) * Screen::GLYPH * 1.5;
+        let line = |l: usize| panel.y + 4.0 + (l as f32 + 0.5) * panel.line_h;
+        let hit = |x, y| screen.panel_hit(1280.0, &overlay, x, y);
+        // "1  [x]  [ ] Part 0": the Play box is columns 3-5, the Mute box 8-10.
+        assert_eq!(hit(column(4), line(1)), Some(PanelHit::Play(0)));
+        assert_eq!(hit(column(9), line(1)), Some(PanelHit::Mute(0)));
         assert_eq!(
-            screen.part_at(1280.0, &overlay, x, middle_of(0)),
-            None,
-            "heading"
+            hit(column(14), line(3)),
+            Some(PanelHit::Play(2)),
+            "the name"
         );
-        assert_eq!(screen.part_at(1280.0, &overlay, x, middle_of(1)), Some(0));
-        assert_eq!(screen.part_at(1280.0, &overlay, x, middle_of(3)), Some(2));
+        assert_eq!(hit(column(4), line(0)), None, "heading");
+        assert_eq!(hit(column(4), line(4)), None, "below");
+        assert_eq!(hit(5.0, line(1)), None, "left of the list");
         assert_eq!(
-            screen.part_at(1280.0, &overlay, x, middle_of(4)),
-            None,
-            "below"
-        );
-        assert_eq!(
-            screen.part_at(1280.0, &overlay, 5.0, middle_of(1)),
-            None,
-            "left"
-        );
-        assert_eq!(
-            screen.part_at(1280.0, &Overlay::default(), x, middle_of(1)),
+            screen.panel_hit(1280.0, &Overlay::default(), column(4), line(1)),
             None
         );
     }
