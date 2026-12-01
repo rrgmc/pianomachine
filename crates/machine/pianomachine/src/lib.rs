@@ -150,7 +150,7 @@ const TEXT_PT: f32 = 20.0;
 
 const HELP: &str = "Space play/pause  Left/Right 5s  Home start (or A)  1-9 play a part  Shift+1-9 \
                     mute it  Ctrl+1-9 solo it  PgUp/PgDn pick a part  Enter play it  \
-                    Shift/Ctrl+Enter mute/solo it  Alt+1-9 2nd roll  0 play none  \
+                    Shift/Ctrl+Enter mute/solo it  Alt+1-9 2nd roll  0 play only it  \
                     Shift+0 unmute all  Ctrl+0 unsolo all  Alt+0 one roll  R reset parts  \
                     C curated/by channel  \
                     Tab parts list view  Esc songs\n\
