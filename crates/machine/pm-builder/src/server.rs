@@ -227,6 +227,8 @@ pub struct StateView {
     pub default_out: Option<PathBuf>,
     /// Why there is no sound, if there is none.
     pub audio_problem: Option<String>,
+    /// Why the bundled SoundFont plays rather than one set, if it does.
+    pub audio_notice: Option<String>,
     /// The General MIDI program names, by number.
     pub programs: &'static [&'static str],
     /// Whether `POST /api/dialog` shows native dialogs; without them paths are typed.
@@ -244,6 +246,7 @@ async fn get_state(AxumState(state): Shared) -> Json<StateView> {
         songs: Vec::new(),
         default_out: None,
         audio_problem: state.player.problem().map(str::to_owned),
+        audio_notice: state.player.notice().map(str::to_owned),
         programs: &GM_PROGRAMS,
         dialogs: state.dialogs.get().is_some(),
     };

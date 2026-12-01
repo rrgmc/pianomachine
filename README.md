@@ -5,7 +5,7 @@ with the music, each pitch in its own colour. Pick the parts you want to play yo
 ones you want silent, and the rest of the song plays along as your accompaniment.
 
 > **Status: early.** Pick a song from your `.pmpkg` packages, or open any MIDI or KAR file, and it
-> plays through a SoundFont while its notes fall onto a keyboard; each part can be taken over, the
+> plays through a SoundFont (one comes with it) while its notes fall onto a keyboard; each part can be taken over, the
 > song slowed down, looped and transposed, and its lyrics follow along. Built with MIDI, it plays
 > through an external synthesizer and marks the keys you press. The PM Package Builder makes
 > packages. The rest below is still to come; the design is in
@@ -14,11 +14,13 @@ ones you want silent, and the rest of the song plays along as your accompaniment
 
 ## Trying it
 
-It needs a Rust toolchain, CMake and a C compiler (SDL3 is built from source), and a General MIDI
-SoundFont such as FluidR3 or Colombo. With [Task](https://taskfile.dev) installed:
+It needs a Rust toolchain, CMake and a C compiler (SDL3 is built from source). It plays out of the
+box with the General MIDI bank that comes with it, GeneralUser GS, and says so on the screen; the
+Colombo SoundFont sounds better and is recommended, and any General MIDI `.sf2` can be set. With
+[Task](https://taskfile.dev) installed:
 
 ```sh
-export PM_SOUNDFONT=/path/to/bank.sf2
+export PM_SOUNDFONT=/path/to/bank.sf2   # optional
 task run SONG=/path/to/song.kar
 ```
 
@@ -167,7 +169,7 @@ them, **Shift+L** moves them between the top and the middle of the screen; `--ly
 ## What the first version will do
 
 - **Play a song with falling notes**, using a built-in SoundFont synthesizer. A small bank comes with
-  it so it plays out of the box; the Colombo soundfont is recommended.
+  it so it plays out of the box; the Colombo soundfont is recommended. *Built.*
 - **Pick parts to play and to mute while the song plays.** A part is an instrument as the song's
   curator defined it, even when it is spread over several MIDI channels or moves between them. The
   parts you play are the ones drawn on screen; muting is a separate switch.
@@ -192,3 +194,10 @@ It runs on Windows, macOS and Linux first. It is built in Rust with SDL3, follow
 - [`docs/research/`](docs/research/README.md): investigations, such as the similar apps that
   inspired it.
 - [`docs/PLAN.md`](docs/PLAN.md): the original idea.
+
+## Credits
+
+The bundled SoundFont is [GeneralUser GS](https://github.com/mrbumpy409/GeneralUser-GS) 2.0.3 by
+S. Christian Collins, under its own licence, which allows bundling it:
+[`crates/playback/pm-bank/assets/LICENSE-GeneralUser-GS.txt`](crates/playback/pm-bank/assets/LICENSE-GeneralUser-GS.txt).
+PianoMachine itself is MIT.

@@ -79,7 +79,8 @@ and in the default browser on Linux or with `--browser`** (2026-11-30).
 as a package (fixes, the parts on the file's own keys, then the default transpose), so the curator
 hears solo and mute at once, with no running PianoMachine needed. Notes in no part have a solo and
 mute of their own, so soloing a part silences everything else. After a parts edit the song reloads
-where it was playing. With no audio device or no SoundFont, the page says why and everything but
+where it was playing. With no SoundFont set, or one that does not load, it plays with the bundled
+bank and the page says so and why; with no audio device, the page says why and everything but
 sound works.
 
 **One spec is edited at a time, in memory, and Save writes it**: an unsaved mark shows until then,

@@ -8,6 +8,8 @@ members = [
     # Turning one into sound and picture.
     "crates/playback/pm-audio",
     "crates/playback/pm-display",
+    # The General MIDI bank that comes with the apps.
+    "crates/playback/pm-bank",
     # MIDI out and in, for the app's optional `midi` feature.
     "crates/playback/pm-midi",
     # The application.
@@ -33,6 +35,7 @@ pm-suitability = { path = "crates/song/pm-suitability" }
 pm-audio = { path = "crates/playback/pm-audio" }
 pm-display = { path = "crates/playback/pm-display" }
 pm-midi = { path = "crates/playback/pm-midi" }
+pm-bank = { path = "crates/playback/pm-bank" }
 
 midly = "0.5.3"
 # Taken from a git branch rather than crates.io, as KaraokeMachine does: the fork keeps SF2

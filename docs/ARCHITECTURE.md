@@ -15,7 +15,7 @@ Two neighbours worth knowing before you start:
 | File | Covers |
 |---|---|
 | [`song.md`](architecture/song.md) | `pm-song`: a MIDI file into a timeline in microseconds, parts and how notes are assigned to them |
-| [`audio.md`](architecture/audio.md) | `pm-audio`: the sequencer, mutes, the player in the audio callback, the real-time rule |
+| [`audio.md`](architecture/audio.md) | `pm-audio`: the sequencer, mutes, the player in the audio callback, the real-time rule; `pm-bank`, the bundled bank |
 | [`midi.md`](architecture/midi.md) | `pm-midi`: the optional MIDI out and in, their thread, ports coming and going, latency |
 | [`display.md`](architecture/display.md) | `pm-display`: the falling-notes screen, part views, the keyboard, colours and note names, the control strip, text, the song browser |
 | [`suitability.md`](architecture/suitability.md) | `pm-suitability`: the 0–10 score of how well a song and its parts suit PianoMachine |
@@ -32,8 +32,9 @@ crates/song/pm-pkg              .pmpkg packages, the catalog, specs      -> pm-s
 crates/playback/pm-audio        sequencer, player, cpal output           -> pm-song
 crates/playback/pm-display      the screen and the browser, with SDL3    -> pm-song
 crates/playback/pm-midi         MIDI out and in, with midir (`midi`)     -> pm-audio
+crates/playback/pm-bank         the bundled GM bank, GeneralUser GS
 crates/machine/pianomachine     the app                                  -> all of the above
-crates/machine/pm-builder       the Package Builder                      -> pm-pkg, pm-audio
+crates/machine/pm-builder       the Package Builder                      -> pm-pkg, pm-audio, pm-bank
 crates/machine/pm-pack          the command line over specs              -> pm-pkg
 ```
 

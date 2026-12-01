@@ -138,8 +138,10 @@ function drawFrame() {
   document.title = `${app.dirty ? "● " : ""}${name ? name + " — " : ""}PM Package Builder`;
   for (const button of document.querySelectorAll(".browse")) button.hidden = !app.dialogs;
   const audio = $("audio-notice");
-  audio.hidden = !app.audio_problem;
-  audio.textContent = app.audio_problem ? `Test play is off: ${app.audio_problem}` : "";
+  audio.hidden = !app.audio_problem && !app.audio_notice;
+  audio.textContent = app.audio_problem
+    ? `Test play is off: ${app.audio_problem}`
+    : app.audio_notice || "";
   if (!open) return;
   drawPackage();
   drawSongs();

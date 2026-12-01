@@ -2171,6 +2171,7 @@ dependencies = [
  "anyhow",
  "directories",
  "pm-audio",
+ "pm-bank",
  "pm-display",
  "pm-midi",
  "pm-pkg",
@@ -2206,6 +2207,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "pm-bank"
+version = "0.1.0"
+dependencies = [
+ "rustysynth",
+]
+
+[[package]]
 name = "pm-builder"
 version = "0.1.0"
 dependencies = [
@@ -2216,6 +2224,7 @@ dependencies = [
  "flate2",
  "midly",
  "pm-audio",
+ "pm-bank",
  "pm-pkg",
  "pm-song",
  "pm-suitability",
