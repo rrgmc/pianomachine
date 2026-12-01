@@ -6,7 +6,7 @@ ones you want silent, and the rest of the song plays along as your accompaniment
 
 > **Status: early.** Pick a song from your `.pmpkg` packages, or open any MIDI or KAR file, and it
 > plays through a SoundFont while its notes fall onto a keyboard; each part can be taken over. The
-> Package Builder, practice aids and the rest below are still to come; the design is in
+> PM Package Builder makes packages. Practice aids and the rest below are still to come; the design is in
 > [`docs/decisions/`](docs/decisions/README.md) and the milestones in
 > [`docs/plans/v1.md`](docs/plans/v1.md).
 
@@ -36,11 +36,11 @@ search, then quits. Packages are read from the `packages` folder of PianoMachine
 `~/.local/share/pianomachine` on Linux), from folders given with `--packages DIR` and from the
 `PM_PACKAGES` path list.
 
-A package holds songs with their parts as a curator defined them. Until the Package Builder exists,
-`pm-pack` makes one: it writes a spec for a set of files with suggested parts (one per instrument,
-merging channels that play the same one and splitting a channel whose instrument changes), you edit
-the parts (rename them, or split a channel with `keys`, `track` or `time_ms` ranges), and it builds the
-package:
+A package holds songs with their parts as a curator defined them, and the **PM Package Builder**
+makes one (below). For scripts, `pm-pack` does the same from the command line: it writes a spec for a
+set of files with suggested parts (one per instrument, merging channels that play the same one and
+splitting a channel whose instrument changes), you edit the parts (rename them, or split a channel
+with `keys`, `track` or `time_ms` ranges), and it builds the package:
 
 ```sh
 task pack -- spec songs.json first.kar second.mid
@@ -55,6 +55,27 @@ rating, given in the spec as `"suitability": {"rating": 8}`), with the reasons; 
 score in the package. A song's `fixes` (KaraokeMachine's: mute a channel, ignore its bank select,
 force its program, recentre a stray pitch bend) and its `default_transpose` are applied when it
 plays; `spec` adds the bank-select fix itself where a file needs it.
+
+### The PM Package Builder
+
+```sh
+task builder                     # the start page: open a spec or make a new one
+task builder SPEC=book.json      # straight to a spec
+```
+
+or `cargo run --release -p pm-builder --features desktop -- [--soundfont bank.sf2] [book.json]`. It
+opens in a window of its own on Windows and macOS (WebView2, which Windows 11 has, or WKWebView), and
+in your default browser on Linux or with `-- --browser`; it serves only this machine (`127.0.0.1`).
+Make a new spec by picking MIDI and KAR files from a folder: every song gets suggested parts. Then,
+song by song, set its title, artist, language, tags, default transposition and your 0–10 rating,
+its fixes, and its parts: rename them, change their program, split one by key, by time or by track,
+merge two, add or delete one, edit their selectors, or put the suggestion back. A channel table
+shows what each channel and track plays (programs, notes, key range, polyphony, and which parts take
+them). Press **Play** (or **Space**) to hear the song as the package will play it, with **Solo** and
+**Mute** on each part and on the notes no part takes; edits are heard at once. Problems (parts that
+overlap or select nothing, a missing file) and the suitability score update after every edit.
+**Save** (Ctrl+S) writes the spec; **Build package** writes the `.pmpkg`, or lists every reason it
+was refused. Sound needs `PM_SOUNDFONT` or `--soundfont`; without it everything else works.
 
 Text is drawn in a system font (Segoe UI, Helvetica or DejaVu Sans); set `PM_FONT` to a `.ttf` file
 to use another.
@@ -80,7 +101,7 @@ it and carry it alone. **0** plays none (every note is then drawn dimmed), **Shi
 - **Curated song packages** (`.pmpkg`), each song rated for file quality and for how cleanly its
   instruments can be separated. A loose `.mid` or `.kar` file plays too, with one part per channel.
 - **PM Package Builder**, a tool for curators to listen to songs, inspect their channels, and define
-  and test their parts.
+  and test their parts. *Built.*
 - **MIDI in and out**, optional at build time: play through an external synthesizer, and see the keys
   you press light up on screen.
 

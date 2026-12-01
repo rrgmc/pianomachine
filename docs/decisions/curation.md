@@ -8,7 +8,7 @@
 
 **A song cannot be packaged without parts**, and every part must select at least one note. Which
 parts can be taken over is the point of a PianoMachine package, so a curator must have defined and
-tested them. The package writer (`pm-pack` today, the Builder next) refuses a part that selects no
+tested them. The package writer (the Builder, and `pm-pack`) refuses a part that selects no
 note and a selector naming a channel or track on which the file plays no note (2026-11-30).
 
 ## The Builder suggests parts, the curator decides
@@ -20,8 +20,8 @@ curator's ear decides.
 
 A channel whose program changes mid-song to another one is split by time, a part per program, and
 the same program on several channels, or over several stretches, is one part (2026-11-30). The drum
-channel is always a part of its own. The suggestions are built (`pm-pack spec` writes them); the
-Builder app that edits them is next.
+channel is always a part of its own. The Builder suggests them for every song it is given, and its
+"re-suggest" puts them back after edits; `pm-pack spec` writes them too.
 
 ## Suitability also rates how well the parts separate
 
@@ -37,7 +37,7 @@ A song that is pleasant to sing along to can still be a poor one to play along t
 instruments are tangled across channels.
 
 **The components, each scored 0 to 2, and the score from them** (2026-11-30, built in
-`pm-suitability`; the Builder app that shows it comes next):
+`pm-suitability`; the Builder shows it, with its breakdown and warnings, after every edit):
 
 - **arrangement** (KaraokeMachine's file-quality half; PianoMachine has no lyrics to rate): a point
   for at least three instrument channels, or two and drums, and a point for at least 60 s with at
@@ -57,3 +57,32 @@ song is not capped at 8; it carries the warning "not rated by a curator". Every 
 breakdown, its warnings and the rubric's revision, so a low score explains itself and packages can
 be rescored when the rubric changes. Ratings and the default transpose count: the range is checked
 on the keys as they will play.
+
+## The Package Builder is a local web page
+
+**The PM Package Builder is a separate program shaped like KaraokeMachine's: a local web server on
+the loopback address, shown in a webview window of its own (`wry` and `tao`) on Windows and macOS,
+and in the default browser on Linux or with `--browser`** (2026-11-30).
+
+- **KaraokeMachine's shape**, so the two products' curation tools work alike and its window code is
+  copied rather than invented.
+- **A curator's tool is forms, lists and tables**: song fields, a parts table with selectors, fixes,
+  a channel inspector, a score breakdown. A page does that with plain HTML, where PianoMachine's
+  SDL3 screen would need every control drawn by hand. The page is HTML, JavaScript and CSS compiled
+  into the program, with no build step and nothing fetched from the network.
+- **Linux gets the browser, not a window**: `wry` links libwebkit2gtk at load time, so a build with
+  the window would not even start on a machine without that library, and `--browser` could not
+  rescue it. The window is a cargo feature (`desktop`), off by default and target-gated to Windows
+  and macOS.
+
+**It test-plays in-process through `pm-audio`**, the same synthesizer and the same song preparation
+as a package (fixes, the parts on the file's own keys, then the default transpose), so the curator
+hears solo and mute at once, with no running PianoMachine needed. Notes in no part have a solo and
+mute of their own, so soloing a part silences everything else. After a parts edit the song reloads
+where it was playing. With no audio device or no SoundFont, the page says why and everything but
+sound works.
+
+**One spec is edited at a time, in memory, and Save writes it**: an unsaved mark shows until then,
+and closing the window or the tab with unsaved changes asks first. Problems (overlaps, parts with no
+notes, selectors naming a channel or track the file lacks, an unreadable file) and the suitability
+are worked out again after every edit; a build shows every reason it was refused.
