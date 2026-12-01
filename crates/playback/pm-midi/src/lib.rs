@@ -26,6 +26,7 @@ use std::thread::JoinHandle;
 
 use pm_audio::MidiQueues;
 
+mod channels;
 mod follow;
 mod held;
 mod link;
@@ -35,6 +36,7 @@ mod schedule;
 mod thin;
 mod worker;
 
+pub use crate::channels::{ALL_CHANNELS, YAMAHA_HANDS, format_channels, parse_channels};
 pub use crate::follow::{Direction, Follow, Update, status_tag};
 pub use crate::held::{HeldKeys, ThruFilter};
 pub use crate::ports::{
@@ -185,6 +187,18 @@ impl Midi {
     /// start.
     pub fn set_thru(&self, on: bool) {
         self.tap.thru_on.store(on, Ordering::Release);
+    }
+
+    /// Reads the input only on `channels` (one bit per channel, channel 1 in bit 0), or with
+    /// `None` on every channel, or on a Yamaha arranger's hands (channels 1 to 4) once the input
+    /// has sent Yamaha SysEx. Never blocks.
+    pub fn set_input_channels(&self, channels: Option<u16>) {
+        self.tap.set_chosen_channels(channels);
+    }
+
+    /// The channels the input is read on now. Cheap; call it every frame.
+    pub fn input_channels(&self) -> u16 {
+        self.tap.channels()
     }
 
     /// Whether thru is on but held back, because the input is the output's own port and the

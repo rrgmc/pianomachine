@@ -4,7 +4,10 @@
 
 use pm_audio::{Command, MidiQueues};
 use pm_display::ChoiceList;
-use pm_midi::{Direction, Follow, Midi, Status, device_ports, find_port, next_choice, status_tag};
+use pm_midi::{
+    ALL_CHANNELS, Direction, Follow, Midi, Status, device_ports, find_port, format_channels,
+    next_choice, status_tag,
+};
 
 /// The app's MIDI: the thread, what is chosen, and how each status was last seen.
 pub struct MidiState {
@@ -30,6 +33,9 @@ pub struct Choices {
     pub thru: bool,
     /// Whether the song's messages are thinned for a slow link (`--midi-thin`).
     pub thin: bool,
+    /// The input's channels to read (`--midi-in-channels`); `None` for every channel, or a
+    /// Yamaha arranger's hands.
+    pub in_channels: Option<u16>,
 }
 
 /// What a frame's look at the MIDI thread asks of the app.
@@ -49,9 +55,11 @@ impl MidiState {
             input,
             thru,
             thin,
+            in_channels,
         } = choices;
         let midi = Midi::start(queues);
         midi.set_thin(thin);
+        midi.set_input_channels(in_channels);
         tracing::info!(outputs = ?Midi::outputs(), inputs = ?Midi::inputs(), "MIDI ports");
         if output.is_some() {
             midi.select_output(output.clone());
@@ -211,7 +219,11 @@ impl MidiState {
                 Direction::In,
                 self.input.as_deref(),
                 &self.midi.input_status(),
-            ),
+            )
+            .map(|tag| match self.midi.input_channels() {
+                ALL_CHANNELS => tag,
+                channels => format!("{tag} ch {}", format_channels(channels)),
+            }),
         ]
         .into_iter()
         .flatten()

@@ -1,0 +1,1 @@
+- `--midi-in-channels LIST` chooses which input channels light keys and play thru, and a Yamaha arranger is read on channels 1 to 4 (its hands) by itself, so its style parts and Multi Pads no longer light keys.

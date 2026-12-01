@@ -158,7 +158,8 @@ fn help() -> String {
 
 /// The MIDI options, added to the usage.
 #[cfg(feature = "midi")]
-const MIDI_USAGE: &str = "\n       MIDI: [--midi-out NAME] [--midi-in NAME] [--midi-thru] [--midi-thin]; \
+const MIDI_USAGE: &str = "\n       MIDI: [--midi-out NAME] [--midi-in NAME] [--midi-in-channels LIST] \
+                          [--midi-thru] [--midi-thin]; \
                           with --screenshot, [--held KEY,KEY] [--held-drums KEY,KEY] \
                           [--port-list out|in]";
 #[cfg(not(feature = "midi"))]
@@ -228,6 +229,9 @@ struct Args {
     /// Whether the song's messages are thinned for a slow link (`--midi-thin`).
     #[cfg(feature = "midi")]
     midi_thin: bool,
+    /// The input's channels to read (`--midi-in-channels`); `None` for the automatic choice.
+    #[cfg(feature = "midi")]
+    midi_in_channels: Option<u16>,
     /// Keys drawn as held in a screenshot, one bit per key: `--held`, and on the drum channel
     /// `--held-drums`.
     #[cfg(feature = "midi")]
@@ -314,6 +318,8 @@ fn parse_args() -> Result<Args> {
         midi_thru: false,
         #[cfg(feature = "midi")]
         midi_thin: false,
+        #[cfg(feature = "midi")]
+        midi_in_channels: None,
         #[cfg(feature = "midi")]
         held: (0, 0),
         #[cfg(feature = "midi")]
@@ -456,6 +462,16 @@ fn parse_args() -> Result<Args> {
             Some("--midi-thru") => args.midi_thru = true,
             #[cfg(feature = "midi")]
             Some("--midi-thin") => args.midi_thin = true,
+            #[cfg(feature = "midi")]
+            Some("--midi-in-channels") => {
+                let list = it
+                    .next()
+                    .context("--midi-in-channels needs channels, such as 1-4 or 1,4,10")?;
+                let list = list.to_string_lossy();
+                let channels = pm_midi::parse_channels(&list)
+                    .map_err(|e| anyhow::anyhow!("--midi-in-channels: {e}"))?;
+                args.midi_in_channels = Some(channels);
+            }
             #[cfg(feature = "midi")]
             Some("--held") => args.held.0 = held_keys("--held", it.next())?,
             #[cfg(feature = "midi")]
@@ -2208,6 +2224,7 @@ pub fn main() -> Result<()> {
             input: args.midi_in.clone(),
             thru: args.midi_thru,
             thin: args.midi_thin,
+            in_channels: args.midi_in_channels,
         },
         #[cfg(feature = "midi")]
         port_list: None,

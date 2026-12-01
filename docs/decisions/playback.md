@@ -102,6 +102,15 @@ synthesizer with a notice and switches back when the port returns. Built in mile
   send each one back to be played a second time. Ports are taken as one when their names are the
   same, as TickTapDrum does. The status line says "Thru (same device)" meanwhile; with another
   output, or the built-in synthesizer, thru plays again.
+- **The input is read on the player's channels: chosen, or a Yamaha arranger's hands**
+  (2026-12-01): `--midi-in-channels LIST` (`1-4`, `1,4,10`, `all`) sets the channels whose keys
+  light and go thru. Without it, every channel is read, except that an input that has sent
+  Yamaha SysEx is read on 1 to 4: an arranger sends the right hand there (with its layered
+  voices on 2 and 3) and the left, and its Multi Pads and style parts on 5 to 16, which no hand
+  played ([research](../research/yamaha-keyboards.md)). A channel left out still ends what it
+  began, so nothing hangs. The status line shows the channels when they are not all ("In: NAME
+  ch 1-4"). TickTapDrum's rule, following the channel of the first note played, was not taken:
+  it drops the left hand.
 - **MIDI out puts the device in General MIDI mode when it opens** (2026-12-01): GM System On
   (`F0 7E 7F 09 01 F7`), then 100 ms before anything else. Songs are General MIDI files, and a
   Yamaha keyboard in its own (XG) mode takes a bank select 0 on channel 10 for a melodic bank:

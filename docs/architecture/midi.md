@@ -132,6 +132,11 @@ was listed as "Digital Keyboard".
   `Midi::held_drums`, which mark the drum pads.
 - **Connections are numbered**; the callback of one being closed is ignored, and closing clears
   the keys, so a lost input never leaves keys lit.
+- **Channels read** (`channels`): `Tap::hear` drops what `passes` refuses for the channels
+  read, `effective(chosen, yamaha)`: those of `--midi-in-channels` (`Midi::set_input_channels`),
+  else 1 to 4 once the input sent a SysEx starting `F0 43` (Yamaha), else all. A refused
+  channel's note-offs, pedal up and All Notes Off still go through. The input now lets SysEx in
+  (`Ignore::Time` only) to see Yamaha's; the flag is cleared when another input opens.
 - **Thru held back**: each turn the thread sets `Tap::thru_held` when the input open is the
   output open (`thru_held_back`, by name); the callback then counts thru as off, so the filter
   still ends what it let through before. `Midi::thru_held` gives the app its tag and notice.
