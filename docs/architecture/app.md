@@ -17,7 +17,13 @@
 3. Work out the package folders and scan the catalog. The data folder comes from `directories`'
    `BaseDirs::data_dir`, with `PianoMachine` (`pianomachine` on Linux) and `packages` under it,
    created when missing.
-4. Load the SoundFont, kept in `App::soundfont`: the one set, else `pm_bank`'s (`choose_soundfont`),
+4. Load the SoundFont, kept in `App::soundfont`: the one set, else Colombo when it is in the data
+   folder's `soundfonts` folder, else `pm_bank`'s (`choose_soundfont`). With none set and no
+   Colombo (and no `--no-download` or `--screenshot`), `fetch::Downloader` downloads Colombo on a
+   thread of its own; each frame `App::poll_fetch` puts its progress in `App::bank_notice`, and
+   once the thread has checked and loaded it, sends it to the player (`set_soundfont`, which
+   brings the new synthesizer to where the song is) and keeps it in `App::soundfont`. The bundled
+   bank's notice
    whose notice (a line for why, a line for Colombo and how to set a bank) is a problem, on both
    screens, when a bank was set and did not load, and otherwise `App::bank_notice`, shown on the
    browser only so the song's screen keeps its "Press Space to play". It is chosen before a

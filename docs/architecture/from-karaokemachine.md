@@ -93,6 +93,12 @@ Written for the Spec Editor (23e8559, 2026-11-30) and taken from it by the Packa
 | `src/lyrics.rs` (eebb92c, 2026-11-30) | `km-display`'s lyrics | Two alternating rows with a wipe, in KaraokeMachine's amber | Drawn over the falling notes (top or middle), left of the part list, at 1.6× text size | — |
 | `src/text.rs` (2f93edd, 03cd0b6) | `km-display/src/text.rs` | The system font and the `FALLBACK_CANDIDATES` chain | Hangul moved up to second, Thai added; far smaller | 1,902 of 454 / 1,761 |
 
+### The bank download (`pianomachine`)
+
+| PianoMachine | KaraokeMachine | Copied | Changed |
+|---|---|---|---|
+| `pianomachine/src/fetch.rs` (2026-12-01) | `karaokemachine/src/fetch.rs`, `km-banks/src/digest.rs`, Colombo's row of `km-banks/data/soundfont-banks.conf` | The named thread with its status behind a mutex, the size sanity check, the zip member extracted and checked, the load before the rename, the sweep of `.part` files | One bank, pinned in code rather than read from a table; sha256 only; the thread loads the bank and hands it over, and the app changes to it. No request file, no installer tick box: it downloads whenever no bank is set |
+
 ### Building and releasing
 
 | PianoMachine | KaraokeMachine | Copied | Changed |

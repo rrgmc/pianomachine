@@ -24,6 +24,21 @@ the box.
 - **Compiled in, not a file beside the program**: nothing to find or lose at run time, and a build
   from source plays the same as a release.
 
+**With no bank set, the app downloads Colombo, for now** (2026-12-01). Colombo GM GS2 (Vanilla,
+17.11) is fetched into the data folder's `soundfonts` folder from KaraokeMachine's
+`bank-colombogmgs2-17.11` release, while the bundled bank plays with a notice of the progress; once
+it is checked and loaded the app changes to it, mid-song too, and later starts load it from there.
+
+- **From KaraokeMachine's release, not the publisher's**: SourceForge replaces the zip at one
+  address with each version, which would break the pinned digests. KaraokeMachine keeps an
+  unchanged copy on a release of its own for that reason, and its bank table's digests (the zip's
+  and the `.sf2`'s) are copied here.
+- **Fetched, not bundled**: it is 262 MB, and its CC-BY-SA claim and borrowed samples are why
+  KaraokeMachine fetches rather than bundles it too.
+- **Interim**: PianoMachine has no settings or installer yet to ask first, as KaraokeMachine's
+  installers do. `--no-download` turns it off; a failure is a notice, and the next start tries
+  again. Revisit when there is a settings page or an installer.
+
 ## Practice aids
 
 **v1 has tempo slow-down, an A–B loop, transpose, and a count-in with a metronome** derived from the

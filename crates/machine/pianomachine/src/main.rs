@@ -13,8 +13,11 @@
 //! browser. A MIDI or KAR file given on the command line or dropped on the window plays on its own,
 //! with one automatic part per channel.
 //!
-//! The SoundFont comes from `--soundfont`, else from `PM_SOUNDFONT`; with neither, or when that bank
-//! does not load, the bundled GeneralUser GS plays, with a notice saying why. `--play` starts the
+//! The SoundFont comes from `--soundfont`, else from `PM_SOUNDFONT`. With neither, the app plays
+//! the recommended Colombo GM GS2 from the data folder's `soundfonts` folder; until it is there,
+//! the bundled GeneralUser GS plays while Colombo downloads, and the app changes to it when it
+//! has (`--no-download` turns that off). When a bank set does not load, the bundled one plays,
+//! with a notice saying why. `--play` starts the
 //! song given at once. `--screenshot` draws one frame into a BMP and exits, with no sound: the song
 //! at `--at`, or the browser (searching `--search`) when no song is given.
 //!
@@ -58,6 +61,7 @@
 
 mod audio;
 mod browser;
+mod fetch;
 mod machine;
 #[cfg(feature = "midi")]
 mod midi;
@@ -134,7 +138,7 @@ const MIDI_USAGE: &str = "";
 
 const BROWSER_KEYS: &str = "Type to search  Up/Down choose  Enter play  Esc quit";
 
-const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2] [--packages DIR]... [--play] \
+const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] [--packages DIR]...                      [--play] \
                      [--part N,N] [--mute N,N] [--solo N,N] [--speed PERCENT] [--transpose N] \
                      [--loop A,B] [--metronome] [--no-count-in] [--click-volume PERCENT] \
                      [--lyrics top|middle|off] [--no-lights] \
@@ -145,6 +149,8 @@ const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2] [--packages DIR]
 
 struct Args {
     soundfont: Option<PathBuf>,
+    /// Whether, with no bank set, Colombo may be downloaded (not with `--no-download`).
+    download: bool,
     /// Package folders from `--packages`, before `PM_PACKAGES` and the data folder's.
     packages: Vec<PathBuf>,
     song: Option<PathBuf>,
@@ -236,6 +242,7 @@ fn parse_args() -> Result<Args> {
         soundfont: std::env::var_os("PM_SOUNDFONT")
             .filter(|v| !v.is_empty())
             .map(PathBuf::from),
+        download: true,
         packages: Vec::new(),
         song: None,
         play: false,
@@ -294,6 +301,7 @@ fn parse_args() -> Result<Args> {
             Some("--solo") => args.solo = part_numbers("--solo", it.next())?,
             Some("--no-lights") => args.lights = false,
             Some("--no-api") => args.api_port = None,
+            Some("--no-download") => args.download = false,
             Some("--api-port") => {
                 let port: u16 = it
                     .next()
@@ -397,16 +405,25 @@ fn parse_args() -> Result<Args> {
     Ok(args)
 }
 
-/// The data folder's `packages` folder: `%APPDATA%\PianoMachine\packages` on Windows,
-/// `~/Library/Application Support/PianoMachine/packages` on macOS,
-/// `~/.local/share/pianomachine/packages` on Linux.
-fn default_packages_dir() -> Option<PathBuf> {
+/// The data folder: `%APPDATA%\PianoMachine` on Windows,
+/// `~/Library/Application Support/PianoMachine` on macOS, `~/.local/share/pianomachine` on Linux.
+fn data_dir() -> Option<PathBuf> {
     let name = if cfg!(any(windows, target_os = "macos")) {
         "PianoMachine"
     } else {
         "pianomachine"
     };
-    directories::BaseDirs::new().map(|dirs| dirs.data_dir().join(name).join("packages"))
+    directories::BaseDirs::new().map(|dirs| dirs.data_dir().join(name))
+}
+
+/// The data folder's `packages` folder.
+fn default_packages_dir() -> Option<PathBuf> {
+    data_dir().map(|dir| dir.join("packages"))
+}
+
+/// The data folder's `soundfonts` folder, where Colombo is downloaded to.
+fn soundfonts_dir() -> Option<PathBuf> {
+    data_dir().map(|dir| dir.join("soundfonts"))
 }
 
 /// Every folder packages are read from, and problems finding them. The data folder's is created
@@ -620,9 +637,44 @@ struct App {
     port_list: Option<midi::PortList>,
     /// What the API asks of the main loop, while it serves.
     orders: Option<Receiver<machine::Order>>,
+    /// Colombo downloading, while the bundled bank plays.
+    fetch: Option<fetch::Downloader>,
 }
 
 impl App {
+    /// Shows how Colombo's download is going, and changes to it once it has loaded.
+    fn poll_fetch(&mut self) {
+        let Some(downloader) = &self.fetch else {
+            return;
+        };
+        if let Some(soundfont) = downloader.take() {
+            self.fetch = None;
+            if let Some(audio) = &mut self.audio
+                && let Err(e) = audio.set_soundfont(&soundfont)
+            {
+                tracing::error!("Colombo refused: {e}");
+                self.bank_notice = vec![format!("{} refused: {e}", fetch::COLOMBO.title)];
+                return;
+            }
+            // An output opened later builds its synthesizer from this one.
+            self.soundfont = Some(soundfont);
+            self.bank_notice.clear();
+            self.notify(format!("Now playing with {}", fetch::COLOMBO.title));
+            return;
+        }
+        let status = downloader.status();
+        let mut notice = vec![format!("Playing the bundled {} for now", pm_bank::NAME)];
+        notice.extend(status.line(&fetch::COLOMBO));
+        if matches!(status, fetch::Fetching::Failed(_)) {
+            notice.push(
+                "Colombo is downloaded at the next start; or pass --soundfont BANK.sf2 or set                  PM_SOUNDFONT"
+                    .to_owned(),
+            );
+            self.fetch = None;
+        }
+        self.bank_notice = notice;
+    }
+
     /// Shows `loaded`, titled `title`, and hands it to the audio thread, paused at the start.
     fn show(&mut self, loaded: Loaded, title: String) {
         tracing::info!(
@@ -1715,17 +1767,36 @@ fn main() -> Result<()> {
         #[cfg(feature = "midi")]
         port_list: None,
         orders: None,
+        fetch: None,
     };
 
     // A bank set that did not load is a problem, shown on both screens; with none set, the notice
     // stays on the browser, where it is read before a song opens. Chosen before a screenshot too, so
     // the browser's shows the notice as the app would.
-    let (soundfont, notice, problem) = choose_soundfont(args.soundfont.as_deref());
+    let colombo = soundfonts_dir().map(|dir| dir.join(fetch::COLOMBO.name));
+    let chosen = args
+        .soundfont
+        .clone()
+        .or_else(|| colombo.clone().filter(|path| path.is_file()));
+    let (soundfont, notice, problem) = choose_soundfont(chosen.as_deref());
     app.soundfont = soundfont;
     if problem {
         app.problems.extend(notice);
     } else {
         app.bank_notice = notice;
+    }
+    // With no bank set and no Colombo yet, it downloads while the bundled bank plays; not for a
+    // screenshot, which exits at once.
+    if chosen.is_none()
+        && args.download
+        && args.screenshot.is_none()
+        && let Some(dir) = colombo.as_deref().and_then(Path::parent)
+    {
+        let downloader = fetch::Downloader::default();
+        match downloader.start(fetch::COLOMBO, dir.to_owned()) {
+            Ok(()) => app.fetch = Some(downloader),
+            Err(e) => tracing::warn!("could not start downloading Colombo: {e}"),
+        }
     }
 
     if let Some(out) = &args.screenshot {
@@ -1854,6 +1925,7 @@ fn main() -> Result<()> {
         #[cfg(feature = "midi")]
         app.poll_midi();
         app.collect_checks();
+        app.poll_fetch();
         if app.take_orders() {
             // A curator pressed Play in the Builder: show them the song where it plays.
             canvas.window_mut().raise();
