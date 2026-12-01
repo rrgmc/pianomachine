@@ -78,9 +78,10 @@ impl Db {
                     suitability_arrangement, suitability_channels, suitability_selectors,
                     suitability_range, warnings, analysis_revision, lyrics, fingerprint,
                     first_seen, last_scanned, lyrics_suitability, suitability_lyrics,
-                    suitability_sync, lyrics_warnings)
+                    suitability_sync, lyrics_warnings, melody_channel, melody_confidence,
+                    melody_abstained, melody_signals)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17,
-                     ?18, ?19, ?20, ?21, ?21, ?22, ?23, ?24, ?25)
+                     ?18, ?19, ?20, ?21, ?21, ?22, ?23, ?24, ?25, ?26, ?27, ?28, ?29)
              ON CONFLICT(id) DO UPDATE SET
                 det_title = CASE WHEN {NEW_NAME} THEN excluded.det_title ELSE det_title END,
                 det_artist = CASE WHEN {NEW_NAME} THEN excluded.det_artist ELSE det_artist END,
@@ -98,7 +99,11 @@ impl Db {
                 lyrics_suitability = excluded.lyrics_suitability,
                 suitability_lyrics = excluded.suitability_lyrics,
                 suitability_sync = excluded.suitability_sync,
-                lyrics_warnings = excluded.lyrics_warnings"),
+                lyrics_warnings = excluded.lyrics_warnings,
+                melody_channel = excluded.melody_channel,
+                melody_confidence = excluded.melody_confidence,
+                melody_abstained = excluded.melody_abstained,
+                melody_signals = excluded.melody_signals"),
             params![
                 analysis.id,
                 analysis.det_title,
@@ -125,6 +130,10 @@ impl Db {
                 analysis.lyrics_components[0],
                 analysis.lyrics_components[1],
                 analysis.lyrics_warnings,
+                analysis.melody_channel,
+                analysis.melody_confidence,
+                analysis.melody_abstained,
+                analysis.melody_signals,
             ],
         )?;
         tx.execute(

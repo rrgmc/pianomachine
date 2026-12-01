@@ -112,6 +112,15 @@ pub struct SongDetail {
     pub lyrics_components: [Option<u8>; 2],
     /// What is wrong with its words: a JSON array of `{code, message}`.
     pub lyrics_warnings: String,
+    /// The channel that plays the sung line, 0-based; `None` where detection abstained or the
+    /// song was scanned before it looked.
+    pub melody_channel: Option<u8>,
+    /// How sure detection is of it, 0.0 to 1.0.
+    pub melody_confidence: Option<f64>,
+    /// Why detection abstained: `ambiguous`, `no_supporting_evidence`, and so on.
+    pub melody_abstained: Option<String>,
+    /// The signals that found it: a JSON array of `track_name`, `lyric_alignment`, and so on.
+    pub melody_signals: String,
     /// The default transpose.
     pub default_transpose: i8,
     /// A person's notes about it.
@@ -134,6 +143,11 @@ impl SongDetail {
     /// The lyrics warnings, read from their JSON.
     pub fn parsed_lyrics_warnings(&self) -> Vec<StoredWarning> {
         serde_json::from_str(&self.lyrics_warnings).unwrap_or_default()
+    }
+
+    /// The signals that found the melody channel, read from their JSON.
+    pub fn parsed_melody_signals(&self) -> Vec<String> {
+        serde_json::from_str(&self.melody_signals).unwrap_or_default()
     }
 }
 

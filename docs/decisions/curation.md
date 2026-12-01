@@ -151,7 +151,8 @@ none, a business card, a chord chart, words that stop early or are over in under
 line at a time 1; thin words, or a file that spaces every syllable or none, 2; otherwise 3) and
 **sync** (0–3: the share of syllables within 120 ms of a note), their sum scaled from 6 to 10, with
 KaraokeMachine's warnings. Sync is measured against every melodic channel, KaraokeMachine's answer
-when it finds no melody channel, since PianoMachine does not look for one.
+when it finds no melody channel, even where [the sung line](#the-builder-shows-which-channel-plays-the-sung-line)
+is found: the rubric stays KaraokeMachine's either way.
 
 **A song whose words no single part plays is flagged, not marked down** (2026-12-01): a backing
 track whose tune was left to the singer, such as many karaoke files, gets the `no_melody` lyrics
@@ -164,6 +165,21 @@ finds these songs, for a curator who wants the tune in a package or wants to lea
 The Builder shows it beside the suitability: a Lyrics column on the song lists, a sort and a filter,
 and on the song page its two components and warnings. **Every package stores it** beside the
 suitability, as `lyrics_suitability` (2026-12-01), from the words as the package will read them.
+
+## The Builder shows which channel plays the sung line
+
+**The scan finds the channel that plays the tune of the words, KaraokeMachine's melody channel, and
+the song page shows it** (2026-12-01). It is KaraokeMachine's detection, copied whole: several
+signals must agree (notes on the syllables, a track named for the melody or voice, one note at a
+time, a singable range) and the winner must stand clear of the runner-up, or nothing is claimed and
+the page says why. It is read from the file at every scan, not imported from a `.kmbuild`: the file
+is where KaraokeMachine finds it too, and a folder KaraokeMachine never curated gets it as well.
+
+The song page says it under the lyrics suitability (*Sung line*: the channel, how sure, from which
+signals) and marks the suggested part that plays that channel. **It is shown and decides nothing**,
+as in KaraokeMachine: it moves neither score, and a package and the app are unchanged. It is kept
+so a curator can see which part carries the tune, and for whatever comes to use it next, such as
+naming that part or finding the backing tracks it is missing from.
 
 ## The curator's rating is the Builder's "Your score"
 
