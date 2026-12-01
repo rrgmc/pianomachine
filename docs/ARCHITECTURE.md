@@ -21,7 +21,7 @@ Two neighbours worth knowing before you start:
 | [`suitability.md`](architecture/suitability.md) | `pm-suitability`: the 0–10 score of how well a song and its parts suit PianoMachine |
 | [`packaging.md`](architecture/packaging.md) | `pm-pkg` and `pm-pack`: the container, the manifest, the catalog, specs, building packages |
 | [`app.md`](architecture/app.md) | `pianomachine`: the window, the two screens, the data folder, the command line |
-| [`builder.md`](architecture/builder.md) | `pm-builder`: the Package Builder's server, page, test play and window |
+| [`spec-editor.md`](architecture/spec-editor.md) | `pm-spec-editor`: the first, spec-based builder, kept for its per-song editing: server, page, test play and window |
 
 ## The crates
 
@@ -34,7 +34,7 @@ crates/playback/pm-display      the screen and the browser, with SDL3    -> pm-s
 crates/playback/pm-midi         MIDI out and in, with midir (`midi`)     -> pm-audio
 crates/playback/pm-bank         the bundled GM bank, GeneralUser GS
 crates/machine/pianomachine     the app                                  -> all of the above
-crates/machine/pm-builder       the Package Builder                      -> pm-pkg, pm-audio, pm-bank
+crates/machine/pm-spec-editor   the spec-based builder (kept)            -> pm-pkg, pm-audio, pm-bank
 crates/machine/pm-pack          the command line over specs              -> pm-pkg
 ```
 

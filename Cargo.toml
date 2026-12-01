@@ -15,7 +15,7 @@ members = [
     # The application.
     "crates/machine/pianomachine",
     # The Package Builder, and the command line over its specs for scripts.
-    "crates/machine/pm-builder",
+    "crates/machine/pm-spec-editor",
     "crates/machine/pm-pack",
 ]
 
@@ -72,7 +72,7 @@ axum = "0.8.9"
 tokio = { version = "1.53.1", features = ["rt-multi-thread", "macros", "net", "signal", "sync"] }
 tower = "0.5.3"
 # The Package Builder's window: `tao` owns it, `wry` puts the platform webview in it (WebView2 on
-# Windows, WKWebView on macOS). Only ever reached on those two; see `pm-builder`'s Cargo.toml.
+# Windows, WKWebView on macOS). Only ever reached on those two; see `pm-spec-editor`'s Cargo.toml.
 wry = "0.56.1"
 tao = "0.37.0"
 # The Builder window's native open and save dialogs, behind the same `desktop` feature and target
@@ -80,7 +80,7 @@ tao = "0.37.0"
 # macOS only, so its default GTK backend is never built.
 rfd = { version = "0.18.0", default-features = false }
 # Build-time only, and Windows-only: puts the Builder's icon and version information in its
-# executable, at KaraokeMachine's version. See `crates/machine/pm-builder/build.rs`.
+# executable, at KaraokeMachine's version. See `crates/machine/pm-spec-editor/build.rs`.
 winresource = "0.1.31"
 
 [workspace.lints.rust]

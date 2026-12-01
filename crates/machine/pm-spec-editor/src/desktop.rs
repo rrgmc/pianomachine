@@ -15,8 +15,8 @@
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use pm_builder::State;
-use pm_builder::dialog::{Ask, Dialogs, Request};
+use pm_spec_editor::State;
+use pm_spec_editor::dialog::{Ask, Dialogs, Request};
 use tao::dpi::{LogicalPosition, LogicalSize};
 use tao::event::{Event, WindowEvent};
 use tao::event_loop::{ControlFlow, EventLoop, EventLoopBuilder, EventLoopProxy};
@@ -57,7 +57,7 @@ const WANTED: (f64, f64) = (1400.0, 900.0);
 /// The share of the screen a window may take at most.
 const SCREEN_SHARE: f64 = 0.9;
 
-const TITLE: &str = "PM Package Builder";
+const TITLE: &str = "PM Spec Editor";
 
 /// The server, handed back when no window could be made.
 pub struct NoWindow {
@@ -165,7 +165,7 @@ const ICON_ORDINAL: u16 = 1;
 /// read out of the executable's own icon, which carries an exact frame for each size.
 ///
 /// An executable built without `rc.exe` has no icon to read; the icon is then drawn
-/// ([`pm_builder::icon`]) at 32 pixels for both, which is coarser but not Windows' default.
+/// ([`pm_spec_editor::icon`]) at 32 pixels for both, which is coarser but not Windows' default.
 ///
 /// macOS has no title bar icon and takes the application's from its bundle, so the builder comes
 /// back untouched there.
@@ -180,7 +180,7 @@ fn with_icons(builder: WindowBuilder) -> WindowBuilder {
         let big = from_resource(None);
         let drawn = || {
             const SIZE: u32 = 32;
-            Icon::from_rgba(pm_builder::icon::rgba(SIZE), SIZE, SIZE)
+            Icon::from_rgba(pm_spec_editor::icon::rgba(SIZE), SIZE, SIZE)
                 .map_err(|e| tracing::debug!("cannot draw the icon: {e}"))
                 .ok()
         };

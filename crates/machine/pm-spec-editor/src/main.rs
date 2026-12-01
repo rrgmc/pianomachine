@@ -1,7 +1,7 @@
-//! The PM Package Builder.
+//! The PM Spec Editor.
 //!
 //! ```text
-//! pm-builder [--soundfont BANK.sf2] [--browser] [--port N] [SPEC.json]
+//! pm-spec-editor [--soundfont BANK.sf2] [--browser] [--port N] [SPEC.json]
 //! ```
 //!
 //! Serves its page on `127.0.0.1` (port `N`, or any free one) and shows it in a window of its own
@@ -18,9 +18,9 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use anyhow::{Context, Result, bail};
-use pm_builder::{Player, State, router};
+use pm_spec_editor::{Player, State, router};
 
-const USAGE: &str = "usage: pm-builder [--soundfont BANK.sf2] [--browser] [--port N] [SPEC.json]";
+const USAGE: &str = "usage: pm-spec-editor [--soundfont BANK.sf2] [--browser] [--port N] [SPEC.json]";
 
 /// The command line.
 #[derive(Debug, Default)]
@@ -105,7 +105,7 @@ fn main() -> Result<()> {
             }
         }
     });
-    println!("PM Package Builder at {url}");
+    println!("PM Spec Editor at {url}");
 
     #[cfg(all(feature = "desktop", any(windows, target_os = "macos")))]
     let (serving, runtime) = if args.browser {

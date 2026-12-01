@@ -5,7 +5,7 @@
 //! Copied from KaraokeMachine's package builder, and like it **a missing resource compiler is a
 //! warning, not a failure**: `rc.exe` comes with the Windows SDK, and a build without it still runs,
 //! with the default icon and no version information. The icon is drawn by `src/icon.rs` and
-//! written to `icon/pm-builder.ico` by `examples/icon.rs` (`task builder-icon`).
+//! written to `icon/pm-spec-editor.ico` by `examples/icon.rs` (`task spec-editor-icon`).
 
 fn main() {
     // Host and target are two questions: the `#[cfg]` keeps this compiling where `winresource` is
@@ -20,16 +20,16 @@ fn attach_icon() {
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
         return;
     }
-    println!("cargo:rerun-if-changed=icon/pm-builder.ico");
+    println!("cargo:rerun-if-changed=icon/pm-spec-editor.ico");
 
     let mut resource = winresource::WindowsResource::new();
-    resource.set_icon("icon/pm-builder.ico");
+    resource.set_icon("icon/pm-spec-editor.ico");
     resource.set("ProductName", "PianoMachine");
-    resource.set("FileDescription", "PM Package Builder");
+    resource.set("FileDescription", "PM Spec Editor");
     if let Err(error) = resource.compile() {
         println!("cargo:warning=could not attach the application icon: {error}");
         println!(
-            "cargo:warning=pm-builder will build and run with Windows' default icon and no \
+            "cargo:warning=pm-spec-editor will build and run with Windows' default icon and no \
              version information. This needs rc.exe from the Windows SDK."
         );
     }

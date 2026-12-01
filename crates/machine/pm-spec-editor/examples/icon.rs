@@ -1,11 +1,11 @@
-//! Renders the Builder's icon ([`pm_builder::icon`]) into the files the repository carries:
-//! `pm-builder.ico`, every size Windows draws at, and `pm-builder-256.png`.
+//! Renders the Builder's icon ([`pm_spec_editor::icon`]) into the files the repository carries:
+//! `pm-spec-editor.ico`, every size Windows draws at, and `pm-spec-editor-256.png`.
 //!
 //! ```text
-//! cargo run -p pm-builder --example icon -- crates/machine/pm-builder/icon
+//! cargo run -p pm-spec-editor --example icon -- crates/machine/pm-spec-editor/icon
 //! ```
 //!
-//! (`task builder-icon`). The output is byte for byte the same on every run, so a changed drawing
+//! (`task spec-editor-icon`). The output is byte for byte the same on every run, so a changed drawing
 //! shows up as changed files and nothing else does.
 //!
 //! The `.ico` holds 32-bit BMP frames below 128 and PNG frames from 128 up, which Windows has read
@@ -15,7 +15,7 @@ use std::io::Write;
 use std::path::PathBuf;
 
 use anyhow::{Context, Result};
-use pm_builder::icon;
+use pm_spec_editor::icon;
 
 fn main() -> Result<()> {
     let dir = PathBuf::from(
@@ -26,7 +26,7 @@ fn main() -> Result<()> {
     std::fs::create_dir_all(&dir).with_context(|| dir.display().to_string())?;
 
     let big = png(256, &icon::rgba(256))?;
-    std::fs::write(dir.join("pm-builder-256.png"), &big)?;
+    std::fs::write(dir.join("pm-spec-editor-256.png"), &big)?;
 
     let frames: Vec<(u32, Vec<u8>)> = icon::ICO_SIZES
         .iter()
@@ -40,9 +40,9 @@ fn main() -> Result<()> {
             data.map(|data| (size, data))
         })
         .collect::<Result<_>>()?;
-    std::fs::write(dir.join("pm-builder.ico"), ico(&frames))?;
+    std::fs::write(dir.join("pm-spec-editor.ico"), ico(&frames))?;
     println!(
-        "wrote pm-builder.ico and pm-builder-256.png in {}",
+        "wrote pm-spec-editor.ico and pm-spec-editor-256.png in {}",
         dir.display()
     );
     Ok(())

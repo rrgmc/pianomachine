@@ -1,0 +1,1 @@
+- The first, spec-based Package Builder is now the **PM Spec Editor** (`pm-spec-editor`, `task spec-editor`), kept for its per-song part editing while a new Package Builder takes its name.

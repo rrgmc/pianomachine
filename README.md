@@ -63,14 +63,14 @@ score in the package. A song's `fixes` (KaraokeMachine's: mute a channel, ignore
 force its program, recentre a stray pitch bend) and its `default_transpose` are applied when it
 plays; `spec` adds the bank-select fix itself where a file needs it.
 
-### The PM Package Builder
+### The PM Spec Editor
 
 ```sh
-task builder                     # the start page: open a spec or make a new one
-task builder SPEC=book.json      # straight to a spec
+task spec-editor                 # the start page: open a spec or make a new one
+task spec-editor SPEC=book.json  # straight to a spec
 ```
 
-or `cargo run --release -p pm-builder --features desktop -- [--soundfont bank.sf2] [book.json]`. It
+or `cargo run --release -p pm-spec-editor --features desktop -- [--soundfont bank.sf2] [book.json]`. It
 opens in a window of its own on Windows and macOS (WebView2, which Windows 11 has, or WKWebView), and
 in your default browser on Linux or with `-- --browser`; it serves only this machine (`127.0.0.1`).
 The window has its own icon. In it, **Browse…** buttons pick the spec, the songs and the package file in the system's

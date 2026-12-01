@@ -1,6 +1,6 @@
 [package]
-name = "pm-builder"
-description = "The PM Package Builder: curate songs and their parts into .pmpkg packages"
+name = "pm-spec-editor"
+description = "The PM Spec Editor: curate songs and their parts into .pmpkg packages"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

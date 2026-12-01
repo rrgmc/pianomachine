@@ -1,4 +1,4 @@
-// The PM Package Builder's page. Plain JavaScript, no build step and nothing fetched from the
+// The PM Spec Editor's page. Plain JavaScript, no build step and nothing fetched from the
 // network: everything comes from the Builder's own server, whose JSON API holds the spec being
 // edited. Every edit is sent at once and the server answers with the song worked out again, so
 // problems and the score shown are always the current ones.
@@ -135,7 +135,7 @@ function drawFrame() {
   $("unsaved").hidden = !app.dirty;
   $("spec-name").textContent = app.spec_path || "";
   const name = open ? app.spec_path.split(/[\\/]/).pop() : null;
-  document.title = `${app.dirty ? "● " : ""}${name ? name + " — " : ""}PM Package Builder`;
+  document.title = `${app.dirty ? "● " : ""}${name ? name + " — " : ""}PM Spec Editor`;
   for (const button of document.querySelectorAll(".browse")) button.hidden = !app.dialogs;
   const audio = $("audio-notice");
   audio.hidden = !app.audio_problem && !app.audio_notice;

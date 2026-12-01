@@ -1,4 +1,4 @@
-# The Package Builder: `pm-builder`
+# The Spec Editor: `pm-spec-editor`
 
 > Part of the [architecture notes](../ARCHITECTURE.md). Product decisions live in
 > [`docs/decisions/`](../decisions/); why the Builder is a local web page is
@@ -6,11 +6,11 @@
 
 ## The shape
 
-`crates/machine/pm-builder` is a library (the server, the song views, the part operations, test
-play) and a binary (the command line, the window, opening a browser). `task builder SPEC=…` runs it.
+`crates/machine/pm-spec-editor` is a library (the server, the song views, the part operations, test
+play) and a binary (the command line, the window, opening a browser). `task spec-editor SPEC=…` runs it.
 
 ```text
-pm-builder [--soundfont BANK.sf2] [--browser] [--port N] [SPEC.json]
+pm-spec-editor [--soundfont BANK.sf2] [--browser] [--port N] [SPEC.json]
 ```
 
 - **The server** is `axum` on a `tokio` runtime, bound to `127.0.0.1` only (port 0, any free one,
@@ -26,8 +26,8 @@ pm-builder [--soundfont BANK.sf2] [--browser] [--port N] [SPEC.json]
   (`PianoMachine/cache/builder-webview` on Windows), not beside the executable.
 - **The icon** is drawn in code (`src/icon.rs`: three note bars falling onto five keys, on a dark
   rounded square, sampled 4×4 a pixel), so every size is the same drawing. `examples/icon.rs`
-  (`task builder-icon`) writes it to `icon/pm-builder.ico` (BMP frames 16–64, PNG 128 and 256, the
-  same bytes every run) and `icon/pm-builder-256.png`, both committed. `build.rs` puts the `.ico`
+  (`task spec-editor-icon`) writes it to `icon/pm-spec-editor.ico` (BMP frames 16–64, PNG 128 and 256, the
+  same bytes every run) and `icon/pm-spec-editor-256.png`, both committed. `build.rs` puts the `.ico`
   and version information in the Windows executable with `winresource`, a missing `rc.exe` being a
   warning, as in KaraokeMachine. The window reads both of Windows' icon slots back out of the
   executable: the 16-pixel frame for the title bar (`ICON_SMALL`) and the system's large size for

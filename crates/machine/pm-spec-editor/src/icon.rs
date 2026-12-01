@@ -2,8 +2,8 @@
 //! rounded square.
 //!
 //! **Drawn rather than painted** so there is one drawing at every size, and no image file to keep
-//! in step with it. `examples/icon.rs` renders it into the committed `icon/pm-builder.ico` (which
-//! `build.rs` puts in the Windows executable) and `icon/pm-builder-256.png`; the window falls back
+//! in step with it. `examples/icon.rs` renders it into the committed `icon/pm-spec-editor.ico` (which
+//! `build.rs` puts in the Windows executable) and `icon/pm-spec-editor-256.png`; the window falls back
 //! to drawing it at run time when the executable carries no icon.
 //!
 //! Every shape is a rounded rectangle in a unit square, sampled 4×4 times a pixel, so the small

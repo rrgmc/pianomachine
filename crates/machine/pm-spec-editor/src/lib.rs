@@ -1,4 +1,4 @@
-//! The PM Package Builder: a curator's tool for turning MIDI and KAR files into `.pmpkg` packages.
+//! The PM Spec Editor: a curator's tool for turning MIDI and KAR files into `.pmpkg` packages.
 //!
 //! It is a local web server on the loopback address ([`server`]) whose page edits a
 //! [`pm_pkg::spec::Spec`] held in memory: the songs, their metadata, fixes and parts, with each

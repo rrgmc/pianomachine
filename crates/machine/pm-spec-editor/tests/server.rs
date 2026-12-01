@@ -8,8 +8,8 @@ use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use midly::num::{u4, u7, u15, u28};
 use midly::{Format, Header, MidiMessage, Smf, Timing, TrackEvent, TrackEventKind};
-use pm_builder::dialog::{self, Ask, Dialogs};
-use pm_builder::{Player, State, router};
+use pm_spec_editor::dialog::{self, Ask, Dialogs};
+use pm_spec_editor::{Player, State, router};
 use serde_json::{Value, json};
 use tower::ServiceExt;
 
@@ -74,7 +74,7 @@ fn song_bytes() -> Vec<u8> {
 
 /// A scratch folder with two songs, one in a subfolder, and a file that is not a song.
 fn scratch(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("pm-builder-{name}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("pm-spec-editor-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("more")).unwrap();
     std::fs::write(dir.join("first.mid"), song_bytes()).unwrap();

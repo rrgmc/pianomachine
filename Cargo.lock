@@ -2214,34 +2214,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "pm-builder"
-version = "0.2.0"
-dependencies = [
- "anyhow",
- "axum",
- "crc32fast",
- "directories",
- "flate2",
- "midly",
- "pm-audio",
- "pm-bank",
- "pm-pkg",
- "pm-song",
- "pm-suitability",
- "rfd",
- "rustysynth",
- "serde",
- "serde_json",
- "tao",
- "tokio",
- "tower",
- "tracing",
- "tracing-subscriber",
- "winresource",
- "wry",
-]
-
-[[package]]
 name = "pm-display"
 version = "0.2.0"
 dependencies = [
@@ -2297,6 +2269,34 @@ dependencies = [
  "encoding_rs",
  "midly",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "pm-spec-editor"
+version = "0.2.0"
+dependencies = [
+ "anyhow",
+ "axum",
+ "crc32fast",
+ "directories",
+ "flate2",
+ "midly",
+ "pm-audio",
+ "pm-bank",
+ "pm-pkg",
+ "pm-song",
+ "pm-suitability",
+ "rfd",
+ "rustysynth",
+ "serde",
+ "serde_json",
+ "tao",
+ "tokio",
+ "tower",
+ "tracing",
+ "tracing-subscriber",
+ "winresource",
+ "wry",
 ]
 
 [[package]]
