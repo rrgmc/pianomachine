@@ -20,7 +20,8 @@ use std::sync::Arc;
 use anyhow::{Context, Result, bail};
 use pm_spec_editor::{Player, State, router};
 
-const USAGE: &str = "usage: pm-spec-editor [--soundfont BANK.sf2] [--browser] [--port N] [SPEC.json]";
+const USAGE: &str =
+    "usage: pm-spec-editor [--soundfont BANK.sf2] [--browser] [--port N] [SPEC.json]";
 
 /// The command line.
 #[derive(Debug, Default)]
