@@ -28,6 +28,15 @@ pub const SMALL_POLYPHONY_EXCESS: usize = 1;
 /// one note at a time.
 pub const LEGATO_OVERLAP_US: u64 = 50_000;
 
+/// How far after a chord's first note another may start and still be played with it, in
+/// microseconds: a sequenced strum spreads its strings over a few tens of milliseconds, while even
+/// a fast run's notes are further apart.
+pub const CHORD_SPREAD_US: u64 = 50_000;
+
+/// The smallest share of the parts' melodic notes a part must play to move the playable range: a
+/// handful of effect notes that an instrument cannot play do not make the song unplayable.
+pub const MIN_PART_SHARE: f64 = 0.05;
+
 /// What one General MIDI family can play: its keys and how many notes at once.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Family {

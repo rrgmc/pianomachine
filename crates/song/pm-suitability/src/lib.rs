@@ -2,8 +2,8 @@
 //!
 //! A song that is pleasant to listen to can still be a poor one to play along to, if its
 //! instruments are tangled across channels. So besides the file's quality ([`Breakdown::arrangement`])
-//! the score rates how cleanly its parts separate: one instrument per channel, parts that need no
-//! ranges to pick out, parts an instrument can actually play, and a curator's ear.
+//! the score rates how cleanly its parts separate: one instrument per part, parts that need no
+//! key ranges to pick out, parts an instrument can actually play, and a curator's ear.
 //!
 //! **The number alone would be untrustworthy**, so every score carries its breakdown and warnings
 //! saying what is wrong, and the [`REVISION`] of the rubric that made it, so a package can be
@@ -41,7 +41,10 @@ use serde::{Deserialize, Serialize};
 use thresholds::{FAMILIES, Family};
 
 /// The revision of the rubric; raised whenever a component or a threshold changes meaning.
-pub const REVISION: u32 = 1;
+///
+/// 2: one instrument per part rather than per channel, only key ranges cost a selector, polyphony
+/// counted from chord starts, and parts too small to matter left out of the range.
+pub const REVISION: u32 = 2;
 
 /// The most a component scores.
 pub const COMPONENT_MAX: u8 = 2;
@@ -51,9 +54,10 @@ pub const COMPONENT_MAX: u8 = 2;
 pub struct Breakdown {
     /// A real arrangement, not a sketch: enough channels, length and notes.
     pub arrangement: u8,
-    /// One instrument per channel: no channel moves to another GM family mid-song.
+    /// One instrument per part: no part moves to another GM family mid-song (per channel when the
+    /// song has no parts). Named for the channels it once checked, as stored.
     pub channels: u8,
-    /// Selectors needed: parts that are whole channels score highest.
+    /// Selectors needed: parts picked out with no key range score highest.
     pub selectors: u8,
     /// Playable range: each part fits its instrument's keys and polyphony.
     pub range: u8,
@@ -84,9 +88,11 @@ pub enum WarningCode {
     ShortSong,
     /// Very few notes for its length.
     SparseNotes,
-    /// A channel moves to another instrument family mid-song.
+    /// A channel moves to another instrument family mid-song (a song with no parts).
     MixedChannel,
-    /// Parts need track, time or key ranges to be picked out.
+    /// A part moves to another instrument family mid-song.
+    MixedPart,
+    /// Parts need key ranges to be picked out.
     RangedSelectors,
     /// The song has no parts.
     NoParts,
@@ -147,7 +153,7 @@ pub fn assess(song: &Song, parts: &[Part], transpose: i8, rating: Option<u8>) ->
     let rating = rating.map(|r| r.min(10));
     let mut breakdown = Breakdown {
         arrangement: arrangement(song, &mut warnings),
-        channels: channels(song, &mut warnings),
+        channels: channels(song, parts, &mut warnings),
         selectors: selectors(parts, &mut warnings),
         range: range(song, parts, transpose, &mut warnings),
         curator: rating.map(|r| (r + 2) / 5),
@@ -222,48 +228,78 @@ fn arrangement(song: &Song, warnings: &mut Vec<Warning>) -> u8 {
     u8::from(enough_channels) + u8::from(long_enough && dense_enough)
 }
 
-/// One instrument per channel: 2 when no melodic channel plays notes in more than one GM family, 1
-/// when one does, 0 when more do.
-fn channels(song: &Song, warnings: &mut Vec<Warning>) -> u8 {
+/// One instrument per part: 2 when no part plays melodic notes in more than one GM family, 1 when
+/// one part does, 0 when more do. A song with no parts is checked per channel instead.
+fn channels(song: &Song, parts: &[Part], warnings: &mut Vec<Warning>) -> u8 {
+    // What a note-on belongs to: its part, or with no parts its channel.
+    let groups = if parts.is_empty() { 16 } else { parts.len() };
+    let event_part = (!parts.is_empty()).then(|| Parts::new(song, parts.to_vec()).event_part);
     let mut program = [0u8; 16];
-    let mut first_family: [Option<u8>; 16] = [None; 16];
-    let mut mixed = [false; 16];
+    let mut first_family: Vec<Option<u8>> = vec![None; groups];
+    let mut mixed = vec![false; groups];
     let drums = song.drum_channels();
-    for e in &song.events {
+    for (i, e) in song.events.iter().enumerate() {
         let c = usize::from(e.channel & 0x0F);
         if e.command == 0xC0 {
             program[c] = e.data1 & 0x7F;
-        } else if e.is_note_on() && !is_drums(drums, e.channel) {
-            let family = program[c] / 8;
-            match first_family[c] {
-                None => first_family[c] = Some(family),
-                Some(first) if first != family => mixed[c] = true,
-                Some(_) => {}
-            }
+            continue;
+        }
+        if !e.is_note_on() || is_drums(drums, e.channel) {
+            continue;
+        }
+        let group = match &event_part {
+            None => c,
+            Some(event_part) if event_part[i] == NO_PART => continue,
+            Some(event_part) => usize::from(event_part[i]),
+        };
+        let family = program[c] / 8;
+        match first_family[group] {
+            None => first_family[group] = Some(family),
+            Some(first) if first != family => mixed[group] = true,
+            Some(_) => {}
         }
     }
-    let mixed: Vec<String> = (0..16)
-        .filter(|&c| mixed[c])
-        .map(|c| c.to_string())
-        .collect();
-    if !mixed.is_empty() {
-        warnings.push(Warning::new(
-            WarningCode::MixedChannel,
-            format!(
-                "channel(s) {} change to another instrument family mid-song",
-                mixed.join(", ")
-            ),
-        ));
+    let count = mixed.iter().filter(|m| **m).count();
+    if count > 0 {
+        let warning = if parts.is_empty() {
+            let channels: Vec<String> = (0..16)
+                .filter(|&c| mixed[c])
+                .map(|c| c.to_string())
+                .collect();
+            Warning::new(
+                WarningCode::MixedChannel,
+                format!(
+                    "channel(s) {} change to another instrument family mid-song",
+                    channels.join(", ")
+                ),
+            )
+        } else {
+            let names: Vec<String> = parts
+                .iter()
+                .zip(&mixed)
+                .filter(|(_, m)| **m)
+                .map(|(p, _)| format!("\"{}\"", p.name))
+                .collect();
+            Warning::new(
+                WarningCode::MixedPart,
+                format!(
+                    "part(s) {} change to another instrument family mid-song",
+                    names.join(", ")
+                ),
+            )
+        };
+        warnings.push(warning);
     }
-    match mixed.len() {
+    match count {
         0 => 2,
         1 => 1,
         _ => 0,
     }
 }
 
-/// Selectors needed: 2 when every part is whole channels, 1 when at most half need a track, time or
-/// key range, 0 otherwise.
+/// Selectors needed: 2 when no part needs a key range, 1 when at most half do, 0 otherwise. Track and
+/// time ranges are exact cuts (a suggested part splits a channel where its program changes), so
+/// they cost nothing; a key range guesses where one hand ends and the other begins.
 fn selectors(parts: &[Part], warnings: &mut Vec<Warning>) -> u8 {
     if parts.is_empty() {
         warnings.push(Warning::new(WarningCode::NoParts, "it has no parts"));
@@ -271,11 +307,7 @@ fn selectors(parts: &[Part], warnings: &mut Vec<Warning>) -> u8 {
     }
     let ranged: Vec<&str> = parts
         .iter()
-        .filter(|p| {
-            p.selectors
-                .iter()
-                .any(|s| s.track.is_some() || s.time_us.is_some() || s.keys.is_some())
-        })
+        .filter(|p| p.selectors.iter().any(|s| s.keys.is_some()))
         .map(|p| p.name.as_str())
         .collect();
     if ranged.is_empty() {
@@ -284,7 +316,7 @@ fn selectors(parts: &[Part], warnings: &mut Vec<Warning>) -> u8 {
     warnings.push(Warning::new(
         WarningCode::RangedSelectors,
         format!(
-            "{} of {} parts need track, time or key ranges: {}",
+            "{} of {} parts need key ranges: {}",
             ranged.len(),
             parts.len(),
             ranged.join(", ")
@@ -298,9 +330,19 @@ fn selectors(parts: &[Part], warnings: &mut Vec<Warning>) -> u8 {
 }
 
 /// Playable range: 2 when every melodic part fits its family's keys and polyphony, 1 when no part
-/// is out by more than a little, 0 otherwise. Drum parts (no program) are skipped.
+/// is out by more than a little, 0 otherwise. Drum parts (no program) are skipped, and a part with
+/// less than [`thresholds::MIN_PART_SHARE`] of the parts' melodic notes is warned about but does
+/// not move the score.
 fn range(song: &Song, parts: &[Part], transpose: i8, warnings: &mut Vec<Warning>) -> u8 {
     let assigned = Parts::new(song, parts.to_vec());
+    let melodic = assigned
+        .note_part
+        .iter()
+        .zip(&song.notes)
+        .filter(|(p, n)| {
+            **p != NO_PART && !n.drums && assigned.parts[usize::from(**p)].program.is_some()
+        })
+        .count();
     let mut worst = 0u8;
     for (index, part) in assigned.parts.iter().enumerate() {
         let Some(program) = part.program else {
@@ -320,7 +362,10 @@ fn range(song: &Song, parts: &[Part], transpose: i8, warnings: &mut Vec<Warning>
         if notes.is_empty() {
             continue;
         }
-        worst = worst.max(fit(&part.name, family, &notes, warnings));
+        let miss = fit(&part.name, family, &notes, warnings);
+        if notes.len() as f64 >= thresholds::MIN_PART_SHARE * melodic as f64 {
+            worst = worst.max(miss);
+        }
     }
     COMPONENT_MAX - worst
 }
@@ -367,10 +412,32 @@ fn fit(name: &str, family: &Family, notes: &[(u64, u64, u8)], warnings: &mut Vec
     }
 }
 
+/// The most notes played at once, counted chord by chord: notes starting within
+/// [`thresholds::CHORD_SPREAD_US`] of a chord's first note are one chord, and its polyphony is the
+/// most of them sounding together ([`sounding`]). A note still ringing from an earlier chord does
+/// not count, as a strummed string is stopped by the next strum; nor does a grace note that ends
+/// before the note it leads to.
+fn polyphony(notes: &[(u64, u64, u8)]) -> usize {
+    let mut sorted = notes.to_vec();
+    sorted.sort_unstable_by_key(|n| n.0);
+    let mut most = 0;
+    let mut first = 0;
+    while first < sorted.len() {
+        let until = sorted[first].0 + thresholds::CHORD_SPREAD_US;
+        let last = sorted[first..]
+            .iter()
+            .position(|n| n.0 > until)
+            .map_or(sorted.len(), |p| first + p);
+        most = most.max(sounding(&sorted[first..last]));
+        first = last;
+    }
+    most
+}
+
 /// The most notes sounding at once. A note ending as another starts does not overlap it, nor does
 /// one ending up to [`thresholds::LEGATO_OVERLAP_US`] after; a note with no length counts as one
 /// sounding at its start.
-fn polyphony(notes: &[(u64, u64, u8)]) -> usize {
+fn sounding(notes: &[(u64, u64, u8)]) -> usize {
     let mut edges: Vec<(u64, i32)> = Vec::with_capacity(notes.len() * 2);
     for &(start, end, _) in notes {
         let end = end
@@ -502,27 +569,67 @@ mod tests {
     }
 
     #[test]
-    fn a_channel_moving_to_another_family_costs_a_point() {
+    fn a_part_moving_to_another_family_costs_a_point() {
         // Channel 2 goes from strings to a trumpet half way; channel 0 from one piano to another.
         let song = song(
             &band(),
             &[(0, 0), (1, 33), (2, 48)],
             &[(45_000, 2, 56), (45_000, 0, 1)],
         );
-        let s = assess(&song, &suggest_parts(&song), 0, None);
+        let whole: Vec<Part> = ["Piano", "Bass", "Strings"]
+            .iter()
+            .enumerate()
+            .map(|(c, name)| Part {
+                name: (*name).into(),
+                program: Some(0),
+                selectors: vec![Selector::channel(c as u8)],
+            })
+            .collect();
+        let s = assess(&song, &whole, 0, None);
         assert_eq!(s.breakdown.channels, 1);
-        assert!(s.warnings[0].message.contains("channel(s) 2 "), "{s:?}");
+        assert_eq!(s.warnings[0].code, WarningCode::MixedPart);
+        assert!(
+            s.warnings[0].message.contains("part(s) \"Strings\" "),
+            "{s:?}"
+        );
+        // Suggested parts split channel 2 where it changes, so each part keeps one instrument.
+        let s = assess(&song, &suggest_parts(&song), 0, None);
+        assert_eq!(s.breakdown.channels, 2, "{s:?}");
+        assert_eq!(s.breakdown.selectors, 2, "{s:?}");
+
         let worse = self::song(
             &band(),
             &[(0, 0), (1, 33), (2, 48)],
             &[(45_000, 2, 56), (45_000, 0, 24)],
         );
-        assert_eq!(
-            assess(&worse, &suggest_parts(&worse), 0, None)
-                .breakdown
-                .channels,
-            0
-        );
+        assert_eq!(assess(&worse, &whole, 0, None).breakdown.channels, 0);
+        // With no parts, the channels are checked.
+        let s = assess(&song, &[], 0, None);
+        assert_eq!(s.breakdown.channels, 1);
+        assert!(s.warnings[0].message.contains("channel(s) 2 "), "{s:?}");
+    }
+
+    #[test]
+    fn track_and_time_ranges_cost_nothing() {
+        let song = song(&band(), &[(0, 0), (1, 33), (2, 48)], &[]);
+        let cut = |name: &str, channel, time_us| Part {
+            name: name.into(),
+            program: Some(0),
+            selectors: vec![Selector {
+                track: Some(0),
+                time_us: Some(time_us),
+                ..Selector::channel(channel)
+            }],
+        };
+        let parts = [
+            cut("Piano", 0, (0, u64::MAX)),
+            cut("Bass", 1, (0, u64::MAX)),
+            cut("Strings, verse", 2, (0, 45_000_000)),
+            cut("Strings, chorus", 2, (45_000_000, u64::MAX)),
+        ];
+        let s = assess(&song, &parts, 0, None);
+        assert_eq!(s.breakdown.selectors, 2, "{s:?}");
+        assert!(!codes(&s).contains(&WarningCode::RangedSelectors));
     }
 
     #[test]
@@ -598,22 +705,50 @@ mod tests {
     }
 
     #[test]
-    fn polyphony_counts_overlaps_not_neighbors() {
+    fn sounding_counts_overlaps_not_neighbors() {
         let ms = 1000;
         assert_eq!(
-            polyphony(&[
+            sounding(&[
                 (0, 500 * ms, 60),
                 (500 * ms, 900 * ms, 62),
                 (600 * ms, 700 * ms, 64)
             ]),
             2
         );
-        assert_eq!(polyphony(&[(5, 5, 60), (5, 5, 62)]), 2);
+        assert_eq!(sounding(&[(5, 5, 60), (5, 5, 62)]), 2);
         // A legato line overlapping by a few milliseconds is one note at a time.
-        assert_eq!(
-            polyphony(&[(0, 520 * ms, 60), (500 * ms, 1020 * ms, 62)]),
-            1
-        );
+        assert_eq!(sounding(&[(0, 520 * ms, 60), (500 * ms, 1020 * ms, 62)]), 1);
+    }
+
+    #[test]
+    fn polyphony_counts_chords_from_their_starts() {
+        let ms = 1000;
+        // Two six-string strums a beat apart, spread over 25 ms, each ringing two beats: the first's
+        // tails still sound under the second, but a hand plays six at a time.
+        let strums: Vec<_> = [0, 500]
+            .iter()
+            .flat_map(|&beat| {
+                (0..6).map(move |s| ((beat + s * 5) * ms, (beat + 1000) * ms, 40 + s as u8))
+            })
+            .collect();
+        assert_eq!(sounding(&strums), 12);
+        assert_eq!(polyphony(&strums), 6);
+        // A grace note ending as the note it leads to starts is one note at a time.
+        assert_eq!(polyphony(&[(0, 30 * ms, 61), (30 * ms, 500 * ms, 62)]), 1);
+        // Notes in one chord still count together, in any order.
+        assert_eq!(polyphony(&[(10 * ms, 400 * ms, 64), (0, 400 * ms, 60)]), 2);
+    }
+
+    #[test]
+    fn a_part_too_small_to_matter_does_not_move_the_range() {
+        // Four flute notes (1% of the melodic notes) below anything a flute plays, a part of their
+        // own.
+        let mut notes = band();
+        notes.extend((0..4).map(|s| (s * 1000, 500, 30, 3)));
+        let song = song(&notes, &[(0, 0), (1, 33), (2, 48), (3, 73)], &[]);
+        let s = assess(&song, &suggest_parts(&song), 0, None);
+        assert_eq!(s.breakdown.range, 2, "{s:?}");
+        assert!(codes(&s).contains(&WarningCode::OutOfRange), "{s:?}");
     }
 
     #[test]

@@ -468,7 +468,7 @@ pm-pack describe songs.pmpkg                   # show what a package holds
 2. **Edit the spec**: rename parts, or split a channel with `keys`, `track` or `time_ms` ranges. Add
    your own rating as `"suitability": {"rating": 8}`.
 3. **`score`** rates each song from 0 to 10, with the reasons: a full arrangement, one instrument
-   per channel, parts that are whole channels and fit their instrument's range, and your rating. It
+   per part, parts picked out without key ranges that fit their instrument's range, and your rating. It
    also rates the lyrics for singing along, separately.
 4. **`build`** writes the package, with both ratings.
 
