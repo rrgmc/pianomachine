@@ -18,7 +18,8 @@
 //! reads in the bytes, which for nearly every older file is Windows-1252 (Latin-1 with the
 //! printable characters Windows adds), and for others Windows-1251, Shift-JIS and the like. A
 //! package song's language hints the guess, as KaraokeMachine's does, so a Polish, Czech, Turkish
-//! or Baltic song is read in its own legacy encoding.
+//! or Baltic song is read in its own legacy encoding; a loose file is, where Windows-1252 reads
+//! its letters as no Western language writes them and that encoding reads them right.
 //!
 //! KaraokeMachine's clean-ups of the words are applied as they are read, so the screen draws what
 //! is sung and not the file's markup or its maker's advertisement:
@@ -153,6 +154,28 @@ struct Raw {
 
 /// The lyrics of `smf`, timed by `micros`, read as `hints` say; empty when it has none.
 pub(crate) fn read(smf: &Smf, micros: impl Fn(u64) -> u64, hints: LyricsHints) -> Read {
+    let events = text_events(smf);
+    // One encoding for the whole file, decided from every text payload it has.
+    let samples: Vec<&[u8]> = events.iter().map(|(_, _, _, bytes)| *bytes).collect();
+    let decoder = TextDecoder::resolve(&samples, hints.encoding, hints.language);
+    let decoded: Vec<(usize, u64, Kind, String)> = events
+        .iter()
+        .map(|&(track, tick, kind, bytes)| (track, tick, kind, decoder.decode(bytes)))
+        .collect();
+
+    let raws = pick(&decoded);
+    build(raws, &micros)
+}
+
+/// The name of the encoding a file's lyrics are decoded in, decided as [`read`] decides it.
+pub(crate) fn encoding_of(smf: &Smf, hints: LyricsHints) -> &'static str {
+    let events = text_events(smf);
+    let samples: Vec<&[u8]> = events.iter().map(|(_, _, _, bytes)| *bytes).collect();
+    TextDecoder::resolve(&samples, hints.encoding, hints.language).name()
+}
+
+/// Every text, lyric and track-name event of the file: its track, tick, kind and bytes.
+fn text_events<'a>(smf: &Smf<'a>) -> Vec<(usize, u64, Kind, &'a [u8])> {
     let mut events: Vec<(usize, u64, Kind, &[u8])> = Vec::new();
     for (track, events_of_track) in smf.tracks.iter().enumerate() {
         let mut tick = 0u64;
@@ -167,16 +190,7 @@ pub(crate) fn read(smf: &Smf, micros: impl Fn(u64) -> u64, hints: LyricsHints) -
             events.push((track, tick, kind, bytes));
         }
     }
-    // One encoding for the whole file, decided from every text payload it has.
-    let samples: Vec<&[u8]> = events.iter().map(|(_, _, _, bytes)| *bytes).collect();
-    let decoder = TextDecoder::resolve(&samples, hints.encoding, hints.language);
-    let decoded: Vec<(usize, u64, Kind, String)> = events
-        .iter()
-        .map(|&(track, tick, kind, bytes)| (track, tick, kind, decoder.decode(bytes)))
-        .collect();
-
-    let raws = pick(&decoded);
-    build(raws, &micros)
+    events
 }
 
 /// The syllables of whichever convention the file follows.

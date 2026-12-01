@@ -149,6 +149,15 @@ impl Song {
         Self::from_bytes_with_lyrics(bytes, LyricsHints::default())
     }
 
+    /// The encoding the lyrics of the MIDI file in `bytes` are decoded in, as `hints` and detection
+    /// decide it: its `encoding_rs` name, such as `windows-1252`, `UTF-8` or `Shift_JIS`; a file
+    /// without text is `UTF-8`. For surveys of a corpus: [`Song::from_bytes_with_lyrics`] decides
+    /// the same way.
+    pub fn lyrics_encoding(bytes: &[u8], hints: LyricsHints) -> Result<&'static str, SongError> {
+        let smf = Smf::parse(bytes)?;
+        Ok(lyrics::encoding_of(&smf, hints))
+    }
+
     /// Reads a song from the bytes of a MIDI file, decoding its lyrics as `hints` say: in their
     /// declared encoding when it names one, else detected, the guess hinted by their language.
     /// Default hints detect as [`Song::from_bytes`] does.

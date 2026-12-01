@@ -1,6 +1,8 @@
 //! Reads every MIDI and KAR file under a folder and reports what failed and why, and how many
 //! have lyrics. `SURVEY_LIST` lists every failure; `SURVEY_LYRICS` lists every file with lyrics,
-//! its line count and first line.
+//! its line count and first line. `SURVEY_ENCODINGS` counts the encodings lyrics are decoded in
+//! and lists every file not in UTF-8 (which plain ASCII also is), with its first line of lyrics
+//! past ASCII, so that two runs can be compared.
 //!
 //! ```text
 //! cargo run --release -p pm-song --example survey -- <folder> [limit]
@@ -10,7 +12,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use pm_song::{Song, SongError};
+use pm_song::{LyricsHints, Song, SongError};
 
 fn walk(dir: &Path, out: &mut Vec<PathBuf>, limit: usize) {
     let Ok(entries) = std::fs::read_dir(dir) else {
@@ -50,11 +52,28 @@ fn main() {
     let (mut ok, mut notes, mut longest) = (0usize, 0usize, (0u64, PathBuf::new()));
     let (mut with_lyrics, mut lyric_lines) = (0usize, 0usize);
     let list_lyrics = std::env::var_os("SURVEY_LYRICS").is_some();
+    let list_encodings = std::env::var_os("SURVEY_ENCODINGS").is_some();
+    let mut encodings: BTreeMap<&'static str, usize> = BTreeMap::new();
     let mut failures: BTreeMap<String, (usize, PathBuf)> = BTreeMap::new();
     for path in &files {
-        match Song::load(path) {
-            Ok(song) => {
+        let read = std::fs::read(path).map_err(SongError::from);
+        match read.and_then(|bytes| Ok((Song::from_bytes(&bytes)?, bytes))) {
+            Ok((song, bytes)) => {
                 ok += 1;
+                if list_encodings
+                    && let Ok(encoding) = Song::lyrics_encoding(&bytes, LyricsHints::default())
+                {
+                    *encodings.entry(encoding).or_default() += 1;
+                    if encoding != "UTF-8" {
+                        let sample = song
+                            .lyrics
+                            .iter()
+                            .map(|line| line.text())
+                            .find(|text| !text.is_ascii())
+                            .unwrap_or_default();
+                        println!("encoding: {encoding}\t{}\t{sample}", path.display());
+                    }
+                }
                 notes += song.notes.len();
                 if !song.lyrics.is_empty() {
                     with_lyrics += 1;
@@ -98,6 +117,9 @@ fn main() {
         longest.0 / 1_000_000,
         longest.1.display()
     );
+    for (encoding, count) in encodings {
+        println!("{count:6}  {encoding}");
+    }
     for (kind, (count, example)) in failures {
         println!("{count:6}  {kind}  e.g. {}", example.display());
     }
