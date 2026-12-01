@@ -82,8 +82,8 @@ use pm_audio::{AudioOutput, Command};
 #[cfg(feature = "midi")]
 use pm_display::ChoiceHit;
 use pm_display::{
-    BrowserLayout, BrowserView, ControlHit, Controls, DrumLanes, LyricsPlace, LyricsView, Overlay,
-    PanelHit, PartLine, Scheme, Screen, Shown, Text, draw_browser,
+    BrowserLayout, BrowserView, ControlHit, Controls, DrumLane, DrumLanes, LyricsPlace, LyricsView,
+    Overlay, PanelHit, PartLine, Scheme, Screen, Shown, Text, draw_browser,
 };
 use pm_pkg::{Catalog, Playable};
 use pm_song::{NO_PART, Parts, Song};
@@ -498,6 +498,10 @@ struct Loaded {
     cursor: Option<usize>,
     /// The first part in view in the parts list.
     first: usize,
+    /// Whether each drum lane is muted, in [`DrumLane::ALL`]'s order, in every part.
+    drum_muted: [bool; DrumLane::ALL.len()],
+    /// Whether each drum lane is soloed: while any is, the other lanes are silent.
+    drum_solo: [bool; DrumLane::ALL.len()],
 }
 
 impl Loaded {
@@ -511,6 +515,8 @@ impl Loaded {
             solo: vec![false; count],
             cursor: None,
             first: 0,
+            drum_muted: [false; DrumLane::ALL.len()],
+            drum_solo: [false; DrumLane::ALL.len()],
         }
     }
 
@@ -537,6 +543,8 @@ impl Loaded {
             transpose: practice.transpose,
             held,
             held_drums,
+            muted_lanes: DrumLane::ALL.map(|lane| !self.drum_audible(lane)),
+            solo_lanes: self.drum_solo,
         }
     }
 
@@ -578,6 +586,12 @@ impl Loaded {
         sounding
     }
 
+    /// Whether the drums of `lane` sound as switched: not muted, and soloed if any lane is.
+    fn drum_audible(&self, lane: DrumLane) -> bool {
+        let soloing = self.drum_solo.contains(&true);
+        !self.drum_muted[lane as usize] && (!soloing || self.drum_solo[lane as usize])
+    }
+
     /// Whether `part` sounds as switched: not muted, and soloed if any part is.
     fn audible(&self, part: usize) -> bool {
         let soloing = self.solo.contains(&true);
@@ -593,6 +607,9 @@ fn set_mutes(mutes: &pm_audio::Mutes, loaded: &Loaded) {
         mutes.set(part as u8, !loaded.audible(part));
     }
     mutes.set(NO_PART, !loaded.audible(usize::from(NO_PART)));
+    for key in 0..128 {
+        mutes.set_drum_key(key, !loaded.drum_audible(DrumLane::of_key(key)));
+    }
 }
 
 struct App {
@@ -902,6 +919,29 @@ impl App {
         if let Some(muted) = muted {
             self.set_muted(part, !muted);
         }
+    }
+
+    /// Mutes or unmutes the drums of `lane`, in every part. Left-click on its pad.
+    fn toggle_drum_muted(&mut self, lane: DrumLane) {
+        if let Some(loaded) = &mut self.loaded {
+            loaded.drum_muted[lane as usize] ^= true;
+        }
+        self.sync_mutes();
+    }
+
+    /// Solos or unsolos the drums of `lane`. Right-click on its pad.
+    fn toggle_drum_solo(&mut self, lane: DrumLane) {
+        if let Some(loaded) = &mut self.loaded {
+            loaded.drum_solo[lane as usize] ^= true;
+        }
+        self.sync_mutes();
+    }
+
+    /// The drum lane whose pad is at `x`, `y` in a frame `size`, when the drum strip is shown.
+    fn pad_hit(&self, size: (f32, f32), x: f32, y: f32) -> Option<DrumLane> {
+        let loaded = self.loaded.as_ref()?;
+        let shown = loaded.shown(&self.practice, None, self.scheme, (0, 0));
+        self.screen.pad_hit(&self.text, size, shown, x, y)
     }
 
     fn unmute_all(&mut self) {
@@ -1546,9 +1586,8 @@ impl App {
         }
     }
 
-    /// A click on the song's screen at `(x, y)`, in pixels of a frame `size`.
     /// A right-click on the song screen at `x`, `y`: on a part's Solo box, toggles solo and play
-    /// together.
+    /// together; on a drum pad, toggles that drum's solo.
     fn song_right_click(&mut self, size: (f32, f32), x: f32, y: f32) {
         #[cfg(feature = "midi")]
         if self.port_list.is_some() {
@@ -1558,9 +1597,12 @@ impl App {
         if let Some(PanelHit::Solo(part)) = self.screen.panel_hit(&self.text, size, &overlay, x, y)
         {
             self.toggle_solo_and_played(part);
+        } else if let Some(lane) = self.pad_hit(size, x, y) {
+            self.toggle_drum_solo(lane);
         }
     }
 
+    /// A click on the song's screen at `(x, y)`, in pixels of a frame `size`.
     fn song_click(&mut self, size: (f32, f32), x: f32, y: f32) {
         let overlay = self.overlay();
         #[cfg(feature = "midi")]
@@ -1585,6 +1627,10 @@ impl App {
         }
         if let Some(hit) = self.screen.control_hit(&self.text, size, &overlay, x, y) {
             self.control(hit);
+            return;
+        }
+        if let Some(lane) = self.pad_hit(size, x, y) {
+            self.toggle_drum_muted(lane);
             return;
         }
         match self.screen.panel_hit(&self.text, size, &overlay, x, y) {
@@ -2119,6 +2165,25 @@ mod tests {
         assert!(!loaded.audible(1), "muted, though soloed");
         loaded.solo[1] = false;
         assert!(loaded.audible(0) && loaded.audible(no_part));
+    }
+
+    #[test]
+    fn a_drum_lane_mutes_and_solos_its_drum_keys_in_every_part() {
+        let mut loaded = two_parts();
+        let mutes = pm_audio::Mutes::default();
+        let (kick, snare) = (DrumLane::Kick as usize, DrumLane::Snare as usize);
+        loaded.drum_muted[kick] = true;
+        set_mutes(&mutes, &loaded);
+        assert!(mutes.is_drum_key_muted(36) && mutes.is_drum_key_muted(35));
+        assert!(!mutes.is_drum_key_muted(38) && !mutes.is_muted(0));
+        loaded.drum_muted[kick] = false;
+        loaded.drum_solo[snare] = true;
+        set_mutes(&mutes, &loaded);
+        assert!(mutes.is_drum_key_muted(36), "left out of the solo");
+        assert!(!mutes.is_drum_key_muted(38), "soloed");
+        let shown = loaded.shown(&Practice::default(), None, Scheme::default(), (0, 0));
+        assert!(shown.muted_lanes[kick] && !shown.muted_lanes[snare]);
+        assert!(shown.solo_lanes[snare]);
     }
 
     #[test]

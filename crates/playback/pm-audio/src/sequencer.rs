@@ -264,7 +264,8 @@ impl Sequencer {
             }
             let slot = &mut self.sounding[usize::from(e.channel & 0x0F)][usize::from(key & 0x7F)];
             if e.is_note_on() {
-                if mutes.is_muted(part) {
+                if mutes.is_muted(part) || e.channel == DRUM_CHANNEL && mutes.is_drum_key_muted(key)
+                {
                     continue;
                 }
                 *slot = Some(part);
@@ -285,11 +286,13 @@ impl Sequencer {
         }
     }
 
-    /// Ends the notes of muted parts that are still sounding.
+    /// Ends the notes of muted parts, and of muted drum keys, that are still sounding.
     pub fn silence_muted(&mut self, mutes: &Mutes, sink: &mut impl MidiSink) {
         for (channel, keys) in self.sounding.iter_mut().enumerate() {
+            let drums = channel as u8 == DRUM_CHANNEL;
             for (key, slot) in keys.iter_mut().enumerate() {
-                if slot.is_some_and(|part| mutes.is_muted(part)) {
+                let drum_muted = drums && mutes.is_drum_key_muted(key as u8);
+                if slot.is_some_and(|part| drum_muted || mutes.is_muted(part)) {
                     *slot = None;
                     sink.message(channel as u8, 0x80, key as u8, 0);
                 }
@@ -639,6 +642,41 @@ mod tests {
         sink.sent.clear();
         seq.silence_muted(&mutes, &mut sink);
         assert!(sink.sent.is_empty(), "only once");
+    }
+
+    #[test]
+    fn a_muted_drum_key_is_not_struck_and_is_cut_when_muted_mid_note() {
+        let drum = |time_us, command, key| Event {
+            channel: DRUM_CHANNEL,
+            ..event(time_us, command, key, 100)
+        };
+        let song = Arc::new(Song {
+            events: vec![
+                drum(0, 0x90, 36),
+                drum(0, 0x90, 38),
+                event(0, 0x90, 36, 100),
+                drum(1_000, 0x80, 36),
+                drum(1_000, 0x80, 38),
+                event(1_000, 0x80, 36, 0),
+            ],
+            duration_us: 1_000,
+            ..Song::default()
+        });
+        let parts = Arc::new(Parts::automatic(&song));
+        let mut seq = Sequencer::new(song, parts);
+        let mut sink = Recorder::default();
+        let mutes = Mutes::default();
+        mutes.set_drum_key(36, true);
+        seq.advance(0, &mutes, &mut sink);
+        assert_eq!(
+            sink.full,
+            vec![[DRUM_CHANNEL, 0x90, 38, 100], [0, 0x90, 36, 100]],
+            "the drum's 36 is left out, the melodic 36 is not"
+        );
+        sink.full.clear();
+        mutes.set_drum_key(38, true);
+        seq.silence_muted(&mutes, &mut sink);
+        assert_eq!(sink.full, vec![[DRUM_CHANNEL, 0x80, 38, 0]]);
     }
 
     #[test]

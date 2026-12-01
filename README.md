@@ -188,7 +188,8 @@ and **Page Down** move it, **Enter** plays the part under it, **Shift+Enter** mu
 long for the window scrolls with the cursor or the mouse wheel. A light beside each name lights
 while the part has a note sounding, so you can see which parts are playing; **N** turns the lights
 off and on. With the colors by part, each name is drawn in its part's color. Drums fall in a strip of lanes left of the keyboard, one lane per kind of
-drum (hi-hat, snare, kick, toms, cymbals, other), onto pads that show a picture of the drum and light as they are hit.
+drum (hi-hat, snare, kick, toms, cymbals, other), onto pads that show a picture of the drum and light as they are hit. Click a pad to mute that drum in every part, and right-click it to solo it: while any drum is
+soloed, the others are silent. A silent pad is dark, and a soloed one is framed in blue.
 
 ### Practice
 

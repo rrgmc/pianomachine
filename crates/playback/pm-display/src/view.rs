@@ -34,6 +34,9 @@ pub struct Frame<'a> {
     pub lookahead_us: u64,
     /// Where drum notes fall, when the drum strip is shown.
     pub drums: Option<DrumStrip>,
+    /// The drum lanes silent, muted or left out of a solo, in [`DrumLane::ALL`]'s order: their
+    /// notes fall dimmed and light nothing.
+    pub muted_lanes: [bool; DrumLane::ALL.len()],
 }
 
 /// The strip of drum lanes beside the keyboard, in pixels.
@@ -288,15 +291,17 @@ impl PartView for DrumLanes {
                 Scheme::Part => paint.coloring.of(note.key),
                 _ => lane.color(),
             };
+            let muted = frame.muted_lanes[lane as usize];
             if note.start_us <= frame.now_us {
-                if frame.now_us < note.end_us.max(note.start_us + Self::FLASH_US) {
+                if !muted && frame.now_us < note.end_us.max(note.start_us + Self::FLASH_US) {
                     lit.lanes[lane as usize] = Some(color);
                 }
                 continue;
             }
-            let fill = match paint.look {
-                Look::Bright => color,
-                Look::Dim => shade(color, 0.45),
+            let fill = match (paint.look, muted) {
+                (_, true) => shade(color, 0.25),
+                (Look::Bright, false) => color,
+                (Look::Dim, false) => shade(color, 0.45),
             };
             let y_bottom = frame.y_of(note.start_us).min(frame.hit_y);
             let y_top = frame.y_of(note.end_us).max(frame.top);
