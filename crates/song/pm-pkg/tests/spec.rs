@@ -118,7 +118,7 @@ fn a_spec_for_files_suggests_parts_and_builds_a_scored_package() {
     let sung = manifest.songs[0].lyrics_suitability.as_ref().unwrap();
     assert_eq!(sung["value"], 0);
     assert_eq!(sung["warnings"][0]["code"], "no_lyrics");
-    assert_eq!(sung["revision"], 1);
+    assert_eq!(sung["revision"], pm_suitability::LYRICS_REVISION);
 
     let loaded = Package::open(&out).unwrap().load(1).unwrap();
     assert_eq!(loaded.parts.note_counts(), [2, 1]);

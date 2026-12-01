@@ -47,7 +47,7 @@ standing between the two copies and one shared crate.
 | PianoMachine | KaraokeMachine | Copied | Changed | Changed lines |
 |---|---|---|---|---|
 | `lib.rs`, the `arrangement` component (cec06d9, 2026-11-30) | `km-suitability/src/suitability.rs`, its channels and arrangement components | KaraokeMachine's file-quality checks: enough channels, long enough, enough notes | Folded into one 0–2 component. Four part-separation components and the curator's rating are PianoMachine's own | — |
-| `lyrics.rs`, `assess_lyrics` (15a89f2, 2026-12-01) | `km-suitability/src/suitability.rs`, the lyrics and sync components | Both components, their warnings and wording, credit and chord-chart detection | Scored apart from the suitability and scaled to 10. Sync uses every melodic channel (PianoMachine finds no melody channel). No encoding warning. No "lyrics without notes" warning | 1,353 of 630 / 1,398 (the rest of KaraokeMachine's file is its other components and tests) |
+| `lyrics.rs`, `assess_lyrics` (15a89f2, 2026-12-01) | `km-suitability/src/suitability.rs`, the lyrics and sync components | Both components, their warnings and wording, credit and chord-chart detection | Scored apart from the suitability and scaled to 10. Sync uses every melodic channel (PianoMachine finds no melody channel). No encoding warning. No "lyrics without notes" warning. A `no_melody` warning of its own | 1,353 of 630 / 1,398 (the rest of KaraokeMachine's file is its other components and tests) |
 | `thresholds.rs`, the lyrics section | `km-suitability/src/thresholds.rs` | The numbers | Constants rather than a `Thresholds` struct | — |
 
 ### Packages (`pm-pkg`)

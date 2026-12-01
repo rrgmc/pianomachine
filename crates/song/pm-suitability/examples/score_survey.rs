@@ -6,7 +6,8 @@
 //! ```
 //!
 //! Prints how many files were read, how many suggestions broke a promise (a note in two parts, a
-//! part with no notes), how many panicked, and the spread of scores and warnings.
+//! part with no notes), how many panicked, and the spread of scores and warnings, the lyrics
+//! suitability's among them; the files of each `no_melody` warning go to standard error.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -46,9 +47,10 @@ fn main() {
                 parts.len(),
                 sound,
                 pm_suitability::assess(&song, &parts, 0, None),
+                pm_suitability::assess_lyrics(&song),
             )
         });
-        let Ok((count, sound, s)) = outcome else {
+        let Ok((count, sound, s, sung)) = outcome else {
             panicked += 1;
             eprintln!("panic: {}", path.display());
             continue;
@@ -70,6 +72,12 @@ fn main() {
         }
         for w in &s.warnings {
             *warnings.entry(format!("{:?}", w.code)).or_default() += 1;
+        }
+        for w in &sung.warnings {
+            *warnings.entry(format!("lyrics {:?}", w.code)).or_default() += 1;
+            if w.code == pm_suitability::LyricsWarningCode::NoMelody {
+                eprintln!("no melody: {}", path.display());
+            }
         }
     }
 

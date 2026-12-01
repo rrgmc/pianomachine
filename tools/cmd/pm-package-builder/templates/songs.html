@@ -122,6 +122,8 @@
         <option value="" {% if query.words == "" %}selected{% endif %}>{{ "any"|t }}</option>
         <option value="yes" {% if query.words == "yes" %}selected{% endif %}>{{ "songs-with-words"|t }}</option>
         <option value="no" {% if query.words == "no" %}selected{% endif %}>{{ "songs-without-words"|t }}</option>
+        <option value="backing" {% if query.words == "backing" %}selected{% endif %}
+                title="{{ "songs-backing-track-title"|t }}">{{ "songs-backing-track"|t }}</option>
       </select>
     </label>
   </div>

@@ -51,7 +51,8 @@ pub struct Filter {
     pub tags: String,
     /// `1`, `2-4` or `5+` suggested parts.
     pub parts: String,
-    /// `yes` with words, `no` without.
+    /// `yes` with words, `no` without, `backing` with words no part plays (the `no_melody`
+    /// warning).
     pub words: String,
     /// Show each row's file name.
     pub filename: bool,
@@ -316,6 +317,7 @@ impl Filter {
         match self.words.as_str() {
             "yes" => clauses.push("(s.lyrics IS NOT NULL AND s.lyrics <> '')".to_owned()),
             "no" => clauses.push("(s.lyrics IS NULL OR s.lyrics = '')".to_owned()),
+            "backing" => clauses.push("s.lyrics_warnings LIKE '%\"no_melody\"%'".to_owned()),
             _ => {}
         }
         (clauses.join(" AND "), values)
