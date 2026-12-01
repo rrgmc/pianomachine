@@ -1,0 +1,75 @@
+# Decisions
+
+Every product-level decision, with the reasoning that produced it. A decision here is authoritative:
+where an architecture note disagrees with one, the note is out of date.
+
+**A new product decision gets written down here**, in the file for its area. What the product must
+do is here too: a requirement and the decision that serves it are the same entry. How the thing is
+built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
+
+[Foundations](foundations.md) · [Parts](parts.md) · [The screen](display.md) ·
+[Playback](playback.md) · [Packages](packaging.md) · [Curation](curation.md) ·
+[The interface](interface.md) · [Failures](failures.md) · [The repository itself](repository.md)
+
+## [Foundations](foundations.md)
+
+- [What PianoMachine is](foundations.md#what-pianomachine-is)
+- [What the first version does, and does not](foundations.md#what-the-first-version-does-and-does-not)
+- [Language and toolkit](foundations.md#language-and-toolkit)
+- [Desktop first](foundations.md#desktop-first)
+- [Code from KaraokeMachine is copied, not shared](foundations.md#code-from-karaokemachine-is-copied-not-shared)
+- [No grading of the player](foundations.md#no-grading-of-the-player)
+
+## [Parts](parts.md)
+
+- [A part is a list of selectors](parts.md#a-part-is-a-list-of-selectors)
+- [Playing a part and muting it are separate switches](parts.md#playing-a-part-and-muting-it-are-separate-switches)
+- [Parts never overlap](parts.md#parts-never-overlap)
+- [A loose file gets one part per channel](parts.md#a-loose-file-gets-one-part-per-channel)
+
+## [The screen](display.md)
+
+- [Only the parts being played are drawn](display.md#only-the-parts-being-played-are-drawn)
+- [With no part played, every note is drawn dimmed](display.md#with-no-part-played-every-note-is-drawn-dimmed)
+- [A piano roll for every part, behind a view per part](display.md#a-piano-roll-for-every-part-behind-a-view-per-part)
+- [A note's colour is its pitch class](display.md#a-notes-colour-is-its-pitch-class)
+- [Lyrics are shown as KaraokeMachine shows them](display.md#lyrics-are-shown-as-karaokemachine-shows-them)
+
+## [Playback](playback.md)
+
+- [The built-in synthesizer, with a bank that always plays](playback.md#the-built-in-synthesizer-with-a-bank-that-always-plays)
+- [Practice aids](playback.md#practice-aids)
+- [MIDI in and out are a build feature](playback.md#midi-in-and-out-are-a-build-feature)
+
+## [Packages](packaging.md)
+
+- [PianoMachine has its own package format](packaging.md#pianomachine-has-its-own-package-format)
+- [A package holds many songs](packaging.md#a-package-holds-many-songs)
+- [A song's MIDI file ships unchanged](packaging.md#a-songs-midi-file-ships-unchanged)
+- [The catalog is held in memory](packaging.md#the-catalog-is-held-in-memory)
+- [Where packages are found](packaging.md#where-packages-are-found)
+- [pm-pack builds packages until the Builder exists](packaging.md#pm-pack-builds-packages-until-the-builder-exists)
+
+## [Curation](curation.md)
+
+- [Parts are required to package a song](curation.md#parts-are-required-to-package-a-song)
+- [The Builder suggests parts, the curator decides](curation.md#the-builder-suggests-parts-the-curator-decides)
+- [Suitability also rates how well the parts separate](curation.md#suitability-also-rates-how-well-the-parts-separate)
+
+## [The interface](interface.md)
+
+- [Songs are picked in the app's own window](interface.md#songs-are-picked-in-the-apps-own-window)
+- [The song list is one list, searched as you type](interface.md#the-song-list-is-one-list-searched-as-you-type)
+- [The keys for parts](interface.md#the-keys-for-parts)
+- [Text is drawn in a system font](interface.md#text-is-drawn-in-a-system-font)
+
+## [Failures](failures.md)
+
+- [Every failure is shown, with its reason](failures.md#every-failure-is-shown-with-its-reason)
+- [What each failure does](failures.md#what-each-failure-does)
+
+## [The repository itself](repository.md)
+
+- [How the documents are organised](repository.md#how-the-documents-are-organised)
+- [The order things are built in](repository.md#the-order-things-are-built-in)
+- [The song corpus is used, never copied](repository.md#the-song-corpus-is-used-never-copied)

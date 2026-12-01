@@ -1,0 +1,60 @@
+# Architecture
+
+How PianoMachine is built. This is the overview: the crates and how they layer, and the threads. The
+detail is one file per area under [`docs/architecture/`](architecture/).
+
+Two neighbours worth knowing before you start:
+
+- **[`docs/decisions/`](decisions/) says *what was decided and why***: product-level choices, each an
+  entry with its reasoning. This file and its children say *how the thing is built*. When the two
+  seem to disagree, the decision is authoritative and the architecture note is out of date.
+- **[`Taskfile.yml`](../Taskfile.yml) says how to build, check and run it**; `task` lists it.
+
+## The detail, by area
+
+| File | Covers |
+|---|---|
+| [`song.md`](architecture/song.md) | `pm-song`: a MIDI file into a timeline in microseconds, parts and how notes are assigned to them |
+| [`audio.md`](architecture/audio.md) | `pm-audio`: the sequencer, mutes, the player in the audio callback, the real-time rule |
+| [`display.md`](architecture/display.md) | `pm-display`: the falling-notes screen, part views, the keyboard, colours and note names, text, the song browser |
+| [`packaging.md`](architecture/packaging.md) | `pm-pkg` and `pm-pack`: the container, the manifest, the catalog, building packages |
+| [`app.md`](architecture/app.md) | `pianomachine`: the window, the two screens, the data folder, the command line |
+
+## The crates
+
+```text
+crates/song/pm-song             MIDI into a timeline; parts
+crates/song/pm-pkg              .pmpkg packages and the catalog          -> pm-song
+crates/playback/pm-audio        sequencer, player, cpal output           -> pm-song
+crates/playback/pm-display      the screen and the browser, with SDL3    -> pm-song
+crates/machine/pianomachine     the app                                  -> all of the above
+crates/machine/pm-pack          builds packages until the Builder exists -> pm-pkg, pm-song
+```
+
+**Song crates know nothing of sound or screens**, so parsing, parts and packages are tested without
+a device. **Playback crates know nothing of packages**: they take a `Song` and its `Parts`, from a
+package or a loose file alike. Only the app joins them.
+
+The layout follows KaraokeMachine's (`crates/song`, `crates/playback`, `crates/machine`), and code
+taken from it is copied into the `pm-*` crates, not shared; see
+[Code from KaraokeMachine is copied](decisions/foundations.md#code-from-karaokemachine-is-copied-not-shared).
+
+## Threads
+
+- **The UI thread** owns the window, reads events, loads songs and packages, and draws. It never
+  waits on the audio thread.
+- **The audio thread** is `cpal`'s callback. It runs the player, which sequences the song into the
+  synthesizer and fills buffers. **Nothing it reaches allocates, locks or does I/O**: songs and
+  synthesizers are built on the UI thread and handed over through a lock-free queue, and the ones
+  replaced come back on another queue to be dropped on the UI thread. See
+  [`audio.md`](architecture/audio.md).
+
+They share a few atomics: the position, whether it is playing, which song the position belongs to,
+and the mutes.
+
+## Context
+
+PianoMachine is the second app in KaraokeMachine's shape, and much of its design is borrowed from it:
+the container, the SoundFont synthesizer and its fork of `rustysynth`, SDL3 built from source, the
+workspace layout. Where it differs, it is because a practice screen is not a karaoke screen: the
+player sits at the window with a keyboard and a mouse, and needs to take over parts of the song.

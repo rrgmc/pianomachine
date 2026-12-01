@@ -1,0 +1,66 @@
+# Audio: the sequencer and the player
+
+> Part of the [architecture notes](../ARCHITECTURE.md). Product decisions live in
+> [`docs/decisions/`](../decisions/); this file says how the thing is built.
+
+## The real-time rule
+
+**Nothing reached from the audio callback allocates, locks or does I/O.** A glitch is heard at once,
+and an allocation or a lock in the callback is how one happens. So:
+
+- songs, parts and synthesizers are built on the UI thread and **handed over** through an `rtrb`
+  lock-free queue of `Command`s;
+- what the player replaces (an old song, an old synthesizer) is **handed back** on a second queue,
+  `Retired`, and dropped on the UI thread by `AudioOutput::collect_retired`;
+- the two threads share only atomics, in `Shared`.
+
+## `pm-audio`'s modules
+
+- **`sequencer`**: `Sequencer::advance(elapsed_us, &Mutes, sink)` sends the song's events that fall
+  due into a `MidiSink`. It needs no device and no SoundFont, so timing, seeking and muting are
+  tested on their own.
+- **`mutes`**: `Mutes`, one bit per part in `[AtomicU64; 4]`, set by the UI thread and read by the
+  sequencer; a `generation` counter rises on every change.
+- **`player`**: `Player` joins a sequencer to a `rustysynth` synthesizer and fills audio buffers. It
+  runs inside the callback.
+- **`output`**: `AudioOutput::open` opens the default output device with `cpal` and runs a player on
+  it.
+
+## Commands and shared state
+
+`Command`: `Load(song, parts, number)`, `Play`, `Pause`, `Seek(us)`, `Synth(synthesizer)`.
+
+`Shared`: `song` (the `Load` number the position belongs to), `position_us`, `playing`, `mutes`. The
+UI reads the position only when `song` matches the song it shows, so a position from the previous
+song is never drawn. It smooths the position between buffer reports with its own clock, never by
+more than a buffer's worth.
+
+## Muting
+
+**A muted part's note-ons are not sent; everything else is**, so programs and controllers stay
+right and unmuting is seamless. Each event's part comes from `Parts::event_part`, a byte, and the
+mute from one bit.
+
+**Notes already sounding when their part is muted are ended.** The player compares `Mutes`'
+generation with the one it last saw; when it changed, the sequencer's `silence_muted` sends a
+note-off for every sounding note of a muted part. The sequencer keeps a fixed table of the part
+sounding on each channel and key (`[[u8; 128]; 16]`), so this needs no allocation.
+
+`Load` must be preceded by clearing the mutes on the UI thread, since they are read as the new
+song's.
+
+## Seeking
+
+`Sequencer::seek` resets the synthesizer, then sends again every program, controller and pitch bend
+before the new position, so the instruments are the ones the song has there. Notes already sounding
+at the new position are not struck again. The table of sounding notes is reset.
+
+## The synthesizer
+
+`rustysynth` comes from a fork on a git branch, as KaraokeMachine's: it keeps SF2 modulators and
+loads banks leniently. It is unusable unoptimised, so the dev profile builds it at `opt-level = 2`;
+a debug build otherwise underruns the device.
+
+The real-SoundFont test (`tests/soundfont.rs`) reads the bank from `PM_SOUNDFONT` and is skipped
+without it: it checks that notes sound, and that muting, unmuting with a seek, and pausing silence
+them.

@@ -1,0 +1,30 @@
+# Failures
+
+> Product decisions, each with the reasoning that produced it: what the product must do, and why
+> it is that way. Part of [`docs/decisions/`](README.md); how the thing is built is in
+> [`docs/ARCHITECTURE.md`](../ARCHITECTURE.md).
+
+## Every failure is shown, with its reason
+
+**Every failure is shown in the window with its reason, quoted from the library that raised it, and
+logged.** Nothing fails silently, and nothing falls back to a sound the player did not choose
+without saying so.
+
+## What each failure does
+
+| Failure | Handling |
+|---|---|
+| No SoundFont configured, or the bank does not load | Play with the bundled GM bank; a notice gives the reason, says Colombo is recommended and how to set it. *Today: the notice only, no bundled bank yet.* |
+| Audio device fails to open or disappears | Pause the song, show the error, retry opening on the next play. *Today: shown, and a restart is needed.* |
+| MIDI file does not parse | The song is listed but marked unplayable with the reason; the rest of the catalog works. *Today: the reason is shown when it is opened.* |
+| MIDI file parses but has no notes | As above: unplayable, "no notes". |
+| Package is corrupt or truncated | Refuse the package as a whole, naming the file and the reason; other packages load. |
+| Package schema newer than the app | Refuse it: "needs a newer PianoMachine (schema N)". |
+| Package schema older and still supported | Read it; one no longer supported is refused like a newer one. |
+| A part's selector matches no notes | The Builder refuses to package it; in a package already built, the part is shown but disabled. |
+| A note matches selectors of two parts | The Builder refuses overlapping parts, naming the notes; a package that has them anyway is refused when the song is opened. Automatic parts never overlap. |
+| A selector names a channel or track the file lacks | The Builder refuses; at play time the selector is ignored and logged. |
+| MIDI out port missing or disconnected (`midi` feature) | Fall back to the built-in synthesizer with a notice; switch back when the port returns. |
+| MIDI in port disconnected | Stop lighting keys, show a notice; reconnect when it returns. |
+| A loose file has more than 16 channels' worth of parts (several ports) | Automatic parts are per channel, as the synthesizer hears them, so ports sharing a channel share a part; a package's selectors can still split them by track. |
+| No system font found | Draw text in SDL's debug font, with a notice saying to set `PM_FONT`. |
