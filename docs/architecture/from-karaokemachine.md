@@ -75,6 +75,14 @@ standing between the two copies and one shared crate.
 | `pm-package-builder/static/ui.js` | `km-package-builder/static/ui.js` | Whole | One branch added (a bulk action asks for the rows again); US spelling in a comment | 5 of 437 / 434 |
 | `pm-package-builder/static/htmx.min.js` and its license | the same | Whole | Unchanged | 0 |
 
+### The app's API (`pm-api`, the app, the Builder)
+
+| PianoMachine | KaraokeMachine | Copied | Changed |
+|---|---|---|---|
+| `crates/machine/pm-api` (752af32, 2026-12-01) | `crates/machine/km-api` | `axum` over `tokio`, JSON in and out; its modules (`routes`, `machine`, `dto`, `discover`, `handlers`, `server`), paths (`/api/v1/discover`, …) and the `Controller` seam with an in-memory `testing` machine | Cut to what PianoMachine needs: loopback only, so no passwords, access list or mDNS discovery. `discover` without an instance id, URLs, password state or features. Its own ports, 7370–7379 |
+| `pianomachine/src/machine.rs` (516d9d1) | KaraokeMachine's machine implementing `km_api::Controller` | The app as the API sees it | — |
+| `pm-package-builder/src/app.rs` (8011e8d) | `km-package-builder::app` | Asking whether the app is there and sending it a song to play | Two calls. A song is always sent, never named by its path: a MIDI file is small, so the app never reads the curated folder |
+
 ### Windows and the desktop (`pm-spec-editor`, `pm-package-builder`)
 
 Written for the Spec Editor (23e8559, 2026-11-30) and taken from it by the Package Builder.
@@ -121,7 +129,8 @@ What the list says about sharing, roughly from easiest to hardest:
   `ANALYSIS_REVISION` would then cover PianoMachine's packages too. It is the largest piece of work,
   since each product cleans the words a little differently (PianoMachine drops banners at both ends
   and lines that were only contact details), and the most valuable.
-- **Could share a core with options**: the fixes (the same JSON; the recenter wait as a parameter)
+- **Could share a core with options**: `pm-api`'s server guard, discovery payload and the shape of
+  its `Controller` seam, if the two APIs keep the same paths; the fixes (the same JSON; the recenter wait as a parameter)
   and the container (PianoMachine without linked entries).
 - **Better kept apart**: the curation database, its filter and the Builder's handlers, views and
   templates, which follow KaraokeMachine's shape but hold each product's own columns and pages, and
