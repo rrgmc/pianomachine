@@ -41,7 +41,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [One part on the screen, the rest on a timeline](display.md#one-part-on-the-screen-the-rest-on-a-timeline)
 - [A part's notes fall in one color, played or not](display.md#a-parts-notes-fall-in-one-color-played-or-not)
 - [A piano roll for every melodic part, behind a view per part](display.md#a-piano-roll-for-every-melodic-part-behind-a-view-per-part)
-- [A busy part can fall on a second piano roll](display.md#a-busy-part-can-fall-on-a-second-piano-roll)
+- [Busy parts can fall on piano rolls of their own](display.md#busy-parts-can-fall-on-piano-rolls-of-their-own)
 - [The keyboard fits the parts played](display.md#the-keyboard-fits-the-parts-played)
 - [Auto-fit: the keys can follow the song, in sections of fifteen seconds](display.md#auto-fit-the-keys-can-follow-the-song-in-sections-of-fifteen-seconds)
 - [The keyboard leaves out stray notes](display.md#the-keyboard-leaves-out-stray-notes)

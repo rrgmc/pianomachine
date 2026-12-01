@@ -13,13 +13,14 @@
 //! drums; the keyboard takes the rest of the width. With [`Shown::drums_always`] it is there
 //! whenever the song has drums: the drums of parts not played fall in it dimmed, as a guide.
 //!
-//! **A part can be moved to a second piano roll** ([`Shown::second`]), right of the first, so a
-//! part with many notes does not bury the rest. The second roll's keys run only over the notes of
-//! the parts on it, C to C; the first roll's over the rest of the song. Both share a white key's
-//! width, so each takes the share of the width its keys need.
+//! **There can be several piano rolls side by side** ([`Shown::rolls`]), and each part falls on
+//! one of them ([`Shown::roll`]), so a part with many notes does not bury the rest. With more than
+//! one, each roll's keys run only over the notes of its own parts, C to C, and a roll with no
+//! melodic part shows an octave, dimmed. They share a white key's width, so each takes the share
+//! of the width its keys need.
 //!
 //! **One part is on the screen at a time ([`Shown::focus`])**: with no part played, only the part
-//! in focus falls, and the parts on the second roll beside it; the rest is not drawn. Every part
+//! in focus falls, and the parts on the rolls after the first beside it; the rest is not drawn. Every part
 //! played falls, so playing them all shows the whole song. The parts list has a timeline column
 //! ([`Overlay::timeline`]): where in the song each part plays, so the arrangement is still seen
 //! without its notes on the keys.
@@ -45,8 +46,10 @@ use crate::view::{
     draw_label, draw_octave, rgb,
 };
 
-/// What the control strip's row says while the strip is hidden.
+/// What the title line says, left of the status, of how to open the keys sheet.
 const KEYS_HINT: &str = "H: keys";
+/// Room between the keys hint and the status, and the title.
+const KEYS_HINT_GAP: f32 = 24.0;
 
 /// The text drawn over the screen.
 #[derive(Debug, Clone, Default)]
@@ -95,8 +98,8 @@ pub struct PartLine {
     pub hidden: bool,
     /// Whether it is soloed: while any part is, only the soloed parts sound.
     pub solo: bool,
-    /// Whether its notes fall on the second piano roll.
-    pub second: bool,
+    /// The piano roll its notes fall on, from 0 for the first.
+    pub roll: u8,
     /// Its color, when notes are colored by part: its name is drawn in it.
     pub color: Option<Rgb>,
     /// Whether a note of it sounds now, lighting the light beside its name; `None` with the
@@ -109,15 +112,14 @@ pub struct PartLine {
 pub enum PanelHit {
     /// A part's Play box: toggle whether the player plays it.
     Play(usize),
-    /// A part's name, or its row of the timeline: bring it into focus.
+    /// A part's name, or its row of the timeline: no switch, so the app leaves it alone.
     Name(usize),
     /// A part's Mute box: toggle whether it sounds; a right-click mutes and hides it.
     Mute(usize),
     /// A part's Solo box: toggle whether it is soloed.
     Solo(usize),
-    /// A part's 2nd box: toggle whether its notes fall on the second piano roll; a right-click
-    /// moves every other part there instead.
-    Second(usize),
+    /// A part's Roll box: move it to the next roll; a right-click puts it alone on a new roll.
+    Roll(usize),
     /// The Play heading over the Play boxes: play every part, or none when all are played.
     PlayAll,
 }
@@ -131,8 +133,11 @@ pub struct Shown<'a> {
     pub parts: &'a Parts,
     /// Whether the player plays each part, by part number.
     pub played: &'a [bool],
-    /// Whether each part's notes fall on the second piano roll, by part number.
-    pub second: &'a [bool],
+    /// The piano roll each part's notes fall on, from 0 for the first, by part number; a part
+    /// past the list, or on a roll past [`Shown::rolls`], falls on the first or the last.
+    pub roll: &'a [u8],
+    /// How many piano rolls there are, side by side: at least one.
+    pub rolls: u8,
     /// Whether falling notes carry their note's name. While they do, the drum lanes narrow sooner,
     /// so the keys are wide enough for a sharp's name on one line.
     pub note_names: bool,
@@ -174,7 +179,7 @@ pub struct Shown<'a> {
     pub muted_lanes: [bool; DrumLane::ALL.len()],
     /// The drum lanes soloed, in [`DrumLane::ALL`]'s order: their pads are framed.
     pub solo_lanes: [bool; DrumLane::ALL.len()],
-    /// The part in focus: every other part not played and not on the second roll is drawn as if
+    /// The part in focus: every other part not played and on the first roll is drawn as if
     /// hidden, and so are the notes in no part.
     pub focus: usize,
 }
@@ -200,9 +205,10 @@ pub struct Screen {
     part_notes: Vec<Vec<(u64, u64, u8)>>,
     /// How long the song is, in microseconds.
     duration_us: u64,
-    /// Where in the song each part plays, by part number: [`TIMELINE_BINS`] equal stretches of
-    /// it, each true when a note of the part sounds in it. For the timeline column.
-    activity: Vec<[bool; TIMELINE_BINS]>,
+    /// Where in the song each part plays and how busily, by part number: [`TIMELINE_BINS`] equal
+    /// stretches of it, each the height of its bar in the timeline column, from 0 (silent) to 1
+    /// (the busiest stretch of any part); see [`timeline_heights`].
+    activity: Vec<[f32; TIMELINE_BINS]>,
     /// The sections of auto-fit for the last choice of parts it was asked for.
     fitted: RefCell<Option<Fitted>>,
     /// How notes in no part are drawn, in watch mode.
@@ -226,23 +232,19 @@ impl Default for Screen {
 /// The sections of auto-fit for one choice of parts.
 #[derive(Debug)]
 struct Fitted {
-    /// The parts played, hidden and on the second roll they were made for.
-    key: (Vec<bool>, Vec<bool>, Vec<bool>),
-    /// The first roll's sections.
-    main: Sections,
-    /// The second roll's, when there is one.
-    second: Option<Sections>,
+    /// The parts played and hidden, and each part's roll and how many rolls, they were made for.
+    key: (Vec<bool>, Vec<bool>, Vec<u8>, u8),
+    /// Each roll's sections.
+    rolls: Vec<Sections>,
 }
 
 /// What auto-fit shows at a moment.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 struct FitNow {
-    /// The first roll's keys.
-    main: Glide,
-    /// The second roll's, when there is one.
-    second: Option<Glide>,
-    /// The change of keys coming into view on each roll, first and second.
-    coming: [Option<Change>; 2],
+    /// Each roll's keys.
+    rolls: Vec<Glide>,
+    /// The change of keys coming into view on each roll.
+    coming: Vec<Option<Change>>,
 }
 
 /// Where the parts list lies, in pixels.
@@ -258,13 +260,13 @@ struct Panel {
     first: usize,
     /// How many parts are in view.
     rows: usize,
-    /// Left edges of the Play box's column, the Mute box's, the Solo box's, the 2nd box's, the
+    /// Left edges of the Play box's column, the Mute box's, the Solo box's, the Roll box's, the
     /// light's, and the name's; the key's column is left of the Play box. The light's column is
     /// empty with the lights off, and the boxes' with only the names shown.
     play_x: f32,
     mute_x: f32,
     solo_x: f32,
-    second_x: f32,
+    roll_x: f32,
     light_x: f32,
     /// Left edge of the timeline column, between the light's and the name's, and its width:
     /// [`Screen::timeline_w`] with the timeline shown, none otherwise.
@@ -297,14 +299,21 @@ impl Screen {
     const COMFORT_WHITE: f32 = 22.0;
     /// The narrowest a drum lane gets to leave the keys room, in pixels.
     const MIN_LANE: f32 = 20.0;
-    /// The room between the two piano rolls, in pixels.
+    /// The room between two piano rolls, in pixels.
     const ROLL_GAP: f32 = 16.0;
     /// The parts list's timeline column's share of the window's width.
     const TIMELINE_SHARE: f32 = 0.06;
     /// The narrowest and the widest the timeline column gets, in pixels.
     const TIMELINE_W: (f32, f32) = (60.0, 120.0);
     /// The labels over the parts list's boxes, left to right.
-    const BOXES: [&str; 4] = ["Play", "Mute", "Solo", "2nd"];
+    const BOXES: [&str; 4] = ["Play", "Mute", "Solo", "Roll"];
+    /// The most piano rolls there can be: a roll's number is one digit.
+    pub const MAX_ROLLS: u8 = 9;
+    /// The keys of a roll with no melodic part on it, beside others: the octave from middle C.
+    const EMPTY_ROLL: KeyRange = KeyRange {
+        first: 60,
+        last: 72,
+    };
     /// A white key's widest, against the keyboard's height, so a few octaves on a wide window
     /// do not make fat notes; the keyboard is centered in the room left over.
     const MAX_WHITE_SHARE: f32 = 0.35;
@@ -370,12 +379,14 @@ impl Screen {
         screen.part_keys = vec![None; parts.parts.len() + 1];
         screen.part_notes = vec![Vec::new(); parts.parts.len() + 1];
         screen.duration_us = song.duration_us;
-        screen.activity = vec![[false; TIMELINE_BINS]; parts.parts.len()];
+        let mut sounding = vec![[false; TIMELINE_BINS]; parts.parts.len()];
+        let mut onsets = vec![[0u32; TIMELINE_BINS]; parts.parts.len()];
         for (i, note) in song.notes.iter().enumerate() {
-            let part = parts.note_part.get(i).copied().unwrap_or(NO_PART);
-            if let Some(bins) = screen.activity.get_mut(usize::from(part)) {
+            let part = usize::from(parts.note_part.get(i).copied().unwrap_or(NO_PART));
+            if let (Some(on), Some(starts)) = (sounding.get_mut(part), onsets.get_mut(part)) {
                 let (from, to) = timeline_bins(note.start_us, note.end_us, song.duration_us);
-                bins[from..=to].fill(true);
+                on[from..=to].fill(true);
+                starts[from] += 1;
             }
             if !note.drums {
                 // A stray key stretches neither roll, as it does not stretch the one.
@@ -396,6 +407,7 @@ impl Screen {
                 *drums = true;
             }
         }
+        screen.activity = timeline_heights(&sounding, &onsets);
         screen.views = screen
             .drum_parts
             .iter()
@@ -530,6 +542,35 @@ impl Screen {
         width - text.width(status) - 8.0
     }
 
+    /// Where the keys hint is on the title line of a frame `width` wide: left of the status, in a
+    /// small button; `None` when the title leaves no room for it, or the sheet is open.
+    fn keys_hint_rect(&self, text: &Text, width: f32, overlay: &Overlay) -> Option<FRect> {
+        if overlay.help.is_some() {
+            return None;
+        }
+        let small = text.small();
+        let w = small.width(KEYS_HINT) + 14.0;
+        let h = small.line_height() + 6.0;
+        let x = Self::status_x(text, width, &overlay.status) - KEYS_HINT_GAP - w;
+        let title_end = 8.0 + text.width(&overlay.title) + KEYS_HINT_GAP;
+        let y = Self::TITLE_Y + (text.line_height() - h) / 2.0;
+        (x >= title_end).then(|| FRect::new(x, y, w, h))
+    }
+
+    /// Whether `(x, y)` is on the keys hint, in pixels of a frame `size` whose text is drawn with
+    /// `text`.
+    pub fn keys_hint_hit(
+        &self,
+        text: &Text,
+        size: (f32, f32),
+        overlay: &Overlay,
+        x: f32,
+        y: f32,
+    ) -> bool {
+        self.keys_hint_rect(text, size.0, overlay)
+            .is_some_and(|r| (r.x..=r.x + r.w).contains(&x) && (r.y..=r.y + r.h).contains(&y))
+    }
+
     /// The position the seek bar gives at `x`, wherever the pointer is up or down and clamped to
     /// the bar's ends: for dragging along it. `None` with no seek bar.
     pub fn seek_at(&self, text: &Text, size: (f32, f32), overlay: &Overlay, x: f32) -> Option<u64> {
@@ -626,7 +667,7 @@ impl Screen {
             play_x,
             mute_x: play_x + box_w,
             solo_x: play_x + 2.0 * box_w,
-            second_x: play_x + 3.0 * box_w,
+            roll_x: play_x + 3.0 * box_w,
             light_x,
             timeline_x: light_x + light_w,
             timeline_w: overlay.timeline.map_or(0.0, |_| Self::timeline_w(width)),
@@ -688,10 +729,10 @@ impl Screen {
         let part = line.checked_sub(1).filter(|p| *p < panel.rows)? + panel.first;
         Some(if (panel.mute_x..panel.solo_x).contains(&x) {
             PanelHit::Mute(part)
-        } else if (panel.solo_x..panel.second_x).contains(&x) {
+        } else if (panel.solo_x..panel.roll_x).contains(&x) {
             PanelHit::Solo(part)
-        } else if (panel.second_x..panel.light_x).contains(&x) {
-            PanelHit::Second(part)
+        } else if (panel.roll_x..panel.light_x).contains(&x) {
+            PanelHit::Roll(part)
         } else if x >= panel.light_x {
             PanelHit::Name(part)
         } else {
@@ -732,7 +773,7 @@ impl Screen {
         let fit = shown
             .filter(|s| s.auto_fit && !drums_only)
             .map(|s| self.fitted_at(&s, now_us));
-        let lay_out = |ranges| {
+        let lay_out = |ranges: &[KeyRange]| {
             lay_out_rolls(
                 ranges,
                 strip_w,
@@ -740,25 +781,37 @@ impl Screen {
                 keys_h * Self::MAX_WHITE_SHARE,
             )
         };
-        let (keyboard, second) = match &fit {
-            _ if drums_only => (Keyboard::within(self.range, room, 0.0), None),
-            // Each roll glides between its sections' keys; laid out at either end, as the
-            // second roll's place depends on the first's keys.
+        let boards: Vec<Keyboard> = match &fit {
+            _ if drums_only => vec![Keyboard::within(self.range, room, 0.0)],
+            // Each roll glides between its sections' keys; laid out at either end, as a roll's
+            // place depends on the keys of the rolls left of it.
             Some(fit) => {
-                let (from, from_second) = lay_out((fit.main.from, fit.second.map(|g| g.from)));
-                let (to, to_second) = lay_out((fit.main.to, fit.second.map(|g| g.to)));
-                let second = from_second
-                    .zip(to_second)
-                    .zip(fit.second)
-                    .map(|((a, b), glide)| Keyboard::blend(&a, &b, glide.progress));
-                (Keyboard::blend(&from, &to, fit.main.progress), second)
+                let from: Vec<KeyRange> = fit.rolls.iter().map(|g| g.from).collect();
+                let to: Vec<KeyRange> = fit.rolls.iter().map(|g| g.to).collect();
+                lay_out(&from)
+                    .iter()
+                    .zip(&lay_out(&to))
+                    .zip(&fit.rolls)
+                    .map(|((a, b), glide)| Keyboard::blend(a, b, glide.progress))
+                    .collect()
             }
-            None => lay_out(shown.map_or((self.range, None), |s| {
-                self.roll_ranges(s.played, s.hidden, s.second)
-            })),
+            None => lay_out(&shown.map_or_else(
+                || vec![self.range],
+                |s| self.roll_ranges(s.played, s.hidden, Place::of(&s)),
+            )),
         };
-        let mut lit = Lit::default();
-        let mut lit_second = Lit::default();
+        // The keyboards drawn: none when the drums are alone.
+        let drawn: &[Keyboard] = if drums_only { &[] } else { &boards };
+        // Which rolls have no melodic part on them, drawn dimmed.
+        let empty: Vec<bool> = match shown {
+            Some(s) if drawn.len() > 1 => self
+                .roll_parts(s.played, s.hidden, Place::of(&s))
+                .iter()
+                .map(Vec::is_empty)
+                .collect(),
+            _ => vec![false; drawn.len()],
+        };
+        let mut lits = vec![Lit::default(); boards.len()];
         let held = shown.map_or(0, |s| s.held);
         let held_drums = shown.map_or(0, |s| s.held_drums);
         let muted_lanes = shown.map_or([false; DrumLane::ALL.len()], |s| s.muted_lanes);
@@ -768,13 +821,12 @@ impl Screen {
             if let Some(strip) = drums {
                 draw_lane_guides(canvas, strip, top, hit_y)?;
             }
-            if let Some(second) = &second {
-                draw_roll_gap(canvas, &keyboard, second, top, height)?;
+            for pair in drawn.windows(2) {
+                draw_roll_gap(canvas, &pair[0], &pair[1], top, height)?;
             }
             // Octave guides: a faint line at each C.
             canvas.set_draw_color(Color::RGB(34, 34, 44));
-            let boards = std::iter::once(&keyboard).filter(|_| !drums_only);
-            for board in boards.chain(&second) {
+            for board in drawn {
                 let range = board.range();
                 for key in (range.first..=range.last).filter(|k| k % 12 == 0) {
                     if let Some(span) = board.span(key) {
@@ -783,7 +835,7 @@ impl Screen {
                 }
             }
             let frame = Frame {
-                keyboard: &keyboard,
+                keyboard: &boards[0],
                 top,
                 hit_y,
                 now_us,
@@ -793,23 +845,24 @@ impl Screen {
                 names: shown.note_names,
                 repeated_names: shown.repeated_names,
             };
-            let second_frame = second.as_ref().map(|keyboard| Frame { keyboard, ..frame });
-            let rolls = Rolls {
-                main: &frame,
-                second: second_frame.as_ref(),
-            };
-            self.draw_notes(canvas, rolls, shown, (&mut lit, &mut lit_second))?;
+            let frames: Vec<Frame> = boards
+                .iter()
+                .map(|keyboard| Frame { keyboard, ..frame })
+                .collect();
+            self.draw_notes(canvas, &frames, shown, &mut lits)?;
             if let Some(fit) = &fit {
-                let frames = [Some(&frame), second_frame.as_ref()];
-                for (frame, change) in frames.into_iter().zip(fit.coming) {
-                    if let (Some(frame), Some(change)) = (frame, change) {
-                        draw_fit_change(canvas, frame, change)?;
+                for (frame, change) in frames.iter().zip(&fit.coming) {
+                    if let Some(change) = change {
+                        draw_fit_change(canvas, frame, *change)?;
                     }
                 }
             }
             // A drum hit lights its pad whichever roll its part is on.
-            for (lane, hit) in lit.lanes.iter_mut().zip(lit_second.lanes) {
-                *lane = lane.or(hit);
+            let (first, rest) = lits.split_at_mut(1);
+            for other in rest {
+                for (lane, hit) in first[0].lanes.iter_mut().zip(other.lanes) {
+                    *lane = lane.or(hit);
+                }
             }
             draw_loop_marks(canvas, &frame, shown.loop_marks, room)?;
             if let (Some(view), Some(row)) = (shown.lyrics, self.lyrics_row(width)) {
@@ -821,15 +874,17 @@ impl Screen {
         canvas.set_draw_color(Color::RGB(200, 200, 210));
         canvas.fill_rect(FRect::new(0.0, hit_y - 2.0, room, 2.0))?;
 
-        if !drums_only {
-            self.draw_keyboard(canvas, &keyboard, hit_y, keys_h, &lit, held)?;
+        for (board, lit) in drawn.iter().zip(&lits) {
+            self.draw_keyboard(canvas, board, hit_y, keys_h, lit, held)?;
         }
-        if let Some(second) = &second {
-            self.draw_keyboard(canvas, second, hit_y, keys_h, &lit_second, held)?;
+        if drawn.len() > 1 {
+            for (number, (board, empty)) in (1..).zip(drawn.iter().zip(&empty)) {
+                draw_roll_number(canvas, text, board, number, *empty, (top, height))?;
+            }
         }
         if let Some(strip) = drums {
             let pads = Pads {
-                lit: &lit,
+                lit: &lits[0],
                 held: held_drums,
                 muted: muted_lanes,
                 solo: solo_lanes,
@@ -840,12 +895,11 @@ impl Screen {
         if let (Some(strip), Some(controls)) = (self.strip(text, width, overlay), &overlay.controls)
         {
             controls::draw(canvas, text, &strip, controls)?;
-        } else if shown.is_some() && overlay.help.is_none() {
-            // The strip hidden: its row still says how to find the keys.
-            let row = self.controls_row(width);
-            let small = text.small();
-            let y = row.y + (row.h - small.line_height()) / 2.0;
-            small.draw(canvas, KEYS_HINT, row.x, y, Color::RGB(150, 150, 160))?;
+        }
+        if shown.is_some()
+            && let Some(hint) = self.keys_hint_rect(text, width, overlay)
+        {
+            draw_keys_hint(canvas, text, hint)?;
         }
         self.draw_text(canvas, text, overlay, width, height, keys_h)?;
         if let Some(list) = &overlay.choices {
@@ -891,7 +945,12 @@ impl Screen {
     /// shown [`view::WHITE_FOR_NAMES`]; the pads' pictures shrink to fit, and their labels too,
     /// or turn sideways where shrinking would cramp them.
     fn drum_strip(&self, text: &Text, shown: Shown, width: f32) -> Option<DrumStrip> {
-        if !self.shows_drums(shown.played, shown.second, shown.hidden, shown.drums_always) {
+        if !self.shows_drums(
+            shown.played,
+            Place::of(&shown),
+            shown.hidden,
+            shown.drums_always,
+        ) {
             return None;
         }
         if !self.draws_melody(shown) {
@@ -909,21 +968,10 @@ impl Screen {
             .map(|lane| small.width(lane.name()))
             .fold(0.0, f32::max);
         let lanes = DrumLane::ALL.len() as f32;
-        // The keys shown, on one roll or two, want a comfortable white key each; the lanes give
-        // up their width to them, down to a narrow lane.
-        let (main, second) = self.roll_ranges(shown.played, shown.hidden, shown.second);
-        let whites = main.white_keys() + second.map_or(0, |r| r.white_keys());
-        let gap = if second.is_some() {
-            Self::ROLL_GAP
-        } else {
-            0.0
-        };
-        let comfort = if shown.note_names {
-            view::WHITE_FOR_NAMES
-        } else {
-            Self::COMFORT_WHITE
-        };
-        let keys_need = f32::from(whites) * comfort + gap;
+        // The keys shown, on every roll, want a comfortable white key each; the lanes give up
+        // their width to them, down to a narrow lane.
+        let (whites, gaps) = self.keys_shown(shown);
+        let keys_need = whites * Self::comfort(shown) + gaps;
         let room = ((width - keys_need) / lanes).max(Self::MIN_LANE);
         let lane_w = (label_w + 12.0)
             .max(36.0)
@@ -936,114 +984,136 @@ impl Screen {
         })
     }
 
-    /// Whether the drum strip is shown with `played` the parts played and `second` those on the
-    /// second roll: a part with drums is played, or the song has drums and the first roll
-    /// [watches](roll_watches) or `drums_always` is on, or the second roll watches with a part
-    /// with drums on it. With `hidden` the parts [drawn as hidden](Screen::focus_hidden), the
-    /// first roll watching shows it only when a part with drums on it is drawn: the part in
-    /// focus.
+    /// Whether the drum strip is shown with `played` the parts played and `place` their rolls: a
+    /// part with drums is played, or `drums_always` is on and the song has drums, or a roll
+    /// [watches](roll_watches) with a part with drums on it that is not `hidden`. With `hidden`
+    /// the parts [drawn as hidden](Screen::focus_hidden), the first roll watching shows it only
+    /// when a part with drums on it is drawn: the part in focus.
     fn shows_drums(
         &self,
         played: &[bool],
-        second: &[bool],
+        place: Place,
         hidden: &[bool],
         drums_always: bool,
     ) -> bool {
-        let second = self.on_second_roll(second);
-        let on_second = |part: usize| second.get(part).copied().unwrap_or(false);
         let drums_played = played
             .iter()
             .zip(&self.drum_parts)
             .any(|(played, drums)| *played && *drums);
-        let second_watches_drums = roll_watches(played, second, true)
-            && self
-                .drum_parts
-                .iter()
-                .enumerate()
-                .any(|(part, drums)| *drums && on_second(part));
-        let first_watches_drums = self.drum_parts.iter().enumerate().any(|(part, drums)| {
-            *drums && !on_second(part) && !hidden.get(part).copied().unwrap_or(false)
+        let watched_drums = self.drum_parts.iter().enumerate().any(|(part, drums)| {
+            *drums
+                && !hidden.get(part).copied().unwrap_or(false)
+                && roll_watches(played, place, place.roll(part))
         });
-        drums_played
-            || second_watches_drums
-            || roll_watches(played, second, false) && first_watches_drums
-            || drums_always && self.has_drums
+        drums_played || watched_drums || drums_always && self.has_drums
     }
 
-    /// Whether a melodic note falls on either roll for `shown`: a part with melodic notes is drawn,
+    /// Whether a melodic note falls on any roll for `shown`: a part with melodic notes is drawn,
     /// played or on a roll that [watches](roll_watches), and not hidden. Without one the drums are
     /// alone on the screen.
     fn draws_melody(&self, shown: Shown) -> bool {
-        let second = self.on_second_roll(shown.second);
+        let place = Place::of(&shown);
         let on = |of: &[bool], part: usize| of.get(part).copied().unwrap_or(false);
         (0..self.part_keys.len())
             .filter(|&part| self.part_keys[part].is_some() && !hidden(part, shown))
             .any(|part| {
-                on(shown.played, part) || roll_watches(shown.played, second, on(second, part))
+                on(shown.played, part) || roll_watches(shown.played, place, place.roll(part))
             })
     }
 
     /// The parts drawn as hidden, by slot of `part_keys` (the parts, then the notes in no part):
-    /// those hidden, every part but the one in focus and those on the second roll, and the notes
-    /// in no part.
+    /// those hidden, every part on the first roll but the one in focus, and the notes in no part.
     fn focus_hidden(&self, shown: &Shown) -> Vec<bool> {
         let on = |of: &[bool], part: usize| of.get(part).copied().unwrap_or(false);
+        let place = Place::of(shown);
         let parts = self.views.len();
         (0..=parts)
             .map(|part| {
                 part == parts
                     || on(shown.hidden, part)
-                    || part != shown.focus && !on(shown.second, part)
+                    || part != shown.focus && place.roll(part) == 0
             })
             .collect()
     }
 
     /// The parts whose keys each piano roll covers with `played` the parts played, `hidden` the
-    /// parts hidden and `second` the parts on the second, as slots of `part_keys`: on each roll,
+    /// parts hidden and `place` their rolls, as slots of `part_keys`, one list per roll: on each,
     /// the parts played on it or, when it [watches](roll_watches), its parts not hidden; failing
-    /// both, all of its parts with melodic notes, so whether there is a second roll depends only
-    /// on `second`. When every melodic note is on the second, it is the one roll; with no melodic
-    /// note at all, there are none.
-    fn roll_parts(
-        &self,
-        played: &[bool],
-        hidden: &[bool],
-        second: &[bool],
-    ) -> (Vec<usize>, Option<Vec<usize>>) {
+    /// both, all of its parts with melodic notes. A roll with no melodic part has none.
+    fn roll_parts(&self, played: &[bool], hidden: &[bool], place: Place) -> Vec<Vec<usize>> {
         let on = |part: usize, flags: &[bool]| flags.get(part).copied().unwrap_or(false);
         let melodic = |part: &usize| self.part_keys[*part].is_some();
         let slots = 0..self.part_keys.len();
-        // With no melodic note on the second roll there is none, and every part is on the first.
-        let second = if slots.clone().filter(melodic).any(|part| on(part, second)) {
-            second
+        (0..place.count)
+            .map(|roll| {
+                let mine: Vec<usize> = slots
+                    .clone()
+                    .filter(melodic)
+                    .filter(|&part| place.roll(part) == roll)
+                    .collect();
+                let watching = roll_watches(played, place, roll);
+                let drawn: Vec<usize> = mine
+                    .iter()
+                    .copied()
+                    .filter(|&part| {
+                        if watching {
+                            !on(part, hidden)
+                        } else {
+                            on(part, played)
+                        }
+                    })
+                    .collect();
+                if drawn.is_empty() { mine } else { drawn }
+            })
+            .collect()
+    }
+
+    /// How many white keys every roll shows together for `shown`, over the whole song, and the
+    /// room the gaps between the rolls take, in pixels.
+    fn keys_shown(&self, shown: Shown) -> (f32, f32) {
+        let ranges = self.roll_ranges(shown.played, shown.hidden, Place::of(&shown));
+        let whites: u16 = ranges.iter().map(KeyRange::white_keys).sum();
+        let gaps = ranges.len().saturating_sub(1) as f32 * Self::ROLL_GAP;
+        (f32::from(whites), gaps)
+    }
+
+    /// The white key's width the keys want for `shown`: wider with note names, so a sharp's
+    /// name fits on one line.
+    fn comfort(shown: Shown) -> f32 {
+        if shown.note_names {
+            view::WHITE_FOR_NAMES
         } else {
-            &[]
-        };
-        let parts_of = |on_second: bool| {
-            let mine: Vec<usize> = slots
-                .clone()
-                .filter(melodic)
-                .filter(|&part| on(part, second) == on_second)
-                .collect();
-            let watching = roll_watches(played, second, on_second);
-            let drawn: Vec<usize> = mine
-                .iter()
-                .copied()
-                .filter(|&part| {
-                    if watching {
-                        !on(part, hidden)
-                    } else {
-                        on(part, played)
-                    }
-                })
-                .collect();
-            if drawn.is_empty() { mine } else { drawn }
-        };
-        match (parts_of(false), parts_of(true)) {
-            (main, second) if second.is_empty() => (main, None),
-            (main, second) if main.is_empty() => (second, None),
-            (main, second) => (main, Some(second)),
+            Self::COMFORT_WHITE
         }
+    }
+
+    /// Whether every roll of `shown` gets a white key at least [`Screen::COMFORT_WHITE`] wide,
+    /// over the whole song, in a frame `size` with `overlay` over it, whose text is drawn with
+    /// `text`: whether there is room for its rolls. One roll always has room.
+    pub fn rolls_fit(
+        &self,
+        text: &Text,
+        size: (f32, f32),
+        overlay: &Overlay,
+        shown: Shown,
+    ) -> bool {
+        if shown.rolls <= 1 {
+            return true;
+        }
+        let focus_hidden = self.focus_hidden(&shown);
+        let shown = Shown {
+            hidden: &focus_hidden,
+            ..shown
+        };
+        let room = self.roll_room(text, size, overlay);
+        let strip = self.drum_strip(text, shown, room);
+        if strip.is_some_and(|strip| strip.detailed) {
+            // The drums alone: no keyboard is drawn, so any number of rolls fits.
+            return true;
+        }
+        let strip_w = strip.map_or(0.0, |strip| strip.width());
+        let (whites, gaps) = self.keys_shown(shown);
+        (room - strip_w - gaps) / whites.max(1.0) >= Self::COMFORT_WHITE
     }
 
     /// The lowest and highest key of `parts`, slots of `part_keys`.
@@ -1054,48 +1124,46 @@ impl Screen {
             .reduce(|(lo, hi), (l, h)| (lo.min(l), hi.max(h)))
     }
 
-    /// The keys of the two piano rolls over the whole song, each covering the keys of its
-    /// [parts](Screen::roll_parts): with one roll, in whole octaves of at least three; with two,
-    /// each C to C over only its own keys.
-    fn roll_ranges(
-        &self,
-        played: &[bool],
-        hidden: &[bool],
-        second: &[bool],
-    ) -> (KeyRange, Option<KeyRange>) {
-        let (main, second) = self.roll_parts(played, hidden, second);
-        match (
-            self.keys_of(&main),
-            second.map(|parts| self.keys_of(&parts)),
-        ) {
-            (Some((lo, hi)), Some(Some((l, h)))) => {
-                (KeyRange::fitting(lo, hi), Some(KeyRange::fitting(l, h)))
-            }
-            (Some((lo, hi)), _) => (KeyRange::around(lo, hi), None),
-            _ => (self.range, None),
+    /// The keys of each piano roll over the whole song, each covering the keys of its
+    /// [parts](Screen::roll_parts): with one roll, in whole octaves of at least three (the
+    /// screen's range with no melodic note); with more, each C to C over only its own keys, and
+    /// [`Screen::EMPTY_ROLL`] for a roll with no melodic part.
+    fn roll_ranges(&self, played: &[bool], hidden: &[bool], place: Place) -> Vec<KeyRange> {
+        let parts = self.roll_parts(played, hidden, place);
+        if parts.len() <= 1 {
+            let keys = parts.first().and_then(|parts| self.keys_of(parts));
+            return vec![keys.map_or(self.range, |(lo, hi)| KeyRange::around(lo, hi))];
         }
+        parts
+            .iter()
+            .map(|parts| {
+                self.keys_of(parts)
+                    .map_or(Self::EMPTY_ROLL, |(lo, hi)| KeyRange::fitting(lo, hi))
+            })
+            .collect()
     }
 
     /// As [`Screen::roll_ranges`], at `now_us` with auto-fit on: each roll's keys are those of
     /// the [section](Sections) of the song it is in, made once for each choice of parts, gliding
     /// between sections; with the change of keys each roll has coming into view, if any.
     fn fitted_at(&self, shown: &Shown, now_us: u64) -> FitNow {
+        let place = Place::of(shown);
         let key = (
             shown.played.to_vec(),
             shown.hidden.to_vec(),
-            shown.second.to_vec(),
+            shown.roll.to_vec(),
+            shown.rolls,
         );
         let mut fitted = self.fitted.borrow_mut();
         if fitted.as_ref().is_none_or(|f| f.key != key) {
-            let (main, second) = self.roll_ranges(shown.played, shown.hidden, shown.second);
-            let (main_parts, second_parts) =
-                self.roll_parts(shown.played, shown.hidden, shown.second);
-            let two = second.is_some();
+            let ranges = self.roll_ranges(shown.played, shown.hidden, place);
+            let parts = self.roll_parts(shown.played, shown.hidden, place);
+            let several = ranges.len() > 1;
             let sections = |parts: &[usize], whole: KeyRange| {
                 let notes = parts
                     .iter()
                     .flat_map(|&part| self.part_notes[part].iter().copied());
-                let fit = if two {
+                let fit = if several {
                     KeyRange::fitting
                 } else {
                     KeyRange::around
@@ -1103,35 +1171,23 @@ impl Screen {
                 Sections::new(notes, self.duration_us, self.lookahead_us, fit, whole)
             };
             *fitted = Some(Fitted {
-                main: sections(&main_parts, main),
-                second: second
-                    .zip(second_parts)
-                    .map(|(whole, parts)| sections(&parts, whole)),
+                rolls: parts
+                    .iter()
+                    .zip(ranges)
+                    .map(|(parts, whole)| sections(parts, whole))
+                    .collect(),
                 key,
             });
         }
         let fitted = fitted.as_ref().expect("made above");
         let until = now_us + self.lookahead_us;
         FitNow {
-            main: fitted.main.glide_at(now_us),
-            second: fitted.second.as_ref().map(|s| s.glide_at(now_us)),
-            coming: [
-                fitted.main.change_within(now_us, until),
-                fitted
-                    .second
-                    .as_ref()
-                    .and_then(|s| s.change_within(now_us, until)),
-            ],
-        }
-    }
-
-    /// `second`, the parts on the second piano roll, when there is one; none when its parts play
-    /// no melodic note, as then every part falls on the first.
-    fn on_second_roll<'a>(&self, second: &'a [bool]) -> &'a [bool] {
-        if self.roll_ranges(&[], &[], second).1.is_some() {
-            second
-        } else {
-            &[]
+            rolls: fitted.rolls.iter().map(|s| s.glide_at(now_us)).collect(),
+            coming: fitted
+                .rolls
+                .iter()
+                .map(|s| s.change_within(now_us, until))
+                .collect(),
         }
     }
 
@@ -1143,21 +1199,19 @@ impl Screen {
     fn draw_notes(
         &self,
         canvas: &mut WindowCanvas,
-        rolls: Rolls,
+        frames: &[Frame],
         shown: Shown,
-        (lit, lit_second): (&mut Lit, &mut Lit),
+        lits: &mut [Lit],
     ) -> Result<(), sdl3::Error> {
-        let frame = rolls.main;
-        // With no second roll, every part's notes fall on the first.
-        let second: &[bool] = if rolls.second.is_some() {
-            shown.second
-        } else {
-            &[]
+        // One roll per frame: a part on a roll past them falls on the last.
+        let place = Place {
+            count: frames.len(),
+            ..Place::of(&shown)
         };
         // A part's notes fall in one color, played or not, as its name's chip is drawn: a color
         // that changed at every click read as another part.
         let look = Look::Dim;
-        let [guide, watched, by_part] = self.sort_notes(shown, second, frame.now_us);
+        let [guide, watched, by_part] = self.sort_notes(shown, place, frames[0].now_us);
         // Each list with its look, and whether it holds guides.
         let layers = [
             (&guide, Look::Dim, true),
@@ -1187,24 +1241,22 @@ impl Screen {
                 },
                 keys,
             };
-            let on_second = shown.second.get(part).copied().unwrap_or(false);
-            match rolls.second.filter(|_| on_second) {
-                Some(second) => view.draw(canvas, second, notes, paint, lit_second)?,
-                None => view.draw(canvas, frame, notes, paint, lit)?,
-            }
+            // Guides fall in the drum strip, which every frame shares: the first draws them.
+            let roll = if is_guide { 0 } else { place.roll(part) };
+            view.draw(canvas, &frames[roll], notes, paint, &mut lits[roll])?;
         }
         Ok(())
     }
 
     /// The notes falling at `now_us`, sorted for [`Screen::draw_notes`] into the guide drums, the
-    /// notes of a watching roll's parts while a part on the other is played, and the rest drawn,
-    /// each as one list per part and then one for notes in no part. `second` is the parts on the
-    /// second roll, empty when there is none.
-    fn sort_notes(&self, shown: Shown, second: &[bool], now_us: u64) -> [Vec<Vec<Note>>; 3] {
+    /// notes of a watching roll's parts while a part on another is played, and the rest drawn,
+    /// each as one list per part and then one for notes in no part. `place` is the parts' rolls.
+    fn sort_notes(&self, shown: Shown, place: Place, now_us: u64) -> [Vec<Vec<Note>>; 3] {
         let watching = !shown.played.iter().any(|p| *p);
-        // Whether the first roll watches, and the second.
-        let roll_watching =
-            [false, true].map(|on_second| roll_watches(shown.played, second, on_second));
+        // Whether each roll watches.
+        let roll_watching: Vec<bool> = (0..place.count)
+            .map(|roll| roll_watches(shown.played, place, roll))
+            .collect();
         let mut by_part: Vec<Vec<Note>> = vec![Vec::new(); self.views.len() + 1];
         let mut watched: Vec<Vec<Note>> = vec![Vec::new(); self.views.len() + 1];
         let mut guide: Vec<Vec<Note>> = vec![Vec::new(); self.views.len() + 1];
@@ -1219,8 +1271,7 @@ impl Screen {
                 .copied()
                 .unwrap_or(false);
             let list = usize::from(part).min(self.views.len());
-            let on_second = second.get(usize::from(part)).copied().unwrap_or(false);
-            let roll_watched = roll_watching[usize::from(on_second)];
+            let roll_watched = roll_watching[place.roll(list)];
             // A part out of focus counts as hidden: its drums still fall as a guide.
             if hidden(list, shown) || !(watching || played || roll_watched) {
                 if shown.drums_always && note.drums {
@@ -1306,7 +1357,7 @@ impl Screen {
         let centered = |label: &str, column: f32| column + (box_w - small.width(label)) / 2.0;
         let text_y = |line: usize| panel.line_y(line) + 3.0;
         let heading = Color::RGB(140, 140, 150);
-        let columns = [panel.play_x, panel.mute_x, panel.solo_x, panel.second_x];
+        let columns = [panel.play_x, panel.mute_x, panel.solo_x, panel.roll_x];
         let switches = !overlay.parts_names_only;
         for (label, column) in Self::BOXES.into_iter().zip(columns).filter(|_| switches) {
             small.draw(canvas, label, centered(label, column), text_y(0), heading)?;
@@ -1349,7 +1400,6 @@ impl Screen {
                 (part.played, panel.play_x, (255, 220, 120), false),
                 (part.muted, panel.mute_x, (230, 110, 110), part.hidden),
                 (part.solo, panel.solo_x, (110, 190, 250), false),
-                (part.second, panel.second_x, (150, 220, 150), false),
             ]
             .into_iter()
             .filter(|_| switches)
@@ -1368,6 +1418,21 @@ impl Screen {
                     }
                 };
                 pictures::check_box(canvas, rect, colors, mark)?;
+            }
+            if switches {
+                // The Roll box: the roll's number, dim on the first, on green past it.
+                let rect = FRect::new(panel.roll_x + (box_w - check) / 2.0, check_y, check, check);
+                let fill = (150, 220, 150);
+                let (colors, ink) = if part.roll == 0 {
+                    (((38, 38, 50), (88, 88, 104), fill), (110, 110, 124))
+                } else {
+                    ((fill, fill, (24, 22, 28)), (24, 22, 28))
+                };
+                pictures::check_box(canvas, rect, colors, pictures::Mark::None)?;
+                let number = (u32::from(part.roll) + 1).to_string();
+                let x = rect.x + (rect.w - small.width(&number)) / 2.0;
+                let y = rect.y + (rect.h - small.line_height()) / 2.0;
+                small.draw(canvas, &number, x, y, rgb(ink))?;
             }
             // With notes in the part's own color, the name sits on a chip in the color of its
             // notes, the same whether it is played or not, so the two are matched at a glance; a
@@ -1414,7 +1479,7 @@ impl Screen {
                     .activity
                     .get(i)
                     .copied()
-                    .unwrap_or([false; TIMELINE_BINS]);
+                    .unwrap_or([0.0; TIMELINE_BINS]);
                 self.draw_timeline(canvas, row, &bins, ink, now_us)?;
             }
             small.draw(canvas, &part.name, panel.name_x, text_y(line), rgb(name))?;
@@ -1424,12 +1489,13 @@ impl Screen {
     }
 
     /// Draws one part's row of the timeline in `row`: a bar over each stretch of the song where
-    /// `bins` says it plays, in `ink`, and a line at `now_us`.
+    /// it plays, standing from the row's foot as high as `bins` says, in `ink`, and a line at
+    /// `now_us`.
     fn draw_timeline(
         &self,
         canvas: &mut WindowCanvas,
         row: FRect,
-        bins: &[bool; TIMELINE_BINS],
+        bins: &[f32; TIMELINE_BINS],
         ink: Rgb,
         now_us: u64,
     ) -> Result<(), sdl3::Error> {
@@ -1437,18 +1503,15 @@ impl Screen {
         canvas.fill_rect(row)?;
         let bin_w = row.w / TIMELINE_BINS as f32;
         canvas.set_draw_color(rgb(ink));
-        // Each run of stretches as one bar, so no seams show between them.
-        let mut start = None;
-        for (at, on) in bins.iter().copied().chain([false]).enumerate() {
-            match (on, start) {
-                (true, None) => start = Some(at),
-                (false, Some(from)) => {
-                    let x = row.x + from as f32 * bin_w;
-                    canvas.fill_rect(FRect::new(x, row.y, (at - from) as f32 * bin_w, row.h))?;
-                    start = None;
-                }
-                _ => {}
+        // Each stretch from where the last one ended, so no seams show between them.
+        for (at, height) in bins.iter().copied().enumerate() {
+            if height <= 0.0 {
+                continue;
             }
+            let x = (row.x + at as f32 * bin_w).round();
+            let w = (row.x + (at + 1) as f32 * bin_w).round() - x;
+            let h = (row.h * height).round().max(1.0);
+            canvas.fill_rect(FRect::new(x, row.y + row.h - h, w, h))?;
         }
         let progress = now_us as f32 / self.duration_us.max(1) as f32;
         let x = row.x + progress.clamp(0.0, 1.0) * (row.w - 1.0);
@@ -1498,6 +1561,18 @@ fn chip_ink(ink: Rgb, played: bool) -> Rgb {
     }
 }
 
+/// Draws the keys hint in `rect`, a dim button, so it reads as something to press or click.
+fn draw_keys_hint(canvas: &mut WindowCanvas, text: &Text, rect: FRect) -> Result<(), sdl3::Error> {
+    canvas.set_draw_color(Color::RGB(36, 36, 46));
+    canvas.fill_rect(rect)?;
+    canvas.set_draw_color(Color::RGB(72, 72, 88));
+    canvas.draw_rect(rect)?;
+    let small = text.small();
+    let x = rect.x + (rect.w - small.width(KEYS_HINT)) / 2.0;
+    let y = rect.y + (rect.h - small.line_height()) / 2.0;
+    small.draw(canvas, KEYS_HINT, x, y, Color::RGB(190, 190, 200))
+}
+
 /// How many stretches of the song the parts list's timeline marks.
 const TIMELINE_BINS: usize = 96;
 
@@ -1512,6 +1587,33 @@ fn timeline_bins(start_us: u64, end_us: u64, duration_us: u64) -> (usize, usize)
     (from, bin(end_us.saturating_sub(1)).max(from))
 }
 
+/// How high a stretch where a part only holds notes stands, of the row; a stretch where notes
+/// start stands from there to the full row as more of them start.
+const TIMELINE_HELD: f32 = 0.2;
+
+/// The heights of each part's timeline bars, from where its notes sound (`sounding`) and how many
+/// start in each stretch (`onsets`). How many notes start is how busy a part is there, which a
+/// held chord and a run of quick notes alike would fill with an on-or-off bar. The busiest stretch
+/// of any part stands at full height, so the parts compare with each other; the square root keeps
+/// a dense drum part from flattening every other row.
+fn timeline_heights(
+    sounding: &[[bool; TIMELINE_BINS]],
+    onsets: &[[u32; TIMELINE_BINS]],
+) -> Vec<[f32; TIMELINE_BINS]> {
+    let busiest = onsets.iter().flatten().copied().max().unwrap_or(0).max(1) as f32;
+    sounding
+        .iter()
+        .zip(onsets)
+        .map(|(on, starts)| {
+            std::array::from_fn(|at| match starts[at] {
+                0 if on[at] => TIMELINE_HELD,
+                0 => 0.0,
+                n => TIMELINE_HELD + (1.0 - TIMELINE_HELD) * (n as f32 / busiest).sqrt(),
+            })
+        })
+        .collect()
+}
+
 fn draw_order(layers: usize, parts: usize) -> impl Iterator<Item = (usize, Keys, usize)> {
     (0..layers).flat_map(move |layer| {
         Keys::PASSES
@@ -1520,51 +1622,105 @@ fn draw_order(layers: usize, parts: usize) -> impl Iterator<Item = (usize, Keys,
     })
 }
 
-/// Whether a piano roll watches, the second when `on_second` and the first otherwise, with
-/// `played` the parts played and `second` those on the second roll: no part played is on it, so
-/// it shows its parts' notes dimmed rather than nothing. True when no part is played at all.
-fn roll_watches(played: &[bool], second: &[bool], on_second: bool) -> bool {
+/// Whether piano roll `roll` watches, with `played` the parts played and `place` their rolls: no
+/// part played is on it, so it shows its parts' notes dimmed rather than nothing. True when no
+/// part is played at all.
+fn roll_watches(played: &[bool], place: Place, roll: usize) -> bool {
     !played
         .iter()
         .enumerate()
-        .any(|(part, played)| *played && second.get(part).copied().unwrap_or(false) == on_second)
+        .any(|(part, played)| *played && place.roll(part) == roll)
 }
 
-/// Where a frame's notes fall: on the first piano roll, and on the second when a part is on it.
-#[derive(Clone, Copy)]
-struct Rolls<'a, 'k> {
-    main: &'a Frame<'k>,
-    second: Option<&'a Frame<'k>>,
+/// Which piano roll each part falls on, and how many there are.
+#[derive(Debug, Clone, Copy)]
+struct Place<'a> {
+    /// Each part's roll, by part number, from 0.
+    rolls: &'a [u8],
+    /// How many rolls there are: at least one.
+    count: usize,
 }
 
-/// Lays the first roll's keys, and the second's when there is one, out in the `width` pixels from
-/// `left`: the second right of the first past [`Screen::ROLL_GAP`], every white key as wide, no
-/// wider than `max_white`, and the two centered together when that leaves room.
-fn lay_out_rolls(
-    (main, second): (KeyRange, Option<KeyRange>),
-    left: f32,
-    width: f32,
-    max_white: f32,
-) -> (Keyboard, Option<Keyboard>) {
-    let Some(second) = second else {
-        return (Keyboard::centered(main, left, width, max_white), None);
-    };
-    let gap = Screen::ROLL_GAP;
-    let whites = f32::from(main.white_keys());
-    let whites_second = f32::from(second.white_keys());
-    let white = ((width - gap).max(1.0) / (whites + whites_second)).min(max_white);
-    let used = white * (whites + whites_second) + gap;
-    let x = left + ((width - used) / 2.0).max(0.0);
-    let main_w = white * whites;
-    let second_x = x + main_w + gap;
-    (
-        Keyboard::within(main, x, main_w),
-        Some(Keyboard::within(second, second_x, white * whites_second)),
+impl<'a> Place<'a> {
+    /// The rolls `shown` puts its parts on.
+    fn of(shown: &Shown<'a>) -> Self {
+        Self {
+            rolls: shown.roll,
+            count: usize::from(shown.rolls.max(1)),
+        }
+    }
+
+    /// The roll `part` falls on: the first for a part past the list, such as the notes in no
+    /// part, and the last for one past the rolls.
+    fn roll(&self, part: usize) -> usize {
+        self.rolls
+            .get(part)
+            .map_or(0, |&roll| usize::from(roll).min(self.count - 1))
+    }
+}
+
+/// Lays the rolls' keys out in the `width` pixels from `left`, left to right in the order of
+/// `ranges`, [`Screen::ROLL_GAP`] apart, every white key as wide, no wider than `max_white`, and
+/// all centered together when that leaves room. One roll is centered on its own.
+fn lay_out_rolls(ranges: &[KeyRange], left: f32, width: f32, max_white: f32) -> Vec<Keyboard> {
+    if let [range] = ranges {
+        return vec![Keyboard::centered(*range, left, width, max_white)];
+    }
+    let gaps = ranges.len().saturating_sub(1) as f32 * Screen::ROLL_GAP;
+    let whites: f32 = ranges.iter().map(|r| f32::from(r.white_keys())).sum();
+    let white = ((width - gaps).max(1.0) / whites.max(1.0)).min(max_white);
+    let used = white * whites + gaps;
+    let mut x = left + ((width - used) / 2.0).max(0.0);
+    ranges
+        .iter()
+        .map(|&range| {
+            let w = white * f32::from(range.white_keys());
+            let board = Keyboard::within(range, x, w);
+            x += w + Screen::ROLL_GAP;
+            board
+        })
+        .collect()
+}
+
+/// Labels a roll with its `number`, from 1, at the top left of its falling area (`top` down to
+/// `bottom`) over `board`; a roll with no melodic part on it, `empty`, is shaded too.
+fn draw_roll_number(
+    canvas: &mut WindowCanvas,
+    text: &Text,
+    board: &Keyboard,
+    number: u32,
+    empty: bool,
+    (top, bottom): (f32, f32),
+) -> Result<(), sdl3::Error> {
+    let (left, right) = board.edges();
+    if empty {
+        canvas.set_blend_mode(BlendMode::Blend);
+        canvas.set_draw_color(Color::RGBA(12, 12, 16, 150));
+        canvas.fill_rect(FRect::new(left, top, right - left, bottom - top))?;
+        canvas.set_blend_mode(BlendMode::None);
+    }
+    let small = text.small();
+    let label = number.to_string();
+    let pad = 4.0;
+    let chip = FRect::new(
+        left + pad,
+        top + pad,
+        small.width(&label) + 2.0 * pad,
+        small.line_height() + pad,
+    );
+    canvas.set_draw_color(Color::RGB(150, 220, 150));
+    canvas.fill_rect(chip)?;
+    small.draw(
+        canvas,
+        &label,
+        chip.x + pad,
+        chip.y + pad / 2.0,
+        Color::RGB(24, 22, 28),
     )
 }
 
-/// The room between the two rolls: darker than the falling area, from its top to the bottom of
-/// the keys, so the rolls read as two.
+/// The room between two rolls: darker than the falling area, from its top to the bottom of
+/// the keys, so the rolls read apart.
 fn draw_roll_gap(
     canvas: &mut WindowCanvas,
     main: &Keyboard,
@@ -1922,75 +2078,87 @@ mod tests {
             has_drums: true,
             ..Screen::default()
         };
+        let one = Place {
+            rolls: &[],
+            count: 1,
+        };
         assert!(
-            screen.shows_drums(&[false, false], &[], &[], false),
+            screen.shows_drums(&[false, false], one, &[], false),
             "watching"
         );
         assert!(
-            screen.shows_drums(&[false, true], &[], &[], false),
+            screen.shows_drums(&[false, true], one, &[], false),
             "the drums played"
         );
         assert!(
-            !screen.shows_drums(&[true, false], &[], &[], false),
+            !screen.shows_drums(&[true, false], one, &[], false),
             "the melody alone"
         );
+        let two = |rolls| Place { rolls, count: 2 };
         assert!(
-            !screen.shows_drums(&[true, false], &[true, false], &[], false),
-            "the melody's 2nd box with no other melodic part: one roll, not watching"
-        );
-        let mut two_rolls = Screen {
-            drum_parts: vec![false, true, false],
-            part_keys: vec![Some((48, 60)), None, Some((60, 72))],
-            has_drums: true,
-            ..Screen::default()
-        };
-        assert!(
-            two_rolls.shows_drums(&[true, false, false], &[true, false, false], &[], false),
-            "the melody alone on the second roll: the first watches"
+            screen.shows_drums(&[true, false], two(&[1, 0]), &[], false),
+            "the melody on the second roll: the first, with the drums, watches"
         );
         assert!(
-            two_rolls.shows_drums(&[true, false, false], &[false, true, true], &[], false),
+            !screen.shows_drums(&[true, false], two(&[1, 0]), &[false, true], false),
+            "unless the drums are hidden"
+        );
+        assert!(
+            screen.shows_drums(&[true, false], two(&[0, 1]), &[], false),
             "the drums on the second roll, not played: the second watches"
         );
-        two_rolls.part_keys[2] = None;
         assert!(
-            !two_rolls.shows_drums(&[true, false, false], &[true, false, false], &[], false),
-            "no melodic part left on the first: one roll"
+            !screen.shows_drums(&[true, false], two(&[0, 0]), &[], false),
+            "the drums beside the melody played: nothing watches them"
         );
         assert!(
-            screen.shows_drums(&[true, false], &[], &[], true),
+            screen.shows_drums(&[true, false], one, &[], true),
             "the melody, drums always"
         );
         screen.drum_parts = vec![false, false];
         screen.has_drums = false;
         assert!(
-            !screen.shows_drums(&[true, false], &[], &[], true),
+            !screen.shows_drums(&[true, false], one, &[], true),
             "a song without drums"
         );
     }
 
     #[test]
     fn a_roll_watches_when_no_part_played_is_on_it() {
-        let first = |played, second| roll_watches(played, second, false);
-        let second = |played, second| roll_watches(played, second, true);
-        assert!(first(&[false, false], &[]), "nothing played");
-        assert!(second(&[false, false], &[false, true]), "nothing played");
-        assert!(!first(&[true, false], &[]), "one roll, played");
+        let place = |rolls| Place { rolls, count: 3 };
         assert!(
-            first(&[false, true], &[false, true]),
-            "the one played is on the second"
+            roll_watches(&[false, false], place(&[]), 0),
+            "nothing played"
         );
         assert!(
-            !second(&[false, true], &[false, true]),
-            "the one played is on the second"
+            roll_watches(&[false, false], place(&[0, 1]), 1),
+            "nothing played"
         );
         assert!(
-            second(&[true, false], &[false, true]),
-            "the one played is on the first"
+            !roll_watches(&[true, false], place(&[]), 0),
+            "one roll, played"
+        );
+        let on = place(&[0, 1, 2]);
+        assert!(
+            roll_watches(&[false, true, false], on, 0),
+            "the one played on the second"
         );
         assert!(
-            !first(&[true, true], &[false, true]) && !second(&[true, true], &[false, true]),
+            !roll_watches(&[false, true, false], on, 1),
+            "the one played on the second"
+        );
+        assert!(
+            roll_watches(&[false, true, false], on, 2),
+            "the one played on the second"
+        );
+        assert!(
+            (0..3).all(|roll| !roll_watches(&[true, true, true], on, roll)),
             "one played on each roll"
+        );
+        let past = place(&[7]);
+        assert!(
+            !roll_watches(&[true], past, 2),
+            "a roll past the last falls on the last"
         );
     }
 
@@ -2020,7 +2188,7 @@ mod tests {
                     muted: false,
                     hidden: false,
                     solo: false,
-                    second: false,
+                    roll: 0,
                     color: None,
                     sounding: None,
                 })
@@ -2093,7 +2261,8 @@ mod tests {
             song: &song,
             parts: &parts,
             played: &played,
-            second: &[],
+            roll: &[],
+            rolls: 1,
             note_names: true,
             repeated_names: true,
             muted: &played,
@@ -2135,7 +2304,8 @@ mod tests {
             song: &song,
             parts: &parts,
             played: &off,
-            second: &off,
+            roll: &[],
+            rolls: 1,
             note_names: true,
             repeated_names: true,
             muted,
@@ -2177,7 +2347,8 @@ mod tests {
             song: &song,
             parts: &parts,
             played,
-            second: &off,
+            roll: &[],
+            rolls: 1,
             note_names: true,
             repeated_names: true,
             muted: hidden,
@@ -2219,10 +2390,7 @@ mod tests {
         assert_eq!(hit(panel.play_x + 2.0, line(1)), Some(PanelHit::Play(0)));
         assert_eq!(hit(panel.mute_x + 2.0, line(1)), Some(PanelHit::Mute(0)));
         assert_eq!(hit(panel.solo_x + 2.0, line(2)), Some(PanelHit::Solo(1)));
-        assert_eq!(
-            hit(panel.second_x + 2.0, line(2)),
-            Some(PanelHit::Second(1))
-        );
+        assert_eq!(hit(panel.roll_x + 2.0, line(2)), Some(PanelHit::Roll(1)));
         assert_eq!(
             panel.light_x, panel.name_x,
             "no light column with the lights off"
@@ -2329,7 +2497,7 @@ mod tests {
     }
 
     #[test]
-    fn a_part_on_the_second_roll_takes_only_the_keys_it_plays() {
+    fn a_part_on_another_roll_takes_only_the_keys_it_plays() {
         // A bass on channel 0 low down, and a busy part on channel 1 in one octave.
         let song = Song {
             notes: vec![note(36, 0), note(48, 0), note(64, 1), note(69, 1)],
@@ -2338,44 +2506,56 @@ mod tests {
         };
         let parts = Parts::automatic(&song);
         let screen = Screen::for_song(&song, &parts, 0);
-        let (main, second) = screen.roll_ranges(&[], &[], &[]);
+        let one = Place {
+            rolls: &[],
+            count: 1,
+        };
         assert_eq!(
-            main,
-            KeyRange::around(36, 69),
+            screen.roll_ranges(&[], &[], one),
+            [KeyRange::around(36, 69)],
             "one roll for the whole song"
         );
-        assert_eq!(second, None);
-        let (main, second) = screen.roll_ranges(&[], &[], &[false, true]);
+        let two = |rolls| Place { rolls, count: 2 };
         assert_eq!(
-            main,
-            KeyRange {
-                first: 36,
-                last: 60
-            },
-            "only the keys the rest of the song plays"
+            screen.roll_ranges(&[], &[], two(&[0, 1])),
+            [
+                KeyRange {
+                    first: 36,
+                    last: 60
+                },
+                KeyRange {
+                    first: 60,
+                    last: 72
+                }
+            ],
+            "each roll only the keys of its own parts"
         );
         assert_eq!(
-            second,
-            Some(KeyRange {
-                first: 60,
-                last: 72
-            })
+            screen.roll_ranges(&[], &[], two(&[1, 1])),
+            [Screen::EMPTY_ROLL, KeyRange::fitting(36, 69)],
+            "all on the second: the first is empty, an octave"
         );
-        let (main, second) = screen.roll_ranges(&[], &[], &[true, true]);
+        let three = Place {
+            rolls: &[2, 0],
+            count: 3,
+        };
         assert_eq!(
-            (main, second),
-            (KeyRange::around(36, 69), None),
-            "all on the second is one roll"
+            screen.roll_ranges(&[], &[], three),
+            [
+                KeyRange::fitting(64, 69),
+                Screen::EMPTY_ROLL,
+                KeyRange::fitting(36, 48)
+            ],
+            "three rolls, the middle one empty"
         );
-        // Transposed, the second roll follows the keys the notes sound on.
+        // Transposed, a roll follows the keys the notes sound on.
         let screen = Screen::for_song(&song, &parts, 5);
-        let (_, second) = screen.roll_ranges(&[], &[], &[false, true]);
         assert_eq!(
-            second,
-            Some(KeyRange {
+            screen.roll_ranges(&[], &[], two(&[0, 1]))[1],
+            KeyRange {
                 first: 60,
                 last: 84
-            })
+            }
         );
     }
 
@@ -2389,41 +2569,49 @@ mod tests {
         };
         let parts = Parts::automatic(&song);
         let screen = Screen::for_song(&song, &parts, 0);
+        let one = Place {
+            rolls: &[],
+            count: 1,
+        };
+        let two = Place {
+            rolls: &[0, 1],
+            count: 2,
+        };
         assert_eq!(
-            screen.roll_ranges(&[false, false], &[], &[]),
-            (KeyRange::around(28, 76), None),
+            screen.roll_ranges(&[false, false], &[], one),
+            [KeyRange::around(28, 76)],
             "watching shows every key"
         );
         assert_eq!(
-            screen.roll_ranges(&[false, true], &[], &[]),
-            (KeyRange::around(64, 76), None),
+            screen.roll_ranges(&[false, true], &[], one),
+            [KeyRange::around(64, 76)],
             "the melody's keys only"
         );
         assert_eq!(
-            screen.roll_ranges(&[true, true], &[], &[]),
-            (KeyRange::around(28, 76), None),
+            screen.roll_ranges(&[true, true], &[], one),
+            [KeyRange::around(28, 76)],
             "both parts' keys"
         );
         // With two rolls, each fits the parts played on it, or all of its parts when none is.
         assert_eq!(
-            screen.roll_ranges(&[false, true], &[], &[false, true]),
-            (KeyRange::fitting(28, 40), Some(KeyRange::fitting(64, 76))),
+            screen.roll_ranges(&[false, true], &[], two),
+            [KeyRange::fitting(28, 40), KeyRange::fitting(64, 76)],
         );
         // A hidden part is drawn nowhere while not played, so it widens no roll.
         assert_eq!(
-            screen.roll_ranges(&[false, false], &[true, false], &[]),
-            (KeyRange::around(64, 76), None),
+            screen.roll_ranges(&[false, false], &[true, false], one),
+            [KeyRange::around(64, 76)],
             "watching, the bass hidden"
         );
         assert_eq!(
-            screen.roll_ranges(&[true, false], &[true, false], &[]),
-            (KeyRange::around(28, 40), None),
+            screen.roll_ranges(&[true, false], &[true, false], one),
+            [KeyRange::around(28, 40)],
             "hidden but played"
         );
         // A roll with no part played on it watches: its parts not hidden, or all of them.
         assert_eq!(
-            screen.roll_ranges(&[true, false], &[false, true], &[false, true]),
-            (KeyRange::fitting(28, 40), Some(KeyRange::fitting(64, 76))),
+            screen.roll_ranges(&[true, false], &[false, true], two),
+            [KeyRange::fitting(28, 40), KeyRange::fitting(64, 76)],
             "every part on the second hidden"
         );
         // A part played with no melodic notes leaves the roll as in watch mode.
@@ -2441,13 +2629,13 @@ mod tests {
         );
         played[usize::from(parts.note_part[2])] = true;
         assert_eq!(
-            screen.roll_ranges(&played, &[], &[]),
-            (KeyRange::around(28, 76), None)
+            screen.roll_ranges(&played, &[], one),
+            [KeyRange::around(28, 76)]
         );
     }
 
     #[test]
-    fn focus_mode_draws_the_part_in_focus_and_those_on_the_second_roll() {
+    fn focus_mode_draws_the_part_in_focus_and_those_on_the_other_rolls() {
         // A bass on channel 0, a melody on channel 1, strings on channel 2, drums.
         let song = Song {
             notes: vec![
@@ -2465,11 +2653,12 @@ mod tests {
         assert_eq!(parts.parts.len(), 4);
         let screen = Screen::for_song(&song, &parts, 0);
         let off = [false; 4];
-        let shown = |focus: usize, second: &'static [bool]| Shown {
+        let shown = |focus: usize, roll: &'static [u8]| Shown {
             song: &song,
             parts: &parts,
             played: &off,
-            second,
+            roll,
+            rolls: 3,
             note_names: true,
             repeated_names: true,
             muted: &off,
@@ -2489,21 +2678,25 @@ mod tests {
         };
         let melody = screen.focus_hidden(&shown(1, &[]));
         assert_eq!(melody, [true, false, true, true, true], "the melody alone");
+        let one = Place {
+            rolls: &[],
+            count: 1,
+        };
         assert_eq!(
-            screen.roll_ranges(&off, &melody, &[]),
-            (KeyRange::around(64, 76), None),
+            screen.roll_ranges(&off, &melody, one),
+            [KeyRange::around(64, 76)],
             "the keys fit the part in focus"
         );
         assert!(
-            !screen.shows_drums(&off, &[], &melody, false),
+            !screen.shows_drums(&off, one, &melody, false),
             "no drum strip for a melody"
         );
         let drums = screen.focus_hidden(&shown(3, &[]));
-        assert!(screen.shows_drums(&off, &[], &drums, false));
+        assert!(screen.shows_drums(&off, one, &drums, false));
         // The drums in focus alone take the width, a lane per sound; beside a melody they do not.
         let text = Text::debug();
-        let strip = |focus, second| {
-            let shown = shown(focus, second);
+        let strip = |focus, roll| {
+            let shown = shown(focus, roll);
             let hidden = screen.focus_hidden(&shown);
             let shown = Shown {
                 hidden: &hidden,
@@ -2513,15 +2706,17 @@ mod tests {
         };
         let alone = strip(3, &[]).expect("drum strip");
         assert!(alone.detailed && alone.width() == 1280.0, "{alone:?}");
-        let beside = strip(3, &[false, true, false, false]).expect("drum strip");
+        let beside = strip(3, &[0, 1, 0, 0]).expect("drum strip");
         assert!(
             !beside.detailed,
             "the melody on the second roll: {beside:?}"
         );
         assert_eq!(strip(1, &[]), None, "the melody alone");
-        // The strings on the second roll stay in view beside the melody.
-        let second = screen.focus_hidden(&shown(1, &[false, false, true, false]));
+        // The strings on another roll stay in view beside the melody, on any roll but the first.
+        let second = screen.focus_hidden(&shown(1, &[0, 0, 1, 0]));
         assert_eq!(second, [true, false, false, true, true]);
+        let third = screen.focus_hidden(&shown(1, &[2, 0, 1, 0]));
+        assert_eq!(third, [false, false, false, true, true]);
 
         // With the drum lanes always shown, the drums out of focus still fall in them, as a guide,
         // whether a part is played or none is.
@@ -2537,7 +2732,7 @@ mod tests {
                 hidden: &hidden,
                 ..shown
             };
-            let [guide, _, by_part] = screen.sort_notes(shown, &[], 0);
+            let [guide, _, by_part] = screen.sort_notes(shown, Place::of(&shown), 0);
             assert!(by_part[drums].is_empty(), "the drums are not in focus");
             guide[drums].len()
         };
@@ -2580,8 +2775,25 @@ mod tests {
         };
         let parts = Parts::automatic(&song);
         let screen = Screen::for_song(&song, &parts, 0);
-        let marked = screen.activity[0].iter().filter(|b| **b).count();
+        let marked = screen.activity[0].iter().filter(|h| **h > 0.0).count();
         assert_eq!(marked, 10, "the first tenth of the song");
+    }
+
+    #[test]
+    fn a_timeline_bar_stands_as_high_as_the_notes_that_start_in_it() {
+        let mut sounding = [[false; TIMELINE_BINS]; 2];
+        let mut onsets = [[0u32; TIMELINE_BINS]; 2];
+        sounding[0][..3].fill(true);
+        onsets[0][0] = 4;
+        onsets[0][1] = 1;
+        sounding[1][0] = true;
+        onsets[1][0] = 16;
+        let heights = timeline_heights(&sounding, &onsets);
+        assert_eq!(heights[1][0], 1.0, "the busiest stretch of any part");
+        assert!((heights[0][0] - (TIMELINE_HELD + (1.0 - TIMELINE_HELD) * 0.5)).abs() < 1e-6);
+        assert!(heights[0][1] > TIMELINE_HELD && heights[0][1] < heights[0][0]);
+        assert_eq!(heights[0][2], TIMELINE_HELD, "a held note, none starting");
+        assert_eq!(heights[0][3], 0.0, "silent");
     }
 
     #[test]
@@ -2605,7 +2817,7 @@ mod tests {
 
     #[test]
     fn the_drum_lanes_narrow_when_the_keys_need_the_room() {
-        let lane_w = |notes: Vec<pm_song::Note>, second: &[bool], width: f32, note_names: bool| {
+        let lane_w = |notes: Vec<pm_song::Note>, roll: &[u8], width: f32, note_names: bool| {
             let song = Song {
                 notes,
                 duration_us: 100_000,
@@ -2618,7 +2830,8 @@ mod tests {
                 song: &song,
                 parts: &parts,
                 played: &played,
-                second,
+                roll,
+                rolls: if roll.is_empty() { 1 } else { 2 },
                 note_names,
                 repeated_names: true,
                 muted: &played,
@@ -2659,7 +2872,7 @@ mod tests {
             note(36, DRUM_CHANNEL),
         ];
         let one = lane_w(split.clone(), &[], 1280.0, false);
-        let two = lane_w(split, &[false, true], 1280.0, false);
+        let two = lane_w(split, &[0, 1], 1280.0, false);
         assert!(two < one, "{two} < {one}");
         // Note names want wider keys, for a sharp's name on one line: the lanes give way sooner.
         let five = vec![note(36, 0), note(96, 0), note(36, DRUM_CHANNEL)];
@@ -2681,26 +2894,28 @@ mod tests {
         };
         let parts = Parts::automatic(&song);
         let screen = Screen::for_song(&song, &parts, 0);
-        let (main, second) = screen.roll_ranges(&[], &[], &[false, true]);
+        let two = Place {
+            rolls: &[0, 1],
+            count: 2,
+        };
         assert_eq!(
-            main,
-            KeyRange {
-                first: 36,
-                last: 60
-            },
-            "the bass, kept"
-        );
-        assert_eq!(
-            second,
-            Some(KeyRange {
-                first: 60,
-                last: 72
-            })
+            screen.roll_ranges(&[], &[], two),
+            [
+                KeyRange {
+                    first: 36,
+                    last: 60
+                },
+                KeyRange {
+                    first: 60,
+                    last: 72
+                }
+            ],
+            "the bass kept, the far note left out"
         );
     }
 
     #[test]
-    fn the_two_rolls_share_a_key_width_and_split_the_room_by_their_keys() {
+    fn the_rolls_share_a_key_width_and_split_the_room_by_their_keys() {
         let main = KeyRange {
             first: 36,
             last: 72,
@@ -2709,8 +2924,10 @@ mod tests {
             first: 60,
             last: 72,
         };
-        let (a, b) = lay_out_rolls((main, Some(second)), 100.0, 1016.0, 1000.0);
-        let b = b.expect("second roll");
+        let boards = lay_out_rolls(&[main, second], 100.0, 1016.0, 1000.0);
+        let [a, b] = &boards[..] else {
+            panic!("two rolls: {boards:?}");
+        };
         assert_eq!(a.white_width(), b.white_width());
         // 22 white keys and 8: 1000 pixels after the gap.
         assert!((a.white_width() - 1000.0 / 30.0).abs() < 1e-3);
@@ -2718,11 +2935,71 @@ mod tests {
         let start = b.span(60).expect("C4").x;
         assert!((start - end - Screen::ROLL_GAP).abs() < 1e-3);
         assert!((b.span(72).map(|s| s.x + s.w).expect("C5") - 1116.0).abs() < 1e-3);
-        // Capped keys: the pair is centered.
-        let (a, b) = lay_out_rolls((main, Some(second)), 0.0, 1016.0, 20.0);
-        let left = a.span(36).expect("C2").x;
-        let right = b.expect("second").span(72).map(|s| s.x + s.w).expect("C5");
+        // Capped keys: the rolls are centered together.
+        let boards = lay_out_rolls(&[main, second], 0.0, 1016.0, 20.0);
+        let left = boards[0].span(36).expect("C2").x;
+        let right = boards[1].span(72).map(|s| s.x + s.w).expect("C5");
         assert!((left - (1016.0 - right)).abs() < 1e-3, "{left} {right}");
+        // Three: two gaps, every key as wide, left to right.
+        let boards = lay_out_rolls(&[main, second, second], 0.0, 1032.0, 1000.0);
+        assert_eq!(boards.len(), 3);
+        assert!((boards[0].white_width() - 1000.0 / 38.0).abs() < 1e-3);
+        assert!(
+            boards
+                .iter()
+                .all(|b| b.white_width() == boards[0].white_width())
+        );
+        let third = boards[2].span(60).expect("C4").x;
+        let second_end = boards[1].span(72).map(|s| s.x + s.w).expect("C5");
+        assert!((third - second_end - Screen::ROLL_GAP).abs() < 1e-3);
+    }
+
+    #[test]
+    fn another_roll_fits_only_while_every_key_stays_comfortable() {
+        // Two parts, each over two octaves.
+        let song = Song {
+            notes: vec![note(36, 0), note(59, 0), note(60, 1), note(83, 1)],
+            duration_us: 100_000,
+            ..Song::default()
+        };
+        let parts = Parts::automatic(&song);
+        let screen = Screen::for_song(&song, &parts, 0);
+        let off = [false; 2];
+        let shown = |roll: &'static [u8], rolls| Shown {
+            song: &song,
+            parts: &parts,
+            played: &off,
+            roll,
+            rolls,
+            note_names: false,
+            repeated_names: true,
+            muted: &off,
+            hidden: &off,
+            solo: &off,
+            loop_marks: [None; 2],
+            transpose: 0,
+            lyrics: None,
+            scheme: Scheme::default(),
+            held: 0,
+            held_drums: 0,
+            drums_always: false,
+            auto_fit: false,
+            muted_lanes: [false; DrumLane::ALL.len()],
+            solo_lanes: [false; DrumLane::ALL.len()],
+            focus: 0,
+        };
+        let text = Text::debug();
+        let fits = |size, shown| screen.rolls_fit(&text, size, &Overlay::default(), shown);
+        // 15 and 15 white keys and a gap: 30 keys of 22 pixels need 676.
+        assert!(fits((700.0, 720.0), shown(&[0, 1], 2)));
+        assert!(!fits((600.0, 720.0), shown(&[0, 1], 2)));
+        assert!(
+            fits((600.0, 720.0), shown(&[0, 0], 1)),
+            "one roll always fits"
+        );
+        // An empty third roll is an octave more, and a gap.
+        assert!(!fits((700.0, 720.0), shown(&[0, 1], 3)));
+        assert!(fits((900.0, 720.0), shown(&[0, 1], 3)));
     }
 
     #[test]

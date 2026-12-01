@@ -49,18 +49,39 @@ neither** (2026-12-01). Taking a part over on one's own instrument usually means
 song's copy of it too, so one click does both, and the same click undoes both; a left-click still
 toggles play alone.
 
-**A right-click on a part's 2nd box puts every other part on the second piano roll and that part
-on the first; when they already are, it puts every part back on the first** (2026-12-01). Keeping
-the one part being learned on a roll of its own, clear of the rest of the song, is the common case,
-and moving the others one box at a time is a chore; a left-click still moves the part alone.
+**A part's Roll box shows the number of the piano roll it falls on; a click on it, the mouse wheel
+over it, Alt with the part's number or Alt+Enter on the cursor moves it to the next roll there is,
+from the last back to the first** (2026-12-01; see [the rolls](display.md#busy-parts-can-fall-on-piano-rolls-of-their-own)).
+One box that cycles keeps the list as narrow with any number of rolls as it was with two; a column
+per roll would have widened it at every roll. The wheel goes up to the next roll and down to the
+one before. The first roll's number is dim, so the usual case stays quiet.
 
-**A click on the Play heading over the Play boxes plays every part, or none when every part is
-played already** (2026-12-01). With every part played, focus mode draws them all, so the whole
-song falls as on the screen before one part was shown at a time; a second click goes back to the
-part in focus.
+**A right-click on a part's Roll box, Alt+Shift with its number, or Alt+Shift+Enter puts it alone
+on a new roll at the right** (2026-12-01). Moving one part clear of the rest is the common case;
+this replaced a right-click that moved every other part to the second roll, which had no meaning
+once there could be more than two. A part already alone on the last roll stays.
+
+**Alt+`-` and Alt+`=`, or the Rolls stepper at the end of the control strip, take a roll away and
+add one; Alt+`0` puts every part on the first roll and keeps the rolls** (2026-12-01). Alt is
+already the rolls' modifier, and `-` and `=` already step the speed: the same keys with Alt step
+the rolls. The stepper is the strip's last group, so a narrow window leaves it off before Reset
+and By channel. `--rolls N` and `--roll R:N,N` (parts on roll R) set them at the start.
+
+**A click on the Play heading over the Play boxes plays every part, or, when every part is
+played already, only the part played last before** (2026-12-01, changed the same day). With every
+part played they all fall, so the whole song falls as on the screen before one part was shown at a
+time; a second click goes back to where the player was, rather than to no part played, which is no
+longer allowed (see the next entry).
+
+**One part is always played, and a click on a part's name does nothing** (2026-12-01). A click on
+the name moved the focus, which changed what fell on the screen without any box changing, and was
+confusing; a song with no part played then drew the part in focus, another rule to learn. Now a song
+opens with its busiest part played, the only part played cannot be unchecked (a notice says why;
+check another first), `0` plays only the part under the cursor instead of none, and Reset plays the
+busiest part alone again. The name is only a label; the Play box is the switch.
 
 **R, or the Reset button in the control strip, puts every part back as the
-song opened: none played, muted or soloed, all on the first roll, every drum lane sounding**
+song opened: only the busiest played, none muted or soloed, one piano roll, every drum lane sounding**
 (2026-12-01). After trying parts out the switches are scattered over several columns and the drum
 pads, and undoing them one at a time, or with the four `0` keys, is a chore; one press starts over.
 It resets only the parts: the cursor, the scroll and the practice aids (speed, loop, transpose) stay,
@@ -103,17 +124,18 @@ most 45% of the window wide, cutting long names.
 
 ## The keys are listed on a sheet, not under the title
 
-**H (or ?), or the Keys button, opens a sheet of every key over the song; the two small lines of
+**H (or ?), or a click on "H: keys" on the title line, opens a sheet of every key over the song; the two small lines of
 keys under the title are gone** (2026-12-01). Those lines had grown past what a glance reads: too
 small to read from the piano, shrunk further on a narrow window, and two rows of the screen taken
 from the notes for good. The sheet is drawn in the full text size, grouped by what the keys are
 for (playing, parts, practice, view, MIDI), each key in amber beside its words, in as many columns
 as the window holds; when it does not all fit, it has pages, turned with Left and Right or a click,
 round from the last to the first. While it is open it takes every key, so the arrows turn its
-pages rather than seek, and H, ? or Esc closes it; a click outside it closes it too. The Keys
-button is first in the control strip, which leaves groups off from the end on a narrow window, so
-it is always there while the strip is. The main screen always says how to open it: the button
-reads "Keys (H)", and while the strip is hidden its empty row says "H: keys".
+pages rather than seek, and H, ? or Esc closes it; a click outside it closes it too. The main
+screen always says how to open it: "H: keys", a small button on the title line left of the time,
+where the line has room to spare, shown whether the control strip is or not. A Keys button in the
+strip was tried first, but it cost the strip's last group (the rolls) its room on a 1280-pixel
+window.
 
 ## The keys for the practice aids
 
@@ -186,8 +208,7 @@ names (key, light and name), and hidden; Shift+Tab steps back** (2026-12-01). Wi
 the list takes width from the notes, the timeline most of it, and how much of the list is worth
 that changes with what is being done: picking parts needs the switches, playing needs at most the
 names and lights. One key stepping through the views keeps them a press apart without a key each.
-The number keys and the cursor still work the switches in every view, and a click on a name still
-brings its part into focus. `--parts-view` picks the view at the start.
+The number keys and the cursor still work the switches in every view. `--parts-view` picks the view at the start.
 
 **Reset and the By channel switch are in the control strip, not on the parts list's heading;
 the timeline column is 6% of the window wide, from 60 to 120 pixels** (2026-12-01). On the heading

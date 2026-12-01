@@ -24,7 +24,9 @@ whether hidden or not, and unmuting a part shows it again.
 
 **When the player plays no part, the part in focus falls: watch mode** (2026-11-30, changed
 2026-12-01). Otherwise a song just opened would show an empty screen. Until 2026-12-01 watch mode
-drew every note of the song; see the next entry for why it no longer does.
+drew every note of the song; see the next entry for why it no longer does. Since one part is
+always played ([the keys for parts](interface.md#the-keys-for-parts)), watch mode is no longer
+reached from the parts list; a song opens with its busiest part played instead.
 
 ## One part on the screen, the rest on a timeline
 
@@ -37,18 +39,23 @@ the Play heading could show every part, the option was removed.
 
 - **One part is in focus: the parts list's cursor, or, before it has moved, the busiest melodic
   part**, the one with the most notes, so a song just opened shows one clear part rather than
-  an empty screen or all of them. Page Up and Page Down, a click on a part's name or on its row
-  of the timeline, or playing a part move the focus.
+  an empty screen or all of them. Page Up and Page Down, or playing a part, move the focus; a
+  click on a part's name or its row of the timeline no longer does (2026-12-01).
 - **With no part played, only the part in focus falls**, and the keyboard fits it; the
   drum strip shows when the part in focus has drums, or with D. Played parts are drawn as before,
   so playing two hands at once is still two parts played.
 - **A click on the Play heading plays every part**, and so draws them all, as the earlier screen
   did; see [the keys for parts](interface.md#the-keys-for-parts).
-- **Parts on the second roll still fall there**, as a reference beside the part in focus; the rest
-  are not drawn. The 2nd switch is the way to keep another part in view.
+- **Parts on any roll but the first still fall there**, as a reference beside the part in focus;
+  the rest are not drawn. Moving a part to another roll is the way to keep it in view.
 - **The parts list gets a timeline column: where in the song each part plays, with a line at the
   current moment.** The rest of the arrangement is still seen (where the strings come in, where
   the guitar drops out) without its notes on the keys.
+- **Each bar of the timeline stands as high as how many of the part's notes start there**
+  (2026-12-01), on one scale for all the parts, the square root of the busiest stretch's count, so
+  a dense drum part does not flatten the rest; a stretch with only held notes is a low bar. An
+  on-or-off bar drew a held chord and a run of quick notes alike; notes started per stretch is
+  what a player feels as busy, where time sounding would favor long held notes.
 - The focus changes only what is drawn, never what sounds or which parts are played.
 
 ## A part's notes fall in one color, played or not
@@ -66,25 +73,39 @@ list by its name's brighter writing.
 instrument (2026-11-30). The renderer draws each part through a per-part view, so instrument views
 (a fretboard) can plug in later without changing the screen.
 
-## A busy part can fall on a second piano roll
+## Busy parts can fall on piano rolls of their own
 
-**Each part has a fourth switch, 2nd: its notes fall on a second piano roll, with its own keyboard,
-right of the first** (2026-12-01). Some parts have so many notes that, sharing the keys with the
-rest, they get in the way of the part being learned; moved aside, they can still be followed without
-burying it. Several parts can share the second roll. The switch changes only where notes are drawn,
-never what sounds or which parts are played.
+**There can be several piano rolls side by side, each with its own keyboard, and each part falls on
+one of them** (2026-12-01; a single second roll until then). Some parts have so many notes that,
+sharing the keys with the rest, they get in the way of the part being learned; moved aside, they can
+still be followed without burying it. Several parts can share a roll. Where a part falls changes
+only where its notes are drawn, never what sounds or which parts are played.
 
+- **How many rolls there are is set on its own, never as a side effect of moving a part**
+  (2026-12-01). A click that moves a part on past the last roll and so makes a new one was found
+  too easy to set off by accident; so a part's left-click only cycles the rolls there are, and the
+  count is a stepper of its own (see [the keys](interface.md#the-keys-for-parts)). The one way a
+  roll is made with a part on it is the right-click that asks for exactly that.
+- **As many rolls as the window has room for, nine at most**: a roll is added only while every
+  white key stays at least as wide as the drum lanes leave the keys before narrowing
+  (22 pixels), over the whole song; otherwise the app says there is no room. Nine keeps a roll's
+  number one digit, which the parts list's column is sized for.
+- **Taking a roll away takes the rightmost empty one**; with none empty, the last roll's parts
+  join the one before it. Nothing is lost from the screen without a place to go.
 - **Each roll runs C to C over only the keys its own parts play** (of those, the parts played; see
-  below), over the whole song, so it does not move while the song plays: the second takes only the
-  width its parts need, and the first gives up the keys only the moved parts used. With one roll,
-  the keyboard is those keys in whole octaves, at least three.
-- **Both rolls have the same key width**, so the room between them is shared by how many keys each
-  shows, and a note looks the same on either.
-- When every melodic part is on the second roll there is one roll, laid out as the first.
+  below), over the whole song, so it does not move while the song plays: a roll takes only the
+  width its parts need. With one roll, the keyboard is those keys in whole octaves, at least three.
+- **A roll with no melodic part on it shows the octave from middle C, dimmed, with its number**:
+  it was asked for, so it stays in its place rather than vanishing, and a roll that moved when it
+  emptied would lose the player's sense of where each roll is. With more than one roll each is
+  numbered at its top left, matching the digits in the parts list.
+- **Every roll has the same key width**, so the room between them is shared by how many keys each
+  shows, and a note looks the same on any.
 - **A roll with no part played on it shows its own parts' notes dimmed**, as the one roll does
   when nothing is played (2026-12-01): an empty roll beside the part being learned showed nothing
-  of the rest of the song. The drum strip follows the same rule.
-- Stray keys (below) are left out of both rolls, as they are out of the one.
+  of the rest of the song. The drum strip follows the same rule, for drum parts that are not
+  hidden.
+- Stray keys (below) are left out of every roll, as they are out of the one.
 
 ## The keyboard fits the parts played
 
@@ -122,8 +143,8 @@ player gets in the way, so it is a switch, and it changes seldom:
   change that only adds keys glides just before its section starts, so the keys are there as its
   notes arrive; any other glides just after, once the notes needing the dropped keys are past.
 - **The drum lanes keep the width the whole song's keys give them**, so only the keys change.
-- Sections are made again when the parts played, hidden or on the second roll change; with two
-  rolls, each has its own, C to C.
+- Sections are made again when the parts played or hidden, their rolls or the number of rolls
+  change; with several rolls, each has its own, C to C.
 
 ## The keyboard leaves out stray notes
 
@@ -147,7 +168,7 @@ a kit is laid out from the drummer's seat.
   mode when the part in focus has drums. Otherwise the keyboard has the whole width.
 - **When the drums are alone on the screen, they take the whole width, in thirteen lanes, and the
   keyboard goes** (2026-12-01): no melodic note falls (the drums are the part in focus or the only
-  parts played, and no part is on the second roll), so the keys would only take room. With the
+  parts played, and no part on another roll is drawn), so the keys would only take room. With the
   width to spare, each drum is split into the sounds a drummer tells apart: closed, pedal and open
   hi-hat; side stick, snare and clap; kick; high, mid and floor toms; crash and ride; other. Six
   lanes were chosen to keep a strip beside the keyboard narrow, not because six read best. The

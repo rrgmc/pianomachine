@@ -1,5 +1,5 @@
 //! The control strip: the practice aids as buttons, and a seek bar, in a row under the title, so
-//! the mouse reaches what the keys do. Its first button opens the keys sheet.
+//! the mouse reaches what the keys do.
 //!
 //! The strip is laid out by [`layout`], with no drawing, so a click is found from the same layout
 //! that draws it and is tested without a window. Groups that do not fit the window are left off
@@ -43,6 +43,8 @@ pub struct Controls {
     /// Whether a packaged song's parts are grouped by channel rather than curated, its button
     /// lit; `None` for a loose file, whose parts are already by channel, which has no button.
     pub by_channel: Option<bool>,
+    /// How many piano rolls there are.
+    pub rolls: u8,
 }
 
 /// What a click on the control strip hit.
@@ -82,8 +84,10 @@ pub enum ControlHit {
     Reset,
     /// A packaged song's parts by channel or curated, as `C`.
     ByChannel,
-    /// The keys sheet opened, as `H`.
-    Keys,
+    /// One piano roll fewer, as Alt+`-`.
+    FewerRolls,
+    /// One piano roll more, as Alt+`=`.
+    MoreRolls,
 }
 
 /// One thing in the strip: a button, or a value shown between two.
@@ -119,8 +123,6 @@ fn groups(controls: &Controls) -> Vec<Vec<(String, Option<ControlHit>, bool)>> {
     let button = |label: &str, hit, on| (label.to_owned(), Some(hit), on);
     let value = |label: String| (label, None, false);
     vec![
-        // First, so a narrow window, which leaves groups off from the end, keeps it.
-        vec![button("Keys (H)", ControlHit::Keys, false)],
         vec![
             button("\u{2212}", ControlHit::Slower, false),
             value(format!("Speed {}%", controls.speed)),
@@ -163,6 +165,12 @@ fn groups(controls: &Controls) -> Vec<Vec<(String, Option<ControlHit>, bool)>> {
                     .map(|on| button("By channel", ControlHit::ByChannel, on)),
             )
             .collect(),
+        // Last, so a narrow window leaves it off before the parts' switches: Alt+-/= still work.
+        vec![
+            button("\u{2212}", ControlHit::FewerRolls, false),
+            value(format!("Rolls {}", controls.rolls)),
+            button("+", ControlHit::MoreRolls, false),
+        ],
     ]
 }
 
@@ -330,11 +338,9 @@ mod tests {
     fn a_click_finds_the_button_under_it() {
         let text = Text::debug();
         let controls = controls();
-        // The debug font is wider than a system font, which fits it all in 1280 pixels.
-        let strip = layout(&text, FRect::new(8.0, 50.0, 1424.0, 20.0), &controls);
+        let strip = layout(&text, FRect::new(8.0, 50.0, 1264.0, 20.0), &controls);
         let hits: Vec<ControlHit> = strip.items.iter().filter_map(|i| i.hit).collect();
-        assert_eq!(hits.len(), 17, "every button fits a wide window");
-        assert_eq!(hits[0], ControlHit::Keys, "the keys sheet's button first");
+        assert_eq!(hits.len(), 16, "every button fits a wide window");
         assert!(hits.contains(&ControlHit::Reset));
         assert!(
             !hits.contains(&ControlHit::ByChannel),
@@ -376,6 +382,24 @@ mod tests {
     }
 
     #[test]
+    fn the_rolls_stepper_comes_last_and_shows_how_many() {
+        let text = Text::debug();
+        let controls = Controls {
+            by_channel: Some(false),
+            rolls: 3,
+            ..controls()
+        };
+        let strip = layout(&text, FRect::new(8.0, 50.0, 1800.0, 20.0), &controls);
+        let labels: Vec<&str> = strip.items.iter().map(|i| i.label.as_str()).collect();
+        assert_eq!(labels[labels.len() - 3..], ["\u{2212}", "Rolls 3", "+"]);
+        let hits: Vec<_> = strip.items.iter().filter_map(|i| i.hit).collect();
+        assert_eq!(
+            hits[hits.len() - 2..],
+            [ControlHit::FewerRolls, ControlHit::MoreRolls]
+        );
+    }
+
+    #[test]
     fn the_seek_bar_maps_its_width_onto_the_song() {
         let text = Text::debug();
         let controls = controls();
@@ -406,8 +430,7 @@ mod tests {
         let seek = strip.seek.expect("seek bar");
         assert!(seek.w >= SEEK_MIN, "{seek:?}");
         assert!(strip.items.len() < 13, "{}", strip.items.len());
-        assert_eq!(strip.items[0].hit, Some(ControlHit::Keys), "the keys first");
-        assert_eq!(strip.items[1].hit, Some(ControlHit::Slower), "then speed");
+        assert_eq!(strip.items[0].hit, Some(ControlHit::Slower), "speed first");
         let last = strip.items.last().expect("items");
         assert!(last.rect.x + last.rect.w <= seek.x);
     }

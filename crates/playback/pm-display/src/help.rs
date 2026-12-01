@@ -78,7 +78,7 @@ impl HelpLayout {
     /// Lays `sheet` out over `area`, its keys and words in `text`, the heading and the footer
     /// too.
     pub fn new(text: &Text, area: FRect, sheet: &HelpSheet) -> Self {
-        let line_h = text.line_height() + 4.0;
+        let line_h = text.line_height() + 2.0;
         let keys_w = sheet
             .sections
             .iter()
@@ -252,9 +252,19 @@ fn flow(sheet: &HelpSheet, columns: usize, rows: usize) -> Vec<Vec<Placed>> {
         }
         let lines = std::iter::once(HelpLine::Heading(s, false))
             .chain((0..section.keys.len()).map(|k| HelpLine::Key(s, k)));
+        // The section's keys in this column so far.
+        let mut here = 0;
         for line in lines {
-            if row == rows {
+            // A key never carries on alone: with two left and room for one, both go on.
+            let widow = match line {
+                HelpLine::Key(_, k) => {
+                    row + 1 == rows && section.keys.len() - k == 2 && here >= MIN_KEYS
+                }
+                HelpLine::Heading(..) => false,
+            };
+            if row == rows || widow {
                 next_column(&mut column, &mut row, &mut pages);
+                here = 0;
                 let line = HelpLine::Heading(s, true);
                 pages
                     .last_mut()
@@ -267,6 +277,7 @@ fn flow(sheet: &HelpSheet, columns: usize, rows: usize) -> Vec<Vec<Placed>> {
                 .expect("a page")
                 .push(Placed { line, column, row });
             row += 1;
+            here += usize::from(matches!(line, HelpLine::Key(..)));
         }
     }
     pages
@@ -310,6 +321,25 @@ mod tests {
             .find(|p| p.line == HelpLine::Heading(1, false))
             .expect("heading");
         assert_eq!((heading.column, heading.row), (1, 0));
+    }
+
+    #[test]
+    fn a_key_never_carries_on_alone() {
+        // Seven keys and a heading in columns of seven rows: six would fit, leaving one over.
+        let pages = flow(&sheet(&[7]), 2, 7);
+        let second: Vec<HelpLine> = pages[0]
+            .iter()
+            .filter(|p| p.column == 1)
+            .map(|p| p.line)
+            .collect();
+        assert_eq!(
+            second,
+            [
+                HelpLine::Heading(0, true),
+                HelpLine::Key(0, 5),
+                HelpLine::Key(0, 6)
+            ]
+        );
     }
 
     #[test]
