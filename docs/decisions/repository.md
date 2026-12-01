@@ -81,6 +81,8 @@ such as `--colours` beside `--colors`.
 KaraokeMachine's** (2026-12-01). KaraokeMachine takes 8177–8182 for its own programs (the machine,
 the Package Builder, the remote, `km-admin`, the simple builder, song sync) and x77–x81 in every
 hundred from 8200 up for its checkouts and worktrees, so the whole 8100–8999 range is left to it.
+PianoMachine's own trial runs take x70–x79 from 7400 up; see
+[below](#trial-runs-keep-off-the-persons-own-ports-and-data).
 
 | Port | Program |
 |---|---|
@@ -97,3 +99,29 @@ before). It opens its own page, so nobody has to know the address, but a fixed o
 bookmarked, is the same in every run's log, and is where KaraokeMachine's builder puts its own:
 one past its app. A second builder started while one runs fails to start, saying so, rather than
 opening a second copy of the same database on another port.
+
+## Trial runs keep off the person's own ports and data
+
+**The defaults in 7370–7379 are the person's own runs; a run started to try a change, from a
+checkout or a worktree, never uses them** (2026-12-01), as in KaraokeMachine. Each checkout owns a
+hundred from 7400 up, and its last two digits name the program as the default block does:
+
+| Checkout | App API | Package Builder |
+|---|---|---|
+| The main checkout | 7470 | 7471 |
+| Worktrees, in `git worktree list`'s order | 7570, 7670, 7770, 7870, 7970 | 7571, 7671, 7771, 7871, 7971 |
+
+```sh
+task run -- --api-port 7570                     # or --no-api when nothing plays on it
+PM_PACKAGE_BUILDER_RECENT= task builder DIR=local/trial -- --init --port 7571
+```
+
+A trial run writes none of the person's state either. `PM_PACKAGE_BUILDER_RECENT` set and empty
+keeps the builder's recent list untouched, and the builder curates a folder made for the trial (a
+copy, or one under `local/`), never one the person curates: its database is in the folder, so a
+trial there changes their work. Its Play goes to the trial app by its address on that folder's
+Settings. The app keeps no settings or history, so the port is all it needs.
+
+A person runs both apps, and their own copies of these tools, while sessions try changes in
+several worktrees at once; a trial on a default port either fails to start beside their run, or
+takes the port and has their tools talk to a build under test.

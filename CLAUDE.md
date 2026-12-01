@@ -34,6 +34,10 @@ A Rust + SDL3 app for learning to play songs from MIDI/KAR files, on any instrum
   with the `midi` feature): it is what CI runs.
 - The real-SoundFont test and `task run` read the bank from `PM_SOUNDFONT`; never commit a path
   to one.
+- **Never try a change on a default port (7370–7379) or with the person's data**: this checkout's
+  hundred (main 74xx, worktrees 75xx… in `git worktree list` order; app x70, builder x71),
+  `PM_PACKAGE_BUILDER_RECENT=` empty, and a trial folder; see
+  [the decision](docs/decisions/repository.md#trial-runs-keep-off-the-persons-own-ports-and-data).
 - Crates: `crates/song/pm-song` (MIDI into a timeline), `crates/song/pm-pkg` (`.pmpkg` packages
   and the catalog), `crates/playback/pm-audio` (sequencer, player, cpal output),
   `crates/playback/pm-display` (SDL3 screen and song browser), `crates/playback/pm-midi` (MIDI
