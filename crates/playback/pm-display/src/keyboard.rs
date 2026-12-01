@@ -54,9 +54,23 @@ impl KeyRange {
         Self { first, last }
     }
 
+    /// The C at or below `lowest` to the C above `highest`: no wider than the keys need, at least
+    /// one octave. The second roll's keys, which take only the width of the parts on it.
+    pub fn fitting(lowest: u8, highest: u8) -> Self {
+        let (lowest, highest) = (lowest.min(highest), highest.max(lowest).min(127));
+        let first = lowest - lowest % 12;
+        let last = (highest - highest % 12).saturating_add(12).min(127);
+        Self { first, last }
+    }
+
     /// Whether `key` is shown.
     pub fn contains(&self, key: u8) -> bool {
         (self.first..=self.last).contains(&key)
+    }
+
+    /// How many white keys are shown.
+    pub fn white_keys(&self) -> u16 {
+        (self.first..=self.last).filter(|k| !is_black(*k)).count() as u16
     }
 }
 
@@ -188,6 +202,17 @@ mod tests {
         let range = KeyRange::around(60, 64);
         assert!(range.last - range.first + 1 >= 37);
         assert!(range.contains(60) && range.contains(64));
+    }
+
+    #[test]
+    fn a_fitting_range_is_no_wider_than_its_keys_need() {
+        let range = KeyRange::fitting(62, 67);
+        assert_eq!((range.first, range.last), (60, 72), "one octave");
+        assert_eq!(range.white_keys(), 8);
+        let range = KeyRange::fitting(55, 74);
+        assert_eq!((range.first, range.last), (48, 84));
+        let top = KeyRange::fitting(120, 127);
+        assert_eq!((top.first, top.last), (120, 127));
     }
 
     #[test]
