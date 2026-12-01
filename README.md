@@ -180,8 +180,8 @@ For every part at once:
 
 ### Curated parts or parts by channel
 
-A song from a package has a **Curated / By channel** switch beside Reset (or press **C**). By
-channel, the song starts again from the beginning with one part per MIDI channel, as a loose file
+A song from a package has a **By channel** button in the control strip, beside Reset (or press
+**C**); it is lit while the parts are by channel. By channel, the song starts again from the beginning with one part per MIDI channel, as a loose file
 has, so you can pick out a line the curator merged into another part. The song's fixes and transpose
 still apply. Switch back to get the curated parts again.
 
@@ -260,7 +260,7 @@ Roland GS's "Use for Rhythm Part" message), those drums play as a drum kit and f
 
 The same controls are on buttons in a strip under the help line: speed and transpose − and +; the
 loop's A, B and No loop; the metronome and count-in (lit when on); lyrics; note names; and the color
-schemes (the one in use lit). Beside them, a seek bar shows where the song is and where the loop is;
+schemes (the one in use lit); Reset, and By channel for a song from a package. Beside them, a seek bar shows where the song is and where the loop is;
 click or drag along it to move. **Tab** hides the strip when it steps the parts list to hidden.
 
 ## Lyrics

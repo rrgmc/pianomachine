@@ -63,7 +63,7 @@ track.
 
 ## A packaged song can be played by channel instead of its curated parts
 
-**A song from a package can be switched, from the parts panel, between its curated parts (the
+**A song from a package can be switched, from the control strip, between its curated parts (the
 package's) and parts by channel (the ones [a loose file gets](#a-loose-file-gets-one-part-per-channel)),
 and switching starts the song again from the beginning** (2026-12-01). A curator's parts are the
 simple answer for most players, but a grouping that suits one learner can fold away the line another

@@ -40,6 +40,9 @@ pub struct Controls {
     pub now_us: u64,
     /// The song's length, in microseconds.
     pub duration_us: u64,
+    /// Whether a packaged song's parts are grouped by channel rather than curated, its button
+    /// lit; `None` for a loose file, whose parts are already by channel, which has no button.
+    pub by_channel: Option<bool>,
 }
 
 /// What a click on the control strip hit.
@@ -75,6 +78,10 @@ pub enum ControlHit {
     Scheme(Scheme),
     /// The seek bar, at this position in microseconds.
     Seek(u64),
+    /// Every part back as the song opened, as `R`.
+    Reset,
+    /// A packaged song's parts by channel or curated, as `C`.
+    ByChannel,
 }
 
 /// One thing in the strip: a button, or a value shown between two.
@@ -144,6 +151,13 @@ fn groups(controls: &Controls) -> Vec<Vec<(String, Option<ControlHit>, bool)>> {
                     controls.scheme == scheme,
                 )
             })
+            .collect(),
+        std::iter::once(button("Reset", ControlHit::Reset, false))
+            .chain(
+                controls
+                    .by_channel
+                    .map(|on| button("By channel", ControlHit::ByChannel, on)),
+            )
             .collect(),
     ]
 }
@@ -314,7 +328,12 @@ mod tests {
         let controls = controls();
         let strip = layout(&text, FRect::new(8.0, 50.0, 1264.0, 20.0), &controls);
         let hits: Vec<ControlHit> = strip.items.iter().filter_map(|i| i.hit).collect();
-        assert_eq!(hits.len(), 15, "every button fits a wide window");
+        assert_eq!(hits.len(), 16, "every button fits a wide window");
+        assert!(hits.contains(&ControlHit::Reset));
+        assert!(
+            !hits.contains(&ControlHit::ByChannel),
+            "a loose file has none"
+        );
         assert!(hits.contains(&ControlHit::AutoFit));
         assert!(hits.contains(&ControlHit::Scheme(Scheme::Part)));
         for item in &strip.items {
@@ -330,6 +349,24 @@ mod tests {
             .map(|i| i.label.as_str())
             .collect();
         assert_eq!(on, ["Count-in", "Pitch"], "the scheme's button is lit");
+    }
+
+    #[test]
+    fn a_packaged_song_has_a_by_channel_switch_that_fits_a_common_window() {
+        let text = Text::debug();
+        let controls = Controls {
+            by_channel: Some(true),
+            ..controls()
+        };
+        // The debug font is wider than a system font, which fits it in 1280 pixels.
+        let strip = layout(&text, FRect::new(8.0, 50.0, 1424.0, 20.0), &controls);
+        let switch = strip
+            .items
+            .iter()
+            .find(|i| i.hit == Some(ControlHit::ByChannel))
+            .expect("by channel, in a 1440 window");
+        assert!(switch.on, "lit while by channel");
+        assert!(strip.seek.is_some());
     }
 
     #[test]

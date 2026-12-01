@@ -59,7 +59,7 @@ played already** (2026-12-01). With every part played, focus mode draws them all
 song falls as on the screen before one part was shown at a time; a second click goes back to the
 part in focus.
 
-**R, or the Reset button at the right of the parts list's heading, puts every part back as the
+**R, or the Reset button in the control strip, puts every part back as the
 song opened: none played, muted or soloed, all on the first roll, every drum lane sounding**
 (2026-12-01). After trying parts out the switches are scattered over several columns and the drum
 pads, and undoing them one at a time, or with the four `0` keys, is a chore; one press starts over.
@@ -174,6 +174,14 @@ that changes with what is being done: picking parts needs the switches, playing 
 names and lights. One key stepping through the views keeps them a press apart without a key each.
 The number keys and the cursor still work the switches in every view, and a click on a name still
 brings its part into focus. `--parts-view` picks the view at the start.
+
+**Reset and the By channel switch are in the control strip, not on the parts list's heading;
+the timeline column is 6% of the window wide, from 60 to 120 pixels** (2026-12-01). On the heading
+they made the name column as wide as the heading, Reset and the switch together, wider than most
+songs' names; in the strip they cost the list nothing. The switch is one button, lit when the parts
+are by channel, as the strip's other switches are lit when on: *Curated* and *By channel* side by
+side did not fit the strip of a 1280-pixel window. A fixed 120-pixel timeline took a tenth of a
+small window; a share of it keeps the column in step with the notes' room.
 
 **Tab hides the strip with the parts list**, when it steps it to hidden (2026-12-01): they are the two things over the song a
 player may want gone, and one key for both keeps them easy to remember. A narrow window leaves
