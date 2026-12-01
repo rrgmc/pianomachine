@@ -21,7 +21,7 @@ keyboard, the parts list and the text.
   drawn by its part's view. **With no part played, the part in focus is drawn** (below); notes
   in no part are drawn through the view for unassigned notes when they are drawn at all.
 - **The part in focus** (`Shown::focus`) works as the hide switch applied for the
-  frame: `Screen::focus_hidden` marks every part but the one in focus and those on the second roll,
+  frame: `Screen::focus_hidden` marks every part on the first roll but the one in focus,
   and the notes in no part (the slot past the parts), and `draw` and `pad_hit` draw with that in
   place of `Shown::hidden`, so watch mode, the keyboard fit, auto-fit and the drum strip all follow
   it without code of their own. `for_song` bins each part's notes into 96 stretches of the song
@@ -40,14 +40,20 @@ keyboard, the parts list and the text.
   on before they reach the views, and `Screen::for_song(song, parts, transpose)` fits the keyboard
   to the transposed range; the app makes the screen again when the transpose changes.
 - The loop's A and B (`Shown::loop_marks`) are lines across the falling area as they come.
-- **The second piano roll** (`Shown::second`, by part number): `for_song` records each part's
+- **The piano rolls** (`Shown::rolls` of them, and `Shown::roll`, each part's, from 0; read
+  through `Place`, which clamps a roll past the last to the last and puts a part past the list,
+  such as the notes in no part, on the first): `for_song` records each part's
   lowest and highest melodic key, transposed, within `Song::shown_key_range` so stray keys
-  stretch neither roll (`part_keys`, the notes in no part last), so the
-  layout costs nothing per frame. `roll_ranges` unites them for the parts drawn on each roll
-  (those played on it; when it watches, `roll_watches`, those not hidden; failing both, all of
-  its parts, so a second roll exists only by `Shown::second`): with
-  a part on each, both are `KeyRange::fitting` (C to C, at least an octave); otherwise the one
-  roll is `KeyRange::around` them. A frame without `Shown` keeps the whole song's range. The
+  stretch no roll (`part_keys`, the notes in no part last), so the
+  layout costs nothing per frame. `roll_parts` lists the parts drawn on each roll (those played
+  on it; when it watches, `roll_watches`, those not hidden; failing both, all of its melodic
+  parts), and `roll_ranges` unites their keys: with one roll, `KeyRange::around` them; with more,
+  each `KeyRange::fitting` (C to C, at least an octave), and `Screen::EMPTY_ROLL` (middle C's
+  octave) for a roll with no melodic part, which `draw` shades and `draw_roll_number` labels with
+  the rest. How many rolls there are is the app's to say; the screen never drops an empty one. A
+  frame without `Shown` keeps the whole song's range. `Screen::rolls_fit` says whether every
+  white key of the rolls would be at least `COMFORT_WHITE` wide in a given window, beside the drum
+  strip as `drum_strip` sizes it; the app asks it before adding a roll. The
   `roll_fit` example of `pm-song` (`task roll-fit`) measured this against resizing as the song
   plays: over 8,000 songs, fitting a single played part makes the keys about 1.8 times as wide,
   with no change while it plays, where the best resizing added only about 0.1 more.
@@ -57,21 +63,21 @@ keyboard, the parts list and the text.
   sections of at least `MIN_SECTION_US` minimizing white keys shown over time plus a fixed cost per
   change; once a stretch needs the roll's whole range, every longer one does too, so a running
   minimum ends the inner loop. `roll_parts` names the parts each roll covers for both this and
-  `roll_ranges`; `fitted_at` keeps the sections in a `RefCell` keyed by the parts played,
-  hidden and on the second roll, so they are made once per choice. Between sections the keys
+  `roll_ranges`; `fitted_at` keeps the sections in a `RefCell` keyed by the parts played and
+  hidden, their rolls and the number of rolls, so they are made once per choice. Between sections the keys
   glide: `Sections::glide_at` gives the two ranges and an eased progress over `GLIDE_US`, `draw`
   lays the rolls out at both ends and `Keyboard::blend` interpolates each roll's origin and
   white-key width over the union of the two ranges, cutting key spans at the interpolated edges
   (the only clip, since every note and key is drawn through `span`). `draw_fit_change` draws
   `Sections::change_within` the lookahead as a falling line. `drum_strip` still sizes the
-  lanes from `roll_ranges`. `lay_out_rolls` gives both one white-key width, the second right
-  of the first past `ROLL_GAP`, centered together when capped. Each roll has its own `Frame` and
-  its own `Lit`, since the two keyboards share key numbers; `draw_notes` sends a part's notes to
-  the second frame when it is on it, and the drum pads take lit lanes from both. A roll with no
-  part played on it watches (`roll_watches`): `draw_notes` draws its parts' notes dimmed in their
-  own views (the `watched` lists, under the played notes), and `shows_drums` shows the strip when
-  a watching roll holds drums. Only with a second roll laid out (`on_second_roll`) does a 2nd box
-  count, since otherwise every note falls on the first.
+  lanes from `roll_ranges`. `lay_out_rolls` gives every roll one white-key width, left to right
+  `ROLL_GAP` apart, centered together when capped. Each roll has its own `Frame` and its own
+  `Lit`, since the keyboards share key numbers; `draw_notes` sends a part's notes to its roll's
+  frame (drum guides to the first, as every frame shares the strip), and the drum pads take lit
+  lanes from all of them. A roll with no part played on it watches (`roll_watches`):
+  `draw_notes` draws its parts' notes dimmed in their own views (the `watched` lists, under the
+  played notes), and `shows_drums` shows the strip when a watching roll holds a drum part not
+  hidden.
 - **Lyrics** (`Shown::lyrics`, a `LyricsView`: the font) are drawn by the `lyrics` module in a row
   of their own between the control strip's row and the falling area. `Screen::with_lyrics` (and
   `set_lyrics`, when `L` toggles them) keeps the row, `lyrics::row_height` high, when the song has
@@ -114,7 +120,7 @@ a finer pad mutes its whole drum. With `drums_always` and parts played, `draw_no
 notes of the parts not played into guide lists, drawn first with `Look::Dim` through `DrumLanes`
 whatever the part's view. Its lanes are as wide
 as the widest label needs in the small font, at most 35% of the window between them, and narrower,
-down to `MIN_LANE`, when the white keys of both rolls would get less than `COMFORT_WHITE` each. Under the hit
+down to `MIN_LANE`, when the white keys of every roll would get less than `COMFORT_WHITE` each. Under the hit
 line each lane has a pad with its name, a stripe of its color and a picture of its drum (`pictures`,
 shapes from TickTapDrum's drum pictures drawn as triangles with `render_geometry`, no image files).
 `Lit` holds the lit keys and the
@@ -147,8 +153,10 @@ piano roll skips notes that have ended.
 A column of its own at the right, under the control strip and the lyrics, in the font's small
 size: `Screen::roll_room` gives the rolls and the drum strip the width left of it (all of it when
 the list is hidden), and `pad_hit` lays the pads out in the same room. A heading, then a line per
-part: its key, a Play box, a Mute box, a Solo box, a 2nd box (`pictures::check_box`, rounded,
-checked in the switch's color when on, crossed for a hidden part's Mute), its light and its name.
+part: its key, a Play box, a Mute box, a Solo box (`pictures::check_box`, rounded, checked in
+the switch's color when on, crossed for a hidden part's Mute), a Roll box (the same box with the
+part's roll's number in it, from 1: dim on the first roll, on green past it), its light and its
+name.
 With `Overlay::parts_names_only` the box columns are left out, so the list is narrower and the
 rolls get the rest. The heading line holds only the boxes' labels and "Part": Reset and By channel
 are in the control strip, so the name column is only as wide as the longest name. The timeline
@@ -161,8 +169,8 @@ layout needs the `Text`; the list is at most 45% of the window wide, and longer 
 edge. **Hits are worked out from the same layout that draws it** (`Screen::panel_hit`, given the
 `Text`), so a click on the key, the light or the Play box is `PanelHit::Play`, one on the name or
 the timeline `PanelHit::Name` (which the app ignores), one on the
-Mute box `PanelHit::Mute`, one on the Solo box `PanelHit::Solo`, one on the 2nd box
-`PanelHit::Second`, and one on the Play heading `PanelHit::PlayAll`. Mouse positions come in window points and the screen lays out in pixels; the app
+Mute box `PanelHit::Mute`, one on the Solo box `PanelHit::Solo`, one on the Roll box
+`PanelHit::Roll`, and one on the Play heading `PanelHit::PlayAll`. Mouse positions come in window points and the screen lays out in pixels; the app
 converts.
 
 The list ends above the keyboard: `Screen::part_rows(text, height, parts)` says how many parts fit,

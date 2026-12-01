@@ -106,8 +106,8 @@ of a solo, lights no keys.
 
 The screen shows the parts you play, and one part is always played: a song opens with the part
 that has the most notes, and the last part checked cannot be unchecked (check another first).
-Clicking a part's name does nothing; use its **Play** box. Parts you put on the second roll
-(**2nd**) fall there beside it, so another part can stay in view.
+Clicking a part's name does nothing; use its **Play** box. Parts you put on
+[another piano roll](#more-piano-rolls) fall there beside them, so other parts can stay in view.
 
 The parts list shows a timeline beside each name, marking where in the song that part plays, with a
 line at the current moment.
@@ -145,14 +145,14 @@ package; a loose MIDI or KAR file gets one part per MIDI channel, named after it
 The parts list is in a column at the right, beside the falling notes. **Tab** steps it through four
 views, each narrower, so the notes get more of the width: everything; everything but the timeline;
 only the names and lights; and hidden, with the control strip. **Shift+Tab** steps back. Each part
-has four switches, check boxes:
+has three switches, check boxes, and a box with the number of its piano roll:
 
 | Switch | Key | What it does |
 |---|---|---|
 | **Play** | the part's number, or click its name | Its notes fall on the screen. Only the parts you play are drawn. |
 | **Mute** | **Shift** + number, or click Mute | The part goes silent. |
 | **Solo** | **Ctrl** + number, or click Solo | Only soloed parts are heard. |
-| **2nd** | **Alt** + number, or click 2nd | Its notes fall on a [second piano roll](#a-second-piano-roll). |
+| **Roll** | **Alt** + number, or click Roll | Its notes move to the next [piano roll](#more-piano-rolls). |
 
 Play and Mute are separate switches, so you can choose:
 
@@ -174,7 +174,8 @@ For every part at once:
 | **0** | Play only the part under the cursor |
 | **Shift+0** | Unmute all |
 | **Ctrl+0** | Unsolo all |
-| **Alt+0** | Put every part back on one piano roll |
+| **Alt+0** | Put every part back on the first piano roll |
+| **Alt+-** / **Alt+=** | One piano roll fewer / more |
 | **R**, or the **Reset** button | Put everything back as the song opened: nothing played, muted or soloed, one roll, every drum sounding |
 | **Tab** / **Shift+Tab** | Step the parts list through full, no timeline, names only and hidden (hiding the control strip too) |
 
@@ -195,7 +196,8 @@ Every part, including those past 9, can be reached with the list's cursor:
 | **Enter** | Play the part under the cursor |
 | **Shift+Enter** | Mute it |
 | **Ctrl+Enter** | Solo it |
-| **Alt+Enter** | Put it on the second roll |
+| **Alt+Enter** | Move it to the next piano roll |
+| **Alt+Shift+Enter** | Put it alone on a new piano roll |
 
 A list too long for the window scrolls with the cursor or the mouse wheel.
 
@@ -205,16 +207,24 @@ A light beside each part's name glows while that part has a note sounding, so yo
 parts are playing. **N** turns the lights off and on. When notes are colored by part, each name is
 drawn in its part's color.
 
-### A second piano roll
+### More piano rolls
 
-A part with many notes can crowd the others. Put it on a second piano roll, to the right of the
-first, with its **2nd** switch.
+A part with many notes can crowd the others. You can have several piano rolls side by side, each
+with its own keyboard, and put each part on the one you want.
 
+- **Alt+=** and **Alt+-**, or the **Rolls** **+** and **−** buttons at the end of the control strip,
+  add a roll and take one away. You can add as many as the window has room for, up to nine.
+  Taking one away removes an empty roll if there is one; otherwise the last roll's parts move to
+  the one before it.
+- The **Roll** box beside each part shows which roll it is on. Click it, or turn the mouse wheel
+  over it, to move the part to the next roll (after the last it goes back to the first).
+- **Right-click Roll** (or **Alt+Shift** + number) to put that part alone on a new roll at the
+  right.
 - Each roll shows only the keys its own parts use (of those, only the parts you play), so its keys
-  are as wide as possible.
+  are as wide as possible. Each is numbered at its top left; a roll with no part on it shows one
+  octave, dimmed.
 - A roll with none of the parts you play still shows its parts' notes.
-- **Right-click 2nd** to leave that part alone on the first roll and put every other part on the
-  second. Right-click again to put them all back on one roll.
+- Start with `--rolls 3`, or `--roll 2:3,4` to put parts 3 and 4 on roll 2.
 
 ## Drums
 
@@ -460,15 +470,15 @@ program, recenter a stray pitch bend) and its `default_transpose` are applied wh
 | **Left** / **Right** | Back or forward five seconds |
 | **Home** | Go to the start, or to the loop's start |
 | **Esc** | Back to the song list |
-| **1**–**9** | Play a part (with **Shift**: mute; **Ctrl**: solo; **Alt**: second roll) |
-| **0** | Play only the part under the cursor (with **Shift**: unmute all; **Ctrl**: unsolo all; **Alt**: one roll) |
+| **1**–**9** | Play a part (with **Shift**: mute; **Ctrl**: solo; **Alt**: next roll; **Alt+Shift**: a new roll) |
+| **0** | Play only the part under the cursor (with **Shift**: unmute all; **Ctrl**: unsolo all; **Alt**: all on roll 1) |
 | **Page Up** / **Page Down**, **Enter** | Move the parts cursor, play the part under it |
 | **R** | Reset every part |
 | **C** | Curated parts or parts by channel (packaged songs) |
 | **Tab** / **Shift+Tab** | Step the parts list through full, no timeline, names only and hidden |
 | **N** | Activity lights on or off |
 | **D** | Always show the drum lanes |
-| **-** / **=** | Slower, faster |
+| **-** / **=** | Slower, faster (with **Alt**: one piano roll fewer, more) |
 | **A** / **B** / **Backspace** | Loop start, loop end, clear the loop |
 | **Up** / **Down** | Transpose |
 | **M** / **Shift+M** | Metronome, count-in |
