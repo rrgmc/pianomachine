@@ -4,6 +4,7 @@ members = [
     # What a song is.
     "crates/song/pm-song",
     "crates/song/pm-pkg",
+    "crates/song/pm-suitability",
     # Turning one into sound and picture.
     "crates/playback/pm-audio",
     "crates/playback/pm-display",
@@ -25,6 +26,7 @@ publish = false
 [workspace.dependencies]
 pm-song = { path = "crates/song/pm-song" }
 pm-pkg = { path = "crates/song/pm-pkg" }
+pm-suitability = { path = "crates/song/pm-suitability" }
 pm-audio = { path = "crates/playback/pm-audio" }
 pm-display = { path = "crates/playback/pm-display" }
 
