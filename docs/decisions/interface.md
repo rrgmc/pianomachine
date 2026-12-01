@@ -172,6 +172,20 @@ shows them all and says which is chosen. Shift with the cycling key keeps the tw
 status tag is where the player already looks to see where the song plays. "In:" is only there
 once an input is chosen, so the first is picked with Shift+I.
 
+**`O` and `I` cycle through devices only, passing over the system's own software ports**
+(2026-12-01): Windows' GS Wavetable and General MIDI synthesizers, its loopback ports, and
+macOS's IAC bus and Linux's Midi Through, told by name. On a typical Windows PC those are four or
+five of the outputs, so reaching the keyboard took as many presses through ports that play
+nothing the player wants. The port lists (Shift+O, Shift+I) and `--midi-out`/`--midi-in` still
+reach every port, so a player who does route through a loopback or the wavetable chooses it
+there. A loopback a program creates under its own name (loopMIDI) is not told apart and stays in
+the cycle.
+
+**`W` turns thinning for a slow link on and off** (2026-12-01; [thinning](playback.md#midi-in-and-out-are-a-build-feature)):
+W for wireless, since Bluetooth is the slow link it is for, and T is thru. `--midi-thin` turns it
+on at the start. While it is on and an output is chosen, the status line says "Thin" beside
+"Out:", as it says "Thru".
+
 **The status line always says where the song plays** ("Out: built-in", "Out: NAME", or
 "Out: built-in (NAME missing)" while a chosen port is away), **and which input lights the keys**
 when one is chosen ("In: NAME", "In: NAME missing"), and "Thru" when it is on (2026-11-30). A song

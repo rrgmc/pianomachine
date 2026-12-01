@@ -26,6 +26,8 @@ const ALL_NOTES_OFF: u8 = 123;
 const SUSTAIN: u8 = 64;
 /// The sostenuto pedal.
 const SOSTENUTO: u8 = 66;
+/// Channel 10, General MIDI's drums, counted from 0.
+const DRUM_CHANNEL: u8 = 9;
 
 /// The messages waiting to be sent, in the order the player sent them. Each goes when it and
 /// every message before it are due, so a reset can never overtake the notes before it, however
@@ -167,15 +169,19 @@ impl Sounding {
     /// synthesizer's reset does: All Sound Off, Reset All Controllers, bank 0, program 0, volume
     /// 100, pan in the center and the pitch bend in the center. A seek or the loop's jump starts
     /// with this, before the instruments of the new position are sent. Leaves no channel touched.
+    ///
+    /// The drum channel gets no bank select: General MIDI ignores it there, but a Yamaha (XG)
+    /// instrument not in General MIDI mode takes bank 0 on channel 10 for a melodic bank and
+    /// plays the drums as a piano.
     pub(crate) fn reset(&mut self) -> Vec<[u8; 3]> {
         let mut messages = self.notes_off();
         for channel in self.channels() {
             let control = 0xB0 | channel;
+            messages.extend([[control, ALL_SOUND_OFF, 0], [control, RESET_CONTROLLERS, 0]]);
+            if channel != DRUM_CHANNEL {
+                messages.extend([[control, 0, 0], [control, 32, 0]]);
+            }
             messages.extend([
-                [control, ALL_SOUND_OFF, 0],
-                [control, RESET_CONTROLLERS, 0],
-                [control, 0, 0],
-                [control, 32, 0],
                 [0xC0 | channel, 0, 0],
                 [control, 7, 100],
                 [control, 10, 64],
@@ -307,7 +313,17 @@ mod tests {
         sounding.track(&[0x90, 60, 100]);
         let messages = sounding.reset();
         assert_eq!(messages[0], [0x80, 60, 0], "the note sounding ends first");
-        assert_eq!(messages.len(), 1 + 16 * 3 + 16 * 8);
+        assert_eq!(
+            messages.len(),
+            1 + 16 * 3 + 16 * 8 - 2,
+            "no bank select on the drums"
+        );
+        assert!(
+            !messages
+                .iter()
+                .any(|m| m[0] == 0xB9 && matches!(m[1], 0 | 32)),
+            "channel 10 keeps its drum bank"
+        );
         let channel_3: Vec<_> = messages[1 + 16 * 3..]
             .iter()
             .filter(|m| m[0] & 0x0F == 3)
@@ -353,7 +369,7 @@ mod tests {
         let reset = sounding.reset();
         assert_eq!(
             reset.len(),
-            2 * 3 + 2 * 8,
+            2 * 3 + 2 * 8 - 2,
             "a pause leaves the channels touched"
         );
         assert!(reset.iter().all(|m| matches!(m[0] & 0x0F, 2 | 9)));

@@ -247,16 +247,19 @@ task run-midi SONG=song.kar -- --midi-out "Roland" --midi-in "Keystation"
 task midi-ports                  # what MIDI outputs and inputs there are
 ```
 
-**O** cycles where the song plays: the built-in synthesizer, then each MIDI output (a hardware
-synthesizer or module, or another program). Timing, mutes, speed, the loop and transpose are the
+**O** cycles where the song plays: the built-in synthesizer, then each MIDI device (a hardware
+synthesizer, module or keyboard; the system's own software synthesizers and loopback ports are
+passed over, and the list below has them). Timing, mutes, speed, the loop and transpose are the
 same either way; the count-in and metronome click stay on the computer's audio. **I** cycles the
 MIDI input: the keys you press on it are marked on the on-screen keyboard with an outline and a bar,
 over the color of the note the song plays there. Nothing grades what you play. **T** turns thru on:
 what you play on the input sounds with the song (useful with a keyboard that has no sound of its
 own; it plays on the channel the keyboard sends, with the song's instrument there). `--midi-out
 NAME`, `--midi-in NAME` (a name or part of it, any case) and `--midi-thru` set them at the start.
-Over a slow link such as Bluetooth MIDI, busy songs can drag; `--midi-thin` leaves out repeated
-controller values and runs of pitch bends that change nothing audible, so they keep time. The
+Over a slow link such as Bluetooth MIDI, busy songs can drag; **W** (or `--midi-thin`) leaves
+out repeated controller values and runs of pitch bends that change nothing audible, so they keep
+time, and the top right says "Thin". The output is put in General MIDI mode when it opens, so a
+Yamaha or Roland keyboard plays channel 10 as drums. The
 top right always says where the song plays. **Shift+O** and **Shift+I**, or a click on "Out:" or
 "In:" there, open a list of the outputs or inputs: pick one with the arrows and **Enter**, or a
 click; **Esc** closes it. If the output is unplugged, or is a keyboard that sends Active Sensing

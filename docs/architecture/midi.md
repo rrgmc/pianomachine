@@ -58,6 +58,12 @@ until the next message is due, at most 1 ms with an output open (10 ms without).
   notes waited behind them. The batch's own messages are not passed to `Sounding::track`, which
   would mark every channel touched again.
 - **Choosing another output** silences the old one (note-offs) before closing it.
+- **General MIDI mode**: a port just opened gets GM System On, then the thread sleeps 100 ms
+  (`GM_SYSTEM_ON_PAUSE`) before anything else; a port that refuses the SysEx is used as it is.
+  Without it a Yamaha keyboard played channel 10 as a piano whenever a bank select 0 reached it
+  ([decision](../decisions/playback.md#midi-in-and-out-are-a-build-feature)). The reset leaves
+  bank select out on channel 10 (`DRUM_CHANNEL`) for the same reason. TickTapDrum never met this:
+  it sends the drum channel a program change and never a bank select.
 
 ### Latency
 
@@ -95,8 +101,8 @@ needs none. A keyboard that plays dense songs is best connected by USB.
 
 ### Thinning for a slow link
 
-`--midi-thin` ([decision](../decisions/playback.md#midi-in-and-out-are-a-build-feature)),
-`Midi::set_thin`, off by default. `thin::Thinner` keeps the last controller values and pitch bend
+`--midi-thin` ([decision](../decisions/playback.md#midi-in-and-out-are-a-build-feature)) or
+the `W` key, `Midi::set_thin`, off by default. `thin::Thinner` keeps the last controller values and pitch bend
 per channel and leaves out a song message that repeats one; controllers whose repeat means
 something always go (`always_sent`: bank select, data entry, its increments, RPN/NRPN numbers,
 channel mode), and Reset All Controllers forgets its channel. A reset, a pause or a port opened
@@ -137,8 +143,9 @@ was listed as "Digital Keyboard".
   its port again.
 - **Matching**: `--midi-out NAME` and `--midi-in NAME` are patterns: the port named exactly so,
   else the first whose name equals it or contains it ignoring case (`find_port`). The keys cycle
-  "none, then each port" (`next_choice`), and the app's port list picks from the same names;
-  both choose exact names.
+  "none, then each device's port" (`next_choice` over `device_ports`, which leaves out what
+  `is_software_port` names the system's own: GS Wavetable, General MIDI Synth, loopbacks, IAC,
+  Midi Through), and the app's port list picks from every name; both choose exact names.
 - **Checks**: every second `Link::check` compares the list with the choice: a matching port not
   open is opened; an open one no longer listed is lost (closed, `Missing`, looked for again); a
   failed send loses the output at once. Windows' MIDI API notices an unplugged device only by its
