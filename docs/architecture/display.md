@@ -12,7 +12,8 @@ linked statically (`build-from-source-static`); its CMake build needs
 `Screen` draws one frame: octave guides, the notes of the parts played, the line notes reach, the
 keyboard, the parts list and the text.
 
-- `Screen::for_song(song, parts)` fits the keyboard to the song's melodic key range and makes a view
+- `Screen::for_song(song, parts)` fits the keyboard to `Song::shown_key_range` (the melodic key range
+  without stray keys; a key outside the range has no `span` and is not drawn) and makes a view
   per part. `with_text` sizes the title line to the font and the help lines to its small size.
 - `Screen::draw(canvas, text, shown, now_us, overlay)` takes the song (`Shown`: song, parts, which
   are played) and the text (`Overlay`: title, status, messages, help, parts list).

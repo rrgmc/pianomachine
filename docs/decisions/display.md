@@ -22,6 +22,14 @@ Otherwise a song just opened would show an empty screen.
 instrument (2026-11-30). The renderer draws each part through a per-part view, so instrument views
 (a fretboard) can plug in later without changing the screen.
 
+## The keyboard leaves out stray notes
+
+**The keyboard spans the keys the song's melodic notes play, in whole octaves, leaving out stray
+keys at either end: a few notes (at most 1% of the melodic ones) an octave or more from every other
+note** (2026-12-01). A broken file can put a handful of notes far from the rest, such as six notes on
+key 0 in one part; fitting the keyboard to them left two octaves of it empty for the whole song and
+made every other key narrower. Stray notes are still heard, but not drawn.
+
 ## Drums fall in lanes beside the keyboard
 
 **A part with drum notes is drawn as drum lanes: a strip left of the keyboard with one lane per

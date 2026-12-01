@@ -253,11 +253,12 @@ impl Screen {
         self.line_h + 8.0
     }
 
-    /// A screen fitted to the keys `song` plays transposed by `transpose`, with a piano roll for
+    /// A screen fitted to the keys `song` plays transposed by `transpose` (leaving out stray
+    /// keys, which are not drawn: see [`Song::shown_key_range`]), with a piano roll for
     /// each melodic part of `parts` and drum lanes for each part with drum notes.
     pub fn for_song(song: &Song, parts: &Parts, transpose: i8) -> Self {
         let shift = |key: u8| (i16::from(key) + i16::from(transpose)).clamp(0, 127) as u8;
-        let mut screen = match song.melodic_key_range() {
+        let mut screen = match song.shown_key_range() {
             Some((lo, hi)) => Self::new(KeyRange::around(shift(lo), shift(hi))),
             None => Self::default(),
         };
