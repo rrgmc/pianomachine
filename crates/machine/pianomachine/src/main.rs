@@ -43,7 +43,9 @@
 //! Built with the `midi` feature, the song can play through an external synthesizer and the keys
 //! pressed on a MIDI instrument light up: **O** cycles the output (the built-in synthesizer, then
 //! each MIDI output), **I** the input (none, then each MIDI input), **T** turns thru on and off
-//! (what is played on the input sounds with the song). `--midi-out NAME` and `--midi-in NAME`
+//! (what is played on the input sounds with the song). **Shift+O** and **Shift+I**, or a click on
+//! "Out:" or "In:" in the status line, open a list of the outputs or inputs to pick from with the
+//! arrows and Enter, or a click; `--port-list out|in` draws one in a screenshot. `--midi-out NAME` and `--midi-in NAME`
 //! choose them at the start by name or part of one, `--midi-thru` turns thru on; `--held KEYS`
 //! and `--held-drums KEYS` draw keys and drum pads as held in a screenshot.
 
@@ -61,6 +63,8 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail};
 use pm_audio::{AudioOutput, Command};
+#[cfg(feature = "midi")]
+use pm_display::ChoiceHit;
 use pm_display::{
     BrowserLayout, BrowserView, ControlHit, Controls, LyricsPlace, LyricsView, Overlay, PanelHit,
     PartLine, Scheme, Screen, Shown, Text, draw_browser,
@@ -100,7 +104,7 @@ const HELP: &str = "Space play/pause  Left/Right 5s  Home start (or A)  1-9 play
 
 /// The MIDI keys, added to the help's second line.
 #[cfg(feature = "midi")]
-const MIDI_HELP: &str = "  O/I MIDI out/in  T thru";
+const MIDI_HELP: &str = "  O/I MIDI out/in  Shift+O/I list them  T thru";
 
 /// What the help line says: [`HELP`], and the MIDI keys when they are built.
 fn help() -> String {
@@ -113,7 +117,8 @@ fn help() -> String {
 /// The MIDI options, added to the usage.
 #[cfg(feature = "midi")]
 const MIDI_USAGE: &str = "\n       MIDI: [--midi-out NAME] [--midi-in NAME] [--midi-thru]; \
-                          with --screenshot, [--held KEY,KEY] [--held-drums KEY,KEY]";
+                          with --screenshot, [--held KEY,KEY] [--held-drums KEY,KEY] \
+                          [--port-list out|in]";
 #[cfg(not(feature = "midi"))]
 const MIDI_USAGE: &str = "";
 
@@ -161,6 +166,9 @@ struct Args {
     /// `--held-drums`.
     #[cfg(feature = "midi")]
     held: (u128, u128),
+    /// The port list a screenshot shows open (`--port-list`).
+    #[cfg(feature = "midi")]
+    port_list: Option<pm_midi::Direction>,
 }
 
 /// A port name given to `--midi-out` or `--midi-in`.
@@ -231,6 +239,8 @@ fn parse_args() -> Result<Args> {
         midi_thru: false,
         #[cfg(feature = "midi")]
         held: (0, 0),
+        #[cfg(feature = "midi")]
+        port_list: None,
     };
     let mut it = std::env::args_os().skip(1);
     while let Some(arg) = it.next() {
@@ -338,6 +348,14 @@ fn parse_args() -> Result<Args> {
             Some("--held") => args.held.0 = held_keys("--held", it.next())?,
             #[cfg(feature = "midi")]
             Some("--held-drums") => args.held.1 = held_keys("--held-drums", it.next())?,
+            #[cfg(feature = "midi")]
+            Some("--port-list") => {
+                args.port_list = match it.next().as_ref().and_then(|s| s.to_str()) {
+                    Some("out") => Some(pm_midi::Direction::Out),
+                    Some("in") => Some(pm_midi::Direction::In),
+                    _ => bail!("--port-list needs out or in"),
+                };
+            }
             Some("-h" | "--help") => {
                 println!("{USAGE}{MIDI_USAGE}");
                 std::process::exit(0);
@@ -519,6 +537,9 @@ struct App {
     /// output opens.
     #[cfg(feature = "midi")]
     midi_choices: (Option<String>, Option<String>, bool),
+    /// The list of MIDI ports open to pick from, if one is.
+    #[cfg(feature = "midi")]
+    port_list: Option<midi::PortList>,
 }
 
 impl App {
@@ -828,6 +849,11 @@ impl App {
         {
             message.push(notice.clone());
         }
+        #[cfg_attr(
+            not(feature = "midi"),
+            allow(unused_mut, reason = "the MIDI tags are clicked only with `midi`")
+        )]
+        let mut status_spots = Vec::new();
         let status = match &self.loaded {
             Some(loaded) => {
                 if !playing && now == 0 && message.is_empty() {
@@ -849,7 +875,15 @@ impl App {
                 let mut status = status(&self.practice, &state, now, loaded.song.duration_us);
                 #[cfg(feature = "midi")]
                 if let Some(midi) = &self.midi {
-                    let mut tags = midi.tags().join("    ");
+                    let tags = midi.tags();
+                    let mut start = 0;
+                    for tag in &tags {
+                        if midi::tag_direction(tag).is_some() {
+                            status_spots.push(start..start + tag.len());
+                        }
+                        start += tag.len() + 4;
+                    }
+                    let mut tags = tags.join("    ");
                     tags.push_str("    ");
                     status.insert_str(0, &tags);
                 }
@@ -879,6 +913,11 @@ impl App {
             parts_first,
             parts_cursor,
             controls,
+            status_spots,
+            #[cfg(feature = "midi")]
+            choices: self.port_list.as_ref().map(midi::PortList::view),
+            #[cfg(not(feature = "midi"))]
+            choices: None,
         }
     }
 
@@ -1042,6 +1081,11 @@ impl App {
             self.notify(format!("Click volume {}%", self.practice.click_volume));
             return;
         }
+        #[cfg(feature = "midi")]
+        if self.port_list.is_some() {
+            self.port_list_key(key);
+            return;
+        }
         let (now, playing) = self.position();
         match key {
             Keycode::Escape => self.back_to_browser(),
@@ -1057,6 +1101,10 @@ impl App {
             Keycode::Home => self.send(Command::Seek(self.practice.home())),
             Keycode::A => self.control(ControlHit::LoopA),
             Keycode::B => self.control(ControlHit::LoopB),
+            #[cfg(feature = "midi")]
+            Keycode::O if shift => self.open_port_list(pm_midi::Direction::Out),
+            #[cfg(feature = "midi")]
+            Keycode::I if shift => self.open_port_list(pm_midi::Direction::In),
             #[cfg(feature = "midi")]
             Keycode::O => {
                 if let Some(notice) = self.midi.as_mut().and_then(midi::MidiState::next_output) {
@@ -1184,6 +1232,80 @@ impl App {
         }
     }
 
+    /// Opens the list of the MIDI ports of `direction`, read afresh.
+    #[cfg(feature = "midi")]
+    fn open_port_list(&mut self, direction: pm_midi::Direction) {
+        self.port_list = self.midi.as_ref().map(|midi| midi.port_list(direction));
+        if self.port_list.is_none() {
+            self.notify("MIDI starts with the audio output");
+        }
+    }
+
+    /// Chooses line `line` of the open port list and closes it.
+    #[cfg(feature = "midi")]
+    fn pick_port(&mut self, line: usize) {
+        let Some(list) = self.port_list.take() else {
+            return;
+        };
+        if let Some(notice) = self.midi.as_mut().and_then(|midi| midi.pick(&list, line)) {
+            self.notify(notice);
+        }
+    }
+
+    /// A key pressed while the port list is open: it takes every key.
+    #[cfg(feature = "midi")]
+    fn port_list_key(&mut self, key: Keycode) {
+        let Some(list) = &mut self.port_list else {
+            return;
+        };
+        match key {
+            Keycode::Up => list.move_by(-1),
+            Keycode::Down => list.move_by(1),
+            Keycode::PageUp | Keycode::Home => list.move_by(isize::MIN / 2),
+            Keycode::PageDown | Keycode::End => list.move_by(isize::MAX / 2),
+            Keycode::Return | Keycode::KpEnter => {
+                let line = list.selected();
+                self.pick_port(line);
+            }
+            Keycode::Escape => self.port_list = None,
+            _ => {}
+        }
+    }
+
+    /// A click on the song's screen at `(x, y)`, in pixels of a frame `size`.
+    fn song_click(&mut self, size: (f32, f32), x: f32, y: f32) {
+        let overlay = self.overlay();
+        #[cfg(feature = "midi")]
+        match self.screen.choice_hit(&self.text, size, &overlay, x, y) {
+            Some(ChoiceHit::Item(line)) => return self.pick_port(line),
+            Some(ChoiceHit::Outside) => {
+                self.port_list = None;
+                return;
+            }
+            Some(ChoiceHit::Inside) => return,
+            None => {}
+        }
+        #[cfg(feature = "midi")]
+        if let Some(spot) = self.screen.status_hit(&self.text, size, &overlay, x, y)
+            && let Some(direction) = overlay
+                .status_spots
+                .get(spot)
+                .and_then(|range| overlay.status.get(range.clone()))
+                .and_then(midi::tag_direction)
+        {
+            return self.open_port_list(direction);
+        }
+        if let Some(hit) = self.screen.control_hit(&self.text, size, &overlay, x, y) {
+            self.control(hit);
+            return;
+        }
+        match self.screen.panel_hit(&self.text, size, &overlay, x, y) {
+            Some(PanelHit::Play(part)) => self.toggle_played(part),
+            Some(PanelHit::Mute(part)) => self.toggle_muted(part),
+            None => {}
+        }
+    }
+
     /// The seek bar dragged to `x` (pixels of a frame `size`): seeks there once it has moved far
     /// enough from the last place sought.
     fn drag_seek(&mut self, size: (f32, f32), x: f32) {
@@ -1300,6 +1422,17 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
                     args.at_us,
                     loaded.song.duration_us,
                 )),
+                status_spots: Vec::new(),
+                #[cfg(feature = "midi")]
+                choices: args.port_list.map(|direction| {
+                    let ports = match direction {
+                        pm_midi::Direction::Out => pm_midi::Midi::outputs(),
+                        pm_midi::Direction::In => pm_midi::Midi::inputs(),
+                    };
+                    midi::PortList::new(direction, ports, None).view()
+                }),
+                #[cfg(not(feature = "midi"))]
+                choices: None,
             };
             #[cfg(feature = "midi")]
             let held = args.held;
@@ -1397,6 +1530,8 @@ fn main() -> Result<()> {
         midi: None,
         #[cfg(feature = "midi")]
         midi_choices: (args.midi_out.clone(), args.midi_in.clone(), args.midi_thru),
+        #[cfg(feature = "midi")]
+        port_list: None,
     };
 
     if let Some(out) = &args.screenshot {
@@ -1499,18 +1634,7 @@ fn main() -> Result<()> {
                             app.open_selected();
                         }
                     } else {
-                        let overlay = app.overlay();
-                        let (x, y) = (x * scale, y * scale);
-                        if let Some(hit) = app.screen.control_hit(&app.text, pixels, &overlay, x, y)
-                        {
-                            app.control(hit);
-                        } else {
-                            match app.screen.panel_hit(&app.text, pixels, &overlay, x, y) {
-                                Some(PanelHit::Play(part)) => app.toggle_played(part),
-                                Some(PanelHit::Mute(part)) => app.toggle_muted(part),
-                                None => {}
-                            }
-                        }
+                        app.song_click(pixels, x * scale, y * scale);
                     }
                 }
                 Event::MouseMotion { x, .. } if app.dragging.is_some() && !app.browsing => {

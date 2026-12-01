@@ -121,6 +121,16 @@ MIDI input; the lists are read afresh at each press, so a device plugged in is t
 A cycle rather than a menu keeps the screen as it is, and most players have one or two ports.
 `--midi-out NAME`, `--midi-in NAME` and `--midi-thru` set them at the start.
 
+**`Shift+O` and `Shift+I`, or a click on "Out:" or "In:" in the status line, open a list of the
+outputs or the inputs to pick from** (2026-12-01): the built-in synthesizer (or no input) first,
+then the ports as the system lists them, read afresh, the one chosen marked. Up and Down move,
+Enter or a click picks and closes it, Esc or a click outside closes it; while it is open it takes
+every key. The cycle stays for one or two ports, but with loopback ports, a wavetable synthesizer
+and an instrument or two, a player cycling blind passes through ports that make no sound; a list
+shows them all and says which is chosen. Shift with the cycling key keeps the two together, and the
+status tag is where the player already looks to see where the song plays. "In:" is only there
+once an input is chosen, so the first is picked with Shift+I.
+
 **The status line always says where the song plays** ("Out: built-in", "Out: NAME", or
 "Out: built-in (NAME missing)" while a chosen port is away), **and which input lights the keys**
 when one is chosen ("In: NAME", "In: NAME missing"), and "Thru" when it is on (2026-11-30). A song

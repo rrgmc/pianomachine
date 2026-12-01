@@ -10,7 +10,7 @@
 1. Parse the command line (`--soundfont`, `--packages`, `--play`, `--part`, `--mute`, `--speed`,
    `--transpose`, `--loop`, `--metronome`, `--no-count-in`, `--click-volume`, `--lyrics`, `--colours`, `--screenshot`,
    `--search`, `--at`, a song; with the `midi` feature also `--midi-out`, `--midi-in`,
-   `--midi-thru` and `--held`). `PM_SOUNDFONT` and `PM_PACKAGES` fill in what is not given.
+   `--midi-thru`, `--held` and `--port-list`). `PM_SOUNDFONT` and `PM_PACKAGES` fill in what is not given.
 2. Open the window (1280×720, resizable, high pixel density) and load the font at 20 pt times the
    display scale, and the lyrics' font at 1.6 times that.
 3. Work out the package folders and scan the catalog. The data folder comes from `directories`'
@@ -102,7 +102,13 @@ Everything MIDI in the app is behind `#[cfg(feature = "midi")]`, most of it in `
 `Follow` for each. Every frame `App::poll_midi` asks it what changed: a `Command::MidiOut` to send
 when the output comes or goes (the fallback to the built-in synthesizer and back), and notices. `O`
 and `I` call `next_output` and `next_input`, which read the port lists afresh and pick the next
-with `next_choice`; `T` calls `toggle_thru`. `tags` leads the status line; `held` gives the keys
+with `next_choice`; `T` calls `toggle_thru`. Shift+O and Shift+I, or a click on a status tag
+(`Overlay::status_spots`, marked by `tag_direction`), open a `PortList` (`MidiState::port_list`:
+the first line the built-in synthesizer or no input, then the ports read afresh, on the one
+chosen), kept in `App::port_list` and drawn as the screen's `ChoiceList`. While it is open it
+takes every key (`port_list_key`) and the first look at a click (`song_click`); a line picked goes
+through `MidiState::pick`, the same `choose` the cycling keys use, so the notices are the same.
+`--port-list out|in` draws one open in a screenshot. `tags` leads the status line; `held` gives the keys
 the screen marks (`Shown::held`). On quitting, the output's lateness is logged. `--held KEYS`
 draws keys as held in a screenshot, to check the marks without an instrument.
 

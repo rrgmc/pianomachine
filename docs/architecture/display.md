@@ -105,6 +105,19 @@ as leave 120 px for the seek bar, which takes the rest. Switches that are on are
 `ControlHit::Seek(us)` on the bar); `Screen::seek_at(x)` gives the bar's position at any `x`,
 clamped to its ends, for a drag that leaves it.
 
+## The list to pick from
+
+`Overlay::choices` (`ChoiceList`: a heading, the lines, the selected line, the current one and a
+hint) draws a box over the middle of the falling area, on top of everything, for the MIDI ports.
+`ChoiceLayout` lays it out with no drawing: as wide as its longest line (at most 80% of the
+window), as many lines as fit, scrolled to keep the selected line in view, so the app keeps only
+which line is selected. `Screen::choice_hit` gives `ChoiceHit::Item(line)`, `Inside` (the heading
+or the hint) or `Outside`.
+
+**Spots in the status line**: `Overlay::status_spots` are byte ranges of the status a click picks
+out; `Screen::status_hit` measures them in the font where the right-aligned status is drawn and
+says which was clicked.
+
 ## The help lines
 
 Two lines of keys under the title, in the font's small size. When the wider of them does not fit

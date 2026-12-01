@@ -144,7 +144,9 @@ over the colour of the note the song plays there. Nothing grades what you play. 
 what you play on the input sounds with the song (useful with a keyboard that has no sound of its
 own; it plays on the channel the keyboard sends, with the song's instrument there). `--midi-out
 NAME`, `--midi-in NAME` (a name or part of it, any case) and `--midi-thru` set them at the start. The
-top right always says where the song plays. If the output is unplugged the song carries on with the
+top right always says where the song plays. **Shift+O** and **Shift+I**, or a click on "Out:" or
+"In:" there, open a list of the outputs or inputs: pick one with the arrows and **Enter**, or a
+click; **Esc** closes it. If the output is unplugged the song carries on with the
 built-in synthesizer and switches back when it returns; an unplugged input stops marking keys, and
 ends the notes it was playing through, until it returns. A build without the feature has none of this and needs no MIDI library.
 

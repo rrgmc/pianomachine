@@ -94,7 +94,8 @@ millisecond would cut it, at a core's cost.
   its port again.
 - **Matching**: `--midi-out NAME` and `--midi-in NAME` are patterns: the port named exactly so,
   else the first whose name equals it or contains it ignoring case (`find_port`). The keys cycle
-  "none, then each port" (`next_choice`) and choose exact names.
+  "none, then each port" (`next_choice`), and the app's port list picks from the same names;
+  both choose exact names.
 - **Checks**: every second `Link::check` compares the list with the choice: a matching port not
   open is opened; an open one no longer listed is lost (closed, `Missing`, looked for again); a
   failed send loses the output at once. Windows' MIDI API notices an unplugged device only by its
