@@ -98,7 +98,7 @@ pub struct Keyboard {
 
 impl Keyboard {
     /// Width of a black key, against a white key's.
-    const BLACK_WIDTH: f32 = 0.6;
+    pub(crate) const BLACK_WIDTH: f32 = 0.6;
 
     /// Lays `range` out across `width`, from the left edge.
     pub fn new(range: KeyRange, width: f32) -> Self {

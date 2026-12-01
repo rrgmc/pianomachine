@@ -95,7 +95,11 @@ piano roll skips notes that have ended.
   of a part split by key ranges, which `Screen::for_song` works out once per part; the screen
   hands each part's view a `Paint` (the `Look` and the `Coloring`), and `Shown::scheme` says
   which scheme a frame uses.
-- Keys and notes are labeled with `draw_label`, which draws only if the name fits.
+- Keys and notes are labeled with `draw_label`: on one line at text scale 2 or 1 where it fits
+  (`label_fit`), else its characters stacked, else not at all. `Frame::names` (from
+  `Shown::note_names`) turns the falling notes' names off; `view::WHITE_FOR_NAMES` is the white
+  key's width at which a sharp fits across a black-key note on one line, which the drum strip
+  leaves the keys while names are shown.
 
 ## The parts list
 

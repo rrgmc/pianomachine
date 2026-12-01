@@ -59,6 +59,8 @@
 //!
 //! A song's lyrics are drawn in a row of their own above the falling notes; **L** hides and shows
 //! them, giving the row back to the notes. `--lyrics on|off` at the start.
+//! Each falling note carries its note's name, stacked where it is too wide for the note; **K**, or
+//! the Names button, hides and shows them. `--note-names on|off` at the start.
 //! **F1** to **F4**, or the Pitch, Octave, Part and Hand buttons, choose the color scheme: by
 //! pitch class, by pitch class and octave, by part, by hand; `--colors pitch|octave|part|hand` at
 //! the start.
@@ -129,7 +131,7 @@ const HELP: &str = "Space play/pause  Left/Right 5s  Home start (or A)  1-9 play
                     Shift+0 unmute all  Ctrl+0 unsolo all  Alt+0 one roll  \
                     Tab parts and controls  Esc songs\n\
                     -/= slower/faster  Up/Down transpose  A/B loop  Backspace clear loop  \
-                    M metronome  Shift+M count-in  [/] click volume  L lyrics  \
+                    M metronome  Shift+M count-in  [/] click volume  L lyrics  K note names  \
                     F1-F4 colors by pitch/octave/part/hand  N part lights  D drum lanes always";
 
 /// The MIDI keys, added to the help's second line.
@@ -158,7 +160,7 @@ const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] 
                      [--part N,N] [--mute N,N] [--solo N,N] [--second N,N] [--speed PERCENT] \
                      [--transpose N] \
                      [--loop A,B] [--metronome] [--no-count-in] [--click-volume PERCENT] \
-                     [--lyrics on|off] [--no-lights] [--drums] \
+                     [--lyrics on|off] [--note-names on|off] [--no-lights] [--drums] \
                      [--colors pitch|octave|part|hand] [--api-port N | --no-api] [SONG.mid | PACKAGE.pmpkg]\n       \
                      pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT] \
                      [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--second N,N] \
@@ -194,6 +196,8 @@ struct Args {
     practice: Practice,
     /// Whether lyrics are shown at the start.
     lyrics: bool,
+    /// Whether falling notes carry their names at the start.
+    note_names: bool,
     /// How notes are colored at the start.
     scheme: Scheme,
     /// The port the API listens on, on the loopback address; `None` with `--no-api`.
@@ -280,6 +284,7 @@ fn parse_args() -> Result<Args> {
         drums: false,
         practice: Practice::default(),
         lyrics: true,
+        note_names: true,
         scheme: Scheme::default(),
         api_port: Some(pm_api::DEFAULT_PORT),
         #[cfg(feature = "midi")]
@@ -350,6 +355,13 @@ fn parse_args() -> Result<Args> {
                     Some("on") => true,
                     Some("off") => false,
                     _ => bail!("--lyrics needs on or off"),
+                };
+            }
+            Some("--note-names") => {
+                args.note_names = match it.next().as_ref().and_then(|s| s.to_str()) {
+                    Some("on") => true,
+                    Some("off") => false,
+                    _ => bail!("--note-names needs on or off"),
                 };
             }
             Some("--no-count-in") => args.practice.count_in = false,
@@ -556,7 +568,7 @@ impl Loaded {
         lyrics: Option<LyricsView<'a>>,
         scheme: Scheme,
         (held, held_drums): (u128, u128),
-        drums_always: bool,
+        (drums_always, note_names): (bool, bool),
     ) -> Shown<'a> {
         Shown {
             lyrics,
@@ -565,6 +577,7 @@ impl Loaded {
             parts: &self.parts,
             played: &self.played,
             second: &self.second,
+            note_names,
             muted: &self.muted,
             solo: &self.solo,
             loop_marks: [practice.loop_a, practice.loop_b],
@@ -686,6 +699,8 @@ struct App {
     lyric_text: Text,
     /// Whether lyrics are drawn.
     lyrics_shown: bool,
+    /// Whether falling notes carry their note's name.
+    note_names: bool,
     /// How notes are colored.
     scheme: Scheme,
     /// A short notice and when it was given, shown for [`NOTICE_FOR`].
@@ -986,7 +1001,13 @@ impl App {
     /// The drum lane whose pad is at `x`, `y` in a frame `size`, when the drum strip is shown.
     fn pad_hit(&self, size: (f32, f32), x: f32, y: f32) -> Option<DrumLane> {
         let loaded = self.loaded.as_ref()?;
-        let shown = loaded.shown(&self.practice, None, self.scheme, (0, 0), self.drums_always);
+        let shown = loaded.shown(
+            &self.practice,
+            None,
+            self.scheme,
+            (0, 0),
+            (self.drums_always, self.note_names),
+        );
         self.screen.pad_hit(&self.text, size, shown, x, y)
     }
 
@@ -1264,7 +1285,7 @@ impl App {
         let controls = match &self.loaded {
             Some(loaded) if self.show_parts => Some(controls(
                 &self.practice,
-                self.lyrics_shown,
+                (self.lyrics_shown, self.note_names),
                 self.scheme,
                 now,
                 loaded.song.duration_us,
@@ -1498,6 +1519,7 @@ impl App {
             Keycode::F3 => self.control(ControlHit::Scheme(Scheme::Part)),
             Keycode::F4 => self.control(ControlHit::Scheme(Scheme::Hand)),
             Keycode::L => self.control(ControlHit::Lyrics),
+            Keycode::K => self.control(ControlHit::Names),
             Keycode::M if shift => self.control(ControlHit::CountIn),
             Keycode::M => self.control(ControlHit::Metronome),
             Keycode::Up => self.control(ControlHit::TransposeUp),
@@ -1611,6 +1633,11 @@ impl App {
                     (true, true) => self.notify("Lyrics on"),
                     (false, _) => self.notify("Lyrics off"),
                 }
+            }
+            ControlHit::Names => {
+                self.note_names = !self.note_names;
+                let state = if self.note_names { "on" } else { "off" };
+                self.notify(format!("Note names {state}"));
             }
             ControlHit::Scheme(scheme) => {
                 self.scheme = scheme;
@@ -1738,11 +1765,11 @@ impl App {
     }
 }
 
-/// The control strip's view of the practice aids, `lyrics` shown or not, at `now_us` of a song
-/// `duration_us` long.
+/// The control strip's view of the practice aids, the lyrics and the note names shown or not, at
+/// `now_us` of a song `duration_us` long.
 fn controls(
     practice: &Practice,
-    lyrics: bool,
+    (lyrics, names): (bool, bool),
     scheme: Scheme,
     now_us: u64,
     duration_us: u64,
@@ -1756,6 +1783,7 @@ fn controls(
         metronome: practice.metronome,
         count_in: practice.count_in,
         lyrics,
+        names,
         now_us,
         duration_us,
     }
@@ -1887,7 +1915,7 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
                 parts_cursor: None,
                 controls: Some(controls(
                     &args.practice,
-                    app.lyrics_shown,
+                    (app.lyrics_shown, args.note_names),
                     args.scheme,
                     args.at_us,
                     loaded.song.duration_us,
@@ -1917,7 +1945,7 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
                         app.lyrics_view(),
                         args.scheme,
                         held,
-                        app.drums_always,
+                        (app.drums_always, args.note_names),
                     )),
                     args.at_us,
                     &overlay,
@@ -2007,6 +2035,7 @@ pub fn main() -> Result<()> {
         dragging: None,
         lyric_text,
         lyrics_shown: args.lyrics,
+        note_names: args.note_names,
         scheme: args.scheme,
         #[cfg(feature = "midi")]
         midi: None,
@@ -2216,7 +2245,7 @@ pub fn main() -> Result<()> {
                             app.lyrics_view(),
                             app.scheme,
                             held,
-                            app.drums_always,
+                            (app.drums_always, app.note_names),
                         )
                     }),
                     now,
@@ -2291,7 +2320,13 @@ mod tests {
         set_mutes(&mutes, &loaded);
         assert!(mutes.is_drum_key_muted(36), "left out of the solo");
         assert!(!mutes.is_drum_key_muted(38), "soloed");
-        let shown = loaded.shown(&Practice::default(), None, Scheme::default(), (0, 0), false);
+        let shown = loaded.shown(
+            &Practice::default(),
+            None,
+            Scheme::default(),
+            (0, 0),
+            (false, true),
+        );
         assert!(shown.muted_lanes[kick] && !shown.muted_lanes[snare]);
         assert!(shown.solo_lanes[snare]);
     }

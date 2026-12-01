@@ -60,9 +60,11 @@ a kit is laid out from the drummer's seat.
   hit to its pad's picture and stripe.
 - A hit stays lit on its pad for at least 150 ms, so a drum note shorter than a frame is still seen.
 - **The lanes narrow when the keys need the room** (2026-12-01): when the keys shown, on one roll
-  or two, would get less than 22 pixels a white key, the lanes give up their width down to 20
-  pixels each, their names and pictures shrinking with them. The keys are what is played; a
-  narrow lane still reads by its color.
+  or two, would get less than a white key's comfortable width, the lanes give up their width down
+  to 20 pixels each, their names and pictures shrinking with them. The keys are what is played; a
+  narrow lane still reads by its color. With note names shown, the comfortable width is the one at
+  which a sharp's name fits across a falling black-key note (about 35 pixels a white key); with
+  them hidden, 22 pixels.
 - **Each pad shows a picture of its drum** over its name (2026-12-01), so the lanes read at a glance,
   before the names are learned; the pictures are TickTapDrum's, one per lane.
 - It is the one instrument view in v1, drawn through the same per-part view as the piano roll.
@@ -70,8 +72,14 @@ a kit is laid out from the drummer's seat.
 ## A note's color is its pitch class
 
 **Each pitch class has a fixed color, the same in every octave**: every C one color, every F
-another (2026-11-30). Keys and falling notes are labeled with the note name; sharps where the key
-or note is wide enough.
+another (2026-11-30). Keys and falling notes are labeled with the note name.
+
+**Every name is shown whole: one too wide for its key or note is stacked, its letter above its
+sharp** (2026-12-01; before, a sharp's name was left off a narrow key or note). The name is what
+the player reads to find the key, and a black-key note was the one left unnamed. Only a box too
+small for even the stack, a very short note or a key on a very crowded keyboard, goes unnamed.
+**K**, or the Names button, hides the names on the falling notes, and `--note-names off` at the
+start, for a player who reads the keys by position; the keyboard's own labels stay.
 
 Selectable schemes come with the practice aids: pitch class (the default), pitch class shaded by
 octave, a color per part, and a color per hand or key range (built 2026-11-30):

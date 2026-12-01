@@ -31,7 +31,8 @@ use crate::lyrics::{self, LyricsView, draw_lyrics};
 use crate::pictures;
 use crate::text::Text;
 use crate::view::{
-    DrumLane, DrumLanes, DrumStrip, Frame, Lit, Look, Paint, PartView, PianoRoll, draw_label, rgb,
+    self, DrumLane, DrumLanes, DrumStrip, Frame, Lit, Look, Paint, PartView, PianoRoll, draw_label,
+    rgb,
 };
 
 /// The text drawn over the screen.
@@ -107,6 +108,9 @@ pub struct Shown<'a> {
     pub played: &'a [bool],
     /// Whether each part's notes fall on the second piano roll, by part number.
     pub second: &'a [bool],
+    /// Whether falling notes carry their note's name. While they do, the drum lanes narrow sooner,
+    /// so the keys are wide enough for a sharp's name on one line.
+    pub note_names: bool,
     /// Whether each part is muted, by part number.
     pub muted: &'a [bool],
     /// Whether each part is soloed, by part number. A part that is muted, or not soloed while
@@ -216,7 +220,8 @@ impl Screen {
     const PANEL_SHARE: f32 = 0.45;
     /// The drum strip's widest share of the window.
     const DRUM_SHARE: f32 = 0.35;
-    /// A white key's width the drum lanes leave the keys before taking their own, in pixels.
+    /// A white key's width the drum lanes leave the keys before taking their own, in pixels, with
+    /// note names hidden; shown, [`view::WHITE_FOR_NAMES`].
     const COMFORT_WHITE: f32 = 22.0;
     /// The narrowest a drum lane gets to leave the keys room, in pixels.
     const MIN_LANE: f32 = 20.0;
@@ -603,6 +608,7 @@ impl Screen {
                 lookahead_us: self.lookahead_us,
                 drums,
                 muted_lanes,
+                names: shown.note_names,
             };
             let second_frame = second.as_ref().map(|keyboard| Frame { keyboard, ..frame });
             let rolls = Rolls {
@@ -671,8 +677,8 @@ impl Screen {
     /// The drum strip, when the frame shows drums: a part with drums is played, or the song has
     /// drums and no part is played or [`Shown::drums_always`] is on. Its lanes are as wide as the
     /// widest label in `text`'s small size needs, narrower when the keys shown, on one roll or
-    /// two, would otherwise get less than [`Screen::COMFORT_WHITE`] a white key; the pads' labels
-    /// and pictures shrink to fit.
+    /// two, would otherwise get less than [`Screen::COMFORT_WHITE`] a white key, or with note names
+    /// shown [`view::WHITE_FOR_NAMES`]; the pads' labels and pictures shrink to fit.
     fn drum_strip(&self, text: &Text, shown: Shown, width: f32) -> Option<DrumStrip> {
         if !self.shows_drums(shown.played, shown.drums_always) {
             return None;
@@ -692,7 +698,12 @@ impl Screen {
         } else {
             0.0
         };
-        let keys_need = f32::from(whites) * Self::COMFORT_WHITE + gap;
+        let comfort = if shown.note_names {
+            view::WHITE_FOR_NAMES
+        } else {
+            Self::COMFORT_WHITE
+        };
+        let keys_need = f32::from(whites) * comfort + gap;
         let room = ((width - keys_need) / lanes).max(Self::MIN_LANE);
         let lane_w = (label_w + 12.0)
             .max(36.0)
@@ -1318,6 +1329,7 @@ mod tests {
             parts: &parts,
             played: &played,
             second: &[],
+            note_names: true,
             muted: &played,
             solo: &played,
             loop_marks: [None; 2],
@@ -1353,6 +1365,7 @@ mod tests {
             parts: &parts,
             played: &off,
             second: &off,
+            note_names: true,
             muted,
             solo,
             loop_marks: [None; 2],
@@ -1545,7 +1558,7 @@ mod tests {
 
     #[test]
     fn the_drum_lanes_narrow_when_the_keys_need_the_room() {
-        let lane_w = |notes: Vec<pm_song::Note>, second: &[bool], width: f32| {
+        let lane_w = |notes: Vec<pm_song::Note>, second: &[bool], width: f32, note_names: bool| {
             let song = Song {
                 notes,
                 duration_us: 100_000,
@@ -1559,6 +1572,7 @@ mod tests {
                 parts: &parts,
                 played: &played,
                 second,
+                note_names,
                 muted: &played,
                 solo: &played,
                 loop_marks: [None; 2],
@@ -1576,11 +1590,15 @@ mod tests {
         };
         let narrow = vec![note(60, 0), note(64, 0), note(36, DRUM_CHANNEL)];
         let wide = vec![note(21, 0), note(108, 0), note(36, DRUM_CHANNEL)];
-        let roomy = lane_w(narrow.clone(), &[], 1280.0);
-        let crowded = lane_w(wide.clone(), &[], 1280.0);
+        let roomy = lane_w(narrow.clone(), &[], 1280.0, false);
+        let crowded = lane_w(wide.clone(), &[], 1280.0, false);
         assert!(crowded < roomy, "{crowded} < {roomy}");
         assert!(crowded >= Screen::MIN_LANE);
-        assert_eq!(lane_w(wide, &[], 4000.0), roomy, "a wide window has room");
+        assert_eq!(
+            lane_w(wide, &[], 4000.0, false),
+            roomy,
+            "a wide window has room"
+        );
         // Two rolls show more keys than one: the lanes give way to them too.
         let split = vec![
             note(36, 0),
@@ -1589,9 +1607,14 @@ mod tests {
             note(80, 1),
             note(36, DRUM_CHANNEL),
         ];
-        let one = lane_w(split.clone(), &[], 1280.0);
-        let two = lane_w(split, &[false, true], 1280.0);
+        let one = lane_w(split.clone(), &[], 1280.0, false);
+        let two = lane_w(split, &[false, true], 1280.0, false);
         assert!(two < one, "{two} < {one}");
+        // Note names want wider keys, for a sharp's name on one line: the lanes give way sooner.
+        let five = vec![note(36, 0), note(96, 0), note(36, DRUM_CHANNEL)];
+        let named = lane_w(five.clone(), &[], 1280.0, true);
+        let plain = lane_w(five, &[], 1280.0, false);
+        assert!(named < plain, "{named} < {plain}");
     }
 
     #[test]
