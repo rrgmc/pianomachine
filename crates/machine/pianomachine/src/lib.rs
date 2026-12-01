@@ -36,7 +36,7 @@
 //! part instead. Shift with the number, or a click
 //! on the Mute box, toggles mute; Ctrl with the number, or a click on the Solo box, toggles solo.
 //! A right-click on the Solo box toggles solo and sets play to match; a right-click on the Play
-//! box toggles play and sets mute to match; a right-click on the Mute box toggles mute and hides
+//! box toggles play and sets mute to match, or, on the only part played, toggles mute alone; a right-click on the Mute box toggles mute and hides
 //! the part to match, so a part muted that way and not played is not drawn.
 //! Any part, past 9 too, is reached with the parts list's cursor: Page Up and Page Down move it,
 //! Enter toggles play, Shift+Enter mute and Ctrl+Enter solo; the list scrolls with it, and with
@@ -1422,7 +1422,8 @@ impl App {
     }
 
     /// Toggles play on `part` and sets mute to match: played and muted, or neither. Right-click on
-    /// the Play box, to take a part over on one's own instrument without hearing it twice.
+    /// the Play box, to take a part over on one's own instrument without hearing it twice. On the
+    /// only part played, which stays played, it toggles mute alone.
     fn toggle_played_and_muted(&mut self, part: usize) {
         let played = self
             .loaded
@@ -1432,7 +1433,7 @@ impl App {
             if self.set_played(part, !played) {
                 self.set_muted(part, !played);
             } else {
-                self.notify("One part is always played");
+                self.toggle_muted(part);
             }
         }
     }

@@ -47,7 +47,9 @@ does both, and the same click undoes both; a left-click still toggles solo alone
 **A right-click on a part's Play box toggles play and sets mute to match: played and muted, or
 neither** (2026-12-01). Taking a part over on one's own instrument usually means not hearing the
 song's copy of it too, so one click does both, and the same click undoes both; a left-click still
-toggles play alone.
+toggles play alone. On the only part played, which cannot be unchecked, the right-click toggles
+mute alone and keeps the part played (2026-12-01): refusing it with a notice left no way to mute
+the one part being played from its own box, which is exactly what taking it over needs.
 
 **A part's Roll box shows the number of the piano roll it falls on; a click on it, the mouse wheel
 over it, Alt with the part's number or Alt+Enter on the cursor moves it to the next roll there is,
