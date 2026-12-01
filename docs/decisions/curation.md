@@ -16,7 +16,12 @@ and a selector naming a channel or track on which the file plays no note (2026-1
 **The PM Package Builder proposes one part per channel and program, merging channels that carry the
 same instrument; the curator renames, merges and splits them (adding time and key ranges) and tests
 them with solo and mute while listening** (2026-11-30). Suggesting first makes curation fast; the
-curator's ear decides. Not built yet (milestone 4).
+curator's ear decides.
+
+A channel whose program changes mid-song to another one is split by time, a part per program, and
+the same program on several channels, or over several stretches, is one part (2026-11-30). The drum
+channel is always a part of its own. The suggestions are built (`pm-pack spec` writes them); the
+Builder app that edits them is next.
 
 ## Suitability also rates how well the parts separate
 

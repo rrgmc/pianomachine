@@ -37,8 +37,9 @@ search, then quits. Packages are read from the `packages` folder of PianoMachine
 `PM_PACKAGES` path list.
 
 A package holds songs with their parts as a curator defined them. Until the Package Builder exists,
-`pm-pack` makes one: it writes a spec with one part per channel for a set of files, you edit the
-parts (rename them, or split a channel with `keys`, `track` or `time_ms` ranges), and it builds the
+`pm-pack` makes one: it writes a spec for a set of files with suggested parts (one per instrument,
+merging channels that play the same one and splitting a channel whose instrument changes), you edit
+the parts (rename them, or split a channel with `keys`, `track` or `time_ms` ranges), and it builds the
 package:
 
 ```sh

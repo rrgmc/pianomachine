@@ -50,6 +50,6 @@ works out of the box; the overrides make test packages easy to point at.
 ## pm-pack builds packages until the Builder exists
 
 **A `pm-pack` command builds packages from a JSON spec: each song's MIDI file, its metadata and its
-parts** (2026-11-30). `pm-pack spec` writes one with an automatic part per channel, a person edits
+parts** (2026-11-30). `pm-pack spec` writes one with the Builder's suggested parts, a person edits
 the parts, and `pm-pack build` builds it. Real packages can be made from the corpus before the
 Package Builder exists, and the Builder reuses the same writer.

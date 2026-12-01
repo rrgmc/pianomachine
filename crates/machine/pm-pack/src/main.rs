@@ -1,7 +1,7 @@
 //! Builds and describes `.pmpkg` packages until the Package Builder (milestone 4) exists.
 //!
 //! ```text
-//! pm-pack spec SPEC.json SONG.mid...      a spec for these songs, one automatic part per channel
+//! pm-pack spec SPEC.json SONG.mid...      a spec for these songs, with suggested parts
 //! pm-pack build SPEC.json OUT.pmpkg       a package from a spec
 //! pm-pack describe PACKAGE.pmpkg          a package's manifest
 //! ```
@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
 use pm_pkg::{Package, PackageBuilder, PackageMeta, PartRecord, SelectorRecord, SongEntry};
-use pm_song::{Parts, Song};
+use pm_song::{Song, suggest_parts};
 use serde::{Deserialize, Serialize};
 
 const USAGE: &str = "usage: pm-pack spec SPEC.json SONG.mid...\n       \
@@ -57,14 +57,14 @@ fn run(args: Vec<String>) -> Result<()> {
     }
 }
 
-/// Writes a spec for `songs`, titled by file name, with one automatic part per channel.
+/// Writes a spec for `songs`, titled by file name, with the parts the Builder would suggest.
 fn write_spec(spec: &Path, songs: &[&str]) -> Result<()> {
     let base = spec.parent().unwrap_or(Path::new(""));
     let mut out = Vec::new();
     for (i, path) in songs.iter().enumerate() {
         let path = Path::new(path);
         let song = Song::load(path).with_context(|| path.display().to_string())?;
-        let parts = Parts::automatic(&song);
+        let parts = suggest_parts(&song);
         let title = path
             .file_stem()
             .map(|s| s.to_string_lossy().into_owned())
@@ -89,7 +89,6 @@ fn write_spec(spec: &Path, songs: &[&str]) -> Result<()> {
                 tags: Vec::new(),
                 suitability: None,
                 parts: parts
-                    .parts
                     .iter()
                     .map(|p| PartRecord {
                         name: p.name.clone(),

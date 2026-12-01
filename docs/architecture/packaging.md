@@ -79,7 +79,7 @@ table, not a Unicode normalisation crate.
 
 `crates/machine/pm-pack`; `task pack -- …` runs it.
 
-- `spec SPEC.json SONG...`: a spec for these files, titled by file name, with `Parts::automatic`'s
+- `spec SPEC.json SONG...`: a spec for these files, titled by file name, with `suggest_parts`'s
   parts and the MIDI paths relative to the spec when they are below it.
 - `build SPEC.json OUT.pmpkg`: a package from a spec. A spec is the manifest with, in each song, a
   `midi` path instead of `file` (`SongEntry` flattened into `SpecSong`).

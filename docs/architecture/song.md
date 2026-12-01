@@ -73,3 +73,12 @@ never evaluates a selector.
 note, in channel order, named from `GM_PROGRAMS` by the program in effect at the channel's first
 note, "Drums" for channel 10, repeated names numbered. `note_counts` says how many notes each part
 has.
+
+`suggest_parts(song)` makes the parts the Package Builder suggests: **one per instrument, merging
+the channels that play it**. A channel whose program changes after its first note is split into
+stretches, each selected by a time range by note start (the first from 0, the last to `u64::MAX`),
+the boundary at the program change rounded up to a whole millisecond so a manifest records it
+exactly; a change too close to the previous note to fit one is ignored. Stretches of every channel
+on one program become one part with a selector each; the drum channel is "Drums" on its own. Parts
+are ordered by first note and named from `GM_PROGRAMS`. Every note falls in exactly one stretch and
+a stretch starts at a note, so the parts never overlap and none is empty.

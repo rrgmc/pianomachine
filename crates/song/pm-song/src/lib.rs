@@ -19,7 +19,7 @@ pub use fixes::{
     BEND_CENTRE, CC_BANK_SELECT_LSB, CC_BANK_SELECT_MSB, CHANNELS, FIRST_KIT_BANK, Fix,
     RECENTRE_GAP_US, automatic_fixes,
 };
-pub use parts::{GM_PROGRAMS, MAX_PARTS, NO_PART, Part, Parts, Selector};
+pub use parts::{GM_PROGRAMS, MAX_PARTS, NO_PART, Part, Parts, Selector, suggest_parts};
 
 use midly::{MetaMessage, MidiMessage, Smf, Timing, TrackEventKind};
 
