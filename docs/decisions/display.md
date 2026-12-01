@@ -73,6 +73,12 @@ the screen** (2026-11-30).
   eye for a singer. They are drawn left of the parts list, over a dark band so they read over the
   notes, in a font 1.6 times the size of the rest of the text.
 - A file with no lyrics draws nothing.
+- **Words in a script the screen's font lacks are drawn in a system font that has it**
+  (2026-12-01), as KaraokeMachine does: Japanese, Korean, Chinese and Thai faces stand behind the
+  font and draw each character it has no glyph for, so a line mixing scripts reads as one line.
+  Japanese comes first, so kanji take Japanese forms; Korean second, because the corpus holds Korean
+  files by the hundred. Nothing is bundled: where the system has no such font the characters are
+  boxes, as before.
 - **The words are drawn as they are sung, without the file's markup or its maker's advertisement:
   KaraokeMachine's clean-ups are taken** (2026-11-30). Space marks (`_`) become the spaces they
   stand for; a key signature before the first word, chord marks and harmonica tabs are notation
