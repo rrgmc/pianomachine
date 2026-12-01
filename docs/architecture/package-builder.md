@@ -64,6 +64,13 @@ the ticked rows or every song the filter matches, the latter asking first with t
 form asks for the rows again where the page is (`ui.js`). Test play loads a song as a package
 would (`build::entry_of`, `pm_pkg::prepare`) and lights its row's button.
 
+**Play on the app**: with Settings' "Where songs play" on the app (`pm_curation::settings::Playing`,
+the `play_on` and `app_url` settings), `handlers::play` goes to `play_on_app`, which builds the same
+entry and sends it with the file through `app::Client::play_upload` (see [`api.md`](api.md)),
+stopping whatever test play was playing; the row is not lit, as the app owns the playing. The
+header's machine tag (`Chrome::app`) says where the ▶ plays; `POST /settings/play` saves the choice,
+asks the app's `discover`, and refreshes the page.
+
 Guards, as KaraokeMachine's: loopback only, a `Host` that is not the loopback refused, a write from
 another origin refused (`Sec-Fetch-Site` or `Origin`), and every route but Open's sends to Open when
 no folder is open (`HX-Redirect` for htmx).
@@ -90,6 +97,7 @@ with `Package::open`, folders, a rescan that reads nothing, a file deleted, fail
 song thrown away. `pm-package-builder/tests/server.rs` drives the router over the same kind of
 corpus with no audio device and with the person's recent list and language left alone
 (`State::remember_nothing`): Open, scan, rows, row actions, a confirmed bulk tag, a package built,
-every page, both languages, the language picker and the guards. Checked by hand: the pages in the
+every page, both languages, the language picker and the guards; and the ▶ set to the app, against
+`pm-api`'s in-memory app on a free port, then with the app gone. Checked by hand: the pages in the
 real tool over a 405-file sample of the corpus (scan in under a second), test play, the favorite
 picker, the Portuguese pages.

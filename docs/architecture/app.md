@@ -10,7 +10,7 @@
 1. Parse the command line (`--soundfont`, `--packages`, `--play`, `--part`, `--mute`, `--solo`,
    `--no-lights`, `--speed`,
    `--transpose`, `--loop`, `--metronome`, `--no-count-in`, `--click-volume`, `--lyrics`, `--colors`, `--screenshot`,
-   `--search`, `--at`, a song; with the `midi` feature also `--midi-out`, `--midi-in`,
+   `--search`, `--at`, `--api-port`, `--no-api`, a song; with the `midi` feature also `--midi-out`, `--midi-in`,
    `--midi-thru`, `--held` and `--port-list`). `PM_SOUNDFONT` and `PM_PACKAGES` fill in what is not given.
 2. Open the window (1280×720, resizable, high pixel density) and load the font at 20 pt times the
    display scale, and the lyrics' font at 1.6 times that.
@@ -25,7 +25,11 @@
    (`AudioOutput::open_with_midi`) and the MIDI thread is started on them, choosing the ports
    given. Problems from any step are kept and shown, not fatal; no device leaves the song waiting
    for Play to try again (below).
-5. Load the song given, if any.
+5. Start the API (`pm_api::Server`) on `127.0.0.1:7370`, or the `--api-port` given, with a
+   `machine::Machine` over the catalog's song count; `App::orders` keeps the channel it sends on.
+   A port that will not bind leaves the API off, with a notice. Not with `--no-api` or a
+   screenshot. See [`api.md`](api.md).
+6. Load the song given, if any.
 
 `--screenshot OUT.bmp` draws one frame and exits before audio is opened: the song at `--at`, or the
 browser searching `--search` when no song is given. The practice aids, lyrics and color options

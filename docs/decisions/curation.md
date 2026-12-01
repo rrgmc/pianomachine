@@ -154,3 +154,25 @@ of `km-locale`), keys in the markup, plurals chosen by the catalog. The pages sp
 chosen on Settings (remembered for the person, not the folder), else the browser's, else English.
 Song titles, artists, folders and tags are data and are never translated. The PianoMachine app is
 to become translatable the same way.
+
+## The Builder plays a song on the PianoMachine app, when Settings says so
+
+**The row's ▶ plays where Settings says: here, in the Builder (the default), or on a running
+PianoMachine app** (2026-12-01), as KaraokeMachine's Builder plays a song on its karaoke machine.
+On the app, the song shows and plays with what a package would give it (the suggested parts, the
+fixes, the transpose), so a curator tries it where it will be played; the app's window comes
+forward.
+
+- **A choice, never a fallback.** An app that does not answer is said in the toast ("not answering
+  at …: start it, or play here instead"); the Builder does not quietly play the song itself. A
+  song heard from the wrong place looks exactly like a ▶ that worked, which is why KaraokeMachine's
+  header names its machine, and why this one does too: "▶ here" or "▶ PianoMachine", linking to
+  Settings.
+- **The song is always sent, never named by its path.** KaraokeMachine hands a machine on the same
+  computer a path because a video is hundreds of megabytes; a MIDI file is kilobytes, so one route
+  serves every address and the app never reads the curated folder.
+- **Where it plays and the app's address are kept in the folder's database**, as KaraokeMachine
+  keeps its machine's; empty is the app on this computer at
+  [its port](repository.md#pianomachine-never-uses-karaokemachines-ports). Settings says whether the
+  app answers when the address is saved and when the page is drawn.
+- **Test play in the Builder stays**, for a curator with no app running.
