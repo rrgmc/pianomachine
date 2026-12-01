@@ -118,12 +118,21 @@ a second click goes back to the part you played last before.
 
 ### Auto-fit
 
-By default the keyboard covers the range of the whole song. **Z** (or the **Auto-fit** button)
-instead fits it to the passage being played, so the keys get wider where the notes stay close
-together. To keep the keyboard from changing all the time, it is fitted in sections of at least
+The keyboard fits the passage being played, so the keys get wider where the notes stay close
+together. **Z** (or the **Auto-fit** button) turns this off, and the keyboard covers the range of
+the whole song. To keep the keyboard from changing all the time, it is fitted in sections of at least
 fifteen seconds. Each change falls toward the keyboard as a blue line, with arrows showing which way
-each end will move, and then the keys slide smoothly to the new range. Start with `--auto-fit on` to
-have it on from the start.
+each end will move, and then the keys slide smoothly to the new range. Start with `--auto-fit off` to
+have it off for one run.
+
+### Your switches are remembered
+
+The metronome, the count-in and its click volume, the lyrics, the note names, the repeated names,
+auto-fit and the colors stay as you last set them, the next time you start PianoMachine. The
+speed, the transpose, the loop and the parts belong to the song, and start afresh with each one.
+They are kept in `settings.json`, in `%APPDATA%\PianoMachine` on Windows,
+`~/Library/Application Support/PianoMachine` on macOS and `~/.config/pianomachine` on Linux;
+delete it to go back to the defaults. A switch given on the command line is for that run only.
 
 ### Fonts
 

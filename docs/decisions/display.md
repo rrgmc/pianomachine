@@ -122,7 +122,9 @@ the range are not marked.
 ## Auto-fit: the keys can follow the song, in sections of fifteen seconds
 
 **Z, or the Auto-fit button, fits each roll's keys to the section of the song being played rather
-than to the whole song; off by default, and `--auto-fit on` at the start** (2026-12-01). In many
+than to the whole song; on by default, remembered when changed, and `--auto-fit off` at the
+start** (2026-12-01; off by default until the same day, when it proved the better view for most
+songs, and was made one of the [switches remembered](interface.md#the-players-switches-are-remembered-a-songs-are-not)). In many
 songs a few passages stretch the keyboard for the rest; but a keyboard that changes under the
 player gets in the way, so it is a switch, and it changes seldom:
 

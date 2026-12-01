@@ -1,0 +1,247 @@
+//! `settings.json`: what the app remembers between runs.
+//!
+//! One file in the per-user config folder (`%APPDATA%\PianoMachine\settings.json` on Windows), as
+//! KaraokeMachine's. **Every field has a default and nothing is required**: a file from an older
+//! build, edited by hand or deleted still starts the app, with missing keys at their defaults and
+//! unknown ones ignored. A file that does not parse is kept as `settings.json.bad` and the defaults
+//! are used.
+//!
+//! The file is written when the person changes a setting in the app, not at the start. A command
+//! line switch applies to its run only and is not written. `PM_SETTINGS` names another file for
+//! this run, and set but empty keeps none, so tests and trial runs leave a person's settings alone.
+
+use std::path::{Path, PathBuf};
+
+use pm_display::Scheme;
+use serde::{Deserialize, Serialize};
+
+/// The environment variable naming the file this run's settings live in.
+pub const ENV: &str = "PM_SETTINGS";
+
+/// The settings shape this build writes.
+pub const CURRENT_SETTINGS_VERSION: u32 = 1;
+
+fn current_settings_version() -> u32 {
+    CURRENT_SETTINGS_VERSION
+}
+
+/// Everything the app remembers: the switches of the control strip that are the player's, not
+/// a song's. The speed, the transpose, the loop and the parts belong to the song open, and are not
+/// here.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Settings {
+    /// Which settings shape this file was written in.
+    #[serde(default = "current_settings_version")]
+    pub settings_version: u32,
+    /// The metronome and the count-in.
+    pub practice: PracticeSettings,
+    /// What the screen shows.
+    pub display: DisplaySettings,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            settings_version: CURRENT_SETTINGS_VERSION,
+            practice: PracticeSettings::default(),
+            display: DisplaySettings::default(),
+        }
+    }
+}
+
+/// The metronome and the count-in.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PracticeSettings {
+    /// Whether a click sounds on every beat (M).
+    pub metronome: bool,
+    /// Whether playing from the start or from A counts a bar in first (Shift+M).
+    pub count_in: bool,
+    /// How loud the clicks are, in percent of their own level.
+    pub click_volume: u16,
+}
+
+impl Default for PracticeSettings {
+    fn default() -> Self {
+        Self {
+            metronome: false,
+            count_in: true,
+            click_volume: 100,
+        }
+    }
+}
+
+/// What the screen shows.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct DisplaySettings {
+    /// Whether the lyrics are shown (L).
+    pub lyrics: bool,
+    /// Whether falling notes carry their names (K).
+    pub note_names: bool,
+    /// Whether every note of a run of one key is named, not only the first (Shift+K).
+    pub repeated_names: bool,
+    /// Whether the keys fit the section of the song being played (Z), rather than the whole song.
+    pub auto_fit: bool,
+    /// How notes are colored (F1, F2), as `--colors` names it: `pitch` or `part`.
+    pub colors: String,
+}
+
+impl Default for DisplaySettings {
+    fn default() -> Self {
+        Self {
+            lyrics: true,
+            note_names: true,
+            repeated_names: true,
+            auto_fit: true,
+            colors: scheme_name(Scheme::default()).to_owned(),
+        }
+    }
+}
+
+impl DisplaySettings {
+    /// The color scheme named; the default for a name this build does not know.
+    pub fn scheme(&self) -> Scheme {
+        Scheme::from_name(&self.colors).unwrap_or_default()
+    }
+
+    /// Names `scheme`.
+    pub fn set_scheme(&mut self, scheme: Scheme) {
+        scheme_name(scheme).clone_into(&mut self.colors);
+    }
+}
+
+/// The name `--colors` and the file give `scheme`.
+fn scheme_name(scheme: Scheme) -> &'static str {
+    match scheme {
+        Scheme::PitchClass => "pitch",
+        Scheme::Part => "part",
+    }
+}
+
+/// The settings file, or `None` when this run keeps none.
+pub fn file() -> Option<PathBuf> {
+    if let Some(named) = std::env::var_os(ENV) {
+        return (!named.is_empty()).then(|| PathBuf::from(named));
+    }
+    if cfg!(test) {
+        return None;
+    }
+    let name = if cfg!(any(windows, target_os = "macos")) {
+        "PianoMachine"
+    } else {
+        "pianomachine"
+    };
+    directories::BaseDirs::new().map(|dirs| dirs.config_dir().join(name).join("settings.json"))
+}
+
+impl Settings {
+    /// This run's settings: the file's, or the defaults when there is none.
+    pub fn load() -> Self {
+        file().map_or_else(Self::default, |file| Self::read(&file))
+    }
+
+    /// The settings in `file`; the defaults when it is missing, and when it does not parse, which
+    /// moves it aside as `settings.json.bad`.
+    pub fn read(file: &Path) -> Self {
+        match std::fs::read_to_string(file) {
+            Ok(text) => serde_json::from_str(&text).unwrap_or_else(|error| {
+                let broken = file.with_extension("json.bad");
+                tracing::error!(
+                    %error,
+                    kept = %broken.display(),
+                    "settings.json could not be read; starting from defaults"
+                );
+                let _ = std::fs::rename(file, &broken);
+                Self::default()
+            }),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Self::default(),
+            Err(error) => {
+                tracing::error!(%error, file = %file.display(), "settings.json could not be opened");
+                Self::default()
+            }
+        }
+    }
+
+    /// Writes the settings to this run's file, if it keeps one. A failure is logged, not fatal:
+    /// the app goes on with what it has.
+    pub fn save(&self) {
+        if let Some(file) = file()
+            && let Err(error) = self.write(&file)
+        {
+            tracing::warn!(%error, file = %file.display(), "cannot remember the settings");
+        }
+    }
+
+    /// Writes the settings to `file`, stamped with this build's version: a temporary file and then
+    /// a rename, so an interrupted write cannot leave half a file.
+    pub fn write(&self, file: &Path) -> std::io::Result<()> {
+        if let Some(parent) = file.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        let stamped = Self {
+            settings_version: CURRENT_SETTINGS_VERSION,
+            ..self.clone()
+        };
+        let mut text = serde_json::to_string_pretty(&stamped)
+            .map_err(|error| std::io::Error::new(std::io::ErrorKind::InvalidData, error))?;
+        text.push('\n');
+        let temporary = file.with_extension("json.tmp");
+        std::fs::write(&temporary, text)?;
+        std::fs::rename(&temporary, file)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn folder(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("pm-settings-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        dir
+    }
+
+    #[test]
+    fn auto_fit_is_on_by_default() {
+        assert!(Settings::default().display.auto_fit);
+        assert_eq!(Settings::default().display.scheme(), Scheme::default());
+        let missing = folder("missing").join("settings.json");
+        assert!(Settings::read(&missing).display.auto_fit);
+    }
+
+    #[test]
+    fn a_setting_written_is_read_back() {
+        let file = folder("round").join("settings.json");
+        let mut settings = Settings::default();
+        settings.display.auto_fit = false;
+        settings.practice.metronome = true;
+        settings.display.set_scheme(Scheme::Part);
+        settings.write(&file).unwrap();
+        assert_eq!(Settings::read(&file), settings);
+        let _ = std::fs::remove_dir_all(file.parent().unwrap());
+    }
+
+    #[test]
+    fn missing_keys_take_their_defaults() {
+        let dir = folder("partial");
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("settings.json");
+        std::fs::write(&file, r#"{"display": {}, "unknown": 3}"#).unwrap();
+        assert_eq!(Settings::read(&file), Settings::default());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_broken_file_is_kept_aside() {
+        let dir = folder("broken");
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("settings.json");
+        std::fs::write(&file, "{ not json").unwrap();
+        assert_eq!(Settings::read(&file), Settings::default());
+        assert!(!file.exists());
+        assert!(dir.join("settings.json.bad").exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

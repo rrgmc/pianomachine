@@ -122,7 +122,7 @@ hundred from 7400 up, and its last two digits name the program as the default bl
 | Worktrees, in `git worktree list`'s order | 7570, 7670, 7770, 7870, 7970 | 7571, 7671, 7771, 7871, 7971 |
 
 ```sh
-task run -- --api-port 7570                     # or --no-api when nothing plays on it
+PM_SETTINGS= task run -- --api-port 7570        # or --no-api when nothing plays on it
 PM_PACKAGE_BUILDER_RECENT= task builder DIR=local/trial -- --init --port 7571
 ```
 
@@ -130,7 +130,8 @@ A trial run writes none of the person's state either. `PM_PACKAGE_BUILDER_RECENT
 keeps the builder's recent list untouched, and the builder curates a folder made for the trial (a
 copy, or one under `local/`), never one the person curates: its database is in the folder, so a
 trial there changes their work. Its Play goes to the trial app by its address on that folder's
-Settings. The app keeps no settings or history, so the port is all it needs.
+Settings. `PM_SETTINGS` set and empty keeps the app's `settings.json` untouched (2026-12-01; the
+app kept no settings until then).
 
 A person runs both apps, and their own copies of these tools, while sessions try changes in
 several worktrees at once; a trial on a default port either fails to start beside their run, or

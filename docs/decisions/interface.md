@@ -207,6 +207,26 @@ small window; a share of it keeps the column in step with the notes' room.
 player may want gone, and one key for both keeps them easy to remember. A narrow window leaves
 groups off from the right (the lyrics and colors first), keeping the seek bar.
 
+## The player's switches are remembered; a song's are not
+
+**The control strip's switches that are the player's are kept in `settings.json` and come back at
+the next start: the metronome, the count-in and its click volume, the lyrics, the note names, the
+repeated names, auto-fit and the color scheme** (2026-12-01). Those that belong to the song open
+are not: the speed, the transpose, the loop, the parts and grouping by channel, and the number of
+rolls, which follow the song's parts. A player who turns the lyrics off, or auto-fit on, means it
+for every song, and setting them again at every start is the chore; a speed or a loop set for one
+hard passage would be wrong for the next song.
+
+- **Written when the person changes a switch in the app, never at the start**, so a person who
+  changes nothing has no file. A command line switch (`--auto-fit off`, `--colors part`) is for its
+  run only and is not written, as in KaraokeMachine.
+- One file in the per-user config folder, as KaraokeMachine's `settings.json`: every field has a
+  default, a missing or unknown key is no error, and a file that does not parse is kept as
+  `settings.json.bad` and the defaults are used.
+- `PM_SETTINGS` names another file for the run; set and empty, the run keeps none (see [trial
+  runs](repository.md#trial-runs-keep-off-the-persons-own-ports-and-data)). A screenshot draws
+  the defaults, whatever the person chose.
+
 ## The keys for MIDI
 
 **With the `midi` feature, `O` cycles the output and `I` the input; `T` turns thru on and off**
