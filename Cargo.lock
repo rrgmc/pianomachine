@@ -3123,7 +3123,7 @@ checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 [[package]]
 name = "rustysynth"
 version = "1.5.0"
-source = "git+https://github.com/rrgmc/rustysynth?branch=custom#5b85c887b71c0df69171ffbfb94223a49a973a3d"
+source = "git+https://github.com/rrgmc/rustysynth?branch=custom#234bd0e63ee6243009e5f25810057f23823cb22c"
 
 [[package]]
 name = "ryu"
