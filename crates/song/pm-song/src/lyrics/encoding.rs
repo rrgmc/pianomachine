@@ -195,7 +195,10 @@ fn reading(encoding: &'static Encoding, bytes: &[u8], letters: &str) -> Reading 
 /// `ş` as `þ`, which no Western language writes in those places. A candidate is taken only when it
 /// reads [`MIN_SCRIPT_LETTERS`] letters, at most one error in [`FAMILY_ERRORS`], and Windows-1252
 /// errs more by [`FAMILY_MARGIN`]: a Portuguese file reads clean in Windows-1252, so no candidate
-/// can beat it, however plausible its letters look.
+/// can beat it, however plausible its letters look. Over a corpus of 620,829 files, this read 29
+/// (12 songs: Polish, Czech, Turkish, Lithuanian) in their own encoding, and changed no other;
+/// with each family's letters taken together instead of one language's, it also took about 1,400
+/// Vietnamese, Russian and noisy files for Central European.
 ///
 /// Each language is read in its Windows encoding, and in `guess` too where that is ISO-8859-2, -13
 /// or -4 and the language's family: those differ from the Windows ones in where some letters are.

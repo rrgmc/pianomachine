@@ -31,16 +31,32 @@ letters mostly outside the Latin alphabet: Cyrillic, Greek, Hebrew, Arabic, Thai
 Chinese, Korean. Anything else is Windows-1252, as before. Over 20,000 files of a real corpus,
 taking every guess read 223 Portuguese files as Central European (`você` as `vocę`) and broke
 Spanish `¡`, against two Chinese files it read right; with the rule, those two are all that
-changed. A Central European, Turkish or Baltic file is therefore never guessed from its bytes
-alone.
+changed. `chardetng`'s Latin guesses are therefore never taken for a file that names no language;
+the next rule reads such a file's letters instead.
+
+**A loose Central European, Turkish or Baltic file is read by its letters** (2026-12-01). A file
+with no package, so no language and no declared encoding, whose text Windows-1252 reads as no
+Western language writes it (Polish `ł` as `³`, `ż` as `¿`; Czech `ě` as `ì`; Turkish `ş` as `þ`),
+is read in Windows-1250, -1254 or -1257 when that reads it as one language's letters, nearly
+without fault, and Windows-1252 errs clearly more. One language, not a family: Portuguese in
+Windows-1250 is a letter each of Romanian, Hungarian, Polish and Slovak, and so are Vietnamese in
+its VNI font encoding and Russian read as Windows-1250, which a family-wide check took for Central
+European in about 1,400 files of the corpus. The margin over Windows-1252 is what keeps Western
+text out: Spanish without `ñ` reads as plausible Czech, but cleanly in Windows-1252 too. Over the
+whole corpus, 620,829 files, 29 changed (12 songs, with duplicates): Polish 6, Czech 2, Turkish 2
+and Lithuanian 2, as windows-1250, -1254 and -1257; every one reads right, and no Western file
+changed. Hungarian is not found (its `ő` and `ű` are Windows-1252's `õ` and `û`, which Portuguese
+and French write), nor Estonian, nor a file with fewer than 8 such letters; those still need the
+song's `language` or `lyrics_encoding` in a package.
 
 **A song's `language` lets its own legacy encoding be guessed** (2026-12-01), as KaraokeMachine
 hints its detector with the language a file names. A package song whose language is Polish, Czech,
 Slovak, Hungarian, Croatian, Slovene, Bosnian or Romanian (Central European), Turkish, or
 Lithuanian, Latvian or Estonian (Baltic), and which declares no `lyrics_encoding`, is detected with
-that country as the hint, and a guess in that language's encodings stands. The rule above still
-holds for everything else: a song in another language, or a loose file, which names none, keeps
-Windows-1252 for Latin text. The language is a field the curator fills in anyway, so this costs
+that country as the hint, and a guess in that language's encodings stands. A song in another
+language keeps Windows-1252 for Latin text, and a loose file, which names none, is read by its
+letters as above; the hint also reads short files and Hungarian, which the letters do not. The
+language is a field the curator fills in anyway, so this costs
 them nothing. Only the language's own encodings are taken, so a wrong tag can at worst misread a
 Latin song's accents as that language's letters, which `lyrics_encoding` corrects.
 
