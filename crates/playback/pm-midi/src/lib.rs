@@ -29,6 +29,7 @@ use pm_audio::MidiQueues;
 mod follow;
 mod held;
 mod link;
+mod liveness;
 mod ports;
 mod schedule;
 mod worker;

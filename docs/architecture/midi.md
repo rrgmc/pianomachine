@@ -15,7 +15,8 @@ MIDI is the app's optional `midi` Cargo feature
 
 Its code is copied from TickTapDrum's `dm-midi` and renamed, not shared
 ([decision](../decisions/foundations.md#code-from-karaokemachine-is-copied-not-shared)), and cut
-down: no virtual port, no Active Sensing watch, no style transfer.
+down: no virtual port, no style transfer. The Active Sensing watch (`liveness`) came over on
+2026-12-01.
 
 ## The thread
 
@@ -96,7 +97,7 @@ known for a large one), nor was the Bluetooth radio's time after sending.
   into `pm-audio`'s thru queue, which the player plays where the song goes. The queue's producer
   and the filter share one mutex (`ThruOut`), locked by the callback for each message, by the
   thread when it closes the input, and by `replace_queues`; never by the audio thread. The input
-  ignores SysEx, clock and Active Sensing.
+  ignores SysEx and clock; Active Sensing goes to the watch below and nowhere else.
 - **An input closed** (lost, or another chosen) ends what thru let through and is still down:
   `ThruFilter::release` gives a note-off for each key and the pedal up for each channel, pushed
   into the thru queue, so a note held when the cable is pulled does not sound on.
@@ -115,6 +116,19 @@ known for a large one), nor was the Bluetooth radio's time after sending.
   open is opened; an open one no longer listed is lost (closed, `Missing`, looked for again); a
   failed send loses the output at once. Windows' MIDI API notices an unplugged device only by its
   absence from the list or a failed send.
+- **A keyboard switched off but still listed**: some keyboards send Active Sensing (`FE`)
+  about 5 times a second, and when one is switched off the messages stop at once, but Windows
+  (and the Bluetooth adapter) may keep the port listed, and sends to it keep "working", for half
+  a minute or more; after that the old connections may stay dead even once it is back. So the
+  thread watches the Active Sensing of the output's own device (`liveness::Watch`, copied from
+  TickTapDrum): heard on the chosen input when that is the same port, or else on a *listener*,
+  an input opened on the output's name only for it (a port takes one connection, so the
+  listener gives way when the same port is chosen as the input). Once Active Sensing has been
+  heard, a second without it drops the output (`Missing`, so the app falls back to the built-in
+  synthesizer), and at each check the input that hears it is opened afresh until Active Sensing
+  returns; only then is the output opened again. A device that never sends Active Sensing is
+  never judged this way. The listener holds the output device's input while an output is chosen,
+  so another program cannot open that input meanwhile.
 - **The app follows the status** with `Follow`, one per direction: when the output's status turns
   connected or not, it sends `Command::MidiOut` (the fallback to the built-in synthesizer and the
   switch back) and shows the notice; `status_tag` gives the status line's "Out: …" and "In: …".
@@ -122,7 +136,8 @@ known for a large one), nor was the Bluetooth radio's time after sending.
 ## Tests without devices
 
 The pure parts are tested on their own: port matching, numbering and cycling (`ports`), the
-open/keep/lost decisions over fake port lists (`link`), the fallback and its notices (`follow`),
+open/keep/lost decisions over fake port lists (`link`), the Active Sensing verdicts over
+fake times (`liveness`), the fallback and its notices (`follow`),
 ordering, late drops, reset and pause messages (`schedule`), held keys and thru (`held`), and in
 `pm-audio` the order of what the player queues on a seek, a mute, a pause and a switch. The thread
 is tested against a port that is not there. The `play` example checks the rest on real ports: with

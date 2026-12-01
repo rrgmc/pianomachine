@@ -13,6 +13,7 @@ use pm_audio::{MidiEvent, MidiEvents, MidiMessage, Thru};
 
 use crate::held::{HeldKeys, SharedKeys, ThruFilter};
 use crate::link::{Action, Link};
+use crate::liveness::{Presence, Verdict, Watch};
 use crate::ports::unique_names;
 use crate::schedule::{Pending, Sounding, should_send};
 use crate::{Status, lock};
@@ -29,6 +30,9 @@ const IDLE_NAP: Duration = Duration::from_millis(10);
 
 /// How often the thread looks at the port lists: for a chosen port to open, or an open one gone.
 const PORT_CHECK: Duration = Duration::from_secs(1);
+
+/// The status byte of Active Sensing.
+const ACTIVE_SENSING: u8 = 0xFE;
 
 /// A request from the app to the thread.
 pub(crate) enum Control {
@@ -56,6 +60,11 @@ pub(crate) struct Tap {
     /// The number of the connection whose messages count; 0 for none. A callback of a connection
     /// being closed may still run; it is ignored.
     current: AtomicU64,
+    /// The number of the connection whose Active Sensing counts: the input of the output's own
+    /// device, the chosen input or one opened only to listen for it; 0 for none.
+    sensing_id: AtomicU64,
+    /// When that connection last sent Active Sensing, until the thread takes it.
+    sensing: Mutex<Option<Instant>>,
 }
 
 impl Tap {
@@ -69,12 +78,31 @@ impl Tap {
                 filter: ThruFilter::default(),
             }),
             current: AtomicU64::new(0),
+            sensing_id: AtomicU64::new(0),
+            sensing: Mutex::new(None),
         }
+    }
+
+    /// Notes Active Sensing from connection `id` if it is the one watched. Returns whether the
+    /// message was Active Sensing, which nothing else looks at.
+    fn sense(&self, id: u64, message: &[u8]) -> bool {
+        if message != [ACTIVE_SENSING] {
+            return false;
+        }
+        if self.sensing_id.load(Ordering::Acquire) == id {
+            *lock(&self.sensing) = Some(Instant::now());
+        }
+        true
+    }
+
+    /// When the watched connection last sent Active Sensing, since the last call.
+    fn take_sensing(&self) -> Option<Instant> {
+        lock(&self.sensing).take()
     }
 
     /// Handles one message from connection `id`, on `midir`'s thread.
     fn hear(&self, id: u64, held: &mut HeldKeys, message: &[u8]) {
-        if self.current.load(Ordering::Acquire) != id {
+        if self.sense(id, message) || self.current.load(Ordering::Acquire) != id {
             return;
         }
         if held.hear(message) {
@@ -223,8 +251,21 @@ pub(crate) struct Worker {
     input_lister: Option<MidiInput>,
     tap: Arc<Tap>,
     last_id: u64,
+    /// The Active Sensing seen from the output's device.
+    watch: Watch,
+    /// The name of the output port the watch is about: the one last opened for the choice.
+    watched: Option<String>,
+    /// An input opened only to hear the output's device's Active Sensing, when the chosen input
+    /// is another port or none.
+    listener: Option<Listener>,
     next_check: Instant,
     lateness: Arc<Mutex<Lateness>>,
+}
+
+/// An input opened only for Active Sensing.
+struct Listener {
+    name: String,
+    connection: MidiInputConnection<()>,
 }
 
 impl Worker {
@@ -251,6 +292,9 @@ impl Worker {
             input_lister: None,
             tap,
             last_id: 0,
+            watch: Watch::default(),
+            watched: None,
+            listener: None,
             next_check: Instant::now() + PORT_CHECK,
             lateness,
         }
@@ -285,15 +329,20 @@ impl Worker {
                     Control::Stop => {
                         self.close_output();
                         self.close_input();
+                        self.close_listener();
                         return;
                     }
                 }
             }
             let now = Instant::now();
-            if now >= self.next_check {
+            let check = now >= self.next_check;
+            if check {
                 self.next_check = now + PORT_CHECK;
-                self.check_output();
+            }
+            let listen = self.watch_output(check, now);
+            if check {
                 self.check_input();
+                self.follow_sensing(listen);
             }
             self.take_events();
             self.send_due();
@@ -333,8 +382,11 @@ impl Worker {
             open: None,
         };
         *lock(&self.lateness) = Lateness::default();
+        self.watch = Watch::default();
+        self.watched = None;
         self.set_output_status(Status::Off);
         self.check_output();
+        self.follow_sensing(false);
     }
 
     fn select_input(&mut self, pattern: Option<String>) {
@@ -345,6 +397,113 @@ impl Worker {
         };
         self.set_input_status(Status::Off);
         self.check_input();
+        self.follow_sensing(false);
+    }
+
+    /// Follows the output's device's Active Sensing, and at a port check (`check`) looks at the
+    /// output list. Returns whether the device is still silent at a check, so the input that
+    /// hears it must be opened afresh: once switched off, its old connections may stay dead.
+    fn watch_output(&mut self, check: bool, now: Instant) -> bool {
+        if let Some(at) = self.tap.take_sensing() {
+            if self.watch.presence(at) == Presence::Unknown {
+                tracing::info!("MIDI out: {:?} sends Active Sensing", self.watched);
+            }
+            self.watch.heard(at);
+        }
+        match self.watch.action(self.connection.is_some(), check, now) {
+            Verdict::Keep if check => self.check_output(),
+            Verdict::Keep => {}
+            Verdict::Drop => {
+                tracing::info!(
+                    "MIDI out: no Active Sensing from {:?}; it seems switched off",
+                    self.watched
+                );
+                self.lose_output();
+            }
+            Verdict::Open => self.check_output(),
+            Verdict::Listen => {
+                self.set_output_status(Status::Missing);
+                return true;
+            }
+        }
+        false
+    }
+
+    /// Makes the input of the output's device the one whose Active Sensing counts: the chosen
+    /// input when it is that port, or else a listener opened on it. With `afresh`, that input is
+    /// closed and opened again.
+    fn follow_sensing(&mut self, afresh: bool) {
+        let Some(name) = self.watched.clone() else {
+            self.close_listener();
+            self.set_sensing_id(0);
+            return;
+        };
+        if self.input.open.as_deref() == Some(name.as_str()) {
+            self.close_listener();
+            if afresh {
+                self.close_input();
+                self.check_input();
+            }
+            if self.input.open.is_some() {
+                self.set_sensing_id(self.tap.current.load(Ordering::Acquire));
+            }
+            return;
+        }
+        if afresh || self.listener.as_ref().is_some_and(|l| l.name != name) {
+            self.close_listener();
+        }
+        if self.listener.is_none() {
+            self.open_listener(name);
+        }
+    }
+
+    /// Points the callbacks at connection `id` for Active Sensing. A new connection must show
+    /// its own, so what the old one heard is forgotten.
+    fn set_sensing_id(&mut self, id: u64) {
+        if self.tap.sensing_id.swap(id, Ordering::AcqRel) != id {
+            self.tap.take_sensing();
+            self.watch.input_closed();
+        }
+    }
+
+    /// Opens an input on `name` that only listens for Active Sensing, if the port is listed.
+    fn open_listener(&mut self, name: String) {
+        if !input_names(self.input_lister.as_ref()).contains(&name) {
+            self.set_sensing_id(0);
+            return;
+        }
+        self.last_id += 1;
+        let id = self.last_id;
+        let tap = Arc::clone(&self.tap);
+        let callback = move |_stamp: u64, message: &[u8], _: &mut ()| {
+            tap.sense(id, message);
+        };
+        let connection = MidiInput::new(CLIENT_NAME)
+            .map_err(|e| e.to_string())
+            .and_then(|mut input| {
+                input.ignore(Ignore::SysexAndTime);
+                let port =
+                    find_named(&input, &name).ok_or_else(|| "no longer listed".to_owned())?;
+                input
+                    .connect(&port, CLIENT_NAME, callback, ())
+                    .map_err(|e| e.to_string())
+            });
+        match connection {
+            Ok(connection) => {
+                self.listener = Some(Listener { name, connection });
+                self.set_sensing_id(id);
+            }
+            Err(reason) => {
+                tracing::debug!("MIDI out: cannot listen to {name:?} for Active Sensing: {reason}");
+                self.set_sensing_id(0);
+            }
+        }
+    }
+
+    fn close_listener(&mut self) {
+        if let Some(listener) = self.listener.take() {
+            listener.connection.close();
+        }
     }
 
     /// Looks at the output list and opens, keeps or drops the output to match.
@@ -376,6 +535,11 @@ impl Worker {
                 self.pending.clear();
                 self.sounding = Sounding::default();
                 self.output.open = Some(name.clone());
+                if self.watched.as_ref() != Some(&name) {
+                    self.watch = Watch::default();
+                    self.watched = Some(name.clone());
+                    self.follow_sensing(false);
+                }
                 self.set_output_status(Status::Connected(name));
             }
             Err(reason) => self.set_output_status(Status::Failed(reason)),
@@ -431,6 +595,10 @@ impl Worker {
     }
 
     fn open_input(&mut self, name: String) {
+        // A port takes one connection only: the listener on it gives way.
+        if self.listener.as_ref().is_some_and(|l| l.name == name) {
+            self.close_listener();
+        }
         self.last_id += 1;
         let id = self.last_id;
         let tap = Arc::clone(&self.tap);
@@ -441,8 +609,8 @@ impl Worker {
         let connection = MidiInput::new(CLIENT_NAME)
             .map_err(|e| e.to_string())
             .and_then(|mut input| {
-                // Only notes and controllers matter: leave out SysEx, clock and Active Sensing.
-                input.ignore(Ignore::All);
+                // Only notes, controllers and Active Sensing matter: leave out SysEx and clock.
+                input.ignore(Ignore::SysexAndTime);
                 let port =
                     find_named(&input, &name).ok_or_else(|| "no longer listed".to_owned())?;
                 input
