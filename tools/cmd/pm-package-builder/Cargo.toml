@@ -41,6 +41,11 @@ pm-suitability = { workspace = true }
 pm-audio = { workspace = true }
 pm-bank = { workspace = true }
 rustysynth = { workspace = true }
+# Play on the PianoMachine app, as KaraokeMachine's builder plays on its machine: the field names and
+# the answers from the app's own API crate, sent with `reqwest`.
+pm-api = { workspace = true }
+reqwest = { workspace = true, features = ["multipart"] }
+thiserror = { workspace = true }
 askama = { workspace = true }
 axum = { workspace = true }
 tokio = { workspace = true }
@@ -70,3 +75,5 @@ crc32fast = { workspace = true }
 midly = { workspace = true }
 tower = { workspace = true, features = ["util"] }
 tokio = { workspace = true }
+# The in-memory app the client's tests send songs to.
+pm-api = { workspace = true, features = ["testing"] }

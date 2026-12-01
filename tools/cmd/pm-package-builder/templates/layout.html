@@ -40,6 +40,12 @@
   </span>
   {% endif %}
   <a class="root" href="/open" title="{{ "nav-root-title"|t }}">{{ chrome.root }}</a>
+  {# Where the row's ▶ plays, in the corner KaraokeMachine's Builder names its machine: a song sent
+     to an app that is not the one being watched looks exactly like a ▶ that did nothing. #}
+  {% match chrome.app %}
+  {% when Some with (url) %}<a class="machine-tag" href="/settings" title="{{ "header-app-title"|t }} {{ url }}">{{ "header-app"|t }}</a>
+  {% when None %}<a class="machine-tag" href="/settings" title="{{ "header-builder-title"|t }}">{{ "header-builder"|t }}</a>
+  {% endmatch %}
   {% match chrome.sound_notice %}
   {% when Some with (notice) %}<span class="machine-tag none" title="{{ notice }}">{{ "header-no-sound"|t }}</span>
   {% when None %}

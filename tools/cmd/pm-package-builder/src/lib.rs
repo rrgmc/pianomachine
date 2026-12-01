@@ -14,6 +14,7 @@
 //! window of its own when built with the `desktop` feature on Windows or macOS, else (or with
 //! `--browser`) in the default browser.
 
+pub mod app;
 mod browse;
 pub mod browser;
 #[cfg(all(feature = "desktop", any(windows, target_os = "macos")))]

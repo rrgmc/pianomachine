@@ -500,6 +500,9 @@ pub async fn song_favorite_new(
 }
 
 pub async fn play(AxumState(state): Shared, UrlPath(id): UrlPath<String>) -> Answer {
+    if state.playing_on().on_app {
+        return play_on_app(&state, id).await;
+    }
     let mut ctx = row_context(&state);
     if state.playing().as_deref() == Some(id.as_str()) {
         let _ = state.player.pause();
@@ -543,6 +546,52 @@ pub async fn play(AxumState(state): Shared, UrlPath(id): UrlPath<String>) -> Ans
             bad: true,
         }),
     }
+}
+
+/// The row's ▶ with Settings saying the app: the song and its package entry, built as a package
+/// would hold it (the suggested parts, the fixes, the transpose), are sent to the PianoMachine app,
+/// which shows and plays it. As KaraokeMachine's ▶ plays on its machine. Whatever plays here
+/// stops, so two copies do not sound at once.
+async fn play_on_app(state: &State, id: String) -> Answer {
+    let mut ctx = row_context(state);
+    let before = state.set_playing(None);
+    if before.is_some() {
+        let _ = state.player.pause();
+    }
+    ctx.playing = None;
+    let mut play_ids = vec![id.clone()];
+    play_ids.extend(before.filter(|b| !play_ids.contains(b)));
+
+    let built = state
+        .with_db(|db| Ok(build::entry_of(db, &id, 1)))
+        .map_err(|r| r.message)
+        .and_then(|built| built.map_err(|s| sentence(&s)));
+    let (said, bad) = match built {
+        Err(why) => (
+            sentence(&Said::new("said-cannot-play").with("reason", why)),
+            true,
+        ),
+        Ok((entry, midi)) => {
+            let client = state.app_client();
+            match client.play_upload(midi, &entry).await {
+                Ok(_) => (
+                    sentence(
+                        &Said::new("said-playing-on-app")
+                            .with("title", &entry.title)
+                            .with("url", client.base()),
+                    ),
+                    false,
+                ),
+                Err(why) => (sentence(&why.said()), true),
+            }
+        }
+    };
+    html(&PlayButtons {
+        play_ids,
+        ctx,
+        said,
+        bad,
+    })
 }
 
 pub async fn song(AxumState(state): Shared, UrlPath(id): UrlPath<String>) -> Response {
@@ -1352,6 +1401,12 @@ pub async fn restore_failures(AxumState(state): Shared, Form(pairs): Form<Pairs>
 // --- Settings -----------------------------------------------------------------------------------
 
 pub async fn settings(AxumState(state): Shared) -> Response {
+    let playing = state.playing_on();
+    let app_status = if playing.on_app {
+        app_status(&state.app_client()).await
+    } else {
+        String::new()
+    };
     let drawn = (|| {
         let (settings, database, out_default) = state.with_db(|db| {
             let settings = Settings::load(db)?;
@@ -1378,6 +1433,10 @@ pub async fn settings(AxumState(state): Shared) -> Response {
             kept: sentence(&Said::new("settings-kept").with("database", &database)),
             database,
             sound,
+            on_app: playing.on_app,
+            app_url: playing.app_url.clone(),
+            app_default: crate::server::default_app_url(),
+            app_status,
             locales: pm_locale::Locale::ALL
                 .iter()
                 .map(|l| Choice {
@@ -1409,6 +1468,44 @@ pub async fn save_settings(AxumState(state): Shared, Form(pairs): Form<Pairs>) -
         Ok(())
     })?;
     said(say("said-saved"))
+}
+
+/// Whether the app answers at the client's address, in a sentence.
+async fn app_status(client: &crate::app::Client) -> String {
+    match client.discover().await {
+        Ok(found) => sentence(
+            &Said::new("settings-app-found")
+                .with("url", client.base())
+                .with("version", &found.version)
+                .with("count", found.song_count.unwrap_or_default()),
+        ),
+        Err(why) => sentence(&why.said()),
+    }
+}
+
+/// `POST /settings/play`: where the row's ▶ plays, and the app's address. Answers whether the app
+/// is there, so a wrong address is seen when it is typed rather than at the next ▶.
+pub async fn save_playing(AxumState(state): Shared, Form(pairs): Form<Pairs>) -> Answer {
+    let playing = pm_curation::settings::Playing {
+        on_app: value(&pairs, "play_on") == "app",
+        app_url: value(&pairs, "app_url").trim().to_owned(),
+    };
+    state.with_db(|db| playing.save(db))?;
+    let answer = if playing.on_app {
+        format!(
+            "{} {}",
+            say("said-saved"),
+            app_status(&state.app_client()).await
+        )
+    } else {
+        say("said-saved")
+    };
+    // The header names where the ▶ plays, so the page draws it again.
+    let mut response = said(answer)?;
+    response
+        .headers_mut()
+        .insert("HX-Refresh", axum::http::HeaderValue::from_static("true"));
+    Ok(response)
 }
 
 /// `POST /settings/locale`: the language of these pages, remembered for this person.

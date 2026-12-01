@@ -33,6 +33,26 @@
   <p class="dim">{{ "settings-locale-note"|t }}</p>
 </div>
 <div class="panel">
+  <h3 style="margin-top:0">{{ "settings-play-heading"|t }}</h3>
+  <form hx-post="/settings/play" hx-target="#play-result" hx-swap="innerHTML">
+    <div class="fields">
+      <span>{{ "settings-play-on"|t }}</span>
+      <div>
+        <label><input type="radio" name="play_on" value="builder" {% if !on_app %}checked{% endif %}>
+          {{ "settings-play-builder"|t }}</label><br>
+        <label><input type="radio" name="play_on" value="app" {% if on_app %}checked{% endif %}>
+          {{ "settings-play-app"|t }}</label>
+      </div>
+      <label for="app-url">{{ "settings-app-url"|t }}</label>
+      <input id="app-url" name="app_url" value="{{ app_url }}" class="medium" placeholder="{{ app_default }}">
+      <span></span>
+      <div><button class="primary">{{ "action-save"|t }}</button></div>
+    </div>
+  </form>
+  <p id="play-result">{{ app_status }}</p>
+  <p class="dim">{{ "settings-app-note"|t }}</p>
+</div>
+<div class="panel">
   <h3 style="margin-top:0">{{ "settings-test-play"|t }}</h3>
   <p>{{ sound }}</p>
   <p class="dim">{{ "settings-soundfont-note"|t }}</p>
