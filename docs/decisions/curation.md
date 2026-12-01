@@ -153,6 +153,14 @@ line at a time 1; thin words, or a file that spaces every syllable or none, 2; o
 KaraokeMachine's warnings. Sync is measured against every melodic channel, KaraokeMachine's answer
 when it finds no melody channel, since PianoMachine does not look for one.
 
+**A song whose words no single part plays is flagged, not marked down** (2026-12-01): a backing
+track whose tune was left to the singer, such as many karaoke files, gets the `no_melody` lyrics
+warning. It fires when no single melodic channel has a note under at least half of the syllables,
+and only when the words land on the music, so `poor_lyric_sync` does not fire too. Neither score
+moves. The suitability rates playing along, and someone learning the bass loses nothing when the
+vocal line is missing. Sync is unchanged because it is KaraokeMachine's rubric. The Lyrics filter's *no part plays them*
+finds these songs, for a curator who wants the tune in a package or wants to leave it out.
+
 The Builder shows it beside the suitability: a Lyrics column on the song lists, a sort and a filter,
 and on the song page its two components and warnings. **Every package stores it** beside the
 suitability, as `lyrics_suitability` (2026-12-01), from the words as the package will read them.

@@ -95,7 +95,7 @@ lyrics, favorites, copies, newest, every version, in no package, thrown away), a
 row: ▶ to hear it with its suggested parts, ☆ to file it in a favorite, ✎ to rename it, its language and your 0–10
 rating (part of its suitability). Beside the suitability, each song shows a **lyrics suitability**:
 how well its words serve singing along, rated as KaraokeMachine rates them, which never counts
-toward the suitability. The tabs above the list act on the ticked songs or on everything
+toward the suitability; a backing track, whose words no part plays, is flagged and can be filtered. The tabs above the list act on the ticked songs or on everything
 the filter matches: put them in a favorite, add them to a package (or make one from the filter),
 tag them, set their language, throw them away. **Favorites**, **Packages** (sourced from favorites,
 numbered, built to a `.pmpkg` in `_pmout` with each song's suggested parts), **Folders** (songs and

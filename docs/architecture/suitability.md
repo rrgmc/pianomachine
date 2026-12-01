@@ -52,8 +52,13 @@ as [the decision](../decisions/curation.md#the-words-are-scored-apart-and-never-
 says: `LyricsBreakdown { lyrics, sync }`, 0–3 each, `value = round(total × 10 / 6)`, and
 `LyricsWarning { code, message }` with KaraokeMachine's codes (`no_lyrics`, `negligible_lyrics`,
 `partial_lyrics`, `chord_names_only`, `sparse_lyrics`, `brief_singing`, `no_word_boundaries`,
-`line_level_lyrics`, `lyrics_all_at_zero`, `poor_lyric_sync`). `LYRICS_REVISION` (1) moves on its
-own. Its thresholds are KaraokeMachine's, in `thresholds`.
+`line_level_lyrics`, `lyrics_all_at_zero`, `poor_lyric_sync`) and one of PianoMachine's own,
+`no_melody`: the words land on the music (no `poor_lyric_sync`), yet the best single melodic
+channel has a note within `SYNC_WINDOW_MS` of fewer than `POOR_SYNC_ALIGNMENT` of the syllables.
+It moves no score. `LYRICS_REVISION` (2, for `no_melody`) moves on its own. Its thresholds are
+KaraokeMachine's, in `thresholds`. Over 8,000 corpus files, `no_melody` flagged 48 of about 6,000
+with words. The ones checked by hand were backing tracks, with no melodic channel under more than
+about half the syllables. A tune split across channels by section would be flagged too.
 
 What it reads that `pm-song` had to start carrying: `LyricLine::contact_redacted` (the line had an
 address or telephone number masked, so it counts as a credit) and `Song::lyrics_divided` (the file

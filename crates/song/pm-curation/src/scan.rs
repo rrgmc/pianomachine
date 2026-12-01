@@ -29,8 +29,8 @@ use crate::workspace;
 /// [`pm_suitability::LYRICS_REVISION`], or anything else read from a file that changes. A file read
 /// by another revision is read again.
 ///
-/// 2: the lyrics suitability.
-pub const ANALYSIS_REVISION: u32 = 2;
+/// 2: the lyrics suitability. 3: the lyrics rubric's `no_melody` warning.
+pub const ANALYSIS_REVISION: u32 = 3;
 
 /// The extensions a song file has.
 pub const SONG_EXTENSIONS: &[&str] = &["mid", "midi", "kar"];

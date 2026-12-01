@@ -13,6 +13,9 @@
 //!   melody detection, so it always takes KaraokeMachine's fallback.
 //! - **No encoding warning**: `pm-song` does not say whether its encoding was a guess.
 //!
+//! One warning is PianoMachine's own, `no_melody`: words timed to the music that no single channel
+//! plays, which is a backing track whose tune was left to the singer. It moves no score.
+//!
 //! `pm-song` also drops lines that are only a publisher's notice or contact details, and banners at
 //! either end, before anything here reads them; KaraokeMachine keeps them and sets them aside here
 //! as credits. A line whose contact details were masked is still set aside, as KaraokeMachine does.
@@ -22,8 +25,11 @@ use serde::{Deserialize, Serialize};
 
 use crate::thresholds;
 
-/// The revision of the lyrics rubric; raised whenever a component or a threshold changes meaning.
-pub const LYRICS_REVISION: u32 = 1;
+/// The revision of the lyrics rubric; raised whenever a component, a threshold or a warning changes
+/// meaning.
+///
+/// 2: the `no_melody` warning.
+pub const LYRICS_REVISION: u32 = 2;
 
 /// The most each lyric component scores.
 pub const LYRICS_COMPONENT_MAX: u8 = 3;
@@ -68,6 +74,9 @@ pub enum LyricsWarningCode {
     LyricsAllAtZero,
     /// The lyric timings mostly do not land on a note.
     PoorLyricSync,
+    /// The words land on the music, but no single channel plays them: a backing track, its tune left
+    /// to the singer. PianoMachine's own; it moves no score.
+    NoMelody,
     /// A code from a newer rubric.
     #[serde(other)]
     Other,
@@ -225,6 +234,7 @@ pub fn assess_lyrics(song: &Song) -> LyricsSuitability {
         0
     } else {
         let alignment = sync_alignment(song, &syllable_ms);
+        let best = best_channel(song, &syllable_ms);
         if alignment < thresholds::POOR_SYNC_ALIGNMENT {
             warnings.push(LyricsWarning::new(
                 LyricsWarningCode::PoorLyricSync,
@@ -232,6 +242,19 @@ pub fn assess_lyrics(song: &Song) -> LyricsSuitability {
                     "only {:.0}% of syllables land near a note; the lyrics may not be timed to \
                      this arrangement",
                     alignment * 100.0
+                ),
+            ));
+        } else if let Some((channel, share)) = best
+            && share < thresholds::POOR_SYNC_ALIGNMENT
+        {
+            warnings.push(LyricsWarning::new(
+                LyricsWarningCode::NoMelody,
+                format!(
+                    "no part plays the words: the closest, channel {}, has a note under only {:.0}% \
+                     of the syllables; this looks like a backing track, with the tune left to the \
+                     singer",
+                    channel + 1,
+                    share * 100.0
                 ),
             ));
         }
@@ -433,16 +456,34 @@ fn is_chord_suffix(text: &str) -> bool {
 /// The share of syllables landing within [`thresholds::SYNC_WINDOW_MS`] of a note's start on a
 /// melodic channel. Drums are left out: words coincide with the beat in almost every file.
 fn sync_alignment(song: &Song, syllable_ms: &[u64]) -> f32 {
-    if syllable_ms.is_empty() {
-        return 0.0;
+    alignment(
+        song.notes
+            .iter()
+            .filter(|n| n.channel != DRUM_CHANNEL)
+            .map(|n| n.start_us / 1000)
+            .collect(),
+        syllable_ms,
+    )
+}
+
+/// The melodic channel (zero-based) whose notes land under the most syllables, and that share: the
+/// channel that would carry the tune, were there one. `None` without a melodic note.
+fn best_channel(song: &Song, syllable_ms: &[u64]) -> Option<(u8, f32)> {
+    let mut by_channel: [Vec<u64>; 16] = Default::default();
+    for note in song.notes.iter().filter(|n| n.channel != DRUM_CHANNEL) {
+        by_channel[usize::from(note.channel & 15)].push(note.start_us / 1000);
     }
-    let mut onsets: Vec<u64> = song
-        .notes
-        .iter()
-        .filter(|n| n.channel != DRUM_CHANNEL)
-        .map(|n| n.start_us / 1000)
-        .collect();
-    if onsets.is_empty() {
+    by_channel
+        .into_iter()
+        .enumerate()
+        .filter(|(_, onsets)| !onsets.is_empty())
+        .map(|(channel, onsets)| (channel as u8, alignment(onsets, syllable_ms)))
+        .max_by(|a, b| a.1.total_cmp(&b.1))
+}
+
+/// The share of `syllable_ms` within [`thresholds::SYNC_WINDOW_MS`] of one of `onsets`.
+fn alignment(mut onsets: Vec<u64>, syllable_ms: &[u64]) -> f32 {
+    if syllable_ms.is_empty() || onsets.is_empty() {
         return 0.0;
     }
     onsets.sort_unstable();
@@ -551,6 +592,20 @@ mod tests {
         assert_eq!(s.breakdown, LyricsBreakdown { lyrics: 3, sync: 0 });
         assert_eq!(s.value, 5);
         assert_eq!(codes(&s), [LyricsWarningCode::PoorLyricSync]);
+    }
+
+    #[test]
+    fn words_no_single_channel_plays_are_a_backing_track() {
+        // Three accompaniment channels take turns under the words: together they carry the sync,
+        // alone none plays the tune.
+        let mut song = sung(180, 40, 8, 5, true);
+        for (i, note) in song.notes.iter_mut().enumerate() {
+            note.channel = (i % 3) as u8;
+        }
+        let s = assess_lyrics(&song);
+        assert_eq!(s.breakdown, LyricsBreakdown { lyrics: 3, sync: 3 });
+        assert_eq!(codes(&s), [LyricsWarningCode::NoMelody]);
+        assert!(s.warnings[0].message.contains("only 33%"), "{s:?}");
     }
 
     #[test]
