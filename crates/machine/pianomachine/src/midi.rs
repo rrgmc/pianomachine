@@ -102,9 +102,9 @@ impl MidiState {
         }
     }
 
-    /// The keys held on the input, one bit per key.
-    pub fn held(&self) -> u128 {
-        self.midi.held()
+    /// The keys held on the input, one bit per key: outside the drum channel, and on it.
+    pub fn held(&self) -> (u128, u128) {
+        (self.midi.held(), self.midi.held_drums())
     }
 
     /// The status line's tags: the output always, the input when one is chosen, and thru.

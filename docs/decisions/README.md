@@ -31,7 +31,8 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 
 - [Only the parts being played are drawn](display.md#only-the-parts-being-played-are-drawn)
 - [With no part played, every note is drawn dimmed](display.md#with-no-part-played-every-note-is-drawn-dimmed)
-- [A piano roll for every part, behind a view per part](display.md#a-piano-roll-for-every-part-behind-a-view-per-part)
+- [A piano roll for every melodic part, behind a view per part](display.md#a-piano-roll-for-every-melodic-part-behind-a-view-per-part)
+- [Drums fall in lanes beside the keyboard](display.md#drums-fall-in-lanes-beside-the-keyboard)
 - [A note's colour is its pitch class](display.md#a-notes-colour-is-its-pitch-class)
 - [Lyrics are shown as KaraokeMachine shows them](display.md#lyrics-are-shown-as-karaokemachine-shows-them)
 
@@ -70,6 +71,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 
 - [Every failure is shown, with its reason](failures.md#every-failure-is-shown-with-its-reason)
 - [What each failure does](failures.md#what-each-failure-does)
+- [Unplayable songs are found after the list opens](failures.md#unplayable-songs-are-found-after-the-list-opens)
 
 ## [The repository itself](repository.md)
 

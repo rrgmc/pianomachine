@@ -37,13 +37,22 @@ is how changes to the screens are checked without a person at the window.
 - **The song**: key events and clicks on the parts list toggle the switches, Space and the arrows
   drive the transport, Esc pauses and goes back to the browser (Tab returns).
 
+Once the window is up and the catalog scanned, `App::check_songs` starts a thread running the catalog's `Checker`, which
+sends each song's `Playable` down a channel; `collect_checks`, once a frame, records them in the
+catalog and drops the channel when the thread is done. `Browser::rows` gives a song found
+unplayable its reason, and the browser draws it dimmed. A browser screenshot checks every song first,
+on the main thread, so it shows them.
+
 `App::show(loaded, title)` is the one way a song becomes current, from a package or a loose file:
 it makes the screen, clears the mutes, sends `Load`, and leaves the browser.
 
 ## Parts' switches
 
 `Loaded` holds the song, its parts and two `Vec<bool>`: `played` (drawn) and `muted`. `muted` is the
-UI's copy; `set_muted` also sets the bit in `Shared::mutes` for the audio thread.
+UI's copy; `set_muted` also sets the bit in `Shared::mutes` for the audio thread. It also holds the
+parts list's cursor and its first part in view, so a new song starts with neither: Page Up and Down
+call `move_part_cursor`, which scrolls by `Screen::part_rows` to keep the cursor in view; Enter and
+Shift+Enter toggle the part under it; the mouse wheel on the song's screen calls `scroll_parts`.
 
 ## The practice aids
 

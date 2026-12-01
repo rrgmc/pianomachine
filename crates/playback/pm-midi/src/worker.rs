@@ -39,8 +39,10 @@ pub(crate) enum Control {
 
 /// What the input's callback shares with the app and the thread.
 pub(crate) struct Tap {
-    /// The keys held on the input open now.
+    /// The keys held on the input open now, outside its drum channel.
     pub(crate) held: SharedKeys,
+    /// The keys held on the input's drum channel.
+    pub(crate) held_drums: SharedKeys,
     /// Whether the input's notes are played through.
     pub(crate) thru_on: AtomicBool,
     /// Where they go. Locked by the callback for a push, never by the audio thread, which holds
@@ -55,6 +57,7 @@ impl Tap {
     pub(crate) fn new(thru: Thru) -> Self {
         Self {
             held: SharedKeys::default(),
+            held_drums: SharedKeys::default(),
             thru_on: AtomicBool::new(false),
             thru: Mutex::new(thru),
             current: AtomicU64::new(0),
@@ -67,7 +70,8 @@ impl Tap {
             return;
         }
         if held.hear(message) {
-            self.held.store(held.all());
+            self.held.store(held.melodic());
+            self.held_drums.store(held.drums());
         }
         let on = self.thru_on.load(Ordering::Acquire);
         if let Some(bytes) = filter.pass(on, message)
@@ -420,6 +424,7 @@ impl Worker {
             connection.close();
         }
         self.tap.held.store(0);
+        self.tap.held_drums.store(0);
         self.input.open = None;
     }
 

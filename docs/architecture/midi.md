@@ -66,7 +66,9 @@ millisecond would cut it, at a core's cost.
 - **The callback** (on `midir`'s thread) keeps a `HeldKeys` per connection: note-on with a
   velocity sets a key, note-off or note-on with velocity 0 clears it, All Notes Off and All Sound
   Off clear the channel, System Reset clears all. The sustain pedal is not a key held. The union
-  over channels goes into two `AtomicU64`s that `Midi::held` reads each frame with no lock.
+  over the channels other than the drum channel goes into two `AtomicU64`s that `Midi::held`
+  reads each frame with no lock; the drum channel's keys into two more, read by
+  `Midi::held_drums`, which mark the drum pads.
 - **Connections are numbered**; the callback of one being closed is ignored, and closing clears
   the keys, so a lost input never leaves keys lit.
 - **Thru**: `ThruFilter` lets note-ons and the sustain pedal through while thru is on, and

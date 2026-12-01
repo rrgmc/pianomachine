@@ -152,9 +152,15 @@ impl Midi {
         lock(&self.input).clone()
     }
 
-    /// The keys held on the input now, one bit per key. No lock; call it every frame.
+    /// The keys held on the input now, outside its drum channel, one bit per key. No lock;
+    /// call it every frame.
     pub fn held(&self) -> u128 {
         self.tap.held.load()
+    }
+
+    /// The keys held on the input's drum channel (10) now, one bit per key.
+    pub fn held_drums(&self) -> u128 {
+        self.tap.held_drums.load()
     }
 
     /// Plays the input's notes (and sustain pedal) where the song goes, or stops. Off at the

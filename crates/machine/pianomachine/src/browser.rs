@@ -1,7 +1,7 @@
 //! What the song browser has: the search typed, the songs it matches, and the one selected.
 
 use pm_display::BrowserRow;
-use pm_pkg::Catalog;
+use pm_pkg::{Catalog, Playable};
 
 /// The browser's state; [`pm_display::draw_browser`] draws it.
 #[derive(Debug, Default)]
@@ -95,6 +95,10 @@ impl Browser {
                     detail: match &song.artist {
                         Some(artist) => format!("{artist}  ·  {package}"),
                         None => package.clone(),
+                    },
+                    problem: match catalog.playable(i) {
+                        Playable::No(why) => Some(why.clone()),
+                        Playable::Yes | Playable::Unchecked => None,
                     },
                 }
             })

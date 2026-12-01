@@ -1,11 +1,13 @@
-//! How a part's notes are drawn. Every part uses the [`PianoRoll`] for now; an instrument view
-//! (fretboard, drum lanes) implements [`PartView`] and is chosen per part.
+//! How a part's notes are drawn. A melodic part uses the [`PianoRoll`]; a part with drum notes
+//! uses [`DrumLanes`], which draws them in lanes by kind of drum (kick, snare, hi-hat...) in a
+//! strip beside the keyboard. Another instrument view (a fretboard) implements [`PartView`] and is
+//! chosen per part.
 
 use pm_song::{DRUM_CHANNEL, Note};
 use sdl3::pixels::Color;
 use sdl3::render::{FPoint, FRect, WindowCanvas};
 
-use crate::colour::{Colouring, Rgb, shade, text_on};
+use crate::colour::{Colouring, Rgb, Scheme, shade, text_on};
 use crate::keyboard::{Keyboard, note_name};
 
 /// How strongly a part's notes are drawn.
@@ -30,6 +32,94 @@ pub struct Frame<'a> {
     pub now_us: u64,
     /// How far ahead the falling area reaches, in microseconds.
     pub lookahead_us: u64,
+    /// Where drum notes fall, when the drum strip is shown.
+    pub drums: Option<DrumStrip>,
+}
+
+/// The strip of drum lanes beside the keyboard, in pixels.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct DrumStrip {
+    /// Left edge.
+    pub x: f32,
+    /// Width of a lane.
+    pub lane_w: f32,
+}
+
+impl DrumStrip {
+    /// Width of the whole strip.
+    pub fn width(&self) -> f32 {
+        self.lane_w * DrumLane::ALL.len() as f32
+    }
+
+    /// Left edge of `lane`.
+    pub fn lane_x(&self, lane: DrumLane) -> f32 {
+        self.x + lane as usize as f32 * self.lane_w
+    }
+}
+
+/// A lane of the drum strip: the General MIDI drum sounds, grouped by the drum that makes them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DrumLane {
+    /// Closed, pedal and open hi-hat.
+    HiHat,
+    /// Snares, side stick and hand clap.
+    Snare,
+    /// Bass drums.
+    Kick,
+    /// Every tom.
+    Toms,
+    /// Crash, ride, splash, China and the ride bell.
+    Cymbals,
+    /// Every other percussion sound: cowbell, tambourine, congas, shakers and the rest.
+    Other,
+}
+
+impl DrumLane {
+    /// The lanes, left to right.
+    pub const ALL: [Self; 6] = [
+        Self::HiHat,
+        Self::Snare,
+        Self::Kick,
+        Self::Toms,
+        Self::Cymbals,
+        Self::Other,
+    ];
+
+    /// The lane of General MIDI drum key `key`.
+    pub fn of_key(key: u8) -> Self {
+        match key {
+            42 | 44 | 46 => Self::HiHat,
+            37..=40 => Self::Snare,
+            35 | 36 => Self::Kick,
+            41 | 43 | 45 | 47 | 48 | 50 => Self::Toms,
+            49 | 51 | 52 | 53 | 55 | 57 | 59 => Self::Cymbals,
+            _ => Self::Other,
+        }
+    }
+
+    /// Its label.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::HiHat => "Hi-hat",
+            Self::Snare => "Snare",
+            Self::Kick => "Kick",
+            Self::Toms => "Toms",
+            Self::Cymbals => "Cymbals",
+            Self::Other => "Other",
+        }
+    }
+
+    /// Its colour, in every scheme but [`Scheme::Part`].
+    pub fn colour(self) -> Rgb {
+        match self {
+            Self::HiHat => (235, 215, 80),
+            Self::Snare => (230, 90, 110),
+            Self::Kick => (240, 150, 60),
+            Self::Toms => (110, 205, 100),
+            Self::Cymbals => (80, 160, 245),
+            Self::Other => (175, 120, 235),
+        }
+    }
 }
 
 /// How a part's notes are drawn: how strongly, and in which colours.
@@ -49,8 +139,38 @@ impl Frame<'_> {
     }
 }
 
-/// The keys lit at this moment, by key number, in the colour of the note lighting each.
-pub type Lit = [Option<Rgb>; 128];
+/// What is lit at this moment: the keys, by key number, and the drum lanes' pads, each in the
+/// colour of the note lighting it. Indexing it by a key number reaches the keys.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Lit {
+    /// The keys, by key number.
+    pub keys: [Option<Rgb>; 128],
+    /// The drum lanes' pads, in [`DrumLane::ALL`]'s order.
+    pub lanes: [Option<Rgb>; DrumLane::ALL.len()],
+}
+
+impl Default for Lit {
+    fn default() -> Self {
+        Self {
+            keys: [None; 128],
+            lanes: [None; DrumLane::ALL.len()],
+        }
+    }
+}
+
+impl std::ops::Index<usize> for Lit {
+    type Output = Option<Rgb>;
+
+    fn index(&self, key: usize) -> &Self::Output {
+        &self.keys[key]
+    }
+}
+
+impl std::ops::IndexMut<usize> for Lit {
+    fn index_mut(&mut self, key: usize) -> &mut Self::Output {
+        &mut self.keys[key]
+    }
+}
 
 /// Draws the notes of one part.
 pub trait PartView: std::fmt::Debug {
@@ -67,8 +187,7 @@ pub trait PartView: std::fmt::Debug {
 }
 
 /// Falling notes over the keyboard, coloured by the scheme and named at their lower end where
-/// the name fits. Percussion is not drawn: drum keys
-/// are sounds, not pitches.
+/// the name fits. Percussion is left to [`DrumLanes`]: drum keys are sounds, not pitches.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct PianoRoll;
 
@@ -85,6 +204,10 @@ impl PartView for PianoRoll {
         for black_pass in [false, true] {
             for note in notes {
                 if note.channel == DRUM_CHANNEL {
+                    continue;
+                }
+                // A note that has ended is only in the list so a short drum hit stays lit.
+                if note.end_us <= frame.now_us {
                     continue;
                 }
                 let Some(span) = frame.keyboard.span(note.key) else {
@@ -112,6 +235,65 @@ impl PartView for PianoRoll {
                 // The note's name at its lower end, the end that reaches the keys first.
                 draw_label(canvas, note_name(note.key), rect, rgb(text_on(fill)))?;
             }
+        }
+        Ok(())
+    }
+}
+
+/// A part with drum notes: they fall in the drum strip's lanes, one lane per kind of drum, and
+/// light its pads; any melodic notes the part has fall on the keys as in the [`PianoRoll`].
+#[derive(Debug, Clone, Copy, Default)]
+pub struct DrumLanes;
+
+impl DrumLanes {
+    /// How long a hit stays lit after it starts, however short the note, in microseconds.
+    pub const FLASH_US: u64 = 150_000;
+    /// The shortest a hit is drawn, in pixels.
+    const MIN_H: f32 = 6.0;
+}
+
+impl PartView for DrumLanes {
+    fn draw(
+        &self,
+        canvas: &mut WindowCanvas,
+        frame: &Frame,
+        notes: &[Note],
+        paint: Paint,
+        lit: &mut Lit,
+    ) -> Result<(), sdl3::Error> {
+        PianoRoll.draw(canvas, frame, notes, paint, lit)?;
+        let Some(strip) = frame.drums else {
+            return Ok(());
+        };
+        for note in notes.iter().filter(|n| n.channel == DRUM_CHANNEL) {
+            let lane = DrumLane::of_key(note.key);
+            let colour = match paint.colouring.scheme {
+                Scheme::Part => paint.colouring.of(note.key),
+                _ => lane.colour(),
+            };
+            if note.start_us <= frame.now_us {
+                if frame.now_us < note.end_us.max(note.start_us + Self::FLASH_US) {
+                    lit.lanes[lane as usize] = Some(colour);
+                }
+                continue;
+            }
+            let fill = match paint.look {
+                Look::Bright => colour,
+                Look::Dim => shade(colour, 0.45),
+            };
+            let y_bottom = frame.y_of(note.start_us).min(frame.hit_y);
+            let y_top = frame.y_of(note.end_us).max(frame.top);
+            let h = (y_bottom - y_top).max(Self::MIN_H);
+            let rect = FRect::new(
+                strip.lane_x(lane) + 3.0,
+                y_bottom - h,
+                (strip.lane_w - 6.0).max(1.0),
+                h,
+            );
+            canvas.set_draw_color(rgb(fill));
+            canvas.fill_rect(rect)?;
+            canvas.set_draw_color(rgb(shade(fill, 0.55)));
+            canvas.draw_rect(rect)?;
         }
         Ok(())
     }
@@ -161,6 +343,22 @@ pub(crate) fn draw_label(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn drum_keys_fall_in_the_lane_of_their_drum() {
+        assert_eq!(DrumLane::of_key(36), DrumLane::Kick);
+        assert_eq!(DrumLane::of_key(38), DrumLane::Snare);
+        assert_eq!(DrumLane::of_key(42), DrumLane::HiHat);
+        assert_eq!(DrumLane::of_key(45), DrumLane::Toms);
+        assert_eq!(DrumLane::of_key(49), DrumLane::Cymbals);
+        assert_eq!(DrumLane::of_key(56), DrumLane::Other, "cowbell");
+        let strip = DrumStrip {
+            x: 10.0,
+            lane_w: 50.0,
+        };
+        assert_eq!(strip.width(), 300.0);
+        assert_eq!(strip.lane_x(DrumLane::Kick), 110.0);
+    }
 
     #[test]
     fn a_label_takes_the_largest_scale_that_fits() {

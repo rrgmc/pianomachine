@@ -13,7 +13,7 @@ linked statically (`build-from-source-static`); its CMake build needs
 keyboard, the parts list and the text.
 
 - `Screen::for_song(song, parts)` fits the keyboard to the song's melodic key range and makes a view
-  per part. `with_line_height` sizes the title line to the font.
+  per part. `with_text` sizes the title line to the font and the help lines to its small size.
 - `Screen::draw(canvas, text, shown, now_us, overlay)` takes the song (`Shown`: song, parts, which
   are played) and the text (`Overlay`: title, status, messages, help, parts list).
 - Notes from `now` to `now + lookahead` (3 s) are drawn. They are grouped by part and each group is
@@ -24,7 +24,9 @@ keyboard, the parts list and the text.
   input) are marked over whatever colour the key has: a thick outline just inside the key and a
   bar across it above its name, near black on a light fill and near white on a dark one (`held_mark`), so
   the mark reads on white and black keys and over every pitch colour, and a key both lit by a note
-  and held shows the two. Keys outside the keyboard's range are not drawn.
+  and held shows the two. Keys outside the keyboard's range are not drawn. `Shown::held_drums`,
+  the keys held on the drum channel, marks the drum strip's pads the same way, by
+  `DrumLane::of_key`; with no strip shown they mark nothing.
 - **The player's transpose** (`Shown::transpose`) moves melodic notes onto the keys they sound
   on before they reach the views, and `Screen::for_song(song, parts, transpose)` fits the keyboard
   to the transposed range; the app makes the screen again when the transpose changes.
@@ -45,9 +47,22 @@ measured in the font syllable by syllable so the wipe stays on the words. The fo
 ## Part views
 
 `PartView` draws one part's notes for a `Frame` (keyboard, top, hit line, now, lookahead) in a
-`Look` (bright or dim), and lights keys. `PianoRoll` is the only view: notes fall in the key's
-column. The drum channel is skipped by the piano roll, so drum parts draw nothing yet. An instrument
-view implements the trait and is chosen per part.
+`Look` (bright or dim), and lights keys. An instrument view implements the trait and is chosen per
+part by `Screen::for_song`:
+
+- `PianoRoll`: notes fall in the key's column. It skips the drum channel.
+- `DrumLanes`, for a part with any note on the drum channel (and for notes in no part): drum notes
+  fall in the lane of their `DrumLane` (`DrumLane::of_key` groups the General MIDI drum keys:
+  hi-hat, snare, kick, toms, cymbals, other); its melodic notes, if any, go to the piano roll.
+
+**The drum strip** (`DrumStrip`, in `Frame::drums`) is laid out by the screen for each frame: left
+of the keyboard, which `Keyboard::within` lays out in the rest of the width, and only when the frame
+draws drums (a part with drums played, or watch mode in a song with drums). Its lanes are as wide
+as the widest label needs in the small font, at most 35% of the window between them. Under the hit
+line each lane has a pad with its name and a stripe of its colour. `Lit` holds the lit keys and the
+lit pads (`Lit::lanes`); indexing it by key number reaches the keys. Notes are fetched from 150 ms
+before `now` (`DrumLanes::FLASH_US`), so a drum hit shorter than a frame still lights its pad; the
+piano roll skips notes that have ended.
 
 ## The keyboard, colours and names
 
@@ -64,23 +79,38 @@ view implements the trait and is chosen per part.
 
 ## The parts list
 
-Top right, in SDL's debug font at scale 1.5. A line per part, `key [play] [mute] name`. **Hits are
-worked out from the same layout that draws it** (`Screen::panel_hit`), so a click on the name or Play
-box is `PanelHit::Play`, one on the Mute box is `PanelHit::Mute`. Mouse positions come in window
-points and the screen lays out in pixels; the app converts.
+Top right, in the font's small size. A heading, then a line per part: its key, a Play box, a Mute
+box (drawn squares, filled when on) and its name. The columns are measured in the font, so the
+layout needs the `Text`; the list is at most 45% of the window wide, and longer names are cut at its
+edge. **Hits are worked out from the same layout that draws it** (`Screen::panel_hit`, given the
+`Text`), so a click on the key, the name or the Play box is `PanelHit::Play`, one on the Mute box is
+`PanelHit::Mute`. Mouse positions come in window points and the screen lays out in pixels; the app
+converts.
+
+The list ends above the keyboard: `Screen::part_rows(text, height, parts)` says how many parts fit,
+and a longer list shows that many from `Overlay::parts_first` (clamped so the last page is full), with
+"Part (3-12 of 20)" as its heading. The app owns the scroll and the cursor
+(`Overlay::parts_cursor`, drawn as a highlighted line) and uses `part_rows` to keep the cursor in
+view; `panel_hit` counts lines from the first part in view.
+
+## The help lines
+
+Two lines of keys under the title, in the font's small size. When the wider of them does not fit
+the window, both are drawn shrunk by the same factor (`Text::draw_scaled` scales the rendered
+texture), so they never wrap and the falling area's top does not move.
 
 ## Text
 
 `Text` draws in a real font with SDL3_ttf, found by `Text::system`: `PM_FONT`, then Segoe UI, Arial
-or Tahoma on Windows, Helvetica or Arial on macOS, DejaVu Sans or Noto Sans on Linux. Each string is
+or Tahoma on Windows, Helvetica or Arial on macOS, DejaVu Sans or Noto Sans on Linux. The font is
+loaded twice, at the size asked and at 0.7 of it as `Text::small`, which the help lines and the
+parts list use; with no font, the small size is the debug font at scale 1. Each string is
 rendered to a texture when drawn; nothing is cached yet. A string the font cannot render is drawn in
 the debug font instead, and with no font at all every string is.
 
 SDL3_ttf's vendored HarfBuzz and plutosvg are turned off (`sdl3-ttf-sys` features
 `no-sdlttf-harfbuzz`, `no-sdlttf-plutosvg`), as in KaraokeMachine: on MSVC they compile against the
 debug C runtime and break the link. Complex-script shaping and SVG glyphs are not needed.
-
-The help line and the parts list still use the debug font.
 
 ## The song browser
 
@@ -90,4 +120,5 @@ The help line and the parts list still use the debug font.
   footer, as arithmetic, so `row_at(y)` maps a click to a row and is tested without a window.
 - `draw_browser(canvas, text, layout, view)`: `BrowserView` gives the query, the rows in view
   (`BrowserRow`: title, and artist and package dimmed), the selected row, the footer and any
-  messages, drawn over the bottom of the list.
+  messages, drawn over the bottom of the list. A row with a `problem` (a song found unplayable) is
+  drawn dimmed and marked "Unplayable", followed by the reason when it is selected.

@@ -2,6 +2,10 @@
 //!
 //! Packages are read in place: only their manifests are held. A package that fails to open is
 //! named in [`Catalog::problems`] with its reason, and the others load.
+//!
+//! Whether each song plays is found later, by a [`Checker`] that reads every song's MIDI as
+//! [`Package::load`] would, away from the catalog so it can run on a thread while the list is
+//! already in use; its findings are recorded with [`Catalog::set_playable`].
 
 use std::path::{Path, PathBuf};
 
@@ -22,6 +26,18 @@ pub struct CatalogSong {
     folded: String,
 }
 
+/// Whether a song plays, as far as it has been checked.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub enum Playable {
+    /// Not checked yet.
+    #[default]
+    Unchecked,
+    /// It loads.
+    Yes,
+    /// It does not load, for this reason: the one opening it would give.
+    No(String),
+}
+
 /// Every song found, sorted by title.
 #[derive(Debug, Default)]
 pub struct Catalog {
@@ -31,6 +47,38 @@ pub struct Catalog {
     pub songs: Vec<CatalogSong>,
     /// Packages and folders that could not be read, each with its reason.
     pub problems: Vec<String>,
+    /// Whether each song plays, by index into `songs`; shorter until checked.
+    playable: Vec<Playable>,
+}
+
+/// Checks songs of a catalog by loading each, holding what it needs so it can be sent to a
+/// thread: [`Catalog::checker`] makes one.
+#[derive(Debug, Clone)]
+pub struct Checker {
+    packages: Vec<Package>,
+    /// Each song's package and number, in the catalog's order.
+    songs: Vec<(usize, u32)>,
+}
+
+impl Checker {
+    /// Loads every song, in the catalog's order (by title, so the top of the list is known
+    /// first), and calls `found` with its index into [`Catalog::songs`] and whether it plays.
+    pub fn run(&self, mut found: impl FnMut(usize, Playable)) {
+        for (index, &(package, number)) in self.songs.iter().enumerate() {
+            let playable = match self.packages[package].load(number) {
+                Ok(_) => Playable::Yes,
+                Err(e) => {
+                    tracing::info!(
+                        package = %self.packages[package].path.display(),
+                        song = number,
+                        "unplayable: {e}"
+                    );
+                    Playable::No(e.to_string())
+                }
+            };
+            found(index, playable);
+        }
+    }
 }
 
 impl Catalog {
@@ -107,6 +155,40 @@ impl Catalog {
             "package loaded"
         );
         self.packages.push(package);
+    }
+
+    /// A checker for every song, to run on a thread; record what it finds with
+    /// [`Catalog::set_playable`].
+    pub fn checker(&self) -> Checker {
+        Checker {
+            packages: self.packages.clone(),
+            songs: self.songs.iter().map(|s| (s.package, s.number)).collect(),
+        }
+    }
+
+    /// Whether song `index` plays, as far as it has been checked.
+    pub fn playable(&self, index: usize) -> &Playable {
+        const UNCHECKED: &Playable = &Playable::Unchecked;
+        self.playable.get(index).unwrap_or(UNCHECKED)
+    }
+
+    /// Records whether song `index` plays.
+    pub fn set_playable(&mut self, index: usize, playable: Playable) {
+        if index >= self.songs.len() {
+            return;
+        }
+        if self.playable.len() <= index {
+            self.playable.resize(index + 1, Playable::Unchecked);
+        }
+        self.playable[index] = playable;
+    }
+
+    /// How many songs were found not to play.
+    pub fn unplayable(&self) -> usize {
+        self.playable
+            .iter()
+            .filter(|p| matches!(p, Playable::No(_)))
+            .count()
     }
 
     /// The songs whose title or artist contains every word of `query`, case and accents ignored,
@@ -207,6 +289,117 @@ mod tests {
         assert_eq!(c.search("BEATLES life"), [1]);
         assert_eq!(c.search("cazúza"), [0]);
         assert!(c.search("nothing").is_empty());
+    }
+
+    /// A MIDI file of one note.
+    fn one_note() -> Vec<u8> {
+        use midly::num::{u4, u7, u15, u28};
+        use midly::{Format, Header, MidiMessage, Smf, Timing, TrackEvent, TrackEventKind};
+        let event = |on: bool, delta: u32| TrackEvent {
+            delta: u28::new(delta),
+            kind: TrackEventKind::Midi {
+                channel: u4::new(0),
+                message: if on {
+                    MidiMessage::NoteOn {
+                        key: u7::new(60),
+                        vel: u7::new(100),
+                    }
+                } else {
+                    MidiMessage::NoteOff {
+                        key: u7::new(60),
+                        vel: u7::new(0),
+                    }
+                },
+            },
+        };
+        let smf = Smf {
+            header: Header::new(Format::SingleTrack, Timing::Metrical(u15::new(480))),
+            tracks: vec![vec![event(true, 0), event(false, 480)]],
+        };
+        let mut out = Vec::new();
+        smf.write_std(&mut out).expect("write");
+        out
+    }
+
+    #[test]
+    fn checking_finds_a_song_whose_midi_does_not_read() {
+        use crate::container::{Container, Method, Writer};
+        use crate::{
+            MANIFEST_PATH, PackageBuilder, PackageMeta, PartRecord, SelectorRecord, SongEntry,
+        };
+
+        let dir = std::env::temp_dir().join(format!("pm-check-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let entry = |number: u32, title: &str| SongEntry {
+            number,
+            title: title.to_owned(),
+            artist: None,
+            language: None,
+            file: String::new(),
+            duration_ms: 0,
+            content_hash: None,
+            default_transpose: 0,
+            fixes: Vec::new(),
+            tags: Vec::new(),
+            suitability: None,
+            parts: vec![PartRecord {
+                name: "Piano".to_owned(),
+                program: Some(0),
+                selectors: vec![SelectorRecord {
+                    channel: 0,
+                    track: None,
+                    keys: None,
+                    time_ms: None,
+                }],
+            }],
+        };
+        let mut builder = PackageBuilder::new(PackageMeta {
+            id: "check".to_owned(),
+            name: "Check".to_owned(),
+            version: "1".to_owned(),
+            publisher: None,
+            created: None,
+        });
+        builder.add(entry(1, "Broken"), one_note()).unwrap();
+        builder.add(entry(2, "Fine"), one_note()).unwrap();
+        let built = dir.join("built.pmpkg");
+        builder.write(&built).unwrap();
+        // The same package with song 1's MIDI replaced by bytes that do not read.
+        let mut container = Container::open(std::fs::File::open(&built).unwrap()).unwrap();
+        let manifest = container.read(MANIFEST_PATH, 1 << 20).unwrap().unwrap();
+        let fine = container.read("midi/2.mid", 1 << 20).unwrap().unwrap();
+        let mut writer =
+            Writer::new(std::fs::File::create(dir.join("songs.pmpkg")).unwrap()).unwrap();
+        writer
+            .write_entry("midi/1.mid", Method::Deflate, b"not MIDI")
+            .unwrap();
+        writer
+            .write_entry("midi/2.mid", Method::Deflate, &fine)
+            .unwrap();
+        writer
+            .write_entry(MANIFEST_PATH, Method::Deflate, &manifest)
+            .unwrap();
+        writer.finish().unwrap();
+        std::fs::remove_file(&built).unwrap();
+
+        let mut c = Catalog::scan(std::slice::from_ref(&dir));
+        assert_eq!(c.songs.len(), 2, "{:?}", c.problems);
+        assert_eq!(c.playable(0), &Playable::Unchecked);
+        let mut found = Vec::new();
+        c.checker().run(|i, p| found.push((i, p)));
+        std::fs::remove_dir_all(&dir).unwrap();
+        for (i, p) in found {
+            c.set_playable(i, p);
+        }
+        assert!(
+            matches!(c.playable(0), Playable::No(why) if why.starts_with("song 1: ")),
+            "{:?}",
+            c.playable(0)
+        );
+        assert_eq!(c.playable(1), &Playable::Yes);
+        assert_eq!(c.unplayable(), 1);
+        c.set_playable(7, Playable::Yes);
+        assert_eq!(c.playable(7), &Playable::Unchecked, "no such song");
     }
 
     #[test]

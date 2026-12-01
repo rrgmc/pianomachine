@@ -8,6 +8,9 @@ const ALL_SOUND_OFF: u8 = 120;
 /// Controller 123, All Notes Off.
 const ALL_NOTES_OFF: u8 = 123;
 
+/// Channel 10, counted from 0: General MIDI's drum channel.
+const DRUM_CHANNEL: usize = 9;
+
 /// The keys held on each channel of one input. The sustain pedal is not a key held: a key lights
 /// while it is down, which is what the player did, whatever still sounds.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
@@ -44,6 +47,20 @@ impl HeldKeys {
     /// Every key held, on any channel, one bit per key.
     pub fn all(&self) -> u128 {
         self.keys.iter().fold(0, |all, keys| all | keys)
+    }
+
+    /// The keys held outside the drum channel (10), one bit per key: what lights piano keys.
+    pub fn melodic(&self) -> u128 {
+        self.keys
+            .iter()
+            .enumerate()
+            .filter(|(channel, _)| *channel != DRUM_CHANNEL)
+            .fold(0, |all, (_, keys)| all | keys)
+    }
+
+    /// The keys held on the drum channel (10), one bit per key: drum sounds, not pitches.
+    pub fn drums(&self) -> u128 {
+        self.keys[DRUM_CHANNEL]
     }
 }
 
@@ -155,6 +172,16 @@ mod tests {
         assert_eq!(held.all(), keys(&[60]));
         held.hear(&[0x81, 60, 0]);
         assert_eq!(held.all(), 0);
+    }
+
+    #[test]
+    fn the_drum_channel_is_kept_apart() {
+        let mut held = HeldKeys::default();
+        held.hear(&[0x90, 60, 100]);
+        held.hear(&[0x99, 36, 100]);
+        assert_eq!(held.melodic(), keys(&[60]));
+        assert_eq!(held.drums(), keys(&[36]));
+        assert_eq!(held.all(), keys(&[36, 60]));
     }
 
     #[test]
