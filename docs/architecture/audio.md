@@ -25,6 +25,7 @@ and an allocation or a lock in the callback is how one happens. So:
   runs inside the callback.
 - **`click`**: `Click`, the metronome's click, a 30 ms tone with a quick fall (1760 Hz on a bar's
   first beat, 1320 Hz on the others), generated in the callback and mixed over the synthesizer.
+  `set_volume` scales the next click's level by a percent within `CLICK_VOLUME_RANGE` (10–200).
 - **`midi`**: the song sent to an external MIDI port instead of the synthesizer, through a queue
   to the MIDI thread, and notes from a MIDI input played through (thru); see
   [MIDI out from the audio thread](#midi-out-from-the-audio-thread). It needs no `midir`: that is
@@ -40,7 +41,7 @@ and an allocation or a lock in the callback is how one happens. So:
 
 `Command`: `Load(song, parts, number)`, `Play`, `Pause`, `Seek(us)`, `Synth(synthesizer)`, and the
 practice aids' settings: `Speed(percent)`, `Loop(Option<(A, B)>)`, `Transpose(semitones)`,
-`Metronome(on)`, `CountIn(on)`; and `MidiOut(on)`, which sends the song to the MIDI port or back
+`Metronome(on)`, `CountIn(on)`, `ClickVolume(percent)`; and `MidiOut(on)`, which sends the song to the MIDI port or back
 to the synthesizer. The player keeps the speed, the metronome and the count-in and gives them to every
 song loaded; the loop and the transpose belong to the song.
 

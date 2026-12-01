@@ -8,7 +8,7 @@
 ## Starting
 
 1. Parse the command line (`--soundfont`, `--packages`, `--play`, `--part`, `--mute`, `--speed`,
-   `--transpose`, `--loop`, `--metronome`, `--no-count-in`, `--lyrics`, `--colours`, `--screenshot`,
+   `--transpose`, `--loop`, `--metronome`, `--no-count-in`, `--click-volume`, `--lyrics`, `--colours`, `--screenshot`,
    `--search`, `--at`, a song; with the `midi` feature also `--midi-out`, `--midi-in`,
    `--midi-thru` and `--held`). `PM_SOUNDFONT` and `PM_PACKAGES` fill in what is not given.
 2. Open the window (1280×720, resizable, high pixel density) and load the font at 20 pt times the
@@ -60,7 +60,7 @@ Shift+Enter toggle the part under it; the mouse wheel on the song's screen calls
 
 `Practice` (`practice.rs`) is the UI's copy of the practice aids' settings: each key changes it and
 returns the `Command` that tells the audio thread, and `tags` gives what is set as short tags that
-lead the status line ("Speed 75%", "Loop 0:10-0:20", "Metronome", "No count-in"); during a
+lead the status line ("Speed 75%", "Loop 0:10-0:20", "Metronome", "No count-in", "Click 60%"); during a
 count-in the status says "Count-in 3". `lasting` gives the commands for the settings that carry
 from song to song, sent once the audio output is open. The speed carries over from song to song;
 `--speed` sets it at the start, and a screenshot's status line shows it. The loop and the transpose

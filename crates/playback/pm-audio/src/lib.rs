@@ -23,6 +23,7 @@ pub mod output;
 pub mod player;
 pub mod sequencer;
 
+pub use crate::click::CLICK_VOLUME_RANGE;
 pub use crate::midi::{MidiEvent, MidiEvents, MidiMessage, MidiQueues, Thru};
 pub use crate::mutes::Mutes;
 pub use crate::output::{AudioError, AudioOutput};

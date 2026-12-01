@@ -80,6 +80,16 @@ is confirmed briefly on the screen, and the status line says when the metronome 
 count-in off, and counts the count-in down. `--metronome` and `--no-count-in` set them at the
 start.
 
+**`[` and `]` make the click quieter and louder, in 10% steps from 10% to 200% of its own
+level** (2026-11-30). The metronome's click is generated over the song, so how it sits against the
+song depends on the bank and the speakers; a player who finds it too loud or lost in the mix needs
+to change it without leaving the song. The brackets were free, sit beside `-` and `=` (the
+speed), and read as down and up; they are matched by where they are on the keyboard as well as by
+the character, so a layout that puts other letters there (`ü` and `+` on a German keyboard) has
+them too. It never goes to silence: the metronome has its own switch, and a silent count-in would
+only seem to hang. Each change is confirmed on the screen, the status line shows a volume other
+than 100%, and it carries from song to song. `--click-volume PERCENT` sets it at the start.
+
 **`L` hides and shows the lyrics; `Shift+L` moves them between the top and the middle**
 (2026-11-30). `--lyrics top|middle|off` sets them at the start.
 

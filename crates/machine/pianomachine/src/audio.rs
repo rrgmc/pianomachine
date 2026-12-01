@@ -196,6 +196,7 @@ mod tests {
             transpose: -2,
             metronome: true,
             count_in: false,
+            click_volume: 60,
         };
         let commands = restore_commands(&practice, Some(song()), true);
         let names: Vec<String> = commands.iter().map(describe).collect();
@@ -205,6 +206,7 @@ mod tests {
                 "Speed 75",
                 "Metronome true",
                 "CountIn false",
+                "ClickVolume 60",
                 "Load 7",
                 "Loop 10000000-20000000",
                 "Transpose -2",
@@ -228,7 +230,13 @@ mod tests {
             .collect();
         assert_eq!(
             names,
-            ["Speed 100", "Metronome false", "CountIn true", "Load 7"],
+            [
+                "Speed 100",
+                "Metronome false",
+                "CountIn true",
+                "ClickVolume 100",
+                "Load 7"
+            ],
             "A alone loops nothing, no transpose, no seek to the start, no MIDI"
         );
         let names: Vec<String> = restore_commands(&practice, None, true)
@@ -241,6 +249,7 @@ mod tests {
                 "Speed 100",
                 "Metronome false",
                 "CountIn true",
+                "ClickVolume 100",
                 "MidiOut true"
             ],
             "no song: only the settings"
@@ -261,6 +270,7 @@ mod tests {
             Command::Transpose(semitones) => format!("Transpose {semitones}"),
             Command::Metronome(on) => format!("Metronome {on}"),
             Command::CountIn(on) => format!("CountIn {on}"),
+            Command::ClickVolume(percent) => format!("ClickVolume {percent}"),
             Command::MidiOut(on) => format!("MidiOut {on}"),
         }
     }

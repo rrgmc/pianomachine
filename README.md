@@ -108,7 +108,8 @@ up to an octave either way (drums stay as they are), and the notes fall onto the
 on; `--transpose -2` starts two semitones down. Playing from the start or from A counts a bar of
 clicks in first (**Shift+M** turns that off); **M** turns on a metronome that clicks every beat,
 the first of each bar higher. Both follow the song's own tempo and time signature, at the speed
-set.
+set. **[** and **]** make the click quieter and louder (10% to 200%); `--click-volume 60` starts at
+60%.
 
 ### Colours
 

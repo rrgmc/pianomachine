@@ -13,6 +13,9 @@ pub const SPEED_MAX: u16 = 150;
 /// The furthest the player transposes, in semitones either way.
 pub const TRANSPOSE_MAX: i8 = 12;
 
+/// The click volume's step, in percent.
+pub const CLICK_VOLUME_STEP: u16 = 10;
+
 /// The shortest loop B can close, in microseconds.
 pub const MIN_LOOP_US: u64 = 250_000;
 
@@ -31,6 +34,8 @@ pub struct Practice {
     pub metronome: bool,
     /// Whether playing from the start or from A counts a bar in first.
     pub count_in: bool,
+    /// How loud the metronome's and count-in's clicks are, in percent of their own level.
+    pub click_volume: u16,
 }
 
 impl Default for Practice {
@@ -42,6 +47,7 @@ impl Default for Practice {
             transpose: 0,
             metronome: false,
             count_in: true,
+            click_volume: 100,
         }
     }
 }
@@ -115,12 +121,31 @@ impl Practice {
     }
 
     /// The commands that give the audio thread every setting that carries from song to song.
-    pub fn lasting(&self) -> [Command; 3] {
+    pub fn lasting(&self) -> [Command; 4] {
         [
             Command::Speed(self.speed),
             Command::Metronome(self.metronome),
             Command::CountIn(self.count_in),
+            Command::ClickVolume(self.click_volume),
         ]
+    }
+
+    /// The click one step louder (`up`) or quieter, within [`pm_audio::CLICK_VOLUME_RANGE`]; the
+    /// command to send, if it changed.
+    pub fn step_click_volume(&mut self, up: bool) -> Option<Command> {
+        let (min, max) = (
+            *pm_audio::CLICK_VOLUME_RANGE.start(),
+            *pm_audio::CLICK_VOLUME_RANGE.end(),
+        );
+        let volume = if up {
+            (self.click_volume + CLICK_VOLUME_STEP).min(max)
+        } else {
+            self.click_volume.saturating_sub(CLICK_VOLUME_STEP).max(min)
+        };
+        (volume != self.click_volume).then(|| {
+            self.click_volume = volume;
+            Command::ClickVolume(volume)
+        })
     }
 
     /// Where Home goes: A when it is set, else the start.
@@ -161,6 +186,9 @@ impl Practice {
         }
         if !self.count_in {
             tags.push("No count-in".to_owned());
+        }
+        if self.click_volume != 100 {
+            tags.push(format!("Click {}%", self.click_volume));
         }
         tags
     }
@@ -237,6 +265,28 @@ mod tests {
         practice.clear_loop();
         assert_eq!(practice.home(), 0);
         assert!(practice.tags().is_empty());
+    }
+
+    #[test]
+    fn the_click_volume_steps_within_its_range_and_carries_over() {
+        let mut practice = Practice::default();
+        assert!(matches!(
+            practice.step_click_volume(false),
+            Some(Command::ClickVolume(90))
+        ));
+        assert_eq!(practice.tags(), vec!["Click 90%"]);
+        for _ in 0..30 {
+            practice.step_click_volume(false);
+        }
+        assert_eq!(practice.click_volume, 10);
+        assert!(practice.step_click_volume(false).is_none());
+        for _ in 0..30 {
+            practice.step_click_volume(true);
+        }
+        assert_eq!(practice.click_volume, 200);
+        practice.for_new_song();
+        assert_eq!(practice.click_volume, 200);
+        assert!(matches!(practice.lasting()[3], Command::ClickVolume(200)));
     }
 
     #[test]

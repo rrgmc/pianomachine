@@ -30,7 +30,8 @@
 //! (seconds) sets one at the start, and shows it in a screenshot. **Up** and
 //! **Down** transpose by a semitone, up to an octave either way; `--transpose N` at the start.
 //! **M** turns the metronome on and off (`--metronome`); **Shift+M** the bar counted in before
-//! playing from the start or from A, which is on unless `--no-count-in`.
+//! playing from the start or from A, which is on unless `--no-count-in`. **[** and **]** make the
+//! click quieter and louder in 10% steps (10% to 200%); `--click-volume PERCENT` at the start.
 //!
 //! A song's lyrics are drawn over the falling notes, at the top; **L** hides and shows them and
 //! **Shift+L** moves them between the top and the middle. `--lyrics top|middle|off` at the start.
@@ -66,7 +67,7 @@ use pm_pkg::{Catalog, Playable};
 use pm_song::{Parts, Song};
 use rustysynth::SoundFont;
 use sdl3::event::Event;
-use sdl3::keyboard::{Keycode, Mod};
+use sdl3::keyboard::{Keycode, Mod, Scancode};
 use sdl3::mouse::MouseButton;
 use sdl3::render::WindowCanvas;
 
@@ -90,7 +91,7 @@ const HELP: &str = "Space play/pause  Left/Right 5s  Home start (or A)  1-9 play
                     mute it  PgUp/PgDn pick a part  Enter play it  Shift+Enter mute it  0 play none  \
                     Shift+0 unmute all  Tab parts list  Esc songs\n\
                     -/= slower/faster  Up/Down transpose  A/B loop  Backspace clear loop  \
-                    M metronome  Shift+M count-in  L lyrics  Shift+L lyrics top/middle  C colours";
+                    M metronome  Shift+M count-in  [/] click volume  L lyrics  Shift+L lyrics top/middle  C colours";
 
 /// The MIDI keys, added to the help's second line.
 #[cfg(feature = "midi")]
@@ -115,7 +116,8 @@ const BROWSER_KEYS: &str = "Type to search  Up/Down choose  Enter play  Esc quit
 
 const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2] [--packages DIR]... [--play] \
                      [--part N,N] [--mute N,N] [--speed PERCENT] [--transpose N] \
-                     [--loop A,B] [--metronome] [--no-count-in] [--lyrics top|middle|off] \
+                     [--loop A,B] [--metronome] [--no-count-in] [--click-volume PERCENT] \
+                     [--lyrics top|middle|off] \
                      [--colours pitch|octave|part|hand] [SONG.mid]\n       \
                      pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT] \
                      [--at SECONDS] [--part N,N] [--mute N,N] [--speed PERCENT] \
@@ -273,6 +275,19 @@ fn parse_args() -> Result<Args> {
                 };
             }
             Some("--no-count-in") => args.practice.count_in = false,
+            Some("--click-volume") => {
+                args.practice.click_volume = it
+                    .next()
+                    .and_then(|s| s.to_str()?.trim_end_matches('%').parse().ok())
+                    .filter(|p| pm_audio::CLICK_VOLUME_RANGE.contains(p))
+                    .with_context(|| {
+                        format!(
+                            "--click-volume needs a percent from {} to {}",
+                            pm_audio::CLICK_VOLUME_RANGE.start(),
+                            pm_audio::CLICK_VOLUME_RANGE.end()
+                        )
+                    })?;
+            }
             Some("--loop") => {
                 let (a, b) = it
                     .next()
@@ -999,9 +1014,17 @@ impl App {
         true
     }
 
-    /// A key pressed with a song shown in a frame `height` pixels high.
-    fn song_key(&mut self, key: Keycode, keymod: Mod, height: f32) {
+    /// A key pressed with a song shown in a frame `height` pixels high. `scancode` is where the
+    /// key is on the keyboard, whatever the layout says it is.
+    fn song_key(&mut self, key: Keycode, scancode: Option<Scancode>, keymod: Mod, height: f32) {
         let shift = keymod.intersects(Mod::LSHIFTMOD | Mod::RSHIFTMOD);
+        if let Some(up) = click_volume_key(key, scancode) {
+            if let Some(command) = self.practice.step_click_volume(up) {
+                self.send(command);
+            }
+            self.notify(format!("Click volume {}%", self.practice.click_volume));
+            return;
+        }
         let (now, playing) = self.position();
         match key {
             Keycode::Escape => self.back_to_browser(),
@@ -1124,6 +1147,16 @@ impl App {
                 None => {}
             },
         }
+    }
+}
+
+/// Whether a key makes the click louder (`Some(true)`) or quieter: `]` and `[`, or the two keys
+/// right of P where a layout puts other characters there (`ü` and `+` on a German keyboard).
+fn click_volume_key(key: Keycode, scancode: Option<Scancode>) -> Option<bool> {
+    match (key, scancode) {
+        (Keycode::LeftBracket, _) | (_, Some(Scancode::LeftBracket)) => Some(false),
+        (Keycode::RightBracket, _) | (_, Some(Scancode::RightBracket)) => Some(true),
+        _ => None,
     }
 }
 
@@ -1357,6 +1390,7 @@ fn main() -> Result<()> {
                 Event::Quit { .. } => break 'running,
                 Event::KeyDown {
                     keycode: Some(key),
+                    scancode,
                     keymod,
                     ..
                 } => {
@@ -1365,7 +1399,7 @@ fn main() -> Result<()> {
                             break 'running;
                         }
                     } else {
-                        app.song_key(key, keymod, pixels.1);
+                        app.song_key(key, scancode, keymod, pixels.1);
                     }
                 }
                 Event::TextInput { text, .. } if app.browsing => {
