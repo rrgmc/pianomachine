@@ -1301,8 +1301,6 @@ impl Screen {
         ));
         let side = Self::light_side(text);
         let soloing = overlay.parts.iter().any(|p| p.solo);
-        // Notes fall bright only for the parts played, and only when one is.
-        let playing = overlay.parts.iter().any(|p| p.played);
         let in_view = overlay.parts.iter().enumerate().skip(panel.first);
         for (line, (i, part)) in (1..).zip(in_view.take(panel.rows)) {
             if overlay.parts_cursor == Some(i) {
@@ -1354,17 +1352,12 @@ impl Screen {
                     canvas.draw_line(FPoint::new(l, b), FPoint::new(r, t))?;
                 }
             }
-            // With notes in the part's own color, the name sits on a chip drawn as its falling
-            // notes are, dim or bright with them, so the two are matched at a glance; its writing
-            // is dimmed while the part is silent.
+            // With notes in the part's own color, the name sits on a chip in the color of its
+            // notes, the same whether it is played or not, so the two are matched at a glance; a
+            // part played is told by its writing, brighter, and a silent part's is dimmed.
             let name = match part.color {
                 Some(color) => {
-                    let look = if playing && part.played {
-                        Look::Bright
-                    } else {
-                        Look::Dim
-                    };
-                    let (fill, edge) = view::note_box(color, look, false);
+                    let (fill, edge) = view::note_box(color, Look::Dim, false);
                     let chip = FRect::new(
                         panel.name_x - 3.0,
                         panel.line_y(line) + 1.0,
@@ -1375,7 +1368,7 @@ impl Screen {
                     canvas.fill_rect(chip)?;
                     canvas.set_draw_color(rgb(edge));
                     canvas.draw_rect(chip)?;
-                    let ink = text_on(fill);
+                    let ink = chip_ink(text_on(fill), part.played);
                     if silent { shade(ink, 0.6) } else { ink }
                 }
                 None => state,
@@ -1398,11 +1391,8 @@ impl Screen {
                     panel.line_h - 6.0,
                 );
                 let color = part.color.unwrap_or((150, 150, 170));
-                let ink = match (part.played, silent) {
-                    (true, _) => color,
-                    (false, false) => shade(color, 0.6),
-                    (false, true) => shade(color, 0.35),
-                };
+                // One color whether the part is played or not, as its name's chip.
+                let ink = shade(color, if silent { 0.35 } else { 0.6 });
                 let bins = self
                     .activity
                     .get(i)
@@ -1492,6 +1482,16 @@ impl Screen {
 /// `parts` lists each: layer by layer, so a brighter layer covers a dimmer one; in each, the
 /// white-key notes of every part before the black-key notes of any, so a black-key note,
 /// narrower, is never hidden under another part's white-key note; and part by part in a pass.
+/// The writing on a part's name chip, from `ink`, the color that reads on the chip: white while
+/// the part is `played`, a step grayer otherwise, so a part played stands out by its name alone.
+fn chip_ink(ink: Rgb, played: bool) -> Rgb {
+    if played {
+        (255, 255, 255)
+    } else {
+        shade(ink, 0.78)
+    }
+}
+
 /// How many stretches of the song the parts list's timeline marks.
 const TIMELINE_BINS: usize = 96;
 
@@ -2486,6 +2486,13 @@ mod tests {
             .focus_hidden(&shown(Some(1), &[false, false, true, false]))
             .expect("focus");
         assert_eq!(second, [true, false, false, true, true]);
+    }
+
+    #[test]
+    fn a_played_part_is_told_by_its_brighter_name() {
+        let ink = text_on(view::note_box((80, 160, 245), Look::Dim, false).0);
+        let brightness = |(r, g, b): Rgb| u32::from(r) + u32::from(g) + u32::from(b);
+        assert!(brightness(chip_ink(ink, true)) > brightness(chip_ink(ink, false)) + 100);
     }
 
     #[test]
