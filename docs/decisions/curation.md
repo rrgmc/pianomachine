@@ -216,4 +216,10 @@ it rather than forking from it.
 - **An imported favorite can be deleted**, which leaves its songs; the next import brings it back.
   It can source a package like any other.
 - **Not imported (yet)**: the curator's rating, which rates singing along, not playing along; the
-  language, notes, tags, thrown-away songs and merges, which could follow the same way.
+  language, notes, tags and merges, which could follow the same way.
+- **Songs thrown away in KaraokeMachine are never imported as thrown away**: a song is thrown away
+  there for what it is to sing, and here it is judged by what it is to play. Nearly all of them
+  were thrown away for having no words (184,000 of 192,000 on the curator's corpus, deleted by
+  their karaoke score), and most of the rest for a language not sung; for playing along, 82% of
+  the wordless ones and 92% of the others separate into parts well (suitability 7 or more),
+  against 91% of the songs kept. They are most of what this tool curates.
