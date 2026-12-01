@@ -89,6 +89,8 @@ pub struct Screen {
     unassigned: PianoRoll,
     /// Height of a line of [`Text`], which sets the height of the title line.
     line_h: f32,
+    /// Height of a line of [`Text::small`], which sets the height of the help lines.
+    help_line_h: f32,
 }
 
 impl Default for Screen {
@@ -106,6 +108,21 @@ struct Panel {
     h: f32,
     /// Height of a line; line 0 is the heading, line `n + 1` is part `n`.
     line_h: f32,
+    /// Left edges of the Play box's column, the Mute box's, and the name's; the key's column is
+    /// left of the Play box.
+    play_x: f32,
+    mute_x: f32,
+    name_x: f32,
+}
+
+impl Panel {
+    /// Room left around the list's text, in pixels.
+    const PAD: f32 = 8.0;
+
+    /// Top of line `line`.
+    fn line_y(&self, line: usize) -> f32 {
+        self.y + Self::PAD / 2.0 + line as f32 * self.line_h
+    }
 }
 
 impl Screen {
@@ -113,16 +130,10 @@ impl Screen {
     const GLYPH: f32 = 8.0;
     /// Text scale.
     const TEXT_SCALE: f32 = 2.0;
-    /// Text scale of the parts list, smaller so long instrument names fit.
-    const PANEL_SCALE: f32 = 1.5;
-    /// Laid out over [`Screen::part_label`]'s columns: key, Play box, Mute box, name.
-    const PANEL_HEADING: &str = "  Play Mute Part";
-    /// The columns of the Mute box, heading included.
-    const MUTE_COLUMNS: std::ops::Range<usize> = 6..11;
+    /// The parts list's widest share of the window; longer names are cut.
+    const PANEL_SHARE: f32 = 0.45;
     /// Lines of help under the title.
     pub const HELP_LINES: usize = 2;
-    /// Height of a help line, in pixels.
-    const HELP_LINE_H: f32 = Self::GLYPH + 4.0;
 
     /// A screen showing `range`.
     pub fn new(range: KeyRange) -> Self {
@@ -133,12 +144,15 @@ impl Screen {
             hands: Vec::new(),
             unassigned: PianoRoll,
             line_h: Self::GLYPH * Self::TEXT_SCALE,
+            help_line_h: Self::GLYPH + 4.0,
         }
     }
 
-    /// Lays the title line out for text `line_h` pixels high, as [`Text::line_height`] gives it.
-    pub fn with_line_height(mut self, line_h: f32) -> Self {
-        self.line_h = line_h;
+    /// Lays the title and help lines out for `text`: the title in its size, the help in
+    /// [`Text::small`].
+    pub fn with_text(mut self, text: &Text) -> Self {
+        self.line_h = text.line_height();
+        self.help_line_h = text.small().line_height();
         self
     }
 
@@ -166,58 +180,67 @@ impl Screen {
 
     /// Top of the falling area, under the title and help lines.
     fn top(&self) -> f32 {
-        self.help_y() + Self::HELP_LINES as f32 * Self::HELP_LINE_H + 8.0
+        self.help_y() + Self::HELP_LINES as f32 * self.help_line_h + 8.0
     }
 
     fn keys_h(height: f32) -> f32 {
         (height * 0.18).clamp(60.0, 200.0)
     }
 
-    fn panel(&self, width: f32, overlay: &Overlay) -> Option<Panel> {
+    /// Where the parts list lies in a frame `width` wide, its text in `text`'s small size.
+    fn panel(&self, text: &Text, width: f32, overlay: &Overlay) -> Option<Panel> {
         if overlay.parts.is_empty() {
             return None;
         }
-        let glyph = Self::GLYPH * Self::PANEL_SCALE;
-        let chars = overlay
+        let small = text.small();
+        let pad = Panel::PAD;
+        let key_w = overlay
             .parts
             .iter()
-            .map(|p| Self::part_label(p).chars().count())
-            .chain([Self::PANEL_HEADING.len()])
-            .max()
-            .unwrap_or(0);
-        let line_h = glyph + 6.0;
-        let w = chars as f32 * glyph + 16.0;
-        let h = (overlay.parts.len() + 1) as f32 * line_h + 8.0;
+            .filter_map(|p| p.key)
+            .map(|k| small.width(k.encode_utf8(&mut [0; 4])))
+            .fold(0.0, f32::max)
+            + pad;
+        let box_w = small.width("Play").max(small.width("Mute")) + pad * 1.5;
+        let name_w = overlay
+            .parts
+            .iter()
+            .map(|p| small.width(&p.name))
+            .fold(small.width("Part"), f32::max);
+        let line_h = small.line_height() + 6.0;
+        let w = (key_w + 2.0 * box_w + name_w + 2.0 * pad).min(width * Self::PANEL_SHARE);
+        let h = (overlay.parts.len() + 1) as f32 * line_h + pad;
+        let x = (width - w - 8.0).max(0.0);
+        let play_x = x + pad + key_w;
         Some(Panel {
-            x: (width - w - 8.0).max(0.0),
+            x,
             y: self.top() + 6.0,
             w,
             h,
             line_h,
+            play_x,
+            mute_x: play_x + box_w,
+            name_x: play_x + 2.0 * box_w,
         })
     }
 
-    fn part_label(line: &PartLine) -> String {
-        let mark = |on: bool| if on { 'x' } else { ' ' };
-        format!(
-            "{}  [{}]  [{}] {}",
-            line.key.unwrap_or(' '),
-            mark(line.played),
-            mark(line.muted),
-            line.name
-        )
-    }
-
-    /// What is at `(x, y)` in the parts list, in pixels of a frame `width` wide.
-    pub fn panel_hit(&self, width: f32, overlay: &Overlay, x: f32, y: f32) -> Option<PanelHit> {
-        let panel = self.panel(width, overlay)?;
-        if x < panel.x || x > panel.x + panel.w || y < panel.y + 4.0 {
+    /// What is at `(x, y)` in the parts list, in pixels of a frame `width` wide whose text is
+    /// drawn with `text`.
+    pub fn panel_hit(
+        &self,
+        text: &Text,
+        width: f32,
+        overlay: &Overlay,
+        x: f32,
+        y: f32,
+    ) -> Option<PanelHit> {
+        let panel = self.panel(text, width, overlay)?;
+        if x < panel.x || x > panel.x + panel.w || y < panel.line_y(0) {
             return None;
         }
-        let line = ((y - panel.y - 4.0) / panel.line_h) as usize;
+        let line = ((y - panel.line_y(0)) / panel.line_h) as usize;
         let part = line.checked_sub(1).filter(|p| *p < overlay.parts.len())?;
-        let column = ((x - panel.x - 8.0) / (Self::GLYPH * Self::PANEL_SCALE)).max(0.0) as usize;
-        Some(if Self::MUTE_COLUMNS.contains(&column) {
+        Some(if (panel.mute_x..panel.name_x).contains(&x) {
             PanelHit::Mute(part)
         } else {
             PanelHit::Play(part)
@@ -265,7 +288,7 @@ impl Screen {
             draw_loop_marks(canvas, &frame, shown.loop_marks, width)?;
             if let Some(view) = shown.lyrics {
                 // Left of the parts list, so neither hides the other.
-                let right = self.panel(width, overlay).map_or(width, |p| p.x);
+                let right = self.panel(text, width, overlay).map_or(width, |p| p.x);
                 let area = FRect::new(0.0, top, right, hit_y - top);
                 draw_lyrics(canvas, view, shown.song, now_us, area)?;
             }
@@ -276,7 +299,7 @@ impl Screen {
         canvas.fill_rect(FRect::new(0.0, hit_y - 2.0, width, 2.0))?;
 
         self.draw_keyboard(canvas, &keyboard, hit_y, keys_h, &lit)?;
-        self.draw_parts(canvas, overlay, width)?;
+        self.draw_parts(canvas, text, overlay, width)?;
         self.draw_text(canvas, text, overlay, width, height, keys_h)?;
         Ok(())
     }
@@ -369,32 +392,66 @@ impl Screen {
     fn draw_parts(
         &self,
         canvas: &mut WindowCanvas,
+        text: &Text,
         overlay: &Overlay,
         width: f32,
     ) -> Result<(), sdl3::Error> {
-        let Some(panel) = self.panel(width, overlay) else {
+        let Some(panel) = self.panel(text, width, overlay) else {
             return Ok(());
         };
+        let small = text.small();
         canvas.set_blend_mode(BlendMode::Blend);
         canvas.set_draw_color(Color::RGBA(10, 10, 14, 200));
         canvas.fill_rect(FRect::new(panel.x, panel.y, panel.w, panel.h))?;
         canvas.set_blend_mode(BlendMode::None);
 
-        let s = Self::PANEL_SCALE;
-        canvas.set_scale(s, s)?;
-        let x = (panel.x + 8.0) / s;
-        let line_y = |line: usize| (panel.y + 6.0 + line as f32 * panel.line_h) / s;
-        canvas.set_draw_color(Color::RGB(140, 140, 150));
-        canvas.draw_debug_text(Self::PANEL_HEADING, FPoint::new(x, line_y(0)))?;
+        let box_w = panel.mute_x - panel.play_x;
+        let centred = |label: &str, column: f32| column + (box_w - small.width(label)) / 2.0;
+        let text_y = |line: usize| panel.line_y(line) + 3.0;
+        let heading = Color::RGB(140, 140, 150);
+        for (label, x) in [
+            ("Play", centred("Play", panel.play_x)),
+            ("Mute", centred("Mute", panel.mute_x)),
+            ("Part", panel.name_x),
+        ] {
+            small.draw(canvas, label, x, text_y(0), heading)?;
+        }
+        // Names longer than the list is wide are cut at its edge.
+        let previous = canvas.clip_rect();
+        canvas.set_clip_rect(sdl3::rect::Rect::new(
+            panel.x as i32,
+            panel.y as i32,
+            (panel.w - Panel::PAD / 2.0).max(1.0) as u32,
+            panel.h as u32,
+        ));
+        let side = (small.line_height() * 0.6).max(6.0);
         for (i, part) in overlay.parts.iter().enumerate() {
-            canvas.set_draw_color(match (part.played, part.muted) {
+            let line = i + 1;
+            let colour = match (part.played, part.muted) {
                 (true, _) => Color::RGB(255, 220, 120),
                 (false, false) => Color::RGB(170, 170, 180),
                 (false, true) => Color::RGB(100, 100, 110),
-            });
-            canvas.draw_debug_text(&Self::part_label(part), FPoint::new(x, line_y(i + 1)))?;
+            };
+            if let Some(key) = part.key {
+                let key = key.encode_utf8(&mut [0; 4]).to_owned();
+                small.draw(canvas, &key, panel.x + Panel::PAD, text_y(line), colour)?;
+            }
+            let box_y = panel.line_y(line) + (panel.line_h - side) / 2.0;
+            for (on, column, fill) in [
+                (part.played, panel.play_x, Color::RGB(255, 220, 120)),
+                (part.muted, panel.mute_x, Color::RGB(220, 100, 100)),
+            ] {
+                let rect = FRect::new(column + (box_w - side) / 2.0, box_y, side, side);
+                if on {
+                    canvas.set_draw_color(fill);
+                    canvas.fill_rect(rect)?;
+                }
+                canvas.set_draw_color(Color::RGB(150, 150, 160));
+                canvas.draw_rect(rect)?;
+            }
+            small.draw(canvas, &part.name, panel.name_x, text_y(line), colour)?;
         }
-        canvas.set_scale(1.0, 1.0)?;
+        canvas.set_clip_rect(previous);
         Ok(())
     }
 
@@ -422,13 +479,26 @@ impl Screen {
             y += line_h + 8.0;
         }
 
-        // The keys, small, under the title, where no note falls.
-        canvas.set_draw_color(Color::RGB(140, 140, 150));
-        for (i, line) in overlay.help.lines().take(Self::HELP_LINES).enumerate() {
-            let y = self.help_y() + i as f32 * Self::HELP_LINE_H;
-            canvas.draw_debug_text(line, FPoint::new(8.0, y))?;
+        // The keys, small, under the title, where no note falls; shrunk together to fit a
+        // narrow window.
+        let small = text.small();
+        let help: Vec<&str> = overlay.help.lines().take(Self::HELP_LINES).collect();
+        let widest = help.iter().map(|l| small.width(l)).fold(0.0, f32::max);
+        let scale = help_scale(widest, width - 16.0);
+        for (i, line) in help.iter().enumerate() {
+            let y = self.help_y() + i as f32 * self.help_line_h;
+            small.draw_scaled(canvas, line, 8.0, y, Color::RGB(140, 140, 150), scale)?;
         }
         Ok(())
+    }
+}
+
+/// How much lines `widest` pixels wide are shrunk to fit `room`: never grown.
+fn help_scale(widest: f32, room: f32) -> f32 {
+    if widest > room && widest > 0.0 {
+        (room / widest).max(0.1)
+    } else {
+        1.0
     }
 }
 
@@ -475,25 +545,31 @@ mod tests {
     #[test]
     fn a_click_on_the_parts_list_finds_the_part_and_the_column() {
         let screen = Screen::default();
+        let text = Text::debug();
         let overlay = overlay(3);
-        let panel = screen.panel(1280.0, &overlay).expect("panel");
-        let column = |c: usize| panel.x + 8.0 + (c as f32 + 0.5) * Screen::GLYPH * 1.5;
-        let line = |l: usize| panel.y + 4.0 + (l as f32 + 0.5) * panel.line_h;
-        let hit = |x, y| screen.panel_hit(1280.0, &overlay, x, y);
-        // "1  [x]  [ ] Part 0": the Play box is columns 3-5, the Mute box 8-10.
-        assert_eq!(hit(column(4), line(1)), Some(PanelHit::Play(0)));
-        assert_eq!(hit(column(9), line(1)), Some(PanelHit::Mute(0)));
+        let panel = screen.panel(&text, 1280.0, &overlay).expect("panel");
+        let line = |l: usize| panel.line_y(l) + panel.line_h / 2.0;
+        let hit = |x, y| screen.panel_hit(&text, 1280.0, &overlay, x, y);
+        assert_eq!(hit(panel.play_x + 2.0, line(1)), Some(PanelHit::Play(0)));
+        assert_eq!(hit(panel.mute_x + 2.0, line(1)), Some(PanelHit::Mute(0)));
         assert_eq!(
-            hit(column(14), line(3)),
+            hit(panel.name_x + 20.0, line(3)),
             Some(PanelHit::Play(2)),
             "the name"
         );
-        assert_eq!(hit(column(4), line(0)), None, "heading");
-        assert_eq!(hit(column(4), line(4)), None, "below");
+        assert_eq!(hit(panel.play_x + 2.0, line(0)), None, "heading");
+        assert_eq!(hit(panel.play_x + 2.0, line(4)), None, "below");
         assert_eq!(hit(5.0, line(1)), None, "left of the list");
         assert_eq!(
-            screen.panel_hit(1280.0, &Overlay::default(), column(4), line(1)),
+            screen.panel_hit(&text, 1280.0, &Overlay::default(), panel.play_x, line(1)),
             None
         );
+    }
+
+    #[test]
+    fn help_shrinks_to_fit_and_never_grows() {
+        assert_eq!(help_scale(500.0, 1000.0), 1.0);
+        assert_eq!(help_scale(1000.0, 500.0), 0.5);
+        assert_eq!(help_scale(0.0, 500.0), 1.0);
     }
 }

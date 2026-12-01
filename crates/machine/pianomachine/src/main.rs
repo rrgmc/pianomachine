@@ -387,8 +387,7 @@ impl App {
         );
         self.song_number += 1;
         self.practice.for_new_song();
-        self.screen = Screen::for_song(&loaded.song, &loaded.parts, 0)
-            .with_line_height(self.text.line_height());
+        self.screen = Screen::for_song(&loaded.song, &loaded.parts, 0).with_text(&self.text);
         if let Some(audio) = &mut self.audio {
             audio.shared().mutes.clear();
             audio.send(Command::Load(
@@ -537,7 +536,7 @@ impl App {
     fn refit_screen(&mut self) {
         if let Some(loaded) = &self.loaded {
             self.screen = Screen::for_song(&loaded.song, &loaded.parts, self.practice.transpose)
-                .with_line_height(self.text.line_height());
+                .with_text(&self.text);
         }
     }
 
@@ -813,7 +812,7 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
                 }
             }
             let screen = Screen::for_song(&loaded.song, &loaded.parts, args.practice.transpose)
-                .with_line_height(app.text.line_height());
+                .with_text(&app.text);
             let overlay = Overlay {
                 title: path
                     .file_name()
@@ -1000,10 +999,13 @@ fn main() -> Result<()> {
                         }
                     } else {
                         let overlay = app.overlay();
-                        match app
-                            .screen
-                            .panel_hit(pixels_w as f32, &overlay, x * scale, y * scale)
-                        {
+                        match app.screen.panel_hit(
+                            &app.text,
+                            pixels_w as f32,
+                            &overlay,
+                            x * scale,
+                            y * scale,
+                        ) {
                             Some(PanelHit::Play(part)) => app.toggle_played(part),
                             Some(PanelHit::Mute(part)) => app.toggle_muted(part),
                             None => {}

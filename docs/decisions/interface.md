@@ -36,6 +36,11 @@ Titles with accents and other scripts must show as written, and lyrics will need
 as KaraokeMachine uses, rather than one bundled, leaves no font file to vendor. With none found, text
 falls back to SDL's built-in debug font, with a notice.
 
+**The help lines and the parts list are in the same font, smaller (0.7 of the size)** (2026-11-30).
+They are read less than the title and the lyrics, and must leave room for the notes. When the help
+does not fit across the window, it shrinks rather than wraps, so the falling area does not move as
+the window is resized; the parts list is at most 45% of the window wide, cutting long names.
+
 ## The keys for the practice aids
 
 **`-` and `=` slow the song down and speed it up, in 5% steps from 25% to 150%** (milestone 5,

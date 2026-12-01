@@ -13,7 +13,7 @@ linked statically (`build-from-source-static`); its CMake build needs
 keyboard, the parts list and the text.
 
 - `Screen::for_song(song, parts)` fits the keyboard to the song's melodic key range and makes a view
-  per part. `with_line_height` sizes the title line to the font.
+  per part. `with_text` sizes the title line to the font and the help lines to its small size.
 - `Screen::draw(canvas, text, shown, now_us, overlay)` takes the song (`Shown`: song, parts, which
   are played) and the text (`Overlay`: title, status, messages, help, parts list).
 - Notes from `now` to `now + lookahead` (3 s) are drawn. They are grouped by part and each group is
@@ -59,23 +59,32 @@ view implements the trait and is chosen per part.
 
 ## The parts list
 
-Top right, in SDL's debug font at scale 1.5. A line per part, `key [play] [mute] name`. **Hits are
-worked out from the same layout that draws it** (`Screen::panel_hit`), so a click on the name or Play
-box is `PanelHit::Play`, one on the Mute box is `PanelHit::Mute`. Mouse positions come in window
-points and the screen lays out in pixels; the app converts.
+Top right, in the font's small size. A heading, then a line per part: its key, a Play box, a Mute
+box (drawn squares, filled when on) and its name. The columns are measured in the font, so the
+layout needs the `Text`; the list is at most 45% of the window wide, and longer names are cut at its
+edge. **Hits are worked out from the same layout that draws it** (`Screen::panel_hit`, given the
+`Text`), so a click on the key, the name or the Play box is `PanelHit::Play`, one on the Mute box is
+`PanelHit::Mute`. Mouse positions come in window points and the screen lays out in pixels; the app
+converts.
+
+## The help lines
+
+Two lines of keys under the title, in the font's small size. When the wider of them does not fit
+the window, both are drawn shrunk by the same factor (`Text::draw_scaled` scales the rendered
+texture), so they never wrap and the falling area's top does not move.
 
 ## Text
 
 `Text` draws in a real font with SDL3_ttf, found by `Text::system`: `PM_FONT`, then Segoe UI, Arial
-or Tahoma on Windows, Helvetica or Arial on macOS, DejaVu Sans or Noto Sans on Linux. Each string is
+or Tahoma on Windows, Helvetica or Arial on macOS, DejaVu Sans or Noto Sans on Linux. The font is
+loaded twice, at the size asked and at 0.7 of it as `Text::small`, which the help lines and the
+parts list use; with no font, the small size is the debug font at scale 1. Each string is
 rendered to a texture when drawn; nothing is cached yet. A string the font cannot render is drawn in
 the debug font instead, and with no font at all every string is.
 
 SDL3_ttf's vendored HarfBuzz and plutosvg are turned off (`sdl3-ttf-sys` features
 `no-sdlttf-harfbuzz`, `no-sdlttf-plutosvg`), as in KaraokeMachine: on MSVC they compile against the
 debug C runtime and break the link. Complex-script shaping and SVG glyphs are not needed.
-
-The help line and the parts list still use the debug font.
 
 ## The song browser
 
