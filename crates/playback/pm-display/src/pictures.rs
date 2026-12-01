@@ -1,7 +1,8 @@
 //! Pictures of the drums on the drum lanes' pads, so a pad says which drum it is at a glance. Each
 //! is drawn from simple shapes (filled triangles), so it is sharp at any size; there are no image
 //! files. The shapes come from TickTapDrum's drum pictures, one per lane. The parts list's lights
-//! and check boxes are drawn with the same pen, as a [`disc`] and a [`check_box`].
+//! and check boxes are drawn with the same pen, as a [`disc`] and a [`check_box`], and so is the
+//! [`note`] that marks the part playing the sung line.
 
 use std::f32::consts::TAU;
 
@@ -124,6 +125,28 @@ pub(crate) fn check_box(
             pen.line(&[(0.3, 0.7), (0.7, 0.3)]);
         }
     }
+    canvas.render_geometry(&pen.vertices, None, VertexIndices::Sequential)
+}
+
+/// An eighth note in `rect`'s largest centered square, in `ink`: a head leaning on its stem, and a
+/// flag. It marks the part that plays the sung line; text cannot, as the 8×8 debug font the text
+/// falls back to has no ♪.
+pub(crate) fn note(canvas: &mut WindowCanvas, rect: FRect, ink: Rgb) -> Result<(), sdl3::Error> {
+    let side = rect.w.min(rect.h);
+    let mut pen = Pen {
+        x: rect.x + (rect.w - side) / 2.0,
+        y: rect.y + (rect.h - side) / 2.0,
+        side,
+        color: fcolor(ink),
+        dark: fcolor(ink),
+        ink: fcolor(ink),
+        ink_w: (side / 9.0).max(1.0),
+        vertices: Vec::new(),
+    };
+    let fill = pen.color;
+    pen.ellipse(0.38, 0.78, 0.2, 0.15, fill);
+    pen.line(&[(0.56, 0.76), (0.56, 0.1)]);
+    pen.line(&[(0.56, 0.1), (0.8, 0.32), (0.78, 0.5)]);
     canvas.render_geometry(&pen.vertices, None, VertexIndices::Sequential)
 }
 

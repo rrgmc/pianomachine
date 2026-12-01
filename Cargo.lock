@@ -2534,6 +2534,7 @@ dependencies = [
  "pm-pkg",
  "pm-register",
  "pm-song",
+ "pm-suitability",
  "rustysynth",
  "sdl3",
  "serde",

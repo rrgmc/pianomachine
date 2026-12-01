@@ -105,6 +105,9 @@ pub struct PartLine {
     /// Whether a note of it sounds now, lighting the light beside its name; `None` with the
     /// lights off.
     pub sounding: Option<bool>,
+    /// Whether it plays the sung line, KaraokeMachine's melody channel: a note is drawn after its
+    /// name.
+    pub sings: bool,
 }
 
 /// What a click on the parts list hit.
@@ -310,6 +313,10 @@ impl Screen {
     const TIMELINE_W: (f32, f32) = (60.0, 120.0);
     /// The labels over the parts list's boxes, left to right.
     const BOXES: [&str; 4] = ["Play", "Mute", "Solo", "Roll"];
+    /// The room between a part's name, or its chip, and the note marking the sung line.
+    const NOTE_GAP: f32 = 6.0;
+    /// The color of the note marking the part that plays the sung line.
+    const NOTE_INK: Rgb = (240, 150, 200);
     /// The most piano rolls there can be: a roll's number is one digit.
     pub const MAX_ROLLS: u8 = 9;
     /// The keys of a roll with no melodic part on it, beside others: the octave from middle C.
@@ -646,7 +653,7 @@ impl Screen {
         let name_w = overlay
             .parts
             .iter()
-            .map(|p| small.width(&p.name))
+            .map(|p| small.width(&p.name) + if p.sings { Self::note_w(text) } else { 0.0 })
             .fold(small.width("Part"), f32::max);
         let line_h = Self::panel_line_h(text);
         let count = overlay.parts.len();
@@ -697,6 +704,16 @@ impl Screen {
     /// The side of a check box in the parts list.
     fn box_side(text: &Text) -> f32 {
         (text.small().line_height() * 0.85).max(8.0)
+    }
+
+    /// The room the sung line's note takes after a part's name: a gap, and the note's side.
+    fn note_w(text: &Text) -> f32 {
+        Self::NOTE_GAP + Self::note_side(text)
+    }
+
+    /// The side of the note marking the part that plays the sung line.
+    fn note_side(text: &Text) -> f32 {
+        (text.small().line_height() * 0.8).max(8.0)
     }
 
     /// The side and width of a light in the parts list.
@@ -1488,6 +1505,13 @@ impl Screen {
                 self.draw_timeline(canvas, row, &bins, ink, now_us)?;
             }
             small.draw(canvas, &part.name, panel.name_x, text_y(line), rgb(name))?;
+            if part.sings {
+                let side = Self::note_side(text);
+                let x = panel.name_x + small.width(&part.name) + Self::NOTE_GAP;
+                let y = panel.line_y(line) + (panel.line_h - side) / 2.0;
+                let ink = shade(Self::NOTE_INK, if silent { 0.5 } else { 1.0 });
+                pictures::note(canvas, FRect::new(x, y, side, side), ink)?;
+            }
         }
         canvas.set_clip_rect(previous);
         Ok(())
@@ -2219,6 +2243,7 @@ mod tests {
                     roll: 0,
                     color: None,
                     sounding: None,
+                    sings: false,
                 })
                 .collect(),
             ..Overlay::default()
@@ -2246,6 +2271,32 @@ mod tests {
         let hit = |x, y| screen.panel_hit(&text, size, &names, x, y);
         assert_eq!(hit(panel.name_x + 2.0, line(1)), Some(PanelHit::Name(0)));
         assert_eq!(hit(panel.play_x + 2.0, line(0)), None, "no Play heading");
+    }
+
+    #[test]
+    fn the_list_leaves_room_for_the_sung_lines_note() {
+        let screen = Screen::default();
+        let text = Text::debug();
+        let size = (1280.0, 720.0);
+        let mut list = overlay(3);
+        let plain = screen.panel(&text, size, &list).expect("panel");
+        list.parts[2].sings = true;
+        let marked = screen.panel(&text, size, &list).expect("panel");
+        assert_eq!(
+            marked.w,
+            plain.w + Screen::note_w(&text),
+            "the longest name sings"
+        );
+        list.parts[2].sings = false;
+        list.parts[0].name = "A much longer name".to_owned();
+        list.parts[1].sings = true;
+        let longer = screen.panel(&text, size, &list).expect("panel");
+        list.parts[1].sings = false;
+        let without = screen.panel(&text, size, &list).expect("panel");
+        assert_eq!(
+            longer.w, without.w,
+            "a short name's note fits beside the longest"
+        );
     }
 
     #[test]

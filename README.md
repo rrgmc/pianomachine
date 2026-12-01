@@ -116,6 +116,10 @@ The parts list shows a timeline beside each name, marking where in the song that
 line at the current moment. Each bar stands as high as how busy the part is there: the more notes
 start in it, the taller, and a stretch where the part only holds notes is a low bar.
 
+A small pink note after a part's name marks the part that plays the tune of the words, when the
+song has lyrics and the tune can be told apart from the rest (the same detection as
+KaraokeMachine's). Songs where it cannot tell show no note.
+
 To see every part fall at once, click the **Play** heading over the boxes: it plays every part, and
 a second click goes back to the part you played last before.
 
