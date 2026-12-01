@@ -24,7 +24,8 @@ without saying so.
 | A part's selector matches no notes | The Builder refuses to package it; in a package already built, the part is shown but disabled. |
 | A note matches selectors of two parts | The Builder refuses overlapping parts, naming the notes; a package that has them anyway is refused when the song is opened. Automatic parts never overlap. |
 | A selector names a channel or track the file lacks | The Builder refuses; at play time the selector is ignored and logged. |
-| MIDI out port missing or disconnected (`midi` feature) | Fall back to the built-in synthesizer with a notice; switch back when the port returns. |
-| MIDI in port disconnected | Stop lighting keys, show a notice; reconnect when it returns. |
+| MIDI out port missing or disconnected (`midi` feature) | Fall back to the built-in synthesizer with a notice; switch back when the port returns, with a notice. The port list is looked at every second; a failed send counts at once. The status line says which plays. |
+| MIDI out port listed but will not open (another program holds it) | As missing, with the system's reason in the notice; tried again every second. |
+| MIDI in port missing or disconnected | Stop lighting keys (none stays lit), show a notice; reconnect when it returns, with a notice. |
 | A loose file has more than 16 channels' worth of parts (several ports) | Automatic parts are per channel, as the synthesizer hears them, so ports sharing a channel share a part; a package's selectors can still split them by track. |
 | No system font found | Draw text in SDL's debug font, with a notice saying to set `PM_FONT`. |

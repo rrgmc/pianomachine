@@ -2123,6 +2123,7 @@ dependencies = [
  "directories",
  "pm-audio",
  "pm-display",
+ "pm-midi",
  "pm-pkg",
  "pm-song",
  "rustysynth",

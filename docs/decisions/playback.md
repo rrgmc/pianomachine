@@ -39,5 +39,31 @@ together.
 
 **A `midi` Cargo feature, off by default, adds MIDI out (play through an external synthesizer) and
 MIDI in (keys pressed light up on the screen, with no grading)** (2026-11-30). Builds without it have
-no MIDI menu. A lost output port falls back to the built-in synthesizer with a notice and switches
-back when the port returns. Not built yet.
+no MIDI keys or options and compile no `midir`. A lost output port falls back to the built-in
+synthesizer with a notice and switches back when the port returns. Built in milestone 6.
+
+- **MIDI out plays the song exactly as the built-in synthesizer would** (2026-11-30): the same
+  timing, mutes, speed, loop, transpose and seeking, because the audio output stays the clock and
+  only where the sequencer's messages go changes. A seek or the loop's jump resets the port (notes
+  off, controllers and programs back to their defaults) and sends the instruments of the new
+  position, as for the synthesizer. **The count-in and metronome click stay on the built-in
+  audio**: a generated click is the same whatever synthesizer plays the song (see
+  [the click](#practice-aids)).
+- **MIDI out is as late as the audio output** (2026-11-30): each message is sent when the audio it
+  stands for would have been heard, about 30 ms after the moment the sequencer reaches it on a
+  typical Windows device. Sending it at once would put the song ahead of the click and of the
+  screen, which runs at the audio's pace; in step is worth more than 30 ms.
+- **MIDI out needs the audio output** (2026-11-30): it is the clock. With no audio device there is
+  no MIDI out either; a song plays only where there is sound to keep time by.
+- **A port is chosen by name, or part of one** (2026-11-30): `--midi-out NAME` and
+  `--midi-in NAME` match the exact name first, then ignoring case, then a name that contains it,
+  so `--midi-out roland` finds the module without its full name. A name the system gives two
+  ports (two of the same device) is numbered from the second, `NAME #2`, so each can be chosen.
+- **Thru: an input's notes can sound with the song, off by default** (2026-11-30). A player with
+  a digital piano or a synthesizer hears their own instrument already, so thru would double it; a
+  controller keyboard with no sound of its own needs it. It plays note-ons, note-offs and the
+  sustain pedal, on the channel the instrument sends, where the song goes (the built-in
+  synthesizer or the MIDI out port): on the song's own channel the player hears the song's
+  instrument there, so setting the keyboard to the channel of the part being practised plays it
+  with that part's sound. Programs and other controllers from the instrument are not played,
+  so they cannot change the song's instruments.

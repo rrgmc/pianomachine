@@ -64,6 +64,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [The keys for parts](interface.md#the-keys-for-parts)
 - [Text is drawn in a system font](interface.md#text-is-drawn-in-a-system-font)
 - [The keys for the practice aids](interface.md#the-keys-for-the-practice-aids)
+- [The keys for MIDI](interface.md#the-keys-for-midi)
 
 ## [Failures](failures.md)
 

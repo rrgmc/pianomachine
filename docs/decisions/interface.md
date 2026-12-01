@@ -67,3 +67,22 @@ start.
 **`C` cycles the colour schemes**, naming the new one briefly on the screen (2026-11-30): pitch
 class, pitch class and octave, part, hand. `--colours pitch|octave|part|hand` sets it at the start.
 The scheme carries from song to song.
+
+## The keys for MIDI
+
+**With the `midi` feature, `O` cycles the output and `I` the input; `T` turns thru on and off**
+(milestone 6, 2026-11-30). O is for out, I for in, T for thru; all three were free. The output
+cycles through the built-in synthesizer, then each MIDI output; the input through none, then each
+MIDI input; the lists are read afresh at each press, so a device plugged in is there next time.
+A cycle rather than a menu keeps the screen as it is, and most players have one or two ports.
+`--midi-out NAME`, `--midi-in NAME` and `--midi-thru` set them at the start.
+
+**The status line always says where the song plays** ("Out: built-in", "Out: NAME", or
+"Out: built-in (NAME missing)" while a chosen port is away), **and which input lights the keys**
+when one is chosen ("In: NAME", "In: NAME missing"), and "Thru" when it is on (2026-11-30). A song
+quietly playing on the built-in synthesizer when the player expects their module is the confusion
+to avoid. Each change of port, and each port lost or back, is also a notice.
+
+**Keys held on the instrument are marked, not filled** (2026-11-30): an outline and a bar over the
+key's own colour, dark on light keys and light on dark ones. The key's fill already says which note
+the song plays there; the mark says what the player is pressing, so where the two agree both show.

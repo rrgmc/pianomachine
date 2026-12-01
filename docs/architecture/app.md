@@ -9,15 +9,16 @@
 
 1. Parse the command line (`--soundfont`, `--packages`, `--play`, `--part`, `--mute`, `--speed`,
    `--transpose`, `--metronome`, `--no-count-in`, `--lyrics`, `--colours`, `--screenshot`,
-   `--search`, `--at`, a song). `PM_SOUNDFONT` and `PM_PACKAGES` fill in what is not
-   given.
+   `--search`, `--at`, a song; with the `midi` feature also `--midi-out`, `--midi-in`,
+   `--midi-thru` and `--held`). `PM_SOUNDFONT` and `PM_PACKAGES` fill in what is not given.
 2. Open the window (1280×720, resizable, high pixel density) and load the font at 20 pt times the
    display scale, and the lyrics' font at 1.6 times that.
 3. Work out the package folders and scan the catalog. The data folder comes from `directories`'
    `BaseDirs::data_dir`, with `PianoMachine` (`pianomachine` on Linux) and `packages` under it,
    created when missing.
-4. Open the audio output and load the SoundFont. Problems from any step are kept and shown, not
-   fatal.
+4. Open the audio output and load the SoundFont. With the `midi` feature the output is opened with
+   its MIDI queues (`AudioOutput::open_with_midi`) and the MIDI thread is started on them, choosing
+   the ports given. Problems from any step are kept and shown, not fatal.
 5. Load the song given, if any.
 
 `--screenshot OUT.bmp` draws one frame and exits before audio is opened: the song at `--at`, or the
@@ -55,6 +56,17 @@ from song to song, sent once the audio output is open. The speed carries over fr
 belong to the song: `for_new_song` clears them, and a changed transpose makes the screen again. B is refused, with a notice, without an A at least a quarter of a
 second before it; setting it sends the loop and a seek to A. `Shown::loop_marks` gives the screen
 A and B, which it draws as lines across the falling notes as they come.
+
+## MIDI
+
+Everything MIDI in the app is behind `#[cfg(feature = "midi")]`, most of it in `midi.rs`:
+`MidiState` holds `pm-midi`'s `Midi`, the output and input chosen (patterns or names) and a
+`Follow` for each. Every frame `App::poll_midi` asks it what changed: a `Command::MidiOut` to send
+when the output comes or goes (the fallback to the built-in synthesizer and back), and notices. `O`
+and `I` call `next_output` and `next_input`, which read the port lists afresh and pick the next
+with `next_choice`; `T` calls `toggle_thru`. `tags` leads the status line; `held` gives the keys
+the screen marks (`Shown::held`). On quitting, the output's lateness is logged. `--held KEYS`
+draws keys as held in a screenshot, to check the marks without an instrument.
 
 Notices (`App::notify`) are short messages drawn with the others in the middle of the screen for
 two and a half seconds.
