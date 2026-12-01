@@ -80,6 +80,12 @@ player gets in the way, so it is a switch, and it changes seldom:
   about as many changes for the same gain. In watch mode it makes the keys about 1.2 times as wide
   with a change every forty seconds or so; with one part played, about 1.9 times against 1.8 for
   the part's own range, a change every three or four minutes.
+- **A change is announced and glides** (2026-12-01): a change swapped every key in one frame,
+  too sudden to follow. Now it falls with the notes as a blue line across the roll, the keys it
+  drops shaded above it and arrows at each end that moves, pointing out where keys come in and in
+  where they go; then the keys slide and zoom to the new range over 0.7 seconds of the song. A
+  change that only adds keys glides just before its section starts, so the keys are there as its
+  notes arrive; any other glides just after, once the notes needing the dropped keys are past.
 - **The drum lanes keep the width the whole song's keys give them**, so only the keys change.
 - Sections are made again when the parts played, hidden or on the second roll change; with two
   rolls, each has its own, C to C.

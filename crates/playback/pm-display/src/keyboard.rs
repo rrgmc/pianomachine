@@ -94,6 +94,8 @@ pub struct Keyboard {
     white_width: f32,
     /// Index of each key's white key (for a black key, the white key to its right).
     white_index: Vec<u16>,
+    /// The left and right edges keys are cut at, in the middle of a [glide](Keyboard::blend).
+    clip: Option<(f32, f32)>,
 }
 
 impl Keyboard {
@@ -120,7 +122,45 @@ impl Keyboard {
             left,
             white_width: width / f32::from(whites.max(1)),
             white_index,
+            clip: None,
         }
+    }
+
+    /// `t` of the way from keyboard `a` to keyboard `b`, 0 to 1: every key in either moves and
+    /// grows steadily from where `a` draws it to where `b` does, and the keys are cut at the
+    /// edges, which move from `a`'s to `b`'s.
+    pub fn blend(a: &Self, b: &Self, t: f32) -> Self {
+        if t <= 0.0 {
+            return a.clone();
+        }
+        if t >= 1.0 {
+            return b.clone();
+        }
+        let range = KeyRange {
+            first: a.range.first.min(b.range.first),
+            last: a.range.last.max(b.range.last),
+        };
+        let mut blended = Self::within(range, 0.0, 1.0);
+        let lerp = |x: f32, y: f32| x + (y - x) * t;
+        // Where each draws the lowest key of both, were it shown.
+        let origin = |k: &Self| {
+            let index = blended.white_index[usize::from(k.range.first - range.first)];
+            k.left - f32::from(index) * k.white_width
+        };
+        let (left_a, right_a) = a.edges();
+        let (left_b, right_b) = b.edges();
+        blended.left = lerp(origin(a), origin(b));
+        blended.white_width = lerp(a.white_width, b.white_width);
+        blended.clip = Some((lerp(left_a, left_b), lerp(right_a, right_b)));
+        blended
+    }
+
+    /// The left and right edges of the keys shown.
+    pub fn edges(&self) -> (f32, f32) {
+        self.clip.unwrap_or((
+            self.left,
+            self.left + f32::from(self.range.white_keys()) * self.white_width,
+        ))
     }
 
     /// Lays `range` out in the `width` pixels from `left`, its white keys no wider than
@@ -152,7 +192,7 @@ impl Keyboard {
         }
         let index = f32::from(self.white_index[usize::from(key - self.range.first)]);
         let left = self.left;
-        Some(if is_black(key) {
+        let span = if is_black(key) {
             let w = self.white_width * Self::BLACK_WIDTH;
             KeySpan {
                 x: left + index * self.white_width - w / 2.0,
@@ -165,6 +205,16 @@ impl Keyboard {
                 w: self.white_width,
                 black: false,
             }
+        };
+        let Some((clip_left, clip_right)) = self.clip else {
+            return Some(span);
+        };
+        let x = span.x.max(clip_left);
+        let right = (span.x + span.w).min(clip_right);
+        (right - x > 0.5).then_some(KeySpan {
+            x,
+            w: right - x,
+            ..span
         })
     }
 }
@@ -268,5 +318,40 @@ mod tests {
             Keyboard::centered(range, 50.0, 800.0, 200.0),
             Keyboard::within(range, 50.0, 800.0)
         );
+    }
+
+    #[test]
+    fn a_blend_moves_each_key_from_where_one_keyboard_draws_it_to_where_the_other_does() {
+        // One octave over 800 pixels, then two octaves over the same 800.
+        let one = Keyboard::new(
+            KeyRange {
+                first: 60,
+                last: 72,
+            },
+            800.0,
+        );
+        let two = Keyboard::new(
+            KeyRange {
+                first: 60,
+                last: 84,
+            },
+            800.0,
+        );
+        assert_eq!(Keyboard::blend(&one, &two, 0.0), one);
+        assert_eq!(Keyboard::blend(&one, &two, 1.0), two);
+        let half = Keyboard::blend(&one, &two, 0.5);
+        let at = |k: &Keyboard, key| k.span(key).map(|s| (s.x, s.w));
+        // D: 100 wide at 100, then about 53 at 53; halfway between.
+        let (x, w) = at(&half, 62).expect("D");
+        let (x1, w1) = at(&one, 62).expect("D");
+        let (x2, w2) = at(&two, 62).expect("D");
+        assert!((x - (x1 + x2) / 2.0).abs() < 1e-3 && (w - (w1 + w2) / 2.0).abs() < 1e-3);
+        // The keys only the wider one has come in from the right edge, cut there.
+        assert_eq!(half.edges(), (0.0, 800.0));
+        // White keys of about 77: F5 starts at about 767, G5 past the edge.
+        assert_eq!(half.span(79), None, "G5 is still off the edge");
+        let cut = half.span(77).expect("F5 is coming in");
+        assert!(cut.w < half.white_width(), "{cut:?}");
+        assert!(cut.x + cut.w <= 800.0 + 1e-3);
     }
 }
