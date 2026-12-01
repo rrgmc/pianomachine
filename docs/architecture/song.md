@@ -24,6 +24,22 @@ the bar, beats in the bar), worked out at load. A beat is the signature's lower 
 signature that changes mid-bar starts a new bar. The sequencer walks `beats` for the metronome, and
 `count_in_at` gives the bar a count-in into a position plays: its beats and the length of one.
 
+**The words are read too** (`Song::lyrics`, module `lyrics`): lines of timed syllables
+(`LyricLine`, `Syllable`, in microseconds), copied and much reduced from KaraokeMachine's
+`km-song`. The conventions are tried in KM's order: Soft Karaoke (a `@KMIDI KARAOKE FILE` text
+event; the other text events of the track named `Words`, else of the one with the most, `@` lines
+left out), then lyric meta events, then text events on a track named `Words`, `Lyrics` or the like.
+`\` and `/` (or a carriage return or newline) at either end of a syllable start a line; a page is
+only a line here, since two lines are drawn at a time. A file with no marks is cut at pauses of
+1.2 s and at about 40 characters, at a word; a marked line past 64 characters is cut at a word.
+A syllable runs to the next; the last of a line is held at most a second, never past the next
+line, and an empty event ends the syllable before it. The text is UTF-8 when every payload of the
+file is, else Windows-1252, decoded by a table in the module rather than KM's `encoding_rs` and
+`chardetng`: nearly every older file is Latin-1. KM's clean-ups (credits, legal notices, key
+annotations, harmonica tabs, word-spacing repairs) are not taken. `lyric_line_at(now)` is the line
+to draw as the current one: the first that has not ended. The `survey` example counts files with
+lyrics, and lists them with `SURVEY_LYRICS` set.
+
 `melodic_key_range` gives the lowest and highest key outside the drum channel, which the screen fits
 its keyboard to. `notes_between` gives the notes sounding in a window, with their index, so the
 screen can look up each note's part.

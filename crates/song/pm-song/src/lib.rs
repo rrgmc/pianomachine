@@ -7,10 +7,12 @@
 //! * [`Song::notes`]: note-on/note-off pairs, sorted by start, which is what the display draws.
 //!
 //! Ticks are converted once, at load, through the file's tempo map, so nothing downstream needs to
-//! know about ticks or tempo. [`Parts`] split a song into what the player toggles; [`Fix`]es and
+//! know about ticks or tempo; the tempo map is kept as beats and bars for the metronome, and a
+//! KAR or MIDI file's words as timed [`LyricLine`]s. [`Parts`] split a song into what the player toggles; [`Fix`]es and
 //! [`Song::transpose`] are a package's corrections, applied in memory when a song is loaded.
 
 mod fixes;
+mod lyrics;
 mod parts;
 mod tempo;
 
@@ -20,6 +22,7 @@ pub use fixes::{
     BEND_CENTRE, CC_BANK_SELECT_LSB, CC_BANK_SELECT_MSB, CHANNELS, FIRST_KIT_BANK, Fix,
     RECENTRE_GAP_US, automatic_fixes,
 };
+pub use lyrics::{LyricLine, Syllable};
 pub use parts::{GM_PROGRAMS, MAX_PARTS, NO_PART, Part, Parts, Selector, suggest_parts};
 pub use tempo::{Beat, DEFAULT_US_PER_QUARTER, Tempo, TempoMap, TimeSignature};
 
@@ -108,6 +111,8 @@ pub struct Song {
     /// Tempo changes, time signatures, and every beat up to the end, for the count-in and the
     /// metronome.
     pub tempo_map: TempoMap,
+    /// The words, in lines of timed syllables; empty when the file has none.
+    pub lyrics: Vec<LyricLine>,
 }
 
 /// The longest silence a song may contain. Everything after a longer one is dropped: in the
@@ -196,6 +201,7 @@ impl Song {
             longest_note_us,
             discarded_events,
             tempo_map: tempo::read(&smf, &clock, duration_us),
+            lyrics: lyrics::read(&smf, |tick| clock.micros(tick)),
         })
     }
 
