@@ -122,8 +122,8 @@ a kit is laid out from the drummer's seat.
 - **Each pad shows a picture of its drum** over its name (2026-12-01), so the lanes read at a glance,
   before the names are learned; the pictures are TickTapDrum's, one per lane.
 - **Each falling hit shows how hard it is struck, as TickTapDrum's three levels: a strong hit is
-  its lane's color lighter, with a white line across its top; a soft one darker, with the line
-  across its bottom; a normal one is as before** (2026-12-01). Ghost notes and accents are half of
+  its lane's color lighter, with a white line across its top; a soft one darker; a normal one is
+  as before** (2026-12-01). Ghost notes and accents are half of
   how a groove is played, and a box of one color said nothing of them. The bands are TickTapDrum's:
   soft up to velocity 60, its soft step; strong above 100, its normal step, as it rounds any
   louder step up to an accent. The line is there so the level does not rest on color alone. One
@@ -132,6 +132,9 @@ a kit is laid out from the drummer's seat.
   A strong hit is brightened in its own hue, lifted only a little toward white, and a hit too
   short to show color around the line has none (both 2026-12-01): lightening toward white and a
   line over a short box washed the drums' colors out, so a lane could not be told by color.
+  A soft hit has no line (2026-12-01): its darker shade already reads as lighter playing, and a
+  second line at the bottom only added clutter; the one line marks what most needs it, a strong
+  hit.
 - It is the one instrument view in v1, drawn through the same per-part view as the piano roll.
 
 ## A note's color is its pitch class
