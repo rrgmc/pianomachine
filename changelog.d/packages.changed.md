@@ -1,1 +1,0 @@
-- Esc in a song goes back to the song list; Esc in the list quits.
