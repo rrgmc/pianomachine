@@ -28,8 +28,10 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 
 - [A part is a list of selectors](parts.md#a-part-is-a-list-of-selectors)
 - [Playing a part and muting it are separate switches](parts.md#playing-a-part-and-muting-it-are-separate-switches)
+- [A part can be soloed](parts.md#a-part-can-be-soloed)
 - [Parts never overlap](parts.md#parts-never-overlap)
 - [A loose file gets one part per channel](parts.md#a-loose-file-gets-one-part-per-channel)
+- [A packaged song can be played by channel instead of its curated parts](parts.md#a-packaged-song-can-be-played-by-channel-instead-of-its-curated-parts)
 
 ## [The screen](display.md)
 
