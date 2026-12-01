@@ -249,6 +249,10 @@ fn a_database_from_before_the_lyrics_suitability_gains_it_and_is_read_again() {
              ALTER TABLE favorites DROP COLUMN imported_from;
              ALTER TABLE favorites DROP COLUMN imported_id;
              ALTER TABLE favorites DROP COLUMN imported_at;
+             ALTER TABLE songs DROP COLUMN melody_channel;
+             ALTER TABLE songs DROP COLUMN melody_confidence;
+             ALTER TABLE songs DROP COLUMN melody_abstained;
+             ALTER TABLE songs DROP COLUMN melody_signals;
              UPDATE files SET analysis_revision = 1;
              PRAGMA user_version = 1;",
         )
@@ -340,6 +344,16 @@ fn sung_words_are_scored_and_found() {
         detail.lyrics_warnings
     );
     assert_eq!(hit.song.lyrics_suitability, Some(10));
+    // One line, the words on each of its notes: the sung line, as KaraokeMachine finds it.
+    assert_eq!(detail.melody_channel, Some(0));
+    assert_eq!(detail.melody_abstained, None);
+    assert!(
+        detail
+            .parsed_melody_signals()
+            .contains(&"lyric_alignment".to_owned()),
+        "{}",
+        detail.melody_signals
+    );
 }
 
 /// A `.kmbuild` in KaraokeMachine's shape, as far as an import reads it: song ids are the first

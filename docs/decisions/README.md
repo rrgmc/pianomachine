@@ -65,6 +65,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [The Package Builder is a local web page](curation.md#the-package-builder-is-a-local-web-page)
 - [The Package Builder curates a folder, as KaraokeMachine's does](curation.md#the-package-builder-curates-a-folder-as-karaokemachines-does)
 - [A package takes each song's suggested parts until they are edited](curation.md#a-package-takes-each-songs-suggested-parts-until-they-are-edited)
+- [The Builder shows which channel plays the sung line](curation.md#the-builder-shows-which-channel-plays-the-sung-line)
 - [The curator's rating is the Builder's "Your score"](curation.md#the-curators-rating-is-the-builders-your-score)
 - [The Builder's pages are translatable](curation.md#the-builders-pages-are-translatable)
 - [The Builder plays a song on the PianoMachine app, when Settings says so](curation.md#the-builder-plays-a-song-on-the-pianomachine-app-when-settings-says-so)

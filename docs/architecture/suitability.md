@@ -65,13 +65,33 @@ address or telephone number masked, so it counts as a credit) and `Song::lyrics_
 spaces every syllable or none). KaraokeMachine reads both from its parser the same way, since the
 rewritten text can no longer say so. Where the two differ:
 
-- **Sync is asked of every melodic channel**, never of a melody channel alone: PianoMachine has no
-  melody detection, so it always takes KaraokeMachine's fallback. Busy arrangements may score
-  sync a little higher than KaraokeMachine would.
+- **Sync is asked of every melodic channel**, never of a melody channel alone: it always takes
+  KaraokeMachine's fallback, even where `detect_melody` finds the sung line. Busy arrangements may
+  score sync a little higher than KaraokeMachine would.
 - `pm-song` already drops lines that are only a notice or contact details, and banners at either
   end, so fewer lines reach the credit count.
 - There is no encoding warning and no "lyrics without notes": `pm-song` says nothing of whether
   its encoding was guessed, and refuses a file without notes.
+
+## The melody channel
+
+`detect_melody` and `rank_melody` (the `melody` and `channel` modules) are KaraokeMachine's melody
+detection, copied whole: `channel::measure` takes each channel's onsets, register, share of notes in
+singing range, monophony and the names of the tracks that play it; `melody::detect` gates on one
+line, singing range and sounding under the words, weighs lyric alignment (4), a melody track name
+(3), a note for each syllable (2), monophony (1) and channel 4 (0.5), and claims the winner only at
+`MELODY_MARGIN` over the runner-up, else returns an `Abstention`. It moves no score. Where it
+differs: everything is in the song's milliseconds, since `pm-song` times notes and syllables in
+microseconds rather than ticks, and the thresholds are the constants of `thresholds`. It reads two
+things `pm-song` started carrying for it: `Song::track_names`, decoded as the words are, and
+`Song::lyrics_marked`, whether the file marks its line breaks (KaraokeMachine's
+`lines_are_marked`), which decides whether words typed a letter at a time are aligned by their line
+starts.
+
+Over the first 3,000 files of a large karaoke library (2026-12-01, `task score-survey`, which
+counts it), 2,983 read: a sung line was claimed in 2,139, on channel 4 in 1,036 of them, and no
+file panicked. The rest abstained: 274 ambiguous, 191 outside singing range, 164 silent under the
+words, 115 with nothing tying a channel to the singing, 97 with nothing monophonic, 3 drums only.
 
 ## Checking it against a library
 

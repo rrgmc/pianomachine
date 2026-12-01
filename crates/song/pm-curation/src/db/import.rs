@@ -168,8 +168,8 @@ fn open_kmbuild(path: &Path) -> Result<Connection, DbError> {
     )
     .map_err(|_| not_one())?;
     conn.busy_timeout(std::time::Duration::from_secs(10))?;
-    // KaraokeMachine's songs carry a melody channel, which this database's never do: that tells a
-    // `.kmbuild` from a `.pmbuild` or any other SQLite file.
+    // KaraokeMachine's songs carry a melody channel and no suggested parts, and its favorites can
+    // be temporary: that tells a `.kmbuild` from a `.pmbuild` or any other SQLite file.
     let columns = |table: &str| -> Vec<String> {
         conn.prepare(&format!("SELECT name FROM pragma_table_info('{table}')"))
             .and_then(|mut s| {
@@ -182,6 +182,7 @@ fn open_kmbuild(path: &Path) -> Result<Connection, DbError> {
     let favorites = columns("favorites");
     let has = |cols: &[String], name: &str| cols.iter().any(|c| c == name);
     if !(has(&songs, "melody_channel")
+        && !has(&songs, "part_count")
         && has(&songs, "title")
         && has(&songs, "artist")
         && has(&favorites, "temporary")
