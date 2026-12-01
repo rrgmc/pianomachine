@@ -17,7 +17,7 @@ use std::time::{Duration, Instant};
 use anyhow::{Context, Result, bail};
 use pm_audio::{AudioOutput, Command};
 use pm_display::{Overlay, Screen};
-use pm_song::Song;
+use pm_song::{Parts, Song};
 use rustysynth::SoundFont;
 use sdl3::event::Event;
 use sdl3::keyboard::Keycode;
@@ -130,8 +130,10 @@ impl App {
                 );
                 self.song_number += 1;
                 self.screen = Screen::for_song(&song);
+                let parts = Arc::new(Parts::automatic(&song));
                 if let Some(audio) = &mut self.audio {
-                    audio.send(Command::Load(Arc::clone(&song), self.song_number));
+                    audio.shared().mutes.clear();
+                    audio.send(Command::Load(Arc::clone(&song), parts, self.song_number));
                 }
                 self.song = Some(song);
                 self.title = name;
