@@ -1,0 +1,208 @@
+//! A synthetic corpus curated end to end: scanned, browsed, filed, packaged and built.
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use midly::num::{u4, u7, u15, u28};
+use midly::{Format, Header, MidiMessage, Smf, Timing, TrackEvent, TrackEventKind};
+use pm_curation::db::{Db, Filter};
+use pm_curation::{build, scan, workspace};
+
+fn midi(channel: u8, delta: u32, message: MidiMessage) -> TrackEvent<'static> {
+    TrackEvent {
+        delta: u28::new(delta),
+        kind: TrackEventKind::Midi {
+            channel: u4::new(channel),
+            message,
+        },
+    }
+}
+
+/// `notes` notes a quarter long on channels 0 and 1 (programs `program` and 48), from `base`.
+fn song(notes: u8, base: u8, program: u8) -> Vec<u8> {
+    let mut tracks = Vec::new();
+    for (channel, prog) in [(0u8, program), (1, 48)] {
+        let mut track = vec![midi(
+            channel,
+            0,
+            MidiMessage::ProgramChange {
+                program: u7::new(prog),
+            },
+        )];
+        for i in 0..notes {
+            let key = u7::new(base + channel * 12 + i % 12);
+            track.push(midi(
+                channel,
+                0,
+                MidiMessage::NoteOn {
+                    key,
+                    vel: u7::new(90),
+                },
+            ));
+            track.push(midi(
+                channel,
+                240,
+                MidiMessage::NoteOff {
+                    key,
+                    vel: u7::new(0),
+                },
+            ));
+        }
+        tracks.push(track);
+    }
+    let smf = Smf {
+        header: Header::new(Format::Parallel, Timing::Metrical(u15::new(480))),
+        tracks,
+    };
+    let mut out = Vec::new();
+    smf.write_std(&mut out).expect("write");
+    out
+}
+
+fn corpus(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("pm-curation-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("Rock/Old")).unwrap();
+    std::fs::create_dir_all(dir.join(workspace::OUT_DIR)).unwrap();
+    let a = song(60, 48, 0);
+    std::fs::write(dir.join("Queen - Bohemian Rhapsody.mid"), &a).unwrap();
+    std::fs::write(dir.join("Rock/copy of bohemian.kar"), &a).unwrap();
+    // The same notes on another piano: a near-identical version.
+    std::fs::write(dir.join("Rock/Bohemian (piano 2).mid"), song(60, 48, 1)).unwrap();
+    std::fs::write(dir.join("Rock/Old/Another One.mid"), song(40, 55, 0)).unwrap();
+    std::fs::write(dir.join("Rock/broken.mid"), b"MThd garbage").unwrap();
+    std::fs::write(dir.join("notes.txt"), b"not a song").unwrap();
+    // The output folder is never read.
+    std::fs::write(dir.join(workspace::OUT_DIR).join("x.mid"), &a).unwrap();
+    dir
+}
+
+fn scan_all(root: &Path, force: bool) -> Arc<scan::Progress> {
+    let progress = Arc::new(scan::Progress::default());
+    scan::run(root, force, &progress);
+    assert_eq!(*progress.error.lock().unwrap(), None);
+    progress
+}
+
+#[test]
+fn a_corpus_is_scanned_browsed_filed_and_packaged() {
+    let root = corpus("flow");
+    assert!(
+        Db::open(&root, false).is_err(),
+        "nothing is created unasked"
+    );
+    let db = Db::open(&root, true).unwrap();
+    assert!(root.join(workspace::DB_FILE).is_file());
+
+    let progress = scan_all(&root, false);
+    assert_eq!(progress.found.load(std::sync::atomic::Ordering::Relaxed), 5);
+    assert_eq!(
+        progress.failed.load(std::sync::atomic::Ordering::Relaxed),
+        1
+    );
+
+    let counts = db.counts().unwrap();
+    assert_eq!(counts.files, 5);
+    assert_eq!(counts.failed, 1);
+    // Three distinct songs, one of which is a near-identical version set aside.
+    assert_eq!(counts.songs, 2);
+    let all = db
+        .song_rows(&Filter::from_pairs([("versions", "all")]))
+        .unwrap();
+    assert_eq!(all.total, 3);
+
+    let page = db.song_rows(&Filter::default()).unwrap();
+    let titles: Vec<&str> = page.rows.iter().map(|r| r.title.as_str()).collect();
+    assert_eq!(titles, vec!["Another One", "Bohemian Rhapsody"]);
+    let bohemian = &page.rows[1];
+    assert_eq!(bohemian.artist.as_deref(), Some("Queen"));
+    assert_eq!(bohemian.file_count, 2);
+    assert_eq!(bohemian.version_count, 2);
+    assert_eq!(bohemian.part_count, 2);
+    assert!(bohemian.suitability.is_some());
+    assert!(page.rows[0].from_filename);
+
+    // Filters.
+    let only = |pairs: &[(&str, &str)]| {
+        db.song_rows(&Filter::from_pairs(pairs.iter().copied()))
+            .unwrap()
+            .total
+    };
+    assert_eq!(only(&[("q", "bohem")]), 1);
+    assert_eq!(only(&[("artist", "queen")]), 1);
+    assert_eq!(only(&[("folder", "Rock/Old/")]), 1);
+    assert_eq!(only(&[("copies", "2+")]), 1);
+    assert_eq!(only(&[("initial", "A")]), 1);
+    assert_eq!(only(&[("unpackaged", "1")]), 2);
+
+    // A rating is the score's fifth component.
+    db.set_user_score(&bohemian.id, Some(10)).unwrap();
+    let rated = db.song_row(&bohemian.id).unwrap().unwrap();
+    assert_eq!(rated.user_score, Some(10));
+    assert!(!rated.warnings.contains("not_rated"));
+    assert_eq!(only(&[("user_score", "9")]), 1);
+
+    // Renaming moves it in the alphabet.
+    db.rename(&page.rows[0].id, "Zebra", "").unwrap();
+    assert_eq!(only(&[("initial", "Z")]), 1);
+
+    // Favorites.
+    let fav = db.create_favorite("Piano").unwrap();
+    assert!(db.create_favorite("Piano").is_err());
+    assert!(db.toggle_favorite(&bohemian.id, fav).unwrap());
+    let ids = db.song_ids(&Filter::default()).unwrap();
+    assert_eq!(db.file_songs(&ids, fav, true).unwrap(), 1);
+    assert_eq!(only(&[("favorite", &fav.to_string())]), 2);
+    assert_eq!(only(&[("favorited", "out")]), 0);
+
+    // A package sourced from the favorite, and built.
+    let package = db.create_package("Piano Book", Some("Me"), "1", 1).unwrap();
+    assert_eq!(package, "piano-book");
+    db.set_package_source(&package, fav, true).unwrap();
+    assert_eq!(db.sync_package(&package).unwrap(), 2);
+    assert_eq!(db.sync_package(&package).unwrap(), 0);
+    let members = db.members(&package).unwrap();
+    assert_eq!(
+        members.iter().map(|m| m.number).collect::<Vec<_>>(),
+        vec![1, 2]
+    );
+    db.set_number(&package, &members[1].song_id, 7).unwrap();
+    assert!(db.set_number(&package, &members[0].song_id, 7).is_err());
+    db.renumber(&package).unwrap();
+    assert_eq!(db.members(&package).unwrap()[1].number, 2);
+
+    let out = workspace::out_dir(&root).join(build::file_name(&package, "1"));
+    let built = build::build(&db, &package, &out).unwrap();
+    assert_eq!(built.manifest.songs.len(), 2);
+    let opened = pm_pkg::Package::open(&out).unwrap();
+    assert_eq!(opened.manifest.package.name, "Piano Book");
+    assert!(db.package(&package).unwrap().unwrap().built_at.is_some());
+
+    // Folders.
+    let top = db.folders("", "name").unwrap();
+    assert!(top[0].files_here && top[0].song_count == 1);
+    assert_eq!(top[1].name, "Rock");
+    assert_eq!(top[1].song_count, 3);
+
+    // A scan that finds nothing changed reads nothing; deleting a file forgets it.
+    let again = scan_all(&root, false);
+    assert_eq!(again.to_read.load(std::sync::atomic::Ordering::Relaxed), 0);
+    std::fs::remove_file(root.join("Rock/copy of bohemian.kar")).unwrap();
+    scan_all(&root, false);
+    assert_eq!(db.song_row(&bohemian.id).unwrap().unwrap().file_count, 1);
+
+    // Failures can be set aside.
+    assert_eq!(db.failures(false).unwrap()[0].status, "not_midi");
+    db.dismiss_failures("not_midi", true).unwrap();
+    assert!(db.failures(false).unwrap().is_empty());
+    assert_eq!(db.counts().unwrap().failed, 0);
+
+    // Thrown away, a song leaves the list.
+    db.set_deleted(std::slice::from_ref(&bohemian.id), true)
+        .unwrap();
+    assert_eq!(only(&[]), 1);
+    assert_eq!(only(&[("deleted", "only")]), 1);
+
+    drop(db);
+    let _ = std::fs::remove_dir_all(&root);
+}

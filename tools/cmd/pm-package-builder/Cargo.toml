@@ -1,0 +1,67 @@
+[package]
+name = "pm-package-builder"
+description = "Browse a folder of MIDI and KAR files and curate them into .pmpkg packages"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# As KaraokeMachine's `km-package-builder`: everything is in the library, and the binary is a few
+# lines on it.
+[lib]
+name = "pm_package_builder"
+path = "src/lib.rs"
+
+[[bin]]
+name = "pm-package-builder"
+path = "src/main.rs"
+
+[features]
+# A window of its own (tao + wry) on Windows and macOS, rather than a tab in the default browser.
+# Off by default, so a plain `cargo build --workspace` needs no webview; `task builder` turns it on.
+# Never wanted on Linux: `wry` links libwebkit2gtk at load time. See "The Package Builder is a local
+# web page" in docs/decisions/curation.md.
+desktop = ["dep:wry", "dep:tao"]
+
+[dependencies]
+# The database, the scan and the package writer; the pages, the server and the binary are this
+# crate, as `km-curation` and `km-package-builder` split.
+pm-curation = { workspace = true }
+pm-song = { workspace = true }
+pm-pkg = { workspace = true }
+pm-suitability = { workspace = true }
+# Test play, in-process, as `pm-spec-editor` does it.
+pm-audio = { workspace = true }
+pm-bank = { workspace = true }
+rustysynth = { workspace = true }
+askama = { workspace = true }
+axum = { workspace = true }
+tokio = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+serde_urlencoded = { workspace = true }
+anyhow = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+
+# **Per target as well as behind the feature**, so `--workspace --all-features` still builds on
+# Linux, where `tao`'s only backend is gtk3 and `wry`'s is webkit2gtk.
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
+wry = { workspace = true, optional = true }
+tao = { workspace = true, optional = true }
+# Where the webview keeps its profile, so it is not beside the executable.
+directories = { workspace = true }
+
+# `build.rs` puts the icon and version information in the Windows executable.
+[target.'cfg(windows)'.build-dependencies]
+winresource = { workspace = true }
+
+[dev-dependencies]
+midly = { workspace = true }
+tower = { workspace = true, features = ["util"] }
+tokio = { workspace = true }

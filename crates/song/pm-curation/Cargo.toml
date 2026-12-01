@@ -1,0 +1,29 @@
+[package]
+name = "pm-curation"
+description = "The Package Builder's curation database, its corpus scan and its package writer"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+pm-song = { workspace = true }
+pm-pkg = { workspace = true }
+pm-suitability = { workspace = true }
+# The `.pmbuild` database, SQLite compiled in, at KaraokeMachine's version.
+rusqlite = { workspace = true }
+# Where the list of recently opened folders lives.
+directories = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+
+[dev-dependencies]
+midly = { workspace = true }
