@@ -22,6 +22,7 @@ mod desktop;
 mod handlers;
 pub mod icon;
 pub mod play;
+mod register;
 pub mod server;
 pub mod views;
 mod words;
@@ -41,7 +42,8 @@ pub const APP_NAME: &str = "PM Package Builder";
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 const USAGE: &str = "usage: pm-package-builder [--soundfont BANK.sf2] [--browser] [--port N] \
-                     [--pick] [--init] [FOLDER | FILE.pmbuild]";
+                     [--pick] [--init] [FOLDER | FILE.pmbuild]\n       \
+                     pm-package-builder --register | --unregister   (.pmbuild files open with it)";
 
 /// The command line.
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -81,6 +83,15 @@ impl Cli {
                 "--port" => {
                     let port = it.next().context("--port needs a number")?;
                     cli.port = port.parse().with_context(|| format!("bad port {port}"))?;
+                }
+                // Done at once, like --help: no server starts and no window opens.
+                "--register" => {
+                    register::register()?;
+                    std::process::exit(0);
+                }
+                "--unregister" => {
+                    register::unregister()?;
+                    std::process::exit(0);
                 }
                 "-V" | "--version" => {
                     println!("{APP_NAME} {VERSION}");

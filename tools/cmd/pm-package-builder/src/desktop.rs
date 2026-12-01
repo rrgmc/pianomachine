@@ -1,6 +1,7 @@
 //! The window: the Builder's pages in a platform webview (WebView2 on Windows, WKWebView on
 //! macOS), with `tao` owning the window and its event loop. KaraokeMachine's package builder window,
-//! cut down: no tray, no menu bar, no documents opened by Apple Event.
+//! cut down: no tray, no menu bar. A `.pmbuild` double-clicked on macOS arrives as an Apple Event
+//! ([`Event::Opened`]), as KaraokeMachine's `.kmbuild` does, and opens its folder.
 //!
 //! Closing the window quits: everything is in the database already, so there is nothing to ask
 //! about. A link to anywhere but the Builder opens in the default browser, never in the window.
@@ -45,7 +46,7 @@ pub struct NoWindow {
 pub fn run(state: &Arc<State>, url: &str, serving: JoinHandle<()>, runtime: Runtime) -> NoWindow {
     let event_loop: EventLoop<Wake> = EventLoopBuilder::with_user_event().build();
     let proxy = event_loop.create_proxy();
-    let (window, _webview) = match open_window(&event_loop, url, &proxy) {
+    let (window, webview) = match open_window(&event_loop, url, &proxy) {
         Ok(opened) => opened,
         Err(why) => {
             println!("No window ({why}): opening the page in a browser instead.");
@@ -58,11 +59,31 @@ pub fn run(state: &Arc<State>, url: &str, serving: JoinHandle<()>, runtime: Runt
         let _ = proxy.send_event(Wake::ServerStopped);
     });
     let state = Arc::clone(state);
+    let start = url.to_owned();
     event_loop.run(move |event, _, control_flow| {
         *control_flow = ControlFlow::Wait;
         match event {
             Event::UserEvent(Wake::ServerStopped) => *control_flow = ControlFlow::Exit,
             Event::UserEvent(Wake::Title(title)) => window.set_title(&title),
+            // macOS only: LaunchServices hands a double-clicked `.pmbuild` to the app as an Apple
+            // Event, never in `argv`, at launch and to a copy already running alike.
+            Event::Opened { urls } => {
+                for url in &urls {
+                    let Ok(path) = url.to_file_path() else {
+                        tracing::warn!("asked to open {url}, which is not a file");
+                        continue;
+                    };
+                    match state.open_folder(&path, false) {
+                        Ok(root) => {
+                            tracing::info!("opened {}", root.display());
+                            if let Err(e) = webview.load_url(&start) {
+                                tracing::warn!("could not show the folder: {e}");
+                            }
+                        }
+                        Err(why) => tracing::warn!("cannot open {}: {why}", path.display()),
+                    }
+                }
+            }
             Event::WindowEvent {
                 event: WindowEvent::CloseRequested,
                 ..

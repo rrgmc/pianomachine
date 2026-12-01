@@ -56,6 +56,8 @@ rustysynth = { workspace = true }
 # the answers from the app's own API crate, sent with `reqwest`.
 pm-api = { workspace = true }
 reqwest = { workspace = true, features = ["multipart"] }
+# `--register`: a folder's .pmbuild opens with the Builder.
+pm-register = { workspace = true }
 thiserror = { workspace = true }
 askama = { workspace = true }
 axum = { workspace = true }

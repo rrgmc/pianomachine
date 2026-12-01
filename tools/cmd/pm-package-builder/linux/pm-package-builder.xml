@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- What a .pmbuild is, for shared-mime-info: the Package Builder's database of a folder it curates.
+     The .deb installs it in /usr/share/mime/packages and its register option in
+     ~/.local/share/mime/packages. -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-pm-package-builder">
+    <comment>PianoMachine curated folder</comment>
+    <glob pattern="*.pmbuild"/>
+  </mime-type>
+</mime-info>

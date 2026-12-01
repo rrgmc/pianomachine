@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+# The .deb installs this file as it is; `pm-package-builder --register` (the tarball's install.sh)
+# writes it per user with `Exec=` pointing at the executable's own path. See pm-register.
+Name=PM Package Builder
+Comment=Curate a folder of MIDI and KAR files into PianoMachine packages
+# `%f`: a double-clicked .pmbuild, whose folder is opened; with none, the folder opened last. On
+# Linux the pages open in the default browser, and the page's Quit stops the program.
+Exec=pm-package-builder %f
+Icon=pm-package-builder
+Terminal=false
+Categories=AudioVideo;Audio;Utility;
+MimeType=application/x-pm-package-builder;
+Keywords=piano;midi;karaoke;package;curate;
+StartupNotify=false
