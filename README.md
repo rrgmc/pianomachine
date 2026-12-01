@@ -190,7 +190,9 @@ and **Page Down** move it, **Enter** plays the part under it, **Shift+Enter** mu
 **Ctrl+Enter** solos it. **2nd**: press **Alt** with the number, click its 2nd box, or
 **Alt+Enter** on the cursor, and the part's notes fall on a second piano roll right of the first, so
 a part with many notes does not get in the way of the others; each roll shows only the keys its own
-parts play, and **Alt+0** puts every part back on one roll. A list too
+parts play, and **Alt+0** puts every part back on one roll. **R**, or the **Reset** button at the
+top of the list, puts every part back as the song opened: none played, muted or soloed, one roll,
+and every drum lane sounding. A list too
 long for the window scrolls with the cursor or the mouse wheel. A light beside each name lights
 while the part has a note sounding, so you can see which parts are playing; **N** turns the lights
 off and on. With the colors by part, each name is drawn in its part's color. Drums fall in a strip of lanes left of the keyboard, one lane per kind of

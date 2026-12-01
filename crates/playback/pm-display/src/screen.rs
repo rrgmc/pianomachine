@@ -95,6 +95,8 @@ pub enum PanelHit {
     Solo(usize),
     /// A part's 2nd box: toggle whether its notes fall on the second piano roll.
     Second(usize),
+    /// The Reset button on the heading line: every part back as the song opened.
+    Reset,
 }
 
 /// A song as the screen shows it: its notes, its parts, and which parts the player plays.
@@ -197,6 +199,8 @@ struct Panel {
     second_x: f32,
     light_x: f32,
     name_x: f32,
+    /// Left edge of the Reset button, at the heading line's right end.
+    reset_x: f32,
 }
 
 impl Panel {
@@ -227,6 +231,8 @@ impl Screen {
     const ROLL_GAP: f32 = 16.0;
     /// The labels over the parts list's boxes, left to right.
     const BOXES: [&str; 4] = ["Play", "Mute", "Solo", "2nd"];
+    /// The label of the button that puts every part back as the song opened.
+    const RESET: &str = "Reset";
     /// A white key's widest, against the keyboard's height, so a few octaves on a wide window
     /// do not make fat notes; the keyboard is centered in the room left over.
     const MAX_WHITE_SHARE: f32 = 0.35;
@@ -484,7 +490,8 @@ impl Screen {
         let rows = self.part_rows(text, height, count);
         let first = overlay.parts_first.min(count - rows);
         let heading_w = small.width(&Self::parts_heading(first, rows, count));
-        let name_w = name_w.max(heading_w);
+        let reset_w = small.width(Self::RESET) + pad;
+        let name_w = name_w.max(heading_w + pad + reset_w);
         let boxes = Self::BOXES.len() as f32;
         let w =
             (key_w + boxes * box_w + light_w + name_w + 2.0 * pad).min(width * Self::PANEL_SHARE);
@@ -506,6 +513,7 @@ impl Screen {
             second_x: play_x + 3.0 * box_w,
             light_x,
             name_x: light_x + light_w,
+            reset_x: x + w - pad / 2.0 - reset_w,
         })
     }
 
@@ -538,6 +546,9 @@ impl Screen {
             return None;
         }
         let line = ((y - panel.line_y(0)) / panel.line_h) as usize;
+        if line == 0 && x >= panel.reset_x {
+            return Some(PanelHit::Reset);
+        }
         let part = line.checked_sub(1).filter(|p| *p < panel.rows)? + panel.first;
         Some(if (panel.mute_x..panel.solo_x).contains(&x) {
             PanelHit::Mute(part)
@@ -894,6 +905,17 @@ impl Screen {
         let count = overlay.parts.len();
         let names = Self::parts_heading(panel.first, panel.rows, count);
         small.draw(canvas, &names, panel.name_x, text_y(0), heading)?;
+        let reset_w = panel.x + panel.w - Panel::PAD / 2.0 - panel.reset_x;
+        canvas.set_draw_color(Color::RGB(110, 110, 125));
+        canvas.draw_rect(FRect::new(
+            panel.reset_x,
+            panel.line_y(0) + 1.0,
+            reset_w,
+            panel.line_h - 2.0,
+        ))?;
+        let reset_x = panel.reset_x + (reset_w - small.width(Self::RESET)) / 2.0;
+        let label = Color::RGB(210, 210, 220);
+        small.draw(canvas, Self::RESET, reset_x, text_y(0), label)?;
         // Names longer than the list is wide are cut at its edge.
         let previous = canvas.clip_rect();
         canvas.set_clip_rect(sdl3::rect::Rect::new(
@@ -1417,6 +1439,18 @@ mod tests {
             "the name"
         );
         assert_eq!(hit(panel.play_x + 2.0, line(0)), None, "heading");
+        let reset = panel.x + panel.w - Panel::PAD;
+        assert_eq!(
+            hit(reset, line(0)),
+            Some(PanelHit::Reset),
+            "the Reset button"
+        );
+        assert!(panel.reset_x > panel.name_x + 30.0, "right of the heading");
+        assert_eq!(
+            hit(reset, line(1)),
+            Some(PanelHit::Play(0)),
+            "a part's line"
+        );
         assert_eq!(hit(panel.play_x + 2.0, line(4)), None, "below");
         assert_eq!(hit(5.0, line(1)), None, "left of the list");
         assert_eq!(

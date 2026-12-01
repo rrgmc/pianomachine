@@ -49,6 +49,14 @@ neither** (2026-12-01). Taking a part over on one's own instrument usually means
 song's copy of it too, so one click does both, and the same click undoes both; a left-click still
 toggles play alone.
 
+**R, or the Reset button at the right of the parts list's heading, puts every part back as the
+song opened: none played, muted or soloed, all on the first roll, every drum lane sounding**
+(2026-12-01). After trying parts out the switches are scattered over several columns and the drum
+pads, and undoing them one at a time, or with the four `0` keys, is a chore; one press starts over.
+It resets only the parts: the cursor, the scroll and the practice aids (speed, loop, transpose) stay,
+being about the passage practiced rather than whose notes are heard. R was free and reads as
+"reset"; the button sits where the eye already is when choosing parts.
+
 **Each part in the list has a light, lit while a note of the part sounds; N turns the lights off and
 on** (2026-12-01). In a song of many parts it tells at a glance which are playing now, so the part
 heard can be found by ear and eye. A short hit lights it for 150 ms, as it does a drum pad, so a

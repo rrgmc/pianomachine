@@ -1,0 +1,1 @@
+- **R**, or the **Reset** button at the top of the parts list, puts every part back as the song opened: none played, muted or soloed, one roll, and every drum lane sounding.

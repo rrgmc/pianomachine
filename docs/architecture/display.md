@@ -114,7 +114,8 @@ layout needs the `Text`; the list is at most 45% of the window wide, and longer 
 edge. **Hits are worked out from the same layout that draws it** (`Screen::panel_hit`, given the
 `Text`), so a click on the key, the light, the name or the Play box is `PanelHit::Play`, one on the
 Mute box `PanelHit::Mute`, one on the Solo box `PanelHit::Solo`, one on the 2nd box
-`PanelHit::Second`. Mouse positions come in window points and the screen lays out in pixels; the app
+`PanelHit::Second`, and one on the Reset button at the heading line's right end (`Panel::reset_x`;
+the list is widened to keep it clear of the heading) `PanelHit::Reset`. Mouse positions come in window points and the screen lays out in pixels; the app
 converts.
 
 The list ends above the keyboard: `Screen::part_rows(text, height, parts)` says how many parts fit,

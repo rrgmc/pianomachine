@@ -37,6 +37,7 @@
 //! not bury the others: a click on its 2nd box, Alt with its number, or Alt+Enter on the cursor.
 //! Each roll's keys run over only the notes of its own parts. Alt+`0` moves every part back;
 //! `--second` moves parts at the start.
+//! **R**, or the Reset button on the list's heading line, puts every part back as the song opened.
 //!
 //! Beside each part's name a light is lit while a note of the part sounds, so the parts playing
 //! can be told apart by ear and eye; **N** turns the lights off and on (`--no-lights` at the
@@ -127,7 +128,7 @@ const TEXT_PT: f32 = 20.0;
 const HELP: &str = "Space play/pause  Left/Right 5s  Home start (or A)  1-9 play a part  Shift+1-9 \
                     mute it  Ctrl+1-9 solo it  PgUp/PgDn pick a part  Enter play it  \
                     Shift/Ctrl+Enter mute/solo it  Alt+1-9 2nd roll  0 play none  \
-                    Shift+0 unmute all  Ctrl+0 unsolo all  Alt+0 one roll  \
+                    Shift+0 unmute all  Ctrl+0 unsolo all  Alt+0 one roll  R reset parts  \
                     Tab parts and controls  Esc songs\n\
                     -/= slower/faster  Up/Down transpose  A/B loop  Backspace clear loop  \
                     M metronome  Shift+M count-in  [/] click volume  L lyrics  K note names  \
@@ -553,6 +554,21 @@ impl Loaded {
             drum_muted: [false; DrumLane::ALL.len()],
             drum_solo: [false; DrumLane::ALL.len()],
         }
+    }
+
+    /// Every part back as the song opened: none played, muted or soloed, all on the first piano
+    /// roll, and every drum lane sounding. The cursor and the scroll stay.
+    fn reset(&mut self) {
+        for switches in [
+            &mut self.played,
+            &mut self.muted,
+            &mut self.solo,
+            &mut self.second,
+        ] {
+            switches.fill(false);
+        }
+        self.drum_muted = [false; DrumLane::ALL.len()];
+        self.drum_solo = [false; DrumLane::ALL.len()];
     }
 
     /// A loose file, with one automatic part per channel.
@@ -1022,6 +1038,16 @@ impl App {
         if let Some(loaded) = &mut self.loaded {
             loaded.second.fill(false);
         }
+    }
+
+    /// Puts every part back as the song opened: see [`Loaded::reset`].
+    fn reset_parts(&mut self) {
+        let Some(loaded) = &mut self.loaded else {
+            return;
+        };
+        loaded.reset();
+        self.sync_mutes();
+        self.notify("Parts reset");
     }
 
     fn unmute_all(&mut self) {
@@ -1515,6 +1541,7 @@ impl App {
             }
             Keycode::F1 => self.control(ControlHit::Scheme(Scheme::PitchClass)),
             Keycode::F2 => self.control(ControlHit::Scheme(Scheme::Part)),
+            Keycode::R => self.reset_parts(),
             Keycode::L => self.control(ControlHit::Lyrics),
             Keycode::K => self.control(ControlHit::Names),
             Keycode::M if shift => self.control(ControlHit::CountIn),
@@ -1742,6 +1769,7 @@ impl App {
             Some(PanelHit::Mute(part)) => self.toggle_muted(part),
             Some(PanelHit::Solo(part)) => self.toggle_solo(part),
             Some(PanelHit::Second(part)) => self.toggle_second(part),
+            Some(PanelHit::Reset) => self.reset_parts(),
             None => {}
         }
     }
@@ -2301,6 +2329,31 @@ mod tests {
         assert!(!loaded.audible(1), "muted, though soloed");
         loaded.solo[1] = false;
         assert!(loaded.audible(0) && loaded.audible(no_part));
+    }
+
+    #[test]
+    fn a_reset_puts_every_part_back_as_it_opened() {
+        let mut loaded = two_parts();
+        let opened = (
+            loaded.played.clone(),
+            loaded.muted.clone(),
+            loaded.solo.clone(),
+            loaded.second.clone(),
+        );
+        loaded.played[0] = true;
+        loaded.muted[1] = true;
+        loaded.solo[0] = true;
+        loaded.second[1] = true;
+        loaded.drum_muted[DrumLane::Kick as usize] = true;
+        loaded.drum_solo[DrumLane::Snare as usize] = true;
+        loaded.cursor = Some(1);
+        loaded.reset();
+        assert_eq!(
+            (loaded.played, loaded.muted, loaded.solo, loaded.second),
+            opened
+        );
+        assert!(!loaded.drum_muted.contains(&true) && !loaded.drum_solo.contains(&true));
+        assert_eq!(loaded.cursor, Some(1), "the cursor stays");
     }
 
     #[test]
