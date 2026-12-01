@@ -1,0 +1,137 @@
+# How releases are built
+
+The carriers each release holds, the scripts that build them and the workflow that runs those
+scripts. Why it is this way is in [`docs/decisions/distribution.md`](../decisions/distribution.md);
+everything here is copied in shape from KaraokeMachine's `tools/platform/`, `tools/dist/` and
+`release.yml`, cut down to PianoMachine's four programs.
+
+## Staging, then carriers
+
+Every carrier starts from **`tools/dist/bin.sh`** (`task dist:bin`), which builds the release once and
+gathers the four programs into `dist/bin/<platform>` (and their Windows console twins into
+`dist/bin-console/windows`). It decides how each is built: the app with the `midi` feature, the
+Package Builder and the Spec Editor with their `desktop` window on Windows and macOS (Linux has
+none: `wry` would link webkit2gtk). No carrier script builds anything else, and `--no-build` on each
+packages what is staged.
+
+| Script | Carrier | Output |
+|---|---|---|
+| `tools/platform/windows/installer.sh` | Inno Setup installer (`installer.iss`, `webview2.iss`, `inno.sh`) | `dist/setup/windows/pianomachine-setup-<v>-windows-x86_64.exe` |
+| `tools/dist/portable.sh` | the portable copy, Windows or (from the container) Linux | `dist/portable/<os>/pianomachine-portable-<v>-<os>-<arch>.{zip,tar.gz}` |
+| `tools/platform/linux/deb.sh` | the `.deb`, in Docker | `dist/deb/linux/pianomachine_<v>-1_<amd64,arm64>.deb` |
+| `tools/platform/linux/tarball.sh` | the tarball with `install.sh`, in Docker | `dist/tarball/linux/pianomachine-<v>-<target>.tar.gz` |
+| `tools/platform/linux/portable.sh` | the Linux portable copy, in Docker | `dist/portable/linux/...tar.gz` |
+| `tools/platform/macos/app-bundle.sh` | an `.app` per windowed program | `dist/macos/*.app` |
+| `tools/platform/macos/installer.sh` | the `.pkg` (`--notarize` for a release) | `dist/setup/macos/pianomachine-setup-<v>-macos-<arch>.pkg` |
+| `tools/dist/release.sh` | fills the GitHub release from `dist/` | a draft release, with `SHA256SUMS.txt` |
+
+`tools/dist/common.sh` holds what they share: the version (read from `Cargo.toml`), the platform,
+the list of programs and their icons, and the quiet-unless-it-fails runner. The tasks are in
+`Taskfile.yml` under `dist:*`, `verify:*` and `release:*`.
+
+## Windows
+
+`installer.iss` names every file it installs, and `installer.sh` reads its `[Files]` back and fails
+when the staged folder holds a file no entry installs (`inno_coverage_check`, KaraokeMachine's
+`inno.sh` kept as it is). It installs per user (`PrivilegesRequired=lowest`), one component per
+program, with tasks for the PATH entry, the two associations (run as `--register` /
+`--unregister` of the installed programs) and a desktop shortcut. The Start menu entries take each
+program's icon from its executable, where `build.rs` put it.
+
+After compiling, `installer.sh` **installs the setup program silently into a scratch folder** with
+every task off, starts every program from there with a PATH holding Windows alone, installs the app
+alone to check the component wiring, and uninstalls both; the uninstaller is what removes the Start
+menu group and the uninstall registration, and the cleanup trap runs it even when a check fails.
+
+Inno Setup is found on PATH, in `%LOCALAPPDATA%\Programs` (where `winget install
+JRSoftware.InnoSetup` puts it without elevation) or in Program Files, where Chocolatey puts it on the
+runner.
+
+## Linux
+
+`tools/platform/linux/Dockerfile` is Debian 13 with the pinned Rust (from `rust-toolchain.toml`) and
+the SDL3 build dependencies from `apt-deps.sh`, the one list the image and the workflow share. The
+image's tag is a hash of its three inputs and its cargo volume is named after the checkout
+(`image-tag.sh`), so two checkouts never share either by accident. The containers run
+`stage-in-container.sh` (`bin.sh`), then `deb-in-container.sh` or `tarball-in-container.sh` or
+`portable.sh --from dist/bin/linux`, all writing into the mounted checkout's `dist/`.
+
+The `.deb` is built with `dpkg-deb` from a staged tree rather than with cargo-deb (four programs, one
+package). Its Depends are what `dpkg-shlibdeps` reads from the binaries (glibc, libgcc, ALSA) plus
+what SDL opens with `dlopen` and shlibdeps cannot see (EGL, GL, DRM, udev) and the font the app looks
+for; the X11 and Wayland client libraries are Recommends. It installs the desktop entries and MIME
+definitions from `crates/machine/pianomachine/linux/`, `tools/cmd/pm-package-builder/linux/` and
+`crates/machine/pm-spec-editor/linux/`, which are also what `--register` writes per user, and the
+256-pixel icons. Debian's triggers refresh the caches; there are no maintainer scripts.
+
+`verify-deb.sh` installs the package in a clean Debian container with Depends alone, starts every
+program, has the app draw one frame through SDL's dummy video driver (`--screenshot`), validates the
+desktop entries, checks the two types reach shared-mime-info and the MIME cache, runs `--register`
+and `--unregister` as a user, and removes the package. `verify-tarball.sh` unpacks the tarball and
+the portable copy in clean Debian and Fedora containers holding only `runtime-deps.sh`'s list (the
+same list the tarball's README prints) and does the same, plus `install.sh` and its `--uninstall`.
+
+## macOS
+
+`app-bundle.sh` makes `PianoMachine.app`, `PM Package Builder.app` and `PM Spec Editor.app` from the
+staged executables, their `Info*.plist` and an `.icns` drawn from each 256-pixel PNG with `sips` and
+`iconutil`, and signs them: with `PM_SIGN_IDENTITY` (a Developer ID Application identity), with the
+hardened runtime and a timestamp, else ad hoc. `installer.sh` builds a component package per program
+plus `pm-pack` and the always-installed docs (README, `uninstall.sh`, `Uninstall
+PianoMachine.command`), with postinstall scripts that put the commands in `/usr/local/bin`, and a
+distribution (`pkg/distribution.xml`) that shows them as choices. It expands the result and checks
+each bundle's signature and document type. With `--notarize` it signs the package with the Developer
+ID Installer identity, submits it with `notarytool` (profile `PM_NOTARY_PROFILE`, default
+`pianomachine`, in `PM_NOTARY_KEYCHAIN` when set) and staples it.
+
+A double-clicked document never reaches a macOS program in `argv`. The app gets it from SDL3, whose
+Cocoa backend turns `application:openFile:` into `SDL_EVENT_DROP_FILE`, the event a dropped file
+raises; the Package Builder gets it as `tao`'s `Event::Opened`. Whether the document that launches
+the app arrives before SDL installs its delegate has not been checked on a Mac yet.
+
+## File associations: pm-register
+
+`crates/platform/pm-register` is KaraokeMachine's two `register.rs` files in one crate: a `Program`
+(its id, desktop entry, MIME definition and icon) and the `FileType`s it claims, written for the
+current user. The app claims `.pmpkg` (`PianoMachine.Package`) and the Package Builder `.pmbuild`
+(`PianoMachine.PackageBuilder`); nothing claims MIDI or KAR files.
+
+- **Windows**: a class under `HKCU\Software\Classes\<ProgID>` (its name, `DefaultIcon` out of the
+  executable, `shell\open\command` with `"%1"`), each extension pointing at it and listing it in
+  `OpenWithProgids`. A class the extension pointed at before is kept beside it and given back by
+  `--unregister`, which removes any key it leaves empty. Its tests run against a scratch key.
+- **Linux**: the desktop entry with every `Exec=<id>` pointing at the executable's path and a
+  `TryExec=`, the MIME definition and the icon under `$XDG_DATA_HOME`, then the three caches.
+- **macOS**: `lsregister -f` on the bundle the executable is in; `--unregister` says to trash it.
+
+A console twin registers the windowed program beside it, which is the one a double-click must reach.
+
+## The workflow
+
+`.github/workflows/release.yml` (listed under `custom` in `.github/personal-rules.yml`, so the shared
+template does not replace it) runs on a pushed `v*` tag:
+
+1. `tag` checks the tag is `vX.Y.Z[-pre]`, is `v` + `Cargo.toml`'s version and is on the default
+   branch.
+2. `windows`, `linux` (ubuntu), `linux-arm64` (`ubuntu-24.04-arm`) and `macos` build and check their
+   carriers in parallel and upload them as artifacts.
+3. `release` downloads them back under `dist/` and runs `release.sh --upload`, which refuses a
+   missing carrier, writes the notes (the version's `CHANGELOG.md` section and a downloads table),
+   and creates the **draft** release with every file and `SHA256SUMS.txt`.
+
+The `macos` job reads five values; without all of them it builds nothing, warns, and `release` passes
+`--elsewhere macos`, so the notes say a Mac adds the package (`task release:macos`, which runs
+`release.sh --add` after building the notarized package):
+
+| Name | Kind | What |
+|---|---|---|
+| `PM_MACOS_CERTIFICATES_P12_B64` | secret | a `.p12` holding both Developer ID identities (Application and Installer), base64 |
+| `PM_MACOS_CERTIFICATES_PASSWORD` | secret | its password |
+| `PM_NOTARY_APPLE_ID` | secret | the Apple ID that notarizes |
+| `PM_NOTARY_PASSWORD` | secret | an app-specific password for it |
+| `PM_APPLE_TEAM_ID` | variable | the team id, not a secret since every signature prints it |
+
+**Run by hand with no tag it is a dry run**: `gh workflow run release.yml --ref <branch>` builds
+and checks every carrier from that branch, keeps them as the run's artifacts (`windows`, `linux`,
+`linux-arm64`, and `macos` when the secrets are set) and skips `release`. With `-f tag=v<version>` it
+builds that pushed tag again and refills its draft.

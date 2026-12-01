@@ -25,6 +25,7 @@ Two neighbors worth knowing before you start:
 | [`package-builder.md`](architecture/package-builder.md) | `pm-package-builder`, `pm-curation`, `pm-locale`: the curation tool over a folder, its database, scan, pages and translations |
 | [`from-karaokemachine.md`](architecture/from-karaokemachine.md) | What was copied from KaraokeMachine, what changed since, and what could be shared |
 | [`spec-editor.md`](architecture/spec-editor.md) | `pm-spec-editor`: the first, spec-based builder, kept for its per-song editing: server, page, test play and window |
+| [`releases.md`](architecture/releases.md) | The release carriers (setup programs, `.pkg`, `.deb`, tarball, portable copies), their scripts and `release.yml`; `pm-register`, the file associations |
 
 ## The crates
 
@@ -34,6 +35,7 @@ crates/song/pm-suitability      the suitability score                    -> pm-s
 crates/song/pm-pkg              .pmpkg packages, the catalog, specs      -> pm-song, pm-suitability
 crates/song/pm-curation         the Builder's database, scan, words      -> pm-pkg, pm-locale
 crates/platform/pm-locale       locales, Fluent catalogs, askama |t
+crates/platform/pm-register     per-user file associations (--register)
 crates/playback/pm-audio        sequencer, player, cpal output           -> pm-song
 crates/playback/pm-display      the screen and the browser, with SDL3    -> pm-song
 crates/playback/pm-midi         MIDI out and in, with midir (`midi`)     -> pm-audio

@@ -9,7 +9,8 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 
 [Foundations](foundations.md) · [Parts](parts.md) · [The screen](display.md) ·
 [Playback](playback.md) · [Packages](packaging.md) · [Curation](curation.md) ·
-[The interface](interface.md) · [Failures](failures.md) · [The repository itself](repository.md)
+[The interface](interface.md) · [Failures](failures.md) · [Distribution](distribution.md) ·
+[The repository itself](repository.md)
 
 ## [Foundations](foundations.md)
 
@@ -85,6 +86,18 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [What each failure does](failures.md#what-each-failure-does)
 - [A lost audio device is opened again on the next play](failures.md#a-lost-audio-device-is-opened-again-on-the-next-play)
 - [Unplayable songs are found after the list opens](failures.md#unplayable-songs-are-found-after-the-list-opens)
+
+## [Distribution](distribution.md)
+
+- [A release carries KaraokeMachine's kinds of carriers](distribution.md#a-release-carries-karaokemachines-kinds-of-carriers)
+- [One carrier holds every program](distribution.md#one-carrier-holds-every-program)
+- [The Windows setup program installs per user](distribution.md#the-windows-setup-program-installs-per-user)
+- [macOS packages are notarized or not published](distribution.md#macos-packages-are-notarized-or-not-published)
+- [A release is a draft until somebody publishes it](distribution.md#a-release-is-a-draft-until-somebody-publishes-it)
+- [Every carrier is built by CI, and a dry run builds them all](distribution.md#every-carrier-is-built-by-ci-and-a-dry-run-builds-them-all)
+- [The portable copy is the programs, not yet a portable mode](distribution.md#the-portable-copy-is-the-programs-not-yet-a-portable-mode)
+- [File associations](distribution.md#file-associations)
+- [Opening a package adds it](distribution.md#opening-a-package-adds-it)
 
 ## [The repository itself](repository.md)
 
