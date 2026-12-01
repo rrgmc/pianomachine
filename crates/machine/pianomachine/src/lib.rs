@@ -11,7 +11,8 @@
 //! folder's `packages` folder, in folders given with `--packages`, and in `PM_PACKAGES` (a path
 //! list). Typing searches titles and artists; Enter or a click opens the song, Esc goes back to the
 //! browser. A MIDI or KAR file given on the command line or dropped on the window plays on its own,
-//! with one automatic part per channel.
+//! with one automatic part per channel. A `.pmpkg` given or dropped is added: copied into the
+//! packages folder and listed (see [`opened`]).
 //!
 //! The SoundFont comes from `--soundfont`, else from `PM_SOUNDFONT`. With neither, the app plays
 //! the recommended Colombo GM GS2 from the data folder's `soundfonts` folder; until it is there,
@@ -65,6 +66,7 @@ mod fetch;
 mod machine;
 #[cfg(feature = "midi")]
 mod midi;
+mod opened;
 mod practice;
 
 use std::path::{Path, PathBuf};
@@ -142,7 +144,7 @@ const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] 
                      [--part N,N] [--mute N,N] [--solo N,N] [--speed PERCENT] [--transpose N] \
                      [--loop A,B] [--metronome] [--no-count-in] [--click-volume PERCENT] \
                      [--lyrics top|middle|off] [--no-lights] \
-                     [--colors pitch|octave|part|hand] [--api-port N | --no-api] [SONG.mid]\n       \
+                     [--colors pitch|octave|part|hand] [--api-port N | --no-api] [SONG.mid | PACKAGE.pmpkg]\n      \
                      pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT] \
                      [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--speed PERCENT] \
                      [--transpose N] [--loop A,B] [SONG.mid]";
@@ -605,8 +607,13 @@ struct App {
     catalog: Catalog,
     /// What the thread checking the catalog's songs finds, song by song, until it is done.
     checks: Option<Receiver<(usize, Playable)>>,
-    /// Where the data folder's packages go, for the hint when there are none.
+    /// Where the data folder's packages go, for the hint when there are none, and where a package
+    /// opened from outside is copied to.
     packages_dir: Option<PathBuf>,
+    /// Every folder the catalog is read from, to read again when a package is added.
+    package_dirs: Vec<PathBuf>,
+    /// What the last package opened from outside came to, shown on the browser.
+    added: Option<String>,
     browser: Browser,
     /// Whether the browser is shown rather than the song.
     browsing: bool,
@@ -701,7 +708,44 @@ impl App {
         self.title = title;
         self.clock = Clock::default();
         self.song_problem = None;
+        self.added = None;
         self.browsing = false;
+    }
+
+    /// Opens a file handed to the app from outside: a package is added to the catalog, anything
+    /// else played as a loose song. See [`opened`].
+    fn open(&mut self, path: &Path) {
+        if opened::is_package(path) {
+            self.add_package(path);
+        } else {
+            self.load(path);
+        }
+    }
+
+    /// Adds the package at `path` (copying it into the packages folder unless the catalog reads it
+    /// already), reads the catalog again and shows the browser.
+    fn add_package(&mut self, path: &Path) {
+        self.browsing = true;
+        match opened::place_package(path, &self.package_dirs, self.packages_dir.as_deref()) {
+            Ok((package, placed)) => {
+                tracing::info!(package = %path.display(), ?placed, "package opened");
+                self.catalog = Catalog::scan(&self.package_dirs);
+                self.browser = Browser::new(&self.catalog);
+                self.check_songs();
+                let songs = package.manifest.songs.len();
+                self.added = Some(format!(
+                    "{}: {songs} song{} in the list",
+                    package.manifest.package.name,
+                    if songs == 1 { "" } else { "s" }
+                ));
+                self.song_problem = None;
+            }
+            Err(why) => {
+                tracing::warn!(package = %path.display(), "{why}");
+                self.added = None;
+                self.song_problem = Some(why);
+            }
+        }
     }
 
     /// Opens a loose MIDI or KAR file.
@@ -1165,6 +1209,7 @@ impl App {
         let layout = self.browser_layout(canvas);
         let (rows, selected) = self.browser.rows(&self.catalog, layout.rows);
         let mut messages = self.messages();
+        messages.extend(self.added.iter().cloned());
         messages.extend(self.catalog.problems.iter().cloned());
         if self.catalog.songs.is_empty() {
             messages.push(match &self.packages_dir {
@@ -1769,6 +1814,8 @@ pub fn main() -> Result<()> {
         catalog,
         checks: None,
         packages_dir,
+        package_dirs: dirs,
+        added: None,
         browsing: true,
         text,
         practice: args.practice.clone(),
@@ -1843,7 +1890,7 @@ pub fn main() -> Result<()> {
         app.device = Device::never_opened(e);
     }
     if let Some(song) = &args.song {
-        app.load(song);
+        app.open(song);
         for &part in &args.part {
             app.set_played(part, true);
         }
@@ -1935,7 +1982,9 @@ pub fn main() -> Result<()> {
                     mouse_btn: MouseButton::Left,
                     ..
                 } => app.dragging = None,
-                Event::DropFile { filename, .. } => app.load(Path::new(&filename)),
+                // A file dropped on the window, and on macOS a double-clicked one: SDL's Cocoa
+                // backend delivers LaunchServices' open-document event as a drop.
+                Event::DropFile { filename, .. } => app.open(Path::new(&filename)),
                 _ => {}
             }
         }
