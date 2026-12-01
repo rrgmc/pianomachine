@@ -24,7 +24,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../../.."
 
 . tools/dist/common.sh
-DIST_SCRIPT=app-bundle
+DIST_SCRIPT="app-bundle"
 
 BUILD=1
 for arg in "$@"; do
