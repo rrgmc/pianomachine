@@ -57,6 +57,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [Parts are required to package a song](curation.md#parts-are-required-to-package-a-song)
 - [The Builder suggests parts, the curator decides](curation.md#the-builder-suggests-parts-the-curator-decides)
 - [Suitability also rates how well the parts separate](curation.md#suitability-also-rates-how-well-the-parts-separate)
+- [The words are scored apart, and never move the suitability](curation.md#the-words-are-scored-apart-and-never-move-the-suitability)
 - [The Package Builder is a local web page](curation.md#the-package-builder-is-a-local-web-page)
 - [The Package Builder curates a folder, as KaraokeMachine's does](curation.md#the-package-builder-curates-a-folder-as-karaokemachines-does)
 - [A package takes each song's suggested parts until they are edited](curation.md#a-package-takes-each-songs-suggested-parts-until-they-are-edited)

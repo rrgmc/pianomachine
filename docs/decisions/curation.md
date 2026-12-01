@@ -39,7 +39,8 @@ instruments are tangled across channels.
 **The components, each scored 0 to 2, and the score from them** (2026-11-30, built in
 `pm-suitability`; the Builder shows it, with its breakdown and warnings, after every edit):
 
-- **arrangement** (KaraokeMachine's file-quality half; PianoMachine has no lyrics to rate): a point
+- **arrangement** (KaraokeMachine's file-quality half; its lyric half is
+  [scored apart](#the-words-are-scored-apart-and-never-move-the-suitability)): a point
   for at least three instrument channels, or two and drums, and a point for at least 60 s with at
   least 60 notes a minute;
 - **one instrument per channel**: 2 when no channel plays notes in more than one GM family, 1 when
@@ -139,6 +140,21 @@ planned (see `docs/plans/package-builder.md`).
 parts the Builder suggests for it, with its automatic fixes** (2026-12-01). They are scored with the
 curator's rating as the package is built, and a song without parts, or whose file is no longer on
 the disk, stops the build with every reason listed.
+
+## The words are scored apart, and never move the suitability
+
+**A song's words get a second score, the lyrics suitability, 0–10, which the suitability never
+counts** (2026-12-01): PianoMachine is for playing along and needs no words, so an instrumental must
+not rank below a song with lyrics, yet a curator choosing songs to sing along to while playing wants
+to see how good the words are. It is KaraokeMachine's lyric rubric, unchanged: **lyrics** (0–3:
+none, a business card, a chord chart, words that stop early or are over in under 45 s score 0; a
+line at a time 1; thin words, or a file that spaces every syllable or none, 2; otherwise 3) and
+**sync** (0–3: the share of syllables within 120 ms of a note), their sum scaled from 6 to 10, with
+KaraokeMachine's warnings. Sync is measured against every melodic channel, KaraokeMachine's answer
+when it finds no melody channel, since PianoMachine does not look for one.
+
+The Builder shows it beside the suitability: a Lyrics column on the song lists, a sort and a filter,
+and on the song page its two components and warnings. Packages do not store it yet.
 
 ## The curator's rating is the Builder's "Your score"
 
