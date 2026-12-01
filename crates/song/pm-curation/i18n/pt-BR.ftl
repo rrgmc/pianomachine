@@ -261,6 +261,7 @@ pager-next = Próximas →
 pager-last-title = a última página
 row-play-title = tocar, com as partes sugeridas, onde o cabeçalho diz
 row-playing-title = Tocando — aperte para parar
+row-sent-title = A última música enviada ao PianoMachine — aperte para tocar de novo
 row-favorite-none = Pôr numa lista
 row-favorite-some = { $count ->
     [0] Em { $count } listas
@@ -462,6 +463,9 @@ favorites-rename = Renomear
 favorites-none-yet = Nenhuma lista ainda.
 favorites-note = Uma lista favorita é onde se põe a decisão sobre uma música; um pacote pode vir das listas. Marque uma como lista de trabalho para músicas à espera de decisão, e não guardadas: o filtro Guardada da página Músicas distingue as duas.
 favorites-delete-confirm = Excluir a lista { $name }? As músicas dela continuam na pasta.
+favorites-imported = KaraokeMachine
+favorites-imported-from = Importada de { $name }: altere no KaraokeMachine e importe de novo.
+favorites-imported-title = Importada do KaraokeMachine: altere lá e importe de novo.
 said-made = Criada.
 said-renamed = Renomeada.
 said-deleted-one = Excluída.
@@ -662,6 +666,56 @@ app-error-refused = O PianoMachine não tocou: { $reason }
 app-error-unexpected = Algo que não é o PianoMachine respondeu ({ $status }): { $body }
 settings-locale-heading = Idioma destas páginas
 settings-locale-note = Lembrado neste computador; enquanto nenhum for escolhido, vale o idioma do navegador.
+settings-kmbuild-heading = Importar do KaraokeMachine
+settings-kmbuild-path = O .kmbuild do KaraokeMachine
+settings-kmbuild-songs = Das suas músicas
+settings-kmbuild-names = Os títulos e artistas digitados lá
+settings-kmbuild-language = A língua
+settings-kmbuild-notes = As notas
+settings-kmbuild-overwrite = Substituir o que já está definido aqui, em vez de só preencher o que está vazio
+settings-kmbuild-favorites = Listas favoritas
+settings-kmbuild-reading = Lendo as listas…
+settings-kmbuild-no-lists = Ele não tem listas.
+settings-kmbuild-here = Aqui
+settings-kmbuild-here-title = Suas músicas nesta pasta, de todas que tem no KaraokeMachine
+settings-kmbuild-imported = importada antes: suas músicas são substituídas
+settings-kmbuild-taken = uma lista feita aqui tem esse nome
+settings-kmbuild-none-here = nenhuma das suas músicas está aqui
+settings-kmbuild-import = Importar
+settings-kmbuild-note = As músicas são reconhecidas pelos seus bytes, então uma música é achada qualquer que seja sua pasta ou nome de arquivo. Só vem o que uma pessoa digitou, e o .kmbuild é apenas lido. As listas importadas seguem as do KaraokeMachine: não podem ser alteradas aqui, e importar de novo substitui as músicas de cada lista marcada, e o nome dela se foi renomeada lá. Uma lista não marcada fica como está.
+said-kmbuild-none = Informe o caminho de um .kmbuild do KaraokeMachine.
+said-kmbuild-nothing = Escolha o que importar: um campo das músicas, ou uma lista.
+confirm-kmbuild-overwrite = Substituir os títulos, artistas, línguas e notas definidos aqui pelos do KaraokeMachine, onde ele tiver um?
+said-kmbuild-songs = { $renamed ->
+    [0] Nenhuma música renomeada
+    [one] Uma música renomeada
+   *[other] { $renamed } músicas renomeadas
+}, { $languages ->
+    [0] nenhuma língua definida
+    [one] uma língua definida
+   *[other] { $languages } línguas definidas
+}, { $notes ->
+    [0] nenhuma nota
+    [one] notas de uma música
+   *[other] notas de { $notes } músicas
+}{ $missing ->
+    [0] .
+   *[other] ; { $missing } músicas de lá não estão nesta pasta.
+}
+said-kmbuild-languages-refused = { $count ->
+    [one] Uma língua não era um código de língua, e ficou de fora.
+   *[other] { $count } línguas não eram um código de língua, e ficaram de fora.
+}
+said-kmbuild-favorites = { $made } listas importadas, { $updated } atualizadas, { $filed } músicas guardadas{ $missing ->
+    [0] .
+   *[other] ; { $missing } das suas músicas não estão nesta pasta.
+}
+said-kmbuild-taken = Não importadas, porque uma lista feita aqui tem o nome: { $names }.
+said-kmbuild-gone = Não estão mais no KaraokeMachine, mantidas aqui até serem excluídas: { $names }.
+said-kmbuild-empty = { $count ->
+    [one] Uma lista ficou de fora: nenhuma das suas músicas está nesta pasta.
+   *[other] { $count } listas ficaram de fora: nenhuma das suas músicas está nesta pasta.
+}
 
 ## O que o banco de dados recusa, em palavras
 
@@ -669,6 +723,9 @@ refused-no-folder = Nenhuma pasta está aberta: abra uma primeiro.
 refused-busy = A pasta está ocupada (uma leitura está gravando): tente de novo daqui a pouco.
 refused-favorite-name = Uma lista precisa de um nome.
 refused-favorite-taken = Já existe uma lista chamada { $name }.
+refused-favorite-imported = { $name } foi importada do KaraokeMachine e não pode ser alterada aqui: altere lá e importe de novo.
+refused-favorite-km-prefix = Uma lista feita aqui não pode começar com { $prefix }: é assim que as importadas se distinguem.
+refused-not-kmbuild = { $path } não é um .kmbuild do KaraokeMachine.
 refused-no-song = Não existe a música { $id }.
 refused-tag-name = Uma etiqueta precisa de um nome.
 refused-package-name = Um pacote precisa de um nome.

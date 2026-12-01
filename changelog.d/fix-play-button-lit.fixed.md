@@ -1,0 +1,1 @@
+- The Package Builder's ▶ stays lit for the song last sent to the PianoMachine app, as KaraokeMachine's does, and pressing it sends that song again.

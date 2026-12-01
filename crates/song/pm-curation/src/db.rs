@@ -16,6 +16,7 @@ use crate::workspace;
 mod dupes;
 pub mod favorites;
 pub mod filter;
+pub mod import;
 pub mod packages;
 pub mod scan;
 pub mod songs;
@@ -30,14 +31,20 @@ const SCHEMA: &str = include_str!("schema.sql");
 
 /// The schema's version, in `PRAGMA user_version`. A database from a newer build is refused rather
 /// than opened, so this build never curates a corpus with columns it does not know.
-pub const SCHEMA_VERSION: i64 = 2;
+pub const SCHEMA_VERSION: i64 = 3;
 
 /// What brings a database of each older version up to the next: version 1 gains the lyrics
-/// suitability, which the next scan fills in, since every row's analysis revision is older.
-const MIGRATIONS: &[&str] = &["ALTER TABLE songs ADD COLUMN lyrics_suitability INTEGER;
+/// suitability, which the next scan fills in, since every row's analysis revision is older;
+/// version 2 gains the mark of a favorite imported from KaraokeMachine.
+const MIGRATIONS: &[&str] = &[
+    "ALTER TABLE songs ADD COLUMN lyrics_suitability INTEGER;
      ALTER TABLE songs ADD COLUMN suitability_lyrics INTEGER;
      ALTER TABLE songs ADD COLUMN suitability_sync INTEGER;
-     ALTER TABLE songs ADD COLUMN lyrics_warnings TEXT NOT NULL DEFAULT '[]';"];
+     ALTER TABLE songs ADD COLUMN lyrics_warnings TEXT NOT NULL DEFAULT '[]';",
+    "ALTER TABLE favorites ADD COLUMN imported_from TEXT;
+     ALTER TABLE favorites ADD COLUMN imported_id INTEGER;
+     ALTER TABLE favorites ADD COLUMN imported_at TEXT;",
+];
 
 /// What went wrong with the database.
 #[derive(Debug, thiserror::Error)]

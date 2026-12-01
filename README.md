@@ -131,6 +131,9 @@ numbered, built to a `.pmpkg` in `_pmout` with each song's suggested parts), **F
 mean suitability per folder), **Duplicates** (identical files are one song; songs playing the same
 notes are grouped, the best shown), **Lyrics** (search the words) and **Settings** complete it. It
 speaks English or Brazilian Portuguese: the browser's language, or the one chosen on Settings.
+Settings also imports the song names, languages, notes and chosen favorites typed in
+KaraokeMachine's Package Builder (its `.kmbuild`); an imported favorite is named `KM: …`, follows
+KaraokeMachine's, renames included, and is not changed here.
 Editing a song's parts is still the Spec Editor's, below.
 
 **▶ plays here, or on PianoMachine.** On Settings, "Where songs play" sends a song from its row to a
@@ -271,6 +274,9 @@ them, **Shift+L** moves them between the top and the middle of the screen; `--ly
 
 It runs on Windows, macOS and Linux first. It is built in Rust with SDL3, following the approach of
 [KaraokeMachine](https://github.com/rrgmc/karaokemachine).
+
+**Checked on macOS** (Apple silicon, macOS 27, 2026-12-01): `task check` passes, the app opens its
+window, plays a MIDI file with sound through the bundled bank, and `--screenshot` draws the screen.
 
 ## Documents
 

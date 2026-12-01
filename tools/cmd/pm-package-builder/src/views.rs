@@ -154,13 +154,17 @@ pub struct PickFavorite {
     pub filed: bool,
     /// Whether the working lists start here.
     pub rule_before: bool,
+    /// Imported from KaraokeMachine, so not filed into here.
+    pub imported: bool,
 }
 
 /// What a row of the song list needs besides the song.
 #[derive(Debug, Clone, Default)]
 pub struct RowContext {
-    /// The song playing.
+    /// The song whose ▶ is lit: the one playing here, or the one last sent to the app.
     pub playing: Option<String>,
+    /// Whether the ▶ sends to the app, where a lit button plays its song again rather than stops it.
+    pub on_app: bool,
     /// The ratings a row's select offers.
     pub ratings: Vec<String>,
     /// The languages a row's select offers.
@@ -687,6 +691,16 @@ pub struct FavoritesPage {
     pub table: String,
 }
 
+/// KaraokeMachine's favorites, offered for an import, each ticked or not.
+#[derive(Template)]
+#[template(path = "kmbuild_lists.html")]
+pub struct KmbuildLists {
+    /// Every list, and whether it starts ticked.
+    pub lists: Vec<(pm_curation::db::import::KmList, bool)>,
+    /// Why there are none: the file is not a `.kmbuild`, or none was given.
+    pub problem: String,
+}
+
 /// The favorites table.
 #[derive(Template)]
 #[template(path = "favorites_table.html")]
@@ -845,6 +859,8 @@ pub struct SettingsPage {
     pub database: String,
     /// Where these are kept, said.
     pub kept: String,
+    /// The KaraokeMachine `.kmbuild` in the same folder, offered for an import; empty for none.
+    pub kmbuild: String,
     /// The SoundFont test play uses, or why none.
     pub sound: String,
     /// Whether the row's ▶ plays on the PianoMachine app.

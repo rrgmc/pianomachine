@@ -4,7 +4,7 @@
     <td class="tick"><input type="checkbox" name="song_id" value="{{ song.id }}"></td>
     <td class="actions">
       <span class="row">
-        {% call play::button(song.id, ctx.is_playing(song.id), false) %}{% endcall %}
+        {% call play::button(song.id, ctx.is_playing(song.id), ctx.on_app, false) %}{% endcall %}
         <button type="button" class="star{% if song.permanent_count > 0 %} filed{% endif %}"
                 title="{% if song.favorite_count == 0 %}{{ "row-favorite-none"|t }}{% else %}{{ crate::views::counted("row-favorite-some", song.favorite_count as usize) }}{% endif %}"
                 hx-get="/songs/{{ song.id }}/row{% if !picking %}?picking=1{% endif %}"
@@ -86,8 +86,9 @@
         {% for f in pick %}
         {% if f.rule_before %}<span class="picker-rule">{{ "songs-working-lists"|t }}</span>{% endif %}
         <button type="button"
+                {% if f.imported %}disabled title="{{ "favorites-imported-title"|t }}"{% else %}
                 hx-post="/songs/{{ song.id }}/favorites/{{ f.id }}"
-                hx-target="closest tbody" hx-swap="outerHTML"
+                hx-target="closest tbody" hx-swap="outerHTML"{% endif %}
                 class="{% if f.filed %}filed{% endif %}">{% if f.filed %}&#9733;{% else %}&#9734;{% endif %} {{ f.name }}</button>
         {% endfor %}
         {% if pick.is_empty() %}

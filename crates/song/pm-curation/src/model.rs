@@ -148,6 +148,16 @@ pub struct FavoriteNode {
     pub temporary: bool,
     /// How many songs are in it.
     pub song_count: u32,
+    /// The KaraokeMachine `.kmbuild` it was imported from, which makes it read-only here.
+    pub imported_from: Option<String>,
+}
+
+impl FavoriteNode {
+    /// Whether it came from KaraokeMachine, and so cannot be changed here.
+    #[must_use]
+    pub fn imported(&self) -> bool {
+        self.imported_from.is_some()
+    }
 }
 
 /// A package, with how many songs are in it.

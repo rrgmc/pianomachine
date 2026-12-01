@@ -155,8 +155,14 @@ fn confirm_first(
 /// What a row needs besides its song.
 fn row_context(state: &State) -> RowContext {
     let corpus = state.with_db(Db::corpus_languages).unwrap_or_default();
+    let on_app = state.playing_on().on_app;
     RowContext {
-        playing: state.playing(),
+        playing: if on_app {
+            state.last_sent()
+        } else {
+            state.playing()
+        },
+        on_app,
         ratings: views::ratings(),
         languages: views::row_languages(&corpus),
     }
@@ -187,6 +193,7 @@ fn picks(all: &[FavoriteNode], of: &[FavoriteNode]) -> Vec<PickFavorite> {
                 name: f.name.clone(),
                 filed: of.iter().any(|o| o.id == f.id),
                 rule_before,
+                imported: f.imported(),
             }
         })
         .collect()
@@ -555,16 +562,15 @@ pub async fn play(AxumState(state): Shared, UrlPath(id): UrlPath<String>) -> Ans
 /// The row's ▶ with Settings saying the app: the song and its package entry, built as a package
 /// would hold it (the suggested parts, the fixes, the transpose), are sent to the PianoMachine app,
 /// which shows and plays it. As KaraokeMachine's ▶ plays on its machine. Whatever plays here
-/// stops, so two copies do not sound at once.
+/// stops, so two copies do not sound at once. The song sent stays lit, as KaraokeMachine's does:
+/// the app is not asked whether it still plays, so the button says what was last sent there.
 async fn play_on_app(state: &State, id: String) -> Answer {
     let mut ctx = row_context(state);
-    let before = state.set_playing(None);
-    if before.is_some() {
+    if state.set_playing(None).is_some() {
         let _ = state.player.pause();
     }
-    ctx.playing = None;
+    let before = ctx.playing.clone();
     let mut play_ids = vec![id.clone()];
-    play_ids.extend(before.filter(|b| !play_ids.contains(b)));
 
     let built = state
         .with_db(|db| Ok(build::entry_of(db, &id, 1)))
@@ -578,14 +584,20 @@ async fn play_on_app(state: &State, id: String) -> Answer {
         Ok((entry, midi)) => {
             let client = state.app_client();
             match client.play_upload(midi, &entry).await {
-                Ok(_) => (
-                    sentence(
-                        &Said::new("said-playing-on-app")
-                            .with("title", &entry.title)
-                            .with("url", client.base()),
-                    ),
-                    false,
-                ),
+                Ok(_) => {
+                    // Moved only once the app has taken it, so a refused play keeps the highlight.
+                    state.set_last_sent(&id);
+                    ctx.playing = Some(id.clone());
+                    play_ids.extend(before.filter(|b| *b != id));
+                    (
+                        sentence(
+                            &Said::new("said-playing-on-app")
+                                .with("title", &entry.title)
+                                .with("url", client.base()),
+                        ),
+                        false,
+                    )
+                }
                 Err(why) => (sentence(&why.said()), true),
             }
         }
@@ -1429,6 +1441,10 @@ pub async fn settings(AxumState(state): Shared) -> Response {
                 workspace::out_dir(db.root()).display().to_string(),
             ))
         })?;
+        let kmbuild = state
+            .with_db(pm_curation::db::import::kmbuild_offered)?
+            .map(|p| p.display().to_string())
+            .unwrap_or_default();
         let sound = match (state.player.problem(), state.player.notice()) {
             (Some(problem), _) => problem.to_owned(),
             (None, Some(notice)) => notice.to_owned(),
@@ -1442,6 +1458,7 @@ pub async fn settings(AxumState(state): Shared) -> Response {
             out_default,
             kept: sentence(&Said::new("settings-kept").with("database", &database)),
             database,
+            kmbuild,
             sound,
             on_app: playing.on_app,
             app_url: playing.app_url.clone(),
@@ -1478,6 +1495,118 @@ pub async fn save_settings(AxumState(state): Shared, Form(pairs): Form<Pairs>) -
         Ok(())
     })?;
     said(say("said-saved"))
+}
+
+/// Imports names and favorites from a KaraokeMachine `.kmbuild`; overwriting names asks first.
+pub async fn import_kmbuild(AxumState(state): Shared, Form(pairs): Form<Pairs>) -> Answer {
+    let path = value(&pairs, "kmbuild").trim();
+    if path.is_empty() {
+        return Err(Refusal::bad(say("said-kmbuild-none")));
+    }
+    let lists: Vec<i64> = pairs
+        .iter()
+        .filter(|(k, _)| k == "list")
+        .filter_map(|(_, v)| v.parse().ok())
+        .collect();
+    let what = pm_curation::db::import::KmImport {
+        names: !value(&pairs, "names").is_empty(),
+        language: !value(&pairs, "language").is_empty(),
+        notes: !value(&pairs, "notes").is_empty(),
+        overwrite: !value(&pairs, "overwrite").is_empty(),
+        favorites: !lists.is_empty(),
+        lists: Some(lists),
+    };
+    if !what.fields() && !what.favorites {
+        return Err(Refusal::bad(say("said-kmbuild-nothing")));
+    }
+    if what.fields() && what.overwrite && value(&pairs, "confirmed") != "1" {
+        return html(&Confirm {
+            said: say("confirm-kmbuild-overwrite"),
+            action: "/settings/kmbuild".to_owned(),
+            include: "#kmbuild-form",
+            target: "#kmbuild-result".to_owned(),
+        });
+    }
+    let done = state.with_db(|db| db.import_kmbuild(std::path::Path::new(path), &what))?;
+    let mut text = Vec::new();
+    if what.fields() {
+        text.push(sentence(
+            &Said::new("said-kmbuild-songs")
+                .with("renamed", done.renamed)
+                .with("languages", done.languages)
+                .with("notes", done.notes)
+                .with("missing", done.songs_missing),
+        ));
+        if done.languages_refused > 0 {
+            text.push(sentence(
+                &Said::new("said-kmbuild-languages-refused").with("count", done.languages_refused),
+            ));
+        }
+    }
+    if what.favorites {
+        text.push(sentence(
+            &Said::new("said-kmbuild-favorites")
+                .with("made", done.favorites_made)
+                .with("updated", done.favorites_updated)
+                .with("filed", done.filed)
+                .with("missing", done.favorites_missing),
+        ));
+        if done.favorites_empty > 0 {
+            text.push(sentence(
+                &Said::new("said-kmbuild-empty").with("count", done.favorites_empty),
+            ));
+        }
+        if !done.taken.is_empty() {
+            text.push(sentence(
+                &Said::new("said-kmbuild-taken").with("names", done.taken.join(", ")),
+            ));
+        }
+        if !done.gone.is_empty() {
+            text.push(sentence(
+                &Said::new("said-kmbuild-gone").with("names", done.gone.join(", ")),
+            ));
+        }
+    }
+    said(text.join(" "))
+}
+
+/// KaraokeMachine's favorites in the `.kmbuild` typed, as checkboxes. Ticked: the lists imported
+/// before, or, before any was, every list with a song in this folder.
+pub async fn kmbuild_lists(AxumState(state): Shared, Form(pairs): Form<Pairs>) -> Answer {
+    let path = value(&pairs, "kmbuild").trim();
+    if path.is_empty() {
+        return html(&views::KmbuildLists {
+            lists: Vec::new(),
+            problem: say("said-kmbuild-none"),
+        });
+    }
+    let found = state.with_db(|db| db.kmbuild_lists(std::path::Path::new(path)));
+    let lists = match found {
+        Ok(lists) => lists,
+        Err(refusal) => {
+            return html(&views::KmbuildLists {
+                lists: Vec::new(),
+                problem: refusal.message,
+            });
+        }
+    };
+    let any_imported = lists.iter().any(|l| l.imported.is_some());
+    let lists = lists
+        .into_iter()
+        .map(|l| {
+            let ticked = !l.taken
+                && if any_imported {
+                    l.imported.is_some()
+                } else {
+                    l.here > 0
+                };
+            (l, ticked)
+        })
+        .collect();
+    html(&views::KmbuildLists {
+        lists,
+        problem: String::new(),
+    })
 }
 
 /// Whether the app answers at the client's address, in a sentence.

@@ -474,6 +474,10 @@ tr.picked td { border-bottom: 0; }
    makes, in the color it makes it in. That is what leaves the accent free to mean the action. */
 .picker .filed { color: var(--star); border-color: var(--star); }
 
+/* A favorite imported from KaraokeMachine is read-only here: shown, so a song says where it is
+   filed, but faded and not pressable. Its title says why. */
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+
 /* The divider between the filings and the working lists: their name, then a line to the edge. A
    full-width item in the wrapping row, so the working lists always start on a line of their own. The
    line is `--dim` rather than `--line`, which on `--panel-2` is too close to the ground to see. */
