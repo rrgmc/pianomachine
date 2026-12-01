@@ -244,6 +244,53 @@ impl Song {
         Some(keys.fold((first, first), |(lo, hi), k| (lo.min(k), hi.max(k))))
     }
 
+    /// As [`Song::melodic_key_range`], leaving out stray keys at either end: a few notes (at most
+    /// [`Song::STRAY_PERCENT`] of the melodic ones) an octave or more away from every other note,
+    /// such as a handful of key-0 notes a broken file puts in one part. The keyboard is fitted to
+    /// this, so a stray note does not leave octaves of it empty for the whole song.
+    pub fn shown_key_range(&self) -> Option<(u8, u8)> {
+        let mut counts = [0u32; 128];
+        let mut total = 0u32;
+        for n in self.notes.iter().filter(|n| n.channel != DRUM_CHANNEL) {
+            counts[usize::from(n.key.min(127))] += 1;
+            total += 1;
+        }
+        let played: Vec<(u8, u32)> = (0..128u8)
+            .zip(counts)
+            .filter(|&(_, count)| count > 0)
+            .collect();
+        let few = |count: u32| count * 100 <= total * Self::STRAY_PERCENT;
+        let mut lo = 0;
+        let mut dropped = 0;
+        for i in 0..played.len().saturating_sub(1) {
+            dropped += played[i].1;
+            if !few(dropped) {
+                break;
+            }
+            if played[i + 1].0 - played[i].0 >= Self::STRAY_GAP {
+                lo = i + 1;
+            }
+        }
+        let mut hi = played.len().checked_sub(1)?;
+        dropped = 0;
+        for i in (lo + 1..played.len()).rev() {
+            dropped += played[i].1;
+            if !few(dropped) {
+                break;
+            }
+            if played[i].0 - played[i - 1].0 >= Self::STRAY_GAP {
+                hi = i - 1;
+            }
+        }
+        Some((played[lo].0, played[hi].0))
+    }
+
+    /// Most of the melodic notes, in percent, [`Song::shown_key_range`] leaves out at each end.
+    pub const STRAY_PERCENT: u32 = 1;
+
+    /// The fewest semitones between stray keys and the rest: an octave.
+    pub const STRAY_GAP: u8 = 12;
+
     /// Shifts every melodic (non-drum) note by `semitones`, clamping keys to 0–127. Events and notes
     /// keep their indices, so [`Parts`] worked out before (on the file's own keys, which selectors
     /// name) stay valid.
@@ -511,6 +558,44 @@ mod tests {
             .collect();
         assert_eq!(keys, vec![(0, 48)]);
         assert_eq!(song.melodic_key_range(), Some((48, 60)));
+        assert_eq!(song.shown_key_range(), Some((48, 60)));
+    }
+
+    /// A song of `body` notes from key 48 to 72 and `stray` notes on each of `extra`.
+    fn song_with_strays(body: u32, extra: &[(u8, u32)]) -> Song {
+        let mut events = Vec::new();
+        for i in 0..body {
+            let key = 48 + (i % 25) as u8;
+            events.push(on(0, 0, key));
+            events.push(off(0, 240, key));
+        }
+        for &(key, count) in extra {
+            for _ in 0..count {
+                events.push(on(1, 0, key));
+                events.push(off(1, 240, key));
+            }
+        }
+        Song::from_bytes(&bytes(vec![events])).expect("song")
+    }
+
+    #[test]
+    fn a_few_far_notes_are_left_out_of_the_shown_range() {
+        let song = song_with_strays(1000, &[(0, 6), (120, 3)]);
+        assert_eq!(song.melodic_key_range(), Some((0, 120)));
+        assert_eq!(song.shown_key_range(), Some((48, 72)));
+    }
+
+    #[test]
+    fn near_or_many_notes_stay_in_the_shown_range() {
+        // Within an octave of the rest: kept, however few.
+        let near = song_with_strays(1000, &[(40, 1)]);
+        assert_eq!(near.shown_key_range(), Some((40, 72)));
+        // Far, but more than one percent of the notes: a real part, kept.
+        let many = song_with_strays(1000, &[(20, 30)]);
+        assert_eq!(many.shown_key_range(), Some((20, 72)));
+        // Two keys, each the other's outlier: neither is dropped.
+        let pair = song_with_strays(0, &[(30, 1), (90, 1)]);
+        assert_eq!(pair.shown_key_range(), Some((30, 90)));
     }
 
     #[test]
