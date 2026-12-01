@@ -154,6 +154,8 @@ pub struct PickFavorite {
     pub filed: bool,
     /// Whether the working lists start here.
     pub rule_before: bool,
+    /// Imported from KaraokeMachine, so not filed into here.
+    pub imported: bool,
 }
 
 /// What a row of the song list needs besides the song.
@@ -845,6 +847,8 @@ pub struct SettingsPage {
     pub database: String,
     /// Where these are kept, said.
     pub kept: String,
+    /// The KaraokeMachine `.kmbuild` in the same folder, offered for an import; empty for none.
+    pub kmbuild: String,
     /// The SoundFont test play uses, or why none.
     pub sound: String,
     /// Whether the row's ▶ plays on the PianoMachine app.

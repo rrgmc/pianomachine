@@ -53,6 +53,27 @@
   <p class="dim">{{ "settings-app-note"|t }}</p>
 </div>
 <div class="panel">
+  <h3 style="margin-top:0">{{ "settings-kmbuild-heading"|t }}</h3>
+  <form id="kmbuild-form" hx-post="/settings/kmbuild" hx-target="#kmbuild-result" hx-swap="innerHTML"
+        hx-disabled-elt="find button">
+    <div class="fields">
+      <label for="kmbuild">{{ "settings-kmbuild-path"|t }}</label>
+      <input id="kmbuild" name="kmbuild" value="{{ kmbuild }}" class="wide"
+             placeholder="km-package-builder.kmbuild">
+      <span></span>
+      <div>
+        <label><input type="checkbox" name="names" value="1" checked> {{ "settings-kmbuild-names"|t }}</label><br>
+        <label><input type="checkbox" name="overwrite" value="1"> {{ "settings-kmbuild-overwrite"|t }}</label><br>
+        <label><input type="checkbox" name="favorites" value="1" checked> {{ "settings-kmbuild-favorites"|t }}</label>
+      </div>
+      <span></span>
+      <div><button class="primary">{{ "settings-kmbuild-import"|t }}</button></div>
+    </div>
+  </form>
+  <p id="kmbuild-result"></p>
+  <p class="dim">{{ "settings-kmbuild-note"|t }}</p>
+</div>
+<div class="panel">
   <h3 style="margin-top:0">{{ "settings-test-play"|t }}</h3>
   <p>{{ sound }}</p>
   <p class="dim">{{ "settings-soundfont-note"|t }}</p>

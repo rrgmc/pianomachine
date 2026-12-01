@@ -464,6 +464,7 @@ pub fn router(state: Arc<State>) -> Router {
         )
         .route("/settings/locale", post(handlers::save_locale))
         .route("/settings/play", post(handlers::save_playing))
+        .route("/settings/kmbuild", post(handlers::import_kmbuild))
         .route(
             "/static/style.css",
             get(|| embedded("text/css; charset=utf-8", STYLE_CSS)),

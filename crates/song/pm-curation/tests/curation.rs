@@ -410,6 +410,7 @@ fn names_and_favorites_are_imported_from_karaokemachine() {
             ("Rock", false, &[&km(&bohemian), &gone]),
             ("TODO", true, &[&km(&another)]),
             ("Piano", false, &[&km(&another)]),
+            ("Videos", false, &[&gone]),
         ],
     );
     assert_eq!(
@@ -425,6 +426,7 @@ fn names_and_favorites_are_imported_from_karaokemachine() {
     assert_eq!(done.filed, 2);
     assert_eq!(done.favorites_missing, 1);
     assert_eq!(done.taken, ["Piano"]);
+    assert_eq!(done.favorites_empty, 1);
     let title = |id: &str| db.song_row(id).unwrap().unwrap().title;
     assert_eq!(title(&bohemian), "Bohemian Rhapsody (Live)");
     assert_eq!(title(&another), "Mine");
@@ -449,7 +451,10 @@ fn names_and_favorites_are_imported_from_karaokemachine() {
     assert!(!favorites.iter().find(|f| f.id == piano).unwrap().imported());
     assert!(db.toggle_favorite(&another, rock.id).is_err());
     assert!(db.toggle_favorite(&bohemian, rock.id).is_err());
-    assert!(db.file_songs(std::slice::from_ref(&another), rock.id, true).is_err());
+    assert!(
+        db.file_songs(std::slice::from_ref(&another), rock.id, true)
+            .is_err()
+    );
     assert!(db.rename_favorite(rock.id, "Rocks").is_err());
     assert!(db.set_favorite_temporary(rock.id, true).is_err());
     assert!(db.toggle_favorite(&another, piano).unwrap());

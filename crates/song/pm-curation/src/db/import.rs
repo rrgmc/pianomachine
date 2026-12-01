@@ -14,7 +14,8 @@
 //!
 //! **Favorites arrive read-only** ([`super::favorites`]), marked with the file they came from. An
 //! import replaces the songs of a favorite it imported before, so a list follows KaraokeMachine's;
-//! a favorite made here under the same name is left alone and reported.
+//! a favorite made here under the same name is left alone and reported, and a list none of whose
+//! songs this folder holds (KaraokeMachine's videos) is not made.
 
 use std::collections::HashSet;
 use std::path::Path;
@@ -60,6 +61,8 @@ pub struct KmImported {
     pub filed: usize,
     /// Songs in KaraokeMachine's favorites that this folder does not hold.
     pub favorites_missing: usize,
+    /// KaraokeMachine favorites not imported, because this folder holds none of their songs.
+    pub favorites_empty: usize,
     /// KaraokeMachine favorites not imported, because a favorite made here has the name.
     pub taken: Vec<String>,
     /// Favorites imported from this file before that it no longer has; they are kept.
@@ -199,6 +202,14 @@ impl Db {
                 "INSERT OR IGNORE INTO song_favorites(song_id, favorite_id) VALUES (?1, ?2)",
             )?;
             for (name, temporary, songs) in &favorites {
+                let mut here = Vec::new();
+                for km_id in songs {
+                    let found = ids(km_id)?;
+                    if found.is_empty() {
+                        missing.insert(km_id.as_str());
+                    }
+                    here.extend(found);
+                }
                 let existing: Option<(i64, Option<String>)> = tx
                     .query_row(
                         "SELECT id, imported_from FROM favorites WHERE name = ?1",
@@ -221,6 +232,11 @@ impl Db {
                         done.favorites_updated += 1;
                         id
                     }
+                    // A list none of whose songs are here (KaraokeMachine's videos) is noise.
+                    None if here.is_empty() => {
+                        done.favorites_empty += 1;
+                        continue;
+                    }
                     None => {
                         tx.execute(
                             "INSERT INTO favorites(name, temporary, imported_from, imported_at)
@@ -231,14 +247,8 @@ impl Db {
                         tx.last_insert_rowid()
                     }
                 };
-                for km_id in songs {
-                    let here = ids(km_id)?;
-                    if here.is_empty() {
-                        missing.insert(km_id.as_str());
-                    }
-                    for id in here {
-                        done.filed += file.execute(params![id, favorite])?;
-                    }
+                for id in here {
+                    done.filed += file.execute(params![id, favorite])?;
                 }
             }
             done.favorites_missing = missing.len();
