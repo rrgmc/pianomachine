@@ -7,11 +7,14 @@
 //! Each [`Text`] carries a smaller size of the same font, [`Text::small`], for the help lines and
 //! the parts list.
 
+use std::borrow::Cow;
 use std::path::PathBuf;
 
 use sdl3::pixels::Color;
 use sdl3::render::{FPoint, FRect, WindowCanvas};
 use sdl3::ttf::Font;
+
+use pm_song::SYLLABLE_DIVIDER;
 
 /// The debug font's glyph size, in pixels at scale 1.
 const GLYPH: f32 = 8.0;
@@ -66,6 +69,8 @@ pub struct Text {
     debug_scale: f32,
     /// The same font smaller; `None` in the small one itself.
     small: Option<Box<Text>>,
+    /// Whether the font draws [`SYLLABLE_DIVIDER`]; a space stands in for it where not.
+    has_divider: bool,
 }
 
 impl std::fmt::Debug for Text {
@@ -127,10 +132,14 @@ impl Text {
     }
 
     fn sized(font: Option<Font<'static>>, debug_scale: f32, small: Option<Self>) -> Self {
+        let has_divider = font
+            .as_ref()
+            .is_some_and(|f| f.find_glyph(SYLLABLE_DIVIDER).is_some());
         Self {
             font,
             debug_scale,
             small: small.map(Box::new),
+            has_divider,
         }
     }
 
@@ -148,8 +157,19 @@ impl Text {
         }
     }
 
+    /// `text` as this font can draw it: a lyric's [`SYLLABLE_DIVIDER`] becomes a space in a font
+    /// without one, rather than a missing-glyph box.
+    fn drawable<'a>(&self, text: &'a str) -> Cow<'a, str> {
+        if self.has_divider || !text.contains(SYLLABLE_DIVIDER) {
+            Cow::Borrowed(text)
+        } else {
+            Cow::Owned(text.replace(SYLLABLE_DIVIDER, " "))
+        }
+    }
+
     /// Width of `text`, in pixels.
     pub fn width(&self, text: &str) -> f32 {
+        let text = &*self.drawable(text);
         match &self.font {
             Some(font) if !text.is_empty() => font.size_of(text).map_or(0.0, |(w, _)| w as f32),
             Some(_) => 0.0,
@@ -184,6 +204,7 @@ impl Text {
         if text.is_empty() {
             return Ok(());
         }
+        let text = &*self.drawable(text);
         if let Some(font) = &self.font {
             let creator = canvas.texture_creator();
             let rendered = font

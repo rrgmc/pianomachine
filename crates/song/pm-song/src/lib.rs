@@ -23,7 +23,7 @@ pub use fixes::{
     BEND_CENTRE, CC_BANK_SELECT_LSB, CC_BANK_SELECT_MSB, CHANNELS, FIRST_KIT_BANK, Fix,
     RECENTRE_GAP_US, automatic_fixes,
 };
-pub use lyrics::{LyricLine, Syllable};
+pub use lyrics::{LyricLine, SYLLABLE_DIVIDER, Syllable};
 pub use parts::{GM_PROGRAMS, MAX_PARTS, NO_PART, Part, Parts, Selector, suggest_parts};
 pub use tempo::{Beat, DEFAULT_US_PER_QUARTER, Tempo, TempoMap, TimeSignature};
 
