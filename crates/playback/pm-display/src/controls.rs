@@ -1,5 +1,5 @@
-//! The control strip: the practice aids as buttons, and a seek bar, in a row under the help
-//! lines, so the mouse reaches what the keys do.
+//! The control strip: the practice aids as buttons, and a seek bar, in a row under the title, so
+//! the mouse reaches what the keys do.
 //!
 //! The strip is laid out by [`layout`], with no drawing, so a click is found from the same layout
 //! that draws it and is tested without a window. Groups that do not fit the window are left off

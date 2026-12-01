@@ -4,8 +4,8 @@
 //! usual sans-serif of each platform. With none found, text falls back to SDL's built-in 8×8 debug
 //! font (ASCII only), and the caller is told why.
 //!
-//! Each [`Text`] carries a smaller size of the same font, [`Text::small`], for the help lines and
-//! the parts list.
+//! Each [`Text`] carries a smaller size of the same font, [`Text::small`], for the control strip
+//! and the parts list.
 //!
 //! **Behind the font stand system fonts for the scripts it lacks**, as KaraokeMachine does it
 //! (`km-display`'s `text.rs`, copied with Hangul moved up and Thai added): a Japanese, a Korean, a
@@ -350,7 +350,7 @@ impl Text {
         }
     }
 
-    /// The same font, smaller: for the help lines and the parts list. The small size's own
+    /// The same font, smaller: for the control strip and the parts list. The small size's own
     /// `small` is itself.
     pub fn small(&self) -> &Self {
         self.small.as_deref().unwrap_or(self)

@@ -23,6 +23,11 @@
 //! song given at once. `--screenshot` draws one frame into a BMP and exits, with no sound: the song
 //! at `--at`, or the browser (searching `--search`) when no song is given.
 //!
+//! **H** or **?**, or a click on "H: keys" on the title line, opens the keys sheet over the song:
+//! every key below, grouped, in pages turned with Left and Right or a click when the window is too
+//! small for all of it; H, ? or Esc closes it, and while it is open it takes every key. `--keys
+//! PAGE` draws it in a screenshot.
+//!
 //! Each part has three switches: **play** (the player plays it, so its notes are drawn), **mute**
 //! (it is silent) and **solo** (while any part is soloed, only the soloed parts sound). A number
 //! key, or a click on the part's Play box, toggles play, but one part is always played: the song
@@ -71,7 +76,7 @@
 //! **M** turns the metronome on and off (`--metronome`); **Shift+M** the bar counted in before
 //! playing from the start or from A, which is on unless `--no-count-in`. **[** and **]** make the
 //! click quieter and louder in 10% steps (10% to 200%); `--click-volume PERCENT` at the start.
-//! The same aids are buttons in the control strip under the help lines, beside a seek bar that is
+//! The same aids are buttons in the control strip under the title, beside a seek bar that is
 //! clicked or dragged. Tab steps the parts list through all of it, all but its timeline, only the
 //! names, and none (hiding the strip with it); Shift+Tab steps back. `--parts-view
 //! full|switches|names|hidden` picks one at the start, and for a screenshot.
@@ -122,8 +127,8 @@ use pm_audio::{AudioOutput, Command};
 #[cfg(feature = "midi")]
 use pm_display::ChoiceHit;
 use pm_display::{
-    BrowserLayout, BrowserView, ControlHit, Controls, DrumLane, DrumLanes, LyricsView, Overlay,
-    PanelHit, PartLine, Scheme, Screen, Shown, Text, draw_browser,
+    BrowserLayout, BrowserView, ControlHit, Controls, DrumLane, DrumLanes, HelpSection, HelpSheet,
+    LyricsView, Overlay, PanelHit, PartLine, Scheme, Screen, Shown, Text, draw_browser,
 };
 use pm_pkg::{Catalog, Grouping, Playable, SongEntry};
 use pm_song::{NO_PART, Parts, Song};
@@ -152,27 +157,98 @@ const DRAG_SEEK_US: u64 = 50_000;
 /// The text size, in points; multiplied by the display's scale.
 const TEXT_PT: f32 = 20.0;
 
-const HELP: &str = "Space play/pause  Left/Right 5s  Home start (or A)  1-9 play a part  Shift+1-9 \
-                    mute it  Ctrl+1-9 solo it  PgUp/PgDn pick a part  Enter play it  \
-                    Shift/Ctrl+Enter mute/solo it  Alt+1-9 next roll  Alt+Shift+1-9 new roll  \
-                    Alt+-/= rolls  0 play only it  \
-                    Shift+0 unmute all  Ctrl+0 unsolo all  Alt+0 all on roll 1  R reset parts  \
-                    C curated/by channel  \
-                    Tab parts list view  Esc songs\n\
-                    -/= slower/faster  Up/Down transpose  A/B loop  Backspace clear loop  \
-                    M metronome  Shift+M count-in  [/] click volume  L lyrics  K note names  Shift+K repeated names  \
-                    Z auto-fit keys  F1/F2 colors by pitch/part  N part lights  D drum lanes always";
-
-/// The MIDI keys, added to the help's second line.
-#[cfg(feature = "midi")]
-const MIDI_HELP: &str = "  O/I MIDI out/in  Shift+O/I list them  T thru  W thin";
-
-/// What the help line says: [`HELP`], and the MIDI keys when they are built.
-fn help() -> String {
+/// The keys sheet, open on page `page`: every key of the song screen, by what it is for.
+fn keys_sheet(page: usize) -> HelpSheet {
+    let section = |title: &str, keys: &[(&str, &str)]| HelpSection {
+        title: title.into(),
+        keys: keys
+            .iter()
+            .map(|&(keys, words)| (keys.into(), words.into()))
+            .collect(),
+    };
+    #[cfg_attr(
+        not(feature = "midi"),
+        allow(unused_mut, reason = "the MIDI keys are added only with `midi`")
+    )]
+    let mut sections = vec![
+        section(
+            "Playing",
+            &[
+                ("Space", "play / pause"),
+                ("Left / Right", "back / ahead 5 s"),
+                ("Home", "to the start, or to A"),
+                ("Esc", "back to the songs"),
+                ("H or ?", "this sheet"),
+            ],
+        ),
+        section(
+            "Parts",
+            &[
+                ("1-9", "play a part"),
+                ("Shift+1-9", "mute it"),
+                ("Ctrl+1-9", "solo it"),
+                ("PgUp / PgDn", "pick a part"),
+                ("Enter", "play the part picked"),
+                ("Shift / Ctrl+Enter", "mute / solo it"),
+                ("0", "play only the focus part"),
+                ("Shift+0", "unmute all"),
+                ("Ctrl+0", "unsolo all"),
+                ("R", "reset the parts"),
+                ("C", "curated / by channel"),
+            ],
+        ),
+        section(
+            "Rolls",
+            &[
+                ("Alt+1-9", "part to the next roll"),
+                ("Alt+Shift+1-9", "part to a new roll"),
+                ("Alt+Enter", "picked part, next roll"),
+                ("Alt+Shift+Enter", "picked part, new roll"),
+                ("Alt+- / Alt+=", "fewer / more rolls"),
+                ("Alt+0", "every part on roll 1"),
+            ],
+        ),
+        section(
+            "Practice",
+            &[
+                ("- / =", "slower / faster"),
+                ("Up / Down", "transpose"),
+                ("A / B", "loop start / end"),
+                ("Backspace", "clear the loop"),
+                ("M", "metronome"),
+                ("Shift+M", "count-in"),
+                ("[ / ]", "click quieter / louder"),
+            ],
+        ),
+        section(
+            "View",
+            &[
+                ("Tab / Shift+Tab", "parts list view"),
+                ("L", "lyrics"),
+                ("K", "note names"),
+                ("Shift+K", "repeated note names"),
+                ("Z", "keys fit the section"),
+                ("F1 / F2", "colors by pitch / part"),
+                ("N", "part lights"),
+                ("D", "drum lanes always"),
+            ],
+        ),
+    ];
     #[cfg(feature = "midi")]
-    return format!("{HELP}{MIDI_HELP}");
-    #[cfg(not(feature = "midi"))]
-    HELP.into()
+    sections.push(section(
+        "MIDI",
+        &[
+            ("O / I", "next MIDI out / in"),
+            ("Shift+O / I", "list the outs / ins"),
+            ("T", "thru"),
+            ("W", "thin for a slow link"),
+        ],
+    ));
+    HelpSheet {
+        title: "Keys".into(),
+        sections,
+        page,
+    }
 }
 
 /// The MIDI options, added to the usage.
@@ -197,7 +273,8 @@ const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] 
                      [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--rolls N] \
                      [--roll R:N,N]... \
                      [--speed PERCENT] [--parts-view full|switches|names|hidden] \
-                     [--transpose N] [--loop A,B] [SONG.mid | PACKAGE.pmpkg [--by-channel]]\n       \
+                     [--transpose N] [--loop A,B] [--keys PAGE] \
+                     [SONG.mid | PACKAGE.pmpkg [--by-channel]]\n       \
                      pianomachine --register | --unregister   (.pmpkg packages open with this app)";
 
 struct Args {
@@ -267,6 +344,8 @@ struct Args {
     /// The port list a screenshot shows open (`--port-list`).
     #[cfg(feature = "midi")]
     port_list: Option<pm_midi::Direction>,
+    /// The page of the keys sheet a screenshot shows open, from 0 (`--keys PAGE`, from 1).
+    keys_page: Option<usize>,
 }
 
 /// A port name given to `--midi-out` or `--midi-in`.
@@ -378,6 +457,7 @@ fn parse_args() -> Result<Args> {
         held: (0, 0),
         #[cfg(feature = "midi")]
         port_list: None,
+        keys_page: None,
     };
     let mut it = std::env::args_os().skip(1);
     while let Some(arg) = it.next() {
@@ -556,6 +636,13 @@ fn parse_args() -> Result<Args> {
                     Some("in") => Some(pm_midi::Direction::In),
                     _ => bail!("--port-list needs out or in"),
                 };
+            }
+            Some("--keys") => {
+                let page = it.next().and_then(|s| s.to_str()?.parse::<usize>().ok());
+                match page {
+                    Some(page @ 1..) => args.keys_page = Some(page - 1),
+                    _ => bail!("--keys needs a page number, from 1"),
+                }
             }
             // Done at once, like --help: nothing else on the line matters, and no window opens.
             Some("--register") => {
@@ -1099,6 +1186,8 @@ struct App {
     /// The list of MIDI ports open to pick from, if one is.
     #[cfg(feature = "midi")]
     port_list: Option<midi::PortList>,
+    /// The page of the keys sheet shown, from 0, while it is open.
+    keys_page: Option<usize>,
     /// What the API asks of the main loop, while it serves.
     orders: Option<Receiver<machine::Order>>,
     /// Colombo downloading, while the bundled bank plays.
@@ -1845,7 +1934,7 @@ impl App {
             title: self.title.clone(),
             status,
             message,
-            help: help(),
+            help: self.keys_page.map(keys_sheet),
             parts,
             parts_first,
             parts_cursor,
@@ -2011,12 +2100,23 @@ impl App {
         true
     }
 
-    /// A key pressed with a song shown in a frame `height` pixels high. `scancode` is where the
-    /// key is on the keyboard, whatever the layout says it is.
-    fn song_key(&mut self, key: Keycode, scancode: Option<Scancode>, keymod: Mod, height: f32) {
+    /// A key pressed with a song shown in a frame `size` (width, height). `scancode` is where
+    /// the key is on the keyboard, whatever the layout says it is.
+    fn song_key(
+        &mut self,
+        key: Keycode,
+        scancode: Option<Scancode>,
+        keymod: Mod,
+        size: (f32, f32),
+    ) {
+        let height = size.1;
         let shift = keymod.intersects(Mod::LSHIFTMOD | Mod::RSHIFTMOD);
         let ctrl = keymod.intersects(Mod::LCTRLMOD | Mod::RCTRLMOD);
         let alt = keymod.intersects(Mod::LALTMOD | Mod::RALTMOD);
+        if self.keys_page.is_some() {
+            self.keys_sheet_key(key, size);
+            return;
+        }
         if let Some(up) = click_volume_key(key, scancode) {
             if let Some(command) = self.practice.step_click_volume(up) {
                 self.send(command);
@@ -2031,6 +2131,7 @@ impl App {
         }
         let (now, playing) = self.position();
         match key {
+            Keycode::H | Keycode::Slash | Keycode::Question => self.keys_page = Some(0),
             Keycode::Escape => self.back_to_browser(),
             Keycode::Space if playing => self.send(Command::Pause),
             Keycode::Space => {
@@ -2237,6 +2338,31 @@ impl App {
         }
     }
 
+    /// A key pressed while the keys sheet is open in a frame `size`: it takes every key. The
+    /// arrows and the page keys turn its pages, round from the last to the first; H, ? and Esc
+    /// close it.
+    fn keys_sheet_key(&mut self, key: Keycode, size: (f32, f32)) {
+        let Some(page) = self.keys_page else {
+            return;
+        };
+        let overlay = self.overlay();
+        let pages = self.screen.help_pages(&self.text, size, &overlay).max(1);
+        let page = page.min(pages - 1);
+        match key {
+            Keycode::Escape | Keycode::H => self.keys_page = None,
+            Keycode::Slash | Keycode::Question => self.keys_page = None,
+            Keycode::Right | Keycode::Down | Keycode::PageDown | Keycode::Space => {
+                self.keys_page = Some((page + 1) % pages);
+            }
+            Keycode::Left | Keycode::Up | Keycode::PageUp => {
+                self.keys_page = Some((page + pages - 1) % pages);
+            }
+            Keycode::Home => self.keys_page = Some(0),
+            Keycode::End => self.keys_page = Some(pages - 1),
+            _ => {}
+        }
+    }
+
     /// Opens the list of the MIDI ports of `direction`, read afresh.
     #[cfg(feature = "midi")]
     fn open_port_list(&mut self, direction: pm_midi::Direction) {
@@ -2282,6 +2408,9 @@ impl App {
     /// together; on its Roll box, puts it alone on a new roll; on a drum pad, toggles that drum's
     /// solo.
     fn song_right_click(&mut self, size: (f32, f32), x: f32, y: f32) {
+        if self.keys_page.is_some() {
+            return;
+        }
         #[cfg(feature = "midi")]
         if self.port_list.is_some() {
             return;
@@ -2303,6 +2432,15 @@ impl App {
     /// A click on the song's screen at `(x, y)`, in pixels of a frame `size`.
     fn song_click(&mut self, size: (f32, f32), x: f32, y: f32) {
         let overlay = self.overlay();
+        // The keys sheet: a click on it turns the page, anywhere else closes it.
+        if let Some(inside) = self.screen.help_hit(&self.text, size, &overlay, x, y) {
+            let pages = self.screen.help_pages(&self.text, size, &overlay).max(1);
+            self.keys_page = match (inside, self.keys_page) {
+                (true, Some(page)) => Some((page.min(pages - 1) + 1) % pages),
+                _ => None,
+            };
+            return;
+        }
         #[cfg(feature = "midi")]
         match self.screen.choice_hit(&self.text, size, &overlay, x, y) {
             Some(ChoiceHit::Item(line)) => return self.pick_port(line),
@@ -2312,6 +2450,10 @@ impl App {
             }
             Some(ChoiceHit::Inside) => return,
             None => {}
+        }
+        if self.screen.keys_hint_hit(&self.text, size, &overlay, x, y) {
+            self.keys_page = Some(0);
+            return;
         }
         #[cfg(feature = "midi")]
         if let Some(spot) = self.screen.status_hit(&self.text, size, &overlay, x, y)
@@ -2536,7 +2678,7 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
                     .unwrap_or_default(),
                 status: status(&args.practice, "", args.at_us, loaded.song.duration_us),
                 message: Vec::new(),
-                help: help(),
+                help: args.keys_page.map(keys_sheet),
                 parts: if args.parts_view == PartsView::Hidden {
                     Vec::new()
                 } else {
@@ -2696,6 +2838,7 @@ pub fn main() -> Result<()> {
         },
         #[cfg(feature = "midi")]
         port_list: None,
+        keys_page: None,
         orders: None,
         fetch: None,
         frame_size: (1280.0, 720.0),
@@ -2813,7 +2956,7 @@ pub fn main() -> Result<()> {
                             break 'running;
                         }
                     } else {
-                        app.song_key(key, scancode, keymod, pixels.1);
+                        app.song_key(key, scancode, keymod, pixels);
                     }
                 }
                 Event::TextInput { text, .. } if app.browsing => {

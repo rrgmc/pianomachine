@@ -35,6 +35,7 @@ use crate::choices::{ChoiceHit, ChoiceLayout, ChoiceList};
 use crate::color::{Coloring, Scheme};
 use crate::color::{Rgb, shade, text_on, tint};
 use crate::controls::{self, ControlHit, Controls, Strip};
+use crate::help::{HelpLayout, HelpSheet};
 use crate::keyboard::{KeyRange, Keyboard, note_name};
 use crate::lyrics::{self, LyricsView, draw_lyrics};
 use crate::pictures;
@@ -44,6 +45,11 @@ use crate::view::{
     self, DrumLane, DrumLanes, DrumStrip, Frame, Keys, Lit, Look, Paint, PartView, PianoRoll,
     draw_label, draw_octave, rgb,
 };
+
+/// What the title line says, left of the status, of how to open the keys sheet.
+const KEYS_HINT: &str = "H: keys";
+/// Room between the keys hint and the status, and the title.
+const KEYS_HINT_GAP: f32 = 24.0;
 
 /// The text drawn over the screen.
 #[derive(Debug, Clone, Default)]
@@ -57,16 +63,15 @@ pub struct Overlay {
     pub status_spots: Vec<std::ops::Range<usize>>,
     /// A message in the middle of the screen, such as an error or how to start.
     pub message: Vec<String>,
-    /// Small lines under the title: the keys, at most [`Screen::HELP_LINES`] lines, one per line
-    /// of the string.
-    pub help: String,
+    /// The keys sheet, over the whole screen below the title, if it is open.
+    pub help: Option<HelpSheet>,
     /// The parts list, in a column at the right; empty to hide it.
     pub parts: Vec<PartLine>,
     /// The first part in view, when the list is longer than the room for it: it scrolls.
     pub parts_first: usize,
     /// The part the cursor is on, highlighted, if the cursor has been moved.
     pub parts_cursor: Option<usize>,
-    /// The control strip under the help lines; `None` hides it, leaving its row empty.
+    /// The control strip under the title; `None` hides it, leaving its row empty.
     pub controls: Option<Controls>,
     /// A list to pick from, over the middle of the screen, if one is open.
     pub choices: Option<ChoiceList>,
@@ -210,8 +215,8 @@ pub struct Screen {
     unassigned: DrumLanes,
     /// Height of a line of [`Text`], which sets the height of the title line.
     line_h: f32,
-    /// Height of a line of [`Text::small`], which sets the height of the help lines.
-    help_line_h: f32,
+    /// Height of a line of [`Text::small`], which sets the height of the control strip.
+    small_line_h: f32,
     /// Whether the song has lyrics, so the screen keeps a row for them.
     has_lyrics: bool,
     /// Height of the lyrics row over the falling notes; 0 with no row.
@@ -312,8 +317,6 @@ impl Screen {
     /// A white key's widest, against the keyboard's height, so a few octaves on a wide window
     /// do not make fat notes; the keyboard is centered in the room left over.
     const MAX_WHITE_SHARE: f32 = 0.35;
-    /// Lines of help under the title.
-    pub const HELP_LINES: usize = 2;
     /// Top of the title line.
     const TITLE_Y: f32 = 4.0;
 
@@ -332,7 +335,7 @@ impl Screen {
             fitted: RefCell::new(None),
             unassigned: DrumLanes,
             line_h: Self::GLYPH * Self::TEXT_SCALE,
-            help_line_h: Self::GLYPH + 4.0,
+            small_line_h: Self::GLYPH + 4.0,
             has_lyrics: false,
             lyrics_h: 0.0,
         }
@@ -353,17 +356,12 @@ impl Screen {
         };
     }
 
-    /// Lays the title and help lines out for `text`: the title in its size, the help in
+    /// Lays the title and the control strip out for `text`: the title in its size, the strip in
     /// [`Text::small`].
     pub fn with_text(mut self, text: &Text) -> Self {
         self.line_h = text.line_height();
-        self.help_line_h = text.small().line_height();
+        self.small_line_h = text.small().line_height();
         self
-    }
-
-    /// Where the help line goes, under the title line.
-    fn help_y(&self) -> f32 {
-        self.line_h + 8.0
     }
 
     /// A screen fitted to the keys `song` plays transposed by `transpose` (leaving out stray
@@ -424,10 +422,10 @@ impl Screen {
         screen
     }
 
-    /// The control strip's row, under the help lines, in a frame `width` wide.
+    /// The control strip's row, under the title line, in a frame `width` wide.
     fn controls_row(&self, width: f32) -> FRect {
-        let y = self.help_y() + Self::HELP_LINES as f32 * self.help_line_h + 4.0;
-        FRect::new(8.0, y, (width - 16.0).max(1.0), self.help_line_h + 8.0)
+        let y = Self::TITLE_Y + self.line_h + 6.0;
+        FRect::new(8.0, y, (width - 16.0).max(1.0), self.small_line_h + 8.0)
     }
 
     /// The lyrics row, under the control strip's row, in a frame `width` wide; `None` when no row
@@ -437,7 +435,7 @@ impl Screen {
         (self.lyrics_h > 0.0).then(|| FRect::new(0.0, row.y + row.h + 6.0, width, self.lyrics_h))
     }
 
-    /// Top of the falling area, under the title, the help lines, the control strip's row, which
+    /// Top of the falling area, under the title, the control strip's row, which
     /// is kept while the strip is hidden so the notes do not move, and the lyrics row, if any.
     fn top(&self) -> f32 {
         let row = self.controls_row(0.0);
@@ -485,6 +483,35 @@ impl Screen {
         Some(ChoiceLayout::new(text, self.falling_area(size), list).hit(list, x, y))
     }
 
+    /// The area the keys sheet is laid out over in a frame `size`: all of it under the title.
+    fn help_area(&self, size: (f32, f32)) -> FRect {
+        let top = Self::TITLE_Y + self.line_h + 4.0;
+        FRect::new(0.0, top, size.0, (size.1 - top).max(1.0))
+    }
+
+    /// Whether a click at `(x, y)` is on the keys sheet, in pixels of a frame `size`; `None`
+    /// with the sheet closed.
+    pub fn help_hit(
+        &self,
+        text: &Text,
+        size: (f32, f32),
+        overlay: &Overlay,
+        x: f32,
+        y: f32,
+    ) -> Option<bool> {
+        let sheet = overlay.help.as_ref()?;
+        Some(HelpLayout::new(text, self.help_area(size), sheet).inside(x, y))
+    }
+
+    /// How many pages the keys sheet takes in a frame `size`; 0 with the sheet closed.
+    pub fn help_pages(&self, text: &Text, size: (f32, f32), overlay: &Overlay) -> usize {
+        overlay.help.as_ref().map_or(0, |sheet| {
+            HelpLayout::new(text, self.help_area(size), sheet)
+                .pages
+                .len()
+        })
+    }
+
     /// Which of [`Overlay::status_spots`] is at `(x, y)`, by its index, in pixels of a frame
     /// `size` whose text is drawn with `text`.
     pub fn status_hit(
@@ -513,6 +540,35 @@ impl Screen {
     /// Where the status starts, right-aligned in a frame `width` wide.
     fn status_x(text: &Text, width: f32, status: &str) -> f32 {
         width - text.width(status) - 8.0
+    }
+
+    /// Where the keys hint is on the title line of a frame `width` wide: left of the status, in a
+    /// small button; `None` when the title leaves no room for it, or the sheet is open.
+    fn keys_hint_rect(&self, text: &Text, width: f32, overlay: &Overlay) -> Option<FRect> {
+        if overlay.help.is_some() {
+            return None;
+        }
+        let small = text.small();
+        let w = small.width(KEYS_HINT) + 14.0;
+        let h = small.line_height() + 6.0;
+        let x = Self::status_x(text, width, &overlay.status) - KEYS_HINT_GAP - w;
+        let title_end = 8.0 + text.width(&overlay.title) + KEYS_HINT_GAP;
+        let y = Self::TITLE_Y + (text.line_height() - h) / 2.0;
+        (x >= title_end).then(|| FRect::new(x, y, w, h))
+    }
+
+    /// Whether `(x, y)` is on the keys hint, in pixels of a frame `size` whose text is drawn with
+    /// `text`.
+    pub fn keys_hint_hit(
+        &self,
+        text: &Text,
+        size: (f32, f32),
+        overlay: &Overlay,
+        x: f32,
+        y: f32,
+    ) -> bool {
+        self.keys_hint_rect(text, size.0, overlay)
+            .is_some_and(|r| (r.x..=r.x + r.w).contains(&x) && (r.y..=r.y + r.h).contains(&y))
     }
 
     /// The position the seek bar gives at `x`, wherever the pointer is up or down and clamped to
@@ -840,10 +896,19 @@ impl Screen {
         {
             controls::draw(canvas, text, &strip, controls)?;
         }
+        if shown.is_some()
+            && let Some(hint) = self.keys_hint_rect(text, width, overlay)
+        {
+            draw_keys_hint(canvas, text, hint)?;
+        }
         self.draw_text(canvas, text, overlay, width, height, keys_h)?;
         if let Some(list) = &overlay.choices {
             ChoiceLayout::new(text, self.falling_area((width, height)), list)
                 .draw(canvas, text, list)?;
+        }
+        if let Some(sheet) = &overlay.help {
+            HelpLayout::new(text, self.help_area((width, height)), sheet)
+                .draw(canvas, text, sheet)?;
         }
         Ok(())
     }
@@ -1478,17 +1543,6 @@ impl Screen {
             text.draw(canvas, line, x, y, Color::RGB(255, 220, 120))?;
             y += line_h + 8.0;
         }
-
-        // The keys, small, under the title, where no note falls; shrunk together to fit a
-        // narrow window.
-        let small = text.small();
-        let help: Vec<&str> = overlay.help.lines().take(Self::HELP_LINES).collect();
-        let widest = help.iter().map(|l| small.width(l)).fold(0.0, f32::max);
-        let scale = shrink_to_fit(widest, width - 16.0);
-        for (i, line) in help.iter().enumerate() {
-            let y = self.help_y() + i as f32 * self.help_line_h;
-            small.draw_scaled(canvas, line, 8.0, y, Color::RGB(140, 140, 150), scale)?;
-        }
         Ok(())
     }
 }
@@ -1505,6 +1559,18 @@ fn chip_ink(ink: Rgb, played: bool) -> Rgb {
     } else {
         shade(ink, 0.78)
     }
+}
+
+/// Draws the keys hint in `rect`, a dim button, so it reads as something to press or click.
+fn draw_keys_hint(canvas: &mut WindowCanvas, text: &Text, rect: FRect) -> Result<(), sdl3::Error> {
+    canvas.set_draw_color(Color::RGB(36, 36, 46));
+    canvas.fill_rect(rect)?;
+    canvas.set_draw_color(Color::RGB(72, 72, 88));
+    canvas.draw_rect(rect)?;
+    let small = text.small();
+    let x = rect.x + (rect.w - small.width(KEYS_HINT)) / 2.0;
+    let y = rect.y + (rect.h - small.line_height()) / 2.0;
+    small.draw(canvas, KEYS_HINT, x, y, Color::RGB(190, 190, 200))
 }
 
 /// How many stretches of the song the parts list's timeline marks.

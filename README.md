@@ -70,8 +70,10 @@ pianomachine song.kar
 | **Home** | Go back to the start (or to the loop's start) |
 | **Esc** | Go back to the song list |
 
-The two small lines under the title list every key, and `pianomachine --help` lists every
-command-line option.
+**H** (or **?**), or a click on **H: keys** on the title line, left of the time, opens a sheet of
+every key over the song, grouped by what they are for; **H** or **Esc** closes it. When the window
+is too small for all of it, the sheet has pages: **Left** and **Right**, or a click on the sheet, turn them. `pianomachine --help`
+lists every command-line option.
 
 ### Sound
 
@@ -269,7 +271,7 @@ Roland GS's "Use for Rhythm Part" message), those drums play as a drum kit and f
 
 ### Buttons
 
-The same controls are on buttons in a strip under the help line: speed and transpose − and +; the
+The same controls are on buttons in a strip under the title: speed and transpose − and +; the
 loop's A, B and No loop; the metronome and count-in (lit when on); lyrics; note names; and the color
 schemes (the one in use lit); Reset, and By channel for a song from a package. Beside them, a seek bar shows where the song is and where the loop is;
 click or drag along it to move. **Tab** hides the strip when it steps the parts list to hidden.

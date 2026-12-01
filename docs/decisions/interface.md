@@ -117,10 +117,25 @@ Titles with accents and other scripts must show as written, and lyrics will need
 as KaraokeMachine uses, rather than one bundled, leaves no font file to vendor. With none found, text
 falls back to SDL's built-in debug font, with a notice.
 
-**The help lines and the parts list are in the same font, smaller (0.7 of the size)** (2026-11-30).
-They are read less than the title and the lyrics, and must leave room for the notes. When the help
-does not fit across the window, it shrinks rather than wraps, so the falling area does not move as
-the window is resized; the parts list is at most 45% of the window wide, cutting long names.
+**The control strip and the parts list are in the same font, smaller (0.7 of the size)**
+(2026-11-30; the help lines it once named too gave way to the keys sheet on 2026-12-01). They are
+read less than the title and the lyrics, and must leave room for the notes; the parts list is at
+most 45% of the window wide, cutting long names.
+
+## The keys are listed on a sheet, not under the title
+
+**H (or ?), or a click on "H: keys" on the title line, opens a sheet of every key over the song; the two small lines of
+keys under the title are gone** (2026-12-01). Those lines had grown past what a glance reads: too
+small to read from the piano, shrunk further on a narrow window, and two rows of the screen taken
+from the notes for good. The sheet is drawn in the full text size, grouped by what the keys are
+for (playing, parts, practice, view, MIDI), each key in amber beside its words, in as many columns
+as the window holds; when it does not all fit, it has pages, turned with Left and Right or a click,
+round from the last to the first. While it is open it takes every key, so the arrows turn its
+pages rather than seek, and H, ? or Esc closes it; a click outside it closes it too. The main
+screen always says how to open it: "H: keys", a small button on the title line left of the time,
+where the line has room to spare, shown whether the control strip is or not. A Keys button in the
+strip was tried first, but it cost the strip's last group (the rolls) its room on a 1280-pixel
+window.
 
 ## The keys for the practice aids
 
@@ -171,14 +186,14 @@ the F keys were free, sit in a row in the schemes' order, and leave the letters 
 
 ## The practice aids with the mouse
 
-**A control strip under the help lines puts the practice aids on buttons, beside a seek bar**
+**A control strip under the title puts the practice aids on buttons, beside a seek bar**
 (2026-12-01): speed − and +, transpose − and +, loop A, B and "No loop", the metronome, the
 count-in, the lyrics, and a button per color scheme (Pitch and Part, the one in use lit;
 2026-12-01, replacing one Colors button that cycled), each doing what its key does; the seek bar, filling the rest
 of the row, jumps to where it is clicked and follows a drag, and shows the loop. A player with a
-hand on the mouse, or who has not learnt the keys, reaches every aid without the help line, and
+hand on the mouse, or who has not learnt the keys, reaches every aid without the keys, and
 the switches lit amber say what is on at a glance. The strip has a row of its own between the
-help and the falling notes, so it hides no note and the notes never fall behind buttons; the
+title and the falling notes, so it hides no note and the notes never fall behind buttons; the
 row is kept when the strip is hidden, so the falling area does not jump.
 
 **The parts list has a column of its own at the right; the piano rolls and the drum strip take
