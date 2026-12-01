@@ -482,13 +482,10 @@ pub struct SongPage {
     pub song: SongDetail,
     /// What its row needs.
     pub ctx: RowContext,
-    /// Its suggested parts: name, program, how its notes are picked, and whether it plays the
-    /// channel of the sung line.
-    pub parts: Vec<(String, String, String, bool)>,
-    /// Its fixes, in words.
-    pub fixes: Vec<String>,
-    /// Its warnings.
-    pub warnings: Vec<(String, String)>,
+    /// Its suitability panel, drawn.
+    pub score_panel: String,
+    /// Its parts panel, drawn: the parts, fixes and transpose a curator edits.
+    pub parts_panel: String,
     /// What is wrong with its words.
     pub lyrics_warnings: Vec<(String, String)>,
     /// Its files.
@@ -504,6 +501,56 @@ pub struct SongPage {
 }
 
 impl SongPage {
+    /// The lyrics suitability's components as `(name, score)`.
+    pub fn lyrics_components(&self) -> Vec<(String, String)> {
+        ["component-lyrics", "component-sync"]
+            .iter()
+            .zip(self.song.lyrics_components.iter())
+            .map(|(n, v)| {
+                (
+                    say(n),
+                    v.map_or_else(
+                        || "—".to_owned(),
+                        |v| said(&Said::new("component-of-three").with("value", v)),
+                    ),
+                )
+            })
+            .collect()
+    }
+}
+
+/// A song's suitability panel: drawn in its page, and again after every edit of its parts, out of
+/// band beside the parts panel.
+#[derive(Template)]
+#[template(path = "song_score.html")]
+pub struct ScorePanel {
+    /// The song.
+    pub song: SongDetail,
+    /// What its row needs.
+    pub ctx: RowContext,
+    /// Its warnings.
+    pub warnings: Vec<(String, String)>,
+    /// Whether it is swapped in out of band.
+    pub oob: bool,
+}
+
+impl ScorePanel {
+    /// The panel of `song`.
+    #[must_use]
+    pub fn of(song: &SongDetail, ctx: RowContext, oob: bool) -> Self {
+        Self {
+            song: song.clone(),
+            ctx,
+            warnings: song
+                .row
+                .parsed_warnings()
+                .into_iter()
+                .map(|w| (w.code, w.message))
+                .collect(),
+            oob,
+        }
+    }
+
     /// The components as `(name, score)`.
     pub fn components(&self) -> Vec<(String, String)> {
         let names = [
@@ -539,23 +586,6 @@ impl SongPage {
             ),
         ));
         out
-    }
-
-    /// The lyrics suitability's components as `(name, score)`.
-    pub fn lyrics_components(&self) -> Vec<(String, String)> {
-        ["component-lyrics", "component-sync"]
-            .iter()
-            .zip(self.song.lyrics_components.iter())
-            .map(|(n, v)| {
-                (
-                    say(n),
-                    v.map_or_else(
-                        || "—".to_owned(),
-                        |v| said(&Said::new("component-of-three").with("value", v)),
-                    ),
-                )
-            })
-            .collect()
     }
 }
 
@@ -919,8 +949,13 @@ pub fn chips(filter: &Filter, favorites: &[FavoriteNode]) -> Vec<(String, String
         .iter()
         .find(|x| x.id.to_string() == f.favorite)
         .map_or_else(|| f.favorite.clone(), |x| x.name.clone());
+    let curated = match f.curated.as_str() {
+        "edited" => say("songs-curated-edited"),
+        "suggested" => say("songs-curated-suggested"),
+        other => other.to_owned(),
+    };
     // Each text field, its chip, and the filter without it.
-    let texts: [Narrowing<'_>; 15] = [
+    let texts: [Narrowing<'_>; 16] = [
         ("chip-words", &f.q, |f| f.q.clear()),
         ("chip-artist", &f.artist, |f| f.artist.clear()),
         ("chip-initial", &f.initial, |f| f.initial.clear()),
@@ -938,6 +973,7 @@ pub fn chips(filter: &Filter, favorites: &[FavoriteNode]) -> Vec<(String, String
         ("chip-added", &f.added, |f| f.added.clear()),
         ("chip-language", &f.language, |f| f.language.clear()),
         ("chip-parts", &f.parts, |f| f.parts.clear()),
+        ("chip-curated", &curated, |f| f.curated.clear()),
         ("chip-lyrics", &f.words, |f| f.words.clear()),
         (
             "chip-every-version",

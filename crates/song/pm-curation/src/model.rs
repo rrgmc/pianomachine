@@ -15,7 +15,7 @@ pub struct SongRow {
     pub edited: bool,
     /// How long it plays.
     pub duration_ms: u32,
-    /// 0–10, as the scan scored it with its suggested parts (and the rating, when given).
+    /// 0–10, as it was scored with the parts it plays with (and the rating, when given).
     pub suitability: Option<u8>,
     /// The curator's rating, 0–10.
     pub user_score: Option<u8>,
@@ -25,8 +25,10 @@ pub struct SongRow {
     pub favorite_count: u32,
     /// How many of those are not working lists.
     pub permanent_count: u32,
-    /// How many parts were suggested.
+    /// How many parts it has.
     pub part_count: u32,
+    /// Whether a curator edited its parts or its fixes.
+    pub parts_edited: bool,
     /// How many files on disk are this song.
     pub file_count: u32,
     /// One of its files, relative to the root.
@@ -102,9 +104,9 @@ pub struct SongDetail {
     pub channel_count: u32,
     /// How many lines of words.
     pub line_count: u32,
-    /// The suggested parts, as the manifest writes them.
+    /// The parts it plays with (a curator's, else the suggested ones), as the manifest writes them.
     pub parts: String,
-    /// The fixes that apply themselves, as the manifest writes them.
+    /// The fixes it plays with (a curator's, else the automatic ones), as the manifest writes them.
     pub fixes: String,
     /// The components, 0–2 each: arrangement, channels, selectors, range.
     pub components: [Option<u8>; 4],

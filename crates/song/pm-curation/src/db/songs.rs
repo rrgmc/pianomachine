@@ -75,7 +75,8 @@ impl Db {
         };
         let mut detail = self.conn.query_row(
             "SELECT det_title, det_artist, stem, coalesce(note_count, 0), coalesce(channel_count, 0),
-                    coalesce(line_count, 0), parts, fixes, suitability_arrangement,
+                    coalesce(line_count, 0), coalesce(parts, det_parts),
+                    coalesce(fixes, det_fixes), suitability_arrangement,
                     suitability_channels, suitability_selectors, suitability_range,
                     coalesce(default_transpose, 0), notes, lyrics, first_seen, updated_at,
                     suitability_lyrics, suitability_sync, lyrics_warnings, melody_channel,

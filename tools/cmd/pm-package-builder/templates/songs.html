@@ -92,6 +92,13 @@
         <option value="5+" {% if query.parts == "5+" %}selected{% endif %}>{{ "songs-parts-many"|t }}</option>
       </select>
     </label>
+    <label>{{ "songs-curated"|t }}
+      <select name="curated" title="{{ "songs-curated-title"|t }}">
+        <option value="" {% if query.curated == "" %}selected{% endif %}>{{ "any"|t }}</option>
+        <option value="edited" {% if query.curated == "edited" %}selected{% endif %}>{{ "songs-curated-edited"|t }}</option>
+        <option value="suggested" {% if query.curated == "suggested" %}selected{% endif %}>{{ "songs-curated-suggested"|t }}</option>
+      </select>
+    </label>
   </div>
 
   <div class="band">

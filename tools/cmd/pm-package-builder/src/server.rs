@@ -23,6 +23,7 @@ use tokio::sync::Notify;
 
 use crate::handlers;
 use crate::play::Player;
+use crate::song_parts;
 use crate::views::Chrome;
 
 const STYLE_CSS: &str = include_str!("../static/style.css");
@@ -40,6 +41,8 @@ pub struct State {
     pub player: Player,
     /// The song test play last started, while it plays.
     playing: Mutex<Option<String>>,
+    /// The song loaded in test play, playing or not: the one an edit of its parts reloads.
+    loaded: Mutex<Option<String>>,
     /// Whether the pages are in the Builder's own window.
     windowed: AtomicBool,
     /// Whether this run reads and writes what it remembers for the person: the recent folders and
@@ -104,6 +107,7 @@ impl State {
             scan: Mutex::new(None),
             player,
             playing: Mutex::new(None),
+            loaded: Mutex::new(None),
             windowed: AtomicBool::new(false),
             remembers: AtomicBool::new(true),
             quit: Notify::new(),
@@ -137,6 +141,7 @@ impl State {
         *lock(&self.songs_href) = "/songs".to_owned();
         let _ = self.player.pause();
         *lock(&self.playing) = None;
+        *lock(&self.loaded) = None;
     }
 
     /// The root folder open.
@@ -191,6 +196,16 @@ impl State {
     /// Records the song test play started, or `None` when it stopped; answers the one before.
     pub fn set_playing(&self, id: Option<String>) -> Option<String> {
         std::mem::replace(&mut *lock(&self.playing), id)
+    }
+
+    /// The song loaded in test play, playing or not.
+    pub fn loaded(&self) -> Option<String> {
+        lock(&self.loaded).clone()
+    }
+
+    /// Records the song loaded in test play.
+    pub fn set_loaded(&self, id: Option<String>) {
+        *lock(&self.loaded) = id;
     }
 
     /// Marks the pages as drawn in the Builder's own window.
@@ -429,6 +444,18 @@ pub fn router(state: Arc<State>) -> Router {
             post(handlers::song_favorite),
         )
         .route("/songs/{id}/play", post(handlers::play))
+        .route("/songs/{id}/parts", post(song_parts::parts))
+        .route(
+            "/songs/{id}/parts/suggestion",
+            post(song_parts::back_to_suggestion),
+        )
+        .route("/songs/{id}/parts/copy", post(song_parts::copy_parts))
+        .route("/songs/{id}/fixes", post(song_parts::fixes))
+        .route("/songs/{id}/transpose", post(song_parts::transpose))
+        .route(
+            "/songs/{id}/test",
+            get(song_parts::test_status).post(song_parts::test),
+        )
         .route(
             "/favorites",
             get(handlers::favorites).post(handlers::create_favorite),
