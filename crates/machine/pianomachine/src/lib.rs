@@ -65,7 +65,9 @@
 //! playing from the start or from A, which is on unless `--no-count-in`. **[** and **]** make the
 //! click quieter and louder in 10% steps (10% to 200%); `--click-volume PERCENT` at the start.
 //! The same aids are buttons in the control strip under the help lines, beside a seek bar that is
-//! clicked or dragged; Tab hides the strip with the parts list.
+//! clicked or dragged. Tab steps the parts list through all of it, all but its timeline, only the
+//! names, and none (hiding the strip with it); Shift+Tab steps back. `--parts-view
+//! full|switches|names|hidden` picks one at the start, and for a screenshot.
 //!
 //! A song's lyrics are drawn in a row of their own above the falling notes; **L** hides and shows
 //! them, giving the row back to the notes. `--lyrics on|off` at the start.
@@ -149,7 +151,7 @@ const HELP: &str = "Space play/pause  Left/Right 5s  Home start (or A)  1-9 play
                     Shift/Ctrl+Enter mute/solo it  Alt+1-9 2nd roll  0 play none  \
                     Shift+0 unmute all  Ctrl+0 unsolo all  Alt+0 one roll  R reset parts  \
                     C curated/by channel  \
-                    Tab parts and controls  Esc songs\n\
+                    Tab parts list view  Esc songs\n\
                     -/= slower/faster  Up/Down transpose  A/B loop  Backspace clear loop  \
                     M metronome  Shift+M count-in  [/] click volume  L lyrics  K note names  Shift+K repeated names  \
                     Z auto-fit keys  F1/F2 colors by pitch/part  N part lights  D drum lanes always";
@@ -181,11 +183,11 @@ const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] 
                      [--part N,N] [--mute N,N] [--solo N,N] [--second N,N] [--speed PERCENT] \
                      [--transpose N] \
                      [--loop A,B] [--metronome] [--no-count-in] [--click-volume PERCENT] \
-                     [--lyrics on|off] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--no-lights] [--drums] \
+                     [--lyrics on|off] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--no-lights] [--drums] [--parts-view full|switches|names|hidden] \
                      [--colors pitch|part] [--api-port N | --no-api] [SONG.mid | PACKAGE.pmpkg]\n       \
                      pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT] \
                      [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--second N,N] \
-                     [--speed PERCENT] \
+                     [--speed PERCENT] [--parts-view full|switches|names|hidden] \
                      [--transpose N] [--loop A,B] [SONG.mid | PACKAGE.pmpkg [--by-channel]]\n       \
                      pianomachine --register | --unregister   (.pmpkg packages open with this app)";
 
@@ -209,6 +211,8 @@ struct Args {
     second: Vec<usize>,
     /// Whether the parts list has its lights, lit while a part's note sounds.
     lights: bool,
+    /// How much of the parts list shows at the start (`--parts-view`).
+    parts_view: PartsView,
     /// Whether the drum lanes are shown whenever the song has drums (`--drums`).
     drums: bool,
     /// Whether a screenshot of a package's song groups its parts by channel (`--by-channel`).
@@ -314,6 +318,7 @@ fn parse_args() -> Result<Args> {
         solo: Vec::new(),
         second: Vec::new(),
         lights: true,
+        parts_view: PartsView::Full,
         drums: false,
         by_channel: false,
         practice: Practice::default(),
@@ -410,6 +415,15 @@ fn parse_args() -> Result<Args> {
                     Some("on") => true,
                     Some("off") => false,
                     _ => bail!("--repeated-names needs on or off"),
+                };
+            }
+            Some("--parts-view") => {
+                args.parts_view = match it.next().as_ref().and_then(|s| s.to_str()) {
+                    Some("full") => PartsView::Full,
+                    Some("switches") => PartsView::Switches,
+                    Some("names") => PartsView::Names,
+                    Some("hidden") => PartsView::Hidden,
+                    _ => bail!("--parts-view needs full, switches, names or hidden"),
                 };
             }
             Some("--auto-fit") => {
@@ -560,6 +574,34 @@ fn package_dirs(args: &Args) -> (Vec<PathBuf>, Option<PathBuf>, Vec<String>) {
 }
 
 /// The playing position, smoothed between the audio thread's updates.
+/// How much of the parts list shows. Tab steps through them in this order, Shift+Tab back.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum PartsView {
+    /// Everything: the switches, the lights, the timeline and the names.
+    Full,
+    /// Everything but the timeline.
+    Switches,
+    /// Only each part's key, light and name.
+    Names,
+    /// No list, and no control strip.
+    Hidden,
+}
+
+impl PartsView {
+    const ORDER: [Self; 4] = [Self::Full, Self::Switches, Self::Names, Self::Hidden];
+
+    /// The next view, or the one before when not `forward`.
+    fn step(self, forward: bool) -> Self {
+        let at = Self::ORDER.iter().position(|v| *v == self).unwrap_or(0);
+        let n = Self::ORDER.len();
+        Self::ORDER[if forward {
+            (at + 1) % n
+        } else {
+            (at + n - 1) % n
+        }]
+    }
+}
+
 #[derive(Default)]
 struct Clock {
     reported_us: u64,
@@ -851,7 +893,8 @@ struct App {
     title: String,
     screen: Screen,
     clock: Clock,
-    show_parts: bool,
+    /// How much of the parts list shows, and whether the control strip does: Tab steps through.
+    parts_view: PartsView,
     /// Whether each part in the parts list has a light that is lit while a note of it sounds.
     lights: bool,
     /// Whether the drum lanes are shown whenever the song has drums, the drums of the parts not
@@ -1564,7 +1607,7 @@ impl App {
             None => String::new(),
         };
         let (parts, parts_first, parts_cursor, parts_by_channel) = match &self.loaded {
-            Some(loaded) if self.show_parts => (
+            Some(loaded) if self.parts_view != PartsView::Hidden => (
                 loaded.part_lines(now, self.scheme, self.lights),
                 loaded.first,
                 Some(loaded.focus()),
@@ -1573,7 +1616,7 @@ impl App {
             _ => (Vec::new(), 0, None, None),
         };
         let controls = match &self.loaded {
-            Some(loaded) if self.show_parts => Some(controls(
+            Some(loaded) if self.parts_view != PartsView::Hidden => Some(controls(
                 &self.practice,
                 (
                     self.lyrics_shown,
@@ -1598,7 +1641,8 @@ impl App {
             parts_by_channel,
             controls,
             status_spots,
-            timeline: Some(now),
+            timeline: (self.parts_view == PartsView::Full).then_some(now),
+            parts_names_only: self.parts_view == PartsView::Names,
             #[cfg(feature = "midi")]
             choices: self.port_list.as_ref().map(midi::PortList::view),
             #[cfg(not(feature = "midi"))]
@@ -1628,7 +1672,9 @@ impl App {
         } else {
             first
         };
-        self.show_parts = true;
+        if self.parts_view == PartsView::Hidden {
+            self.parts_view = PartsView::Full;
+        }
     }
 
     /// Scrolls the parts list by `delta` parts in a frame `height` pixels high.
@@ -1833,7 +1879,7 @@ impl App {
             Keycode::_0 | Keycode::Kp0 if ctrl => self.unsolo_all(),
             Keycode::_0 | Keycode::Kp0 if shift => self.unmute_all(),
             Keycode::_0 | Keycode::Kp0 => self.play_none(),
-            Keycode::Tab => self.show_parts = !self.show_parts,
+            Keycode::Tab => self.parts_view = self.parts_view.step(!shift),
             Keycode::PageUp => self.move_part_cursor(-1, height),
             Keycode::PageDown => self.move_part_cursor(1, height),
             Keycode::Return | Keycode::KpEnter => {
@@ -2272,24 +2318,31 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
                 status: status(&args.practice, "", args.at_us, loaded.song.duration_us),
                 message: Vec::new(),
                 help: help(),
-                parts: loaded.part_lines(args.at_us, args.scheme, args.lights),
+                parts: if args.parts_view == PartsView::Hidden {
+                    Vec::new()
+                } else {
+                    loaded.part_lines(args.at_us, args.scheme, args.lights)
+                },
                 parts_first: 0,
                 parts_cursor: Some(loaded.focus()),
                 parts_by_channel: loaded.grouping().map(|g| g == Grouping::ByChannel),
-                controls: Some(controls(
-                    &args.practice,
-                    (
-                        app.lyrics_shown,
-                        args.note_names,
-                        args.repeated_names,
-                        args.auto_fit,
-                    ),
-                    args.scheme,
-                    args.at_us,
-                    loaded.song.duration_us,
-                )),
+                controls: (args.parts_view != PartsView::Hidden).then(|| {
+                    controls(
+                        &args.practice,
+                        (
+                            app.lyrics_shown,
+                            args.note_names,
+                            args.repeated_names,
+                            args.auto_fit,
+                        ),
+                        args.scheme,
+                        args.at_us,
+                        loaded.song.duration_us,
+                    )
+                }),
                 status_spots: Vec::new(),
-                timeline: Some(args.at_us),
+                timeline: (args.parts_view == PartsView::Full).then_some(args.at_us),
+                parts_names_only: args.parts_view == PartsView::Names,
                 #[cfg(feature = "midi")]
                 choices: args.port_list.map(|direction| {
                     let ports = match direction {
@@ -2390,7 +2443,7 @@ pub fn main() -> Result<()> {
         title: String::new(),
         screen: Screen::default(),
         clock: Clock::default(),
-        show_parts: true,
+        parts_view: args.parts_view,
         lights: args.lights,
         drums_always: args.drums,
         problems,
@@ -2655,6 +2708,20 @@ pub fn main() -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tab_steps_through_the_parts_views_and_back() {
+        let mut view = PartsView::Full;
+        let mut seen = Vec::new();
+        for _ in 0..4 {
+            view = view.step(true);
+            seen.push(view);
+        }
+        use PartsView::*;
+        assert_eq!(seen, [Switches, Names, Hidden, Full]);
+        assert_eq!(Full.step(false), Hidden);
+        assert_eq!(Names.step(false), Switches);
+    }
 
     /// A song of two parts, one per channel: a half-second note on channel 1 from the start, then
     /// a 10 ms hit on channel 2 at half a second.

@@ -142,8 +142,10 @@ Japanese, Korean, Chinese and Thai are drawn in a font for that script when the 
 A **part** is one instrument of the song. A package's songs have parts chosen by whoever made the
 package; a loose MIDI or KAR file gets one part per MIDI channel, named after its instrument.
 
-The parts list is in a column at the right, beside the falling notes; **Tab** hides it and gives
-the notes the whole width. Each part has four switches, check boxes:
+The parts list is in a column at the right, beside the falling notes. **Tab** steps it through four
+views, each narrower, so the notes get more of the width: everything; everything but the timeline;
+only the names and lights; and hidden, with the control strip. **Shift+Tab** steps back. Each part
+has four switches, check boxes:
 
 | Switch | Key | What it does |
 |---|---|---|
@@ -174,7 +176,7 @@ For every part at once:
 | **Ctrl+0** | Unsolo all |
 | **Alt+0** | Put every part back on one piano roll |
 | **R**, or the **Reset** button | Put everything back as the song opened: nothing played, muted or soloed, one roll, every drum sounding |
-| **Tab** | Hide the parts list and the control strip |
+| **Tab** / **Shift+Tab** | Step the parts list through full, no timeline, names only and hidden (hiding the control strip too) |
 
 ### Curated parts or parts by channel
 
@@ -259,7 +261,7 @@ Roland GS's "Use for Rhythm Part" message), those drums play as a drum kit and f
 The same controls are on buttons in a strip under the help line: speed and transpose − and +; the
 loop's A, B and No loop; the metronome and count-in (lit when on); lyrics; note names; and the color
 schemes (the one in use lit). Beside them, a seek bar shows where the song is and where the loop is;
-click or drag along it to move. **Tab** hides the strip along with the parts list.
+click or drag along it to move. **Tab** hides the strip when it steps the parts list to hidden.
 
 ## Lyrics
 
@@ -463,7 +465,7 @@ program, recenter a stray pitch bend) and its `default_transpose` are applied wh
 | **Page Up** / **Page Down**, **Enter** | Move the parts cursor, play the part under it |
 | **R** | Reset every part |
 | **C** | Curated parts or parts by channel (packaged songs) |
-| **Tab** | Hide the parts list and control strip |
+| **Tab** / **Shift+Tab** | Step the parts list through full, no timeline, names only and hidden |
 | **N** | Activity lights on or off |
 | **D** | Always show the drum lanes |
 | **-** / **=** | Slower, faster |

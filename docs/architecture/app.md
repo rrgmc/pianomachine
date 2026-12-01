@@ -126,7 +126,8 @@ A and B, which it draws as lines across the falling notes as they come.
 tries the strip (`Screen::control_hit`) before the parts list. A click on the seek bar seeks and
 starts a drag (`App::dragging`, the last position sought); mouse motion while it lasts seeks again
 through `Screen::seek_at` once the position has moved 50 ms, so a drag does not flood the player
-with seeks, and the button's release ends it. The strip shows while the parts list does (Tab).
+with seeks, and the button's release ends it. The strip shows while the parts list does: `App::parts_view` (`PartsView`, stepped by Tab and
+Shift+Tab) is `Hidden`, or else gives the overlay its timeline (`Full`) or names only (`Names`).
 
 ## The audio device lost and opened again
 
