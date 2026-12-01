@@ -1,0 +1,1 @@
+- Falling drum hits show how hard they are played: a strong hit is lighter with a white line along its top, a soft one darker with the line along its bottom.
