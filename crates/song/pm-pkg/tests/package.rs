@@ -222,3 +222,29 @@ fn a_song_is_transposed_after_its_parts_are_worked_out_on_the_file_keys() {
 
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn a_selector_naming_a_channel_the_file_lacks_is_refused_by_the_builder() {
+    let mut elsewhere = part("Elsewhere", [0, 127]);
+    elsewhere.selectors[0].channel = 5;
+    let mut ghost_track = part("Ghost", [0, 127]);
+    ghost_track.selectors[0].track = Some(7);
+    let mut builder = PackageBuilder::new(meta());
+    let Err(PackageError::Refused(problems)) =
+        builder.add(entry(1, vec![elsewhere, ghost_track]), two_hands())
+    else {
+        panic!("a selector on a missing channel was accepted");
+    };
+    assert!(
+        problems
+            .iter()
+            .any(|p| p.contains("\"Elsewhere\": the file has no notes on channel 5")),
+        "{problems:?}"
+    );
+    assert!(
+        problems
+            .iter()
+            .any(|p| p.contains("\"Ghost\": the file has no notes on track 7")),
+        "{problems:?}"
+    );
+}
