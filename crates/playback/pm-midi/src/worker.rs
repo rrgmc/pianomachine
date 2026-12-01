@@ -810,8 +810,28 @@ impl Worker {
                     .map_err(|e| e.to_string())?;
                 self.drum_parts = DrumPartChange::Part { channel, map }.apply(self.drum_parts);
             }
-            MidiMessage::NotesOff | MidiMessage::Reset => {
-                let batch = if event.message == MidiMessage::Reset {
+            MidiMessage::NotesOff | MidiMessage::Reset | MidiMessage::SongReset => {
+                if event.message == MidiMessage::SongReset {
+                    for bytes in self.sounding.notes_off() {
+                        let message = &bytes[..message_len(bytes[0])];
+                        connection.send(message).map_err(|e| e.to_string())?;
+                    }
+                    if connection.send(&GM_SYSTEM_ON).is_ok() {
+                        thread::sleep(GM_SYSTEM_ON_PAUSE);
+                        // A device may pause Active Sensing while it resets.
+                        self.watch.excuse(Instant::now());
+                        // General MIDI mode is every channel and drum part as the reset below
+                        // would leave them, and more: nothing is left to send.
+                        self.drum_parts = GM_DRUM_CHANNELS;
+                        self.sounding.reset();
+                        if let Some(thinner) = &mut self.thinner {
+                            thinner.forget();
+                        }
+                        return Ok(());
+                    }
+                    // A port that refuses the SysEx gets the reset a seek gets.
+                }
+                let batch = if event.message != MidiMessage::NotesOff {
                     // The drum parts the song changed go back first, so the reset's banks and
                     // programs reach a channel of the kind General MIDI has it.
                     let changed = self.drum_parts ^ GM_DRUM_CHANNELS;

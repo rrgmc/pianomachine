@@ -46,11 +46,16 @@ until the next message is due, at most 1 ms with an output open (10 ms without).
 - **Reset and pause**: `Sounding` keeps which notes the port has sounding, and which channels
   the song has sent to since the last reset (*touched*). `NotesOff` (a pause, also the song's
   end) sends a note-off for each note, then on every touched channel the sustain and sostenuto
-  pedals lifted and All Notes Off; `Reset` (a seek, the loop's jump, a new song, leaving the
-  port) sends that, then per touched channel All Sound Off, Reset All Controllers, bank 0,
-  program 0, volume 100, pan center and bend center, as `rustysynth`'s `reset` leaves a channel,
-  and leaves no channel touched. The sequencer then sends the instruments of the new position,
-  as for the synthesizer.
+  pedals lifted and All Notes Off; `Reset` (a seek, the loop's jump, leaving the port) sends
+  that, then per touched channel All Sound Off, Reset All Controllers, bank 0, program 0, volume
+  100, pan center and bend center, as `rustysynth`'s `reset` leaves a channel, and leaves no
+  channel touched. The sequencer then sends the instruments of the new position, as for the
+  synthesizer.
+- **A new song** (`SongReset`, from the player's song load) sends the note-offs, then GM System
+  On and the same 100 ms pause as a port just opened, and leaves no channel touched and every
+  drum part as General MIDI has it. That also puts back what `Reset` leaves: the RPN settings
+  and the reverb and chorus sends, which Reset All Controllers keeps, and channel 10's bank. A
+  port that refuses the SysEx gets `Reset` instead.
 - **Drum parts**: a song's `DRUM_PART` event reaches the port as `MidiMessage::DrumPart` and goes
   out as the GS "Use for Rhythm Part" SysEx (`pm_song::drum_part_sysex`, device 10h). The worker
   keeps which channels it has told the device are drums; a `Reset` first sends the SysEx that puts

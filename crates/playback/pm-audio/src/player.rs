@@ -279,7 +279,7 @@ impl Player {
                         drop(old);
                         self.retire(Retired::Song(song, parts));
                     }
-                    self.out.sink(&self.shared).reset();
+                    self.out.sink(&self.shared).song_reset();
                     self.playing = false;
                     self.lifted = false;
                     self.remainder = 0;
@@ -482,6 +482,17 @@ impl Sink<'_> {
         }
         true
     }
+
+    /// Resets for a new song: [`MidiMessage::SongReset`] on the port, which puts back more than
+    /// a seek's reset does; the synthesizer's own reset already puts back everything.
+    fn song_reset(&mut self) {
+        if self.push(MidiMessage::SongReset) {
+            return;
+        }
+        if let Some(synth) = &mut self.out.synth {
+            synth.reset();
+        }
+    }
 }
 
 impl MidiSink for Sink<'_> {
@@ -671,7 +682,7 @@ mod tests {
         assert_eq!(
             sent(&mut events),
             vec![
-                MidiMessage::Reset,
+                MidiMessage::SongReset,
                 channel([0x99, 76, 90]),
                 channel([0x89, 76, 0]),
             ],
@@ -706,8 +717,8 @@ mod tests {
         player.render(&mut [0.0; 256], 2);
         assert_eq!(
             sent(&mut events),
-            vec![MidiMessage::Reset, channel([0x90, 60, 100])],
-            "the load resets the port, then the note-on at 0"
+            vec![MidiMessage::SongReset, channel([0x90, 60, 100])],
+            "the load resets the port for a new song, then the note-on at 0"
         );
         commands.push(Command::Pause).ok();
         player.render(&mut [0.0; 256], 2);
@@ -743,7 +754,7 @@ mod tests {
         };
         assert_eq!(
             sent(&mut events),
-            vec![MidiMessage::Reset, drum_part, channel([0x9A, 36, 100])]
+            vec![MidiMessage::SongReset, drum_part, channel([0x9A, 36, 100])]
         );
         commands.push(Command::Seek(100_000)).ok();
         player.render(&mut [0.0; 256], 2);
@@ -836,7 +847,7 @@ mod tests {
         assert_eq!(
             sent(&mut events),
             vec![
-                MidiMessage::Reset,
+                MidiMessage::SongReset,
                 MidiMessage::Reset,
                 channel([0xC2, 40, 0]),
                 channel([0xB2, 7, 90]),

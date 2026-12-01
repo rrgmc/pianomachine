@@ -36,6 +36,11 @@ pub enum MidiMessage {
     /// End every note and put every channel back as a synthesizer's reset does: what a seek
     /// starts with, before the instruments of the new position are sent.
     Reset,
+    /// A new song: end every note, then put the port in General MIDI mode again (GM System On).
+    /// That puts back what [`MidiMessage::Reset`] does not and a song may have changed for the
+    /// next to inherit: channel 10's bank, which the reset leaves alone, the RPN settings (bend
+    /// range, tuning), the reverb and chorus sends, and the drum parts.
+    SongReset,
     /// Make `channel` a drum part with drum map `map` (1 or 2), or melodic with 0: a
     /// [`pm_song::DRUM_PART`] event, sent as GS "Use for Rhythm Part" ([`pm_song::drum_part_sysex`]).
     DrumPart {
@@ -60,7 +65,7 @@ impl MidiMessage {
     pub fn bytes(&self) -> Option<&[u8]> {
         match self {
             Self::Channel(bytes) => Some(&bytes[..message_len(bytes[0])]),
-            Self::NotesOff | Self::Reset | Self::DrumPart { .. } => None,
+            Self::NotesOff | Self::Reset | Self::SongReset | Self::DrumPart { .. } => None,
         }
     }
 }
