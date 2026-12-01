@@ -20,36 +20,45 @@ parts still help as a guide to watch, others are clutter once silent; one switch
 both, so hiding rides on the Mute box the way muting rides on the Play box. A played part is drawn
 whether hidden or not, and unmuting a part shows it again.
 
-## With no part played, every note is drawn dimmed
+## With no part played, the part in focus is drawn
 
-**When the player plays no part, every note of the song falls, dimmed: watch mode** (2026-11-30).
-Otherwise a song just opened would show an empty screen. In [focus mode](#focus-mode-one-part-on-the-screen-the-rest-on-a-timeline),
-the default since 2026-12-01, watch mode shows only the part in focus.
+**When the player plays no part, the part in focus falls: watch mode** (2026-11-30, changed
+2026-12-01). Otherwise a song just opened would show an empty screen. Until 2026-12-01 watch mode
+drew every note of the song; see the next entry for why it no longer does.
 
-## Focus mode: one part on the screen, the rest on a timeline
+## One part on the screen, the rest on a timeline
 
-**The screen has two modes, chosen at start with `--view`: `focus`, the default, and `all`, the
-screen as it was before** (2026-12-01). In practice, every part falling on one roll stacked
-instruments that are never played together onto the same keys: ten parts' notes over each other
-say nothing about any of them. Learning is one part at a time, and the screen should say so. The
-old screen is kept so the two can be tried in turn; a switch while the app runs is left out until
-trying them shows which one stays, as it would add a control for a choice that may go away.
+**The screen shows one part at a time, the part in focus, and the rest of the song as a timeline
+in the parts list** (2026-12-01). In practice, every part falling on one roll stacked instruments
+that are never played together onto the same keys: ten parts' notes over each other say nothing
+about any of them. Learning is one part at a time, and the screen should say so. For a few hours
+the earlier screen stayed behind a `--view all` option, to try the two in turn; once a click on
+the Play heading could show every part, the option was removed.
 
 - **One part is in focus: the parts list's cursor, or, before it has moved, the busiest melodic
   part**, the one with the most notes, so a song just opened shows one clear part rather than
   an empty screen or all of them. Page Up and Page Down, a click on a part's name or on its row
   of the timeline, or playing a part move the focus.
-- **With no part played, only the part in focus falls, dimmed**, and the keyboard fits it; the
+- **With no part played, only the part in focus falls**, and the keyboard fits it; the
   drum strip shows when the part in focus has drums, or with D. Played parts are drawn as before,
   so playing two hands at once is still two parts played.
-- **A click on the Play heading plays every part**, and so draws them all, as before focus mode;
-  see [the keys for parts](interface.md#the-keys-for-parts).
+- **A click on the Play heading plays every part**, and so draws them all, as the earlier screen
+  did; see [the keys for parts](interface.md#the-keys-for-parts).
 - **Parts on the second roll still fall there**, as a reference beside the part in focus; the rest
   are not drawn. The 2nd switch is the way to keep another part in view.
 - **The parts list gets a timeline column: where in the song each part plays, with a line at the
   current moment.** The rest of the arrangement is still seen (where the strings come in, where
   the guitar drops out) without its notes on the keys.
-- The switch changes only what is drawn, never what sounds or which parts are played.
+- The focus changes only what is drawn, never what sounds or which parts are played.
+
+## A part's notes fall in one color, played or not
+
+**A part's falling notes are drawn in the same color whether it is played, watched or a guide**
+(2026-12-01), the color its name's chip has in the parts list. Until then a played part fell at
+full brightness and every other note at under half: the colors changed under the player at every
+click, which read as another part, and with one part on the screen there is little left to tell
+apart by brightness. A note still lights its edge as it sounds, and a part played is told in the
+list by its name's brighter writing.
 
 ## A piano roll for every melodic part, behind a view per part
 

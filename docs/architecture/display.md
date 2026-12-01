@@ -18,16 +18,16 @@ keyboard, the parts list and the text.
 - `Screen::draw(canvas, text, shown, now_us, overlay)` takes the song (`Shown`: song, parts, which
   are played) and the text (`Overlay`: title, status, messages, help, parts list).
 - Notes from `now` to `now + lookahead` (3 s) are drawn. They are grouped by part and each group is
-  drawn by its part's view. **With no part played, every note is drawn dimmed** through the view for
-  unassigned notes.
-- **Focus mode** (`Shown::focus`, the app's `--view focus`) is the hide switch applied for the
+  drawn by its part's view. **With no part played, the part in focus is drawn** (below); notes
+  in no part are drawn through the view for unassigned notes when they are drawn at all.
+- **The part in focus** (`Shown::focus`) works as the hide switch applied for the
   frame: `Screen::focus_hidden` marks every part but the one in focus and those on the second roll,
   and the notes in no part (the slot past the parts), and `draw` and `pad_hit` draw with that in
   place of `Shown::hidden`, so watch mode, the keyboard fit, auto-fit and the drum strip all follow
   it without code of their own. `for_song` bins each part's notes into 96 stretches of the song
   (`activity`) for the parts list's timeline column, drawn when `Overlay::timeline` gives the
-  moment; a click on the column or a name is `PanelHit::Name`, which the app takes as play in
-  `--view all` and as focus in focus mode.
+  moment; a click on the column or a name is `PanelHit::Name`, which brings the part into focus.
+  Every layer of notes is drawn with `Look::Dim`: a part's notes fall in one color, played or not.
 - Keys a note is sounding on are lit in its color (`Lit`).
 - **Keys held on a MIDI instrument** (`Shown::held`, one bit per key, from the `midi` feature's
   input) are marked over whatever color the key has: a thick outline just inside the key and a

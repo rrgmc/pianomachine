@@ -113,8 +113,7 @@ The parts list shows a timeline beside each name, marking where in the song that
 line at the current moment.
 
 To see every part fall at once, click the **Play** heading over the boxes: it plays every part, and
-a second click plays none again. Start with `--view all` for the earlier screen, where every part
-falls on the keyboard together.
+a second click plays none again.
 
 ### Auto-fit
 
@@ -169,7 +168,7 @@ For every part at once:
 
 | Key | Does |
 |---|---|
-| **0** | Play none. Every note is then drawn dimmed, except those of hidden parts. |
+| **0** | Play none. The part in focus is then drawn. |
 | **Shift+0** | Unmute all |
 | **Ctrl+0** | Unsolo all |
 | **Alt+0** | Put every part back on one piano roll |
@@ -210,7 +209,7 @@ first, with its **2nd** switch.
 
 - Each roll shows only the keys its own parts use (of those, only the parts you play), so its keys
   are as wide as possible.
-- A roll with none of the parts you play shows its notes dimmed.
+- A roll with none of the parts you play still shows its parts' notes.
 - **Right-click 2nd** to leave that part alone on the first roll and put every other part on the
   second. Right-click again to put them all back on one roll.
 
@@ -222,7 +221,7 @@ a picture of the drum and light up when hit. A strong hit falls lighter, with a 
 top; a soft one falls darker.
 
 - The strip shows while you play a part with drums. **D** (or `--drums`) keeps it shown whenever the
-  song has drums, with the drums of parts you are not playing falling dimmed, to keep time by.
+  song has drums, with the drums of parts you are not playing falling in it, to keep time by.
 - **Click a pad** to mute that drum in every part. **Right-click** it to solo it: while any drum is
   soloed, the others are silent. A silent pad is dark; a soloed pad is framed in blue.
 - When the keyboard needs the room, the lanes get narrower.

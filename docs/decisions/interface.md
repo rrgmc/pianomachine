@@ -56,7 +56,7 @@ and moving the others one box at a time is a chore; a left-click still moves the
 
 **A click on the Play heading over the Play boxes plays every part, or none when every part is
 played already** (2026-12-01). With every part played, focus mode draws them all, so the whole
-song falls as in `--view all` without starting the app again; a second click goes back to the
+song falls as on the screen before one part was shown at a time; a second click goes back to the
 part in focus.
 
 **R, or the Reset button at the right of the parts list's heading, puts every part back as the

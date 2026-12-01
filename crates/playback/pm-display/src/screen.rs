@@ -18,10 +18,11 @@
 //! the parts on it, C to C; the first roll's over the rest of the song. Both share a white key's
 //! width, so each takes the share of the width its keys need.
 //!
-//! **In focus mode ([`Shown::focus`]) one part is on the screen**: with no part played, only the
-//! part in focus falls, and the parts on the second roll beside it; the rest is not drawn. The
-//! parts list then has a timeline column ([`Overlay::timeline`]): where in the song each part
-//! plays, so the arrangement is still seen without its notes on the keys.
+//! **One part is on the screen at a time ([`Shown::focus`])**: with no part played, only the part
+//! in focus falls, and the parts on the second roll beside it; the rest is not drawn. Every part
+//! played falls, so playing them all shows the whole song. The parts list has a timeline column
+//! ([`Overlay::timeline`]): where in the song each part plays, so the arrangement is still seen
+//! without its notes on the keys.
 
 use std::cell::RefCell;
 
@@ -72,8 +73,8 @@ pub struct Overlay {
     pub controls: Option<Controls>,
     /// A list to pick from, over the middle of the screen, if one is open.
     pub choices: Option<ChoiceList>,
-    /// The moment the parts list's timeline column marks, in microseconds, in focus mode; `None`
-    /// leaves the column out.
+    /// The moment the parts list's timeline column marks, in microseconds; `None` leaves the column
+    /// out.
     pub timeline: Option<u64>,
 }
 
@@ -107,8 +108,7 @@ pub struct PartLine {
 pub enum PanelHit {
     /// A part's Play box: toggle whether the player plays it.
     Play(usize),
-    /// A part's name, or its row of the timeline: toggle play, or in focus mode bring it into
-    /// focus.
+    /// A part's name, or its row of the timeline: bring it into focus.
     Name(usize),
     /// A part's Mute box: toggle whether it sounds; a right-click mutes and hides it.
     Mute(usize),
@@ -177,9 +177,9 @@ pub struct Shown<'a> {
     pub muted_lanes: [bool; DrumLane::ALL.len()],
     /// The drum lanes soloed, in [`DrumLane::ALL`]'s order: their pads are framed.
     pub solo_lanes: [bool; DrumLane::ALL.len()],
-    /// In focus mode, the part in focus: every other part not played and not on the second roll
-    /// is drawn as if hidden, and so are the notes in no part. `None` draws every part.
-    pub focus: Option<usize>,
+    /// The part in focus: every other part not played and not on the second roll is drawn as if
+    /// hidden, and so are the notes in no part.
+    pub focus: usize,
 }
 
 /// The falling-notes screen for one song.
@@ -697,7 +697,7 @@ impl Screen {
     ) -> Result<(), sdl3::Error> {
         let (width, height) = canvas.output_size()?;
         let (width, height) = (width as f32, height as f32);
-        let focus_hidden = shown.and_then(|s| self.focus_hidden(&s));
+        let focus_hidden = shown.map(|s| self.focus_hidden(&s));
         let shown = shown.map(|s| Shown {
             hidden: focus_hidden.as_deref().unwrap_or(s.hidden),
             ..s
@@ -838,7 +838,7 @@ impl Screen {
     ) -> Option<DrumLane> {
         let focus_hidden = self.focus_hidden(&shown);
         let shown = Shown {
-            hidden: focus_hidden.as_deref().unwrap_or(shown.hidden),
+            hidden: &focus_hidden,
             ..shown
         };
         let strip = self.drum_strip(text, shown, size.0)?;
@@ -857,8 +857,7 @@ impl Screen {
     /// shown [`view::WHITE_FOR_NAMES`]; the pads' pictures shrink to fit, and their labels too,
     /// or turn sideways where shrinking would cramp them.
     fn drum_strip(&self, text: &Text, shown: Shown, width: f32) -> Option<DrumStrip> {
-        let focused = shown.focus.map(|_| shown.hidden);
-        if !self.shows_drums(shown.played, shown.second, focused, shown.drums_always) {
+        if !self.shows_drums(shown.played, shown.second, shown.hidden, shown.drums_always) {
             return None;
         }
         let small = text.small();
@@ -893,14 +892,14 @@ impl Screen {
     /// Whether the drum strip is shown with `played` the parts played and `second` those on the
     /// second roll: a part with drums is played, or the song has drums and the first roll
     /// [watches](roll_watches) or `drums_always` is on, or the second roll watches with a part
-    /// with drums on it. In focus mode, with `focused` the parts [drawn as
-    /// hidden](Screen::focus_hidden), the first roll watching shows it only when a part with
-    /// drums on it is drawn: the part in focus.
+    /// with drums on it. With `hidden` the parts [drawn as hidden](Screen::focus_hidden), the
+    /// first roll watching shows it only when a part with drums on it is drawn: the part in
+    /// focus.
     fn shows_drums(
         &self,
         played: &[bool],
         second: &[bool],
-        focused: Option<&[bool]>,
+        hidden: &[bool],
         drums_always: bool,
     ) -> bool {
         let second = self.on_second_roll(second);
@@ -915,34 +914,28 @@ impl Screen {
                 .iter()
                 .enumerate()
                 .any(|(part, drums)| *drums && on_second(part));
-        let first_watches_drums = match focused {
-            Some(hidden) => self.drum_parts.iter().enumerate().any(|(part, drums)| {
-                *drums && !on_second(part) && !hidden.get(part).copied().unwrap_or(false)
-            }),
-            None => self.has_drums,
-        };
+        let first_watches_drums = self.drum_parts.iter().enumerate().any(|(part, drums)| {
+            *drums && !on_second(part) && !hidden.get(part).copied().unwrap_or(false)
+        });
         drums_played
             || second_watches_drums
             || roll_watches(played, second, false) && first_watches_drums
             || drums_always && self.has_drums
     }
 
-    /// In focus mode, the parts drawn as hidden, by slot of `part_keys` (the parts, then the
-    /// notes in no part): those hidden, and every part but the one in focus and those on the
-    /// second roll, and the notes in no part. `None` outside focus mode.
-    fn focus_hidden(&self, shown: &Shown) -> Option<Vec<bool>> {
-        let focus = shown.focus?;
+    /// The parts drawn as hidden, by slot of `part_keys` (the parts, then the notes in no part):
+    /// those hidden, every part but the one in focus and those on the second roll, and the notes
+    /// in no part.
+    fn focus_hidden(&self, shown: &Shown) -> Vec<bool> {
         let on = |of: &[bool], part: usize| of.get(part).copied().unwrap_or(false);
         let parts = self.views.len();
-        Some(
-            (0..=parts)
-                .map(|part| {
-                    part == parts
-                        || on(shown.hidden, part)
-                        || part != focus && !on(shown.second, part)
-                })
-                .collect(),
-        )
+        (0..=parts)
+            .map(|part| {
+                part == parts
+                    || on(shown.hidden, part)
+                    || part != shown.focus && !on(shown.second, part)
+            })
+            .collect()
     }
 
     /// The parts whose keys each piano roll covers with `played` the parts played, `hidden` the
@@ -1105,7 +1098,9 @@ impl Screen {
         // Whether the first roll watches, and the second.
         let roll_watching =
             [false, true].map(|on_second| roll_watches(shown.played, second, on_second));
-        let look = if watching { Look::Dim } else { Look::Bright };
+        // A part's notes fall in one color, played or not, as its name's chip is drawn: a color
+        // that changed at every click read as another part.
+        let look = Look::Dim;
         // One list per part, then one for notes in no part.
         let mut by_part: Vec<Vec<Note>> = vec![Vec::new(); self.views.len() + 1];
         // The notes of a watching roll's parts while a part on the other is played.
@@ -1908,19 +1903,19 @@ mod tests {
             ..Screen::default()
         };
         assert!(
-            screen.shows_drums(&[false, false], &[], None, false),
+            screen.shows_drums(&[false, false], &[], &[], false),
             "watching"
         );
         assert!(
-            screen.shows_drums(&[false, true], &[], None, false),
+            screen.shows_drums(&[false, true], &[], &[], false),
             "the drums played"
         );
         assert!(
-            !screen.shows_drums(&[true, false], &[], None, false),
+            !screen.shows_drums(&[true, false], &[], &[], false),
             "the melody alone"
         );
         assert!(
-            !screen.shows_drums(&[true, false], &[true, false], None, false),
+            !screen.shows_drums(&[true, false], &[true, false], &[], false),
             "the melody's 2nd box with no other melodic part: one roll, not watching"
         );
         let mut two_rolls = Screen {
@@ -1930,26 +1925,26 @@ mod tests {
             ..Screen::default()
         };
         assert!(
-            two_rolls.shows_drums(&[true, false, false], &[true, false, false], None, false),
+            two_rolls.shows_drums(&[true, false, false], &[true, false, false], &[], false),
             "the melody alone on the second roll: the first watches"
         );
         assert!(
-            two_rolls.shows_drums(&[true, false, false], &[false, true, true], None, false),
+            two_rolls.shows_drums(&[true, false, false], &[false, true, true], &[], false),
             "the drums on the second roll, not played: the second watches"
         );
         two_rolls.part_keys[2] = None;
         assert!(
-            !two_rolls.shows_drums(&[true, false, false], &[true, false, false], None, false),
+            !two_rolls.shows_drums(&[true, false, false], &[true, false, false], &[], false),
             "no melodic part left on the first: one roll"
         );
         assert!(
-            screen.shows_drums(&[true, false], &[], None, true),
+            screen.shows_drums(&[true, false], &[], &[], true),
             "the melody, drums always"
         );
         screen.drum_parts = vec![false, false];
         screen.has_drums = false;
         assert!(
-            !screen.shows_drums(&[true, false], &[], None, true),
+            !screen.shows_drums(&[true, false], &[], &[], true),
             "a song without drums"
         );
     }
@@ -2081,7 +2076,7 @@ mod tests {
             auto_fit: false,
             muted_lanes: [false; DrumLane::ALL.len()],
             solo_lanes: [false; DrumLane::ALL.len()],
-            focus: None,
+            focus: 0,
         };
         let size = (1280.0, 720.0);
         let strip = screen.drum_strip(&text, shown, size.0).expect("drum strip");
@@ -2121,7 +2116,7 @@ mod tests {
             auto_fit: false,
             muted_lanes: [false; DrumLane::ALL.len()],
             solo_lanes: [false; DrumLane::ALL.len()],
-            focus: None,
+            focus: 0,
         };
         let plain = shown(&[false; 3], &[false; 3]);
         assert!(!silent(Some(0), plain) && !silent(None, plain));
@@ -2163,7 +2158,7 @@ mod tests {
             auto_fit: false,
             muted_lanes: [false; DrumLane::ALL.len()],
             solo_lanes: [false; DrumLane::ALL.len()],
-            focus: None,
+            focus: 0,
         };
         let some = shown(&[false, true, false], &[true, true, false]);
         assert!(hidden(0, some), "hidden, not played");
@@ -2444,7 +2439,7 @@ mod tests {
         assert_eq!(parts.parts.len(), 4);
         let screen = Screen::for_song(&song, &parts, 0);
         let off = [false; 4];
-        let shown = |focus: Option<usize>, second: &'static [bool]| Shown {
+        let shown = |focus: usize, second: &'static [bool]| Shown {
             song: &song,
             parts: &parts,
             played: &off,
@@ -2466,8 +2461,7 @@ mod tests {
             solo_lanes: [false; DrumLane::ALL.len()],
             focus,
         };
-        assert_eq!(screen.focus_hidden(&shown(None, &[])), None, "all parts");
-        let melody = screen.focus_hidden(&shown(Some(1), &[])).expect("focus");
+        let melody = screen.focus_hidden(&shown(1, &[]));
         assert_eq!(melody, [true, false, true, true, true], "the melody alone");
         assert_eq!(
             screen.roll_ranges(&off, &melody, &[]),
@@ -2475,16 +2469,13 @@ mod tests {
             "the keys fit the part in focus"
         );
         assert!(
-            !screen.shows_drums(&off, &[], Some(&melody), false),
+            !screen.shows_drums(&off, &[], &melody, false),
             "no drum strip for a melody"
         );
-        assert!(screen.shows_drums(&off, &[], None, false), "all parts");
-        let drums = screen.focus_hidden(&shown(Some(3), &[])).expect("focus");
-        assert!(screen.shows_drums(&off, &[], Some(&drums), false));
+        let drums = screen.focus_hidden(&shown(3, &[]));
+        assert!(screen.shows_drums(&off, &[], &drums, false));
         // The strings on the second roll stay in view beside the melody.
-        let second = screen
-            .focus_hidden(&shown(Some(1), &[false, false, true, false]))
-            .expect("focus");
+        let second = screen.focus_hidden(&shown(1, &[false, false, true, false]));
         assert_eq!(second, [true, false, false, true, true]);
     }
 
@@ -2572,7 +2563,7 @@ mod tests {
                 auto_fit: false,
                 muted_lanes: [false; DrumLane::ALL.len()],
                 solo_lanes: [false; DrumLane::ALL.len()],
-                focus: None,
+                focus: 0,
             };
             let strip = screen.drum_strip(&Text::debug(), shown, width);
             strip.expect("drum strip").lane_w
