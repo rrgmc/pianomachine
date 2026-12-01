@@ -693,7 +693,7 @@ impl Screen {
     /// two, would otherwise get less than [`Screen::COMFORT_WHITE`] a white key, or with note names
     /// shown [`view::WHITE_FOR_NAMES`]; the pads' labels and pictures shrink to fit.
     fn drum_strip(&self, text: &Text, shown: Shown, width: f32) -> Option<DrumStrip> {
-        if !self.shows_drums(shown.played, shown.drums_always) {
+        if !self.shows_drums(shown.played, shown.second, shown.drums_always) {
             return None;
         }
         let small = text.small();
@@ -725,15 +725,26 @@ impl Screen {
         Some(DrumStrip { x: 0.0, lane_w })
     }
 
-    /// Whether the drum strip is shown with `played` the parts played: a part with drums is played,
-    /// or the song has drums and no part is played or `drums_always` is on.
-    fn shows_drums(&self, played: &[bool], drums_always: bool) -> bool {
-        let watching = !played.iter().any(|p| *p);
+    /// Whether the drum strip is shown with `played` the parts played and `second` those on the
+    /// second roll: a part with drums is played, or the song has drums and the first roll
+    /// [watches](roll_watches) or `drums_always` is on, or the second roll watches with a part
+    /// with drums on it.
+    fn shows_drums(&self, played: &[bool], second: &[bool], drums_always: bool) -> bool {
+        let second = self.on_second_roll(second);
+        let on_second = |part: usize| second.get(part).copied().unwrap_or(false);
         let drums_played = played
             .iter()
             .zip(&self.drum_parts)
             .any(|(played, drums)| *played && *drums);
-        drums_played || (watching || drums_always) && self.has_drums
+        let second_watches_drums = roll_watches(played, second, true)
+            && self
+                .drum_parts
+                .iter()
+                .enumerate()
+                .any(|(part, drums)| *drums && on_second(part));
+        drums_played
+            || second_watches_drums
+            || (roll_watches(played, second, false) || drums_always) && self.has_drums
     }
 
     /// The keys of the two piano rolls with `second` the parts on the second. With one roll, the
@@ -758,9 +769,20 @@ impl Screen {
         }
     }
 
+    /// `second`, the parts on the second piano roll, when there is one; none when its parts play
+    /// no melodic note, as then every part falls on the first.
+    fn on_second_roll<'a>(&self, second: &'a [bool]) -> &'a [bool] {
+        if self.roll_ranges(second).1.is_some() {
+            second
+        } else {
+            &[]
+        }
+    }
+
     /// Draws the notes of the parts the player plays, or every note dimmed when they play none,
-    /// each part on its roll, lighting the keys of that roll. With [`Shown::drums_always`], the
-    /// drum notes of the parts not played are drawn dimmed too, under the rest.
+    /// each part on its roll, lighting the keys of that roll. A roll with no part played on it
+    /// [watches](roll_watches): its parts' notes are drawn dimmed, so it is not left empty. With [`Shown::drums_always`], the drum notes of the parts not played
+    /// are drawn dimmed too, under the rest.
     fn draw_notes(
         &self,
         canvas: &mut WindowCanvas,
@@ -770,9 +792,20 @@ impl Screen {
     ) -> Result<(), sdl3::Error> {
         let frame = rolls.main;
         let watching = !shown.played.iter().any(|p| *p);
+        // With no second roll, every part's notes fall on the first.
+        let second: &[bool] = if rolls.second.is_some() {
+            shown.second
+        } else {
+            &[]
+        };
+        // Whether the first roll watches, and the second.
+        let roll_watching =
+            [false, true].map(|on_second| roll_watches(shown.played, second, on_second));
         let look = if watching { Look::Dim } else { Look::Bright };
         // One list per part, then one for notes in no part.
         let mut by_part: Vec<Vec<Note>> = vec![Vec::new(); self.views.len() + 1];
+        // The notes of a watching roll's parts while a part on the other is played.
+        let mut watched: Vec<Vec<Note>> = vec![Vec::new(); self.views.len() + 1];
         // The drum notes of parts not played, the same way, when they are drawn as a guide.
         let mut guide: Vec<Vec<Note>> = vec![Vec::new(); self.views.len() + 1];
         let guide_drums = shown.drums_always && !watching;
@@ -787,7 +820,9 @@ impl Screen {
                 .copied()
                 .unwrap_or(false);
             let list = usize::from(part).min(self.views.len());
-            if !(watching || played) {
+            let on_second = second.get(usize::from(part)).copied().unwrap_or(false);
+            let roll_watched = roll_watching[usize::from(on_second)];
+            if !(watching || played || roll_watched) {
                 if guide_drums && note.channel == DRUM_CHANNEL {
                     guide[list].push(*note);
                 }
@@ -797,23 +832,31 @@ impl Screen {
             if note.channel != DRUM_CHANNEL {
                 note.key = (i16::from(note.key) + i16::from(shown.transpose)).clamp(0, 127) as u8;
             }
-            by_part[list].push(note);
+            if watching || played {
+                by_part[list].push(note);
+            } else {
+                watched[list].push(note);
+            }
         }
         let guides = guide
             .iter()
             .enumerate()
-            .map(|(part, notes)| (part, notes, Look::Dim));
+            .map(|(part, notes)| (part, notes, Look::Dim, true));
+        let watched = watched
+            .iter()
+            .enumerate()
+            .map(|(part, notes)| (part, notes, Look::Dim, false));
         let played = by_part
             .iter()
             .enumerate()
-            .map(|(part, notes)| (part, notes, look));
-        for (part, notes, look) in guides.chain(played) {
+            .map(|(part, notes)| (part, notes, look, false));
+        for (part, notes, look, is_guide) in guides.chain(watched).chain(played) {
             if notes.is_empty() {
                 continue;
             }
             // The last list, past the parts, is the notes in no part.
             let silent = silent((part < self.views.len()).then_some(part), shown);
-            let view: &dyn PartView = if look == Look::Dim && !watching {
+            let view: &dyn PartView = if is_guide {
                 // Only drum notes are guides: the drum lanes draw them, whatever the part's view.
                 &self.unassigned
             } else {
@@ -1017,6 +1060,16 @@ impl Screen {
         }
         Ok(())
     }
+}
+
+/// Whether a piano roll watches, the second when `on_second` and the first otherwise, with
+/// `played` the parts played and `second` those on the second roll: no part played is on it, so
+/// it shows its parts' notes dimmed rather than nothing. True when no part is played at all.
+fn roll_watches(played: &[bool], second: &[bool], on_second: bool) -> bool {
+    !played
+        .iter()
+        .enumerate()
+        .any(|(part, played)| *played && second.get(part).copied().unwrap_or(false) == on_second)
 }
 
 /// Where a frame's notes fall: on the first piano roll, and on the second when a part is on it.
@@ -1271,24 +1324,72 @@ mod tests {
             has_drums: true,
             ..Screen::default()
         };
-        assert!(screen.shows_drums(&[false, false], false), "watching");
+        assert!(screen.shows_drums(&[false, false], &[], false), "watching");
         assert!(
-            screen.shows_drums(&[false, true], false),
+            screen.shows_drums(&[false, true], &[], false),
             "the drums played"
         );
         assert!(
-            !screen.shows_drums(&[true, false], false),
+            !screen.shows_drums(&[true, false], &[], false),
             "the melody alone"
         );
         assert!(
-            screen.shows_drums(&[true, false], true),
+            !screen.shows_drums(&[true, false], &[true, false], false),
+            "the melody's 2nd box with no other melodic part: one roll, not watching"
+        );
+        let mut two_rolls = Screen {
+            drum_parts: vec![false, true, false],
+            part_keys: vec![Some((48, 60)), None, Some((60, 72))],
+            has_drums: true,
+            ..Screen::default()
+        };
+        assert!(
+            two_rolls.shows_drums(&[true, false, false], &[true, false, false], false),
+            "the melody alone on the second roll: the first watches"
+        );
+        assert!(
+            two_rolls.shows_drums(&[true, false, false], &[false, true, true], false),
+            "the drums on the second roll, not played: the second watches"
+        );
+        two_rolls.part_keys[2] = None;
+        assert!(
+            !two_rolls.shows_drums(&[true, false, false], &[true, false, false], false),
+            "no melodic part left on the first: one roll"
+        );
+        assert!(
+            screen.shows_drums(&[true, false], &[], true),
             "the melody, drums always"
         );
         screen.drum_parts = vec![false, false];
         screen.has_drums = false;
         assert!(
-            !screen.shows_drums(&[true, false], true),
+            !screen.shows_drums(&[true, false], &[], true),
             "a song without drums"
+        );
+    }
+
+    #[test]
+    fn a_roll_watches_when_no_part_played_is_on_it() {
+        let first = |played, second| roll_watches(played, second, false);
+        let second = |played, second| roll_watches(played, second, true);
+        assert!(first(&[false, false], &[]), "nothing played");
+        assert!(second(&[false, false], &[false, true]), "nothing played");
+        assert!(!first(&[true, false], &[]), "one roll, played");
+        assert!(
+            first(&[false, true], &[false, true]),
+            "the one played is on the second"
+        );
+        assert!(
+            !second(&[false, true], &[false, true]),
+            "the one played is on the second"
+        );
+        assert!(
+            second(&[true, false], &[false, true]),
+            "the one played is on the first"
+        );
+        assert!(
+            !first(&[true, true], &[false, true]) && !second(&[true, true], &[false, true]),
+            "one played on each roll"
         );
     }
 
