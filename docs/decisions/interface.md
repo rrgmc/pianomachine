@@ -97,6 +97,21 @@ than 100%, and it carries from song to song. `--click-volume PERCENT` sets it at
 class, pitch class and octave, part, hand. `--colours pitch|octave|part|hand` sets it at the start.
 The scheme carries from song to song.
 
+## The practice aids with the mouse
+
+**A control strip under the help lines puts the practice aids on buttons, beside a seek bar**
+(2026-12-01): speed − and +, transpose − and +, loop A, B and "No loop", the metronome, the
+count-in, the lyrics and the colours, each doing what its key does; the seek bar, filling the rest
+of the row, jumps to where it is clicked and follows a drag, and shows the loop. A player with a
+hand on the mouse, or who has not learnt the keys, reaches every aid without the help line, and
+the switches lit amber say what is on at a glance. The strip has a row of its own between the
+help and the falling notes, so it hides no note and the notes never fall behind buttons; the
+row is kept when the strip is hidden, so the falling area does not jump.
+
+**Tab hides the strip with the parts list** (2026-12-01): they are the two things over the song a
+player may want gone, and one key for both keeps them easy to remember. A narrow window leaves
+groups off from the right (the lyrics and colours first), keeping the seek bar.
+
 ## The keys for MIDI
 
 **With the `midi` feature, `O` cycles the output and `I` the input; `T` turns thru on and off**

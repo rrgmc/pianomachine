@@ -32,6 +32,8 @@
 //! **M** turns the metronome on and off (`--metronome`); **Shift+M** the bar counted in before
 //! playing from the start or from A, which is on unless `--no-count-in`. **[** and **]** make the
 //! click quieter and louder in 10% steps (10% to 200%); `--click-volume PERCENT` at the start.
+//! The same aids are buttons in the control strip under the help lines, beside a seek bar that is
+//! clicked or dragged; Tab hides the strip with the parts list.
 //!
 //! A song's lyrics are drawn over the falling notes, at the top; **L** hides and shows them and
 //! **Shift+L** moves them between the top and the middle. `--lyrics top|middle|off` at the start.
@@ -60,8 +62,8 @@ use std::time::{Duration, Instant};
 use anyhow::{Context, Result, bail};
 use pm_audio::{AudioOutput, Command};
 use pm_display::{
-    BrowserLayout, BrowserView, LyricsPlace, LyricsView, Overlay, PanelHit, PartLine, Scheme,
-    Screen, Shown, Text, draw_browser,
+    BrowserLayout, BrowserView, ControlHit, Controls, LyricsPlace, LyricsView, Overlay, PanelHit,
+    PartLine, Scheme, Screen, Shown, Text, draw_browser,
 };
 use pm_pkg::{Catalog, Playable};
 use pm_song::{Parts, Song};
@@ -84,12 +86,15 @@ const LYRICS_SCALE: f32 = 1.6;
 /// How long a notice stays on the screen.
 const NOTICE_FOR: Duration = Duration::from_millis(2_500);
 
+/// How far the position must move while the seek bar is dragged before it is sought again.
+const DRAG_SEEK_US: u64 = 50_000;
+
 /// The text size, in points; multiplied by the display's scale.
 const TEXT_PT: f32 = 20.0;
 
 const HELP: &str = "Space play/pause  Left/Right 5s  Home start (or A)  1-9 play a part  Shift+1-9 \
                     mute it  PgUp/PgDn pick a part  Enter play it  Shift+Enter mute it  0 play none  \
-                    Shift+0 unmute all  Tab parts list  Esc songs\n\
+                    Shift+0 unmute all  Tab parts and controls  Esc songs\n\
                     -/= slower/faster  Up/Down transpose  A/B loop  Backspace clear loop  \
                     M metronome  Shift+M count-in  [/] click volume  L lyrics  Shift+L lyrics top/middle  C colours";
 
@@ -505,6 +510,8 @@ struct App {
     scheme: Scheme,
     /// A short notice and when it was given, shown for [`NOTICE_FOR`].
     notice: Option<(String, Instant)>,
+    /// While the seek bar is dragged, the last position sought.
+    dragging: Option<u64>,
     /// MIDI out and in, once the audio output is open.
     #[cfg(feature = "midi")]
     midi: Option<midi::MidiState>,
@@ -854,6 +861,15 @@ impl App {
             Some(loaded) if self.show_parts => (loaded.part_lines(), loaded.first, loaded.cursor),
             _ => (Vec::new(), 0, None),
         };
+        let controls = match &self.loaded {
+            Some(loaded) if self.show_parts => Some(controls(
+                &self.practice,
+                self.lyrics_shown,
+                now,
+                loaded.song.duration_us,
+            )),
+            _ => None,
+        };
         Overlay {
             title: self.title.clone(),
             status,
@@ -862,6 +878,7 @@ impl App {
             parts,
             parts_first,
             parts_cursor,
+            controls,
         }
     }
 
@@ -1038,22 +1055,8 @@ impl App {
             Keycode::Left => self.send(Command::Seek(now.saturating_sub(SEEK_STEP_US))),
             Keycode::Right => self.send(Command::Seek(now + SEEK_STEP_US)),
             Keycode::Home => self.send(Command::Seek(self.practice.home())),
-            Keycode::A => {
-                let command = self.practice.set_a(now);
-                self.send(command);
-                self.notify(format!(
-                    "A at {}: press B to close the loop",
-                    clock_time(now)
-                ));
-            }
-            Keycode::B => match self.practice.set_b(now) {
-                LoopSet::Set(commands) => {
-                    for command in commands {
-                        self.send(command);
-                    }
-                }
-                LoopSet::Refused(why) => self.notify(why),
-            },
+            Keycode::A => self.control(ControlHit::LoopA),
+            Keycode::B => self.control(ControlHit::LoopB),
             #[cfg(feature = "midi")]
             Keycode::O => {
                 if let Some(notice) = self.midi.as_mut().and_then(midi::MidiState::next_output) {
@@ -1072,10 +1075,7 @@ impl App {
                     self.notify(notice);
                 }
             }
-            Keycode::C => {
-                self.scheme = self.scheme.next();
-                self.notify(format!("Colours {}", self.scheme.name()));
-            }
+            Keycode::C => self.control(ControlHit::Colours),
             Keycode::L if shift => {
                 self.lyrics_shown = true;
                 self.lyrics_place = match self.lyrics_place {
@@ -1083,40 +1083,12 @@ impl App {
                     LyricsPlace::Middle => LyricsPlace::Top,
                 };
             }
-            Keycode::L => {
-                self.lyrics_shown = !self.lyrics_shown;
-                let has_lyrics = self
-                    .loaded
-                    .as_ref()
-                    .is_some_and(|l| !l.song.lyrics.is_empty());
-                match (self.lyrics_shown, has_lyrics) {
-                    (true, false) => self.notify("This song has no lyrics"),
-                    (true, true) => self.notify("Lyrics on"),
-                    (false, _) => self.notify("Lyrics off"),
-                }
-            }
-            Keycode::M if shift => {
-                let command = self.practice.toggle_count_in();
-                self.send(command);
-                let state = if self.practice.count_in { "on" } else { "off" };
-                self.notify(format!("Count-in {state}"));
-            }
-            Keycode::M => {
-                let command = self.practice.toggle_metronome();
-                self.send(command);
-                let state = if self.practice.metronome { "on" } else { "off" };
-                self.notify(format!("Metronome {state}"));
-            }
-            Keycode::Up | Keycode::Down => {
-                if let Some(command) = self.practice.step_transpose(key == Keycode::Up) {
-                    self.send(command);
-                    self.refit_screen();
-                }
-            }
-            Keycode::Backspace => {
-                let command = self.practice.clear_loop();
-                self.send(command);
-            }
+            Keycode::L => self.control(ControlHit::Lyrics),
+            Keycode::M if shift => self.control(ControlHit::CountIn),
+            Keycode::M => self.control(ControlHit::Metronome),
+            Keycode::Up => self.control(ControlHit::TransposeUp),
+            Keycode::Down => self.control(ControlHit::TransposeDown),
+            Keycode::Backspace => self.control(ControlHit::ClearLoop),
             Keycode::_0 | Keycode::Kp0 if shift => self.unmute_all(),
             Keycode::_0 | Keycode::Kp0 => self.play_none(),
             Keycode::Tab => self.show_parts = !self.show_parts,
@@ -1131,22 +1103,116 @@ impl App {
                     }
                 }
             }
-            Keycode::Minus | Keycode::KpMinus => {
-                if let Some(command) = self.practice.step_speed(false) {
-                    self.send(command);
-                }
-            }
-            Keycode::Equals | Keycode::Plus | Keycode::KpPlus => {
-                if let Some(command) = self.practice.step_speed(true) {
-                    self.send(command);
-                }
-            }
+            Keycode::Minus | Keycode::KpMinus => self.control(ControlHit::Slower),
+            Keycode::Equals | Keycode::Plus | Keycode::KpPlus => self.control(ControlHit::Faster),
             key => match part_key(key) {
                 Some(part) if shift => self.toggle_muted(part),
                 Some(part) => self.toggle_played(part),
                 None => {}
             },
         }
+    }
+
+    /// A practice aid changed, by its key or by its button in the control strip.
+    fn control(&mut self, hit: ControlHit) {
+        let (now, _) = self.position();
+        match hit {
+            ControlHit::Slower | ControlHit::Faster => {
+                if let Some(command) = self.practice.step_speed(hit == ControlHit::Faster) {
+                    self.send(command);
+                }
+            }
+            ControlHit::TransposeDown | ControlHit::TransposeUp => {
+                if let Some(command) = self.practice.step_transpose(hit == ControlHit::TransposeUp)
+                {
+                    self.send(command);
+                    self.refit_screen();
+                }
+            }
+            ControlHit::LoopA => {
+                let command = self.practice.set_a(now);
+                self.send(command);
+                self.notify(format!(
+                    "A at {}: press B to close the loop",
+                    clock_time(now)
+                ));
+            }
+            ControlHit::LoopB => match self.practice.set_b(now) {
+                LoopSet::Set(commands) => {
+                    for command in commands {
+                        self.send(command);
+                    }
+                }
+                LoopSet::Refused(why) => self.notify(why),
+            },
+            ControlHit::ClearLoop => {
+                let command = self.practice.clear_loop();
+                self.send(command);
+            }
+            ControlHit::Metronome => {
+                let command = self.practice.toggle_metronome();
+                self.send(command);
+                let state = if self.practice.metronome { "on" } else { "off" };
+                self.notify(format!("Metronome {state}"));
+            }
+            ControlHit::CountIn => {
+                let command = self.practice.toggle_count_in();
+                self.send(command);
+                let state = if self.practice.count_in { "on" } else { "off" };
+                self.notify(format!("Count-in {state}"));
+            }
+            ControlHit::Lyrics => {
+                self.lyrics_shown = !self.lyrics_shown;
+                let has_lyrics = self
+                    .loaded
+                    .as_ref()
+                    .is_some_and(|l| !l.song.lyrics.is_empty());
+                match (self.lyrics_shown, has_lyrics) {
+                    (true, false) => self.notify("This song has no lyrics"),
+                    (true, true) => self.notify("Lyrics on"),
+                    (false, _) => self.notify("Lyrics off"),
+                }
+            }
+            ControlHit::Colours => {
+                self.scheme = self.scheme.next();
+                self.notify(format!("Colours {}", self.scheme.name()));
+            }
+            ControlHit::Seek(position_us) => {
+                self.send(Command::Seek(position_us));
+                self.dragging = Some(position_us);
+            }
+        }
+    }
+
+    /// The seek bar dragged to `x` (pixels of a frame `size`): seeks there once it has moved far
+    /// enough from the last place sought.
+    fn drag_seek(&mut self, size: (f32, f32), x: f32) {
+        let Some(last) = self.dragging else {
+            return;
+        };
+        let overlay = self.overlay();
+        if let Some(at) = self.screen.seek_at(&self.text, size, &overlay, x)
+            && at.abs_diff(last) >= DRAG_SEEK_US
+        {
+            self.send(Command::Seek(at));
+            self.dragging = Some(at);
+        }
+    }
+}
+
+/// The control strip's view of the practice aids, `lyrics` shown or not, at `now_us` of a song
+/// `duration_us` long.
+fn controls(practice: &Practice, lyrics: bool, now_us: u64, duration_us: u64) -> Controls {
+    Controls {
+        speed: practice.speed,
+        transpose: practice.transpose,
+        loop_a: practice.loop_a,
+        loop_b: practice.loop_b,
+        metronome: practice.metronome,
+        count_in: practice.count_in,
+        lyrics,
+        now_us,
+        duration_us,
     }
 }
 
@@ -1228,6 +1294,12 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
                 parts: loaded.part_lines(),
                 parts_first: 0,
                 parts_cursor: None,
+                controls: Some(controls(
+                    &args.practice,
+                    app.lyrics_shown,
+                    args.at_us,
+                    loaded.song.duration_us,
+                )),
             };
             #[cfg(feature = "midi")]
             let held = args.held;
@@ -1316,6 +1388,7 @@ fn main() -> Result<()> {
         text,
         practice: args.practice.clone(),
         notice: None,
+        dragging: None,
         lyric_text,
         lyrics_shown: args.lyrics.is_some(),
         lyrics_place: args.lyrics.unwrap_or_default(),
@@ -1427,19 +1500,28 @@ fn main() -> Result<()> {
                         }
                     } else {
                         let overlay = app.overlay();
-                        match app.screen.panel_hit(
-                            &app.text,
-                            pixels,
-                            &overlay,
-                            x * scale,
-                            y * scale,
-                        ) {
-                            Some(PanelHit::Play(part)) => app.toggle_played(part),
-                            Some(PanelHit::Mute(part)) => app.toggle_muted(part),
-                            None => {}
+                        let (x, y) = (x * scale, y * scale);
+                        if let Some(hit) = app.screen.control_hit(&app.text, pixels, &overlay, x, y)
+                        {
+                            app.control(hit);
+                        } else {
+                            match app.screen.panel_hit(&app.text, pixels, &overlay, x, y) {
+                                Some(PanelHit::Play(part)) => app.toggle_played(part),
+                                Some(PanelHit::Mute(part)) => app.toggle_muted(part),
+                                None => {}
+                            }
                         }
                     }
                 }
+                Event::MouseMotion { x, .. } if app.dragging.is_some() && !app.browsing => {
+                    let (points_w, _) = canvas.window().size();
+                    let scale = pixels.0 / points_w.max(1) as f32;
+                    app.drag_seek(pixels, x * scale);
+                }
+                Event::MouseButtonUp {
+                    mouse_btn: MouseButton::Left,
+                    ..
+                } => app.dragging = None,
                 Event::DropFile { filename, .. } => app.load(Path::new(&filename)),
                 _ => {}
             }

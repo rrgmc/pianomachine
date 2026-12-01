@@ -18,6 +18,7 @@ use sdl3::render::{BlendMode, FPoint, FRect, WindowCanvas};
 
 use crate::colour::{Colouring, Hand, Scheme};
 use crate::colour::{Rgb, text_on};
+use crate::controls::{self, ControlHit, Controls, Strip};
 use crate::keyboard::{KeyRange, Keyboard, note_name};
 use crate::lyrics::{LyricsView, draw_lyrics};
 use crate::text::Text;
@@ -43,6 +44,8 @@ pub struct Overlay {
     pub parts_first: usize,
     /// The part the cursor is on, highlighted, if the cursor has been moved.
     pub parts_cursor: Option<usize>,
+    /// The control strip under the help lines; `None` hides it, leaving its row empty.
+    pub controls: Option<Controls>,
 }
 
 /// One line of the parts list.
@@ -224,9 +227,45 @@ impl Screen {
         screen
     }
 
-    /// Top of the falling area, under the title and help lines.
+    /// The control strip's row, under the help lines, in a frame `width` wide.
+    fn controls_row(&self, width: f32) -> FRect {
+        let y = self.help_y() + Self::HELP_LINES as f32 * self.help_line_h + 4.0;
+        FRect::new(8.0, y, (width - 16.0).max(1.0), self.help_line_h + 8.0)
+    }
+
+    /// Top of the falling area, under the title, the help lines and the control strip's row,
+    /// which is kept while the strip is hidden so the notes do not move.
     fn top(&self) -> f32 {
-        self.help_y() + Self::HELP_LINES as f32 * self.help_line_h + 8.0
+        let row = self.controls_row(0.0);
+        row.y + row.h + 6.0
+    }
+
+    /// The control strip as laid out in a frame `width` wide, when the overlay shows it.
+    fn strip(&self, text: &Text, width: f32, overlay: &Overlay) -> Option<Strip> {
+        let controls = overlay.controls.as_ref()?;
+        Some(controls::layout(text, self.controls_row(width), controls))
+    }
+
+    /// What is at `(x, y)` in the control strip, in pixels of a frame `size` (width, height)
+    /// whose text is drawn with `text`.
+    pub fn control_hit(
+        &self,
+        text: &Text,
+        size: (f32, f32),
+        overlay: &Overlay,
+        x: f32,
+        y: f32,
+    ) -> Option<ControlHit> {
+        let controls = overlay.controls.as_ref()?;
+        self.strip(text, size.0, overlay)?.hit(controls, x, y)
+    }
+
+    /// The position the seek bar gives at `x`, wherever the pointer is up or down and clamped to
+    /// the bar's ends: for dragging along it. `None` with no seek bar.
+    pub fn seek_at(&self, text: &Text, size: (f32, f32), overlay: &Overlay, x: f32) -> Option<u64> {
+        let controls = overlay.controls.as_ref()?;
+        let seek = self.strip(text, size.0, overlay)?.seek?;
+        Some(controls::seek_position(seek, controls, x))
     }
 
     fn keys_h(height: f32) -> f32 {
@@ -395,6 +434,10 @@ impl Screen {
             draw_pads(canvas, text, strip, hit_y, keys_h, &lit, held_drums)?;
         }
         self.draw_parts(canvas, text, overlay, (width, height))?;
+        if let (Some(strip), Some(controls)) = (self.strip(text, width, overlay), &overlay.controls)
+        {
+            controls::draw(canvas, text, &strip, controls)?;
+        }
         self.draw_text(canvas, text, overlay, width, height, keys_h)?;
         Ok(())
     }

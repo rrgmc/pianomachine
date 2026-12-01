@@ -70,6 +70,13 @@ second before it; setting it sends the loop and a seek to A. `--loop A,B` (secon
 the same `set_a` and `set_b`, and a screenshot draws them. `Shown::loop_marks` gives the screen
 A and B, which it draws as lines across the falling notes as they come.
 
+**Keys and the control strip go the same way**: each aid's key calls `App::control` with the
+`ControlHit` its button gives, so a click and a key cannot differ. A click on the song's screen
+tries the strip (`Screen::control_hit`) before the parts list. A click on the seek bar seeks and
+starts a drag (`App::dragging`, the last position sought); mouse motion while it lasts seeks again
+through `Screen::seek_at` once the position has moved 50 ms, so a drag does not flood the player
+with seeks, and the button's release ends it. The strip shows while the parts list does (Tab).
+
 ## The audio device lost and opened again
 
 `App::device` (`audio.rs`, `Device`) is `Open` or `Lost { reason, paused_at_us }`. Each frame the

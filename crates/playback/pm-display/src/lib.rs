@@ -5,12 +5,15 @@
 //! * [`view`] draws one part's notes: the [`PianoRoll`] on the keys, or [`DrumLanes`] for drums.
 //! * [`screen`] draws a frame with SDL3: the notes of the parts played, the keyboard, the
 //!   parts list.
+//! * [`controls`] lays out and draws the control strip: the practice aids as buttons, and a seek
+//!   bar.
 //! * [`lyrics`] draws a song's lyrics over the falling notes, as KaraokeMachine does.
 //! * [`browser`] draws the song browser.
 //! * [`text`] draws text in a system font, or SDL's debug font when there is none.
 
 pub mod browser;
 pub mod colour;
+pub mod controls;
 pub mod keyboard;
 pub mod lyrics;
 pub mod screen;
@@ -19,6 +22,7 @@ pub mod view;
 
 pub use crate::browser::{BrowserLayout, BrowserRow, BrowserView, draw_browser};
 pub use crate::colour::Scheme;
+pub use crate::controls::{ControlHit, Controls};
 pub use crate::keyboard::{KeyRange, Keyboard};
 pub use crate::lyrics::{LyricsPlace, LyricsView};
 pub use crate::screen::{Overlay, PanelHit, PartLine, Screen, Shown};
