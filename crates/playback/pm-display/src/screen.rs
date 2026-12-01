@@ -1,11 +1,17 @@
-//! Draws a frame: falling notes, the keyboard they fall onto, and a line of text over them.
+//! Draws a frame: falling notes, the keyboard they fall onto, the parts, and text over them.
+//!
+//! **Only the parts the player plays are drawn.** Their notes fall in full colour; the rest of the
+//! song is not drawn. With no part chosen, every note is drawn dimmed (watch mode). Whether a part
+//! sounds is a separate switch: a part being played can stay audible as a guide, and a part not
+//! being played can be muted.
 
-use pm_song::{DRUM_CHANNEL, Song};
+use pm_song::{NO_PART, Note, Parts, Song};
 use sdl3::pixels::Color;
-use sdl3::render::{Canvas, FPoint, FRect, RenderTarget};
+use sdl3::render::{BlendMode, FPoint, FRect, WindowCanvas};
 
-use crate::colour::{Rgb, pitch_class, shade};
+use crate::colour::Rgb;
 use crate::keyboard::{KeyRange, Keyboard};
+use crate::view::{Frame, Lit, Look, PartView, PianoRoll, rgb};
 
 /// The text drawn over the screen.
 #[derive(Debug, Clone, Default)]
@@ -16,16 +22,55 @@ pub struct Overlay {
     pub status: String,
     /// A message in the middle of the screen, such as an error or how to start.
     pub message: Vec<String>,
-    /// Bottom line over the keyboard: the keys.
+    /// Small line under the title: the keys.
     pub help: String,
+    /// The parts list, top right; empty to hide it.
+    pub parts: Vec<PartLine>,
+}
+
+/// One line of the parts list.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PartLine {
+    /// The part's name.
+    pub name: String,
+    /// The key that toggles it, if any.
+    pub key: Option<char>,
+    /// Whether the player plays it, so its notes are drawn.
+    pub played: bool,
+    /// Whether it is silent.
+    pub muted: bool,
+}
+
+/// What a click on the parts list hit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PanelHit {
+    /// A part's name or its Play box: toggle whether the player plays it.
+    Play(usize),
+    /// A part's Mute box: toggle whether it sounds.
+    Mute(usize),
+}
+
+/// A song as the screen shows it: its notes, its parts, and which parts the player plays.
+#[derive(Debug, Clone, Copy)]
+pub struct Shown<'a> {
+    /// The song.
+    pub song: &'a Song,
+    /// Its parts.
+    pub parts: &'a Parts,
+    /// Whether the player plays each part, by part number.
+    pub played: &'a [bool],
 }
 
 /// The falling-notes screen for one song.
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 pub struct Screen {
     range: KeyRange,
     /// How far ahead the screen shows, in microseconds: the time a note takes to fall.
     lookahead_us: u64,
+    /// How each part is drawn, by part number.
+    views: Vec<Box<dyn PartView>>,
+    /// How notes in no part are drawn, in watch mode.
+    unassigned: PianoRoll,
 }
 
 impl Default for Screen {
@@ -34,52 +79,134 @@ impl Default for Screen {
     }
 }
 
+/// Where the parts list lies, in pixels.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Panel {
+    x: f32,
+    y: f32,
+    w: f32,
+    h: f32,
+    /// Height of a line; line 0 is the heading, line `n + 1` is part `n`.
+    line_h: f32,
+}
+
 impl Screen {
     /// Height of the debug font, in pixels at scale 1.
     const GLYPH: f32 = 8.0;
     /// Text scale.
     const TEXT_SCALE: f32 = 2.0;
+    /// Text scale of the parts list, smaller so long instrument names fit.
+    const PANEL_SCALE: f32 = 1.5;
+    /// Laid out over [`Screen::part_label`]'s columns: key, Play box, Mute box, name.
+    const PANEL_HEADING: &str = "  Play Mute Part";
+    /// The columns of the Mute box, heading included.
+    const MUTE_COLUMNS: std::ops::Range<usize> = 6..11;
 
     /// A screen showing `range`.
     pub fn new(range: KeyRange) -> Self {
         Self {
             range,
             lookahead_us: 3_000_000,
+            views: Vec::new(),
+            unassigned: PianoRoll,
         }
     }
 
-    /// A screen fitted to the keys `song` plays.
-    pub fn for_song(song: &Song) -> Self {
-        match song.melodic_key_range() {
+    /// A screen fitted to the keys `song` plays, with a piano roll for each of `parts`.
+    pub fn for_song(song: &Song, parts: &Parts) -> Self {
+        let mut screen = match song.melodic_key_range() {
             Some((lo, hi)) => Self::new(KeyRange::around(lo, hi)),
             None => Self::default(),
+        };
+        screen.views = parts
+            .parts
+            .iter()
+            .map(|_| Box::new(PianoRoll) as Box<dyn PartView>)
+            .collect();
+        screen
+    }
+
+    /// Top of the falling area, under the title and help lines.
+    fn top() -> f32 {
+        Self::GLYPH * Self::TEXT_SCALE + Self::GLYPH + 22.0
+    }
+
+    fn keys_h(height: f32) -> f32 {
+        (height * 0.18).clamp(60.0, 200.0)
+    }
+
+    fn panel(width: f32, overlay: &Overlay) -> Option<Panel> {
+        if overlay.parts.is_empty() {
+            return None;
         }
+        let glyph = Self::GLYPH * Self::PANEL_SCALE;
+        let chars = overlay
+            .parts
+            .iter()
+            .map(|p| Self::part_label(p).chars().count())
+            .chain([Self::PANEL_HEADING.len()])
+            .max()
+            .unwrap_or(0);
+        let line_h = glyph + 6.0;
+        let w = chars as f32 * glyph + 16.0;
+        let h = (overlay.parts.len() + 1) as f32 * line_h + 8.0;
+        Some(Panel {
+            x: (width - w - 8.0).max(0.0),
+            y: Self::top() + 6.0,
+            w,
+            h,
+            line_h,
+        })
+    }
+
+    fn part_label(line: &PartLine) -> String {
+        let mark = |on: bool| if on { 'x' } else { ' ' };
+        format!(
+            "{}  [{}]  [{}] {}",
+            line.key.unwrap_or(' '),
+            mark(line.played),
+            mark(line.muted),
+            line.name
+        )
+    }
+
+    /// What is at `(x, y)` in the parts list, in pixels of a frame `width` wide.
+    pub fn panel_hit(&self, width: f32, overlay: &Overlay, x: f32, y: f32) -> Option<PanelHit> {
+        let panel = Self::panel(width, overlay)?;
+        if x < panel.x || x > panel.x + panel.w || y < panel.y + 4.0 {
+            return None;
+        }
+        let line = ((y - panel.y - 4.0) / panel.line_h) as usize;
+        let part = line.checked_sub(1).filter(|p| *p < overlay.parts.len())?;
+        let column = ((x - panel.x - 8.0) / (Self::GLYPH * Self::PANEL_SCALE)).max(0.0) as usize;
+        Some(if Self::MUTE_COLUMNS.contains(&column) {
+            PanelHit::Mute(part)
+        } else {
+            PanelHit::Play(part)
+        })
     }
 
     /// Draws one frame at `now_us` into `canvas`, which is cleared first.
-    pub fn draw<T: RenderTarget>(
+    pub fn draw(
         &self,
-        canvas: &mut Canvas<T>,
-        song: Option<&Song>,
+        canvas: &mut WindowCanvas,
+        shown: Option<Shown>,
         now_us: u64,
         overlay: &Overlay,
     ) -> Result<(), sdl3::Error> {
         let (width, height) = canvas.output_size()?;
         let (width, height) = (width as f32, height as f32);
-        let text_h = Self::GLYPH * Self::TEXT_SCALE;
-        // Title line, then the help line at scale 1, then the notes.
-        let top = text_h + Self::GLYPH + 22.0;
-        let keys_h = (height * 0.18).clamp(60.0, 200.0);
+        let top = Self::top();
+        let keys_h = Self::keys_h(height);
         let hit_y = height - keys_h;
-        let fall_h = (hit_y - top).max(1.0);
 
         canvas.set_draw_color(Color::RGB(18, 18, 24));
         canvas.clear();
 
         let keyboard = Keyboard::new(self.range, width);
-        let mut lit: [Option<Rgb>; 128] = [None; 128];
+        let mut lit: Lit = [None; 128];
 
-        if let Some(song) = song {
+        if let Some(shown) = shown {
             // Octave guides: a faint line at each C.
             canvas.set_draw_color(Color::RGB(34, 34, 44));
             for key in (self.range.first..=self.range.last).filter(|k| k % 12 == 0) {
@@ -87,38 +214,14 @@ impl Screen {
                     canvas.draw_line(FPoint::new(span.x, top), FPoint::new(span.x, hit_y))?;
                 }
             }
-
-            let until = now_us + self.lookahead_us;
-            let y_of = |t: u64| -> f32 {
-                let ahead = t.saturating_sub(now_us) as f32 / self.lookahead_us as f32;
-                hit_y - ahead * fall_h
+            let frame = Frame {
+                keyboard: &keyboard,
+                top,
+                hit_y,
+                now_us,
+                lookahead_us: self.lookahead_us,
             };
-            // White-key notes first, so black-key notes, narrower, are drawn over them.
-            for black_pass in [false, true] {
-                for note in song.notes_between(now_us, until) {
-                    if note.channel == DRUM_CHANNEL {
-                        continue;
-                    }
-                    let Some(span) = keyboard.span(note.key) else {
-                        continue;
-                    };
-                    if span.black != black_pass {
-                        continue;
-                    }
-                    let colour = pitch_class(note.key);
-                    if note.start_us <= now_us {
-                        lit[usize::from(note.key)] = Some(colour);
-                    }
-                    let y_top = y_of(note.end_us).max(top);
-                    let y_bottom = y_of(note.start_us).min(hit_y);
-                    let h = (y_bottom - y_top).max(2.0);
-                    let rect = FRect::new(span.x + 1.0, y_top, (span.w - 2.0).max(1.0), h);
-                    canvas.set_draw_color(rgb(colour));
-                    canvas.fill_rect(rect)?;
-                    canvas.set_draw_color(rgb(shade(colour, 0.55)));
-                    canvas.draw_rect(rect)?;
-                }
-            }
+            self.draw_notes(canvas, &frame, shown, &mut lit)?;
         }
 
         // The line notes reach.
@@ -126,17 +229,54 @@ impl Screen {
         canvas.fill_rect(FRect::new(0.0, hit_y - 2.0, width, 2.0))?;
 
         self.draw_keyboard(canvas, &keyboard, hit_y, keys_h, &lit)?;
+        Self::draw_parts(canvas, overlay, width)?;
         Self::draw_text(canvas, overlay, width, height, keys_h)?;
         Ok(())
     }
 
-    fn draw_keyboard<T: RenderTarget>(
+    /// Draws the notes of the parts the player plays, or every note dimmed when they play none.
+    fn draw_notes(
         &self,
-        canvas: &mut Canvas<T>,
+        canvas: &mut WindowCanvas,
+        frame: &Frame,
+        shown: Shown,
+        lit: &mut Lit,
+    ) -> Result<(), sdl3::Error> {
+        let watching = !shown.played.iter().any(|p| *p);
+        let look = if watching { Look::Dim } else { Look::Bright };
+        // One list per part, then one for notes in no part.
+        let mut by_part: Vec<Vec<Note>> = vec![Vec::new(); self.views.len() + 1];
+        let until = frame.now_us + self.lookahead_us;
+        for (i, note) in shown.song.notes_between(frame.now_us, until) {
+            let part = shown.parts.note_part.get(i).copied().unwrap_or(NO_PART);
+            let played = shown
+                .played
+                .get(usize::from(part))
+                .copied()
+                .unwrap_or(false);
+            if !(watching || played) {
+                continue;
+            }
+            let list = usize::from(part).min(self.views.len());
+            by_part[list].push(*note);
+        }
+        for (part, notes) in by_part.iter().enumerate() {
+            if notes.is_empty() {
+                continue;
+            }
+            let view: &dyn PartView = self.views.get(part).map_or(&self.unassigned, |v| &**v);
+            view.draw(canvas, frame, notes, look, lit)?;
+        }
+        Ok(())
+    }
+
+    fn draw_keyboard(
+        &self,
+        canvas: &mut WindowCanvas,
         keyboard: &Keyboard,
         y: f32,
         h: f32,
-        lit: &[Option<Rgb>; 128],
+        lit: &Lit,
     ) -> Result<(), sdl3::Error> {
         for black_pass in [false, true] {
             for key in self.range.first..=self.range.last {
@@ -147,7 +287,7 @@ impl Screen {
                     continue;
                 }
                 let lit = lit[usize::from(key)];
-                let (rect, base) = if span.black {
+                let (rect, base): (FRect, Rgb) = if span.black {
                     (FRect::new(span.x, y, span.w, h * 0.62), (20, 20, 24))
                 } else {
                     (FRect::new(span.x, y, span.w, h), (235, 235, 230))
@@ -161,8 +301,39 @@ impl Screen {
         Ok(())
     }
 
-    fn draw_text<T: RenderTarget>(
-        canvas: &mut Canvas<T>,
+    fn draw_parts(
+        canvas: &mut WindowCanvas,
+        overlay: &Overlay,
+        width: f32,
+    ) -> Result<(), sdl3::Error> {
+        let Some(panel) = Self::panel(width, overlay) else {
+            return Ok(());
+        };
+        canvas.set_blend_mode(BlendMode::Blend);
+        canvas.set_draw_color(Color::RGBA(10, 10, 14, 200));
+        canvas.fill_rect(FRect::new(panel.x, panel.y, panel.w, panel.h))?;
+        canvas.set_blend_mode(BlendMode::None);
+
+        let s = Self::PANEL_SCALE;
+        canvas.set_scale(s, s)?;
+        let x = (panel.x + 8.0) / s;
+        let line_y = |line: usize| (panel.y + 6.0 + line as f32 * panel.line_h) / s;
+        canvas.set_draw_color(Color::RGB(140, 140, 150));
+        canvas.draw_debug_text(Self::PANEL_HEADING, FPoint::new(x, line_y(0)))?;
+        for (i, part) in overlay.parts.iter().enumerate() {
+            canvas.set_draw_color(match (part.played, part.muted) {
+                (true, _) => Color::RGB(255, 220, 120),
+                (false, false) => Color::RGB(170, 170, 180),
+                (false, true) => Color::RGB(100, 100, 110),
+            });
+            canvas.draw_debug_text(&Self::part_label(part), FPoint::new(x, line_y(i + 1)))?;
+        }
+        canvas.set_scale(1.0, 1.0)?;
+        Ok(())
+    }
+
+    fn draw_text(
+        canvas: &mut WindowCanvas,
         overlay: &Overlay,
         width: f32,
         height: f32,
@@ -198,6 +369,46 @@ impl Screen {
     }
 }
 
-fn rgb((r, g, b): Rgb) -> Color {
-    Color::RGB(r, g, b)
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn overlay(parts: usize) -> Overlay {
+        Overlay {
+            parts: (0..parts)
+                .map(|i| PartLine {
+                    name: format!("Part {i}"),
+                    key: None,
+                    played: false,
+                    muted: false,
+                })
+                .collect(),
+            ..Overlay::default()
+        }
+    }
+
+    #[test]
+    fn a_click_on_the_parts_list_finds_the_part_and_the_column() {
+        let screen = Screen::default();
+        let overlay = overlay(3);
+        let panel = Screen::panel(1280.0, &overlay).expect("panel");
+        let column = |c: usize| panel.x + 8.0 + (c as f32 + 0.5) * Screen::GLYPH * 1.5;
+        let line = |l: usize| panel.y + 4.0 + (l as f32 + 0.5) * panel.line_h;
+        let hit = |x, y| screen.panel_hit(1280.0, &overlay, x, y);
+        // "1  [x]  [ ] Part 0": the Play box is columns 3-5, the Mute box 8-10.
+        assert_eq!(hit(column(4), line(1)), Some(PanelHit::Play(0)));
+        assert_eq!(hit(column(9), line(1)), Some(PanelHit::Mute(0)));
+        assert_eq!(
+            hit(column(14), line(3)),
+            Some(PanelHit::Play(2)),
+            "the name"
+        );
+        assert_eq!(hit(column(4), line(0)), None, "heading");
+        assert_eq!(hit(column(4), line(4)), None, "below");
+        assert_eq!(hit(5.0, line(1)), None, "left of the list");
+        assert_eq!(
+            screen.panel_hit(1280.0, &Overlay::default(), column(4), line(1)),
+            None
+        );
+    }
 }

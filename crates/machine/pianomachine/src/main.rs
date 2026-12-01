@@ -1,13 +1,18 @@
 //! PianoMachine: plays a MIDI or KAR file as falling notes over a keyboard.
 //!
 //! ```text
-//! pianomachine [--soundfont BANK.sf2] [--play] [SONG.mid]
-//! pianomachine --screenshot OUT.bmp [--at SECONDS] SONG.mid
+//! pianomachine [--soundfont BANK.sf2] [--play] [--part N,N] [--mute N,N] [SONG.mid]
+//! pianomachine --screenshot OUT.bmp [--at SECONDS] [--part N,N] [--mute N,N] SONG.mid
 //! ```
 //!
 //! The SoundFont comes from `--soundfont`, else from the `PM_SOUNDFONT` environment variable. A
 //! song can also be dropped onto the window. `--play` starts it at once. `--screenshot` draws the
 //! screen at one moment of the song into a BMP and exits, with no sound.
+//!
+//! A song opened on its own gets one part per channel. Each part has two switches: **play** (the
+//! player plays it, so its notes are drawn) and **mute** (it is silent). A number key, or a click
+//! on the part's name or Play box, toggles play; Shift with the number, or a click on the Mute
+//! box, toggles mute. `--part` and `--mute` set them by part number, from 1, at the start.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -16,20 +21,23 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail};
 use pm_audio::{AudioOutput, Command};
-use pm_display::{Overlay, Screen};
-use pm_song::Song;
+use pm_display::{Overlay, PanelHit, PartLine, Screen, Shown};
+use pm_song::{Parts, Song};
 use rustysynth::SoundFont;
 use sdl3::event::Event;
-use sdl3::keyboard::Keycode;
+use sdl3::keyboard::{Keycode, Mod};
+use sdl3::mouse::MouseButton;
 
 /// How far the arrow keys move.
 const SEEK_STEP_US: u64 = 5_000_000;
 
-const HELP: &str =
-    "Space play/pause  Left/Right 5s  Home start  Esc quit  Drop a .mid/.kar to open";
+const HELP: &str = "Space play/pause  Left/Right 5s  Home start  1-9 play a part  Shift+1-9 mute \
+                    it  0 play none  Shift+0 unmute all  Tab parts list  Esc quit";
 
-const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2] [--play] [SONG.mid]\n       \
-                     pianomachine --screenshot OUT.bmp [--at SECONDS] SONG.mid";
+const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2] [--play] [--part N,N] [--mute N,N] \
+                     [SONG.mid]\n       \
+                     pianomachine --screenshot OUT.bmp [--at SECONDS] [--part N,N] [--mute N,N] \
+                     SONG.mid";
 
 struct Args {
     soundfont: Option<PathBuf>,
@@ -37,6 +45,27 @@ struct Args {
     play: bool,
     screenshot: Option<PathBuf>,
     at_us: u64,
+    /// Parts the player plays at the start, numbered from 0.
+    part: Vec<usize>,
+    /// Parts muted at the start, numbered from 0.
+    mute: Vec<usize>,
+}
+
+/// Part numbers from a `--part` or `--mute` list such as `1,3`, numbered from 0.
+fn part_numbers(option: &str, list: Option<std::ffi::OsString>) -> Result<Vec<usize>> {
+    let list = list.with_context(|| format!("{option} needs part numbers"))?;
+    list.to_string_lossy()
+        .split(',')
+        .filter(|n| !n.is_empty())
+        .map(|n| {
+            n.trim()
+                .parse::<usize>()
+                .ok()
+                .filter(|n| *n >= 1)
+                .map(|n| n - 1)
+                .with_context(|| format!("{option}: {n} is not a part number"))
+        })
+        .collect()
 }
 
 fn parse_args() -> Result<Args> {
@@ -48,6 +77,8 @@ fn parse_args() -> Result<Args> {
         play: false,
         screenshot: None,
         at_us: 0,
+        part: Vec::new(),
+        mute: Vec::new(),
     };
     let mut it = std::env::args_os().skip(1);
     while let Some(arg) = it.next() {
@@ -66,6 +97,8 @@ fn parse_args() -> Result<Args> {
                     .context("--at needs a number of seconds")?;
                 args.at_us = (seconds.max(0.0) * 1_000_000.0) as u64;
             }
+            Some("--part") => args.part = part_numbers("--part", it.next())?,
+            Some("--mute") => args.mute = part_numbers("--mute", it.next())?,
             Some("-h" | "--help") => {
                 println!("{USAGE}");
                 std::process::exit(0);
@@ -101,13 +134,60 @@ impl Clock {
     }
 }
 
+/// A song ready to play: its notes, its parts, and each part's switches.
+struct Loaded {
+    song: Arc<Song>,
+    parts: Arc<Parts>,
+    /// Whether the player plays each part, by part number: its notes are drawn.
+    played: Vec<bool>,
+    /// Whether each part is silent, by part number. The UI's copy; the audio thread reads
+    /// [`pm_audio::Shared::mutes`].
+    muted: Vec<bool>,
+}
+
+impl Loaded {
+    fn new(song: Song) -> Self {
+        let parts = Parts::automatic(&song);
+        let count = parts.parts.len();
+        Self {
+            song: Arc::new(song),
+            parts: Arc::new(parts),
+            played: vec![false; count],
+            muted: vec![false; count],
+        }
+    }
+
+    fn shown(&self) -> Shown<'_> {
+        Shown {
+            song: &self.song,
+            parts: &self.parts,
+            played: &self.played,
+        }
+    }
+
+    fn part_lines(&self) -> Vec<PartLine> {
+        self.parts
+            .parts
+            .iter()
+            .enumerate()
+            .map(|(i, part)| PartLine {
+                name: part.name.clone(),
+                key: char::from_digit(i as u32 + 1, 10).filter(|_| i < 9),
+                played: self.played[i],
+                muted: self.muted[i],
+            })
+            .collect()
+    }
+}
+
 struct App {
     audio: Option<AudioOutput>,
-    song: Option<Arc<Song>>,
+    loaded: Option<Loaded>,
     song_number: u64,
     title: String,
     screen: Screen,
     clock: Clock,
+    show_parts: bool,
     /// Problems to show until a song is loaded.
     problems: Vec<String>,
 }
@@ -120,20 +200,26 @@ impl App {
         );
         match Song::load(path) {
             Ok(song) => {
-                let song = Arc::new(song);
+                let loaded = Loaded::new(song);
                 tracing::info!(
                     file = %path.display(),
-                    notes = song.notes.len(),
-                    seconds = song.duration_us / 1_000_000,
-                    discarded = song.discarded_events,
+                    notes = loaded.song.notes.len(),
+                    parts = loaded.parts.parts.len(),
+                    seconds = loaded.song.duration_us / 1_000_000,
+                    discarded = loaded.song.discarded_events,
                     "song loaded"
                 );
                 self.song_number += 1;
-                self.screen = Screen::for_song(&song);
+                self.screen = Screen::for_song(&loaded.song, &loaded.parts);
                 if let Some(audio) = &mut self.audio {
-                    audio.send(Command::Load(Arc::clone(&song), self.song_number));
+                    audio.shared().mutes.clear();
+                    audio.send(Command::Load(
+                        Arc::clone(&loaded.song),
+                        Arc::clone(&loaded.parts),
+                        self.song_number,
+                    ));
                 }
-                self.song = Some(song);
+                self.loaded = Some(loaded);
                 self.title = name;
                 self.clock = Clock::default();
                 self.problems.retain(|p| !p.starts_with("Cannot play"));
@@ -143,6 +229,61 @@ impl App {
                 self.problems.retain(|p| !p.starts_with("Cannot play"));
                 self.problems.push(format!("Cannot play {name}: {e}"));
             }
+        }
+    }
+
+    /// Whether the player plays `part`: its notes are drawn. It still sounds unless muted.
+    fn set_played(&mut self, part: usize, played: bool) {
+        if let Some(slot) = self.loaded.as_mut().and_then(|l| l.played.get_mut(part)) {
+            *slot = played;
+        }
+    }
+
+    fn toggle_played(&mut self, part: usize) {
+        let played = self
+            .loaded
+            .as_ref()
+            .and_then(|l| l.played.get(part).copied());
+        if let Some(played) = played {
+            self.set_played(part, !played);
+        }
+    }
+
+    fn play_none(&mut self) {
+        if let Some(loaded) = &mut self.loaded {
+            loaded.played.fill(false);
+        }
+    }
+
+    /// Mutes or unmutes `part`.
+    fn set_muted(&mut self, part: usize, muted: bool) {
+        let Some(loaded) = &mut self.loaded else {
+            return;
+        };
+        let Some(slot) = loaded.muted.get_mut(part) else {
+            return;
+        };
+        *slot = muted;
+        if let Some(audio) = &self.audio {
+            // Part numbers fit in a byte: `Parts` holds at most `MAX_PARTS`.
+            audio.shared().mutes.set(part as u8, muted);
+        }
+    }
+
+    fn toggle_muted(&mut self, part: usize) {
+        let muted = self
+            .loaded
+            .as_ref()
+            .and_then(|l| l.muted.get(part).copied());
+        if let Some(muted) = muted {
+            self.set_muted(part, !muted);
+        }
+    }
+
+    fn unmute_all(&mut self) {
+        let count = self.loaded.as_ref().map_or(0, |l| l.muted.len());
+        for part in 0..count {
+            self.set_muted(part, false);
         }
     }
 
@@ -169,8 +310,8 @@ impl App {
     fn overlay(&mut self) -> Overlay {
         let (now, playing) = self.position();
         let mut message = self.problems.clone();
-        let status = match &self.song {
-            Some(song) => {
+        let status = match &self.loaded {
+            Some(loaded) => {
                 if !playing && now == 0 && message.is_empty() {
                     message.push("Press Space to play".into());
                 }
@@ -178,7 +319,7 @@ impl App {
                     "{}{} / {}",
                     if playing { "" } else { "Paused  " },
                     clock_time(now),
-                    clock_time(song.duration_us)
+                    clock_time(loaded.song.duration_us)
                 )
             }
             None => {
@@ -187,6 +328,10 @@ impl App {
                 }
                 String::new()
             }
+        };
+        let parts = match &self.loaded {
+            Some(loaded) if self.show_parts => loaded.part_lines(),
+            _ => Vec::new(),
         };
         Overlay {
             title: if self.title.is_empty() {
@@ -197,8 +342,26 @@ impl App {
             status,
             message,
             help: HELP.into(),
+            parts,
         }
     }
+}
+
+/// The part a number key stands for: 1 is the first part.
+fn part_key(key: Keycode) -> Option<usize> {
+    let n = match key {
+        Keycode::_1 | Keycode::Kp1 => 1,
+        Keycode::_2 | Keycode::Kp2 => 2,
+        Keycode::_3 | Keycode::Kp3 => 3,
+        Keycode::_4 | Keycode::Kp4 => 4,
+        Keycode::_5 | Keycode::Kp5 => 5,
+        Keycode::_6 | Keycode::Kp6 => 6,
+        Keycode::_7 | Keycode::Kp7 => 7,
+        Keycode::_8 | Keycode::Kp8 => 8,
+        Keycode::_9 | Keycode::Kp9 => 9,
+        _ => return None,
+    };
+    Some(n - 1)
 }
 
 fn clock_time(us: u64) -> String {
@@ -216,7 +379,18 @@ fn load_soundfont(path: &Path) -> Result<Arc<SoundFont>> {
 fn screenshot(canvas: &mut sdl3::render::WindowCanvas, args: &Args, out: &Path) -> Result<()> {
     let path = args.song.as_deref().context("--screenshot needs a song")?;
     let song = Song::load(path).with_context(|| format!("reading {}", path.display()))?;
-    let screen = Screen::for_song(&song);
+    let mut loaded = Loaded::new(song);
+    for &part in &args.part {
+        if let Some(slot) = loaded.played.get_mut(part) {
+            *slot = true;
+        }
+    }
+    for &part in &args.mute {
+        if let Some(slot) = loaded.muted.get_mut(part) {
+            *slot = true;
+        }
+    }
+    let screen = Screen::for_song(&loaded.song, &loaded.parts);
     let overlay = Overlay {
         title: path
             .file_name()
@@ -225,13 +399,14 @@ fn screenshot(canvas: &mut sdl3::render::WindowCanvas, args: &Args, out: &Path) 
         status: format!(
             "{} / {}",
             clock_time(args.at_us),
-            clock_time(song.duration_us)
+            clock_time(loaded.song.duration_us)
         ),
         message: Vec::new(),
         help: HELP.into(),
+        parts: loaded.part_lines(),
     };
     screen
-        .draw(canvas, Some(&song), args.at_us, &overlay)
+        .draw(canvas, Some(loaded.shown()), args.at_us, &overlay)
         .context("drawing")?;
     let surface = canvas.read_pixels(None).context("reading the frame")?;
     surface
@@ -268,11 +443,12 @@ fn main() -> Result<()> {
 
     let mut app = App {
         audio: None,
-        song: None,
+        loaded: None,
         song_number: 0,
         title: String::new(),
         screen: Screen::default(),
         clock: Clock::default(),
+        show_parts: true,
         problems: Vec::new(),
     };
 
@@ -304,7 +480,13 @@ fn main() -> Result<()> {
     }
     if let Some(song) = &args.song {
         app.load(song);
-        if args.play && app.song.is_some() {
+        for &part in &args.part {
+            app.set_played(part, true);
+        }
+        for &part in &args.mute {
+            app.set_muted(part, true);
+        }
+        if args.play && app.loaded.is_some() {
             app.send(Command::Play);
         }
     }
@@ -319,8 +501,11 @@ fn main() -> Result<()> {
                     ..
                 } => break 'running,
                 Event::KeyDown {
-                    keycode: Some(key), ..
-                } if app.song.is_some() => {
+                    keycode: Some(key),
+                    keymod,
+                    ..
+                } if app.loaded.is_some() => {
+                    let shift = keymod.intersects(Mod::LSHIFTMOD | Mod::RSHIFTMOD);
                     let (now, playing) = app.position();
                     match key {
                         Keycode::Space => {
@@ -333,7 +518,34 @@ fn main() -> Result<()> {
                         Keycode::Left => app.send(Command::Seek(now.saturating_sub(SEEK_STEP_US))),
                         Keycode::Right => app.send(Command::Seek(now + SEEK_STEP_US)),
                         Keycode::Home => app.send(Command::Seek(0)),
-                        _ => {}
+                        Keycode::_0 | Keycode::Kp0 if shift => app.unmute_all(),
+                        Keycode::_0 | Keycode::Kp0 => app.play_none(),
+                        Keycode::Tab => app.show_parts = !app.show_parts,
+                        key => match part_key(key) {
+                            Some(part) if shift => app.toggle_muted(part),
+                            Some(part) => app.toggle_played(part),
+                            None => {}
+                        },
+                    }
+                }
+                Event::MouseButtonDown {
+                    mouse_btn: MouseButton::Left,
+                    x,
+                    y,
+                    ..
+                } => {
+                    // Mouse positions are in window points; the screen lays out in pixels.
+                    let (points_w, _) = canvas.window().size();
+                    let (pixels_w, _) = canvas.output_size().unwrap_or((points_w, 0));
+                    let scale = pixels_w as f32 / points_w.max(1) as f32;
+                    let overlay = app.overlay();
+                    match app
+                        .screen
+                        .panel_hit(pixels_w as f32, &overlay, x * scale, y * scale)
+                    {
+                        Some(PanelHit::Play(part)) => app.toggle_played(part),
+                        Some(PanelHit::Mute(part)) => app.toggle_muted(part),
+                        None => {}
                     }
                 }
                 Event::DropFile { filename, .. } => app.load(Path::new(&filename)),
@@ -353,7 +565,12 @@ fn main() -> Result<()> {
         let overlay = app.overlay();
         let (now, _) = app.position();
         app.screen
-            .draw(&mut canvas, app.song.as_deref(), now, &overlay)
+            .draw(
+                &mut canvas,
+                app.loaded.as_ref().map(Loaded::shown),
+                now,
+                &overlay,
+            )
             .context("drawing")?;
         if !canvas.present() {
             // Without vsync, keep the loop from spinning.

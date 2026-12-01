@@ -7,9 +7,13 @@
 //! * [`Song::notes`]: note-on/note-off pairs, sorted by start, which is what the display draws.
 //!
 //! Ticks are converted once, at load, through the file's tempo map, so nothing downstream needs to
-//! know about ticks or tempo.
+//! know about ticks or tempo. [`Parts`] split a song into what the player toggles.
+
+mod parts;
 
 use std::path::Path;
+
+pub use parts::{GM_PROGRAMS, MAX_PARTS, NO_PART, Part, Parts, Selector};
 
 use midly::{MetaMessage, MidiMessage, Smf, Timing, TrackEventKind};
 
@@ -191,15 +195,18 @@ impl Song {
         Some(keys.fold((first, first), |(lo, hi), k| (lo.min(k), hi.max(k))))
     }
 
-    /// The notes that sound at some point in `[from_us, to_us)`, in start order.
-    pub fn notes_between(&self, from_us: u64, to_us: u64) -> impl Iterator<Item = &Note> {
+    /// The notes that sound at some point in `[from_us, to_us)`, in start order, each with its
+    /// index in [`Song::notes`].
+    pub fn notes_between(&self, from_us: u64, to_us: u64) -> impl Iterator<Item = (usize, &Note)> {
         // Notes are sorted by start: nothing starting before `from - longest` can still sound.
         let earliest = from_us.saturating_sub(self.longest_note_us);
         let first = self.notes.partition_point(|n| n.start_us < earliest);
         self.notes[first..]
             .iter()
-            .take_while(move |n| n.start_us < to_us)
-            .filter(move |n| n.end_us > from_us)
+            .enumerate()
+            .map(move |(i, n)| (first + i, n))
+            .take_while(move |(_, n)| n.start_us < to_us)
+            .filter(move |(_, n)| n.end_us > from_us)
     }
 }
 
@@ -474,9 +481,9 @@ mod tests {
         .expect("song");
         let keys: Vec<_> = song
             .notes_between(1_000_000, 1_100_000)
-            .map(|n| n.key)
+            .map(|(i, n)| (i, n.key))
             .collect();
-        assert_eq!(keys, vec![48]);
+        assert_eq!(keys, vec![(0, 48)]);
         assert_eq!(song.melodic_key_range(), Some((48, 60)));
     }
 }

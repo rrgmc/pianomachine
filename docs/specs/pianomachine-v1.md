@@ -3,8 +3,9 @@
 ## Overview
 
 PianoMachine (PM) is a Rust + SDL3 app that plays MIDI/KAR songs as a falling-notes practice
-screen, in the spirit of Synthesia, for any instrument, not only piano. The player turns off the
-part(s) they will play and the rest becomes the accompaniment. Songs come in curated packages, made
+screen, in the spirit of Synthesia, for any instrument, not only piano. The player picks the
+part(s) they will play, which are drawn, and mutes whichever parts they want silent; the rest is the
+accompaniment. Songs come in curated packages, made
 with a PM Package Builder, following KaraokeMachine's (KM) model; parts that can be turned on/off are
 required package metadata.
 
@@ -12,7 +13,8 @@ required package metadata.
 
 - Play a MIDI/KAR song with the built-in synth (`rustysynth`, Colombo soundfont recommended) and a
   falling-notes display.
-- Let the player turn each **part** (an instrument as curated in the package) on/off live.
+- Let the player pick, live, which **parts** (instruments as curated in the package) they play
+  and which are muted.
 - Transport in the main window: play/pause, rewind/seek, and more interaction than KM's TV screen.
 - Practice aids: tempo slow-down, A–B loop, transpose, count-in/metronome.
 - A built-in song browser in the app window (mouse and keyboard).
@@ -41,8 +43,14 @@ Workspace layout copied from KM: `crates/` (song, playback, machine, platform) p
 
 A **part** is a named, curated slice of the song that the player toggles as one unit. Because one
 instrument may use several channels, or move between channels during the song, a part is a list of
-selectors, each `(track?, channel, time range?, note range?)`. Muting a part mutes every note-on
-that matches any of its selectors; notes not covered by any part always play.
+selectors, each `(track?, channel, time range?, note range?)`. Each part has two switches:
+
+- **play**: the player plays it, so its notes are drawn;
+- **mute**: it is silent; muting a part mutes every note-on that matches any of its selectors.
+
+They are independent: a part being played can stay audible as a guide or be muted so the player
+carries it alone, and a part not being played can be muted to thin the accompaniment. Notes not
+covered by any part always sound and are drawn only in watch mode.
 
 Note ranges let one channel be split into parts (e.g. left and right hand); time ranges follow an
 instrument that moves between channels.
@@ -51,9 +59,8 @@ instrument that moves between channels.
 
 - Piano roll for every part: falling notes over a keyboard. The renderer takes a per-part view
   trait, so instrument views (fretboard, drum lanes) can plug in later.
-- **Muted parts are drawn; audible parts are hidden.** The parts you turned off are the ones you
-  play, so only their notes fall; the accompaniment is heard but not drawn. With no part muted,
-  every part is drawn, dimmed (watch mode).
+- **Only the parts being played are drawn**; the accompaniment is not. With no part picked to
+  play, every part is drawn, dimmed (watch mode). Muting does not change what is drawn.
 - Colour schemes, selectable: pitch class (default; C, C#, … B each a fixed colour), pitch class with
   brightness by octave, per part, per hand / note range.
 - Lyrics drawn like KM, at the top or middle.
@@ -114,7 +121,7 @@ logged. Nothing fails silently or falls back to a sound the player did not choos
 | Selector names a channel/track the file lacks | Builder refuses; at play time, the selector is ignored and logged. |
 | MIDI out port missing or disconnected (feature on) | Fall back to the built-in synth with a visible notice; switch back when the port returns. |
 | MIDI in port disconnected | Stop lighting keys, show a notice; reconnect when it returns. |
-| Loose file has more than 16 channels' worth of parts (multi-port) | Parts are per (track, channel), so each still gets its own part. |
+| Loose file has more than 16 channels' worth of parts (multi-port) | Automatic parts are per channel, as the synthesizer hears them, so ports sharing a channel share a part; a package's selectors can still split them by track. |
 
 ## Rollout
 
@@ -148,8 +155,9 @@ logged. Nothing fails silently or falls back to a sound the player did not choos
 - Songs are picked and parts toggled in a built-in browser in the app window; the phone remote comes
   later from KM's remote crate (asked 2026-11-30).
 - Practice aids in v1: tempo slow-down, A–B loop, transpose, count-in/metronome (asked 2026-11-30).
-- Muted parts are drawn, audible parts hidden (the muted parts are the ones played; asked
-  2026-11-30).
+- The parts being played are drawn, the others hidden (asked 2026-11-30). Playing a part and
+  muting it are separate switches (a played part can stay audible as a guide; changed in
+  milestone 2, 2026-11-30).
 - Parts are lists of `(track?, channel, time range?, note range?)` selectors (covers multi-channel,
   moving and split-hand instruments; asked 2026-11-30).
 - Builder suggests parts per channel/program, curator edits and tests them (faster curation; asked
@@ -160,7 +168,8 @@ logged. Nothing fails silently or falls back to a sound the player did not choos
   2026-11-30).
 - Separation score: one instrument per channel, selectors needed, playable range, curator rating
   (asked 2026-11-30).
-- With no part muted, every part is drawn dimmed (otherwise the screen is empty; asked 2026-11-30).
+- With no part played, every part is drawn dimmed (otherwise the screen is empty; asked
+  2026-11-30).
 - Loose MIDI/KAR files play with one automatic part per channel (handy for trying songs; asked
   2026-11-30).
 - Package MIDI files ship unchanged; fixes are play-time metadata (traceable to the source; asked
@@ -171,3 +180,8 @@ logged. Nothing fails silently or falls back to a sound the player did not choos
   decide; asked 2026-11-30).
 - Milestones: player core, parts, packages, Builder, practice aids/lyrics/colours, MIDI (something
   playable first, packaging once parts are proven; asked 2026-11-30).
+- Automatic parts are per channel, not per (track, channel): many files put each drum on its own
+  track, which gave six "Drums" parts (found in milestone 2, 2026-11-30).
+- A number key or a click on a part's name or Play box toggles play; Shift with the number or a
+  click on its Mute box toggles mute; `0` plays none and Shift+`0` unmutes all (milestone 2,
+  2026-11-30).

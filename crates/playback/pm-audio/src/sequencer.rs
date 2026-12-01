@@ -1,8 +1,10 @@
-//! Sends a song's events at the right moment, and seeks.
+//! Sends a song's events at the right moment, leaving out muted parts, and seeks.
 
 use std::sync::Arc;
 
-use pm_song::Song;
+use pm_song::{NO_PART, Parts, Song};
+
+use crate::mutes::Mutes;
 
 /// Where the sequencer sends MIDI.
 pub trait MidiSink {
@@ -16,25 +18,36 @@ pub trait MidiSink {
 #[derive(Debug, Clone)]
 pub struct Sequencer {
     song: Arc<Song>,
+    parts: Arc<Parts>,
     /// Index of the next event to send.
     next: usize,
     /// Microseconds from the start of the song.
     position_us: u64,
+    /// The part of each note sounding now, by channel and key; [`NO_PART`] where none sounds or
+    /// the note is in no part.
+    sounding: [[u8; 128]; 16],
 }
 
 impl Sequencer {
-    /// A sequencer at the start of `song`.
-    pub fn new(song: Arc<Song>) -> Self {
+    /// A sequencer at the start of `song`, split into `parts`.
+    pub fn new(song: Arc<Song>, parts: Arc<Parts>) -> Self {
         Self {
             song,
+            parts,
             next: 0,
             position_us: 0,
+            sounding: [[NO_PART; 128]; 16],
         }
     }
 
     /// The song being played.
     pub fn song(&self) -> &Arc<Song> {
         &self.song
+    }
+
+    /// The parts the song is split into.
+    pub fn parts(&self) -> &Arc<Parts> {
+        &self.parts
     }
 
     /// Microseconds from the start of the song.
@@ -47,16 +60,45 @@ impl Sequencer {
         self.position_us >= self.song.duration_us
     }
 
-    /// Moves forward by `elapsed_us`, sending every event up to the new position.
-    pub fn advance(&mut self, elapsed_us: u64, sink: &mut impl MidiSink) {
+    /// Moves forward by `elapsed_us`, sending every event up to the new position except the
+    /// note-ons of muted parts.
+    pub fn advance(&mut self, elapsed_us: u64, mutes: &Mutes, sink: &mut impl MidiSink) {
         self.position_us = self.position_us.saturating_add(elapsed_us);
         let events = &self.song.events;
         while let Some(e) = events.get(self.next) {
             if e.time_us > self.position_us {
                 break;
             }
-            sink.message(e.channel, e.command, e.data1, e.data2);
+            let part = self
+                .parts
+                .event_part
+                .get(self.next)
+                .copied()
+                .unwrap_or(NO_PART);
             self.next += 1;
+            let slot =
+                &mut self.sounding[usize::from(e.channel & 0x0F)][usize::from(e.data1 & 0x7F)];
+            if e.is_note_on() {
+                if mutes.is_muted(part) {
+                    continue;
+                }
+                *slot = part;
+            } else if e.is_note_off() {
+                *slot = NO_PART;
+            }
+            sink.message(e.channel, e.command, e.data1, e.data2);
+        }
+    }
+
+    /// Ends the notes of muted parts that are still sounding.
+    pub fn silence_muted(&mut self, mutes: &Mutes, sink: &mut impl MidiSink) {
+        for (channel, keys) in self.sounding.iter_mut().enumerate() {
+            for (key, part) in keys.iter_mut().enumerate() {
+                if mutes.is_muted(*part) {
+                    *part = NO_PART;
+                    sink.message(channel as u8, 0x80, key as u8, 0);
+                }
+            }
         }
     }
 
@@ -66,6 +108,7 @@ impl Sequencer {
     pub fn seek(&mut self, position_us: u64, sink: &mut impl MidiSink) {
         let position_us = position_us.min(self.song.duration_us);
         sink.reset();
+        self.sounding = [[NO_PART; 128]; 16];
         let events = &self.song.events;
         let next = events.partition_point(|e| e.time_us < position_us);
         for e in &events[..next] {
@@ -81,7 +124,7 @@ impl Sequencer {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use pm_song::Event;
+    use pm_song::{Event, Part, Selector};
 
     #[derive(Default)]
     struct Recorder {
@@ -109,6 +152,12 @@ mod tests {
         }
     }
 
+    fn sequencer() -> Sequencer {
+        let song = song();
+        let parts = Arc::new(Parts::automatic(&song));
+        Sequencer::new(song, parts)
+    }
+
     fn song() -> Arc<Song> {
         Arc::new(Song {
             events: vec![
@@ -128,39 +177,88 @@ mod tests {
 
     #[test]
     fn sends_events_up_to_the_position() {
-        let mut seq = Sequencer::new(song());
+        let mut seq = sequencer();
         let mut sink = Recorder::default();
-        seq.advance(0, &mut sink);
+        seq.advance(0, &Mutes::default(), &mut sink);
         assert_eq!(sink.sent, vec![(0xC0, 5, 0), (0x90, 60, 0)]);
-        seq.advance(1_500, &mut sink);
+        seq.advance(1_500, &Mutes::default(), &mut sink);
         assert_eq!(sink.sent.len(), 3);
         assert!(!seq.finished());
-        seq.advance(5_000, &mut sink);
+        seq.advance(5_000, &Mutes::default(), &mut sink);
         assert_eq!(sink.sent.len(), 6);
         assert!(seq.finished());
     }
 
     #[test]
     fn seek_restores_programs_but_strikes_no_notes() {
-        let mut seq = Sequencer::new(song());
+        let mut seq = sequencer();
         let mut sink = Recorder::default();
         seq.seek(2_500, &mut sink);
         assert_eq!(sink.resets, 1);
         assert_eq!(sink.sent, vec![(0xC0, 5, 0), (0xC0, 7, 0)]);
         sink.sent.clear();
-        seq.advance(500, &mut sink);
+        seq.advance(500, &Mutes::default(), &mut sink);
         assert_eq!(sink.sent, vec![(0x80, 62, 0)]);
     }
 
     #[test]
     fn seek_back_replays_from_there() {
-        let mut seq = Sequencer::new(song());
+        let mut seq = sequencer();
         let mut sink = Recorder::default();
-        seq.advance(3_000, &mut sink);
+        seq.advance(3_000, &Mutes::default(), &mut sink);
         sink.sent.clear();
         seq.seek(0, &mut sink);
         assert!(sink.sent.is_empty());
-        seq.advance(0, &mut sink);
+        seq.advance(0, &Mutes::default(), &mut sink);
         assert_eq!(sink.sent, vec![(0xC0, 5, 0), (0x90, 60, 0)]);
+    }
+
+    #[test]
+    fn a_muted_part_is_not_struck_and_is_cut_when_muted_mid_note() {
+        let song = Arc::new(Song {
+            events: vec![
+                Event {
+                    channel: 1,
+                    ..event(0, 0x90, 40, 100)
+                },
+                event(0, 0x90, 60, 100),
+                event(1_000, 0x80, 60, 0),
+                Event {
+                    channel: 1,
+                    ..event(1_000, 0x80, 40, 0)
+                },
+            ],
+            notes: Vec::new(),
+            duration_us: 1_000,
+            longest_note_us: 1_000,
+            discarded_events: 0,
+        });
+        let part = |channel| Part {
+            name: String::new(),
+            program: None,
+            selectors: vec![Selector::channel(channel)],
+        };
+        let parts = Arc::new(Parts::new(&song, vec![part(0), part(1)]));
+        let mut seq = Sequencer::new(song, parts);
+        let mut sink = Recorder::default();
+        let mutes = Mutes::default();
+        mutes.set(0, true);
+        seq.advance(0, &mutes, &mut sink);
+        assert_eq!(
+            sink.sent,
+            vec![(0x90, 40, 0)],
+            "part 0's note-on is left out"
+        );
+        sink.sent.clear();
+        mutes.set(1, true);
+        seq.silence_muted(&mutes, &mut sink);
+        assert_eq!(
+            sink.sent,
+            vec![(0x80, 40, 0)],
+            "part 1's sounding note is ended"
+        );
+        sink.sent.clear();
+        seq.silence_muted(&mutes, &mut sink);
+        assert!(sink.sent.is_empty(), "only once");
     }
 }
