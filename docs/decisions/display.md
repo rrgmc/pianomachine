@@ -93,17 +93,15 @@ small for even the stack, a very short note or a key on a very crowded keyboard,
 **K**, or the Names button, hides the names on the falling notes, and `--note-names off` at the
 start, for a player who reads the keys by position; the keyboard's own labels stay.
 
-Selectable schemes come with the practice aids: pitch class (the default), pitch class shaded by
-octave, a color per part, and a color per hand or key range (built 2026-11-30):
+Selectable schemes come with the practice aids: pitch class (the default) and a color per part
+(built 2026-11-30):
 
-- **Pitch class and octave**: the pitch class's color, darker in each octave below middle C's and
-  lighter in each above, two octaves either way; the octave of middle C is the plain color.
 - **Part**: a color per part from a palette of ten, in part order; notes in no part gray.
-- **Hand**: blue for the left hand, green for the right. **A part whose every selector names a key
-  range is one hand**, the side of middle C its range's middle is on, so a piano a curator split
-  into left- and right-hand parts by keys is colored as split; **any other part goes note by note,
-  left below middle C and right from it.** It is the simplest rule that serves a split part and an
-  unsplit one alike.
+
+**Only these two schemes are offered** (2026-12-01; pitch class shaded by octave, and a color per
+hand, blue left and green right, were built 2026-11-30 and removed). Pitch class names the key to
+press and part says whose note it is; the octave shading and the hand colors added little to
+either and made four schemes to choose from where two cover what a player needs.
 
 The colors follow the keys notes sound on, so a transposed song is colored as it sounds.
 

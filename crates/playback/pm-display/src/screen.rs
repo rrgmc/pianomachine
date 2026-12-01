@@ -23,7 +23,7 @@ use sdl3::pixels::Color;
 use sdl3::render::{BlendMode, FPoint, FRect, WindowCanvas};
 
 use crate::choices::{ChoiceHit, ChoiceLayout, ChoiceList};
-use crate::color::{Coloring, Hand, Scheme};
+use crate::color::{Coloring, Scheme};
 use crate::color::{Rgb, shade, text_on, tint};
 use crate::controls::{self, ControlHit, Controls, Strip};
 use crate::keyboard::{KeyRange, Keyboard, note_name};
@@ -95,6 +95,8 @@ pub enum PanelHit {
     Solo(usize),
     /// A part's 2nd box: toggle whether its notes fall on the second piano roll.
     Second(usize),
+    /// The Reset button on the heading line: every part back as the song opened.
+    Reset,
 }
 
 /// A song as the screen shows it: its notes, its parts, and which parts the player plays.
@@ -149,8 +151,6 @@ pub struct Screen {
     lookahead_us: u64,
     /// How each part is drawn, by part number.
     views: Vec<Box<dyn PartView>>,
-    /// The hand each part plays, by part number, where its selectors split it by keys.
-    hands: Vec<Option<Hand>>,
     /// Whether each part, by part number, has drum notes.
     drum_parts: Vec<bool>,
     /// Whether the song has drum notes, in a part or in none.
@@ -199,6 +199,8 @@ struct Panel {
     second_x: f32,
     light_x: f32,
     name_x: f32,
+    /// Left edge of the Reset button, at the heading line's right end.
+    reset_x: f32,
 }
 
 impl Panel {
@@ -229,6 +231,8 @@ impl Screen {
     const ROLL_GAP: f32 = 16.0;
     /// The labels over the parts list's boxes, left to right.
     const BOXES: [&str; 4] = ["Play", "Mute", "Solo", "2nd"];
+    /// The label of the button that puts every part back as the song opened.
+    const RESET: &str = "Reset";
     /// A white key's widest, against the keyboard's height, so a few octaves on a wide window
     /// do not make fat notes; the keyboard is centered in the room left over.
     const MAX_WHITE_SHARE: f32 = 0.35;
@@ -243,7 +247,6 @@ impl Screen {
             range,
             lookahead_us: 3_000_000,
             views: Vec::new(),
-            hands: Vec::new(),
             drum_parts: Vec::new(),
             has_drums: false,
             part_keys: Vec::new(),
@@ -326,7 +329,6 @@ impl Screen {
                 }
             })
             .collect();
-        screen.hands = parts.parts.iter().map(Hand::of_part).collect();
         screen
     }
 
@@ -488,7 +490,8 @@ impl Screen {
         let rows = self.part_rows(text, height, count);
         let first = overlay.parts_first.min(count - rows);
         let heading_w = small.width(&Self::parts_heading(first, rows, count));
-        let name_w = name_w.max(heading_w);
+        let reset_w = small.width(Self::RESET) + pad;
+        let name_w = name_w.max(heading_w + pad + reset_w);
         let boxes = Self::BOXES.len() as f32;
         let w =
             (key_w + boxes * box_w + light_w + name_w + 2.0 * pad).min(width * Self::PANEL_SHARE);
@@ -510,6 +513,7 @@ impl Screen {
             second_x: play_x + 3.0 * box_w,
             light_x,
             name_x: light_x + light_w,
+            reset_x: x + w - pad / 2.0 - reset_w,
         })
     }
 
@@ -542,6 +546,9 @@ impl Screen {
             return None;
         }
         let line = ((y - panel.line_y(0)) / panel.line_h) as usize;
+        if line == 0 && x >= panel.reset_x {
+            return Some(PanelHit::Reset);
+        }
         let part = line.checked_sub(1).filter(|p| *p < panel.rows)? + panel.first;
         Some(if (panel.mute_x..panel.solo_x).contains(&x) {
             PanelHit::Mute(part)
@@ -861,7 +868,6 @@ impl Screen {
                 coloring: Coloring {
                     scheme: shown.scheme,
                     part: (part < self.views.len()).then_some(part),
-                    hand: self.hands.get(part).copied().flatten(),
                 },
             };
             let on_second = shown.second.get(part).copied().unwrap_or(false);
@@ -942,6 +948,17 @@ impl Screen {
         let count = overlay.parts.len();
         let names = Self::parts_heading(panel.first, panel.rows, count);
         small.draw(canvas, &names, panel.name_x, text_y(0), heading)?;
+        let reset_w = panel.x + panel.w - Panel::PAD / 2.0 - panel.reset_x;
+        canvas.set_draw_color(Color::RGB(110, 110, 125));
+        canvas.draw_rect(FRect::new(
+            panel.reset_x,
+            panel.line_y(0) + 1.0,
+            reset_w,
+            panel.line_h - 2.0,
+        ))?;
+        let reset_x = panel.reset_x + (reset_w - small.width(Self::RESET)) / 2.0;
+        let label = Color::RGB(210, 210, 220);
+        small.draw(canvas, Self::RESET, reset_x, text_y(0), label)?;
         // Names longer than the list is wide are cut at its edge.
         let previous = canvas.clip_rect();
         canvas.set_clip_rect(sdl3::rect::Rect::new(
@@ -1382,10 +1399,7 @@ mod tests {
             |(r, g, b): Rgb| 0.299 * f32::from(r) + 0.587 * f32::from(g) + 0.114 * f32::from(b);
         let fills = [(235, 235, 230), (20, 20, 24)]
             .into_iter()
-            .chain((0..128).map(crate::color::pitch_class))
-            .chain(
-                (0..128).map(|key| crate::color::by_octave(crate::color::pitch_class(key), key)),
-            );
+            .chain((0..128).map(crate::color::pitch_class));
         for fill in fills {
             let mark = held_mark(fill);
             assert!(
@@ -1526,6 +1540,18 @@ mod tests {
             "the name"
         );
         assert_eq!(hit(panel.play_x + 2.0, line(0)), None, "heading");
+        let reset = panel.x + panel.w - Panel::PAD;
+        assert_eq!(
+            hit(reset, line(0)),
+            Some(PanelHit::Reset),
+            "the Reset button"
+        );
+        assert!(panel.reset_x > panel.name_x + 30.0, "right of the heading");
+        assert_eq!(
+            hit(reset, line(1)),
+            Some(PanelHit::Play(0)),
+            "a part's line"
+        );
         assert_eq!(hit(panel.play_x + 2.0, line(4)), None, "below");
         assert_eq!(hit(5.0, line(1)), None, "left of the list");
         assert_eq!(

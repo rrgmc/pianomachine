@@ -49,6 +49,14 @@ neither** (2026-12-01). Taking a part over on one's own instrument usually means
 song's copy of it too, so one click does both, and the same click undoes both; a left-click still
 toggles play alone.
 
+**R, or the Reset button at the right of the parts list's heading, puts every part back as the
+song opened: none played, muted or soloed, all on the first roll, every drum lane sounding**
+(2026-12-01). After trying parts out the switches are scattered over several columns and the drum
+pads, and undoing them one at a time, or with the four `0` keys, is a chore; one press starts over.
+It resets only the parts: the cursor, the scroll and the practice aids (speed, loop, transpose) stay,
+being about the passage practiced rather than whose notes are heard. R was free and reads as
+"reset"; the button sits where the eye already is when choosing parts.
+
 **Each part in the list has a light, lit while a note of the part sounds; N turns the lights off and
 on** (2026-12-01). In a song of many parts it tells at a glance which are playing now, so the part
 heard can be found by ear and eye. A short hit lights it for 150 ms, as it does a drum pad, so a
@@ -117,17 +125,18 @@ than 100%, and it carries from song to song. `--click-volume PERCENT` sets it at
 **`L` hides and shows the lyrics** (2026-11-30). `--lyrics on|off` sets them at the start
 (2026-12-01; `Shift+L` and `--lyrics top|middle` went with the lyrics over the notes).
 
-**F1 to F4 each choose a color scheme**, naming it briefly on the screen: pitch class, pitch class
-and octave, part, hand (2026-12-01; until then `C` cycled them, 2026-11-30). One key per scheme
+**F1 and F2 each choose a color scheme**, naming it briefly on the screen: pitch class, part
+(2026-12-01; F1 to F4 until the octave and hand schemes went, the same day; until then `C`
+cycled them, 2026-11-30). One key per scheme
 reaches any of them in one press, without stepping through the others or knowing which is next;
 the F keys were free, sit in a row in the schemes' order, and leave the letters for switches.
-`--colors pitch|octave|part|hand` sets it at the start. The scheme carries from song to song.
+`--colors pitch|part` sets it at the start. The scheme carries from song to song.
 
 ## The practice aids with the mouse
 
 **A control strip under the help lines puts the practice aids on buttons, beside a seek bar**
 (2026-12-01): speed − and +, transpose − and +, loop A, B and "No loop", the metronome, the
-count-in, the lyrics, and a button per color scheme (Pitch, Octave, Part, Hand, the one in use lit;
+count-in, the lyrics, and a button per color scheme (Pitch and Part, the one in use lit;
 2026-12-01, replacing one Colors button that cycled), each doing what its key does; the seek bar, filling the rest
 of the row, jumps to where it is clicked and follows a drag, and shows the loop. A player with a
 hand on the mouse, or who has not learnt the keys, reaches every aid without the help line, and

@@ -96,9 +96,8 @@ piano roll skips notes that have ended.
   which lays white and black keys across a width with no drawing, so it is tested on its own.
   `note_name` names a key's pitch class.
 - `color`: a fixed color per pitch class, and `text_on` to pick a readable label color on it.
-  `Scheme` is the color scheme (`PitchClass`, `Octave`, `Part`, `Hand`; `next` cycles them);
-  `Coloring { scheme, part, hand }` gives a note's color from its key. `Hand::of_part` is the hand
-  of a part split by key ranges, which `Screen::for_song` works out once per part; the screen
+  `Scheme` is the color scheme (`PitchClass`, `Part`);
+  `Coloring { scheme, part }` gives a note's color from its key; the screen
   hands each part's view a `Paint` (the `Look` and the `Coloring`), and `Shown::scheme` says
   which scheme a frame uses.
 - Keys and notes are labeled with `draw_label`: on one line at text scale 2 or 1 where it fits
@@ -119,7 +118,8 @@ layout needs the `Text`; the list is at most 45% of the window wide, and longer 
 edge. **Hits are worked out from the same layout that draws it** (`Screen::panel_hit`, given the
 `Text`), so a click on the key, the light, the name or the Play box is `PanelHit::Play`, one on the
 Mute box `PanelHit::Mute`, one on the Solo box `PanelHit::Solo`, one on the 2nd box
-`PanelHit::Second`. Mouse positions come in window points and the screen lays out in pixels; the app
+`PanelHit::Second`, and one on the Reset button at the heading line's right end (`Panel::reset_x`;
+the list is widened to keep it clear of the heading) `PanelHit::Reset`. Mouse positions come in window points and the screen lays out in pixels; the app
 converts.
 
 The list ends above the keyboard: `Screen::part_rows(text, height, parts)` says how many parts fit,
@@ -135,7 +135,7 @@ the speed, transpose, loop, metronome, count-in, lyrics, color scheme, position 
 hides it but keeps its row (`Screen::controls_row`), so `top`, the falling area's top, never moves.
 The `controls` module lays it out with no drawing (`controls::layout`): groups of buttons from the
 left (speed − value +, transpose − value +, A B "No loop", Metronome Count-in, Lyrics, then Pitch
-Octave Part Hand, one per `Scheme::ALL`), as many as leave 120 px for the seek bar, which takes
+Part, one per `Scheme::ALL`), as many as leave 120 px for the seek bar, which takes
 the rest. Switches that are on, and the scheme in use, are drawn lit.
 **Hits come from the same layout** (`Screen::control_hit`, a `ControlHit` per button, or
 `ControlHit::Seek(us)` on the bar); `Screen::seek_at(x)` gives the bar's position at any `x`,
