@@ -10,7 +10,8 @@
 //! **Drum notes fall in a strip of lanes left of the keyboard**, one lane per kind of drum, onto
 //! pads labeled with its name: drum keys are sounds, not pitches, so they do not fall on piano
 //! keys. The strip is there while a part with drums is played, or in watch mode when the song has
-//! drums; the keyboard takes the rest of the width.
+//! drums; the keyboard takes the rest of the width. With [`Shown::drums_always`] it is there
+//! whenever the song has drums: the drums of parts not played fall in it dimmed, as a guide.
 
 use pm_song::{DRUM_CHANNEL, NO_PART, Note, Parts, Song};
 use sdl3::pixels::Color;
@@ -109,6 +110,9 @@ pub struct Shown<'a> {
     /// Keys held on the instrument's drum channel (10), one bit per key: their drum lanes' pads are
     /// marked as held keys are, when the drum strip is shown; otherwise they mark nothing.
     pub held_drums: u128,
+    /// Whether the drum strip is shown whenever the song has drums, even when the parts played
+    /// have none: the drum notes of parts not played fall in it dimmed.
+    pub drums_always: bool,
 }
 
 /// The falling-notes screen for one song.
@@ -547,16 +551,10 @@ impl Screen {
     }
 
     /// The drum strip, when the frame shows drums: a part with drums is played, or the song has
-    /// drums and no part is played. Its lanes are as wide as the widest label in `text`'s small
+    /// drums and no part is played or [`Shown::drums_always`] is on. Its lanes are as wide as the widest label in `text`'s small
     /// size needs.
     fn drum_strip(&self, text: &Text, shown: Shown, width: f32) -> Option<DrumStrip> {
-        let watching = !shown.played.iter().any(|p| *p);
-        let drums_played = shown
-            .played
-            .iter()
-            .zip(&self.drum_parts)
-            .any(|(played, drums)| *played && *drums);
-        if !(drums_played || watching && self.has_drums) {
+        if !self.shows_drums(shown.played, shown.drums_always) {
             return None;
         }
         let small = text.small();
@@ -571,7 +569,20 @@ impl Screen {
         Some(DrumStrip { x: 0.0, lane_w })
     }
 
+    /// Whether the drum strip is shown with `played` the parts played: a part with drums is played,
+    /// or the song has drums and no part is played or `drums_always` is on.
+    fn shows_drums(&self, played: &[bool], drums_always: bool) -> bool {
+        let watching = !played.iter().any(|p| *p);
+        let drums_played = played
+            .iter()
+            .zip(&self.drum_parts)
+            .any(|(played, drums)| *played && *drums);
+        drums_played || (watching || drums_always) && self.has_drums
+    }
+
     /// Draws the notes of the parts the player plays, or every note dimmed when they play none.
+    /// With [`Shown::drums_always`], the drum notes of the parts not played are drawn dimmed too,
+    /// under the rest.
     fn draw_notes(
         &self,
         canvas: &mut WindowCanvas,
@@ -583,6 +594,9 @@ impl Screen {
         let look = if watching { Look::Dim } else { Look::Bright };
         // One list per part, then one for notes in no part.
         let mut by_part: Vec<Vec<Note>> = vec![Vec::new(); self.views.len() + 1];
+        // The drum notes of parts not played, the same way, when they are drawn as a guide.
+        let mut guide: Vec<Vec<Note>> = vec![Vec::new(); self.views.len() + 1];
+        let guide_drums = shown.drums_always && !watching;
         let until = frame.now_us + self.lookahead_us;
         // From a moment back, so a drum hit shorter than a frame still lights its pad.
         let from = frame.now_us.saturating_sub(DrumLanes::FLASH_US);
@@ -593,21 +607,37 @@ impl Screen {
                 .get(usize::from(part))
                 .copied()
                 .unwrap_or(false);
+            let list = usize::from(part).min(self.views.len());
             if !(watching || played) {
+                if guide_drums && note.channel == DRUM_CHANNEL {
+                    guide[list].push(*note);
+                }
                 continue;
             }
-            let list = usize::from(part).min(self.views.len());
             let mut note = *note;
             if note.channel != DRUM_CHANNEL {
                 note.key = (i16::from(note.key) + i16::from(shown.transpose)).clamp(0, 127) as u8;
             }
             by_part[list].push(note);
         }
-        for (part, notes) in by_part.iter().enumerate() {
+        let guides = guide
+            .iter()
+            .enumerate()
+            .map(|(part, notes)| (part, notes, Look::Dim));
+        let played = by_part
+            .iter()
+            .enumerate()
+            .map(|(part, notes)| (part, notes, look));
+        for (part, notes, look) in guides.chain(played) {
             if notes.is_empty() {
                 continue;
             }
-            let view: &dyn PartView = self.views.get(part).map_or(&self.unassigned, |v| &**v);
+            let view: &dyn PartView = if look == Look::Dim && !watching {
+                // Only drum notes are guides: the drum lanes draw them, whatever the part's view.
+                &self.unassigned
+            } else {
+                self.views.get(part).map_or(&self.unassigned, |v| &**v)
+            };
             let paint = Paint {
                 look,
                 coloring: Coloring {
@@ -945,6 +975,34 @@ fn draw_loop_marks(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_drum_strip_shows_with_a_drum_part_played_or_always_when_asked() {
+        let mut screen = Screen {
+            drum_parts: vec![false, true],
+            has_drums: true,
+            ..Screen::default()
+        };
+        assert!(screen.shows_drums(&[false, false], false), "watching");
+        assert!(
+            screen.shows_drums(&[false, true], false),
+            "the drums played"
+        );
+        assert!(
+            !screen.shows_drums(&[true, false], false),
+            "the melody alone"
+        );
+        assert!(
+            screen.shows_drums(&[true, false], true),
+            "the melody, drums always"
+        );
+        screen.drum_parts = vec![false, false];
+        screen.has_drums = false;
+        assert!(
+            !screen.shows_drums(&[true, false], true),
+            "a song without drums"
+        );
+    }
 
     #[test]
     fn the_held_mark_stands_out_on_every_key_color() {

@@ -57,7 +57,10 @@ part by `Screen::for_song`:
 
 **The drum strip** (`DrumStrip`, in `Frame::drums`) is laid out by the screen for each frame: left
 of the keyboard, which `Keyboard::within` lays out in the rest of the width, and only when the frame
-draws drums (a part with drums played, or watch mode in a song with drums). Its lanes are as wide
+draws drums (a part with drums played, or watch mode or `Shown::drums_always` in a song with
+drums; `Screen::shows_drums`). With `drums_always` and parts played, `draw_notes` gathers the drum
+notes of the parts not played into guide lists, drawn first with `Look::Dim` through `DrumLanes`
+whatever the part's view. Its lanes are as wide
 as the widest label needs in the small font, at most 35% of the window between them. Under the hit
 line each lane has a pad with its name, a stripe of its color and a picture of its drum (`pictures`,
 shapes from TickTapDrum's drum pictures drawn as triangles with `render_geometry`, no image files).

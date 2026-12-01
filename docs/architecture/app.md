@@ -16,7 +16,7 @@ executable, and the window gets the same drawing at run time from `pm_display::s
 ## Starting
 
 1. Parse the command line (`--soundfont`, `--packages`, `--play`, `--part`, `--mute`, `--solo`,
-   `--no-lights`, `--speed`,
+   `--no-lights`, `--drums`, `--speed`,
    `--transpose`, `--loop`, `--metronome`, `--no-count-in`, `--click-volume`, `--lyrics`, `--colors`, `--screenshot`,
    `--search`, `--at`, `--api-port`, `--no-api`, a song; with the `midi` feature also `--midi-out`, `--midi-in`,
    `--midi-thru`, `--held` and `--port-list`). `PM_SOUNDFONT` and `PM_PACKAGES` fill in what is not given.
@@ -85,7 +85,8 @@ it makes the screen, clears the mutes, sends `Load`, and leaves the browser.
 part's bit in `Shared::mutes` from `Loaded::audible` (not muted, and soloed if any part is), and
 `NO_PART`'s bit while a part is soloed, so the audio thread knows nothing of solo. The same runs when
 an output opens again. `Loaded::sounding(now)` says which parts have a note sounding, or started
-within `DrumLanes::FLASH_US`, for the parts list's lights (`App::lights`, N). It also holds the
+within `DrumLanes::FLASH_US`, for the parts list's lights (`App::lights`, N). `App::drums_always` (D, `--drums`) goes to
+`Shown::drums_always`, keeping the drum strip shown. It also holds the
 parts list's cursor and its first part in view, so a new song starts with neither: Page Up and Down
 call `move_part_cursor`, which scrolls by `Screen::part_rows` to keep the cursor in view; Enter and
 Shift+Enter toggle the part under it; the mouse wheel on the song's screen calls `scroll_parts`.

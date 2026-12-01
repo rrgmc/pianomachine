@@ -35,6 +35,9 @@ a kit is laid out from the drummer's seat.
 - **The strip is there only when drums are drawn**: while a part with drums is played, or in watch
   mode when the song has drums, dimmed like every other note. Otherwise the keyboard has the whole
   width.
+- **D keeps the strip shown whenever the song has drums** (2026-12-01), `--drums` at the start:
+  the drums of the parts not played fall in it dimmed, as in watch mode, so a player of another
+  part can keep time by them. Off by default, since the strip takes width from the keyboard.
 - Each lane has its own color; in the color-per-part scheme drums take their part's color.
 - A hit stays lit on its pad for at least 150 ms, so a drum note shorter than a frame is still seen.
 - **Each pad shows a picture of its drum** over its name (2026-12-01), so the lanes read at a glance,

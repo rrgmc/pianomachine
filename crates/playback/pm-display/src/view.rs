@@ -15,7 +15,8 @@ use crate::keyboard::{Keyboard, note_name};
 pub enum Look {
     /// A part the player plays: full color.
     Bright,
-    /// Watch mode, no part played: every part is shown, dimmed.
+    /// Watch mode, no part played: every part is shown, dimmed; or the drums of a part not played,
+    /// shown as a guide.
     Dim,
 }
 
