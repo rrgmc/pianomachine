@@ -27,7 +27,8 @@
 //! key, or a click on the part's name or Play box, toggles play; Shift with the number, or a click
 //! on the Mute box, toggles mute; Ctrl with the number, or a click on the Solo box, toggles solo.
 //! A right-click on the Solo box toggles solo and sets play to match; a right-click on the Play
-//! box toggles play and sets mute to match.
+//! box toggles play and sets mute to match; a right-click on the Mute box toggles mute and hides
+//! the part to match, so a part muted that way and not played is not drawn.
 //! Any part, past 9 too, is reached with the parts list's cursor: Page Up and Page Down move it,
 //! Enter toggles play, Shift+Enter mute and Ctrl+Enter solo; the list scrolls with it, and with
 //! the mouse wheel. `0` plays none, Shift+`0` unmutes all and Ctrl+`0` unsolos all. `--part`,
@@ -62,7 +63,9 @@
 //! A song's lyrics are drawn in a row of their own above the falling notes; **L** hides and shows
 //! them, giving the row back to the notes. `--lyrics on|off` at the start.
 //! Each falling note carries its note's name, stacked where it is too wide for the note; **K**, or
-//! the Names button, hides and shows them. `--note-names on|off` at the start.
+//! the Names button, hides and shows them. `--note-names on|off` at the start. **Shift+K**, or the
+//! Repeats button, names only the first of a run of one key in a part, leaving the notes repeating
+//! it bare; `--repeated-names on|off` at the start.
 //! **F1** and **F2**, or the Pitch and Part buttons, choose the color scheme: by pitch class or by
 //! part; `--colors pitch|part` at the start.
 //!
@@ -132,7 +135,7 @@ const HELP: &str = "Space play/pause  Left/Right 5s  Home start (or A)  1-9 play
                     Shift+0 unmute all  Ctrl+0 unsolo all  Alt+0 one roll  R reset parts  \
                     Tab parts and controls  Esc songs\n\
                     -/= slower/faster  Up/Down transpose  A/B loop  Backspace clear loop  \
-                    M metronome  Shift+M count-in  [/] click volume  L lyrics  K note names  \
+                    M metronome  Shift+M count-in  [/] click volume  L lyrics  K note names  Shift+K repeated names  \
                     F1/F2 colors by pitch/part  N part lights  D drum lanes always";
 
 /// The MIDI keys, added to the help's second line.
@@ -161,7 +164,7 @@ const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] 
                      [--part N,N] [--mute N,N] [--solo N,N] [--second N,N] [--speed PERCENT] \
                      [--transpose N] \
                      [--loop A,B] [--metronome] [--no-count-in] [--click-volume PERCENT] \
-                     [--lyrics on|off] [--note-names on|off] [--no-lights] [--drums] \
+                     [--lyrics on|off] [--note-names on|off] [--repeated-names on|off] \n                     [--no-lights] [--drums] \
                      [--colors pitch|part] [--api-port N | --no-api] [SONG.mid | PACKAGE.pmpkg]\n       \
                      pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT] \
                      [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--second N,N] \
@@ -199,6 +202,8 @@ struct Args {
     lyrics: bool,
     /// Whether falling notes carry their names at the start.
     note_names: bool,
+    /// Whether every note of a run of one key is named at the start, not only the first.
+    repeated_names: bool,
     /// How notes are colored at the start.
     scheme: Scheme,
     /// The port the API listens on, on the loopback address; `None` with `--no-api`.
@@ -286,6 +291,7 @@ fn parse_args() -> Result<Args> {
         practice: Practice::default(),
         lyrics: true,
         note_names: true,
+        repeated_names: true,
         scheme: Scheme::default(),
         api_port: Some(pm_api::DEFAULT_PORT),
         #[cfg(feature = "midi")]
@@ -363,6 +369,13 @@ fn parse_args() -> Result<Args> {
                     Some("on") => true,
                     Some("off") => false,
                     _ => bail!("--note-names needs on or off"),
+                };
+            }
+            Some("--repeated-names") => {
+                args.repeated_names = match it.next().as_ref().and_then(|s| s.to_str()) {
+                    Some("on") => true,
+                    Some("off") => false,
+                    _ => bail!("--repeated-names needs on or off"),
                 };
             }
             Some("--no-count-in") => args.practice.count_in = false,
@@ -525,6 +538,9 @@ struct Loaded {
     /// Whether each part is silent, by part number. The UI's copy; the audio thread reads
     /// [`pm_audio::Shared::mutes`].
     muted: Vec<bool>,
+    /// Whether each part is hidden as well as muted, by part number: while not played, its notes
+    /// are drawn nowhere. Unmuting a part shows it again.
+    hidden: Vec<bool>,
     /// Whether each part is soloed, by part number: while any is, the others and the notes in no
     /// part are silent too. [`App::sync_mutes`] gives the audio thread what results.
     solo: Vec<bool>,
@@ -548,6 +564,7 @@ impl Loaded {
             parts: Arc::new(parts),
             played: vec![false; count],
             muted: vec![false; count],
+            hidden: vec![false; count],
             solo: vec![false; count],
             second: vec![false; count],
             cursor: None,
@@ -557,12 +574,13 @@ impl Loaded {
         }
     }
 
-    /// Every part back as the song opened: none played, muted or soloed, all on the first piano
+    /// Every part back as the song opened: none played, muted, hidden or soloed, all on the first piano
     /// roll, and every drum lane sounding. The cursor and the scroll stay.
     fn reset(&mut self) {
         for switches in [
             &mut self.played,
             &mut self.muted,
+            &mut self.hidden,
             &mut self.solo,
             &mut self.second,
         ] {
@@ -584,7 +602,7 @@ impl Loaded {
         lyrics: Option<LyricsView<'a>>,
         scheme: Scheme,
         (held, held_drums): (u128, u128),
-        (drums_always, note_names): (bool, bool),
+        (drums_always, note_names, repeated_names): (bool, bool, bool),
     ) -> Shown<'a> {
         Shown {
             lyrics,
@@ -594,7 +612,9 @@ impl Loaded {
             played: &self.played,
             second: &self.second,
             note_names,
+            repeated_names,
             muted: &self.muted,
+            hidden: &self.hidden,
             solo: &self.solo,
             loop_marks: [practice.loop_a, practice.loop_b],
             transpose: practice.transpose,
@@ -619,6 +639,7 @@ impl Loaded {
                 key: char::from_digit(i as u32 + 1, 10).filter(|_| i < 9),
                 played: self.played[i],
                 muted: self.muted[i],
+                hidden: self.hidden[i],
                 solo: self.solo[i],
                 second: self.second[i],
                 color: (scheme == Scheme::Part).then(|| pm_display::color::part_color(i)),
@@ -717,6 +738,8 @@ struct App {
     lyrics_shown: bool,
     /// Whether falling notes carry their note's name.
     note_names: bool,
+    /// Whether every note of a run of one key is named, not only the first.
+    repeated_names: bool,
     /// How notes are colored.
     scheme: Scheme,
     /// A short notice and when it was given, shown for [`NOTICE_FOR`].
@@ -935,7 +958,7 @@ impl App {
         }
     }
 
-    /// Mutes or unmutes `part`.
+    /// Mutes or unmutes `part`. Unmuting shows it again if it was hidden.
     fn set_muted(&mut self, part: usize, muted: bool) {
         let Some(loaded) = &mut self.loaded else {
             return;
@@ -944,6 +967,9 @@ impl App {
             return;
         };
         *slot = muted;
+        if !muted {
+            loaded.hidden[part] = false;
+        }
         self.sync_mutes();
     }
 
@@ -998,6 +1024,19 @@ impl App {
         }
     }
 
+    /// Toggles mute on `part` and hides it to match: muted and hidden, or neither. Right-click on
+    /// the Mute box, to take a part out of the song, its notes off the screen too.
+    fn toggle_muted_and_hidden(&mut self, part: usize) {
+        let Some(loaded) = &mut self.loaded else {
+            return;
+        };
+        let Some(muted) = loaded.muted.get(part).copied() else {
+            return;
+        };
+        loaded.hidden[part] = !muted;
+        self.set_muted(part, !muted);
+    }
+
     /// Mutes or unmutes the drums of `lane`, in every part. Left-click on its pad.
     fn toggle_drum_muted(&mut self, lane: DrumLane) {
         if let Some(loaded) = &mut self.loaded {
@@ -1022,7 +1061,7 @@ impl App {
             None,
             self.scheme,
             (0, 0),
-            (self.drums_always, self.note_names),
+            (self.drums_always, self.note_names, self.repeated_names),
         );
         self.screen.pad_hit(&self.text, size, shown, x, y)
     }
@@ -1311,7 +1350,7 @@ impl App {
         let controls = match &self.loaded {
             Some(loaded) if self.show_parts => Some(controls(
                 &self.practice,
-                (self.lyrics_shown, self.note_names),
+                (self.lyrics_shown, self.note_names, self.repeated_names),
                 self.scheme,
                 now,
                 loaded.song.duration_us,
@@ -1544,6 +1583,7 @@ impl App {
             Keycode::F2 => self.control(ControlHit::Scheme(Scheme::Part)),
             Keycode::R => self.reset_parts(),
             Keycode::L => self.control(ControlHit::Lyrics),
+            Keycode::K if shift => self.control(ControlHit::Repeats),
             Keycode::K => self.control(ControlHit::Names),
             Keycode::M if shift => self.control(ControlHit::CountIn),
             Keycode::M => self.control(ControlHit::Metronome),
@@ -1664,6 +1704,14 @@ impl App {
                 let state = if self.note_names { "on" } else { "off" };
                 self.notify(format!("Note names {state}"));
             }
+            ControlHit::Repeats => {
+                self.repeated_names = !self.repeated_names;
+                self.notify(if self.repeated_names {
+                    "Repeated notes named"
+                } else {
+                    "Only the first of repeated notes named"
+                });
+            }
             ControlHit::Scheme(scheme) => {
                 self.scheme = scheme;
                 self.notify(format!("Colors {}", scheme.name()));
@@ -1716,7 +1764,8 @@ impl App {
     }
 
     /// A right-click on the song screen at `x`, `y`: on a part's Solo box, toggles solo and play
-    /// together; on its Play box, play and mute together; on a drum pad, toggles that drum's solo.
+    /// together; on its Play box, play and mute together; on its Mute box, mute and hidden
+    /// together; on a drum pad, toggles that drum's solo.
     fn song_right_click(&mut self, size: (f32, f32), x: f32, y: f32) {
         #[cfg(feature = "midi")]
         if self.port_list.is_some() {
@@ -1726,6 +1775,7 @@ impl App {
         match self.screen.panel_hit(&self.text, size, &overlay, x, y) {
             Some(PanelHit::Solo(part)) => self.toggle_solo_and_played(part),
             Some(PanelHit::Play(part)) => self.toggle_played_and_muted(part),
+            Some(PanelHit::Mute(part)) => self.toggle_muted_and_hidden(part),
             _ => {
                 if let Some(lane) = self.pad_hit(size, x, y) {
                     self.toggle_drum_solo(lane);
@@ -1795,7 +1845,7 @@ impl App {
 /// `now_us` of a song `duration_us` long.
 fn controls(
     practice: &Practice,
-    (lyrics, names): (bool, bool),
+    (lyrics, names, repeats): (bool, bool, bool),
     scheme: Scheme,
     now_us: u64,
     duration_us: u64,
@@ -1810,6 +1860,7 @@ fn controls(
         count_in: practice.count_in,
         lyrics,
         names,
+        repeats,
         now_us,
         duration_us,
     }
@@ -1941,7 +1992,7 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
                 parts_cursor: None,
                 controls: Some(controls(
                     &args.practice,
-                    (app.lyrics_shown, args.note_names),
+                    (app.lyrics_shown, args.note_names, args.repeated_names),
                     args.scheme,
                     args.at_us,
                     loaded.song.duration_us,
@@ -1971,7 +2022,7 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
                         app.lyrics_view(),
                         args.scheme,
                         held,
-                        (app.drums_always, args.note_names),
+                        (app.drums_always, args.note_names, args.repeated_names),
                     )),
                     args.at_us,
                     &overlay,
@@ -2062,6 +2113,7 @@ pub fn main() -> Result<()> {
         lyric_text,
         lyrics_shown: args.lyrics,
         note_names: args.note_names,
+        repeated_names: args.repeated_names,
         scheme: args.scheme,
         #[cfg(feature = "midi")]
         midi: None,
@@ -2271,7 +2323,7 @@ pub fn main() -> Result<()> {
                             app.lyrics_view(),
                             app.scheme,
                             held,
-                            (app.drums_always, app.note_names),
+                            (app.drums_always, app.note_names, app.repeated_names),
                         )
                     }),
                     now,
@@ -2343,12 +2395,14 @@ mod tests {
         );
         loaded.played[0] = true;
         loaded.muted[1] = true;
+        loaded.hidden[1] = true;
         loaded.solo[0] = true;
         loaded.second[1] = true;
         loaded.drum_muted[DrumLane::Kick as usize] = true;
         loaded.drum_solo[DrumLane::Snare as usize] = true;
         loaded.cursor = Some(1);
         loaded.reset();
+        assert!(!loaded.hidden.contains(&true), "every part shown");
         assert_eq!(
             (loaded.played, loaded.muted, loaded.solo, loaded.second),
             opened
@@ -2376,7 +2430,7 @@ mod tests {
             None,
             Scheme::default(),
             (0, 0),
-            (false, true),
+            (false, true, true),
         );
         assert!(shown.muted_lanes[kick] && !shown.muted_lanes[snare]);
         assert!(shown.solo_lanes[snare]);

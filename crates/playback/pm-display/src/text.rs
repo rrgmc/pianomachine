@@ -439,6 +439,55 @@ impl Text {
         canvas.set_scale(1.0, 1.0)?;
         drawn
     }
+
+    /// Whether [`Text::draw_sideways`] can turn text: only a real font can, not the debug one.
+    pub fn turns(&self) -> bool {
+        self.font.is_some()
+    }
+
+    /// Draws `text` turned a quarter left, reading from the bottom up, `scale` times its size,
+    /// with the top left of the turned box at `(x, y)`: the box is [`Text::line_height`] wide and
+    /// [`Text::width`] high, both times `scale`. Without a real font it draws as
+    /// [`Text::draw_scaled`] does, unturned.
+    pub fn draw_sideways(
+        &self,
+        canvas: &mut WindowCanvas,
+        text: &str,
+        x: f32,
+        y: f32,
+        color: Color,
+        scale: f32,
+    ) -> Result<(), sdl3::Error> {
+        let Some(font) = self.font.as_ref().filter(|_| !text.is_empty()) else {
+            return self.draw_scaled(canvas, text, x, y, color, scale);
+        };
+        let text = &*self.drawable(text);
+        let creator = canvas.texture_creator();
+        let rendered = font
+            .render(text)
+            .blended(color)
+            .map_err(|e| e.to_string())
+            .and_then(|surface| {
+                let (w, h) = (surface.width() as f32, surface.height() as f32);
+                creator
+                    .create_texture_from_surface(&surface)
+                    .map(|texture| (texture, w, h))
+                    .map_err(|e| e.to_string())
+            });
+        match rendered {
+            Ok((texture, w, h)) => {
+                let (w, h) = (w * scale, h * scale);
+                // Turned about its center, the unturned rectangle's center is the box's.
+                let (cx, cy) = (x + h / 2.0, y + w / 2.0);
+                let unturned = FRect::new(cx - w / 2.0, cy - h / 2.0, w, h);
+                canvas.copy_ex(&texture, None, unturned, -90.0, None, false, false)
+            }
+            Err(e) => {
+                tracing::warn!("text {text:?} not rendered: {e}");
+                self.draw_scaled(canvas, text, x, y, color, scale)
+            }
+        }
+    }
 }
 
 #[cfg(test)]

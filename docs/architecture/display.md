@@ -36,7 +36,8 @@ keyboard, the parts list and the text.
   lowest and highest melodic key, transposed, within `Song::shown_key_range` so stray keys
   stretch neither roll (`part_keys`, the notes in no part last), so the
   layout costs nothing per frame. `roll_ranges` unites them for the parts drawn on each roll
-  (those played, or all of the roll's parts when none of them is played with melodic notes): with
+  (those played on it; when it watches, `roll_watches`, those not hidden; failing both, all of
+  its parts, so a second roll exists only by `Shown::second`): with
   a part on each, both are `KeyRange::fitting` (C to C, at least an octave); otherwise the one
   roll is `KeyRange::around` them. A frame without `Shown` keeps the whole song's range. The
   `roll_fit` example of `pm-song` (`task roll-fit`) measured this against resizing as the song
@@ -44,7 +45,11 @@ keyboard, the parts list and the text.
   with no change while it plays, where the best resizing added only about 0.1 more. `lay_out_rolls` gives both one white-key width, the second right
   of the first past `ROLL_GAP`, centered together when capped. Each roll has its own `Frame` and
   its own `Lit`, since the two keyboards share key numbers; `draw_notes` sends a part's notes to
-  the second frame when it is on it, and the drum pads take lit lanes from both.
+  the second frame when it is on it, and the drum pads take lit lanes from both. A roll with no
+  part played on it watches (`roll_watches`): `draw_notes` draws its parts' notes dimmed in their
+  own views (the `watched` lists, under the played notes), and `shows_drums` shows the strip when
+  a watching roll holds drums. Only with a second roll laid out (`on_second_roll`) does a 2nd box
+  count, since otherwise every note falls on the first.
 - **Lyrics** (`Shown::lyrics`, a `LyricsView`: the font) are drawn by the `lyrics` module in a row
   of their own between the control strip's row and the falling area. `Screen::with_lyrics` (and
   `set_lyrics`, when `L` toggles them) keeps the row, `lyrics::row_height` high, when the song has
@@ -102,7 +107,11 @@ piano roll skips notes that have ended.
   which scheme a frame uses.
 - Keys and notes are labeled with `draw_label`: on one line at text scale 2 or 1 where it fits
   (`label_fit`), else its characters stacked, else not at all. `Frame::names` (from
-  `Shown::note_names`) turns the falling notes' names off; `view::WHITE_FOR_NAMES` is the white
+  `Shown::note_names`) turns the falling notes' names off, and `Frame::repeated_names` (from
+  `Shown::repeated_names`) off names only the first of a run of one key: the `PianoRoll` asks
+  `first_of_runs`, chord by chord, giving it `label_fit` so a run's name moves to its first note
+  with room. A keyboard C gets its octave above its letter from `draw_octave`, which places the
+  digit from the same `label_fit` the letter used and leaves the letter alone. `view::WHITE_FOR_NAMES` is the white
   key's width at which a sharp fits across a black-key note on one line, which the drum strip
   leaves the keys while names are shown.
 

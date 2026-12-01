@@ -55,7 +55,9 @@ dropped onto the window. **Space** plays and pauses, **Left** and **Right** move
 from the start, the song waits where it was and **Space** tries the device again. `task` lists everything else
 that can be run. Keys and falling notes are labeled with their note name (C, D, E...), stacked (C over #)
 where the name is too wide for its key or note; **K**, or the Names button, hides the names on the
-falling notes (`--note-names off` at the start). A note keeps its color while it sounds, edged in a lighter shade of it; a muted part, or one left out of a solo, lights nothing. The two small lines under the title list every key.
+falling notes (`--note-names off` at the start); **Shift+K**, or the Repeats button, names only
+the first of a run of the same note in a part (`--repeated-names off` at the start). Each C on
+the keyboard carries its octave number (C4 is middle C) in small digits above its letter. A note keeps its color while it sounds, edged in a lighter shade of it; a muted part, or one left out of a solo, lights nothing. The two small lines under the title list every key.
 
 ### Every program in one folder
 
@@ -184,13 +186,16 @@ named by its instrument, with four switches each. **Play**: press the part's num
 name, and its notes fall; only the parts you play are drawn. **Mute**: press **Shift** with the number, or click its Mute box, and it
 goes silent. They are separate, so you can play along with a part still sounding as a guide, or mute
 it and carry it alone; right-click the Play box (or the name) to play and mute the part at once (and again to undo both). **Solo**: press **Ctrl** with the number, or click its Solo box, to hear only
-the soloed parts; right-click the Solo box to solo and play the part at once (and again to undo both). **0** plays none (every note is then drawn dimmed), **Shift+0** unmutes all,
+the soloed parts; right-click the Solo box to solo and play the part at once (and again to undo both). **0** plays none (every note is then drawn dimmed, except those of hidden parts), **Shift+0** unmutes all,
 **Ctrl+0** unsolos all, **Tab** hides the list (and the control strip). Parts past 9, like any other, are reached with the list's cursor: **Page Up**
 and **Page Down** move it, **Enter** plays the part under it, **Shift+Enter** mutes it and
 **Ctrl+Enter** solos it. **2nd**: press **Alt** with the number, click its 2nd box, or
 **Alt+Enter** on the cursor, and the part's notes fall on a second piano roll right of the first, so
 a part with many notes does not get in the way of the others; each roll shows only the keys its own
-parts play (of those, the parts you play, so the keys are as wide as the parts allow), and **Alt+0** puts every part back on one roll. **R**, or the **Reset** button at the
+parts play (of those, the parts you play, so the keys are as wide as the parts allow), and a roll with none of the parts you play shows its own notes dimmed. Right-click a
+part's Mute box to mute it and hide it too (the box is crossed): while you do not play it, its notes
+are not drawn at all. A plain click only mutes.
+**Alt+0** puts every part back on one roll. **R**, or the **Reset** button at the
 top of the list, puts every part back as the song opened: none played, muted or soloed, one roll,
 and every drum lane sounding. A list too
 long for the window scrolls with the cursor or the mouse wheel. A light beside each name lights

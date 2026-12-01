@@ -8,8 +8,17 @@
 
 **The notes of the parts the player plays fall; the accompaniment is heard but not drawn**
 (2026-11-30). Drawing everything would bury the player's notes under the rest of the song. Muting
-does not change what is drawn; see
+does not change what is drawn, unless the part is also [hidden](#a-part-can-be-muted-and-hidden-at-once); see
 [Playing a part and muting it are separate switches](parts.md#playing-a-part-and-muting-it-are-separate-switches).
+
+## A part can be muted and hidden at once
+
+**A right-click on a part's Mute box mutes it and hides it: while not played, its notes fall
+nowhere, not in watch mode, not on a roll with no part played on it, not as a drum guide; the Mute
+box is crossed** (2026-12-01). A left-click only mutes, and the part is drawn as before. Some muted
+parts still help as a guide to watch, others are clutter once silent; one switch could not serve
+both, so hiding rides on the Mute box the way muting rides on the Play box. A played part is drawn
+whether hidden or not, and unmuting a part shows it again.
 
 ## With no part played, every note is drawn dimmed
 
@@ -37,19 +46,23 @@ never what sounds or which parts are played.
 - **Both rolls have the same key width**, so the room between them is shared by how many keys each
   shows, and a note looks the same on either.
 - When every melodic part is on the second roll there is one roll, laid out as the first.
+- **A roll with no part played on it shows its own parts' notes dimmed**, as the one roll does
+  when nothing is played (2026-12-01): an empty roll beside the part being learned showed nothing
+  of the rest of the song. The drum strip follows the same rule.
 - Stray keys (below) are left out of both rolls, as they are out of the one.
 
 ## The keyboard fits the parts played
 
 **While parts are played, the keyboard spans only the keys those parts play, over the whole song;
-in watch mode it spans every part's** (2026-12-01). Only the parts played are drawn, so the keys
+in watch mode it spans every part's not hidden** (2026-12-01). Only the parts played are drawn, so the keys
 of the rest only made every key narrower: over 8,000 songs, one part played gets keys about 1.8
 times as wide. The range follows the choice of parts, never the song's progress, so the keyboard
 does not move while the player plays. Resizing as the song plays was measured too and left out: it
 added little once the keys fit the part (about 1.9 times instead of 1.8), at the cost of a change
-every few minutes. A roll none of whose parts is played with melodic notes (only drums played, or
-the second roll holding parts only listened to) keeps all of its parts' keys. Keys the player
-presses outside the range are not marked.
+every few minutes. A roll with none of the parts played on it, which shows its parts dimmed,
+spans the keys of those not hidden. A roll whose parts would leave it no keys (only drums played
+on it, or every part on it hidden) keeps all of its parts' keys. Keys the player presses outside
+the range are not marked.
 
 ## The keyboard leaves out stray notes
 
@@ -101,6 +114,19 @@ the player reads to find the key, and a black-key note was the one left unnamed.
 small for even the stack, a very short note or a key on a very crowded keyboard, goes unnamed.
 **K**, or the Names button, hides the names on the falling notes, and `--note-names off` at the
 start, for a player who reads the keys by position; the keyboard's own labels stay.
+
+**Shift+K, or the Repeats button, names only the first note of a run of one key in a part**
+(2026-12-01), and `--repeated-names off` at the start; every note is named by default. A run is
+the key's notes in chord after chord of the part (starts within 30 ms are one chord), so a
+repeated E under a moving line is named once, while a key the line leaves and comes back to is
+named again. Once its first note is read, the rest of a column of one letter is noise. Where the
+run's first note is too short for its name, the next with room is named, so no run is left bare,
+and the first note still falling is always named, so the note at the keys keeps its name.
+
+**Each C on the keyboard carries its octave number, small, above its letter** (2026-12-01): C4 is
+middle C (MIDI 60), as scientific pitch notation counts. The C itself is drawn exactly as every
+other key's letter, at its size and place, so the row of letters stays even; the digit, at the
+smallest text scale, is left off a key too small for it.
 
 Selectable schemes come with the practice aids: pitch class (the default) and a color per part
 (built 2026-11-30):
