@@ -44,6 +44,11 @@ are one key with three modifiers, and a third column of boxes sits beside Play a
 neither** (2026-12-01). Picking the part to practice and hearing it alone go together, so one click
 does both, and the same click undoes both; a left-click still toggles solo alone.
 
+**A right-click on a part's Play box toggles play and sets mute to match: played and muted, or
+neither** (2026-12-01). Taking a part over on one's own instrument usually means not hearing the
+song's copy of it too, so one click does both, and the same click undoes both; a left-click still
+toggles play alone.
+
 **Each part in the list has a light, lit while a note of the part sounds; N turns the lights off and
 on** (2026-12-01). In a song of many parts it tells at a glance which are playing now, so the part
 heard can be found by ear and eye. A short hit lights it for 150 ms, as it does a drum pad, so a
