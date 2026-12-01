@@ -14,7 +14,7 @@ without saying so.
 
 | Failure | Handling |
 |---|---|
-| No SoundFont configured, or the bank does not load | Play with the bundled GM bank; a notice gives the reason, says Colombo is recommended and how to set it. |
+| No SoundFont configured, or the bank does not load | Play with the bundled GM bank; a notice gives the reason, says Colombo is recommended and how to set it. With none set it is shown in the song list; a bank set that fails is a problem on both screens (2026-12-01). |
 | Audio device fails to open or disappears | Pause the song, show the error, retry opening on the next play ([below](#a-lost-audio-device-is-opened-again-on-the-next-play)). |
 | MIDI file does not parse | The song is listed but marked unplayable, with the reason when it is selected and when it is opened; the rest of the catalog works. |
 | MIDI file parses but has no notes | As above: unplayable, "no notes". |

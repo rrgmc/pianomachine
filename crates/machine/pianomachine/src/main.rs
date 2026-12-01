@@ -506,6 +506,9 @@ struct App {
     show_parts: bool,
     /// Problems with sound, shown on both screens until they are fixed.
     problems: Vec<String>,
+    /// That the bundled bank plays because none is set: shown on the browser only, so the song's
+    /// screen keeps its own hints.
+    bank_notice: Vec<String>,
     /// Why the last song did not open; cleared when one does.
     song_problem: Option<String>,
     catalog: Catalog,
@@ -836,6 +839,7 @@ impl App {
     /// Every problem to show: sound, packages, the last song that did not open.
     fn messages(&self) -> Vec<String> {
         let mut messages = self.problems.clone();
+        messages.extend(self.bank_notice.iter().cloned());
         messages.extend(self.device.problem());
         messages.extend(self.song_problem.clone());
         messages
@@ -1388,14 +1392,15 @@ fn load_soundfont(path: &Path) -> Result<Arc<SoundFont>> {
 }
 
 /// The bank to play with: the one set, else the bundled one, with a notice saying why when it is
-/// the bundled one (or why there is none at all), a line each for the reason and the advice.
-fn choose_soundfont(path: Option<&Path>) -> (Option<Arc<SoundFont>>, Vec<String>) {
+/// the bundled one (or why there is none at all), a line each for the reason and the advice. The
+/// notice is a problem (`true`) when a bank was set and did not load, or none loaded at all.
+fn choose_soundfont(path: Option<&Path>) -> (Option<Arc<SoundFont>>, Vec<String>, bool) {
     let reason = match path {
         None => "No SoundFont set".to_owned(),
         Some(path) => match load_soundfont(path) {
             Ok(soundfont) => {
                 tracing::info!(path = %path.display(), "SoundFont loaded");
-                return (Some(soundfont), Vec::new());
+                return (Some(soundfont), Vec::new(), false);
             }
             Err(e) => {
                 tracing::error!(path = %path.display(), "SoundFont: {e}");
@@ -1411,12 +1416,12 @@ fn choose_soundfont(path: Option<&Path>) -> (Option<Arc<SoundFont>>, Vec<String>
                 pm_bank::NAME
             );
             tracing::warn!("{reason}. {advice}");
-            (Some(soundfont), vec![reason, advice])
+            (Some(soundfont), vec![reason, advice], path.is_some())
         }
         Err(e) => {
             tracing::error!("bundled SoundFont: {e}");
             let problem = format!("The bundled {} did not load: {e}", pm_bank::NAME);
-            (None, vec![reason, problem])
+            (None, vec![reason, problem], true)
         }
     }
 }
@@ -1547,6 +1552,7 @@ fn main() -> Result<()> {
         clock: Clock::default(),
         show_parts: true,
         problems,
+        bank_notice: Vec::new(),
         song_problem: None,
         browser: Browser::new(&catalog),
         catalog,
@@ -1569,12 +1575,16 @@ fn main() -> Result<()> {
         port_list: None,
     };
 
-    // Shown with the problems, on both screens, for as long as the app runs: the bank is only set
-    // at the start, and the player should not miss that it is not the one chosen. Chosen before a
-    // screenshot too, so the browser's shows the notice as the app would.
-    let (soundfont, notice) = choose_soundfont(args.soundfont.as_deref());
+    // A bank set that did not load is a problem, shown on both screens; with none set, the notice
+    // stays on the browser, where it is read before a song opens. Chosen before a screenshot too, so
+    // the browser's shows the notice as the app would.
+    let (soundfont, notice, problem) = choose_soundfont(args.soundfont.as_deref());
     app.soundfont = soundfont;
-    app.problems.extend(notice);
+    if problem {
+        app.problems.extend(notice);
+    } else {
+        app.bank_notice = notice;
+    }
 
     if let Some(out) = &args.screenshot {
         return screenshot(&mut canvas, &mut app, &args, out);
@@ -1726,8 +1736,9 @@ mod tests {
 
     #[test]
     fn without_a_bank_the_bundled_one_plays_and_says_why() {
-        let (soundfont, notice) = choose_soundfont(None);
+        let (soundfont, notice, problem) = choose_soundfont(None);
         assert!(soundfont.is_some());
+        assert!(!problem);
         assert_eq!(notice.len(), 2);
         assert_eq!(notice[0], "No SoundFont set");
         assert!(notice[1].starts_with("Playing the bundled GeneralUser GS"));
@@ -1736,8 +1747,9 @@ mod tests {
 
     #[test]
     fn a_bank_that_does_not_load_falls_back_to_the_bundled_one() {
-        let (soundfont, notice) = choose_soundfont(Some(Path::new("no-such-bank.sf2")));
+        let (soundfont, notice, problem) = choose_soundfont(Some(Path::new("no-such-bank.sf2")));
         assert!(soundfont.is_some());
+        assert!(problem);
         assert_eq!(notice.len(), 2);
         assert!(notice[0].starts_with("Cannot load SoundFont no-such-bank.sf2: "));
         assert!(notice[1].starts_with("Playing the bundled"));
