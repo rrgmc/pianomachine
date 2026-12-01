@@ -63,6 +63,9 @@ pub(crate) struct Tap {
     pub(crate) held_drums: SharedKeys,
     /// Whether the input's notes are played through.
     pub(crate) thru_on: AtomicBool,
+    /// Whether thru is held back because the input is the output's own port: the instrument
+    /// already sounds what is played on it ([`thru_held_back`]).
+    pub(crate) thru_held: AtomicBool,
     /// Where they go, and what was let through. Locked by the callback for each message, by the
     /// thread when it closes the input, and by the app when a new audio output replaces the
     /// queue; never by the audio thread, which holds the other end of the queue.
@@ -83,6 +86,7 @@ impl Tap {
             held: SharedKeys::default(),
             held_drums: SharedKeys::default(),
             thru_on: AtomicBool::new(false),
+            thru_held: AtomicBool::new(false),
             thru: Mutex::new(ThruOut {
                 queue: thru,
                 filter: ThruFilter::default(),
@@ -119,7 +123,7 @@ impl Tap {
             self.held.store(held.melodic());
             self.held_drums.store(held.drums());
         }
-        let on = self.thru_on.load(Ordering::Acquire);
+        let on = self.thru_on.load(Ordering::Acquire) && !self.thru_held.load(Ordering::Acquire);
         let mut thru = lock(&self.thru);
         if let Some(bytes) = thru.filter.pass(on, message)
             && thru.queue.push(bytes).is_err()
@@ -363,6 +367,10 @@ impl Worker {
                 self.check_input();
                 self.follow_sensing(listen);
             }
+            self.tap.thru_held.store(
+                thru_held_back(self.input.open.as_deref(), self.output.open.as_deref()),
+                Ordering::Release,
+            );
             self.take_events();
             self.send_due();
             self.nap();
@@ -773,6 +781,13 @@ impl Worker {
     }
 }
 
+/// Whether thru is held back: the input open is the output open, one instrument's port both
+/// ways, so it already sounds what is played on it and thru would sound it twice. Ports are the
+/// same port when their names are, as TickTapDrum takes a keyboard's input and output.
+pub(crate) fn thru_held_back(input: Option<&str>, output: Option<&str>) -> bool {
+    input.is_some() && input == output
+}
+
 /// Opens the output port with this exact name.
 fn connect_output(name: &str) -> Result<MidiOutputConnection, String> {
     let output = MidiOutput::new(CLIENT_NAME).map_err(|e| e.to_string())?;
@@ -883,6 +898,40 @@ mod tests {
         midi.tap.current.store(7, Ordering::Release);
         midi.tap.hear(7, &mut held, &[0x90, 64, 90]);
         assert_eq!(thru_rx.pop(), Ok([0x90, 64, 90]));
+    }
+
+    #[test]
+    fn thru_is_held_back_only_when_the_input_is_the_output_port() {
+        assert!(thru_held_back(Some("MD-BT01"), Some("MD-BT01")));
+        assert!(!thru_held_back(Some("MD-BT01"), Some("Digital Keyboard-1")));
+        assert!(
+            !thru_held_back(Some("MD-BT01"), None),
+            "the built-in synthesizer"
+        );
+        assert!(!thru_held_back(None, None));
+    }
+
+    #[test]
+    fn held_back_thru_passes_nothing_new_but_ends_what_it_let_through() {
+        let (thru, mut thru_rx) = rtrb::RingBuffer::new(16);
+        let tap = Tap::new(thru);
+        tap.thru_on.store(true, Ordering::Release);
+        tap.current.store(1, Ordering::Release);
+        let mut held = HeldKeys::default();
+        tap.hear(1, &mut held, &[0x90, 60, 100]);
+        assert_eq!(thru_rx.pop(), Ok([0x90, 60, 100]));
+        // The output becomes the same keyboard while 60 is down.
+        tap.thru_held.store(true, Ordering::Release);
+        tap.hear(1, &mut held, &[0x90, 62, 100]);
+        tap.hear(1, &mut held, &[0x80, 62, 0]);
+        tap.hear(1, &mut held, &[0x80, 60, 0]);
+        let passed: Vec<_> = std::iter::from_fn(|| thru_rx.pop().ok()).collect();
+        assert_eq!(
+            passed,
+            vec![[0x80, 60, 0]],
+            "only the end of the note let through"
+        );
+        assert_eq!(held.melodic(), 0, "the keys are still marked as played");
     }
 
     #[test]

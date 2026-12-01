@@ -174,6 +174,9 @@ impl MidiState {
         self.midi.set_thru(on);
         match (on, &self.input) {
             (true, None) => "Thru on: choose a MIDI input with I".into(),
+            (true, Some(_)) if self.midi.thru_held() => {
+                "Thru on, held back: the input is also the output, which sounds its own keys".into()
+            }
             (true, Some(_)) => "Thru on: what you play sounds with the song".into(),
             (false, _) => "Thru off".into(),
         }
@@ -217,7 +220,11 @@ impl MidiState {
             tags.push("Thin".into());
         }
         if self.midi.thru() {
-            tags.push("Thru".into());
+            tags.push(if self.midi.thru_held() {
+                "Thru (same device)".into()
+            } else {
+                "Thru".into()
+            });
         }
         tags
     }

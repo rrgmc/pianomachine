@@ -132,6 +132,9 @@ was listed as "Digital Keyboard".
   `Midi::held_drums`, which mark the drum pads.
 - **Connections are numbered**; the callback of one being closed is ignored, and closing clears
   the keys, so a lost input never leaves keys lit.
+- **Thru held back**: each turn the thread sets `Tap::thru_held` when the input open is the
+  output open (`thru_held_back`, by name); the callback then counts thru as off, so the filter
+  still ends what it let through before. `Midi::thru_held` gives the app its tag and notice.
 - **Thru**: `ThruFilter` lets note-ons and the sustain pedal through while thru is on, and
   whatever ends a note or pedal it let through even after thru is off, so nothing hangs. They go
   into `pm-audio`'s thru queue, which the player plays where the song goes. The queue's producer
