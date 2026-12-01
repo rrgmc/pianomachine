@@ -120,8 +120,32 @@ impl From<&SelectorRecord> for Selector {
         Self {
             track: record.track,
             channel: record.channel,
-            time_us: record.time_ms.map(|[from, to]| (from * 1000, to * 1000)),
+            time_us: record
+                .time_ms
+                .map(|[from, to]| (from.saturating_mul(1000), to.saturating_mul(1000))),
             keys: record.keys.map(|[lo, hi]| (lo, hi)),
+        }
+    }
+}
+
+impl From<&Selector> for SelectorRecord {
+    /// Times are rounded down to whole milliseconds, so ranges that met still meet.
+    fn from(selector: &Selector) -> Self {
+        Self {
+            channel: selector.channel,
+            track: selector.track,
+            keys: selector.keys.map(|(lo, hi)| [lo, hi]),
+            time_ms: selector.time_us.map(|(from, to)| [from / 1000, to / 1000]),
+        }
+    }
+}
+
+impl From<&Part> for PartRecord {
+    fn from(part: &Part) -> Self {
+        Self {
+            name: part.name.clone(),
+            program: part.program,
+            selectors: part.selectors.iter().map(SelectorRecord::from).collect(),
         }
     }
 }

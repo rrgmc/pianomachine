@@ -44,9 +44,17 @@ package:
 
 ```sh
 task pack -- spec songs.json first.kar second.mid
+task pack -- score songs.json
 task pack -- build songs.json songs.pmpkg
 task pack -- describe songs.pmpkg
 ```
+
+`score` rates each song from 0 to 10 for how well it suits PianoMachine (a full arrangement, one
+instrument per channel, parts that are whole channels and fit their instrument's range, and your
+rating, given in the spec as `"suitability": {"rating": 8}`), with the reasons; `build` stores the
+score in the package. A song's `fixes` (KaraokeMachine's: mute a channel, ignore its bank select,
+force its program, recentre a stray pitch bend) and its `default_transpose` are applied when it
+plays; `spec` adds the bank-select fix itself where a file needs it.
 
 Text is drawn in a system font (Segoe UI, Helvetica or DejaVu Sans); set `PM_FONT` to a `.ttf` file
 to use another.

@@ -6,3 +6,5 @@
 - Songs get a suitability score from 0 to 10: how full the arrangement is, whether each channel
   keeps one instrument, how simply the parts are picked out, whether each part fits its instrument,
   and the curator's rating.
+- `pm-pack score SPEC.json` prints each song's suitability with its breakdown and warnings, and
+  `pm-pack build` stores it in the package, keeping the curator's rating.

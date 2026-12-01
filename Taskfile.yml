@@ -83,7 +83,7 @@ tasks:
       - cargo run --release -p pianomachine -- --screenshot "{{.OUT}}" --at {{.AT}} {{if .PART}}--part {{.PART}}{{end}} {{if .MUTE}}--mute {{.MUTE}}{{end}} "{{.SONG}}"
 
   pack:
-    desc: 'Run pm-pack: `task pack -- spec S.json A.mid B.kar`, `-- build S.json OUT.pmpkg`, `-- describe P.pmpkg`'
+    desc: 'Run pm-pack: `task pack -- spec S.json A.mid B.kar`, `-- build S.json OUT.pmpkg`, `-- score S.json`, `-- describe P.pmpkg`'
     cmds:
       - cargo run --release -q -p pm-pack -- {{.CLI_ARGS}}
 

@@ -8,8 +8,8 @@
 
 **A song cannot be packaged without parts**, and every part must select at least one note. Which
 parts can be taken over is the point of a PianoMachine package, so a curator must have defined and
-tested them. The package writer (`pm-pack` today, the Builder next) refuses a part that selects no note
-and a selector naming a channel or track on which the file plays no note (2026-11-30).
+tested them. The package writer (`pm-pack` today, the Builder next) refuses a part that selects no
+note and a selector naming a channel or track on which the file plays no note (2026-11-30).
 
 ## The Builder suggests parts, the curator decides
 

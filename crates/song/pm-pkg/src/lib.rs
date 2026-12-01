@@ -2,12 +2,14 @@
 //!
 //! A package is KaraokeMachine's container ([`container`]) holding `manifest.json` ([`Manifest`])
 //! and one `midi/<number>.mid` per song. [`Package::open`] reads only the manifest; a song's MIDI
-//! is read when it is played, with [`Package::load`]. [`PackageBuilder`] writes one.
+//! is read when it is played, with [`Package::load`]. [`PackageBuilder`] writes one, and a
+//! [`spec::Spec`] is what a curator edits to build one.
 
 mod catalog;
 mod container;
 pub mod fixes;
 mod manifest;
+pub mod spec;
 
 use std::fs::File;
 use std::io::BufReader;
