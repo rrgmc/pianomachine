@@ -69,9 +69,12 @@ drum part blinks with its beat. A light still shows for a silent part, dimmed: w
 not only what is heard. The lights are on unless `--no-lights`; they take a narrow column and help
 most to someone choosing parts.
 
-**With the colors by part, each part's name is drawn in its color** (2026-12-01), so the list is
-also the legend of the falling notes; the light, when lit, takes the color too. Dimmed while the
-part is silent. In the other schemes the name stays in the colors of its switches.
+**With the colors by part, each part's name sits on a chip drawn as its falling notes are**
+(2026-12-01), so the list is also the legend of the falling notes; the light, when lit, takes the
+part's color too. The chip goes dim or bright with the notes: a part not played falls at under
+half brightness, and a name written in the full color did not match it (a bright orange name
+beside dark brown notes was read as another part's). Its writing is dimmed while the part is
+silent. In the other schemes the name stays in the colors of its switches.
 
 **A parts list longer than the room under the title scrolls**, so it never runs past the keyboard
 (2026-11-30): it follows the cursor, the mouse wheel scrolls it, and its heading says which parts are
