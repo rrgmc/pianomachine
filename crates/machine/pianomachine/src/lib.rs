@@ -2,7 +2,7 @@
 //!
 //! ```text
 //! pianomachine [--soundfont BANK.sf2] [--packages DIR]... [--play] [--part N,N] [--mute N,N]
-//!              [--solo N,N] [--no-lights] [SONG.mid]
+//!              [--solo N,N] [--no-lights] [--drums] [SONG.mid]
 //! pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT]
 //!              [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [SONG.mid]
 //! ```
@@ -35,6 +35,10 @@
 //! Beside each part's name a light is lit while a note of the part sounds, so the parts playing
 //! can be told apart by ear and eye; **N** turns the lights off and on (`--no-lights` at the
 //! start). In the colors by part, each part's name is drawn in its color.
+//!
+//! The drum lanes are shown while a part with drums is played; **D** keeps them shown whenever the
+//! song has drums (`--drums` at the start), with the drums of the parts not played falling dimmed,
+//! to keep time by while playing another part.
 //!
 //! The practice aids: **-** and **=** slow the song down and speed it up in 5% steps (25% to
 //! 150%); `--speed PERCENT` sets the speed at the start. **A** sets a loop's start, **B** its end
@@ -118,7 +122,7 @@ const HELP: &str = "Space play/pause  Left/Right 5s  Home start (or A)  1-9 play
                     Ctrl+0 unsolo all  Tab parts and controls  Esc songs\n\
                     -/= slower/faster  Up/Down transpose  A/B loop  Backspace clear loop  \
                     M metronome  Shift+M count-in  [/] click volume  L lyrics  Shift+L lyrics top/middle  C colors  \
-                    N part lights";
+                    N part lights  D drum lanes always";
 
 /// The MIDI keys, added to the help's second line.
 #[cfg(feature = "midi")]
@@ -145,7 +149,7 @@ const BROWSER_KEYS: &str = "Type to search  Up/Down choose  Enter play  Esc quit
 const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] [--packages DIR]...                      [--play] \
                      [--part N,N] [--mute N,N] [--solo N,N] [--speed PERCENT] [--transpose N] \
                      [--loop A,B] [--metronome] [--no-count-in] [--click-volume PERCENT] \
-                     [--lyrics top|middle|off] [--no-lights] \
+                     [--lyrics top|middle|off] [--no-lights] [--drums] \
                      [--colors pitch|octave|part|hand] [--api-port N | --no-api] [SONG.mid | PACKAGE.pmpkg]\n       \
                      pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT] \
                      [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--speed PERCENT] \
@@ -170,6 +174,8 @@ struct Args {
     solo: Vec<usize>,
     /// Whether the parts list has its lights, lit while a part's note sounds.
     lights: bool,
+    /// Whether the drum lanes are shown whenever the song has drums (`--drums`).
+    drums: bool,
     /// Parts muted at the start, numbered from 0.
     mute: Vec<usize>,
     /// The practice aids at the start.
@@ -258,6 +264,7 @@ fn parse_args() -> Result<Args> {
         mute: Vec::new(),
         solo: Vec::new(),
         lights: true,
+        drums: false,
         practice: Practice::default(),
         lyrics: Some(LyricsPlace::Top),
         scheme: Scheme::default(),
@@ -305,6 +312,7 @@ fn parse_args() -> Result<Args> {
             Some("--mute") => args.mute = part_numbers("--mute", it.next())?,
             Some("--solo") => args.solo = part_numbers("--solo", it.next())?,
             Some("--no-lights") => args.lights = false,
+            Some("--drums") => args.drums = true,
             Some("--no-api") => args.api_port = None,
             Some("--no-download") => args.download = false,
             Some("--api-port") => {
@@ -526,6 +534,7 @@ impl Loaded {
         lyrics: Option<LyricsView<'a>>,
         scheme: Scheme,
         (held, held_drums): (u128, u128),
+        drums_always: bool,
     ) -> Shown<'a> {
         Shown {
             lyrics,
@@ -537,6 +546,7 @@ impl Loaded {
             transpose: practice.transpose,
             held,
             held_drums,
+            drums_always,
         }
     }
 
@@ -609,6 +619,9 @@ struct App {
     show_parts: bool,
     /// Whether each part in the parts list has a light that is lit while a note of it sounds.
     lights: bool,
+    /// Whether the drum lanes are shown whenever the song has drums, the drums of the parts not
+    /// played falling dimmed; otherwise only while a part with drums is played.
+    drums_always: bool,
     /// Problems with sound, shown on both screens until they are fixed.
     problems: Vec<String>,
     /// That the bundled bank plays because none is set: shown on the browser only, so the song's
@@ -1424,6 +1437,14 @@ impl App {
                     if self.lights { "on" } else { "off" }
                 ));
             }
+            Keycode::D => {
+                self.drums_always = !self.drums_always;
+                self.notify(if self.drums_always {
+                    "Drum lanes always shown"
+                } else {
+                    "Drum lanes only with a drum part played"
+                });
+            }
             Keycode::Minus | Keycode::KpMinus => self.control(ControlHit::Slower),
             Keycode::Equals | Keycode::Plus | Keycode::KpPlus => self.control(ControlHit::Faster),
             key => match part_key(key) {
@@ -1771,7 +1792,13 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
                 .draw(
                     canvas,
                     &app.text,
-                    Some(loaded.shown(&args.practice, app.lyrics_view(), args.scheme, held)),
+                    Some(loaded.shown(
+                        &args.practice,
+                        app.lyrics_view(),
+                        args.scheme,
+                        held,
+                        app.drums_always,
+                    )),
                     args.at_us,
                     &overlay,
                 )
@@ -1843,6 +1870,7 @@ pub fn main() -> Result<()> {
         clock: Clock::default(),
         show_parts: true,
         lights: args.lights,
+        drums_always: args.drums,
         problems,
         bank_notice: Vec::new(),
         song_problem: None,
@@ -2060,9 +2088,15 @@ pub fn main() -> Result<()> {
                 .draw(
                     &mut canvas,
                     &app.text,
-                    app.loaded
-                        .as_ref()
-                        .map(|l| l.shown(&app.practice, app.lyrics_view(), app.scheme, held)),
+                    app.loaded.as_ref().map(|l| {
+                        l.shown(
+                            &app.practice,
+                            app.lyrics_view(),
+                            app.scheme,
+                            held,
+                            app.drums_always,
+                        )
+                    }),
                     now,
                     &overlay,
                 )
