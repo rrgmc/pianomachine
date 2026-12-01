@@ -1,1 +1,2 @@
 - With MIDI out, a Yamaha or Roland keyboard plays a song's drums as drums: the output is put in General MIDI mode when it opens, and a seek no longer sends the drum channel a bank select, which such keyboards took for a piano.
+- With MIDI out, a note played again on a key still sounding ends the earlier note first, so a keyboard that keeps a voice for every unended note no longer runs out of them and falls silent.

@@ -137,6 +137,18 @@ impl Sounding {
         }
     }
 
+    /// The note-off to send before `bytes` when it is a note-on for a key still sounding on its
+    /// channel: the earlier note ends first, as a repeat on the same key reads anyway. Songs have
+    /// such repeats (overlapping notes, drum tracks that send no note-offs), and a keyboard that
+    /// keeps a voice for each note never ended runs out of them and falls silent; TickTapDrum
+    /// heard that on an arranger keyboard 20 seconds into a beat.
+    pub(crate) fn end_first(&self, bytes: [u8; 3]) -> Option<[u8; 3]> {
+        let [status, key, velocity] = bytes;
+        let channel = status & 0x0F;
+        let sounding = self.keys[usize::from(channel)] & (1u128 << (key & 0x7F)) != 0;
+        (status & 0xF0 == 0x90 && velocity > 0 && sounding).then_some([0x80 | channel, key, 0])
+    }
+
     /// Whether no note sounds.
     #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn is_empty(&self) -> bool {
@@ -343,6 +355,28 @@ mod tests {
             ]
         );
         assert!(sounding.is_empty());
+    }
+
+    #[test]
+    fn a_repeated_note_on_ends_the_earlier_note_first() {
+        let mut sounding = Sounding::default();
+        assert_eq!(
+            sounding.end_first([0x99, 36, 100]),
+            None,
+            "not sounding yet"
+        );
+        sounding.track(&[0x99, 36, 100]);
+        assert_eq!(sounding.end_first([0x99, 36, 90]), Some([0x89, 36, 0]));
+        assert_eq!(sounding.end_first([0x99, 38, 90]), None, "another key");
+        assert_eq!(sounding.end_first([0x98, 36, 90]), None, "another channel");
+        assert_eq!(
+            sounding.end_first([0x99, 36, 0]),
+            None,
+            "a note-off by velocity 0"
+        );
+        assert_eq!(sounding.end_first([0xB9, 36, 90]), None, "not a note");
+        sounding.track(&[0x89, 36, 0]);
+        assert_eq!(sounding.end_first([0x99, 36, 90]), None, "ended");
     }
 
     #[test]

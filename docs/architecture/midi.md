@@ -57,9 +57,16 @@ until the next message is due, at most 1 ms with an output open (10 ms without).
   over a Bluetooth MIDI adapter, 176 messages take 2.5 to 6 ms to hand over, and the first
   notes waited behind them. The batch's own messages are not passed to `Sounding::track`, which
   would mark every channel touched again.
+- **A repeated note-on ends the earlier note first**: a note-on for a key `Sounding` has
+  sounding on its channel goes out after that key's note-off (`Sounding::end_first`), as the
+  song's own note pairing reads a repeat. Songs have overlapping notes on one key, and drum
+  tracks that send no note-offs; TickTapDrum found that an arranger keyboard given note-ons it
+  never saw end went silent about 20 seconds into a beat, probably out of voices.
 - **Choosing another output** silences the old one (note-offs) before closing it.
 - **General MIDI mode**: a port just opened gets GM System On, then the thread sleeps 100 ms
   (`GM_SYSTEM_ON_PAUSE`) before anything else; a port that refuses the SysEx is used as it is.
+  The Active Sensing watch counts the reset as heard (`Watch::excuse`), so a keyboard that pauses
+  it while resetting is not taken for switched off.
   Without it a Yamaha keyboard played channel 10 as a piano whenever a bank select 0 reached it
   ([decision](../decisions/playback.md#midi-in-and-out-are-a-build-feature)). The reset leaves
   bank select out on channel 10 (`DRUM_CHANNEL`) for the same reason. TickTapDrum never met this:
