@@ -307,3 +307,16 @@ the falling notes** (2026-11-30; the row 2026-12-01).
   masked it is only a dash. Over 20,000 files of a real corpus this changed the words of 2,861 of
   11,608 files with lyrics, and left 950 with none: their only "lyrics" were a studio's address
   and telephone number, or a notice.
+- **A line several singers sing together is drawn once** (2026-12-01; KaraokeMachine does not do
+  this yet). Some files give each singer a track of lyric events, so a line they share is in
+  each of those tracks: merged, a four-voice chorus read "Ain't Ain't Ain't Ain't / nonononothing
+  thing thing thing". Each track is now read alone and cut into phrases at its line marks (or, in
+  a file without them, at pauses). Where phrases of different tracks overlap for at least half the
+  shorter one, the one with the most letters is drawn, and the earlier track's on a tie. So a solo
+  stays whoever sings it, a backing echo with more words wins over the bare line, and words split
+  over tracks by verse lose nothing. Whole phrases are kept or dropped, never single syllables:
+  the tracks cut words differently (`wh` `y` against `why`), and removing repeats syllable by
+  syllable would leave fragments. Over the first 60,000 files of the corpus, 298 have lyric
+  events on several tracks, and 152 of them now read differently. Where text went, it was
+  doubled words or a credit each track repeated. A file whose tracks place their line marks at
+  different syllables can still join the end of one singer's line to the start of another's.
