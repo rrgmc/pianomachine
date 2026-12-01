@@ -187,6 +187,12 @@ impl Midi {
         self.tap.thru_on.store(on, Ordering::Release);
     }
 
+    /// Whether thru is on but held back, because the input is the output's own port and the
+    /// instrument already sounds what is played on it.
+    pub fn thru_held(&self) -> bool {
+        self.tap.thru_held.load(Ordering::Acquire)
+    }
+
     /// Whether thru is on.
     pub fn thru(&self) -> bool {
         self.tap.thru_on.load(Ordering::Acquire)

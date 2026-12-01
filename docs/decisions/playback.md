@@ -97,6 +97,11 @@ synthesizer with a notice and switches back when the port returns. Built in mile
   instrument there, so setting the keyboard to the channel of the part being practiced plays it
   with that part's sound. Programs and other controllers from the instrument are not played,
   so they cannot change the song's instruments.
+  **Thru is held back while the input is the output's own port** (2026-12-01): a keyboard that is
+  both the MIDI input and the MIDI output already sounds the keys played on it, so thru would
+  send each one back to be played a second time. Ports are taken as one when their names are the
+  same, as TickTapDrum does. The status line says "Thru (same device)" meanwhile; with another
+  output, or the built-in synthesizer, thru plays again.
 - **MIDI out puts the device in General MIDI mode when it opens** (2026-12-01): GM System On
   (`F0 7E 7F 09 01 F7`), then 100 ms before anything else. Songs are General MIDI files, and a
   Yamaha keyboard in its own (XG) mode takes a bank select 0 on channel 10 for a melodic bank:
