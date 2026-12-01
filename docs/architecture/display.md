@@ -59,7 +59,9 @@ part by `Screen::for_song`:
 of the keyboard, which `Keyboard::within` lays out in the rest of the width, and only when the frame
 draws drums (a part with drums played, or watch mode in a song with drums). Its lanes are as wide
 as the widest label needs in the small font, at most 35% of the window between them. Under the hit
-line each lane has a pad with its name and a stripe of its color. `Lit` holds the lit keys and the
+line each lane has a pad with its name, a stripe of its color and a picture of its drum (`pictures`,
+shapes from TickTapDrum's drum pictures drawn as triangles with `render_geometry`, no image files).
+`Lit` holds the lit keys and the
 lit pads (`Lit::lanes`); indexing it by key number reaches the keys. Notes are fetched from 150 ms
 before `now` (`DrumLanes::FLASH_US`), so a drum hit shorter than a frame still lights its pad; the
 piano roll skips notes that have ended.
@@ -80,11 +82,15 @@ piano roll skips notes that have ended.
 ## The parts list
 
 Top right, in the font's small size. A heading, then a line per part: its key, a Play box, a Mute
-box (drawn squares, filled when on) and its name. The columns are measured in the font, so the
+box, a Solo box (drawn squares, filled when on), its light and its name. The light's column is there
+only while `PartLine::sounding` is `Some` (the lights on); the light is a `pictures::disc`, lit in
+`PartLine::color` or green, dimmed while the part is silent (muted, or another part soloed).
+`PartLine::color` is set by the app in the colors by part (`color::part_color`), and the name is
+drawn in it. The columns are measured in the font, so the
 layout needs the `Text`; the list is at most 45% of the window wide, and longer names are cut at its
 edge. **Hits are worked out from the same layout that draws it** (`Screen::panel_hit`, given the
-`Text`), so a click on the key, the name or the Play box is `PanelHit::Play`, one on the Mute box is
-`PanelHit::Mute`. Mouse positions come in window points and the screen lays out in pixels; the app
+`Text`), so a click on the key, the light, the name or the Play box is `PanelHit::Play`, one on the
+Mute box `PanelHit::Mute`, one on the Solo box `PanelHit::Solo`. Mouse positions come in window points and the screen lays out in pixels; the app
 converts.
 
 The list ends above the keyboard: `Screen::part_rows(text, height, parts)` says how many parts fit,

@@ -18,10 +18,11 @@ use sdl3::render::{BlendMode, FPoint, FRect, WindowCanvas};
 
 use crate::choices::{ChoiceHit, ChoiceLayout, ChoiceList};
 use crate::color::{Coloring, Hand, Scheme};
-use crate::color::{Rgb, text_on};
+use crate::color::{Rgb, shade, text_on, tint};
 use crate::controls::{self, ControlHit, Controls, Strip};
 use crate::keyboard::{KeyRange, Keyboard, note_name};
 use crate::lyrics::{LyricsView, draw_lyrics};
+use crate::pictures;
 use crate::text::Text;
 use crate::view::{
     DrumLane, DrumLanes, DrumStrip, Frame, Lit, Look, Paint, PartView, PianoRoll, draw_label, rgb,
@@ -65,6 +66,13 @@ pub struct PartLine {
     pub played: bool,
     /// Whether it is silent.
     pub muted: bool,
+    /// Whether it is soloed: while any part is, only the soloed parts sound.
+    pub solo: bool,
+    /// Its color, when notes are colored by part: its name is drawn in it.
+    pub color: Option<Rgb>,
+    /// Whether a note of it sounds now, lighting the light beside its name; `None` with the
+    /// lights off.
+    pub sounding: Option<bool>,
 }
 
 /// What a click on the parts list hit.
@@ -74,6 +82,8 @@ pub enum PanelHit {
     Play(usize),
     /// A part's Mute box: toggle whether it sounds.
     Mute(usize),
+    /// A part's Solo box: toggle whether it is soloed.
+    Solo(usize),
 }
 
 /// A song as the screen shows it: its notes, its parts, and which parts the player plays.
@@ -142,10 +152,13 @@ struct Panel {
     first: usize,
     /// How many parts are in view.
     rows: usize,
-    /// Left edges of the Play box's column, the Mute box's, and the name's; the key's column is
-    /// left of the Play box.
+    /// Left edges of the Play box's column, the Mute box's, the Solo box's, the light's, and the
+    /// name's; the key's column is left of the Play box. The light's column is empty with the
+    /// lights off.
     play_x: f32,
     mute_x: f32,
+    solo_x: f32,
+    light_x: f32,
     name_x: f32,
 }
 
@@ -365,7 +378,17 @@ impl Screen {
             .map(|k| small.width(k.encode_utf8(&mut [0; 4])))
             .fold(0.0, f32::max)
             + pad;
-        let box_w = small.width("Play").max(small.width("Mute")) + pad * 1.5;
+        let box_w = ["Play", "Mute", "Solo"]
+            .map(|label| small.width(label))
+            .into_iter()
+            .fold(0.0, f32::max)
+            + pad * 1.5;
+        let lights = overlay.parts.iter().any(|p| p.sounding.is_some());
+        let light_w = if lights {
+            Self::light_side(text) + pad
+        } else {
+            0.0
+        };
         let name_w = overlay
             .parts
             .iter()
@@ -377,10 +400,11 @@ impl Screen {
         let first = overlay.parts_first.min(count - rows);
         let heading_w = small.width(&Self::parts_heading(first, rows, count));
         let name_w = name_w.max(heading_w);
-        let w = (key_w + 2.0 * box_w + name_w + 2.0 * pad).min(width * Self::PANEL_SHARE);
+        let w = (key_w + 3.0 * box_w + light_w + name_w + 2.0 * pad).min(width * Self::PANEL_SHARE);
         let h = (rows + 1) as f32 * line_h + pad;
         let x = (width - w - 8.0).max(0.0);
         let play_x = x + pad + key_w;
+        let light_x = play_x + 3.0 * box_w;
         Some(Panel {
             x,
             y: self.panel_y(),
@@ -391,8 +415,15 @@ impl Screen {
             rows,
             play_x,
             mute_x: play_x + box_w,
-            name_x: play_x + 2.0 * box_w,
+            solo_x: play_x + 2.0 * box_w,
+            light_x,
+            name_x: light_x + light_w,
         })
+    }
+
+    /// The side of a box in the parts list, and the width of a light.
+    fn light_side(text: &Text) -> f32 {
+        (text.small().line_height() * 0.6).max(6.0)
     }
 
     /// The list's heading over the names: "Part", or which parts are in view when it scrolls.
@@ -420,8 +451,10 @@ impl Screen {
         }
         let line = ((y - panel.line_y(0)) / panel.line_h) as usize;
         let part = line.checked_sub(1).filter(|p| *p < panel.rows)? + panel.first;
-        Some(if (panel.mute_x..panel.name_x).contains(&x) {
+        Some(if (panel.mute_x..panel.solo_x).contains(&x) {
             PanelHit::Mute(part)
+        } else if (panel.solo_x..panel.light_x).contains(&x) {
+            PanelHit::Solo(part)
         } else {
             PanelHit::Play(part)
         })
@@ -644,6 +677,7 @@ impl Screen {
         for (label, x) in [
             ("Play", centered("Play", panel.play_x)),
             ("Mute", centered("Mute", panel.mute_x)),
+            ("Solo", centered("Solo", panel.solo_x)),
         ] {
             small.draw(canvas, label, x, text_y(0), heading)?;
         }
@@ -658,7 +692,8 @@ impl Screen {
             (panel.w - Panel::PAD / 2.0).max(1.0) as u32,
             panel.h as u32,
         ));
-        let side = (small.line_height() * 0.6).max(6.0);
+        let side = Self::light_side(text);
+        let soloing = overlay.parts.iter().any(|p| p.solo);
         let in_view = overlay.parts.iter().enumerate().skip(panel.first);
         for (line, (i, part)) in (1..).zip(in_view.take(panel.rows)) {
             if overlay.parts_cursor == Some(i) {
@@ -666,19 +701,22 @@ impl Screen {
                 let y = panel.line_y(line);
                 canvas.fill_rect(FRect::new(panel.x, y, panel.w, panel.line_h))?;
             }
-            let color = match (part.played, part.muted) {
-                (true, _) => Color::RGB(255, 220, 120),
-                (false, false) => Color::RGB(170, 170, 180),
-                (false, true) => Color::RGB(100, 100, 110),
+            // Silent when muted, or while another part is soloed.
+            let silent = part.muted || soloing && !part.solo;
+            let state: Rgb = match (part.played, silent) {
+                (true, _) => (255, 220, 120),
+                (false, false) => (170, 170, 180),
+                (false, true) => (100, 100, 110),
             };
             if let Some(key) = part.key {
                 let key = key.encode_utf8(&mut [0; 4]).to_owned();
-                small.draw(canvas, &key, panel.x + Panel::PAD, text_y(line), color)?;
+                small.draw(canvas, &key, panel.x + Panel::PAD, text_y(line), rgb(state))?;
             }
             let box_y = panel.line_y(line) + (panel.line_h - side) / 2.0;
             for (on, column, fill) in [
                 (part.played, panel.play_x, Color::RGB(255, 220, 120)),
                 (part.muted, panel.mute_x, Color::RGB(220, 100, 100)),
+                (part.solo, panel.solo_x, Color::RGB(110, 190, 250)),
             ] {
                 let rect = FRect::new(column + (box_w - side) / 2.0, box_y, side, side);
                 if on {
@@ -688,7 +726,23 @@ impl Screen {
                 canvas.set_draw_color(Color::RGB(150, 150, 160));
                 canvas.draw_rect(rect)?;
             }
-            small.draw(canvas, &part.name, panel.name_x, text_y(line), color)?;
+            // The part's own color, when notes take it, dimmed while it is silent.
+            let name = match part.color {
+                Some(color) if silent => shade(color, 0.55),
+                Some(color) => color,
+                None => state,
+            };
+            if let Some(sounding) = part.sounding {
+                let lit = part.color.unwrap_or((120, 230, 120));
+                let fill = match (sounding, silent) {
+                    (false, _) => (40, 40, 50),
+                    (true, false) => lit,
+                    (true, true) => shade(lit, 0.5),
+                };
+                let center = (panel.light_x + side / 2.0, box_y + side / 2.0);
+                pictures::disc(canvas, center, side / 2.0, fill, (110, 110, 120))?;
+            }
+            small.draw(canvas, &part.name, panel.name_x, text_y(line), rgb(name))?;
         }
         canvas.set_clip_rect(previous);
         Ok(())
@@ -834,6 +888,14 @@ fn draw_pads(
         let x = rect.x + (rect.w - w * scale) / 2.0;
         let label_y = y + h - small.line_height() * scale - 6.0;
         small.draw_scaled(canvas, name, x, label_y, rgb(label), scale)?;
+        // The drum's picture between the stripe and the name: in the lane's color on an unlit
+        // pad, lighter than the hit's color on a lit one.
+        let (picture, ink) = match lit {
+            Some(fill) => (tint(fill, 0.55), shade(fill, 0.3)),
+            None => (lane.color(), (20, 20, 26)),
+        };
+        let room = FRect::new(rect.x + 4.0, y + 8.0, rect.w - 8.0, label_y - y - 12.0);
+        pictures::draw(canvas, room, lane, picture, ink)?;
         if held_lanes[lane as usize] {
             draw_held(canvas, rect, fill)?;
         }
@@ -903,6 +965,9 @@ mod tests {
                     key: None,
                     played: false,
                     muted: false,
+                    solo: false,
+                    color: None,
+                    sounding: None,
                 })
                 .collect(),
             ..Overlay::default()
@@ -920,6 +985,11 @@ mod tests {
         let hit = |x, y| screen.panel_hit(&text, size, &overlay, x, y);
         assert_eq!(hit(panel.play_x + 2.0, line(1)), Some(PanelHit::Play(0)));
         assert_eq!(hit(panel.mute_x + 2.0, line(1)), Some(PanelHit::Mute(0)));
+        assert_eq!(hit(panel.solo_x + 2.0, line(2)), Some(PanelHit::Solo(1)));
+        assert_eq!(
+            panel.light_x, panel.name_x,
+            "no light column with the lights off"
+        );
         assert_eq!(
             hit(panel.name_x + 20.0, line(3)),
             Some(PanelHit::Play(2)),
@@ -931,6 +1001,25 @@ mod tests {
         assert_eq!(
             screen.panel_hit(&text, size, &Overlay::default(), panel.play_x, line(1)),
             None
+        );
+    }
+
+    #[test]
+    fn the_lights_take_a_column_before_the_names() {
+        let screen = Screen::default();
+        let text = Text::debug();
+        let mut overlay = overlay(2);
+        for part in &mut overlay.parts {
+            part.sounding = Some(false);
+        }
+        let size = (1280.0, 720.0);
+        let panel = screen.panel(&text, size, &overlay).expect("panel");
+        assert!(panel.name_x > panel.light_x, "{panel:?}");
+        let y = panel.line_y(1) + panel.line_h / 2.0;
+        assert_eq!(
+            screen.panel_hit(&text, size, &overlay, panel.light_x + 1.0, y),
+            Some(PanelHit::Play(0)),
+            "the light plays the part, as its name does"
         );
     }
 

@@ -137,6 +137,11 @@ const PART_COLORS: [Rgb; 10] = [
     (200, 140, 100),
 ];
 
+/// The color of part `part`, by number, in [`Scheme::Part`].
+pub fn part_color(part: usize) -> Rgb {
+    PART_COLORS[part % PART_COLORS.len()]
+}
+
 /// A note in no part, in [`Scheme::Part`].
 const NO_PART_COLOR: Rgb = (150, 150, 160);
 
@@ -157,9 +162,7 @@ impl Coloring {
         match self.scheme {
             Scheme::PitchClass => pitch_class(key),
             Scheme::Octave => by_octave(pitch_class(key), key),
-            Scheme::Part => self
-                .part
-                .map_or(NO_PART_COLOR, |p| PART_COLORS[p % PART_COLORS.len()]),
+            Scheme::Part => self.part.map_or(NO_PART_COLOR, part_color),
             Scheme::Hand => self.hand.unwrap_or_else(|| Hand::of_key(key)).color(),
         }
     }

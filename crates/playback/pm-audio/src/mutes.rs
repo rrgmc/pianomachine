@@ -2,11 +2,11 @@
 
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use pm_song::MAX_PARTS;
+/// One bit for every part number, [`pm_song::NO_PART`] included.
+const WORDS: usize = 256 / 64;
 
-const WORDS: usize = MAX_PARTS.div_ceil(64);
-
-/// One bit per part, set while the part is muted: its note-ons are not played.
+/// One bit per part, set while the part is muted: its note-ons are not played. The notes in no
+/// part have a bit too, [`pm_song::NO_PART`]'s, which the app sets while a part is soloed.
 #[derive(Debug, Default)]
 pub struct Mutes {
     bits: [AtomicU64; WORDS],
@@ -16,18 +16,15 @@ pub struct Mutes {
 }
 
 impl Mutes {
-    /// Whether `part` is muted. [`pm_song::NO_PART`] never is.
+    /// Whether `part` is muted; [`pm_song::NO_PART`] for the notes in no part.
     pub fn is_muted(&self, part: u8) -> bool {
         let part = usize::from(part);
-        part < MAX_PARTS && self.bits[part / 64].load(Ordering::Acquire) & (1 << (part % 64)) != 0
+        self.bits[part / 64].load(Ordering::Acquire) & (1 << (part % 64)) != 0
     }
 
-    /// Mutes or unmutes `part`.
+    /// Mutes or unmutes `part`; [`pm_song::NO_PART`] for the notes in no part.
     pub fn set(&self, part: u8, muted: bool) {
         let part = usize::from(part);
-        if part >= MAX_PARTS {
-            return;
-        }
         let bit = 1 << (part % 64);
         if muted {
             self.bits[part / 64].fetch_or(bit, Ordering::AcqRel);
@@ -64,10 +61,12 @@ mod tests {
         mutes.set(200, true);
         assert!(mutes.is_muted(3) && mutes.is_muted(200));
         assert!(!mutes.is_muted(4) && !mutes.is_muted(NO_PART));
+        mutes.set(NO_PART, true);
+        assert!(mutes.is_muted(NO_PART), "the notes in no part");
         mutes.set(3, false);
         assert!(!mutes.is_muted(3));
         mutes.clear();
-        assert!(!mutes.is_muted(200));
+        assert!(!mutes.is_muted(200) && !mutes.is_muted(NO_PART));
         assert!(mutes.generation() > before);
     }
 }

@@ -36,6 +36,21 @@ stopped at 21 parts and are taken by the system on many laptops. The cursor appe
 part, at the first Page Up or Down, and shows the list if Tab had hidden it. Up and Down were taken
 by the transpose.
 
+**Ctrl with a number, Ctrl+Enter on the cursor's part, or a click on its Solo box, toggles solo;
+Ctrl+`0` unsolos all** (2026-12-01). Ctrl takes the place Shift has for mute, so the three switches
+are one key with three modifiers, and a third column of boxes sits beside Play and Mute.
+
+**Each part in the list has a light, lit while a note of the part sounds; N turns the lights off and
+on** (2026-12-01). In a song of many parts it tells at a glance which are playing now, so the part
+heard can be found by ear and eye. A short hit lights it for 150 ms, as it does a drum pad, so a
+drum part blinks with its beat. A light still shows for a silent part, dimmed: what the song does,
+not only what is heard. The lights are on unless `--no-lights`; they take a narrow column and help
+most to someone choosing parts.
+
+**With the colors by part, each part's name is drawn in its color** (2026-12-01), so the list is
+also the legend of the falling notes; the light, when lit, takes the color too. Dimmed while the
+part is silent. In the other schemes the name stays in the colors of its switches.
+
 **A parts list longer than the room under the title scrolls**, so it never runs past the keyboard
 (2026-11-30): it follows the cursor, the mouse wheel scrolls it, and its heading says which parts are
 in view ("Part (3-12 of 20)").

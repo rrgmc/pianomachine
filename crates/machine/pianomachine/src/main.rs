@@ -2,9 +2,9 @@
 //!
 //! ```text
 //! pianomachine [--soundfont BANK.sf2] [--packages DIR]... [--play] [--part N,N] [--mute N,N]
-//!              [SONG.mid]
+//!              [--solo N,N] [--no-lights] [SONG.mid]
 //! pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT]
-//!              [--at SECONDS] [--part N,N] [--mute N,N] [SONG.mid]
+//!              [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [SONG.mid]
 //! ```
 //!
 //! The app opens on the **song browser**: every song of every `.pmpkg` package in the data
@@ -18,12 +18,18 @@
 //! song given at once. `--screenshot` draws one frame into a BMP and exits, with no sound: the song
 //! at `--at`, or the browser (searching `--search`) when no song is given.
 //!
-//! Each part has two switches: **play** (the player plays it, so its notes are drawn) and **mute**
-//! (it is silent). A number key, or a click on the part's name or Play box, toggles play; Shift
-//! with the number, or a click on the Mute box, toggles mute. Any part, past 9 too, is reached
-//! with the parts list's cursor: Page Up and Page Down move it, Enter toggles play and Shift+Enter
-//! mute; the list scrolls with it, and with the mouse wheel. `--part` and `--mute` set them by
-//! part number, from 1, at the start.
+//! Each part has three switches: **play** (the player plays it, so its notes are drawn), **mute**
+//! (it is silent) and **solo** (while any part is soloed, only the soloed parts sound). A number
+//! key, or a click on the part's name or Play box, toggles play; Shift with the number, or a click
+//! on the Mute box, toggles mute; Ctrl with the number, or a click on the Solo box, toggles solo.
+//! Any part, past 9 too, is reached with the parts list's cursor: Page Up and Page Down move it,
+//! Enter toggles play, Shift+Enter mute and Ctrl+Enter solo; the list scrolls with it, and with
+//! the mouse wheel. `0` plays none, Shift+`0` unmutes all and Ctrl+`0` unsolos all. `--part`,
+//! `--mute` and `--solo` set them by part number, from 1, at the start.
+//!
+//! Beside each part's name a light is lit while a note of the part sounds, so the parts playing
+//! can be told apart by ear and eye; **N** turns the lights off and on (`--no-lights` at the
+//! start). In the colors by part, each part's name is drawn in its color.
 //!
 //! The practice aids: **-** and **=** slow the song down and speed it up in 5% steps (25% to
 //! 150%); `--speed PERCENT` sets the speed at the start. **A** sets a loop's start, **B** its end
@@ -67,11 +73,11 @@ use pm_audio::{AudioOutput, Command};
 #[cfg(feature = "midi")]
 use pm_display::ChoiceHit;
 use pm_display::{
-    BrowserLayout, BrowserView, ControlHit, Controls, LyricsPlace, LyricsView, Overlay, PanelHit,
-    PartLine, Scheme, Screen, Shown, Text, draw_browser,
+    BrowserLayout, BrowserView, ControlHit, Controls, DrumLanes, LyricsPlace, LyricsView, Overlay,
+    PanelHit, PartLine, Scheme, Screen, Shown, Text, draw_browser,
 };
 use pm_pkg::{Catalog, Playable};
-use pm_song::{Parts, Song};
+use pm_song::{NO_PART, Parts, Song};
 use rustysynth::SoundFont;
 use sdl3::event::Event;
 use sdl3::keyboard::{Keycode, Mod, Scancode};
@@ -98,10 +104,12 @@ const DRAG_SEEK_US: u64 = 50_000;
 const TEXT_PT: f32 = 20.0;
 
 const HELP: &str = "Space play/pause  Left/Right 5s  Home start (or A)  1-9 play a part  Shift+1-9 \
-                    mute it  PgUp/PgDn pick a part  Enter play it  Shift+Enter mute it  0 play none  \
-                    Shift+0 unmute all  Tab parts and controls  Esc songs\n\
+                    mute it  Ctrl+1-9 solo it  PgUp/PgDn pick a part  Enter play it  \
+                    Shift/Ctrl+Enter mute/solo it  0 play none  Shift+0 unmute all  \
+                    Ctrl+0 unsolo all  Tab parts and controls  Esc songs\n\
                     -/= slower/faster  Up/Down transpose  A/B loop  Backspace clear loop  \
-                    M metronome  Shift+M count-in  [/] click volume  L lyrics  Shift+L lyrics top/middle  C colors";
+                    M metronome  Shift+M count-in  [/] click volume  L lyrics  Shift+L lyrics top/middle  C colors  \
+                    N part lights";
 
 /// The MIDI keys, added to the help's second line.
 #[cfg(feature = "midi")]
@@ -126,12 +134,12 @@ const MIDI_USAGE: &str = "";
 const BROWSER_KEYS: &str = "Type to search  Up/Down choose  Enter play  Esc quit";
 
 const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2] [--packages DIR]... [--play] \
-                     [--part N,N] [--mute N,N] [--speed PERCENT] [--transpose N] \
+                     [--part N,N] [--mute N,N] [--solo N,N] [--speed PERCENT] [--transpose N] \
                      [--loop A,B] [--metronome] [--no-count-in] [--click-volume PERCENT] \
-                     [--lyrics top|middle|off] \
+                     [--lyrics top|middle|off] [--no-lights] \
                      [--colors pitch|octave|part|hand] [SONG.mid]\n       \
                      pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT] \
-                     [--at SECONDS] [--part N,N] [--mute N,N] [--speed PERCENT] \
+                     [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--speed PERCENT] \
                      [--transpose N] [--loop A,B] [SONG.mid]";
 
 struct Args {
@@ -146,6 +154,10 @@ struct Args {
     at_us: u64,
     /// Parts the player plays at the start, numbered from 0.
     part: Vec<usize>,
+    /// Parts soloed at the start, numbered from 0.
+    solo: Vec<usize>,
+    /// Whether the parts list has its lights, lit while a part's note sounds.
+    lights: bool,
     /// Parts muted at the start, numbered from 0.
     mute: Vec<usize>,
     /// The practice aids at the start.
@@ -229,6 +241,8 @@ fn parse_args() -> Result<Args> {
         at_us: 0,
         part: Vec::new(),
         mute: Vec::new(),
+        solo: Vec::new(),
+        lights: true,
         practice: Practice::default(),
         lyrics: Some(LyricsPlace::Top),
         scheme: Scheme::default(),
@@ -273,6 +287,8 @@ fn parse_args() -> Result<Args> {
             }
             Some("--part") => args.part = part_numbers("--part", it.next())?,
             Some("--mute") => args.mute = part_numbers("--mute", it.next())?,
+            Some("--solo") => args.solo = part_numbers("--solo", it.next())?,
+            Some("--no-lights") => args.lights = false,
             Some("--metronome") => args.practice.metronome = true,
             Some("--colors" | "--colours") => {
                 args.scheme = it
@@ -432,6 +448,9 @@ struct Loaded {
     /// Whether each part is silent, by part number. The UI's copy; the audio thread reads
     /// [`pm_audio::Shared::mutes`].
     muted: Vec<bool>,
+    /// Whether each part is soloed, by part number: while any is, the others and the notes in no
+    /// part are silent too. [`App::sync_mutes`] gives the audio thread what results.
+    solo: Vec<bool>,
     /// The part the parts list's cursor is on, once it has been moved.
     cursor: Option<usize>,
     /// The first part in view in the parts list.
@@ -446,6 +465,7 @@ impl Loaded {
             parts: Arc::new(parts),
             played: vec![false; count],
             muted: vec![false; count],
+            solo: vec![false; count],
             cursor: None,
             first: 0,
         }
@@ -477,7 +497,10 @@ impl Loaded {
         }
     }
 
-    fn part_lines(&self) -> Vec<PartLine> {
+    /// The parts list at `now_us`: each part's switches, its color when `scheme` colors by part,
+    /// and, with `lights`, whether a note of it sounds.
+    fn part_lines(&self, now_us: u64, scheme: Scheme, lights: bool) -> Vec<PartLine> {
+        let sounding = lights.then(|| self.sounding(now_us));
         self.parts
             .parts
             .iter()
@@ -487,9 +510,46 @@ impl Loaded {
                 key: char::from_digit(i as u32 + 1, 10).filter(|_| i < 9),
                 played: self.played[i],
                 muted: self.muted[i],
+                solo: self.solo[i],
+                color: (scheme == Scheme::Part).then(|| pm_display::color::part_color(i)),
+                sounding: sounding.as_ref().map(|s| s[i]),
             })
             .collect()
     }
+
+    /// Whether a note of each part sounds at `now_us`, by part number. A note shorter than a drum
+    /// pad's flash counts for that long, so a short hit still blinks.
+    fn sounding(&self, now_us: u64) -> Vec<bool> {
+        let mut sounding = vec![false; self.parts.parts.len()];
+        let from = now_us.saturating_sub(DrumLanes::FLASH_US);
+        for (i, note) in self.song.notes_between(from, now_us + 1) {
+            let lasts = note.end_us.max(note.start_us + DrumLanes::FLASH_US);
+            if note.start_us > now_us || lasts <= now_us {
+                continue;
+            }
+            let part = self.parts.note_part.get(i).copied().unwrap_or(NO_PART);
+            if let Some(slot) = sounding.get_mut(usize::from(part)) {
+                *slot = true;
+            }
+        }
+        sounding
+    }
+
+    /// Whether `part` sounds as switched: not muted, and soloed if any part is.
+    fn audible(&self, part: usize) -> bool {
+        let soloing = self.solo.contains(&true);
+        !self.muted.get(part).copied().unwrap_or(false)
+            && (!soloing || self.solo.get(part).copied().unwrap_or(false))
+    }
+}
+
+/// Sets `mutes` to the parts of `loaded` that are silent as switched, and the notes in no part.
+fn set_mutes(mutes: &pm_audio::Mutes, loaded: &Loaded) {
+    for part in 0..loaded.muted.len() {
+        // Part numbers fit in a byte: `Parts` holds at most `MAX_PARTS`.
+        mutes.set(part as u8, !loaded.audible(part));
+    }
+    mutes.set(NO_PART, !loaded.audible(usize::from(NO_PART)));
 }
 
 struct App {
@@ -504,6 +564,8 @@ struct App {
     screen: Screen,
     clock: Clock,
     show_parts: bool,
+    /// Whether each part in the parts list has a light that is lit while a note of it sounds.
+    lights: bool,
     /// Problems with sound, shown on both screens until they are fixed.
     problems: Vec<String>,
     /// That the bundled bank plays because none is set: shown on the browser only, so the song's
@@ -649,9 +711,37 @@ impl App {
             return;
         };
         *slot = muted;
-        if let Some(audio) = &self.audio {
-            // Part numbers fit in a byte: `Parts` holds at most `MAX_PARTS`.
-            audio.shared().mutes.set(part as u8, muted);
+        self.sync_mutes();
+    }
+
+    /// Solos or unsolos `part`.
+    fn set_solo(&mut self, part: usize, solo: bool) {
+        let Some(slot) = self.loaded.as_mut().and_then(|l| l.solo.get_mut(part)) else {
+            return;
+        };
+        *slot = solo;
+        self.sync_mutes();
+    }
+
+    fn toggle_solo(&mut self, part: usize) {
+        let solo = self.loaded.as_ref().and_then(|l| l.solo.get(part).copied());
+        if let Some(solo) = solo {
+            self.set_solo(part, !solo);
+        }
+    }
+
+    fn unsolo_all(&mut self) {
+        if let Some(loaded) = &mut self.loaded {
+            loaded.solo.fill(false);
+        }
+        self.sync_mutes();
+    }
+
+    /// Tells the audio thread which parts are silent: the muted ones, and while a part is soloed,
+    /// every part not soloed and the notes in no part.
+    fn sync_mutes(&self) {
+        if let (Some(loaded), Some(audio)) = (&self.loaded, &self.audio) {
+            set_mutes(&audio.shared().mutes, loaded);
         }
     }
 
@@ -735,10 +825,7 @@ impl App {
             }
         }
         let song = self.loaded.as_ref().map(|loaded| {
-            for (part, &muted) in loaded.muted.iter().enumerate() {
-                // Part numbers fit in a byte: `Parts` holds at most `MAX_PARTS`.
-                audio.shared().mutes.set(part as u8, muted);
-            }
+            set_mutes(&audio.shared().mutes, loaded);
             SongPlace {
                 song: Arc::clone(&loaded.song),
                 parts: Arc::clone(&loaded.parts),
@@ -897,7 +984,11 @@ impl App {
             None => String::new(),
         };
         let (parts, parts_first, parts_cursor) = match &self.loaded {
-            Some(loaded) if self.show_parts => (loaded.part_lines(), loaded.first, loaded.cursor),
+            Some(loaded) if self.show_parts => (
+                loaded.part_lines(now, self.scheme, self.lights),
+                loaded.first,
+                loaded.cursor,
+            ),
             _ => (Vec::new(), 0, None),
         };
         let controls = match &self.loaded {
@@ -1079,6 +1170,7 @@ impl App {
     /// key is on the keyboard, whatever the layout says it is.
     fn song_key(&mut self, key: Keycode, scancode: Option<Scancode>, keymod: Mod, height: f32) {
         let shift = keymod.intersects(Mod::LSHIFTMOD | Mod::RSHIFTMOD);
+        let ctrl = keymod.intersects(Mod::LCTRLMOD | Mod::RCTRLMOD);
         if let Some(up) = click_volume_key(key, scancode) {
             if let Some(command) = self.practice.step_click_volume(up) {
                 self.send(command);
@@ -1142,6 +1234,7 @@ impl App {
             Keycode::Up => self.control(ControlHit::TransposeUp),
             Keycode::Down => self.control(ControlHit::TransposeDown),
             Keycode::Backspace => self.control(ControlHit::ClearLoop),
+            Keycode::_0 | Keycode::Kp0 if ctrl => self.unsolo_all(),
             Keycode::_0 | Keycode::Kp0 if shift => self.unmute_all(),
             Keycode::_0 | Keycode::Kp0 => self.play_none(),
             Keycode::Tab => self.show_parts = !self.show_parts,
@@ -1149,16 +1242,26 @@ impl App {
             Keycode::PageDown => self.move_part_cursor(1, height),
             Keycode::Return | Keycode::KpEnter => {
                 if let Some(part) = self.loaded.as_ref().and_then(|l| l.cursor) {
-                    if shift {
+                    if ctrl {
+                        self.toggle_solo(part);
+                    } else if shift {
                         self.toggle_muted(part);
                     } else {
                         self.toggle_played(part);
                     }
                 }
             }
+            Keycode::N => {
+                self.lights = !self.lights;
+                self.notify(format!(
+                    "Part lights {}",
+                    if self.lights { "on" } else { "off" }
+                ));
+            }
             Keycode::Minus | Keycode::KpMinus => self.control(ControlHit::Slower),
             Keycode::Equals | Keycode::Plus | Keycode::KpPlus => self.control(ControlHit::Faster),
             key => match part_key(key) {
+                Some(part) if ctrl => self.toggle_solo(part),
                 Some(part) if shift => self.toggle_muted(part),
                 Some(part) => self.toggle_played(part),
                 None => {}
@@ -1307,6 +1410,7 @@ impl App {
         match self.screen.panel_hit(&self.text, size, &overlay, x, y) {
             Some(PanelHit::Play(part)) => self.toggle_played(part),
             Some(PanelHit::Mute(part)) => self.toggle_muted(part),
+            Some(PanelHit::Solo(part)) => self.toggle_solo(part),
             None => {}
         }
     }
@@ -1443,6 +1547,11 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
                     *slot = true;
                 }
             }
+            for &part in &args.solo {
+                if let Some(slot) = loaded.solo.get_mut(part) {
+                    *slot = true;
+                }
+            }
             let screen = Screen::for_song(&loaded.song, &loaded.parts, args.practice.transpose)
                 .with_text(&app.text);
             let overlay = Overlay {
@@ -1453,7 +1562,7 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
                 status: status(&args.practice, "", args.at_us, loaded.song.duration_us),
                 message: Vec::new(),
                 help: help(),
-                parts: loaded.part_lines(),
+                parts: loaded.part_lines(args.at_us, args.scheme, args.lights),
                 parts_first: 0,
                 parts_cursor: None,
                 controls: Some(controls(
@@ -1551,6 +1660,7 @@ fn main() -> Result<()> {
         screen: Screen::default(),
         clock: Clock::default(),
         show_parts: true,
+        lights: args.lights,
         problems,
         bank_notice: Vec::new(),
         song_problem: None,
@@ -1602,6 +1712,9 @@ fn main() -> Result<()> {
         }
         for &part in &args.mute {
             app.set_muted(part, true);
+        }
+        for &part in &args.solo {
+            app.set_solo(part, true);
         }
         if args.practice.transpose != 0 && app.loaded.is_some() {
             app.practice.transpose = args.practice.transpose;
@@ -1733,6 +1846,43 @@ fn main() -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A song of two parts, one per channel: a half-second note on channel 1 from the start, then
+    /// a 10 ms hit on channel 2 at half a second.
+    fn two_parts() -> Loaded {
+        #[rustfmt::skip]
+        let bytes = [
+            b'M', b'T', b'h', b'd', 0, 0, 0, 6, 0, 0, 0, 1, 0x01, 0xE0,
+            b'M', b'T', b'r', b'k', 0, 0, 0, 21,
+            0x00, 0x90, 60, 100,
+            0x83, 0x60, 0x80, 60, 0,
+            0x00, 0x91, 62, 100,
+            0x0A, 0x81, 62, 0,
+            0x00, 0xFF, 0x2F, 0x00,
+        ];
+        Loaded::loose(Song::from_bytes(&bytes).expect("song"))
+    }
+
+    #[test]
+    fn a_part_lights_while_its_note_sounds_and_a_short_hit_for_a_moment() {
+        let loaded = two_parts();
+        assert_eq!(loaded.sounding(250_000), [true, false]);
+        assert_eq!(loaded.sounding(600_000), [false, true], "the hit, flashing");
+        assert_eq!(loaded.sounding(700_000), [false, false]);
+    }
+
+    #[test]
+    fn a_solo_silences_the_other_parts_and_the_notes_in_no_part() {
+        let mut loaded = two_parts();
+        let no_part = usize::from(NO_PART);
+        assert!(loaded.audible(0) && loaded.audible(1) && loaded.audible(no_part));
+        loaded.solo[1] = true;
+        assert!(!loaded.audible(0) && loaded.audible(1) && !loaded.audible(no_part));
+        loaded.muted[1] = true;
+        assert!(!loaded.audible(1), "muted, though soloed");
+        loaded.solo[1] = false;
+        assert!(loaded.audible(0) && loaded.audible(no_part));
+    }
 
     #[test]
     fn without_a_bank_the_bundled_one_plays_and_says_why() {

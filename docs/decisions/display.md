@@ -37,6 +37,8 @@ a kit is laid out from the drummer's seat.
   width.
 - Each lane has its own color; in the color-per-part scheme drums take their part's color.
 - A hit stays lit on its pad for at least 150 ms, so a drum note shorter than a frame is still seen.
+- **Each pad shows a picture of its drum** over its name (2026-12-01), so the lanes read at a glance,
+  before the names are learned; the pictures are TickTapDrum's, one per lane.
 - It is the one instrument view in v1, drawn through the same per-part view as the piano roll.
 
 ## A note's color is its pitch class
