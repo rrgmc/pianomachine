@@ -235,7 +235,7 @@ impl PartView for PianoRoll {
                 canvas.set_draw_color(rgb(edge));
                 canvas.draw_rect(rect)?;
                 if sounding && rect.w > 4.0 && rect.h > 4.0 {
-                    // A second line inside the first, so the lit edge reads at a glance.
+                    // A second line inside the first, so the light edge reads at a glance.
                     let inner = FRect::new(rect.x + 1.0, rect.y + 1.0, rect.w - 2.0, rect.h - 2.0);
                     canvas.draw_rect(inner)?;
                 }
@@ -248,14 +248,15 @@ impl PartView for PianoRoll {
 }
 
 /// A falling note's fill and edge: in the part's look while it falls, and lit once it reaches the
-/// keys and sounds, a lighter fill in its own color inside an edge of that color at full strength.
+/// keys and sounds. Lit, the fill stays as it was, so the note reads as easily, and only the edge
+/// changes: a lighter shade of the note's own color, drawn twice as thick.
 fn note_box(color: Rgb, look: Look, sounding: bool) -> (Rgb, Rgb) {
     let fill = match look {
         Look::Bright => color,
         Look::Dim => shade(color, 0.45),
     };
     if sounding {
-        (tint(fill, 0.45), color)
+        (fill, tint(color, 0.5))
     } else {
         (fill, shade(fill, 0.55))
     }
@@ -374,11 +375,15 @@ mod tests {
         assert_eq!(falling, color);
         assert_ne!(falling_edge, color);
         let (lit, lit_edge) = note_box(color, Look::Bright, true);
-        assert_eq!(lit_edge, color, "the edge is the note's color");
-        assert!(lit.0 > color.0 && lit.1 > color.1, "the fill is lighter");
+        assert_eq!(lit, color, "the fill does not change");
+        assert!(
+            lit_edge.0 > color.0 && lit_edge.1 > color.1 && lit_edge.2 > color.2,
+            "the edge is a lighter shade of the note's color"
+        );
+        let (dim_falling, _) = note_box(color, Look::Dim, false);
         let (dim_lit, dim_edge) = note_box(color, Look::Dim, true);
-        assert_eq!(dim_edge, color, "watched notes light in full color too");
-        assert!(dim_lit.0 < lit.0);
+        assert_eq!(dim_lit, dim_falling, "a watched note keeps its fill too");
+        assert_eq!(dim_edge, lit_edge, "and lights the same edge");
     }
 
     #[test]
