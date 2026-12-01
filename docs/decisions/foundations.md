@@ -40,6 +40,31 @@ projects share a toolchain, a layout and code, and KaraokeMachine has already pr
 **v1 runs on Windows, macOS and Linux** (2026-11-30). The core is proved on desktops before any port;
 KaraokeMachine's carriers (installers, bundles, packages) are copied when distribution starts.
 
+## A folder with everything in it
+
+**The first carrier is KaraokeMachine's one-folder one: `dist/bin/<platform>` holds every program,
+and `dist/bin-console/<platform>` the same with each program's console form** (2026-12-01), staged by
+`task dist:bin` (`tools/dist/bin.sh`), with `ZIP=1` for a versioned archive of each. It is what
+somebody trying the programs asks for, one folder rather than one per product, and the programs need
+nothing beside them: the bank, the pages and SDL are inside. The folders carry no version; the
+archives do. Per-product releases, installers and bundles come later, as KaraokeMachine's.
+
+## Two executables on Windows
+
+**On Windows, every program with a window is two executables: `<program>.exe`, GUI-subsystem, and
+`<program>-console.exe`, the same program with a console** (2026-12-01), as KaraokeMachine's
+`Two executables on Windows`. A console-subsystem program is given a console by Explorer before it
+runs, so a double-click opened a black window beside the app; only the subsystem stops that, and it
+also stops `--help` and the log printing to a terminal, which the twin restores. The app always has
+one; the Package Builder and the Spec Editor only with their `desktop` window. `pm-pack` has no
+window and is one executable. Elsewhere there is no subsystem, and the twin is not staged.
+
+## Every program has its own icon
+
+**Each executable and each window shows its program's own icon, never the system's default**
+(2026-12-01). The app's and `pm-pack`'s are temporary drawings (`task icon`, into `icon/`) until
+designed ones replace them; the Package Builder and the Spec Editor keep their own.
+
 ## Code from KaraokeMachine is copied, not shared
 
 **Code taken from KaraokeMachine is copied into `pm-*` crates and renamed**, not depended on

@@ -1,5 +1,8 @@
 [package]
 name = "pianomachine"
+# Two executables (the console twin below), and `cargo run -p pianomachine`, which every `task run`
+# is, has to know which: the app, as KaraokeMachine's `karaokemachine` is the default.
+default-run = "pianomachine"
 description = "Learn to play songs from MIDI and KAR files, on any instrument"
 version.workspace = true
 edition.workspace = true
@@ -10,6 +13,21 @@ publish.workspace = true
 
 [lints]
 workspace = true
+
+# Everything is in the library; the two executables are a line each on it, because
+# `#![windows_subsystem]` belongs to a binary's crate root.
+[lib]
+name = "pianomachine"
+path = "src/lib.rs"
+
+[[bin]]
+name = "pianomachine"
+path = "src/main.rs"
+
+# The console twin: the same app with a console on Windows, where the one above is GUI-subsystem.
+[[bin]]
+name = "pianomachine-console"
+path = "src/bin/pianomachine-console.rs"
 
 [features]
 # MIDI out (play through an external synthesizer) and MIDI in (keys pressed light up). Off by
@@ -39,3 +57,7 @@ tracing-subscriber = { workspace = true }
 [dev-dependencies]
 # The tests write package entries as a package's JSON.
 serde_json = { workspace = true }
+
+# `build.rs` puts the icon and version information in the Windows executable.
+[target.'cfg(windows)'.build-dependencies]
+winresource = { workspace = true }

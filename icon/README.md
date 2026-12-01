@@ -1,0 +1,14 @@
+# `icon/`
+
+**Generated; do not edit these files.** `task icon` (`cargo run -p pm-display --example icons -- icon`)
+draws them from `crates/playback/pm-display/src/icon.rs`, as KaraokeMachine's `icon/` comes from
+`km-display`.
+
+- `pianomachine.ico`, `pianomachine-256.png`: the app. `build.rs` puts the `.ico` in the Windows
+  executable; the window draws the same picture at run time (`pm_display::set_window_icon`).
+- `pm-pack.ico`, `pm-pack-256.png`: the command line over specs; the `.ico` is in its executable.
+
+**Temporary drawings**, until the programs have designed icons. The Package Builder and the Spec
+Editor keep their own drawings and `.ico` files in their crates.
+
+Not under any `assets/` folder: nothing here is read at run time.

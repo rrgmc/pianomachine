@@ -14,6 +14,10 @@
 #   task builder-icon                      # draw the Package Builder's icon files again after changing it
 #   task spec-editor SPEC=book.json       # the Spec Editor (the first builder), on a spec or its start page
 #   task spec-editor-icon                  # draw the Spec Editor's icon files again after changing it
+#   task icon                              # draw the app's and pm-pack's icons (icon/) again
+#   task dist                              # stage every program into dist/bin and dist/bin-console
+#   task dist:bin ZIP=1                    # ...the same, and a versioned archive of each folder
+#   task dist:clean                        # remove dist/
 #
 # **The SoundFont comes from `PM_SOUNDFONT`**, set in your shell to a General MIDI `.sf2`. Nothing
 # here names one: where a bank lives is a fact about a machine, not about the repository.
@@ -40,6 +44,17 @@ vars:
   FEATURES: ''
   PORT: ''
   SECONDS: '10'
+  # For `dist:bin`: ZIP=1 also archives each folder, VERBOSE=1 shows the build, NO_MIDI=1 builds the
+  # app without MIDI, NO_DESKTOP=1 the tools without their windows. Anything rarer goes after `--`.
+  ZIP: ''
+  VERBOSE: ''
+  NO_MIDI: ''
+  NO_DESKTOP: ''
+
+  # The staging scripts are bash, and **on Windows a bare `bash` is WSL's**, as KaraokeMachine's
+  # Taskfile found: Git Bash is named from git's own location instead. Override with `SH=...`.
+  SH:
+    sh: '{{if eq OS "windows"}}p=$(git --exec-path); echo "${p%/mingw*}/bin/bash.exe"{{else}}echo bash{{end}}'
 
 env:
   # SDL3's CMake build still declares an old minimum; newer CMake refuses it without this.
@@ -141,6 +156,32 @@ tasks:
     desc: 'Draw the Spec Editor''s icon (src/icon.rs) into crates/machine/pm-spec-editor/icon: the .ico build.rs puts in the executable, and a 256 px PNG'
     cmds:
       - cargo run -q -p pm-spec-editor --example icon -- crates/machine/pm-spec-editor/icon
+
+  icon:
+    desc: 'Draw the app''s and pm-pack''s temporary icons (pm-display''s src/icon.rs) into icon/: the .ico build.rs puts in each executable, and a 256 px PNG'
+    cmds:
+      - cargo run -q -p pm-display --example icons -- icon
+
+  # -- staging ------------------------------------------------------------------------------------
+  #
+  # As KaraokeMachine's: `dist/bin/<platform>` holds every program in one folder, the windowed form of
+  # those that have one, and `dist/bin-console/<platform>` the console forms (they differ only on
+  # Windows). There are no per-product releases here yet, so `dist` is `dist:bin`.
+
+  dist:
+    desc: 'Stage everything this platform can carry: today, `dist:bin` (ZIP=1 VERBOSE=1 NO_MIDI=1 NO_DESKTOP=1)'
+    cmds:
+      - task: dist:bin
+
+  dist:bin:
+    desc: 'Build the release and gather every program into dist/bin/<platform> and dist/bin-console/<platform> (ZIP=1 VERBOSE=1 NO_MIDI=1 NO_DESKTOP=1; `-- --no-build` gathers what is built)'
+    cmds:
+      - '"{{.SH}}" tools/dist/bin.sh {{if .ZIP}}--zip{{end}} {{if .VERBOSE}}--verbose{{end}} {{if .NO_MIDI}}--no-midi{{end}} {{if .NO_DESKTOP}}--no-desktop{{end}} {{.CLI_ARGS}}'
+
+  dist:clean:
+    desc: 'Remove dist/, everything the staging tasks wrote'
+    cmds:
+      - '"{{.SH}}" -c "rm -rf dist"'
 
   pack:
     desc: 'Run pm-pack, the command line over specs for scripts: `task pack -- spec S.json A.mid B.kar`, `-- build S.json OUT.pmpkg`, `-- score S.json`, `-- describe P.pmpkg`'

@@ -16,3 +16,9 @@ pm-song = { workspace = true }
 sdl3 = { workspace = true }
 sdl3-ttf-sys = { workspace = true }
 tracing = { workspace = true }
+
+[dev-dependencies]
+# `examples/icons.rs` writes the icons' `.ico` and PNG files with them.
+anyhow = { workspace = true }
+flate2 = { workspace = true }
+crc32fast = { workspace = true }

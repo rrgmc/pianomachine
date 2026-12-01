@@ -3,6 +3,7 @@ local/
 CLAUDE.local.md
 *.local.*
 /target/
+/dist/
 /screenshot.bmp
 # personal-rules: worktrees and machine-local notes never get committed.
 .claude/settings.local.json

@@ -7,6 +7,10 @@
 //! The binary shows the page in a window of its own, with native file dialogs ([`dialog`]), or in
 //! the default browser.
 
+mod browser;
+pub mod cli;
+#[cfg(all(feature = "desktop", any(windows, target_os = "macos")))]
+mod desktop;
 pub mod dialog;
 pub mod edit;
 pub mod icon;

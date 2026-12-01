@@ -2552,6 +2552,7 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "ureq",
+ "winresource",
  "zip",
 ]
 
@@ -2623,6 +2624,9 @@ dependencies = [
 name = "pm-display"
 version = "0.2.1"
 dependencies = [
+ "anyhow",
+ "crc32fast",
+ "flate2",
  "pm-song",
  "sdl3",
  "sdl3-ttf-sys",
@@ -2659,6 +2663,7 @@ dependencies = [
  "anyhow",
  "pm-pkg",
  "serde_json",
+ "winresource",
 ]
 
 [[package]]
