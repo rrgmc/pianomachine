@@ -29,11 +29,17 @@ jobs:
       version: ${{ needs.check.outputs.version }}
       package: pianomachine
       bins: pianomachine
-      # SDL3 is built from source: its video and audio back ends, and ALSA for cpal.
+      # SDL3 is built from source, and its CMake stops at the first missing package, naming only that
+      # one: this is SDL's README-linux list, as KaraokeMachine's tools/platform/linux/apt-deps.sh has
+      # it, rather than a minimal one. ALSA is for cpal.
       linux-packages: >-
-        libasound2-dev libpulse-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev
-        libxfixes-dev libxi-dev libxss-dev libxtst-dev libxkbcommon-dev libwayland-dev wayland-protocols
-        libegl1-mesa-dev libgles2-mesa-dev libdrm-dev libgbm-dev libdbus-1-dev libudev-dev
+        cmake pkg-config
+        libasound2-dev libpulse-dev libudev-dev
+        libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxfixes-dev
+        libwayland-dev libxkbcommon-dev libegl1-mesa-dev libgl1-mesa-dev
+        libxss-dev libxtst-dev libxrender-dev libxinerama-dev
+        libibus-1.0-dev libdbus-1-dev libdrm-dev libgbm-dev libgles2-mesa-dev
+        libdecor-0-dev libpipewire-0.3-dev libsamplerate0-dev wayland-protocols
 
   # Component release jobs (see release-component-*.yml) go here; add each to publish's needs.
 
