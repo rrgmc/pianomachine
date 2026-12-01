@@ -308,6 +308,8 @@ It runs on Windows, macOS and Linux first. It is built in Rust with SDL3, follow
 
 **Checked on macOS** (Apple silicon, macOS 27, 2026-12-01): `task check` passes, the app opens its
 window, plays a MIDI file with sound through the bundled bank, and `--screenshot` draws the screen.
+MIDI out and in work through a Bluetooth MIDI adapter: a keyboard played what the app sent, and the
+keys played on it reached the app.
 
 ## Documents
 
