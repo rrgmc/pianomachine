@@ -92,6 +92,13 @@ were mostly that. TickTapDrum's `engine` example, run on the same PC to the same
 day, gave a median of 0.38 ms and a worst of 0.70 ms, so the thread's sleep is not the limit. The
 worst cases left are the first notes after the full reset on opening a port.
 
+**On macOS (Apple silicon, 2026-12-01)** the `play` example ran to a keyboard through the same
+MD-BT01 Bluetooth adapter, which Core MIDI lists as one output and one input of the same name.
+The device reported about 15 ms of output latency at 44.1 kHz. A scale's 84 messages all went out
+within 1 ms (mean 0.14 ms, worst 0.27 ms), and the person heard it on the keyboard. With `--in`,
+the app counted 173 key presses played on the keyboard in 30 seconds, at most 4 held at once and
+none left held at the end.
+
 What the receiving synthesizer adds is its own and was not measured (the GS Wavetable Synth is
 known for a large one), nor was the Bluetooth radio's time after sending.
 
