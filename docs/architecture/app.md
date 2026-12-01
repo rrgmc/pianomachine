@@ -15,7 +15,7 @@ executable, and the window gets the same drawing at run time from `pm_display::s
 
 ## Starting
 
-1. Parse the command line (`--soundfont`, `--packages`, `--play`, `--part`, `--mute`, `--solo`, `--second`,
+1. Parse the command line (`--soundfont`, `--packages`, `--play`, `--part`, `--mute`, `--solo`, `--rolls`, `--roll`,
    `--no-lights`, `--drums`, `--speed`,
    `--transpose`, `--loop`, `--metronome`, `--no-count-in`, `--click-volume`, `--lyrics`, `--note-names`, `--colors`, `--screenshot`,
    `--search`, `--at`, `--api-port`, `--no-api`, a song; with the `midi` feature also `--midi-out`, `--midi-in`,
@@ -94,10 +94,17 @@ as any song opens. Nothing is read from disk again.
 
 ## Parts' switches
 
-`Loaded` holds the song, its parts and five `Vec<bool>`: `played` (drawn), `muted`, `hidden`
+`Loaded` holds the song, its parts and four `Vec<bool>`: `played` (drawn), `muted`, `hidden`
 (muted and not drawn while not played, given to `Shown::hidden`; a right-click on the Mute box sets
-it with `muted`, and unmuting clears it), `solo` and `second` (on the second piano roll, given to
-`Shown::second`; Alt with a number, Alt+Enter, a click on the 2nd box, Alt+0 for none, `--second`).
+it with `muted`, and unmuting clears it) and `solo`; and the piano rolls, `rolls` (how many, 1 to
+`Screen::MAX_ROLLS`) and `roll` (each part's, from 0, always below `rolls`), given to `Shown`.
+`step_roll` cycles a part through the rolls there are (a click on the Roll box, the wheel over it,
+Alt with a number, Alt+Enter); `new_roll` puts it alone on a new one (a right-click, Alt+Shift);
+`add_roll` and `remove_roll` (Alt+`=`/`-`, the strip's Rolls stepper) change the count, the
+latter taking the rightmost empty roll or merging the last into the one before; `place_rolls`
+applies `--rolls` and `--roll`. Each refuses with a reason the app shows. `App::change_rolls`
+runs one, and when it added a roll asks `Screen::rolls_fit` with the window's size as last seen
+(`App::frame_size`), undoing it when there is no room.
 `muted` and `solo` are the UI's copy; `set_muted` and `set_solo` call `sync_mutes`, which sets every
 part's bit in `Shared::mutes` from `Loaded::audible` (not muted, and soloed if any part is), and
 `NO_PART`'s bit while a part is soloed, so the audio thread knows nothing of solo. The same runs when

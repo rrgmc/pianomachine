@@ -43,6 +43,8 @@ pub struct Controls {
     /// Whether a packaged song's parts are grouped by channel rather than curated, its button
     /// lit; `None` for a loose file, whose parts are already by channel, which has no button.
     pub by_channel: Option<bool>,
+    /// How many piano rolls there are.
+    pub rolls: u8,
 }
 
 /// What a click on the control strip hit.
@@ -82,6 +84,10 @@ pub enum ControlHit {
     Reset,
     /// A packaged song's parts by channel or curated, as `C`.
     ByChannel,
+    /// One piano roll fewer, as Alt+`-`.
+    FewerRolls,
+    /// One piano roll more, as Alt+`=`.
+    MoreRolls,
 }
 
 /// One thing in the strip: a button, or a value shown between two.
@@ -159,6 +165,12 @@ fn groups(controls: &Controls) -> Vec<Vec<(String, Option<ControlHit>, bool)>> {
                     .map(|on| button("By channel", ControlHit::ByChannel, on)),
             )
             .collect(),
+        // Last, so a narrow window leaves it off before the parts' switches: Alt+-/= still work.
+        vec![
+            button("\u{2212}", ControlHit::FewerRolls, false),
+            value(format!("Rolls {}", controls.rolls)),
+            button("+", ControlHit::MoreRolls, false),
+        ],
     ]
 }
 
@@ -367,6 +379,24 @@ mod tests {
             .expect("by channel, in a 1440 window");
         assert!(switch.on, "lit while by channel");
         assert!(strip.seek.is_some());
+    }
+
+    #[test]
+    fn the_rolls_stepper_comes_last_and_shows_how_many() {
+        let text = Text::debug();
+        let controls = Controls {
+            by_channel: Some(false),
+            rolls: 3,
+            ..controls()
+        };
+        let strip = layout(&text, FRect::new(8.0, 50.0, 1800.0, 20.0), &controls);
+        let labels: Vec<&str> = strip.items.iter().map(|i| i.label.as_str()).collect();
+        assert_eq!(labels[labels.len() - 3..], ["\u{2212}", "Rolls 3", "+"]);
+        let hits: Vec<_> = strip.items.iter().filter_map(|i| i.hit).collect();
+        assert_eq!(
+            hits[hits.len() - 2..],
+            [ControlHit::FewerRolls, ControlHit::MoreRolls]
+        );
     }
 
     #[test]

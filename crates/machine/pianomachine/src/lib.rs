@@ -2,9 +2,10 @@
 //!
 //! ```text
 //! pianomachine [--soundfont BANK.sf2] [--packages DIR]... [--play] [--part N,N] [--mute N,N]
-//!              [--solo N,N] [--second N,N] [--no-lights] [--drums] [SONG.mid]
+//!              [--solo N,N] [--rolls N] [--roll R:N,N]... [--no-lights] [--drums] [SONG.mid]
 //! pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT]
-//!              [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--second N,N] [SONG.mid]
+//!              [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--rolls N]
+//!              [--roll R:N,N]... [SONG.mid]
 //! ```
 //!
 //! The app opens on the **song browser**: every song of every `.pmpkg` package in the data
@@ -34,13 +35,16 @@
 //! the mouse wheel. `0` plays none, Shift+`0` unmutes all and Ctrl+`0` unsolos all. `--part`,
 //! `--mute` and `--solo` set them by part number, from 1, at the start.
 //!
-//! A part with many notes can be moved to a **second piano roll**, right of the first, so it does
-//! not bury the others: a click on its 2nd box, Alt with its number, or Alt+Enter on the cursor.
-//! A right-click on the 2nd box moves every other part to the second roll and that one to the
-//! first, or, when they already are, every part back to the first.
-//! Each roll's keys run over only the notes of its own parts: the parts played, unless none of
-//! them is. Alt+`0` moves every part back;
-//! `--second` moves parts at the start.
+//! There can be **several piano rolls** side by side, so a part with many notes does not bury the
+//! others. Alt+`-` and Alt+`=`, or the Rolls buttons in the control strip, take one away and add
+//! one, as many as the window has room for; taking one away takes the rightmost empty roll, or
+//! puts the last roll's parts on the one before it. The Roll box in the parts list shows each
+//! part's roll: a click on it, the mouse wheel over it, Alt with its number, or Alt+Enter on the
+//! cursor, moves the part to the next roll; a right-click, Alt+Shift with its number, or
+//! Alt+Shift+Enter puts it alone on a new roll. Each roll's keys run over only the notes of its
+//! own parts: the parts played, unless none of them is; a roll with none shows an octave, dimmed.
+//! Alt+`0` moves every part back to the first roll; `--rolls N` and `--roll R:N,N` (parts on
+//! roll R, from 1) set them at the start.
 //! **R**, or the Reset button in the control strip, puts every part back as the song opened.
 //!
 //! A song from a package, or sent by the Package Builder, opens with its curated parts; **C**, or
@@ -79,7 +83,7 @@
 //! (fifteen seconds at least) rather than to the whole song, so the keys are wider where the
 //! notes stay close together; `--auto-fit on|off` at the start (off).
 //! The screen shows one part at a time: with no part played, only the part in focus falls (the
-//! cursor's, or the busiest melodic part's), with the parts on the second roll beside it, and the
+//! cursor's, or the busiest melodic part's), with the parts on the other rolls beside it, and the
 //! parts list has a timeline of where each part plays; a click on a part's name brings it into
 //! focus, and a click on the Play heading plays every part, so every part falls.
 //! **F1** and **F2**, or the Pitch and Part buttons, choose the color scheme: by pitch class or by
@@ -148,8 +152,9 @@ const TEXT_PT: f32 = 20.0;
 
 const HELP: &str = "Space play/pause  Left/Right 5s  Home start (or A)  1-9 play a part  Shift+1-9 \
                     mute it  Ctrl+1-9 solo it  PgUp/PgDn pick a part  Enter play it  \
-                    Shift/Ctrl+Enter mute/solo it  Alt+1-9 2nd roll  0 play none  \
-                    Shift+0 unmute all  Ctrl+0 unsolo all  Alt+0 one roll  R reset parts  \
+                    Shift/Ctrl+Enter mute/solo it  Alt+1-9 next roll  Alt+Shift+1-9 new roll  \
+                    Alt+-/= rolls  0 play none  \
+                    Shift+0 unmute all  Ctrl+0 unsolo all  Alt+0 all on roll 1  R reset parts  \
                     C curated/by channel  \
                     Tab parts list view  Esc songs\n\
                     -/= slower/faster  Up/Down transpose  A/B loop  Backspace clear loop  \
@@ -180,13 +185,15 @@ const MIDI_USAGE: &str = "";
 const BROWSER_KEYS: &str = "Type to search  Up/Down choose  Enter play  Esc quit";
 
 const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] [--packages DIR]...                      [--play] \
-                     [--part N,N] [--mute N,N] [--solo N,N] [--second N,N] [--speed PERCENT] \
+                     [--part N,N] [--mute N,N] [--solo N,N] [--rolls N] [--roll R:N,N]... \
+                     [--speed PERCENT] \
                      [--transpose N] \
                      [--loop A,B] [--metronome] [--no-count-in] [--click-volume PERCENT] \
                      [--lyrics on|off] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--no-lights] [--drums] [--parts-view full|switches|names|hidden] \
                      [--colors pitch|part] [--api-port N | --no-api] [SONG.mid | PACKAGE.pmpkg]\n       \
                      pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT] \
-                     [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--second N,N] \
+                     [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--rolls N] \
+                     [--roll R:N,N]... \
                      [--speed PERCENT] [--parts-view full|switches|names|hidden] \
                      [--transpose N] [--loop A,B] [SONG.mid | PACKAGE.pmpkg [--by-channel]]\n       \
                      pianomachine --register | --unregister   (.pmpkg packages open with this app)";
@@ -207,8 +214,11 @@ struct Args {
     part: Vec<usize>,
     /// Parts soloed at the start, numbered from 0.
     solo: Vec<usize>,
-    /// Parts on the second piano roll at the start, numbered from 0.
-    second: Vec<usize>,
+    /// How many piano rolls there are at the start (`--rolls`), at least as many as `roll` needs.
+    rolls: u8,
+    /// Parts on a piano roll other than the first at the start (`--roll`), as (part, roll),
+    /// both numbered from 0.
+    roll: Vec<(usize, u8)>,
     /// Whether the parts list has its lights, lit while a part's note sounds.
     lights: bool,
     /// How much of the parts list shows at the start (`--parts-view`).
@@ -284,6 +294,29 @@ fn held_keys(option: &str, list: Option<std::ffi::OsString>) -> Result<u128> {
         })
 }
 
+/// The parts a `--roll` puts on a roll, `R:N,N` such as `2:3,4` (parts 3 and 4 on roll 2), as
+/// (part, roll), both numbered from 0.
+fn roll_parts(given: Option<std::ffi::OsString>) -> Result<Vec<(usize, u8)>> {
+    let given = given.context("--roll needs a roll and part numbers, such as 2:3,4")?;
+    let given = given.to_string_lossy();
+    let (roll, parts) = given
+        .split_once(':')
+        .context("--roll needs a roll and part numbers, such as 2:3,4")?;
+    let roll: u8 = roll
+        .trim()
+        .parse()
+        .ok()
+        .filter(|r| (1..=Screen::MAX_ROLLS).contains(r))
+        .with_context(|| {
+            format!(
+                "--roll: {roll} is not a roll from 1 to {}",
+                Screen::MAX_ROLLS
+            )
+        })?;
+    let parts = part_numbers("--roll", Some(parts.into()))?;
+    Ok(parts.into_iter().map(|part| (part, roll - 1)).collect())
+}
+
 /// Part numbers from a `--part` or `--mute` list such as `1,3`, numbered from 0.
 fn part_numbers(option: &str, list: Option<std::ffi::OsString>) -> Result<Vec<usize>> {
     let list = list.with_context(|| format!("{option} needs part numbers"))?;
@@ -316,7 +349,8 @@ fn parse_args() -> Result<Args> {
         part: Vec::new(),
         mute: Vec::new(),
         solo: Vec::new(),
-        second: Vec::new(),
+        rolls: 1,
+        roll: Vec::new(),
         lights: true,
         parts_view: PartsView::Full,
         drums: false,
@@ -374,7 +408,16 @@ fn parse_args() -> Result<Args> {
             Some("--part") => args.part = part_numbers("--part", it.next())?,
             Some("--mute") => args.mute = part_numbers("--mute", it.next())?,
             Some("--solo") => args.solo = part_numbers("--solo", it.next())?,
-            Some("--second") => args.second = part_numbers("--second", it.next())?,
+            Some("--rolls") => {
+                args.rolls = it
+                    .next()
+                    .and_then(|s| s.to_str()?.parse().ok())
+                    .filter(|n| (1..=Screen::MAX_ROLLS).contains(n))
+                    .with_context(|| {
+                        format!("--rolls needs a number from 1 to {}", Screen::MAX_ROLLS)
+                    })?;
+            }
+            Some("--roll") => args.roll.extend(roll_parts(it.next())?),
             Some("--no-lights") => args.lights = false,
             Some("--drums") => args.drums = true,
             Some("--by-channel") => args.by_channel = true,
@@ -652,8 +695,10 @@ struct Loaded {
     /// Whether each part is soloed, by part number: while any is, the others and the notes in no
     /// part are silent too. [`App::sync_mutes`] gives the audio thread what results.
     solo: Vec<bool>,
-    /// Whether each part's notes fall on the second piano roll, by part number.
-    second: Vec<bool>,
+    /// The piano roll each part's notes fall on, from 0, by part number: always below `rolls`.
+    roll: Vec<u8>,
+    /// How many piano rolls there are: from 1 to [`Screen::MAX_ROLLS`].
+    rolls: u8,
     /// The part the parts list's cursor is on, once it has been moved.
     cursor: Option<usize>,
     /// The part with the most melodic notes, or the first: in focus mode, the part in focus until
@@ -691,7 +736,8 @@ impl Loaded {
             muted: vec![false; count],
             hidden: vec![false; count],
             solo: vec![false; count],
-            second: vec![false; count],
+            roll: vec![0; count],
+            rolls: 1,
             cursor: None,
             busiest,
             first: 0,
@@ -700,36 +746,89 @@ impl Loaded {
         }
     }
 
-    /// Every part back as the song opened: none played, muted, hidden or soloed, all on the first piano
-    /// roll, and every drum lane sounding. The cursor and the scroll stay.
+    /// Every part back as the song opened: none played, muted, hidden or soloed, one piano roll,
+    /// and every drum lane sounding. The cursor and the scroll stay.
     fn reset(&mut self) {
         for switches in [
             &mut self.played,
             &mut self.muted,
             &mut self.hidden,
             &mut self.solo,
-            &mut self.second,
         ] {
             switches.fill(false);
         }
+        self.roll.fill(0);
+        self.rolls = 1;
         self.drum_muted = [false; DrumLane::ALL.len()];
         self.drum_solo = [false; DrumLane::ALL.len()];
     }
 
-    /// Puts every part but `part` on the second piano roll and `part` on the first; when they are
-    /// already so, puts every part back on the first. Right-click on the 2nd box, to keep one part
-    /// on a roll of its own.
-    fn toggle_second_but(&mut self, part: usize) {
-        if part >= self.second.len() {
-            return;
+    /// Moves `part` to the next piano roll, from the last back to the first; with `back`, to the
+    /// one before. Never makes a roll: a click on the Roll box, or Alt with the part's number.
+    fn step_roll(&mut self, part: usize, back: bool) {
+        let rolls = self.rolls;
+        if let Some(roll) = self.roll.get_mut(part) {
+            let step = if back { rolls - 1 } else { 1 };
+            *roll = (*roll + step) % rolls;
         }
-        let apart = self
-            .second
-            .iter()
-            .enumerate()
-            .all(|(i, &s)| s == (i != part));
-        for (i, slot) in self.second.iter_mut().enumerate() {
-            *slot = !apart && i != part;
+    }
+
+    /// Puts `part` alone on a new piano roll, right of the others: a right-click on the Roll box,
+    /// or Alt+Shift with the part's number. Refused, saying why, with as many rolls as there can
+    /// be, or when the part is alone on the last roll already.
+    fn new_roll(&mut self, part: usize) -> Result<(), String> {
+        let Some(&roll) = self.roll.get(part) else {
+            return Err(format!("There is no part {}", part + 1));
+        };
+        let last = self.rolls - 1;
+        let alone = self.roll.iter().filter(|&&r| r == last).count() == 1;
+        if roll == last && alone && last > 0 {
+            return Err(format!("Part {} is alone on its roll already", part + 1));
+        }
+        self.add_roll()?;
+        self.roll[part] = self.rolls - 1;
+        Ok(())
+    }
+
+    /// One piano roll more, with no part on it, right of the others; refused, saying why, with as
+    /// many as there can be.
+    fn add_roll(&mut self) -> Result<(), String> {
+        if self.rolls >= Screen::MAX_ROLLS {
+            return Err(format!("{} rolls at most", Screen::MAX_ROLLS));
+        }
+        self.rolls += 1;
+        Ok(())
+    }
+
+    /// One piano roll fewer: the rightmost with no part on it, or else the last, whose parts go to
+    /// the one before it. Refused with one roll left.
+    fn remove_roll(&mut self) -> Result<(), String> {
+        if self.rolls <= 1 {
+            return Err("One roll at least".into());
+        }
+        let gone = (0..self.rolls)
+            .rev()
+            .find(|r| !self.roll.contains(r))
+            .unwrap_or(self.rolls - 1);
+        // An empty roll's place closes up; the last roll's parts join the one before it.
+        for roll in &mut self.roll {
+            if *roll >= gone {
+                *roll -= 1;
+            }
+        }
+        self.rolls -= 1;
+        Ok(())
+    }
+
+    /// Sets the piano rolls as the command line gives them: `rolls` of them, or as many as the
+    /// highest roll in `roll` needs, and each part of `roll`, (part, roll), on its roll.
+    fn place_rolls(&mut self, rolls: u8, roll: &[(usize, u8)]) {
+        let needed = roll.iter().map(|&(_, r)| r + 1).max().unwrap_or(1);
+        self.rolls = rolls.max(needed).clamp(1, Screen::MAX_ROLLS);
+        for &(part, r) in roll {
+            if let Some(slot) = self.roll.get_mut(part) {
+                *slot = r.min(self.rolls - 1);
+            }
         }
     }
 
@@ -799,7 +898,8 @@ impl Loaded {
             song: &self.song,
             parts: &self.parts,
             played: &self.played,
-            second: &self.second,
+            roll: &self.roll,
+            rolls: self.rolls,
             note_names,
             repeated_names,
             muted: &self.muted,
@@ -831,7 +931,7 @@ impl Loaded {
                 muted: self.muted[i],
                 hidden: self.hidden[i],
                 solo: self.solo[i],
-                second: self.second[i],
+                roll: self.roll[i],
                 color: (scheme == Scheme::Part).then(|| pm_display::color::part_color(i)),
                 sounding: sounding.as_ref().map(|s| s[i]),
             })
@@ -952,6 +1052,8 @@ struct App {
     orders: Option<Receiver<machine::Order>>,
     /// Colombo downloading, while the bundled bank plays.
     fetch: Option<fetch::Downloader>,
+    /// The window's size in pixels as last seen, to tell whether another piano roll has room.
+    frame_size: (f32, f32),
 }
 
 impl App {
@@ -1280,10 +1382,11 @@ impl App {
         self.sync_mutes();
     }
 
-    /// The drum lane whose pad is at `x`, `y` in a frame `size`, when the drum strip is shown.
-    fn pad_hit(&self, size: (f32, f32), overlay: &Overlay, x: f32, y: f32) -> Option<DrumLane> {
+    /// The song as the screen lays it out, without what only changes the drawing (lyrics, keys
+    /// held): for finding what is where.
+    fn layout_shown(&self) -> Option<Shown<'_>> {
         let loaded = self.loaded.as_ref()?;
-        let shown = loaded.shown(
+        Some(loaded.shown(
             &self.practice,
             None,
             self.scheme,
@@ -1294,22 +1397,61 @@ impl App {
                 self.repeated_names,
                 self.auto_fit,
             ),
-        );
+        ))
+    }
+
+    /// The drum lane whose pad is at `x`, `y` in a frame `size`, when the drum strip is shown.
+    fn pad_hit(&self, size: (f32, f32), overlay: &Overlay, x: f32, y: f32) -> Option<DrumLane> {
+        let shown = self.layout_shown()?;
         self.screen.pad_hit(&self.text, size, overlay, shown, x, y)
     }
 
-    /// Moves `part` to the second piano roll, or back to the first.
-    fn toggle_second(&mut self, part: usize) {
-        if let Some(slot) = self.loaded.as_mut().and_then(|l| l.second.get_mut(part)) {
-            *slot ^= true;
+    /// Moves `part` to the next piano roll, or with `back` the one before.
+    fn step_roll(&mut self, part: usize, back: bool) {
+        if let Some(loaded) = &mut self.loaded {
+            loaded.step_roll(part, back);
         }
     }
 
-    /// Moves every part back to the first piano roll.
+    /// Changes the piano rolls with `change`, which says why when it refuses. With more rolls
+    /// than before, the change stands only when the window has room for them; otherwise it is
+    /// undone, with a notice.
+    fn change_rolls(&mut self, change: impl FnOnce(&mut Loaded) -> Result<(), String>) {
+        let Some(loaded) = &mut self.loaded else {
+            return;
+        };
+        let before = (loaded.roll.clone(), loaded.rolls);
+        if let Err(why) = change(loaded) {
+            return self.notify(why);
+        }
+        let rolls = loaded.rolls;
+        if rolls > before.1 {
+            let overlay = self.overlay();
+            let fits = self.layout_shown().is_some_and(|shown| {
+                self.screen
+                    .rolls_fit(&self.text, self.frame_size, &overlay, shown)
+            });
+            if !fits {
+                if let Some(loaded) = &mut self.loaded {
+                    (loaded.roll, loaded.rolls) = before;
+                }
+                return self.notify("No room for another roll: make the window wider");
+            }
+        }
+        if rolls != before.1 {
+            self.notify(match rolls {
+                1 => "One roll".to_owned(),
+                n => format!("{n} rolls"),
+            });
+        }
+    }
+
+    /// Moves every part back to the first piano roll, keeping the rolls.
     fn one_roll(&mut self) {
         if let Some(loaded) = &mut self.loaded {
-            loaded.second.fill(false);
+            loaded.roll.fill(0);
         }
+        self.notify("Every part on roll 1");
     }
 
     /// Puts every part back as the song opened: see [`Loaded::reset`].
@@ -1882,8 +2024,10 @@ impl App {
             Keycode::PageDown => self.move_part_cursor(1, height),
             Keycode::Return | Keycode::KpEnter => {
                 if let Some(part) = self.cursor_part() {
-                    if alt {
-                        self.toggle_second(part);
+                    if alt && shift {
+                        self.change_rolls(|loaded| loaded.new_roll(part));
+                    } else if alt {
+                        self.step_roll(part, false);
                     } else if ctrl {
                         self.toggle_solo(part);
                     } else if shift {
@@ -1908,10 +2052,15 @@ impl App {
                     "Drum lanes only with a drum part played"
                 });
             }
+            Keycode::Minus | Keycode::KpMinus if alt => self.control(ControlHit::FewerRolls),
+            Keycode::Equals | Keycode::Plus | Keycode::KpPlus if alt => {
+                self.control(ControlHit::MoreRolls);
+            }
             Keycode::Minus | Keycode::KpMinus => self.control(ControlHit::Slower),
             Keycode::Equals | Keycode::Plus | Keycode::KpPlus => self.control(ControlHit::Faster),
             key => match part_key(key) {
-                Some(part) if alt => self.toggle_second(part),
+                Some(part) if alt && shift => self.change_rolls(|loaded| loaded.new_roll(part)),
+                Some(part) if alt => self.step_roll(part, false),
                 Some(part) if ctrl => self.toggle_solo(part),
                 Some(part) if shift => self.toggle_muted(part),
                 Some(part) => self.toggle_played(part),
@@ -1926,6 +2075,8 @@ impl App {
         match hit {
             ControlHit::Reset => self.reset_parts(),
             ControlHit::ByChannel => self.toggle_grouping(),
+            ControlHit::FewerRolls => self.change_rolls(Loaded::remove_roll),
+            ControlHit::MoreRolls => self.change_rolls(Loaded::add_roll),
             ControlHit::Slower | ControlHit::Faster => {
                 if let Some(command) = self.practice.step_speed(hit == ControlHit::Faster) {
                     self.send(command);
@@ -2058,8 +2209,8 @@ impl App {
 
     /// A right-click on the song screen at `x`, `y`: on a part's Solo box, toggles solo and play
     /// together; on its Play box, play and mute together; on its Mute box, mute and hidden
-    /// together; on its 2nd box, every other part to the second roll and it to the first; on a
-    /// drum pad, toggles that drum's solo.
+    /// together; on its Roll box, puts it alone on a new roll; on a drum pad, toggles that drum's
+    /// solo.
     fn song_right_click(&mut self, size: (f32, f32), x: f32, y: f32) {
         #[cfg(feature = "midi")]
         if self.port_list.is_some() {
@@ -2070,11 +2221,7 @@ impl App {
             Some(PanelHit::Solo(part)) => self.toggle_solo_and_played(part),
             Some(PanelHit::Play(part) | PanelHit::Name(part)) => self.toggle_played_and_muted(part),
             Some(PanelHit::Mute(part)) => self.toggle_muted_and_hidden(part),
-            Some(PanelHit::Second(part)) => {
-                if let Some(loaded) = &mut self.loaded {
-                    loaded.toggle_second_but(part);
-                }
-            }
+            Some(PanelHit::Roll(part)) => self.change_rolls(|loaded| loaded.new_roll(part)),
             _ => {
                 if let Some(lane) = self.pad_hit(size, &overlay, x, y) {
                     self.toggle_drum_solo(lane);
@@ -2119,9 +2266,24 @@ impl App {
             Some(PanelHit::Name(part)) => self.name_click(part),
             Some(PanelHit::Mute(part)) => self.toggle_muted(part),
             Some(PanelHit::Solo(part)) => self.toggle_solo(part),
-            Some(PanelHit::Second(part)) => self.toggle_second(part),
+            Some(PanelHit::Roll(part)) => self.step_roll(part, false),
             Some(PanelHit::PlayAll) => self.toggle_play_all(),
             None => {}
+        }
+    }
+
+    /// The mouse wheel turned `steps` (up is positive) at `(x, y)` on the song's screen, in pixels
+    /// of a frame `size`: over a part's Roll box it moves the part between the rolls, up to the
+    /// next; elsewhere it scrolls the parts list.
+    fn song_wheel(&mut self, size: (f32, f32), (x, y): (f32, f32), steps: isize) {
+        let overlay = self.overlay();
+        match self.screen.panel_hit(&self.text, size, &overlay, x, y) {
+            Some(PanelHit::Roll(part)) if steps != 0 => {
+                for _ in 0..steps.unsigned_abs() {
+                    self.step_roll(part, steps < 0);
+                }
+            }
+            _ => self.scroll_parts(-steps, size.1),
         }
     }
 
@@ -2152,6 +2314,7 @@ fn controls(
 ) -> Controls {
     Controls {
         by_channel: loaded.grouping().map(|g| g == Grouping::ByChannel),
+        rolls: loaded.rolls,
         duration_us: loaded.song.duration_us,
         scheme,
         speed: practice.speed,
@@ -2297,11 +2460,7 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
                     *slot = true;
                 }
             }
-            for &part in &args.second {
-                if let Some(slot) = loaded.second.get_mut(part) {
-                    *slot = true;
-                }
-            }
+            loaded.place_rolls(args.rolls, &args.roll);
             let screen = Screen::for_song(&loaded.song, &loaded.parts, args.practice.transpose)
                 .with_text(&app.text)
                 .with_lyrics(app.lyrics_font());
@@ -2474,6 +2633,7 @@ pub fn main() -> Result<()> {
         port_list: None,
         orders: None,
         fetch: None,
+        frame_size: (1280.0, 720.0),
     };
 
     // A bank set that did not load is a problem, shown on both screens; with none set, the notice
@@ -2541,8 +2701,8 @@ pub fn main() -> Result<()> {
         for &part in &args.solo {
             app.set_solo(part, true);
         }
-        for &part in &args.second {
-            app.toggle_second(part);
+        if let Some(loaded) = &mut app.loaded {
+            loaded.place_rolls(args.rolls, &args.roll);
         }
         if args.practice.transpose != 0 && app.loaded.is_some() {
             app.practice.transpose = args.practice.transpose;
@@ -2574,6 +2734,7 @@ pub fn main() -> Result<()> {
             let rows = app.browser_layout(&canvas).rows;
             let (pixels_w, pixels_h) = canvas.output_size().unwrap_or((1280, 720));
             let pixels = (pixels_w as f32, pixels_h as f32);
+            app.frame_size = pixels;
             match event {
                 Event::Quit { .. } => break 'running,
                 Event::KeyDown {
@@ -2596,7 +2757,18 @@ pub fn main() -> Result<()> {
                 Event::MouseWheel { y, .. } if app.browsing => {
                     app.browser.move_by(-(y.round() as isize) * 3, rows);
                 }
-                Event::MouseWheel { y, .. } => app.scroll_parts(-(y.round() as isize), pixels.1),
+                Event::MouseWheel {
+                    y,
+                    mouse_x,
+                    mouse_y,
+                    ..
+                } => {
+                    // Mouse positions are in window points; the screens lay out in pixels.
+                    let (points_w, _) = canvas.window().size();
+                    let scale = pixels.0 / points_w.max(1) as f32;
+                    let at = (mouse_x * scale, mouse_y * scale);
+                    app.song_wheel(pixels, at, y.round() as isize);
+                }
                 Event::MouseButtonDown {
                     mouse_btn: MouseButton::Left,
                     x,
@@ -2795,20 +2967,26 @@ mod tests {
             loaded.played.clone(),
             loaded.muted.clone(),
             loaded.solo.clone(),
-            loaded.second.clone(),
+            (loaded.roll.clone(), loaded.rolls),
         );
         loaded.played[0] = true;
         loaded.muted[1] = true;
         loaded.hidden[1] = true;
         loaded.solo[0] = true;
-        loaded.second[1] = true;
+        loaded.rolls = 3;
+        loaded.roll[1] = 2;
         loaded.drum_muted[DrumLane::Kick as usize] = true;
         loaded.drum_solo[DrumLane::Snare as usize] = true;
         loaded.cursor = Some(1);
         loaded.reset();
         assert!(!loaded.hidden.contains(&true), "every part shown");
         assert_eq!(
-            (loaded.played, loaded.muted, loaded.solo, loaded.second),
+            (
+                loaded.played,
+                loaded.muted,
+                loaded.solo,
+                (loaded.roll, loaded.rolls)
+            ),
             opened
         );
         assert!(!loaded.drum_muted.contains(&true) && !loaded.drum_solo.contains(&true));
@@ -2844,21 +3022,87 @@ mod tests {
     }
 
     #[test]
-    fn a_right_click_on_the_2nd_box_moves_every_other_part_and_again_moves_them_back() {
+    fn a_click_on_the_roll_box_steps_through_the_rolls_there_are() {
         let mut loaded = two_parts();
-        loaded.second[0] = true;
-        loaded.toggle_second_but(0);
-        assert_eq!(
-            loaded.second,
-            [false, true],
-            "the part clicked stays on the first"
+        loaded.step_roll(0, false);
+        assert_eq!(loaded.roll, [0, 0], "one roll: nowhere to go");
+        loaded.rolls = 3;
+        loaded.step_roll(0, false);
+        loaded.step_roll(0, false);
+        assert_eq!(loaded.roll, [2, 0]);
+        loaded.step_roll(0, false);
+        assert_eq!(loaded.roll, [0, 0], "from the last back to the first");
+        assert_eq!(loaded.rolls, 3, "a click makes no roll");
+        loaded.step_roll(1, true);
+        assert_eq!(loaded.roll, [0, 2], "the wheel down steps back");
+        loaded.step_roll(5, false);
+        assert_eq!(loaded.roll, [0, 2], "no such part: nothing moves");
+    }
+
+    #[test]
+    fn a_right_click_puts_a_part_alone_on_a_new_roll() {
+        let mut loaded = two_parts();
+        assert_eq!(loaded.new_roll(1), Ok(()));
+        assert_eq!((loaded.roll.as_slice(), loaded.rolls), (&[0, 1][..], 2));
+        assert!(
+            loaded.new_roll(1).is_err(),
+            "alone on the last roll already"
         );
-        loaded.toggle_second_but(0);
-        assert_eq!(loaded.second, [false, false], "again: one roll");
-        loaded.toggle_second_but(1);
-        assert_eq!(loaded.second, [true, false]);
-        loaded.toggle_second_but(5);
-        assert_eq!(loaded.second, [true, false], "no such part: nothing moves");
+        assert_eq!(loaded.new_roll(0), Ok(()));
+        assert_eq!(
+            (loaded.roll.as_slice(), loaded.rolls),
+            (&[2, 1][..], 3),
+            "the first roll is left empty"
+        );
+        assert!(loaded.new_roll(7).is_err(), "no such part");
+        loaded.rolls = Screen::MAX_ROLLS;
+        loaded.roll = vec![0, 0];
+        assert!(loaded.new_roll(0).is_err(), "as many rolls as there can be");
+        assert_eq!(loaded.roll, [0, 0], "and nothing moves");
+    }
+
+    #[test]
+    fn fewer_rolls_takes_the_rightmost_empty_one_or_merges_the_last() {
+        let mut loaded = two_parts();
+        assert!(loaded.remove_roll().is_err(), "one roll at least");
+        // Four rolls, parts on the first and the third: the fourth goes, then the second.
+        loaded.rolls = 4;
+        loaded.roll = vec![0, 2];
+        assert_eq!(loaded.remove_roll(), Ok(()));
+        assert_eq!((loaded.roll.as_slice(), loaded.rolls), (&[0, 2][..], 3));
+        assert_eq!(loaded.remove_roll(), Ok(()));
+        assert_eq!(
+            (loaded.roll.as_slice(), loaded.rolls),
+            (&[0, 1][..], 2),
+            "the empty second closes up"
+        );
+        assert_eq!(loaded.remove_roll(), Ok(()));
+        assert_eq!(
+            (loaded.roll.as_slice(), loaded.rolls),
+            (&[0, 0][..], 1),
+            "none empty: the last joins the one before"
+        );
+        // An empty first roll goes too, the rest moving left.
+        loaded.rolls = 3;
+        loaded.roll = vec![1, 2];
+        assert_eq!(loaded.remove_roll(), Ok(()));
+        assert_eq!((loaded.roll.as_slice(), loaded.rolls), (&[0, 1][..], 2));
+        assert_eq!(loaded.add_roll(), Ok(()));
+        assert_eq!(loaded.rolls, 3, "more rolls: an empty one at the right");
+    }
+
+    #[test]
+    fn the_command_line_places_parts_on_rolls() {
+        let mut loaded = two_parts();
+        loaded.place_rolls(1, &[(1, 2)]);
+        assert_eq!((loaded.roll.as_slice(), loaded.rolls), (&[0, 2][..], 3));
+        let mut loaded = two_parts();
+        loaded.place_rolls(4, &[(0, 1), (9, 3)]);
+        assert_eq!(
+            (loaded.roll.as_slice(), loaded.rolls),
+            (&[1, 0][..], 4),
+            "a part past the list is left out"
+        );
     }
 
     #[test]
