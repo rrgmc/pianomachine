@@ -51,6 +51,11 @@ pub struct SongEntry {
     /// Its lyrics' language, as a BCP 47 tag such as `en`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub language: Option<String>,
+    /// The encoding its lyrics are written in, as a WHATWG label such as `windows-1251` or
+    /// `Shift_JIS`, for a file whose words detection reads wrongly. Absent, the encoding is
+    /// detected. Used by [`crate::prepare`]; a label that names no encoding is a problem.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lyrics_encoding: Option<String>,
     /// The entry holding its MIDI file, unchanged from the source. Filled in by
     /// [`crate::PackageBuilder::add`].
     #[serde(default)]
@@ -194,6 +199,15 @@ impl Manifest {
             if song.parts.is_empty() {
                 problems.push(format!("{name}: it has no parts"));
             }
+            // Playback falls back to detection on a label it does not know, so a typo here would
+            // otherwise fix nothing and say nothing.
+            if let Some(label) = &song.lyrics_encoding
+                && !pm_song::is_known_encoding(label)
+            {
+                problems.push(format!(
+                    "{name}: lyrics encoding \"{label}\" is no encoding (try windows-1251)"
+                ));
+            }
             if song.parts.len() > pm_song::MAX_PARTS {
                 problems.push(format!(
                     "{name}: it has {} parts, more than the {} a song may have",
@@ -276,5 +290,24 @@ mod tests {
         let problems = bad.problems();
         assert_eq!(problems.len(), 2, "{problems:?}");
         assert!(problems[0].contains("channel 16"));
+    }
+
+    #[test]
+    fn a_lyrics_encoding_must_name_one() {
+        let with = |label: &str| {
+            manifest(&SONG.replace(
+                r#""duration_ms": 1000,"#,
+                &format!(r#""duration_ms": 1000, "lyrics_encoding": "{label}","#),
+            ))
+        };
+        let known = with("windows-1251");
+        assert!(known.problems().is_empty(), "{:?}", known.problems());
+        assert_eq!(
+            known.songs[0].lyrics_encoding.as_deref(),
+            Some("windows-1251")
+        );
+        let problems = with("cp-1251").problems();
+        assert_eq!(problems.len(), 1, "{problems:?}");
+        assert!(problems[0].contains("\"cp-1251\""), "{problems:?}");
     }
 }

@@ -45,6 +45,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 ## [Packages](packaging.md)
 
 - [PianoMachine has its own package format](packaging.md#pianomachine-has-its-own-package-format)
+- [A song can declare its lyrics' encoding](packaging.md#a-song-can-declare-its-lyrics-encoding)
 - [A package holds many songs](packaging.md#a-package-holds-many-songs)
 - [A song's MIDI file ships unchanged](packaging.md#a-songs-midi-file-ships-unchanged)
 - [The catalog is held in memory](packaging.md#the-catalog-is-held-in-memory)

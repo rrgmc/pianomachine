@@ -13,8 +13,10 @@
 //! start of a syllable or at the end of the one before. A file with no marks is cut into lines at
 //! pauses and when a line grows too long. An empty event ends the syllable before it.
 //!
-//! The text is UTF-8 when every payload is, and Windows-1252 (Latin-1 with the printable
-//! characters Windows adds) otherwise, which is what nearly every older file is written in.
+//! The text is decoded in one encoding for the whole file ([`encoding`]): the one a package
+//! declares for the song, else UTF-8 when the file's text is, else the 8-bit encoding `chardetng`
+//! reads in the bytes, which for nearly every older file is Windows-1252 (Latin-1 with the
+//! printable characters Windows adds), and for others Windows-1251, Shift-JIS and the like.
 //!
 //! KaraokeMachine's clean-ups of the words are applied as they are read, so the screen draws what
 //! is sung and not the file's markup or its maker's advertisement:
@@ -32,15 +34,18 @@
 //!   words, at most [`MAX_BANNER_LINES`] at each.
 
 mod annotations;
+mod encoding;
 mod notices;
 mod redact;
 mod spacing;
 
+pub use encoding::is_known_encoding;
 pub use spacing::SYLLABLE_DIVIDER;
 
 use midly::{MetaMessage, Smf, TrackEventKind};
 
 use annotations::{ANNOTATION_MARK, Dialect, LINE_MARK};
+use encoding::TextDecoder;
 
 /// A sung fragment: often a syllable, sometimes a word or a line.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -118,8 +123,13 @@ struct Raw {
     end_tick: Option<u64>,
 }
 
-/// The lyrics of `smf`, timed by `micros`; empty when it has none.
-pub(crate) fn read(smf: &Smf, micros: impl Fn(u64) -> u64) -> Vec<LyricLine> {
+/// The lyrics of `smf`, timed by `micros`, in the `declared` encoding when it names one; empty
+/// when it has none.
+pub(crate) fn read(
+    smf: &Smf,
+    micros: impl Fn(u64) -> u64,
+    declared: Option<&str>,
+) -> Vec<LyricLine> {
     let mut events: Vec<(usize, u64, Kind, &[u8])> = Vec::new();
     for (track, events_of_track) in smf.tracks.iter().enumerate() {
         let mut tick = 0u64;
@@ -134,12 +144,12 @@ pub(crate) fn read(smf: &Smf, micros: impl Fn(u64) -> u64) -> Vec<LyricLine> {
             events.push((track, tick, kind, bytes));
         }
     }
-    let utf8 = events
-        .iter()
-        .all(|(_, _, _, bytes)| std::str::from_utf8(bytes).is_ok());
+    // One encoding for the whole file, decided from every text payload it has.
+    let samples: Vec<&[u8]> = events.iter().map(|(_, _, _, bytes)| *bytes).collect();
+    let decoder = TextDecoder::resolve(&samples, declared);
     let decoded: Vec<(usize, u64, Kind, String)> = events
         .iter()
-        .map(|&(track, tick, kind, bytes)| (track, tick, kind, decode(bytes, utf8)))
+        .map(|&(track, tick, kind, bytes)| (track, tick, kind, decoder.decode(bytes)))
         .collect();
 
     let raws = pick(&decoded);
@@ -540,30 +550,6 @@ fn redact_contact_details(line: &mut LyricLine) -> bool {
     true
 }
 
-/// The text of a payload: UTF-8 when the whole file's text is, else Windows-1252.
-fn decode(bytes: &[u8], utf8: bool) -> String {
-    if utf8 && let Ok(text) = std::str::from_utf8(bytes) {
-        return text.to_owned();
-    }
-    bytes.iter().map(|&b| windows_1252(b)).collect()
-}
-
-/// A Windows-1252 byte as a character: Latin-1, with Windows' printable characters at
-/// `0x80`–`0x9F` (the five it leaves undefined stay as the C1 controls Latin-1 has there).
-fn windows_1252(byte: u8) -> char {
-    const HIGH: [char; 32] = [
-        '\u{20AC}', '\u{81}', '\u{201A}', '\u{192}', '\u{201E}', '\u{2026}', '\u{2020}',
-        '\u{2021}', '\u{2C6}', '\u{2030}', '\u{160}', '\u{2039}', '\u{152}', '\u{8D}', '\u{17D}',
-        '\u{8F}', '\u{90}', '\u{2018}', '\u{2019}', '\u{201C}', '\u{201D}', '\u{2022}', '\u{2013}',
-        '\u{2014}', '\u{2DC}', '\u{2122}', '\u{161}', '\u{203A}', '\u{153}', '\u{9D}', '\u{17E}',
-        '\u{178}',
-    ];
-    match byte {
-        0x80..=0x9F => HIGH[usize::from(byte - 0x80)],
-        _ => char::from(byte),
-    }
-}
-
 impl crate::Song {
     /// The line to draw as the current one at `now_us`: the first that has not ended. `None`
     /// when every line has been sung, or the song has no lyrics.
@@ -594,7 +580,7 @@ mod tests {
             tracks,
         };
         let micros = |tick: u64| tick * 1_000_000 / 960;
-        read(&smf, micros)
+        read(&smf, micros, None)
     }
 
     fn texts(lines: &[LyricLine]) -> Vec<String> {

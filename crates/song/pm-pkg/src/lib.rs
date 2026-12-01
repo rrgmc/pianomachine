@@ -133,7 +133,8 @@ impl Package {
     }
 }
 
-/// Makes a song ready to play as a package plays it, from its MIDI bytes and its entry: parses it,
+/// Makes a song ready to play as a package plays it, from its MIDI bytes and its entry: parses it
+/// (its lyrics in the entry's `lyrics_encoding`, if it declares one),
 /// applies its fixes, works out its parts on the file's own keys, then transposes it by its
 /// `default_transpose`. [`Package::load`] reads songs with it, and the Package Builder test-plays
 /// with it, so what a curator hears is what the package will play.
@@ -142,8 +143,8 @@ impl Package {
 /// in the log. Parts that overlap are refused, with the notes named.
 pub fn prepare(midi: &[u8], entry: &SongEntry) -> Result<LoadedSong, PackageError> {
     let number = entry.number;
-    let mut song =
-        Song::from_bytes(midi).map_err(|source| PackageError::Song { number, source })?;
+    let mut song = Song::from_bytes_with_lyrics_encoding(midi, entry.lyrics_encoding.as_deref())
+        .map_err(|source| PackageError::Song { number, source })?;
     for fix in &entry.fixes {
         match fix {
             Fix::Unknown(_) => tracing::warn!(song = number, "{fix}"),

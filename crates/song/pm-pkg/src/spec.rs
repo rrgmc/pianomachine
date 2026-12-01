@@ -128,6 +128,7 @@ impl Spec {
                     title: stem(path),
                     artist: None,
                     language: None,
+                    lyrics_encoding: None,
                     file: String::new(),
                     duration_ms: 0,
                     content_hash: None,

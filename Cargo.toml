@@ -51,6 +51,10 @@ sdl3-ttf-sys = { version = "0.6.1", features = ["no-sdlttf-harfbuzz", "no-sdlttf
 # The per-user data folder that holds the packages folder.
 directories = "6.0.0"
 thiserror = "2.0.20"
+# Lyrics in 8-bit encodings other than Windows-1252, at KaraokeMachine's versions: `chardetng`
+# guesses the encoding of a file's words, `encoding_rs` decodes them and reads a declared label.
+encoding_rs = "0.8.35"
+chardetng = "1.0.0"
 # Packages: the container (copied from KaraokeMachine's `.kmpkg`) and its JSON manifest.
 crc32fast = "1.5.1"
 flate2 = "1.1.9"

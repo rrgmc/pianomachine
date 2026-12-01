@@ -1,0 +1,269 @@
+//! Deciding what character set a file's lyrics are in.
+//!
+//! Copied from KaraokeMachine's `km-song` (`encoding.rs`), without its text-file and UltraStar
+//! readers. Karaoke MIDI files carry no encoding declaration, and real ones are routinely
+//! Shift-JIS, CP949, CP874, GB18030, Windows-1251 or Windows-1252. Guessing per event gives
+//! inconsistent results within one song, so the decision is made **once per file** from every
+//! text byte it contains, then applied uniformly.
+//!
+//! The screen's font may not draw every script decoded here; decoding them correctly is nearly
+//! free, and a font that does draw them shows them right.
+
+use encoding_rs::{Encoding, UTF_8, WINDOWS_1252};
+
+/// Whether an encoding label names something that can actually be decoded with.
+///
+/// **This exists so packaging can refuse what playback has to tolerate**, and the asymmetry is
+/// deliberate. [`TextDecoder::resolve`] falls through to ordinary detection when a declared label
+/// is unrecognised — it must, because refusing to play a song over a manifest typo would be the
+/// worse failure. But that leniency meant, in KaraokeMachine, that a packager who wrote `cp-1252`
+/// got detection's guess silently: the symptom was mojibake on exactly the songs the field had
+/// been set to fix. So `pm_pkg::Manifest::problems` asks this.
+///
+/// The whole label vocabulary is the WHATWG Encoding Standard's, which is what `encoding_rs`
+/// implements — so `windows-1252`, `cp1252` and `Windows-1252` are all the same known label, and
+/// `cp-1252` is not a label at all.
+#[must_use]
+pub fn is_known_encoding(label: &str) -> bool {
+    Encoding::for_label(label.as_bytes()).is_some()
+}
+
+/// Whether `guess` decodes `bytes` into the letters of a script other than Latin.
+///
+/// **A guess is taken only when it changes the script, and this is PianoMachine's, not
+/// KaraokeMachine's.** Over 20,000 files of a real corpus, mostly Portuguese, Spanish and English,
+/// `chardetng` without a hint read 223 Portuguese files as windows-1250, turning `você` and `não`
+/// into `vocę` and `năo`, and Spanish `¡¡¡` as GBK punctuation; it read two Chinese files right.
+/// KaraokeMachine eases the first with the song's language as a hint, which a loose file does not
+/// have. So a guess stands only where its text is mostly letters, and mostly letters outside the
+/// Latin blocks: Cyrillic, Greek, Hebrew, Arabic, Thai, Japanese, Chinese, Korean. A Latin-script
+/// 8-bit encoding other than Windows-1252 (Central European, Turkish, Baltic) is never guessed; a
+/// package declares it.
+fn reads_as_another_script(guess: &'static Encoding, bytes: &[u8]) -> bool {
+    if guess == WINDOWS_1252 {
+        return false;
+    }
+    let (text, _, _) = guess.decode(bytes);
+    let (mut letters, mut latin, mut other) = (0usize, 0usize, 0usize);
+    for ch in text.chars().filter(|c| !c.is_ascii()) {
+        if ch.is_alphabetic() {
+            letters += 1;
+            // Latin-1, Latin Extended-A and -B, IPA, and Latin Extended Additional.
+            if u32::from(ch) < 0x370 || (0x1E00..0x1F00).contains(&u32::from(ch)) {
+                latin += 1;
+            }
+        } else {
+            other += 1;
+        }
+    }
+    letters > other && latin * 2 < letters
+}
+
+/// A decided encoding, applied to every text event in one file.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct TextDecoder {
+    encoding: &'static Encoding,
+}
+
+impl TextDecoder {
+    /// Resolves the encoding for a file.
+    ///
+    /// `samples` should be every text payload in the file — the more bytes, the better detection
+    /// behaves. `declared` is an encoding label (as in `Shift_JIS`, `windows-1251`, `windows-949`)
+    /// from the package manifest, and takes precedence when it names a known encoding.
+    ///
+    /// **The label vocabulary is the WHATWG Encoding Standard's, not the platform's codepage
+    /// names**, and the difference bites: `cp1252` is a label and `cp-1252` is not, `windows-949`
+    /// and `euc-kr` are labels and `cp949` is not one at all. An unrecognised label falls through
+    /// to detection here, deliberately; see [`is_known_encoding`].
+    pub(super) fn resolve(samples: &[&[u8]], declared: Option<&str>) -> Self {
+        if let Some(label) = declared
+            && let Some(encoding) = Encoding::for_label(label.as_bytes())
+        {
+            return Self { encoding };
+        }
+
+        let total: usize = samples.iter().map(|s| s.len()).sum();
+        let mut joined = Vec::with_capacity(total);
+        for sample in samples {
+            joined.extend_from_slice(sample);
+        }
+
+        // Pure ASCII is valid in every encoding we would consider, so calling it UTF-8 is both
+        // correct and stable -- detection on ASCII-only input is a coin flip worth avoiding.
+        if std::str::from_utf8(&joined).is_ok() {
+            return Self { encoding: UTF_8 };
+        }
+
+        // ISO-2022-JP is allowed: these are local files, not web content that could run scripts,
+        // and it is a real encoding for Japanese karaoke files. UTF-8 is denied because the check
+        // above already ruled it out, so letting the detector guess it would only produce mojibake.
+        // `chardetng` answers windows-1252 when it has nothing better, which is what this module
+        // decoded every non-UTF-8 file as before it.
+        let mut detector = chardetng::EncodingDetector::new(chardetng::Iso2022JpDetection::Allow);
+        detector.feed(&joined, true);
+        let guess = detector.guess(None, chardetng::Utf8Detection::Deny);
+        let encoding = if reads_as_another_script(guess, &joined) {
+            guess
+        } else {
+            WINDOWS_1252
+        };
+        Self { encoding }
+    }
+
+    /// The encoding's canonical name.
+    #[cfg(test)]
+    fn name(&self) -> &'static str {
+        self.encoding.name()
+    }
+
+    /// Decodes one payload, replacing malformed sequences rather than failing.
+    ///
+    /// A lyric that renders imperfectly is far better than a song that refuses to load.
+    pub(super) fn decode(&self, bytes: &[u8]) -> String {
+        let (text, _, _) = self.encoding.decode(bytes);
+        text.into_owned()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ascii_is_treated_as_utf8_without_detection() {
+        let decoder = TextDecoder::resolve(&[b"Hello ", b"world"], None);
+        assert_eq!(decoder.name(), "UTF-8");
+        assert_eq!(decoder.decode(b"Hello"), "Hello");
+    }
+
+    #[test]
+    fn a_declared_encoding_wins_even_when_the_bytes_look_like_something_else() {
+        // Valid UTF-8 bytes, but the manifest says CP1252, so they decode as CP1252 would.
+        let bytes = "cção".as_bytes();
+        let decoder = TextDecoder::resolve(&[bytes], Some("windows-1252"));
+        assert_eq!(decoder.name(), "windows-1252");
+        assert_ne!(decoder.decode(bytes), "cção");
+    }
+
+    #[test]
+    fn an_unknown_declared_label_falls_through_to_the_normal_order() {
+        let decoder = TextDecoder::resolve(&[b"plain"], Some("not-an-encoding"));
+        assert_eq!(decoder.name(), "UTF-8");
+    }
+
+    /// The label vocabulary is the standard's, and the near misses are the point.
+    #[test]
+    fn a_platform_codepage_name_is_not_always_a_standard_label() {
+        for known in [
+            "windows-1252",
+            "cp1252",
+            "Windows-1252",
+            "Shift_JIS",
+            "euc-kr",
+            "windows-949",
+            "windows-1251",
+        ] {
+            assert!(is_known_encoding(known), "{known} should be a known label");
+        }
+        for unknown in ["cp-1252", "cp949", "Shift-JIS-2004", "not-an-encoding", ""] {
+            assert!(
+                !is_known_encoding(unknown),
+                "{unknown} should not be a label"
+            );
+        }
+    }
+
+    #[test]
+    fn malformed_bytes_are_replaced_rather_than_failing() {
+        let decoder = TextDecoder::resolve(&[], Some("utf-8"));
+        let decoded = decoder.decode(&[b'a', 0xFF, b'b']);
+        assert!(decoded.starts_with('a') && decoded.ends_with('b'));
+    }
+
+    // The bytes below are written out rather than produced by encoding them, so what is tested is
+    // the decision and not a round trip through `encoding_rs`.
+
+    /// `これは にほんご の もじ を よむ ため の みじかい ぶんしょう です`, in Shift-JIS, split the way a
+    /// file's lyric events are.
+    const JAPANESE_SHIFT_JIS: [&[u8]; 3] = [
+        &[0x82, 0xb1, 0x82, 0xea, 0x82, 0xcd, 0x20],
+        &[
+            0x82, 0xc9, 0x82, 0xd9, 0x82, 0xf1, 0x82, 0xb2, 0x20, 0x82, 0xcc, 0x20, 0x82, 0xe0,
+            0x82, 0xb6, 0x20, 0x82, 0xf0, 0x20, 0x82, 0xe6, 0x82, 0xde, 0x20,
+        ],
+        &[
+            0x82, 0xbd, 0x82, 0xdf, 0x20, 0x82, 0xcc, 0x20, 0x82, 0xdd, 0x82, 0xb6, 0x82, 0xa9,
+            0x82, 0xa2, 0x20, 0x82, 0xd4, 0x82, 0xf1, 0x82, 0xb5, 0x82, 0xe5, 0x82, 0xa4, 0x20,
+            0x82, 0xc5, 0x82, 0xb7,
+        ],
+    ];
+
+    /// `Ой, то не вечер, то не вечер`, in Windows-1251.
+    const RUSSIAN_WINDOWS_1251: [&[u8]; 2] = [
+        &[0xce, 0xe9, 0x2c, 0x20, 0xf2, 0xee, 0x20, 0xed, 0xe5, 0x20],
+        &[
+            0xe2, 0xe5, 0xf7, 0xe5, 0xf0, 0x2c, 0x20, 0xf2, 0xee, 0x20, 0xed, 0xe5, 0x20, 0xe2,
+            0xe5, 0xf7, 0xe5, 0xf0,
+        ],
+    ];
+
+    fn decode_all(decoder: &TextDecoder, samples: &[&[u8]]) -> String {
+        samples.iter().map(|s| decoder.decode(s)).collect()
+    }
+
+    #[test]
+    fn japanese_lyrics_are_detected_as_shift_jis() {
+        // ASCII track names beside them must not drown the lyrics that carry the evidence.
+        let mut samples: Vec<&[u8]> = vec![b"Soft Karaoke", b"Words", b"Melody", b"Bass"];
+        samples.extend_from_slice(&JAPANESE_SHIFT_JIS);
+        let decoder = TextDecoder::resolve(&samples, None);
+        assert_eq!(decoder.name(), "Shift_JIS");
+        assert_eq!(
+            decode_all(&decoder, &JAPANESE_SHIFT_JIS),
+            "これは にほんご の もじ を よむ ため の みじかい ぶんしょう です"
+        );
+    }
+
+    #[test]
+    fn cyrillic_lyrics_are_detected_as_windows_1251() {
+        let decoder = TextDecoder::resolve(&RUSSIAN_WINDOWS_1251, None);
+        assert_eq!(decoder.name(), "windows-1251");
+        assert_eq!(
+            decode_all(&decoder, &RUSSIAN_WINDOWS_1251),
+            "Ой, то не вечер, то не вечер"
+        );
+    }
+
+    #[test]
+    fn latin_1_lyrics_are_still_windows_1252() {
+        let samples: [&[u8]; 2] = [b"cora\xE7\xE3o ", b"n\xE3o se engana"];
+        let decoder = TextDecoder::resolve(&samples, None);
+        assert_eq!(decoder.name(), "windows-1252");
+        // `você` and `não`, which `chardetng` reads as windows-1250 without a hint.
+        let samples: [&[u8]; 3] = [b"Voc\xEA ", b"n\xE3o imagina ", b"a loucura de voc\xEA"];
+        assert_eq!(TextDecoder::resolve(&samples, None).name(), "windows-1252");
+        // Spanish exclamations, which it can read as GBK punctuation.
+        let samples: [&[u8]; 2] = [b"\xA1\xA1\xA1Boooomba!!! ", b"\xA1\xA1\xA1Seeexy!!!"];
+        assert_eq!(TextDecoder::resolve(&samples, None).name(), "windows-1252");
+    }
+
+    /// `příliš žluťoučký kůň úpěl ďábelské ódy`, in CP1250: a Latin script, so it is never
+    /// guessed, and a package declares it.
+    #[test]
+    fn central_european_lyrics_need_a_declared_encoding() {
+        let czech: [&[u8]; 1] = [&[
+            0x70, 0xf8, 0xed, 0x6c, 0x69, 0x9a, 0x20, 0x9e, 0x6c, 0x75, 0x9d, 0x6f, 0x75, 0xe8,
+            0x6b, 0xfd, 0x20, 0x6b, 0xf9, 0xf2,
+        ]];
+        assert_eq!(TextDecoder::resolve(&czech, None).name(), "windows-1252");
+        let declared = TextDecoder::resolve(&czech, Some("windows-1250"));
+        assert_eq!(declared.decode(czech[0]), "příliš žluťoučký kůň");
+    }
+
+    #[test]
+    fn a_declared_label_beats_a_positive_detection() {
+        let decoder = TextDecoder::resolve(&JAPANESE_SHIFT_JIS, Some("windows-1252"));
+        assert_eq!(decoder.name(), "windows-1252");
+    }
+}

@@ -33,9 +33,13 @@ left out), then lyric meta events, then text events on a track named `Words`, `L
 only a line here, since two lines are drawn at a time. A file with no marks is cut at pauses of
 1.2 s and at about 40 characters, at a word; a marked line past 64 characters is cut at a word.
 A syllable runs to the next; the last of a line is held at most a second, never past the next
-line, and an empty event ends the syllable before it. The text is UTF-8 when every payload of the
-file is, else Windows-1252, decoded by a table in the module rather than KM's `encoding_rs` and
-`chardetng`: nearly every older file is Latin-1.
+line, and an empty event ends the syllable before it. The text is decoded once per file (module
+`lyrics::encoding`, KM's `TextDecoder` cut down, on `encoding_rs` and `chardetng` at KM's
+versions): in the encoding the caller declares (`Song::from_bytes_with_lyrics_encoding`, which
+`pm_pkg::prepare` feeds the entry's `lyrics_encoding`), else UTF-8 when all the file's text bytes
+are, else `chardetng`'s guess when it decodes to letters mostly outside the Latin blocks
+(`reads_as_another_script`), else Windows-1252. `is_known_encoding` is the label check the manifest
+uses.
 
 KM's clean-ups are copied into submodules of `lyrics`, with KM's reasoning in their comments, and
 applied as the words are read. `annotations`: the file's `Dialect` is measured once over the events

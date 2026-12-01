@@ -56,6 +56,7 @@ fn entry(number: u32, parts: Vec<PartRecord>) -> SongEntry {
         title: format!("Song {number}"),
         artist: Some("Someone".to_owned()),
         language: None,
+        lyrics_encoding: None,
         file: String::new(),
         duration_ms: 0,
         content_hash: None,
@@ -192,6 +193,30 @@ fn fixes_are_kept_in_the_manifest_and_applied_when_a_song_loads() {
     assert_eq!(programs, [(0, 40)]);
 
     std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// `Ой, то не вечер` in Windows-1251: too short for detection to be sure of, so the declared
+/// encoding is what decides.
+const RUSSIAN: &[u8] = b"\xce\xe9, \xf2\xee \xed\xe5 \xe2\xe5\xf7\xe5\xf0";
+
+#[test]
+fn a_declared_lyrics_encoding_decodes_the_words() {
+    let mut track = vec![TrackEvent {
+        delta: u28::new(0),
+        kind: TrackEventKind::Meta(midly::MetaMessage::Lyric(RUSSIAN)),
+    }];
+    track.extend([note(40, true, 0), note(40, false, 480)]);
+    let smf = Smf {
+        header: Header::new(Format::Parallel, Timing::Metrical(u15::new(480))),
+        tracks: vec![track],
+    };
+    let mut midi = Vec::new();
+    smf.write_std(&mut midi).expect("write");
+
+    let mut song = entry(1, vec![part("All", [0, 127])]);
+    song.lyrics_encoding = Some("windows-1251".to_owned());
+    let loaded = pm_pkg::prepare(&midi, &song).unwrap();
+    assert_eq!(loaded.song.lyrics[0].text(), "Ой, то не вечер");
 }
 
 #[test]
