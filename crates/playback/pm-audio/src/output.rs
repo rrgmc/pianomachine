@@ -1,7 +1,7 @@
 //! Opens the default output device and runs a [`Player`] on it.
 
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::Ordering;
+use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
@@ -42,7 +42,9 @@ pub struct AudioOutput {
     commands: Producer<Command>,
     retired: Consumer<Retired>,
     shared: Arc<Shared>,
-    failed: Arc<AtomicBool>,
+    /// The first error the stream reported, set by `cpal`'s error callback (not the audio
+    /// callback).
+    failure: Arc<OnceLock<String>>,
 }
 
 impl AudioOutput {
@@ -81,12 +83,13 @@ impl AudioOutput {
             player = player.with_midi(ours);
             queues = Some(theirs);
         }
-        let failed = Arc::new(AtomicBool::new(false));
+        let failure = Arc::new(OnceLock::new());
         let on_error = {
-            let failed = Arc::clone(&failed);
+            let failure = Arc::clone(&failure);
             move |e: cpal::Error| {
                 tracing::error!("audio stream: {e}");
-                failed.store(true, Ordering::Release);
+                // Only the first error is kept: it is the one that stopped the stream.
+                let _ = failure.set(e.to_string());
             }
         };
 
@@ -120,7 +123,7 @@ impl AudioOutput {
                 commands,
                 retired,
                 shared,
-                failed,
+                failure,
             },
             queues,
         ))
@@ -136,9 +139,15 @@ impl AudioOutput {
         &self.shared
     }
 
-    /// Whether the stream reported an error since it opened.
+    /// Whether the stream reported an error since it opened. The output is then of no more use:
+    /// drop it and open another ([`AudioOutput::open`]) to play again.
     pub fn failed(&self) -> bool {
-        self.failed.load(Ordering::Acquire)
+        self.failure.get().is_some()
+    }
+
+    /// The first error the stream reported since it opened, if any.
+    pub fn failure(&self) -> Option<&str> {
+        self.failure.get().map(String::as_str)
     }
 
     /// Sends an order to the player. Returns `false` if the queue is full.

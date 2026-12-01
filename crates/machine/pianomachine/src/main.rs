@@ -26,10 +26,12 @@
 //!
 //! The practice aids: **-** and **=** slow the song down and speed it up in 5% steps (25% to
 //! 150%); `--speed PERCENT` sets the speed at the start. **A** sets a loop's start, **B** its end
-//! (and goes back to A), **Backspace** clears it; Home goes to A while one is set. **Up** and
+//! (and goes back to A), **Backspace** clears it; Home goes to A while one is set; `--loop A,B`
+//! (seconds) sets one at the start, and shows it in a screenshot. **Up** and
 //! **Down** transpose by a semitone, up to an octave either way; `--transpose N` at the start.
 //! **M** turns the metronome on and off (`--metronome`); **Shift+M** the bar counted in before
-//! playing from the start or from A, which is on unless `--no-count-in`.
+//! playing from the start or from A, which is on unless `--no-count-in`. **[** and **]** make the
+//! click quieter and louder in 10% steps (10% to 200%); `--click-volume PERCENT` at the start.
 //!
 //! A song's lyrics are drawn over the falling notes, at the top; **L** hides and shows them and
 //! **Shift+L** moves them between the top and the middle. `--lyrics top|middle|off` at the start.
@@ -43,6 +45,7 @@
 //! choose them at the start by name or part of one, `--midi-thru` turns thru on; `--held KEYS`
 //! and `--held-drums KEYS` draw keys and drum pads as held in a screenshot.
 
+mod audio;
 mod browser;
 #[cfg(feature = "midi")]
 mod midi;
@@ -64,10 +67,11 @@ use pm_pkg::{Catalog, Playable};
 use pm_song::{Parts, Song};
 use rustysynth::SoundFont;
 use sdl3::event::Event;
-use sdl3::keyboard::{Keycode, Mod};
+use sdl3::keyboard::{Keycode, Mod, Scancode};
 use sdl3::mouse::MouseButton;
 use sdl3::render::WindowCanvas;
 
+use crate::audio::{Device, SongPlace, restore_commands};
 use crate::browser::Browser;
 use crate::practice::{LoopSet, Practice, clock_time};
 
@@ -87,7 +91,7 @@ const HELP: &str = "Space play/pause  Left/Right 5s  Home start (or A)  1-9 play
                     mute it  PgUp/PgDn pick a part  Enter play it  Shift+Enter mute it  0 play none  \
                     Shift+0 unmute all  Tab parts list  Esc songs\n\
                     -/= slower/faster  Up/Down transpose  A/B loop  Backspace clear loop  \
-                    M metronome  Shift+M count-in  L lyrics  Shift+L lyrics top/middle  C colours";
+                    M metronome  Shift+M count-in  [/] click volume  L lyrics  Shift+L lyrics top/middle  C colours";
 
 /// The MIDI keys, added to the help's second line.
 #[cfg(feature = "midi")]
@@ -112,11 +116,12 @@ const BROWSER_KEYS: &str = "Type to search  Up/Down choose  Enter play  Esc quit
 
 const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2] [--packages DIR]... [--play] \
                      [--part N,N] [--mute N,N] [--speed PERCENT] [--transpose N] \
-                     [--metronome] [--no-count-in] [--lyrics top|middle|off] \
+                     [--loop A,B] [--metronome] [--no-count-in] [--click-volume PERCENT] \
+                     [--lyrics top|middle|off] \
                      [--colours pitch|octave|part|hand] [SONG.mid]\n       \
                      pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT] \
                      [--at SECONDS] [--part N,N] [--mute N,N] [--speed PERCENT] \
-                     [--transpose N] [SONG.mid]";
+                     [--transpose N] [--loop A,B] [SONG.mid]";
 
 struct Args {
     soundfont: Option<PathBuf>,
@@ -270,6 +275,29 @@ fn parse_args() -> Result<Args> {
                 };
             }
             Some("--no-count-in") => args.practice.count_in = false,
+            Some("--click-volume") => {
+                args.practice.click_volume = it
+                    .next()
+                    .and_then(|s| s.to_str()?.trim_end_matches('%').parse().ok())
+                    .filter(|p| pm_audio::CLICK_VOLUME_RANGE.contains(p))
+                    .with_context(|| {
+                        format!(
+                            "--click-volume needs a percent from {} to {}",
+                            pm_audio::CLICK_VOLUME_RANGE.start(),
+                            pm_audio::CLICK_VOLUME_RANGE.end()
+                        )
+                    })?;
+            }
+            Some("--loop") => {
+                let (a, b) = it
+                    .next()
+                    .as_ref()
+                    .and_then(|s| s.to_str())
+                    .and_then(practice::parse_loop)
+                    .context("--loop needs A,B in seconds, B at least a quarter second after A")?;
+                args.practice.loop_a = Some(a);
+                args.practice.loop_b = Some(b);
+            }
             Some("--transpose") => {
                 args.practice.transpose = it
                     .next()
@@ -442,6 +470,10 @@ impl Loaded {
 
 struct App {
     audio: Option<AudioOutput>,
+    /// Whether the audio output is open, and where the song waits while it is not.
+    device: Device,
+    /// The SoundFont loaded, kept to build a synthesizer for an output opened again.
+    soundfont: Option<Arc<SoundFont>>,
     loaded: Option<Loaded>,
     song_number: u64,
     title: String,
@@ -476,6 +508,10 @@ struct App {
     /// MIDI out and in, once the audio output is open.
     #[cfg(feature = "midi")]
     midi: Option<midi::MidiState>,
+    /// The output, input and thru given on the command line, for starting MIDI once an audio
+    /// output opens.
+    #[cfg(feature = "midi")]
+    midi_choices: (Option<String>, Option<String>, bool),
 }
 
 impl App {
@@ -492,6 +528,7 @@ impl App {
         self.song_number += 1;
         self.practice.for_new_song();
         self.screen = Screen::for_song(&loaded.song, &loaded.parts, 0).with_text(&self.text);
+        self.device.seek(0);
         if let Some(audio) = &mut self.audio {
             audio.shared().mutes.clear();
             audio.send(Command::Load(
@@ -606,7 +643,7 @@ impl App {
     /// Position and whether it is playing, for the song shown.
     fn position(&mut self) -> (u64, bool) {
         let Some(audio) = &self.audio else {
-            return (0, false);
+            return (self.device.paused_at_us().unwrap_or(0), false);
         };
         let shared = audio.shared();
         if shared.song.load(Ordering::Acquire) != self.song_number {
@@ -622,10 +659,104 @@ impl App {
         )
     }
 
+    /// Sends an order to the player. While the output is gone, a seek moves where the song waits
+    /// and the rest is dropped: the settings are kept here and sent again when it opens.
     fn send(&mut self, command: Command) {
-        if let Some(audio) = &mut self.audio {
+        match (&mut self.audio, command) {
+            (Some(audio), command) => {
+                audio.send(command);
+            }
+            (None, Command::Seek(position_us)) => {
+                let end = self.loaded.as_ref().map_or(0, |l| l.song.duration_us);
+                self.device.seek(position_us.min(end));
+            }
+            (None, _) => {}
+        }
+    }
+
+    /// Opens the audio output and brings it to where the app is: the synthesizer from the
+    /// SoundFont loaded, the practice aids, and the song shown with its mutes, loop, transpose
+    /// and position; with the `midi` feature, MIDI follows the new output.
+    fn open_audio(&mut self) -> Result<(), String> {
+        #[cfg(not(feature = "midi"))]
+        let mut audio = AudioOutput::open().map_err(|e| e.to_string())?;
+        // MIDI out keeps the audio output's clock, so it starts with it, and takes the queues of
+        // every output opened after.
+        #[cfg(feature = "midi")]
+        let mut audio = {
+            let (audio, queues) = AudioOutput::open_with_midi().map_err(|e| e.to_string())?;
+            match &mut self.midi {
+                Some(midi) => midi.replace_queues(queues),
+                None => {
+                    let (output, input, thru) = self.midi_choices.clone();
+                    self.midi = Some(midi::MidiState::start(queues, output, input, thru));
+                }
+            }
+            audio
+        };
+        if let Some(soundfont) = &self.soundfont
+            && let Err(e) = audio.set_soundfont(soundfont)
+        {
+            let problem = format!("SoundFont refused: {e}");
+            if !self.problems.contains(&problem) {
+                self.problems.push(problem);
+            }
+        }
+        let song = self.loaded.as_ref().map(|loaded| {
+            for (part, &muted) in loaded.muted.iter().enumerate() {
+                // Part numbers fit in a byte: `Parts` holds at most `MAX_PARTS`.
+                audio.shared().mutes.set(part as u8, muted);
+            }
+            SongPlace {
+                song: Arc::clone(&loaded.song),
+                parts: Arc::clone(&loaded.parts),
+                number: self.song_number,
+                position_us: self.device.paused_at_us().unwrap_or(0),
+            }
+        });
+        #[cfg(feature = "midi")]
+        let to_midi = self.midi.as_ref().is_some_and(midi::MidiState::to_port);
+        #[cfg(not(feature = "midi"))]
+        let to_midi = false;
+        for command in restore_commands(&self.practice, song, to_midi) {
             audio.send(command);
         }
+        self.audio = Some(audio);
+        Ok(())
+    }
+
+    /// Opens the audio output again after it was lost; returns whether it opened.
+    fn reopen_audio(&mut self) -> bool {
+        match self.open_audio() {
+            Ok(()) => {
+                tracing::info!("audio output open again");
+                let notice = self.device.reopened();
+                self.notify(notice);
+                true
+            }
+            Err(e) => {
+                tracing::warn!("audio output still not open: {e}");
+                let notice = self.device.still_lost(&e);
+                self.notify(notice);
+                false
+            }
+        }
+    }
+
+    /// Drops an output whose stream reported `reason`, keeping where the song was, so the next
+    /// Play opens another.
+    fn lose_audio(&mut self, reason: &str) {
+        let (now, _) = self.position();
+        if let Some(mut audio) = self.audio.take() {
+            audio.collect_retired();
+        }
+        // The player that sent the song to a MIDI port is gone; end what it left sounding.
+        #[cfg(feature = "midi")]
+        if let Some(midi) = &self.midi {
+            midi.notes_off();
+        }
+        let notice = self.device.stopped(reason, now);
+        self.notify(notice);
     }
 
     /// How lyrics are drawn, if they are.
@@ -676,6 +807,7 @@ impl App {
     /// Every problem to show: sound, packages, the last song that did not open.
     fn messages(&self) -> Vec<String> {
         let mut messages = self.problems.clone();
+        messages.extend(self.device.problem());
         messages.extend(self.song_problem.clone());
         messages
     }
@@ -683,6 +815,7 @@ impl App {
     fn overlay(&mut self) -> Overlay {
         let (now, playing) = self.position();
         let mut message = self.problems.clone();
+        message.extend(self.device.problem());
         if let Some((notice, at)) = &self.notice
             && at.elapsed() < NOTICE_FOR
         {
@@ -881,18 +1014,26 @@ impl App {
         true
     }
 
-    /// A key pressed with a song shown in a frame `height` pixels high.
-    fn song_key(&mut self, key: Keycode, keymod: Mod, height: f32) {
+    /// A key pressed with a song shown in a frame `height` pixels high. `scancode` is where the
+    /// key is on the keyboard, whatever the layout says it is.
+    fn song_key(&mut self, key: Keycode, scancode: Option<Scancode>, keymod: Mod, height: f32) {
         let shift = keymod.intersects(Mod::LSHIFTMOD | Mod::RSHIFTMOD);
+        if let Some(up) = click_volume_key(key, scancode) {
+            if let Some(command) = self.practice.step_click_volume(up) {
+                self.send(command);
+            }
+            self.notify(format!("Click volume {}%", self.practice.click_volume));
+            return;
+        }
         let (now, playing) = self.position();
         match key {
             Keycode::Escape => self.back_to_browser(),
+            Keycode::Space if playing => self.send(Command::Pause),
             Keycode::Space => {
-                self.send(if playing {
-                    Command::Pause
-                } else {
-                    Command::Play
-                });
+                // A lost output is opened again on the next play.
+                if !self.device.is_lost() || self.reopen_audio() {
+                    self.send(Command::Play);
+                }
             }
             Keycode::Left => self.send(Command::Seek(now.saturating_sub(SEEK_STEP_US))),
             Keycode::Right => self.send(Command::Seek(now + SEEK_STEP_US)),
@@ -1006,6 +1147,16 @@ impl App {
                 None => {}
             },
         }
+    }
+}
+
+/// Whether a key makes the click louder (`Some(true)`) or quieter: `]` and `[`, or the two keys
+/// right of P where a layout puts other characters there (`ü` and `+` on a German keyboard).
+fn click_volume_key(key: Keycode, scancode: Option<Scancode>) -> Option<bool> {
+    match (key, scancode) {
+        (Keycode::LeftBracket, _) | (_, Some(Scancode::LeftBracket)) => Some(false),
+        (Keycode::RightBracket, _) | (_, Some(Scancode::RightBracket)) => Some(true),
+        _ => None,
     }
 }
 
@@ -1147,6 +1298,8 @@ fn main() -> Result<()> {
     );
     let mut app = App {
         audio: None,
+        device: Device::Open,
+        soundfont: None,
         loaded: None,
         song_number: 0,
         title: String::new(),
@@ -1169,6 +1322,8 @@ fn main() -> Result<()> {
         scheme: args.scheme,
         #[cfg(feature = "midi")]
         midi: None,
+        #[cfg(feature = "midi")]
+        midi_choices: (args.midi_out.clone(), args.midi_in.clone(), args.midi_thru),
     };
 
     if let Some(out) = &args.screenshot {
@@ -1176,47 +1331,22 @@ fn main() -> Result<()> {
     }
 
     app.check_songs();
-    #[cfg(not(feature = "midi"))]
-    let opened = AudioOutput::open();
-    // MIDI out keeps the audio output's clock, so it starts with it.
-    #[cfg(feature = "midi")]
-    let opened = AudioOutput::open_with_midi().map(|(audio, queues)| {
-        app.midi = Some(midi::MidiState::start(
-            queues,
-            args.midi_out.clone(),
-            args.midi_in.clone(),
-            args.midi_thru,
-        ));
-        audio
-    });
-    match opened {
-        Ok(audio) => app.audio = Some(audio),
-        Err(e) => {
-            tracing::error!("no audio: {e}");
-            app.problems.push(format!("No sound: {e}"));
-        }
-    }
-    for command in app.practice.lasting() {
-        app.send(command);
-    }
     match &args.soundfont {
         None => app
             .problems
             .push("No SoundFont: pass --soundfont BANK.sf2 or set PM_SOUNDFONT".into()),
         Some(path) => match load_soundfont(path) {
-            Ok(soundfont) => {
-                if let Some(audio) = &mut app.audio
-                    && let Err(e) = audio.set_soundfont(&soundfont)
-                {
-                    app.problems.push(format!("SoundFont refused: {e}"));
-                }
-            }
+            Ok(soundfont) => app.soundfont = Some(soundfont),
             Err(e) => {
                 tracing::error!(path = %path.display(), "SoundFont: {e}");
                 app.problems
                     .push(format!("Cannot load SoundFont {}: {e}", path.display()));
             }
         },
+    }
+    if let Err(e) = app.open_audio() {
+        tracing::error!("no audio: {e}");
+        app.device = Device::never_opened(e);
     }
     if let Some(song) = &args.song {
         app.load(song);
@@ -1231,6 +1361,18 @@ fn main() -> Result<()> {
             app.send(Command::Transpose(args.practice.transpose));
             app.refit_screen();
         }
+        if let (Some(a), Some(b), true) = (
+            args.practice.loop_a,
+            args.practice.loop_b,
+            app.loaded.is_some(),
+        ) {
+            app.practice.set_a(a);
+            if let LoopSet::Set(commands) = app.practice.set_b(b) {
+                for command in commands {
+                    app.send(command);
+                }
+            }
+        }
         if args.play && app.loaded.is_some() {
             app.send(Command::Play);
         }
@@ -1239,7 +1381,6 @@ fn main() -> Result<()> {
     // Typed text reaches the browser's search as text events, whatever the keyboard layout.
     video.text_input().start(canvas.window());
 
-    let mut audio_failure_shown = false;
     'running: loop {
         for event in events.poll_iter() {
             let rows = app.browser_layout(&canvas).rows;
@@ -1249,6 +1390,7 @@ fn main() -> Result<()> {
                 Event::Quit { .. } => break 'running,
                 Event::KeyDown {
                     keycode: Some(key),
+                    scancode,
                     keymod,
                     ..
                 } => {
@@ -1257,7 +1399,7 @@ fn main() -> Result<()> {
                             break 'running;
                         }
                     } else {
-                        app.song_key(key, keymod, pixels.1);
+                        app.song_key(key, scancode, keymod, pixels.1);
                     }
                 }
                 Event::TextInput { text, .. } if app.browsing => {
@@ -1308,10 +1450,8 @@ fn main() -> Result<()> {
         app.collect_checks();
         if let Some(audio) = &mut app.audio {
             audio.collect_retired();
-            if audio.failed() && !audio_failure_shown {
-                audio_failure_shown = true;
-                app.problems
-                    .push("The audio device stopped; restart to play again".into());
+            if let Some(reason) = audio.failure().map(str::to_owned) {
+                app.lose_audio(&reason);
             }
         }
 

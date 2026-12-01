@@ -13,6 +13,9 @@ const PITCH_HZ: (f32, f32) = (1_760.0, 1_320.0);
 /// How loud a click on the first beat of a bar is, and the others, in full scale.
 const GAIN: (f32, f32) = (0.45, 0.3);
 
+/// The quietest and loudest the click is set to, in percent of its own level.
+pub const CLICK_VOLUME_RANGE: std::ops::RangeInclusive<u16> = 10..=200;
+
 /// A click being played, or silence.
 #[derive(Debug, Clone)]
 pub struct Click {
@@ -26,6 +29,8 @@ pub struct Click {
     /// How far the phase moves per frame.
     step: f32,
     gain: f32,
+    /// What every click's level is multiplied by: the volume set, 1.0 at 100%.
+    volume: f32,
 }
 
 impl Click {
@@ -39,7 +44,15 @@ impl Click {
             phase: 0.0,
             step: 0.0,
             gain: 0.0,
+            volume: 1.0,
         }
+    }
+
+    /// Plays the clicks from now on at `percent` of their own level, clamped to
+    /// [`CLICK_VOLUME_RANGE`]. At 200% the accented click peaks at 0.9 of full scale.
+    pub fn set_volume(&mut self, percent: u16) {
+        let percent = percent.clamp(*CLICK_VOLUME_RANGE.start(), *CLICK_VOLUME_RANGE.end());
+        self.volume = f32::from(percent) / 100.0;
     }
 
     /// Starts a click, `accent` for the first beat of a bar, cutting off one still sounding.
@@ -52,7 +65,7 @@ impl Click {
         self.left = self.length;
         self.phase = 0.0;
         self.step = std::f32::consts::TAU * pitch / self.sample_rate;
-        self.gain = gain;
+        self.gain = gain * self.volume;
     }
 
     /// Adds the click to `left` and `right`, from their first frame.
@@ -94,5 +107,22 @@ mod tests {
         assert_eq!(left, right);
         assert!(left[1_440..].iter().all(|s| *s == 0.0), "30 ms at 48 kHz");
         assert!(!click.sounding());
+    }
+
+    #[test]
+    fn the_volume_scales_the_next_click() {
+        let peak = |volume| {
+            let mut click = Click::new(48_000);
+            click.set_volume(volume);
+            click.start(true);
+            let (mut left, mut right) = (vec![0.0; 2_000], vec![0.0; 2_000]);
+            click.mix(&mut left, &mut right);
+            left.iter().fold(0.0f32, |m, s| m.max(s.abs()))
+        };
+        let full = peak(100);
+        assert!((peak(50) - full / 2.0).abs() < 1e-4);
+        assert!((peak(200) - full * 2.0).abs() < 1e-4);
+        assert!(peak(1_000) < 0.91, "clamped to 200%");
+        assert!((peak(0) - full / 10.0).abs() < 1e-4, "clamped to 10%");
     }
 }

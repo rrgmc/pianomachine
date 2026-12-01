@@ -25,6 +25,11 @@ one thread, `midi`, which owns both connections. It takes requests on an `mpsc` 
 `Connected(name)`, `Missing`, `Failed(reason)`) behind a mutex the app reads each frame. The audio
 thread never touches either.
 
+When the audio output fails and the app opens another, `Midi::replace_queues` hands the thread
+the new player's queue (what the old one held is sent first) and swaps the thru queue's producer
+under the mutex the input's callback uses; the ports stay open. `Midi::notes_off`, sent when the
+old output is dropped, ends what the dead player left sounding on the port, as a pause does.
+
 Each turn it: takes requests; every second looks at the port lists; drains the audio thread's
 queue into a pending list (or drops it while no output is open); sends what is due; and sleeps
 until the next message is due, at most 1 ms with an output open (10 ms without).
@@ -73,8 +78,13 @@ millisecond would cut it, at a core's cost.
   the keys, so a lost input never leaves keys lit.
 - **Thru**: `ThruFilter` lets note-ons and the sustain pedal through while thru is on, and
   whatever ends a note or pedal it let through even after thru is off, so nothing hangs. They go
-  into `pm-audio`'s thru queue (a mutex around its producer, locked only by this callback), which
-  the player plays where the song goes. The input ignores SysEx, clock and Active Sensing.
+  into `pm-audio`'s thru queue, which the player plays where the song goes. The queue's producer
+  and the filter share one mutex (`ThruOut`), locked by the callback for each message, by the
+  thread when it closes the input, and by `replace_queues`; never by the audio thread. The input
+  ignores SysEx, clock and Active Sensing.
+- **An input closed** (lost, or another chosen) ends what thru let through and is still down:
+  `ThruFilter::release` gives a note-off for each key and the pedal up for each channel, pushed
+  into the thru queue, so a note held when the cable is pulled does not sound on.
 
 ## Ports coming and going
 

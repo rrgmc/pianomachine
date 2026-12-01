@@ -6,7 +6,7 @@
 //! never stale. Failures come back as `{"error": "..."}` with the reason, for the page to show.
 
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 
 use axum::extract::{Path as UrlPath, Request, State as AxumState};
 use axum::http::{StatusCode, header};
@@ -20,6 +20,7 @@ use pm_song::GM_PROGRAMS;
 use serde::{Deserialize, Serialize};
 use tokio::sync::Notify;
 
+use crate::dialog::{self, Dialogs};
 use crate::edit::{self, PartOp};
 use crate::play::Player;
 use crate::view::{self, SongSummary, SongView, Sources};
@@ -39,6 +40,8 @@ pub struct State {
     session: Mutex<Session>,
     player: Player,
     quit: Notify,
+    /// Native dialogs, when a window shows the page.
+    dialogs: OnceLock<Box<dyn Dialogs>>,
 }
 
 /// The open spec, and what has been read for it.
@@ -63,7 +66,13 @@ impl State {
             session: Mutex::default(),
             player,
             quit: Notify::new(),
+            dialogs: OnceLock::new(),
         })
+    }
+
+    /// Gives the page native open and save dialogs, shown by `dialogs`. Only the first call counts.
+    pub fn set_dialogs(&self, dialogs: Box<dyn Dialogs>) {
+        let _ = self.dialogs.set(dialogs);
     }
 
     /// Opens the spec at `path`, as `POST /api/open` does.
@@ -126,9 +135,12 @@ pub fn router(state: Arc<State>) -> Router {
             get(get_song).put(put_song).delete(delete_song),
         )
         .route("/api/songs/{number}/parts", post(part_op))
+        .route("/api/songs/{number}/move", post(move_song))
+        .route("/api/renumber", post(renumber))
         .route("/api/build", post(build))
         .route("/api/play", get(play_status).post(play))
         .route("/api/play/mutes", post(play_mutes))
+        .route("/api/dialog", post(show_dialog))
         .route("/api/quit", post(quit))
         .layer(axum::middleware::from_fn(loopback_only))
         .with_state(state)
@@ -217,6 +229,8 @@ pub struct StateView {
     pub audio_problem: Option<String>,
     /// The General MIDI program names, by number.
     pub programs: &'static [&'static str],
+    /// Whether `POST /api/dialog` shows native dialogs; without them paths are typed.
+    pub dialogs: bool,
 }
 
 async fn get_state(AxumState(state): Shared) -> Json<StateView> {
@@ -231,6 +245,7 @@ async fn get_state(AxumState(state): Shared) -> Json<StateView> {
         default_out: None,
         audio_problem: state.player.problem().map(str::to_owned),
         programs: &GM_PROGRAMS,
+        dialogs: state.dialogs.get().is_some(),
     };
     if let (Some(spec), Some(path)) = (&session.spec, &session.path) {
         view.package = Some(spec.package.clone());
@@ -511,6 +526,68 @@ async fn delete_song(AxumState(state): Shared, UrlPath(number): UrlPath<u32>) ->
     Ok(Json(()))
 }
 
+#[derive(Debug, Deserialize)]
+struct MoveBody {
+    /// Places to move by: negative is up the list, towards the first song.
+    by: i64,
+}
+
+/// Moves song `number` up or down the list, keeping its number. A move past either end stops
+/// there, so holding a key at the top does nothing rather than fail.
+async fn move_song(
+    AxumState(state): Shared,
+    UrlPath(number): UrlPath<u32>,
+    Json(body): Json<MoveBody>,
+) -> ApiResult<()> {
+    let mut session = state.lock();
+    let (spec, _, _) = opened(&mut session)?;
+    let from = index_of(spec, number)?;
+    let last = spec.songs.len() - 1;
+    let to = usize::try_from(
+        i64::try_from(from)
+            .unwrap_or(i64::MAX)
+            .saturating_add(body.by),
+    )
+    .unwrap_or(0)
+    .min(last);
+    if to != from {
+        let song = spec.songs.remove(from);
+        spec.songs.insert(to, song);
+        session.dirty = true;
+    }
+    Ok(Json(()))
+}
+
+/// What renumbering did.
+#[derive(Debug, Serialize)]
+struct Renumbered {
+    /// Each song's number before and after, in list order, so the page can follow the song it
+    /// shows.
+    numbers: Vec<(u32, u32)>,
+}
+
+/// Numbers the songs 1 to N in the order they are listed.
+async fn renumber(AxumState(state): Shared) -> ApiResult<Renumbered> {
+    let mut session = state.lock();
+    let (spec, _, _) = opened(&mut session)?;
+    let mut numbers = Vec::with_capacity(spec.songs.len());
+    for (i, song) in spec.songs.iter_mut().enumerate() {
+        let new = u32::try_from(i + 1).unwrap_or(u32::MAX);
+        numbers.push((song.entry.number, new));
+        song.entry.number = new;
+    }
+    if numbers.iter().any(|(old, new)| old != new) {
+        session.dirty = true;
+    }
+    if let Some(playing) = session.playing {
+        session.playing = numbers
+            .iter()
+            .find(|(old, _)| *old == playing)
+            .map(|(_, new)| *new);
+    }
+    Ok(Json(Renumbered { numbers }))
+}
+
 async fn part_op(
     AxumState(state): Shared,
     UrlPath(number): UrlPath<u32>,
@@ -677,6 +754,31 @@ async fn build(AxumState(state): Shared, Json(body): Json<BuildBody>) -> Respons
                 .into_response()
         }
     }
+}
+
+/// The paths a dialog picked.
+#[derive(Debug, Serialize)]
+struct Picked {
+    /// None when it was cancelled.
+    paths: Vec<PathBuf>,
+}
+
+/// Shows a native dialog and waits for it, off the session lock, so the server keeps answering
+/// (the transport's polling included) while it is open.
+async fn show_dialog(
+    AxumState(state): Shared,
+    Json(request): Json<dialog::Request>,
+) -> ApiResult<Picked> {
+    let Some(dialogs) = state.dialogs.get() else {
+        return Err(ApiError::new(
+            StatusCode::NOT_IMPLEMENTED,
+            "no file dialogs in a browser: type the path",
+        ));
+    };
+    let answer = dialogs.show(request);
+    // A dropped sender (the window closing under the dialog) is a cancel.
+    let paths = answer.await.unwrap_or_default();
+    Ok(Json(Picked { paths }))
 }
 
 async fn quit(AxumState(state): Shared) -> Json<()> {

@@ -43,6 +43,9 @@ pub enum Command {
     /// Count a bar in when playing from the start or from the loop's A; kept for the songs
     /// loaded after.
     CountIn(bool),
+    /// Play the metronome's and the count-in's clicks at this percent of their own level
+    /// ([`crate::CLICK_VOLUME_RANGE`]).
+    ClickVolume(u16),
     /// Send the song to the MIDI queue instead of the synthesizer, or back. The output left is
     /// silenced and the one taken is brought to the song's position as a seek does. Ignored by
     /// a player with no MIDI queue ([`Player::with_midi`]).
@@ -302,6 +305,7 @@ impl Player {
                     }
                 }
                 Command::CountIn(on) => self.count_in = on,
+                Command::ClickVolume(percent) => self.out.click.set_volume(percent),
                 Command::Loop(loop_us) => {
                     if let Some(sequencer) = &mut self.sequencer {
                         sequencer.set_loop(loop_us);

@@ -34,6 +34,8 @@ together.
   drum channel would depend on the bank's kit, on what the song does to that channel's volume and
   program, and on whether the drum part is muted; a generated click is the same everywhere, cannot
   be muted by a part's switch, and needs no synthesizer. A bar's first beat is higher and louder.
+  Its volume is the player's to set, 10%–200% of its own level (2026-11-30;
+  [the keys](interface.md#the-keys-for-the-practice-aids)).
 
 ## MIDI in and out are a build feature
 

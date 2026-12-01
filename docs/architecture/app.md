@@ -8,7 +8,7 @@
 ## Starting
 
 1. Parse the command line (`--soundfont`, `--packages`, `--play`, `--part`, `--mute`, `--speed`,
-   `--transpose`, `--metronome`, `--no-count-in`, `--lyrics`, `--colours`, `--screenshot`,
+   `--transpose`, `--loop`, `--metronome`, `--no-count-in`, `--click-volume`, `--lyrics`, `--colours`, `--screenshot`,
    `--search`, `--at`, a song; with the `midi` feature also `--midi-out`, `--midi-in`,
    `--midi-thru` and `--held`). `PM_SOUNDFONT` and `PM_PACKAGES` fill in what is not given.
 2. Open the window (1280×720, resizable, high pixel density) and load the font at 20 pt times the
@@ -16,9 +16,11 @@
 3. Work out the package folders and scan the catalog. The data folder comes from `directories`'
    `BaseDirs::data_dir`, with `PianoMachine` (`pianomachine` on Linux) and `packages` under it,
    created when missing.
-4. Open the audio output and load the SoundFont. With the `midi` feature the output is opened with
-   its MIDI queues (`AudioOutput::open_with_midi`) and the MIDI thread is started on them, choosing
-   the ports given. Problems from any step are kept and shown, not fatal.
+4. Load the SoundFont, kept in `App::soundfont`, and open the audio output with
+   `App::open_audio`. With the `midi` feature the output is opened with its MIDI queues
+   (`AudioOutput::open_with_midi`) and the MIDI thread is started on them, choosing the ports
+   given. Problems from any step are kept and shown, not fatal; no device leaves the song waiting
+   for Play to try again (below).
 5. Load the song given, if any.
 
 `--screenshot OUT.bmp` draws one frame and exits before audio is opened: the song at `--at`, or the
@@ -58,13 +60,33 @@ Shift+Enter toggle the part under it; the mouse wheel on the song's screen calls
 
 `Practice` (`practice.rs`) is the UI's copy of the practice aids' settings: each key changes it and
 returns the `Command` that tells the audio thread, and `tags` gives what is set as short tags that
-lead the status line ("Speed 75%", "Loop 0:10-0:20", "Metronome", "No count-in"); during a
+lead the status line ("Speed 75%", "Loop 0:10-0:20", "Metronome", "No count-in", "Click 60%"); during a
 count-in the status says "Count-in 3". `lasting` gives the commands for the settings that carry
 from song to song, sent once the audio output is open. The speed carries over from song to song;
 `--speed` sets it at the start, and a screenshot's status line shows it. The loop and the transpose
 belong to the song: `for_new_song` clears them, and a changed transpose makes the screen again. B is refused, with a notice, without an A at least a quarter of a
-second before it; setting it sends the loop and a seek to A. `Shown::loop_marks` gives the screen
+second before it; setting it sends the loop and a seek to A. `--loop A,B` (seconds,
+`practice::parse_loop`, held to the same quarter second) sets both for the song given, through
+the same `set_a` and `set_b`, and a screenshot draws them. `Shown::loop_marks` gives the screen
 A and B, which it draws as lines across the falling notes as they come.
+
+## The audio device lost and opened again
+
+`App::device` (`audio.rs`, `Device`) is `Open` or `Lost { reason, paused_at_us }`. Each frame the
+app asks the output for `failure`; when there is one, `lose_audio` keeps the position, drops the
+output, sends the MIDI thread `notes_off`, and shows the reason. While it is lost, `position`
+reports where the song waits, `send` turns a seek into a move of that place and drops the rest
+(the settings live in `Practice` and `Loaded` anyway), and `Device::problem` is shown on both
+screens.
+
+Space, while lost, calls `reopen_audio`, which is `open_audio`, the same function the start uses:
+a new output, a synthesizer from the kept SoundFont, the mutes set in the new `Shared`, then
+`restore_commands` (the lasting practice aids, `Load` with the same song number so the position
+still counts, the loop if B is set, the transpose, a seek to where the song waited, and
+`MidiOut(true)` when the MIDI output is open) and, if it opened, `Play`. With the `midi` feature the
+new output's queues go to the running MIDI thread (`MidiState::replace_queues`), or start it if
+the device never opened. `Device`'s transitions and `restore_commands` are tested without a
+device.
 
 ## MIDI
 

@@ -24,6 +24,28 @@ pm-builder [--soundfont BANK.sf2] [--browser] [--port N] [SPEC.json]
   centred) and its title, which follows the page's `document.title`. Links to anywhere but the
   Builder open in the default browser. The webview's profile is in the user's cache folder
   (`PianoMachine/cache/builder-webview` on Windows), not beside the executable.
+- **The icon** is drawn in code (`src/icon.rs`: three note bars falling onto five keys, on a dark
+  rounded square, sampled 4×4 a pixel), so every size is the same drawing. `examples/icon.rs`
+  (`task builder-icon`) writes it to `icon/pm-builder.ico` (BMP frames 16–64, PNG 128 and 256, the
+  same bytes every run) and `icon/pm-builder-256.png`, both committed. `build.rs` puts the `.ico`
+  and version information in the Windows executable with `winresource`, a missing `rc.exe` being a
+  warning, as in KaraokeMachine. The window reads both of Windows' icon slots back out of the
+  executable: the 16-pixel frame for the title bar (`ICON_SMALL`) and the system's large size for
+  the taskbar and Alt+Tab (`ICON_BIG`); `tao` clears the big one unless it is given, and the
+  taskbar then stretches the small one, which KaraokeMachine found out. An executable built without
+  `rc.exe` gets the icon drawn at 32 pixels instead. macOS has no title bar icon and takes an
+  application's from its bundle, which the Builder does not have yet.
+- **File dialogs** (`src/dialog.rs`, shown in `desktop.rs`) are `rfd`'s native ones, behind the same
+  feature and target gate as the window. A page cannot open one (and a webview's file input gives a
+  name, not a path), so the page sends `POST /api/dialog` and the server asks the window through
+  the `Dialogs` trait, which `desktop::run` installs with `State::set_dialogs`. The request goes to
+  the event loop as a `Wake::Dialog`; the loop builds `rfd`'s *async* dialog with the window as its
+  parent, so it opens in front and keeps the window modal, and hands the future to the server's
+  runtime, so neither the loop nor a runtime thread blocks while it is open (the server keeps
+  answering the transport's polls). The starting path is made absolute first: the Windows shell
+  does not parse a folder written with `/`, and the dialog then opens wherever it last was. In a
+  browser no one installs dialogs, `GET /api/state` says `dialogs: false`, the page hides its
+  Browse buttons and paths are typed, as they still can be in the window.
 - **Without the window** (no feature, Linux, `--browser`, or the window failing to open) it opens
   the default browser (`cmd /c start`, `open`, `xdg-open`, copied from KaraokeMachine's
   `km-osopen`) and serves until Ctrl+C.
@@ -49,10 +71,13 @@ time changes) and which song is loaded in the player. **Edits change the spec in
 | `POST /api/folder` | the `.mid`, `.midi` and `.kar` files of a folder and its subfolders, one level down, at most 5,000 |
 | `PUT /api/package` | the package metadata |
 | `POST /api/songs`, `DELETE /api/songs/{n}` | add songs (numbered after the highest) or remove one |
+| `POST /api/songs/{n}/move` | move a song `by` places up (negative) or down the list, stopping at either end; its number stays |
+| `POST /api/renumber` | number the songs 1 to N in list order; answers each `[old, new]` pair so the page follows the song it shows |
 | `GET /api/songs/{n}`, `PUT /api/songs/{n}` | a song in full (`view::SongView`); replace it with the page's edited copy |
 | `POST /api/songs/{n}/parts` | a part operation (`edit::PartOp`) |
 | `POST /api/build` | `Spec::build` to the path given, or `<package id>.pmpkg` beside the spec; a refusal is 422 with every reason |
 | `GET`/`POST /api/play`, `POST /api/play/mutes` | test play: status; play, pause, seek; the mutes |
+| `POST /api/dialog` | a native dialog (`open_spec`, `save_spec`, `folder`, `songs`, `save_package`) starting at `start`; the paths picked, none when cancelled; 501 in a browser |
 | `POST /api/quit` | stop the server (and so the window) |
 
 A failure is `{"error": "…"}` with the reason, which the page shows at the top.
@@ -106,5 +131,7 @@ the player has taken the song last loaded, so a reload does not flash back to th
 `tests/server.rs` drives the router with `tower::ServiceExt::oneshot` over specs made from
 synthetic MIDI written with `midly` in a temp folder: listing a folder, creating a spec, every part
 operation and the problems they cause, editing and saving a song, opening it again, building a
-package and opening it with `Package::open`, adding and removing songs, a missing file, play with no
-audio, and the host check.
+package and opening it with `Package::open`, adding and removing songs, moving and renumbering
+them, a missing file, play with no audio, the host check, and dialogs answered by a fake
+`Dialogs` (and refused with none). What the tests cannot reach, the `rfd` dialogs themselves, was
+checked by hand on Windows: they open over the window, in front, at the folder asked for.

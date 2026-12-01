@@ -14,6 +14,7 @@ use std::sync::Arc;
 
 use pm_song::{DRUM_CHANNEL, NO_PART, Parts, Song};
 
+use crate::chase::Chase;
 use crate::mutes::Mutes;
 
 /// Where the sequencer sends MIDI.
@@ -69,6 +70,9 @@ pub struct Sequencer {
     next_beat: usize,
     /// The count-in under way, if any.
     count_in: Option<CountIn>,
+    /// What a seek sends, built in place on each seek. Held inline, not boxed: the player makes
+    /// a sequencer on the audio thread when a song is loaded, where nothing may allocate.
+    chase: Chase,
 }
 
 /// `key` shifted by `semitones`, clamped to 0–127.
@@ -95,6 +99,7 @@ impl Sequencer {
             metronome: false,
             next_beat: 0,
             count_in: None,
+            chase: Chase::default(),
         }
     }
 
@@ -292,19 +297,27 @@ impl Sequencer {
         }
     }
 
-    /// Jumps to `position_us`. The sink is reset, then every program, controller and pitch bend
-    /// before the new position is sent again, so the instruments are the ones the song has there.
-    /// Notes already sounding at the new position are not struck again.
+    /// Jumps to `position_us`. The sink is reset, then the instruments are brought to where the
+    /// song has them there: the last program, each controller's last value, the channel pressure
+    /// and the pitch bend before the new position, on each channel ([`Chase`]). Notes already
+    /// sounding at the new position are not struck again.
     pub fn seek(&mut self, position_us: u64, sink: &mut impl MidiSink) {
         let position_us = position_us.min(self.song.duration_us);
         sink.reset();
         self.sounding = [[None; 128]; 16];
         let events = &self.song.events;
         let next = events.partition_point(|e| e.time_us < position_us);
-        for e in &events[..next] {
-            if !matches!(e.command, 0x80 | 0x90 | 0xA0) {
+        let not_note = |e: &&pm_song::Event| !matches!(e.command, 0x80 | 0x90 | 0xA0);
+        self.chase.clear();
+        for e in events[..next].iter().filter(not_note) {
+            self.chase.hear(e.channel, e.command, e.data1, e.data2);
+        }
+        if self.chase.replay_all() {
+            for e in events[..next].iter().filter(not_note) {
                 sink.message(e.channel, e.command, e.data1, e.data2);
             }
+        } else {
+            self.chase.send(sink);
         }
         self.next = next;
         self.next_beat = self.song.tempo_map.next_beat(position_us);
@@ -321,13 +334,16 @@ mod tests {
     #[derive(Default)]
     struct Recorder {
         sent: Vec<(u8, u8, u8)>,
+        /// Every message whole: channel, command, data1, data2.
+        full: Vec<[u8; 4]>,
         resets: usize,
         clicks: Vec<bool>,
     }
 
     impl MidiSink for Recorder {
-        fn message(&mut self, _channel: u8, command: u8, data1: u8, _data2: u8) {
+        fn message(&mut self, channel: u8, command: u8, data1: u8, data2: u8) {
             self.sent.push((command, data1, 0));
+            self.full.push([channel, command, data1, data2]);
         }
         fn reset(&mut self) {
             self.resets += 1;
@@ -387,15 +403,180 @@ mod tests {
     }
 
     #[test]
-    fn seek_restores_programs_but_strikes_no_notes() {
+    fn seek_restores_the_program_but_strikes_no_notes() {
         let mut seq = sequencer();
         let mut sink = Recorder::default();
         seq.seek(2_500, &mut sink);
         assert_eq!(sink.resets, 1);
-        assert_eq!(sink.sent, vec![(0xC0, 5, 0), (0xC0, 7, 0)]);
+        assert_eq!(sink.sent, vec![(0xC0, 7, 0)], "only the last program");
         sink.sent.clear();
         seq.advance(500, &Mutes::default(), &mut sink);
         assert_eq!(sink.sent, vec![(0x80, 62, 0)]);
+    }
+
+    fn on(channel: u8, time_us: u64, command: u8, data1: u8, data2: u8) -> Event {
+        Event {
+            channel,
+            ..event(time_us, command, data1, data2)
+        }
+    }
+
+    /// What a seek to `position_us` in a song of `events` sends.
+    fn seek_sends(events: Vec<Event>, position_us: u64) -> Vec<[u8; 4]> {
+        let song = Arc::new(Song {
+            events,
+            duration_us: 1_000_000,
+            ..Song::default()
+        });
+        let parts = Arc::new(Parts::automatic(&song));
+        let mut seq = Sequencer::new(song, parts);
+        let mut sink = Recorder::default();
+        seq.seek(position_us, &mut sink);
+        assert_eq!(sink.resets, 1);
+        sink.full
+    }
+
+    #[test]
+    fn seek_sends_the_last_value_of_each_controller_and_bend() {
+        let mut events = vec![on(2, 0, 0xC0, 5, 0), on(2, 0, 0xB0, 7, 90)];
+        for i in 0..2_000u64 {
+            events.push(on(2, 10 + i, 0xE0, (i % 128) as u8, 64));
+            events.push(on(2, 10 + i, 0xB0, 11, (i % 100) as u8));
+        }
+        events.push(on(2, 5_000, 0xB0, 7, 80));
+        events.push(on(2, 5_000, 0xD0, 33, 0));
+        events.push(on(2, 5_000, 0x90, 60, 100));
+        events.push(on(4, 6_000, 0xE0, 0, 70));
+        events.push(on(4, 900_000, 0xE0, 0, 10));
+        assert_eq!(
+            seek_sends(events, 10_000),
+            vec![
+                [2, 0xC0, 5, 0],
+                [2, 0xB0, 7, 80],
+                [2, 0xB0, 11, 99],
+                [2, 0xD0, 33, 0],
+                [2, 0xE0, 79, 64],
+                [4, 0xE0, 0, 70],
+            ],
+            "programs, then controllers by number, then pressure and bend; nothing after the position"
+        );
+    }
+
+    #[test]
+    fn seek_sends_the_bank_as_it_was_at_the_program_then_as_it_is() {
+        let events = vec![
+            on(0, 0, 0xB0, 0, 8),
+            on(0, 0, 0xB0, 32, 1),
+            on(0, 0, 0xC0, 20, 0),
+            on(0, 10, 0xB0, 0, 0),
+            on(1, 0, 0xC0, 3, 0),
+            on(1, 10, 0xB0, 0, 121),
+        ];
+        assert_eq!(
+            seek_sends(events, 100),
+            vec![
+                [0, 0xB0, 0, 8],
+                [0, 0xB0, 32, 1],
+                [0, 0xC0, 20, 0],
+                [0, 0xB0, 0, 0],
+                [1, 0xC0, 3, 0],
+                [1, 0xB0, 0, 121],
+            ]
+        );
+    }
+
+    #[test]
+    fn seek_keeps_the_pitch_bend_range_and_the_rpn_selection() {
+        let events = vec![
+            // Pitch-bend range: 12 semitones, then 7; and fine tuning, left selected.
+            on(0, 0, 0xB0, 101, 0),
+            on(0, 0, 0xB0, 100, 0),
+            on(0, 0, 0xB0, 6, 12),
+            on(0, 0, 0xB0, 38, 0),
+            on(0, 10, 0xB0, 101, 0),
+            on(0, 10, 0xB0, 100, 1),
+            on(0, 10, 0xB0, 6, 70),
+            on(0, 20, 0xB0, 101, 0),
+            on(0, 20, 0xB0, 100, 0),
+            on(0, 20, 0xB0, 6, 7),
+            on(0, 30, 0xB0, 100, 1),
+            on(0, 40, 0xE0, 0, 96),
+            // A GS drum key's pitch, an NRPN, then the RPN selected again and set to null.
+            on(9, 0, 0xB0, 99, 0x18),
+            on(9, 0, 0xB0, 98, 38),
+            on(9, 0, 0xB0, 6, 60),
+            on(9, 10, 0xB0, 101, 127),
+            on(9, 10, 0xB0, 100, 127),
+        ];
+        assert_eq!(
+            seek_sends(events, 100),
+            vec![
+                [0, 0xB0, 101, 0],
+                [0, 0xB0, 100, 0],
+                [0, 0xB0, 6, 7],
+                [0, 0xB0, 38, 0],
+                [0, 0xB0, 101, 0],
+                [0, 0xB0, 100, 1],
+                [0, 0xB0, 6, 70],
+                [0, 0xB0, 101, 0],
+                [0, 0xB0, 100, 1],
+                [0, 0xE0, 0, 96],
+                [9, 0xB0, 99, 0x18],
+                [9, 0xB0, 98, 38],
+                [9, 0xB0, 6, 60],
+                [9, 0xB0, 99, 0x18],
+                [9, 0xB0, 98, 38],
+                [9, 0xB0, 101, 127],
+                [9, 0xB0, 100, 127],
+            ],
+            "each parameter's last data, then the selection as the song left it"
+        );
+    }
+
+    #[test]
+    fn reset_all_controllers_forgets_what_it_resets() {
+        let events = vec![
+            on(0, 0, 0xB0, 7, 90),
+            on(0, 0, 0xB0, 11, 50),
+            on(0, 0, 0xB0, 64, 127),
+            on(0, 0, 0xE0, 0, 90),
+            on(0, 0, 0xB0, 101, 0),
+            on(0, 0, 0xB0, 100, 0),
+            on(0, 0, 0xB0, 6, 12),
+            on(0, 10, 0xB0, 121, 0),
+            on(0, 20, 0xB0, 1, 30),
+        ];
+        assert_eq!(
+            seek_sends(events, 100),
+            vec![
+                [0, 0xB0, 1, 30],
+                [0, 0xB0, 7, 90],
+                [0, 0xB0, 101, 0],
+                [0, 0xB0, 100, 0],
+                [0, 0xB0, 6, 12],
+                [0, 0xB0, 101, 127],
+                [0, 0xB0, 100, 127],
+            ],
+            "volume and the bend range stay; expression, sustain, bend and the selection go"
+        );
+    }
+
+    #[test]
+    fn data_increment_makes_a_seek_send_everything_in_order() {
+        let events = vec![
+            on(0, 0, 0xB0, 101, 0),
+            on(0, 0, 0xB0, 100, 0),
+            on(0, 0, 0xB0, 6, 2),
+            on(0, 10, 0xB0, 96, 0),
+            on(0, 20, 0xE0, 0, 64),
+            on(0, 30, 0xE0, 0, 70),
+        ];
+        let sent = seek_sends(events.clone(), 100);
+        let all: Vec<[u8; 4]> = events
+            .iter()
+            .map(|e| [e.channel, e.command, e.data1, e.data2])
+            .collect();
+        assert_eq!(sent, all);
     }
 
     #[test]
