@@ -1,1 +1,0 @@
-- A song that ends, or is paused, with the sustain pedal down no longer leaves its notes sounding; playing on after a pause puts the pedal back down.

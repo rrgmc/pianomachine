@@ -5,6 +5,68 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0] - 2026-12-01
+
+### Added
+
+- The Package Builder warns about backing tracks: songs whose words no single part plays, the tune
+  left to the singer (`no_melody`). The Lyrics filter finds them with *no part plays them*. The
+  warning changes neither score, and a rescan adds it to songs already scanned.
+- Click a drum pad to mute that drum in every part, and right-click it to solo it.
+- **D** (or `--drums`) keeps the drum lanes shown while playing a part without drums, the song's
+  drums falling dimmed in them.
+- The Package Builder finds the channel that plays the sung line, as KaraokeMachine does, and the
+  song page shows it (*Sung line*) and marks the part that plays it, or says why none was claimed.
+  It changes neither score. A rescan adds it to songs already scanned.
+- The Package Builder imports the song names, languages, notes and the favorites you tick from
+  KaraokeMachine's Package Builder, from its `.kmbuild` (Settings). Imported favorites are named
+  `KM: …`, follow KaraokeMachine's, renames included, and cannot be changed here.
+- A right-click on a part's Play box plays and mutes it at once, and a second one undoes both.
+- A right-click on a part's Solo box solos and plays it at once, and a second one undoes both.
+- A part's **2nd** switch (Alt with its number, or `--second`) moves its notes to a second piano
+  roll right of the first, so a busy part does not bury the others. Each roll shows only the keys
+  its own parts play.
+- The drum lanes narrow when the keys need the room.
+- Every note's name is shown whole, stacked (C over #) where it is too wide for its note or key;
+  **K**, the Names button or `--note-names off` hides the names on the falling notes.
+
+### Changed
+
+- Releases now carry every program (the app, the PM Package Builder, the PM Spec Editor and
+  `pm-pack`) in KaraokeMachine's kinds of carriers: a Windows setup program that installs for the
+  current user with no administrator, a Windows portable zip, a notarized macOS `.pkg` with an
+  `.app` per program, and for Linux on x86_64 and arm64 a `.deb`, a tarball with `install.sh` for the
+  menus, and a portable archive. Each program has its icon in the Start menu, the Linux menus and
+  Applications. A release is published as a draft first.
+- Double-clicking a `.pmpkg` song package opens it with PianoMachine, and a folder's `.pmbuild`
+  opens in the Package Builder, on Windows, macOS and Linux; the Windows setup program asks, ticked
+  by default. MIDI and KAR files are not associated. `pianomachine --register` and
+  `pm-package-builder --register` (and `--unregister`) set this up for a portable copy.
+- A `.pmpkg` given to PianoMachine on its command line, dropped on its window or double-clicked is
+  added to the packages folder and its songs listed, instead of failing as a song.
+- On macOS a `.pmbuild` double-clicked while the Package Builder is open opens its folder.
+- `task dist:windows`, `task dist:linux` and `task dist:macos` build the release carriers locally.
+- A falling note lights up once it reaches the keys and sounds: its color stays as it is, inside a thick edge in a lighter shade of that color.
+- The PM Package Builder always opens at `http://127.0.0.1:7371/` instead of a different port each run, so its address can be bookmarked; `--port` still picks another, and `--port 0` any free one.
+- The color schemes each have a button in the control strip (Pitch, Octave, Part, Hand, the one in
+  use lit) and a key, **F1** to **F4**, instead of one Colors button and **C** cycling them.
+- The drum lanes keep each drum's own color in the colors by part, instead of the part's color.
+- On a wide window the keyboard no longer stretches its keys and notes across the whole width: white keys have a maximum width, and the keyboard is centered with space on either side.
+- Lyrics are shown in a line of their own above the falling notes instead of over them: the line
+  being sung on one side and the next on the other, alternating left and right, and a line too
+  long for half the screen alone. The line is kept only for a song with lyrics, while they are
+  shown. **Shift+L** and `--lyrics top|middle` are gone; `--lyrics on|off` remains.
+- The Package Builder draws the lyrics suitability a shade darker than the song suitability beside it.
+- While note names are shown, the drum lanes narrow sooner, so the keys are wide enough for them.
+
+### Fixed
+
+- A song that ends, or is paused, with the sustain pedal down no longer leaves its notes sounding; playing on after a pause puts the pedal back down.
+- The Package Builder's ▶ stays lit for the song last sent to the PianoMachine app, as KaraokeMachine's does, and pressing it sends that song again.
+- A few stray notes far below or above the rest of a song no longer stretch the keyboard and leave octaves of it empty.
+- A muted part, or one left out of a solo, no longer lights its notes, keys or drum pads as they reach the keys.
+- Sound comes back on the computer's own speakers when Bluetooth headphones disconnect, instead of stopping with "Failed to get audio client: cannot change thread mode".
+
 ## [0.3.0] - 2026-12-01
 
 ### Added
@@ -159,6 +221,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - With thru on, notes held on a MIDI input that is unplugged (or switched for another) now stop,
   instead of sounding until the next seek or pause.
 
+[0.4.0]: https://github.com/rrgmc/pianomachine/releases/tag/v0.4.0
 [0.3.0]: https://github.com/rrgmc/pianomachine/releases/tag/v0.3.0
 [0.2.1]: https://github.com/rrgmc/pianomachine/releases/tag/v0.2.1
 [0.2.0]: https://github.com/rrgmc/pianomachine/releases/tag/v0.2.0

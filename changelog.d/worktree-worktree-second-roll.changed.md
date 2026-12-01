@@ -1,1 +1,0 @@
-- While note names are shown, the drum lanes narrow sooner, so the keys are wide enough for them.
