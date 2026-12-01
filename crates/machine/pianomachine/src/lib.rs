@@ -27,7 +27,8 @@
 //! key, or a click on the part's name or Play box, toggles play; Shift with the number, or a click
 //! on the Mute box, toggles mute; Ctrl with the number, or a click on the Solo box, toggles solo.
 //! A right-click on the Solo box toggles solo and sets play to match; a right-click on the Play
-//! box toggles play and sets mute to match.
+//! box toggles play and sets mute to match; a right-click on the Mute box toggles mute and hides
+//! the part to match, so a part muted that way and not played is not drawn.
 //! Any part, past 9 too, is reached with the parts list's cursor: Page Up and Page Down move it,
 //! Enter toggles play, Shift+Enter mute and Ctrl+Enter solo; the list scrolls with it, and with
 //! the mouse wheel. `0` plays none, Shift+`0` unmutes all and Ctrl+`0` unsolos all. `--part`,
@@ -524,6 +525,9 @@ struct Loaded {
     /// Whether each part is silent, by part number. The UI's copy; the audio thread reads
     /// [`pm_audio::Shared::mutes`].
     muted: Vec<bool>,
+    /// Whether each part is hidden as well as muted, by part number: while not played, its notes
+    /// are drawn nowhere. Unmuting a part shows it again.
+    hidden: Vec<bool>,
     /// Whether each part is soloed, by part number: while any is, the others and the notes in no
     /// part are silent too. [`App::sync_mutes`] gives the audio thread what results.
     solo: Vec<bool>,
@@ -547,6 +551,7 @@ impl Loaded {
             parts: Arc::new(parts),
             played: vec![false; count],
             muted: vec![false; count],
+            hidden: vec![false; count],
             solo: vec![false; count],
             second: vec![false; count],
             cursor: None,
@@ -556,12 +561,13 @@ impl Loaded {
         }
     }
 
-    /// Every part back as the song opened: none played, muted or soloed, all on the first piano
+    /// Every part back as the song opened: none played, muted, hidden or soloed, all on the first piano
     /// roll, and every drum lane sounding. The cursor and the scroll stay.
     fn reset(&mut self) {
         for switches in [
             &mut self.played,
             &mut self.muted,
+            &mut self.hidden,
             &mut self.solo,
             &mut self.second,
         ] {
@@ -594,6 +600,7 @@ impl Loaded {
             second: &self.second,
             note_names,
             muted: &self.muted,
+            hidden: &self.hidden,
             solo: &self.solo,
             loop_marks: [practice.loop_a, practice.loop_b],
             transpose: practice.transpose,
@@ -618,6 +625,7 @@ impl Loaded {
                 key: char::from_digit(i as u32 + 1, 10).filter(|_| i < 9),
                 played: self.played[i],
                 muted: self.muted[i],
+                hidden: self.hidden[i],
                 solo: self.solo[i],
                 second: self.second[i],
                 color: (scheme == Scheme::Part).then(|| pm_display::color::part_color(i)),
@@ -934,7 +942,7 @@ impl App {
         }
     }
 
-    /// Mutes or unmutes `part`.
+    /// Mutes or unmutes `part`. Unmuting shows it again if it was hidden.
     fn set_muted(&mut self, part: usize, muted: bool) {
         let Some(loaded) = &mut self.loaded else {
             return;
@@ -943,6 +951,9 @@ impl App {
             return;
         };
         *slot = muted;
+        if !muted {
+            loaded.hidden[part] = false;
+        }
         self.sync_mutes();
     }
 
@@ -995,6 +1006,19 @@ impl App {
         if let Some(muted) = muted {
             self.set_muted(part, !muted);
         }
+    }
+
+    /// Toggles mute on `part` and hides it to match: muted and hidden, or neither. Right-click on
+    /// the Mute box, to take a part out of the song, its notes off the screen too.
+    fn toggle_muted_and_hidden(&mut self, part: usize) {
+        let Some(loaded) = &mut self.loaded else {
+            return;
+        };
+        let Some(muted) = loaded.muted.get(part).copied() else {
+            return;
+        };
+        loaded.hidden[part] = !muted;
+        self.set_muted(part, !muted);
     }
 
     /// Mutes or unmutes the drums of `lane`, in every part. Left-click on its pad.
@@ -1715,7 +1739,8 @@ impl App {
     }
 
     /// A right-click on the song screen at `x`, `y`: on a part's Solo box, toggles solo and play
-    /// together; on its Play box, play and mute together; on a drum pad, toggles that drum's solo.
+    /// together; on its Play box, play and mute together; on its Mute box, mute and hidden
+    /// together; on a drum pad, toggles that drum's solo.
     fn song_right_click(&mut self, size: (f32, f32), x: f32, y: f32) {
         #[cfg(feature = "midi")]
         if self.port_list.is_some() {
@@ -1725,6 +1750,7 @@ impl App {
         match self.screen.panel_hit(&self.text, size, &overlay, x, y) {
             Some(PanelHit::Solo(part)) => self.toggle_solo_and_played(part),
             Some(PanelHit::Play(part)) => self.toggle_played_and_muted(part),
+            Some(PanelHit::Mute(part)) => self.toggle_muted_and_hidden(part),
             _ => {
                 if let Some(lane) = self.pad_hit(size, x, y) {
                     self.toggle_drum_solo(lane);
@@ -2342,12 +2368,14 @@ mod tests {
         );
         loaded.played[0] = true;
         loaded.muted[1] = true;
+        loaded.hidden[1] = true;
         loaded.solo[0] = true;
         loaded.second[1] = true;
         loaded.drum_muted[DrumLane::Kick as usize] = true;
         loaded.drum_solo[DrumLane::Snare as usize] = true;
         loaded.cursor = Some(1);
         loaded.reset();
+        assert!(!loaded.hidden.contains(&true), "every part shown");
         assert_eq!(
             (loaded.played, loaded.muted, loaded.solo, loaded.second),
             opened

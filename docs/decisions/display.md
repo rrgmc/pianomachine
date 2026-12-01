@@ -8,8 +8,17 @@
 
 **The notes of the parts the player plays fall; the accompaniment is heard but not drawn**
 (2026-11-30). Drawing everything would bury the player's notes under the rest of the song. Muting
-does not change what is drawn; see
+does not change what is drawn, unless the part is also [hidden](#a-part-can-be-muted-and-hidden-at-once); see
 [Playing a part and muting it are separate switches](parts.md#playing-a-part-and-muting-it-are-separate-switches).
+
+## A part can be muted and hidden at once
+
+**A right-click on a part's Mute box mutes it and hides it: while not played, its notes fall
+nowhere, not in watch mode, not on a roll with no part played on it, not as a drum guide; the Mute
+box is crossed** (2026-12-01). A left-click only mutes, and the part is drawn as before. Some muted
+parts still help as a guide to watch, others are clutter once silent; one switch could not serve
+both, so hiding rides on the Mute box the way muting rides on the Play box. A played part is drawn
+whether hidden or not, and unmuting a part shows it again.
 
 ## With no part played, every note is drawn dimmed
 

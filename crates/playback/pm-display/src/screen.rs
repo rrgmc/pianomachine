@@ -73,6 +73,9 @@ pub struct PartLine {
     pub played: bool,
     /// Whether it is silent.
     pub muted: bool,
+    /// Whether it is muted and hidden too: while not played, its notes are drawn nowhere. Its
+    /// Mute box is crossed.
+    pub hidden: bool,
     /// Whether it is soloed: while any part is, only the soloed parts sound.
     pub solo: bool,
     /// Whether its notes fall on the second piano roll.
@@ -89,7 +92,7 @@ pub struct PartLine {
 pub enum PanelHit {
     /// A part's name or its Play box: toggle whether the player plays it.
     Play(usize),
-    /// A part's Mute box: toggle whether it sounds.
+    /// A part's Mute box: toggle whether it sounds; a right-click mutes and hides it.
     Mute(usize),
     /// A part's Solo box: toggle whether it is soloed.
     Solo(usize),
@@ -115,6 +118,9 @@ pub struct Shown<'a> {
     pub note_names: bool,
     /// Whether each part is muted, by part number.
     pub muted: &'a [bool],
+    /// Whether each part is hidden, by part number: while not played, its notes are drawn
+    /// nowhere, not even dimmed.
+    pub hidden: &'a [bool],
     /// Whether each part is soloed, by part number. A part that is muted, or not soloed while
     /// another is, is silent: its notes fall as usual but light neither themselves nor any key.
     pub solo: &'a [bool],
@@ -782,7 +788,8 @@ impl Screen {
     /// Draws the notes of the parts the player plays, or every note dimmed when they play none,
     /// each part on its roll, lighting the keys of that roll. A roll with no part played on it
     /// [watches](roll_watches): its parts' notes are drawn dimmed, so it is not left empty. With [`Shown::drums_always`], the drum notes of the parts not played
-    /// are drawn dimmed too, under the rest.
+    /// are drawn dimmed too, under the rest. A part hidden and not played is drawn in none of
+    /// these ways.
     fn draw_notes(
         &self,
         canvas: &mut WindowCanvas,
@@ -819,6 +826,9 @@ impl Screen {
                 .get(usize::from(part))
                 .copied()
                 .unwrap_or(false);
+            if hidden(usize::from(part), shown) {
+                continue;
+            }
             let list = usize::from(part).min(self.views.len());
             let on_second = second.get(usize::from(part)).copied().unwrap_or(false);
             let roll_watched = roll_watching[usize::from(on_second)];
@@ -988,11 +998,21 @@ impl Screen {
                 small.draw(canvas, &key, panel.x + Panel::PAD, text_y(line), rgb(state))?;
             }
             let box_y = panel.line_y(line) + (panel.line_h - side) / 2.0;
-            for (on, column, fill) in [
-                (part.played, panel.play_x, Color::RGB(255, 220, 120)),
-                (part.muted, panel.mute_x, Color::RGB(220, 100, 100)),
-                (part.solo, panel.solo_x, Color::RGB(110, 190, 250)),
-                (part.second, panel.second_x, Color::RGB(150, 220, 150)),
+            for (on, column, fill, crossed) in [
+                (part.played, panel.play_x, Color::RGB(255, 220, 120), false),
+                (
+                    part.muted,
+                    panel.mute_x,
+                    Color::RGB(220, 100, 100),
+                    part.hidden,
+                ),
+                (part.solo, panel.solo_x, Color::RGB(110, 190, 250), false),
+                (
+                    part.second,
+                    panel.second_x,
+                    Color::RGB(150, 220, 150),
+                    false,
+                ),
             ] {
                 let rect = FRect::new(column + (box_w - side) / 2.0, box_y, side, side);
                 if on {
@@ -1001,6 +1021,14 @@ impl Screen {
                 }
                 canvas.set_draw_color(Color::RGB(150, 150, 160));
                 canvas.draw_rect(rect)?;
+                // A hidden part's Mute box is crossed: muted, and its notes not drawn.
+                if crossed {
+                    let (l, t) = (rect.x + 2.0, rect.y + 2.0);
+                    let (r, b) = (rect.x + rect.w - 3.0, rect.y + rect.h - 3.0);
+                    canvas.set_draw_color(Color::RGB(30, 20, 20));
+                    canvas.draw_line(FPoint::new(l, t), FPoint::new(r, b))?;
+                    canvas.draw_line(FPoint::new(l, b), FPoint::new(r, t))?;
+                }
             }
             // The part's own color, when notes take it, dimmed while it is silent.
             let name = match part.color {
@@ -1203,6 +1231,13 @@ fn draw_lane_guides(
 fn silent(part: Option<usize>, shown: Shown) -> bool {
     let on = |of: &[bool]| part.and_then(|p| of.get(p).copied()).unwrap_or(false);
     on(shown.muted) || shown.solo.contains(&true) && !on(shown.solo)
+}
+
+/// Whether `part`'s notes are drawn nowhere: it is hidden and not played, so neither watched nor
+/// drawn as a guide. A part played is drawn whether hidden or not.
+fn hidden(part: usize, shown: Shown) -> bool {
+    let on = |of: &[bool]| of.get(part).copied().unwrap_or(false);
+    on(shown.hidden) && !on(shown.played)
 }
 
 /// What the drum pads show: the lanes lit by a hit, the drum keys held on a MIDI instrument, the
@@ -1417,6 +1452,7 @@ mod tests {
                     key: None,
                     played: false,
                     muted: false,
+                    hidden: false,
                     solo: false,
                     second: false,
                     color: None,
@@ -1452,6 +1488,7 @@ mod tests {
             second: &[],
             note_names: true,
             muted: &played,
+            hidden: &played,
             solo: &played,
             loop_marks: [None; 2],
             transpose: 0,
@@ -1488,6 +1525,7 @@ mod tests {
             second: &off,
             note_names: true,
             muted,
+            hidden: muted,
             solo,
             loop_marks: [None; 2],
             transpose: 0,
@@ -1512,6 +1550,42 @@ mod tests {
             silent(Some(2), both),
             "a muted part stays silent when soloed"
         );
+    }
+
+    #[test]
+    fn a_part_hidden_and_not_played_is_not_drawn() {
+        let song = Song::default();
+        let parts = Parts::automatic(&song);
+        let off = [false; 3];
+        let shown = |played: &'static [bool], hidden: &'static [bool]| Shown {
+            song: &song,
+            parts: &parts,
+            played,
+            second: &off,
+            note_names: true,
+            muted: hidden,
+            hidden,
+            solo: &off,
+            loop_marks: [None; 2],
+            transpose: 0,
+            lyrics: None,
+            scheme: Scheme::default(),
+            held: 0,
+            held_drums: 0,
+            drums_always: false,
+            muted_lanes: [false; DrumLane::ALL.len()],
+            solo_lanes: [false; DrumLane::ALL.len()],
+        };
+        let some = shown(&[false, true, false], &[true, true, false]);
+        assert!(hidden(0, some), "hidden, not played");
+        assert!(!hidden(1, some), "hidden but played");
+        assert!(!hidden(2, some), "not hidden");
+        assert!(!hidden(NO_PART.into(), some), "notes in no part");
+        let muted_only = Shown {
+            hidden: &off,
+            ..some
+        };
+        assert!(!hidden(0, muted_only), "muted only: still drawn");
     }
 
     #[test]
@@ -1707,6 +1781,7 @@ mod tests {
                 second,
                 note_names,
                 muted: &played,
+                hidden: &played,
                 solo: &played,
                 loop_marks: [None; 2],
                 transpose: 0,

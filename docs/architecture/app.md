@@ -80,9 +80,10 @@ it makes the screen, clears the mutes, sends `Load`, and leaves the browser.
 
 ## Parts' switches
 
-`Loaded` holds the song, its parts and four `Vec<bool>`: `played` (drawn), `muted`, `solo` and
-`second` (on the second piano roll, given to `Shown::second`; Alt with a number, Alt+Enter, a click
-on the 2nd box, Alt+0 for none, `--second`).
+`Loaded` holds the song, its parts and five `Vec<bool>`: `played` (drawn), `muted`, `hidden`
+(muted and not drawn while not played, given to `Shown::hidden`; a right-click on the Mute box sets
+it with `muted`, and unmuting clears it), `solo` and `second` (on the second piano roll, given to
+`Shown::second`; Alt with a number, Alt+Enter, a click on the 2nd box, Alt+0 for none, `--second`).
 `muted` and `solo` are the UI's copy; `set_muted` and `set_solo` call `sync_mutes`, which sets every
 part's bit in `Shared::mutes` from `Loaded::audible` (not muted, and soloed if any part is), and
 `NO_PART`'s bit while a part is soloed, so the audio thread knows nothing of solo. The same runs when
