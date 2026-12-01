@@ -35,9 +35,14 @@ keyboard, the parts list and the text.
 - **The second piano roll** (`Shown::second`, by part number): `for_song` records each part's
   lowest and highest melodic key, transposed, within `Song::shown_key_range` so stray keys
   stretch neither roll (`part_keys`, the notes in no part last), so the
-  layout costs nothing per frame. `roll_ranges` unites them for the parts on each roll: with a
-  part on each, both are `KeyRange::fitting` (C to C, at least an octave); otherwise the one
-  roll keeps `KeyRange::around`. `lay_out_rolls` gives both one white-key width, the second right
+  layout costs nothing per frame. `roll_ranges` unites them for the parts drawn on each roll
+  (those played on it; when it watches, `roll_watches`, those not hidden; failing both, all of
+  its parts, so a second roll exists only by `Shown::second`): with
+  a part on each, both are `KeyRange::fitting` (C to C, at least an octave); otherwise the one
+  roll is `KeyRange::around` them. A frame without `Shown` keeps the whole song's range. The
+  `roll_fit` example of `pm-song` (`task roll-fit`) measured this against resizing as the song
+  plays: over 8,000 songs, fitting a single played part makes the keys about 1.8 times as wide,
+  with no change while it plays, where the best resizing added only about 0.1 more. `lay_out_rolls` gives both one white-key width, the second right
   of the first past `ROLL_GAP`, centered together when capped. Each roll has its own `Frame` and
   its own `Lit`, since the two keyboards share key numbers; `draw_notes` sends a part's notes to
   the second frame when it is on it, and the drum pads take lit lanes from both. A roll with no

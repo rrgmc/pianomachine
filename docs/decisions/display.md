@@ -39,10 +39,10 @@ rest, they get in the way of the part being learned; moved aside, they can still
 burying it. Several parts can share the second roll. The switch changes only where notes are drawn,
 never what sounds or which parts are played.
 
-- **Each roll runs C to C over only the keys its own parts play**, over the whole song, so it does
-  not move while the song plays: the second takes only the width its parts need, and the first
-  gives up the keys only the moved parts used. With one roll, the keyboard is as before: the
-  song's keys in whole octaves, at least three.
+- **Each roll runs C to C over only the keys its own parts play** (of those, the parts played; see
+  below), over the whole song, so it does not move while the song plays: the second takes only the
+  width its parts need, and the first gives up the keys only the moved parts used. With one roll,
+  the keyboard is those keys in whole octaves, at least three.
 - **Both rolls have the same key width**, so the room between them is shared by how many keys each
   shows, and a note looks the same on either.
 - When every melodic part is on the second roll there is one roll, laid out as the first.
@@ -50,6 +50,19 @@ never what sounds or which parts are played.
   when nothing is played (2026-12-01): an empty roll beside the part being learned showed nothing
   of the rest of the song. The drum strip follows the same rule.
 - Stray keys (below) are left out of both rolls, as they are out of the one.
+
+## The keyboard fits the parts played
+
+**While parts are played, the keyboard spans only the keys those parts play, over the whole song;
+in watch mode it spans every part's not hidden** (2026-12-01). Only the parts played are drawn, so the keys
+of the rest only made every key narrower: over 8,000 songs, one part played gets keys about 1.8
+times as wide. The range follows the choice of parts, never the song's progress, so the keyboard
+does not move while the player plays. Resizing as the song plays was measured too and left out: it
+added little once the keys fit the part (about 1.9 times instead of 1.8), at the cost of a change
+every few minutes. A roll with none of the parts played on it, which shows its parts dimmed,
+spans the keys of those not hidden. A roll whose parts would leave it no keys (only drums played
+on it, or every part on it hidden) keeps all of its parts' keys. Keys the player presses outside
+the range are not marked.
 
 ## The keyboard leaves out stray notes
 
