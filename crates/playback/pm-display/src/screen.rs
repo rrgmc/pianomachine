@@ -59,6 +59,10 @@ pub struct Overlay {
     pub parts_first: usize,
     /// The part the cursor is on, highlighted, if the cursor has been moved.
     pub parts_cursor: Option<usize>,
+    /// The *Curated / By channel* switch on the list's heading line, with the side lit that the
+    /// parts are grouped by: `Some(true)` by channel. `None` draws no switch, as for a loose
+    /// file, whose parts are already by channel.
+    pub parts_by_channel: Option<bool>,
     /// The control strip under the help lines; `None` hides it, leaving its row empty.
     pub controls: Option<Controls>,
     /// A list to pick from, over the middle of the screen, if one is open.
@@ -104,6 +108,8 @@ pub enum PanelHit {
     Second(usize),
     /// The Reset button on the heading line: every part back as the song opened.
     Reset,
+    /// A side of the *Curated / By channel* switch on the heading line: `true` by channel.
+    ByChannel(bool),
 }
 
 /// A song as the screen shows it: its notes, its parts, and which parts the player plays.
@@ -247,6 +253,9 @@ struct Panel {
     name_x: f32,
     /// Left edge of the Reset button, at the heading line's right end.
     reset_x: f32,
+    /// The *Curated / By channel* switch left of Reset, when it is shown: its left edge, where
+    /// "By channel" starts, and its right edge.
+    switch: Option<(f32, f32, f32)>,
 }
 
 impl Panel {
@@ -279,6 +288,8 @@ impl Screen {
     const BOXES: [&str; 4] = ["Play", "Mute", "Solo", "2nd"];
     /// The label of the button that puts every part back as the song opened.
     const RESET: &str = "Reset";
+    /// The two sides of the switch between a packaged song's curated parts and parts by channel.
+    const GROUPINGS: [&str; 2] = ["Curated", "By channel"];
     /// A white key's widest, against the keyboard's height, so a few octaves on a wide window
     /// do not make fat notes; the keyboard is centered in the room left over.
     const MAX_WHITE_SHARE: f32 = 0.35;
@@ -543,7 +554,13 @@ impl Screen {
         let first = overlay.parts_first.min(count - rows);
         let heading_w = small.width(&Self::parts_heading(first, rows, count));
         let reset_w = small.width(Self::RESET) + pad;
-        let name_w = name_w.max(heading_w + pad + reset_w);
+        let sides = Self::GROUPINGS.map(|label| small.width(label) + pad);
+        let switch_w = if overlay.parts_by_channel.is_some() {
+            sides[0] + sides[1] + pad / 2.0
+        } else {
+            0.0
+        };
+        let name_w = name_w.max(heading_w + pad + switch_w + reset_w);
         let boxes = Self::BOXES.len() as f32;
         let w =
             (key_w + boxes * box_w + light_w + name_w + 2.0 * pad).min(width * Self::PANEL_SHARE);
@@ -551,6 +568,12 @@ impl Screen {
         let x = (width - w - 8.0).max(0.0);
         let play_x = x + pad + key_w;
         let light_x = play_x + boxes * box_w;
+        let reset_x = x + w - pad / 2.0 - reset_w;
+        let switch = overlay.parts_by_channel.map(|_| {
+            let end = reset_x - pad / 2.0;
+            let left = end - sides[0] - sides[1];
+            (left, left + sides[0], end)
+        });
         Some(Panel {
             x,
             y: self.panel_y(),
@@ -565,7 +588,8 @@ impl Screen {
             second_x: play_x + 3.0 * box_w,
             light_x,
             name_x: light_x + light_w,
-            reset_x: x + w - pad / 2.0 - reset_w,
+            reset_x,
+            switch,
         })
     }
 
@@ -600,6 +624,12 @@ impl Screen {
         let line = ((y - panel.line_y(0)) / panel.line_h) as usize;
         if line == 0 && x >= panel.reset_x {
             return Some(PanelHit::Reset);
+        }
+        if line == 0
+            && let Some((left, split, end)) = panel.switch
+            && (left..end).contains(&x)
+        {
+            return Some(PanelHit::ByChannel(x >= split));
         }
         let part = line.checked_sub(1).filter(|p| *p < panel.rows)? + panel.first;
         Some(if (panel.mute_x..panel.solo_x).contains(&x) {
@@ -1151,6 +1181,30 @@ impl Screen {
         let reset_x = panel.reset_x + (reset_w - small.width(Self::RESET)) / 2.0;
         let label = Color::RGB(210, 210, 220);
         small.draw(canvas, Self::RESET, reset_x, text_y(0), label)?;
+        if let (Some((left, split, end)), Some(by_channel)) =
+            (panel.switch, overlay.parts_by_channel)
+        {
+            let sides = [(left, split, !by_channel), (split, end, by_channel)];
+            for (name, (from, to, on)) in Self::GROUPINGS.into_iter().zip(sides) {
+                let rect = FRect::new(from, panel.line_y(0) + 1.0, to - from, panel.line_h - 2.0);
+                // Lit as the control strip lights a switch that is on.
+                let (fill, edge, ink) = if on {
+                    (
+                        Color::RGB(96, 80, 32),
+                        Color::RGB(255, 220, 120),
+                        Color::RGB(255, 220, 120),
+                    )
+                } else {
+                    (Color::RGB(40, 40, 52), Color::RGB(72, 72, 88), label)
+                };
+                canvas.set_draw_color(fill);
+                canvas.fill_rect(rect)?;
+                canvas.set_draw_color(edge);
+                canvas.draw_rect(rect)?;
+                let x = from + (to - from - small.width(name)) / 2.0;
+                small.draw(canvas, name, x, text_y(0), ink)?;
+            }
+        }
         // Names longer than the list is wide are cut at its edge.
         let previous = canvas.clip_rect();
         canvas.set_clip_rect(sdl3::rect::Rect::new(
@@ -1779,6 +1833,34 @@ mod tests {
                 .collect(),
             ..Overlay::default()
         }
+    }
+
+    #[test]
+    fn the_grouping_switch_sits_left_of_reset_only_when_given() {
+        let screen = Screen::default();
+        let text = Text::debug();
+        let size = (1280.0, 720.0);
+        let plain = overlay(3);
+        let panel = screen.panel(&text, size, &plain).expect("panel");
+        assert_eq!(panel.switch, None, "a loose file has no switch");
+
+        let packaged = Overlay {
+            parts_by_channel: Some(false),
+            ..overlay(3)
+        };
+        let panel = screen.panel(&text, size, &packaged).expect("panel");
+        let (left, split, end) = panel.switch.expect("a switch");
+        assert!(
+            left > panel.name_x + text.small().width("Part"),
+            "right of the heading"
+        );
+        assert!(end < panel.reset_x, "left of Reset");
+        let y = panel.line_y(0) + panel.line_h / 2.0;
+        let hit = |x| screen.panel_hit(&text, size, &packaged, x, y);
+        assert_eq!(hit(left + 1.0), Some(PanelHit::ByChannel(false)));
+        assert_eq!(hit(split + 1.0), Some(PanelHit::ByChannel(true)));
+        assert_eq!(hit(panel.reset_x + 1.0), Some(PanelHit::Reset));
+        assert_eq!(hit(panel.name_x + 1.0), None, "the heading");
     }
 
     #[test]

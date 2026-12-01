@@ -43,6 +43,11 @@
 //! `--second` moves parts at the start.
 //! **R**, or the Reset button on the list's heading line, puts every part back as the song opened.
 //!
+//! A song from a package, or sent by the Package Builder, opens with its curated parts; **C**, or
+//! the *Curated / By channel* switch beside Reset, opens it again from the start with one part per
+//! channel instead, as a loose file gets, and back. Its fixes and default transpose apply both
+//! ways. With `--screenshot`, a `.pmpkg` draws its first song, by channel with `--by-channel`.
+//!
 //! Beside each part's name a light is lit while a note of the part sounds, so the parts playing
 //! can be told apart by ear and eye; **N** turns the lights off and on (`--no-lights` at the
 //! start). In the colors by part, each part's name is drawn in its color.
@@ -108,7 +113,7 @@ use pm_display::{
     BrowserLayout, BrowserView, ControlHit, Controls, DrumLane, DrumLanes, LyricsView, Overlay,
     PanelHit, PartLine, Scheme, Screen, Shown, Text, draw_browser,
 };
-use pm_pkg::{Catalog, Playable};
+use pm_pkg::{Catalog, Grouping, Playable, SongEntry};
 use pm_song::{NO_PART, Parts, Song};
 use rustysynth::SoundFont;
 use sdl3::event::Event;
@@ -139,6 +144,7 @@ const HELP: &str = "Space play/pause  Left/Right 5s  Home start (or A)  1-9 play
                     mute it  Ctrl+1-9 solo it  PgUp/PgDn pick a part  Enter play it  \
                     Shift/Ctrl+Enter mute/solo it  Alt+1-9 2nd roll  0 play none  \
                     Shift+0 unmute all  Ctrl+0 unsolo all  Alt+0 one roll  R reset parts  \
+                    C curated/by channel  \
                     Tab parts and controls  Esc songs\n\
                     -/= slower/faster  Up/Down transpose  A/B loop  Backspace clear loop  \
                     M metronome  Shift+M count-in  [/] click volume  L lyrics  K note names  Shift+K repeated names  \
@@ -176,7 +182,7 @@ const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] 
                      pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT] \
                      [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--second N,N] \
                      [--speed PERCENT] \
-                     [--transpose N] [--loop A,B] [SONG.mid]\n       \
+                     [--transpose N] [--loop A,B] [SONG.mid | PACKAGE.pmpkg [--by-channel]]\n       \
                      pianomachine --register | --unregister   (.pmpkg packages open with this app)";
 
 struct Args {
@@ -201,6 +207,8 @@ struct Args {
     lights: bool,
     /// Whether the drum lanes are shown whenever the song has drums (`--drums`).
     drums: bool,
+    /// Whether a screenshot of a package's song groups its parts by channel (`--by-channel`).
+    by_channel: bool,
     /// Parts muted at the start, numbered from 0.
     mute: Vec<usize>,
     /// The practice aids at the start.
@@ -303,6 +311,7 @@ fn parse_args() -> Result<Args> {
         second: Vec::new(),
         lights: true,
         drums: false,
+        by_channel: false,
         practice: Practice::default(),
         lyrics: true,
         note_names: true,
@@ -359,6 +368,7 @@ fn parse_args() -> Result<Args> {
             Some("--second") => args.second = part_numbers("--second", it.next())?,
             Some("--no-lights") => args.lights = false,
             Some("--drums") => args.drums = true,
+            Some("--by-channel") => args.by_channel = true,
             Some("--no-api") => args.api_port = None,
             Some("--no-download") => args.download = false,
             Some("--api-port") => {
@@ -568,10 +578,23 @@ impl Clock {
     }
 }
 
+/// What a song with curated parts was prepared from, to prepare it again grouped the other way.
+/// A loose file has none: its parts are already by channel.
+struct Curation {
+    /// The song's MIDI file, as the package holds it.
+    midi: Arc<[u8]>,
+    /// Its entry: the curated parts, the fixes and the default transpose.
+    entry: Arc<SongEntry>,
+    /// How its notes are grouped now.
+    grouping: Grouping,
+}
+
 /// A song ready to play: its notes, its parts, and each part's switches.
 struct Loaded {
     song: Arc<Song>,
     parts: Arc<Parts>,
+    /// What it was prepared from, when it has curated parts to switch from and back to.
+    curation: Option<Curation>,
     /// Whether the player plays each part, by part number: its notes are drawn.
     played: Vec<bool>,
     /// Whether each part is silent, by part number. The UI's copy; the audio thread reads
@@ -601,6 +624,7 @@ impl Loaded {
         Self {
             song: Arc::new(song),
             parts: Arc::new(parts),
+            curation: None,
             played: vec![false; count],
             muted: vec![false; count],
             hidden: vec![false; count],
@@ -650,6 +674,39 @@ impl Loaded {
     fn loose(song: Song) -> Self {
         let parts = Parts::automatic(&song);
         Self::new(song, parts)
+    }
+
+    /// A song with curated parts, prepared from `midi` and `entry` with its notes grouped as
+    /// `grouping` says; it can be prepared again grouped the other way.
+    fn curated(
+        midi: Arc<[u8]>,
+        entry: Arc<SongEntry>,
+        grouping: Grouping,
+    ) -> Result<Self, pm_pkg::PackageError> {
+        let prepared = pm_pkg::prepare_as(&midi, &entry, grouping)?;
+        Ok(Self::prepared(prepared, midi, entry, grouping))
+    }
+
+    /// As [`Loaded::curated`], for a song already prepared from `midi` and `entry`.
+    fn prepared(
+        prepared: pm_pkg::LoadedSong,
+        midi: Arc<[u8]>,
+        entry: Arc<SongEntry>,
+        grouping: Grouping,
+    ) -> Self {
+        let mut loaded = Self::new(prepared.song, prepared.parts);
+        loaded.curation = Some(Curation {
+            midi,
+            entry,
+            grouping,
+        });
+        loaded
+    }
+
+    /// How its notes are grouped, when it has curated parts to switch between; `None` for a loose
+    /// file.
+    fn grouping(&self) -> Option<Grouping> {
+        self.curation.as_ref().map(|c| c.grouping)
     }
 
     fn shown<'a>(
@@ -948,8 +1005,11 @@ impl App {
             Some(artist) => format!("{}  ·  {artist}", song.title),
             None => song.title.clone(),
         };
-        match package.load(song.number) {
-            Ok(loaded) => self.show(Loaded::new(loaded.song, loaded.parts), title),
+        let loaded = package.read(song.number).and_then(|(midi, entry)| {
+            Loaded::curated(midi.into(), Arc::new(entry), Grouping::Curated)
+        });
+        match loaded {
+            Ok(loaded) => self.show(loaded, title),
             Err(e) => {
                 tracing::warn!(package = %package.path.display(), song = song.number, "cannot play: {e}");
                 self.song_problem = Some(format!("Cannot play {}: {e}", song.title));
@@ -963,9 +1023,15 @@ impl App {
         let mut shown = false;
         while let Some(order) = self.orders.as_ref().and_then(|o| o.try_recv().ok()) {
             match order {
-                machine::Order::Play { loaded, title } => {
+                machine::Order::Play {
+                    loaded,
+                    midi,
+                    entry,
+                    title,
+                } => {
                     tracing::info!(title, "playing a song sent to the API");
-                    self.show(Loaded::new(loaded.song, loaded.parts), title);
+                    let loaded = Loaded::prepared(loaded, midi, entry, Grouping::Curated);
+                    self.show(loaded, title);
                     self.send(Command::Play);
                     shown = true;
                 }
@@ -1151,6 +1217,41 @@ impl App {
         loaded.reset();
         self.sync_mutes();
         self.notify("Parts reset");
+    }
+
+    /// Opens the song again from the start with its notes grouped as `grouping` says, its curated
+    /// parts or one per channel. Only a song with curated parts switches; one already grouped so
+    /// is left playing.
+    fn set_grouping(&mut self, grouping: Grouping) {
+        let Some(curation) = self.loaded.as_ref().and_then(|l| l.curation.as_ref()) else {
+            return;
+        };
+        if curation.grouping == grouping {
+            return;
+        }
+        let (midi, entry) = (Arc::clone(&curation.midi), Arc::clone(&curation.entry));
+        match Loaded::curated(midi, entry, grouping) {
+            Ok(loaded) => {
+                self.show(loaded, self.title.clone());
+                self.notify(match grouping {
+                    Grouping::Curated => "Curated parts: from the start",
+                    Grouping::ByChannel => "Parts by channel: from the start",
+                });
+            }
+            Err(e) => {
+                tracing::warn!(title = self.title, "cannot regroup: {e}");
+                self.notify(format!("Cannot switch the parts: {e}"));
+            }
+        }
+    }
+
+    /// Switches a song with curated parts to the other grouping: see [`App::set_grouping`].
+    fn toggle_grouping(&mut self) {
+        match self.loaded.as_ref().and_then(Loaded::grouping) {
+            Some(Grouping::Curated) => self.set_grouping(Grouping::ByChannel),
+            Some(Grouping::ByChannel) => self.set_grouping(Grouping::Curated),
+            None => self.notify("A loose file's parts are already by channel"),
+        }
     }
 
     fn unmute_all(&mut self) {
@@ -1402,13 +1503,14 @@ impl App {
             }
             None => String::new(),
         };
-        let (parts, parts_first, parts_cursor) = match &self.loaded {
+        let (parts, parts_first, parts_cursor, parts_by_channel) = match &self.loaded {
             Some(loaded) if self.show_parts => (
                 loaded.part_lines(now, self.scheme, self.lights),
                 loaded.first,
                 loaded.cursor,
+                loaded.grouping().map(|g| g == Grouping::ByChannel),
             ),
-            _ => (Vec::new(), 0, None),
+            _ => (Vec::new(), 0, None, None),
         };
         let controls = match &self.loaded {
             Some(loaded) if self.show_parts => Some(controls(
@@ -1433,6 +1535,7 @@ impl App {
             parts,
             parts_first,
             parts_cursor,
+            parts_by_channel,
             controls,
             status_spots,
             #[cfg(feature = "midi")]
@@ -1656,6 +1759,7 @@ impl App {
             Keycode::F1 => self.control(ControlHit::Scheme(Scheme::PitchClass)),
             Keycode::F2 => self.control(ControlHit::Scheme(Scheme::Part)),
             Keycode::R => self.reset_parts(),
+            Keycode::C => self.toggle_grouping(),
             Keycode::L => self.control(ControlHit::Lyrics),
             Keycode::K if shift => self.control(ControlHit::Repeats),
             Keycode::K => self.control(ControlHit::Names),
@@ -1910,6 +2014,11 @@ impl App {
             Some(PanelHit::Solo(part)) => self.toggle_solo(part),
             Some(PanelHit::Second(part)) => self.toggle_second(part),
             Some(PanelHit::Reset) => self.reset_parts(),
+            Some(PanelHit::ByChannel(by_channel)) => self.set_grouping(if by_channel {
+                Grouping::ByChannel
+            } else {
+                Grouping::Curated
+            }),
             None => {}
         }
     }
@@ -2039,13 +2148,37 @@ fn choose_soundfont(path: Option<&Path>) -> (Option<Arc<SoundFont>>, Vec<String>
     }
 }
 
-/// Draws one frame at `--at` into a BMP, with no sound, and returns: the song given, or the
-/// browser.
+/// The first song of the package at `path`, for a screenshot: by channel when `by_channel`.
+fn screenshot_song(path: &Path, by_channel: bool) -> Result<Loaded> {
+    let package = pm_pkg::Package::open(path)?;
+    let number = package
+        .manifest
+        .songs
+        .first()
+        .map(|s| s.number)
+        .context("the package has no songs")?;
+    let (midi, entry) = package.read(number)?;
+    let grouping = if by_channel {
+        Grouping::ByChannel
+    } else {
+        Grouping::Curated
+    };
+    Ok(Loaded::curated(midi.into(), Arc::new(entry), grouping)?)
+}
+
+/// Draws one frame at `--at` into a BMP, with no sound, and returns: the song given (a package's
+/// first song), or the browser.
 fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path) -> Result<()> {
     match args.song.as_deref() {
         Some(path) => {
-            let song = Song::load(path).with_context(|| format!("reading {}", path.display()))?;
-            let mut loaded = Loaded::loose(song);
+            let mut loaded = if opened::is_package(path) {
+                screenshot_song(path, args.by_channel)
+                    .with_context(|| format!("reading {}", path.display()))?
+            } else {
+                let song =
+                    Song::load(path).with_context(|| format!("reading {}", path.display()))?;
+                Loaded::loose(song)
+            };
             for &part in &args.part {
                 if let Some(slot) = loaded.played.get_mut(part) {
                     *slot = true;
@@ -2080,6 +2213,7 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
                 parts: loaded.part_lines(args.at_us, args.scheme, args.lights),
                 parts_first: 0,
                 parts_cursor: None,
+                parts_by_channel: loaded.grouping().map(|g| g == Grouping::ByChannel),
                 controls: Some(controls(
                     &args.practice,
                     (
@@ -2473,6 +2607,40 @@ mod tests {
             0x00, 0xFF, 0x2F, 0x00,
         ];
         Loaded::loose(Song::from_bytes(&bytes).expect("song"))
+    }
+
+    #[test]
+    fn a_curated_song_regroups_by_channel_and_a_loose_file_has_nothing_to_switch() {
+        #[rustfmt::skip]
+        let midi: Arc<[u8]> = Arc::new([
+            b'M', b'T', b'h', b'd', 0, 0, 0, 6, 0, 0, 0, 1, 0x01, 0xE0,
+            b'M', b'T', b'r', b'k', 0, 0, 0, 21,
+            0x00, 0x90, 60, 100,
+            0x83, 0x60, 0x80, 60, 0,
+            0x00, 0x91, 62, 100,
+            0x0A, 0x81, 62, 0,
+            0x00, 0xFF, 0x2F, 0x00,
+        ]);
+        let entry: SongEntry = serde_json::from_str(
+            r#"{"number": 1, "title": "Both", "default_transpose": 1,
+                "parts": [{"name": "Everything",
+                           "selectors": [{"channel": 0}, {"channel": 1}]}]}"#,
+        )
+        .expect("entry");
+        let entry = Arc::new(entry);
+        let curated = Loaded::curated(Arc::clone(&midi), Arc::clone(&entry), Grouping::Curated)
+            .expect("curated");
+        assert_eq!(curated.grouping(), Some(Grouping::Curated));
+        assert_eq!(curated.parts.parts.len(), 1);
+
+        let by_channel = Loaded::curated(midi, entry, Grouping::ByChannel).expect("by channel");
+        assert_eq!(by_channel.grouping(), Some(Grouping::ByChannel));
+        assert_eq!(by_channel.parts.parts.len(), 2, "one part per channel");
+        assert_eq!(by_channel.played, [false, false], "switches start fresh");
+        let keys: Vec<_> = by_channel.song.notes.iter().map(|n| n.key).collect();
+        assert_eq!(keys, [61, 63], "the default transpose applies");
+
+        assert_eq!(two_parts().grouping(), None);
     }
 
     #[test]

@@ -48,7 +48,8 @@ it gracefully and joins the thread. The app holds it for the life of its main lo
 `pianomachine::machine::Machine` implements `Controller`. `play_upload` runs on a blocking thread
 (`spawn_blocking`): it calls `pm_pkg::prepare`, the same preparation a package's song gets (fixes,
 parts, transpose), so a file that does not read is refused in the reply, then sends an `Order::Play`
-down an `mpsc` channel. The main loop's `App::take_orders`, once a frame, shows the song through
+down an `mpsc` channel, with the MIDI and the entry beside the song so the app can prepare it again
+by channel. The main loop's `App::take_orders`, once a frame, shows the song through
 `App::show`, sends `Play`, and raises the window. The API never waits on the main loop.
 
 ## The Builder's side

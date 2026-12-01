@@ -65,6 +65,10 @@ A record converts to a `pm_song::Part`; `time_ms` becomes microseconds.
   will. **A selector naming a channel or
   track on which the file plays no note is dropped, with a warning in the log** (`missing_sources`
   says which). **Overlapping parts are refused here**, with the notes named (`overlaps`).
+- `Package::read(number)` gives the song's MIDI and entry unprepared, and `prepare_as(midi, entry,
+  grouping)` prepares them either way: `Grouping::Curated` is `prepare`; `Grouping::ByChannel`
+  skips the entry's parts for `Parts::automatic` (a loose file's), worked out after the fixes and
+  before the transpose, so the app can switch a song between them.
 - `PackageBuilder::new(meta)`, `.add(entry, midi)`, `.write(path)`. `add` parses the MIDI, applies
   the fixes, refuses selectors naming a channel or track without notes (`missing_sources`),
   overlapping parts and parts that select nothing (`empty_parts`), and fills in `file`

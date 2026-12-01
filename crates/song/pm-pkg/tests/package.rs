@@ -3,7 +3,8 @@
 use midly::num::{u4, u7, u15, u28};
 use midly::{Format, Header, MidiMessage, Smf, Timing, TrackEvent, TrackEventKind};
 use pm_pkg::{
-    Fix, Package, PackageBuilder, PackageError, PackageMeta, PartRecord, SelectorRecord, SongEntry,
+    Fix, Grouping, Package, PackageBuilder, PackageError, PackageMeta, PartRecord, SelectorRecord,
+    SongEntry,
 };
 
 fn note(key: u8, on: bool, delta: u32) -> TrackEvent<'static> {
@@ -271,6 +272,45 @@ fn a_song_is_transposed_after_its_parts_are_worked_out_on_the_file_keys() {
         .map(|(n, p)| (n.key, *p))
         .collect();
     assert_eq!(notes, [(43, 0), (75, 1)]);
+
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn by_channel_a_song_gets_a_part_per_channel_with_its_fixes_and_transpose() {
+    let dir = std::env::temp_dir().join(format!("pm-pkg-by-channel-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("by-channel.pmpkg");
+
+    let mut song = entry(
+        1,
+        vec![part("Left hand", [0, 59]), part("Right hand", [60, 127])],
+    );
+    song.default_transpose = 2;
+    song.fixes = vec![Fix::ForceProgram {
+        channel: 0,
+        program: 40,
+    }];
+    let mut builder = PackageBuilder::new(meta());
+    builder.add(song, two_hands()).unwrap();
+    builder.write(&path).unwrap();
+
+    let package = Package::open(&path).unwrap();
+    let (midi, entry) = package.read(1).unwrap();
+    assert_eq!(entry.parts.len(), 2);
+    let curated = pm_pkg::prepare_as(&midi, &entry, Grouping::Curated).unwrap();
+    assert_eq!(curated.parts.parts.len(), 2);
+
+    let loaded = pm_pkg::prepare_as(&midi, &entry, Grouping::ByChannel).unwrap();
+    assert_eq!(loaded.parts.parts.len(), 1, "one channel, one part");
+    assert_eq!(
+        loaded.parts.parts[0].name, "Violin",
+        "named by the forced program"
+    );
+    let keys: Vec<_> = loaded.song.notes.iter().map(|n| n.key).collect();
+    assert_eq!(keys, [42, 74], "transposed");
+    assert!(loaded.parts.note_part.iter().all(|&p| p == 0));
+    assert!(matches!(package.read(3), Err(PackageError::NoSong(3))));
 
     std::fs::remove_dir_all(&dir).unwrap();
 }

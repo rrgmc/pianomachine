@@ -191,7 +191,10 @@ part's Mute box to mute it and hide it too (the box is crossed): while you do no
 are not drawn at all. A plain click only mutes.
 **Alt+0** puts every part back on one roll. **R**, or the **Reset** button at the
 top of the list, puts every part back as the song opened: none played, muted or soloed, one roll,
-and every drum lane sounding. A list too
+and every drum lane sounding. A song from a package has a **Curated / By channel** switch beside
+Reset (or press **C**): by channel, the song starts again from the beginning with one part per MIDI
+channel, as a loose file gets, so you can pick a line the curator merged into another part; its
+fixes and transpose still apply, and switching back brings the curated parts again. A list too
 long for the window scrolls with the cursor or the mouse wheel. A light beside each name lights
 while the part has a note sounding, so you can see which parts are playing; **N** turns the lights
 off and on. With the colors by part, each name is drawn in its part's color. Drums fall in a strip of lanes left of the keyboard, one lane per kind of

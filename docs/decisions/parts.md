@@ -78,4 +78,7 @@ file can be picked. It also shows what the curation changed.
   sounding mid-song; starting again avoids both. Keeping the position is left for later, if starting
   again proves annoying.
 - **A loose file has no switch**: its parts are already by channel.
+- **A song the Package Builder sends has the switch too** (2026-12-01): it carries curated parts as
+  a package's song does, and the curator gets to see what the curation changed. **C** switches as
+  well as the panel's button.
 - **The choice is not remembered**: a song opens with its curated parts every time.
