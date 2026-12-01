@@ -1,7 +1,16 @@
 //! Opens the default output device and runs a [`Player`] on it.
+//!
+//! The stream is opened, kept and dropped on a thread of its own, never on the caller's. On
+//! Windows, cpal's WASAPI backend joins the thread that opens a stream to COM's multithreaded
+//! apartment, and fails ("cannot change thread mode", `RPC_E_CHANGED_MODE`) on a thread already in
+//! the single-threaded one, as SDL's main thread is by the time a lost device is opened again. A
+//! thread of our own is in no apartment yet. It also settles where the stream lives whether or not
+//! `cpal::Stream` is `Send` on a platform, as KaraokeMachine's audio thread does.
 
 use std::sync::atomic::Ordering;
+use std::sync::mpsc;
 use std::sync::{Arc, OnceLock};
+use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
@@ -36,15 +45,47 @@ pub enum AudioError {
 
 /// A running output stream and the queues to its player.
 pub struct AudioOutput {
-    // Held to keep the stream running; dropped last.
-    _stream: cpal::Stream,
+    /// The thread holding the stream: dropping the sender ends it, and the stream with it.
+    keeper: Option<(mpsc::Sender<()>, JoinHandle<()>)>,
     sample_rate: u32,
     commands: Producer<Command>,
     retired: Consumer<Retired>,
     shared: Arc<Shared>,
-    /// The first error the stream reported, set by `cpal`'s error callback (not the audio
+    /// The first error that ended the stream, set by `cpal`'s error callback (not the audio
     /// callback).
     failure: Arc<OnceLock<String>>,
+}
+
+impl Drop for AudioOutput {
+    fn drop(&mut self) {
+        if let Some((stop, keeper)) = self.keeper.take() {
+            drop(stop);
+            let _ = keeper.join();
+        }
+    }
+}
+
+/// What the stream's thread hands back once the stream plays.
+struct Opened {
+    sample_rate: u32,
+    commands: Producer<Command>,
+    retired: Consumer<Retired>,
+    shared: Arc<Shared>,
+    failure: Arc<OnceLock<String>>,
+    queues: Option<MidiQueues>,
+}
+
+/// Whether a stream that reported an error of this kind can never play again.
+///
+/// `DeviceNotAvailable` is a device that has gone. `StreamInvalidated` is what Windows reports when
+/// the default device changes, as when Bluetooth headphones connect: the stream stays bound to an
+/// endpoint that will never ask for audio again, and cpal rebinds nothing itself. Every other kind
+/// is one the backend recovers from, an underrun the common case.
+fn ends_the_stream(kind: cpal::ErrorKind) -> bool {
+    matches!(
+        kind,
+        cpal::ErrorKind::DeviceNotAvailable | cpal::ErrorKind::StreamInvalidated
+    )
 }
 
 impl AudioOutput {
@@ -63,69 +104,43 @@ impl AudioOutput {
     }
 
     fn open_inner(midi: bool) -> Result<(Self, Option<MidiQueues>), AudioError> {
-        let host = cpal::default_host();
-        let device = host.default_output_device().ok_or(AudioError::NoDevice)?;
-        let supported = device
-            .default_output_config()
-            .map_err(|e| AudioError::Device(e.to_string()))?;
-        let sample_format = supported.sample_format();
-        let config: cpal::StreamConfig = supported.into();
-        let channels = usize::from(config.channels);
-        let sample_rate = config.sample_rate;
-
-        let (commands, command_rx) = RingBuffer::new(64);
-        let (retired_tx, retired) = RingBuffer::new(64);
-        let shared = Arc::new(Shared::default());
-        let mut player = Player::new(sample_rate, command_rx, retired_tx, Arc::clone(&shared));
-        let mut queues = None;
-        if midi {
-            let (ours, theirs) = crate::midi::queues();
-            player = player.with_midi(ours);
-            queues = Some(theirs);
-        }
-        let failure = Arc::new(OnceLock::new());
-        let on_error = {
-            let failure = Arc::clone(&failure);
-            move |e: cpal::Error| {
-                tracing::error!("audio stream: {e}");
-                // Only the first error is kept: it is the one that stopped the stream.
-                let _ = failure.set(e.to_string());
+        let (opened_tx, opened_rx) = mpsc::sync_channel(1);
+        let (stop, stopped) = mpsc::channel::<()>();
+        let keeper = std::thread::Builder::new()
+            .name("pm-audio-output".into())
+            .spawn(move || match build(midi) {
+                Ok((stream, opened)) => {
+                    if opened_tx.send(Ok(opened)).is_ok() {
+                        // Nothing is ever sent: this returns when the output is dropped.
+                        let _ = stopped.recv();
+                    }
+                    drop(stream);
+                }
+                Err(e) => {
+                    let _ = opened_tx.send(Err(e));
+                }
+            })
+            .map_err(|e| AudioError::Device(format!("no thread for the stream: {e}")))?;
+        let opened = opened_rx
+            .recv()
+            .unwrap_or_else(|_| Err(AudioError::Device("the stream's thread stopped".into())));
+        let opened = match opened {
+            Ok(opened) => opened,
+            Err(e) => {
+                let _ = keeper.join();
+                return Err(e);
             }
         };
-
-        let timing = Arc::clone(&shared);
-        let stream = match sample_format {
-            cpal::SampleFormat::F32 => device.build_output_stream(
-                config,
-                move |data: &mut [f32], info: &cpal::OutputCallbackInfo| {
-                    player.set_heard_at(heard_at(info, &timing));
-                    player.render(data, channels);
-                },
-                on_error,
-                Some(ACTIVATION_TIMEOUT),
-            ),
-            cpal::SampleFormat::I16 => converting::<i16>(&device, config, player, timing, on_error),
-            cpal::SampleFormat::I32 => converting::<i32>(&device, config, player, timing, on_error),
-            cpal::SampleFormat::U16 => converting::<u16>(&device, config, player, timing, on_error),
-            cpal::SampleFormat::F64 => converting::<f64>(&device, config, player, timing, on_error),
-            other => return Err(AudioError::SampleFormat(other)),
-        }
-        .map_err(|e| AudioError::Device(e.to_string()))?;
-        stream
-            .play()
-            .map_err(|e| AudioError::Device(e.to_string()))?;
-        tracing::info!(sample_rate, channels, ?sample_format, "audio output open");
-
         Ok((
             Self {
-                _stream: stream,
-                sample_rate,
-                commands,
-                retired,
-                shared,
-                failure,
+                keeper: Some((stop, keeper)),
+                sample_rate: opened.sample_rate,
+                commands: opened.commands,
+                retired: opened.retired,
+                shared: opened.shared,
+                failure: opened.failure,
             },
-            queues,
+            opened.queues,
         ))
     }
 
@@ -133,7 +148,81 @@ impl AudioOutput {
     pub fn sample_rate(&self) -> u32 {
         self.sample_rate
     }
+}
 
+/// Opens the default device and starts a stream on it, on the thread that will keep it.
+fn build(midi: bool) -> Result<(cpal::Stream, Opened), AudioError> {
+    let host = cpal::default_host();
+    let device = host.default_output_device().ok_or(AudioError::NoDevice)?;
+    let supported = device
+        .default_output_config()
+        .map_err(|e| AudioError::Device(e.to_string()))?;
+    let sample_format = supported.sample_format();
+    let config: cpal::StreamConfig = supported.into();
+    let channels = usize::from(config.channels);
+    let sample_rate = config.sample_rate;
+
+    let (commands, command_rx) = RingBuffer::new(64);
+    let (retired_tx, retired) = RingBuffer::new(64);
+    let shared = Arc::new(Shared::default());
+    let mut player = Player::new(sample_rate, command_rx, retired_tx, Arc::clone(&shared));
+    let mut queues = None;
+    if midi {
+        let (ours, theirs) = crate::midi::queues();
+        player = player.with_midi(ours);
+        queues = Some(theirs);
+    }
+    let failure = Arc::new(OnceLock::new());
+    let on_error = {
+        let failure = Arc::clone(&failure);
+        move |e: cpal::Error| {
+            if ends_the_stream(e.kind()) {
+                tracing::error!("audio stream ended: {e}");
+                // Only the first is kept: it is the one that stopped the stream.
+                let _ = failure.set(e.to_string());
+            } else {
+                tracing::warn!("audio stream: {e}; it carries on");
+            }
+        }
+    };
+
+    let timing = Arc::clone(&shared);
+    let stream = match sample_format {
+        cpal::SampleFormat::F32 => device.build_output_stream(
+            config,
+            move |data: &mut [f32], info: &cpal::OutputCallbackInfo| {
+                player.set_heard_at(heard_at(info, &timing));
+                player.render(data, channels);
+            },
+            on_error,
+            Some(ACTIVATION_TIMEOUT),
+        ),
+        cpal::SampleFormat::I16 => converting::<i16>(&device, config, player, timing, on_error),
+        cpal::SampleFormat::I32 => converting::<i32>(&device, config, player, timing, on_error),
+        cpal::SampleFormat::U16 => converting::<u16>(&device, config, player, timing, on_error),
+        cpal::SampleFormat::F64 => converting::<f64>(&device, config, player, timing, on_error),
+        other => return Err(AudioError::SampleFormat(other)),
+    }
+    .map_err(|e| AudioError::Device(e.to_string()))?;
+    stream
+        .play()
+        .map_err(|e| AudioError::Device(e.to_string()))?;
+    tracing::info!(sample_rate, channels, ?sample_format, "audio output open");
+
+    Ok((
+        stream,
+        Opened {
+            sample_rate,
+            commands,
+            retired,
+            shared,
+            failure,
+            queues,
+        },
+    ))
+}
+
+impl AudioOutput {
     /// What the player reports.
     pub fn shared(&self) -> &Shared {
         &self.shared
@@ -211,4 +300,22 @@ where
         on_error,
         Some(ACTIVATION_TIMEOUT),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_device_gone_or_changed_ends_the_stream() {
+        assert!(ends_the_stream(cpal::ErrorKind::DeviceNotAvailable));
+        assert!(
+            ends_the_stream(cpal::ErrorKind::StreamInvalidated),
+            "a new default device, as headphones connecting make"
+        );
+        assert!(
+            !ends_the_stream(cpal::ErrorKind::Xrun),
+            "an underrun carries on"
+        );
+    }
 }

@@ -945,10 +945,12 @@ impl App {
         }
     }
 
-    /// Drops an output whose stream reported `reason`, keeping where the song was, so the next
-    /// Play opens another.
+    /// Drops an output whose stream ended with `reason`, keeping where the song was, and opens
+    /// another at once on what is now the default device, playing on if it was playing: a device
+    /// that changed (headphones connected or gone) is the new default by the time the old stream
+    /// reports it. If none opens, the song waits for the next Play.
     fn lose_audio(&mut self, reason: &str) {
-        let (now, _) = self.position();
+        let (now, playing) = self.position();
         if let Some(mut audio) = self.audio.take() {
             audio.collect_retired();
         }
@@ -958,7 +960,21 @@ impl App {
             midi.notes_off();
         }
         let notice = self.device.stopped(reason, now);
-        self.notify(notice);
+        match self.open_audio() {
+            Ok(()) => {
+                tracing::info!("audio output open again on the default device");
+                let notice = self.device.reopened();
+                self.notify(notice);
+                if playing {
+                    self.send(Command::Play);
+                }
+            }
+            Err(e) => {
+                tracing::warn!("audio output not open again: {e}");
+                self.device.still_lost(&e);
+                self.notify(notice);
+            }
+        }
     }
 
     /// How lyrics are drawn, if they are.

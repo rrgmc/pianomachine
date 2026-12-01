@@ -28,8 +28,9 @@ task run SONG=/path/to/song.kar
 
 or `cargo run --release -p pianomachine -- --soundfont bank.sf2 song.kar`. A file can also be
 dropped onto the window. **Space** plays and pauses, **Left** and **Right** move five seconds,
-**Home** goes back to the start, **Esc** goes back to the song list. If the audio device stops
-or is missing, the song waits where it was and **Space** tries the device again. `task` lists everything else
+**Home** goes back to the start, **Esc** goes back to the song list. If the audio device changes
+(headphones connected or removed), the sound moves to the new one; if none opens, or it was missing
+from the start, the song waits where it was and **Space** tries the device again. `task` lists everything else
 that can be run. Keys and falling notes are labeled with their note name (C, D, E...); sharps are
 labeled where the key or note is wide enough. The two small lines under the title list every key.
 
