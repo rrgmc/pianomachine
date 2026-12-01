@@ -131,6 +131,8 @@ impl DrumLane {
 pub struct Paint {
     /// Full color or dimmed.
     pub look: Look,
+    /// Whether the part is silent, muted or left out of a solo: its notes light nothing.
+    pub silent: bool,
     /// The color of each note.
     pub coloring: Coloring,
 }
@@ -221,7 +223,7 @@ impl PartView for PianoRoll {
                     continue;
                 }
                 let color = paint.coloring.of(note.key);
-                let sounding = note.start_us <= frame.now_us;
+                let sounding = !paint.silent && note.start_us <= frame.now_us;
                 if sounding {
                     lit[usize::from(note.key)] = Some(color);
                 }
@@ -293,7 +295,7 @@ impl PartView for DrumLanes {
                 Scheme::Part => paint.coloring.of(note.key),
                 _ => lane.color(),
             };
-            let muted = frame.muted_lanes[lane as usize];
+            let muted = paint.silent || frame.muted_lanes[lane as usize];
             if note.start_us <= frame.now_us {
                 if !muted && frame.now_us < note.end_us.max(note.start_us + Self::FLASH_US) {
                     lit.lanes[lane as usize] = Some(color);
