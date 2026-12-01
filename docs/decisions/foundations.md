@@ -57,14 +57,14 @@ archives do. Every release carrier starts from these folders; the carriers thems
 `Two executables on Windows`. A console-subsystem program is given a console by Explorer before it
 runs, so a double-click opened a black window beside the app; only the subsystem stops that, and it
 also stops `--help` and the log printing to a terminal, which the twin restores. The app always has
-one; the Package Builder and the Spec Editor only with their `desktop` window. `pm-pack` has no
+one; the Package Builder only with its `desktop` window. `pm-pack` has no
 window and is one executable. Elsewhere there is no subsystem, and the twin is not staged.
 
 ## Every program has its own icon
 
 **Each executable and each window shows its program's own icon, never the system's default**
 (2026-12-01). The app's and `pm-pack`'s are temporary drawings (`task icon`, into `icon/`) until
-designed ones replace them; the Package Builder and the Spec Editor keep their own.
+designed ones replace them; the Package Builder keeps its own.
 
 ## Code from KaraokeMachine is copied, not shared
 

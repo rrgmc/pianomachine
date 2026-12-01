@@ -4,8 +4,7 @@
 //! Explorer, the taskbar and the window show *something* of each program's own rather than the
 //! system's default. As KaraokeMachine's `km-display` does, this crate holds the drawing and
 //! `examples/icons.rs` renders it into the committed `icon/` folder at the repository root, where
-//! each program's `build.rs` finds its `.ico`. The Package Builder and the Spec Editor draw their
-//! own (`src/icon.rs` in each).
+//! each program's `build.rs` finds its `.ico`. The Package Builder draws its own (`src/icon.rs`).
 //!
 //! Every shape is a rounded rectangle in a unit square, sampled 4×4 times a pixel, so the small
 //! sizes come out smoothed rather than jagged; the same method as the two tools' drawings.

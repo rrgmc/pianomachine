@@ -93,7 +93,6 @@ Name: "custom"; Description: "Choose what to install"; Flags: iscustom
 [Components]
 Name: "app"; Description: "PianoMachine -- learn to play songs from MIDI and KAR files"; Types: full app custom; Flags: checkablealone
 Name: "builder"; Description: "PM Package Builder -- curate a folder of songs into packages"; Types: full
-Name: "speceditor"; Description: "PM Spec Editor -- curate songs into packages from a spec"; Types: full
 Name: "tools"; Description: "pm-pack -- the command line over specs and packages"; Types: full
 
 [Tasks]
@@ -112,7 +111,6 @@ Name: "desktopicon"; Description: "Create a desktop shortcut for PianoMachine"; 
 ; -- the programs, one per component; no console twins, see the header ----------------------------
 Source: "{#Payload}\pianomachine.exe";       DestDir: "{app}"; Components: app;        Flags: ignoreversion
 Source: "{#Payload}\pm-package-builder.exe"; DestDir: "{app}"; Components: builder;    Flags: ignoreversion
-Source: "{#Payload}\pm-spec-editor.exe";     DestDir: "{app}"; Components: speceditor; Flags: ignoreversion
 Source: "{#Payload}\pm-pack.exe";            DestDir: "{app}"; Components: tools;      Flags: ignoreversion
 
 ; -- the terms, which travel with every copy: unconditional -----------------------------------------
@@ -132,7 +130,6 @@ Name: "{userappdata}\PianoMachine\packages"; Components: app; Flags: uninsneveru
 Name: "{group}\PianoMachine";            Filename: "{app}\pianomachine.exe";       Components: app
 Name: "{group}\PianoMachine packages";   Filename: "{userappdata}\PianoMachine\packages"; Components: app
 Name: "{group}\PM Package Builder";      Filename: "{app}\pm-package-builder.exe"; Components: builder
-Name: "{group}\PM Spec Editor";          Filename: "{app}\pm-spec-editor.exe";     Components: speceditor
 Name: "{group}\Read me first";           Filename: "{app}\README.txt"
 Name: "{group}\Uninstall {#AppName}";    Filename: "{uninstallexe}"
 Name: "{autodesktop}\PianoMachine";      Filename: "{app}\pianomachine.exe";       Components: app; Tasks: desktopicon
@@ -159,6 +156,11 @@ Filename: "{app}\pianomachine.exe"; Parameters: "--unregister"; Tasks: assocpkg;
 Filename: "{app}\pm-package-builder.exe"; Parameters: "--unregister"; Tasks: assocbuild; \
   RunOnceId: "unregister_pmbuild"; Flags: runhidden
 
+[InstallDelete]
+; The PM Spec Editor, which earlier versions installed, is retired: an upgrade takes it away.
+Type: files; Name: "{app}\pm-spec-editor.exe"
+Type: files; Name: "{group}\PM Spec Editor.lnk"
+
 [UninstallDelete]
 ; A webview profile written beside an executable, should a program ever write one again: both name a
 ; per-user folder today, so this matches nothing.
@@ -171,16 +173,15 @@ const
 
 { ---- WebView2 -------------------------------------------------------------------------------- }
 
-#define WebView2Need "The Package Builder and the Spec Editor need Microsoft''s WebView2 runtime, which is not on this computer."
-#define WebView2Fallback "The Package Builder and the Spec Editor will open their pages in your normal web browser instead of in a window of their own."
+#define WebView2Need "The Package Builder needs Microsoft''s WebView2 runtime, which is not on this computer."
+#define WebView2Fallback "The Package Builder will open its pages in your normal web browser instead of in a window of its own."
 #include "webview2.iss"
 
-{ Only the two programs that put a webview in a window care. The app draws with SDL and pm-pack has
+{ Only the program that puts a webview in a window cares. The app draws with SDL and pm-pack has
   no window, so an install of those alone must not reach the network. }
 function NeedsWebView2: Boolean;
 begin
-  Result := (WizardIsComponentSelected('builder') or WizardIsComponentSelected('speceditor'))
-            and not WebView2Installed;
+  Result := WizardIsComponentSelected('builder') and not WebView2Installed;
 end;
 
 { ---- PATH ------------------------------------------------------------------------------------ }

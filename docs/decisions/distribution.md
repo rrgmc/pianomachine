@@ -26,11 +26,13 @@ carriers, its carol pack, its remote's own installers, and the video libraries.
 
 ## One carrier holds every program
 
-**Each carrier holds all four programs (the app, the PM Package Builder, the PM Spec Editor and
-`pm-pack`); there is no product split** (2026-12-01). KaraokeMachine ships its machine and its tools
-apart so a television box can leave the tools out; PianoMachine has no appliance, and its four
-programs together are smaller than one of KaraokeMachine's. The installers on Windows and macOS
-offer each program as a component that can be left out instead; the `.deb` is one package.
+**Each carrier holds every program (the app, the PM Package Builder and `pm-pack`); there is no
+product split** (2026-12-01). KaraokeMachine ships its machine and its tools apart so a television
+box can leave the tools out; PianoMachine has no appliance, and its programs together are smaller
+than one of KaraokeMachine's. The PM Spec Editor was a fourth until it was
+[retired](curation.md#the-spec-editor-is-retired) (2026-12-01); an upgrade takes it away. The
+installers on Windows and macOS offer each program as a component that can be left out instead; the
+`.deb` is one package.
 
 ## The Windows setup program installs per user
 
@@ -41,9 +43,9 @@ PATH entry in `HKEY_CURRENT_USER\Environment`. It installs the windowed programs
 `-console` twins, which exist so a folder gives somebody something to type; an installed program has
 a Start menu entry and a PATH entry instead. The portable copy carries both forms.
 
-It fetches Microsoft's WebView2 bootstrapper only when the Package Builder or the Spec Editor is
-ticked and the runtime is missing; a failed download is not a failed install, since both then open
-their pages in the browser.
+It fetches Microsoft's WebView2 bootstrapper only when the Package Builder is ticked and the
+runtime is missing; a failed download is not a failed install, since it then opens its pages in the
+browser.
 
 The Windows carriers are not code-signed yet. KaraokeMachine signs its through SignPath when a token
 is set; that is to be copied once PianoMachine has a signing project.

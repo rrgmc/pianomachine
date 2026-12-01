@@ -13,8 +13,6 @@
 #   task score-survey DIR=path/to/songs LIMIT=500  # suggest parts and score every file under DIR
 #   task builder DIR=path/to/songs         # the Package Builder on a folder (or the one opened last)
 #   task builder-icon                      # draw the Package Builder's icon files again after changing it
-#   task spec-editor SPEC=book.json       # the Spec Editor (the first builder), on a spec or its start page
-#   task spec-editor-icon                  # draw the Spec Editor's icon files again after changing it
 #   task icon                              # draw the app's and pm-pack's icons (icon/) again
 #   task dist                              # stage every program into dist/bin and dist/bin-console
 #   task dist:bin ZIP=1                    # ...the same, and a versioned archive of each folder
@@ -94,11 +92,11 @@ tasks:
       - cargo pm-test {{.CLI_ARGS}}
 
   lint:
-    desc: 'Clippy over everything, warnings as errors -- `cargo pm-lint`; on Windows and macOS also the windows of the Spec Editor and the Package Builder'
+    desc: 'Clippy over everything, warnings as errors -- `cargo pm-lint`; on Windows and macOS also the Package Builder''s window'
     cmds:
       - cargo pm-lint
       # The `desktop` feature is target-gated to the two platforms that have its webview.
-      - cmd: cargo clippy -p pm-spec-editor -p pm-package-builder --all-targets --locked --features pm-spec-editor/desktop,pm-package-builder/desktop -- -D warnings
+      - cmd: cargo clippy -p pm-package-builder --all-targets --locked --features pm-package-builder/desktop -- -D warnings
         platforms: [windows, darwin]
 
   fmt:
@@ -159,16 +157,6 @@ tasks:
     desc: 'Draw the Package Builder''s icon (src/icon.rs) into tools/cmd/pm-package-builder/icon: the .ico build.rs puts in the executable, and a 256 px PNG'
     cmds:
       - cargo run -q -p pm-package-builder --example builder-icon -- tools/cmd/pm-package-builder/icon
-
-  spec-editor:
-    desc: 'The PM Spec Editor (the first, spec-based builder) on SPEC (or its start page), in a window on Windows and macOS; `-- --browser` for a browser tab'
-    cmds:
-      - cargo run --release -q -p pm-spec-editor {{if ne OS "linux"}}--features desktop{{end}} -- {{if .SPEC}}"{{.SPEC}}"{{end}} {{.CLI_ARGS}}
-
-  spec-editor-icon:
-    desc: 'Draw the Spec Editor''s icon (src/icon.rs) into crates/machine/pm-spec-editor/icon: the .ico build.rs puts in the executable, and a 256 px PNG'
-    cmds:
-      - cargo run -q -p pm-spec-editor --example icon -- crates/machine/pm-spec-editor/icon
 
   icon:
     desc: 'Draw the app''s and pm-pack''s temporary icons (pm-display''s src/icon.rs) into icon/: the .ico build.rs puts in each executable, and a 256 px PNG'

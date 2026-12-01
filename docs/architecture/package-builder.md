@@ -9,7 +9,7 @@
 
 | Crate | Holds | KaraokeMachine's |
 |---|---|---|
-| `crates/song/pm-curation` | the `.pmbuild` database, the scan, the package writer, the words | `km-curation` |
+| `crates/song/pm-curation` | the `.pmbuild` database, the scan, the package writer, the words, the operations on a song's parts | `km-curation` |
 | `tools/cmd/pm-package-builder` | the server, handlers, views, askama templates, static files, window, test play | `km-package-builder` |
 | `crates/platform/pm-locale` | locales, Fluent catalogs, the askama `\|t` filter | `km-locale` |
 
@@ -21,11 +21,35 @@ pm-package-builder --register | --unregister
 `task builder DIR=…` runs it, on `127.0.0.1:7371` (`DEFAULT_PORT`; `--port 0` for any free one,
 see [the port decision](../decisions/repository.md#pianomachine-never-uses-karaokemachines-ports)).
 With no folder it reopens the one opened last (the recent list in
-the per-user data folder; `PM_PACKAGE_BUILDER_RECENT` names another file, empty for none). The
-window (`desktop` feature, Windows and macOS), the icon, `build.rs` and test play (`play.rs`) are
-the Spec Editor's, unchanged but for the window having no dialogs and no unsaved state. With the
-window it is two executables, as `km-package-builder`: `pm-package-builder`, GUI-subsystem on
+the per-user data folder; `PM_PACKAGE_BUILDER_RECENT` names another file, empty for none). With
+the window it is two executables, as `km-package-builder`: `pm-package-builder`, GUI-subsystem on
 Windows, and `pm-package-builder-console` for a terminal, both a line on `pm_package_builder::main`.
+
+- **The window** (`desktop` feature, `src/desktop.rs`) is `tao` and `wry`, KaraokeMachine's package
+  builder window cut down to the window, its geometry (fitted to 90% of the screen and centered)
+  and its title, which follows the page's `document.title`. Links to anywhere but the Builder open
+  in the default browser. The webview's profile is in the user's cache folder, not beside the
+  executable. `wry` and `tao` are optional **and** target-gated to Windows and macOS, as in
+  KaraokeMachine's `km-webshell`, so `--workspace --all-features` still builds on Linux. Without the
+  window (no feature, Linux, `--browser`, or the window failing to open) it opens the default
+  browser (`browser.rs`, KaraokeMachine's `km-osopen`) and serves until Ctrl+C.
+- **The icon** is drawn in code (`src/icon.rs`: note bars falling onto keys on a dark rounded
+  square, sampled 4×4 a pixel); `examples/builder-icon.rs` (`task builder-icon`) writes the `.ico`
+  and a 256-pixel PNG to `icon/`, both committed, and `build.rs` puts the `.ico` and version
+  information in the Windows executable with `winresource`, a missing `rc.exe` only warning. The
+  window reads both of Windows' icon slots back out of the executable, the 16-pixel frame for the
+  title bar and the system's large size for the taskbar: `tao` clears the big one unless it is
+  given, and the taskbar then stretches the small one.
+- **Test play** (`play.rs`) is a thread that opens the SoundFont (the one set, else `pm_bank`'s, with
+  `Player::notice` saying why) and the audio output and keeps them: a `cpal` stream may not move
+  between threads, so handlers send it orders over a channel and read the position and the playing
+  flag from atomics the thread copies every 30 ms. The notes in no part are given a last part of
+  their own, so they can be muted too.
+
+The window, the icon, `build.rs` and test play were written for the first, spec-based builder (the
+Spec Editor, retired 2026-12-01; see
+[the decision](../decisions/curation.md#the-spec-editor-is-retired)), and its per-song editing
+moved here with it.
 
 `--register` and `--unregister` (`register.rs`, over `pm-register`) associate `.pmbuild` with the
 executable for the current user and exit, as `km-package-builder`'s do; see
@@ -44,7 +68,9 @@ path relative to the root, size and mtime to skip unchanged files, `scan_status`
 `tags`/`song_tags`, `packages`/`package_songs`/`package_favorites`, `folders`, `settings`, and the
 FTS5 tables `songs_fts` (title search) and `lyrics_fts` (the Lyrics page). Triggers keep
 `file_count`, the FTS tables and `updated_at` in step. PianoMachine's own columns: the suggested
-`parts` (manifest JSON) and `part_count`, the automatic `fixes`, the four suitability components,
+`det_parts` and the automatic `det_fixes` (manifest JSON), the curator's `parts` and `fixes` beside
+them (NULL for the suggestion; see [Editing a song's parts](#editing-a-songs-parts)), `part_count`
+(of the parts it plays with), the four suitability components,
 the lyrics suitability (`lyrics_suitability`, its components `suitability_lyrics` and
 `suitability_sync`, and `lyrics_warnings`, KaraokeMachine's column names), the melody channel
 (`melody_channel`, `melody_confidence` and `melody_abstained`, KaraokeMachine's, and
@@ -82,14 +108,18 @@ writes them from one thread. A file is read again when its stored analysis revis
 
 `SCHEMA_VERSION` is in `PRAGMA user_version`; `db::MIGRATIONS` brings an older database up a version
 at a time (version 2 added the lyrics suitability's columns, version 3 the mark of an imported
-favorite, version 4 the melody channel), and a newer one is refused. A song's name comes from the best-looking file name among its copies
+favorite, version 4 the melody channel, version 5 the curator's parts and fixes, the scan's
+renamed to `det_parts` and `det_fixes`), and a newer one is refused. A song's name comes from the best-looking file name among its copies
 (`Artist - Title` beats a bare name), whatever order they are read in. Then it forgets files that
 are gone, regroups near-identical songs (`Db::cluster`: same fingerprint, the first 128 notes'
 channels and keys) and rebuilds the folder counts. `Progress` (atomics) is what the Scan page polls
 every second; its steps and their timings are drawn as KaraokeMachine's.
 
 The curator's rating is stored apart from the scored components, so rating a song rescores it in SQL
-(`songs::rescore`, `pm_suitability`'s formula) without reading the file again.
+(`songs::rescore`, `pm_suitability`'s formula) without reading the file again. The scan scores the
+suggestion; `record_song` then scores a song with a curator's parts, fixes or transpose again with
+those (`Db::rescore_song`, from the file just read), so a rescan never puts the suggestion's score
+on an edited song.
 
 ## The pages
 
@@ -106,6 +136,45 @@ entry and sends it with the file through `app::Client::play_upload` (see [`api.m
 stopping whatever test play was playing; the row is not lit, as the app owns the playing. The
 header's machine tag (`Chrome::app`) says where the ▶ plays; `POST /settings/play` saves the choice,
 asks the app's `discover`, and refreshes the page.
+
+## Editing a song's parts
+
+The song page's parts panel (`song_parts.rs`, `song_parts.html`) edits a song's parts, fixes and
+default transpose, as the Spec Editor did, against the database rather than a spec.
+
+- **The operations** are `pm_curation::parts`: `PartOp` (split by key, time or track, merge, delete,
+  move, add a channel, rename, instrument, one selector set, added or removed, re-suggest) and
+  `apply`, which works on the manifest's `PartRecord`s against the song with its fixes applied and
+  answers a `Said` when it refuses, leaving the parts as they were. A merge joins selectors whose
+  time ranges meet and drops a range that then covers the song, so merging the halves of a split
+  gives back what was split; a split by track keeps a selector only for the tracks its channel plays
+  on, and names the track only where its channel plays on several. `parts::problems` says what stops
+  a package (no parts, a selector naming a channel or track the file lacks, notes two parts take,
+  a part that takes none), and `build::build` refuses with them.
+- **What the page shows** is `pm_curation::inspect::inspect`: each part's notes, keys, channels and
+  tracks, the notes in no part, each channel and track's notes, keys, polyphony, programs over time
+  and where its notes go, the file's own automatic fixes, and the score, worked out from the file
+  on every request.
+- **Storage** is `db/edits.rs`: `edits` reads what a song plays with (the curator's parts and fixes
+  where set, else `det_parts` and `det_fixes`; the transpose and the rating); `set_parts`,
+  `set_fixes`, `set_transpose`, `back_to_suggestion` and `copy_parts` write and then
+  `rescore_song`, which reads the file, assesses it and stores the score, its components, its
+  warnings and `part_count`. `copy_parts` refuses parts whose selectors name a channel or track the
+  other file lacks. `build::entry_of`, which a package, test play and play on the app all take a
+  song from, reads `edits`.
+- **The routes** are `POST /songs/{id}/parts` (a form naming an `op`), `/parts/suggestion`,
+  `/parts/copy`, `/fixes` and `/transpose`, each answering the panel drawn again with the
+  suitability panel (`song_score.html`) swapped in out of band; a refusal comes back in the panel,
+  said in the page's language. A song loaded in test play is loaded again where it was, every part
+  heard (`song_parts::reload`, remembered by `State::loaded`).
+- **Test play on the page** is `GET`/`POST /songs/{id}/test` (play, pause, seek, mutes), answered
+  with the position as JSON once the player has taken the order. The page's script (`ui.js`, its
+  fifth job) polls it four times a second for the transport, keeps which parts are soloed and
+  muted and sends them whole, and starts again with every part heard when the panel is redrawn. A
+  split by time starts at where the song is playing. With Settings' "Where songs play" on the app,
+  the panel says solo and mute are the app's and shows no transport.
+- **The lists** mark an edited song (`SongRow::parts_edited`, ✎ by the part count), and the filter's
+  `curated` (`edited` or `suggested`) finds either.
 
 Guards, as KaraokeMachine's: loopback only, a `Host` that is not the loopback refused, a write from
 another origin refused (`Sec-Fetch-Site` or `Origin`), and every route but Open's sends to Open when
@@ -130,10 +199,13 @@ and the code's `Said::new`/`say`/`count` calls), as KaraokeMachine's `words` tes
 `pm-curation/tests/curation.rs` curates a synthetic corpus end to end: scan, identical copies and a
 near-identical version, filters, a rating, favorites, a package sourced from one, built and opened
 with `Package::open`, folders, a rescan that reads nothing, a file deleted, failures set aside, a
-song thrown away. `pm-package-builder/tests/server.rs` drives the router over the same kind of
+song thrown away; and a song's parts split, refused, stored, kept by a rescan that reads
+everything, packaged, refused for overlapping, put back to the suggestion and copied to its
+near-identical version. `pm-package-builder/tests/server.rs` drives the router over the same kind of
 corpus with no audio device and with the person's recent list and language left alone
 (`State::remember_nothing`): Open, scan, rows, row actions, a confirmed bulk tag, a package built,
 every page, both languages, the language picker and the guards; and the ▶ set to the app, against
 `pm-api`'s in-memory app on a free port, then with the app gone. Checked by hand: the pages in the
 real tool over a 405-file sample of the corpus (scan in under a second), test play, the favorite
-picker, the Portuguese pages.
+picker, the Portuguese pages; and the parts panel over three corpus songs (a merge, a split by track,
+renames, refusals, test play's play, seek, mutes and pause, the list's mark and filter).

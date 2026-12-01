@@ -3,14 +3,14 @@
 The carriers each release holds, the scripts that build them and the workflow that runs those
 scripts. Why it is this way is in [`docs/decisions/distribution.md`](../decisions/distribution.md);
 everything here is copied in shape from KaraokeMachine's `tools/platform/`, `tools/dist/` and
-`release.yml`, cut down to PianoMachine's four programs.
+`release.yml`, cut down to PianoMachine's three programs.
 
 ## Staging, then carriers
 
 Every carrier starts from **`tools/dist/bin.sh`** (`task dist:bin`), which builds the release once and
-gathers the four programs into `dist/bin/<platform>` (and their Windows console twins into
+gathers the three programs into `dist/bin/<platform>` (and their Windows console twins into
 `dist/bin-console/windows`). It decides how each is built: the app with the `midi` feature, the
-Package Builder and the Spec Editor with their `desktop` window on Windows and macOS (Linux has
+Package Builder with its `desktop` window on Windows and macOS (Linux has
 none: `wry` would link webkit2gtk). No carrier script builds anything else, and `--no-build` on each
 packages what is staged.
 
@@ -56,12 +56,12 @@ image's tag is a hash of its three inputs and its cargo volume is named after th
 `stage-in-container.sh` (`bin.sh`), then `deb-in-container.sh` or `tarball-in-container.sh` or
 `portable.sh --from dist/bin/linux`, all writing into the mounted checkout's `dist/`.
 
-The `.deb` is built with `dpkg-deb` from a staged tree rather than with cargo-deb (four programs, one
+The `.deb` is built with `dpkg-deb` from a staged tree rather than with cargo-deb (three programs, one
 package). Its Depends are what `dpkg-shlibdeps` reads from the binaries (glibc, libgcc, ALSA) plus
 what SDL opens with `dlopen` and shlibdeps cannot see (EGL, GL, DRM, udev) and the font the app looks
 for; the X11 and Wayland client libraries are Recommends. It installs the desktop entries and MIME
-definitions from `crates/machine/pianomachine/linux/`, `tools/cmd/pm-package-builder/linux/` and
-`crates/machine/pm-spec-editor/linux/`, which are also what `--register` writes per user, and the
+definitions from `crates/machine/pianomachine/linux/` and `tools/cmd/pm-package-builder/linux/`,
+which are also what `--register` writes per user, and the
 256-pixel icons. Debian's triggers refresh the caches; there are no maintainer scripts.
 
 `verify-deb.sh` installs the package in a clean Debian container with Depends alone, starts every
@@ -73,13 +73,15 @@ same list the tarball's README prints) and does the same, plus `install.sh` and 
 
 ## macOS
 
-`app-bundle.sh` makes `PianoMachine.app`, `PM Package Builder.app` and `PM Spec Editor.app` from the
+`app-bundle.sh` makes `PianoMachine.app` and `PM Package Builder.app` from the
 staged executables, their `Info*.plist` and an `.icns` drawn from each 256-pixel PNG with `sips` and
 `iconutil`, and signs them: with `PM_SIGN_IDENTITY` (a Developer ID Application identity), with the
 hardened runtime and a timestamp, else ad hoc. `installer.sh` builds a component package per program
 plus `pm-pack` and the always-installed docs (README, `uninstall.sh`, `Uninstall
 PianoMachine.command`), with postinstall scripts that put the commands in `/usr/local/bin`, and a
-distribution (`pkg/distribution.xml`) that shows them as choices. It expands the result and checks
+distribution (`pkg/distribution.xml`) that shows them as choices. The docs' postinstall takes away
+the PM Spec Editor an earlier version installed (its bundle, its command and its receipt), and the
+Windows setup program's `[InstallDelete]` does the same there. It expands the result and checks
 each bundle's signature and document type. With `--notarize` it signs the package with the Developer
 ID Installer identity, submits it with `notarytool` (profile `PM_NOTARY_PROFILE`, default
 `pianomachine`, in `PM_NOTARY_KEYCHAIN` when set) and staples it.

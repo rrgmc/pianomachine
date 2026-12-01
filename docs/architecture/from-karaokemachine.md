@@ -86,14 +86,15 @@ standing between the two copies and one shared crate.
 | `pianomachine/src/machine.rs` (516d9d1) | KaraokeMachine's machine implementing `km_api::Controller` | The app as the API sees it | — |
 | `pm-package-builder/src/app.rs` (8011e8d) | `km-package-builder::app` | Asking whether the app is there and sending it a song to play | Two calls. A song is always sent, never named by its path: a MIDI file is small, so the app never reads the curated folder |
 
-### Windows and the desktop (`pm-spec-editor`, `pm-package-builder`)
+### Windows and the desktop (`pm-package-builder`)
 
-Written for the Spec Editor (23e8559, 2026-11-30) and taken from it by the Package Builder.
+Written for the Spec Editor (23e8559, 2026-11-30) and taken from it by the Package Builder; the
+Spec Editor is retired.
 
 | PianoMachine | KaraokeMachine | Copied | Changed |
 |---|---|---|---|
 | `build.rs` | `km-package-builder/build.rs` | The icon and version resource in the Windows executable; a missing `rc.exe` only warns | — |
-| `src/desktop.rs` | `km-package-builder`'s window | The wry/tao window, and the finding that it needs both icon slots | No tray, menu bar or Apple Event documents. Adds `rfd` file dialogs |
+| `src/desktop.rs` | `km-package-builder`'s window | The wry/tao window, and the finding that it needs both icon slots | No tray, menu bar or Apple Event documents |
 | `src/browser.rs` | `crates/platform/km-osopen/src/lib.rs` | Opening a URL with the system's opener | Trimmed |
 | `Cargo.toml` features gating wry and tao | `crates/platform/km-webshell` | The pattern | No code |
 
@@ -123,7 +124,7 @@ Written for the Spec Editor (23e8559, 2026-11-30) and taken from it by the Packa
 |---|---|---|---|
 | `.github/workflows/release.yml`, the Linux packages (4de22bd) | `tools/platform/linux/apt-deps.sh` | SDL's full dependency list | — |
 | `tools/dist/bin.sh`, `task dist:bin` (2026-12-01) | `tools/dist/bin.sh`, `task dist:bin` | `dist/bin/<platform>` and `dist/bin-console/<platform>`, unversioned folders and versioned archives; the Taskfile's `SH` finding Git Bash on Windows | A rewrite, far smaller: it builds once and copies, since nothing but the executables and licenses has to travel; no `--no-video`, `--no-console` or per-product folders; adds `--no-midi`; `.tar.gz` off Windows |
-| The `-console` twins: `src/main.rs` and `src/bin/<program>-console.rs` of the app, the Package Builder and the Spec Editor (2026-12-01) | `karaokemachine`'s and `km-package-builder`'s | `#![windows_subsystem]` on the windowed one (on the tools only with `desktop`), a twin without it, `default-run`, `required-features = ["desktop"]` on the tools' twins | No `Shell` argument telling the library which one runs |
+| The `-console` twins: `src/main.rs` and `src/bin/<program>-console.rs` of the app and the Package Builder (2026-12-01) | `karaokemachine`'s and `km-package-builder`'s | `#![windows_subsystem]` on the windowed one (on the tools only with `desktop`), a twin without it, `default-run`, `required-features = ["desktop"]` on the tools' twins | No `Shell` argument telling the library which one runs |
 | `pm-display/src/icon.rs`, `examples/icons.rs`, `icon/`, the app's and `pm-pack`'s `build.rs` (2026-12-01) | `km-display`'s icon example, `set_window_icon`, `icon/` | One crate draws the icons and renders them into a root `icon/`; `set_window_icon`, warning rather than failing | Temporary drawings of rounded rectangles, as the tools' icons; drawn at run time, so no PNG and no `image` |
 | Root `Cargo.toml` | KaraokeMachine's workspace | Dependency versions, the `rustysynth` fork, `sdl3-ttf-sys` without HarfBuzz and plutosvg | Versions and choices only, no code |
 

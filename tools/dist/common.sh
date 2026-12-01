@@ -82,15 +82,14 @@ dist_elapsed() { # <start, from $SECONDS>
 
 # The programs every carrier holds, in the order their menus list them, and which of them have a
 # window (and so a menu entry, an icon and, on macOS, a bundle). pm-pack is the command line.
-DIST_PROGRAMS=(pianomachine pm-package-builder pm-spec-editor pm-pack)
-DIST_GUI_PROGRAMS=(pianomachine pm-package-builder pm-spec-editor)
+DIST_PROGRAMS=(pianomachine pm-package-builder pm-pack)
+DIST_GUI_PROGRAMS=(pianomachine pm-package-builder)
 
 # A program's name in a menu, and where its 256-pixel icon is.
 dist_program_title() { # <program>
   case "$1" in
     pianomachine) printf 'PianoMachine' ;;
     pm-package-builder) printf 'PM Package Builder' ;;
-    pm-spec-editor) printf 'PM Spec Editor' ;;
     pm-pack) printf 'pm-pack' ;;
   esac
 }
@@ -98,7 +97,6 @@ dist_program_icon() { # <program>
   case "$1" in
     pianomachine) printf 'icon/pianomachine-256.png' ;;
     pm-package-builder) printf 'tools/cmd/pm-package-builder/icon/pm-package-builder-256.png' ;;
-    pm-spec-editor) printf 'crates/machine/pm-spec-editor/icon/pm-spec-editor-256.png' ;;
     pm-pack) printf 'icon/pm-pack-256.png' ;;
   esac
 }
