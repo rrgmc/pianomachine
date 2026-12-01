@@ -88,7 +88,7 @@ part by `Screen::for_song`:
   fall in the lane of their `DrumLane` (`DrumLane::of_key` groups the General MIDI drum keys:
   hi-hat, snare, kick, toms, cymbals, other), in `DrumLane::color` whatever the scheme, each
   hit lighter or darker by its `HitLevel` (`HitLevel::fill`), with a white line at its top or
-  bottom (`level_line`); its melodic notes, if any, go to the piano roll.
+  bottom (`level_line`) when the hit is tall enough for one; its melodic notes, if any, go to the piano roll.
 
 **The drum strip** (`DrumStrip`, in `Frame::drums`) is laid out by the screen for each frame: left
 of the keyboard, which `Keyboard::within` lays out in the rest of the width, and only when the frame
