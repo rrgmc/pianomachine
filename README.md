@@ -220,8 +220,13 @@ toms, cymbals and other drums, each lane always in its own color. The notes fall
 a picture of the drum and light up when hit. A strong hit falls lighter, with a white line along its
 top; a soft one falls darker.
 
-- The strip shows while you play a part with drums. **D** (or `--drums`) keeps it shown whenever the
-  song has drums, with the drums of parts you are not playing falling in it, to keep time by.
+- The strip shows while you play a part with drums, or while the drums are the part in focus. **D**
+  (or `--drums`) keeps it shown whenever the song has drums, with the drums of parts you are not
+  playing falling in it, to keep time by.
+- When the drums are the only thing on the screen, the keyboard goes and the drums take the whole
+  width, split into thirteen lanes: closed, pedal and open hi-hat, side stick, snare, clap, kick,
+  high, mid and floor tom, crash, ride and other. A pad there still mutes or solos its whole drum
+  (every hi-hat, for one).
 - **Click a pad** to mute that drum in every part. **Right-click** it to solo it: while any drum is
   soloed, the others are silent. A silent pad is dark; a soloed pad is framed in blue.
 - When the keyboard needs the room, the lanes get narrower.

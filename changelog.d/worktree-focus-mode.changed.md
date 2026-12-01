@@ -4,3 +4,6 @@
   every part falls as before.
 - A part keeps its color when played: its falling notes, its name's chip and its timeline stay
   as they were, and only its name in the parts list turns white.
+- When the drums are alone on the screen, they take the whole width with no keyboard, in thirteen
+  lanes: closed, pedal and open hi-hat, side stick, snare, clap, kick, three toms, crash, ride and
+  other.

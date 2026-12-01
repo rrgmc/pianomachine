@@ -144,8 +144,16 @@ kit; a lane per sound would be too many to follow. The lanes, hi-hat to cymbals,
 a kit is laid out from the drummer's seat.
 
 - **The strip is there only when drums are drawn**: while a part with drums is played, or in watch
-  mode when the song has drums, dimmed like every other note. Otherwise the keyboard has the whole
-  width.
+  mode when the part in focus has drums. Otherwise the keyboard has the whole width.
+- **When the drums are alone on the screen, they take the whole width, in thirteen lanes, and the
+  keyboard goes** (2026-12-01): no melodic note falls (the drums are the part in focus or the only
+  parts played, and no part is on the second roll), so the keys would only take room. With the
+  width to spare, each drum is split into the sounds a drummer tells apart: closed, pedal and open
+  hi-hat; side stick, snare and clap; kick; high, mid and floor toms; crash and ride; other. Six
+  lanes were chosen to keep a strip beside the keyboard narrow, not because six read best. The
+  finer lanes keep their drum's color and picture and stay in the six lanes' order, a little
+  brighter line between two drums; a pad still mutes or solos its whole drum, as muting is by
+  drum.
 - **D keeps the strip shown whenever the song has drums** (2026-12-01), `--drums` at the start:
   the drums of the parts not played fall in it dimmed, as in watch mode, so a player of another
   part can keep time by them. Off by default, since the strip takes width from the keyboard.

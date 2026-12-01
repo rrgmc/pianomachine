@@ -711,8 +711,10 @@ impl Screen {
 
         let drums = shown.and_then(|shown| self.drum_strip(text, shown, width));
         let strip_w = drums.map_or(0.0, |d| d.width());
+        // The drums alone on the screen: their lanes take the width, and there is no keyboard.
+        let drums_only = drums.is_some_and(|d| d.detailed);
         let fit = shown
-            .filter(|s| s.auto_fit)
+            .filter(|s| s.auto_fit && !drums_only)
             .map(|s| self.fitted_at(&s, now_us));
         let lay_out = |ranges| {
             lay_out_rolls(
@@ -723,6 +725,7 @@ impl Screen {
             )
         };
         let (keyboard, second) = match &fit {
+            _ if drums_only => (Keyboard::within(self.range, width, 0.0), None),
             // Each roll glides between its sections' keys; laid out at either end, as the
             // second roll's place depends on the first's keys.
             Some(fit) => {
@@ -754,7 +757,8 @@ impl Screen {
             }
             // Octave guides: a faint line at each C.
             canvas.set_draw_color(Color::RGB(34, 34, 44));
-            for board in std::iter::once(&keyboard).chain(&second) {
+            let boards = std::iter::once(&keyboard).filter(|_| !drums_only);
+            for board in boards.chain(&second) {
                 let range = board.range();
                 for key in (range.first..=range.last).filter(|k| k % 12 == 0) {
                     if let Some(span) = board.span(key) {
@@ -801,7 +805,9 @@ impl Screen {
         canvas.set_draw_color(Color::RGB(200, 200, 210));
         canvas.fill_rect(FRect::new(0.0, hit_y - 2.0, width, 2.0))?;
 
-        self.draw_keyboard(canvas, &keyboard, hit_y, keys_h, &lit, held)?;
+        if !drums_only {
+            self.draw_keyboard(canvas, &keyboard, hit_y, keys_h, &lit, held)?;
+        }
         if let Some(second) = &second {
             self.draw_keyboard(canvas, second, hit_y, keys_h, &lit_second, held)?;
         }
@@ -846,8 +852,8 @@ impl Screen {
         if y < hit_y || y >= size.1 || x < strip.x || x >= strip.x + strip.width() {
             return None;
         }
-        let at = ((x - strip.x) / strip.lane_w) as usize;
-        DrumLane::ALL.get(at).copied()
+        let slot = ((x - strip.x) / strip.lane_w) as usize;
+        (slot < strip.slots()).then(|| strip.slot_lane(slot))
     }
 
     /// The drum strip, when the frame shows drums: a part with drums is played, or the song has
@@ -859,6 +865,15 @@ impl Screen {
     fn drum_strip(&self, text: &Text, shown: Shown, width: f32) -> Option<DrumStrip> {
         if !self.shows_drums(shown.played, shown.second, shown.hidden, shown.drums_always) {
             return None;
+        }
+        if !self.draws_melody(shown) {
+            // The drums alone: a lane per sound, across the whole width.
+            let slots = view::DrumSound::ALL.len() as f32;
+            return Some(DrumStrip {
+                x: 0.0,
+                lane_w: width / slots,
+                detailed: true,
+            });
         }
         let small = text.small();
         let label_w = DrumLane::ALL
@@ -886,7 +901,11 @@ impl Screen {
             .max(36.0)
             .min(width * Self::DRUM_SHARE / lanes)
             .min(room);
-        Some(DrumStrip { x: 0.0, lane_w })
+        Some(DrumStrip {
+            x: 0.0,
+            lane_w,
+            detailed: false,
+        })
     }
 
     /// Whether the drum strip is shown with `played` the parts played and `second` those on the
@@ -921,6 +940,19 @@ impl Screen {
             || second_watches_drums
             || roll_watches(played, second, false) && first_watches_drums
             || drums_always && self.has_drums
+    }
+
+    /// Whether a melodic note falls on either roll for `shown`: a part with melodic notes is drawn,
+    /// played or on a roll that [watches](roll_watches), and not hidden. Without one the drums are
+    /// alone on the screen.
+    fn draws_melody(&self, shown: Shown) -> bool {
+        let second = self.on_second_roll(shown.second);
+        let on = |of: &[bool], part: usize| of.get(part).copied().unwrap_or(false);
+        (0..self.part_keys.len())
+            .filter(|&part| self.part_keys[part].is_some() && !hidden(part, shown))
+            .any(|part| {
+                on(shown.played, part) || roll_watches(shown.played, second, on(second, part))
+            })
     }
 
     /// The parts drawn as hidden, by slot of `part_keys` (the parts, then the notes in no part):
@@ -1635,8 +1667,16 @@ fn draw_lane_guides(
     canvas.set_draw_color(Color::RGB(24, 24, 32));
     canvas.fill_rect(FRect::new(strip.x, top, strip.width(), hit_y - top))?;
     canvas.set_draw_color(Color::RGB(44, 44, 56));
-    for lane in DrumLane::ALL.into_iter().skip(1) {
-        let x = strip.lane_x(lane);
+    for slot in 1..strip.slots() {
+        // Brighter between two drums than between two sounds of one.
+        let between_drums = strip.slot_lane(slot) != strip.slot_lane(slot - 1);
+        let line = if between_drums {
+            (44, 44, 56)
+        } else {
+            (34, 34, 44)
+        };
+        canvas.set_draw_color(rgb(line));
+        let x = strip.slot_x(slot);
         canvas.draw_line(FPoint::new(x, top), FPoint::new(x, hit_y))?;
     }
     let right = strip.x + strip.width();
@@ -1680,16 +1720,17 @@ fn draw_pads(
     pads: Pads,
 ) -> Result<(), sdl3::Error> {
     let small = text.small();
-    let sideways = sideways_labels(small, strip.lane_w, h);
+    let sideways = sideways_labels(small, strip, h);
     // The lanes of the drum keys held on a MIDI instrument's drum channel.
-    let mut held_lanes = [false; DrumLane::ALL.len()];
+    let mut held_slots = [false; view::DrumSound::ALL.len()];
     for key in (0..128u8).filter(|key| pads.held & (1u128 << key) != 0) {
-        held_lanes[DrumLane::of_key(key) as usize] = true;
+        held_slots[strip.slot_of_key(key)] = true;
     }
-    for lane in DrumLane::ALL {
-        let rect = FRect::new(strip.lane_x(lane), y, strip.lane_w, h);
+    for (slot, held) in held_slots.into_iter().enumerate().take(strip.slots()) {
+        let lane = strip.slot_lane(slot);
+        let rect = FRect::new(strip.slot_x(slot), y, strip.lane_w, h);
         let muted = pads.muted[lane as usize];
-        let lit = pads.lit.lanes[lane as usize];
+        let lit = pads.lit.lanes[slot];
         let fill = lit.unwrap_or(if muted { (26, 26, 32) } else { (48, 48, 58) });
         let stripe = if muted {
             shade(lane.color(), 0.35)
@@ -1708,7 +1749,7 @@ fn draw_pads(
             (None, true) => (95, 95, 105),
             (None, false) => (190, 190, 200),
         };
-        let name = lane.name();
+        let name = strip.slot_name(slot);
         let w = small.width(name);
         let label_y = if let Some(scale) = sideways {
             // Turned to read upward, centered across the lane, ending above the pad's foot.
@@ -1731,7 +1772,7 @@ fn draw_pads(
         };
         let room = FRect::new(rect.x + 4.0, y + 8.0, rect.w - 8.0, label_y - y - 12.0);
         pictures::draw(canvas, room, lane, picture, ink)?;
-        if held_lanes[lane as usize] {
+        if held {
             draw_held(canvas, rect, fill)?;
         }
         if pads.solo[lane as usize] {
@@ -1746,14 +1787,14 @@ fn draw_pads(
     Ok(())
 }
 
-/// The scale the pads' names are drawn turned sideways at, when lanes `lane_w` wide would shrink
-/// the widest of them below [`SIDEWAYS_BELOW`] its size across and the font can turn; `None`
-/// draws them across. Turned, every name takes one scale, so the longest fits in at most half a
-/// pad `pad_h` high and a line fits across the lane.
-fn sideways_labels(small: &Text, lane_w: f32, pad_h: f32) -> Option<f32> {
-    let widest = DrumLane::ALL
-        .iter()
-        .map(|lane| small.width(lane.name()))
+/// The scale the pads' names are drawn turned sideways at, when `strip`'s lanes would shrink the
+/// widest of them below [`SIDEWAYS_BELOW`] its size across and the font can turn; `None` draws
+/// them across. Turned, every name takes one scale, so the longest fits in at most half a pad
+/// `pad_h` high and a line fits across the lane.
+fn sideways_labels(small: &Text, strip: DrumStrip, pad_h: f32) -> Option<f32> {
+    let lane_w = strip.lane_w;
+    let widest = (0..strip.slots())
+        .map(|slot| small.width(strip.slot_name(slot)))
         .fold(0.0, f32::max);
     let across = shrink_to_fit(widest, lane_w - 4.0);
     if across >= SIDEWAYS_BELOW || !small.turns() {
@@ -2082,13 +2123,15 @@ mod tests {
         let strip = screen.drum_strip(&text, shown, size.0).expect("drum strip");
         let pad_y = size.1 - 10.0;
         let hit = |x, y| screen.pad_hit(&text, size, shown, x, y);
-        for lane in DrumLane::ALL {
-            let x = strip.lane_x(lane) + strip.lane_w / 2.0;
-            assert_eq!(hit(x, pad_y), Some(lane));
+        // The drums alone: a lane per sound across the width, and a pad finds its drum.
+        assert!(strip.detailed && strip.width() == size.0, "{strip:?}");
+        for slot in 0..strip.slots() {
+            let x = strip.slot_x(slot) + strip.lane_w / 2.0;
+            assert_eq!(hit(x, pad_y), Some(strip.slot_lane(slot)));
         }
-        let x = strip.lane_x(DrumLane::ALL[0]) + 2.0;
+        let x = strip.slot_x(0) + 2.0;
         assert_eq!(hit(x, 200.0), None, "above the pads, in the falling area");
-        assert_eq!(hit(strip.width() + 2.0, pad_y), None, "on the keyboard");
+        assert_eq!(hit(strip.width() + 2.0, pad_y), None, "past the strip");
     }
 
     #[test]
@@ -2474,6 +2517,25 @@ mod tests {
         );
         let drums = screen.focus_hidden(&shown(3, &[]));
         assert!(screen.shows_drums(&off, &[], &drums, false));
+        // The drums in focus alone take the width, a lane per sound; beside a melody they do not.
+        let text = Text::debug();
+        let strip = |focus, second| {
+            let shown = shown(focus, second);
+            let hidden = screen.focus_hidden(&shown);
+            let shown = Shown {
+                hidden: &hidden,
+                ..shown
+            };
+            screen.drum_strip(&text, shown, 1280.0)
+        };
+        let alone = strip(3, &[]).expect("drum strip");
+        assert!(alone.detailed && alone.width() == 1280.0, "{alone:?}");
+        let beside = strip(3, &[false, true, false, false]).expect("drum strip");
+        assert!(
+            !beside.detailed,
+            "the melody on the second roll: {beside:?}"
+        );
+        assert_eq!(strip(1, &[]), None, "the melody alone");
         // The strings on the second roll stay in view beside the melody.
         let second = screen.focus_hidden(&shown(1, &[false, false, true, false]));
         assert_eq!(second, [true, false, false, true, true]);

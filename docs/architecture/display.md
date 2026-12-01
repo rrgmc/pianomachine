@@ -106,7 +106,11 @@ part by `Screen::for_song`:
 **The drum strip** (`DrumStrip`, in `Frame::drums`) is laid out by the screen for each frame: left
 of the keyboard, which `Keyboard::within` lays out in the rest of the width, and only when the frame
 draws drums (a part with drums played, or watch mode or `Shown::drums_always` in a song with
-drums; `Screen::shows_drums`). With `drums_always` and parts played, `draw_notes` gathers the drum
+drums; `Screen::shows_drums`). When no melodic note is drawn (`Screen::draws_melody`), the strip
+is `detailed`: a lane per `DrumSound` (13) across the whole width, and `draw` lays out no keyboard
+(a zero-width one keeps `Frame` whole) and skips auto-fit. The strip's lanes are numbered by slot
+(`slot_of_key`, `slot_lane`, `slot_x`), and `Lit::lanes` is by slot; muting stays by `DrumLane`, so
+a finer pad mutes its whole drum. With `drums_always` and parts played, `draw_notes` gathers the drum
 notes of the parts not played into guide lists, drawn first with `Look::Dim` through `DrumLanes`
 whatever the part's view. Its lanes are as wide
 as the widest label needs in the small font, at most 35% of the window between them, and narrower,
