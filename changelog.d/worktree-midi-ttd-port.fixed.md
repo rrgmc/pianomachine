@@ -1,1 +1,0 @@
-- With MIDI out, a seek or the loop's jump puts back only the channels the song uses, so the first notes after it are no longer held up by a few milliseconds over a Bluetooth MIDI adapter.

@@ -5,6 +5,69 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.0] - 2026-12-01
+
+### Added
+
+- A right-click on a part's Mute box mutes it and hides it: while not played, its notes are not
+  drawn at all, not even dimmed, and the box is crossed. A plain click still only mutes.
+- A right-click on a part's 2nd box moves every other part to the second piano roll, leaving that
+  part alone on the first, and a second one puts them all back on one roll.
+- **R**, or the **Reset** button at the top of the parts list, puts every part back as the song
+  opened: none played, muted or soloed, one roll, and every drum lane sounding.
+- **Z**, or the **Auto-fit** button, fits the keyboard to the section of the song being played (at
+  least fifteen seconds) instead of the whole song, so the keys are wider where the notes stay
+  close together (`--auto-fit on` at the start).
+- **Shift+K**, or the **Repeats** button, names only the first note of a run of the same note in a
+  part (`--repeated-names off` at the start).
+- Each C on the keyboard shows its octave number (C4 is middle C) in small digits above its letter.
+- Falling drum hits show how hard they are played: a strong hit is lighter with a white line along
+  its top, a soft one darker with the line along its bottom.
+- With MIDI out, switching off a keyboard that keeps sending Active Sensing is now noticed within a
+  second, even while its port stays listed: the song falls back to the built-in synthesizer, and
+  goes back to the keyboard once it is switched on again.
+- `--midi-thin` thins the song sent to a MIDI output over a slow link such as Bluetooth MIDI:
+  repeated controller values and runs of pitch bends are left out, so busy songs no longer drag.
+  Off by default.
+- With MIDI out, **O** and **I** pass over the system's own software synthesizers and loopback
+  ports (the port lists still have them), and **W** turns thinning for a slow link on and off
+  while playing.
+- `--midi-in-channels LIST` chooses which input channels light keys and play thru, and a Yamaha
+  arranger is read on channels 1 to 4 (its hands) by itself, so its style parts and Multi Pads no
+  longer light keys.
+
+### Changed
+
+- The keyboard spans only the keys of the parts you play, so the keys are wider; in watch mode it
+  spans every part not hidden.
+- With two piano rolls, a roll holding none of the parts you play no longer goes empty: it shows
+  its own parts' notes dimmed, as when no part is played.
+- The drum pads' names read sideways when the drum lanes are narrow, instead of shrinking out of
+  legibility.
+- The Package Builder's song list and lyric search show the suitability, lyrics suitability and
+  your score right after the title.
+
+### Removed
+
+- The octave and hand color schemes: notes are colored by pitch class or by part, chosen with
+  **F1** and **F2** (or the Pitch and Part buttons, or `--colors pitch|part`).
+
+### Fixed
+
+- Parts take sixteen colors instead of ten, so songs with up to sixteen parts no longer show two
+  parts in the same color.
+- Strong drum hits keep their lane's color instead of fading toward gray, and hits too short for
+  the level line no longer draw it over their color.
+- With MIDI out, a Yamaha or Roland keyboard plays a song's drums as drums: the output is put in
+  General MIDI mode when it opens, and a seek no longer sends the drum channel a bank select, which
+  such keyboards took for a piano.
+- With MIDI out, a note played again on a key still sounding ends the earlier note first, so a
+  keyboard that keeps a voice for every unended note no longer runs out of them and falls silent.
+- With MIDI out, a seek or the loop's jump puts back only the channels the song uses, so the first
+  notes after it are no longer held up by a few milliseconds over a Bluetooth MIDI adapter.
+- With MIDI thru on and the same keyboard as both the input and the output, the keys you play no
+  longer sound twice: thru holds back, and the status line says "Thru (same device)".
+
 ## [0.4.0] - 2026-12-01
 
 ### Added
@@ -221,6 +284,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - With thru on, notes held on a MIDI input that is unplugged (or switched for another) now stop,
   instead of sounding until the next seek or pause.
 
+[0.5.0]: https://github.com/rrgmc/pianomachine/releases/tag/v0.5.0
 [0.4.0]: https://github.com/rrgmc/pianomachine/releases/tag/v0.4.0
 [0.3.0]: https://github.com/rrgmc/pianomachine/releases/tag/v0.3.0
 [0.2.1]: https://github.com/rrgmc/pianomachine/releases/tag/v0.2.1

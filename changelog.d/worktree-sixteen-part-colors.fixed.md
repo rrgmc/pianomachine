@@ -1,1 +1,0 @@
-- Parts take sixteen colors instead of ten, so songs with up to sixteen parts no longer show two parts in the same color.

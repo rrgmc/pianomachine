@@ -1,1 +1,0 @@
-- With MIDI out, switching off a keyboard that keeps sending Active Sensing is now noticed within a second, even while its port stays listed: the song falls back to the built-in synthesizer, and goes back to the keyboard once it is switched on again.
