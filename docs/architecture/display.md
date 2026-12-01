@@ -40,9 +40,22 @@ measured in the font syllable by syllable so the wipe stays on the words. The fo
 ## Part views
 
 `PartView` draws one part's notes for a `Frame` (keyboard, top, hit line, now, lookahead) in a
-`Look` (bright or dim), and lights keys. `PianoRoll` is the only view: notes fall in the key's
-column. The drum channel is skipped by the piano roll, so drum parts draw nothing yet. An instrument
-view implements the trait and is chosen per part.
+`Look` (bright or dim), and lights keys. An instrument view implements the trait and is chosen per
+part by `Screen::for_song`:
+
+- `PianoRoll`: notes fall in the key's column. It skips the drum channel.
+- `DrumLanes`, for a part with any note on the drum channel (and for notes in no part): drum notes
+  fall in the lane of their `DrumLane` (`DrumLane::of_key` groups the General MIDI drum keys:
+  hi-hat, snare, kick, toms, cymbals, other); its melodic notes, if any, go to the piano roll.
+
+**The drum strip** (`DrumStrip`, in `Frame::drums`) is laid out by the screen for each frame: left
+of the keyboard, which `Keyboard::within` lays out in the rest of the width, and only when the frame
+draws drums (a part with drums played, or watch mode in a song with drums). Its lanes are as wide
+as the widest label needs in the small font, at most 35% of the window between them. Under the hit
+line each lane has a pad with its name and a stripe of its colour. `Lit` holds the lit keys and the
+lit pads (`Lit::lanes`); indexing it by key number reaches the keys. Notes are fetched from 150 ms
+before `now` (`DrumLanes::FLASH_US`), so a drum hit shorter than a frame still lights its pad; the
+piano roll skips notes that have ended.
 
 ## The keyboard, colours and names
 

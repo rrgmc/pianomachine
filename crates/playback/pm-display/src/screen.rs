@@ -6,6 +6,11 @@
 //! song is not drawn. With no part chosen, every note is drawn dimmed (watch mode). Whether a part
 //! sounds is a separate switch: a part being played can stay audible as a guide, and a part not
 //! being played can be muted.
+//!
+//! **Drum notes fall in a strip of lanes left of the keyboard**, one lane per kind of drum, onto
+//! pads labelled with its name: drum keys are sounds, not pitches, so they do not fall on piano
+//! keys. The strip is there while a part with drums is played, or in watch mode when the song has
+//! drums; the keyboard takes the rest of the width.
 
 use pm_song::{DRUM_CHANNEL, NO_PART, Note, Parts, Song};
 use sdl3::pixels::Color;
@@ -16,7 +21,9 @@ use crate::colour::{Rgb, text_on};
 use crate::keyboard::{KeyRange, Keyboard, note_name};
 use crate::lyrics::{LyricsView, draw_lyrics};
 use crate::text::Text;
-use crate::view::{Frame, Lit, Look, Paint, PartView, PianoRoll, draw_label, rgb};
+use crate::view::{
+    DrumLane, DrumLanes, DrumStrip, Frame, Lit, Look, Paint, PartView, PianoRoll, draw_label, rgb,
+};
 
 /// The text drawn over the screen.
 #[derive(Debug, Clone, Default)]
@@ -85,8 +92,12 @@ pub struct Screen {
     views: Vec<Box<dyn PartView>>,
     /// The hand each part plays, by part number, where its selectors split it by keys.
     hands: Vec<Option<Hand>>,
+    /// Whether each part, by part number, has drum notes.
+    drum_parts: Vec<bool>,
+    /// Whether the song has drum notes, in a part or in none.
+    has_drums: bool,
     /// How notes in no part are drawn, in watch mode.
-    unassigned: PianoRoll,
+    unassigned: DrumLanes,
     /// Height of a line of [`Text`], which sets the height of the title line.
     line_h: f32,
     /// Height of a line of [`Text::small`], which sets the height of the help lines.
@@ -132,6 +143,8 @@ impl Screen {
     const TEXT_SCALE: f32 = 2.0;
     /// The parts list's widest share of the window; longer names are cut.
     const PANEL_SHARE: f32 = 0.45;
+    /// The drum strip's widest share of the window.
+    const DRUM_SHARE: f32 = 0.35;
     /// Lines of help under the title.
     pub const HELP_LINES: usize = 2;
 
@@ -142,7 +155,9 @@ impl Screen {
             lookahead_us: 3_000_000,
             views: Vec::new(),
             hands: Vec::new(),
-            unassigned: PianoRoll,
+            drum_parts: Vec::new(),
+            has_drums: false,
+            unassigned: DrumLanes,
             line_h: Self::GLYPH * Self::TEXT_SCALE,
             help_line_h: Self::GLYPH + 4.0,
         }
@@ -162,17 +177,34 @@ impl Screen {
     }
 
     /// A screen fitted to the keys `song` plays transposed by `transpose`, with a piano roll for
-    /// each of `parts`.
+    /// each melodic part of `parts` and drum lanes for each part with drum notes.
     pub fn for_song(song: &Song, parts: &Parts, transpose: i8) -> Self {
         let shift = |key: u8| (i16::from(key) + i16::from(transpose)).clamp(0, 127) as u8;
         let mut screen = match song.melodic_key_range() {
             Some((lo, hi)) => Self::new(KeyRange::around(shift(lo), shift(hi))),
             None => Self::default(),
         };
-        screen.views = parts
-            .parts
+        screen.drum_parts = vec![false; parts.parts.len()];
+        for (i, note) in song.notes.iter().enumerate() {
+            if note.channel != DRUM_CHANNEL {
+                continue;
+            }
+            screen.has_drums = true;
+            let part = parts.note_part.get(i).copied().unwrap_or(NO_PART);
+            if let Some(drums) = screen.drum_parts.get_mut(usize::from(part)) {
+                *drums = true;
+            }
+        }
+        screen.views = screen
+            .drum_parts
             .iter()
-            .map(|_| Box::new(PianoRoll) as Box<dyn PartView>)
+            .map(|&drums| {
+                if drums {
+                    Box::new(DrumLanes) as Box<dyn PartView>
+                } else {
+                    Box::new(PianoRoll)
+                }
+            })
             .collect();
         screen.hands = parts.parts.iter().map(Hand::of_part).collect();
         screen
@@ -266,10 +298,15 @@ impl Screen {
         canvas.set_draw_color(Color::RGB(18, 18, 24));
         canvas.clear();
 
-        let keyboard = Keyboard::new(self.range, width);
-        let mut lit: Lit = [None; 128];
+        let drums = shown.and_then(|shown| self.drum_strip(text, shown, width));
+        let strip_w = drums.map_or(0.0, |d| d.width());
+        let keyboard = Keyboard::within(self.range, strip_w, width - strip_w);
+        let mut lit = Lit::default();
 
         if let Some(shown) = shown {
+            if let Some(strip) = drums {
+                draw_lane_guides(canvas, strip, top, hit_y)?;
+            }
             // Octave guides: a faint line at each C.
             canvas.set_draw_color(Color::RGB(34, 34, 44));
             for key in (self.range.first..=self.range.last).filter(|k| k % 12 == 0) {
@@ -283,6 +320,7 @@ impl Screen {
                 hit_y,
                 now_us,
                 lookahead_us: self.lookahead_us,
+                drums,
             };
             self.draw_notes(canvas, &frame, shown, &mut lit)?;
             draw_loop_marks(canvas, &frame, shown.loop_marks, width)?;
@@ -299,9 +337,37 @@ impl Screen {
         canvas.fill_rect(FRect::new(0.0, hit_y - 2.0, width, 2.0))?;
 
         self.draw_keyboard(canvas, &keyboard, hit_y, keys_h, &lit)?;
+        if let Some(strip) = drums {
+            draw_pads(canvas, text, strip, hit_y, keys_h, &lit)?;
+        }
         self.draw_parts(canvas, text, overlay, width)?;
         self.draw_text(canvas, text, overlay, width, height, keys_h)?;
         Ok(())
+    }
+
+    /// The drum strip, when the frame shows drums: a part with drums is played, or the song has
+    /// drums and no part is played. Its lanes are as wide as the widest label in `text`'s small
+    /// size needs.
+    fn drum_strip(&self, text: &Text, shown: Shown, width: f32) -> Option<DrumStrip> {
+        let watching = !shown.played.iter().any(|p| *p);
+        let drums_played = shown
+            .played
+            .iter()
+            .zip(&self.drum_parts)
+            .any(|(played, drums)| *played && *drums);
+        if !(drums_played || watching && self.has_drums) {
+            return None;
+        }
+        let small = text.small();
+        let label_w = DrumLane::ALL
+            .iter()
+            .map(|lane| small.width(lane.name()))
+            .fold(0.0, f32::max);
+        let lanes = DrumLane::ALL.len() as f32;
+        let lane_w = (label_w + 12.0)
+            .max(36.0)
+            .min(width * Self::DRUM_SHARE / lanes);
+        Some(DrumStrip { x: 0.0, lane_w })
     }
 
     /// Draws the notes of the parts the player plays, or every note dimmed when they play none.
@@ -317,7 +383,9 @@ impl Screen {
         // One list per part, then one for notes in no part.
         let mut by_part: Vec<Vec<Note>> = vec![Vec::new(); self.views.len() + 1];
         let until = frame.now_us + self.lookahead_us;
-        for (i, note) in shown.song.notes_between(frame.now_us, until) {
+        // From a moment back, so a drum hit shorter than a frame still lights its pad.
+        let from = frame.now_us.saturating_sub(DrumLanes::FLASH_US);
+        for (i, note) in shown.song.notes_between(from, until) {
             let part = shown.parts.note_part.get(i).copied().unwrap_or(NO_PART);
             let played = shown
                 .played
@@ -484,7 +552,7 @@ impl Screen {
         let small = text.small();
         let help: Vec<&str> = overlay.help.lines().take(Self::HELP_LINES).collect();
         let widest = help.iter().map(|l| small.width(l)).fold(0.0, f32::max);
-        let scale = help_scale(widest, width - 16.0);
+        let scale = shrink_to_fit(widest, width - 16.0);
         for (i, line) in help.iter().enumerate() {
             let y = self.help_y() + i as f32 * self.help_line_h;
             small.draw_scaled(canvas, line, 8.0, y, Color::RGB(140, 140, 150), scale)?;
@@ -493,8 +561,65 @@ impl Screen {
     }
 }
 
+/// Faint lines between the drum lanes, over the falling area.
+fn draw_lane_guides(
+    canvas: &mut WindowCanvas,
+    strip: DrumStrip,
+    top: f32,
+    hit_y: f32,
+) -> Result<(), sdl3::Error> {
+    canvas.set_draw_color(Color::RGB(24, 24, 32));
+    canvas.fill_rect(FRect::new(strip.x, top, strip.width(), hit_y - top))?;
+    canvas.set_draw_color(Color::RGB(44, 44, 56));
+    for lane in DrumLane::ALL.into_iter().skip(1) {
+        let x = strip.lane_x(lane);
+        canvas.draw_line(FPoint::new(x, top), FPoint::new(x, hit_y))?;
+    }
+    let right = strip.x + strip.width();
+    canvas.set_draw_color(Color::RGB(70, 70, 84));
+    canvas.draw_line(FPoint::new(right, top), FPoint::new(right, hit_y))?;
+    Ok(())
+}
+
+/// The drum lanes' pads under the line notes reach, each labelled with its drum and lit in the
+/// colour of a hit.
+fn draw_pads(
+    canvas: &mut WindowCanvas,
+    text: &Text,
+    strip: DrumStrip,
+    y: f32,
+    h: f32,
+    lit: &Lit,
+) -> Result<(), sdl3::Error> {
+    let small = text.small();
+    for lane in DrumLane::ALL {
+        let rect = FRect::new(strip.lane_x(lane), y, strip.lane_w, h);
+        let lit = lit.lanes[lane as usize];
+        let fill = lit.unwrap_or((48, 48, 58));
+        canvas.set_draw_color(rgb(fill));
+        canvas.fill_rect(rect)?;
+        canvas.set_draw_color(Color::RGB(20, 20, 26));
+        canvas.draw_rect(rect)?;
+        // A stripe of the lane's colour along the top, so an unlit pad still says which it is.
+        canvas.set_draw_color(rgb(lane.colour()));
+        canvas.fill_rect(FRect::new(rect.x + 1.0, y, rect.w - 2.0, 4.0))?;
+        let label = if lit.is_some() {
+            text_on(fill)
+        } else {
+            (190, 190, 200)
+        };
+        let name = lane.name();
+        let w = small.width(name);
+        let scale = shrink_to_fit(w, rect.w - 4.0);
+        let x = rect.x + (rect.w - w * scale) / 2.0;
+        let label_y = y + h - small.line_height() * scale - 6.0;
+        small.draw_scaled(canvas, name, x, label_y, rgb(label), scale)?;
+    }
+    Ok(())
+}
+
 /// How much lines `widest` pixels wide are shrunk to fit `room`: never grown.
-fn help_scale(widest: f32, room: f32) -> f32 {
+fn shrink_to_fit(widest: f32, room: f32) -> f32 {
     if widest > room && widest > 0.0 {
         (room / widest).max(0.1)
     } else {
@@ -567,9 +692,9 @@ mod tests {
     }
 
     #[test]
-    fn help_shrinks_to_fit_and_never_grows() {
-        assert_eq!(help_scale(500.0, 1000.0), 1.0);
-        assert_eq!(help_scale(1000.0, 500.0), 0.5);
-        assert_eq!(help_scale(0.0, 500.0), 1.0);
+    fn text_shrinks_to_fit_and_never_grows() {
+        assert_eq!(shrink_to_fit(500.0, 1000.0), 1.0);
+        assert_eq!(shrink_to_fit(1000.0, 500.0), 0.5);
+        assert_eq!(shrink_to_fit(0.0, 500.0), 1.0);
     }
 }

@@ -88,7 +88,8 @@ named by its instrument, with two switches each. **Play**: press the part's numb
 name, and its notes fall; only the parts you play are drawn. **Mute**: press **Shift** with the number, or click its Mute box, and it
 goes silent. They are separate, so you can play along with a part still sounding as a guide, or mute
 it and carry it alone. **0** plays none (every note is then drawn dimmed), **Shift+0** unmutes all,
-**Tab** hides the list. Drum parts can be muted but are not drawn yet.
+**Tab** hides the list. Drums fall in a strip of lanes left of the keyboard, one lane per kind of
+drum (hi-hat, snare, kick, toms, cymbals, other), onto pads that light as they are hit.
 
 ### Practice
 

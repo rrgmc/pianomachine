@@ -22,8 +22,8 @@ packages come before anything that listens to the player (2026-11-30).
 Not in v1:
 
 - **MIDI-input practice** (a wait mode that holds the song until the right key is pressed).
-- **Instrument views** other than the piano roll (fretboard, drum lanes); see
-  [A piano roll for every part](display.md#a-piano-roll-for-every-part-behind-a-view-per-part).
+- **Instrument views** other than the piano roll and the drum lanes (a fretboard); see
+  [A piano roll for every melodic part](display.md#a-piano-roll-for-every-melodic-part-behind-a-view-per-part).
 - **A phone remote**, and Android, iOS, TV and headset ports.
 - **Importing favourites or user ratings** from KaraokeMachine's Package Builder (a later version).
 - **A crate repository shared with KaraokeMachine**; see
