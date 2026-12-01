@@ -689,6 +689,7 @@ refused-busy = The folder is busy (a scan is writing): try again in a moment.
 refused-favorite-name = A favorite needs a name.
 refused-favorite-taken = There is already a favorite called { $name }.
 refused-favorite-imported = { $name } was imported from KaraokeMachine and cannot be changed here: change it there and import again.
+refused-favorite-km-prefix = A favorite made here cannot start with { $prefix }: that is how imported ones are told apart.
 refused-not-kmbuild = { $path } is not a KaraokeMachine .kmbuild.
 refused-no-song = There is no song { $id }.
 refused-tag-name = A tag needs a name.

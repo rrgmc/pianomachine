@@ -438,7 +438,7 @@ fn names_and_favorites_are_imported_from_karaokemachine() {
     let lists = db.kmbuild_lists(&path).unwrap();
     let list = |name: &str| lists.iter().find(|l| l.name == name).unwrap().clone();
     assert_eq!((list("Rock").songs, list("Rock").here), (2, 1));
-    assert!(list("Piano").taken && list("Rock").imported.is_none());
+    assert!(!list("Piano").taken && list("Rock").imported.is_none());
     assert_eq!(list("Videos").here, 0);
 
     // Only the lists chosen; the fields fill blanks: the title typed here stays, the artist
@@ -449,7 +449,7 @@ fn names_and_favorites_are_imported_from_karaokemachine() {
     };
     let first = db.import_kmbuild(&path, &only_rock).unwrap();
     assert_eq!((first.favorites_made, first.favorites_updated), (1, 0));
-    assert!(db.favorites().unwrap().iter().all(|f| f.name != "TODO"));
+    assert!(db.favorites().unwrap().iter().all(|f| f.name != "KM: TODO"));
     assert_eq!((first.languages, first.languages_refused), (1, 1));
     assert_eq!(first.notes, 1);
     let detail = db.song(&bohemian).unwrap().unwrap();
@@ -474,10 +474,13 @@ fn names_and_favorites_are_imported_from_karaokemachine() {
     let done = db.import_kmbuild(&path, &KmImport::default()).unwrap();
     assert_eq!(done.renamed, 0, "the names came with the first import");
     assert_eq!(done.songs_missing, 1);
-    assert_eq!((done.favorites_made, done.favorites_updated), (1, 1));
-    assert_eq!(done.filed, 2);
+    assert_eq!((done.favorites_made, done.favorites_updated), (2, 1));
+    assert_eq!(done.filed, 3);
     assert_eq!(done.favorites_missing, 1);
-    assert_eq!(done.taken, ["Piano"]);
+    assert!(
+        done.taken.is_empty(),
+        "the prefix keeps it from Piano made here"
+    );
     assert_eq!(done.favorites_empty, 1);
     let title = |id: &str| db.song_row(id).unwrap().unwrap().title;
     assert_eq!(title(&bohemian), "Bohemian Rhapsody (Live)");
@@ -496,9 +499,9 @@ fn names_and_favorites_are_imported_from_karaokemachine() {
 
     // Imported favorites are read-only here; one made here is not.
     let favorites = db.favorites().unwrap();
-    let rock = favorites.iter().find(|f| f.name == "Rock").unwrap();
+    let rock = favorites.iter().find(|f| f.name == "KM: Rock").unwrap();
     assert!(rock.imported() && !rock.temporary && rock.song_count == 1);
-    let todo = favorites.iter().find(|f| f.name == "TODO").unwrap();
+    let todo = favorites.iter().find(|f| f.name == "KM: TODO").unwrap();
     assert!(todo.imported() && todo.temporary);
     assert!(!favorites.iter().find(|f| f.id == piano).unwrap().imported());
     assert!(db.toggle_favorite(&another, rock.id).is_err());
@@ -510,6 +513,10 @@ fn names_and_favorites_are_imported_from_karaokemachine() {
     assert!(db.rename_favorite(rock.id, "Rocks").is_err());
     assert!(db.set_favorite_temporary(rock.id, true).is_err());
     assert!(db.toggle_favorite(&another, piano).unwrap());
+    // Only an imported favorite may carry the prefix.
+    assert!(db.create_favorite("KM: Mine").is_err());
+    assert!(db.create_favorite("km: mine").is_err());
+    assert!(db.rename_favorite(piano, "KM: Piano").is_err());
 
     // Again, overwriting: KaraokeMachine's title replaces the one typed here, and the lists are
     // replaced rather than added to.
@@ -526,12 +533,12 @@ fn names_and_favorites_are_imported_from_karaokemachine() {
         .unwrap();
     let again = db.import_kmbuild(&path, &overwrite).unwrap();
     assert_eq!(again.renamed, 1);
-    assert_eq!((again.favorites_made, again.favorites_updated), (0, 2));
+    assert_eq!((again.favorites_made, again.favorites_updated), (0, 3));
     assert_eq!(title(&another), "Theirs");
     let renamed = db.favorite(rock.id).unwrap().unwrap();
     assert_eq!(
         (renamed.name.as_str(), renamed.song_count),
-        ("Rock Classics", 1)
+        ("KM: Rock Classics", 1)
     );
     assert_eq!(
         db.song(&another).unwrap().unwrap().notes.as_deref(),
@@ -541,7 +548,7 @@ fn names_and_favorites_are_imported_from_karaokemachine() {
     // A deleted imported list goes, and the next import brings it back.
     db.delete_favorite(todo.id).unwrap();
     let back = db.import_kmbuild(&path, &KmImport::default()).unwrap();
-    assert_eq!((back.favorites_made, back.favorites_updated), (1, 1));
+    assert_eq!((back.favorites_made, back.favorites_updated), (1, 2));
 
     // This folder's own database is not a .kmbuild.
     assert!(

@@ -103,8 +103,8 @@ mean suitability per folder), **Duplicates** (identical files are one song; song
 notes are grouped, the best shown), **Lyrics** (search the words) and **Settings** complete it. It
 speaks English or Brazilian Portuguese: the browser's language, or the one chosen on Settings.
 Settings also imports the song names, languages, notes and chosen favorites typed in
-KaraokeMachine's Package Builder (its `.kmbuild`); an imported favorite follows KaraokeMachine's,
-renames included, and is not changed here.
+KaraokeMachine's Package Builder (its `.kmbuild`); an imported favorite is named `KM: …`, follows
+KaraokeMachine's, renames included, and is not changed here.
 Editing a song's parts is still the Spec Editor's, below.
 
 **▶ plays here, or on PianoMachine.** On Settings, "Where songs play" sends a song from its row to a

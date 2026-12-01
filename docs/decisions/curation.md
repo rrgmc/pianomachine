@@ -216,8 +216,11 @@ it rather than forking from it.
   every list with a song here. A list not ticked is left as it is.
 - **An imported list is the same list on every import**: it keeps KaraokeMachine's own id for it
   and the file, so importing again replaces its songs and working-list mark, and follows a rename
-  made there (unless a favorite here has the new name, which is said). A favorite made here under
-  the same name is left alone and named in the result. A KaraokeMachine favorite none of
+  made there.
+- **An imported list's name is KaraokeMachine's after `KM: `**, and a favorite made here cannot
+  start with `KM:` (in any case), so the curator's own lists never clash with imported ones, and
+  the list says where it came from wherever it is shown. A list imported before the prefix gets it
+  on the next import. A KaraokeMachine favorite none of
   whose songs are in this folder (its videos) is not made. A list deleted in KaraokeMachine stays
   here until deleted, and the result names it: a package may be sourced from it.
 - **An imported favorite can be deleted**, which leaves its songs; the next import brings it back.

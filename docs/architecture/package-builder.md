@@ -49,7 +49,8 @@ filter in `db/filter.rs` (`Filter` keeps the form's own text, so the bar is draw
 by its songs' `melody_channel`. A KaraokeMachine id is 32 hex digits, the start of this database's
 64, so it is matched with a range on the primary key (`id >= km AND id < km || 'g'`). A list is
 found again by `imported_from` and `imported_id`, else by an imported favorite of its name (a moved
-file). `kmbuild_lists` describes KaraokeMachine's lists for Settings' checkboxes; `KmImport::lists`
+file); its name here is `import::IMPORTED_PREFIX` (`KM: `) and KaraokeMachine's, a prefix
+`favorites.rs` refuses for a favorite made here. `kmbuild_lists` describes KaraokeMachine's lists for Settings' checkboxes; `KmImport::lists`
 says which to import. Fields and favorites go in one transaction, then `refold`, and the
 `kmbuild` setting remembers the file. `favorites.rs` refuses filing, renaming and the
 working-list mark on a favorite with `imported_from` set, so every route is covered by the database

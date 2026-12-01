@@ -723,6 +723,7 @@ refused-busy = A pasta está ocupada (uma leitura está gravando): tente de novo
 refused-favorite-name = Uma lista precisa de um nome.
 refused-favorite-taken = Já existe uma lista chamada { $name }.
 refused-favorite-imported = { $name } foi importada do KaraokeMachine e não pode ser alterada aqui: altere lá e importe de novo.
+refused-favorite-km-prefix = Uma lista feita aqui não pode começar com { $prefix }: é assim que as importadas se distinguem.
 refused-not-kmbuild = { $path } não é um .kmbuild do KaraokeMachine.
 refused-no-song = Não existe a música { $id }.
 refused-tag-name = Uma etiqueta precisa de um nome.

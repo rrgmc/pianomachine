@@ -56,6 +56,7 @@ impl Db {
         if name.is_empty() {
             return Err(DbError::Refused(Said::new("refused-favorite-name")));
         }
+        refuse_imported_name(name)?;
         if self.favorite_named(name)?.is_some() {
             return Err(DbError::Refused(
                 Said::new("refused-favorite-taken").with("name", name),
@@ -83,6 +84,7 @@ impl Db {
         if name.is_empty() {
             return Err(DbError::Refused(Said::new("refused-favorite-name")));
         }
+        refuse_imported_name(name)?;
         if self.favorite_named(name)?.is_some_and(|other| other != id) {
             return Err(DbError::Refused(
                 Said::new("refused-favorite-taken").with("name", name),
@@ -150,6 +152,20 @@ impl Db {
             }
         })
     }
+}
+
+/// Refuses a name only an imported favorite may have, so one made here never clashes with one.
+fn refuse_imported_name(name: &str) -> Result<(), DbError> {
+    let prefix = super::import::IMPORTED_PREFIX;
+    if name
+        .get(..prefix.len())
+        .is_some_and(|start| start.eq_ignore_ascii_case(prefix))
+    {
+        return Err(DbError::Refused(
+            Said::new("refused-favorite-km-prefix").with("prefix", prefix.trim()),
+        ));
+    }
+    Ok(())
 }
 
 /// A favorite from a row of `id, name, temporary, song count, imported_from`.

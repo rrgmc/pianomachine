@@ -17,8 +17,9 @@
 //! KaraokeMachine's own id for the list, so importing again finds the same list even after it was
 //! renamed there, and renames it here too. The curator picks which lists to import ([`Db::kmbuild_lists`]
 //! describes them); an import replaces the songs of a list it imported before, so a list follows
-//! KaraokeMachine's. A favorite made here under the same name is left alone and reported, and a
-//! list none of whose songs this folder holds (KaraokeMachine's videos) is not made.
+//! KaraokeMachine's. Its name here is KaraokeMachine's after [`IMPORTED_PREFIX`], which a favorite
+//! made here cannot start with, so the two never clash; a list none of whose songs this folder
+//! holds (KaraokeMachine's videos) is not made.
 
 use std::collections::HashSet;
 use std::path::Path;
@@ -27,6 +28,15 @@ use rusqlite::{Connection, OpenFlags, OptionalExtension, params};
 
 use super::{Db, DbError};
 use crate::words::Said;
+
+/// What an imported favorite's name starts with, before KaraokeMachine's name for it.
+pub const IMPORTED_PREFIX: &str = "KM: ";
+
+/// The name here of the KaraokeMachine favorite called `name`.
+#[must_use]
+pub fn imported_name(name: &str) -> String {
+    format!("{IMPORTED_PREFIX}{name}")
+}
 
 /// What to import.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -279,7 +289,7 @@ fn here_of(conn: &Connection, source: &str, list: &KmFavorite) -> Result<Here, D
     let by_name: Option<(i64, Option<String>)> = conn
         .query_row(
             "SELECT id, imported_from FROM favorites WHERE name = ?1",
-            [&list.name],
+            [imported_name(&list.name)],
             |r| Ok((r.get(0)?, r.get(1)?)),
         )
         .optional()?;
@@ -416,9 +426,10 @@ impl Db {
                     }
                     here.extend(found);
                 }
+                let name = imported_name(&list.name);
                 let favorite = match here_of(&tx, &source, list)? {
                     Here::Taken => {
-                        done.taken.push(list.name.clone());
+                        done.taken.push(name);
                         continue;
                     }
                     Here::Imported(id) => {
@@ -426,15 +437,15 @@ impl Db {
                         // has that name.
                         let clash: bool = tx.query_row(
                             "SELECT EXISTS(SELECT 1 FROM favorites WHERE name = ?1 AND id <> ?2)",
-                            params![list.name, id],
+                            params![name, id],
                             |r| r.get(0),
                         )?;
                         if clash {
-                            done.taken.push(list.name.clone());
+                            done.taken.push(name);
                         } else {
                             tx.execute(
                                 "UPDATE favorites SET name = ?2 WHERE id = ?1",
-                                params![id, list.name],
+                                params![id, name],
                             )?;
                         }
                         tx.execute(
@@ -456,7 +467,7 @@ impl Db {
                             "INSERT INTO favorites(name, temporary, imported_from, imported_id,
                                                    imported_at)
                              VALUES (?1, ?2, ?3, ?4, ?5)",
-                            params![list.name, list.temporary, source, list.id, now],
+                            params![name, list.temporary, source, list.id, now],
                         )?;
                         done.favorites_made += 1;
                         tx.last_insert_rowid()
