@@ -26,7 +26,8 @@
 //! (it is silent) and **solo** (while any part is soloed, only the soloed parts sound). A number
 //! key, or a click on the part's name or Play box, toggles play; Shift with the number, or a click
 //! on the Mute box, toggles mute; Ctrl with the number, or a click on the Solo box, toggles solo.
-//! A right-click on the Solo box toggles solo and sets play to match.
+//! A right-click on the Solo box toggles solo and sets play to match; a right-click on the Play
+//! box toggles play and sets mute to match.
 //! Any part, past 9 too, is reached with the parts list's cursor: Page Up and Page Down move it,
 //! Enter toggles play, Shift+Enter mute and Ctrl+Enter solo; the list scrolls with it, and with
 //! the mouse wheel. `0` plays none, Shift+`0` unmutes all and Ctrl+`0` unsolos all. `--part`,
@@ -864,6 +865,19 @@ impl App {
         }
     }
 
+    /// Toggles play on `part` and sets mute to match: played and muted, or neither. Right-click on
+    /// the Play box, to take a part over on one's own instrument without hearing it twice.
+    fn toggle_played_and_muted(&mut self, part: usize) {
+        let played = self
+            .loaded
+            .as_ref()
+            .and_then(|l| l.played.get(part).copied());
+        if let Some(played) = played {
+            self.set_played(part, !played);
+            self.set_muted(part, !played);
+        }
+    }
+
     fn play_none(&mut self) {
         if let Some(loaded) = &mut self.loaded {
             loaded.played.fill(false);
@@ -1607,18 +1621,21 @@ impl App {
     }
 
     /// A right-click on the song screen at `x`, `y`: on a part's Solo box, toggles solo and play
-    /// together; on a drum pad, toggles that drum's solo.
+    /// together; on its Play box, play and mute together; on a drum pad, toggles that drum's solo.
     fn song_right_click(&mut self, size: (f32, f32), x: f32, y: f32) {
         #[cfg(feature = "midi")]
         if self.port_list.is_some() {
             return;
         }
         let overlay = self.overlay();
-        if let Some(PanelHit::Solo(part)) = self.screen.panel_hit(&self.text, size, &overlay, x, y)
-        {
-            self.toggle_solo_and_played(part);
-        } else if let Some(lane) = self.pad_hit(size, x, y) {
-            self.toggle_drum_solo(lane);
+        match self.screen.panel_hit(&self.text, size, &overlay, x, y) {
+            Some(PanelHit::Solo(part)) => self.toggle_solo_and_played(part),
+            Some(PanelHit::Play(part)) => self.toggle_played_and_muted(part),
+            _ => {
+                if let Some(lane) = self.pad_hit(size, x, y) {
+                    self.toggle_drum_solo(lane);
+                }
+            }
         }
     }
 
