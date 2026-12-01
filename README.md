@@ -58,8 +58,9 @@ task pack -- describe songs.pmpkg
 
 `score` rates each song from 0 to 10 for how well it suits PianoMachine (a full arrangement, one
 instrument per channel, parts that are whole channels and fit their instrument's range, and your
-rating, given in the spec as `"suitability": {"rating": 8}`), with the reasons; `build` stores the
-score in the package. A song's `fixes` (KaraokeMachine's: mute a channel, ignore its bank select,
+rating, given in the spec as `"suitability": {"rating": 8}`), with the reasons, and its words from 0
+to 10 for singing along (the lyrics suitability, which never counts toward the first); `build` stores
+both in the package. A song's `fixes` (KaraokeMachine's: mute a channel, ignore its bank select,
 force its program, recenter a stray pitch bend) and its `default_transpose` are applied when it
 plays; `spec` adds the bank-select fix itself where a file needs it.
 

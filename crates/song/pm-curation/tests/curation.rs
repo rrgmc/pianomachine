@@ -192,6 +192,13 @@ fn a_corpus_is_scanned_browsed_filed_and_packaged() {
     let out = workspace::out_dir(&root).join(build::file_name(&package, "1"));
     let built = build::build(&db, &package, &out).unwrap();
     assert_eq!(built.manifest.songs.len(), 2);
+    assert!(
+        built.manifest.songs.iter().all(|s| s
+            .lyrics_suitability
+            .as_ref()
+            .is_some_and(|l| l["value"] == 0)),
+        "every built song carries its lyrics suitability"
+    );
     let opened = pm_pkg::Package::open(&out).unwrap();
     assert_eq!(opened.manifest.package.name, "Piano Book");
     assert!(db.package(&package).unwrap().unwrap().built_at.is_some());

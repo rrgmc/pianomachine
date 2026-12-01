@@ -154,7 +154,8 @@ KaraokeMachine's warnings. Sync is measured against every melodic channel, Karao
 when it finds no melody channel, since PianoMachine does not look for one.
 
 The Builder shows it beside the suitability: a Lyrics column on the song lists, a sort and a filter,
-and on the song page its two components and warnings. Packages do not store it yet.
+and on the song page its two components and warnings. **Every package stores it** beside the
+suitability, as `lyrics_suitability` (2026-12-01), from the words as the package will read them.
 
 ## The curator's rating is the Builder's "Your score"
 

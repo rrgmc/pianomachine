@@ -23,6 +23,7 @@ Two neighbors worth knowing before you start:
 | [`app.md`](architecture/app.md) | `pianomachine`: the window, the two screens, the data folder, the command line |
 | [`api.md`](architecture/api.md) | `pm-api`: the app's loopback HTTP API, KaraokeMachine's `km-api` in shape; how the app and the Builder use it |
 | [`package-builder.md`](architecture/package-builder.md) | `pm-package-builder`, `pm-curation`, `pm-locale`: the curation tool over a folder, its database, scan, pages and translations |
+| [`from-karaokemachine.md`](architecture/from-karaokemachine.md) | What was copied from KaraokeMachine, what changed since, and what could be shared |
 | [`spec-editor.md`](architecture/spec-editor.md) | `pm-spec-editor`: the first, spec-based builder, kept for its per-song editing: server, page, test play and window |
 
 ## The crates

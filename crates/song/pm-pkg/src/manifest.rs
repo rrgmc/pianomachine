@@ -86,6 +86,10 @@ pub struct SongEntry {
     /// The suitability score and its breakdown; written by the Builder from milestone 4.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub suitability: Option<serde_json::Value>,
+    /// How well its words serve singing along (`pm_suitability::LyricsSuitability`), apart from the
+    /// suitability; written by every build.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lyrics_suitability: Option<serde_json::Value>,
     /// The parts the player picks from. At least one.
     pub parts: Vec<PartRecord>,
 }

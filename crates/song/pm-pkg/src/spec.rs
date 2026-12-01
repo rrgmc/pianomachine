@@ -6,8 +6,8 @@
 
 use std::path::{Path, PathBuf};
 
-use pm_song::{Part, Song, SongError, automatic_fixes, suggest_parts};
-use pm_suitability::Suitability;
+use pm_song::{LyricsHints, Part, Song, SongError, automatic_fixes, suggest_parts};
+use pm_suitability::{LyricsSuitability, Suitability};
 use serde::{Deserialize, Serialize};
 
 use crate::{Manifest, PackageBuilder, PackageError, PackageMeta, PartRecord, SongEntry};
@@ -136,6 +136,7 @@ impl Spec {
                     fixes,
                     tags: Vec::new(),
                     suitability: None,
+                    lyrics_suitability: None,
                     parts,
                 },
             });
@@ -171,7 +172,7 @@ impl Spec {
     }
 
     /// Builds the package at `out` from the spec at `spec_path`, scoring each song into its
-    /// `suitability`, and returns its manifest.
+    /// `suitability` and `lyrics_suitability`, and returns its manifest.
     pub fn build(&self, spec_path: &Path, out: &Path) -> Result<Manifest, SpecError> {
         let mut builder = PackageBuilder::new(self.package.clone());
         for song in &self.songs {
@@ -183,6 +184,12 @@ impl Spec {
             })?;
             entry.suitability =
                 Some(serde_json::to_value(&suitability).expect("a suitability always serializes"));
+            let lyrics = score_lyrics(&entry, &midi).map_err(|source| SpecError::Song {
+                path: song.midi_path(spec_path),
+                source,
+            })?;
+            entry.lyrics_suitability =
+                Some(serde_json::to_value(&lyrics).expect("a suitability always serializes"));
             builder.add(entry, midi)?;
         }
         Ok(builder.write(out)?)
@@ -201,6 +208,18 @@ pub fn score(entry: &SongEntry, midi: &[u8]) -> Result<Suitability, SongError> {
         entry.default_transpose,
         rating(entry),
     ))
+}
+
+/// Scores a song's words from its MIDI bytes as they will be read and played: its lyric encoding
+/// and language, and its fixes applied.
+pub fn score_lyrics(entry: &SongEntry, midi: &[u8]) -> Result<LyricsSuitability, SongError> {
+    let hints = LyricsHints {
+        encoding: entry.lyrics_encoding.as_deref(),
+        language: entry.language.as_deref(),
+    };
+    let mut song = Song::from_bytes_with_lyrics(midi, hints)?;
+    song.apply_fixes(&entry.fixes);
+    Ok(pm_suitability::assess_lyrics(&song))
 }
 
 /// The parts [`suggest_parts`] suggests for `song` (with its fixes applied), as a spec records them:

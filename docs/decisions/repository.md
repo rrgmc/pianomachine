@@ -54,6 +54,14 @@ The rule applies to new work and to code being ported; existing crates are not m
 first, spec-based builder was renamed `pm-spec-editor` and kept for editing a song's parts, so that
 `pm-package-builder` is free for the tool shaped like KaraokeMachine's.
 
+## What is copied from KaraokeMachine is listed
+
+**Every piece copied or ported from KaraokeMachine is listed in
+[`architecture/from-karaokemachine.md`](../architecture/from-karaokemachine.md), with what changed**
+(2026-12-01), updated in the same change as the copy or as a change that moves it further from the
+original. Copies drift silently; the list is what tells which ones still track KaraokeMachine, and it
+is where a library shared by both products would start.
+
 ## Everything is written in US English
 
 **The app's text, the code's identifiers (types, functions, variables, modules, files, flags), its

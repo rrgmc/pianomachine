@@ -64,6 +64,7 @@ fn entry(number: u32, parts: Vec<PartRecord>) -> SongEntry {
         fixes: Vec::new(),
         tags: Vec::new(),
         suitability: None,
+        lyrics_suitability: None,
         parts,
     }
 }

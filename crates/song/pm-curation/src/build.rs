@@ -175,9 +175,12 @@ pub fn entry_of(db: &Db, song_id: &str, number: u32) -> Result<(SongEntry, Vec<u
         fixes,
         tags,
         suitability: score.map(|s| serde_json::json!({ "rating": s })),
+        lyrics_suitability: None,
         parts,
     };
     let scored = pm_pkg::spec::score(&entry, &midi).map_err(|e| other(&e))?;
     entry.suitability = Some(serde_json::to_value(&scored).expect("a suitability serializes"));
+    let sung = pm_pkg::spec::score_lyrics(&entry, &midi).map_err(|e| other(&e))?;
+    entry.lyrics_suitability = Some(serde_json::to_value(&sung).expect("a suitability serializes"));
     Ok((entry, midi))
 }

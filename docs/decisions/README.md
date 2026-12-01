@@ -89,5 +89,6 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [The order things are built in](repository.md#the-order-things-are-built-in)
 - [The song corpus is used, never copied](repository.md#the-song-corpus-is-used-never-copied)
 - [The code mirrors KaraokeMachine's](repository.md#the-code-mirrors-karaokemachines)
+- [What is copied from KaraokeMachine is listed](repository.md#what-is-copied-from-karaokemachine-is-listed)
 - [Everything is written in US English](repository.md#everything-is-written-in-us-english)
 - [PianoMachine never uses KaraokeMachine's ports](repository.md#pianomachine-never-uses-karaokemachines-ports)

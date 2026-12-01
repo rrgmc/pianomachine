@@ -4,7 +4,8 @@
 //! ```text
 //! pm-pack spec SPEC.json SONG.mid...      a spec for these songs, with suggested parts
 //! pm-pack build SPEC.json OUT.pmpkg       a package from a spec
-//! pm-pack score SPEC.json                 each song's suitability, its breakdown and warnings
+//! pm-pack score SPEC.json                 each song's suitability and lyrics suitability, with
+//!                                          their breakdowns and warnings
 //! pm-pack describe PACKAGE.pmpkg          a package's manifest
 //! ```
 //!
@@ -69,11 +70,14 @@ fn build(spec_path: &Path, out: &Path) -> Result<()> {
     Ok(())
 }
 
-/// Prints each song's suitability: the value, the breakdown and the warnings.
+/// Prints each song's suitability and lyrics suitability: the values, the breakdowns and the
+/// warnings.
 fn score(spec_path: &Path) -> Result<()> {
     let spec = Spec::load(spec_path)?;
     let scores = spec.score(spec_path)?;
     for (song, s) in spec.songs.iter().zip(scores) {
+        let midi = song.read_midi(spec_path)?;
+        let sung = pm_pkg::spec::score_lyrics(&song.entry, &midi)?;
         let b = &s.breakdown;
         let curator = b.curator.map_or("-".to_owned(), |c| c.to_string());
         println!(
@@ -87,6 +91,13 @@ fn score(spec_path: &Path) -> Result<()> {
             b.range
         );
         for w in &s.warnings {
+            println!("   - {}", w.message);
+        }
+        println!(
+            "   lyrics: {}/10 (lyrics {}, sync {})",
+            sung.value, sung.breakdown.lyrics, sung.breakdown.sync
+        );
+        for w in &sung.warnings {
             println!("   - {}", w.message);
         }
     }
