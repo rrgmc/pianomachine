@@ -1,0 +1,43 @@
+<div id="favorites-table"{% if oob %} hx-swap-oob="true"{% endif %}>
+{% if favorites.is_empty() %}
+<p class="dim">{{ "favorites-none-yet"|t }}</p>
+{% else %}
+<div class="panel">
+<table>
+  <thead><tr><th>{{ "favorites-name"|t }}</th><th class="num">{{ "favorites-songs"|t }}</th>
+      <th title="{{ "favorites-working-list-title"|t }}">{{ "favorites-working-list"|t }}</th>
+      <th></th></tr></thead>
+  <tbody>
+  {% for (f, rule_before) in favorites %}
+    {% if rule_before %}
+    <tr class="rule-row"><td colspan="4"><span class="picker-rule">{{ "songs-working-lists"|t }}</span></td></tr>
+    {% endif %}
+    <tr>
+      <td>
+        <form class="row" hx-post="/favorites/{{ f.id }}/rename" hx-target="#action-result" hx-swap="innerHTML">
+          <input name="name" value="{{ f.name }}" size="24">
+          <button>{{ "favorites-rename"|t }}</button>
+        </form>
+      </td>
+      <td class="num"><a href="/songs?favorite={{ f.id }}">{{ f.song_count }}</a></td>
+      <td>
+        <form hx-post="/favorites/{{ f.id }}/temporary" hx-trigger="change"
+              hx-target="#action-result" hx-swap="innerHTML">
+          <label><input type="checkbox" name="temporary" value="1"
+                        {% if f.temporary %}checked{% endif %}
+                        title="{{ "favorites-set-aside-title"|t }}"></label>
+        </form>
+      </td>
+      <td>
+        <button class="danger"
+                hx-post="/favorites/{{ f.id }}/delete"
+                hx-confirm="{{ crate::views::said_named("favorites-delete-confirm", f.name) }}"
+                hx-target="#action-result" hx-swap="innerHTML">{{ "action-delete"|t }}</button>
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endif %}
+</div>

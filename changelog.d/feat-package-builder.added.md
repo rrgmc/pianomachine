@@ -1,0 +1,2 @@
+- The **PM Package Builder** (`task builder DIR=…`), laid out as KaraokeMachine's: it curates a folder of MIDI and KAR files through its own `pm-package-builder.pmbuild`, scans and scores every song, and has KaraokeMachine's Songs page (filters, A–Z, ratings, favorites, bulk tabs), Scan, Favorites, Packages (sourced from favorites and built with each song's suggested parts), Folders, Duplicates, Lyrics and Settings pages, with test play.
+- The Package Builder speaks English and Brazilian Portuguese: the browser's language, or the one chosen on its Settings page.

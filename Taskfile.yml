@@ -10,8 +10,10 @@
 #   task screenshot SONG=... -- --speed 75 --colors hand  # with practice aids and display options
 #   task survey DIR=path/to/songs LIMIT=5000  # read every MIDI/KAR under DIR and count failures
 #   task score-survey DIR=path/to/songs LIMIT=500  # suggest parts and score every file under DIR
-#   task builder SPEC=path/to/book.json    # the Package Builder, on a spec or on its start page
-#   task builder-icon                      # draw the Builder's icon files again after changing it
+#   task builder DIR=path/to/songs         # the Package Builder on a folder (or the one opened last)
+#   task builder-icon                      # draw the Package Builder's icon files again after changing it
+#   task spec-editor SPEC=book.json       # the Spec Editor (the first builder), on a spec or its start page
+#   task spec-editor-icon                  # draw the Spec Editor's icon files again after changing it
 #
 # **The SoundFont comes from `PM_SOUNDFONT`**, set in your shell to a General MIDI `.sf2`. Nothing
 # here names one: where a bank lives is a fact about a machine, not about the repository.
@@ -64,11 +66,11 @@ tasks:
       - cargo pm-test {{.CLI_ARGS}}
 
   lint:
-    desc: 'Clippy over everything, warnings as errors -- `cargo pm-lint`; on Windows and macOS also the Builder''s window'
+    desc: 'Clippy over everything, warnings as errors -- `cargo pm-lint`; on Windows and macOS also the windows of the Spec Editor and the Package Builder'
     cmds:
       - cargo pm-lint
       # The `desktop` feature is target-gated to the two platforms that have its webview.
-      - cmd: cargo clippy -p pm-builder --all-targets --locked --features desktop -- -D warnings
+      - cmd: cargo clippy -p pm-spec-editor -p pm-package-builder --all-targets --locked --features pm-spec-editor/desktop,pm-package-builder/desktop -- -D warnings
         platforms: [windows, darwin]
 
   fmt:
@@ -121,14 +123,24 @@ tasks:
       - cargo run --release -p pianomachine {{if .FEATURES}}--features {{.FEATURES}}{{end}} -- --screenshot "{{.OUT}}" --at {{.AT}} {{if .PART}}--part {{.PART}}{{end}} {{if .MUTE}}--mute {{.MUTE}}{{end}} {{.CLI_ARGS}} "{{.SONG}}"
 
   builder:
-    desc: 'The PM Package Builder on SPEC (or its start page), in a window on Windows and macOS; `-- --browser` for a browser tab'
+    desc: 'The PM Package Builder on DIR (a folder of MIDI and KAR files, or its .pmbuild), else the folder opened last, in a window on Windows and macOS; `-- --init` starts curating DIR, `-- --pick` asks which, `-- --browser` for a browser tab'
     cmds:
-      - cargo run --release -q -p pm-builder {{if ne OS "linux"}}--features desktop{{end}} -- {{if .SPEC}}"{{.SPEC}}"{{end}} {{.CLI_ARGS}}
+      - cargo run --release -q -p pm-package-builder {{if ne OS "linux"}}--features desktop{{end}} -- {{if .DIR}}"{{.DIR}}"{{end}} {{.CLI_ARGS}}
 
   builder-icon:
-    desc: 'Draw the Builder''s icon (src/icon.rs) into crates/machine/pm-builder/icon: the .ico build.rs puts in the executable, and a 256 px PNG'
+    desc: 'Draw the Package Builder''s icon (src/icon.rs) into tools/cmd/pm-package-builder/icon: the .ico build.rs puts in the executable, and a 256 px PNG'
     cmds:
-      - cargo run -q -p pm-builder --example icon -- crates/machine/pm-builder/icon
+      - cargo run -q -p pm-package-builder --example builder-icon -- tools/cmd/pm-package-builder/icon
+
+  spec-editor:
+    desc: 'The PM Spec Editor (the first, spec-based builder) on SPEC (or its start page), in a window on Windows and macOS; `-- --browser` for a browser tab'
+    cmds:
+      - cargo run --release -q -p pm-spec-editor {{if ne OS "linux"}}--features desktop{{end}} -- {{if .SPEC}}"{{.SPEC}}"{{end}} {{.CLI_ARGS}}
+
+  spec-editor-icon:
+    desc: 'Draw the Spec Editor''s icon (src/icon.rs) into crates/machine/pm-spec-editor/icon: the .ico build.rs puts in the executable, and a 256 px PNG'
+    cmds:
+      - cargo run -q -p pm-spec-editor --example icon -- crates/machine/pm-spec-editor/icon
 
   pack:
     desc: 'Run pm-pack, the command line over specs for scripts: `task pack -- spec S.json A.mid B.kar`, `-- build S.json OUT.pmpkg`, `-- score S.json`, `-- describe P.pmpkg`'

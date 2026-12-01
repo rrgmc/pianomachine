@@ -1,0 +1,55 @@
+{% extends "layout.html" %}
+{% block title %}{{ "nav-folders"|t }} &middot; {{ "app-name"|t }}{% endblock %}
+{% block content %}
+<h2>
+  <a href="/folders">{{ "folders-all"|t }}</a>
+  {%- for (name, path) in crumbs %} / <a href="/folders?path={{ crate::views::enc(path) }}{{ sort_suffix }}">{{ name }}</a>{% endfor %}
+</h2>
+{% if folders.is_empty() %}
+<p class="dim"><a href="/scan">{{ "folders-none"|t }}</a></p>
+{% else %}
+<div class="panel">
+<div class="scroll">
+<table>
+  <thead>
+    <tr>
+      <th><a href="/folders?path={{ crate::views::enc(path) }}{{ heads[0].0 }}">{{ "folders-folder"|t }}</a>{{ heads[0].1 }}</th>
+      <th class="num" title="{{ "folders-songs-title"|t }}"><a href="/folders?path={{ crate::views::enc(path) }}{{ heads[1].0 }}">{{ "favorites-songs"|t }}</a>{{ heads[1].1 }}</th>
+      <th class="num" title="{{ "folders-suitability-title"|t }}"><a href="/folders?path={{ crate::views::enc(path) }}{{ heads[2].0 }}">{{ "column-suitability"|t }}</a>{{ heads[2].1 }}</th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+    {% if !path.is_empty() %}
+    <tr>
+      <td colspan="4"><a href="/folders?path={{ crate::views::enc(parent) }}{{ sort_suffix }}">{{ "folders-up"|t }}</a></td>
+    </tr>
+    {% endif %}
+    {% for folder in folders %}
+    <tr>
+      <td>
+        {% if folder.files_here %}
+        <span class="dim">{{ "folders-files-here"|t }}</span>
+        {% else %}
+        <a href="/folders?path={{ crate::views::enc(folder.path) }}{{ sort_suffix }}">{{ folder.name }}</a>
+        {% endif %}
+      </td>
+      <td class="num">{{ folder.song_count }}</td>
+      <td class="num"><span class="suitability {{ crate::views::mean_suitability_class(folder.suitability) }}">{% match folder.suitability %}{% when Some with (mean) %}{{ "{:.1}"|format(mean) }}{% when None %}&mdash;{% endmatch %}</span></td>
+      <td>
+        <span class="row">
+          {% if !folder.files_here %}
+          <a href="/folders?path={{ crate::views::enc(folder.path) }}{{ sort_suffix }}"><button type="button">{{ "folders-browse"|t }}</button></a>
+          {% endif %}
+          <a href="/songs?folder={{ crate::views::enc(folder.path) }}"><button
+             type="button">{{ "folders-only-this"|t }}</button></a>
+        </span>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+</div>
+{% endif %}
+{% endblock %}

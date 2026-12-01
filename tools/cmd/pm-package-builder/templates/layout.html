@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="{{ crate::server::locale().tag() }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}{{ "app-name"|t }}{% endblock %}</title>
+<link rel="stylesheet" href="/static/style.css">
+<link rel="icon" href="/static/icon.png">
+<script src="/static/htmx.min.js" defer></script>
+<script src="/static/ui.js" defer></script>
+{% block head %}{% endblock %}
+</head>
+{# Every sentence ui.js says is read off here, as KaraokeMachine hands them over: a static file
+   cannot go through the |t filter. #}
+<body data-js-answered="{{ "js-answered"|t }}"
+      data-js-unreachable="{{ "js-unreachable"|t }}"
+      data-js-timed-out="{{ "js-timed-out"|t }}"
+      data-js-swap-failed="{{ "js-swap-failed"|t }}"
+      data-js-the-tool="{{ "js-the-tool"|t }}">
+<div id="toasts" class="toasts"></div>
+<header>
+  <h1>{{ "app-name"|t }}</h1>
+  {# The order follows the work, as KaraokeMachine's: find it, read it, file it, build it; then the
+     passes over the corpus; then what changes how the tool behaves. #}
+  <nav>
+    <a href="{{ chrome.songs_href }}" class="{% if chrome.tab == "songs" %}on{% endif %}">{{ "nav-songs"|t }}</a>
+    <a href="/lyrics" class="{% if chrome.tab == "lyrics" %}on{% endif %}"
+       title="{{ "nav-lyrics-title"|t }}">{{ "nav-lyrics"|t }}</a>
+    <a href="/favorites" class="{% if chrome.tab == "favorites" %}on{% endif %}">{{ "nav-favorites"|t }}</a>
+    <a href="/packages" class="{% if chrome.tab == "packages" %}on{% endif %}">{{ "nav-packages"|t }}</a>
+    <a href="/folders" class="{% if chrome.tab == "folders" %}on{% endif %}">{{ "nav-folders"|t }}</a>
+    <a href="/duplicates" class="{% if chrome.tab == "duplicates" %}on{% endif %}">{{ "nav-duplicates"|t }}</a>
+    <a href="/scan" class="{% if chrome.tab == "scan" %}on{% endif %}">{{ "nav-scan"|t }}</a>
+    <a href="/settings" class="{% if chrome.tab == "settings" %}on{% endif %}">{{ "nav-settings"|t }}</a>
+  </nav>
+  {% let said = chrome.said() %}
+  {% if !said.is_empty() %}
+  <span class="counts">
+    {%- for (text, bad) in said %}{% if !loop.first %} &middot; {% endif %}{% if bad %}<span class="bad">{{ text }}</span>{% else %}{{ text }}{% endif %}{% endfor -%}
+  </span>
+  {% endif %}
+  <a class="root" href="/open" title="{{ "nav-root-title"|t }}">{{ chrome.root }}</a>
+  {% match chrome.sound_notice %}
+  {% when Some with (notice) %}<span class="machine-tag none" title="{{ notice }}">{{ "header-no-sound"|t }}</span>
+  {% when None %}
+  {% endmatch %}
+  <span class="version" title="{{ "header-version-title"|t }}">{{ crate::VERSION }}</span>
+  {% if chrome.windowed %}
+  <button class="quit" hx-post="/browser" hx-target="#header-said" hx-swap="innerHTML"
+          hx-vals='js:{"url": window.location.href}'
+          title="{{ "header-open-browser-title"|t }}">{{ "header-open-browser"|t }}</button>
+  {% else %}
+  <button class="quit" hx-post="/quit" hx-target="#header-said" hx-swap="innerHTML"
+          title="{{ "header-quit-title"|t }}">{{ "header-quit"|t }}</button>
+  {% endif %}
+  <span id="header-said"></span>
+</header>
+<main>
+{% block content %}{% endblock %}
+</main>
+</body>
+</html>

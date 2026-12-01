@@ -1,0 +1,3 @@
+{% import "play_button.html" as play %}
+{% if !said.is_empty() %}<div class="toast-item {% if bad %}toast-bad{% else %}toast-ok{% endif %}" role="status">{{ said }}</div>{% endif %}
+{% for id in play_ids %}{% call play::button(id, ctx.is_playing(id), true) %}{% endcall %}{% endfor %}

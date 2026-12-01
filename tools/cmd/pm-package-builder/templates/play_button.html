@@ -1,0 +1,9 @@
+{# The row's play button: lit while its song plays here, in the Builder, through the bank set. #}
+{% macro button(song_id, playing, oob) %}
+<span id="play-{{ song_id }}"{% if oob %} hx-swap-oob="true"{% endif %}>
+  <button type="button"
+          class="{% if playing %}primary{% endif %}"
+          title="{% if playing %}{{ "row-playing-title"|t }}{% else %}{{ "row-play-title"|t }}{% endif %}"
+          hx-post="/songs/{{ song_id }}/play" hx-target="#toasts" hx-swap="afterbegin">{% if playing %}&#9632;{% else %}&#9654;{% endif %}</button>
+</span>
+{% endmacro %}

@@ -1,0 +1,19 @@
+{% extends "layout.html" %}
+{% block title %}{{ "nav-scan"|t }} &middot; {{ "app-name"|t }}{% endblock %}
+{% block content %}
+<h2>{{ "nav-scan"|t }}</h2>
+<div class="panel">
+  <p>{{ reads }}</p>
+  <p class="dim">{{ "scan-unchanged-skipped"|t }}</p>
+  <form class="row" hx-post="/scan" hx-target="#progress" hx-swap="outerHTML">
+    <button class="primary" {% if running %}disabled{% endif %}>{{ "scan-changed"|t }}</button>
+    <button name="force" value="1" {% if running %}disabled{% endif %}>{{ "scan-reanalyze"|t }}</button>
+    {% match last_scan %}
+    {% when Some with (when) %}<span class="dim">{{ when }}</span>
+    {% when None %}<span class="dim">{{ "scan-never-run"|t }}</span>
+    {% endmatch %}
+  </form>
+</div>
+{{ progress|safe }}
+{{ failures|safe }}
+{% endblock %}

@@ -1,0 +1,26 @@
+{% extends "layout.html" %}
+{% block title %}{{ "nav-duplicates"|t }} &middot; {{ "app-name"|t }}{% endblock %}
+{% block content %}
+<h2>{{ "nav-duplicates"|t }}</h2>
+<div id="action-result"></div>
+<div class="panel">
+  <h3 style="margin-top:0">{{ "duplicates-heading"|t }}</h3>
+  {% if groups == 0 %}
+  <p class="dim"><a href="/scan">{{ "duplicates-none"|t }}</a></p>
+  {% else %}
+  <p>{{ found }}</p>
+  <p class="dim">{{ "duplicates-nothing-to-judge"|t }}</p>
+  <p><a href="/songs?versions=all&amp;sort=title">{{ "duplicates-every-version"|t }}</a></p>
+  {% endif %}
+  <p>
+    <button hx-post="/duplicates/suggest" hx-target="#action-result" hx-swap="innerHTML"
+            hx-disabled-elt="this">{{ "duplicates-look-again"|t }}</button>
+    <span class="dim">{{ "duplicates-look-again-note"|t }}</span>
+  </p>
+</div>
+<div class="panel">
+  <h3 style="margin-top:0">{{ "duplicates-identical-heading"|t }}</h3>
+  <p class="dim">{{ crate::views::counted("duplicates-identical", identical) }}</p>
+  <p><a href="/songs?copies=2%2B&amp;sort=copies">{{ "duplicates-more-than-one-copy"|t }}</a></p>
+</div>
+{% endblock %}

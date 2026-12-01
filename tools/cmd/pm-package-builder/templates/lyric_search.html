@@ -1,0 +1,32 @@
+{% extends "layout.html" %}
+{% block title %}{{ "nav-lyrics"|t }} &middot; {{ "app-name"|t }}{% endblock %}
+{% block content %}
+<form class="filters" id="lyric-search"
+      hx-get="/lyrics/hits" hx-target="#hits" hx-swap="outerHTML"
+      hx-trigger="keyup changed delay:400ms from:#q"
+      hx-indicator="#hits"
+      onsubmit="return false">
+  <label>{{ "lyrics-contain"|t }}
+    <input type="search" id="q" name="q" size="46" autofocus
+           placeholder="{{ "lyrics-part-of-a-line"|t }}" value="{{ q }}">
+  </label>
+  <span class="dim">{{ "lyrics-how-it-matches"|t }}</span>
+</form>
+<form class="filters" id="favorite-file"
+      hx-post="/favorites/add" hx-include="#hits"
+      hx-target="#favorite-result" hx-swap="innerHTML">
+  <label>{{ "lyrics-put-ticked-in"|t }}
+    <select name="favorite_id">
+      {% for f in favorites %}
+      <option value="{{ f.id }}">{{ f.name }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <button class="primary">{{ "lyrics-file-them"|t }}</button>
+  {% if favorites.is_empty() %}
+  <span class="dim"><a href="/favorites">{{ "songs-no-favorites"|t }}</a></span>
+  {% endif %}
+  <span id="favorite-result"></span>
+</form>
+{{ hits|safe }}
+{% endblock %}

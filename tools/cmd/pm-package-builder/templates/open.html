@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="{{ crate::server::locale().tag() }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ "open-title"|t }} &mdash; {{ "app-name"|t }}</title>
+<link rel="stylesheet" href="/static/style.css">
+<link rel="icon" href="/static/icon.png">
+<script src="/static/htmx.min.js" defer></script>
+<script src="/static/ui.js" defer></script>
+</head>
+<body data-js-answered="{{ "js-answered"|t }}"
+      data-js-unreachable="{{ "js-unreachable"|t }}"
+      data-js-timed-out="{{ "js-timed-out"|t }}"
+      data-js-swap-failed="{{ "js-swap-failed"|t }}"
+      data-js-the-tool="{{ "js-the-tool"|t }}">
+<div id="toasts" class="toasts"></div>
+<header>
+  <h1>{{ "app-name"|t }}</h1>
+  {% match current %}
+  {% when Some with (root) %}
+    <span class="root">{{ root }}</span>
+    <a href="/songs">{{ "open-back"|t }}</a>
+  {% when None %}
+    <span class="counts">{{ "open-choose-a-folder"|t }}</span>
+  {% endmatch %}
+  <span class="version" title="{{ "header-version-title"|t }}">{{ crate::VERSION }}</span>
+  {% if windowed %}
+  <button class="quit" hx-post="/browser" hx-target="#quit-said" hx-swap="innerHTML"
+          hx-vals='js:{"url": window.location.href}'
+          title="{{ "header-open-browser-title"|t }}">{{ "header-open-browser"|t }}</button>
+  {% else %}
+  <button class="quit" hx-post="/quit" hx-target="#quit-said" hx-swap="innerHTML"
+          title="{{ "header-quit-title"|t }}">{{ "header-quit"|t }}</button>
+  {% endif %}
+  <span id="quit-said"></span>
+</header>
+<main class="open">
+<div id="opening">
+{% match error %}
+{% when Some with (reason) %}<p class="message error">{{ reason }}</p>
+{% when None %}
+{% endmatch %}
+</div>
+<div id="said"></div>
+<div class="chooser">
+{% if !recent.is_empty() %}
+<section class="recent">
+  <h2>{{ "open-recent"|t }}</h2>
+  <ul>
+  {% for folder in recent %}
+    <li class="{% if !folder.openable() %}missing{% endif %}">
+      {% if folder.openable() %}
+        <button class="link" hx-post="/open/open" hx-vals='{"path": "{{ crate::views::enc(folder.path) }}", "encoded": "1"}'
+                hx-target="#opening" hx-swap="innerHTML">{{ folder.name }}</button>
+      {% else %}
+        <span class="link">{{ folder.name }}</span>
+      {% endif %}
+      <span class="path">{{ folder.path }}</span>
+      {% if !folder.present %}
+        <span class="warn">{{ "open-not-found"|t }}</span>
+      {% else if !folder.indexed %}
+        <span class="warn">{{ "open-database-gone"|t }}</span>
+      {% endif %}
+      <button class="forget" hx-post="/open/forget" hx-vals='{"path": "{{ crate::views::enc(folder.path) }}", "encoded": "1"}'
+              hx-target="#said" hx-swap="innerHTML" title="{{ "open-forget-title"|t }}">&times;</button>
+    </li>
+  {% endfor %}
+  </ul>
+</section>
+{% endif %}
+<section class="browse">
+  <h2>{{ "open-browse"|t }}</h2>
+  <div id="listing">
+    <button class="link" hx-get="/open/list" hx-target="#listing" hx-swap="innerHTML">{{ "open-browse-this-computer"|t }}</button>
+  </div>
+</section>
+<section class="by-path">
+  <h2>{{ "open-or-type-a-path"|t }}</h2>
+  <form hx-post="/open/open" hx-target="#opening" hx-swap="innerHTML">
+    <input type="text" name="path" placeholder="{{ start }}" size="60">
+    <button type="submit">{{ "open-open"|t }}</button>
+    <button type="submit" name="create" value="1"
+            title="{{ "open-create-here-title"|t }}">{{ "open-create-here"|t }}</button>
+  </form>
+</section>
+</div>
+</main>
+</body>
+</html>
