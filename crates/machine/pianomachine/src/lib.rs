@@ -1662,12 +1662,13 @@ pub fn main() -> Result<()> {
     let sdl = sdl3::init().context("starting SDL")?;
     let video = sdl.video().context("starting SDL video")?;
     sdl3::hint::set("SDL_RENDER_VSYNC", "1");
-    let window = video
+    let mut window = video
         .window("PianoMachine", 1280, 720)
         .resizable()
         .high_pixel_density()
         .build()
         .context("opening the window")?;
+    pm_display::set_window_icon(&mut window);
     let scale = window.display_scale().max(1.0);
     let (text, font_problem) = Text::system(TEXT_PT * scale);
     let (lyric_text, _) = Text::system(TEXT_PT * LYRICS_SCALE * scale);

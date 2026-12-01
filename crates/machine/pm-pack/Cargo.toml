@@ -15,3 +15,7 @@ workspace = true
 pm-pkg = { workspace = true }
 anyhow = { workspace = true }
 serde_json = { workspace = true }
+
+# `build.rs` puts the icon and version information in the Windows executable.
+[target.'cfg(windows)'.build-dependencies]
+winresource = { workspace = true }
