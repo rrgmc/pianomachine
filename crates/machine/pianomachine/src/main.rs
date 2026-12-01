@@ -13,9 +13,10 @@
 //! browser. A MIDI or KAR file given on the command line or dropped on the window plays on its own,
 //! with one automatic part per channel.
 //!
-//! The SoundFont comes from `--soundfont`, else from `PM_SOUNDFONT`. `--play` starts the song given
-//! at once. `--screenshot` draws one frame into a BMP and exits, with no sound: the song at `--at`,
-//! or the browser (searching `--search`) when no song is given.
+//! The SoundFont comes from `--soundfont`, else from `PM_SOUNDFONT`; with neither, or when that bank
+//! does not load, the bundled GeneralUser GS plays, with a notice saying why. `--play` starts the
+//! song given at once. `--screenshot` draws one frame into a BMP and exits, with no sound: the song
+//! at `--at`, or the browser (searching `--search`) when no song is given.
 //!
 //! Each part has two switches: **play** (the player plays it, so its notes are drawn) and **mute**
 //! (it is silent). A number key, or a click on the part's name or Play box, toggles play; Shift
@@ -1386,6 +1387,48 @@ fn load_soundfont(path: &Path) -> Result<Arc<SoundFont>> {
     Ok(Arc::new(soundfont))
 }
 
+/// The bank to play with: the one set, else the bundled one, with a notice saying why when it is
+/// the bundled one (or why there is none at all).
+fn choose_soundfont(path: Option<&Path>) -> (Option<Arc<SoundFont>>, Option<String>) {
+    let reason = match path {
+        None => "No SoundFont set".to_owned(),
+        Some(path) => match load_soundfont(path) {
+            Ok(soundfont) => {
+                tracing::info!(path = %path.display(), "SoundFont loaded");
+                return (Some(soundfont), None);
+            }
+            Err(e) => {
+                tracing::error!(path = %path.display(), "SoundFont: {e}");
+                format!("Cannot load SoundFont {}: {e}", path.display())
+            }
+        },
+    };
+    match pm_bank::load() {
+        Ok(soundfont) => {
+            let notice = fallback_notice(&reason);
+            tracing::warn!("{notice}");
+            (Some(soundfont), Some(notice))
+        }
+        Err(e) => {
+            tracing::error!("bundled SoundFont: {e}");
+            let problem = format!(
+                "{reason}, and the bundled {} did not load: {e}",
+                pm_bank::NAME
+            );
+            (None, Some(problem))
+        }
+    }
+}
+
+/// What is shown while the bundled bank plays: why, and how to set a better one.
+fn fallback_notice(reason: &str) -> String {
+    format!(
+        "{reason}: playing the bundled {}. Colombo is recommended: pass --soundfont BANK.sf2 or \
+         set PM_SOUNDFONT",
+        pm_bank::NAME
+    )
+}
+
 /// Draws one frame at `--at` into a BMP, with no sound, and returns: the song given, or the
 /// browser.
 fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path) -> Result<()> {
@@ -1539,19 +1582,11 @@ fn main() -> Result<()> {
     }
 
     app.check_songs();
-    match &args.soundfont {
-        None => app
-            .problems
-            .push("No SoundFont: pass --soundfont BANK.sf2 or set PM_SOUNDFONT".into()),
-        Some(path) => match load_soundfont(path) {
-            Ok(soundfont) => app.soundfont = Some(soundfont),
-            Err(e) => {
-                tracing::error!(path = %path.display(), "SoundFont: {e}");
-                app.problems
-                    .push(format!("Cannot load SoundFont {}: {e}", path.display()));
-            }
-        },
-    }
+    // Shown with the problems, on both screens, for as long as the app runs: the bank is only set
+    // at the start, and the player should not miss that it is not the one chosen.
+    let (soundfont, notice) = choose_soundfont(args.soundfont.as_deref());
+    app.soundfont = soundfont;
+    app.problems.extend(notice);
     if let Err(e) = app.open_audio() {
         tracing::error!("no audio: {e}");
         app.device = Device::never_opened(e);
@@ -1689,4 +1724,27 @@ fn main() -> Result<()> {
         midi.log_lateness(audio.shared().midi_dropped.load(Ordering::Relaxed));
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn without_a_bank_the_bundled_one_plays_and_says_why() {
+        let (soundfont, notice) = choose_soundfont(None);
+        assert!(soundfont.is_some());
+        let notice = notice.expect("a notice");
+        assert!(notice.starts_with("No SoundFont set: playing the bundled GeneralUser GS"));
+        assert!(notice.contains("Colombo") && notice.contains("PM_SOUNDFONT"));
+    }
+
+    #[test]
+    fn a_bank_that_does_not_load_falls_back_to_the_bundled_one() {
+        let (soundfont, notice) = choose_soundfont(Some(Path::new("no-such-bank.sf2")));
+        assert!(soundfont.is_some());
+        let notice = notice.expect("a notice");
+        assert!(notice.starts_with("Cannot load SoundFont no-such-bank.sf2: "));
+        assert!(notice.contains("playing the bundled"));
+    }
 }
