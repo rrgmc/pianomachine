@@ -10,6 +10,15 @@
 //! "cannot change thread mode" (`RPC_E_CHANGED_MODE`) when Bluetooth headphones went away and the
 //! output was opened again on the computer's own device. cpal takes a thread already in the
 //! multithreaded apartment as it is.
+//!
+//! On Windows the stream is opened on the default device found by its id, never on cpal's
+//! virtual default device. For that one, cpal 0.18 registers for device notifications, and its
+//! callbacks join Windows' own thread-pool threads to the single-threaded apartment; activating
+//! the virtual device later runs on those threads and fails with the same `RPC_E_CHANGED_MODE`
+//! for the rest of the process (RustAudio/cpal#1402). A device found by id is activated directly
+//! and registers nothing. What cpal's notifications did, noticing a new default device, the
+//! stream's thread does instead: it reads the default's id every [`DEFAULT_WATCH`] and ends the
+//! output when it changes, and the app opens the new one.
 
 use std::sync::atomic::Ordering;
 use std::sync::mpsc;
@@ -26,6 +35,12 @@ use crate::player::{Command, Player, Retired, Shared};
 
 /// How long a stream may take to start.
 const ACTIVATION_TIMEOUT: Duration = Duration::from_secs(5);
+
+/// How often the stream's thread checks whether the default device changed.
+const DEFAULT_WATCH: Duration = Duration::from_millis(500);
+
+/// What an output ended by a new default device reports.
+const DEFAULT_CHANGED: &str = "the default output device changed";
 
 /// The longest output latency believed from the device's timestamps; past it they are ignored.
 const MAX_LATENCY: Duration = Duration::from_millis(500);
@@ -77,6 +92,9 @@ struct Opened {
     shared: Arc<Shared>,
     failure: Arc<OnceLock<String>>,
     queues: Option<MidiQueues>,
+    /// The id of the device the stream plays on, when it was found by id and so has to be
+    /// watched for a new default.
+    device_id: Option<String>,
 }
 
 /// Whether a stream that reported an error of this kind can never play again.
@@ -117,9 +135,10 @@ impl AudioOutput {
                 let _com = com::Mta::enter();
                 match build_retrying(midi) {
                     Ok((stream, opened)) => {
+                        let device_id = opened.device_id.clone();
+                        let failure = Arc::clone(&opened.failure);
                         if opened_tx.send(Ok(opened)).is_ok() {
-                            // Nothing is ever sent: this returns when the output is dropped.
-                            let _ = stopped.recv();
+                            keep(&stopped, device_id.as_deref(), &failure);
                         }
                         drop(stream);
                     }
@@ -158,6 +177,56 @@ impl AudioOutput {
     }
 }
 
+/// Waits until the output is dropped (nothing is ever sent on `stopped`: it closes). Meanwhile,
+/// for a stream on `device_id`, ends the output with [`DEFAULT_CHANGED`] once the default device
+/// is another one; a moment with no default ends nothing, as the stream reports a device gone.
+fn keep(stopped: &mpsc::Receiver<()>, device_id: Option<&str>, failure: &OnceLock<String>) {
+    let Some(device_id) = device_id else {
+        let _ = stopped.recv();
+        return;
+    };
+    let host = cpal::default_host();
+    while let Err(mpsc::RecvTimeoutError::Timeout) = stopped.recv_timeout(DEFAULT_WATCH) {
+        if failure.get().is_some() {
+            continue;
+        }
+        let now = default_id(&host);
+        if default_moved(device_id, now.as_deref()) {
+            tracing::info!(from = device_id, to = ?now, "default output device changed");
+            let _ = failure.set(DEFAULT_CHANGED.to_owned());
+        }
+    }
+}
+
+/// The current default output device's id, if there is one.
+fn default_id(host: &cpal::Host) -> Option<String> {
+    let device = host.default_output_device()?;
+    device.id().ok().map(|id| id.to_string())
+}
+
+/// Whether the default device is now one other than the stream's.
+fn default_moved(stream_device: &str, default_now: Option<&str>) -> bool {
+    default_now.is_some_and(|now| now != stream_device)
+}
+
+/// The device to open: on Windows the default one found by its id, with that id (see the module
+/// docs); elsewhere cpal's default device as it is, with no id to watch.
+fn output_device(host: &cpal::Host) -> Result<(cpal::Device, Option<String>), AudioError> {
+    let default = host.default_output_device().ok_or(AudioError::NoDevice)?;
+    if !cfg!(target_os = "windows") {
+        return Ok((default, None));
+    }
+    let id = default
+        .id()
+        .map_err(|e| AudioError::Device(e.to_string()))?;
+    let device = host
+        .output_devices()
+        .map_err(|e| AudioError::Device(e.to_string()))?
+        .find(|device| device.id().is_ok_and(|other| other == id))
+        .ok_or_else(|| AudioError::Device(format!("the default device {id} is not listed")))?;
+    Ok((device, Some(id.to_string())))
+}
+
 /// [`build`], tried again a few times while the device refuses: right after the default device
 /// changes, Windows may still be moving to the new one.
 fn build_retrying(midi: bool) -> Result<(cpal::Stream, Opened), AudioError> {
@@ -189,7 +258,7 @@ fn retried(error: &AudioError) -> bool {
 /// Opens the default device and starts a stream on it, on the thread that will keep it.
 fn build(midi: bool) -> Result<(cpal::Stream, Opened), AudioError> {
     let host = cpal::default_host();
-    let device = host.default_output_device().ok_or(AudioError::NoDevice)?;
+    let (device, device_id) = output_device(&host)?;
     let supported = device
         .default_output_config()
         .map_err(|e| AudioError::Device(e.to_string()))?;
@@ -254,6 +323,7 @@ fn build(midi: bool) -> Result<(cpal::Stream, Opened), AudioError> {
             shared,
             failure,
             queues,
+            device_id,
         },
     ))
 }
@@ -407,6 +477,19 @@ mod tests {
         )));
         assert!(!retried(&AudioError::SampleFormat(cpal::SampleFormat::U8)));
         assert!(!retried(&AudioError::Synth("bad bank".into())));
+    }
+
+    #[test]
+    fn only_another_default_device_moves_the_stream() {
+        assert!(!default_moved("speakers", Some("speakers")));
+        assert!(
+            default_moved("speakers", Some("headphones")),
+            "headphones connected"
+        );
+        assert!(
+            !default_moved("headphones", None),
+            "no default for a moment: the stream reports the device gone itself"
+        );
     }
 
     #[test]

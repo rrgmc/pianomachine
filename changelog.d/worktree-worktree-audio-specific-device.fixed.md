@@ -1,0 +1,1 @@
+- Connecting Bluetooth headphones or a phone while the app runs no longer leaves it silent with "Failed to get audio client: cannot change thread mode" until a restart: the sound moves to the new default device.
