@@ -181,6 +181,9 @@ impl Screen {
     const PANEL_SHARE: f32 = 0.45;
     /// The drum strip's widest share of the window.
     const DRUM_SHARE: f32 = 0.35;
+    /// A white key's widest, against the keyboard's height, so a few octaves on a wide window
+    /// do not make fat notes; the keyboard is centered in the room left over.
+    const MAX_WHITE_SHARE: f32 = 0.35;
     /// Lines of help under the title.
     pub const HELP_LINES: usize = 2;
     /// Top of the title line.
@@ -481,7 +484,12 @@ impl Screen {
 
         let drums = shown.and_then(|shown| self.drum_strip(text, shown, width));
         let strip_w = drums.map_or(0.0, |d| d.width());
-        let keyboard = Keyboard::within(self.range, strip_w, width - strip_w);
+        let keyboard = Keyboard::centered(
+            self.range,
+            strip_w,
+            width - strip_w,
+            keys_h * Self::MAX_WHITE_SHARE,
+        );
         let mut lit = Lit::default();
         let held = shown.map_or(0, |s| s.held);
         let held_drums = shown.map_or(0, |s| s.held_drums);
