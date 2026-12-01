@@ -39,8 +39,8 @@ the Play heading could show every part, the option was removed.
 
 - **One part is in focus: the parts list's cursor, or, before it has moved, the busiest melodic
   part**, the one with the most notes, so a song just opened shows one clear part rather than
-  an empty screen or all of them. Page Up and Page Down, or playing a part, move the focus; a
-  click on a part's name or its row of the timeline no longer does (2026-12-01).
+  an empty screen or all of them. Page Up and Page Down, or playing a part, move the focus; so
+  does a click on a part's name or its row of the timeline, which selects its line (2026-12-01).
 - **With no part played, only the part in focus falls**, and the keyboard fits it; the
   drum strip shows when the part in focus has drums, or with D. Played parts are drawn as before,
   so playing two hands at once is still two parts played.

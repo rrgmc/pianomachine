@@ -112,7 +112,7 @@ pub struct PartLine {
 pub enum PanelHit {
     /// A part's Play box: toggle whether the player plays it.
     Play(usize),
-    /// A part's name, or its row of the timeline: no switch, so the app leaves it alone.
+    /// A part's name, or its row of the timeline: selects the part's line.
     Name(usize),
     /// A part's Mute box: toggle whether it sounds; a right-click mutes and hides it.
     Mute(usize),

@@ -80,6 +80,14 @@ opens with its busiest part played, the only part played cannot be unchecked (a 
 check another first), `0` plays only the part under the cursor instead of none, and Reset plays the
 busiest part alone again. The name is only a label; the Play box is the switch.
 
+**A click on a part's name selects its line, and moves the Play check when only one part is
+played** (2026-12-01; amends the entry above). A click on the name did nothing, which read as
+broken: the eye expects the click to select the line. It now puts the parts list's cursor there,
+as Page Up and Page Down do. With a single part played, the click also plays the clicked part
+instead, so stepping through the parts one at a time is one click each rather than check one,
+uncheck the other; the Play box moves with it, so nothing changes without a box showing it. With
+several parts played the click only selects, leaving the Play boxes alone.
+
 **R, or the Reset button in the control strip, puts every part back as the
 song opened: only the busiest played, none muted or soloed, one piano roll, every drum lane sounding**
 (2026-12-01). After trying parts out the switches are scattered over several columns and the drum
