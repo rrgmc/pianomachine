@@ -10,3 +10,4 @@ only this file means nothing is being built to a plan. The convention is
 |---|---|
 | [`v1.md`](v1.md) | The first version, in six milestones |
 | [`package-builder.md`](package-builder.md) | The Package Builder, ported from KaraokeMachine's |
+| [`parts-by-channel.md`](parts-by-channel.md) | Playing a packaged song by channel instead of its curated parts |

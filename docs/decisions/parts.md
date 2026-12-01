@@ -60,3 +60,22 @@ the General MIDI program the channel has when its first note plays; the drum cha
 drum on its own track, which gave six parts called "Drums". Channels are also what the synthesizer
 hears, so ports that share a channel share a part; a package's selectors can still split them by
 track.
+
+## A packaged song can be played by channel instead of its curated parts
+
+**A song from a package can be switched, from the parts panel, between its curated parts (the
+package's) and parts by channel (the ones [a loose file gets](#a-loose-file-gets-one-part-per-channel)),
+and switching starts the song again from the beginning** (2026-12-01). A curator's parts are the
+simple answer for most players, but a grouping that suits one learner can fold away the line another
+wants, such as a short figure merged into a part with the sung line; by channel, every line in the
+file can be picked. It also shows what the curation changed.
+
+- **Only how the notes are grouped changes**: the song's fixes and default transpose apply in both,
+  since they correct the sound, not the parts.
+- **The switch reopens the song**, as opening any song does: the play, mute, solo and hide switches
+  start fresh, and the screen and the keyboard fit are worked out for the new parts. Carrying them
+  over would mean mapping a curated part onto channels it may only partly cover, and releasing notes
+  sounding mid-song; starting again avoids both. Keeping the position is left for later, if starting
+  again proves annoying.
+- **A loose file has no switch**: its parts are already by channel.
+- **The choice is not remembered**: a song opens with its curated parts every time.
