@@ -34,10 +34,12 @@ and an allocation or a lock in the callback is how one happens. So:
 - **`output`**: `AudioOutput::open` opens the default output device with `cpal` and runs a player on
   it; `open_with_midi` also gives the player the MIDI queues and returns their other ends. The
   stream is opened, kept and dropped on a thread of its own (`pm-audio-output`), which waits on a
-  channel that the output's `Drop` closes: on Windows, cpal joins the opening thread to COM's
-  multithreaded apartment, which fails with `RPC_E_CHANGED_MODE` on SDL's main thread once SDL has
-  joined it to the single-threaded one, so an output opened again from the app's loop never
-  opened. `failure` gives the first error that ended the stream, `DeviceNotAvailable` or
+  channel that the output's `Drop` closes. On Windows that thread first joins COM's multithreaded
+  apartment (`com::Mta`): left alone, cpal 0.18 joins it to the single-threaded one, meant for
+  threads that pump window messages, and opening again there after Bluetooth headphones went away
+  failed with "Failed to get audio client" and `RPC_E_CHANGED_MODE`. The thread tries to open
+  three times, 250 ms apart, while the device is missing or refuses, since Windows may still be
+  moving to the new default. `failure` gives the first error that ended the stream, `DeviceNotAvailable` or
   `StreamInvalidated` (what Windows reports when the default device changes); other errors, such
   as underruns, are logged and the stream carries on. `cpal`'s error callback keeps it in a
   `OnceLock`, read without a lock. An output that failed is of no more use: the app drops it and

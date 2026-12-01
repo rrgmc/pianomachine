@@ -117,6 +117,9 @@ rfd = { version = "0.18.0", default-features = false }
 winresource = "0.1.31"
 # `--register` writes file associations under HKEY_CURRENT_USER, at KaraokeMachine's version.
 windows-registry = "0.6.1"
+# `pm-audio` joins its stream's thread to COM's multithreaded apartment before cpal touches it, at
+# cpal's and KaraokeMachine's version.
+windows = "0.62.2"
 
 [workspace.lints.rust]
 unsafe_code = "deny"

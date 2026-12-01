@@ -1,11 +1,15 @@
 //! Opens the default output device and runs a [`Player`] on it.
 //!
-//! The stream is opened, kept and dropped on a thread of its own, never on the caller's. On
-//! Windows, cpal's WASAPI backend joins the thread that opens a stream to COM's multithreaded
-//! apartment, and fails ("cannot change thread mode", `RPC_E_CHANGED_MODE`) on a thread already in
-//! the single-threaded one, as SDL's main thread is by the time a lost device is opened again. A
-//! thread of our own is in no apartment yet. It also settles where the stream lives whether or not
-//! `cpal::Stream` is `Send` on a platform, as KaraokeMachine's audio thread does.
+//! The stream is opened, kept and dropped on a thread of its own, never on the caller's, which
+//! settles where the stream lives whether or not `cpal::Stream` is `Send` on a platform, as
+//! KaraokeMachine's audio thread does.
+//!
+//! On Windows that thread joins COM's multithreaded apartment before cpal touches it. Left alone,
+//! cpal joins it to the single-threaded one, which is only for threads that pump window messages;
+//! this one never does. Activating an audio client there worked at startup but failed with
+//! "cannot change thread mode" (`RPC_E_CHANGED_MODE`) when Bluetooth headphones went away and the
+//! output was opened again on the computer's own device. cpal takes a thread already in the
+//! multithreaded apartment as it is.
 
 use std::sync::atomic::Ordering;
 use std::sync::mpsc;
@@ -108,16 +112,20 @@ impl AudioOutput {
         let (stop, stopped) = mpsc::channel::<()>();
         let keeper = std::thread::Builder::new()
             .name("pm-audio-output".into())
-            .spawn(move || match build(midi) {
-                Ok((stream, opened)) => {
-                    if opened_tx.send(Ok(opened)).is_ok() {
-                        // Nothing is ever sent: this returns when the output is dropped.
-                        let _ = stopped.recv();
+            .spawn(move || {
+                // First in, last out: COM stays joined until the stream is dropped below.
+                let _com = com::Mta::enter();
+                match build_retrying(midi) {
+                    Ok((stream, opened)) => {
+                        if opened_tx.send(Ok(opened)).is_ok() {
+                            // Nothing is ever sent: this returns when the output is dropped.
+                            let _ = stopped.recv();
+                        }
+                        drop(stream);
                     }
-                    drop(stream);
-                }
-                Err(e) => {
-                    let _ = opened_tx.send(Err(e));
+                    Err(e) => {
+                        let _ = opened_tx.send(Err(e));
+                    }
                 }
             })
             .map_err(|e| AudioError::Device(format!("no thread for the stream: {e}")))?;
@@ -148,6 +156,34 @@ impl AudioOutput {
     pub fn sample_rate(&self) -> u32 {
         self.sample_rate
     }
+}
+
+/// [`build`], tried again a few times while the device refuses: right after the default device
+/// changes, Windows may still be moving to the new one.
+fn build_retrying(midi: bool) -> Result<(cpal::Stream, Opened), AudioError> {
+    let mut tries = 1;
+    loop {
+        match build(midi) {
+            Err(e) if tries < OPEN_TRIES && retried(&e) => {
+                tracing::warn!(tries, "audio output did not open ({e}); trying again");
+                tries += 1;
+                std::thread::sleep(OPEN_RETRY_PAUSE);
+            }
+            result => return result,
+        }
+    }
+}
+
+/// How many times [`build_retrying`] tries.
+const OPEN_TRIES: u32 = 3;
+
+/// The pause between two tries.
+const OPEN_RETRY_PAUSE: Duration = Duration::from_millis(250);
+
+/// Whether opening again may succeed where this error failed: a device missing or refusing may be
+/// one in the middle of a change; a sample format or a SoundFont will not change.
+fn retried(error: &AudioError) -> bool {
+    matches!(error, AudioError::NoDevice | AudioError::Device(_))
 }
 
 /// Opens the default device and starts a stream on it, on the thread that will keep it.
@@ -302,9 +338,76 @@ where
     )
 }
 
+/// Joining COM's multithreaded apartment, on Windows; nothing elsewhere.
+mod com {
+    /// Holds the calling thread in COM's multithreaded apartment while it lives. Mirrors
+    /// KaraokeMachine's `km-audio` `level::platform::Com`, held for the thread's life instead of
+    /// one call.
+    pub(super) struct Mta {
+        /// Whether this guard's own call joined, and so has to leave.
+        #[cfg(target_os = "windows")]
+        joined: bool,
+    }
+
+    impl Mta {
+        /// Joins the calling thread to the multithreaded apartment. A thread already joined to
+        /// either apartment stays as it is, and this guard then leaves nothing on drop.
+        #[cfg(target_os = "windows")]
+        #[expect(
+            unsafe_code,
+            reason = "CoInitializeEx has no safe wrapper and must run on the calling thread"
+        )]
+        pub(super) fn enter() -> Self {
+            use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
+            // SAFETY: takes no pointer this code owns. A thread already joined answers
+            // RPC_E_CHANGED_MODE or S_FALSE; the result decides whether to leave, so this pairs
+            // its own call and no other.
+            let result = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
+            if result.is_err() {
+                tracing::warn!("audio thread kept its COM apartment: {result:?}");
+            }
+            Self {
+                joined: result.is_ok(),
+            }
+        }
+
+        /// Nothing to join off Windows.
+        #[cfg(not(target_os = "windows"))]
+        pub(super) fn enter() -> Self {
+            Self {}
+        }
+    }
+
+    #[cfg(target_os = "windows")]
+    impl Drop for Mta {
+        #[expect(
+            unsafe_code,
+            reason = "CoUninitialize balances the CoInitializeEx above and has no safe wrapper"
+        )]
+        fn drop(&mut self) {
+            if self.joined {
+                // SAFETY: reached only when this guard's own `CoInitializeEx` succeeded, on the
+                // thread that made it (the guard is not `Send`: it lives on that thread's stack),
+                // after the stream and every COM object cpal made on it have been dropped.
+                unsafe { windows::Win32::System::Com::CoUninitialize() };
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_device_refusing_is_tried_again_and_a_sample_format_is_not() {
+        assert!(retried(&AudioError::NoDevice));
+        assert!(retried(&AudioError::Device(
+            "Failed to get audio client".into()
+        )));
+        assert!(!retried(&AudioError::SampleFormat(cpal::SampleFormat::U8)));
+        assert!(!retried(&AudioError::Synth("bad bank".into())));
+    }
 
     #[test]
     fn only_a_device_gone_or_changed_ends_the_stream() {
