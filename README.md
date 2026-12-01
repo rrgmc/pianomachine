@@ -6,7 +6,7 @@ ones you want silent, and the rest of the song plays along as your accompaniment
 
 > **Status: early.** Pick a song from your `.pmpkg` packages, or open any MIDI or KAR file, and it
 > plays through a SoundFont (one comes with it) while its notes fall onto a keyboard; each part can be taken over, the
-> song slowed down, looped and transposed, and its lyrics follow along. Built with MIDI, it plays
+> song slowed down, looped and transposed, and its lyrics follow along. Over MIDI, it plays
 > through an external synthesizer and marks the keys you press. The PM Package Builder makes
 > packages. The rest below is still to come; the design is in
 > [`docs/decisions/`](docs/decisions/README.md) and the milestones in
@@ -34,26 +34,29 @@ give it on the command line, to play it. A portable copy or the tarball associat
 you run `pianomachine --register` and `pm-package-builder --register` (`./install.sh` runs both);
 `--unregister` takes them back.
 
-## Trying it
+To build it from source, see [`BUILDING.md`](BUILDING.md).
 
-It needs a Rust toolchain, CMake and a C compiler (SDL3 is built from source). It plays out of the
-box with the General MIDI bank that comes with it, GeneralUser GS, and says so on the screen.
-With no bank set it also downloads the recommended Colombo SoundFont (262 MB) into its data folder
-and changes to it when it is ready; later starts use it at once (`--no-download` turns that off).
-Any General MIDI `.sf2` can be set instead. With
-[Task](https://taskfile.dev) installed:
+## Starting
+
+Start PianoMachine and pick a song from the list, drop a MIDI or KAR file onto its window, or give
+one on the command line:
 
 ```sh
-export PM_SOUNDFONT=/path/to/bank.sf2   # optional
-task run SONG=/path/to/song.kar
+pianomachine song.kar
+pianomachine --soundfont bank.sf2 song.kar
 ```
 
-or `cargo run --release -p pianomachine -- --soundfont bank.sf2 song.kar`. A file can also be
-dropped onto the window. **Space** plays and pauses, **Left** and **Right** move five seconds,
+It plays out of the box with the General MIDI bank that comes with it, GeneralUser GS, and says so
+on the screen. With no bank set it also downloads the recommended Colombo SoundFont (262 MB) into
+its data folder and changes to it when it is ready; later starts use it at once (`--no-download`
+turns that off). Any General MIDI `.sf2` can be set instead, with `--soundfont` or the
+`PM_SOUNDFONT` variable.
+
+**Space** plays and pauses, **Left** and **Right** move five seconds,
 **Home** goes back to the start, **Esc** goes back to the song list. If the audio device changes
 (headphones connected or removed), the sound moves to the new one; if none opens, or it was missing
-from the start, the song waits where it was and **Space** tries the device again. `task` lists everything else
-that can be run. Keys and falling notes are labeled with their note name (C, D, E...), stacked (C over #)
+from the start, the song waits where it was and **Space** tries the device again.
+`pianomachine --help` lists every option. Keys and falling notes are labeled with their note name (C, D, E...), stacked (C over #)
 where the name is too wide for its key or note; **K**, or the Names button, hides the names on the
 falling notes (`--note-names off` at the start); **Shift+K**, or the Repeats button, names only
 the first of a run of the same note in a part (`--repeated-names off` at the start). **Z**, or the
@@ -63,25 +66,6 @@ and the keyboard does not keep changing (`--auto-fit on` at the start; off by de
 falls toward the keyboard as a blue line, with arrows showing which way each end will move, and
 the keys then slide smoothly to the new range. Each C on
 the keyboard carries its octave number (C4 is middle C) in small digits above its letter. A note keeps its color while it sounds, edged in a lighter shade of it; a muted part, or one left out of a solo, lights nothing. The two small lines under the title list every key.
-
-### Every program in one folder
-
-```sh
-task dist:bin          # dist/bin/<platform> and dist/bin-console/<platform>
-task dist:bin ZIP=1    # ...and a versioned archive of each
-```
-
-builds the release and gathers the app, the Package Builder and `pm-pack` into one
-folder, with nothing to install: the instrument bank and the pages are inside them. On Windows,
-`dist/bin` holds the ones to double-click, which open no console beside their window, and
-`dist/bin-console` their `-console` twins, which print `--help` and the log to the terminal.
-
-The release carriers are built from those folders, with the same scripts the release workflow runs:
-`task dist:windows` (the setup program, tested by installing it into a scratch folder, and the
-portable copy; needs [Inno Setup 6](https://jrsoftware.org/isinfo.php)), `task dist:linux` (the
-`.deb`, the tarball and the portable copy, built and checked in Docker), and `task dist:macos` (the
-`.pkg`, unsigned, for the Mac that built it). See
-[`docs/architecture/releases.md`](docs/architecture/releases.md).
 
 ### Songs and packages
 
@@ -102,10 +86,10 @@ splitting a channel whose instrument changes), you edit the parts (rename them, 
 with `keys`, `track` or `time_ms` ranges), and it builds the package:
 
 ```sh
-task pack -- spec songs.json first.kar second.mid
-task pack -- score songs.json
-task pack -- build songs.json songs.pmpkg
-task pack -- describe songs.pmpkg
+pm-pack spec songs.json first.kar second.mid
+pm-pack score songs.json
+pm-pack build songs.json songs.pmpkg
+pm-pack describe songs.pmpkg
 ```
 
 `score` rates each song from 0 to 10 for how well it suits PianoMachine (a full arrangement, one
@@ -119,8 +103,8 @@ plays; `spec` adds the bank-select fix itself where a file needs it.
 ### The PM Package Builder
 
 ```sh
-task builder DIR=/path/to/songs -- --init   # start curating a folder of MIDI and KAR files
-task builder                                # the folder opened last (-- --pick to choose)
+pm-package-builder /path/to/songs --init   # start curating a folder of MIDI and KAR files
+pm-package-builder                         # the folder opened last (--pick to choose)
 ```
 
 The curation tool, laid out as KaraokeMachine's package builder: point it at a folder and it keeps
@@ -231,12 +215,10 @@ to move. **Tab** hides the strip with the parts list.
 
 ### MIDI
 
-MIDI is optional at build time. Build or run with the `midi` feature:
+PianoMachine can play through a MIDI synthesizer or keyboard and show the keys you press on one:
 
 ```sh
-cargo run --release -p pianomachine --features midi -- song.kar
-task run-midi SONG=song.kar -- --midi-out "Roland" --midi-in "Keystation"
-task midi-ports                  # what MIDI outputs and inputs there are
+pianomachine --midi-out "Roland" --midi-in "Keystation" song.kar
 ```
 
 **O** cycles where the song plays: the built-in synthesizer, then each MIDI device (a hardware
@@ -263,7 +245,7 @@ top right always says where the song plays. **Shift+O** and **Shift+I**, or a cl
 click; **Esc** closes it. If the output is unplugged, or is a keyboard that sends Active Sensing
 and is switched off, the song carries on with the built-in synthesizer and switches back when it
 returns; an unplugged input stops marking keys, and
-ends the notes it was playing through, until it returns. A build without the feature has none of this and needs no MIDI library.
+ends the notes it was playing through, until it returns.
 
 ### Lyrics
 
@@ -293,19 +275,19 @@ them, giving their line back to the notes; `--lyrics off` at the start.
   instruments can be separated. A loose `.mid` or `.kar` file plays too, with one part per channel.
 - **PM Package Builder**, a tool for curators to scan a folder of songs, rate, file and package
   them, listen to them, and define and test their parts. *Built.*
-- **MIDI in and out**, optional at build time: play through an external synthesizer, and see the keys
+- **MIDI in and out**: play through an external synthesizer, and see the keys
   you press light up on screen. *Built.*
 
 It runs on Windows, macOS and Linux first. It is built in Rust with SDL3, following the approach of
 [KaraokeMachine](https://github.com/rrgmc/karaokemachine).
 
-**Checked on macOS** (Apple silicon, macOS 27, 2026-12-01): `task check` passes, the app opens its
-window, plays a MIDI file with sound through the bundled bank, and `--screenshot` draws the screen.
-MIDI out and in work through a Bluetooth MIDI adapter: a keyboard played what the app sent, and the
-keys played on it reached the app.
+It has been checked on macOS (Apple silicon): it plays with sound, and MIDI out and in work through a
+Bluetooth MIDI adapter.
 
 ## Documents
 
+- [`BUILDING.md`](BUILDING.md): building it from source, running it from the code, and packaging it.
+- [`CHANGELOG.md`](CHANGELOG.md): what changed in each release.
 - [`docs/decisions/`](docs/decisions/README.md): why it is the way it is, area by area.
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and [`docs/architecture/`](docs/architecture/): how
   it is built.

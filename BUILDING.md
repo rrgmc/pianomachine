@@ -1,0 +1,102 @@
+# Building PianoMachine
+
+Everything about compiling, testing, running from source and packaging. If you only want to *use*
+PianoMachine, the [README](README.md) is the document you want; this one assumes you are going to
+build it.
+
+## Quick start
+
+It needs a Rust toolchain (the version is pinned in `rust-toolchain.toml`), CMake and a C compiler:
+SDL3 is built from source, so the first build takes a few minutes. With [Task](https://taskfile.dev)
+installed:
+
+```sh
+git clone https://github.com/rrgmc/pianomachine
+cd pianomachine
+task run SONG=/path/to/song.kar
+```
+
+or `cargo run --release -p pianomachine -- song.kar`. Without `SONG` it opens on the song list.
+
+**`Taskfile.yml` is the list of everything that can be run**; `task` lists it with a line on each.
+
+## The instrument bank
+
+A build plays out of the box with the bundled General MIDI bank, GeneralUser GS. Any General MIDI
+`.sf2` can be given instead, with `--soundfont bank.sf2` or the `PM_SOUNDFONT` variable, which
+`task run` and the real-bank test read:
+
+```sh
+export PM_SOUNDFONT=/path/to/bank.sf2   # optional
+task run SONG=/path/to/song.kar
+```
+
+Never commit a path to a bank.
+
+## Building and testing
+
+| Task | Does |
+|---|---|
+| `task build` | builds the workspace |
+| `task test` | runs the tests |
+| `task lint` | clippy with `-D warnings` |
+| `task fmt` | formats the code |
+| `task check` | what CI runs: formatting, clippy and the tests, then clippy and the tests of the app with the `midi` feature |
+
+**Run `task check` before committing.**
+
+## Running from source
+
+| Task | Does |
+|---|---|
+| `task run SONG=… [PART=1,3] [MUTE=2]` | the app, release build, playing those parts and muting those; options after `--` |
+| `task run-midi SONG=… -- --midi-out NAME --midi-in NAME` | the same, built with the `midi` feature |
+| `task midi-ports` | the MIDI outputs and inputs, as `--midi-out` and `--midi-in` match them |
+| `task screenshot SONG=… AT=30` | draws the screen 30 seconds into the song, into `screenshot.bmp` |
+| `task builder DIR=… -- --init` | the PM Package Builder, starting to curate a folder; `task builder` alone opens the folder opened last (`-- --pick` to choose) |
+| `task pack -- spec songs.json a.kar b.mid` | `pm-pack`, the command line over specs (also `score`, `build`, `describe`) |
+
+### MIDI
+
+MIDI in and out is the app's optional `midi` feature. Release builds have it; a plain
+`cargo run -p pianomachine` does not, and needs no MIDI library:
+
+```sh
+cargo run --release -p pianomachine --features midi -- song.kar
+task run-midi SONG=song.kar -- --midi-out "Roland" --midi-in "Keystation"
+```
+
+### Trying a change
+
+Never try a change on the default ports (7370–7379) or with your own songs and settings: see
+[the decision](docs/decisions/repository.md#trial-runs-keep-off-the-persons-own-ports-and-data).
+
+## Every program in one folder
+
+```sh
+task dist:bin          # dist/bin/<platform> and dist/bin-console/<platform>
+task dist:bin ZIP=1    # ...and a versioned archive of each
+```
+
+builds the release and gathers the app, the Package Builder and `pm-pack` into one folder, with
+nothing to install: the instrument bank and the pages are inside them. On Windows, `dist/bin` holds
+the ones to double-click, which open no console beside their window, and `dist/bin-console` their
+`-console` twins, which print `--help` and the log to the terminal. `NO_MIDI=1` leaves MIDI out.
+
+## The release carriers
+
+The release carriers are built from those folders, with the same scripts the release workflow runs:
+
+- `task dist:windows`: the setup program, tested by installing it into a scratch folder, and the
+  portable copy; needs [Inno Setup 6](https://jrsoftware.org/isinfo.php).
+- `task dist:linux`: the `.deb`, the tarball and the portable copy, built and checked in Docker.
+- `task dist:macos`: the `.pkg`, unsigned, for the Mac that built it.
+
+See [`docs/architecture/releases.md`](docs/architecture/releases.md).
+
+## Where it has been checked
+
+**macOS** (Apple silicon, macOS 27, 2026-12-01): `task check` passes, the app opens its window,
+plays a MIDI file with sound through the bundled bank, and `--screenshot` draws the screen. MIDI out
+and in work through a Bluetooth MIDI adapter: a keyboard played what the app sent, and the keys
+played on it reached the app.

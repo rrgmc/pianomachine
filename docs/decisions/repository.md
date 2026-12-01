@@ -18,6 +18,15 @@
 It replaced a single spec, `docs/specs/pianomachine-v1.md`, which mixed all four. A spec is fine for
 settling a design; once code exists, the decisions outlive it and the plan does not.
 
+## The README is for the people who use it
+
+**[`README.md`](../../README.md) speaks only to someone who installs and plays PianoMachine; building
+it is in [`BUILDING.md`](../../BUILDING.md)** (2026-12-01), as in KaraokeMachine. The README's
+commands are the installed programs' (`pianomachine`, `pm-package-builder`, `pm-pack`), never
+`task` or `cargo`; the toolchain, the Taskfile, the `midi` feature, the release scripts and where a
+build has been checked are in `BUILDING.md`. A user reading the front page should not have to skip
+past instructions written for someone else.
+
 ## The order things are built in
 
 **Something playable first, packages once parts are proven** (2026-11-30). The milestones are in
