@@ -1,1 +1,0 @@
-- The Package Builder shows each song's **lyrics suitability**, 0–10: how well its words serve singing along, rated as KaraokeMachine rates them (are there words, enough of them, timed per syllable, landing on the notes). It is a column, a sort and a filter on the song lists, with its parts and warnings on the song page, and it never counts toward the suitability.

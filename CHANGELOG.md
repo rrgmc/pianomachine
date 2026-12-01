@@ -5,6 +5,51 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-12-01
+
+### Added
+
+- With no SoundFont set, PianoMachine downloads the recommended Colombo GM GS2 bank (262 MB) into
+  its data folder while the bundled bank plays, and changes to it once it is ready; later starts
+  load it at once. `--no-download` turns this off.
+- The **PM Package Builder** (`task builder DIR=…`), laid out as KaraokeMachine's: it curates a folder of MIDI and KAR files through its own `pm-package-builder.pmbuild`, scans and scores every song, and has KaraokeMachine's Songs page (filters, A–Z, ratings, favorites, bulk tabs), Scan, Favorites, Packages (sourced from favorites and built with each song's suggested parts), Folders, Duplicates, Lyrics and Settings pages, with test play.
+- The Package Builder speaks English and Brazilian Portuguese: the browser's language, or the one chosen on its Settings page.
+- The Package Builder shows each song's **lyrics suitability**, 0–10: how well its words serve singing along, rated as KaraokeMachine rates them (are there words, enough of them, timed per syllable, landing on the notes). It is a column, a sort and a filter on the song lists, with its parts and warnings on the song page, and it never counts toward the suitability.
+- Packages store each song's lyrics suitability beside its suitability, and `pm-pack score` prints it.
+- The drum pads under the drum lanes show a picture of their drum.
+- Each part can be soloed: Ctrl with its number, Ctrl+Enter on the list's cursor, or its Solo box;
+  Ctrl+0 unsolos all, and `--solo N,N` solos parts at the start.
+- A light beside each part's name lights while the part has a note sounding; N turns the lights
+  off and on, `--no-lights` starts with them off.
+- With the colors by part, each part's name is drawn in its color.
+- `task dist:bin` stages every program into one folder, `dist/bin/<platform>`, and their console
+  forms into `dist/bin-console/<platform>`; `ZIP=1` adds a versioned archive of each.
+- On Windows the app, the Package Builder and the Spec Editor open no console beside their window;
+  `pianomachine-console`, `pm-package-builder-console` and `pm-spec-editor-console` print to the
+  terminal instead.
+- The app and `pm-pack` have their own (temporary) icons, and the app's window shows its icon.
+- The Package Builder can play a song on a running PianoMachine: on Settings, "Where songs play"
+  sends a song from its row's ▶ to the app, which opens it with its suggested parts, fixes and
+  transpose and plays it. The header says where the ▶ plays.
+- PianoMachine listens on `127.0.0.1:7370` for songs sent from the Builder, from this computer only;
+  `--api-port N` moves it and `--no-api` turns it off.
+
+### Changed
+
+- The first, spec-based Package Builder is now the **PM Spec Editor** (`pm-spec-editor`, `task spec-editor`), kept for its per-song part editing while a new Package Builder takes its name.
+- The app and its help now use US spelling throughout: the **Colors** button and notice, `--colors` (`--colours` is still accepted), "Recenter pitch bend" in the Package Builder.
+
+### Fixed
+
+- Lyrics of a loose Polish, Czech, Slovak, Romanian, Croatian, Turkish, Lithuanian or Latvian
+  MIDI or KAR file, outside a package, are read in their own 8-bit encoding instead of showing
+  `ł` as `³` or `ş` as `þ`. Hungarian and Estonian files still need a package that names their
+  language.
+- Thai lyrics and titles are drawn on macOS and Linux too, in Thonburi or Ayuthaya on macOS and
+  Noto Sans Thai or TLWG Loma on Linux where installed, instead of as boxes.
+- Connecting or removing headphones no longer stops the song with "cannot change thread mode":
+  the sound moves to the new default device and plays on. An underrun no longer stops the song.
+
 ## [0.2.1] - 2026-12-01
 
 ### Fixed
@@ -114,5 +159,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - With thru on, notes held on a MIDI input that is unplugged (or switched for another) now stop,
   instead of sounding until the next seek or pause.
 
+[0.3.0]: https://github.com/rrgmc/pianomachine/releases/tag/v0.3.0
 [0.2.1]: https://github.com/rrgmc/pianomachine/releases/tag/v0.2.1
 [0.2.0]: https://github.com/rrgmc/pianomachine/releases/tag/v0.2.0
