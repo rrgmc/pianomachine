@@ -1,22 +1,26 @@
 //! The falling-notes screen: notes fall toward a keyboard and light the keys they reach.
 //!
 //! * [`keyboard`] lays the keys out across a width, with no drawing, so it is tested on its own.
-//! * [`colour`] gives every note its colour, by pitch class.
+//! * [`colour`] gives every note its colour, in the scheme chosen.
 //! * [`view`] draws one part's notes; the [`PianoRoll`] is the only view so far.
 //! * [`screen`] draws a frame with SDL3: the notes of the parts played, the keyboard, the
 //!   parts list.
+//! * [`lyrics`] draws a song's lyrics over the falling notes, as KaraokeMachine does.
 //! * [`browser`] draws the song browser.
 //! * [`text`] draws text in a system font, or SDL's debug font when there is none.
 
 pub mod browser;
 pub mod colour;
 pub mod keyboard;
+pub mod lyrics;
 pub mod screen;
 pub mod text;
 pub mod view;
 
 pub use crate::browser::{BrowserLayout, BrowserRow, BrowserView, draw_browser};
+pub use crate::colour::Scheme;
 pub use crate::keyboard::{KeyRange, Keyboard};
+pub use crate::lyrics::{LyricsPlace, LyricsView};
 pub use crate::screen::{Overlay, PanelHit, PartLine, Screen, Shown};
 pub use crate::text::Text;
 pub use crate::view::{PartView, PianoRoll};

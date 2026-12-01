@@ -1,4 +1,6 @@
-//! Reads every MIDI and KAR file under a folder and reports what failed and why.
+//! Reads every MIDI and KAR file under a folder and reports what failed and why, and how many
+//! have lyrics. `SURVEY_LIST` lists every failure; `SURVEY_LYRICS` lists every file with lyrics,
+//! its line count and first line.
 //!
 //! ```text
 //! cargo run --release -p pm-song --example survey -- <folder> [limit]
@@ -46,12 +48,26 @@ fn main() {
     walk(Path::new(&root), &mut files, limit);
     let started = Instant::now();
     let (mut ok, mut notes, mut longest) = (0usize, 0usize, (0u64, PathBuf::new()));
+    let (mut with_lyrics, mut lyric_lines) = (0usize, 0usize);
+    let list_lyrics = std::env::var_os("SURVEY_LYRICS").is_some();
     let mut failures: BTreeMap<String, (usize, PathBuf)> = BTreeMap::new();
     for path in &files {
         match Song::load(path) {
             Ok(song) => {
                 ok += 1;
                 notes += song.notes.len();
+                if !song.lyrics.is_empty() {
+                    with_lyrics += 1;
+                    lyric_lines += song.lyrics.len();
+                    if list_lyrics {
+                        println!(
+                            "lyrics: {} lines, {:?}: {}",
+                            song.lyrics.len(),
+                            song.lyrics[0].text(),
+                            path.display()
+                        );
+                    }
+                }
                 if song.duration_us > longest.0 {
                     longest = (song.duration_us, path.clone());
                 }
@@ -76,6 +92,7 @@ fn main() {
         files.len(),
         elapsed.as_secs_f64()
     );
+    println!("{with_lyrics} with lyrics ({lyric_lines} lines)");
     println!(
         "longest: {}s {}",
         longest.0 / 1_000_000,

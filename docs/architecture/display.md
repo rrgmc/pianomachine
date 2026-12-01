@@ -20,6 +20,22 @@ keyboard, the parts list and the text.
   drawn by its part's view. **With no part played, every note is drawn dimmed** through the view for
   unassigned notes.
 - Keys a note is sounding on are lit in its colour (`Lit`).
+- **The player's transpose** (`Shown::transpose`) moves melodic notes onto the keys they sound
+  on before they reach the views, and `Screen::for_song(song, parts, transpose)` fits the keyboard
+  to the transposed range; the app makes the screen again when the transpose changes.
+- The loop's A and B (`Shown::loop_marks`) are lines across the falling area as they come.
+- **Lyrics** (`Shown::lyrics`, a `LyricsView`: the font and the `LyricsPlace`, top or middle) are
+  drawn by the `lyrics` module over the notes, left of the parts list.
+
+## Lyrics
+
+`lyrics::visible(song, now)` decides, with no SDL, which lines are on the screen: the current line
+(`Song::lyric_line_at`, unless it is more than 6 s away) and the next, each in row `index % 2`, as
+KaraokeMachine's alternating rows; and how far the wipe has gone, as syllables sung and the
+fraction of the next. `draw_lyrics` draws a dark band, the waiting line dim, and the current line
+twice: in the pending colour, then in amber clipped (`set_clip_rect`) to the width of what is sung,
+measured in the font syllable by syllable so the wipe stays on the words. The font is a second
+`Text` the app loads at 1.6 times the size.
 
 ## Part views
 
@@ -34,6 +50,11 @@ view implements the trait and is chosen per part.
   which lays white and black keys across a width with no drawing, so it is tested on its own.
   `note_name` names a key's pitch class.
 - `colour`: a fixed colour per pitch class, and `text_on` to pick a readable label colour on it.
+  `Scheme` is the colour scheme (`PitchClass`, `Octave`, `Part`, `Hand`; `next` cycles them);
+  `Colouring { scheme, part, hand }` gives a note's colour from its key. `Hand::of_part` is the hand
+  of a part split by key ranges, which `Screen::for_song` works out once per part; the screen
+  hands each part's view a `Paint` (the `Look` and the `Colouring`), and `Shown::scheme` says
+  which scheme a frame uses.
 - Keys and notes are labelled with `draw_label`, which draws only if the name fits.
 
 ## The parts list

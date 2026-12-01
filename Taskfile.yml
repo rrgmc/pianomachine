@@ -5,6 +5,7 @@
 #   task build                             # cargo build --workspace
 #   task run SONG=path/to/song.kar         # play a song (needs PM_SOUNDFONT, see below)
 #   task screenshot SONG=... AT=30 PART=1  # draw the screen 30 s into a song, playing part 1, into OUT
+#   task screenshot SONG=... -- --speed 75 --colours hand  # with practice aids and display options
 #   task survey DIR=path/to/songs LIMIT=5000  # read every MIDI/KAR under DIR and count failures
 #   task score-survey DIR=path/to/songs LIMIT=500  # suggest parts and score every file under DIR
 #   task builder SPEC=path/to/book.json    # the Package Builder, on a spec or on its start page
@@ -81,11 +82,11 @@ tasks:
       - cargo run --release -p pianomachine -- {{if .PART}}--part {{.PART}}{{end}} {{if .MUTE}}--mute {{.MUTE}}{{end}} {{if .SONG}}--play "{{.SONG}}"{{end}} {{.CLI_ARGS}}
 
   screenshot:
-    desc: 'Draw the screen AT seconds into SONG, playing PART and muting MUTE, into OUT (default screenshot.bmp)'
+    desc: 'Draw the screen AT seconds into SONG, playing PART and muting MUTE, into OUT (default screenshot.bmp); options after --'
     requires:
       vars: [SONG]
     cmds:
-      - cargo run --release -p pianomachine -- --screenshot "{{.OUT}}" --at {{.AT}} {{if .PART}}--part {{.PART}}{{end}} {{if .MUTE}}--mute {{.MUTE}}{{end}} "{{.SONG}}"
+      - cargo run --release -p pianomachine -- --screenshot "{{.OUT}}" --at {{.AT}} {{if .PART}}--part {{.PART}}{{end}} {{if .MUTE}}--mute {{.MUTE}}{{end}} {{.CLI_ARGS}} "{{.SONG}}"
 
   builder:
     desc: 'The PM Package Builder on SPEC (or its start page), in a window on Windows and macOS; `-- --browser` for a browser tab'

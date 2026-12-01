@@ -7,14 +7,16 @@
 //! sounds is a separate switch: a part being played can stay audible as a guide, and a part not
 //! being played can be muted.
 
-use pm_song::{NO_PART, Note, Parts, Song};
+use pm_song::{DRUM_CHANNEL, NO_PART, Note, Parts, Song};
 use sdl3::pixels::Color;
 use sdl3::render::{BlendMode, FPoint, FRect, WindowCanvas};
 
+use crate::colour::{Colouring, Hand, Scheme};
 use crate::colour::{Rgb, text_on};
 use crate::keyboard::{KeyRange, Keyboard, note_name};
+use crate::lyrics::{LyricsView, draw_lyrics};
 use crate::text::Text;
-use crate::view::{Frame, Lit, Look, PartView, PianoRoll, draw_label, rgb};
+use crate::view::{Frame, Lit, Look, Paint, PartView, PianoRoll, draw_label, rgb};
 
 /// The text drawn over the screen.
 #[derive(Debug, Clone, Default)]
@@ -25,7 +27,8 @@ pub struct Overlay {
     pub status: String,
     /// A message in the middle of the screen, such as an error or how to start.
     pub message: Vec<String>,
-    /// Small line under the title: the keys.
+    /// Small lines under the title: the keys, at most [`Screen::HELP_LINES`] lines, one per line
+    /// of the string.
     pub help: String,
     /// The parts list, top right; empty to hide it.
     pub parts: Vec<PartLine>,
@@ -62,6 +65,14 @@ pub struct Shown<'a> {
     pub parts: &'a Parts,
     /// Whether the player plays each part, by part number.
     pub played: &'a [bool],
+    /// The loop's A and B, in microseconds, drawn across the falling notes as they come.
+    pub loop_marks: [Option<u64>; 2],
+    /// Semitones the player transposes by: melodic notes are drawn on the keys they sound on.
+    pub transpose: i8,
+    /// How the song's lyrics are drawn; `None` hides them.
+    pub lyrics: Option<LyricsView<'a>>,
+    /// How notes are coloured.
+    pub scheme: Scheme,
 }
 
 /// The falling-notes screen for one song.
@@ -72,6 +83,8 @@ pub struct Screen {
     lookahead_us: u64,
     /// How each part is drawn, by part number.
     views: Vec<Box<dyn PartView>>,
+    /// The hand each part plays, by part number, where its selectors split it by keys.
+    hands: Vec<Option<Hand>>,
     /// How notes in no part are drawn, in watch mode.
     unassigned: PianoRoll,
     /// Height of a line of [`Text`], which sets the height of the title line.
@@ -106,6 +119,10 @@ impl Screen {
     const PANEL_HEADING: &str = "  Play Mute Part";
     /// The columns of the Mute box, heading included.
     const MUTE_COLUMNS: std::ops::Range<usize> = 6..11;
+    /// Lines of help under the title.
+    pub const HELP_LINES: usize = 2;
+    /// Height of a help line, in pixels.
+    const HELP_LINE_H: f32 = Self::GLYPH + 4.0;
 
     /// A screen showing `range`.
     pub fn new(range: KeyRange) -> Self {
@@ -113,6 +130,7 @@ impl Screen {
             range,
             lookahead_us: 3_000_000,
             views: Vec::new(),
+            hands: Vec::new(),
             unassigned: PianoRoll,
             line_h: Self::GLYPH * Self::TEXT_SCALE,
         }
@@ -129,10 +147,12 @@ impl Screen {
         self.line_h + 8.0
     }
 
-    /// A screen fitted to the keys `song` plays, with a piano roll for each of `parts`.
-    pub fn for_song(song: &Song, parts: &Parts) -> Self {
+    /// A screen fitted to the keys `song` plays transposed by `transpose`, with a piano roll for
+    /// each of `parts`.
+    pub fn for_song(song: &Song, parts: &Parts, transpose: i8) -> Self {
+        let shift = |key: u8| (i16::from(key) + i16::from(transpose)).clamp(0, 127) as u8;
         let mut screen = match song.melodic_key_range() {
-            Some((lo, hi)) => Self::new(KeyRange::around(lo, hi)),
+            Some((lo, hi)) => Self::new(KeyRange::around(shift(lo), shift(hi))),
             None => Self::default(),
         };
         screen.views = parts
@@ -140,12 +160,13 @@ impl Screen {
             .iter()
             .map(|_| Box::new(PianoRoll) as Box<dyn PartView>)
             .collect();
+        screen.hands = parts.parts.iter().map(Hand::of_part).collect();
         screen
     }
 
     /// Top of the falling area, under the title and help lines.
     fn top(&self) -> f32 {
-        self.help_y() + Self::GLYPH + 12.0
+        self.help_y() + Self::HELP_LINES as f32 * Self::HELP_LINE_H + 8.0
     }
 
     fn keys_h(height: f32) -> f32 {
@@ -241,6 +262,13 @@ impl Screen {
                 lookahead_us: self.lookahead_us,
             };
             self.draw_notes(canvas, &frame, shown, &mut lit)?;
+            draw_loop_marks(canvas, &frame, shown.loop_marks, width)?;
+            if let Some(view) = shown.lyrics {
+                // Left of the parts list, so neither hides the other.
+                let right = self.panel(width, overlay).map_or(width, |p| p.x);
+                let area = FRect::new(0.0, top, right, hit_y - top);
+                draw_lyrics(canvas, view, shown.song, now_us, area)?;
+            }
         }
 
         // The line notes reach.
@@ -277,14 +305,26 @@ impl Screen {
                 continue;
             }
             let list = usize::from(part).min(self.views.len());
-            by_part[list].push(*note);
+            let mut note = *note;
+            if note.channel != DRUM_CHANNEL {
+                note.key = (i16::from(note.key) + i16::from(shown.transpose)).clamp(0, 127) as u8;
+            }
+            by_part[list].push(note);
         }
         for (part, notes) in by_part.iter().enumerate() {
             if notes.is_empty() {
                 continue;
             }
             let view: &dyn PartView = self.views.get(part).map_or(&self.unassigned, |v| &**v);
-            view.draw(canvas, frame, notes, look, lit)?;
+            let paint = Paint {
+                look,
+                colouring: Colouring {
+                    scheme: shown.scheme,
+                    part: (part < self.views.len()).then_some(part),
+                    hand: self.hands.get(part).copied().flatten(),
+                },
+            };
+            view.draw(canvas, frame, notes, paint, lit)?;
         }
         Ok(())
     }
@@ -384,9 +424,34 @@ impl Screen {
 
         // The keys, small, under the title, where no note falls.
         canvas.set_draw_color(Color::RGB(140, 140, 150));
-        canvas.draw_debug_text(&overlay.help, FPoint::new(8.0, self.help_y()))?;
+        for (i, line) in overlay.help.lines().take(Self::HELP_LINES).enumerate() {
+            let y = self.help_y() + i as f32 * Self::HELP_LINE_H;
+            canvas.draw_debug_text(line, FPoint::new(8.0, y))?;
+        }
         Ok(())
     }
+}
+
+/// The loop's A and B, as lines across the falling area at their moment, labelled at the left.
+fn draw_loop_marks(
+    canvas: &mut WindowCanvas,
+    frame: &Frame,
+    marks: [Option<u64>; 2],
+    width: f32,
+) -> Result<(), sdl3::Error> {
+    let until = frame.now_us + frame.lookahead_us;
+    for (mark, label) in marks.into_iter().zip(["A", "B"]) {
+        let Some(at) = mark.filter(|at| (frame.now_us..=until).contains(at)) else {
+            continue;
+        };
+        let y = frame.y_of(at);
+        canvas.set_draw_color(Color::RGB(255, 220, 120));
+        canvas.fill_rect(FRect::new(0.0, y - 1.0, width, 2.0))?;
+        canvas.set_scale(2.0, 2.0)?;
+        canvas.draw_debug_text(label, FPoint::new(4.0, (y - 20.0) / 2.0))?;
+        canvas.set_scale(1.0, 1.0)?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]

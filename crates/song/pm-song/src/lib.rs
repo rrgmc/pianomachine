@@ -7,11 +7,15 @@
 //! * [`Song::notes`]: note-on/note-off pairs, sorted by start, which is what the display draws.
 //!
 //! Ticks are converted once, at load, through the file's tempo map, so nothing downstream needs to
-//! know about ticks or tempo. [`Parts`] split a song into what the player toggles; [`Fix`]es and
-//! [`Song::transpose`] are a package's corrections, applied in memory when a song is loaded.
+//! know about ticks or tempo; the tempo map is kept as beats and bars for the metronome, and a
+//! KAR or MIDI file's words as timed [`LyricLine`]s. [`Parts`] split a song into what the player
+//! toggles; [`Fix`]es and [`Song::transpose`] are a package's corrections, applied in memory when
+//! a song is loaded.
 
 mod fixes;
+mod lyrics;
 mod parts;
+mod tempo;
 
 use std::path::Path;
 
@@ -19,9 +23,13 @@ pub use fixes::{
     BEND_CENTRE, CC_BANK_SELECT_LSB, CC_BANK_SELECT_MSB, CHANNELS, FIRST_KIT_BANK, Fix,
     RECENTRE_GAP_US, automatic_fixes,
 };
+pub use lyrics::{LyricLine, Syllable};
 pub use parts::{GM_PROGRAMS, MAX_PARTS, NO_PART, Part, Parts, Selector, suggest_parts};
+pub use tempo::{Beat, DEFAULT_US_PER_QUARTER, Tempo, TempoMap, TimeSignature};
 
-use midly::{MetaMessage, MidiMessage, Smf, Timing, TrackEventKind};
+use midly::{MidiMessage, Smf, TrackEventKind};
+
+use crate::tempo::TickClock;
 
 /// The General MIDI percussion channel (channel 10, zero-based 9).
 pub const DRUM_CHANNEL: u8 = 9;
@@ -88,7 +96,7 @@ pub struct Note {
 }
 
 /// A MIDI file read into a timeline.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct Song {
     /// Every channel message, sorted by time.
     pub events: Vec<Event>,
@@ -101,6 +109,11 @@ pub struct Song {
     /// Events dropped because they came after [`MAX_SILENCE_US`] of nothing: debris of a
     /// damaged track rather than music.
     pub discarded_events: usize,
+    /// Tempo changes, time signatures, and every beat up to the end, for the count-in and the
+    /// metronome.
+    pub tempo_map: TempoMap,
+    /// The words, in lines of timed syllables; empty when the file has none.
+    pub lyrics: Vec<LyricLine>,
 }
 
 /// The longest silence a song may contain. Everything after a longer one is dropped: in the
@@ -131,7 +144,7 @@ impl Song {
     /// Reads a song from the bytes of a MIDI file.
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, SongError> {
         let smf = Smf::parse(bytes)?;
-        let tempo = TempoMap::new(&smf);
+        let clock = TickClock::new(&smf);
 
         // Merge the tracks on absolute ticks.
         let mut raw: Vec<(u64, Event)> = Vec::new();
@@ -163,7 +176,7 @@ impl Song {
         let mut events: Vec<Event> = raw
             .into_iter()
             .map(|(tick, mut e)| {
-                e.time_us = tempo.micros(tick);
+                e.time_us = clock.micros(tick);
                 e
             })
             .collect();
@@ -181,12 +194,15 @@ impl Song {
             .map(|n| n.end_us - n.start_us)
             .max()
             .unwrap_or(0);
+        let duration_us = last_event.max(last_note);
         Ok(Self {
             events,
             notes,
-            duration_us: last_event.max(last_note),
+            duration_us,
             longest_note_us,
             discarded_events,
+            tempo_map: tempo::read(&smf, &clock, duration_us),
+            lyrics: lyrics::read(&smf, |tick| clock.micros(tick)),
         })
     }
 
@@ -314,66 +330,11 @@ fn note(start: u64, end: u64, e: &Event, velocity: u8, track: u16) -> Note {
     }
 }
 
-/// Converts absolute ticks to microseconds.
-struct TempoMap {
-    /// `(tick, microseconds at that tick, microseconds per tick from there)`, by tick.
-    segments: Vec<(u64, f64, f64)>,
-}
-
-impl TempoMap {
-    /// Default tempo: 120 beats per minute.
-    const DEFAULT_US_PER_BEAT: f64 = 500_000.0;
-
-    fn new(smf: &Smf) -> Self {
-        match smf.header.timing {
-            Timing::Timecode(fps, subframes) => {
-                let per_tick = 1_000_000.0 / (f64::from(fps.as_f32()) * f64::from(subframes));
-                Self {
-                    segments: vec![(0, 0.0, per_tick)],
-                }
-            }
-            Timing::Metrical(ppq) => {
-                let ppq = f64::from(ppq.as_int().max(1));
-                let mut changes: Vec<(u64, f64)> = Vec::new();
-                for track in &smf.tracks {
-                    let mut tick = 0u64;
-                    for event in track {
-                        tick += u64::from(event.delta.as_int());
-                        if let TrackEventKind::Meta(MetaMessage::Tempo(t)) = event.kind {
-                            changes.push((tick, f64::from(t.as_int())));
-                        }
-                    }
-                }
-                changes.sort_by_key(|(tick, _)| *tick);
-                let mut segments = vec![(0, 0.0, Self::DEFAULT_US_PER_BEAT / ppq)];
-                for (tick, us_per_beat) in changes {
-                    let &(start, at, per_tick) = segments.last().expect("never empty");
-                    let here = at + (tick - start) as f64 * per_tick;
-                    let per_tick = us_per_beat / ppq;
-                    if tick == start {
-                        // A later change at the same tick wins.
-                        *segments.last_mut().expect("never empty") = (tick, at, per_tick);
-                    } else {
-                        segments.push((tick, here, per_tick));
-                    }
-                }
-                Self { segments }
-            }
-        }
-    }
-
-    fn micros(&self, tick: u64) -> u64 {
-        let i = self.segments.partition_point(|(t, _, _)| *t <= tick);
-        let (start, at, per_tick) = self.segments[i.saturating_sub(1)];
-        (at + (tick - start) as f64 * per_tick).round() as u64
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use midly::num::{u4, u7, u15, u24, u28};
-    use midly::{Format, Header, TrackEvent};
+    use midly::{Format, Header, MetaMessage, Timing, TrackEvent};
 
     fn midi(channel: u8, delta: u32, message: MidiMessage) -> TrackEvent<'static> {
         TrackEvent {
@@ -411,6 +372,18 @@ mod tests {
         TrackEvent {
             delta: u28::new(delta),
             kind: TrackEventKind::Meta(MetaMessage::Tempo(u24::new(us_per_beat))),
+        }
+    }
+
+    fn signature(delta: u32, numerator: u8, denominator_pow: u8) -> TrackEvent<'static> {
+        TrackEvent {
+            delta: u28::new(delta),
+            kind: TrackEventKind::Meta(MetaMessage::TimeSignature(
+                numerator,
+                denominator_pow,
+                24,
+                8,
+            )),
         }
     }
 
@@ -536,5 +509,85 @@ mod tests {
         assert!(event_keys.contains(&(0, 65)) && event_keys.contains(&(9, 36)));
         song.transpose(-70);
         assert!(song.notes.iter().any(|n| n.channel == 0 && n.key == 0));
+    }
+
+    #[test]
+    fn keeps_tempo_changes_time_signatures_and_beats() {
+        // 4/4 at 120 bpm for one bar, then 3/4 at 60 bpm; the song lasts six seconds.
+        let song = Song::from_bytes(&bytes(vec![
+            vec![
+                tempo(0, 500_000),
+                signature(0, 4, 2),
+                tempo(1920, 1_000_000),
+                signature(0, 3, 2),
+            ],
+            vec![on(0, 0, 60), off(0, 1920 + 1920, 60)],
+        ]))
+        .expect("song");
+        let map = &song.tempo_map;
+        assert_eq!(song.duration_us, 6_000_000);
+        assert_eq!(
+            map.tempos,
+            vec![
+                Tempo {
+                    time_us: 0,
+                    us_per_quarter: 500_000
+                },
+                Tempo {
+                    time_us: 2_000_000,
+                    us_per_quarter: 1_000_000
+                },
+            ]
+        );
+        assert_eq!(map.time_signatures.len(), 2);
+        assert_eq!(map.time_signatures[1].bar, 1);
+        assert_eq!(map.time_signatures[1].time_us, 2_000_000);
+        assert_eq!(map.time_signatures[1].numerator, 3);
+        let beats: Vec<_> = map
+            .beats
+            .iter()
+            .map(|b| (b.time_us / 1000, b.bar, b.beat))
+            .collect();
+        assert_eq!(
+            beats,
+            vec![
+                (0, 0, 0),
+                (500, 0, 1),
+                (1000, 0, 2),
+                (1500, 0, 3),
+                (2000, 1, 0),
+                (3000, 1, 1),
+                (4000, 1, 2),
+                (5000, 2, 0),
+                (6000, 2, 1),
+            ]
+        );
+        assert_eq!(map.tempo_at(2_500_000).bpm(), 60.0);
+        assert_eq!(map.count_in_at(0), (4, 500_000));
+        assert_eq!(map.count_in_at(3_200_000), (3, 1_000_000));
+        assert_eq!(map.next_beat(1_200_000), 3);
+    }
+
+    #[test]
+    fn a_file_without_a_signature_counts_four_four() {
+        let song =
+            Song::from_bytes(&bytes(vec![vec![on(0, 0, 60), off(0, 1920, 60)]])).expect("song");
+        let map = &song.tempo_map;
+        assert_eq!(map.time_signatures[0].numerator, 4);
+        assert_eq!(map.beats.len(), 5, "beats 0 to 4 of 2 s at 120 bpm");
+        assert!(map.beats[4].is_downbeat());
+    }
+
+    #[test]
+    fn a_signature_in_eighths_beats_in_eighths() {
+        let song = Song::from_bytes(&bytes(vec![
+            vec![signature(0, 6, 3)],
+            vec![on(0, 0, 60), off(0, 1440, 60)],
+        ]))
+        .expect("song");
+        let beats = &song.tempo_map.beats;
+        assert_eq!(beats[1].time_us, 250_000);
+        assert_eq!(beats[6].bar, 1);
+        assert_eq!(beats[6].time_us, 1_500_000);
     }
 }

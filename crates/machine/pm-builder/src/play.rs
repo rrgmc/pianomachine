@@ -290,6 +290,7 @@ mod tests {
             duration_us: 10,
             longest_note_us: 10,
             discarded_events: 0,
+            ..Song::default()
         };
         let part = Part {
             name: "Zero".to_owned(),

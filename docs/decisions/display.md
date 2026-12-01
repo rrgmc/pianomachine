@@ -29,9 +29,31 @@ another (2026-11-30). Keys and falling notes are labelled with the note name; sh
 or note is wide enough.
 
 Selectable schemes come with the practice aids: pitch class (the default), pitch class shaded by
-octave, a colour per part, and a colour per hand or key range.
+octave, a colour per part, and a colour per hand or key range (built 2026-11-30):
+
+- **Pitch class and octave**: the pitch class's colour, darker in each octave below middle C's and
+  lighter in each above, two octaves either way; the octave of middle C is the plain colour.
+- **Part**: a colour per part from a palette of ten, in part order; notes in no part grey.
+- **Hand**: blue for the left hand, green for the right. **A part whose every selector names a key
+  range is one hand**, the side of middle C its range's middle is on, so a piano a curator split
+  into left- and right-hand parts by keys is coloured as split; **any other part goes note by note,
+  left below middle C and right from it.** It is the simplest rule that serves a split part and an
+  unsplit one alike.
+
+The colours follow the keys notes sound on, so a transposed song is coloured as it sounds.
 
 ## Lyrics are shown as KaraokeMachine shows them
 
 **When a file has lyrics, they are drawn as KaraokeMachine draws them, at the top or the middle of
-the screen** (2026-11-30). Not built yet.
+the screen** (2026-11-30).
+
+- **Two rows that alternate, with a wipe** (2026-11-30): the line being sung in one row, the next
+  already waiting, dimmer, in the other; when a line is over, the line after it takes its row. The
+  sung part turns KaraokeMachine's amber as each syllable is sung. A line more than six seconds
+  away is not shown, so an instrumental shows no words.
+- **At the top by default, the middle a key away** (2026-11-30). At the top the words sit where
+  notes have only just appeared, far from the keys the player watches; the middle is nearer the
+  eye for a singer. They are drawn left of the parts list, over a dark band so they read over the
+  notes, in a font 1.6 times the size of the rest of the text.
+- A file with no lyrics draws nothing; KaraokeMachine's clean-ups of credits and notices in the
+  words are not taken, so a file's banner lines show as it wrote them.

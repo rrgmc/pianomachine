@@ -257,6 +257,7 @@ mod tests {
             duration_us: 0,
             longest_note_us: 0,
             discarded_events: 0,
+            ..Song::default()
         };
         song.measure();
         song

@@ -35,3 +35,35 @@ Helvetica on macOS, DejaVu Sans on Linux); `PM_FONT` picks another** (milestone 
 Titles with accents and other scripts must show as written, and lyrics will need it. A system font,
 as KaraokeMachine uses, rather than one bundled, leaves no font file to vendor. With none found, text
 falls back to SDL's built-in debug font, with a notice.
+
+## The keys for the practice aids
+
+**`-` and `=` slow the song down and speed it up, in 5% steps from 25% to 150%** (milestone 5,
+2026-11-30). They sit together at the top right of the main block, need no Shift on any common
+layout, and read as minus and plus; the keypad's `-` and `+` do the same. What is set leads the
+status line, so the player always sees the song is not at its own tempo. `--speed PERCENT` sets it
+from the command line.
+
+**`A` sets a loop's start at the current position and `B` its end, which closes the loop and goes
+back to A; `Backspace` clears it** (2026-11-30). A and B are the names everyone uses for the two
+points, so they are the keys. A new A drops B, so a loop is always re-closed by its own B; B before
+A, or without one, is refused with a notice. **Home goes to A while A is set**, so a loop is
+restarted, and counted in, with one key. A and B are drawn across the falling notes as they come.
+
+**Up and Down transpose by a semitone, up to an octave either way** (2026-11-30). Up raises the
+pitch; the arrows were free on the song's screen, Left and Right being the seek. The transpose is
+the player's, on top of the one a package's curator set, so a loose file starts at 0 and so does
+every song opened; `--transpose N` sets it at the start.
+
+**`M` turns the metronome on and off; `Shift+M` the count-in** (2026-11-30). The two are both clicks,
+so they share a key; the metronome, turned on and off more, takes it without Shift. Each change
+is confirmed briefly on the screen, and the status line says when the metronome is on or the
+count-in off, and counts the count-in down. `--metronome` and `--no-count-in` set them at the
+start.
+
+**`L` hides and shows the lyrics; `Shift+L` moves them between the top and the middle**
+(2026-11-30). `--lyrics top|middle|off` sets them at the start.
+
+**`C` cycles the colour schemes**, naming the new one briefly on the screen (2026-11-30): pitch
+class, pitch class and octave, part, hand. `--colours pitch|octave|part|hand` sets it at the start.
+The scheme carries from song to song.

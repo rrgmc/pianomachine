@@ -5,8 +5,9 @@ with the music, each pitch in its own colour. Pick the parts you want to play yo
 ones you want silent, and the rest of the song plays along as your accompaniment.
 
 > **Status: early.** Pick a song from your `.pmpkg` packages, or open any MIDI or KAR file, and it
-> plays through a SoundFont while its notes fall onto a keyboard; each part can be taken over. The
-> PM Package Builder makes packages. Practice aids and the rest below are still to come; the design is in
+> plays through a SoundFont while its notes fall onto a keyboard; each part can be taken over, the
+> song slowed down, looped and transposed, and its lyrics follow along. The PM Package Builder
+> makes packages. The rest below is still to come; the design is in
 > [`docs/decisions/`](docs/decisions/README.md) and the milestones in
 > [`docs/plans/v1.md`](docs/plans/v1.md).
 
@@ -24,7 +25,7 @@ or `cargo run --release -p pianomachine -- --soundfont bank.sf2 song.kar`. A fil
 dropped onto the window. **Space** plays and pauses, **Left** and **Right** move five seconds,
 **Home** goes back to the start, **Esc** goes back to the song list. `task` lists everything else
 that can be run. Keys and falling notes are labelled with their note name (C, D, E...); sharps are
-labelled where the key or note is wide enough.
+labelled where the key or note is wide enough. The two small lines under the title list every key.
 
 ### Songs and packages
 
@@ -88,6 +89,32 @@ name, and its notes fall; only the parts you play are drawn. **Mute**: press **S
 goes silent. They are separate, so you can play along with a part still sounding as a guide, or mute
 it and carry it alone. **0** plays none (every note is then drawn dimmed), **Shift+0** unmutes all,
 **Tab** hides the list. Drum parts can be muted but are not drawn yet.
+
+### Practice
+
+**-** and **=** slow the song down and speed it up, in 5% steps from 25% to 150%; the notes fall at
+the same pace as the sound. What is set is shown at the top right. `--speed 75` starts at 75%.
+**A** marks the start of a loop and **B** its end: the song goes back to A each time it reaches B,
+and **Home** goes to A. **Backspace** clears the loop. **Up** and **Down** transpose by a semitone,
+up to an octave either way (drums stay as they are), and the notes fall onto the keys they now sound
+on; `--transpose -2` starts two semitones down. Playing from the start or from A counts a bar of
+clicks in first (**Shift+M** turns that off); **M** turns on a metronome that clicks every beat,
+the first of each bar higher. Both follow the song's own tempo and time signature, at the speed
+set.
+
+### Colours
+
+**C** cycles how notes are coloured: by pitch class (every C one colour, every F another), by pitch
+class shaded darker in low octaves and lighter in high ones, a colour per part, or by hand (blue
+left, green right: a part split by key range is one hand, any other is split at middle C).
+`--colours part` starts with one.
+
+### Lyrics
+
+A KAR or MIDI file with lyrics shows them over the falling notes, as a karaoke screen does: the line
+being sung and the next, the words turning amber as they are sung. **L** hides and shows them,
+**Shift+L** moves them between the top and the middle of the screen; `--lyrics middle` or
+`--lyrics off` at the start.
 
 ## What the first version will do
 

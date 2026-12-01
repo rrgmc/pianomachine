@@ -7,11 +7,12 @@
 
 ## Starting
 
-1. Parse the command line (`--soundfont`, `--packages`, `--play`, `--part`, `--mute`,
-   `--screenshot`, `--search`, `--at`, a song). `PM_SOUNDFONT` and `PM_PACKAGES` fill in what is not
+1. Parse the command line (`--soundfont`, `--packages`, `--play`, `--part`, `--mute`, `--speed`,
+   `--transpose`, `--metronome`, `--no-count-in`, `--lyrics`, `--colours`, `--screenshot`,
+   `--search`, `--at`, a song). `PM_SOUNDFONT` and `PM_PACKAGES` fill in what is not
    given.
 2. Open the window (1280×720, resizable, high pixel density) and load the font at 20 pt times the
-   display scale.
+   display scale, and the lyrics' font at 1.6 times that.
 3. Work out the package folders and scan the catalog. The data folder comes from `directories`'
    `BaseDirs::data_dir`, with `PianoMachine` (`pianomachine` on Linux) and `packages` under it,
    created when missing.
@@ -20,8 +21,9 @@
 5. Load the song given, if any.
 
 `--screenshot OUT.bmp` draws one frame and exits before audio is opened: the song at `--at`, or the
-browser searching `--search` when no song is given. `task screenshot` wraps it; it is how changes to
-the screens are checked without a person at the window.
+browser searching `--search` when no song is given. The practice aids, lyrics and colour options
+given apply to it, so they can be checked too. `task screenshot` wraps it (options after `--`); it
+is how changes to the screens are checked without a person at the window.
 
 ## Two screens
 
@@ -41,3 +43,18 @@ it makes the screen, clears the mutes, sends `Load`, and leaves the browser.
 
 `Loaded` holds the song, its parts and two `Vec<bool>`: `played` (drawn) and `muted`. `muted` is the
 UI's copy; `set_muted` also sets the bit in `Shared::mutes` for the audio thread.
+
+## The practice aids
+
+`Practice` (`practice.rs`) is the UI's copy of the practice aids' settings: each key changes it and
+returns the `Command` that tells the audio thread, and `tags` gives what is set as short tags that
+lead the status line ("Speed 75%", "Loop 0:10-0:20", "Metronome", "No count-in"); during a
+count-in the status says "Count-in 3". `lasting` gives the commands for the settings that carry
+from song to song, sent once the audio output is open. The speed carries over from song to song;
+`--speed` sets it at the start, and a screenshot's status line shows it. The loop and the transpose
+belong to the song: `for_new_song` clears them, and a changed transpose makes the screen again. B is refused, with a notice, without an A at least a quarter of a
+second before it; setting it sends the loop and a seek to A. `Shown::loop_marks` gives the screen
+A and B, which it draws as lines across the falling notes as they come.
+
+Notices (`App::notify`) are short messages drawn with the others in the middle of the screen for
+two and a half seconds.
