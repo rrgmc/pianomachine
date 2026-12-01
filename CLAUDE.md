@@ -13,7 +13,8 @@ A Rust + SDL3 app for learning to play songs from MIDI/KAR files, on any instrum
 | [`docs/plans/`](docs/plans/) | what is being built, in which milestones |
 | [`docs/research/`](docs/research/) | investigations: findings, never commitments |
 | [`docs/PLAN.md`](docs/PLAN.md) | the original brief |
-| [`README.md`](README.md) | the front page: what it is and how to try it |
+| [`README.md`](README.md) | the front page, for end users: what it is, installing and using it |
+| [`BUILDING.md`](BUILDING.md) | building, running from source, testing and packaging |
 
 1. **A new product decision gets an entry in [`docs/decisions/`](docs/decisions/)**, in the file for
    its area, with its reasoning and date; so does a changed requirement. Never record one only in
@@ -63,6 +64,8 @@ A Rust + SDL3 app for learning to play songs from MIDI/KAR files, on any instrum
 
 - **Keep [`README.md`](README.md) current.** Any change a user would notice (a feature, a platform, a
   status change such as the first code landing) updates the README in the same commit.
+- **The README is for end users only**: installed programs' commands, never `task` or `cargo`.
+  Anything about building, running from source or packaging goes in [`BUILDING.md`](BUILDING.md).
 
 ## Worktrees
 
