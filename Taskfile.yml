@@ -17,7 +17,19 @@
 #   task icon                              # draw the app's and pm-pack's icons (icon/) again
 #   task dist                              # stage every program into dist/bin and dist/bin-console
 #   task dist:bin ZIP=1                    # ...the same, and a versioned archive of each folder
+#   task dist:windows                      # Windows: the setup program and the portable copy
+#   task dist:linux                        # Linux, in Docker: the .deb, the tarball, the portable copy, checked
+#   task dist:macos                        # macOS: the .pkg, unsigned, for this Mac
+#   task dist:setup                        # this platform's setup program (dist:setup:windows / :macos)
+#   task dist:portable                     # the portable copy (Windows; Linux in Docker)
+#   task dist:deb / dist:tarball           # one Linux carrier; verify:deb / verify:tarball check them
+#   task release:macos                     # on a Mac at the release tag: the notarized .pkg, added to the draft
+#   task release:notes                     # the notes the release would carry
 #   task dist:clean                        # remove dist/
+#
+# **Releases are built by .github/workflows/release.yml on a pushed tag**, running the same scripts
+# (tools/platform/<os>/, tools/dist/); `gh workflow run release.yml --ref BRANCH` is a dry run that
+# builds every carrier as workflow artifacts. See docs/architecture/releases.md.
 #
 # **The SoundFont comes from `PM_SOUNDFONT`**, set in your shell to a General MIDI `.sf2`. Nothing
 # here names one: where a bank lives is a fact about a machine, not about the repository.
@@ -166,7 +178,7 @@ tasks:
   #
   # As KaraokeMachine's: `dist/bin/<platform>` holds every program in one folder, the windowed form of
   # those that have one, and `dist/bin-console/<platform>` the console forms (they differ only on
-  # Windows). There are no per-product releases here yet, so `dist` is `dist:bin`.
+  # Windows). Every release carrier below starts from them, so `dist` is `dist:bin`.
 
   dist:
     desc: 'Stage everything this platform can carry: today, `dist:bin` (ZIP=1 VERBOSE=1 NO_MIDI=1 NO_DESKTOP=1)'
@@ -177,6 +189,98 @@ tasks:
     desc: 'Build the release and gather every program into dist/bin/<platform> and dist/bin-console/<platform> (ZIP=1 VERBOSE=1 NO_MIDI=1 NO_DESKTOP=1; `-- --no-build` gathers what is built)'
     cmds:
       - '"{{.SH}}" tools/dist/bin.sh {{if .ZIP}}--zip{{end}} {{if .VERBOSE}}--verbose{{end}} {{if .NO_MIDI}}--no-midi{{end}} {{if .NO_DESKTOP}}--no-desktop{{end}} {{.CLI_ARGS}}'
+
+  # -- the release carriers -------------------------------------------------------------------------
+  #
+  # KaraokeMachine's carriers, for PianoMachine's four programs: each starts from what `dist:bin`
+  # staged (`-- --no-build` packages what is staged already) and writes under dist/<kind>/<platform>/.
+  # The release workflow runs the same scripts. The names follow KaraokeMachine's Taskfile.
+
+  dist:windows:
+    desc: 'Windows: the setup program (tested by installing it per user into a scratch folder) and the portable copy'
+    platforms: [windows]
+    cmds:
+      - task: dist:setup:windows
+      - '"{{.SH}}" tools/dist/portable.sh --no-build {{if .VERBOSE}}--verbose{{end}}'
+
+  dist:linux:
+    desc: 'Linux, in Docker for the Docker host''s architecture: the .deb, the tarball and the portable copy, then installed and unpacked in clean containers'
+    cmds:
+      - task: dist:deb
+      - '"{{.SH}}" tools/platform/linux/tarball.sh --no-build {{if .VERBOSE}}--verbose{{end}}'
+      - '"{{.SH}}" tools/platform/linux/portable.sh --no-build {{if .VERBOSE}}--verbose{{end}}'
+      - task: verify:deb
+      - task: verify:tarball
+
+  dist:macos:
+    desc: 'macOS: the .app bundles and the .pkg, unsigned, to try on this Mac (`release:macos` builds the notarized one)'
+    platforms: [darwin]
+    cmds:
+      - task: dist:setup:macos
+
+  dist:setup:
+    desc: 'This platform''s setup program: the Inno Setup installer on Windows, the .pkg on macOS'
+    cmds:
+      - task: dist:setup:windows
+      - task: dist:setup:macos
+
+  dist:setup:windows:
+    desc: 'The Windows setup program into dist/setup/windows, installed into a scratch folder and uninstalled to check it (needs Inno Setup 6: `winget install JRSoftware.InnoSetup`)'
+    platforms: [windows]
+    cmds:
+      - '"{{.SH}}" tools/platform/windows/installer.sh {{if .VERBOSE}}--verbose{{end}} {{.CLI_ARGS}}'
+
+  dist:setup:macos:
+    desc: 'The macOS .pkg, unsigned, into dist/setup/macos'
+    platforms: [darwin]
+    cmds:
+      - '"{{.SH}}" tools/platform/macos/installer.sh {{if .VERBOSE}}--verbose{{end}} {{.CLI_ARGS}}'
+
+  dist:setup:notarized:
+    desc: '...the same package signed with Developer ID, notarized and stapled (needs both Developer ID identities and a notarytool profile)'
+    platforms: [darwin]
+    cmds:
+      - '"{{.SH}}" tools/platform/macos/installer.sh --notarize {{if .VERBOSE}}--verbose{{end}} {{.CLI_ARGS}}'
+
+  dist:portable:
+    desc: 'The portable copy: every program in one folder, archived (Windows here; Linux in Docker)'
+    cmds:
+      - '"{{.SH}}" tools/dist/portable.sh {{if .VERBOSE}}--verbose{{end}} {{.CLI_ARGS}}'
+
+  dist:deb:
+    desc: 'The Debian package of every program, built in Docker, into dist/deb/linux'
+    cmds:
+      - '"{{.SH}}" tools/platform/linux/deb.sh {{if .VERBOSE}}--verbose{{end}} {{.CLI_ARGS}}'
+
+  dist:tarball:
+    desc: 'The Linux tarball, with install.sh for the menus, built in Docker, into dist/tarball/linux'
+    cmds:
+      - '"{{.SH}}" tools/platform/linux/tarball.sh {{if .VERBOSE}}--verbose{{end}} {{.CLI_ARGS}}'
+
+  verify:deb:
+    desc: 'Install the .deb in a clean Debian container and check what it installed'
+    cmds:
+      - '"{{.SH}}" tools/platform/linux/verify-deb.sh'
+
+  verify:tarball:
+    desc: 'Unpack the tarball and the portable copy in clean Debian and Fedora containers and start every program'
+    cmds:
+      - '"{{.SH}}" tools/platform/linux/verify-tarball.sh {{.CLI_ARGS}}'
+
+  # The Mac's half of a release, after the workflow has made the draft without the signing secrets:
+  # check the checkout is at the tag, build the notarized package, and add it to the draft.
+  release:macos:
+    desc: 'On a Mac, at the release tag: build the notarized .pkg and add it to the draft release'
+    platforms: [darwin]
+    cmds:
+      - '"{{.SH}}" tools/dist/release.sh --check-tag'
+      - task: dist:setup:notarized
+      - '"{{.SH}}" tools/dist/release.sh --add --platforms macos'
+
+  release:notes:
+    desc: 'Print the notes the release of this version would carry'
+    cmds:
+      - '"{{.SH}}" tools/dist/release.sh --notes'
 
   dist:clean:
     desc: 'Remove dist/, everything the staging tasks wrote'

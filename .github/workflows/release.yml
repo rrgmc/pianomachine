@@ -1,54 +1,311 @@
-# Managed by personal-rules (v0.5.1); /personal-rules:check compares it with the template.
 name: Release
 
-# Pushing a tag vX.Y.Z (or vX.Y.Z-rc.N, a prerelease) checks it, builds the release files and
-# publishes the GitHub release. To redo a failed run, re-run its failed jobs.
-run-name: Release ${{ github.ref_name }}
+# **A pushed `v*` tag builds every release carrier and fills a draft release**, as KaraokeMachine's
+# release.yml does. Each platform's job runs the staging scripts a person runs by hand and uploads
+# what they staged; the `release` job lays those files back out under dist/ and runs
+# `tools/dist/release.sh --upload`, which creates the draft with the changelog section as its notes.
+# The draft is published by somebody who has opened the page: `gh release edit v<version> --draft=false`.
+#
+# | Job         | Runs on                 | Carriers                                                  |
+# |-------------|-------------------------|-----------------------------------------------------------|
+# | windows     | windows                 | the setup program, the portable copy                      |
+# | linux       | ubuntu, Docker          | the .deb, the tarball, the portable copy (x86_64)         |
+# | linux-arm64 | ubuntu on arm64, Docker | the same three for arm64                                  |
+# | macos       | macos                   | the notarized .pkg, or nothing without the secrets        |
+#
+# **The macOS package is published notarized or not at all.** Notarizing takes two Developer ID
+# certificates and an Apple account, which reach the `macos` job as secrets. Without them that job
+# builds nothing and warns; the `release` job then passes `--elsewhere macos`, so the notes say a Mac
+# adds the package with `task release:macos`. See docs/decisions/distribution.md.
+#
+# **A dry run**: run this workflow by hand with no tag (`gh workflow run release.yml --ref <branch>`)
+# and every job builds its carriers from that branch and uploads them as workflow artifacts. It checks
+# no tag and creates or touches no release. Run it with `-f tag=v<version>` to build a pushed tag again
+# and refill its draft, for a job that failed on something outside the tree.
+#
+# Every job calls the scripts through `bash` rather than `task`: `task` is optional everywhere, and a
+# script's executable bit does not survive a commit made on Windows.
+
+run-name: ${{ (inputs.tag || github.ref_type == 'tag') && format('Release {0}', inputs.tag || github.ref_name) || format('Release dry run on {0}', github.ref_name) }}
 
 on:
   push:
     tags: ['v[0-9]*.[0-9]*.[0-9]*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "A pushed tag (v and Cargo.toml's version) to build and fill its draft again; empty for a dry run that touches no release"
+        required: false
+        default: ''
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
 
-concurrency:
-  group: release-${{ github.ref_name }}
-  cancel-in-progress: false
+env:
+  # The tag to build, or empty for a dry run.
+  TAG: ${{ inputs.tag || (github.ref_type == 'tag' && github.ref_name) || '' }}
+  CARGO_TERM_COLOR: always
+  # SDL3's CMake build still declares an old minimum; newer CMake refuses it without this.
+  CMAKE_POLICY_VERSION_MINIMUM: '3.5'
 
 jobs:
-  check:
-    uses: RangelReale/personal-ai-rules/.github/workflows/release-check.yml@v0.5.1
-    with:
-      version-files: Cargo.toml
+  # **The tag names Cargo.toml's version, or nothing is built**, checked first where it costs seconds:
+  # the tag is vX.Y.Z (or vX.Y.Z-rc.N, a prerelease), it is on the default branch, and it is
+  # `v` + `[workspace.package] version`. A dry run checks nothing and builds the branch it ran on.
+  tag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      ref: ${{ steps.ref.outputs.ref }}
+      dry: ${{ steps.ref.outputs.dry }}
+      version: ${{ steps.ref.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.TAG || github.sha }}
+          fetch-depth: 0
+      - name: Tag matches Cargo.toml
+        id: ref
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          version="$(bash -c '. tools/dist/common.sh && dist_version')"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [ -z "$TAG" ]; then
+            echo "::notice::Dry run of $version on ${GITHUB_REF_NAME}: carriers become workflow artifacts; no release is touched."
+            echo "ref=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+            echo "dry=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Release tag '$TAG' is not vX.Y.Z or vX.Y.Z-<prerelease>"
+            exit 1
+          fi
+          if [ "$TAG" != "v$version" ]; then
+            echo "::error::The tag is $TAG and Cargo.toml says $version"
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor HEAD "origin/$DEFAULT_BRANCH"; then
+            echo "::error::The tagged commit is not on $DEFAULT_BRANCH. Tag only merged commits."
+            exit 1
+          fi
+          echo "ref=$TAG" >> "$GITHUB_OUTPUT"
+          echo "dry=false" >> "$GITHUB_OUTPUT"
 
-  build:
-    needs: check
-    uses: RangelReale/personal-ai-rules/.github/workflows/rust-release.yml@v0.5.1
-    with:
-      version: ${{ needs.check.outputs.version }}
-      package: pianomachine
-      bins: pianomachine
-      # SDL3 is built from source, and its CMake stops at the first missing package, naming only that
-      # one: this is SDL's README-linux list, as KaraokeMachine's tools/platform/linux/apt-deps.sh has
-      # it, rather than a minimal one. ALSA is for cpal.
-      linux-packages: >-
-        cmake pkg-config
-        libasound2-dev libpulse-dev libudev-dev
-        libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxfixes-dev
-        libwayland-dev libxkbcommon-dev libegl1-mesa-dev libgl1-mesa-dev
-        libxss-dev libxtst-dev libxrender-dev libxinerama-dev
-        libibus-1.0-dev libdbus-1-dev libdrm-dev libgbm-dev libgles2-mesa-dev
-        libdecor-0-dev libpipewire-0.3-dev libsamplerate0-dev wayland-protocols
+  # The setup program round-trips itself (install per user into a scratch folder, start every
+  # program, uninstall), which needs no elevation. Then the portable copy, from the same staging.
+  windows:
+    needs: tag
+    runs-on: windows-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.tag.outputs.ref }}
+      - run: rustup toolchain install --no-self-update
+      # The runner image may carry Inno Setup and may not; Chocolatey installs it where
+      # tools/platform/windows/inno.sh looks.
+      - name: Inno Setup
+        run: |
+          if ! command -v iscc >/dev/null 2>&1 \
+             && [ ! -f "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" ] \
+             && [ ! -f "/c/Program Files/Inno Setup 6/ISCC.exe" ]; then
+            choco install innosetup -y --no-progress
+          fi
+      - run: bash tools/platform/windows/installer.sh
+      - run: bash tools/dist/portable.sh --no-build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: |
+            dist/setup/windows/*.exe
+            dist/portable/windows/*.zip
+          if-no-files-found: error
 
-  # Component release jobs (see release-component-*.yml) go here; add each to publish's needs.
+  # All three in one job, so the build image and the cargo volume are made once. Each carrier is then
+  # installed or unpacked in clean containers, which is the only look anybody takes at it before the
+  # draft. The SDL3 package list is tools/platform/linux/apt-deps.sh, baked into the image.
+  linux:
+    needs: tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.tag.outputs.ref }}
+      - run: bash tools/platform/linux/deb.sh
+      - run: bash tools/platform/linux/tarball.sh --no-build
+      - run: bash tools/platform/linux/portable.sh --no-build
+      - run: bash tools/platform/linux/verify-deb.sh
+      - run: bash tools/platform/linux/verify-tarball.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux
+          path: |
+            dist/deb/linux/*.deb
+            dist/tarball/linux/*.tar.gz
+            dist/portable/linux/*.tar.gz
+          if-no-files-found: error
 
-  publish:
-    needs: [check, build]
+  # The same three for arm64. The scripts name no architecture and build for the Docker host, so the
+  # runner is the whole difference; the checks run in arm64 containers.
+  linux-arm64:
+    needs: tag
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.tag.outputs.ref }}
+      - run: bash tools/platform/linux/deb.sh
+      - run: bash tools/platform/linux/tarball.sh --no-build
+      - run: bash tools/platform/linux/portable.sh --no-build
+      - run: bash tools/platform/linux/verify-deb.sh
+      - run: bash tools/platform/linux/verify-tarball.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-arm64
+          path: |
+            dist/deb/linux/*.deb
+            dist/tarball/linux/*.tar.gz
+            dist/portable/linux/*.tar.gz
+          if-no-files-found: error
+
+  # **Notarized with the project's Developer ID when the secrets are set, and skipped with a warning
+  # when they are not**, exactly as KaraokeMachine's: a package Gatekeeper refuses is never
+  # published, so there is no unsigned fallback. A Mac adds the package instead (`task release:macos`).
+  #
+  # The certificates arrive as one base64 .p12 holding both identities, the Developer ID Application
+  # and the Developer ID Installer. They go into a keychain made for this job, which also holds the
+  # notarytool profile under the name installer.sh defaults to; PM_NOTARY_KEYCHAIN points notarytool
+  # at it. The team id is a variable, because every signature prints it.
+  macos:
+    needs: tag
+    runs-on: macos-latest
+    timeout-minutes: 120
+    outputs:
+      enabled: ${{ steps.signing.outputs.enabled }}
+    env:
+      PM_MACOS_CERTIFICATES_P12_B64: ${{ secrets.PM_MACOS_CERTIFICATES_P12_B64 }}
+      PM_MACOS_CERTIFICATES_PASSWORD: ${{ secrets.PM_MACOS_CERTIFICATES_PASSWORD }}
+      PM_NOTARY_APPLE_ID: ${{ secrets.PM_NOTARY_APPLE_ID }}
+      PM_NOTARY_PASSWORD: ${{ secrets.PM_NOTARY_PASSWORD }}
+      PM_APPLE_TEAM_ID: ${{ vars.PM_APPLE_TEAM_ID }}
+    steps:
+      - name: Signing
+        id: signing
+        run: |
+          set=0
+          for v in PM_MACOS_CERTIFICATES_P12_B64 PM_MACOS_CERTIFICATES_PASSWORD \
+                   PM_NOTARY_APPLE_ID PM_NOTARY_PASSWORD PM_APPLE_TEAM_ID; do
+            [ -n "${!v}" ] && set=$((set + 1))
+          done
+          if [ "$set" -eq 0 ]; then
+            echo "::warning::The macOS signing secrets are not set, so no .pkg is built here. Add the package from a Mac with: task release:macos"
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "$set" -lt 5 ]; then
+            echo "release: some of the macOS signing values are set and some are not. The secrets" >&2
+            echo "         PM_MACOS_CERTIFICATES_P12_B64, PM_MACOS_CERTIFICATES_PASSWORD," >&2
+            echo "         PM_NOTARY_APPLE_ID and PM_NOTARY_PASSWORD, and the variable" >&2
+            echo "         PM_APPLE_TEAM_ID, are needed together." >&2
+            exit 1
+          fi
+          echo "enabled=true" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v7
+        if: steps.signing.outputs.enabled == 'true'
+        with:
+          ref: ${{ needs.tag.outputs.ref }}
+
+      # The keychain password protects a file deleted when the job ends, so a random one serves. The
+      # partition list lets codesign and productbuild use the keys without a dialog.
+      - name: Keychain
+        if: steps.signing.outputs.enabled == 'true'
+        run: |
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          password="$(openssl rand -hex 24)"
+          printf '%s' "$PM_MACOS_CERTIFICATES_P12_B64" | base64 -d > "$RUNNER_TEMP/signing.p12"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$RUNNER_TEMP/signing.p12" -k "$keychain" -f pkcs12 -A \
+            -P "$PM_MACOS_CERTIFICATES_PASSWORD"
+          rm -f "$RUNNER_TEMP/signing.p12"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          xcrun notarytool store-credentials pianomachine --keychain "$keychain" \
+            --apple-id "$PM_NOTARY_APPLE_ID" --team-id "$PM_APPLE_TEAM_ID" --password "$PM_NOTARY_PASSWORD"
+          echo "PM_NOTARY_KEYCHAIN=$keychain" >> "$GITHUB_ENV"
+
+      - if: steps.signing.outputs.enabled == 'true'
+        run: rustup toolchain install --no-self-update
+      - if: steps.signing.outputs.enabled == 'true'
+        run: bash tools/platform/macos/installer.sh --notarize
+
+      # Only the notarized package is built here, and release.sh takes only that one in any case.
+      - uses: actions/upload-artifact@v7
+        if: steps.signing.outputs.enabled == 'true'
+        with:
+          name: macos
+          path: dist/setup/macos/*.pkg
+          if-no-files-found: error
+
+      - if: always()
+        run: |
+          rm -f "$RUNNER_TEMP/signing.p12"
+          if [ -n "${PM_NOTARY_KEYCHAIN:-}" ]; then
+            security delete-keychain "$PM_NOTARY_KEYCHAIN" || true
+          fi
+
+  # **The one job that writes to the repository**, and never in a dry run. It checks out the tag,
+  # puts each artifact back where its staging script left it, and lets release.sh do what it does on a
+  # desk: refuse a missing carrier, write the notes and fill the draft.
+  release:
+    needs: [tag, windows, linux, linux-arm64, macos]
+    if: needs.tag.outputs.dry == 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: write
-    uses: RangelReale/personal-ai-rules/.github/workflows/release-publish.yml@v0.5.1
-    with:
-      tag: ${{ needs.check.outputs.tag }}
-      version: ${{ needs.check.outputs.version }}
-      prerelease: ${{ needs.check.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.tag.outputs.ref }}
+      # An artifact's paths start below the deepest folder its files share: dist/ for the Windows and
+      # Linux jobs, dist/setup/macos for the macOS one.
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows
+          path: dist
+      - uses: actions/download-artifact@v8
+        with:
+          name: linux
+          path: dist
+      - uses: actions/download-artifact@v8
+        with:
+          name: linux-arm64
+          path: dist
+      - uses: actions/download-artifact@v8
+        if: needs.macos.outputs.enabled == 'true'
+        with:
+          name: macos
+          path: dist/setup/macos
+      - name: Fill the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MACOS: ${{ needs.macos.outputs.enabled }}
+        run: |
+          if [ "$MACOS" = "true" ]; then
+            bash tools/dist/release.sh --upload --platforms windows,linux,linux-arm64,macos
+          else
+            bash tools/dist/release.sh --upload --platforms windows,linux,linux-arm64 --elsewhere macos
+          fi

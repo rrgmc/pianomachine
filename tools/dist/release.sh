@@ -1,0 +1,233 @@
+#!/usr/bin/env bash
+#
+# Fills the GitHub release of the current version with the carriers the staging scripts left in
+# dist/, as KaraokeMachine's tools/dist/release.sh does: the release workflow runs it on the files its
+# platform jobs built, and a Mac runs it to add the macOS package.
+#
+#   tools/dist/release.sh --check-tag                     # HEAD is tagged v<version>, or fail
+#   tools/dist/release.sh --list --platforms windows,linux  # the files a release would take
+#   tools/dist/release.sh --notes [--elsewhere macos]     # print the release notes
+#   tools/dist/release.sh --upload --platforms windows,linux,linux-arm64 [--elsewhere macos]
+#                                                         # create the draft and upload every carrier
+#   tools/dist/release.sh --add --platforms macos         # add carriers to the existing release
+#
+# **A release is a draft until a person publishes it**: --upload creates it as one, and nothing here
+# publishes. `gh release edit v<version> --draft=false` does, from someone who has opened the page.
+#
+# **Every platform named must have every one of its carriers**, or nothing is uploaded: a release
+# missing a file is the failure worth stopping for. `--elsewhere macos` names a platform whose
+# carrier is added later from somewhere else; the notes say so and say how.
+#
+# Platforms and their carriers, by the names the staging scripts give them:
+#
+#   windows       pianomachine-setup-<v>-windows-x86_64.exe, pianomachine-portable-<v>-windows-x86_64.zip
+#   linux         pianomachine_<v>-1_amd64.deb, pianomachine-<v>-x86_64-unknown-linux-gnu.tar.gz,
+#                 pianomachine-portable-<v>-linux-x86_64.tar.gz
+#   linux-arm64   the same three for arm64 / aarch64
+#   macos         pianomachine-setup-<v>-macos-<arch>.pkg, notarized (never an -unsigned one)
+
+set -euo pipefail
+
+cd "$(dirname "$0")/../.."
+
+. tools/dist/common.sh
+DIST_SCRIPT=release
+
+MODE=""
+PLATFORMS=""
+ELSEWHERE=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --check-tag | --list | --notes | --upload | --add) MODE="${1#--}" ;;
+    --platforms)
+      shift
+      PLATFORMS="$1"
+      ;;
+    --elsewhere)
+      shift
+      ELSEWHERE="$1"
+      ;;
+    -v | --verbose) DIST_VERBOSE=1 ;;
+    -h | --help)
+      sed -n '6,13p' "$0" | sed 's/^# \{0,1\}//'
+      exit 0
+      ;;
+    *)
+      echo "release: unknown option $1" >&2
+      exit 2
+      ;;
+  esac
+  shift
+done
+[ -n "$MODE" ] || {
+  echo "release: say what to do: --check-tag, --list, --notes, --upload or --add" >&2
+  exit 2
+}
+
+VERSION="$(dist_version)"
+TAG="v$VERSION"
+
+# The carriers of <platform>, one path per line; fails naming what is missing.
+carriers() { # <platform>
+  local patterns=() pattern found missing=0
+  case "$1" in
+    windows)
+      patterns=("dist/setup/windows/pianomachine-setup-$VERSION-windows-x86_64.exe"
+        "dist/portable/windows/pianomachine-portable-$VERSION-windows-x86_64.zip")
+      ;;
+    linux | linux-arm64)
+      local deb=amd64 arch=x86_64
+      [ "$1" = linux-arm64 ] && deb=arm64 arch=aarch64
+      patterns=("dist/deb/linux/pianomachine_$VERSION-1_$deb.deb"
+        "dist/tarball/linux/pianomachine-$VERSION-$arch-unknown-linux-gnu.tar.gz"
+        "dist/portable/linux/pianomachine-portable-$VERSION-linux-$arch.tar.gz")
+      ;;
+    macos)
+      patterns=("dist/setup/macos/pianomachine-setup-$VERSION-macos-*[0-9a-z].pkg")
+      ;;
+    *)
+      echo "release: unknown platform $1" >&2
+      return 1
+      ;;
+  esac
+  for pattern in "${patterns[@]}"; do
+    found=0
+    for file in $pattern; do
+      case "$file" in *-unsigned.pkg) continue ;; esac
+      if [ -f "$file" ]; then
+        printf '%s\n' "$file"
+        found=1
+      fi
+    done
+    if [ "$found" -eq 0 ]; then
+      echo "release: $1 has no $(basename "$pattern")" >&2
+      missing=1
+    fi
+  done
+  return "$missing"
+}
+
+# Every carrier of the platforms in PLATFORMS, into FILES.
+collect() {
+  [ -n "$PLATFORMS" ] || {
+    echo "release: --platforms names none" >&2
+    exit 2
+  }
+  FILES=()
+  local platform missing=0 list
+  for platform in ${PLATFORMS//,/ }; do
+    if list="$(carriers "$platform")"; then
+      while IFS= read -r file; do FILES+=("$file"); done <<<"$list"
+    else
+      missing=1
+    fi
+  done
+  [ "$missing" -eq 0 ] || {
+    echo "release: nothing uploaded; build the missing carriers first." >&2
+    exit 1
+  }
+}
+
+notes() {
+  local section
+  section="$(awk -v v="$VERSION" '
+    /^## / { if (found) exit; if (index($0, "[" v "]")) { found = 1; next } }
+    found { print }
+  ' CHANGELOG.md | sed -e '/./,$!d')"
+  if [ -n "$section" ]; then
+    printf '%s\n\n' "$section"
+  fi
+  cat <<NOTES
+## Downloads
+
+| Platform | File | |
+|---|---|---|
+| Windows | \`pianomachine-setup-$VERSION-windows-x86_64.exe\` | the setup program, per user (no administrator) |
+| Windows | \`pianomachine-portable-$VERSION-windows-x86_64.zip\` | every program in one folder, nothing installed |
+| macOS | \`pianomachine-setup-$VERSION-macos-<arch>.pkg\` | the installer, notarized |
+| Debian, Ubuntu | \`pianomachine_$VERSION-1_amd64.deb\` (\`_arm64\`) | \`sudo apt install ./pianomachine_*.deb\` |
+| Linux | \`pianomachine-$VERSION-x86_64-unknown-linux-gnu.tar.gz\` (\`aarch64\`) | unpack, then \`./install.sh\` for the menus |
+| Linux | \`pianomachine-portable-$VERSION-linux-x86_64.tar.gz\` (\`aarch64\`) | every program in one folder, nothing installed |
+
+\`SHA256SUMS.txt\` holds the checksum of each file.
+NOTES
+  case ",$ELSEWHERE," in
+    *,macos,*)
+      cat <<'NOTES'
+
+**The macOS package is added from a Mac.** It is published notarized or not at all, and this
+release was built without the signing secrets, so a maintainer adds it with `task release:macos`.
+NOTES
+      ;;
+  esac
+}
+
+sums() { # <file...> -> SHA256SUMS lines, by file name
+  local file
+  for file in "$@"; do
+    if command -v sha256sum >/dev/null 2>&1; then
+      printf '%s  %s\n' "$(sha256sum "$file" | cut -d' ' -f1)" "$(basename "$file")"
+    else
+      printf '%s  %s\n' "$(shasum -a 256 "$file" | cut -d' ' -f1)" "$(basename "$file")"
+    fi
+  done
+}
+
+case "$MODE" in
+  check-tag)
+    at="$(git describe --exact-match --tags HEAD 2>/dev/null || true)"
+    if [ "$at" != "$TAG" ]; then
+      echo "release: HEAD is ${at:-not tagged}; the release of $VERSION is built at $TAG." >&2
+      exit 1
+    fi
+    echo "release: HEAD is $TAG"
+    ;;
+  list)
+    collect
+    printf '%s\n' "${FILES[@]}"
+    ;;
+  notes)
+    notes
+    ;;
+  upload)
+    collect
+    work="$(mktemp -d)"
+    trap 'rm -rf "$work"' EXIT
+    notes >"$work/notes.md"
+    sums "${FILES[@]}" >"$work/SHA256SUMS.txt"
+    if state="$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null)"; then
+      if [ "$state" != true ]; then
+        echo "release: $TAG is published already; a published release is changed by hand." >&2
+        exit 1
+      fi
+      dist_step "updating the draft $TAG"
+      gh release edit "$TAG" --notes-file "$work/notes.md"
+      gh release upload "$TAG" "${FILES[@]}" "$work/SHA256SUMS.txt" --clobber
+    else
+      dist_step "creating the draft $TAG"
+      args=(--draft --verify-tag --title "PianoMachine $VERSION" --notes-file "$work/notes.md")
+      case "$VERSION" in *-*) args+=(--prerelease) ;; esac
+      gh release create "$TAG" "${args[@]}" "${FILES[@]}" "$work/SHA256SUMS.txt"
+    fi
+    printf '   %s\n' "${FILES[@]##*/}" SHA256SUMS.txt
+    echo "release: the draft is ready; publish it from its page, or: gh release edit $TAG --draft=false"
+    ;;
+  add)
+    collect
+    gh release view "$TAG" >/dev/null 2>&1 || {
+      echo "release: there is no release $TAG yet; the release workflow makes it." >&2
+      exit 1
+    }
+    work="$(mktemp -d)"
+    trap 'rm -rf "$work"' EXIT
+    gh release download "$TAG" --pattern SHA256SUMS.txt --dir "$work" 2>/dev/null || : >"$work/SHA256SUMS.txt"
+    for file in "${FILES[@]}"; do
+      grep -v "  $(basename "$file")\$" "$work/SHA256SUMS.txt" >"$work/kept" || true
+      mv "$work/kept" "$work/SHA256SUMS.txt"
+    done
+    sums "${FILES[@]}" >>"$work/SHA256SUMS.txt"
+    dist_step "adding to $TAG"
+    gh release upload "$TAG" "${FILES[@]}" "$work/SHA256SUMS.txt" --clobber
+    printf '   %s\n' "${FILES[@]##*/}"
+    ;;
+esac
