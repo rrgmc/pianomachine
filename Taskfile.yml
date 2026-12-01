@@ -130,7 +130,7 @@ tasks:
   builder-icon:
     desc: 'Draw the Package Builder''s icon (src/icon.rs) into tools/cmd/pm-package-builder/icon: the .ico build.rs puts in the executable, and a 256 px PNG'
     cmds:
-      - cargo run -q -p pm-package-builder --example icon -- tools/cmd/pm-package-builder/icon
+      - cargo run -q -p pm-package-builder --example builder-icon -- tools/cmd/pm-package-builder/icon
 
   spec-editor:
     desc: 'The PM Spec Editor (the first, spec-based builder) on SPEC (or its start page), in a window on Windows and macOS; `-- --browser` for a browser tab'

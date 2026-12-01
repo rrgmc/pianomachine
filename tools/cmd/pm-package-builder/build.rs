@@ -5,7 +5,7 @@
 //! Copied from KaraokeMachine's package builder, and like it **a missing resource compiler is a
 //! warning, not a failure**: `rc.exe` comes with the Windows SDK, and a build without it still runs,
 //! with the default icon and no version information. The icon is drawn by `src/icon.rs` and
-//! written to `icon/pm-package-builder.ico` by `examples/icon.rs` (`task builder-icon`).
+//! written to `icon/pm-package-builder.ico` by `examples/builder-icon.rs` (`task builder-icon`).
 
 fn main() {
     // Host and target are two questions: the `#[cfg]` keeps this compiling where `winresource` is

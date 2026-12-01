@@ -2,7 +2,7 @@
 //! `pm-package-builder.ico`, every size Windows draws at, and `pm-package-builder-256.png`.
 //!
 //! ```text
-//! cargo run -p pm-package-builder --example icon -- crates/machine/pm-package-builder/icon
+//! cargo run -p pm-package-builder --example builder-icon -- tools/cmd/pm-package-builder/icon
 //! ```
 //!
 //! (`task builder-icon`). The output is byte for byte the same on every run, so a changed drawing
