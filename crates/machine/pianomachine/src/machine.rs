@@ -7,7 +7,7 @@
 //! [`Order`], which [`App::take_orders`](crate::App) reads once a frame.
 
 use std::sync::mpsc::{Receiver, Sender};
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use pm_api::dto::NowPlayingDto;
 use pm_api::{ControlError, Controller};
@@ -19,6 +19,10 @@ pub enum Order {
     Play {
         /// The song, prepared as its package would prepare it.
         loaded: LoadedSong,
+        /// The MIDI file it was prepared from, to prepare it again by channel.
+        midi: Arc<[u8]>,
+        /// Its entry, likewise.
+        entry: Arc<SongEntry>,
         /// The title to show, with the artist when there is one.
         title: String,
     },
@@ -79,7 +83,12 @@ impl Controller for Machine {
         self.orders
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .send(Order::Play { loaded, title })
+            .send(Order::Play {
+                loaded,
+                midi: midi.into(),
+                entry: Arc::new(entry),
+                title,
+            })
             .map_err(|_| ControlError::Unavailable("PianoMachine is closing".to_owned()))?;
         Ok(now)
     }
@@ -117,10 +126,18 @@ mod tests {
             .expect("played");
         assert_eq!(now.title, "Ode");
         assert_eq!(now.parts, 1);
-        let Ok(Order::Play { loaded, title }) = orders.try_recv() else {
+        let Ok(Order::Play {
+            loaded,
+            midi,
+            entry,
+            title,
+        }) = orders.try_recv()
+        else {
             panic!("no order");
         };
         assert_eq!(title, "Ode  ·  Beethoven");
+        assert_eq!(&*midi, ONE_NOTE.as_slice(), "the file, to prepare again");
+        assert_eq!(entry.title, "Ode");
         assert_eq!(loaded.parts.parts[0].name, "Melody");
     }
 

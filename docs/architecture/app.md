@@ -78,6 +78,19 @@ on the main thread, so it shows them.
 `App::show(loaded, title)` is the one way a song becomes current, from a package or a loose file:
 it makes the screen, clears the mutes, sends `Load`, and leaves the browser.
 
+## Curated parts or by channel
+
+A song with curated parts (from a package, or sent by the Builder) keeps what it was prepared from
+in `Loaded::curation`: the MIDI bytes and the entry, behind `Arc`s, and its `pm_pkg::Grouping`.
+`open_selected` gets them with `Package::read` and prepares them with `Loaded::curated`; an
+`Order::Play` carries them beside the song the API already prepared. A loose file has no curation,
+so `Loaded::grouping` is `None` and the panel draws no switch (`Overlay::parts_by_channel`).
+
+`App::set_grouping` (C, or `PanelHit::ByChannel` from the switch left of Reset) prepares the same
+bytes again with `prepare_as` and the other grouping, and shows it through `App::show` with the same
+title: the song starts again paused at the beginning, with fresh switches, screen and keyboard fit,
+as any song opens. Nothing is read from disk again.
+
 ## Parts' switches
 
 `Loaded` holds the song, its parts and five `Vec<bool>`: `played` (drawn), `muted`, `hidden`
