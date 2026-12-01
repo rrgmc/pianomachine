@@ -16,7 +16,9 @@
 //! The text is decoded in one encoding for the whole file ([`encoding`]): the one a package
 //! declares for the song, else UTF-8 when the file's text is, else the 8-bit encoding `chardetng`
 //! reads in the bytes, which for nearly every older file is Windows-1252 (Latin-1 with the
-//! printable characters Windows adds), and for others Windows-1251, Shift-JIS and the like.
+//! printable characters Windows adds), and for others Windows-1251, Shift-JIS and the like. A
+//! package song's language hints the guess, as KaraokeMachine's does, so a Polish, Czech, Turkish
+//! or Baltic song is read in its own legacy encoding.
 //!
 //! KaraokeMachine's clean-ups of the words are applied as they are read, so the screen draws what
 //! is sung and not the file's markup or its maker's advertisement:
@@ -32,10 +34,12 @@
 //! - **Notices and banners** ([`notices`]): a line that is a publisher's notice and nothing else
 //!   is dropped wherever it is; credits, labels and ornaments are dropped from either end of the
 //!   words, at most [`MAX_BANNER_LINES`] at each.
+//! - **Capitals** ([`recase`]): words written nearly all in capitals are drawn in sentence case.
 
 mod annotations;
 mod encoding;
 mod notices;
+mod recase;
 mod redact;
 mod spacing;
 
@@ -46,6 +50,16 @@ use midly::{MetaMessage, Smf, TrackEventKind};
 
 use annotations::{ANNOTATION_MARK, Dialect, LINE_MARK};
 use encoding::TextDecoder;
+
+/// What a package knows about a song's lyrics, to read them by.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct LyricsHints<'a> {
+    /// The encoding they are written in, a WHATWG label such as `windows-1251` or `Shift_JIS`
+    /// (see [`is_known_encoding`]); it wins over detection. A label that names nothing is ignored.
+    pub encoding: Option<&'a str>,
+    /// Their language, a BCP 47 tag such as `pl`, which hints detection.
+    pub language: Option<&'a str>,
+}
 
 /// A sung fragment: often a syllable, sometimes a word or a line.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -123,13 +137,8 @@ struct Raw {
     end_tick: Option<u64>,
 }
 
-/// The lyrics of `smf`, timed by `micros`, in the `declared` encoding when it names one; empty
-/// when it has none.
-pub(crate) fn read(
-    smf: &Smf,
-    micros: impl Fn(u64) -> u64,
-    declared: Option<&str>,
-) -> Vec<LyricLine> {
+/// The lyrics of `smf`, timed by `micros`, read as `hints` say; empty when it has none.
+pub(crate) fn read(smf: &Smf, micros: impl Fn(u64) -> u64, hints: LyricsHints) -> Vec<LyricLine> {
     let mut events: Vec<(usize, u64, Kind, &[u8])> = Vec::new();
     for (track, events_of_track) in smf.tracks.iter().enumerate() {
         let mut tick = 0u64;
@@ -146,7 +155,7 @@ pub(crate) fn read(
     }
     // One encoding for the whole file, decided from every text payload it has.
     let samples: Vec<&[u8]> = events.iter().map(|(_, _, _, bytes)| *bytes).collect();
-    let decoder = TextDecoder::resolve(&samples, declared);
+    let decoder = TextDecoder::resolve(&samples, hints.encoding, hints.language);
     let decoded: Vec<(usize, u64, Kind, String)> = events
         .iter()
         .map(|&(track, tick, kind, bytes)| (track, tick, kind, decoder.decode(bytes)))
@@ -479,7 +488,11 @@ fn build(mut raws: Vec<Raw>, micros: &impl Fn(u64) -> u64) -> Vec<LyricLine> {
             lines.push((line, redacted));
         }
     }
-    trim_banners(lines)
+    let mut lines = trim_banners(lines);
+    // After the banners go, so a credit in both cases at either end does not keep the words in
+    // capitals.
+    recase::recase_shouted(&mut lines);
+    lines
 }
 
 /// The lines without the banners at either end of the words, at most [`MAX_BANNER_LINES`] at
@@ -580,7 +593,7 @@ mod tests {
             tracks,
         };
         let micros = |tick: u64| tick * 1_000_000 / 960;
-        read(&smf, micros, None)
+        read(&smf, micros, LyricsHints::default())
     }
 
     fn texts(lines: &[LyricLine]) -> Vec<String> {
@@ -752,7 +765,8 @@ mod tests {
         assert!(!text.contains('%'), "a chord reached the words: {text}");
         assert!(!text.contains('<'), "a line mark reached the words: {text}");
         assert_eq!(lines.len(), 8, "{text}");
-        assert_eq!(lines[0].text(), "WELL MY FRIENDS THE TIME HAS COME");
+        // Written in capitals, so drawn in sentence case.
+        assert_eq!(lines[0].text(), "Well my friends the time has come");
 
         // A writer that closes its lines on the chord: the chord hands its break on.
         let mut file = CHORD_FILE;

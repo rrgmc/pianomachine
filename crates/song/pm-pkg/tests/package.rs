@@ -199,11 +199,11 @@ fn fixes_are_kept_in_the_manifest_and_applied_when_a_song_loads() {
 /// encoding is what decides.
 const RUSSIAN: &[u8] = b"\xce\xe9, \xf2\xee \xed\xe5 \xe2\xe5\xf7\xe5\xf0";
 
-#[test]
-fn a_declared_lyrics_encoding_decodes_the_words() {
+/// A file with one lyric event, `words`, and a note.
+fn with_lyric(words: &'static [u8]) -> Vec<u8> {
     let mut track = vec![TrackEvent {
         delta: u28::new(0),
-        kind: TrackEventKind::Meta(midly::MetaMessage::Lyric(RUSSIAN)),
+        kind: TrackEventKind::Meta(midly::MetaMessage::Lyric(words)),
     }];
     track.extend([note(40, true, 0), note(40, false, 480)]);
     let smf = Smf {
@@ -212,11 +212,37 @@ fn a_declared_lyrics_encoding_decodes_the_words() {
     };
     let mut midi = Vec::new();
     smf.write_std(&mut midi).expect("write");
+    midi
+}
 
+#[test]
+fn a_declared_lyrics_encoding_decodes_the_words() {
+    let midi = with_lyric(RUSSIAN);
     let mut song = entry(1, vec![part("All", [0, 127])]);
     song.lyrics_encoding = Some("windows-1251".to_owned());
     let loaded = pm_pkg::prepare(&midi, &song).unwrap();
     assert_eq!(loaded.song.lyrics[0].text(), "Ой, то не вечер");
+}
+
+/// `Ağlama değmez hayat bu gözyaşlarına` in Windows-1254: read as Windows-1252 unless the song
+/// says it is Turkish.
+const TURKISH: &[u8] = b"A\xf0lama de\xf0mez hayat bu g\xf6zya\xfelar\xfdna";
+
+#[test]
+fn a_songs_language_hints_the_lyrics_encoding() {
+    let midi = with_lyric(TURKISH);
+    let mut song = entry(1, vec![part("All", [0, 127])]);
+    let unhinted = pm_pkg::prepare(&midi, &song).unwrap();
+    assert_ne!(
+        unhinted.song.lyrics[0].text(),
+        "Ağlama değmez hayat bu gözyaşlarına"
+    );
+    song.language = Some("tr".to_owned());
+    let loaded = pm_pkg::prepare(&midi, &song).unwrap();
+    assert_eq!(
+        loaded.song.lyrics[0].text(),
+        "Ağlama değmez hayat bu gözyaşlarına"
+    );
 }
 
 #[test]

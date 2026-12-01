@@ -31,8 +31,18 @@ letters mostly outside the Latin alphabet: Cyrillic, Greek, Hebrew, Arabic, Thai
 Chinese, Korean. Anything else is Windows-1252, as before. Over 20,000 files of a real corpus,
 taking every guess read 223 Portuguese files as Central European (`você` as `vocę`) and broke
 Spanish `¡`, against two Chinese files it read right; with the rule, those two are all that
-changed. A Central European, Turkish or Baltic file is therefore never guessed, and its package
-declares it.
+changed. A Central European, Turkish or Baltic file is therefore never guessed from its bytes
+alone.
+
+**A song's `language` lets its own legacy encoding be guessed** (2026-12-01), as KaraokeMachine
+hints its detector with the language a file names. A package song whose language is Polish, Czech,
+Slovak, Hungarian, Croatian, Slovene, Bosnian or Romanian (Central European), Turkish, or
+Lithuanian, Latvian or Estonian (Baltic), and which declares no `lyrics_encoding`, is detected with
+that country as the hint, and a guess in that language's encodings stands. The rule above still
+holds for everything else: a song in another language, or a loose file, which names none, keeps
+Windows-1252 for Latin text. The language is a field the curator fills in anyway, so this costs
+them nothing. Only the language's own encodings are taken, so a wrong tag can at worst misread a
+Latin song's accents as that language's letters, which `lyrics_encoding` corrects.
 
 **Korean files written a syllable to an event are read as EUC-KR** (2026-11-30). `chardetng`
 takes their two-byte syllables between spaces for Windows-1251, so over 120,000 files Korean came

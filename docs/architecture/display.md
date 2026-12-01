@@ -133,6 +133,17 @@ parts list use; with no font, the small size is the debug font at scale 1. Each 
 rendered to a texture when drawn; nothing is cached yet. A string the font cannot render is drawn in
 the debug font instead, and with no font at all every string is.
 
+Behind each face stand up to four system fonts for other scripts (`FALLBACK_CANDIDATES`, from
+KaraokeMachine's `km-display`): MS Gothic or Yu Gothic, Malgun Gothic, Microsoft YaHei and
+Leelawadee UI on Windows; Hiragino, Arial Unicode or Apple SD Gothic Neo on macOS; Noto Sans CJK on
+Linux. `pick_fallbacks` takes a file only for a script none taken before it draws. Each is opened at
+the face's size and attached with SDL3_ttf's `TTF_AddFallbackFont` before the face draws anything
+(its glyph cache would keep a missing-glyph box otherwise); SDL3_ttf then draws and measures each
+character in the first face that has it. The call has no safe wrapper in `sdl3` 0.18.4, so it is
+the crate's one `unsafe` block, under `#[expect(unsafe_code)]`; `Text::fallbacks` owns the faces,
+and SDL3_ttf takes a face out of every fallback list when it is closed. A whole `--screenshot` run
+with all four attached takes 0.3 s.
+
 SDL3_ttf's vendored HarfBuzz and plutosvg are turned off (`sdl3-ttf-sys` features
 `no-sdlttf-harfbuzz`, `no-sdlttf-plutosvg`), as in KaraokeMachine: on MSVC they compile against the
 debug C runtime and break the link. Complex-script shaping and SVG glyphs are not needed.

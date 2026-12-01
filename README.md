@@ -86,7 +86,9 @@ overlap or select nothing, a missing file) and the suitability score update afte
 was refused. Sound needs `PM_SOUNDFONT` or `--soundfont`; without it everything else works.
 
 Text is drawn in a system font (Segoe UI, Helvetica or DejaVu Sans); set `PM_FONT` to a `.ttf` file
-to use another.
+to use another. Japanese, Korean, Chinese and (on Windows) Thai are drawn in a system font for that
+script where the main one lacks them: MS Gothic, Malgun Gothic, Microsoft YaHei and Leelawadee UI on
+Windows, Hiragino or Apple SD Gothic Neo on macOS, Noto Sans CJK on Linux if it is installed.
 
 ### Parts
 
@@ -155,9 +157,11 @@ ends the notes it was playing through, until it returns. A build without the fea
 A KAR or MIDI file with lyrics shows them over the falling notes, as a karaoke screen does: the line
 being sung and the next, the words turning amber as they are sung. What the file carries that is
 not sung is left out: a sequencer's credits and contact details, publishers' notices, and chord or
-key notation. Words in Cyrillic, Greek, Japanese, Chinese and other non-Latin 8-bit encodings are
-recognised, and a package can name a song's encoding where they are not. **L** hides and shows them,
-**Shift+L** moves them between the top and the middle of the screen; `--lyrics middle` or
+key notation; words written all in capitals are shown in sentence case. Words in Cyrillic, Greek,
+Japanese, Chinese, Korean and other non-Latin 8-bit encodings are recognised and drawn, and a
+package can name a song's encoding where they are not. In a package, a song's language also tells
+Central European, Turkish and Baltic 8-bit encodings apart from Western ones. **L** hides and shows
+them, **Shift+L** moves them between the top and the middle of the screen; `--lyrics middle` or
 `--lyrics off` at the start.
 
 ## What the first version will do

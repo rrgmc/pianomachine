@@ -57,8 +57,8 @@ A record converts to a `pm_song::Part`; `time_ms` becomes microseconds.
 
 - `Package::open(path)` reads the manifest only and refuses the package if it has problems.
 - `Package::load(number)` reads that song's MIDI and hands it to `prepare(midi, entry)`, which
-  parses it (its lyrics in `lyrics_encoding` when the entry declares one, through
-  `Song::from_bytes_with_lyrics_encoding`), applies its fixes, works out its parts on the file's
+  parses it (its lyrics in `lyrics_encoding` when the entry declares one, else detected with its
+  `language` as the hint, through `Song::from_bytes_with_lyrics` and `LyricsHints`), applies its fixes, works out its parts on the file's
   keys, then transposes it by
   `default_transpose`. The Builder test-plays through `prepare` too, so it plays what a package
   will. **A selector naming a channel or

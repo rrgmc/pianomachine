@@ -73,6 +73,21 @@ the screen** (2026-11-30).
   eye for a singer. They are drawn left of the parts list, over a dark band so they read over the
   notes, in a font 1.6 times the size of the rest of the text.
 - A file with no lyrics draws nothing.
+- **Words written all in capitals are drawn in sentence case: KaraokeMachine's rule is taken
+  whole** (2026-12-01). A screen of capitals is harder to read at singing speed, and a file whose
+  letters are nearly all capitals (under 8 lowercase in 100) says nothing with them; each line in
+  capitals becomes lowercase with its first letter a capital, while a line in both cases (a credit)
+  and a file that writes both cases keep theirs. No name or pronoun gets its capital back, since
+  that takes a dictionary; a chord chart (no run of five letters) and a handful of capitals (under
+  twenty) are left alone. It runs after the banners are dropped, so a credit at either end does
+  not hold the words in capitals. Over the first 60,000 files of the corpus it changed the first
+  line of 621 of the 26,327 with lyrics.
+- **Words in a script the screen's font lacks are drawn in a system font that has it**
+  (2026-12-01), as KaraokeMachine does: Japanese, Korean, Chinese and Thai faces stand behind the
+  font and draw each character it has no glyph for, so a line mixing scripts reads as one line.
+  Japanese comes first, so kanji take Japanese forms; Korean second, because the corpus holds Korean
+  files by the hundred. Nothing is bundled: where the system has no such font the characters are
+  boxes, as before.
 - **The words are drawn as they are sung, without the file's markup or its maker's advertisement:
   KaraokeMachine's clean-ups are taken** (2026-11-30). Space marks (`_`) become the spaces they
   stand for; a key signature before the first word, chord marks and harmonica tabs are notation

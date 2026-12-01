@@ -6,9 +6,16 @@
 //!
 //! Each [`Text`] carries a smaller size of the same font, [`Text::small`], for the help lines and
 //! the parts list.
+//!
+//! **Behind the font stand system fonts for the scripts it lacks**, as KaraokeMachine does it
+//! (`km-display`'s `text.rs`, copied with Hangul moved up and Thai added): a Japanese, a Korean, a
+//! Chinese and a Thai face where the system has one ([`FALLBACK_CANDIDATES`]), attached with
+//! SDL3_ttf's `TTF_AddFallbackFont`, which draws each character in the first face that has it. So a
+//! line mixing Hangul, kanji and Latin letters is one string, measured and drawn at once. Where no
+//! face has a character it is drawn as the font's missing-glyph box.
 
 use std::borrow::Cow;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use sdl3::pixels::Color;
 use sdl3::render::{FPoint, FRect, WindowCanvas};
@@ -62,6 +69,168 @@ fn candidates() -> Vec<PathBuf> {
     paths
 }
 
+/// Which scripts a fallback file draws, as a bitmask.
+///
+/// Simplified and Traditional Chinese are two bits, as in KaraokeMachine, because a font routinely
+/// has the one and not the other.
+type Scripts = u8;
+
+/// Kana and the kanji that go with them.
+const JA: Scripts = 1 << 0;
+/// Hangul.
+const KO: Scripts = 1 << 1;
+/// Simplified Chinese.
+const SC: Scripts = 1 << 2;
+/// Traditional Chinese.
+const TC: Scripts = 1 << 3;
+/// Thai.
+const TH: Scripts = 1 << 4;
+/// The four the CJK fonts below are for.
+const CJK: Scripts = JA | KO | SC | TC;
+/// Every script a fallback is looked for; the search ends once they are all drawn.
+const ALL: Scripts = CJK | TH;
+
+/// Fonts to stand behind the main one, each with the scripts it draws, in the order they are
+/// consulted. A name without a folder is in the Windows fonts folder.
+///
+/// **A chain, because coverage is per font and not per script** (KaraokeMachine's reasoning): MS
+/// Gothic has no Hangul, so a Korean song behind it alone is a row of boxes however good the
+/// Japanese looks. Each mask is the conservative reading: claiming too little costs one more file
+/// looked at, claiming too much leaves a script with no face and nothing saying so.
+///
+/// **Japanese first**, so the kanji of a Japanese song are drawn in Japanese forms: Malgun Gothic
+/// and Microsoft YaHei have Han characters too, and SDL3_ttf takes the first face with a glyph. A
+/// Chinese song is then drawn in Japanese forms for the characters the two share, which reads; a
+/// Korean song seldom has Han characters at all. **Korean second, where KaraokeMachine has it
+/// last**: its corpus scan found no Korean, and PianoMachine's finds Korean files by the hundred.
+///
+/// The Windows names were checked on a stock Windows 11; the macOS and Linux paths are
+/// KaraokeMachine's, which it read off those systems. Thai is looked for on Windows only, where
+/// Segoe UI lacks it; its paths elsewhere were not checked. A file that is not there is skipped.
+const FALLBACK_CANDIDATES: &[(Scripts, &str)] = &[
+    // Windows: `.ttc` collections, of which SDL3_ttf opens face 0, the regular weight.
+    (JA, "msgothic.ttc"),
+    (JA, "YuGothM.ttc"),
+    (KO, "malgun.ttf"),
+    (SC, "msyh.ttc"),
+    // Thai before Traditional Chinese: with four slots one of the five goes, and Microsoft YaHei
+    // draws most traditional characters and Leelawadee UI is the only Thai face there is.
+    (TH, "LeelawUI.ttf"),
+    (TC, "msjh.ttc"),
+    // macOS. The first literal is NFC and the file on disk NFD; APFS resolves either.
+    (JA, "/System/Library/Fonts/ヒラギノ角ゴシック W3.ttc"),
+    (CJK, "/System/Library/Fonts/Supplemental/Arial Unicode.ttf"),
+    (JA | SC | TC, "/System/Library/Fonts/Hiragino Sans GB.ttc"),
+    (JA | KO, "/System/Library/Fonts/AppleSDGothicNeo.ttc"),
+    // Linux: Debian, Arch, Fedora. The same file in three folders, all four scripts in face 0.
+    (
+        CJK,
+        "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+    ),
+    (CJK, "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc"),
+    (
+        CJK,
+        "/usr/share/fonts/google-noto-sans-cjk-fonts/NotoSansCJK-Regular.ttc",
+    ),
+];
+
+/// The most fallback files put behind a font.
+///
+/// Each is another face per size, from a file of 8 to 20 MB; four covers Japanese, Korean, one
+/// Chinese and Thai on Windows, and [`pick_fallbacks`] spends them on scripts, not on list order.
+const MAX_FALLBACKS: usize = 4;
+
+/// The fallback files on this system, from [`FALLBACK_CANDIDATES`].
+fn fallback_fonts() -> Vec<PathBuf> {
+    let windows = std::env::var_os("WINDIR").map_or_else(|| "C:\\Windows".into(), PathBuf::from);
+    let resolve = |entry: &str| {
+        if entry.starts_with('/') {
+            PathBuf::from(entry)
+        } else {
+            windows.join("Fonts").join(entry)
+        }
+    };
+    let candidates: Vec<(Scripts, &str)> = FALLBACK_CANDIDATES
+        .iter()
+        .filter(|(_, entry)| cfg!(windows) != entry.starts_with('/'))
+        .copied()
+        .collect();
+    pick_fallbacks(&candidates, |entry| resolve(entry).is_file())
+        .into_iter()
+        .map(resolve)
+        .collect()
+}
+
+/// Up to [`MAX_FALLBACKS`] entries of `candidates` that are `present`, each drawing a script no
+/// entry taken before it does.
+///
+/// KaraokeMachine's rule: **a file has to earn its slot**, so a Windows box with MS Gothic and Yu
+/// Gothic both installed spends the next slot on Korean and not on Japanese again.
+fn pick_fallbacks<'a>(
+    candidates: &[(Scripts, &'a str)],
+    present: impl Fn(&str) -> bool,
+) -> Vec<&'a str> {
+    let mut chosen = Vec::new();
+    let mut covered: Scripts = 0;
+    for &(scripts, path) in candidates {
+        if chosen.len() == MAX_FALLBACKS || covered == ALL {
+            break;
+        }
+        if scripts & !covered == 0 || !present(path) {
+            continue;
+        }
+        covered |= scripts;
+        chosen.push(path);
+    }
+    chosen
+}
+
+/// Opens each of `files` at `px` and puts it behind `face`, returning the faces opened, which must
+/// be kept beside `face`.
+///
+/// **Before `face` draws anything**: SDL3_ttf caches each face's glyphs, so a face that has already
+/// drawn the missing-glyph box for a character keeps drawing it after a fallback is added
+/// (KaraokeMachine's finding).
+#[expect(
+    unsafe_code,
+    reason = "TTF_AddFallbackFont has no safe wrapper in sdl3 0.18.4; `Text::fallbacks` owns the \
+              faces it points at, and SDL3_ttf unlinks the two when either is closed"
+)]
+fn attach_fallbacks(
+    ttf: &sdl3::ttf::Sdl3TtfContext,
+    face: &Font<'static>,
+    files: &[PathBuf],
+    px: f32,
+) -> Vec<Font<'static>> {
+    let mut opened = Vec::new();
+    for path in files {
+        let fallback = match ttf.load_font(path, px) {
+            Ok(fallback) => fallback,
+            Err(e) => {
+                tracing::warn!(font = %path.display(), "fallback font refused: {e}");
+                continue;
+            }
+        };
+        // SAFETY: both pointers are live faces. `fallback` is moved into `opened`, which the
+        // caller keeps in the same `Text` as `face`; and SDL3_ttf's `TTF_CloseFont` takes a face
+        // out of every fallback list it is in, whichever of the two is closed first.
+        let ok = unsafe { sdl3_ttf_sys::ttf::TTF_AddFallbackFont(face.raw(), fallback.raw()) };
+        if ok {
+            opened.push(fallback);
+        } else {
+            let error = sdl3::get_error();
+            tracing::warn!(font = %path.display(), "fallback font not attached: {error}");
+        }
+    }
+    opened
+}
+
+/// The file name of `path`, for the log.
+fn file_name(path: &Path) -> Cow<'_, str> {
+    path.file_name()
+        .map_or_else(|| path.to_string_lossy(), |name| name.to_string_lossy())
+}
+
 /// Draws text in one size, with a real font when one was found.
 pub struct Text {
     font: Option<Font<'static>>,
@@ -71,6 +240,9 @@ pub struct Text {
     small: Option<Box<Text>>,
     /// Whether the font draws [`SYLLABLE_DIVIDER`]; a space stands in for it where not.
     has_divider: bool,
+    /// The faces standing behind `font` for other scripts. Nothing reads it: it owns them for as
+    /// long as `font` points at them, and is last so it is dropped last.
+    fallbacks: Vec<Font<'static>>,
 }
 
 impl std::fmt::Debug for Text {
@@ -79,6 +251,7 @@ impl std::fmt::Debug for Text {
             .field("font", &self.font.is_some())
             .field("debug_scale", &self.debug_scale)
             .field("small", &self.small)
+            .field("fallbacks", &self.fallbacks.len())
             .finish()
     }
 }
@@ -97,21 +270,28 @@ impl Text {
             }
         };
         let tried = candidates();
+        let behind = fallback_fonts();
         for path in &tried {
             if !path.is_file() {
                 continue;
             }
             match ttf.load_font(path, px) {
                 Ok(font) => {
-                    tracing::info!(font = %path.display(), "font loaded");
+                    let names: Vec<_> = behind.iter().map(|p| file_name(p)).collect();
+                    tracing::info!(font = %path.display(), fallbacks = ?names, "font loaded");
+                    let fallbacks = attach_fallbacks(&ttf, &font, &behind, px);
                     let small = match ttf.load_font(path, px * SMALL) {
-                        Ok(small) => Self::sized(Some(small), SMALL_DEBUG_SCALE, None),
+                        Ok(small) => {
+                            let fallbacks = attach_fallbacks(&ttf, &small, &behind, px * SMALL);
+                            Self::sized(Some(small), SMALL_DEBUG_SCALE, None, fallbacks)
+                        }
                         Err(e) => {
                             tracing::warn!(font = %path.display(), "small size refused: {e}");
-                            Self::sized(None, SMALL_DEBUG_SCALE, None)
+                            Self::sized(None, SMALL_DEBUG_SCALE, None, Vec::new())
                         }
                     };
-                    return (Self::sized(Some(font), DEBUG_SCALE, Some(small)), None);
+                    let text = Self::sized(Some(font), DEBUG_SCALE, Some(small), fallbacks);
+                    return (text, None);
                 }
                 Err(e) => tracing::warn!(font = %path.display(), "font refused: {e}"),
             }
@@ -127,11 +307,17 @@ impl Text {
         Self::sized(
             None,
             DEBUG_SCALE,
-            Some(Self::sized(None, SMALL_DEBUG_SCALE, None)),
+            Some(Self::sized(None, SMALL_DEBUG_SCALE, None, Vec::new())),
+            Vec::new(),
         )
     }
 
-    fn sized(font: Option<Font<'static>>, debug_scale: f32, small: Option<Self>) -> Self {
+    fn sized(
+        font: Option<Font<'static>>,
+        debug_scale: f32,
+        small: Option<Self>,
+        fallbacks: Vec<Font<'static>>,
+    ) -> Self {
         let has_divider = font
             .as_ref()
             .is_some_and(|f| f.find_glyph(SYLLABLE_DIVIDER).is_some());
@@ -140,6 +326,7 @@ impl Text {
             debug_scale,
             small: small.map(Box::new),
             has_divider,
+            fallbacks,
         }
     }
 
@@ -231,5 +418,37 @@ impl Text {
         let drawn = canvas.draw_debug_text(text, FPoint::new(x / s, y / s));
         canvas.set_scale(1.0, 1.0)?;
         drawn
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const STOCK_WINDOWS: &[(Scripts, &str)] = &[
+        (JA, "msgothic"),
+        (JA, "yugoth"),
+        (KO, "malgun"),
+        (SC, "msyh"),
+        (TH, "leelawui"),
+        (TC, "msjh"),
+    ];
+
+    #[test]
+    fn each_fallback_earns_its_slot_with_a_script_not_yet_drawn() {
+        let all = pick_fallbacks(STOCK_WINDOWS, |_| true);
+        assert_eq!(all, ["msgothic", "malgun", "msyh", "leelawui"]);
+        // Without MS Gothic, Yu Gothic takes the Japanese slot.
+        let no_gothic = pick_fallbacks(STOCK_WINDOWS, |p| p != "msgothic");
+        assert_eq!(no_gothic, ["yugoth", "malgun", "msyh", "leelawui"]);
+        assert!(pick_fallbacks(STOCK_WINDOWS, |_| false).is_empty());
+    }
+
+    #[test]
+    fn a_face_for_every_script_ends_the_search() {
+        let linux = [(CJK, "noto-cjk"), (JA, "other"), (ALL, "everything")];
+        assert_eq!(pick_fallbacks(&linux, |_| true), ["noto-cjk", "everything"]);
+        let one = [(ALL, "everything"), (JA, "other")];
+        assert_eq!(pick_fallbacks(&one, |_| true), ["everything"]);
     }
 }
