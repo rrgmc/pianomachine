@@ -243,6 +243,9 @@ them, **Shift+L** moves them between the top and the middle of the screen; `--ly
 It runs on Windows, macOS and Linux first. It is built in Rust with SDL3, following the approach of
 [KaraokeMachine](https://github.com/rrgmc/karaokemachine).
 
+**Checked on macOS** (Apple silicon, macOS 27, 2026-12-01): `task check` passes, the app opens its
+window, plays a MIDI file with sound through the bundled bank, and `--screenshot` draws the screen.
+
 ## Documents
 
 - [`docs/decisions/`](docs/decisions/README.md): why it is the way it is, area by area.
