@@ -104,16 +104,16 @@ of a solo, lights no keys.
 
 ### One part at a time
 
-The screen shows one part at a time. Until you play a part, only the part **in focus** falls, and
-the keyboard fits it. At first that is the part with the most notes; **Page Up** / **Page Down** or a
-click on another part's name moves the focus, and playing a part brings it into focus. Parts you
-put on the second roll (**2nd**) fall there beside it, so another part can stay in view.
+The screen shows the parts you play, and one part is always played: a song opens with the part
+that has the most notes, and the last part checked cannot be unchecked (check another first).
+Clicking a part's name does nothing; use its **Play** box. Parts you put on the second roll
+(**2nd**) fall there beside it, so another part can stay in view.
 
 The parts list shows a timeline beside each name, marking where in the song that part plays, with a
 line at the current moment.
 
 To see every part fall at once, click the **Play** heading over the boxes: it plays every part, and
-a second click plays none again.
+a second click goes back to the part you played last before.
 
 ### Auto-fit
 
@@ -161,7 +161,7 @@ Play and Mute are separate switches, so you can choose:
 
 Shortcuts:
 
-- **Right-click Play** (or the part's name) to play and mute the part at once. Right-click again to
+- **Right-click Play** to play and mute the part at once. Right-click again to
   undo both.
 - **Right-click Solo** to solo and play the part at once. Right-click again to undo both.
 - **Right-click Mute** to mute the part and hide it as well (the box shows a cross): while you are not
@@ -171,7 +171,7 @@ For every part at once:
 
 | Key | Does |
 |---|---|
-| **0** | Play none. The part in focus is then drawn. |
+| **0** | Play only the part under the cursor |
 | **Shift+0** | Unmute all |
 | **Ctrl+0** | Unsolo all |
 | **Alt+0** | Put every part back on one piano roll |
@@ -461,7 +461,7 @@ program, recenter a stray pitch bend) and its `default_transpose` are applied wh
 | **Home** | Go to the start, or to the loop's start |
 | **Esc** | Back to the song list |
 | **1**–**9** | Play a part (with **Shift**: mute; **Ctrl**: solo; **Alt**: second roll) |
-| **0** | Play no parts (with **Shift**: unmute all; **Ctrl**: unsolo all; **Alt**: one roll) |
+| **0** | Play only the part under the cursor (with **Shift**: unmute all; **Ctrl**: unsolo all; **Alt**: one roll) |
 | **Page Up** / **Page Down**, **Enter** | Move the parts cursor, play the part under it |
 | **R** | Reset every part |
 | **C** | Curated parts or parts by channel (packaged songs) |

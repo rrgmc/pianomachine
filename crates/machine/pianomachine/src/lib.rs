@@ -24,14 +24,17 @@
 //!
 //! Each part has three switches: **play** (the player plays it, so its notes are drawn), **mute**
 //! (it is silent) and **solo** (while any part is soloed, only the soloed parts sound). A number
-//! key, or a click on the part's name or Play box, toggles play; Shift with the number, or a click
+//! key, or a click on the part's Play box, toggles play, but one part is always played: the song
+//! opens with its busiest part played, and the last part played cannot be stopped. A click on a
+//! part's name does nothing. Shift with the number, or a click
 //! on the Mute box, toggles mute; Ctrl with the number, or a click on the Solo box, toggles solo.
 //! A right-click on the Solo box toggles solo and sets play to match; a right-click on the Play
 //! box toggles play and sets mute to match; a right-click on the Mute box toggles mute and hides
 //! the part to match, so a part muted that way and not played is not drawn.
 //! Any part, past 9 too, is reached with the parts list's cursor: Page Up and Page Down move it,
 //! Enter toggles play, Shift+Enter mute and Ctrl+Enter solo; the list scrolls with it, and with
-//! the mouse wheel. `0` plays none, Shift+`0` unmutes all and Ctrl+`0` unsolos all. `--part`,
+//! the mouse wheel. `0` plays only the part in focus, Shift+`0` unmutes all and Ctrl+`0` unsolos
+//! all. `--part`,
 //! `--mute` and `--solo` set them by part number, from 1, at the start.
 //!
 //! A part with many notes can be moved to a **second piano roll**, right of the first, so it does
@@ -78,10 +81,9 @@
 //! **Z**, or the Auto-fit button, fits the keyboard to the section of the song being played
 //! (fifteen seconds at least) rather than to the whole song, so the keys are wider where the
 //! notes stay close together; `--auto-fit on|off` at the start (off).
-//! The screen shows one part at a time: with no part played, only the part in focus falls (the
-//! cursor's, or the busiest melodic part's), with the parts on the second roll beside it, and the
-//! parts list has a timeline of where each part plays; a click on a part's name brings it into
-//! focus, and a click on the Play heading plays every part, so every part falls.
+//! The screen shows the parts played, with the parts on the second roll beside them, and the
+//! parts list has a timeline of where each part plays. A click on the Play heading plays every
+//! part, so every part falls; a second click goes back to the part played last before.
 //! **F1** and **F2**, or the Pitch and Part buttons, choose the color scheme: by pitch class or by
 //! part; `--colors pitch|part` at the start.
 //!
@@ -641,8 +643,12 @@ struct Loaded {
     parts: Arc<Parts>,
     /// What it was prepared from, when it has curated parts to switch from and back to.
     curation: Option<Curation>,
-    /// Whether the player plays each part, by part number: its notes are drawn.
+    /// Whether the player plays each part, by part number: its notes are drawn. At least one part
+    /// is always played; [`Loaded::set_played`] refuses to take away the last.
     played: Vec<bool>,
+    /// The part played last, which a click on the Play heading leaves played when it takes every
+    /// other part away again.
+    last: usize,
     /// Whether each part is silent, by part number. The UI's copy; the audio thread reads
     /// [`pm_audio::Shared::mutes`].
     muted: Vec<bool>,
@@ -687,7 +693,8 @@ impl Loaded {
             song: Arc::new(song),
             parts: Arc::new(parts),
             curation: None,
-            played: vec![false; count],
+            played: (0..count).map(|part| part == busiest).collect(),
+            last: busiest,
             muted: vec![false; count],
             hidden: vec![false; count],
             solo: vec![false; count],
@@ -700,11 +707,11 @@ impl Loaded {
         }
     }
 
-    /// Every part back as the song opened: none played, muted, hidden or soloed, all on the first piano
-    /// roll, and every drum lane sounding. The cursor and the scroll stay.
+    /// Every part back as the song opened: only the busiest played, none muted, hidden or soloed,
+    /// all on the first piano roll, and every drum lane sounding. The cursor and the scroll stay.
     fn reset(&mut self) {
+        self.play_only(self.busiest);
         for switches in [
-            &mut self.played,
             &mut self.muted,
             &mut self.hidden,
             &mut self.solo,
@@ -738,11 +745,59 @@ impl Loaded {
         self.cursor.unwrap_or(self.busiest)
     }
 
-    /// Plays every part, or none when every part is played already: a click on the Play heading.
-    /// With every part played, every part falls.
+    /// Plays every part, or, when every part is played already, only the part played last before:
+    /// a click on the Play heading. With every part played, every part falls.
     fn toggle_play_all(&mut self) {
-        let all = self.played.iter().all(|p| *p);
-        self.played.fill(!all);
+        if self.played.iter().all(|p| *p) {
+            self.play_only(self.last);
+        } else {
+            self.played.fill(true);
+        }
+    }
+
+    /// Plays `part` and no other.
+    fn play_only(&mut self, part: usize) {
+        if part < self.played.len() {
+            for (i, slot) in self.played.iter_mut().enumerate() {
+                *slot = i == part;
+            }
+            self.last = part;
+        }
+    }
+
+    /// Plays the parts given (`--part`) and no other, the last of them made the part played last;
+    /// none given, or none in the song, leaves the parts as they are.
+    fn play_parts(&mut self, parts: &[usize]) {
+        let count = self.played.len();
+        let mut given = parts.iter().filter(|&&part| part < count);
+        if let Some(&first) = given.next() {
+            self.play_only(first);
+            for &part in given {
+                self.set_played(part, true);
+            }
+        }
+    }
+
+    /// Whether `part` is the only part played, which cannot be taken away.
+    fn only_played(&self, part: usize) -> bool {
+        self.played
+            .iter()
+            .enumerate()
+            .all(|(i, &played)| played == (i == part))
+    }
+
+    /// Plays `part` or stops; refused, returning false, when it is the only part played. Playing a
+    /// part brings it into focus and makes it the part played last.
+    fn set_played(&mut self, part: usize, played: bool) -> bool {
+        if part >= self.played.len() || (!played && self.only_played(part)) {
+            return false;
+        }
+        self.played[part] = played;
+        if played {
+            self.cursor = Some(part);
+            self.last = part;
+        }
+        true
     }
 
     /// A loose file, with one automatic part per channel.
@@ -1124,17 +1179,12 @@ impl App {
     }
 
     /// Whether the player plays `part`: its notes are drawn. It still sounds unless muted.
-    /// In focus mode, playing a part brings it into focus.
-    fn set_played(&mut self, part: usize, played: bool) {
-        let Some(loaded) = &mut self.loaded else {
-            return;
-        };
-        if let Some(slot) = loaded.played.get_mut(part) {
-            *slot = played;
-            if played {
-                loaded.cursor = Some(part);
-            }
-        }
+    /// Playing a part brings it into focus; the only part played cannot be taken away, and
+    /// false says so.
+    fn set_played(&mut self, part: usize, played: bool) -> bool {
+        self.loaded
+            .as_mut()
+            .is_some_and(|loaded| loaded.set_played(part, played))
     }
 
     /// The part Enter acts on: the part in focus, which the cursor shows from the start.
@@ -1143,20 +1193,15 @@ impl App {
         Some(loaded.focus()).filter(|&part| part < loaded.played.len())
     }
 
-    /// A click on a part's name or its row of the timeline: brings it into focus.
-    fn name_click(&mut self, part: usize) {
-        if let Some(loaded) = self.loaded.as_mut().filter(|l| part < l.played.len()) {
-            loaded.cursor = Some(part);
-        }
-    }
-
     fn toggle_played(&mut self, part: usize) {
         let played = self
             .loaded
             .as_ref()
             .and_then(|l| l.played.get(part).copied());
-        if let Some(played) = played {
-            self.set_played(part, !played);
+        if let Some(played) = played
+            && !self.set_played(part, !played)
+        {
+            self.notify("One part is always played");
         }
     }
 
@@ -1168,8 +1213,11 @@ impl App {
             .as_ref()
             .and_then(|l| l.played.get(part).copied());
         if let Some(played) = played {
-            self.set_played(part, !played);
-            self.set_muted(part, !played);
+            if self.set_played(part, !played) {
+                self.set_muted(part, !played);
+            } else {
+                self.notify("One part is always played");
+            }
         }
     }
 
@@ -1179,9 +1227,10 @@ impl App {
         }
     }
 
-    fn play_none(&mut self) {
+    /// Plays only the part in focus: `0`.
+    fn play_focus_only(&mut self) {
         if let Some(loaded) = &mut self.loaded {
-            loaded.played.fill(false);
+            loaded.play_only(loaded.focus());
         }
     }
 
@@ -1876,7 +1925,7 @@ impl App {
             Keycode::_0 | Keycode::Kp0 if alt => self.one_roll(),
             Keycode::_0 | Keycode::Kp0 if ctrl => self.unsolo_all(),
             Keycode::_0 | Keycode::Kp0 if shift => self.unmute_all(),
-            Keycode::_0 | Keycode::Kp0 => self.play_none(),
+            Keycode::_0 | Keycode::Kp0 => self.play_focus_only(),
             Keycode::Tab => self.parts_view = self.parts_view.step(!shift),
             Keycode::PageUp => self.move_part_cursor(-1, height),
             Keycode::PageDown => self.move_part_cursor(1, height),
@@ -2068,7 +2117,7 @@ impl App {
         let overlay = self.overlay();
         match self.screen.panel_hit(&self.text, size, &overlay, x, y) {
             Some(PanelHit::Solo(part)) => self.toggle_solo_and_played(part),
-            Some(PanelHit::Play(part) | PanelHit::Name(part)) => self.toggle_played_and_muted(part),
+            Some(PanelHit::Play(part)) => self.toggle_played_and_muted(part),
             Some(PanelHit::Mute(part)) => self.toggle_muted_and_hidden(part),
             Some(PanelHit::Second(part)) => {
                 if let Some(loaded) = &mut self.loaded {
@@ -2116,12 +2165,11 @@ impl App {
         }
         match self.screen.panel_hit(&self.text, size, &overlay, x, y) {
             Some(PanelHit::Play(part)) => self.toggle_played(part),
-            Some(PanelHit::Name(part)) => self.name_click(part),
             Some(PanelHit::Mute(part)) => self.toggle_muted(part),
             Some(PanelHit::Solo(part)) => self.toggle_solo(part),
             Some(PanelHit::Second(part)) => self.toggle_second(part),
             Some(PanelHit::PlayAll) => self.toggle_play_all(),
-            None => {}
+            Some(PanelHit::Name(_)) | None => {}
         }
     }
 
@@ -2282,11 +2330,7 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
                     Song::load(path).with_context(|| format!("reading {}", path.display()))?;
                 Loaded::loose(song)
             };
-            for &part in &args.part {
-                if let Some(slot) = loaded.played.get_mut(part) {
-                    *slot = true;
-                }
-            }
+            loaded.play_parts(&args.part);
             for &part in &args.mute {
                 if let Some(slot) = loaded.muted.get_mut(part) {
                     *slot = true;
@@ -2532,8 +2576,8 @@ pub fn main() -> Result<()> {
     }
     if let Some(song) = &args.song {
         app.open(song);
-        for &part in &args.part {
-            app.set_played(part, true);
+        if let Some(loaded) = &mut app.loaded {
+            loaded.play_parts(&args.part);
         }
         for &part in &args.mute {
             app.set_muted(part, true);
@@ -2760,7 +2804,7 @@ mod tests {
         let by_channel = Loaded::curated(midi, entry, Grouping::ByChannel).expect("by channel");
         assert_eq!(by_channel.grouping(), Some(Grouping::ByChannel));
         assert_eq!(by_channel.parts.parts.len(), 2, "one part per channel");
-        assert_eq!(by_channel.played, [false, false], "switches start fresh");
+        assert_eq!(by_channel.played, [true, false], "switches start fresh");
         let keys: Vec<_> = by_channel.song.notes.iter().map(|n| n.key).collect();
         assert_eq!(keys, [61, 63], "the default transpose applies");
 
@@ -2797,7 +2841,7 @@ mod tests {
             loaded.solo.clone(),
             loaded.second.clone(),
         );
-        loaded.played[0] = true;
+        loaded.played[1] = true;
         loaded.muted[1] = true;
         loaded.hidden[1] = true;
         loaded.solo[0] = true;
@@ -2816,13 +2860,55 @@ mod tests {
     }
 
     #[test]
-    fn the_play_heading_plays_every_part_then_none() {
+    fn a_song_opens_with_its_busiest_part_played() {
         let mut loaded = two_parts();
-        loaded.played[1] = true;
+        loaded.busiest = 1;
+        loaded.reset();
+        assert_eq!(
+            loaded.played,
+            [false, true],
+            "reset plays the busiest alone"
+        );
+    }
+
+    #[test]
+    fn the_only_part_played_cannot_be_taken_away() {
+        let mut loaded = two_parts();
+        assert_eq!(loaded.played, [true, false]);
+        assert!(!loaded.set_played(0, false), "refused");
+        assert_eq!(loaded.played, [true, false]);
+        assert!(loaded.set_played(1, true));
+        assert!(loaded.set_played(0, false), "another is played");
+        assert_eq!(loaded.played, [false, true]);
+    }
+
+    #[test]
+    fn the_play_heading_plays_every_part_then_the_last_played() {
+        let mut loaded = two_parts();
+        loaded.set_played(1, true);
+        loaded.set_played(0, false);
         loaded.toggle_play_all();
         assert_eq!(loaded.played, [true, true], "some played: all");
         loaded.toggle_play_all();
-        assert_eq!(loaded.played, [false, false], "all played: none");
+        assert_eq!(
+            loaded.played,
+            [false, true],
+            "all played: the part played last"
+        );
+        loaded.set_played(0, true);
+        loaded.set_played(1, false);
+        loaded.toggle_play_all();
+        loaded.toggle_play_all();
+        assert_eq!(loaded.played, [true, false]);
+    }
+
+    #[test]
+    fn parts_given_at_the_start_are_the_only_ones_played() {
+        let mut loaded = two_parts();
+        loaded.play_parts(&[1, 7]);
+        assert_eq!(loaded.played, [false, true]);
+        loaded.play_parts(&[9]);
+        assert_eq!(loaded.played, [false, true], "none in the song: unchanged");
     }
 
     #[test]

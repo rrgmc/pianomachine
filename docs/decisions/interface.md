@@ -54,13 +54,21 @@ on the first; when they already are, it puts every part back on the first** (202
 the one part being learned on a roll of its own, clear of the rest of the song, is the common case,
 and moving the others one box at a time is a chore; a left-click still moves the part alone.
 
-**A click on the Play heading over the Play boxes plays every part, or none when every part is
-played already** (2026-12-01). With every part played, focus mode draws them all, so the whole
-song falls as on the screen before one part was shown at a time; a second click goes back to the
-part in focus.
+**A click on the Play heading over the Play boxes plays every part, or, when every part is
+played already, only the part played last before** (2026-12-01, changed the same day). With every
+part played they all fall, so the whole song falls as on the screen before one part was shown at a
+time; a second click goes back to where the player was, rather than to no part played, which is no
+longer allowed (see the next entry).
+
+**One part is always played, and a click on a part's name does nothing** (2026-12-01). A click on
+the name moved the focus, which changed what fell on the screen without any box changing, and was
+confusing; a song with no part played then drew the part in focus, another rule to learn. Now a song
+opens with its busiest part played, the only part played cannot be unchecked (a notice says why;
+check another first), `0` plays only the part under the cursor instead of none, and Reset plays the
+busiest part alone again. The name is only a label; the Play box is the switch.
 
 **R, or the Reset button in the control strip, puts every part back as the
-song opened: none played, muted or soloed, all on the first roll, every drum lane sounding**
+song opened: only the busiest played, none muted or soloed, all on the first roll, every drum lane sounding**
 (2026-12-01). After trying parts out the switches are scattered over several columns and the drum
 pads, and undoing them one at a time, or with the four `0` keys, is a chore; one press starts over.
 It resets only the parts: the cursor, the scroll and the practice aids (speed, loop, transpose) stay,
@@ -172,8 +180,7 @@ names (key, light and name), and hidden; Shift+Tab steps back** (2026-12-01). Wi
 the list takes width from the notes, the timeline most of it, and how much of the list is worth
 that changes with what is being done: picking parts needs the switches, playing needs at most the
 names and lights. One key stepping through the views keeps them a press apart without a key each.
-The number keys and the cursor still work the switches in every view, and a click on a name still
-brings its part into focus. `--parts-view` picks the view at the start.
+The number keys and the cursor still work the switches in every view. `--parts-view` picks the view at the start.
 
 **Reset and the By channel switch are in the control strip, not on the parts list's heading;
 the timeline column is 6% of the window wide, from 60 to 120 pixels** (2026-12-01). On the heading
