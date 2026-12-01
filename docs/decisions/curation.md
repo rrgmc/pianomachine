@@ -108,6 +108,8 @@ side by side, are told apart at a glance. It is in the Windows executable and on
 **Changed 2026-12-01**: the spec-based program described above is now the **PM Spec Editor**
 (`pm-spec-editor`), kept for editing one song's parts; the **Package Builder** is the curation tool
 below. The window, the loopback server, in-process test play and the icon carry over to it.
+**Changed again 2026-12-01**: the Spec Editor is [retired](#the-spec-editor-is-retired), its
+per-song editing moved to the Builder's song page.
 
 ## The Package Builder curates a folder, as KaraokeMachine's does
 
@@ -131,15 +133,57 @@ them in favorites, and building packages from them** (2026-12-01).
 - **What makes no sense here is left out**: there is no karaoke machine to reach, no video or CDG,
   and a package is one file, so there are no volumes or held numbers.
 
-Per-song editing comes next, from the Spec Editor; playing a song on a running PianoMachine is
-planned (see `docs/plans/package-builder.md`).
+A song's parts, fixes and transpose are [edited on its page](#a-songs-parts-are-edited-on-its-page-in-the-builder),
+and a song [plays on a running PianoMachine](#the-builder-plays-a-song-on-the-pianomachine-app-when-settings-says-so)
+when Settings says so.
 
 ## A package takes each song's suggested parts until they are edited
 
-**Until a song's parts can be edited in the Builder, a package built there gives each song the
-parts the Builder suggests for it, with its automatic fixes** (2026-12-01). They are scored with the
-curator's rating as the package is built, and a song without parts, or whose file is no longer on
-the disk, stops the build with every reason listed.
+**A package built in the Builder gives each song the parts, fixes and transpose a curator gave it
+on its page, and the ones the Builder suggests where nobody did: the suggested parts, the
+automatic fixes and no transpose** (2026-12-01; until the song page could edit them, every song
+took the suggestion). They are scored with the curator's rating as the package is built, and a
+song without parts, with a problem in its parts, or whose file is no longer on the disk, stops the
+build with every reason listed.
+
+## A song's parts are edited on its page in the Builder
+
+**The Package Builder's song page edits a song's parts, fixes and default transpose, as the Spec
+Editor did: renaming a part and changing its instrument, editing its selectors, splitting it by
+key, by time or by track, merging two, deleting one, adding a channel and putting the suggestion
+back, with test play, solo and mute beside them** (2026-12-01).
+
+- **The edits sit beside the suggestion**: the scan's parts and fixes are kept as found and the
+  curator's are stored apart, none meaning "the suggestion". A scan, even one re-analyzing
+  everything, never touches an edit; *Back to the suggestion* clears the song's edits to its parts
+  and fixes.
+- **Edits belong to the song**, the hash of its file, and so to every package holding it: the same
+  file gets the same parts everywhere. Parts per package are left out until a need shows; a
+  learner wanting a line the curator's parts folded away has
+  [the app's switch to parts by channel](parts.md#a-packaged-song-can-be-played-by-channel-instead-of-its-curated-parts).
+- **Every edit is written at once**, as everything else in the Builder is: the database is the
+  document, so there is no Save and no unsaved mark. There is no undo; *Back to the suggestion*
+  is the way back.
+- **The problems and the suitability are worked out again after every edit, and stored**: the
+  lists, sorts and filters see the edited parts, and a scan scores an edited song with its edits.
+  The lyrics suitability stays as the scan found it: it reads the words and the notes, not the
+  parts.
+- **After an edit, a song playing here reloads where it was**, with solo and mute starting again,
+  since the parts they named may have changed.
+- **The lists mark a song whose parts were edited**, and a filter tells edited songs from those
+  still on the suggestion, so a curator sees what nobody has looked at yet.
+- **Parts can be copied from another version of the song**, the near-identical files grouped with
+  it, and the copy is refused, with why, when a selector names a channel or a track this file does
+  not play.
+- **The words on the page are the Builder's**: channels are numbered 1–16 as on its other pages,
+  and the names a split gives ("low", "high", "from 1:23") are said in the page's language.
+
+## The Spec Editor is retired
+
+**The PM Spec Editor is removed once the Package Builder edits a song's parts** (2026-12-01): it
+was kept only for that, and two tools editing parts in two places (a spec, the Builder's database)
+would split a curator's work. `pm-pack spec` and `pm-pack build` stay, for packages made from a
+spec on the command line.
 
 ## The words are scored apart, and never move the suitability
 

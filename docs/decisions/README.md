@@ -72,6 +72,8 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [The Package Builder is a local web page](curation.md#the-package-builder-is-a-local-web-page)
 - [The Package Builder curates a folder, as KaraokeMachine's does](curation.md#the-package-builder-curates-a-folder-as-karaokemachines-does)
 - [A package takes each song's suggested parts until they are edited](curation.md#a-package-takes-each-songs-suggested-parts-until-they-are-edited)
+- [A song's parts are edited on its page in the Builder](curation.md#a-songs-parts-are-edited-on-its-page-in-the-builder)
+- [The Spec Editor is retired](curation.md#the-spec-editor-is-retired)
 - [The Builder shows which channel plays the sung line](curation.md#the-builder-shows-which-channel-plays-the-sung-line)
 - [The curator's rating is the Builder's "Your score"](curation.md#the-curators-rating-is-the-builders-your-score)
 - [The Builder's pages are translatable](curation.md#the-builders-pages-are-translatable)
