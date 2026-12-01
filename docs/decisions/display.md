@@ -221,6 +221,10 @@ Selectable schemes come with the practice aids: pitch class (the default) and a 
 (built 2026-11-30):
 
 - **Part**: a color per part from a palette of ten, in part order; notes in no part gray.
+  **A part's black-key notes take a near variant of its color** (2026-12-01): turned about 22°
+  round the color wheel and a little darker, so they still read as the part's while standing
+  apart from its white-key notes. Before, both fell in one color, where pitch class already
+  darkens a sharp.
 
 **Only these two schemes are offered** (2026-12-01; pitch class shaded by octave, and a color per
 hand, blue left and green right, were built 2026-11-30 and removed). Pitch class names the key to
