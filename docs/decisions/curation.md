@@ -162,10 +162,19 @@ build with every reason listed.
 
 ## A song's parts are edited on its page in the Builder
 
-**The Package Builder's song page edits a song's parts, fixes and default transpose, as the Spec
+**The Package Builder's song parts page edits a song's parts, fixes and default transpose, as the Spec
 Editor did: renaming a part and changing its instrument, editing its selectors, splitting it by
 key, by time or by track, merging two, deleting one, adding a channel and putting the suggestion
 back, with test play, solo and mute beside them** (2026-12-01).
+
+**Changed 2026-12-01**: the editing moved from the song page to **a page of its own**, reached by
+*Edit the parts* on the song page and by ♫ on every row of the song list: the editor is the
+largest thing the Builder shows, and it crowded out the song's other facts. **The song page only
+shows the settings**: the parts (name, instrument, notes, keys, channels, tracks), the problems,
+the fixes and the transpose. **The parts page sends the song to the PianoMachine app** with the
+parts, fixes and transpose it shows (every edit is already saved, so these are what a package would
+hold), whichever way Settings' "Where songs play" points, since trying a part on the instrument is
+what the page is for; whatever plays in the Builder stops first.
 
 - **The edits sit beside the suggestion**: the scan's parts and fixes are kept as found and the
   curator's are stored apart, none meaning "the suggestion". A scan, even one re-analyzing

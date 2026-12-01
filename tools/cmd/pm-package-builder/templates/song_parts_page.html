@@ -1,0 +1,15 @@
+{% extends "layout.html" %}
+{% block title %}{{ "parts-title"|t }} &middot; {{ song.row.title }} &middot; {{ "app-name"|t }}{% endblock %}
+{% block content %}
+{# A song's parts page: its parts, fixes and transpose edited, tried here with test play, and sent
+   to the PianoMachine app to play with them. Every edit is saved at once, so what the page shows is
+   what the app gets. #}
+<p><a href="/songs/{{ song.row.id }}">{{ "parts-page-back"|t }}</a> &middot; <a href="{{ chrome.songs_href }}">{{ "song-back"|t }}</a></p>
+<div class="spread">
+  <h2>{{ song.row.title }}{% match song.row.artist %}{% when Some with (a) %} <span class="dim">&mdash; {{ a }}</span>{% when None %}{% endmatch %}</h2>
+  <button type="button" class="primary" title="{{ "parts-send-title"|t }}"
+          hx-post="/songs/{{ song.row.id }}/send" hx-target="#toasts" hx-swap="afterbegin">&#9654; {{ "parts-send"|t }}</button>
+</div>
+{{ parts_panel|safe }}
+{{ score_panel|safe }}
+{% endblock %}

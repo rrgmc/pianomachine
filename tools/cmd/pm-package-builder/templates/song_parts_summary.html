@@ -1,0 +1,65 @@
+{# What the song page shows of a song's parts, fixes and transpose: the settings as they stand,
+   read only, with the button to the parts page that edits them. #}
+{% let p = parts %}
+<div class="panel" id="parts-summary">
+  <div class="spread">
+    <h3 style="margin-top:0">{{ "parts-title"|t }}
+      {% if p.parts_edited || p.fixes_edited %}<span class="tag edit" title="{{ "parts-edited-title"|t }}">{{ "parts-edited"|t }}</span>
+      {% else %}<span class="tag" title="{{ "parts-suggested-title"|t }}">{{ "parts-suggested"|t }}</span>{% endif %}</h3>
+    <a href="/songs/{{ p.id }}/parts"><button type="button" class="primary">&#9835; {{ "parts-edit"|t }}</button></a>
+  </div>
+  {% match p.unreadable %}
+  {% when Some with (why) %}
+  <p class="message error">{{ why }}</p>
+  {% when None %}
+
+  {% if p.problems.is_empty() %}
+  <p class="good">{{ "parts-no-problems"|t }}</p>
+  {% else %}
+  <p class="bad"><strong>{{ "parts-problems"|t }}</strong></p>
+  <ul class="bad">{% for problem in p.problems %}<li>{{ problem }}</li>{% endfor %}</ul>
+  {% endif %}
+
+  <table class="parts">
+    <thead><tr>
+      <th class="num">#</th>
+      <th>{{ "parts-name"|t }}</th>
+      <th>{{ "parts-instrument"|t }}</th>
+      <th class="num">{{ "parts-notes"|t }}</th>
+      <th>{{ "parts-keys"|t }}</th>
+      <th>{{ "parts-channels"|t }}</th>
+      <th>{{ "parts-tracks"|t }}</th>
+    </tr></thead>
+    <tbody>
+    {% for r in p.rows %}
+    <tr>
+      <td class="num">{{ r.index + 1 }}</td>
+      <td>{{ r.name }}{% if r.sings %} <span class="tag good" title="{{ "song-sings-title"|t }}">{{ "song-sings"|t }}</span>{% endif %}</td>
+      <td>{{ r.instrument() }}</td>
+      <td class="num">{{ r.notes }}</td>
+      <td class="nowrap">{{ r.keys }}</td>
+      <td>{{ r.channels }}</td>
+      <td>{{ r.tracks }}</td>
+    </tr>
+    {% endfor %}
+    {% if p.unassigned > 0 %}
+    <tr class="unassigned">
+      <td></td>
+      <td class="dim">{{ "parts-unassigned"|t }}</td>
+      <td></td>
+      <td class="num">{{ p.unassigned }}</td>
+      <td colspan="3" class="dim">{{ "parts-unassigned-note"|t }}</td>
+    </tr>
+    {% endif %}
+    </tbody>
+  </table>
+
+  <dl class="facts" style="margin-top:0.75rem">
+    <dt>{{ "parts-fixes"|t }}</dt>
+    <dd>{% if p.fixes.is_empty() %}<span class="dim">{{ "parts-no-fixes"|t }}</span>{% endif %}
+      {% for f in p.fixes %}<div>{{ f.said }}{% if f.automatic %} <span class="tag" title="{{ "parts-fix-automatic-title"|t }}">{{ "parts-fix-automatic"|t }}</span>{% endif %}</div>{% endfor %}</dd>
+    <dt>{{ "parts-transpose"|t }}</dt>
+    <dd>{% if p.transpose == 0 %}<span class="dim">{{ "parts-no-transpose"|t }}</span>{% else %}{% if p.transpose > 0 %}+{% endif %}{{ p.transpose }} {{ "parts-semitones"|t }}{% endif %}</dd>
+  </dl>
+  {% endmatch %}
+</div>

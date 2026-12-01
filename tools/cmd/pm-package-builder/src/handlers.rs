@@ -22,8 +22,8 @@ use crate::views::{
     self, Choice, Confirm, Draw, DuplicatesPage, ErrorPage, FailuresPanel, FavoritesPage,
     FavoritesTable, FoldersPage, LyricHits, LyricSearchPage, OpenPage, PackageMembers, PackagePage,
     PackagesPage, PackagesTable, Pager, PickFavorite, PlayButtons, ProgressPanel, RecentFolder,
-    RowContext, ScanPage, SettingsPage, SongPage, SongRowOne, SongRows, SongsPage, count,
-    said as sentence, say,
+    RowContext, ScanPage, SettingsPage, SongPage, SongPartsPage, SongRowOne, SongRows, SongsPage,
+    count, said as sentence, say,
 };
 
 type Shared = AxumState<Arc<State>>;
@@ -509,6 +509,12 @@ pub async fn song_favorite_new(
     one_row(&state, &id, false, true)
 }
 
+/// `POST /songs/{id}/send`: the parts page's button, sending the song to the PianoMachine app with
+/// the parts, fixes and transpose the page shows, whatever Settings say the ▶ plays on.
+pub async fn send_to_app(AxumState(state): Shared, UrlPath(id): UrlPath<String>) -> Answer {
+    play_on_app(&state, id).await
+}
+
 pub async fn play(AxumState(state): Shared, UrlPath(id): UrlPath<String>) -> Answer {
     if state.playing_on().on_app {
         return play_on_app(&state, id).await;
@@ -564,13 +570,23 @@ pub async fn play(AxumState(state): Shared, UrlPath(id): UrlPath<String>) -> Ans
 /// which shows and plays it. As KaraokeMachine's ▶ plays on its machine. Whatever plays here
 /// stops, so two copies do not sound at once. The song sent stays lit, as KaraokeMachine's does:
 /// the app is not asked whether it still plays, so the button says what was last sent there.
+///
+/// With Settings saying the Builder plays, only the parts page sends here: the buttons of what
+/// stopped playing here are drawn again, and none is lit for the app, which they do not stand for.
 async fn play_on_app(state: &State, id: String) -> Answer {
+    let on_app = state.playing_on().on_app;
     let mut ctx = row_context(state);
-    if state.set_playing(None).is_some() {
+    let stopped = state.set_playing(None);
+    if stopped.is_some() {
         let _ = state.player.pause();
     }
     let before = ctx.playing.clone();
-    let mut play_ids = vec![id.clone()];
+    let mut play_ids = if on_app {
+        vec![id.clone()]
+    } else {
+        ctx.playing = None;
+        stopped.into_iter().collect()
+    };
 
     let built = state
         .with_db(|db| Ok(build::entry_of(db, &id, 1)))
@@ -587,8 +603,10 @@ async fn play_on_app(state: &State, id: String) -> Answer {
                 Ok(_) => {
                     // Moved only once the app has taken it, so a refused play keeps the highlight.
                     state.set_last_sent(&id);
-                    ctx.playing = Some(id.clone());
-                    play_ids.extend(before.filter(|b| *b != id));
+                    if on_app {
+                        ctx.playing = Some(id.clone());
+                        play_ids.extend(before.filter(|b| *b != id));
+                    }
                     (
                         sentence(
                             &Said::new("said-playing-on-app")
@@ -616,7 +634,7 @@ pub async fn song(AxumState(state): Shared, UrlPath(id): UrlPath<String>) -> Res
             Refusal::not_found(sentence(&Said::new("refused-no-song").with("id", &*id)))
         })?;
         let score_panel = views::ScorePanel::of(&song, row_context(&state), false).draw()?;
-        let parts_panel = crate::song_parts::panel_drawn(&state, &id)?;
+        let parts_summary = crate::song_parts::summary_drawn(&state, &id)?;
         let lyrics_warnings = song
             .parsed_lyrics_warnings()
             .into_iter()
@@ -637,7 +655,7 @@ pub async fn song(AxumState(state): Shared, UrlPath(id): UrlPath<String>) -> Res
             chrome: state.chrome("songs"),
             ctx: row_context(&state),
             score_panel,
-            parts_panel,
+            parts_summary,
             lyrics_warnings,
             files,
             lyrics,
@@ -648,6 +666,22 @@ pub async fn song(AxumState(state): Shared, UrlPath(id): UrlPath<String>) -> Res
                     .with("notes", song.note_count)
                     .with("channels", song.channel_count),
             ),
+            song,
+        })
+    })();
+    page(&state, "songs", drawn)
+}
+
+/// `GET /songs/{id}/parts`: the song's parts page.
+pub async fn song_parts_page(AxumState(state): Shared, UrlPath(id): UrlPath<String>) -> Response {
+    let drawn = (|| {
+        let song = state.with_db(|db| db.song(&id))?.ok_or_else(|| {
+            Refusal::not_found(sentence(&Said::new("refused-no-song").with("id", &*id)))
+        })?;
+        html(&SongPartsPage {
+            chrome: state.chrome("songs"),
+            parts_panel: crate::song_parts::panel_drawn(&state, &id)?,
+            score_panel: views::ScorePanel::of(&song, row_context(&state), false).draw()?,
             song,
         })
     })();

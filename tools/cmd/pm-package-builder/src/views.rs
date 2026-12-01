@@ -484,8 +484,8 @@ pub struct SongPage {
     pub ctx: RowContext,
     /// Its suitability panel, drawn.
     pub score_panel: String,
-    /// Its parts panel, drawn: the parts, fixes and transpose a curator edits.
-    pub parts_panel: String,
+    /// What it plays with, drawn: its parts, fixes and transpose, edited on its parts page.
+    pub parts_summary: String,
     /// What is wrong with its words.
     pub lyrics_warnings: Vec<(String, String)>,
     /// Its files.
@@ -517,6 +517,20 @@ impl SongPage {
             })
             .collect()
     }
+}
+
+/// A song's parts page.
+#[derive(Template)]
+#[template(path = "song_parts_page.html")]
+pub struct SongPartsPage {
+    /// The header.
+    pub chrome: Chrome,
+    /// The song.
+    pub song: SongDetail,
+    /// Its parts panel, drawn: the parts, fixes and transpose a curator edits.
+    pub parts_panel: String,
+    /// Its suitability panel, drawn: swapped again after every edit.
+    pub score_panel: String,
 }
 
 /// A song's suitability panel: drawn in its page, and again after every edit of its parts, out of
