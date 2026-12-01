@@ -31,15 +31,20 @@ keyboard, the parts list and the text.
   on before they reach the views, and `Screen::for_song(song, parts, transpose)` fits the keyboard
   to the transposed range; the app makes the screen again when the transpose changes.
 - The loop's A and B (`Shown::loop_marks`) are lines across the falling area as they come.
-- **Lyrics** (`Shown::lyrics`, a `LyricsView`: the font and the `LyricsPlace`, top or middle) are
-  drawn by the `lyrics` module over the notes, left of the parts list.
+- **Lyrics** (`Shown::lyrics`, a `LyricsView`: the font) are drawn by the `lyrics` module in a row
+  of their own between the control strip's row and the falling area. `Screen::with_lyrics` (and
+  `set_lyrics`, when `L` toggles them) keeps the row, `lyrics::row_height` high, when the song has
+  lyrics and a font is given; `Screen::top` counts it, so the notes, the parts list and every hit
+  test move down with it.
 
 ## Lyrics
 
 `lyrics::visible(song, now)` decides, with no SDL, which lines are on the screen: the current line
-(`Song::lyric_line_at`, unless it is more than 6 s away) and the next, each in row `index % 2`, as
-KaraokeMachine's alternating rows; and how far the wipe has gone, as syllables sung and the
-fraction of the next. `draw_lyrics` draws a dark band, the waiting line dim, and the current line
+(`Song::lyric_line_at`, unless it is more than 6 s away) and the next, each on side `index % 2`
+(left or right), as KaraokeMachine's alternating rows; and how far the wipe has gone, as syllables
+sung and the fraction of the next. `lyrics::arrange` places them in the row, also with no SDL: a
+line that fits half the row is centered in its half, a longer one is centered alone and the line
+waiting is left out. `draw_lyrics` fills the row, draws the waiting line dim, and the current line
 twice: in the pending color, then in amber clipped (`set_clip_rect`) to the width of what is sung,
 measured in the font syllable by syllable so the wipe stays on the words. The font is a second
 `Text` the app loads at 1.6 times the size.
