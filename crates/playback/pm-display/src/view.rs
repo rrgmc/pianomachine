@@ -3,7 +3,7 @@
 //! strip beside the keyboard. Another instrument view (a fretboard) implements [`PartView`] and is
 //! chosen per part.
 
-use pm_song::{DRUM_CHANNEL, Note};
+use pm_song::Note;
 use sdl3::pixels::Color;
 use sdl3::render::{FPoint, FRect, WindowCanvas};
 
@@ -225,7 +225,7 @@ impl PartView for PianoRoll {
         // White-key notes first, so black-key notes, narrower, are drawn over them.
         for black_pass in [false, true] {
             for (note, named) in notes.iter().zip(&named) {
-                if note.channel == DRUM_CHANNEL {
+                if note.drums {
                     continue;
                 }
                 // A note that has ended is only in the list so a short drum hit stays lit.
@@ -289,7 +289,7 @@ fn first_of_runs(notes: &[Note], now_us: u64, fits: impl Fn(&Note) -> bool) -> V
     let (mut named_before, mut named_chord) = (0u128, 0u128);
     let mut chord_start: Option<u64> = None;
     for (note, named) in notes.iter().zip(&mut named) {
-        if note.channel == DRUM_CHANNEL || note.end_us <= now_us {
+        if note.drums || note.end_us <= now_us {
             continue;
         }
         if chord_start.is_none_or(|start| note.start_us > start + CHORD_US) {
@@ -348,7 +348,7 @@ impl PartView for DrumLanes {
         let Some(strip) = frame.drums else {
             return Ok(());
         };
-        for note in notes.iter().filter(|n| n.channel == DRUM_CHANNEL) {
+        for note in notes.iter().filter(|n| n.drums) {
             let lane = DrumLane::of_key(note.key);
             let color = lane.color();
             let muted = paint.silent || frame.muted_lanes[lane as usize];
@@ -565,6 +565,7 @@ mod tests {
             velocity: 100,
             channel: 0,
             track: 0,
+            drums: false,
         }
     }
 

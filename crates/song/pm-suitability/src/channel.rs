@@ -3,7 +3,7 @@
 //! KaraokeMachine's `km-suitability` `channel` module, measured from the song's paired notes in
 //! microseconds rather than from its events in ticks.
 
-use pm_song::{DRUM_CHANNEL, Song};
+use pm_song::Song;
 use serde::Serialize;
 
 use crate::thresholds::{VOCAL_KEY_MAX, VOCAL_KEY_MIN};
@@ -34,14 +34,16 @@ pub struct ChannelStats {
     pub monophony: f32,
     /// Microseconds during which at least one note was sounding.
     pub sounding_us: u64,
+    /// Whether the channel is a drum part ([`Song::drum_channels`]).
+    pub drums: bool,
     /// Names of tracks that put notes on this channel.
     pub track_names: Vec<String>,
 }
 
 impl ChannelStats {
-    /// Whether this is the drum channel.
+    /// Whether this is a drum channel.
     pub fn is_drums(&self) -> bool {
-        self.channel == DRUM_CHANNEL
+        self.drums
     }
 }
 
@@ -107,6 +109,7 @@ fn measure_one(song: &Song, channel: u8) -> Option<ChannelStats> {
 
     Some(ChannelStats {
         channel,
+        drums: notes[0].drums,
         note_count: u32::try_from(notes.len()).unwrap_or(u32::MAX),
         onset_ms,
         min_key: keys[0],
@@ -126,7 +129,7 @@ pub(crate) fn ms(us: u64) -> u32 {
 
 #[cfg(test)]
 mod tests {
-    use pm_song::Note;
+    use pm_song::{DRUM_CHANNEL, Note};
 
     use super::*;
 
@@ -138,6 +141,7 @@ mod tests {
             velocity: 100,
             channel,
             track: 0,
+            drums: channel == DRUM_CHANNEL,
         }
     }
 

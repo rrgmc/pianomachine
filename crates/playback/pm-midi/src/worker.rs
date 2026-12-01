@@ -145,6 +145,11 @@ impl Tap {
             if is_yamaha_sysex(message) && !self.yamaha.swap(true, Ordering::AcqRel) {
                 tracing::info!("MIDI in: a Yamaha instrument; reading its hands, channels 1 to 4");
             }
+            // A GS instrument may make another channel a drum part.
+            if held.hear(message) {
+                self.held.store(held.melodic());
+                self.held_drums.store(held.drums());
+            }
             return;
         }
         if !passes(self.channels(), message) {

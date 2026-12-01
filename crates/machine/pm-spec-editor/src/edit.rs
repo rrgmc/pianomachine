@@ -177,14 +177,15 @@ pub fn apply(entry: &mut SongEntry, song: &Song, op: &PartOp) -> Result<(), Stri
                 .iter()
                 .find(|e| e.channel == channel && e.command == 0xC0)
                 .map(|e| e.data1);
-            let name = match (channel, program) {
-                (pm_song::DRUM_CHANNEL, _) => "Drums".to_owned(),
+            let drums = song.is_drums(channel);
+            let name = match (drums, program) {
+                (true, _) => "Drums".to_owned(),
                 (_, Some(p)) => pm_song::GM_PROGRAMS[usize::from(p & 0x7F)].to_owned(),
                 (_, None) => format!("Channel {channel}"),
             };
             parts.push(PartRecord {
                 name,
-                program: (channel != pm_song::DRUM_CHANNEL).then_some(program.unwrap_or(0)),
+                program: (!drums).then_some(program.unwrap_or(0)),
                 selectors: vec![SelectorRecord {
                     channel,
                     track: None,
