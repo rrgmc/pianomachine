@@ -102,6 +102,19 @@ small for even the stack, a very short note or a key on a very crowded keyboard,
 **K**, or the Names button, hides the names on the falling notes, and `--note-names off` at the
 start, for a player who reads the keys by position; the keyboard's own labels stay.
 
+**Shift+K, or the Repeats button, names only the first note of a run of one key in a part**
+(2026-12-01), and `--repeated-names off` at the start; every note is named by default. A run is
+the key's notes in chord after chord of the part (starts within 30 ms are one chord), so a
+repeated E under a moving line is named once, while a key the line leaves and comes back to is
+named again. Once its first note is read, the rest of a column of one letter is noise. Where the
+run's first note is too short for its name, the next with room is named, so no run is left bare,
+and the first note still falling is always named, so the note at the keys keeps its name.
+
+**Each C on the keyboard carries its octave number, small, above its letter** (2026-12-01): C4 is
+middle C (MIDI 60), as scientific pitch notation counts. The C itself is drawn exactly as every
+other key's letter, at its size and place, so the row of letters stays even; the digit, at the
+smallest text scale, is left off a key too small for it.
+
 Selectable schemes come with the practice aids: pitch class (the default) and a color per part
 (built 2026-11-30):
 

@@ -32,7 +32,7 @@ use crate::pictures;
 use crate::text::Text;
 use crate::view::{
     self, DrumLane, DrumLanes, DrumStrip, Frame, Lit, Look, Paint, PartView, PianoRoll, draw_label,
-    rgb,
+    draw_octave, rgb,
 };
 
 /// The text drawn over the screen.
@@ -116,6 +116,9 @@ pub struct Shown<'a> {
     /// Whether falling notes carry their note's name. While they do, the drum lanes narrow sooner,
     /// so the keys are wide enough for a sharp's name on one line.
     pub note_names: bool,
+    /// Whether, with [`Shown::note_names`], every note of a run of one key in a part is named; off,
+    /// only the first is.
+    pub repeated_names: bool,
     /// Whether each part is muted, by part number.
     pub muted: &'a [bool],
     /// Whether each part is hidden, by part number: while not played, its notes are drawn
@@ -628,6 +631,7 @@ impl Screen {
                 drums,
                 muted_lanes,
                 names: shown.note_names,
+                repeated_names: shown.repeated_names,
             };
             let second_frame = second.as_ref().map(|keyboard| Frame { keyboard, ..frame });
             let rolls = Rolls {
@@ -924,6 +928,10 @@ impl Screen {
                     (None, false) => (110, 110, 118),
                 };
                 draw_label(canvas, note_name(key), rect, rgb(label))?;
+                // A C carries its octave above its name, the name itself drawn as on any key.
+                if key % 12 == 0 {
+                    draw_octave(canvas, key, note_name(key), rect, rgb(label))?;
+                }
                 if held & (1u128 << key) != 0 {
                     draw_held(canvas, rect, lit.unwrap_or(base))?;
                 }
@@ -1519,6 +1527,7 @@ mod tests {
             played: &played,
             second: &[],
             note_names: true,
+            repeated_names: true,
             muted: &played,
             hidden: &played,
             solo: &played,
@@ -1556,6 +1565,7 @@ mod tests {
             played: &off,
             second: &off,
             note_names: true,
+            repeated_names: true,
             muted,
             hidden: muted,
             solo,
@@ -1812,6 +1822,7 @@ mod tests {
                 played: &played,
                 second,
                 note_names,
+                repeated_names: true,
                 muted: &played,
                 hidden: &played,
                 solo: &played,

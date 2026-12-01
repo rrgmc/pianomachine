@@ -55,7 +55,9 @@ dropped onto the window. **Space** plays and pauses, **Left** and **Right** move
 from the start, the song waits where it was and **Space** tries the device again. `task` lists everything else
 that can be run. Keys and falling notes are labeled with their note name (C, D, E...), stacked (C over #)
 where the name is too wide for its key or note; **K**, or the Names button, hides the names on the
-falling notes (`--note-names off` at the start). A note keeps its color while it sounds, edged in a lighter shade of it; a muted part, or one left out of a solo, lights nothing. The two small lines under the title list every key.
+falling notes (`--note-names off` at the start); **Shift+K**, or the Repeats button, names only
+the first of a run of the same note in a part (`--repeated-names off` at the start). Each C on
+the keyboard carries its octave number (C4 is middle C) in small digits above its letter. A note keeps its color while it sounds, edged in a lighter shade of it; a muted part, or one left out of a solo, lights nothing. The two small lines under the title list every key.
 
 ### Every program in one folder
 

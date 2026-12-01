@@ -30,6 +30,8 @@ pub struct Controls {
     pub lyrics: bool,
     /// Whether falling notes carry their note's name.
     pub names: bool,
+    /// Whether every note of a run of one key is named, not only the first.
+    pub repeats: bool,
     /// The color scheme, its button lit.
     pub scheme: Scheme,
     /// The position, in microseconds.
@@ -63,6 +65,8 @@ pub enum ControlHit {
     Lyrics,
     /// The note names on the falling notes shown or hidden, as `K`.
     Names,
+    /// The names of notes repeating their key shown or hidden, as Shift+K.
+    Repeats,
     /// This color scheme, as F1 or F2.
     Scheme(Scheme),
     /// The seek bar, at this position in microseconds.
@@ -124,6 +128,7 @@ fn groups(controls: &Controls) -> Vec<Vec<(String, Option<ControlHit>, bool)>> {
         vec![
             button("Lyrics", ControlHit::Lyrics, controls.lyrics),
             button("Names", ControlHit::Names, controls.names),
+            button("Repeats", ControlHit::Repeats, controls.repeats),
         ],
         Scheme::ALL
             .iter()
@@ -304,7 +309,7 @@ mod tests {
         let controls = controls();
         let strip = layout(&text, FRect::new(8.0, 50.0, 1264.0, 20.0), &controls);
         let hits: Vec<ControlHit> = strip.items.iter().filter_map(|i| i.hit).collect();
-        assert_eq!(hits.len(), 13, "every button fits a wide window");
+        assert_eq!(hits.len(), 14, "every button fits a wide window");
         assert!(hits.contains(&ControlHit::Scheme(Scheme::Part)));
         for item in &strip.items {
             let (x, y) = center(item.rect);
