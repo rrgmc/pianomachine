@@ -5,6 +5,14 @@ pub fn is_black(key: u8) -> bool {
     matches!(key % 12, 1 | 3 | 6 | 8 | 10)
 }
 
+/// The name of a MIDI key's pitch class, without the octave: `C`, `C#`, `D` and so on.
+pub fn note_name(key: u8) -> &'static str {
+    const NAMES: [&str; 12] = [
+        "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B",
+    ];
+    NAMES[usize::from(key % 12)]
+}
+
 /// The keys shown, from `first` to `last` inclusive, both white keys.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct KeyRange {
@@ -129,6 +137,16 @@ impl Keyboard {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn note_names_follow_the_octave() {
+        assert_eq!(note_name(60), "C");
+        assert_eq!(note_name(61), "C#");
+        assert_eq!(note_name(69), "A");
+        assert_eq!(note_name(71), "B");
+        assert_eq!(note_name(72), "C");
+        assert!((0..128).all(|k| is_black(k) == note_name(k).ends_with('#')));
+    }
 
     #[test]
     fn range_covers_whole_octaves_and_ends_on_c() {

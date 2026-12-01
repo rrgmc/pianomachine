@@ -21,6 +21,8 @@ task run SONG=/path/to/song.kar
 or `cargo run --release -p pianomachine -- --soundfont bank.sf2 song.kar`. A file can also be
 dropped onto the window. **Space** plays and pauses, **Left** and **Right** move five seconds,
 **Home** goes back to the start, **Esc** quits. `task` lists everything else that can be run.
+Keys and falling notes are labelled with their note name (C, D, E...); sharps are labelled where
+the key or note is wide enough.
 
 The parts list, top right, has one part per MIDI channel, named by its instrument, with two
 switches each. **Play**: press the part's number, or click its name, and its notes fall; only the
