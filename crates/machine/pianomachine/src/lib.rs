@@ -32,10 +32,11 @@
 //! (it is silent) and **solo** (while any part is soloed, only the soloed parts sound). A number
 //! key, or a click on the part's Play box, toggles play, but one part is always played: the song
 //! opens with its busiest part played, and the last part played cannot be stopped. A click on a
-//! part's name does nothing. Shift with the number, or a click
+//! part's name puts the parts list's cursor on it and, while a single part is played, plays that
+//! part instead. Shift with the number, or a click
 //! on the Mute box, toggles mute; Ctrl with the number, or a click on the Solo box, toggles solo.
 //! A right-click on the Solo box toggles solo and sets play to match; a right-click on the Play
-//! box toggles play and sets mute to match; a right-click on the Mute box toggles mute and hides
+//! box toggles play and sets mute to match, or, on the only part played, toggles mute alone; a right-click on the Mute box toggles mute and hides
 //! the part to match, so a part muted that way and not played is not drawn.
 //! Any part, past 9 too, is reached with the parts list's cursor: Page Up and Page Down move it,
 //! Enter toggles play, Shift+Enter mute and Ctrl+Enter solo; the list scrolls with it, and with
@@ -973,6 +974,18 @@ impl Loaded {
         }
     }
 
+    /// Puts the cursor on `part`, and when a single part is played, plays `part` instead: a click
+    /// on a part's name.
+    fn pick(&mut self, part: usize) {
+        if part >= self.played.len() {
+            return;
+        }
+        self.cursor = Some(part);
+        if self.played.iter().filter(|p| **p).count() == 1 {
+            self.play_only(part);
+        }
+    }
+
     /// Whether `part` is the only part played, which cannot be taken away.
     fn only_played(&self, part: usize) -> bool {
         self.played
@@ -1409,7 +1422,8 @@ impl App {
     }
 
     /// Toggles play on `part` and sets mute to match: played and muted, or neither. Right-click on
-    /// the Play box, to take a part over on one's own instrument without hearing it twice.
+    /// the Play box, to take a part over on one's own instrument without hearing it twice. On the
+    /// only part played, which stays played, it toggles mute alone.
     fn toggle_played_and_muted(&mut self, part: usize) {
         let played = self
             .loaded
@@ -1419,7 +1433,7 @@ impl App {
             if self.set_played(part, !played) {
                 self.set_muted(part, !played);
             } else {
-                self.notify("One part is always played");
+                self.toggle_muted(part);
             }
         }
     }
@@ -2514,7 +2528,12 @@ impl App {
             Some(PanelHit::Solo(part)) => self.toggle_solo(part),
             Some(PanelHit::Roll(part)) => self.step_roll(part, false),
             Some(PanelHit::PlayAll) => self.toggle_play_all(),
-            Some(PanelHit::Name(_)) | None => {}
+            Some(PanelHit::Name(part)) => {
+                if let Some(loaded) = &mut self.loaded {
+                    loaded.pick(part);
+                }
+            }
+            None => {}
         }
     }
 
@@ -3293,6 +3312,26 @@ mod tests {
         assert_eq!(loaded.played, [false, true]);
         loaded.play_parts(&[9]);
         assert_eq!(loaded.played, [false, true], "none in the song: unchanged");
+    }
+
+    #[test]
+    fn a_click_on_a_name_moves_the_cursor_and_a_single_play() {
+        let mut loaded = two_parts();
+        loaded.play_only(0);
+        loaded.pick(1);
+        assert_eq!(loaded.cursor, Some(1), "the line is selected");
+        assert_eq!(loaded.played, [false, true], "the single play moves");
+        assert_eq!(loaded.last, 1);
+        loaded.played.fill(true);
+        loaded.pick(0);
+        assert_eq!(loaded.cursor, Some(0));
+        assert_eq!(
+            loaded.played,
+            [true, true],
+            "several played stay as they are"
+        );
+        loaded.pick(5);
+        assert_eq!(loaded.cursor, Some(0), "a part past the song is ignored");
     }
 
     #[test]

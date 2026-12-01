@@ -109,7 +109,8 @@ of a solo, lights no keys.
 
 The screen shows the parts you play, and one part is always played: a song opens with the part
 that has the most notes, and the last part checked cannot be unchecked (check another first).
-Clicking a part's name does nothing; use its **Play** box. Parts you put on
+Clicking a part's name selects its line; when only one part is played, it also moves the **Play**
+check to the part you clicked, so you can step through the parts one click at a time. Parts you put on
 [another piano roll](#more-piano-rolls) fall there beside them, so other parts can stay in view.
 
 The parts list shows a timeline beside each name, marking where in the song that part plays, with a
@@ -175,7 +176,7 @@ Play and Mute are separate switches, so you can choose:
 Shortcuts:
 
 - **Right-click Play** to play and mute the part at once. Right-click again to
-  undo both.
+  undo both. On the only part played, which stays played, it just mutes or unmutes it.
 - **Right-click Solo** to solo and play the part at once. Right-click again to undo both.
 - **Right-click Mute** to mute the part and hide it as well (the box shows a cross): while you are not
   playing it, its notes are not drawn at all. A plain click only mutes.

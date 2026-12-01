@@ -47,7 +47,9 @@ does both, and the same click undoes both; a left-click still toggles solo alone
 **A right-click on a part's Play box toggles play and sets mute to match: played and muted, or
 neither** (2026-12-01). Taking a part over on one's own instrument usually means not hearing the
 song's copy of it too, so one click does both, and the same click undoes both; a left-click still
-toggles play alone.
+toggles play alone. On the only part played, which cannot be unchecked, the right-click toggles
+mute alone and keeps the part played (2026-12-01): refusing it with a notice left no way to mute
+the one part being played from its own box, which is exactly what taking it over needs.
 
 **A part's Roll box shows the number of the piano roll it falls on; a click on it, the mouse wheel
 over it, Alt with the part's number or Alt+Enter on the cursor moves it to the next roll there is,
@@ -79,6 +81,14 @@ confusing; a song with no part played then drew the part in focus, another rule 
 opens with its busiest part played, the only part played cannot be unchecked (a notice says why;
 check another first), `0` plays only the part under the cursor instead of none, and Reset plays the
 busiest part alone again. The name is only a label; the Play box is the switch.
+
+**A click on a part's name selects its line, and moves the Play check when only one part is
+played** (2026-12-01; amends the entry above). A click on the name did nothing, which read as
+broken: the eye expects the click to select the line. It now puts the parts list's cursor there,
+as Page Up and Page Down do. With a single part played, the click also plays the clicked part
+instead, so stepping through the parts one at a time is one click each rather than check one,
+uncheck the other; the Play box moves with it, so nothing changes without a box showing it. With
+several parts played the click only selects, leaving the Play boxes alone.
 
 **R, or the Reset button in the control strip, puts every part back as the
 song opened: only the busiest played, none muted or soloed, one piano roll, every drum lane sounding**
