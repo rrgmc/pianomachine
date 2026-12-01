@@ -4,6 +4,8 @@
 #   task check                             # fmt, clippy and the tests: what CI runs, before a push
 #   task build                             # cargo build --workspace
 #   task run SONG=path/to/song.kar         # play a song (needs PM_SOUNDFONT, see below)
+#   task run-midi SONG=... -- --midi-out NAME --midi-in NAME  # the same, built with MIDI out and in
+#   task midi-ports                        # list the MIDI outputs and inputs
 #   task screenshot SONG=... AT=30 PART=1  # draw the screen 30 s into a song, playing part 1, into OUT
 #   task screenshot SONG=... -- --speed 75 --colours hand  # with practice aids and display options
 #   task survey DIR=path/to/songs LIMIT=5000  # read every MIDI/KAR under DIR and count failures
@@ -31,6 +33,10 @@ vars:
   DIR: ''
   LIMIT: ''
   SPEC: ''
+  # Cargo features of the app for `run` and `screenshot`, such as `midi`.
+  FEATURES: ''
+  PORT: ''
+  SECONDS: '10'
 
 env:
   # SDL3's CMake build still declares an old minimum; newer CMake refuses it without this.
@@ -70,23 +76,48 @@ tasks:
       - cargo fmt --all
 
   check:
-    desc: 'What CI runs: formatting, clippy and the tests'
+    desc: 'What CI runs: formatting, clippy and the tests, with and without the `midi` feature'
     cmds:
       - cargo fmt --all --check
       - task: lint
       - task: test
+      - task: check-midi
+
+  check-midi:
+    desc: 'Clippy and the tests of the app built with the `midi` feature (part of `check`; pm-midi itself is in the workspace''s)'
+    cmds:
+      - cargo clippy -p pianomachine --all-targets --locked --features midi -- -D warnings
+      - cargo test -p pianomachine --locked --features midi
 
   run:
     desc: 'Play SONG at once (release build), playing PART (1,3) and muting MUTE; without SONG, drop a file on the window'
     cmds:
-      - cargo run --release -p pianomachine -- {{if .PART}}--part {{.PART}}{{end}} {{if .MUTE}}--mute {{.MUTE}}{{end}} {{if .SONG}}--play "{{.SONG}}"{{end}} {{.CLI_ARGS}}
+      - cargo run --release -p pianomachine {{if .FEATURES}}--features {{.FEATURES}}{{end}} -- {{if .PART}}--part {{.PART}}{{end}} {{if .MUTE}}--mute {{.MUTE}}{{end}} {{if .SONG}}--play "{{.SONG}}"{{end}} {{.CLI_ARGS}}
+
+  run-midi:
+    desc: '`task run` built with the `midi` feature: O and I pick the MIDI output and input; `-- --midi-out NAME --midi-in NAME` at the start'
+    cmds:
+      - task: run
+        vars: {FEATURES: midi, SONG: '{{.SONG}}', PART: '{{.PART}}', MUTE: '{{.MUTE}}', CLI_ARGS: '{{.CLI_ARGS}}'}
+
+  midi-ports:
+    desc: 'List the MIDI outputs and inputs, as `--midi-out` and `--midi-in` match them'
+    cmds:
+      - cargo run -q -p pm-midi --example ports
+
+  midi-play:
+    desc: 'Play SONG (or a scale) through the MIDI output PORT for SECONDS, seeking half way, and print how late the messages went; `-- --in INPUT` also counts the keys held on an input'
+    requires:
+      vars: [PORT]
+    cmds:
+      - cargo run --release -q -p pm-midi --example play -- {{.CLI_ARGS}} "{{.PORT}}" {{if .SONG}}"{{.SONG}}"{{else}}-{{end}} {{.SECONDS}}
 
   screenshot:
     desc: 'Draw the screen AT seconds into SONG, playing PART and muting MUTE, into OUT (default screenshot.bmp); options after --'
     requires:
       vars: [SONG]
     cmds:
-      - cargo run --release -p pianomachine -- --screenshot "{{.OUT}}" --at {{.AT}} {{if .PART}}--part {{.PART}}{{end}} {{if .MUTE}}--mute {{.MUTE}}{{end}} {{.CLI_ARGS}} "{{.SONG}}"
+      - cargo run --release -p pianomachine {{if .FEATURES}}--features {{.FEATURES}}{{end}} -- --screenshot "{{.OUT}}" --at {{.AT}} {{if .PART}}--part {{.PART}}{{end}} {{if .MUTE}}--mute {{.MUTE}}{{end}} {{.CLI_ARGS}} "{{.SONG}}"
 
   builder:
     desc: 'The PM Package Builder on SPEC (or its start page), in a window on Windows and macOS; `-- --browser` for a browser tab'

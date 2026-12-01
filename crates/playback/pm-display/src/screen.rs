@@ -84,6 +84,12 @@ pub struct Shown<'a> {
     pub lyrics: Option<LyricsView<'a>>,
     /// How notes are coloured.
     pub scheme: Scheme,
+    /// Keys held down on a MIDI instrument, outside its drum channel, one bit per key: drawn with
+    /// an outline and a mark, over whatever colour the key has. 0 with no MIDI input.
+    pub held: u128,
+    /// Keys held on the instrument's drum channel (10), one bit per key: their drum lanes' pads are
+    /// marked as held keys are, when the drum strip is shown; otherwise they mark nothing.
+    pub held_drums: u128,
 }
 
 /// The falling-notes screen for one song.
@@ -346,6 +352,8 @@ impl Screen {
         let strip_w = drums.map_or(0.0, |d| d.width());
         let keyboard = Keyboard::within(self.range, strip_w, width - strip_w);
         let mut lit = Lit::default();
+        let held = shown.map_or(0, |s| s.held);
+        let held_drums = shown.map_or(0, |s| s.held_drums);
 
         if let Some(shown) = shown {
             if let Some(strip) = drums {
@@ -382,9 +390,9 @@ impl Screen {
         canvas.set_draw_color(Color::RGB(200, 200, 210));
         canvas.fill_rect(FRect::new(0.0, hit_y - 2.0, width, 2.0))?;
 
-        self.draw_keyboard(canvas, &keyboard, hit_y, keys_h, &lit)?;
+        self.draw_keyboard(canvas, &keyboard, hit_y, keys_h, &lit, held)?;
         if let Some(strip) = drums {
-            draw_pads(canvas, text, strip, hit_y, keys_h, &lit)?;
+            draw_pads(canvas, text, strip, hit_y, keys_h, &lit, held_drums)?;
         }
         self.draw_parts(canvas, text, overlay, (width, height))?;
         self.draw_text(canvas, text, overlay, width, height, keys_h)?;
@@ -473,6 +481,7 @@ impl Screen {
         y: f32,
         h: f32,
         lit: &Lit,
+        held: u128,
     ) -> Result<(), sdl3::Error> {
         for black_pass in [false, true] {
             for key in self.range.first..=self.range.last {
@@ -498,6 +507,9 @@ impl Screen {
                     (None, false) => (110, 110, 118),
                 };
                 draw_label(canvas, note_name(key), rect, rgb(label))?;
+                if held & (1u128 << key) != 0 {
+                    draw_held(canvas, rect, lit.unwrap_or(base))?;
+                }
             }
         }
         Ok(())
@@ -614,6 +626,49 @@ impl Screen {
     }
 }
 
+/// The colour that marks a held key whose fill is `fill`: near black on a light fill, near
+/// white on a dark one, so it reads over a white or black key and over every pitch colour.
+fn held_mark(fill: Rgb) -> Rgb {
+    let (r, g, b) = fill;
+    let luma = 0.299 * f32::from(r) + 0.587 * f32::from(g) + 0.114 * f32::from(b);
+    if luma > 110.0 {
+        (16, 16, 20)
+    } else {
+        (250, 250, 250)
+    }
+}
+
+/// Room left under a held key's bar for the key's name, in pixels.
+const HELD_LABEL_ROOM: f32 = 22.0;
+
+/// Marks a key held on a MIDI instrument: a thick outline just inside the key, and a bar across
+/// it above its name, in [`held_mark`]'s colour. The key keeps its fill, so a key lit by a note and held
+/// shows both: the player's key matches the note's.
+fn draw_held(canvas: &mut WindowCanvas, key: FRect, fill: Rgb) -> Result<(), sdl3::Error> {
+    let mark = rgb(held_mark(fill));
+    canvas.set_draw_color(mark);
+    let edge = (key.w * 0.12).clamp(2.0, 4.0);
+    let inner = FRect::new(key.x + 1.0, key.y + 1.0, key.w - 2.0, key.h - 2.0);
+    for i in 0..edge as i32 {
+        let i = i as f32;
+        canvas.draw_rect(FRect::new(
+            inner.x + i,
+            inner.y + i,
+            inner.w - 2.0 * i,
+            inner.h - 2.0 * i,
+        ))?;
+    }
+    // Above the key's name, which stays readable.
+    let bar_h = (key.h * 0.07).clamp(5.0, 12.0);
+    let bar = FRect::new(
+        inner.x + edge + 1.0,
+        inner.y + inner.h - edge - HELD_LABEL_ROOM - bar_h,
+        (inner.w - 2.0 * edge - 2.0).max(1.0),
+        bar_h,
+    );
+    canvas.fill_rect(bar)
+}
+
 /// Faint lines between the drum lanes, over the falling area.
 fn draw_lane_guides(
     canvas: &mut WindowCanvas,
@@ -643,8 +698,14 @@ fn draw_pads(
     y: f32,
     h: f32,
     lit: &Lit,
+    held: u128,
 ) -> Result<(), sdl3::Error> {
     let small = text.small();
+    // The lanes of the drum keys held on a MIDI instrument's drum channel.
+    let mut held_lanes = [false; DrumLane::ALL.len()];
+    for key in (0..128u8).filter(|key| held & (1u128 << key) != 0) {
+        held_lanes[DrumLane::of_key(key) as usize] = true;
+    }
     for lane in DrumLane::ALL {
         let rect = FRect::new(strip.lane_x(lane), y, strip.lane_w, h);
         let lit = lit.lanes[lane as usize];
@@ -667,6 +728,9 @@ fn draw_pads(
         let x = rect.x + (rect.w - w * scale) / 2.0;
         let label_y = y + h - small.line_height() * scale - 6.0;
         small.draw_scaled(canvas, name, x, label_y, rgb(label), scale)?;
+        if held_lanes[lane as usize] {
+            draw_held(canvas, rect, fill)?;
+        }
     }
     Ok(())
 }
@@ -705,6 +769,25 @@ fn draw_loop_marks(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_held_mark_stands_out_on_every_key_colour() {
+        let luma =
+            |(r, g, b): Rgb| 0.299 * f32::from(r) + 0.587 * f32::from(g) + 0.114 * f32::from(b);
+        let fills = [(235, 235, 230), (20, 20, 24)]
+            .into_iter()
+            .chain((0..128).map(crate::colour::pitch_class))
+            .chain(
+                (0..128).map(|key| crate::colour::by_octave(crate::colour::pitch_class(key), key)),
+            );
+        for fill in fills {
+            let mark = held_mark(fill);
+            assert!(
+                (luma(mark) - luma(fill)).abs() > 90.0,
+                "{fill:?} against {mark:?}"
+            );
+        }
+    }
 
     fn overlay(parts: usize) -> Overlay {
         Overlay {

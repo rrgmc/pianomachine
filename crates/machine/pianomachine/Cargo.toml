@@ -11,7 +11,13 @@ publish.workspace = true
 [lints]
 workspace = true
 
+[features]
+# MIDI out (play through an external synthesizer) and MIDI in (keys pressed light up). Off by
+# default: without it nothing of `midir` is compiled.
+midi = ["dep:pm-midi"]
+
 [dependencies]
+pm-midi = { workspace = true, optional = true }
 pm-song = { workspace = true }
 pm-audio = { workspace = true }
 pm-display = { workspace = true }

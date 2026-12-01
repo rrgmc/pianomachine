@@ -1,0 +1,257 @@
+//! The sender's bookkeeping, apart from any MIDI device: the messages waiting for their moment,
+//! which to drop as too late, which notes sound on the port, and what a reset or a pause sends.
+//! Copied from TickTapDrum's `dm-midi` and adapted: messages keep the order they came in, and
+//! only a late note-on is dropped.
+
+use std::collections::VecDeque;
+use std::time::{Duration, Instant};
+
+use pm_audio::{MidiEvent, MidiMessage};
+
+/// How late a note-on may be and still go out. A later one is dropped, so a stall does not burst
+/// out a run of stale notes; every other message goes out however late, since programs and
+/// controllers are the instruments' state and a note-off ends a note.
+pub(crate) const LATE_LIMIT: Duration = Duration::from_millis(50);
+
+/// How many messages may wait at once: twice the audio thread's queue.
+pub(crate) const MAX_PENDING: usize = 2 * pm_audio::midi::MIDI_QUEUE_CAPACITY;
+
+/// Controller 120, All Sound Off.
+const ALL_SOUND_OFF: u8 = 120;
+/// Controller 121, Reset All Controllers.
+const RESET_CONTROLLERS: u8 = 121;
+/// Controller 123, All Notes Off.
+const ALL_NOTES_OFF: u8 = 123;
+
+/// The messages waiting to be sent, in the order the player sent them. Each goes when it and
+/// every message before it are due, so a reset can never overtake the notes before it, however
+/// the audio thread's estimate of the output latency wavers.
+#[derive(Debug, Default)]
+pub(crate) struct Pending {
+    events: VecDeque<MidiEvent>,
+}
+
+impl Pending {
+    /// Adds a message at the end. Returns false, and drops it, when the list is full.
+    pub(crate) fn push(&mut self, event: MidiEvent) -> bool {
+        if self.events.len() >= MAX_PENDING {
+            return false;
+        }
+        self.events.push_back(event);
+        true
+    }
+
+    /// When the first message falls due, if any waits.
+    pub(crate) fn next_due(&self) -> Option<Instant> {
+        self.events.front().map(|e| e.at)
+    }
+
+    /// Takes the first message if it is due at `now` or earlier.
+    pub(crate) fn pop_due(&mut self, now: Instant) -> Option<MidiEvent> {
+        if self.events.front()?.at <= now {
+            self.events.pop_front()
+        } else {
+            None
+        }
+    }
+
+    /// Forgets every waiting message.
+    pub(crate) fn clear(&mut self) {
+        self.events.clear();
+    }
+
+    /// How many messages wait.
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub(crate) fn len(&self) -> usize {
+        self.events.len()
+    }
+}
+
+/// Whether a due message goes out: all do, except a note-on later than [`LATE_LIMIT`].
+pub(crate) fn should_send(event: &MidiEvent, now: Instant) -> bool {
+    let late = now.saturating_duration_since(event.at);
+    late <= LATE_LIMIT || !is_note_on(event.message)
+}
+
+fn is_note_on(message: MidiMessage) -> bool {
+    matches!(message, MidiMessage::Channel([status, _, velocity]) if status & 0xF0 == 0x90 && velocity > 0)
+}
+
+/// The notes sounding on the port: sent a note-on and no note-off since.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub(crate) struct Sounding {
+    /// One bit per key, one word per channel.
+    keys: [u128; 16],
+}
+
+impl Sounding {
+    /// Notes a channel message that went out.
+    pub(crate) fn track(&mut self, bytes: &[u8]) {
+        let [status, key, velocity] = *bytes else {
+            return;
+        };
+        let channel = usize::from(status & 0x0F);
+        let bit = 1u128 << (key & 0x7F);
+        match status & 0xF0 {
+            0x90 if velocity > 0 => self.keys[channel] |= bit,
+            0x80 | 0x90 => self.keys[channel] &= !bit,
+            _ => {}
+        }
+    }
+
+    /// Whether no note sounds.
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub(crate) fn is_empty(&self) -> bool {
+        self.keys.iter().all(|&k| k == 0)
+    }
+
+    /// What pausing sends: a note-off for every note sounding (some devices ignore All Notes
+    /// Off), then All Notes Off on every channel. Forgets the notes.
+    pub(crate) fn notes_off(&mut self) -> Vec<[u8; 3]> {
+        let mut messages = Vec::new();
+        for (channel, keys) in (0u8..).zip(self.keys.iter()) {
+            for key in (0..128u8).filter(|key| keys & (1u128 << key) != 0) {
+                messages.push([0x80 | channel, key, 0]);
+            }
+        }
+        messages.extend((0..16u8).map(|channel| [0xB0 | channel, ALL_NOTES_OFF, 0]));
+        self.keys = [0; 16];
+        messages
+    }
+
+    /// What a reset sends: [`Sounding::notes_off`], then on every channel what a synthesizer's
+    /// reset does: All Sound Off, Reset All Controllers, bank 0, program 0, volume 100, pan in
+    /// the centre and the pitch bend in the centre. A seek or the loop's jump starts with this,
+    /// before the instruments of the new position are sent.
+    pub(crate) fn reset(&mut self) -> Vec<[u8; 3]> {
+        let mut messages = self.notes_off();
+        for channel in 0..16u8 {
+            let control = 0xB0 | channel;
+            messages.extend([
+                [control, ALL_SOUND_OFF, 0],
+                [control, RESET_CONTROLLERS, 0],
+                [control, 0, 0],
+                [control, 32, 0],
+                [0xC0 | channel, 0, 0],
+                [control, 7, 100],
+                [control, 10, 64],
+                [0xE0 | channel, 0, 64],
+            ]);
+        }
+        messages
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn event(at: Instant, bytes: [u8; 3]) -> MidiEvent {
+        MidiEvent {
+            at,
+            message: MidiMessage::Channel(bytes),
+        }
+    }
+
+    fn ms(n: u64) -> Duration {
+        Duration::from_millis(n)
+    }
+
+    #[test]
+    fn pending_keeps_the_order_messages_came_in() {
+        let t = Instant::now();
+        let mut pending = Pending::default();
+        pending.push(event(t + ms(20), [0x90, 60, 100]));
+        // Due earlier, but sent after: it waits for the message before it.
+        pending.push(event(t + ms(19), [0x80, 60, 0]));
+        pending.push(event(t + ms(30), [0x90, 62, 100]));
+        assert_eq!(pending.next_due(), Some(t + ms(20)));
+        assert!(
+            pending.pop_due(t + ms(19)).is_none(),
+            "the first is not due"
+        );
+        let order: Vec<_> = std::iter::from_fn(|| pending.pop_due(t + ms(25)))
+            .map(|e| e.message)
+            .collect();
+        assert_eq!(
+            order,
+            vec![
+                MidiMessage::Channel([0x90, 60, 100]),
+                MidiMessage::Channel([0x80, 60, 0])
+            ]
+        );
+        assert_eq!(pending.len(), 1);
+        pending.clear();
+        assert_eq!(pending.next_due(), None);
+    }
+
+    #[test]
+    fn pending_refuses_messages_when_full() {
+        let t = Instant::now();
+        let mut pending = Pending::default();
+        for _ in 0..MAX_PENDING {
+            assert!(pending.push(event(t, [0x90, 60, 100])));
+        }
+        assert!(!pending.push(event(t, [0x90, 60, 100])));
+    }
+
+    #[test]
+    fn only_late_note_ons_are_dropped() {
+        let t = Instant::now();
+        let on = event(t, [0x90, 60, 100]);
+        assert!(should_send(&on, t + LATE_LIMIT));
+        assert!(!should_send(&on, t + ms(51)));
+        for bytes in [[0x80, 60, 0], [0x90, 60, 0], [0xC0, 5, 0], [0xB0, 7, 90]] {
+            assert!(should_send(&event(t, bytes), t + ms(500)), "{bytes:?}");
+        }
+        let reset = MidiEvent {
+            at: t,
+            message: MidiMessage::Reset,
+        };
+        assert!(should_send(&reset, t + ms(500)));
+    }
+
+    #[test]
+    fn notes_off_ends_what_sounds_then_every_channel() {
+        let mut sounding = Sounding::default();
+        sounding.track(&[0x92, 64, 100]);
+        sounding.track(&[0x90, 60, 100]);
+        sounding.track(&[0x90, 62, 100]);
+        sounding.track(&[0x90, 62, 0]);
+        sounding.track(&[0xC0, 5]);
+        let messages = sounding.notes_off();
+        assert_eq!(&messages[..2], &[[0x80, 60, 0], [0x82, 64, 0]]);
+        assert_eq!(messages.len(), 2 + 16);
+        assert_eq!(messages[2], [0xB0, 123, 0]);
+        assert_eq!(messages[17], [0xBF, 123, 0]);
+        assert!(sounding.is_empty());
+    }
+
+    #[test]
+    fn a_reset_silences_first_then_puts_every_channel_back() {
+        let mut sounding = Sounding::default();
+        sounding.track(&[0x90, 60, 100]);
+        let messages = sounding.reset();
+        assert_eq!(messages[0], [0x80, 60, 0], "the note sounding ends first");
+        assert_eq!(messages.len(), 1 + 16 + 16 * 8);
+        let channel_3: Vec<_> = messages[17..]
+            .iter()
+            .filter(|m| m[0] & 0x0F == 3)
+            .copied()
+            .collect();
+        assert_eq!(
+            channel_3,
+            vec![
+                [0xB3, 120, 0],
+                [0xB3, 121, 0],
+                [0xB3, 0, 0],
+                [0xB3, 32, 0],
+                [0xC3, 0, 0],
+                [0xB3, 7, 100],
+                [0xB3, 10, 64],
+                [0xE3, 0, 64],
+            ]
+        );
+        assert!(sounding.is_empty());
+    }
+}

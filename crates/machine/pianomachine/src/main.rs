@@ -35,8 +35,17 @@
 //! **Shift+L** moves them between the top and the middle. `--lyrics top|middle|off` at the start.
 //! **C** cycles the colour schemes: by pitch class, by pitch class and octave, by part, by hand;
 //! `--colours pitch|octave|part|hand` at the start.
+//!
+//! Built with the `midi` feature, the song can play through an external synthesizer and the keys
+//! pressed on a MIDI instrument light up: **O** cycles the output (the built-in synthesizer, then
+//! each MIDI output), **I** the input (none, then each MIDI input), **T** turns thru on and off
+//! (what is played on the input sounds with the song). `--midi-out NAME` and `--midi-in NAME`
+//! choose them at the start by name or part of one, `--midi-thru` turns thru on; `--held KEYS`
+//! and `--held-drums KEYS` draw keys and drum pads as held in a screenshot.
 
 mod browser;
+#[cfg(feature = "midi")]
+mod midi;
 mod practice;
 
 use std::path::{Path, PathBuf};
@@ -80,6 +89,25 @@ const HELP: &str = "Space play/pause  Left/Right 5s  Home start (or A)  1-9 play
                     -/= slower/faster  Up/Down transpose  A/B loop  Backspace clear loop  \
                     M metronome  Shift+M count-in  L lyrics  Shift+L lyrics top/middle  C colours";
 
+/// The MIDI keys, added to the help's second line.
+#[cfg(feature = "midi")]
+const MIDI_HELP: &str = "  O/I MIDI out/in  T thru";
+
+/// What the help line says: [`HELP`], and the MIDI keys when they are built.
+fn help() -> String {
+    #[cfg(feature = "midi")]
+    return format!("{HELP}{MIDI_HELP}");
+    #[cfg(not(feature = "midi"))]
+    HELP.into()
+}
+
+/// The MIDI options, added to the usage.
+#[cfg(feature = "midi")]
+const MIDI_USAGE: &str = "\n       MIDI: [--midi-out NAME] [--midi-in NAME] [--midi-thru]; \
+                          with --screenshot, [--held KEY,KEY] [--held-drums KEY,KEY]";
+#[cfg(not(feature = "midi"))]
+const MIDI_USAGE: &str = "";
+
 const BROWSER_KEYS: &str = "Type to search  Up/Down choose  Enter play  Esc quit";
 
 const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2] [--packages DIR]... [--play] \
@@ -110,6 +138,46 @@ struct Args {
     lyrics: Option<LyricsPlace>,
     /// How notes are coloured at the start.
     scheme: Scheme,
+    /// The MIDI output (`--midi-out`), by name or part of one.
+    #[cfg(feature = "midi")]
+    midi_out: Option<String>,
+    /// The MIDI input (`--midi-in`), by name or part of one.
+    #[cfg(feature = "midi")]
+    midi_in: Option<String>,
+    /// Whether thru is on at the start (`--midi-thru`).
+    #[cfg(feature = "midi")]
+    midi_thru: bool,
+    /// Keys drawn as held in a screenshot, one bit per key: `--held`, and on the drum channel
+    /// `--held-drums`.
+    #[cfg(feature = "midi")]
+    held: (u128, u128),
+}
+
+/// A port name given to `--midi-out` or `--midi-in`.
+#[cfg(feature = "midi")]
+fn port_arg(option: &str, value: Option<std::ffi::OsString>) -> Result<String> {
+    value
+        .map(|v| v.to_string_lossy().into_owned())
+        .filter(|v| !v.is_empty())
+        .with_context(|| format!("{option} needs a port name, or part of one"))
+}
+
+/// Keys from a `--held` list such as `60,64,67`, one bit per key.
+#[cfg(feature = "midi")]
+fn held_keys(option: &str, list: Option<std::ffi::OsString>) -> Result<u128> {
+    let list = list.with_context(|| format!("{option} needs key numbers"))?;
+    list.to_string_lossy()
+        .split(',')
+        .filter(|k| !k.is_empty())
+        .try_fold(0u128, |held, key| {
+            let key: u8 = key
+                .trim()
+                .parse()
+                .ok()
+                .filter(|k| *k < 128)
+                .with_context(|| format!("{option}: {key} is not a key from 0 to 127"))?;
+            Ok(held | (1u128 << key))
+        })
 }
 
 /// Part numbers from a `--part` or `--mute` list such as `1,3`, numbered from 0.
@@ -145,6 +213,14 @@ fn parse_args() -> Result<Args> {
         practice: Practice::default(),
         lyrics: Some(LyricsPlace::Top),
         scheme: Scheme::default(),
+        #[cfg(feature = "midi")]
+        midi_out: None,
+        #[cfg(feature = "midi")]
+        midi_in: None,
+        #[cfg(feature = "midi")]
+        midi_thru: false,
+        #[cfg(feature = "midi")]
+        held: (0, 0),
     };
     let mut it = std::env::args_os().skip(1);
     while let Some(arg) = it.next() {
@@ -219,8 +295,18 @@ fn parse_args() -> Result<Args> {
                         )
                     })?;
             }
+            #[cfg(feature = "midi")]
+            Some("--midi-out") => args.midi_out = Some(port_arg("--midi-out", it.next())?),
+            #[cfg(feature = "midi")]
+            Some("--midi-in") => args.midi_in = Some(port_arg("--midi-in", it.next())?),
+            #[cfg(feature = "midi")]
+            Some("--midi-thru") => args.midi_thru = true,
+            #[cfg(feature = "midi")]
+            Some("--held") => args.held.0 = held_keys("--held", it.next())?,
+            #[cfg(feature = "midi")]
+            Some("--held-drums") => args.held.1 = held_keys("--held-drums", it.next())?,
             Some("-h" | "--help") => {
-                println!("{USAGE}");
+                println!("{USAGE}{MIDI_USAGE}");
                 std::process::exit(0);
             }
             Some(s) if s.starts_with("--") => bail!("unknown option {s}"),
@@ -324,6 +410,7 @@ impl Loaded {
         practice: &Practice,
         lyrics: Option<LyricsView<'a>>,
         scheme: Scheme,
+        (held, held_drums): (u128, u128),
     ) -> Shown<'a> {
         Shown {
             lyrics,
@@ -333,6 +420,8 @@ impl Loaded {
             played: &self.played,
             loop_marks: [practice.loop_a, practice.loop_b],
             transpose: practice.transpose,
+            held,
+            held_drums,
         }
     }
 
@@ -384,6 +473,9 @@ struct App {
     scheme: Scheme,
     /// A short notice and when it was given, shown for [`NOTICE_FOR`].
     notice: Option<(String, Instant)>,
+    /// MIDI out and in, once the audio output is open.
+    #[cfg(feature = "midi")]
+    midi: Option<midi::MidiState>,
 }
 
 impl App {
@@ -552,6 +644,30 @@ impl App {
         }
     }
 
+    /// The keys held on a MIDI instrument, one bit per key: outside its drum channel, and on it.
+    fn held(&self) -> (u128, u128) {
+        #[cfg(feature = "midi")]
+        if let Some(midi) = &self.midi {
+            return midi.held();
+        }
+        (0, 0)
+    }
+
+    /// Follows the MIDI ports: falls back to the built-in synthesizer and back, with notices.
+    #[cfg(feature = "midi")]
+    fn poll_midi(&mut self) {
+        let Some(midi) = &mut self.midi else {
+            return;
+        };
+        let changes = midi.poll();
+        if let Some(command) = changes.command {
+            self.send(command);
+        }
+        for notice in changes.notices {
+            self.notify(notice);
+        }
+    }
+
     /// Shows `text` briefly in the middle of the song's screen.
     fn notify(&mut self, text: impl Into<String>) {
         self.notice = Some((text.into(), Instant::now()));
@@ -586,7 +702,18 @@ impl App {
                     (true, 0) => String::new(),
                     (true, n) => format!("Count-in {n}  "),
                 };
-                status(&self.practice, &state, now, loaded.song.duration_us)
+                #[cfg_attr(
+                    not(feature = "midi"),
+                    allow(unused_mut, reason = "the MIDI tags are added only with `midi`")
+                )]
+                let mut status = status(&self.practice, &state, now, loaded.song.duration_us);
+                #[cfg(feature = "midi")]
+                if let Some(midi) = &self.midi {
+                    let mut tags = midi.tags().join("    ");
+                    tags.push_str("    ");
+                    status.insert_str(0, &tags);
+                }
+                status
             }
             None => String::new(),
         };
@@ -598,7 +725,7 @@ impl App {
             title: self.title.clone(),
             status,
             message,
-            help: HELP.into(),
+            help: help(),
             parts,
             parts_first,
             parts_cursor,
@@ -786,6 +913,24 @@ impl App {
                 }
                 LoopSet::Refused(why) => self.notify(why),
             },
+            #[cfg(feature = "midi")]
+            Keycode::O => {
+                if let Some(notice) = self.midi.as_mut().and_then(midi::MidiState::next_output) {
+                    self.notify(notice);
+                }
+            }
+            #[cfg(feature = "midi")]
+            Keycode::I => {
+                if let Some(notice) = self.midi.as_mut().and_then(midi::MidiState::next_input) {
+                    self.notify(notice);
+                }
+            }
+            #[cfg(feature = "midi")]
+            Keycode::T => {
+                if let Some(notice) = self.midi.as_mut().map(midi::MidiState::toggle_thru) {
+                    self.notify(notice);
+                }
+            }
             Keycode::C => {
                 self.scheme = self.scheme.next();
                 self.notify(format!("Colours {}", self.scheme.name()));
@@ -928,16 +1073,20 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
                     .unwrap_or_default(),
                 status: status(&args.practice, "", args.at_us, loaded.song.duration_us),
                 message: Vec::new(),
-                help: HELP.into(),
+                help: help(),
                 parts: loaded.part_lines(),
                 parts_first: 0,
                 parts_cursor: None,
             };
+            #[cfg(feature = "midi")]
+            let held = args.held;
+            #[cfg(not(feature = "midi"))]
+            let held = (0, 0);
             screen
                 .draw(
                     canvas,
                     &app.text,
-                    Some(loaded.shown(&args.practice, app.lyrics_view(), args.scheme)),
+                    Some(loaded.shown(&args.practice, app.lyrics_view(), args.scheme, held)),
                     args.at_us,
                     &overlay,
                 )
@@ -1018,6 +1167,8 @@ fn main() -> Result<()> {
         lyrics_shown: args.lyrics.is_some(),
         lyrics_place: args.lyrics.unwrap_or_default(),
         scheme: args.scheme,
+        #[cfg(feature = "midi")]
+        midi: None,
     };
 
     if let Some(out) = &args.screenshot {
@@ -1025,7 +1176,20 @@ fn main() -> Result<()> {
     }
 
     app.check_songs();
-    match AudioOutput::open() {
+    #[cfg(not(feature = "midi"))]
+    let opened = AudioOutput::open();
+    // MIDI out keeps the audio output's clock, so it starts with it.
+    #[cfg(feature = "midi")]
+    let opened = AudioOutput::open_with_midi().map(|(audio, queues)| {
+        app.midi = Some(midi::MidiState::start(
+            queues,
+            args.midi_out.clone(),
+            args.midi_in.clone(),
+            args.midi_thru,
+        ));
+        audio
+    });
+    match opened {
         Ok(audio) => app.audio = Some(audio),
         Err(e) => {
             tracing::error!("no audio: {e}");
@@ -1139,6 +1303,8 @@ fn main() -> Result<()> {
             }
         }
 
+        #[cfg(feature = "midi")]
+        app.poll_midi();
         app.collect_checks();
         if let Some(audio) = &mut app.audio {
             audio.collect_retired();
@@ -1154,13 +1320,14 @@ fn main() -> Result<()> {
         } else {
             let overlay = app.overlay();
             let (now, _) = app.position();
+            let held = app.held();
             app.screen
                 .draw(
                     &mut canvas,
                     &app.text,
                     app.loaded
                         .as_ref()
-                        .map(|l| l.shown(&app.practice, app.lyrics_view(), app.scheme)),
+                        .map(|l| l.shown(&app.practice, app.lyrics_view(), app.scheme, held)),
                     now,
                     &overlay,
                 )
@@ -1170,6 +1337,10 @@ fn main() -> Result<()> {
             // Without vsync, keep the loop from spinning.
             std::thread::sleep(Duration::from_millis(8));
         }
+    }
+    #[cfg(feature = "midi")]
+    if let (Some(midi), Some(audio)) = (&app.midi, &app.audio) {
+        midi.log_lateness(audio.shared().midi_dropped.load(Ordering::Relaxed));
     }
     Ok(())
 }

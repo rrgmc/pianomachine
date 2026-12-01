@@ -2,12 +2,14 @@
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering};
+use std::time::{Duration, Instant};
 
 use pm_song::{Parts, Song};
 use rtrb::{Consumer, Producer};
 use rustysynth::Synthesizer;
 
 use crate::click::Click;
+use crate::midi::{MidiEvent, MidiMessage, PlayerQueues};
 use crate::mutes::Mutes;
 use crate::sequencer::{MidiSink, Sequencer};
 
@@ -41,6 +43,10 @@ pub enum Command {
     /// Count a bar in when playing from the start or from the loop's A; kept for the songs
     /// loaded after.
     CountIn(bool),
+    /// Send the song to the MIDI queue instead of the synthesizer, or back. The output left is
+    /// silenced and the one taken is brought to the song's position as a seek does. Ignored by
+    /// a player with no MIDI queue ([`Player::with_midi`]).
+    MidiOut(bool),
 }
 
 /// Something the player replaced, handed back so it is dropped off the audio thread.
@@ -64,6 +70,11 @@ pub struct Shared {
     pub counting_in: AtomicU8,
     /// The parts not played, set by the UI thread.
     pub mutes: Mutes,
+    /// Messages for the MIDI port dropped because its queue was full, since the player started.
+    pub midi_dropped: AtomicU64,
+    /// The output latency the device reported in the last callback, in microseconds: how far
+    /// ahead of being heard the audio is rendered, and so how far ahead MIDI messages are due.
+    pub output_latency_us: AtomicU64,
 }
 
 /// Plays a song through a synthesizer into audio buffers.
@@ -71,7 +82,8 @@ pub struct Player {
     commands: Consumer<Command>,
     retired: Producer<Retired>,
     shared: Arc<Shared>,
-    synth: Option<Box<Synthesizer>>,
+    /// Where the song's MIDI goes, the synthesizer or the MIDI queue; and the click.
+    out: Out,
     sequencer: Option<Sequencer>,
     playing: bool,
     /// [`Mutes::generation`] when muted notes were last silenced.
@@ -83,8 +95,8 @@ pub struct Player {
     metronome: bool,
     /// Whether playing from the start or from A counts a bar in.
     count_in: bool,
-    /// The metronome's click, mixed over the synthesizer.
-    click: Click,
+    /// When the first frame of the next [`Player::render`] will be heard, if the output said.
+    heard_at: Option<Instant>,
     /// Sub-microsecond remainder carried between blocks, so time does not drift.
     remainder: u64,
     left: Vec<f32>,
@@ -103,7 +115,11 @@ impl Player {
             commands,
             retired,
             shared,
-            synth: None,
+            out: Out {
+                synth: None,
+                click: Click::new(sample_rate),
+                midi: None,
+            },
             sequencer: None,
             playing: false,
             mute_generation: 0,
@@ -111,30 +127,66 @@ impl Player {
             speed: 100,
             metronome: false,
             count_in: false,
-            click: Click::new(sample_rate),
+            heard_at: None,
             remainder: 0,
             left: vec![0.0; BLOCK_FRAMES],
             right: vec![0.0; BLOCK_FRAMES],
         }
     }
 
+    /// Gives the player the queues to the MIDI thread and from the MIDI input, made by
+    /// [`crate::midi::queues`]. Until [`Command::MidiOut`] turns it on the song still goes to the
+    /// synthesizer; notes from the thru queue are played either way, where the song goes.
+    pub fn with_midi(mut self, queues: PlayerQueues) -> Self {
+        self.out.midi = Some(MidiPort {
+            events: queues.events,
+            thru: queues.thru,
+            active: false,
+            due: Instant::now(),
+        });
+        self
+    }
+
+    /// Says when the first frame of the next [`Player::render`] will be heard, so messages for
+    /// the MIDI port are due when the audio they stand for would be. Without it they are due as
+    /// the block is rendered.
+    pub fn set_heard_at(&mut self, at: Instant) {
+        self.heard_at = Some(at);
+    }
+
     /// Fills `out`, interleaved with `channels` channels.
     pub fn render(&mut self, out: &mut [f32], channels: usize) {
         let channels = channels.max(1);
+        let heard_at = self.heard_at.take();
+        let mut frames_done = 0u64;
         for chunk in out.chunks_mut(BLOCK_FRAMES * channels) {
+            if let Some(midi) = &mut self.out.midi {
+                midi.due = match heard_at {
+                    Some(at) => {
+                        let nanos = frames_done * 1_000_000_000 / u64::from(self.sample_rate);
+                        at + Duration::from_nanos(nanos)
+                    }
+                    None => Instant::now(),
+                };
+            }
             self.take_commands();
+            self.take_thru();
             self.silence_newly_muted();
             let frames = chunk.len() / channels;
+            frames_done += frames as u64;
             self.step(frames);
+            let to_midi = self.out.to_midi();
             let (left, right) = (&mut self.left[..frames], &mut self.right[..frames]);
-            match &mut self.synth {
-                Some(synth) => synth.render(left, right),
-                None => {
+            match &mut self.out.synth {
+                // While the song goes to MIDI the synthesizer has nothing to play; not rendering
+                // it saves the time.
+                Some(synth) if !to_midi => synth.render(left, right),
+                _ => {
                     left.fill(0.0);
                     right.fill(0.0);
                 }
             }
-            self.click.mix(left, right);
+            self.out.click.mix(left, right);
             for (frame, (l, r)) in chunk
                 .chunks_mut(channels)
                 .zip(left.iter().zip(right.iter()))
@@ -164,10 +216,7 @@ impl Player {
         let sample_rate = u64::from(self.sample_rate);
         self.remainder = scaled % sample_rate;
         let elapsed = scaled / sample_rate;
-        let mut sink = Sink {
-            synth: self.synth.as_deref_mut(),
-            click: &mut self.click,
-        };
+        let mut sink = self.out.sink(&self.shared);
         sequencer.advance(elapsed, &self.shared.mutes, &mut sink);
         self.shared
             .counting_in
@@ -189,11 +238,23 @@ impl Player {
         }
         self.mute_generation = generation;
         if let Some(sequencer) = &mut self.sequencer {
-            let mut sink = Sink {
-                synth: self.synth.as_deref_mut(),
-                click: &mut self.click,
-            };
+            let mut sink = self.out.sink(&self.shared);
             sequencer.silence_muted(&self.shared.mutes, &mut sink);
+        }
+    }
+
+    /// Plays what the MIDI input sent for thru, where the song goes.
+    fn take_thru(&mut self) {
+        loop {
+            let Some(midi) = &mut self.out.midi else {
+                return;
+            };
+            let Ok([status, data1, data2]) = midi.thru.pop() else {
+                return;
+            };
+            self.out
+                .sink(&self.shared)
+                .message(status & 0x0F, status & 0xF0, data1, data2);
         }
     }
 
@@ -209,9 +270,7 @@ impl Player {
                         drop(old);
                         self.retire(Retired::Song(song, parts));
                     }
-                    if let Some(synth) = &mut self.synth {
-                        synth.reset();
-                    }
+                    self.out.sink(&self.shared).reset();
                     self.playing = false;
                     self.remainder = 0;
                     self.shared.position_us.store(0, Ordering::Release);
@@ -227,17 +286,12 @@ impl Player {
                     }
                     self.shared.counting_in.store(0, Ordering::Release);
                     self.shared.playing.store(false, Ordering::Release);
-                    if let Some(synth) = &mut self.synth {
-                        synth.note_off_all(false);
-                    }
+                    self.out.notes_off(&self.shared);
                 }
                 Command::Seek(position_us) => self.seek(position_us),
                 Command::Transpose(semitones) => {
                     if let Some(sequencer) = &mut self.sequencer {
-                        let mut sink = Sink {
-                            synth: self.synth.as_deref_mut(),
-                            click: &mut self.click,
-                        };
+                        let mut sink = self.out.sink(&self.shared);
                         sequencer.set_transpose(semitones, &mut sink);
                     }
                 }
@@ -260,15 +314,16 @@ impl Player {
                     }
                 }
                 Command::Synth(synth) => {
-                    if let Some(old) = self.synth.replace(synth) {
+                    if let Some(old) = self.out.synth.replace(synth) {
                         self.retire(Retired::Synth(old));
                     }
-                    // Bring the new synthesizer's instruments to where the song is.
-                    let position = self.sequencer.as_ref().map(Sequencer::position_us);
-                    if let Some(position) = position {
-                        self.seek(position);
+                    // Bring the new synthesizer's instruments to where the song is; while the
+                    // song goes to MIDI, that is done when it comes back.
+                    if !self.out.to_midi() {
+                        self.seek_here();
                     }
                 }
+                Command::MidiOut(on) => self.midi_out(on),
             }
         }
     }
@@ -299,14 +354,33 @@ impl Player {
         self.shared.playing.store(true, Ordering::Release);
     }
 
+    /// Sends the song to the MIDI queue or back to the synthesizer. The output left is reset, so
+    /// nothing hangs on it; the one taken is brought to the position as a seek does.
+    fn midi_out(&mut self, on: bool) {
+        match &self.out.midi {
+            Some(midi) if midi.active != on => {}
+            _ => return,
+        }
+        self.out.sink(&self.shared).reset();
+        if let Some(midi) = &mut self.out.midi {
+            midi.active = on;
+        }
+        self.seek_here();
+    }
+
+    /// Seeks to where the song is, which brings an output's instruments there.
+    fn seek_here(&mut self) {
+        let position = self.sequencer.as_ref().map(Sequencer::position_us);
+        if let Some(position) = position {
+            self.seek(position);
+        }
+    }
+
     fn seek(&mut self, position_us: u64) {
         let Some(sequencer) = &mut self.sequencer else {
             return;
         };
-        let mut sink = Sink {
-            synth: self.synth.as_deref_mut(),
-            click: &mut self.click,
-        };
+        let mut sink = self.out.sink(&self.shared);
         sequencer.seek(position_us, &mut sink);
         self.shared.counting_in.store(0, Ordering::Release);
         self.remainder = 0;
@@ -322,15 +396,74 @@ impl Player {
     }
 }
 
-/// Sends MIDI into the `rustysynth` synthesizer, if there is one, and clicks into the click.
+/// Where the player's sound goes: the synthesizer, or the MIDI queue; and the click, which
+/// always sounds on the built-in audio.
+struct Out {
+    synth: Option<Box<Synthesizer>>,
+    click: Click,
+    midi: Option<MidiPort>,
+}
+
+/// The player's ends of the MIDI queues, and whether the song goes to the port.
+struct MidiPort {
+    events: Producer<MidiEvent>,
+    thru: Consumer<[u8; 3]>,
+    /// Whether the song goes to the port rather than the synthesizer.
+    active: bool,
+    /// When the block being rendered will be heard: the moment its messages are due.
+    due: Instant,
+}
+
+impl Out {
+    /// Whether the song goes to the MIDI queue.
+    fn to_midi(&self) -> bool {
+        self.midi.as_ref().is_some_and(|m| m.active)
+    }
+
+    fn sink<'a>(&'a mut self, shared: &'a Shared) -> Sink<'a> {
+        Sink { out: self, shared }
+    }
+
+    /// Ends every note sounding, as pausing does.
+    fn notes_off(&mut self, shared: &Shared) {
+        if let Some(synth) = &mut self.synth {
+            synth.note_off_all(false);
+        }
+        self.sink(shared).push(MidiMessage::NotesOff);
+    }
+}
+
+/// Sends MIDI into the `rustysynth` synthesizer, if there is one, or into the MIDI queue while
+/// the song goes there; and clicks into the click.
 struct Sink<'a> {
-    synth: Option<&'a mut Synthesizer>,
-    click: &'a mut Click,
+    out: &'a mut Out,
+    shared: &'a Shared,
+}
+
+impl Sink<'_> {
+    /// Queues `message` for the port if the song goes there; returns whether it does. A full
+    /// queue drops the message and counts it.
+    fn push(&mut self, message: MidiMessage) -> bool {
+        let Some(midi) = self.out.midi.as_mut().filter(|m| m.active) else {
+            return false;
+        };
+        let event = MidiEvent {
+            at: midi.due,
+            message,
+        };
+        if midi.events.push(event).is_err() {
+            self.shared.midi_dropped.fetch_add(1, Ordering::Relaxed);
+        }
+        true
+    }
 }
 
 impl MidiSink for Sink<'_> {
     fn message(&mut self, channel: u8, command: u8, data1: u8, data2: u8) {
-        if let Some(synth) = &mut self.synth {
+        if self.push(MidiMessage::channel(channel, command, data1, data2)) {
+            return;
+        }
+        if let Some(synth) = &mut self.out.synth {
             synth.process_midi_message(
                 i32::from(channel),
                 i32::from(command),
@@ -341,20 +474,24 @@ impl MidiSink for Sink<'_> {
     }
 
     fn reset(&mut self) {
-        if let Some(synth) = &mut self.synth {
+        if self.push(MidiMessage::Reset) {
+            return;
+        }
+        if let Some(synth) = &mut self.out.synth {
             synth.reset();
         }
     }
 
     fn click(&mut self, accent: bool) {
-        self.click.start(accent);
+        self.out.click.start(accent);
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use pm_song::Event;
+    use crate::midi::{MidiEvents, MidiQueues, Thru};
+    use pm_song::{Event, Part, Selector};
 
     fn load(song: Arc<Song>, number: u64) -> Command {
         let parts = Arc::new(Parts::automatic(&song));
@@ -386,6 +523,25 @@ mod tests {
         let shared = Arc::new(Shared::default());
         let player = Player::new(48_000, command_rx, retired_tx, Arc::clone(&shared));
         (player, commands, retired, shared)
+    }
+
+    /// A player with MIDI queues, sending to the port.
+    fn midi_player() -> (Player, Producer<Command>, MidiEvents, Thru) {
+        let (mut player, mut commands, _retired, _shared) = player();
+        let (ours, MidiQueues { events, thru }) = crate::midi::queues();
+        player = player.with_midi(ours);
+        commands.push(Command::MidiOut(true)).ok();
+        (player, commands, events, thru)
+    }
+
+    fn sent(events: &mut MidiEvents) -> Vec<MidiMessage> {
+        std::iter::from_fn(|| events.pop().ok())
+            .map(|e| e.message)
+            .collect()
+    }
+
+    fn channel(bytes: [u8; 3]) -> MidiMessage {
+        MidiMessage::Channel(bytes)
     }
 
     #[test]
@@ -453,5 +609,190 @@ mod tests {
         commands.push(Command::Pause).ok();
         player.render(&mut [0.0; 128], 2);
         assert_eq!(shared.counting_in.load(Ordering::Acquire), 0);
+    }
+
+    #[test]
+    fn without_midi_out_nothing_goes_to_the_queue() {
+        let (player, mut commands, _retired, _shared) = player();
+        let (ours, mut queues) = crate::midi::queues();
+        let mut player = player.with_midi(ours);
+        commands.push(load(song(), 1)).ok();
+        commands.push(Command::Play).ok();
+        player.render(&mut [0.0; 256], 2);
+        assert!(sent(&mut queues.events).is_empty());
+    }
+
+    #[test]
+    fn midi_out_sends_the_song_in_order_and_pauses_with_notes_off() {
+        let (mut player, mut commands, mut events, _thru) = midi_player();
+        commands.push(load(song(), 1)).ok();
+        commands.push(Command::Play).ok();
+        player.render(&mut [0.0; 256], 2);
+        assert_eq!(
+            sent(&mut events),
+            vec![MidiMessage::Reset, channel([0x90, 60, 100])],
+            "the load resets the port, then the note-on at 0"
+        );
+        commands.push(Command::Pause).ok();
+        player.render(&mut [0.0; 256], 2);
+        assert_eq!(sent(&mut events), vec![MidiMessage::NotesOff]);
+    }
+
+    #[test]
+    fn a_seek_on_midi_resets_the_port_then_restores_the_instruments() {
+        let event = |time_us, command, data1, data2| Event {
+            time_us,
+            channel: 2,
+            command,
+            data1,
+            data2,
+            track: 0,
+        };
+        let song = Arc::new(Song {
+            events: vec![
+                event(0, 0xC0, 40, 0),
+                event(0, 0xB0, 7, 90),
+                event(0, 0x90, 60, 100),
+                event(1_000_000, 0xE0, 0, 80),
+                event(1_000_000, 0x80, 60, 0),
+                event(2_000_000, 0x90, 62, 100),
+            ],
+            duration_us: 3_000_000,
+            ..Song::default()
+        });
+        let (mut player, mut commands, mut events, _thru) = midi_player();
+        commands.push(load(song, 1)).ok();
+        commands.push(Command::Seek(1_500_000)).ok();
+        player.render(&mut [0.0; 256], 2);
+        assert_eq!(
+            sent(&mut events),
+            vec![
+                MidiMessage::Reset,
+                MidiMessage::Reset,
+                channel([0xC2, 40, 0]),
+                channel([0xB2, 7, 90]),
+                channel([0xE2, 0, 80]),
+            ],
+            "load, then seek: reset, then program, controller and bend, and no note"
+        );
+    }
+
+    #[test]
+    fn muting_on_midi_ends_the_sounding_note_and_skips_the_next() {
+        let event = |time_us, channel, command, data1| Event {
+            time_us,
+            channel,
+            command,
+            data1,
+            data2: if command == 0x90 { 100 } else { 0 },
+            track: 0,
+        };
+        let song = Arc::new(Song {
+            events: vec![
+                event(0, 0, 0x90, 60),
+                event(0, 1, 0x90, 40),
+                event(500_000, 0, 0x80, 60),
+                event(500_000, 1, 0x80, 40),
+                event(500_000, 0, 0x90, 62),
+            ],
+            duration_us: 1_000_000,
+            ..Song::default()
+        });
+        let part = |channel| Part {
+            name: String::new(),
+            program: None,
+            selectors: vec![Selector::channel(channel)],
+        };
+        let parts = Arc::new(Parts::new(&song, vec![part(0), part(1)]));
+        let (mut player, mut commands, mut events, _thru) = midi_player();
+        let shared = Arc::clone(&player.shared);
+        commands.push(Command::Load(song, parts, 1)).ok();
+        commands.push(Command::Play).ok();
+        player.render(&mut [0.0; 256], 2);
+        sent(&mut events);
+        shared.mutes.set(0, true);
+        player.render(&mut [0.0; 256], 2);
+        assert_eq!(sent(&mut events), vec![channel([0x80, 60, 0])]);
+        // On to 0.5 s: the note-offs go as the song has them, harmless for the note already
+        // ended; part 0's next note is not struck.
+        let mut out = vec![0.0; 24_000 * 2];
+        player.render(&mut out, 2);
+        assert_eq!(
+            sent(&mut events),
+            vec![channel([0x80, 60, 0]), channel([0x81, 40, 0])]
+        );
+    }
+
+    #[test]
+    fn switching_output_resets_the_one_left_and_brings_the_other_to_the_position() {
+        let (mut player, mut commands, mut events, _thru) = midi_player();
+        commands.push(load(song(), 1)).ok();
+        commands.push(Command::Play).ok();
+        player.render(&mut [0.0; 256], 2);
+        sent(&mut events);
+        commands.push(Command::MidiOut(false)).ok();
+        player.render(&mut [0.0; 256], 2);
+        assert_eq!(
+            sent(&mut events),
+            vec![MidiMessage::Reset],
+            "the port is reset"
+        );
+        commands.push(Command::MidiOut(true)).ok();
+        player.render(&mut [0.0; 256], 2);
+        assert_eq!(
+            sent(&mut events),
+            vec![MidiMessage::Reset],
+            "the seek resets the port again; the note at 0 is not struck again"
+        );
+    }
+
+    #[test]
+    fn messages_are_due_when_their_block_is_heard() {
+        let (mut player, mut commands, mut events, _thru) = midi_player();
+        let event = |time_us, data1| Event {
+            time_us,
+            channel: 0,
+            command: 0xB0,
+            data1,
+            data2: 0,
+            track: 0,
+        };
+        let song = Arc::new(Song {
+            events: vec![event(0, 1), event(5_000, 2)],
+            duration_us: 1_000_000,
+            ..Song::default()
+        });
+        commands.push(load(song, 1)).ok();
+        commands.push(Command::Play).ok();
+        let heard = Instant::now() + Duration::from_millis(40);
+        player.set_heard_at(heard);
+        // 480 frames at 48 kHz: 10 ms, in blocks of 64 frames.
+        player.render(&mut [0.0; 960], 2);
+        let due: Vec<_> = std::iter::from_fn(|| events.pop().ok())
+            .map(|e| e.at)
+            .collect();
+        assert_eq!(due.len(), 3, "the reset, then the two controllers");
+        assert_eq!(due[0], heard);
+        assert_eq!(due[1], heard);
+        // The controller at 5 ms falls in the block from frame 192 (4 ms) to 256 (5.33 ms):
+        // it is sent as that block starts, so due when the block is heard.
+        assert_eq!(due[2], heard + Duration::from_millis(4));
+    }
+
+    #[test]
+    fn thru_plays_where_the_song_goes() {
+        let (mut player, mut commands, mut events, mut thru) = midi_player();
+        player.render(&mut [0.0; 128], 2);
+        thru.push([0x91, 64, 90]).ok();
+        player.render(&mut [0.0; 128], 2);
+        assert_eq!(sent(&mut events), vec![channel([0x91, 64, 90])]);
+        commands.push(Command::MidiOut(false)).ok();
+        thru.push([0x81, 64, 0]).ok();
+        player.render(&mut [0.0; 128], 2);
+        assert_eq!(
+            sent(&mut events),
+            vec![MidiMessage::Reset],
+            "back on the synthesizer, thru goes there"
+        );
     }
 }

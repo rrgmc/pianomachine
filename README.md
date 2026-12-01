@@ -6,8 +6,9 @@ ones you want silent, and the rest of the song plays along as your accompaniment
 
 > **Status: early.** Pick a song from your `.pmpkg` packages, or open any MIDI or KAR file, and it
 > plays through a SoundFont while its notes fall onto a keyboard; each part can be taken over, the
-> song slowed down, looped and transposed, and its lyrics follow along. The PM Package Builder
-> makes packages. The rest below is still to come; the design is in
+> song slowed down, looped and transposed, and its lyrics follow along. Built with MIDI, it plays
+> through an external synthesizer and marks the keys you press. The PM Package Builder makes
+> packages. The rest below is still to come; the design is in
 > [`docs/decisions/`](docs/decisions/README.md) and the milestones in
 > [`docs/plans/v1.md`](docs/plans/v1.md).
 
@@ -114,6 +115,28 @@ class shaded darker in low octaves and lighter in high ones, a colour per part, 
 left, green right: a part split by key range is one hand, any other is split at middle C).
 `--colours part` starts with one.
 
+### MIDI
+
+MIDI is optional at build time. Build or run with the `midi` feature:
+
+```sh
+cargo run --release -p pianomachine --features midi -- song.kar
+task run-midi SONG=song.kar -- --midi-out "Roland" --midi-in "Keystation"
+task midi-ports                  # what MIDI outputs and inputs there are
+```
+
+**O** cycles where the song plays: the built-in synthesizer, then each MIDI output (a hardware
+synthesizer or module, or another program). Timing, mutes, speed, the loop and transpose are the
+same either way; the count-in and metronome click stay on the computer's audio. **I** cycles the
+MIDI input: the keys you press on it are marked on the on-screen keyboard with an outline and a bar,
+over the colour of the note the song plays there. Nothing grades what you play. **T** turns thru on:
+what you play on the input sounds with the song (useful with a keyboard that has no sound of its
+own; it plays on the channel the keyboard sends, with the song's instrument there). `--midi-out
+NAME`, `--midi-in NAME` (a name or part of it, any case) and `--midi-thru` set them at the start. The
+top right always says where the song plays. If the output is unplugged the song carries on with the
+built-in synthesizer and switches back when it returns; an unplugged input stops marking keys until
+it returns. A build without the feature has none of this and needs no MIDI library.
+
 ### Lyrics
 
 A KAR or MIDI file with lyrics shows them over the falling notes, as a karaoke screen does: the line
@@ -135,7 +158,7 @@ being sung and the next, the words turning amber as they are sung. **L** hides a
 - **PM Package Builder**, a tool for curators to listen to songs, inspect their channels, and define
   and test their parts. *Built.*
 - **MIDI in and out**, optional at build time: play through an external synthesizer, and see the keys
-  you press light up on screen.
+  you press light up on screen. *Built.*
 
 It runs on Windows, macOS and Linux first. It is built in Rust with SDL3, following the approach of
 [KaraokeMachine](https://github.com/rrgmc/karaokemachine).

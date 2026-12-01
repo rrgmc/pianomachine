@@ -30,13 +30,15 @@ A Rust + SDL3 app for learning to play songs from MIDI/KAR files, on any instrum
 
 - **`Taskfile.yml` is the index of what can be run**; `task` lists it. Add a task for anything
   routine rather than documenting a command elsewhere.
-- **Run `task check` before committing** (fmt, clippy with `-D warnings`, tests): it is what CI runs.
+- **Run `task check` before committing** (fmt, clippy with `-D warnings`, tests, and the app again
+  with the `midi` feature): it is what CI runs.
 - The real-SoundFont test and `task run` read the bank from `PM_SOUNDFONT`; never commit a path
   to one.
 - Crates: `crates/song/pm-song` (MIDI into a timeline), `crates/song/pm-pkg` (`.pmpkg` packages
   and the catalog), `crates/playback/pm-audio` (sequencer, player, cpal output),
-  `crates/playback/pm-display` (SDL3 screen and song browser), `crates/machine/pianomachine` (the
-  app), `crates/machine/pm-pack` (builds packages until the Package Builder exists).
+  `crates/playback/pm-display` (SDL3 screen and song browser), `crates/playback/pm-midi` (MIDI
+  out and in, for the app's `midi` feature), `crates/machine/pianomachine` (the app),
+  `crates/machine/pm-pack` (builds packages until the Package Builder exists).
 - Nothing reached from the audio callback allocates, locks or does I/O; see `pm-audio`'s crate docs.
 
 ## README

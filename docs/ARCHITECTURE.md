@@ -16,6 +16,7 @@ Two neighbours worth knowing before you start:
 |---|---|
 | [`song.md`](architecture/song.md) | `pm-song`: a MIDI file into a timeline in microseconds, parts and how notes are assigned to them |
 | [`audio.md`](architecture/audio.md) | `pm-audio`: the sequencer, mutes, the player in the audio callback, the real-time rule |
+| [`midi.md`](architecture/midi.md) | `pm-midi`: the optional MIDI out and in, their thread, ports coming and going, latency |
 | [`display.md`](architecture/display.md) | `pm-display`: the falling-notes screen, part views, the keyboard, colours and note names, text, the song browser |
 | [`suitability.md`](architecture/suitability.md) | `pm-suitability`: the 0–10 score of how well a song and its parts suit PianoMachine |
 | [`packaging.md`](architecture/packaging.md) | `pm-pkg` and `pm-pack`: the container, the manifest, the catalog, specs, building packages |
@@ -30,6 +31,7 @@ crates/song/pm-suitability      the suitability score                    -> pm-s
 crates/song/pm-pkg              .pmpkg packages, the catalog, specs      -> pm-song, pm-suitability
 crates/playback/pm-audio        sequencer, player, cpal output           -> pm-song
 crates/playback/pm-display      the screen and the browser, with SDL3    -> pm-song
+crates/playback/pm-midi         MIDI out and in, with midir (`midi`)     -> pm-audio
 crates/machine/pianomachine     the app                                  -> all of the above
 crates/machine/pm-builder       the Package Builder                      -> pm-pkg, pm-audio
 crates/machine/pm-pack          the command line over specs              -> pm-pkg
@@ -55,6 +57,11 @@ taken from it is copied into the `pm-*` crates, not shared; see
 
 They share a few atomics: the position, whether it is playing, which song the position belongs to,
 and the mutes.
+
+- **The MIDI thread** (`midi` feature) owns the MIDI ports. It drains a lock-free queue the audio
+  thread fills while the song goes to MIDI and sends each message when it falls due, and looks at
+  the port lists every second. An input's callback runs on `midir`'s own thread. See
+  [`midi.md`](architecture/midi.md).
 
 ## Context
 

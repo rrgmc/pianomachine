@@ -2,16 +2,20 @@
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use rtrb::{Consumer, Producer, RingBuffer};
 use rustysynth::{SoundFont, Synthesizer, SynthesizerSettings};
 
+use crate::midi::MidiQueues;
 use crate::player::{Command, Player, Retired, Shared};
 
 /// How long a stream may take to start.
 const ACTIVATION_TIMEOUT: Duration = Duration::from_secs(5);
+
+/// The longest output latency believed from the device's timestamps; past it they are ignored.
+const MAX_LATENCY: Duration = Duration::from_millis(500);
 
 /// Why the audio output could not be used.
 #[derive(Debug, thiserror::Error)]
@@ -44,6 +48,19 @@ pub struct AudioOutput {
 impl AudioOutput {
     /// Opens the default output device and starts a player on it, silent until it has a song.
     pub fn open() -> Result<Self, AudioError> {
+        Self::open_inner(false).map(|(output, _)| output)
+    }
+
+    /// [`AudioOutput::open`], with a player that can send the song to a MIDI port instead of
+    /// the synthesizer ([`Command::MidiOut`]). The queues returned go to the MIDI thread and the
+    /// MIDI input.
+    pub fn open_with_midi() -> Result<(Self, MidiQueues), AudioError> {
+        let (output, queues) = Self::open_inner(true)?;
+        let queues = queues.ok_or_else(|| AudioError::Device("no MIDI queues".into()))?;
+        Ok((output, queues))
+    }
+
+    fn open_inner(midi: bool) -> Result<(Self, Option<MidiQueues>), AudioError> {
         let host = cpal::default_host();
         let device = host.default_output_device().ok_or(AudioError::NoDevice)?;
         let supported = device
@@ -58,6 +75,12 @@ impl AudioOutput {
         let (retired_tx, retired) = RingBuffer::new(64);
         let shared = Arc::new(Shared::default());
         let mut player = Player::new(sample_rate, command_rx, retired_tx, Arc::clone(&shared));
+        let mut queues = None;
+        if midi {
+            let (ours, theirs) = crate::midi::queues();
+            player = player.with_midi(ours);
+            queues = Some(theirs);
+        }
         let failed = Arc::new(AtomicBool::new(false));
         let on_error = {
             let failed = Arc::clone(&failed);
@@ -67,19 +90,21 @@ impl AudioOutput {
             }
         };
 
+        let timing = Arc::clone(&shared);
         let stream = match sample_format {
             cpal::SampleFormat::F32 => device.build_output_stream(
                 config,
-                move |data: &mut [f32], _: &cpal::OutputCallbackInfo| {
+                move |data: &mut [f32], info: &cpal::OutputCallbackInfo| {
+                    player.set_heard_at(heard_at(info, &timing));
                     player.render(data, channels);
                 },
                 on_error,
                 Some(ACTIVATION_TIMEOUT),
             ),
-            cpal::SampleFormat::I16 => converting::<i16>(&device, config, player, on_error),
-            cpal::SampleFormat::I32 => converting::<i32>(&device, config, player, on_error),
-            cpal::SampleFormat::U16 => converting::<u16>(&device, config, player, on_error),
-            cpal::SampleFormat::F64 => converting::<f64>(&device, config, player, on_error),
+            cpal::SampleFormat::I16 => converting::<i16>(&device, config, player, timing, on_error),
+            cpal::SampleFormat::I32 => converting::<i32>(&device, config, player, timing, on_error),
+            cpal::SampleFormat::U16 => converting::<u16>(&device, config, player, timing, on_error),
+            cpal::SampleFormat::F64 => converting::<f64>(&device, config, player, timing, on_error),
             other => return Err(AudioError::SampleFormat(other)),
         }
         .map_err(|e| AudioError::Device(e.to_string()))?;
@@ -88,14 +113,17 @@ impl AudioOutput {
             .map_err(|e| AudioError::Device(e.to_string()))?;
         tracing::info!(sample_rate, channels, ?sample_format, "audio output open");
 
-        Ok(Self {
-            _stream: stream,
-            sample_rate,
-            commands,
-            retired,
-            shared,
-            failed,
-        })
+        Ok((
+            Self {
+                _stream: stream,
+                sample_rate,
+                commands,
+                retired,
+                shared,
+                failed,
+            },
+            queues,
+        ))
     }
 
     /// The device's sample rate.
@@ -133,11 +161,26 @@ impl AudioOutput {
     }
 }
 
+/// When the first frame of a callback's buffer will be heard: now, plus the time from the
+/// callback to playback that the device's timestamps give. Reading the clock takes no lock.
+fn heard_at(info: &cpal::OutputCallbackInfo, shared: &Shared) -> Instant {
+    let timestamp = info.timestamp();
+    let latency = timestamp
+        .playback
+        .duration_since(timestamp.callback)
+        .min(MAX_LATENCY);
+    shared
+        .output_latency_us
+        .store(latency.as_micros() as u64, Ordering::Relaxed);
+    Instant::now() + latency
+}
+
 /// An output stream in a sample format other than `f32`, converting each sample.
 fn converting<T>(
     device: &cpal::Device,
     config: cpal::StreamConfig,
     mut player: Player,
+    timing: Arc<Shared>,
     on_error: impl FnMut(cpal::Error) + Send + 'static,
 ) -> Result<cpal::Stream, cpal::Error>
 where
@@ -147,7 +190,8 @@ where
     let mut scratch: Vec<f32> = Vec::with_capacity(8192 * channels.max(1));
     device.build_output_stream(
         config,
-        move |data: &mut [T], _: &cpal::OutputCallbackInfo| {
+        move |data: &mut [T], info: &cpal::OutputCallbackInfo| {
+            player.set_heard_at(heard_at(info, &timing));
             // Grows only if the device hands a larger buffer than ever before.
             scratch.resize(data.len(), 0.0);
             player.render(&mut scratch, channels);

@@ -1,0 +1,23 @@
+[package]
+name = "pm-midi"
+description = "MIDI out and in: plays the song through an external synthesizer, and reads the keys pressed on an instrument"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+pm-audio = { workspace = true }
+midir = { workspace = true }
+rtrb = { workspace = true }
+tracing = { workspace = true }
+
+[dev-dependencies]
+pm-song = { workspace = true }
+anyhow = { workspace = true }
+tracing-subscriber = { workspace = true }

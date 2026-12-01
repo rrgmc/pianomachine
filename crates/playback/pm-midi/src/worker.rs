@@ -1,0 +1,598 @@
+//! The MIDI thread: its connections to the chosen output and input through `midir`, the port
+//! checks, and sending each message when it falls due.
+
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::mpsc::{Receiver, TryRecvError};
+use std::sync::{Arc, Mutex};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use midir::{Ignore, MidiInput, MidiInputConnection, MidiOutput, MidiOutputConnection};
+use pm_audio::midi::message_len;
+use pm_audio::{MidiEvent, MidiEvents, MidiMessage, Thru};
+
+use crate::held::{HeldKeys, SharedKeys, ThruFilter};
+use crate::link::{Action, Link};
+use crate::ports::unique_names;
+use crate::schedule::{Pending, Sounding, should_send};
+use crate::{Status, lock};
+
+/// The name the app gives itself as a MIDI client.
+const CLIENT_NAME: &str = "PianoMachine";
+
+/// How long the thread sleeps at most while an output is open, so a message that reaches the
+/// queue goes out within about this long of its due time.
+const CONNECTED_NAP: Duration = Duration::from_millis(1);
+
+/// How long the thread sleeps at most while no output is open.
+const IDLE_NAP: Duration = Duration::from_millis(10);
+
+/// How often the thread looks at the port lists: for a chosen port to open, or an open one gone.
+const PORT_CHECK: Duration = Duration::from_secs(1);
+
+/// A request from the app to the thread.
+pub(crate) enum Control {
+    Output(Option<String>),
+    Input(Option<String>),
+    Stop,
+}
+
+/// What the input's callback shares with the app and the thread.
+pub(crate) struct Tap {
+    /// The keys held on the input open now, outside its drum channel.
+    pub(crate) held: SharedKeys,
+    /// The keys held on the input's drum channel.
+    pub(crate) held_drums: SharedKeys,
+    /// Whether the input's notes are played through.
+    pub(crate) thru_on: AtomicBool,
+    /// Where they go. Locked by the callback for a push, never by the audio thread, which holds
+    /// the other end.
+    thru: Mutex<Thru>,
+    /// The number of the connection whose messages count; 0 for none. A callback of a connection
+    /// being closed may still run; it is ignored.
+    current: AtomicU64,
+}
+
+impl Tap {
+    pub(crate) fn new(thru: Thru) -> Self {
+        Self {
+            held: SharedKeys::default(),
+            held_drums: SharedKeys::default(),
+            thru_on: AtomicBool::new(false),
+            thru: Mutex::new(thru),
+            current: AtomicU64::new(0),
+        }
+    }
+
+    /// Handles one message from connection `id`, on `midir`'s thread.
+    fn hear(&self, id: u64, held: &mut HeldKeys, filter: &mut ThruFilter, message: &[u8]) {
+        if self.current.load(Ordering::Acquire) != id {
+            return;
+        }
+        if held.hear(message) {
+            self.held.store(held.melodic());
+            self.held_drums.store(held.drums());
+        }
+        let on = self.thru_on.load(Ordering::Acquire);
+        if let Some(bytes) = filter.pass(on, message)
+            && lock(&self.thru).push(bytes).is_err()
+        {
+            tracing::debug!("MIDI in: the thru queue is full; dropped {bytes:?}");
+        }
+    }
+}
+
+/// How late the messages sent to the output went: from when each was due (when the audio it
+/// stands for would have been heard) to when it was handed to the system.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct Lateness {
+    /// Messages sent.
+    pub sent: u64,
+    /// Note-ons dropped as too late (over 50 ms).
+    pub dropped: u64,
+    /// The sum of the lateness of every message sent, in microseconds.
+    pub total_us: u64,
+    /// The latest a message went, in microseconds.
+    pub max_us: u64,
+    /// Messages sent within 1 ms of their time.
+    pub within_1ms: u64,
+    /// Messages sent within 2 ms of their time.
+    pub within_2ms: u64,
+    /// Messages sent within 5 ms of their time.
+    pub within_5ms: u64,
+}
+
+impl Lateness {
+    /// The mean lateness, in microseconds.
+    pub fn mean_us(&self) -> u64 {
+        self.total_us.checked_div(self.sent).unwrap_or(0)
+    }
+
+    fn record(&mut self, late: Duration) {
+        let us = late.as_micros() as u64;
+        self.sent += 1;
+        self.total_us += us;
+        self.max_us = self.max_us.max(us);
+        self.within_1ms += u64::from(us <= 1_000);
+        self.within_2ms += u64::from(us <= 2_000);
+        self.within_5ms += u64::from(us <= 5_000);
+    }
+}
+
+/// The output names the system reports now, sorted, from `lister` or a new client.
+pub(crate) fn output_names(lister: Option<&MidiOutput>) -> Vec<String> {
+    let owned;
+    let output = match lister {
+        Some(lister) => lister,
+        None => match MidiOutput::new(CLIENT_NAME) {
+            Ok(output) => {
+                owned = output;
+                &owned
+            }
+            Err(e) => {
+                tracing::warn!("MIDI out: cannot list the outputs: {e}");
+                return Vec::new();
+            }
+        },
+    };
+    let mut names = unique_names(&system_names(output, &output.ports()));
+    names.sort();
+    names
+}
+
+/// The input names the system reports now, sorted, from `lister` or a new client.
+pub(crate) fn input_names(lister: Option<&MidiInput>) -> Vec<String> {
+    let owned;
+    let input = match lister {
+        Some(lister) => lister,
+        None => match MidiInput::new(CLIENT_NAME) {
+            Ok(input) => {
+                owned = input;
+                &owned
+            }
+            Err(e) => {
+                tracing::warn!("MIDI in: cannot list the inputs: {e}");
+                return Vec::new();
+            }
+        },
+    };
+    let mut names = unique_names(&system_names(input, &input.ports()));
+    names.sort();
+    names
+}
+
+/// The names the system gives `ports`, in its order; one it cannot name is listed empty, so the
+/// names still line up with the ports.
+fn system_names<T: midir::MidiIO>(io: &T, ports: &[T::Port]) -> Vec<String> {
+    ports
+        .iter()
+        .map(|port| io.port_name(port).unwrap_or_default())
+        .collect()
+}
+
+/// The port listed as `name` (by [`unique_names`]) among `io`'s.
+fn find_named<T: midir::MidiIO>(io: &T, name: &str) -> Option<T::Port> {
+    let ports = io.ports();
+    let names = unique_names(&system_names(io, &ports));
+    let index = names.iter().position(|n| n == name)?;
+    ports.into_iter().nth(index)
+}
+
+/// The thread's state.
+pub(crate) struct Worker {
+    requests: Receiver<Control>,
+    events: MidiEvents,
+    output: Link,
+    output_status: Arc<Mutex<Status>>,
+    connection: Option<MidiOutputConnection>,
+    pending: Pending,
+    sounding: Sounding,
+    output_lister: Option<MidiOutput>,
+    input: Link,
+    input_status: Arc<Mutex<Status>>,
+    input_connection: Option<MidiInputConnection<()>>,
+    input_lister: Option<MidiInput>,
+    tap: Arc<Tap>,
+    last_id: u64,
+    next_check: Instant,
+    lateness: Arc<Mutex<Lateness>>,
+}
+
+impl Worker {
+    pub(crate) fn new(
+        requests: Receiver<Control>,
+        events: MidiEvents,
+        output_status: Arc<Mutex<Status>>,
+        input_status: Arc<Mutex<Status>>,
+        tap: Arc<Tap>,
+        lateness: Arc<Mutex<Lateness>>,
+    ) -> Self {
+        Self {
+            requests,
+            events,
+            output: Link::default(),
+            output_status,
+            connection: None,
+            pending: Pending::default(),
+            sounding: Sounding::default(),
+            output_lister: None,
+            input: Link::default(),
+            input_status,
+            input_connection: None,
+            input_lister: None,
+            tap,
+            last_id: 0,
+            next_check: Instant::now() + PORT_CHECK,
+            lateness,
+        }
+    }
+
+    pub(crate) fn run(mut self) {
+        loop {
+            loop {
+                let control = match self.requests.try_recv() {
+                    Ok(control) => control,
+                    Err(TryRecvError::Disconnected) => Control::Stop,
+                    Err(TryRecvError::Empty) => break,
+                };
+                match control {
+                    Control::Output(pattern) => self.select_output(pattern),
+                    Control::Input(pattern) => self.select_input(pattern),
+                    Control::Stop => {
+                        self.close_output();
+                        self.close_input();
+                        return;
+                    }
+                }
+            }
+            let now = Instant::now();
+            if now >= self.next_check {
+                self.next_check = now + PORT_CHECK;
+                self.check_output();
+                self.check_input();
+            }
+            self.take_events();
+            self.send_due();
+            self.nap();
+        }
+    }
+
+    /// Sleeps until the next message is due, the next port check, or the nap's end.
+    fn nap(&self) {
+        let now = Instant::now();
+        let nap = if self.connection.is_some() {
+            CONNECTED_NAP
+        } else {
+            IDLE_NAP
+        };
+        let mut until = (now + nap).min(self.next_check);
+        if let Some(due) = self.pending.next_due() {
+            until = until.min(due);
+        }
+        if until > now {
+            thread::sleep(until - now);
+        }
+    }
+
+    fn set_output_status(&self, status: Status) {
+        set_status(&self.output_status, "MIDI out", &self.output.wanted, status);
+    }
+
+    fn set_input_status(&self, status: Status) {
+        set_status(&self.input_status, "MIDI in", &self.input.wanted, status);
+    }
+
+    fn select_output(&mut self, pattern: Option<String>) {
+        self.close_output();
+        self.output = Link {
+            wanted: pattern,
+            open: None,
+        };
+        *lock(&self.lateness) = Lateness::default();
+        self.set_output_status(Status::Off);
+        self.check_output();
+    }
+
+    fn select_input(&mut self, pattern: Option<String>) {
+        self.close_input();
+        self.input = Link {
+            wanted: pattern,
+            open: None,
+        };
+        self.set_input_status(Status::Off);
+        self.check_input();
+    }
+
+    /// Looks at the output list and opens, keeps or drops the output to match.
+    fn check_output(&mut self) {
+        if self.output.wanted.is_none() {
+            return;
+        }
+        if self.output_lister.is_none() {
+            self.output_lister = MidiOutput::new(CLIENT_NAME).ok();
+        }
+        let names = output_names(self.output_lister.as_ref());
+        match self.output.check(&names) {
+            Action::Keep if self.connection.is_none() => {
+                // Still not there; a failure to open stays as it is until the next try.
+                if !matches!(*lock(&self.output_status), Status::Failed(_)) {
+                    self.set_output_status(Status::Missing);
+                }
+            }
+            Action::Keep => {}
+            Action::Open(name) => self.open_output(name),
+            Action::Lost => self.lose_output(),
+        }
+    }
+
+    fn open_output(&mut self, name: String) {
+        match connect_output(&name) {
+            Ok(connection) => {
+                self.connection = Some(connection);
+                self.pending.clear();
+                self.sounding = Sounding::default();
+                self.output.open = Some(name.clone());
+                self.set_output_status(Status::Connected(name));
+            }
+            Err(reason) => self.set_output_status(Status::Failed(reason)),
+        }
+    }
+
+    /// The open output went away: close it with nothing more sent, and look for it again.
+    fn lose_output(&mut self) {
+        self.connection = None;
+        self.output.open = None;
+        self.pending.clear();
+        self.sounding = Sounding::default();
+        self.set_output_status(Status::Missing);
+    }
+
+    /// Silences the open output and closes it, for another choice or the end.
+    fn close_output(&mut self) {
+        if let Some(mut connection) = self.connection.take() {
+            for message in self.sounding.notes_off() {
+                if connection.send(&message).is_err() {
+                    break;
+                }
+            }
+            connection.close();
+        }
+        self.output.open = None;
+        self.pending.clear();
+        self.sounding = Sounding::default();
+    }
+
+    /// Looks at the input list and opens, keeps or drops the input to match.
+    fn check_input(&mut self) {
+        if self.input.wanted.is_none() {
+            return;
+        }
+        if self.input_lister.is_none() {
+            self.input_lister = MidiInput::new(CLIENT_NAME).ok();
+        }
+        let names = input_names(self.input_lister.as_ref());
+        match self.input.check(&names) {
+            Action::Keep if self.input_connection.is_none() => {
+                if !matches!(*lock(&self.input_status), Status::Failed(_)) {
+                    self.set_input_status(Status::Missing);
+                }
+            }
+            Action::Keep => {}
+            Action::Open(name) => self.open_input(name),
+            Action::Lost => {
+                self.close_input();
+                self.set_input_status(Status::Missing);
+            }
+        }
+    }
+
+    fn open_input(&mut self, name: String) {
+        self.last_id += 1;
+        let id = self.last_id;
+        let tap = Arc::clone(&self.tap);
+        let mut held = HeldKeys::default();
+        let mut filter = ThruFilter::default();
+        let callback = move |_stamp: u64, message: &[u8], _: &mut ()| {
+            tap.hear(id, &mut held, &mut filter, message);
+        };
+        let connection = MidiInput::new(CLIENT_NAME)
+            .map_err(|e| e.to_string())
+            .and_then(|mut input| {
+                // Only notes and controllers matter: leave out SysEx, clock and Active Sensing.
+                input.ignore(Ignore::All);
+                let port =
+                    find_named(&input, &name).ok_or_else(|| "no longer listed".to_owned())?;
+                input
+                    .connect(&port, CLIENT_NAME, callback, ())
+                    .map_err(|e| e.to_string())
+            });
+        match connection {
+            Ok(connection) => {
+                self.tap.current.store(id, Ordering::Release);
+                self.input_connection = Some(connection);
+                self.input.open = Some(name.clone());
+                self.set_input_status(Status::Connected(name));
+            }
+            Err(reason) => self.set_input_status(Status::Failed(reason)),
+        }
+    }
+
+    /// Closes the input, if one is open, and lets go of its keys.
+    fn close_input(&mut self) {
+        self.tap.current.store(0, Ordering::Release);
+        if let Some(connection) = self.input_connection.take() {
+            connection.close();
+        }
+        self.tap.held.store(0);
+        self.tap.held_drums.store(0);
+        self.input.open = None;
+    }
+
+    /// Moves the audio thread's messages into the pending list, or drops them while no output
+    /// is open.
+    fn take_events(&mut self) {
+        while let Ok(event) = self.events.pop() {
+            if self.connection.is_some() && !self.pending.push(event) {
+                tracing::warn!("MIDI out: too many messages waiting; dropped one");
+            }
+        }
+    }
+
+    /// Sends every pending message that is due, dropping note-ons too late to play.
+    fn send_due(&mut self) {
+        if self.connection.is_none() {
+            self.pending.clear();
+            return;
+        }
+        let now = Instant::now();
+        let mut lateness = *lock(&self.lateness);
+        let mut failed = None;
+        while let Some(event) = self.pending.pop_due(now) {
+            if !should_send(&event, Instant::now()) {
+                lateness.dropped += 1;
+                continue;
+            }
+            if let Err(e) = self.send(&event, &mut lateness) {
+                failed = Some(e);
+                break;
+            }
+        }
+        *lock(&self.lateness) = lateness;
+        if let Some(e) = failed {
+            tracing::warn!("MIDI out: send failed: {e}");
+            self.lose_output();
+        }
+    }
+
+    /// Sends one event: a channel message, or what a pause or a reset stands for.
+    fn send(&mut self, event: &MidiEvent, lateness: &mut Lateness) -> Result<(), String> {
+        let Some(connection) = self.connection.as_mut() else {
+            return Ok(());
+        };
+        let batch = match event.message {
+            MidiMessage::Channel(bytes) => vec![bytes],
+            MidiMessage::NotesOff => self.sounding.notes_off(),
+            MidiMessage::Reset => self.sounding.reset(),
+        };
+        for bytes in batch {
+            let message = &bytes[..message_len(bytes[0])];
+            lateness.record(Instant::now().saturating_duration_since(event.at));
+            connection.send(message).map_err(|e| e.to_string())?;
+            self.sounding.track(message);
+        }
+        Ok(())
+    }
+}
+
+/// Opens the output port with this exact name.
+fn connect_output(name: &str) -> Result<MidiOutputConnection, String> {
+    let output = MidiOutput::new(CLIENT_NAME).map_err(|e| e.to_string())?;
+    let port = find_named(&output, name).ok_or_else(|| "no longer listed".to_owned())?;
+    output
+        .connect(&port, CLIENT_NAME)
+        .map_err(|e| e.to_string())
+}
+
+/// Sets a status, logging the change.
+fn set_status(slot: &Mutex<Status>, way: &str, wanted: &Option<String>, status: Status) {
+    let mut current = lock(slot);
+    if *current == status {
+        return;
+    }
+    match &status {
+        Status::Off => tracing::info!("{way}: off"),
+        Status::Connected(name) => tracing::info!("{way}: connected to {name:?}"),
+        Status::Missing => tracing::info!("{way}: {wanted:?} is not there"),
+        Status::Failed(reason) => tracing::warn!("{way}: cannot open {wanted:?}: {reason}"),
+    }
+    *current = status;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Midi;
+
+    /// Waits up to ten seconds for `ok`: listing ports can take a while on a busy machine.
+    fn wait_for(status: impl Fn() -> Status, ok: impl Fn(&Status) -> bool) -> Status {
+        let deadline = Instant::now() + Duration::from_secs(10);
+        loop {
+            let now = status();
+            if ok(&now) || Instant::now() > deadline {
+                return now;
+            }
+            thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    #[test]
+    fn a_port_not_there_is_missing_and_its_messages_are_dropped() {
+        let (mut ours, queues) = queues();
+        let midi = Midi::start(queues);
+        assert_eq!(midi.output_status(), Status::Off);
+        midi.select_output(Some("No such output, surely".into()));
+        midi.select_input(Some("No such input, surely".into()));
+        // Without a MIDI system at all (a bare Linux machine), the client fails instead.
+        let absent = |s: &Status| matches!(s, Status::Missing | Status::Failed(_));
+        let status = wait_for(|| midi.output_status(), absent);
+        assert!(absent(&status), "{status:?}");
+        let status = wait_for(|| midi.input_status(), absent);
+        assert!(absent(&status), "{status:?}");
+        for _ in 0..16 {
+            let event = MidiEvent {
+                at: Instant::now(),
+                message: MidiMessage::Channel([0x90, 60, 100]),
+            };
+            ours.push(event).ok();
+        }
+        let deadline = Instant::now() + Duration::from_secs(1);
+        while ours.slots() < pm_audio::midi::MIDI_QUEUE_CAPACITY && Instant::now() < deadline {
+            thread::sleep(Duration::from_millis(5));
+        }
+        assert_eq!(
+            ours.slots(),
+            pm_audio::midi::MIDI_QUEUE_CAPACITY,
+            "the thread empties the queue"
+        );
+        assert_eq!(midi.held(), 0);
+        midi.select_output(None);
+        assert_eq!(
+            wait_for(|| midi.output_status(), |s| *s == Status::Off),
+            Status::Off
+        );
+        drop(midi);
+        assert!(ours.is_abandoned(), "dropping ends the thread");
+    }
+
+    /// A queue like the audio thread's, with its sending end.
+    fn queues() -> (rtrb::Producer<MidiEvent>, pm_audio::MidiQueues) {
+        let (events, events_rx) = rtrb::RingBuffer::new(pm_audio::midi::MIDI_QUEUE_CAPACITY);
+        let (thru, _thru_rx) = rtrb::RingBuffer::new(16);
+        (
+            events,
+            pm_audio::MidiQueues {
+                events: events_rx,
+                thru,
+            },
+        )
+    }
+
+    #[test]
+    fn lateness_counts_and_averages() {
+        let mut lateness = Lateness::default();
+        assert_eq!(lateness.mean_us(), 0);
+        lateness.record(Duration::from_micros(500));
+        lateness.record(Duration::from_micros(1_500));
+        lateness.record(Duration::from_micros(6_000));
+        assert_eq!(lateness.mean_us(), 2_666);
+        assert_eq!(lateness.max_us, 6_000);
+        assert_eq!(
+            (
+                lateness.within_1ms,
+                lateness.within_2ms,
+                lateness.within_5ms
+            ),
+            (1, 2, 2)
+        );
+    }
+}
