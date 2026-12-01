@@ -1,5 +1,8 @@
 [package]
 name = "pm-package-builder"
+# Two executables on Windows (the console twin below), and `cargo run -p pm-package-builder` has to
+# know which: the windowed one, as KaraokeMachine's `km-package-builder` says.
+default-run = "pm-package-builder"
 description = "Browse a folder of MIDI and KAR files and curate them into .pmpkg packages"
 version.workspace = true
 edition.workspace = true
@@ -20,6 +23,14 @@ path = "src/lib.rs"
 [[bin]]
 name = "pm-package-builder"
 path = "src/main.rs"
+
+# The console twin: the same program with a console on Windows, where the one above is built
+# GUI-subsystem. **Only with a window**, as KaraokeMachine's: without `desktop` the executable above is
+# already a console program.
+[[bin]]
+name = "pm-package-builder-console"
+path = "src/bin/pm-package-builder-console.rs"
+required-features = ["desktop"]
 
 [features]
 # A window of its own (tao + wry) on Windows and macOS, rather than a tab in the default browser.
