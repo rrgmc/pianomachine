@@ -54,6 +54,11 @@ on the first; when they already are, it puts every part back on the first** (202
 the one part being learned on a roll of its own, clear of the rest of the song, is the common case,
 and moving the others one box at a time is a chore; a left-click still moves the part alone.
 
+**A click on the Play heading over the Play boxes plays every part, or none when every part is
+played already** (2026-12-01). With every part played, focus mode draws them all, so the whole
+song falls as on the screen before one part was shown at a time; a second click goes back to the
+part in focus.
+
 **R, or the Reset button at the right of the parts list's heading, puts every part back as the
 song opened: none played, muted or soloed, all on the first roll, every drum lane sounding**
 (2026-12-01). After trying parts out the switches are scattered over several columns and the drum
@@ -71,10 +76,13 @@ most to someone choosing parts.
 
 **With the colors by part, each part's name sits on a chip drawn as its falling notes are**
 (2026-12-01), so the list is also the legend of the falling notes; the light, when lit, takes the
-part's color too. The chip goes dim or bright with the notes: a part not played falls at under
-half brightness, and a name written in the full color did not match it (a bright orange name
-beside dark brown notes was read as another part's). Its writing is dimmed while the part is
-silent. In the other schemes the name stays in the colors of its switches.
+part's color too. The chip is in the color a part not played falls in, under half brightness: a
+name written in the full color did not match it (a bright orange name beside dark brown notes was
+read as another part's). **The chip keeps that color when the part is played; its writing turns
+white instead** (2026-12-01): a chip that went bright on play changed the list's colors under the
+player at every click, which read as a different part, while the writing alone says which are
+played and keeps each part's color fixed, on its chip and its row of the timeline alike. Its writing is dimmed while the part is silent. In the
+other schemes the name stays in the colors of its switches.
 
 **A parts list longer than the room under the title scrolls**, so it never runs past the keyboard
 (2026-11-30): it follows the cursor, the mouse wheel scrolls it, and its heading says which parts are

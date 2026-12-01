@@ -37,7 +37,9 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 
 - [Only the parts being played are drawn](display.md#only-the-parts-being-played-are-drawn)
 - [A part can be muted and hidden at once](display.md#a-part-can-be-muted-and-hidden-at-once)
-- [With no part played, every note is drawn dimmed](display.md#with-no-part-played-every-note-is-drawn-dimmed)
+- [With no part played, the part in focus is drawn](display.md#with-no-part-played-the-part-in-focus-is-drawn)
+- [One part on the screen, the rest on a timeline](display.md#one-part-on-the-screen-the-rest-on-a-timeline)
+- [A part's notes fall in one color, played or not](display.md#a-parts-notes-fall-in-one-color-played-or-not)
 - [A piano roll for every melodic part, behind a view per part](display.md#a-piano-roll-for-every-melodic-part-behind-a-view-per-part)
 - [A busy part can fall on a second piano roll](display.md#a-busy-part-can-fall-on-a-second-piano-roll)
 - [The keyboard fits the parts played](display.md#the-keyboard-fits-the-parts-played)

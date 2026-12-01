@@ -17,6 +17,12 @@
 //! part with many notes does not bury the rest. The second roll's keys run only over the notes of
 //! the parts on it, C to C; the first roll's over the rest of the song. Both share a white key's
 //! width, so each takes the share of the width its keys need.
+//!
+//! **One part is on the screen at a time ([`Shown::focus`])**: with no part played, only the part
+//! in focus falls, and the parts on the second roll beside it; the rest is not drawn. Every part
+//! played falls, so playing them all shows the whole song. The parts list has a timeline column
+//! ([`Overlay::timeline`]): where in the song each part plays, so the arrangement is still seen
+//! without its notes on the keys.
 
 use std::cell::RefCell;
 
@@ -67,6 +73,9 @@ pub struct Overlay {
     pub controls: Option<Controls>,
     /// A list to pick from, over the middle of the screen, if one is open.
     pub choices: Option<ChoiceList>,
+    /// The moment the parts list's timeline column marks, in microseconds; `None` leaves the column
+    /// out.
+    pub timeline: Option<u64>,
 }
 
 /// One line of the parts list.
@@ -97,8 +106,10 @@ pub struct PartLine {
 /// What a click on the parts list hit.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PanelHit {
-    /// A part's name or its Play box: toggle whether the player plays it.
+    /// A part's Play box: toggle whether the player plays it.
     Play(usize),
+    /// A part's name, or its row of the timeline: bring it into focus.
+    Name(usize),
     /// A part's Mute box: toggle whether it sounds; a right-click mutes and hides it.
     Mute(usize),
     /// A part's Solo box: toggle whether it is soloed.
@@ -108,6 +119,8 @@ pub enum PanelHit {
     Second(usize),
     /// The Reset button on the heading line: every part back as the song opened.
     Reset,
+    /// The Play heading over the Play boxes: play every part, or none when all are played.
+    PlayAll,
     /// A side of the *Curated / By channel* switch on the heading line: `true` by channel.
     ByChannel(bool),
 }
@@ -164,6 +177,9 @@ pub struct Shown<'a> {
     pub muted_lanes: [bool; DrumLane::ALL.len()],
     /// The drum lanes soloed, in [`DrumLane::ALL`]'s order: their pads are framed.
     pub solo_lanes: [bool; DrumLane::ALL.len()],
+    /// The part in focus: every other part not played and not on the second roll is drawn as if
+    /// hidden, and so are the notes in no part.
+    pub focus: usize,
 }
 
 /// The falling-notes screen for one song.
@@ -187,6 +203,9 @@ pub struct Screen {
     part_notes: Vec<Vec<(u64, u64, u8)>>,
     /// How long the song is, in microseconds.
     duration_us: u64,
+    /// Where in the song each part plays, by part number: [`TIMELINE_BINS`] equal stretches of
+    /// it, each true when a note of the part sounds in it. For the timeline column.
+    activity: Vec<[bool; TIMELINE_BINS]>,
     /// The sections of auto-fit for the last choice of parts it was asked for.
     fitted: RefCell<Option<Fitted>>,
     /// How notes in no part are drawn, in watch mode.
@@ -250,6 +269,9 @@ struct Panel {
     solo_x: f32,
     second_x: f32,
     light_x: f32,
+    /// Left edge of the timeline column, between the light's and the name's; as wide as
+    /// [`Screen::TIMELINE_W`] in focus mode, empty otherwise.
+    timeline_x: f32,
     name_x: f32,
     /// Left edge of the Reset button, at the heading line's right end.
     reset_x: f32,
@@ -284,6 +306,8 @@ impl Screen {
     const MIN_LANE: f32 = 20.0;
     /// The room between the two piano rolls, in pixels.
     const ROLL_GAP: f32 = 16.0;
+    /// The width of the parts list's timeline column, in focus mode, in pixels.
+    const TIMELINE_W: f32 = 120.0;
     /// The labels over the parts list's boxes, left to right.
     const BOXES: [&str; 4] = ["Play", "Mute", "Solo", "2nd"];
     /// The label of the button that puts every part back as the song opened.
@@ -309,6 +333,7 @@ impl Screen {
             part_keys: Vec::new(),
             part_notes: Vec::new(),
             duration_us: 0,
+            activity: Vec::new(),
             fitted: RefCell::new(None),
             unassigned: DrumLanes,
             line_h: Self::GLYPH * Self::TEXT_SCALE,
@@ -361,7 +386,13 @@ impl Screen {
         screen.part_keys = vec![None; parts.parts.len() + 1];
         screen.part_notes = vec![Vec::new(); parts.parts.len() + 1];
         screen.duration_us = song.duration_us;
+        screen.activity = vec![[false; TIMELINE_BINS]; parts.parts.len()];
         for (i, note) in song.notes.iter().enumerate() {
+            let part = parts.note_part.get(i).copied().unwrap_or(NO_PART);
+            if let Some(bins) = screen.activity.get_mut(usize::from(part)) {
+                let (from, to) = timeline_bins(note.start_us, note.end_us, song.duration_us);
+                bins[from..=to].fill(true);
+            }
             if !note.drums {
                 // A stray key stretches neither roll, as it does not stretch the one.
                 if !shown.is_some_and(|(lo, hi)| (lo..=hi).contains(&note.key)) {
@@ -543,6 +574,11 @@ impl Screen {
         } else {
             0.0
         };
+        let timeline_w = if overlay.timeline.is_some() {
+            Self::TIMELINE_W + pad
+        } else {
+            0.0
+        };
         let name_w = overlay
             .parts
             .iter()
@@ -562,8 +598,8 @@ impl Screen {
         };
         let name_w = name_w.max(heading_w + pad + switch_w + reset_w);
         let boxes = Self::BOXES.len() as f32;
-        let w =
-            (key_w + boxes * box_w + light_w + name_w + 2.0 * pad).min(width * Self::PANEL_SHARE);
+        let w = (key_w + boxes * box_w + light_w + timeline_w + name_w + 2.0 * pad)
+            .min(width * Self::PANEL_SHARE);
         let h = (rows + 1) as f32 * line_h + pad;
         let x = (width - w - 8.0).max(0.0);
         let play_x = x + pad + key_w;
@@ -587,7 +623,8 @@ impl Screen {
             solo_x: play_x + 2.0 * box_w,
             second_x: play_x + 3.0 * box_w,
             light_x,
-            name_x: light_x + light_w,
+            timeline_x: light_x + light_w,
+            name_x: light_x + light_w + timeline_w,
             reset_x,
             switch,
         })
@@ -625,6 +662,9 @@ impl Screen {
         if line == 0 && x >= panel.reset_x {
             return Some(PanelHit::Reset);
         }
+        if line == 0 && (panel.play_x..panel.mute_x).contains(&x) {
+            return Some(PanelHit::PlayAll);
+        }
         if line == 0
             && let Some((left, split, end)) = panel.switch
             && (left..end).contains(&x)
@@ -638,6 +678,8 @@ impl Screen {
             PanelHit::Solo(part)
         } else if (panel.second_x..panel.light_x).contains(&x) {
             PanelHit::Second(part)
+        } else if x >= panel.light_x {
+            PanelHit::Name(part)
         } else {
             PanelHit::Play(part)
         })
@@ -655,6 +697,11 @@ impl Screen {
     ) -> Result<(), sdl3::Error> {
         let (width, height) = canvas.output_size()?;
         let (width, height) = (width as f32, height as f32);
+        let focus_hidden = shown.map(|s| self.focus_hidden(&s));
+        let shown = shown.map(|s| Shown {
+            hidden: focus_hidden.as_deref().unwrap_or(s.hidden),
+            ..s
+        });
         let top = self.top();
         let keys_h = Self::keys_h(height);
         let hit_y = height - keys_h;
@@ -664,8 +711,10 @@ impl Screen {
 
         let drums = shown.and_then(|shown| self.drum_strip(text, shown, width));
         let strip_w = drums.map_or(0.0, |d| d.width());
+        // The drums alone on the screen: their lanes take the width, and there is no keyboard.
+        let drums_only = drums.is_some_and(|d| d.detailed);
         let fit = shown
-            .filter(|s| s.auto_fit)
+            .filter(|s| s.auto_fit && !drums_only)
             .map(|s| self.fitted_at(&s, now_us));
         let lay_out = |ranges| {
             lay_out_rolls(
@@ -676,6 +725,7 @@ impl Screen {
             )
         };
         let (keyboard, second) = match &fit {
+            _ if drums_only => (Keyboard::within(self.range, width, 0.0), None),
             // Each roll glides between its sections' keys; laid out at either end, as the
             // second roll's place depends on the first's keys.
             Some(fit) => {
@@ -707,7 +757,8 @@ impl Screen {
             }
             // Octave guides: a faint line at each C.
             canvas.set_draw_color(Color::RGB(34, 34, 44));
-            for board in std::iter::once(&keyboard).chain(&second) {
+            let boards = std::iter::once(&keyboard).filter(|_| !drums_only);
+            for board in boards.chain(&second) {
                 let range = board.range();
                 for key in (range.first..=range.last).filter(|k| k % 12 == 0) {
                     if let Some(span) = board.span(key) {
@@ -754,7 +805,9 @@ impl Screen {
         canvas.set_draw_color(Color::RGB(200, 200, 210));
         canvas.fill_rect(FRect::new(0.0, hit_y - 2.0, width, 2.0))?;
 
-        self.draw_keyboard(canvas, &keyboard, hit_y, keys_h, &lit, held)?;
+        if !drums_only {
+            self.draw_keyboard(canvas, &keyboard, hit_y, keys_h, &lit, held)?;
+        }
         if let Some(second) = &second {
             self.draw_keyboard(canvas, second, hit_y, keys_h, &lit_second, held)?;
         }
@@ -789,13 +842,18 @@ impl Screen {
         x: f32,
         y: f32,
     ) -> Option<DrumLane> {
+        let focus_hidden = self.focus_hidden(&shown);
+        let shown = Shown {
+            hidden: &focus_hidden,
+            ..shown
+        };
         let strip = self.drum_strip(text, shown, size.0)?;
         let hit_y = size.1 - Self::keys_h(size.1);
         if y < hit_y || y >= size.1 || x < strip.x || x >= strip.x + strip.width() {
             return None;
         }
-        let at = ((x - strip.x) / strip.lane_w) as usize;
-        DrumLane::ALL.get(at).copied()
+        let slot = ((x - strip.x) / strip.lane_w) as usize;
+        (slot < strip.slots()).then(|| strip.slot_lane(slot))
     }
 
     /// The drum strip, when the frame shows drums: a part with drums is played, or the song has
@@ -805,8 +863,17 @@ impl Screen {
     /// shown [`view::WHITE_FOR_NAMES`]; the pads' pictures shrink to fit, and their labels too,
     /// or turn sideways where shrinking would cramp them.
     fn drum_strip(&self, text: &Text, shown: Shown, width: f32) -> Option<DrumStrip> {
-        if !self.shows_drums(shown.played, shown.second, shown.drums_always) {
+        if !self.shows_drums(shown.played, shown.second, shown.hidden, shown.drums_always) {
             return None;
+        }
+        if !self.draws_melody(shown) {
+            // The drums alone: a lane per sound, across the whole width.
+            let slots = view::DrumSound::ALL.len() as f32;
+            return Some(DrumStrip {
+                x: 0.0,
+                lane_w: width / slots,
+                detailed: true,
+            });
         }
         let small = text.small();
         let label_w = DrumLane::ALL
@@ -834,14 +901,26 @@ impl Screen {
             .max(36.0)
             .min(width * Self::DRUM_SHARE / lanes)
             .min(room);
-        Some(DrumStrip { x: 0.0, lane_w })
+        Some(DrumStrip {
+            x: 0.0,
+            lane_w,
+            detailed: false,
+        })
     }
 
     /// Whether the drum strip is shown with `played` the parts played and `second` those on the
     /// second roll: a part with drums is played, or the song has drums and the first roll
     /// [watches](roll_watches) or `drums_always` is on, or the second roll watches with a part
-    /// with drums on it.
-    fn shows_drums(&self, played: &[bool], second: &[bool], drums_always: bool) -> bool {
+    /// with drums on it. With `hidden` the parts [drawn as hidden](Screen::focus_hidden), the
+    /// first roll watching shows it only when a part with drums on it is drawn: the part in
+    /// focus.
+    fn shows_drums(
+        &self,
+        played: &[bool],
+        second: &[bool],
+        hidden: &[bool],
+        drums_always: bool,
+    ) -> bool {
         let second = self.on_second_roll(second);
         let on_second = |part: usize| second.get(part).copied().unwrap_or(false);
         let drums_played = played
@@ -854,9 +933,41 @@ impl Screen {
                 .iter()
                 .enumerate()
                 .any(|(part, drums)| *drums && on_second(part));
+        let first_watches_drums = self.drum_parts.iter().enumerate().any(|(part, drums)| {
+            *drums && !on_second(part) && !hidden.get(part).copied().unwrap_or(false)
+        });
         drums_played
             || second_watches_drums
-            || (roll_watches(played, second, false) || drums_always) && self.has_drums
+            || roll_watches(played, second, false) && first_watches_drums
+            || drums_always && self.has_drums
+    }
+
+    /// Whether a melodic note falls on either roll for `shown`: a part with melodic notes is drawn,
+    /// played or on a roll that [watches](roll_watches), and not hidden. Without one the drums are
+    /// alone on the screen.
+    fn draws_melody(&self, shown: Shown) -> bool {
+        let second = self.on_second_roll(shown.second);
+        let on = |of: &[bool], part: usize| of.get(part).copied().unwrap_or(false);
+        (0..self.part_keys.len())
+            .filter(|&part| self.part_keys[part].is_some() && !hidden(part, shown))
+            .any(|part| {
+                on(shown.played, part) || roll_watches(shown.played, second, on(second, part))
+            })
+    }
+
+    /// The parts drawn as hidden, by slot of `part_keys` (the parts, then the notes in no part):
+    /// those hidden, every part but the one in focus and those on the second roll, and the notes
+    /// in no part.
+    fn focus_hidden(&self, shown: &Shown) -> Vec<bool> {
+        let on = |of: &[bool], part: usize| of.get(part).copied().unwrap_or(false);
+        let parts = self.views.len();
+        (0..=parts)
+            .map(|part| {
+                part == parts
+                    || on(shown.hidden, part)
+                    || part != shown.focus && !on(shown.second, part)
+            })
+            .collect()
     }
 
     /// The parts whose keys each piano roll covers with `played` the parts played, `hidden` the
@@ -1019,7 +1130,9 @@ impl Screen {
         // Whether the first roll watches, and the second.
         let roll_watching =
             [false, true].map(|on_second| roll_watches(shown.played, second, on_second));
-        let look = if watching { Look::Dim } else { Look::Bright };
+        // A part's notes fall in one color, played or not, as its name's chip is drawn: a color
+        // that changed at every click read as another part.
+        let look = Look::Dim;
         // One list per part, then one for notes in no part.
         let mut by_part: Vec<Vec<Note>> = vec![Vec::new(); self.views.len() + 1];
         // The notes of a watching roll's parts while a part on the other is played.
@@ -1037,10 +1150,10 @@ impl Screen {
                 .get(usize::from(part))
                 .copied()
                 .unwrap_or(false);
-            if hidden(usize::from(part), shown) {
+            let list = usize::from(part).min(self.views.len());
+            if hidden(list, shown) {
                 continue;
             }
-            let list = usize::from(part).min(self.views.len());
             let on_second = second.get(usize::from(part)).copied().unwrap_or(false);
             let roll_watched = roll_watching[usize::from(on_second)];
             if !(watching || played || roll_watched) {
@@ -1215,8 +1328,6 @@ impl Screen {
         ));
         let side = Self::light_side(text);
         let soloing = overlay.parts.iter().any(|p| p.solo);
-        // Notes fall bright only for the parts played, and only when one is.
-        let playing = overlay.parts.iter().any(|p| p.played);
         let in_view = overlay.parts.iter().enumerate().skip(panel.first);
         for (line, (i, part)) in (1..).zip(in_view.take(panel.rows)) {
             if overlay.parts_cursor == Some(i) {
@@ -1268,17 +1379,12 @@ impl Screen {
                     canvas.draw_line(FPoint::new(l, b), FPoint::new(r, t))?;
                 }
             }
-            // With notes in the part's own color, the name sits on a chip drawn as its falling
-            // notes are, dim or bright with them, so the two are matched at a glance; its writing
-            // is dimmed while the part is silent.
+            // With notes in the part's own color, the name sits on a chip in the color of its
+            // notes, the same whether it is played or not, so the two are matched at a glance; a
+            // part played is told by its writing, brighter, and a silent part's is dimmed.
             let name = match part.color {
                 Some(color) => {
-                    let look = if playing && part.played {
-                        Look::Bright
-                    } else {
-                        Look::Dim
-                    };
-                    let (fill, edge) = view::note_box(color, look, false);
+                    let (fill, edge) = view::note_box(color, Look::Dim, false);
                     let chip = FRect::new(
                         panel.name_x - 3.0,
                         panel.line_y(line) + 1.0,
@@ -1289,7 +1395,7 @@ impl Screen {
                     canvas.fill_rect(chip)?;
                     canvas.set_draw_color(rgb(edge));
                     canvas.draw_rect(chip)?;
-                    let ink = text_on(fill);
+                    let ink = chip_ink(text_on(fill), part.played);
                     if silent { shade(ink, 0.6) } else { ink }
                 }
                 None => state,
@@ -1304,9 +1410,60 @@ impl Screen {
                 let center = (panel.light_x + side / 2.0, box_y + side / 2.0);
                 pictures::disc(canvas, center, side / 2.0, fill, (110, 110, 120))?;
             }
+            if let Some(now_us) = overlay.timeline {
+                let row = FRect::new(
+                    panel.timeline_x,
+                    panel.line_y(line) + 3.0,
+                    Self::TIMELINE_W,
+                    panel.line_h - 6.0,
+                );
+                let color = part.color.unwrap_or((150, 150, 170));
+                // One color whether the part is played or not, as its name's chip.
+                let ink = shade(color, if silent { 0.35 } else { 0.6 });
+                let bins = self
+                    .activity
+                    .get(i)
+                    .copied()
+                    .unwrap_or([false; TIMELINE_BINS]);
+                self.draw_timeline(canvas, row, &bins, ink, now_us)?;
+            }
             small.draw(canvas, &part.name, panel.name_x, text_y(line), rgb(name))?;
         }
         canvas.set_clip_rect(previous);
+        Ok(())
+    }
+
+    /// Draws one part's row of the timeline in `row`: a bar over each stretch of the song where
+    /// `bins` says it plays, in `ink`, and a line at `now_us`.
+    fn draw_timeline(
+        &self,
+        canvas: &mut WindowCanvas,
+        row: FRect,
+        bins: &[bool; TIMELINE_BINS],
+        ink: Rgb,
+        now_us: u64,
+    ) -> Result<(), sdl3::Error> {
+        canvas.set_draw_color(Color::RGB(32, 32, 42));
+        canvas.fill_rect(row)?;
+        let bin_w = row.w / TIMELINE_BINS as f32;
+        canvas.set_draw_color(rgb(ink));
+        // Each run of stretches as one bar, so no seams show between them.
+        let mut start = None;
+        for (at, on) in bins.iter().copied().chain([false]).enumerate() {
+            match (on, start) {
+                (true, None) => start = Some(at),
+                (false, Some(from)) => {
+                    let x = row.x + from as f32 * bin_w;
+                    canvas.fill_rect(FRect::new(x, row.y, (at - from) as f32 * bin_w, row.h))?;
+                    start = None;
+                }
+                _ => {}
+            }
+        }
+        let progress = now_us as f32 / self.duration_us.max(1) as f32;
+        let x = row.x + progress.clamp(0.0, 1.0) * (row.w - 1.0);
+        canvas.set_draw_color(Color::RGB(240, 240, 250));
+        canvas.fill_rect(FRect::new(x, row.y - 2.0, 1.5, row.h + 4.0))?;
         Ok(())
     }
 
@@ -1352,6 +1509,30 @@ impl Screen {
 /// `parts` lists each: layer by layer, so a brighter layer covers a dimmer one; in each, the
 /// white-key notes of every part before the black-key notes of any, so a black-key note,
 /// narrower, is never hidden under another part's white-key note; and part by part in a pass.
+/// The writing on a part's name chip, from `ink`, the color that reads on the chip: white while
+/// the part is `played`, a step grayer otherwise, so a part played stands out by its name alone.
+fn chip_ink(ink: Rgb, played: bool) -> Rgb {
+    if played {
+        (255, 255, 255)
+    } else {
+        shade(ink, 0.78)
+    }
+}
+
+/// How many stretches of the song the parts list's timeline marks.
+const TIMELINE_BINS: usize = 96;
+
+/// The first and last of the [`TIMELINE_BINS`] stretches of a song `duration_us` long that a note
+/// from `start_us` to `end_us` sounds in.
+fn timeline_bins(start_us: u64, end_us: u64, duration_us: u64) -> (usize, usize) {
+    let bin = |t: u64| {
+        let at = u128::from(t) * TIMELINE_BINS as u128 / u128::from(duration_us.max(1));
+        (at as usize).min(TIMELINE_BINS - 1)
+    };
+    let from = bin(start_us);
+    (from, bin(end_us.saturating_sub(1)).max(from))
+}
+
 fn draw_order(layers: usize, parts: usize) -> impl Iterator<Item = (usize, Keys, usize)> {
     (0..layers).flat_map(move |layer| {
         Keys::PASSES
@@ -1486,8 +1667,16 @@ fn draw_lane_guides(
     canvas.set_draw_color(Color::RGB(24, 24, 32));
     canvas.fill_rect(FRect::new(strip.x, top, strip.width(), hit_y - top))?;
     canvas.set_draw_color(Color::RGB(44, 44, 56));
-    for lane in DrumLane::ALL.into_iter().skip(1) {
-        let x = strip.lane_x(lane);
+    for slot in 1..strip.slots() {
+        // Brighter between two drums than between two sounds of one.
+        let between_drums = strip.slot_lane(slot) != strip.slot_lane(slot - 1);
+        let line = if between_drums {
+            (44, 44, 56)
+        } else {
+            (34, 34, 44)
+        };
+        canvas.set_draw_color(rgb(line));
+        let x = strip.slot_x(slot);
         canvas.draw_line(FPoint::new(x, top), FPoint::new(x, hit_y))?;
     }
     let right = strip.x + strip.width();
@@ -1531,16 +1720,17 @@ fn draw_pads(
     pads: Pads,
 ) -> Result<(), sdl3::Error> {
     let small = text.small();
-    let sideways = sideways_labels(small, strip.lane_w, h);
+    let sideways = sideways_labels(small, strip, h);
     // The lanes of the drum keys held on a MIDI instrument's drum channel.
-    let mut held_lanes = [false; DrumLane::ALL.len()];
+    let mut held_slots = [false; view::DrumSound::ALL.len()];
     for key in (0..128u8).filter(|key| pads.held & (1u128 << key) != 0) {
-        held_lanes[DrumLane::of_key(key) as usize] = true;
+        held_slots[strip.slot_of_key(key)] = true;
     }
-    for lane in DrumLane::ALL {
-        let rect = FRect::new(strip.lane_x(lane), y, strip.lane_w, h);
+    for (slot, held) in held_slots.into_iter().enumerate().take(strip.slots()) {
+        let lane = strip.slot_lane(slot);
+        let rect = FRect::new(strip.slot_x(slot), y, strip.lane_w, h);
         let muted = pads.muted[lane as usize];
-        let lit = pads.lit.lanes[lane as usize];
+        let lit = pads.lit.lanes[slot];
         let fill = lit.unwrap_or(if muted { (26, 26, 32) } else { (48, 48, 58) });
         let stripe = if muted {
             shade(lane.color(), 0.35)
@@ -1559,7 +1749,7 @@ fn draw_pads(
             (None, true) => (95, 95, 105),
             (None, false) => (190, 190, 200),
         };
-        let name = lane.name();
+        let name = strip.slot_name(slot);
         let w = small.width(name);
         let label_y = if let Some(scale) = sideways {
             // Turned to read upward, centered across the lane, ending above the pad's foot.
@@ -1582,7 +1772,7 @@ fn draw_pads(
         };
         let room = FRect::new(rect.x + 4.0, y + 8.0, rect.w - 8.0, label_y - y - 12.0);
         pictures::draw(canvas, room, lane, picture, ink)?;
-        if held_lanes[lane as usize] {
+        if held {
             draw_held(canvas, rect, fill)?;
         }
         if pads.solo[lane as usize] {
@@ -1597,14 +1787,14 @@ fn draw_pads(
     Ok(())
 }
 
-/// The scale the pads' names are drawn turned sideways at, when lanes `lane_w` wide would shrink
-/// the widest of them below [`SIDEWAYS_BELOW`] its size across and the font can turn; `None`
-/// draws them across. Turned, every name takes one scale, so the longest fits in at most half a
-/// pad `pad_h` high and a line fits across the lane.
-fn sideways_labels(small: &Text, lane_w: f32, pad_h: f32) -> Option<f32> {
-    let widest = DrumLane::ALL
-        .iter()
-        .map(|lane| small.width(lane.name()))
+/// The scale the pads' names are drawn turned sideways at, when `strip`'s lanes would shrink the
+/// widest of them below [`SIDEWAYS_BELOW`] its size across and the font can turn; `None` draws
+/// them across. Turned, every name takes one scale, so the longest fits in at most half a pad
+/// `pad_h` high and a line fits across the lane.
+fn sideways_labels(small: &Text, strip: DrumStrip, pad_h: f32) -> Option<f32> {
+    let lane_w = strip.lane_w;
+    let widest = (0..strip.slots())
+        .map(|slot| small.width(strip.slot_name(slot)))
         .fold(0.0, f32::max);
     let across = shrink_to_fit(widest, lane_w - 4.0);
     if across >= SIDEWAYS_BELOW || !small.turns() {
@@ -1753,17 +1943,20 @@ mod tests {
             has_drums: true,
             ..Screen::default()
         };
-        assert!(screen.shows_drums(&[false, false], &[], false), "watching");
         assert!(
-            screen.shows_drums(&[false, true], &[], false),
+            screen.shows_drums(&[false, false], &[], &[], false),
+            "watching"
+        );
+        assert!(
+            screen.shows_drums(&[false, true], &[], &[], false),
             "the drums played"
         );
         assert!(
-            !screen.shows_drums(&[true, false], &[], false),
+            !screen.shows_drums(&[true, false], &[], &[], false),
             "the melody alone"
         );
         assert!(
-            !screen.shows_drums(&[true, false], &[true, false], false),
+            !screen.shows_drums(&[true, false], &[true, false], &[], false),
             "the melody's 2nd box with no other melodic part: one roll, not watching"
         );
         let mut two_rolls = Screen {
@@ -1773,26 +1966,26 @@ mod tests {
             ..Screen::default()
         };
         assert!(
-            two_rolls.shows_drums(&[true, false, false], &[true, false, false], false),
+            two_rolls.shows_drums(&[true, false, false], &[true, false, false], &[], false),
             "the melody alone on the second roll: the first watches"
         );
         assert!(
-            two_rolls.shows_drums(&[true, false, false], &[false, true, true], false),
+            two_rolls.shows_drums(&[true, false, false], &[false, true, true], &[], false),
             "the drums on the second roll, not played: the second watches"
         );
         two_rolls.part_keys[2] = None;
         assert!(
-            !two_rolls.shows_drums(&[true, false, false], &[true, false, false], false),
+            !two_rolls.shows_drums(&[true, false, false], &[true, false, false], &[], false),
             "no melodic part left on the first: one roll"
         );
         assert!(
-            screen.shows_drums(&[true, false], &[], true),
+            screen.shows_drums(&[true, false], &[], &[], true),
             "the melody, drums always"
         );
         screen.drum_parts = vec![false, false];
         screen.has_drums = false;
         assert!(
-            !screen.shows_drums(&[true, false], &[], true),
+            !screen.shows_drums(&[true, false], &[], &[], true),
             "a song without drums"
         );
     }
@@ -1924,18 +2117,21 @@ mod tests {
             auto_fit: false,
             muted_lanes: [false; DrumLane::ALL.len()],
             solo_lanes: [false; DrumLane::ALL.len()],
+            focus: 0,
         };
         let size = (1280.0, 720.0);
         let strip = screen.drum_strip(&text, shown, size.0).expect("drum strip");
         let pad_y = size.1 - 10.0;
         let hit = |x, y| screen.pad_hit(&text, size, shown, x, y);
-        for lane in DrumLane::ALL {
-            let x = strip.lane_x(lane) + strip.lane_w / 2.0;
-            assert_eq!(hit(x, pad_y), Some(lane));
+        // The drums alone: a lane per sound across the width, and a pad finds its drum.
+        assert!(strip.detailed && strip.width() == size.0, "{strip:?}");
+        for slot in 0..strip.slots() {
+            let x = strip.slot_x(slot) + strip.lane_w / 2.0;
+            assert_eq!(hit(x, pad_y), Some(strip.slot_lane(slot)));
         }
-        let x = strip.lane_x(DrumLane::ALL[0]) + 2.0;
+        let x = strip.slot_x(0) + 2.0;
         assert_eq!(hit(x, 200.0), None, "above the pads, in the falling area");
-        assert_eq!(hit(strip.width() + 2.0, pad_y), None, "on the keyboard");
+        assert_eq!(hit(strip.width() + 2.0, pad_y), None, "past the strip");
     }
 
     #[test]
@@ -1963,6 +2159,7 @@ mod tests {
             auto_fit: false,
             muted_lanes: [false; DrumLane::ALL.len()],
             solo_lanes: [false; DrumLane::ALL.len()],
+            focus: 0,
         };
         let plain = shown(&[false; 3], &[false; 3]);
         assert!(!silent(Some(0), plain) && !silent(None, plain));
@@ -2004,6 +2201,7 @@ mod tests {
             auto_fit: false,
             muted_lanes: [false; DrumLane::ALL.len()],
             solo_lanes: [false; DrumLane::ALL.len()],
+            focus: 0,
         };
         let some = shown(&[false, true, false], &[true, true, false]);
         assert!(hidden(0, some), "hidden, not played");
@@ -2039,10 +2237,15 @@ mod tests {
         );
         assert_eq!(
             hit(panel.name_x + 20.0, line(3)),
-            Some(PanelHit::Play(2)),
+            Some(PanelHit::Name(2)),
             "the name"
         );
-        assert_eq!(hit(panel.play_x + 2.0, line(0)), None, "heading");
+        assert_eq!(
+            hit(panel.play_x + 2.0, line(0)),
+            Some(PanelHit::PlayAll),
+            "the Play heading"
+        );
+        assert_eq!(hit(panel.mute_x + 2.0, line(0)), None, "the Mute heading");
         let reset = panel.x + panel.w - Panel::PAD;
         assert_eq!(
             hit(reset, line(0)),
@@ -2052,7 +2255,7 @@ mod tests {
         assert!(panel.reset_x > panel.name_x + 30.0, "right of the heading");
         assert_eq!(
             hit(reset, line(1)),
-            Some(PanelHit::Play(0)),
+            Some(PanelHit::Name(0)),
             "a part's line"
         );
         assert_eq!(hit(panel.play_x + 2.0, line(4)), None, "below");
@@ -2077,8 +2280,8 @@ mod tests {
         let y = panel.line_y(1) + panel.line_h / 2.0;
         assert_eq!(
             screen.panel_hit(&text, size, &overlay, panel.light_x + 1.0, y),
-            Some(PanelHit::Play(0)),
-            "the light plays the part, as its name does"
+            Some(PanelHit::Name(0)),
+            "the light acts as the name does"
         );
     }
 
@@ -2261,6 +2464,137 @@ mod tests {
     }
 
     #[test]
+    fn focus_mode_draws_the_part_in_focus_and_those_on_the_second_roll() {
+        // A bass on channel 0, a melody on channel 1, strings on channel 2, drums.
+        let song = Song {
+            notes: vec![
+                note(28, 0),
+                note(40, 0),
+                note(64, 1),
+                note(76, 1),
+                note(50, 2),
+                note(36, DRUM_CHANNEL),
+            ],
+            duration_us: 100_000,
+            ..Song::default()
+        };
+        let parts = Parts::automatic(&song);
+        assert_eq!(parts.parts.len(), 4);
+        let screen = Screen::for_song(&song, &parts, 0);
+        let off = [false; 4];
+        let shown = |focus: usize, second: &'static [bool]| Shown {
+            song: &song,
+            parts: &parts,
+            played: &off,
+            second,
+            note_names: true,
+            repeated_names: true,
+            muted: &off,
+            hidden: &off,
+            solo: &off,
+            loop_marks: [None; 2],
+            transpose: 0,
+            lyrics: None,
+            scheme: Scheme::default(),
+            held: 0,
+            held_drums: 0,
+            drums_always: false,
+            auto_fit: false,
+            muted_lanes: [false; DrumLane::ALL.len()],
+            solo_lanes: [false; DrumLane::ALL.len()],
+            focus,
+        };
+        let melody = screen.focus_hidden(&shown(1, &[]));
+        assert_eq!(melody, [true, false, true, true, true], "the melody alone");
+        assert_eq!(
+            screen.roll_ranges(&off, &melody, &[]),
+            (KeyRange::around(64, 76), None),
+            "the keys fit the part in focus"
+        );
+        assert!(
+            !screen.shows_drums(&off, &[], &melody, false),
+            "no drum strip for a melody"
+        );
+        let drums = screen.focus_hidden(&shown(3, &[]));
+        assert!(screen.shows_drums(&off, &[], &drums, false));
+        // The drums in focus alone take the width, a lane per sound; beside a melody they do not.
+        let text = Text::debug();
+        let strip = |focus, second| {
+            let shown = shown(focus, second);
+            let hidden = screen.focus_hidden(&shown);
+            let shown = Shown {
+                hidden: &hidden,
+                ..shown
+            };
+            screen.drum_strip(&text, shown, 1280.0)
+        };
+        let alone = strip(3, &[]).expect("drum strip");
+        assert!(alone.detailed && alone.width() == 1280.0, "{alone:?}");
+        let beside = strip(3, &[false, true, false, false]).expect("drum strip");
+        assert!(
+            !beside.detailed,
+            "the melody on the second roll: {beside:?}"
+        );
+        assert_eq!(strip(1, &[]), None, "the melody alone");
+        // The strings on the second roll stay in view beside the melody.
+        let second = screen.focus_hidden(&shown(1, &[false, false, true, false]));
+        assert_eq!(second, [true, false, false, true, true]);
+    }
+
+    #[test]
+    fn a_played_part_is_told_by_its_brighter_name() {
+        let ink = text_on(view::note_box((80, 160, 245), Look::Dim, false).0);
+        let brightness = |(r, g, b): Rgb| u32::from(r) + u32::from(g) + u32::from(b);
+        assert!(brightness(chip_ink(ink, true)) > brightness(chip_ink(ink, false)) + 100);
+    }
+
+    #[test]
+    fn a_note_marks_the_stretches_of_the_timeline_it_sounds_in() {
+        let bins = TIMELINE_BINS;
+        assert_eq!(timeline_bins(0, 1, 96_000), (0, 0));
+        assert_eq!(timeline_bins(0, 2_000, 96_000), (0, 1));
+        assert_eq!(timeline_bins(95_500, 96_000, 96_000), (bins - 1, bins - 1));
+        assert_eq!(
+            timeline_bins(90_000, 200_000, 96_000),
+            (90 * bins / 96, bins - 1),
+            "past the end"
+        );
+        assert_eq!(timeline_bins(5, 5, 0), (bins - 1, bins - 1), "no length");
+        let song = Song {
+            notes: vec![pm_song::Note {
+                start_us: 0,
+                end_us: 10_000,
+                ..note(60, 0)
+            }],
+            duration_us: 96_000,
+            ..Song::default()
+        };
+        let parts = Parts::automatic(&song);
+        let screen = Screen::for_song(&song, &parts, 0);
+        let marked = screen.activity[0].iter().filter(|b| **b).count();
+        assert_eq!(marked, 10, "the first tenth of the song");
+    }
+
+    #[test]
+    fn the_timeline_takes_a_column_before_the_names_in_focus_mode() {
+        let screen = Screen::default();
+        let text = Text::debug();
+        let size = (1280.0, 720.0);
+        let mut overlay = overlay(2);
+        let without = screen.panel(&text, size, &overlay).expect("panel");
+        assert_eq!(without.timeline_x, without.name_x);
+        overlay.timeline = Some(0);
+        let panel = screen.panel(&text, size, &overlay).expect("panel");
+        assert!(panel.name_x >= panel.timeline_x + Screen::TIMELINE_W);
+        let y = panel.line_y(2) + panel.line_h / 2.0;
+        assert_eq!(
+            screen.panel_hit(&text, size, &overlay, panel.timeline_x + 5.0, y),
+            Some(PanelHit::Name(1)),
+            "a row of the timeline acts as its name does"
+        );
+    }
+
+    #[test]
     fn the_drum_lanes_narrow_when_the_keys_need_the_room() {
         let lane_w = |notes: Vec<pm_song::Note>, second: &[bool], width: f32, note_names: bool| {
             let song = Song {
@@ -2291,6 +2625,7 @@ mod tests {
                 auto_fit: false,
                 muted_lanes: [false; DrumLane::ALL.len()],
                 solo_lanes: [false; DrumLane::ALL.len()],
+                focus: 0,
             };
             let strip = screen.drum_strip(&Text::debug(), shown, width);
             strip.expect("drum strip").lane_w

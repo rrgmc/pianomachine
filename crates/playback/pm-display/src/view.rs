@@ -45,24 +45,165 @@ pub struct Frame<'a> {
     pub repeated_names: bool,
 }
 
-/// The strip of drum lanes beside the keyboard, in pixels.
+/// The strip of drum lanes beside the keyboard, in pixels: a lane per [`DrumLane`], or, when
+/// [`DrumStrip::detailed`], a lane per [`DrumSound`]. Its lanes are numbered left to right: the
+/// lane's slot.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct DrumStrip {
     /// Left edge.
     pub x: f32,
     /// Width of a lane.
     pub lane_w: f32,
+    /// Whether it has a lane per [`DrumSound`], as when the drums are alone on the screen.
+    pub detailed: bool,
 }
 
 impl DrumStrip {
-    /// Width of the whole strip.
-    pub fn width(&self) -> f32 {
-        self.lane_w * DrumLane::ALL.len() as f32
+    /// How many lanes it has.
+    pub fn slots(&self) -> usize {
+        if self.detailed {
+            DrumSound::ALL.len()
+        } else {
+            DrumLane::ALL.len()
+        }
     }
 
-    /// Left edge of `lane`.
-    pub fn lane_x(&self, lane: DrumLane) -> f32 {
-        self.x + lane as usize as f32 * self.lane_w
+    /// Width of the whole strip.
+    pub fn width(&self) -> f32 {
+        self.lane_w * self.slots() as f32
+    }
+
+    /// Left edge of the lane at `slot`.
+    pub fn slot_x(&self, slot: usize) -> f32 {
+        self.x + slot as f32 * self.lane_w
+    }
+
+    /// The slot General MIDI drum key `key` falls in.
+    pub fn slot_of_key(&self, key: u8) -> usize {
+        if self.detailed {
+            DrumSound::of_key(key) as usize
+        } else {
+            DrumLane::of_key(key) as usize
+        }
+    }
+
+    /// The drum the lane at `slot` belongs to: its color, its picture, and what muting it mutes.
+    pub fn slot_lane(&self, slot: usize) -> DrumLane {
+        if self.detailed {
+            DrumSound::ALL[slot].lane()
+        } else {
+            DrumLane::ALL[slot]
+        }
+    }
+
+    /// The label of the lane at `slot`.
+    pub fn slot_name(&self, slot: usize) -> &'static str {
+        if self.detailed {
+            DrumSound::ALL[slot].name()
+        } else {
+            DrumLane::ALL[slot].name()
+        }
+    }
+}
+
+/// A finer lane of the drum strip, for when the drums are alone on the screen: each
+/// [`DrumLane`] split into the sounds a player tells apart, as a kit lays them out.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DrumSound {
+    /// Closed hi-hat.
+    ClosedHat,
+    /// Hi-hat played with the pedal.
+    PedalHat,
+    /// Open hi-hat.
+    OpenHat,
+    /// Side stick.
+    SideStick,
+    /// Snares.
+    Snare,
+    /// Hand clap.
+    Clap,
+    /// Bass drums.
+    Kick,
+    /// The two high toms.
+    HighTom,
+    /// The two middle toms.
+    MidTom,
+    /// The two floor toms.
+    LowTom,
+    /// Crash, splash and China.
+    Crash,
+    /// Ride and ride bell.
+    Ride,
+    /// Every other percussion sound.
+    Other,
+}
+
+impl DrumSound {
+    /// The sounds, left to right: in the order of their [`DrumLane`]s.
+    pub const ALL: [Self; 13] = [
+        Self::ClosedHat,
+        Self::PedalHat,
+        Self::OpenHat,
+        Self::SideStick,
+        Self::Snare,
+        Self::Clap,
+        Self::Kick,
+        Self::HighTom,
+        Self::MidTom,
+        Self::LowTom,
+        Self::Crash,
+        Self::Ride,
+        Self::Other,
+    ];
+
+    /// The sound of General MIDI drum key `key`.
+    pub fn of_key(key: u8) -> Self {
+        match key {
+            42 => Self::ClosedHat,
+            44 => Self::PedalHat,
+            46 => Self::OpenHat,
+            37 => Self::SideStick,
+            38 | 40 => Self::Snare,
+            39 => Self::Clap,
+            35 | 36 => Self::Kick,
+            48 | 50 => Self::HighTom,
+            45 | 47 => Self::MidTom,
+            41 | 43 => Self::LowTom,
+            49 | 52 | 55 | 57 => Self::Crash,
+            51 | 53 | 59 => Self::Ride,
+            _ => Self::Other,
+        }
+    }
+
+    /// The drum it belongs to.
+    pub fn lane(self) -> DrumLane {
+        match self {
+            Self::ClosedHat | Self::PedalHat | Self::OpenHat => DrumLane::HiHat,
+            Self::SideStick | Self::Snare | Self::Clap => DrumLane::Snare,
+            Self::Kick => DrumLane::Kick,
+            Self::HighTom | Self::MidTom | Self::LowTom => DrumLane::Toms,
+            Self::Crash | Self::Ride => DrumLane::Cymbals,
+            Self::Other => DrumLane::Other,
+        }
+    }
+
+    /// Its label.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::ClosedHat => "Hi-hat",
+            Self::PedalHat => "Pedal hat",
+            Self::OpenHat => "Open hat",
+            Self::SideStick => "Side stick",
+            Self::Snare => "Snare",
+            Self::Clap => "Clap",
+            Self::Kick => "Kick",
+            Self::HighTom => "High tom",
+            Self::MidTom => "Mid tom",
+            Self::LowTom => "Floor tom",
+            Self::Crash => "Crash",
+            Self::Ride => "Ride",
+            Self::Other => "Other",
+        }
     }
 }
 
@@ -179,15 +320,16 @@ impl Frame<'_> {
 pub struct Lit {
     /// The keys, by key number.
     pub keys: [Option<Rgb>; 128],
-    /// The drum lanes' pads, in [`DrumLane::ALL`]'s order.
-    pub lanes: [Option<Rgb>; DrumLane::ALL.len()],
+    /// The drum lanes' pads, by the strip's slot: [`DrumLane::ALL`]'s order, or with a
+    /// [detailed](DrumStrip::detailed) strip [`DrumSound::ALL`]'s.
+    pub lanes: [Option<Rgb>; DrumSound::ALL.len()],
 }
 
 impl Default for Lit {
     fn default() -> Self {
         Self {
             keys: [None; 128],
-            lanes: [None; DrumLane::ALL.len()],
+            lanes: [None; DrumSound::ALL.len()],
         }
     }
 }
@@ -373,11 +515,12 @@ impl PartView for DrumLanes {
         };
         for note in notes.iter().filter(|n| n.drums) {
             let lane = DrumLane::of_key(note.key);
+            let slot = strip.slot_of_key(note.key);
             let color = lane.color();
             let muted = paint.silent || frame.muted_lanes[lane as usize];
             if note.start_us <= frame.now_us {
                 if !muted && frame.now_us < note.end_us.max(note.start_us + Self::FLASH_US) {
-                    lit.lanes[lane as usize] = Some(color);
+                    lit.lanes[slot] = Some(color);
                 }
                 continue;
             }
@@ -392,7 +535,7 @@ impl PartView for DrumLanes {
             let y_top = frame.y_of(note.end_us).max(frame.top);
             let h = (y_bottom - y_top).max(Self::MIN_H);
             let rect = FRect::new(
-                strip.lane_x(lane) + 3.0,
+                strip.slot_x(slot) + 3.0,
                 y_bottom - h,
                 (strip.lane_w - 6.0).max(1.0),
                 h,
@@ -668,9 +811,33 @@ mod tests {
         let strip = DrumStrip {
             x: 10.0,
             lane_w: 50.0,
+            detailed: false,
         };
         assert_eq!(strip.width(), 300.0);
-        assert_eq!(strip.lane_x(DrumLane::Kick), 110.0);
+        assert_eq!(strip.slot_x(strip.slot_of_key(36)), 110.0);
+        assert_eq!(strip.slot_lane(2), DrumLane::Kick);
+    }
+
+    #[test]
+    fn each_finer_drum_sound_belongs_to_the_lane_of_its_keys() {
+        for key in 0..128 {
+            assert_eq!(
+                DrumSound::of_key(key).lane(),
+                DrumLane::of_key(key),
+                "key {key}"
+            );
+        }
+        // Left to right in the order of their lanes, so the drums stay where they were.
+        let lanes = DrumSound::ALL.map(DrumSound::lane);
+        assert!(lanes.is_sorted_by_key(|lane| *lane as usize), "{lanes:?}");
+        let strip = DrumStrip {
+            x: 0.0,
+            lane_w: 40.0,
+            detailed: true,
+        };
+        assert_eq!(strip.slots(), 13);
+        assert_eq!(strip.slot_name(strip.slot_of_key(46)), "Open hat");
+        assert_eq!(strip.slot_lane(strip.slot_of_key(41)), DrumLane::Toms);
     }
 
     #[test]

@@ -102,6 +102,19 @@ of a solo, lights no keys.
 - **F1** and **F2** (or the **Pitch** and **Part** buttons) color the notes by pitch (every C one
   color, every F another) or by part. Start with `--colors part` to color by part.
 
+### One part at a time
+
+The screen shows one part at a time. Until you play a part, only the part **in focus** falls, and
+the keyboard fits it. At first that is the part with the most notes; **Page Up** / **Page Down** or a
+click on another part's name moves the focus, and playing a part brings it into focus. Parts you
+put on the second roll (**2nd**) fall there beside it, so another part can stay in view.
+
+The parts list shows a timeline beside each name, marking where in the song that part plays, with a
+line at the current moment.
+
+To see every part fall at once, click the **Play** heading over the boxes: it plays every part, and
+a second click plays none again.
+
 ### Auto-fit
 
 By default the keyboard covers the range of the whole song. **Z** (or the **Auto-fit** button)
@@ -155,7 +168,7 @@ For every part at once:
 
 | Key | Does |
 |---|---|
-| **0** | Play none. Every note is then drawn dimmed, except those of hidden parts. |
+| **0** | Play none. The part in focus is then drawn. |
 | **Shift+0** | Unmute all |
 | **Ctrl+0** | Unsolo all |
 | **Alt+0** | Put every part back on one piano roll |
@@ -196,7 +209,7 @@ first, with its **2nd** switch.
 
 - Each roll shows only the keys its own parts use (of those, only the parts you play), so its keys
   are as wide as possible.
-- A roll with none of the parts you play shows its notes dimmed.
+- A roll with none of the parts you play still shows its parts' notes.
 - **Right-click 2nd** to leave that part alone on the first roll and put every other part on the
   second. Right-click again to put them all back on one roll.
 
@@ -207,8 +220,13 @@ toms, cymbals and other drums, each lane always in its own color. The notes fall
 a picture of the drum and light up when hit. A strong hit falls lighter, with a white line along its
 top; a soft one falls darker.
 
-- The strip shows while you play a part with drums. **D** (or `--drums`) keeps it shown whenever the
-  song has drums, with the drums of parts you are not playing falling dimmed, to keep time by.
+- The strip shows while you play a part with drums, or while the drums are the part in focus. **D**
+  (or `--drums`) keeps it shown whenever the song has drums, with the drums of parts you are not
+  playing falling in it, to keep time by.
+- When the drums are the only thing on the screen, the keyboard goes and the drums take the whole
+  width, split into thirteen lanes: closed, pedal and open hi-hat, side stick, snare, clap, kick,
+  high, mid and floor tom, crash, ride and other. A pad there still mutes or solos its whole drum
+  (every hi-hat, for one).
 - **Click a pad** to mute that drum in every part. **Right-click** it to solo it: while any drum is
   soloed, the others are silent. A silent pad is dark; a soloed pad is framed in blue.
 - When the keyboard needs the room, the lanes get narrower.
