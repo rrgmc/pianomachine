@@ -34,8 +34,8 @@ use crate::pictures;
 use crate::sections::Sections;
 use crate::text::Text;
 use crate::view::{
-    self, DrumLane, DrumLanes, DrumStrip, Frame, Lit, Look, Paint, PartView, PianoRoll, draw_label,
-    draw_octave, rgb,
+    self, DrumLane, DrumLanes, DrumStrip, Frame, Keys, Lit, Look, Paint, PartView, PianoRoll,
+    draw_label, draw_octave, rgb,
 };
 
 /// The text drawn over the screen.
@@ -987,19 +987,15 @@ impl Screen {
                 watched[list].push(note);
             }
         }
-        let guides = guide
-            .iter()
-            .enumerate()
-            .map(|(part, notes)| (part, notes, Look::Dim, true));
-        let watched = watched
-            .iter()
-            .enumerate()
-            .map(|(part, notes)| (part, notes, Look::Dim, false));
-        let played = by_part
-            .iter()
-            .enumerate()
-            .map(|(part, notes)| (part, notes, look, false));
-        for (part, notes, look, is_guide) in guides.chain(watched).chain(played) {
+        // Each list with its look, and whether it holds guides.
+        let layers = [
+            (&guide, Look::Dim, true),
+            (&watched, Look::Dim, false),
+            (&by_part, look, false),
+        ];
+        for (layer, keys, part) in draw_order(layers.len(), self.views.len() + 1) {
+            let (lists, look, is_guide) = layers[layer];
+            let notes = &lists[part];
             if notes.is_empty() {
                 continue;
             }
@@ -1018,6 +1014,7 @@ impl Screen {
                     scheme: shown.scheme,
                     part: (part < self.views.len()).then_some(part),
                 },
+                keys,
             };
             let on_second = shown.second.get(part).copied().unwrap_or(false);
             match rolls.second.filter(|_| on_second) {
@@ -1231,6 +1228,18 @@ impl Screen {
         }
         Ok(())
     }
+}
+
+/// The order the note lists are drawn in, as (layer, keys, part), for `layers` layers of
+/// `parts` lists each: layer by layer, so a brighter layer covers a dimmer one; in each, the
+/// white-key notes of every part before the black-key notes of any, so a black-key note,
+/// narrower, is never hidden under another part's white-key note; and part by part in a pass.
+fn draw_order(layers: usize, parts: usize) -> impl Iterator<Item = (usize, Keys, usize)> {
+    (0..layers).flat_map(move |layer| {
+        Keys::PASSES
+            .into_iter()
+            .flat_map(move |keys| (0..parts).map(move |part| (layer, keys, part)))
+    })
 }
 
 /// Whether a piano roll watches, the second when `on_second` and the first otherwise, with
@@ -1525,6 +1534,24 @@ fn draw_loop_marks(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn black_key_notes_of_every_part_are_drawn_after_the_white_key_notes_of_their_layer() {
+        let order: Vec<_> = draw_order(2, 2).collect();
+        assert_eq!(
+            order,
+            [
+                (0, Keys::White, 0),
+                (0, Keys::White, 1),
+                (0, Keys::Black, 0),
+                (0, Keys::Black, 1),
+                (1, Keys::White, 0),
+                (1, Keys::White, 1),
+                (1, Keys::Black, 0),
+                (1, Keys::Black, 1),
+            ]
+        );
+    }
 
     #[test]
     fn the_drum_strip_shows_with_a_drum_part_played_or_always_when_asked() {
