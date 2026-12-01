@@ -37,6 +37,9 @@ never what sounds or which parts are played.
 - **Both rolls have the same key width**, so the room between them is shared by how many keys each
   shows, and a note looks the same on either.
 - When every melodic part is on the second roll there is one roll, laid out as the first.
+- **A roll with no part played on it shows its own parts' notes dimmed**, as the one roll does
+  when nothing is played (2026-12-01): an empty roll beside the part being learned showed nothing
+  of the rest of the song. The drum strip follows the same rule.
 - Stray keys (below) are left out of both rolls, as they are out of the one.
 
 ## The keyboard leaves out stray notes

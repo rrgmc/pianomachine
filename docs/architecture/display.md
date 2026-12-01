@@ -40,7 +40,11 @@ keyboard, the parts list and the text.
   roll keeps `KeyRange::around`. `lay_out_rolls` gives both one white-key width, the second right
   of the first past `ROLL_GAP`, centered together when capped. Each roll has its own `Frame` and
   its own `Lit`, since the two keyboards share key numbers; `draw_notes` sends a part's notes to
-  the second frame when it is on it, and the drum pads take lit lanes from both.
+  the second frame when it is on it, and the drum pads take lit lanes from both. A roll with no
+  part played on it watches (`roll_watches`): `draw_notes` draws its parts' notes dimmed in their
+  own views (the `watched` lists, under the played notes), and `shows_drums` shows the strip when
+  a watching roll holds drums. Only with a second roll laid out (`on_second_roll`) does a 2nd box
+  count, since otherwise every note falls on the first.
 - **Lyrics** (`Shown::lyrics`, a `LyricsView`: the font) are drawn by the `lyrics` module in a row
   of their own between the control strip's row and the falling area. `Screen::with_lyrics` (and
   `set_lyrics`, when `L` toggles them) keeps the row, `lyrics::row_height` high, when the song has
