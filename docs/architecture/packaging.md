@@ -35,8 +35,8 @@ are. They change apart.
 `manifest.json`, deflated, written last. `Manifest { format, package, songs }`:
 
 - `PackageMeta { id, name, version, publisher?, created? }`;
-- `SongEntry { number, title, artist?, language?, file, duration_ms, content_hash?,
-  default_transpose, fixes, tags, suitability?, parts }`;
+- `SongEntry { number, title, artist?, language?, lyrics_encoding?, file, duration_ms,
+  content_hash?, default_transpose, fixes, tags, suitability?, parts }`;
 - `PartRecord { name, program?, selectors }`; `SelectorRecord { channel, track?, keys: [lo, hi]?,
   time_ms: [from, to)? }`.
 
@@ -47,7 +47,8 @@ with a channel past 15 or a program past 127 makes the manifest unreadable. `sui
 raw JSON, so a field from a newer rubric survives a rewrite; a spec build fills it with
 `pm_suitability::Suitability` (see [`suitability.md`](suitability.md)). `Manifest::problems` lists
 everything wrong in words a curator can act on: an unsupported schema, duplicate or zero song
-numbers, songs without parts, parts without selectors, channels, keys or times out of range.
+numbers, songs without parts, parts without selectors, channels, keys or times out of range, and a
+`lyrics_encoding` that is not a WHATWG label (`pm_song::is_known_encoding`; `cp-1252` is not one).
 `FORMAT_VERSIONS_READ` lists the schemas this build reads.
 
 A record converts to a `pm_song::Part`; `time_ms` becomes microseconds.
@@ -56,7 +57,9 @@ A record converts to a `pm_song::Part`; `time_ms` becomes microseconds.
 
 - `Package::open(path)` reads the manifest only and refuses the package if it has problems.
 - `Package::load(number)` reads that song's MIDI and hands it to `prepare(midi, entry)`, which
-  parses it, applies its fixes, works out its parts on the file's keys, then transposes it by
+  parses it (its lyrics in `lyrics_encoding` when the entry declares one, through
+  `Song::from_bytes_with_lyrics_encoding`), applies its fixes, works out its parts on the file's
+  keys, then transposes it by
   `default_transpose`. The Builder test-plays through `prepare` too, so it plays what a package
   will. **A selector naming a channel or
   track on which the file plays no note is dropped, with a warning in the log** (`missing_sources`

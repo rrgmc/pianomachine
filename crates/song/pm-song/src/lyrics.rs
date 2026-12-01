@@ -13,10 +13,39 @@
 //! start of a syllable or at the end of the one before. A file with no marks is cut into lines at
 //! pauses and when a line grows too long. An empty event ends the syllable before it.
 //!
-//! The text is UTF-8 when every payload is, and Windows-1252 (Latin-1 with the printable
-//! characters Windows adds) otherwise, which is what nearly every older file is written in.
+//! The text is decoded in one encoding for the whole file ([`encoding`]): the one a package
+//! declares for the song, else UTF-8 when the file's text is, else the 8-bit encoding `chardetng`
+//! reads in the bytes, which for nearly every older file is Windows-1252 (Latin-1 with the
+//! printable characters Windows adds), and for others Windows-1251, Shift-JIS and the like.
+//!
+//! KaraokeMachine's clean-ups of the words are applied as they are read, so the screen draws what
+//! is sung and not the file's markup or its maker's advertisement:
+//!
+//! - **Notation** ([`annotations`]): a key signature before the first word (`B=#####`), chord
+//!   marks in a file that writes them as `%` events beside `<`-opened lines, and harmonica tabs
+//!   stacked over the syllables or on a track of their own.
+//! - **Space marks** ([`spacing`]): `_` between two letters is a space, and before the end a
+//!   cancelled one. A file that spaces every syllable, or none, has its syllables drawn apart on a
+//!   narrow [`SYLLABLE_DIVIDER`] instead, since where its words end cannot be known.
+//! - **Contact details** ([`redact`]): an email or web address, and a telephone number beside one,
+//!   are masked with a dash; the rest of the line stays.
+//! - **Notices and banners** ([`notices`]): a line that is a publisher's notice and nothing else
+//!   is dropped wherever it is; credits, labels and ornaments are dropped from either end of the
+//!   words, at most [`MAX_BANNER_LINES`] at each.
+
+mod annotations;
+mod encoding;
+mod notices;
+mod redact;
+mod spacing;
+
+pub use encoding::is_known_encoding;
+pub use spacing::SYLLABLE_DIVIDER;
 
 use midly::{MetaMessage, Smf, TrackEventKind};
+
+use annotations::{ANNOTATION_MARK, Dialect, LINE_MARK};
+use encoding::TextDecoder;
 
 /// A sung fragment: often a syllable, sometimes a word or a line.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -65,6 +94,12 @@ const RUNAWAY_LINE_CHARS: usize = 64;
 /// The longest the last syllable of a line is held when nothing ends it sooner.
 const MAX_HOLD_US: u64 = 1_000_000;
 
+/// The most banner lines dropped from each end of the words.
+///
+/// KaraokeMachine's bound for its preview, `PREVIEW_MAX_SKIP`: past it the rules are more likely
+/// to be wrong than the file is to be all banner, so what is left is shown.
+const MAX_BANNER_LINES: usize = 8;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Kind {
     Text,
@@ -88,8 +123,13 @@ struct Raw {
     end_tick: Option<u64>,
 }
 
-/// The lyrics of `smf`, timed by `micros`; empty when it has none.
-pub(crate) fn read(smf: &Smf, micros: impl Fn(u64) -> u64) -> Vec<LyricLine> {
+/// The lyrics of `smf`, timed by `micros`, in the `declared` encoding when it names one; empty
+/// when it has none.
+pub(crate) fn read(
+    smf: &Smf,
+    micros: impl Fn(u64) -> u64,
+    declared: Option<&str>,
+) -> Vec<LyricLine> {
     let mut events: Vec<(usize, u64, Kind, &[u8])> = Vec::new();
     for (track, events_of_track) in smf.tracks.iter().enumerate() {
         let mut tick = 0u64;
@@ -104,12 +144,12 @@ pub(crate) fn read(smf: &Smf, micros: impl Fn(u64) -> u64) -> Vec<LyricLine> {
             events.push((track, tick, kind, bytes));
         }
     }
-    let utf8 = events
-        .iter()
-        .all(|(_, _, _, bytes)| std::str::from_utf8(bytes).is_ok());
+    // One encoding for the whole file, decided from every text payload it has.
+    let samples: Vec<&[u8]> = events.iter().map(|(_, _, _, bytes)| *bytes).collect();
+    let decoder = TextDecoder::resolve(&samples, declared);
     let decoded: Vec<(usize, u64, Kind, String)> = events
         .iter()
-        .map(|&(track, tick, kind, bytes)| (track, tick, kind, decode(bytes, utf8)))
+        .map(|&(track, tick, kind, bytes)| (track, tick, kind, decoder.decode(bytes)))
         .collect();
 
     let raws = pick(&decoded);
@@ -162,8 +202,11 @@ fn pick(decoded: &[(usize, u64, Kind, String)]) -> Vec<Raw> {
         }
     }
 
-    // Lyric events.
-    let raws = collect(decoded, |_, kind, _| kind == Kind::Lyric);
+    // Lyric events, without a track of harmonica tabs beside the words.
+    let tab_tracks = annotations::harmonica_tab_tracks(decoded);
+    let raws = collect(decoded, |track, kind, _| {
+        kind == Kind::Lyric && !tab_tracks.contains(&track)
+    });
     if !raws.is_empty() {
         return raws;
     }
@@ -181,37 +224,87 @@ fn pick(decoded: &[(usize, u64, Kind, String)]) -> Vec<Raw> {
     }
 }
 
-/// The syllables of the events `accept` takes, with their line marks read.
+/// The syllables of the events `accept` takes, with their line marks read and their notation and
+/// space marks taken off.
 fn collect(
     decoded: &[(usize, u64, Kind, String)],
     accept: impl Fn(usize, Kind, &str) -> bool,
 ) -> Vec<Raw> {
+    // **Accepted once, into a list**, so the dialect is measured over the events this convention
+    // reads rather than over every text event in the file: a Soft Karaoke header is not evidence
+    // about how the words are written.
+    let taken: Vec<(u64, &str)> = decoded
+        .iter()
+        .filter(|(track, _, kind, text)| accept(*track, *kind, text))
+        .map(|(_, tick, _, text)| (*tick, text.as_str()))
+        .collect();
+    let dialect = Dialect::of(taken.iter().map(|(_, text)| *text));
+
     let mut raws: Vec<Raw> = Vec::new();
     let mut pending = Break::None;
-    for (track, tick, kind, text) in decoded {
-        if !accept(*track, *kind, text) {
-            continue;
-        }
-        // An event with nothing in it ends the syllable before it.
+    let mut after_key_annotation = false;
+    for (tick, text) in taken {
+        // An event with nothing in it ends the syllable before it. Judged on the bytes, before
+        // anything is cleaned: padding and a harmonica tab also come to nothing, and neither is a
+        // statement about where a word stops.
         if text.is_empty() {
             if let Some(last) = raws.last_mut()
                 && last.end_tick.is_none()
-                && *tick > last.tick
+                && tick > last.tick
             {
-                last.end_tick = Some(*tick);
+                last.end_tick = Some(tick);
             }
             continue;
         }
-        let (leading, body, trailing) = split_marks(text);
+        // The tabs come off before anything reads a newline as a break, because here none is one.
+        let untabbed;
+        let text = if dialect.harmonica_tabs {
+            untabbed = annotations::without_tabs(text);
+            untabbed.as_str()
+        } else {
+            text
+        };
+        let (leading, mut body, trailing) = split_marks(text, dialect);
         let break_before = leading.max(pending);
         pending = trailing;
-        let body: String = body.chars().filter(|c| !c.is_control()).collect();
-        if body.is_empty() {
+
+        // **A key annotation before the first word goes, and so does its carried-over tail.** It
+        // is notation for whoever plays along, and drawn it reads as `B=#####C=` in front of the
+        // first line. Only before any word: past that point the evidence is a syllable of the
+        // song. What follows it in the same event is kept, and so is the break it carried.
+        if raws.is_empty() {
+            let tail = after_key_annotation
+                && annotations::annotation_tokens(body).next().is_some()
+                && annotations::annotation_tokens(body)
+                    .all(|(_, token)| annotations::is_accidental_run(token));
+            let end = if tail {
+                Some(body.len())
+            } else {
+                annotations::key_annotation_end(body)
+            };
+            if let Some(end) = end {
+                after_key_annotation = true;
+                body = &body[end..];
+            }
+        }
+
+        // Break marks first, so a payload closing with `MEL_ \r` still ends in the space its mark
+        // cancels. Control characters last, once every character that was markup has been read.
+        let body: String = spacing::resolve(body)
+            .chars()
+            .filter(|c| !c.is_control())
+            .collect();
+
+        // **The annotation goes; the break it was carrying does not**, or dropping it would
+        // swallow a line break that belonged to whatever comes next.
+        let annotation =
+            dialect.annotations_are_marked && annotations::opens_with(&body, ANNOTATION_MARK);
+        if body.is_empty() || annotation {
             pending = pending.max(break_before);
             continue;
         }
         raws.push(Raw {
-            tick: *tick,
+            tick,
             text: body,
             break_before,
             end_tick: None,
@@ -222,10 +315,14 @@ fn collect(
 }
 
 /// A payload as the break it asks for before itself, its text, and the break it asks for after.
-fn split_marks(text: &str) -> (Break, &str, Break) {
-    let mark = |c: char| match c {
+///
+/// `<` opens a line only in a file whose [`Dialect`] says so, and only at the start: at the end it
+/// is a character somebody wrote.
+fn split_marks(text: &str, dialect: Dialect) -> (Break, &str, Break) {
+    let mark = |c: char, leading: bool| match c {
         '\\' => Some(Break::Page),
         '/' | '\r' | '\n' => Some(Break::Line),
+        LINE_MARK if leading && dialect.angle_starts_lines => Some(Break::Line),
         // Padding from a fixed-length field: stepped over.
         c if c.is_control() => Some(Break::None),
         _ => None,
@@ -233,13 +330,13 @@ fn split_marks(text: &str) -> (Break, &str, Break) {
     let mut leading = Break::None;
     let mut rest = text;
     while let Some(c) = rest.chars().next() {
-        let Some(b) = mark(c) else { break };
+        let Some(b) = mark(c, true) else { break };
         leading = leading.max(b);
         rest = &rest[c.len_utf8()..];
     }
     let mut trailing = Break::None;
     while let Some(c) = rest.chars().next_back() {
-        let Some(b) = mark(c) else { break };
+        let Some(b) = mark(c, false) else { break };
         trailing = trailing.max(b);
         rest = &rest[..rest.len() - c.len_utf8()];
     }
@@ -247,14 +344,47 @@ fn split_marks(text: &str) -> (Break, &str, Break) {
 }
 
 /// Whether a syllable starts a word: the one before ends in a space, or it starts with one.
+///
+/// [`SYLLABLE_DIVIDER`] is whitespace too, so a line is never cut inside a word of a file whose
+/// word ends are unknown more than anywhere else.
 fn starts_word(before: Option<&Raw>, raw: &Raw) -> bool {
     raw.text.starts_with(char::is_whitespace)
         || before.is_none_or(|b| b.text.ends_with(char::is_whitespace))
 }
 
-/// Groups syllables into lines and times them.
-fn build(raws: Vec<Raw>, micros: &impl Fn(u64) -> u64) -> Vec<LyricLine> {
+/// Draws the syllables of a file that says nothing true about its word ends apart, on a
+/// [`SYLLABLE_DIVIDER`].
+///
+/// Two shapes reach the same divider from opposite sides: a file that spaces every fragment, and
+/// one that spaces none. A file of the first kind is left as it stands wherever a fragment lacks
+/// its space, because the file wrote one there and that is what a run of them looks like; a file
+/// of the second kind has nothing to leave. A break mark says where a line ends and nothing about
+/// words, so a marked file is judged for the first shape too; the second is judged only in an
+/// unmarked stream.
+fn divide_syllables(raws: &mut [Raw], marked: bool) {
+    let texts: Vec<&str> = raws.iter().map(|r| r.text.as_str()).collect();
+    if spacing::spaces_every_syllable(&texts) {
+        for raw in raws {
+            if raw.text.ends_with(' ') {
+                raw.text.pop();
+                raw.text.push(SYLLABLE_DIVIDER);
+            }
+        }
+    } else if !marked && spacing::spaces_no_syllable(&texts) {
+        // The handful of fragments that do carry a space keep it, and take no divider on top: the
+        // gap is already there, and a second one beside it is wider than either.
+        for raw in raws {
+            if !raw.text.ends_with(char::is_whitespace) {
+                raw.text.push(SYLLABLE_DIVIDER);
+            }
+        }
+    }
+}
+
+/// Groups syllables into lines, times them, and takes off what nobody sings.
+fn build(mut raws: Vec<Raw>, micros: &impl Fn(u64) -> u64) -> Vec<LyricLine> {
     let marked = raws.iter().any(|r| r.break_before != Break::None);
+    divide_syllables(&mut raws, marked);
     let mut groups: Vec<Vec<Raw>> = Vec::new();
     let mut current: Vec<Raw> = Vec::new();
     let mut chars = 0usize;
@@ -288,7 +418,8 @@ fn build(raws: Vec<Raw>, micros: &impl Fn(u64) -> u64) -> Vec<LyricLine> {
         .iter()
         .map(|g| micros(g.first().map_or(0, |r| r.tick)))
         .collect();
-    let mut lines = Vec::with_capacity(groups.len());
+    // Each line, and whether contact details were masked in it.
+    let mut lines: Vec<(LyricLine, bool)> = Vec::with_capacity(groups.len());
     for (i, group) in groups.into_iter().enumerate() {
         let next_line = starts.get(i + 1).copied();
         let count = group.len();
@@ -321,40 +452,102 @@ fn build(raws: Vec<Raw>, micros: &impl Fn(u64) -> u64) -> Vec<LyricLine> {
                 end_us,
             });
         }
-        syllables.retain(|s| !s.text.is_empty());
-        if let (Some(first), Some(last)) = (syllables.first(), syllables.last()) {
-            lines.push(LyricLine {
-                start_us: first.start_us,
-                end_us: last.end_us,
-                syllables,
-            });
+        let mut line = LyricLine {
+            start_us: 0,
+            end_us: 0,
+            syllables,
+        };
+        let redacted = redact_contact_details(&mut line);
+        line.syllables.retain(|s| !s.text.is_empty());
+        // **A publisher's notice is not sung, so it is not drawn.** Dropped rather than masked,
+        // which is where it parts company with the contact details above: an address can sit
+        // inside something singable and a line that is *only* the notice cannot. The next line
+        // keeps its own times; nothing here moves a syllable.
+        //
+        // A line that was nothing but contact details is dropped the same way: once masked it is
+        // a row of dashes, which nobody sings either. KaraokeMachine keeps it, and only its
+        // preview skips it; drawn over the notes mid-song it is a gap with a dash in it.
+        let text = line.text();
+        if notices::is_only_a_legal_notice(&text)
+            || (redacted && !text.chars().any(char::is_alphanumeric))
+        {
+            continue;
+        }
+        if let (Some(first), Some(last)) = (line.syllables.first(), line.syllables.last()) {
+            line.start_us = first.start_us;
+            line.end_us = last.end_us;
+            lines.push((line, redacted));
         }
     }
-    lines
+    trim_banners(lines)
 }
 
-/// The text of a payload: UTF-8 when the whole file's text is, else Windows-1252.
-fn decode(bytes: &[u8], utf8: bool) -> String {
-    if utf8 && let Ok(text) = std::str::from_utf8(bytes) {
-        return text.to_owned();
-    }
-    bytes.iter().map(|&b| windows_1252(b)).collect()
+/// The lines without the banners at either end of the words, at most [`MAX_BANNER_LINES`] at
+/// each.
+///
+/// KaraokeMachine skips them at the front of a song's preview; here they are dropped from what is
+/// drawn, and from the end too, where a file as often signs off with its sequencer's credit. Only
+/// the ends: a banner in the middle of a song is rarer than a false positive, and stopping at the
+/// first sung line bounds the cost of one to a line at an end. A line whose contact details were
+/// masked counts as a banner here, for the reason KaraokeMachine gives: the mask has already run,
+/// so a telephone line arriving as `0**17 —` no longer trips the digit rule.
+fn trim_banners(mut lines: Vec<(LyricLine, bool)>) -> Vec<LyricLine> {
+    let banner = |(line, redacted): &(LyricLine, bool)| {
+        *redacted || notices::looks_like_a_banner(&line.text())
+    };
+    let leading = lines
+        .iter()
+        .take(MAX_BANNER_LINES)
+        .take_while(|l| banner(l))
+        .count();
+    lines.drain(..leading);
+    let trailing = lines
+        .iter()
+        .rev()
+        .take(MAX_BANNER_LINES)
+        .take_while(|l| banner(l))
+        .count();
+    lines.truncate(lines.len() - trailing);
+    lines.into_iter().map(|(line, _)| line).collect()
 }
 
-/// A Windows-1252 byte as a character: Latin-1, with Windows' printable characters at
-/// `0x80`–`0x9F` (the five it leaves undefined stay as the C1 controls Latin-1 has there).
-fn windows_1252(byte: u8) -> char {
-    const HIGH: [char; 32] = [
-        '\u{20AC}', '\u{81}', '\u{201A}', '\u{192}', '\u{201E}', '\u{2026}', '\u{2020}',
-        '\u{2021}', '\u{2C6}', '\u{2030}', '\u{160}', '\u{2039}', '\u{152}', '\u{8D}', '\u{17D}',
-        '\u{8F}', '\u{90}', '\u{2018}', '\u{2019}', '\u{201C}', '\u{201D}', '\u{2022}', '\u{2013}',
-        '\u{2014}', '\u{2DC}', '\u{2122}', '\u{161}', '\u{203A}', '\u{153}', '\u{9D}', '\u{17E}',
-        '\u{178}',
-    ];
-    match byte {
-        0x80..=0x9F => HIGH[usize::from(byte - 0x80)],
-        _ => char::from(byte),
+/// Replaces any contact details in `line`'s syllables with [`redact::MASK`]; whether any were.
+///
+/// Per syllable rather than on the joined line, because the screen draws the syllables one at a
+/// time for the wipe. The spans are found on the joined line and mapped back onto the syllables
+/// that produced it, so a syllable split across an address — `some` + `one@example.com` — is
+/// handled: the first syllable the span touches carries the mask and the rest lose only the part
+/// inside it. **Timing is never touched.**
+fn redact_contact_details(line: &mut LyricLine) -> bool {
+    let text = line.text();
+    let spans = redact::contact_spans(&text);
+    if spans.is_empty() {
+        return false;
     }
+    let mut offset = 0usize;
+    for syllable in &mut line.syllables {
+        let start = offset;
+        let end = start + syllable.text.len();
+        offset = end;
+
+        let mut rebuilt = String::new();
+        let mut cursor = start;
+        for span in &spans {
+            if span.end <= start || span.start >= end {
+                continue;
+            }
+            rebuilt.push_str(&text[cursor..span.start.max(start)]);
+            // The mask goes on the syllable the span *begins* in and nowhere else, so one address
+            // leaves one dash however many syllables the file happened to split it into.
+            if span.start >= start {
+                rebuilt.push_str(redact::MASK);
+            }
+            cursor = span.end.min(end);
+        }
+        rebuilt.push_str(&text[cursor..end]);
+        syllable.text = rebuilt;
+    }
+    true
 }
 
 impl crate::Song {
@@ -387,7 +580,7 @@ mod tests {
             tracks,
         };
         let micros = |tick: u64| tick * 1_000_000 / 960;
-        read(&smf, micros)
+        read(&smf, micros, None)
     }
 
     fn texts(lines: &[LyricLine]) -> Vec<String> {
@@ -439,9 +632,9 @@ mod tests {
         let lines = lyrics(vec![vec![
             meta(0, MetaMessage::Lyric(b"a ")),
             meta(96, MetaMessage::Lyric(b"b ")),
-            meta(96 * 20, MetaMessage::Lyric(b"c")),
+            meta(96 * 20, MetaMessage::Lyric(b"see")),
         ]]);
-        assert_eq!(texts(&lines), vec!["a b", "c"]);
+        assert_eq!(texts(&lines), vec!["a b", "see"]);
     }
 
     #[test]
@@ -484,5 +677,250 @@ mod tests {
         assert_eq!(song.lyric_line_at(2_500), Some(1));
         assert_eq!(song.lyric_line_at(4_000), None);
         assert_eq!(crate::Song::default().lyric_line_at(0), None);
+    }
+
+    /// Lyric events on one track, 96 ticks (100 ms) apart.
+    fn lyric_events(payloads: &[&'static [u8]]) -> Vec<LyricLine> {
+        let events = payloads
+            .iter()
+            .enumerate()
+            .map(|(i, p)| meta(if i == 0 { 0 } else { 96 }, MetaMessage::Lyric(p)))
+            .collect();
+        lyrics(vec![events])
+    }
+
+    fn joined(lines: &[LyricLine]) -> String {
+        texts(lines).join("\n")
+    }
+
+    #[test]
+    fn space_marks_are_read_as_the_spaces_they_stand_for() {
+        let lines = lyric_events(&[b"Se_a", b"pron", b"ta ", b"pra"]);
+        assert_eq!(joined(&lines), "Se apronta pra");
+        let lines = lyric_events(&[b"THE ", b"MEL_ ", b"O_ ", b"DY ", b"one ", b"_", b"two"]);
+        assert_eq!(joined(&lines), "THE MELODY one two");
+    }
+
+    #[test]
+    fn a_key_annotation_before_the_first_word_is_dropped() {
+        let lines = lyric_events(&[b"B=#####__C= ", b"It's_un", b"de", b"niable"]);
+        assert_eq!(joined(&lines), "It's undeniable");
+        // The annotation's field ran straight into the first word.
+        let lines = lyric_events(&[b"E=####__Db=$$$$$__O", b"pen ", b"up"]);
+        assert_eq!(joined(&lines), "Open up");
+        // Its carried-over tail goes with it.
+        let lines = lyric_events(&[b"G=#___Ab=$$$$ ", b"$$$$ ", b"one ", b"two"]);
+        assert_eq!(joined(&lines), "one two");
+    }
+
+    /// Past the first word a key-shaped syllable is a syllable, and a bare run of `#` is never
+    /// dropped without an annotation before it.
+    #[test]
+    fn a_key_shape_is_kept_where_it_is_not_an_annotation() {
+        assert_eq!(
+            joined(&lyric_events(&[b"one ", b"G=# ", b"two"])),
+            "one G=# two"
+        );
+        assert_eq!(joined(&lyric_events(&[b"## ", b"one"])), "## one");
+    }
+
+    /// One chord event per change, one whole line per lyric event, a terminator on every payload
+    /// because the fields are fixed length: the shape KaraokeMachine measured, invented words.
+    const CHORD_FILE: [&[u8]; 16] = [
+        b"%SOL\0",
+        b"<WELL MY FRIENDS THE TIME HAS COME\0",
+        b"%LA-\0",
+        b"<RAISE THE ROOF AND HAVE SOME FUN\0",
+        b"%FA7+\0",
+        b"<THROW AWAY THE WORK TO BE DONE\0",
+        b"%MI-7\0",
+        b"<LET THE MUSIC PLAY ON\0",
+        b"%DO\0",
+        b"<EV'RYBODY SING\0",
+        b"%SIb-\0",
+        b"<EV'RYBODY DANCE\0",
+        b"%SOL11\0",
+        b"<LOSE YOURSELF IN WILD ROMANCE\0",
+        b"%MIb7\0",
+        b"<COME ON AND SING ALONG\0",
+    ];
+
+    #[test]
+    fn a_chord_is_not_a_word_and_a_bracket_opens_a_line() {
+        let lines = lyric_events(&CHORD_FILE);
+        let text = joined(&lines);
+        assert!(!text.contains('%'), "a chord reached the words: {text}");
+        assert!(!text.contains('<'), "a line mark reached the words: {text}");
+        assert_eq!(lines.len(), 8, "{text}");
+        assert_eq!(lines[0].text(), "WELL MY FRIENDS THE TIME HAS COME");
+
+        // A writer that closes its lines on the chord: the chord hands its break on.
+        let mut file = CHORD_FILE;
+        file[2] = b"/%LA-\0";
+        assert_eq!(lyric_events(&file).len(), 8);
+
+        // Without the bracketed lines the percent signs are percent signs.
+        let mut file = CHORD_FILE;
+        for (i, payload) in file.iter_mut().enumerate() {
+            if i % 2 == 1 {
+                *payload = b"a line of words /";
+            }
+        }
+        assert!(joined(&lyric_events(&file)).contains('%'));
+    }
+
+    /// A tab over every syllable, a second under some, bare tabs for a solo and an event of two
+    /// empty rows in the middle of a word.
+    const HARP_FILE: [&[u8]; 20] = [
+        b"6\nWalk ",
+        b"-6\nin ",
+        b"5b\nthe ",
+        b"--7\nsun ",
+        b"6\nshi",
+        b"\n",
+        b"-5\nning, ",
+        b"4\nwalk\n7",
+        b"-4\n in\n-8",
+        b"5\n the",
+        b"6'\n rain.",
+        b"-8",
+        b"7\n",
+        b"-6",
+        b"6",
+        b"6\nSing ",
+        b"-6\nit ",
+        b"5\nout ",
+        b"4\nloud ",
+        b"-4\nnow.",
+    ];
+
+    #[test]
+    fn a_harmonica_tab_is_not_a_word() {
+        let text = joined(&lyric_events(&HARP_FILE));
+        assert!(
+            !text.chars().any(|c| c.is_ascii_digit()),
+            "a tab reached the words: {text}"
+        );
+        assert!(text.contains("shining"), "{text}");
+        assert!(
+            text.contains("walk in the") && text.contains("rain."),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn a_track_of_tabs_beside_the_words_is_dropped() {
+        const WORDS: [&[u8]; 4] = [b"walk ", b"in ", b"the ", b"rain "];
+        const TABS: [&[u8]; 4] = [b"6", b"-6", b"5b", b"-4"];
+        let words = (0..20).map(|i| meta(240, MetaMessage::Lyric(WORDS[i % 4])));
+        let tabs = (0..20).map(|i| meta(240, MetaMessage::Lyric(TABS[i % 4])));
+        let text = joined(&lyrics(vec![words.collect(), tabs.collect()]));
+        assert!(!text.chars().any(|c| c.is_ascii_digit()), "{text}");
+        assert!(text.contains("walk in the rain"), "{text}");
+        // With nothing beside it, the track of tabs is all the file has, and it stays.
+        let alone: Vec<(usize, u64, Kind, String)> = (0..20)
+            .map(|i| (1, i * 240, Kind::Lyric, "-6".to_owned()))
+            .collect();
+        assert!(annotations::harmonica_tab_tracks(&alone).is_empty());
+        let mut beside = alone.clone();
+        beside.extend((0..20).map(|i| (0, i * 240, Kind::Lyric, "la ".to_owned())));
+        assert_eq!(annotations::harmonica_tab_tracks(&beside), vec![1]);
+    }
+
+    #[test]
+    fn a_line_that_is_only_a_legal_notice_is_dropped_anywhere() {
+        let lines = lyric_events(&[
+            b"/First line",
+            b"/ALL rights reserved. Not for broadcast or",
+            b"/transmission of any kind.",
+            b"/Second line",
+            b"/All the rights and wrongs",
+        ]);
+        assert_eq!(
+            texts(&lines),
+            vec!["First line", "Second line", "All the rights and wrongs"]
+        );
+    }
+
+    #[test]
+    fn banners_at_either_end_of_the_words_are_dropped() {
+        let lines = lyric_events(&[
+            b"/Sequenced by Somebody",
+            b"/****************",
+            b"/(Intro)",
+            b"/Hello darkness my old friend",
+            b"/Copyright 1994 Some Publisher",
+            b"/Stand by me",
+            b"/Karaoke do Brasil",
+            b"/7444",
+        ]);
+        assert_eq!(
+            texts(&lines),
+            vec![
+                "Hello darkness my old friend",
+                "Copyright 1994 Some Publisher",
+                "Stand by me"
+            ],
+            "a banner in the middle stays"
+        );
+    }
+
+    #[test]
+    fn no_more_than_the_bound_is_dropped_from_an_end() {
+        let mut payloads: Vec<&'static [u8]> = vec![b"/Vocals"; MAX_BANNER_LINES + 2];
+        payloads.push(b"/a line of words");
+        let lines = lyric_events(&payloads);
+        assert_eq!(lines.len(), 3, "{:?}", texts(&lines));
+    }
+
+    #[test]
+    fn contact_details_are_masked_across_syllables_and_keep_their_times() {
+        let lines = lyric_events(&[
+            b"/la la la",
+            b"/Sung by some",
+            b"one@example.com ",
+            b"to",
+            b"night",
+            b"/la la la",
+        ]);
+        let line = &lines[1];
+        assert_eq!(line.text(), "Sung by \u{2014} tonight");
+        assert_eq!(line.syllables[1].text, " ");
+        assert_eq!(line.syllables[2].start_us, 300_000, "no time moves");
+        // A business card on its own at the start is a banner once masked.
+        let lines = lyric_events(&[b"/someone@example.com (0**19) 5550123", b"/la la la"]);
+        assert_eq!(texts(&lines), vec!["la la la"]);
+        // Mid-song, a line of nothing but an address is dropped rather than drawn as a dash.
+        let lines = lyric_events(&[b"/la la", b"/someone@example.com", b"/la la la"]);
+        assert_eq!(texts(&lines), vec!["la la", "la la la"]);
+    }
+
+    #[test]
+    fn a_file_that_spaces_every_syllable_is_drawn_on_a_divider() {
+        let payloads: Vec<&'static [u8]> = [&b"/won "[..], b"der ", b"ful "]
+            .into_iter()
+            .cycle()
+            .take(36)
+            .collect();
+        let lines = lyric_events(&payloads);
+        assert_eq!(
+            lines[0].text(),
+            format!("won{SYLLABLE_DIVIDER}der{SYLLABLE_DIVIDER}ful")
+        );
+    }
+
+    #[test]
+    fn a_file_that_spaces_nothing_is_drawn_on_a_divider() {
+        let payloads = vec![&b"la"[..]; 40];
+        let lines = lyric_events(&payloads);
+        assert!(
+            lines[0]
+                .text()
+                .starts_with(&format!("la{SYLLABLE_DIVIDER}la"))
+        );
+        assert!(
+            !lines[0].text().ends_with(SYLLABLE_DIVIDER),
+            "a line does not end on one"
+        );
     }
 }

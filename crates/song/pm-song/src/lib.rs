@@ -23,7 +23,7 @@ pub use fixes::{
     BEND_CENTRE, CC_BANK_SELECT_LSB, CC_BANK_SELECT_MSB, CHANNELS, FIRST_KIT_BANK, Fix,
     RECENTRE_GAP_US, automatic_fixes,
 };
-pub use lyrics::{LyricLine, Syllable};
+pub use lyrics::{LyricLine, SYLLABLE_DIVIDER, Syllable, is_known_encoding};
 pub use parts::{GM_PROGRAMS, MAX_PARTS, NO_PART, Part, Parts, Selector, suggest_parts};
 pub use tempo::{Beat, DEFAULT_US_PER_QUARTER, Tempo, TempoMap, TimeSignature};
 
@@ -143,6 +143,17 @@ impl Song {
 
     /// Reads a song from the bytes of a MIDI file.
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, SongError> {
+        Self::from_bytes_with_lyrics_encoding(bytes, None)
+    }
+
+    /// Reads a song from the bytes of a MIDI file, decoding its lyrics in `encoding` when that
+    /// names one (a WHATWG label such as `windows-1251` or `Shift_JIS`; see
+    /// [`is_known_encoding`]). `None`, or a label that names nothing, detects it as
+    /// [`Song::from_bytes`] does.
+    pub fn from_bytes_with_lyrics_encoding(
+        bytes: &[u8],
+        encoding: Option<&str>,
+    ) -> Result<Self, SongError> {
         let smf = Smf::parse(bytes)?;
         let clock = TickClock::new(&smf);
 
@@ -202,7 +213,7 @@ impl Song {
             longest_note_us,
             discarded_events,
             tempo_map: tempo::read(&smf, &clock, duration_us),
-            lyrics: lyrics::read(&smf, |tick| clock.micros(tick)),
+            lyrics: lyrics::read(&smf, |tick| clock.micros(tick), encoding),
         })
     }
 

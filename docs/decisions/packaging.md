@@ -16,6 +16,31 @@ their selectors. The schema version is recorded in every package, starting at 1.
 every schema it supports and refuses a newer one ("needs a newer PianoMachine (schema N)"); new
 optional fields do not raise it.
 
+## A song can declare its lyrics' encoding
+
+**A song's entry may name the encoding its lyrics are written in, `lyrics_encoding`, and it wins
+over detection** (2026-11-30), as KaraokeMachine's `lyric_encoding` does: a curator fixes garbled
+words once, for everyone who plays the package. The label is the WHATWG one (`windows-1251`,
+`Shift_JIS`); a label that names nothing is a problem in the manifest, since playback falls back to
+detection on it and the words would stay garbled with nobody told. It is an optional field, so the
+schema stays 1. The Package Builder has a field for it in the song editor.
+
+**Without one, detection only ever changes the script** (2026-11-30). Text that is not UTF-8 is
+read by KaraokeMachine's detector, `chardetng`, and its guess is taken only when it decodes to
+letters mostly outside the Latin alphabet: Cyrillic, Greek, Hebrew, Arabic, Thai, Japanese,
+Chinese, Korean. Anything else is Windows-1252, as before. Over 20,000 files of a real corpus,
+taking every guess read 223 Portuguese files as Central European (`você` as `vocę`) and broke
+Spanish `¡`, against two Chinese files it read right; with the rule, those two are all that
+changed. A Central European, Turkish or Baltic file is therefore never guessed, and its package
+declares it.
+
+**Korean files written a syllable to an event are read as EUC-KR** (2026-11-30). `chardetng`
+takes their two-byte syllables between spaces for Windows-1251, so over 120,000 files Korean came
+out as Cyrillic nonsense in 548 of them (KaraokeMachine reads them so too). A file whose high bytes
+are, but for one in fifty, EUC-KR pairs, and which decodes to Hangul, is read as Korean; the same
+holds for Shift-JIS decoding to kana. Over those 120,000 files, 576 Korean, 6 Chinese, 2 Japanese
+and 2 Russian files now read in their own script, and no Latin-script file changed.
+
 ## A package holds many songs
 
 **One package is a collection, such as a songbook; a single song is a package of one**

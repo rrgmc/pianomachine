@@ -33,10 +33,30 @@ left out), then lyric meta events, then text events on a track named `Words`, `L
 only a line here, since two lines are drawn at a time. A file with no marks is cut at pauses of
 1.2 s and at about 40 characters, at a word; a marked line past 64 characters is cut at a word.
 A syllable runs to the next; the last of a line is held at most a second, never past the next
-line, and an empty event ends the syllable before it. The text is UTF-8 when every payload of the
-file is, else Windows-1252, decoded by a table in the module rather than KM's `encoding_rs` and
-`chardetng`: nearly every older file is Latin-1. KM's clean-ups (credits, legal notices, key
-annotations, harmonica tabs, word-spacing repairs) are not taken. `lyric_line_at(now)` is the line
+line, and an empty event ends the syllable before it. The text is decoded once per file (module
+`lyrics::encoding`, KM's `TextDecoder` cut down, on `encoding_rs` and `chardetng` at KM's
+versions): in the encoding the caller declares (`Song::from_bytes_with_lyrics_encoding`, which
+`pm_pkg::prepare` feeds the entry's `lyrics_encoding`), else UTF-8 when all the file's text bytes
+are, else `chardetng`'s guess when it decodes to letters mostly outside the Latin blocks
+(`reads_as_another_script`; a single-byte guess needs 8 such letters), else Windows-1252; where
+that is a single-byte encoding, a file that is EUC-KR pairs (`mostly_strict_euc_kr`, one broken
+pair in 50 allowed) decoding to Hangul, or clean Shift-JIS decoding to kana, at least 8 letters, is
+read as that instead (`korean_or_japanese`). `is_known_encoding` is the label check the manifest
+uses.
+
+KM's clean-ups are copied into submodules of `lyrics`, with KM's reasoning in their comments, and
+applied as the words are read. `annotations`: the file's `Dialect` is measured once over the events
+its convention reads (`<` opening lines and `%` chord events, from 16 events; harmonica tabs stacked
+over a word); a key annotation (`B=#####`) before the first word goes, chord events go, tabs come
+off each event, and a track of tabs beside the words is left out. `spacing`: `_` between letters is
+a space and before the end a cancelled one; a file that spaces every syllable (95%, short
+fragments) or, unmarked, none, gets `SYLLABLE_DIVIDER` (U+2006) between its syllables, which
+`pm-display` draws as a space where its font lacks it. `redact`: contact details are masked with an
+em dash per syllable, times untouched. `notices`: after the lines are formed, a line that is only a
+legal notice, or only masked contact details, is dropped; then `looks_like_a_banner` lines (credits,
+labels, ornaments, telephone numbers, or any line that had contact details masked) are dropped from
+each end, at most 8 per end. KM's recasing of a file written in capitals is not taken.
+`lyric_line_at(now)` is the line
 to draw as the current one: the first that has not ended. The `survey` example counts files with
 lyrics, and lists them with `SURVEY_LYRICS` set.
 

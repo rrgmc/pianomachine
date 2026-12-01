@@ -545,6 +545,7 @@ function drawFields(song) {
     text("title", "Title", song.title, (s, v) => (s.title = v.trim())),
     text("artist", "Artist", song.artist, (s, v) => (s.artist = optional(v))),
     text("language", "Language", song.language, (s, v) => (s.language = optional(v)), { placeholder: "en" }),
+    text("lyrics_encoding", "Lyrics encoding", song.lyrics_encoding, (s, v) => (s.lyrics_encoding = optional(v)), { placeholder: "detected", title: "Only for words that show garbled: windows-1252, windows-1251, Shift_JIS..." }),
     text("tags", "Tags", (song.tags || []).join(", "), (s, v) => (s.tags = v.split(",").map((t) => t.trim()).filter(Boolean)), { placeholder: "rock, 80s" }),
     text("transpose", "Transpose", song.default_transpose || 0, (s, v) => (s.default_transpose = Math.max(-24, Math.min(24, Number(v) || 0))), { type: "number", min: -24, max: 24, title: "Semitones, applied to every melodic note when the song plays" }),
     h("label", { title: "How cleanly its parts separate, 0–10; part of the suitability" }, "Rating", ratingSelect),

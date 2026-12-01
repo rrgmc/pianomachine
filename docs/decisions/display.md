@@ -72,5 +72,18 @@ the screen** (2026-11-30).
   notes have only just appeared, far from the keys the player watches; the middle is nearer the
   eye for a singer. They are drawn left of the parts list, over a dark band so they read over the
   notes, in a font 1.6 times the size of the rest of the text.
-- A file with no lyrics draws nothing; KaraokeMachine's clean-ups of credits and notices in the
-  words are not taken, so a file's banner lines show as it wrote them.
+- A file with no lyrics draws nothing.
+- **The words are drawn as they are sung, without the file's markup or its maker's advertisement:
+  KaraokeMachine's clean-ups are taken** (2026-11-30). Space marks (`_`) become the spaces they
+  stand for; a key signature before the first word, chord marks and harmonica tabs are notation
+  and go; an email or web address, and a telephone number beside one, are masked with a dash; a
+  line that is only a publisher's notice goes wherever it is. A file that spaces every syllable,
+  or none, says nothing true about its words, so its syllables are drawn a narrow space apart.
+- **Credits, labels and ornaments are dropped from both ends of the words, at most eight lines at
+  each** (2026-11-30). KaraokeMachine skips them only at the front of a preview; over the falling
+  notes a sequencer's sign-off at the end is as unwanted as its banner at the start. Only the ends,
+  because a banner rule's false positive mid-song would lose a sung line; a file whose words are
+  all banner shows none. A line that was nothing but contact details is dropped anywhere, since
+  masked it is only a dash. Over 20,000 files of a real corpus this changed the words of 2,861 of
+  11,608 files with lyrics, and left 950 with none: their only "lyrics" were a studio's address
+  and telephone number, or a notice.
