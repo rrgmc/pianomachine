@@ -206,7 +206,8 @@ jobs:
         id: signing
         run: |
           set=0
-          for v in MACOS_CERTIFICATE_P12 MACOS_CERTIFICATE_PASSWORD                    NOTARY_API_KEY NOTARY_API_KEY_ID NOTARY_API_ISSUER; do
+          for v in MACOS_CERTIFICATE_P12 MACOS_CERTIFICATE_PASSWORD \
+                   NOTARY_API_KEY NOTARY_API_KEY_ID NOTARY_API_ISSUER; do
             [ -n "${!v}" ] && set=$((set + 1))
           done
           if [ "$set" -eq 0 ]; then
@@ -239,7 +240,8 @@ jobs:
           security create-keychain -p "$password" "$keychain"
           security set-keychain-settings -lut 21600 "$keychain"
           security unlock-keychain -p "$password" "$keychain"
-          security import "$RUNNER_TEMP/signing.p12" -k "$keychain" -f pkcs12 -A             -P "$MACOS_CERTIFICATE_PASSWORD"
+          security import "$RUNNER_TEMP/signing.p12" -k "$keychain" -f pkcs12 -A \
+            -P "$MACOS_CERTIFICATE_PASSWORD"
           rm -f "$RUNNER_TEMP/signing.p12"
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain" > /dev/null
           security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
@@ -258,11 +260,11 @@ jobs:
           fi
           # The key may be stored as the .p8 file's text or as the file in base64.
           case "$NOTARY_API_KEY" in
-            *"BEGIN PRIVATE KEY"*) printf '%s
-' "$NOTARY_API_KEY" > "$RUNNER_TEMP/notary.p8" ;;
+            *"BEGIN PRIVATE KEY"*) printf '%s\n' "$NOTARY_API_KEY" > "$RUNNER_TEMP/notary.p8" ;;
             *) printf '%s' "$NOTARY_API_KEY" | base64 -d > "$RUNNER_TEMP/notary.p8" ;;
           esac
-          xcrun notarytool store-credentials pianomachine --keychain "$keychain"             --key "$RUNNER_TEMP/notary.p8" --key-id "$NOTARY_API_KEY_ID" --issuer "$NOTARY_API_ISSUER"
+          xcrun notarytool store-credentials pianomachine --keychain "$keychain" \
+            --key "$RUNNER_TEMP/notary.p8" --key-id "$NOTARY_API_KEY_ID" --issuer "$NOTARY_API_ISSUER"
           rm -f "$RUNNER_TEMP/notary.p8"
 
       - if: steps.signing.outputs.enabled == 'true'
