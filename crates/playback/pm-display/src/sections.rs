@@ -117,10 +117,50 @@ impl Sections {
         sections
     }
 
-    /// The keys shown at `now_us`.
+    /// The keys of the section at `now_us`.
     pub fn at(&self, now_us: u64) -> KeyRange {
         let i = self.starts.partition_point(|&start| start <= now_us);
         self.ranges[i.saturating_sub(1)]
+    }
+
+    /// The keys shown at `now_us`, gliding from one section's to the next's over [`GLIDE_US`]:
+    /// a [`Glide`] whose `progress` is 0 outside a glide. A change that only adds keys glides
+    /// in the time before its section starts, and any other after it, so the keys shown always
+    /// hold those of the section on either side that the notes in view need.
+    pub fn glide_at(&self, now_us: u64) -> Glide {
+        let next = self.starts.partition_point(|&start| start <= now_us);
+        let gliding = |change: Change| {
+            let begin = change.glide_start();
+            (begin..begin + GLIDE_US).contains(&now_us).then(|| Glide {
+                from: change.from,
+                to: change.to,
+                progress: ease((now_us - begin) as f32 / GLIDE_US as f32),
+            })
+        };
+        let steady = || Glide {
+            from: self.at(now_us),
+            to: self.at(now_us),
+            progress: 0.0,
+        };
+        self.change(next)
+            .and_then(gliding)
+            .or_else(|| self.change(next.wrapping_sub(1)).and_then(gliding))
+            .unwrap_or_else(steady)
+    }
+
+    /// The first change of keys after `now_us` and no later than `until_us`.
+    pub fn change_within(&self, now_us: u64, until_us: u64) -> Option<Change> {
+        let next = self.starts.partition_point(|&start| start <= now_us);
+        self.change(next).filter(|change| change.at_us <= until_us)
+    }
+
+    /// The change into section `i`, the first having none.
+    fn change(&self, i: usize) -> Option<Change> {
+        (i >= 1 && i < self.ranges.len()).then(|| Change {
+            at_us: self.starts[i],
+            from: self.ranges[i - 1],
+            to: self.ranges[i],
+        })
     }
 
     /// How many sections there are.
@@ -128,6 +168,55 @@ impl Sections {
     fn len(&self) -> usize {
         self.ranges.len()
     }
+}
+
+/// How long the keys take to glide from one section's to the next's, in song time.
+pub const GLIDE_US: u64 = 700_000;
+
+/// Where the keys change from one section's to the next's.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Change {
+    /// When the next section starts, in microseconds.
+    pub at_us: u64,
+    /// The keys before.
+    pub from: KeyRange,
+    /// The keys after.
+    pub to: KeyRange,
+}
+
+impl Change {
+    /// Whether the change only adds keys.
+    pub fn widens(&self) -> bool {
+        self.to.first <= self.from.first && self.to.last >= self.from.last
+    }
+
+    /// When the keys start to glide: [`GLIDE_US`] before the section when the change only adds
+    /// keys, so they are there as its notes arrive; at its start otherwise, once the notes
+    /// needing the keys it drops are past.
+    fn glide_start(&self) -> u64 {
+        if self.widens() {
+            self.at_us.saturating_sub(GLIDE_US)
+        } else {
+            self.at_us
+        }
+    }
+}
+
+/// The keys shown at a moment: `progress` of the way, eased, from `from` to `to`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Glide {
+    /// The keys gliding from.
+    pub from: KeyRange,
+    /// The keys gliding to.
+    pub to: KeyRange,
+    /// How far along, 0 to 1.
+    pub progress: f32,
+}
+
+/// Smoothstep: slow at either end of a glide, so it starts and settles gently.
+fn ease(t: f32) -> f32 {
+    let t = t.clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
 }
 
 /// The lowest and highest key each step must show: of every note in view at some moment of it,
@@ -233,6 +322,49 @@ mod tests {
                 assert!(sections.at(t).contains(key), "key {key} at {t}");
                 t += STEP_US / 5;
             }
+        }
+    }
+
+    #[test]
+    fn the_keys_glide_before_a_change_that_adds_keys_and_after_one_that_drops_them() {
+        // Four octaves for the whole song, two more up high in the middle minute.
+        let notes: Vec<_> = run(0, 180, 36)
+            .chain(run(0, 180, 72))
+            .chain(run(60, 120, 96))
+            .collect();
+        let sections = sections(notes, 180);
+        let first = sections.change_within(0, 180 * S).expect("a change");
+        assert!(first.widens(), "{first:?}");
+        let before = first.at_us - GLIDE_US;
+        assert_eq!(sections.glide_at(before - 1).progress, 0.0);
+        let mid = sections.glide_at(before + GLIDE_US / 2);
+        assert_eq!((mid.from, mid.to), (first.from, first.to));
+        assert!((mid.progress - 0.5).abs() < 1e-3, "{mid:?}");
+        let settled = sections.glide_at(first.at_us);
+        assert_eq!((settled.to, settled.progress), (first.to, 0.0));
+
+        let second = sections
+            .change_within(first.at_us, 180 * S)
+            .expect("a second change");
+        assert!(!second.widens(), "{second:?}");
+        assert_eq!(sections.glide_at(second.at_us - 1).progress, 0.0);
+        let after = sections.glide_at(second.at_us + GLIDE_US / 4);
+        assert_eq!((after.from, after.to), (second.from, second.to));
+        assert!(after.progress > 0.0 && after.progress < 0.5, "{after:?}");
+    }
+
+    #[test]
+    fn a_change_is_seen_only_within_the_time_asked() {
+        let notes: Vec<_> = run(0, 60, 60).chain(run(60, 120, 96)).collect();
+        let sections = sections(notes, 120);
+        let change = sections.change_within(0, 120 * S).expect("a change");
+        assert_eq!(sections.change_within(0, change.at_us - 1), None);
+        assert_eq!(
+            sections.change_within(change.at_us - 1, change.at_us),
+            Some(change)
+        );
+        if let Some(later) = sections.change_within(change.at_us, 120 * S) {
+            assert!(later.at_us > change.at_us, "{later:?}");
         }
     }
 
