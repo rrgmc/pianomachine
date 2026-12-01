@@ -30,8 +30,8 @@ use crate::workspace;
 /// by another revision is read again.
 ///
 /// 2: the lyrics suitability. 3: the lyrics rubric's `no_melody` warning. 4: the melody channel.
-/// 5: the suitability rubric's revision 2.
-pub const ANALYSIS_REVISION: u32 = 5;
+/// 5: the suitability rubric's revision 2. 6: words on several singers' tracks read once.
+pub const ANALYSIS_REVISION: u32 = 6;
 
 /// The extensions a song file has.
 pub const SONG_EXTENSIONS: &[&str] = &["mid", "midi", "kar"];
