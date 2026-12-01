@@ -22,7 +22,8 @@ task run SONG=/path/to/song.kar
 or `cargo run --release -p pianomachine -- --soundfont bank.sf2 song.kar`. A file can also be
 dropped onto the window. **Space** plays and pauses, **Left** and **Right** move five seconds,
 **Home** goes back to the start, **Esc** goes back to the song list. `task` lists everything else
-that can be run.
+that can be run. Keys and falling notes are labelled with their note name (C, D, E...); sharps are
+labelled where the key or note is wide enough.
 
 ### Songs and packages
 
@@ -51,8 +52,8 @@ to use another.
 ### Parts
 
 The parts list, top right, has the package's parts, or for a loose file one part per MIDI channel
-named by its instrument, with two switches each. **Play**: press the part's number, or click its name, and its notes fall; only the
-parts you play are drawn. **Mute**: press **Shift** with the number, or click its Mute box, and it
+named by its instrument, with two switches each. **Play**: press the part's number, or click its
+name, and its notes fall; only the parts you play are drawn. **Mute**: press **Shift** with the number, or click its Mute box, and it
 goes silent. They are separate, so you can play along with a part still sounding as a guide, or mute
 it and carry it alone. **0** plays none (every note is then drawn dimmed), **Shift+0** unmutes all,
 **Tab** hides the list. Drum parts can be muted but are not drawn yet.

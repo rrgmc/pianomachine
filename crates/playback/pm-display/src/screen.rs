@@ -1,4 +1,6 @@
 //! Draws a frame: falling notes, the keyboard they fall onto, the parts, and text over them.
+//! Keys and falling notes carry their note's name (C, D, E...) wherever it fits; a sharp's name
+//! is left off a black key too narrow for it.
 //!
 //! **Only the parts the player plays are drawn.** Their notes fall in full colour; the rest of the
 //! song is not drawn. With no part chosen, every note is drawn dimmed (watch mode). Whether a part
@@ -9,10 +11,10 @@ use pm_song::{NO_PART, Note, Parts, Song};
 use sdl3::pixels::Color;
 use sdl3::render::{BlendMode, FPoint, FRect, WindowCanvas};
 
-use crate::colour::Rgb;
-use crate::keyboard::{KeyRange, Keyboard};
+use crate::colour::{Rgb, text_on};
+use crate::keyboard::{KeyRange, Keyboard, note_name};
 use crate::text::Text;
-use crate::view::{Frame, Lit, Look, PartView, PianoRoll, rgb};
+use crate::view::{Frame, Lit, Look, PartView, PianoRoll, draw_label, rgb};
 
 /// The text drawn over the screen.
 #[derive(Debug, Clone, Default)]
@@ -313,6 +315,12 @@ impl Screen {
                 canvas.fill_rect(rect)?;
                 canvas.set_draw_color(Color::RGB(60, 60, 66));
                 canvas.draw_rect(rect)?;
+                let label = match (lit, span.black) {
+                    (Some(colour), _) => text_on(colour),
+                    (None, true) => (150, 150, 158),
+                    (None, false) => (110, 110, 118),
+                };
+                draw_label(canvas, note_name(key), rect, rgb(label))?;
             }
         }
         Ok(())

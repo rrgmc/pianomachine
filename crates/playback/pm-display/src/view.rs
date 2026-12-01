@@ -3,10 +3,10 @@
 
 use pm_song::{DRUM_CHANNEL, Note};
 use sdl3::pixels::Color;
-use sdl3::render::{FRect, WindowCanvas};
+use sdl3::render::{FPoint, FRect, WindowCanvas};
 
-use crate::colour::{Rgb, pitch_class, shade};
-use crate::keyboard::Keyboard;
+use crate::colour::{Rgb, pitch_class, shade, text_on};
+use crate::keyboard::{Keyboard, note_name};
 
 /// How strongly a part's notes are drawn.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -57,7 +57,8 @@ pub trait PartView: std::fmt::Debug {
     ) -> Result<(), sdl3::Error>;
 }
 
-/// Falling notes over the keyboard, coloured by pitch class. Percussion is not drawn: drum keys
+/// Falling notes over the keyboard, coloured by pitch class and named at their lower end where
+/// the name fits. Percussion is not drawn: drum keys
 /// are sounds, not pitches.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct PianoRoll;
@@ -99,6 +100,8 @@ impl PartView for PianoRoll {
                 canvas.fill_rect(rect)?;
                 canvas.set_draw_color(rgb(shade(fill, 0.55)));
                 canvas.draw_rect(rect)?;
+                // The note's name at its lower end, the end that reaches the keys first.
+                draw_label(canvas, note_name(note.key), rect, rgb(text_on(fill)))?;
             }
         }
         Ok(())
@@ -107,4 +110,55 @@ impl PartView for PianoRoll {
 
 pub(crate) fn rgb((r, g, b): Rgb) -> Color {
     Color::RGB(r, g, b)
+}
+
+/// Height and width of a debug-font glyph, in pixels at scale 1.
+const GLYPH: f32 = 8.0;
+/// Room left beside a label inside its box, in pixels: little, so a sharp fits a black key.
+const LABEL_MARGIN_X: f32 = 2.0;
+/// Room left above and below a label inside its box, in pixels.
+const LABEL_MARGIN_Y: f32 = 4.0;
+
+/// The largest text scale, 2 or 1, at which `text` fits a box `w` by `h`; `None` if it does not
+/// fit even at 1, as a sharp's name on a narrow black key.
+pub(crate) fn label_scale(text: &str, w: f32, h: f32) -> Option<f32> {
+    let chars = text.chars().count() as f32;
+    [2.0, 1.0]
+        .into_iter()
+        .find(|s| chars * GLYPH * s + LABEL_MARGIN_X <= w && GLYPH * s + LABEL_MARGIN_Y <= h)
+}
+
+/// Draws `text` centred across `rect`, its baseline just above `rect`'s bottom, in `colour`, as
+/// large as fits; draws nothing if it does not fit.
+pub(crate) fn draw_label(
+    canvas: &mut WindowCanvas,
+    text: &str,
+    rect: FRect,
+    colour: Color,
+) -> Result<(), sdl3::Error> {
+    let Some(s) = label_scale(text, rect.w, rect.h) else {
+        return Ok(());
+    };
+    let text_w = text.chars().count() as f32 * GLYPH * s;
+    let x = rect.x + (rect.w - text_w) / 2.0;
+    let y = rect.y + rect.h - GLYPH * s - LABEL_MARGIN_Y / 2.0;
+    canvas.set_draw_color(colour);
+    canvas.set_scale(s, s)?;
+    canvas.draw_debug_text(text, FPoint::new(x / s, y / s))?;
+    canvas.set_scale(1.0, 1.0)?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_label_takes_the_largest_scale_that_fits() {
+        assert_eq!(label_scale("C", 60.0, 40.0), Some(2.0));
+        assert_eq!(label_scale("C#", 30.0, 40.0), Some(1.0), "too narrow for 2");
+        assert_eq!(label_scale("C", 60.0, 14.0), Some(1.0), "too short for 2");
+        assert_eq!(label_scale("C#", 17.0, 40.0), None, "no room at all");
+        assert_eq!(label_scale("C", 60.0, 8.0), None, "a short note");
+    }
 }
