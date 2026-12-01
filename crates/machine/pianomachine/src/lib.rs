@@ -26,6 +26,7 @@
 //! (it is silent) and **solo** (while any part is soloed, only the soloed parts sound). A number
 //! key, or a click on the part's name or Play box, toggles play; Shift with the number, or a click
 //! on the Mute box, toggles mute; Ctrl with the number, or a click on the Solo box, toggles solo.
+//! A right-click on the Solo box toggles solo and sets play to match.
 //! Any part, past 9 too, is reached with the parts list's cursor: Page Up and Page Down move it,
 //! Enter toggles play, Shift+Enter mute and Ctrl+Enter solo; the list scrolls with it, and with
 //! the mouse wheel. `0` plays none, Shift+`0` unmutes all and Ctrl+`0` unsolos all. `--part`,
@@ -868,6 +869,16 @@ impl App {
         }
     }
 
+    /// Toggles solo on `part` and sets play to match: soloed and played, or neither. Right-click
+    /// on the Solo box, to pick the part to practice and hear it alone in one go.
+    fn toggle_solo_and_played(&mut self, part: usize) {
+        let solo = self.loaded.as_ref().and_then(|l| l.solo.get(part).copied());
+        if let Some(solo) = solo {
+            self.set_solo(part, !solo);
+            self.set_played(part, !solo);
+        }
+    }
+
     fn unsolo_all(&mut self) {
         if let Some(loaded) = &mut self.loaded {
             loaded.solo.fill(false);
@@ -1536,6 +1547,20 @@ impl App {
     }
 
     /// A click on the song's screen at `(x, y)`, in pixels of a frame `size`.
+    /// A right-click on the song screen at `x`, `y`: on a part's Solo box, toggles solo and play
+    /// together.
+    fn song_right_click(&mut self, size: (f32, f32), x: f32, y: f32) {
+        #[cfg(feature = "midi")]
+        if self.port_list.is_some() {
+            return;
+        }
+        let overlay = self.overlay();
+        if let Some(PanelHit::Solo(part)) = self.screen.panel_hit(&self.text, size, &overlay, x, y)
+        {
+            self.toggle_solo_and_played(part);
+        }
+    }
+
     fn song_click(&mut self, size: (f32, f32), x: f32, y: f32) {
         let overlay = self.overlay();
         #[cfg(feature = "midi")]
@@ -1983,6 +2008,16 @@ pub fn main() -> Result<()> {
                     } else {
                         app.song_click(pixels, x * scale, y * scale);
                     }
+                }
+                Event::MouseButtonDown {
+                    mouse_btn: MouseButton::Right,
+                    x,
+                    y,
+                    ..
+                } if !app.browsing => {
+                    let (points_w, _) = canvas.window().size();
+                    let scale = pixels.0 / points_w.max(1) as f32;
+                    app.song_right_click(pixels, x * scale, y * scale);
                 }
                 Event::MouseMotion { x, .. } if app.dragging.is_some() && !app.browsing => {
                     let (points_w, _) = canvas.window().size();

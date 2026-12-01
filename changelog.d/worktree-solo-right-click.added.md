@@ -1,0 +1,1 @@
+- A right-click on a part's Solo box solos and plays it at once, and a second one undoes both.
