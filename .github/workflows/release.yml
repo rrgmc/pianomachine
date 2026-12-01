@@ -1,0 +1,48 @@
+# Managed by personal-rules (v0.5.1); /personal-rules:check compares it with the template.
+name: Release
+
+# Pushing a tag vX.Y.Z (or vX.Y.Z-rc.N, a prerelease) checks it, builds the release files and
+# publishes the GitHub release. To redo a failed run, re-run its failed jobs.
+run-name: Release ${{ github.ref_name }}
+
+on:
+  push:
+    tags: ['v[0-9]*.[0-9]*.[0-9]*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    uses: RangelReale/personal-ai-rules/.github/workflows/release-check.yml@v0.5.1
+    with:
+      version-files: Cargo.toml
+
+  build:
+    needs: check
+    uses: RangelReale/personal-ai-rules/.github/workflows/rust-release.yml@v0.5.1
+    with:
+      version: ${{ needs.check.outputs.version }}
+      package: pianomachine
+      bins: pianomachine
+      # SDL3 is built from source: its video and audio back ends, and ALSA for cpal.
+      linux-packages: >-
+        libasound2-dev libpulse-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev
+        libxfixes-dev libxi-dev libxss-dev libxkbcommon-dev libwayland-dev wayland-protocols
+        libegl1-mesa-dev libgles2-mesa-dev libdrm-dev libgbm-dev libdbus-1-dev libudev-dev
+
+  # Component release jobs (see release-component-*.yml) go here; add each to publish's needs.
+
+  publish:
+    needs: [check, build]
+    permissions:
+      contents: write
+    uses: RangelReale/personal-ai-rules/.github/workflows/release-publish.yml@v0.5.1
+    with:
+      tag: ${{ needs.check.outputs.tag }}
+      version: ${{ needs.check.outputs.version }}
+      prerelease: ${{ needs.check.outputs.prerelease }}
