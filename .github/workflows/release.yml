@@ -197,6 +197,7 @@ jobs:
       enabled: ${{ steps.signing.outputs.enabled }}
     env:
       MACOS_CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
+      MACOS_CERTIFICATES_P12_B64: ${{ secrets.MACOS_CERTIFICATES_P12_B64 }}
       MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
       NOTARY_API_KEY: ${{ secrets.NOTARY_API_KEY }}
       NOTARY_API_KEY_ID: ${{ secrets.NOTARY_API_KEY_ID }}
@@ -236,13 +237,22 @@ jobs:
         run: |
           keychain="$RUNNER_TEMP/signing.keychain-db"
           password="$(openssl rand -hex 24)"
-          printf '%s' "$MACOS_CERTIFICATE_P12" | base64 -d > "$RUNNER_TEMP/signing.p12"
           security create-keychain -p "$password" "$keychain"
           security set-keychain-settings -lut 21600 "$keychain"
           security unlock-keychain -p "$password" "$keychain"
-          security import "$RUNNER_TEMP/signing.p12" -k "$keychain" -f pkcs12 -A \
-            -P "$MACOS_CERTIFICATE_PASSWORD"
-          rm -f "$RUNNER_TEMP/signing.p12"
+          # The identities may come in one .p12 or two: MACOS_CERTIFICATES_P12_B64, when set, is a
+          # second file (the Installer identity, say), opened with the same password.
+          for name in MACOS_CERTIFICATE_P12 MACOS_CERTIFICATES_P12_B64; do
+            [ -n "${!name}" ] || continue
+            printf '%s' "${!name}" | base64 -d > "$RUNNER_TEMP/signing.p12"
+            if ! security import "$RUNNER_TEMP/signing.p12" -k "$keychain" -f pkcs12 -A \
+                -P "$MACOS_CERTIFICATE_PASSWORD" > /dev/null; then
+              echo "::error::$name does not open as a .p12 with MACOS_CERTIFICATE_PASSWORD."
+              exit 1
+            fi
+            echo "release: imported $name"
+            rm -f "$RUNNER_TEMP/signing.p12"
+          done
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain" > /dev/null
           security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
           echo "PM_NOTARY_KEYCHAIN=$keychain" >> "$GITHUB_ENV"
@@ -263,7 +273,7 @@ jobs:
               valid=$(security find-identity -v "$keychain" | grep -c "\"$kind: " || true)
               echo "release: $kind: $certs certificate(s), $all identity(ies) with a private key, $valid valid"
             done
-            echo "::error::MACOS_CERTIFICATE_P12 holds no ${missing#, } identity; a .pkg needs both the Developer ID Application and the Developer ID Installer, exported into one .p12."
+            echo "::error::The certificates hold no ${missing#, } identity; a .pkg needs both the Developer ID Application and the Developer ID Installer, with their private keys."
             exit 1
           fi
           # The key may be stored as the .p8 file's text or as the file in base64.

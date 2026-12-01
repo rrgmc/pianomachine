@@ -119,14 +119,15 @@ template does not replace it) runs on a pushed `v*` tag:
    missing carrier, writes the notes (the version's `CHANGELOG.md` section and a downloads table),
    and creates the **draft** release with every file and `SHA256SUMS.txt`.
 
-The `macos` job reads five secrets; without all of them it builds nothing, warns, and `release` passes
+The `macos` job reads these secrets, all but the optional one together; without all of them it builds nothing, warns, and `release` passes
 `--elsewhere macos`, so the notes say a Mac adds the package (`task release:macos`, which runs
 `release.sh --add` after building the notarized package):
 
 | Name | What |
 |---|---|
-| `MACOS_CERTIFICATE_P12` | a `.p12` in base64 holding both Developer ID identities, Application (signs the programs) and Installer (signs the `.pkg`) |
-| `MACOS_CERTIFICATE_PASSWORD` | its password |
+| `MACOS_CERTIFICATE_P12` | a `.p12` in base64 with the Developer ID identities: Application (signs the programs) and Installer (signs the `.pkg`), both here or one in the next |
+| `MACOS_CERTIFICATES_P12_B64` | optional: a second `.p12` in base64, for an identity the first lacks (the Installer one, say) |
+| `MACOS_CERTIFICATE_PASSWORD` | the password of both |
 | `NOTARY_API_KEY` | an App Store Connect API key for notarytool, the `.p8` as text or in base64 |
 | `NOTARY_API_KEY_ID` | that key's ID |
 | `NOTARY_API_ISSUER` | its issuer ID |
