@@ -28,13 +28,13 @@ use crate::workspace;
 /// The extensions a song file has.
 pub const SONG_EXTENSIONS: &[&str] = &["mid", "midi", "kar"];
 
-/// The steps of a scan, in order, as `(key, what the page says)`.
+/// The steps of a scan, in order, as `(name, the message key the page says it with)`.
 pub const STEPS: &[(&str, &str)] = &[
-    ("looking", "Looking for files"),
-    ("reading", "Reading new and changed files"),
-    ("forgetting", "Forgetting files that are gone"),
-    ("grouping", "Grouping near-identical songs"),
-    ("folders", "Counting the folders"),
+    ("looking", "scan-step-looking"),
+    ("reading", "scan-step-reading"),
+    ("forgetting", "scan-step-forgetting"),
+    ("grouping", "scan-step-grouping"),
+    ("folders", "scan-step-folders"),
 ];
 
 /// What reading a song found.
@@ -92,13 +92,13 @@ pub struct Unreadable {
     pub error: String,
 }
 
-/// What the Scan page says about a failure status.
+/// The message key the Scan page says a failure status with.
 pub fn failure_reason(status: &str) -> &'static str {
     match status {
-        "unreadable" => "the file could not be read from the disk",
-        "not_midi" => "not a MIDI file, or a damaged one",
-        "no_notes" => "a MIDI file with no notes",
-        _ => "could not be read",
+        "unreadable" => "failure-unreadable",
+        "not_midi" => "failure-not-midi",
+        "no_notes" => "failure-no-notes",
+        _ => "failure-other",
     }
 }
 

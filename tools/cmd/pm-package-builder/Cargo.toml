@@ -32,6 +32,8 @@ desktop = ["dep:wry", "dep:tao"]
 # The database, the scan and the package writer; the pages, the server and the binary are this
 # crate, as `km-curation` and `km-package-builder` split.
 pm-curation = { workspace = true }
+# The language the pages speak, and the `|t` filter they say it with: `km-locale`'s seam.
+pm-locale = { workspace = true, features = ["askama"] }
 pm-song = { workspace = true }
 pm-pkg = { workspace = true }
 pm-suitability = { workspace = true }

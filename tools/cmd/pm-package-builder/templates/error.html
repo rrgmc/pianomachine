@@ -1,6 +1,6 @@
 {% extends "layout.html" %}
-{% block title %}Not shown &middot; {{ crate::APP_NAME }}{% endblock %}
+{% block title %}{{ "not-shown"|t }} &middot; {{ "app-name"|t }}{% endblock %}
 {% block content %}
 <div class="message error">{{ message }}</div>
-<p><a href="/songs">Back to the songs</a></p>
+<p><a href="/songs">{{ "back-to-songs"|t }}</a></p>
 {% endblock %}

@@ -7,6 +7,7 @@ use super::filter::{Filter, PAGE_SIZE, Page};
 use super::sql::{self, ID_CHUNK, browse_columns, song_row};
 use super::{Db, DbError};
 use crate::model::{FavoriteNode, LyricHit, SongDetail, SongRow};
+use crate::words::Said;
 
 impl Db {
     /// A page of the browse list.
@@ -176,7 +177,9 @@ impl Db {
             )
             .optional()?;
         let Some((a, c, s, r, warnings)) = row else {
-            return Err(DbError::Refused(format!("there is no song {id}")));
+            return Err(DbError::Refused(
+                Said::new("refused-no-song").with("id", id),
+            ));
         };
         let suitability = match (a, c, s, r) {
             (Some(a), Some(c), Some(s), Some(r)) => Some(rescore([a, c, s, r], score)),
@@ -235,7 +238,7 @@ impl Db {
     pub fn tag_songs(&self, ids: &[String], tag: &str, add: bool) -> Result<usize, DbError> {
         let tag = tag.trim();
         if tag.is_empty() {
-            return Err(DbError::Refused("a tag needs a name".to_owned()));
+            return Err(DbError::Refused(Said::new("refused-tag-name")));
         }
         if add {
             self.conn.execute(

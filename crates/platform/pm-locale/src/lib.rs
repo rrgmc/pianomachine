@@ -29,8 +29,10 @@ use std::sync::OnceLock;
 // default's is a `RefCell` — so `FluentBundle<FluentResource>` is not `Sync`, and a `Catalog` built
 // once and shared by every request on a multi-threaded runtime would not compile. That is exactly
 // how every caller here uses one. `every_catalog_crosses_a_thread` is the test that says so.
+/// A value passed to a message: a number (which a plural chooses by) or a string.
+pub use fluent_bundle::FluentValue;
 use fluent_bundle::concurrent::FluentBundle;
-use fluent_bundle::{FluentArgs, FluentResource, FluentValue};
+use fluent_bundle::{FluentArgs, FluentResource};
 use fluent_syntax::ast::Entry;
 use unic_langid::LanguageIdentifier;
 

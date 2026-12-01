@@ -1,22 +1,16 @@
 {% extends "layout.html" %}
-{% block title %}Scan &middot; {{ crate::APP_NAME }}{% endblock %}
+{% block title %}{{ "nav-scan"|t }} &middot; {{ "app-name"|t }}{% endblock %}
 {% block content %}
-<h2>Scan</h2>
+<h2>{{ "nav-scan"|t }}</h2>
 <div class="panel">
-  <p>
-    Reads every MIDI and KAR file under <span class="mono">{{ chrome.root }}</span>, suggests each
-    song's parts and scores how well they separate.
-  </p>
-  <p class="dim">
-    Files unchanged since the last scan are skipped.
-    <strong>Read everything again</strong> reads every file, for after a change to how songs are scored.
-  </p>
+  <p>{{ reads }}</p>
+  <p class="dim">{{ "scan-unchanged-skipped"|t }}</p>
   <form class="row" hx-post="/scan" hx-target="#progress" hx-swap="outerHTML">
-    <button class="primary" {% if running %}disabled{% endif %}>Scan for changes</button>
-    <button name="force" value="1" {% if running %}disabled{% endif %}>Read everything again</button>
+    <button class="primary" {% if running %}disabled{% endif %}>{{ "scan-changed"|t }}</button>
+    <button name="force" value="1" {% if running %}disabled{% endif %}>{{ "scan-reanalyze"|t }}</button>
     {% match last_scan %}
-    {% when Some with (when) %}<span class="dim">Last finished {{ when }}</span>
-    {% when None %}<span class="dim">Never scanned</span>
+    {% when Some with (when) %}<span class="dim">{{ when }}</span>
+    {% when None %}<span class="dim">{{ "scan-never-run"|t }}</span>
     {% endmatch %}
   </form>
 </div>

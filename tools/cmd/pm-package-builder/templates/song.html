@@ -1,8 +1,8 @@
 {% extends "layout.html" %}
 {% import "play_button.html" as play %}
-{% block title %}{{ song.row.title }} &middot; {{ crate::APP_NAME }}{% endblock %}
+{% block title %}{{ song.row.title }} &middot; {{ "app-name"|t }}{% endblock %}
 {% block content %}
-<p><a href="{{ chrome.songs_href }}">&larr; Songs</a></p>
+<p><a href="{{ chrome.songs_href }}">{{ "song-back"|t }}</a></p>
 <div class="spread">
   <h2>{{ song.row.title }}{% match song.row.artist %}{% when Some with (a) %} <span class="dim">&mdash; {{ a }}</span>{% when None %}{% endmatch %}</h2>
   <span class="row">
@@ -12,33 +12,33 @@
 <div id="action-result"></div>
 <div class="grid">
   <div class="panel">
-    <h3 style="margin-top:0">The song</h3>
+    <h3 style="margin-top:0">{{ "song-the-song"|t }}</h3>
     <form hx-post="/songs/{{ song.row.id }}/edit" hx-target="#action-result" hx-swap="innerHTML">
       <div class="fields compact">
-        <label for="song-title">Title</label>
-        <input id="song-title" name="title" class="medium" value="{% match song.row.edited %}{% when true %}{{ song.row.title }}{% when false %}{% endmatch %}"
+        <label for="song-title">{{ "song-title"|t }}</label>
+        <input id="song-title" name="title" class="medium" value="{% if song.row.edited %}{{ song.row.title }}{% endif %}"
                placeholder="{{ song.row.title }}">
-        <label for="song-artist">Artist</label>
+        <label for="song-artist">{{ "song-artist"|t }}</label>
         <input id="song-artist" name="artist" class="medium"
                value="{% match song.row.artist %}{% when Some with (a) %}{{ a }}{% when None %}{% endmatch %}">
-        <label for="song-notes">Notes</label>
+        <label for="song-notes">{{ "song-notes"|t }}</label>
         <textarea id="song-notes" name="notes" rows="3" class="medium">{% match song.notes %}{% when Some with (n) %}{{ n }}{% when None %}{% endmatch %}</textarea>
         <span></span>
-        <div><button>Save</button> <span class="dim">An empty title or artist goes back to what the file said.</span></div>
+        <div><button>{{ "action-save"|t }}</button> <span class="dim">{{ "song-empty-goes-back"|t }}</span></div>
       </div>
     </form>
     <dl class="facts">
-      <dt>Length</dt><dd>{{ song.row.duration() }}</dd>
-      <dt>Notes</dt><dd>{{ song.note_count }} on {{ song.channel_count }} channel(s)</dd>
-      <dt>Words</dt><dd>{% if song.line_count > 0 %}{{ song.line_count }} lines{% else %}<span class="dim">none</span>{% endif %}</dd>
-      <dt>Language</dt><dd>{% match song.row.language %}{% when Some with (l) %}{{ crate::views::language_name(l) }}{% when None %}<span class="dim">unknown</span>{% endmatch %}</dd>
-      <dt>Found</dt><dd>{{ song.first_seen }}</dd>
-      <dt>Edited</dt><dd>{% match song.updated_at %}{% when Some with (u) %}{{ u }}{% when None %}<span class="dim">never</span>{% endmatch %}</dd>
-      <dt>Id</dt><dd class="mono dim">{{ song.row.id }}</dd>
+      <dt>{{ "song-length"|t }}</dt><dd>{{ song.row.duration() }}</dd>
+      <dt>{{ "song-note-count"|t }}</dt><dd>{{ notes_said }}</dd>
+      <dt>{{ "song-words"|t }}</dt><dd>{% if song.line_count > 0 %}{{ crate::views::counted("song-lines", song.line_count as usize) }}{% else %}<span class="dim">{{ "song-none"|t }}</span>{% endif %}</dd>
+      <dt>{{ "column-language"|t }}</dt><dd>{% match song.row.language %}{% when Some with (l) %}{{ crate::views::language_name(l) }}{% when None %}<span class="dim">{{ "song-unknown"|t }}</span>{% endmatch %}</dd>
+      <dt>{{ "song-found"|t }}</dt><dd>{{ song.first_seen }}</dd>
+      <dt>{{ "song-edited"|t }}</dt><dd>{% match song.updated_at %}{% when Some with (u) %}{{ u }}{% when None %}<span class="dim">{{ "song-never"|t }}</span>{% endmatch %}</dd>
+      <dt>{{ "song-id"|t }}</dt><dd class="mono dim">{{ song.row.id }}</dd>
     </dl>
   </div>
   <div class="panel">
-    <h3 style="margin-top:0">Suitability
+    <h3 style="margin-top:0">{{ "song-suitability"|t }}
       <span class="suitability {{ crate::views::suitability_class(song.row.suitability) }}">{% match song.row.suitability %}{% when Some with (s) %}{{ s }}{% when None %}&mdash;{% endmatch %}</span></h3>
     <table>
       <tbody>
@@ -48,7 +48,7 @@
       </tbody>
     </table>
     <form class="row" hx-post="/songs/{{ song.row.id }}/user-score?as=page" hx-target="#action-result" hx-swap="innerHTML">
-      <label>Your score
+      <label>{{ "songs-your-score"|t }}
         <select name="score">
           <option value=""></option>
           {% for n in ctx.ratings %}
@@ -56,7 +56,7 @@
           {% endfor %}
         </select>
       </label>
-      <button>Rate</button>
+      <button>{{ "song-rate"|t }}</button>
     </form>
     {% if !warnings.is_empty() %}
     <ul class="warnings">
@@ -67,10 +67,10 @@
 </div>
 
 <div class="panel">
-  <h3 style="margin-top:0">Suggested parts</h3>
-  <p class="dim">What a package gets for this song until its parts are edited by hand.</p>
+  <h3 style="margin-top:0">{{ "song-suggested-parts"|t }}</h3>
+  <p class="dim">{{ "song-suggested-parts-note"|t }}</p>
   <table>
-    <thead><tr><th>Part</th><th>Instrument</th><th>Notes from</th></tr></thead>
+    <thead><tr><th>{{ "song-part"|t }}</th><th>{{ "song-instrument"|t }}</th><th>{{ "song-notes-from"|t }}</th></tr></thead>
     <tbody>
     {% for (name, program, selectors) in parts %}
       <tr><td>{{ name }}</td><td>{{ program }}</td><td class="mono">{{ selectors }}</td></tr>
@@ -78,34 +78,34 @@
     </tbody>
   </table>
   {% if !fixes.is_empty() %}
-  <p><strong>Fixes applied when it plays:</strong> {% for f in fixes %}<span class="tag">{{ f }}</span> {% endfor %}</p>
+  <p><strong>{{ "song-fixes"|t }}</strong> {% for f in fixes %}<span class="tag">{{ f }}</span> {% endfor %}</p>
   {% endif %}
 </div>
 
 <div class="grid">
   <div class="panel">
-    <h3 style="margin-top:0">Favorites</h3>
+    <h3 style="margin-top:0">{{ "song-favorites"|t }}</h3>
     <div class="row">
       {% for f in favorites %}
       <button type="button" hx-post="/songs/{{ song.row.id }}/favorites/{{ f.id }}?as=page"
               hx-target="#action-result" hx-swap="innerHTML"
               class="{% if f.filed %}filed{% endif %}">{% if f.filed %}&#9733;{% else %}&#9734;{% endif %} {{ f.name }}</button>
       {% endfor %}
-      {% if favorites.is_empty() %}<span class="dim">No favorites yet.</span>{% endif %}
+      {% if favorites.is_empty() %}<span class="dim">{{ "row-no-favorites"|t }}</span>{% endif %}
     </div>
-    <h3>Packages</h3>
-    {% if song.packages.is_empty() %}<p class="dim">In no package.</p>{% endif %}
+    <h3>{{ "song-packages"|t }}</h3>
+    {% if song.packages.is_empty() %}<p class="dim">{{ "song-in-no-package"|t }}</p>{% endif %}
     <ul>
-      {% for (id, name, number) in song.packages %}<li><a href="/packages/{{ id }}">{{ name }}</a> <span class="dim">number {{ number }}</span></li>{% endfor %}
+      {% for (id, name, number) in song.packages %}<li><a href="/packages/{{ id }}">{{ name }}</a> <span class="dim">{{ crate::views::numbered(number) }}</span></li>{% endfor %}
     </ul>
   </div>
   <div class="panel">
-    <h3 style="margin-top:0">Files</h3>
+    <h3 style="margin-top:0">{{ "song-files"|t }}</h3>
     <ul class="mono">
       {% for f in files %}<li>{{ f }}</li>{% endfor %}
     </ul>
     {% if !song.versions.is_empty() %}
-    <h3>Other versions</h3>
+    <h3>{{ "song-other-versions"|t }}</h3>
     <ul>
       {% for v in song.versions %}<li><a href="/songs/{{ v.id }}">{{ v.title }}</a>
         <span class="suitability {{ crate::views::suitability_class(v.suitability) }}">{% match v.suitability %}{% when Some with (s) %}{{ s }}{% when None %}&mdash;{% endmatch %}</span>
@@ -117,7 +117,7 @@
 
 {% if !lyrics.is_empty() %}
 <div class="panel">
-  <h3 style="margin-top:0">Words</h3>
+  <h3 style="margin-top:0">{{ "song-words"|t }}</h3>
   <div class="lyrics"><ol>
     {% for line in lyrics %}<li>{{ line }}</li>{% endfor %}
   </ol></div>

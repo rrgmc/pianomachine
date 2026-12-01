@@ -81,6 +81,8 @@ struct Tool {
 impl Tool {
     fn new() -> Self {
         let state = State::new(Player::none("no audio in tests"));
+        // A test opens folders nobody chose: the person's recent list and language stay alone.
+        state.remember_nothing();
         Self {
             app: router(Arc::clone(&state)),
             state,
@@ -238,7 +240,7 @@ async fn a_folder_is_curated_through_the_pages() {
             "scope=matching&tag_action=add&set_tag=slow",
         )
         .await;
-    assert!(ask.contains("Tag with slow 2 songs?"), "{ask}");
+    assert!(ask.contains("Tag 2 songs with slow?"), "{ask}");
     let (_, done, headers) = tool
         .post(
             "/songs/tag-bulk",
@@ -303,6 +305,32 @@ async fn a_folder_is_curated_through_the_pages() {
         body.contains("<option value=\"beginner\">"),
         "a suggested tag is offered"
     );
+
+    // The pages speak the browser's language until one is chosen, and fragments speak it too.
+    let (_, portuguese, _) = tool
+        .send(
+            Request::get("/songs")
+                .header("host", "127.0.0.1:1")
+                .header("accept-language", "pt-BR,pt;q=0.9,en;q=0.5")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await;
+    assert!(portuguese.contains("lang=\"pt-BR\""), "{portuguese}");
+    assert!(
+        !portuguese.contains('⟦'),
+        "a key with no message: {portuguese}"
+    );
+    assert!(!portuguese.contains(">Songs<"), "the nav is translated");
+    let (_, english) = tool.get("/songs").await;
+    assert!(english.contains(">Songs<") && !english.contains('⟦'));
+    // Chosen on Settings, a language wins over the browser's.
+    let (status, _, headers) = tool.post("/settings/locale", "locale=pt-BR").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(headers["hx-refresh"], "true");
+    let (_, chosen) = tool.get("/scan").await;
+    assert!(chosen.contains("lang=\"pt-BR\""), "{chosen}");
+    tool.post("/settings/locale", "locale=en").await;
 
     // Static files, and the guards.
     let (status, css) = tool.get("/static/style.css").await;

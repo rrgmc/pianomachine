@@ -40,7 +40,11 @@ pub fn list(at: Option<&Path>) -> OpenList {
             folders.truncate(MAX_FOLDERS);
             None
         }
-        Err(e) => Some(format!("{} cannot be read: {e}", here.display())),
+        Err(e) => Some(crate::views::said(
+            &pm_curation::words::Said::new("open-cannot-read")
+                .with("path", here.display())
+                .with("reason", e),
+        )),
     };
     OpenList {
         indexed: pm_curation::workspace::is_indexed(&here),
@@ -90,10 +94,10 @@ fn places() -> Vec<(String, String)> {
     else {
         return Vec::new();
     };
-    let mut out = vec![("Home".to_owned(), home.display().to_string())];
+    let mut out = vec![(crate::views::say("open-home"), home.display().to_string())];
     let music = home.join("Music");
     if music.is_dir() {
-        out.push(("Music".to_owned(), music.display().to_string()));
+        out.push((crate::views::say("open-music"), music.display().to_string()));
     }
     out
 }

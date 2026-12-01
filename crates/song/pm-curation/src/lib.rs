@@ -18,6 +18,7 @@ pub mod model;
 pub mod recent;
 pub mod scan;
 pub mod settings;
+pub mod words;
 pub mod workspace;
 
 /// The time now, as `YYYY-MM-DDTHH:MM:SSZ` in UTC: the shape every timestamp in the database has,

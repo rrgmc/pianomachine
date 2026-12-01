@@ -1,11 +1,11 @@
 {# What narrows the list, each with a way to take it away. Redrawn out of band by every /songs/rows. #}
 <div class="band chips{% if chips.is_empty() %} nothing{% endif %}" id="filter-chips"{% if oob_chips %} hx-swap-oob="true"{% endif %}>
   {% if !chips.is_empty() %}
-  <span class="band-name">Showing</span>
+  <span class="band-name">{{ "chips-showing"|t }}</span>
   {% for (label, without) in chips %}
   <span class="tag good">{{ label }}
-    <a href="/songs?{{ without }}" title="Stop narrowing by this">&times;</a></span>
+    <a href="/songs?{{ without }}" title="{{ "chips-remove-title"|t }}">&times;</a></span>
   {% endfor %}
-  <a class="clear" href="/songs">clear all</a>
+  <a class="clear" href="/songs">{{ "chips-clear-all"|t }}</a>
   {% endif %}
 </div>

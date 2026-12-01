@@ -1,22 +1,22 @@
 <div id="favorites-table"{% if oob %} hx-swap-oob="true"{% endif %}>
 {% if favorites.is_empty() %}
-<p class="dim">No favorites yet.</p>
+<p class="dim">{{ "favorites-none-yet"|t }}</p>
 {% else %}
 <div class="panel">
 <table>
-  <thead><tr><th>Name</th><th class="num">Songs</th>
-      <th title="Songs waiting to be decided rather than filed">Working list</th>
+  <thead><tr><th>{{ "favorites-name"|t }}</th><th class="num">{{ "favorites-songs"|t }}</th>
+      <th title="{{ "favorites-working-list-title"|t }}">{{ "favorites-working-list"|t }}</th>
       <th></th></tr></thead>
   <tbody>
   {% for (f, rule_before) in favorites %}
     {% if rule_before %}
-    <tr class="rule-row"><td colspan="4"><span class="picker-rule">Working lists</span></td></tr>
+    <tr class="rule-row"><td colspan="4"><span class="picker-rule">{{ "songs-working-lists"|t }}</span></td></tr>
     {% endif %}
     <tr>
       <td>
         <form class="row" hx-post="/favorites/{{ f.id }}/rename" hx-target="#action-result" hx-swap="innerHTML">
           <input name="name" value="{{ f.name }}" size="24">
-          <button>Rename</button>
+          <button>{{ "favorites-rename"|t }}</button>
         </form>
       </td>
       <td class="num"><a href="/songs?favorite={{ f.id }}">{{ f.song_count }}</a></td>
@@ -25,14 +25,14 @@
               hx-target="#action-result" hx-swap="innerHTML">
           <label><input type="checkbox" name="temporary" value="1"
                         {% if f.temporary %}checked{% endif %}
-                        title="A working list: where songs wait instead of being filed"></label>
+                        title="{{ "favorites-set-aside-title"|t }}"></label>
         </form>
       </td>
       <td>
         <button class="danger"
                 hx-post="/favorites/{{ f.id }}/delete"
-                hx-confirm="Delete the favorite {{ f.name }}? Its {{ f.song_count }} songs stay in the folder."
-                hx-target="#action-result" hx-swap="innerHTML">Delete</button>
+                hx-confirm="{{ crate::views::said_named("favorites-delete-confirm", f.name) }}"
+                hx-target="#action-result" hx-swap="innerHTML">{{ "action-delete"|t }}</button>
       </td>
     </tr>
   {% endfor %}

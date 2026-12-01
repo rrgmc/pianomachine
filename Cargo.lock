@@ -2370,6 +2370,7 @@ version = "0.2.0"
 dependencies = [
  "directories",
  "midly",
+ "pm-locale",
  "pm-pkg",
  "pm-song",
  "pm-suitability",
@@ -2437,6 +2438,7 @@ dependencies = [
  "pm-audio",
  "pm-bank",
  "pm-curation",
+ "pm-locale",
  "pm-pkg",
  "pm-song",
  "pm-suitability",

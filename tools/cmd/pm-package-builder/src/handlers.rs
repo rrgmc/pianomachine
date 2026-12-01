@@ -14,15 +14,17 @@ use pm_curation::db::filter::PAGE_SIZE;
 use pm_curation::db::{Db, Filter};
 use pm_curation::model::FavoriteNode;
 use pm_curation::settings::Settings;
+use pm_curation::words::Said;
 use pm_curation::{build, recent, scan, workspace};
 use pm_pkg::PartRecord;
 
 use crate::server::{Refusal, State};
 use crate::views::{
-    self, Choice, Confirm, DuplicatesPage, ErrorPage, FailuresPanel, FavoritesPage, FavoritesTable,
-    FoldersPage, LyricHits, LyricSearchPage, OpenPage, PackageMembers, PackagePage, PackagesPage,
-    PackagesTable, Pager, PickFavorite, PlayButtons, ProgressPanel, RecentFolder, RowContext,
-    ScanPage, SettingsPage, SongPage, SongRowOne, SongRows, SongsPage, plural,
+    self, Choice, Confirm, Draw, DuplicatesPage, ErrorPage, FailuresPanel, FavoritesPage,
+    FavoritesTable, FoldersPage, LyricHits, LyricSearchPage, OpenPage, PackageMembers, PackagePage,
+    PackagesPage, PackagesTable, Pager, PickFavorite, PlayButtons, ProgressPanel, RecentFolder,
+    RowContext, ScanPage, SettingsPage, SongPage, SongRowOne, SongRows, SongsPage, count,
+    said as sentence, say,
 };
 
 type Shared = AxumState<Arc<State>>;
@@ -31,7 +33,7 @@ type Answer = Result<Response, Refusal>;
 
 /// A template, drawn.
 fn html(template: &impl Template) -> Answer {
-    Ok(Html(template.render()?).into_response())
+    Ok(Html(template.draw()?).into_response())
 }
 
 /// A sentence for a `…-result` slot.
@@ -125,7 +127,7 @@ fn scoped_ids(state: &State, pairs: &Pairs) -> Result<Vec<String>, Refusal> {
         .map(|(_, v)| v.clone())
         .collect();
     if ids.is_empty() {
-        return Err(Refusal::bad("Tick some songs first."));
+        return Err(Refusal::bad(say("said-tick-some")));
     }
     Ok(ids)
 }
@@ -135,7 +137,7 @@ fn scoped_ids(state: &State, pairs: &Pairs) -> Result<Vec<String>, Refusal> {
 fn confirm_first(
     pairs: &Pairs,
     ids: &[String],
-    what: &str,
+    what: Said,
     action: &str,
     target: &str,
 ) -> Option<Answer> {
@@ -143,7 +145,7 @@ fn confirm_first(
         return None;
     }
     Some(html(&Confirm {
-        said: format!("{what} {}?", plural(ids.len() as u64, "song", "songs")),
+        said: sentence(&what.with("count", ids.len())),
         action: action.to_owned(),
         include: "#filters, #rows, closest form",
         target: target.to_owned(),
@@ -200,7 +202,7 @@ fn page(state: &State, tab: &'static str, drawn: Result<Response, Refusal>) -> R
                 chrome: state.chrome(tab),
                 message: refusal.message,
             };
-            match page.render() {
+            match page.draw() {
                 Ok(body) => (status, Html(body)).into_response(),
                 Err(e) => Refusal::from(e).into_response(),
             }
@@ -255,7 +257,7 @@ pub async fn open_list(Query(pairs): Query<Pairs>) -> Answer {
 pub async fn open_folder(AxumState(state): Shared, Form(pairs): Form<Pairs>) -> Answer {
     let path = path_value(&pairs);
     if path.as_os_str().is_empty() {
-        return Err(Refusal::bad("Type the path of a folder."));
+        return Err(Refusal::bad(say("open-type-a-path")));
     }
     let create = !value(&pairs, "create").is_empty();
     match state.open_folder(&path, create) {
@@ -275,7 +277,7 @@ pub async fn open_folder(AxumState(state): Shared, Form(pairs): Form<Pairs>) -> 
 
 pub async fn open_forget(Form(pairs): Form<Pairs>) -> Answer {
     recent::forget(&path_value(&pairs));
-    let mut response = said("Taken off the list.")?;
+    let mut response = said(say("open-forgotten"))?;
     response
         .headers_mut()
         .insert("HX-Refresh", HeaderValue::from_static("true"));
@@ -289,7 +291,7 @@ pub async fn open_close(AxumState(state): Shared) -> Answer {
 
 pub async fn quit(AxumState(state): Shared) -> Answer {
     state.quit();
-    said("Stopped: this page no longer answers. You can close it.")
+    said(say("said-quit"))
 }
 
 pub async fn open_in_browser(Form(pairs): Form<Pairs>) -> Answer {
@@ -298,10 +300,11 @@ pub async fn open_in_browser(Form(pairs): Form<Pairs>) -> Answer {
         .iter()
         .any(|p| url.starts_with(p));
     if !ours {
-        return Err(Refusal::bad("Only this tool's own pages open from here."));
+        return Err(Refusal::bad(say("said-browser-ours")));
     }
-    crate::browser::open(url).map_err(|e| Refusal::bad(format!("No browser opened: {e}")))?;
-    said("Opened in your browser.")
+    crate::browser::open(url)
+        .map_err(|e| Refusal::bad(sentence(&Said::new("said-browser-none").with("reason", e))))?;
+    said(say("said-browser"))
 }
 
 // --- Songs --------------------------------------------------------------------------------------
@@ -344,7 +347,7 @@ pub async fn songs(AxumState(state): Shared, Query(pairs): Query<Pairs>) -> Resp
     let drawn = (|| {
         let filter = filter_of(&pairs);
         state.set_songs_href(&filter.query_string(false));
-        let rows = rows_of(&state, &filter)?.render()?;
+        let rows = rows_of(&state, &filter)?.draw()?;
         let favorites = state.with_db(Db::favorites)?;
         html(&SongsPage {
             chrome: state.chrome("songs"),
@@ -379,9 +382,9 @@ pub async fn song_rows(AxumState(state): Shared, Query(pairs): Query<Pairs>) -> 
 
 /// One row, drawn as asked.
 fn one_row(state: &State, id: &str, editing: bool, picking: bool) -> Answer {
-    let song = state
-        .with_db(|db| db.song_row(id))?
-        .ok_or_else(|| Refusal::not_found(format!("There is no song {id}.")))?;
+    let song = state.with_db(|db| db.song_row(id))?.ok_or_else(|| {
+        Refusal::not_found(sentence(&Said::new("refused-no-song").with("id", &*id)))
+    })?;
     let pick = if picking {
         let all = state.with_db(Db::favorites)?;
         let of = state.with_db(|db| db.favorites_of(id))?;
@@ -429,7 +432,7 @@ pub async fn edit_song(
         db.rename(&id, value(&pairs, "title"), value(&pairs, "artist"))?;
         db.set_notes(&id, value(&pairs, "notes"))
     })?;
-    let mut response = said("Saved.")?;
+    let mut response = said(say("said-saved"))?;
     response
         .headers_mut()
         .insert("HX-Refresh", HeaderValue::from_static("true"));
@@ -455,7 +458,7 @@ pub async fn user_score(
     let score = value(&pairs, "score").parse::<u8>().ok();
     state.with_db(|db| db.set_user_score(&id, score))?;
     if value(&query, "as") == "page" {
-        let mut response = said("Rated.")?;
+        let mut response = said(say("said-rated"))?;
         response
             .headers_mut()
             .insert("HX-Refresh", HeaderValue::from_static("true"));
@@ -471,7 +474,11 @@ pub async fn song_favorite(
 ) -> Answer {
     let filed = state.with_db(|db| db.toggle_favorite(&id, favorite))?;
     if value(&query, "as") == "page" {
-        let mut response = said(if filed { "Filed." } else { "Taken out." })?;
+        let mut response = said(say(if filed {
+            "said-filed-one"
+        } else {
+            "said-taken-out"
+        }))?;
         response
             .headers_mut()
             .insert("HX-Refresh", HeaderValue::from_static("true"));
@@ -508,7 +515,8 @@ pub async fn play(AxumState(state): Shared, UrlPath(id): UrlPath<String>) -> Ans
     let started = (|| -> Result<String, String> {
         let (entry, midi) = state
             .with_db(|db| Ok(build::entry_of(db, &id, 1)))
-            .map_err(|r| r.message)??;
+            .map_err(|r| r.message)?
+            .map_err(|s| sentence(&s))?;
         let title = entry.title.clone();
         let loaded = pm_pkg::prepare(&midi, &entry).map_err(|e| e.to_string())?;
         state.player.load(loaded, false)?;
@@ -524,14 +532,14 @@ pub async fn play(AxumState(state): Shared, UrlPath(id): UrlPath<String>) -> Ans
             html(&PlayButtons {
                 play_ids,
                 ctx,
-                said: format!("Playing {title}"),
+                said: sentence(&Said::new("said-playing").with("title", title)),
                 bad: false,
             })
         }
         Err(why) => html(&PlayButtons {
             play_ids: vec![id],
             ctx,
-            said: format!("Cannot play it: {why}"),
+            said: sentence(&Said::new("said-cannot-play").with("reason", why)),
             bad: true,
         }),
     }
@@ -539,36 +547,40 @@ pub async fn play(AxumState(state): Shared, UrlPath(id): UrlPath<String>) -> Ans
 
 pub async fn song(AxumState(state): Shared, UrlPath(id): UrlPath<String>) -> Response {
     let drawn = (|| {
-        let song = state
-            .with_db(|db| db.song(&id))?
-            .ok_or_else(|| Refusal::not_found(format!("There is no song {id}.")))?;
+        let song = state.with_db(|db| db.song(&id))?.ok_or_else(|| {
+            Refusal::not_found(sentence(&Said::new("refused-no-song").with("id", &*id)))
+        })?;
         let records: Vec<PartRecord> = serde_json::from_str(&song.parts).unwrap_or_default();
         let parts = records
             .iter()
             .map(|p| {
                 let program = p.program.map_or_else(
-                    || "Drums".to_owned(),
+                    || say("song-drums"),
                     |n| pm_song::GM_PROGRAMS[usize::from(n & 0x7F)].to_owned(),
                 );
                 let selectors = p
                     .selectors
                     .iter()
                     .map(|s| {
-                        let mut out = format!("channel {}", s.channel + 1);
+                        let mut out = vec![sentence(
+                            &Said::new("selector-channel").with("channel", s.channel + 1),
+                        )];
                         if let Some(track) = s.track {
-                            out.push_str(&format!(", track {track}"));
+                            out.push(sentence(&Said::new("selector-track").with("track", track)));
                         }
                         if let Some([a, b]) = s.keys {
-                            out.push_str(&format!(", keys {a}–{b}"));
-                        }
-                        if let Some([a, b]) = s.time_ms {
-                            out.push_str(&format!(
-                                ", {:.1}–{:.1} s",
-                                a as f64 / 1000.0,
-                                b as f64 / 1000.0
+                            out.push(sentence(
+                                &Said::new("selector-keys").with("from", a).with("to", b),
                             ));
                         }
-                        out
+                        if let Some([a, b]) = s.time_ms {
+                            out.push(sentence(
+                                &Said::new("selector-time")
+                                    .with("from", format!("{:.1}", a as f64 / 1000.0))
+                                    .with("to", format!("{:.1}", b as f64 / 1000.0)),
+                            ));
+                        }
+                        out.join(", ")
                     })
                     .collect::<Vec<_>>()
                     .join("; ");
@@ -607,6 +619,11 @@ pub async fn song(AxumState(state): Shared, UrlPath(id): UrlPath<String>) -> Res
             files,
             lyrics,
             favorites,
+            notes_said: sentence(
+                &Said::new("song-notes-on-channels")
+                    .with("notes", song.note_count)
+                    .with("channels", song.channel_count),
+            ),
             song,
         })
     })();
@@ -616,51 +633,47 @@ pub async fn song(AxumState(state): Shared, UrlPath(id): UrlPath<String>) -> Res
 pub async fn bulk_language(AxumState(state): Shared, Form(pairs): Form<Pairs>) -> Answer {
     let ids = scoped_ids(&state, &pairs)?;
     let language = value(&pairs, "set_language");
-    let what = if language.is_empty() {
-        "Clear the language of".to_owned()
+    let what = Said::new(if language.is_empty() {
+        "confirm-language-clear"
     } else {
-        "Set the language of".to_owned()
-    };
+        "confirm-language"
+    });
     if let Some(ask) = confirm_first(
         &pairs,
         &ids,
-        &what,
+        what,
         "/songs/language-bulk",
         "#bulk-language-result",
     ) {
         return ask;
     }
     let n = state.with_db(|db| db.set_language(&ids, language))?;
-    said_and_refresh(format!(
-        "Set the language of {}.",
-        plural(n as u64, "song", "songs")
-    ))
+    said_and_refresh(count("said-language-set", n as u64))
 }
 
 pub async fn bulk_tag(AxumState(state): Shared, Form(pairs): Form<Pairs>) -> Answer {
     let ids = scoped_ids(&state, &pairs)?;
     let tag = value(&pairs, "set_tag").trim().to_owned();
     let add = value(&pairs, "tag_action") != "remove";
-    let what = if add {
-        format!("Tag with {tag}")
-    } else {
-        format!("Untag {tag} from")
-    };
-    if let Some(ask) = confirm_first(&pairs, &ids, &what, "/songs/tag-bulk", "#bulk-tag-result") {
+    let what = Said::new(if add { "confirm-tag" } else { "confirm-untag" }).with("tag", &tag);
+    if let Some(ask) = confirm_first(&pairs, &ids, what, "/songs/tag-bulk", "#bulk-tag-result") {
         return ask;
     }
     let n = state.with_db(|db| db.tag_songs(&ids, &tag, add))?;
-    said_and_refresh(format!(
-        "{} {}.",
-        if add { "Tagged" } else { "Untagged" },
-        plural(n as u64, "song", "songs")
+    said_and_refresh(count(
+        if add { "said-tagged" } else { "said-untagged" },
+        n as u64,
     ))
 }
 
 pub async fn bulk_delete(AxumState(state): Shared, Form(pairs): Form<Pairs>) -> Answer {
     let ids = scoped_ids(&state, &pairs)?;
     let delete = value(&pairs, "delete_action") != "undelete";
-    let what = if delete { "Throw away" } else { "Bring back" };
+    let what = Said::new(if delete {
+        "confirm-delete"
+    } else {
+        "confirm-undelete"
+    });
     if let Some(ask) = confirm_first(
         &pairs,
         &ids,
@@ -671,10 +684,13 @@ pub async fn bulk_delete(AxumState(state): Shared, Form(pairs): Form<Pairs>) -> 
         return ask;
     }
     let n = state.with_db(|db| db.set_deleted(&ids, delete))?;
-    said_and_refresh(format!(
-        "{} {}.",
-        if delete { "Threw away" } else { "Brought back" },
-        plural(n as u64, "song", "songs")
+    said_and_refresh(count(
+        if delete {
+            "said-deleted"
+        } else {
+            "said-undeleted"
+        },
+        n as u64,
     ))
 }
 
@@ -682,31 +698,36 @@ pub async fn bulk_favorite(AxumState(state): Shared, Form(pairs): Form<Pairs>) -
     let ids = scoped_ids(&state, &pairs)?;
     let favorite: i64 = value(&pairs, "favorite_id")
         .parse()
-        .map_err(|_| Refusal::bad("Choose a favorite."))?;
+        .map_err(|_| Refusal::bad(say("said-choose-favorite")))?;
     let name = state
         .with_db(|db| db.favorite(favorite))?
-        .ok_or_else(|| Refusal::bad("That favorite is gone."))?
+        .ok_or_else(|| Refusal::bad(say("said-favorite-gone")))?
         .name;
     let add = value(&pairs, "favorite_action") != "remove";
-    let what = if add {
-        format!("Put into {name}")
+    let what = Said::new(if add {
+        "confirm-file"
     } else {
-        format!("Take out of {name}")
-    };
+        "confirm-unfile"
+    })
+    .with("favorite", &name);
     if let Some(ask) = confirm_first(
         &pairs,
         &ids,
-        &what,
+        what,
         "/songs/favorite-bulk",
         "#bulk-favorite-result",
     ) {
         return ask;
     }
     let n = state.with_db(|db| db.file_songs(&ids, favorite, add))?;
-    said_and_refresh(format!(
-        "{} {} {name}.",
-        if add { "Put" } else { "Took" },
-        plural(n as u64, "song", "songs") + if add { " into" } else { " out of" }
+    said_and_refresh(sentence(
+        &Said::new(if add {
+            "said-filed-into"
+        } else {
+            "said-took-out"
+        })
+        .with("count", n)
+        .with("favorite", name),
     ))
 }
 
@@ -723,7 +744,7 @@ fn favorites_table(state: &State, oob: bool) -> Result<String, Refusal> {
             (f, rule)
         })
         .collect();
-    Ok(FavoritesTable { favorites, oob }.render()?)
+    Ok(FavoritesTable { favorites, oob }.draw()?)
 }
 
 fn said_with(text: &str, extra: &str) -> Answer {
@@ -746,16 +767,16 @@ pub async fn favorites(AxumState(state): Shared) -> Response {
 
 pub async fn create_favorite(AxumState(state): Shared, Form(pairs): Form<Pairs>) -> Answer {
     state.with_db(|db| db.create_favorite(value(&pairs, "name")))?;
-    said_with("Made.", &favorites_table(&state, true)?)
+    said_with(&say("said-made"), &favorites_table(&state, true)?)
 }
 
 pub async fn add_to_favorite(AxumState(state): Shared, Form(pairs): Form<Pairs>) -> Answer {
     let ids = scoped_ids(&state, &pairs)?;
     let favorite: i64 = value(&pairs, "favorite_id")
         .parse()
-        .map_err(|_| Refusal::bad("Choose a favorite."))?;
+        .map_err(|_| Refusal::bad(say("said-choose-favorite")))?;
     let n = state.with_db(|db| db.file_songs(&ids, favorite, true))?;
-    said(format!("Filed {}.", plural(n as u64, "song", "songs")))
+    said(count("said-filed", n as u64))
 }
 
 pub async fn rename_favorite(
@@ -764,12 +785,12 @@ pub async fn rename_favorite(
     Form(pairs): Form<Pairs>,
 ) -> Answer {
     state.with_db(|db| db.rename_favorite(id, value(&pairs, "name")))?;
-    said_with("Renamed.", &favorites_table(&state, true)?)
+    said_with(&say("said-renamed"), &favorites_table(&state, true)?)
 }
 
 pub async fn delete_favorite(AxumState(state): Shared, UrlPath(id): UrlPath<i64>) -> Answer {
     state.with_db(|db| db.delete_favorite(id))?;
-    said_with("Deleted.", &favorites_table(&state, true)?)
+    said_with(&say("said-deleted-one"), &favorites_table(&state, true)?)
 }
 
 pub async fn favorite_temporary(
@@ -779,14 +800,12 @@ pub async fn favorite_temporary(
 ) -> Answer {
     let temporary = !value(&pairs, "temporary").is_empty();
     state.with_db(|db| db.set_favorite_temporary(id, temporary))?;
-    said_with(
-        if temporary {
-            "Now a working list."
-        } else {
-            "Now a filing."
-        },
-        &favorites_table(&state, true)?,
-    )
+    let text = say(if temporary {
+        "said-now-a-working-list"
+    } else {
+        "said-now-a-filing"
+    });
+    said_with(&text, &favorites_table(&state, true)?)
 }
 
 // --- Lyrics, folders, duplicates ----------------------------------------------------------------
@@ -814,7 +833,7 @@ pub async fn lyric_search(AxumState(state): Shared, Query(pairs): Query<Pairs>) 
         html(&LyricSearchPage {
             chrome: state.chrome("lyrics"),
             favorites: state.with_db(Db::favorites)?,
-            hits: lyric_hits_of(&state, &q, 0)?.render()?,
+            hits: lyric_hits_of(&state, &q, 0)?.draw()?,
             q,
         })
     })();
@@ -882,6 +901,11 @@ pub async fn duplicates(AxumState(state): Shared) -> Response {
             groups: counts.groups,
             hidden: counts.hidden,
             identical: counts.identical,
+            found: sentence(
+                &Said::new("duplicates-found")
+                    .with("groups", counts.groups)
+                    .with("hidden", counts.hidden),
+            ),
         })
     })();
     page(&state, "duplicates", drawn)
@@ -889,19 +913,17 @@ pub async fn duplicates(AxumState(state): Shared) -> Response {
 
 pub async fn suggest_duplicates(AxumState(state): Shared) -> Answer {
     if state.scanning() {
-        return Err(Refusal::bad(
-            "A scan is running: it groups them when it finishes.",
-        ));
+        return Err(Refusal::bad(say("said-scan-groups")));
     }
     let counts = state.with_db(|db| {
         let counts = db.cluster()?;
         db.rebuild_folders()?;
         Ok(counts)
     })?;
-    let mut response = said(format!(
-        "Grouped again: {}, {} set aside.",
-        plural(counts.groups as u64, "group", "groups"),
-        plural(counts.hidden as u64, "version", "versions")
+    let mut response = said(sentence(
+        &Said::new("said-grouped")
+            .with("groups", counts.groups)
+            .with("hidden", counts.hidden),
     ))?;
     response
         .headers_mut()
@@ -916,7 +938,7 @@ fn packages_table(state: &State, oob: bool) -> Result<String, Refusal> {
         packages: state.with_db(Db::packages)?,
         oob,
     }
-    .render()?)
+    .draw()?)
 }
 
 fn members(state: &State, id: &str, oob: bool) -> Result<String, Refusal> {
@@ -925,7 +947,7 @@ fn members(state: &State, id: &str, oob: bool) -> Result<String, Refusal> {
         rows: state.with_db(|db| db.members(id))?,
         oob,
     }
-    .render()?)
+    .draw()?)
 }
 
 pub async fn packages(AxumState(state): Shared) -> Response {
@@ -958,26 +980,25 @@ pub async fn add_to_package(AxumState(state): Shared, Form(pairs): Form<Pairs>) 
     let ids = scoped_ids(&state, &pairs)?;
     let package = value(&pairs, "package_id").to_owned();
     if package.is_empty() {
-        return Err(Refusal::bad("Choose a package."));
+        return Err(Refusal::bad(say("said-choose-package")));
     }
     if let Some(ask) = confirm_first(
         &pairs,
         &ids,
-        "Add to the package",
+        Said::new("confirm-add-to-package"),
         "/packages/add",
         "#package-add-result",
     ) {
         return ask;
     }
     let n = state.with_db(|db| db.add_to_package(&package, &ids))?;
-    said_and_refresh(format!(
-        "Added {}{}.",
-        plural(n as u64, "song", "songs"),
+    said_and_refresh(count(
         if n < ids.len() {
-            " (the others were in it already)"
+            "said-added-some"
         } else {
-            ""
-        }
+            "said-added"
+        },
+        n as u64,
     ))
 }
 
@@ -985,14 +1006,15 @@ pub async fn package_from_filter(AxumState(state): Shared, Form(pairs): Form<Pai
     let filter = filter_of(&pairs);
     let ids = state.with_db(|db| db.song_ids(&filter))?;
     if ids.is_empty() {
-        return Err(Refusal::bad("No song matches the filter."));
+        return Err(Refusal::bad(say("said-no-match")));
     }
     let name = value(&pairs, "name").to_owned();
     if value(&pairs, "confirmed") != "1" {
         return html(&Confirm {
-            said: format!(
-                "Make {name} from {}?",
-                plural(ids.len() as u64, "song", "songs")
+            said: sentence(
+                &Said::new("confirm-package-from-filter")
+                    .with("name", &name)
+                    .with("count", ids.len()),
             ),
             action: "/packages/from-filter".to_owned(),
             include: "#filters, closest form",
@@ -1010,9 +1032,9 @@ pub async fn package_from_filter(AxumState(state): Shared, Form(pairs): Form<Pai
 
 pub async fn package(AxumState(state): Shared, UrlPath(id): UrlPath<String>) -> Response {
     let drawn = (|| {
-        let package = state
-            .with_db(|db| db.package(&id))?
-            .ok_or_else(|| Refusal::not_found(format!("There is no package {id}.")))?;
+        let package = state.with_db(|db| db.package(&id))?.ok_or_else(|| {
+            Refusal::not_found(sentence(&Said::new("refused-no-package").with("id", &*id)))
+        })?;
         let sources = state.with_db(|db| db.package_sources(&id))?;
         let all = state.with_db(Db::favorites)?;
         let choices = all
@@ -1032,6 +1054,10 @@ pub async fn package(AxumState(state): Shared, UrlPath(id): UrlPath<String>) -> 
             sources,
             choices,
             out_file,
+            renumber: sentence(&Said::new("package-renumber").with("number", package.start_number)),
+            renumber_confirm: sentence(
+                &Said::new("package-renumber-confirm").with("number", package.start_number),
+            ),
             package,
         })
     })();
@@ -1040,7 +1066,7 @@ pub async fn package(AxumState(state): Shared, UrlPath(id): UrlPath<String>) -> 
 
 pub async fn delete_package(AxumState(state): Shared, UrlPath(id): UrlPath<String>) -> Answer {
     state.with_db(|db| db.delete_package(&id))?;
-    said_with("Deleted.", &packages_table(&state, true)?)
+    said_with(&say("said-deleted-one"), &packages_table(&state, true)?)
 }
 
 pub async fn package_settings(
@@ -1058,7 +1084,7 @@ pub async fn package_settings(
             start,
         )
     })?;
-    let mut response = said("Saved.")?;
+    let mut response = said(say("said-saved"))?;
     response
         .headers_mut()
         .insert("HX-Refresh", HeaderValue::from_static("true"));
@@ -1072,9 +1098,9 @@ pub async fn package_number(
 ) -> Answer {
     let number = value(&pairs, "number")
         .parse()
-        .map_err(|_| Refusal::bad("A number is a whole number from 1."))?;
+        .map_err(|_| Refusal::bad(say("said-number-whole")))?;
     state.with_db(|db| db.set_number(&id, value(&pairs, "song_id"), number))?;
-    said_with("Numbered.", &members(&state, &id, true)?)
+    said_with(&say("said-numbered"), &members(&state, &id, true)?)
 }
 
 pub async fn package_remove(
@@ -1083,18 +1109,18 @@ pub async fn package_remove(
     Form(pairs): Form<Pairs>,
 ) -> Answer {
     state.with_db(|db| db.remove_from_package(&id, value(&pairs, "song_id")))?;
-    said_with("Removed.", &members(&state, &id, true)?)
+    said_with(&say("said-removed"), &members(&state, &id, true)?)
 }
 
 pub async fn package_renumber(AxumState(state): Shared, UrlPath(id): UrlPath<String>) -> Answer {
     state.with_db(|db| db.renumber(&id))?;
-    said_with("Renumbered.", &members(&state, &id, true)?)
+    said_with(&say("said-renumbered"), &members(&state, &id, true)?)
 }
 
 fn favorite_of(pairs: &Pairs) -> Result<i64, Refusal> {
     value(pairs, "favorite")
         .parse()
-        .map_err(|_| Refusal::bad("Choose a favorite."))
+        .map_err(|_| Refusal::bad(say("said-choose-favorite")))
 }
 
 pub async fn package_source_add(
@@ -1121,9 +1147,9 @@ pub async fn sync_package(AxumState(state): Shared, UrlPath(id): UrlPath<String>
     let n = state.with_db(|db| db.sync_package(&id))?;
     said_with(
         &if n == 0 {
-            "Nothing new: every song filed there is in the package already.".to_owned()
+            say("said-nothing-new")
         } else {
-            format!("Added {}.", plural(n as u64, "song", "songs"))
+            count("said-added", n as u64)
         },
         &members(&state, &id, true)?,
     )
@@ -1137,7 +1163,7 @@ pub async fn build_package(
     let root = state.root().ok_or_else(Refusal::no_folder)?;
     let file = value(&pairs, "file").trim();
     if file.is_empty() {
-        return Err(Refusal::bad("Say where to write the package."));
+        return Err(Refusal::bad(say("said-say-where")));
     }
     let mut out = PathBuf::from(file);
     if out.is_relative() {
@@ -1151,17 +1177,28 @@ pub async fn build_package(
         worker.with_db(|db| match build::build(db, &id, &out) {
             Ok(built) => Ok(Ok(built)),
             Err(build::BuildError::Db(e)) => Err(e),
-            Err(e) => Ok(Err(e.to_string())),
+            Err(e) => Ok(Err(e)),
         })
     })
     .await
     .map_err(|e| Refusal::new(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))??;
+    let built = built.map_err(|e| match e {
+        build::BuildError::Refused(problems) => {
+            let mut lines = vec![say("build-refused")];
+            lines.extend(problems.iter().map(|p| p.said(crate::server::words())));
+            lines.join("\n")
+        }
+        other => other.to_string(),
+    });
     match built {
         Ok(built) => Ok(Html(format!(
-            "<div class=\"message ok\">Built {} with {} into <span class=\"mono\">{}</span>.</div>",
-            escape(&built.manifest.package.name),
-            plural(built.manifest.songs.len() as u64, "song", "songs"),
-            escape(&built.path.display().to_string())
+            "<div class=\"message ok\">{}</div>",
+            escape(&sentence(
+                &Said::new("said-built")
+                    .with("name", &built.manifest.package.name)
+                    .with("count", built.manifest.songs.len())
+                    .with("path", built.path.display()),
+            ))
         ))
         .into_response()),
         Err(why) => Ok(Html(format!(
@@ -1180,7 +1217,7 @@ fn progress_panel(state: &State) -> ProgressPanel {
             running: false,
             percent: 0,
             phase: String::new(),
-            tally: "No scan since the folder was opened.".to_owned(),
+            tally: say("scan-none-yet"),
             failed_said: None,
             stopping: false,
             error: None,
@@ -1222,7 +1259,7 @@ fn progress_panel(state: &State) -> ProgressPanel {
                 "skipped"
             };
             let took = timing.get(i).map(|d| format!("{:.1} s", d.as_secs_f64()));
-            ((*name).to_owned(), state, took)
+            (say(name), state, took)
         })
         .collect();
     ProgressPanel {
@@ -1230,14 +1267,15 @@ fn progress_panel(state: &State) -> ProgressPanel {
         percent,
         phase: scan::STEPS
             .get(step)
-            .map_or_else(|| "Finished".to_owned(), |s| (*s.1).to_owned()),
-        tally: format!(
-            "{} found · {} of {} new or changed read",
-            plural(found as u64, "song file", "song files"),
-            thousands(read),
-            thousands(to_read)
+            .map_or_else(|| say("scan-finished"), |s| say(s.1)),
+        tally: sentence(
+            &Said::new("scan-tally")
+                .with("found", found)
+                .with("read", thousands(read))
+                .with("total", thousands(to_read)),
         ),
-        failed_said: (failed > 0).then(|| format!("{} could not be read", thousands(failed))),
+        failed_said: (failed > 0)
+            .then(|| sentence(&Said::new("scan-failed").with("count", thousands(failed)))),
         stopping: p.stopping(),
         error,
         canceled,
@@ -1263,9 +1301,14 @@ pub async fn scan_page(AxumState(state): Shared) -> Response {
         html(&ScanPage {
             chrome: state.chrome("scan"),
             running: state.scanning(),
-            last_scan: state.with_db(Db::last_scan)?,
-            progress: progress_panel(&state).render()?,
-            failures: failures_panel(&state)?.render()?,
+            last_scan: state
+                .with_db(Db::last_scan)?
+                .map(|when| sentence(&Said::new("scan-last-run").with("when", when))),
+            reads: sentence(
+                &Said::new("scan-reads").with("root", state.root().unwrap_or_default().display()),
+            ),
+            progress: progress_panel(&state).draw()?,
+            failures: failures_panel(&state)?.draw()?,
         })
     })();
     page(&state, "scan", drawn)
@@ -1324,7 +1367,7 @@ pub async fn settings(AxumState(state): Shared) -> Response {
         let sound = match (state.player.problem(), state.player.notice()) {
             (Some(problem), _) => problem.to_owned(),
             (None, Some(notice)) => notice.to_owned(),
-            (None, None) => "Test play uses the SoundFont set for it.".to_owned(),
+            (None, None) => say("settings-sound-ok"),
         };
         html(&SettingsPage {
             chrome: state.chrome("settings"),
@@ -1332,8 +1375,17 @@ pub async fn settings(AxumState(state): Shared) -> Response {
             default_tags: settings.default_tags.join(", "),
             out_folder: settings.out_folder,
             out_default,
+            kept: sentence(&Said::new("settings-kept").with("database", &database)),
             database,
             sound,
+            locales: pm_locale::Locale::ALL
+                .iter()
+                .map(|l| Choice {
+                    value: l.tag().to_owned(),
+                    label: l.endonym().to_owned(),
+                    selected: *l == crate::server::locale(),
+                })
+                .collect(),
         })
     })();
     page(&state, "settings", drawn)
@@ -1356,5 +1408,14 @@ pub async fn save_settings(AxumState(state): Shared, Form(pairs): Form<Pairs>) -
         }
         Ok(())
     })?;
-    said("Saved.")
+    said(say("said-saved"))
+}
+
+/// `POST /settings/locale`: the language of these pages, remembered for this person.
+pub async fn save_locale(AxumState(state): Shared, Form(pairs): Form<Pairs>) -> Response {
+    let Some(chosen) = pm_locale::Locale::parse(value(&pairs, "locale")) else {
+        return StatusCode::NO_CONTENT.into_response();
+    };
+    state.set_locale(chosen);
+    (StatusCode::OK, [("HX-Refresh", "true")]).into_response()
 }

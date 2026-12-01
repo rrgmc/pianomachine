@@ -2,12 +2,16 @@
 //! `km-package-builder::views`. The handlers fill them from the database; nothing here reads it.
 
 use askama::Template;
+// The `|t` filter the templates say every word with.
 use pm_curation::db::Filter;
 use pm_curation::db::filter::{PAGE_SIZE, encode};
 use pm_curation::model::{
     Counts, Failure, FavoriteNode, FolderRow, LyricHit, PackageMember, PackageRow, SongDetail,
     SongRow,
 };
+use pm_curation::words::Said;
+#[allow(unused_imports, reason = "askama resolves `|t` through this name")]
+use pm_locale::filters;
 
 /// What every page's header shows.
 #[derive(Debug, Clone, Default)]
@@ -35,26 +39,58 @@ impl Chrome {
             return Vec::new();
         };
         let mut said = vec![
-            (plural(c.songs, "song", "songs"), false),
-            (plural(c.files, "file", "files"), false),
+            (count("header-songs", c.songs), false),
+            (count("header-files", c.files), false),
         ];
         if c.failed > 0 {
-            said.push((plural(c.failed, "unreadable", "unreadable"), true));
+            said.push((count("header-failed", c.failed), true));
         }
-        said.push((plural(c.favorites, "favorite", "favorites"), false));
+        said.push((count("header-favorites", c.favorites), false));
         said
     }
 }
 
-/// `1 song`, `2 songs`.
-pub fn plural(n: impl Into<u64>, one: &str, many: &str) -> String {
-    let n = n.into();
-    format!("{n} {}", if n == 1 { one } else { many })
+/// Drawing a template in the language of the request being answered: the catalog goes into
+/// askama's values store, where the `|t` filter reads it, as in KaraokeMachine.
+pub trait Draw {
+    /// The template, drawn.
+    fn draw(&self) -> askama::Result<String>;
 }
 
-/// `1 song`, `2 songs`, for templates, which pass by reference.
-pub fn counted(n: impl std::borrow::Borrow<usize>, one: &str, many: &str) -> String {
-    plural(*n.borrow() as u64, one, many)
+impl<T: Template> Draw for T {
+    fn draw(&self) -> askama::Result<String> {
+        self.render_with_values(&pm_locale::filters::values(crate::server::words()))
+    }
+}
+
+/// The message `key`, in the language of the request being answered.
+pub fn say(key: &str) -> String {
+    crate::server::words().msg(key).into_owned()
+}
+
+/// A sentence, in the language of the request being answered.
+pub fn said(sentence: &Said) -> String {
+    sentence.in_catalog(crate::server::words())
+}
+
+/// The message `key` with its `count`, which chooses the plural.
+pub fn count(key: &'static str, n: impl Into<u64>) -> String {
+    said(&Said::new(key).with("count", n.into()))
+}
+
+/// The message `key` with the value `name`, for templates.
+pub fn said_named(key: &'static str, name: &str) -> String {
+    said(&Said::new(key).with("name", name))
+}
+
+/// A song's number in a package, said.
+pub fn numbered(number: &u32) -> String {
+    said(&Said::new("song-number").with("number", number))
+}
+
+/// [`count`] for templates, which pass by reference.
+pub fn counted(key: &'static str, n: impl std::borrow::Borrow<usize>) -> String {
+    count(key, *n.borrow() as u64)
 }
 
 /// Whether a rating select's option `n` is the score given.
@@ -245,9 +281,14 @@ impl Pager {
         let near = here.saturating_sub(3)..(here + 4).min(pages);
         Self {
             range: if total == 0 {
-                "nothing".to_owned()
+                say("songs-range-none")
             } else {
-                format!("{}–{} of {}", offset + 1, end, thousands(total))
+                said(
+                    &Said::new("songs-range")
+                        .with("first", offset + 1)
+                        .with("last", end)
+                        .with("total", thousands(total)),
+                )
             },
             first_page: if here > 1 { link(0) } else { String::new() },
             previous: if here > 0 {
@@ -323,7 +364,7 @@ impl SongsPage {
     pub fn initials(&self) -> Vec<Choice> {
         let mut out = vec![Choice {
             value: String::new(),
-            label: "All".to_owned(),
+            label: say("songs-all-initials"),
             selected: self.query.initial.is_empty(),
         }];
         for c in ('A'..='Z').chain(std::iter::once('#')) {
@@ -446,27 +487,43 @@ pub struct SongPage {
     pub lyrics: Vec<String>,
     /// The favorites it could be put in.
     pub favorites: Vec<PickFavorite>,
+    /// Its notes and channels, said.
+    pub notes_said: String,
 }
 
 impl SongPage {
     /// The components as `(name, score)`.
-    pub fn components(&self) -> Vec<(&'static str, String)> {
+    pub fn components(&self) -> Vec<(String, String)> {
         let names = [
-            "Arrangement",
-            "One instrument per channel",
-            "Selectors needed",
-            "Playable range",
+            "component-arrangement",
+            "component-channels",
+            "component-selectors",
+            "component-range",
         ];
-        let mut out: Vec<(&'static str, String)> = names
+        let mut out: Vec<(String, String)> = names
             .iter()
             .zip(self.song.components.iter())
-            .map(|(n, v)| (*n, v.map_or_else(|| "—".to_owned(), |v| format!("{v} / 2"))))
+            .map(|(n, v)| {
+                (
+                    say(n),
+                    v.map_or_else(
+                        || "—".to_owned(),
+                        |v| said(&Said::new("component-of-two").with("value", v)),
+                    ),
+                )
+            })
             .collect();
         out.push((
-            "Curator's rating",
+            say("component-curator"),
             self.song.row.user_score.map_or_else(
-                || "not rated".to_owned(),
-                |s| format!("{} / 2 (rated {s})", ((s + 2) / 5).min(2)),
+                || say("component-not-rated"),
+                |s| {
+                    said(
+                        &Said::new("component-rated")
+                            .with("value", ((s + 2) / 5).min(2))
+                            .with("rating", s),
+                    )
+                },
             ),
         ));
         out
@@ -541,6 +598,8 @@ pub struct ScanPage {
     pub progress: String,
     /// The failures panel.
     pub failures: String,
+    /// What a scan reads, said with the root.
+    pub reads: String,
 }
 
 /// The progress panel of a scan.
@@ -592,7 +651,7 @@ impl FailuresPanel {
     /// `N files set aside`.
     pub fn dismissed_count(&self) -> String {
         let n: u32 = self.dismissed.iter().map(|f| f.count).sum();
-        format!("{} set aside", plural(n, "file", "files"))
+        count("failures-dismissed", n)
     }
 }
 
@@ -656,6 +715,10 @@ pub struct PackagePage {
     pub any_favorites: bool,
     /// The file it builds to by default.
     pub out_file: String,
+    /// The renumber button, said with the first number.
+    pub renumber: String,
+    /// What the renumber button asks first.
+    pub renumber_confirm: String,
 }
 
 /// A package's songs.
@@ -702,6 +765,8 @@ pub struct DuplicatesPage {
     pub hidden: usize,
     /// Songs with identical copies.
     pub identical: usize,
+    /// The groups and the versions set aside, said.
+    pub found: String,
 }
 
 /// The Lyrics page.
@@ -756,8 +821,12 @@ pub struct SettingsPage {
     pub out_default: String,
     /// The database's path.
     pub database: String,
+    /// Where these are kept, said.
+    pub kept: String,
     /// The SoundFont test play uses, or why none.
     pub sound: String,
+    /// The languages the pages can speak, the one speaking now chosen.
+    pub locales: Vec<Choice>,
 }
 
 /// A page that says why something could not be shown, inside the layout.
@@ -784,154 +853,70 @@ pub struct Confirm {
     pub target: String,
 }
 
+/// A text field of the filter: its chip's key, its value, and how to take it away.
+type Narrowing<'a> = (&'static str, &'a str, fn(&mut Filter));
+
 /// The chips for what narrows a filter: label, the query without it.
 pub fn chips(filter: &Filter, favorites: &[FavoriteNode]) -> Vec<(String, String)> {
-    let mut out = Vec::new();
-    let mut chip = |label: String, without: Filter| {
-        out.push((label, without.query_string(false)));
-    };
     let f = filter;
-    if !f.q.is_empty() {
-        chip(
-            format!("words: {}", f.q),
-            Filter {
-                q: String::new(),
-                ..f.clone()
-            },
-        );
-    }
-    if !f.artist.is_empty() {
-        chip(
-            format!("artist: {}", f.artist),
-            Filter {
-                artist: String::new(),
-                ..f.clone()
-            },
-        );
-    }
-    if !f.initial.is_empty() {
-        chip(
-            format!("starts with {}", f.initial),
-            Filter {
-                initial: String::new(),
-                ..f.clone()
-            },
-        );
-    }
-    if !f.folder.is_empty() {
-        chip(
-            format!("folder: {}", f.folder),
-            Filter {
-                folder: String::new(),
-                ..f.clone()
-            },
-        );
-    }
-    if !f.favorite.is_empty() {
-        let name = favorites
-            .iter()
-            .find(|x| x.id.to_string() == f.favorite)
-            .map_or_else(|| f.favorite.clone(), |x| x.name.clone());
-        chip(
-            format!("in {name}"),
-            Filter {
-                favorite: String::new(),
-                ..f.clone()
-            },
-        );
-    }
-    for (label, value, clear) in [
+    let mut out = Vec::new();
+    let mut chip = |key: &'static str, value: &str, without: Filter| {
+        out.push((
+            said(&Said::new(key).with("value", value)),
+            without.query_string(false),
+        ));
+    };
+    let favorite_name = favorites
+        .iter()
+        .find(|x| x.id.to_string() == f.favorite)
+        .map_or_else(|| f.favorite.clone(), |x| x.name.clone());
+    // Each text field, its chip, and the filter without it.
+    let texts: [Narrowing<'_>; 14] = [
+        ("chip-words", &f.q, |f| f.q.clear()),
+        ("chip-artist", &f.artist, |f| f.artist.clear()),
+        ("chip-initial", &f.initial, |f| f.initial.clear()),
+        ("chip-folder", &f.folder, |f| f.folder.clear()),
+        ("chip-favorite", &favorite_name, |f| f.favorite.clear()),
+        ("chip-suitability", &f.suitability, |f| {
+            f.suitability.clear()
+        }),
+        ("chip-user-score", &f.user_score, |f| f.user_score.clear()),
+        ("chip-filed", &f.favorited, |f| f.favorited.clear()),
+        ("chip-copies", &f.copies, |f| f.copies.clear()),
+        ("chip-added", &f.added, |f| f.added.clear()),
+        ("chip-language", &f.language, |f| f.language.clear()),
+        ("chip-parts", &f.parts, |f| f.parts.clear()),
+        ("chip-lyrics", &f.words, |f| f.words.clear()),
         (
-            "suitability",
-            &f.suitability,
-            Filter {
-                suitability: String::new(),
-                ..f.clone()
+            "chip-every-version",
+            if f.versions == "all" { "all" } else { "" },
+            |f| {
+                f.versions.clear();
             },
         ),
-        (
-            "your score",
-            &f.user_score,
-            Filter {
-                user_score: String::new(),
-                ..f.clone()
-            },
-        ),
-        (
-            "filed",
-            &f.favorited,
-            Filter {
-                favorited: String::new(),
-                ..f.clone()
-            },
-        ),
-        (
-            "copies",
-            &f.copies,
-            Filter {
-                copies: String::new(),
-                ..f.clone()
-            },
-        ),
-        (
-            "added",
-            &f.added,
-            Filter {
-                added: String::new(),
-                ..f.clone()
-            },
-        ),
-        (
-            "language",
-            &f.language,
-            Filter {
-                language: String::new(),
-                ..f.clone()
-            },
-        ),
-        (
-            "parts",
-            &f.parts,
-            Filter {
-                parts: String::new(),
-                ..f.clone()
-            },
-        ),
-        (
-            "words",
-            &f.words,
-            Filter {
-                words: String::new(),
-                ..f.clone()
-            },
-        ),
-    ] {
+    ];
+    for (key, value, clear) in texts {
         if !value.is_empty() {
-            chip(format!("{label}: {value}"), clear);
+            let mut without = f.clone();
+            clear(&mut without);
+            chip(key, value, without);
         }
     }
     for tag in f.tag_list() {
         let rest: Vec<String> = f.tag_list().into_iter().filter(|t| *t != tag).collect();
         chip(
-            format!("tag: {tag}"),
+            "chip-tag",
+            &tag,
             Filter {
                 tags: rest.join(","),
                 ..f.clone()
             },
         );
     }
-    if f.versions == "all" {
-        chip(
-            "every version".to_owned(),
-            Filter {
-                versions: String::new(),
-                ..f.clone()
-            },
-        );
-    }
     if f.unpackaged {
         chip(
-            "in no package".to_owned(),
+            "chip-unpackaged",
+            "",
             Filter {
                 unpackaged: false,
                 ..f.clone()
@@ -940,7 +925,8 @@ pub fn chips(filter: &Filter, favorites: &[FavoriteNode]) -> Vec<(String, String
     }
     if f.deleted {
         chip(
-            "thrown away".to_owned(),
+            "chip-deleted",
+            "",
             Filter {
                 deleted: false,
                 ..f.clone()

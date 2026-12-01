@@ -6,15 +6,15 @@
       <span class="row">
         {% call play::button(song.id, ctx.is_playing(song.id), false) %}{% endcall %}
         <button type="button" class="star{% if song.permanent_count > 0 %} filed{% endif %}"
-                title="{% if song.favorite_count == 0 %}Put it in a favorite{% else %}In {{ song.favorite_count }} favorite(s){% endif %}"
+                title="{% if song.favorite_count == 0 %}{{ "row-favorite-none"|t }}{% else %}{{ crate::views::counted("row-favorite-some", song.favorite_count as usize) }}{% endif %}"
                 hx-get="/songs/{{ song.id }}/row{% if !picking %}?picking=1{% endif %}"
                 hx-target="closest tbody" hx-swap="outerHTML">{% if song.favorite_count > 0 %}&#9733;{% if song.favorite_count > 1 %}{{ song.favorite_count }}{% endif %}{% else %}&#9734;{% endif %}</button>
-        <button type="button" title="Edit the title and artist"
+        <button type="button" title="{{ "row-edit-title"|t }}"
                 hx-get="/songs/{{ song.id }}/row?editing=1"
                 hx-target="closest tbody" hx-swap="outerHTML">&#9998;</button>
         {% if song.has_words %}
         <a href="/lyrics?q={{ crate::views::enc(song.first_words.as_deref().unwrap_or_default()) }}" target="_blank"><button type="button"
-           title="Other songs with these words">&#8779;</button></a>
+           title="{{ "row-words-title"|t }}">&#8779;</button></a>
         {% endif %}
       </span>
     </td>
@@ -22,25 +22,25 @@
     <td colspan="2">
       <form class="row" hx-post="/songs/{{ song.id }}/rename"
             hx-target="closest tbody" hx-swap="outerHTML">
-        <input name="row_artist" size="18" placeholder="Artist"
+        <input name="row_artist" size="18" placeholder="{{ "column-artist"|t }}"
                value="{% match song.artist %}{% when Some with (a) %}{{ a }}{% when None %}{% endmatch %}">
-        <input name="title" size="26" autofocus placeholder="Title" value="{{ song.title }}">
-        <button class="primary">Save</button>
+        <input name="title" size="26" autofocus placeholder="{{ "column-title"|t }}" value="{{ song.title }}">
+        <button class="primary">{{ "action-save"|t }}</button>
         <button type="button" hx-get="/songs/{{ song.id }}/row"
-                hx-target="closest tbody" hx-swap="outerHTML">Cancel</button>
+                hx-target="closest tbody" hx-swap="outerHTML">{{ "action-cancel"|t }}</button>
       </form>
     </td>
     {% else %}
     <td>{% match song.artist %}{% when Some with (a) %}{% if a.is_empty() %}<span
         class="dim">&mdash;</span>{% else %}<a href="/songs?artist={{ crate::views::enc(a) }}"
-        title="Only this artist">{{ a }}</a>{% endif %}{% when None %}<span class="dim">&mdash;</span>{% endmatch %}</td>
+        title="{{ "row-only-artist-title"|t }}">{{ a }}</a>{% endif %}{% when None %}<span class="dim">&mdash;</span>{% endmatch %}</td>
     <td>
       <a href="/songs/{{ song.id }}" title="{{ song.paths }}">{{ song.title }}</a>
-      {% if song.deleted %}<span class="tag deleted" title="Thrown away: it is in no list or count">thrown away</span>{% endif %}
-      {% if song.from_filename %}<span class="tag" title="Nobody named it and its file name said no title: this is the file's name">file name</span>{% endif %}
-      {% if song.edited %}<span class="tag edit" title="A person changed its title or artist">edited</span>{% endif %}
+      {% if song.deleted %}<span class="tag deleted" title="{{ "row-deleted-title"|t }}">{{ "row-deleted"|t }}</span>{% endif %}
+      {% if song.from_filename %}<span class="tag" title="{{ "row-no-title-title"|t }}">{{ "row-from-file-name"|t }}</span>{% endif %}
+      {% if song.edited %}<span class="tag edit" title="{{ "row-edited-title"|t }}">{{ "row-edited"|t }}</span>{% endif %}
       {% for tag in song.tags %}<span class="tag song-tag">{{ tag }}</span>{% endfor %}
-      {% if !song.from_filename %}<span class="tag mono filename" title="Its file's name">{{ song.file_name() }}</span>{% endif %}
+      {% if !song.from_filename %}<span class="tag mono filename" title="{{ "row-file-name-title"|t }}">{{ song.file_name() }}</span>{% endif %}
       {% for warning in song.parsed_warnings() %}<span class="tag warn song-warning"
          title="{{ warning.message }}">{{ warning.code }}</span>{% endfor %}
     </td>
@@ -60,7 +60,7 @@
     <td class="num"><span class="suitability {{ crate::views::suitability_class(song.suitability) }}">{% match song.suitability %}{% when Some with (s) %}{{ s }}{% when None %}&mdash;{% endmatch %}</span></td>
     <td class="num">
       <select class="mini{% if song.user_score.is_some() %} set{% endif %}" name="score"
-              title="Your rating of how cleanly it separates into parts, 0 to 10"
+              title="{{ "row-score-title"|t }}"
               hx-post="/songs/{{ song.id }}/user-score"
               hx-target="closest tbody" hx-swap="outerHTML">
         <option value=""></option>
@@ -71,35 +71,35 @@
     </td>
     <td class="num">{{ song.part_count }}</td>
     <td class="num">{% if song.file_count > 1 %}<span class="tag warn">{{ song.file_count }}</span>{% else %}1{% endif %}</td>
-    <td class="num">{% if song.version_count > 1 %}<a class="tag" title="Near-identical versions of this song"
+    <td class="num">{% if song.version_count > 1 %}<a class="tag" title="{{ "row-versions-title"|t }}"
         href="/songs/{{ song.id }}">{{ song.version_count }}</a>{% else %}<span class="dim">&mdash;</span>{% endif %}
       {%- match song.duplicate_of %}{% when Some with (shown) %} <a class="tag hidden-version"
-        title="A version set aside: the list shows another in its place" href="/songs/{{ shown }}">set aside</a>{% when None %}{% endmatch -%}
+        title="{{ "row-hidden-version-title"|t }}" href="/songs/{{ shown }}">{{ "row-hidden-version"|t }}</a>{% when None %}{% endmatch -%}
     </td>
   </tr>
   {% if picking %}
   <tr>
     <td colspan="12" class="picker">
       <span class="row">
-        <span class="dim">Which favorite?</span>
+        <span class="dim">{{ "row-which-favorite"|t }}</span>
         {% for f in pick %}
-        {% if f.rule_before %}<span class="picker-rule">Working lists</span>{% endif %}
+        {% if f.rule_before %}<span class="picker-rule">{{ "songs-working-lists"|t }}</span>{% endif %}
         <button type="button"
                 hx-post="/songs/{{ song.id }}/favorites/{{ f.id }}"
                 hx-target="closest tbody" hx-swap="outerHTML"
                 class="{% if f.filed %}filed{% endif %}">{% if f.filed %}&#9733;{% else %}&#9734;{% endif %} {{ f.name }}</button>
         {% endfor %}
         {% if pick.is_empty() %}
-        <span class="dim">No favorites yet.</span>
+        <span class="dim">{{ "row-no-favorites"|t }}</span>
         {% endif %}
         <span class="row picker-actions">
           <form class="row" hx-post="/songs/{{ song.id }}/favorites/new"
                 hx-target="closest tbody" hx-swap="outerHTML">
-            <input name="name" size="16" placeholder="A new favorite" required>
-            <button class="primary">Make it and file</button>
+            <input name="name" size="16" placeholder="{{ "row-new-favorite"|t }}" required>
+            <button class="primary">{{ "row-create-and-file"|t }}</button>
           </form>
           <button type="button" hx-get="/songs/{{ song.id }}/row"
-                  hx-target="closest tbody" hx-swap="outerHTML">Cancel</button>
+                  hx-target="closest tbody" hx-swap="outerHTML">{{ "action-cancel"|t }}</button>
         </span>
       </span>
     </td>

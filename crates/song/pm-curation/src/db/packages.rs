@@ -8,6 +8,7 @@ use rusqlite::{OptionalExtension, params};
 use super::sql::{eff_artist, eff_title};
 use super::{Db, DbError};
 use crate::model::{FavoriteNode, PackageMember, PackageRow};
+use crate::words::Said;
 
 const PACKAGE_COLUMNS: &str = "p.id, p.name, p.publisher, p.version, p.start_number, p.out_path,
     p.built_at, (SELECT COUNT(*) FROM package_songs ps WHERE ps.package_id = p.id)";
@@ -77,7 +78,7 @@ impl Db {
     ) -> Result<String, DbError> {
         let name = name.trim();
         if name.is_empty() {
-            return Err(DbError::Refused("a package needs a name".to_owned()));
+            return Err(DbError::Refused(Said::new("refused-package-name")));
         }
         let base = slug(name);
         let mut id = base.clone();
@@ -116,7 +117,7 @@ impl Db {
         start_number: u32,
     ) -> Result<(), DbError> {
         if name.trim().is_empty() {
-            return Err(DbError::Refused("a package needs a name".to_owned()));
+            return Err(DbError::Refused(Said::new("refused-package-name")));
         }
         self.conn.execute(
             "UPDATE packages SET name = ?2, publisher = ?3, version = ?4, start_number = ?5
@@ -180,7 +181,9 @@ impl Db {
     /// package's first number). Answers how many were added.
     pub fn add_to_package(&self, id: &str, ids: &[String]) -> Result<usize, DbError> {
         let Some(package) = self.package(id)? else {
-            return Err(DbError::Refused(format!("there is no package {id}")));
+            return Err(DbError::Refused(
+                Said::new("refused-no-package").with("id", id),
+            ));
         };
         let tx = self.conn.unchecked_transaction()?;
         let mut next: u32 = tx.query_row(
@@ -219,7 +222,7 @@ impl Db {
     /// Gives a song another number in its package, refusing one another song has.
     pub fn set_number(&self, id: &str, song_id: &str, number: u32) -> Result<(), DbError> {
         if number == 0 {
-            return Err(DbError::Refused("numbers start at 1".to_owned()));
+            return Err(DbError::Refused(Said::new("refused-number-from-one")));
         }
         let taken: Option<String> = self
             .conn
@@ -230,9 +233,9 @@ impl Db {
             )
             .optional()?;
         if taken.as_deref().is_some_and(|other| other != song_id) {
-            return Err(DbError::Refused(format!(
-                "number {number} is already taken"
-            )));
+            return Err(DbError::Refused(
+                Said::new("refused-number-taken").with("number", number),
+            ));
         }
         self.conn.execute(
             "UPDATE package_songs SET number = ?3 WHERE package_id = ?1 AND song_id = ?2",
@@ -244,7 +247,9 @@ impl Db {
     /// Numbers a package's songs one after another from its first number, in their order.
     pub fn renumber(&self, id: &str) -> Result<(), DbError> {
         let Some(package) = self.package(id)? else {
-            return Err(DbError::Refused(format!("there is no package {id}")));
+            return Err(DbError::Refused(
+                Said::new("refused-no-package").with("id", id),
+            ));
         };
         let members = self.members(id)?;
         let tx = self.conn.unchecked_transaction()?;

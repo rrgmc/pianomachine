@@ -18,6 +18,7 @@ use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::{get, post};
 use pm_curation::db::{Db, DbError};
 use pm_curation::scan::Progress;
+use pm_locale::{Catalog, Locale};
 use tokio::sync::Notify;
 
 use crate::handlers;
@@ -41,10 +42,52 @@ pub struct State {
     playing: Mutex<Option<String>>,
     /// Whether the pages are in the Builder's own window.
     windowed: AtomicBool,
+    /// Whether this run reads and writes what it remembers for the person: the recent folders and
+    /// the language chosen.
+    remembers: AtomicBool,
     /// Rung by Quit.
     quit: Notify,
     /// The filter the Songs tab goes back to.
     songs_href: Mutex<String>,
+    /// The language chosen for the pages; `None` follows the browser.
+    locale: Mutex<Option<Locale>>,
+}
+
+tokio::task_local! {
+    /// The language the request being answered speaks, set by [`speak`] around every route.
+    static LOCALE: Locale;
+}
+
+/// The language this request speaks: English outside a request (a log, a test calling a helper).
+pub fn locale() -> Locale {
+    LOCALE.try_with(|l| *l).unwrap_or_default()
+}
+
+/// The catalog this request speaks.
+pub fn words() -> &'static Catalog {
+    pm_curation::words::messages(locale())
+}
+
+/// Puts the request's language in reach of everything that answers it: the one chosen on the
+/// Settings page, else the browser's `Accept-Language`, else English.
+///
+/// **A task-local rather than a parameter**, for the reason `pm_locale::filters` keeps the catalog
+/// in askama's values store: every page, fragment and refusal speaks it, and threading it through
+/// each handler would be a lot of edits to say one thing.
+async fn speak(
+    axum::extract::State(state): axum::extract::State<Arc<State>>,
+    request: Request,
+    next: Next,
+) -> Response {
+    let header = request
+        .headers()
+        .get(header::ACCEPT_LANGUAGE)
+        .and_then(|v| v.to_str().ok());
+    let locale = state
+        .chosen_locale()
+        .or_else(|| header.and_then(pm_locale::negotiate))
+        .unwrap_or_default();
+    LOCALE.scope(locale, next.run(request)).await
 }
 
 /// Locks, carrying on past a panic in another request: the data is a database handle, not
@@ -62,8 +105,10 @@ impl State {
             player,
             playing: Mutex::new(None),
             windowed: AtomicBool::new(false),
+            remembers: AtomicBool::new(true),
             quit: Notify::new(),
             songs_href: Mutex::new("/songs".to_owned()),
+            locale: Mutex::new(pm_curation::recent::locale()),
         })
     }
 
@@ -71,14 +116,16 @@ impl State {
     /// `create` is set, after closing the one open. Remembers it among the recent folders.
     pub fn open_folder(&self, given: &Path, create: bool) -> Result<PathBuf, String> {
         if self.scanning() {
-            return Err("A scan is running: stop it before opening another folder.".to_owned());
+            return Err(words().msg("open-scanning").into_owned());
         }
         let root = pm_curation::workspace::root_of(given);
         let root = std::path::absolute(&root).unwrap_or(root);
         self.close();
-        let db = Db::open(&root, create).map_err(|e| e.to_string())?;
+        let db = Db::open(&root, create).map_err(|e| e.said(words()))?;
         tracing::info!("opened {}", root.display());
-        pm_curation::recent::remember(&root);
+        if self.remembers.load(Ordering::Relaxed) {
+            pm_curation::recent::remember(&root);
+        }
         *lock(&self.open) = Some(db);
         Ok(root)
     }
@@ -165,6 +212,26 @@ impl State {
         };
     }
 
+    /// The language chosen for the pages, if one was.
+    pub fn chosen_locale(&self) -> Option<Locale> {
+        *lock(&self.locale)
+    }
+
+    /// Chooses the pages' language, and remembers it for this person.
+    pub fn set_locale(&self, locale: Locale) {
+        *lock(&self.locale) = Some(locale);
+        if self.remembers.load(Ordering::Relaxed) {
+            pm_curation::recent::set_locale(locale);
+        }
+    }
+
+    /// Keeps this run from reading or writing what it remembers for the person (the recent
+    /// folders, the language chosen): for tests, which open folders nobody chose.
+    pub fn remember_nothing(&self) {
+        self.remembers.store(false, Ordering::Relaxed);
+        *lock(&self.locale) = None;
+    }
+
     /// Asks the server to stop.
     pub fn quit(&self) {
         self.finish();
@@ -200,11 +267,8 @@ impl State {
             windowed: self.windowed(),
             songs_href: lock(&self.songs_href).clone(),
             playing: self.playing(),
-            sound_notice: self
-                .player
-                .problem()
-                .or(self.player.notice())
-                .map(str::to_owned),
+            // Only when there is no sound at all: the bundled bank playing is said on Settings.
+            sound_notice: self.player.problem().map(str::to_owned),
         }
     }
 }
@@ -234,7 +298,10 @@ impl Refusal {
 
     /// Nothing is open.
     pub fn no_folder() -> Self {
-        Self::new(StatusCode::CONFLICT, "No folder is open: open one first.")
+        Self::new(
+            StatusCode::CONFLICT,
+            words().msg("refused-no-folder").into_owned(),
+        )
     }
 
     /// Nothing by that name.
@@ -250,12 +317,12 @@ impl From<DbError> for Refusal {
             DbError::Sql(rusqlite_error) if is_busy(&rusqlite_error) => {
                 return Self::new(
                     StatusCode::SERVICE_UNAVAILABLE,
-                    "The folder is busy (a scan is writing): try again in a moment.",
+                    words().msg("refused-busy").into_owned(),
                 );
             }
             _ => StatusCode::INTERNAL_SERVER_ERROR,
         };
-        Self::new(status, e.to_string())
+        Self::new(status, e.said(words()))
     }
 }
 
@@ -365,6 +432,7 @@ pub fn router(state: Arc<State>) -> Router {
             "/settings",
             get(handlers::settings).post(handlers::save_settings),
         )
+        .route("/settings/locale", post(handlers::save_locale))
         .route(
             "/static/style.css",
             get(|| embedded("text/css; charset=utf-8", STYLE_CSS)),
@@ -384,6 +452,10 @@ pub fn router(state: Arc<State>) -> Router {
         .layer(axum::middleware::from_fn_with_state(
             Arc::clone(&state),
             require_folder,
+        ))
+        .layer(axum::middleware::from_fn_with_state(
+            Arc::clone(&state),
+            speak,
         ))
         .layer(axum::middleware::from_fn(guard))
         .with_state(state)

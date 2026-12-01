@@ -1,13 +1,13 @@
 <div id="package-members"{% if oob %} hx-swap-oob="true"{% endif %}>
 {% if rows.is_empty() %}
-<p class="dim">No songs yet.</p>
+<p class="dim">{{ "package-empty"|t }}</p>
 {% else %}
-<p class="dim">{{ crate::views::counted(rows.len(), "song", "songs") }}</p>
+<p class="dim">{{ crate::views::counted("package-count", rows.len()) }}</p>
 <div class="panel scroll">
 <table>
   <thead>
-    <tr><th class="num">Number</th><th>Title</th><th>Artist</th><th class="num">Length</th>
-      <th class="num">Score</th><th class="num">Parts</th><th class="num">Suitability</th><th></th></tr>
+    <tr><th class="num">{{ "package-number"|t }}</th><th>{{ "column-title"|t }}</th><th>{{ "column-artist"|t }}</th><th class="num">{{ "column-length"|t }}</th>
+      <th class="num">{{ "column-score"|t }}</th><th class="num">{{ "column-parts"|t }}</th><th class="num">{{ "column-suitability"|t }}</th><th></th></tr>
   </thead>
   <tbody>
   {% for m in rows %}
@@ -20,7 +20,7 @@
         </form>
       </td>
       <td><a href="/songs/{{ m.song_id }}">{{ m.title }}</a>
-        {% if m.path.is_none() %}<div class="bad">No copy of its file is on the disk any more.</div>{% endif %}</td>
+        {% if m.path.is_none() %}<div class="bad">{{ "package-source-missing"|t }}</div>{% endif %}</td>
       <td>{% match m.artist %}{% when Some with (a) %}{{ a }}{% when None %}<span class="dim">&mdash;</span>{% endmatch %}</td>
       <td class="num">{{ m.duration() }}</td>
       <td class="num">{% match m.user_score %}{% when Some with (s) %}{{ s }}{% when None %}{% endmatch %}</td>
@@ -29,13 +29,13 @@
       <td>
         <button class="danger" hx-post="/packages/{{ package_id }}/remove"
                 hx-vals='{"song_id": "{{ m.song_id }}"}'
-                hx-target="#action-result" hx-swap="innerHTML">Remove</button>
+                hx-target="#action-result" hx-swap="innerHTML">{{ "action-remove"|t }}</button>
       </td>
     </tr>
   {% endfor %}
   </tbody>
 </table>
 </div>
-<p class="dim">A number is yours: removing a song leaves a gap, which <em>Renumber</em> closes.</p>
+<p class="dim">{{ "package-numbering-note"|t }}</p>
 {% endif %}
 </div>

@@ -11,6 +11,28 @@ use pm_pkg::{Manifest, PackageBuilder, PackageMeta, PartRecord, SongEntry};
 use rusqlite::params;
 
 use crate::db::{Db, DbError};
+use crate::words::Said;
+
+/// A song that cannot go in a package, and why.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Problem {
+    /// The song's number and title, or `None` for the package as a whole.
+    pub song: Option<String>,
+    /// Why.
+    pub why: Said,
+}
+
+impl Problem {
+    /// The problem in `catalog`'s language.
+    #[must_use]
+    pub fn said(&self, catalog: &pm_locale::Catalog) -> String {
+        let why = self.why.in_catalog(catalog);
+        match &self.song {
+            Some(song) => format!("{song}: {why}"),
+            None => why,
+        }
+    }
+}
 
 /// Why a package was not built.
 #[derive(Debug, thiserror::Error)]
@@ -19,8 +41,8 @@ pub enum BuildError {
     #[error("{0}")]
     Db(#[from] DbError),
     /// Songs that cannot go in, each with why.
-    #[error("the package was not built:\n{}", .0.join("\n"))]
-    Refused(Vec<String>),
+    #[error("the package was not built: {}", .0.iter().map(|p| p.why.to_string()).collect::<Vec<_>>().join("; "))]
+    Refused(Vec<Problem>),
     /// The package writer refused.
     #[error("{0}")]
     Package(#[from] pm_pkg::PackageError),
@@ -42,16 +64,13 @@ pub fn file_name(id: &str, version: &str) -> String {
 
 /// Builds the package `id` into `out`, records where, and answers what was written.
 pub fn build(db: &Db, id: &str, out: &Path) -> Result<Built, BuildError> {
+    let whole = |why: Said| BuildError::Refused(vec![Problem { song: None, why }]);
     let Some(package) = db.package(id)? else {
-        return Err(BuildError::Refused(vec![format!(
-            "there is no package {id}"
-        )]));
+        return Err(whole(Said::new("refused-no-package").with("id", id)));
     };
     let members = db.members(id)?;
     if members.is_empty() {
-        return Err(BuildError::Refused(vec![
-            "the package has no songs".to_owned(),
-        ]));
+        return Err(whole(Said::new("build-no-songs")));
     }
     let mut builder = PackageBuilder::new(PackageMeta {
         id: package.id.clone(),
@@ -62,18 +81,21 @@ pub fn build(db: &Db, id: &str, out: &Path) -> Result<Built, BuildError> {
     });
     let mut problems = Vec::new();
     for member in &members {
-        let said = |why: &str| format!("{} {}: {why}", member.number, member.title);
+        let problem = |why: Said| Problem {
+            song: Some(format!("{} {}", member.number, member.title)),
+            why,
+        };
         match entry_of(db, &member.song_id, member.number) {
             Ok((entry, midi)) => {
                 if entry.parts.is_empty() {
-                    problems.push(said("it has no parts"));
+                    problems.push(problem(Said::new("build-no-parts")));
                     continue;
                 }
                 if let Err(e) = builder.add(entry, midi) {
-                    problems.push(said(&e.to_string()));
+                    problems.push(problem(Said::new("build-other").with("reason", e)));
                 }
             }
-            Err(why) => problems.push(said(&why)),
+            Err(why) => problems.push(problem(why)),
         }
     }
     if !problems.is_empty() {
@@ -91,7 +113,8 @@ pub fn build(db: &Db, id: &str, out: &Path) -> Result<Built, BuildError> {
 }
 
 /// A song as a package entry, and its file's bytes.
-pub fn entry_of(db: &Db, song_id: &str, number: u32) -> Result<(SongEntry, Vec<u8>), String> {
+pub fn entry_of(db: &Db, song_id: &str, number: u32) -> Result<(SongEntry, Vec<u8>), Said> {
+    let other = |e: &dyn std::fmt::Display| Said::new("build-other").with("reason", e);
     let row = db
         .conn
         .query_row(
@@ -118,20 +141,21 @@ pub fn entry_of(db: &Db, song_id: &str, number: u32) -> Result<(SongEntry, Vec<u
                 ))
             },
         )
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| other(&e))?;
     let (title, artist, language, transpose, fixes, parts, score, paths, tags) = row;
     let midi = paths
         .unwrap_or_default()
         .lines()
         .filter_map(|p| db.absolute(p))
         .find_map(|p| std::fs::read(p).ok())
-        .ok_or("no copy of its file is on the disk any more")?;
+        .ok_or_else(|| Said::new("build-no-file"))?;
     let fixes: Vec<serde_json::Value> = serde_json::from_str(&fixes).unwrap_or_default();
     let fixes = fixes
         .into_iter()
         .map(pm_pkg::fixes::from_json)
-        .collect::<Result<Vec<_>, _>>()?;
-    let parts: Vec<PartRecord> = serde_json::from_str(&parts).map_err(|e| e.to_string())?;
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|e| other(&e))?;
+    let parts: Vec<PartRecord> = serde_json::from_str(&parts).map_err(|e| other(&e))?;
     let mut tags: Vec<String> = tags
         .unwrap_or_default()
         .lines()
@@ -153,7 +177,7 @@ pub fn entry_of(db: &Db, song_id: &str, number: u32) -> Result<(SongEntry, Vec<u
         suitability: score.map(|s| serde_json::json!({ "rating": s })),
         parts,
     };
-    let scored = pm_pkg::spec::score(&entry, &midi).map_err(|e| e.to_string())?;
+    let scored = pm_pkg::spec::score(&entry, &midi).map_err(|e| other(&e))?;
     entry.suitability = Some(serde_json::to_value(&scored).expect("a suitability serializes"));
     Ok((entry, midi))
 }

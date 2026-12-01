@@ -2,7 +2,7 @@
   {% match here %}
   {% when Some with (here) %}
     <button class="crumb" hx-get="/open/list?drives=1" hx-target="#listing" hx-swap="innerHTML"
-            title="Every drive">&#x23F6;</button>
+            title="{{ "open-top-title"|t }}">&#x23F6;</button>
     {% match parent %}
     {% when Some with (parent) %}
       <button class="crumb" hx-get="/open/list?at={{ crate::views::enc(parent) }}"
@@ -12,13 +12,13 @@
     <span class="here">{{ here }}</span>
     {% if indexed %}
       <button hx-post="/open/open" hx-vals='{"path": "{{ crate::views::enc(here) }}", "encoded": "1"}'
-              hx-target="#opening" hx-swap="innerHTML">Open this folder</button>
+              hx-target="#opening" hx-swap="innerHTML">{{ "open-this-folder"|t }}</button>
     {% else %}
       <button hx-post="/open/open" hx-vals='{"path": "{{ crate::views::enc(here) }}", "encoded": "1", "create": "1"}'
-              hx-target="#opening" hx-swap="innerHTML">Start curating this folder</button>
+              hx-target="#opening" hx-swap="innerHTML">{{ "open-create-database"|t }}</button>
     {% endif %}
   {% when None %}
-    <span class="here">This computer</span>
+    <span class="here">{{ "open-this-computer"|t }}</span>
   {% endmatch %}
 </div>
 {% if !places.is_empty() %}
@@ -38,8 +38,8 @@
   <li>
     <button class="link" hx-get="/open/list?at={{ crate::views::enc(path) }}"
             hx-target="#listing" hx-swap="innerHTML">{{ name }}</button>
-    {% if indexed %}<span class="tag good" title="Curated: it holds a .pmbuild">curated</span>{% endif %}
+    {% if indexed %}<span class="tag good" title="{{ "open-curated-title"|t }}">{{ "open-curated"|t }}</span>{% endif %}
   </li>
   {% endfor %}
-  {% if folders.is_empty() && error.is_none() %}<li class="dim">No folders here.</li>{% endif %}
+  {% if folders.is_empty() && error.is_none() %}<li class="dim">{{ "open-no-folders"|t }}</li>{% endif %}
 </ul>

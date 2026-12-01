@@ -23,6 +23,7 @@ pub mod icon;
 pub mod play;
 pub mod server;
 pub mod views;
+mod words;
 
 use std::path::PathBuf;
 use std::sync::Arc;

@@ -49,10 +49,29 @@ pub enum DbError {
     Newer(i64),
     /// A request that makes no sense, in words for the person who made it.
     #[error("{0}")]
-    Refused(String),
+    Refused(crate::words::Said),
     /// A file could not be read or written.
     #[error("{0}")]
     Io(#[from] std::io::Error),
+}
+
+impl DbError {
+    /// What went wrong, in `catalog`'s language. SQLite's and the disk's own words stay as they
+    /// are: they are read by whoever reports the fault, not acted on.
+    #[must_use]
+    pub fn said(&self, catalog: &pm_locale::Catalog) -> String {
+        use crate::words::Said;
+        let said = match self {
+            Self::NotIndexed(path) => Said::new("refused-not-indexed").with("path", path.display()),
+            Self::NotAFolder(path) => {
+                Said::new("refused-not-a-folder").with("path", path.display())
+            }
+            Self::Newer(schema) => Said::new("refused-newer").with("schema", schema),
+            Self::Refused(said) => said.clone(),
+            Self::Sql(_) | Self::Io(_) => return self.to_string(),
+        };
+        said.in_catalog(catalog)
+    }
 }
 
 /// An open curation database, and the root folder it curates.

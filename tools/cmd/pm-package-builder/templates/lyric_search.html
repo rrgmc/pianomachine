@@ -1,30 +1,30 @@
 {% extends "layout.html" %}
-{% block title %}Lyrics &middot; {{ crate::APP_NAME }}{% endblock %}
+{% block title %}{{ "nav-lyrics"|t }} &middot; {{ "app-name"|t }}{% endblock %}
 {% block content %}
 <form class="filters" id="lyric-search"
       hx-get="/lyrics/hits" hx-target="#hits" hx-swap="outerHTML"
       hx-trigger="keyup changed delay:400ms from:#q"
       hx-indicator="#hits"
       onsubmit="return false">
-  <label>Words that contain
+  <label>{{ "lyrics-contain"|t }}
     <input type="search" id="q" name="q" size="46" autofocus
-           placeholder="part of a line" value="{{ q }}">
+           placeholder="{{ "lyrics-part-of-a-line"|t }}" value="{{ q }}">
   </label>
-  <span class="dim">Every word must be in the song; accents and case do not matter.</span>
+  <span class="dim">{{ "lyrics-how-it-matches"|t }}</span>
 </form>
 <form class="filters" id="favorite-file"
       hx-post="/favorites/add" hx-include="#hits"
       hx-target="#favorite-result" hx-swap="innerHTML">
-  <label>Put the ticked songs in
+  <label>{{ "lyrics-put-ticked-in"|t }}
     <select name="favorite_id">
       {% for f in favorites %}
       <option value="{{ f.id }}">{{ f.name }}</option>
       {% endfor %}
     </select>
   </label>
-  <button class="primary">File them</button>
+  <button class="primary">{{ "lyrics-file-them"|t }}</button>
   {% if favorites.is_empty() %}
-  <span class="dim">Make a favorite on the <a href="/favorites">Favorites</a> page first.</span>
+  <span class="dim"><a href="/favorites">{{ "songs-no-favorites"|t }}</a></span>
   {% endif %}
   <span id="favorite-result"></span>
 </form>

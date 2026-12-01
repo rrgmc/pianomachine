@@ -1,11 +1,11 @@
 <div id="hits" class="firstwords">
 <div id="action-result"></div>
 {% if !searched %}
-  <p class="dim">Type a line, or part of one.</p>
+  <p class="dim">{{ "lyrics-type-a-line"|t }}</p>
 {% else if !indexed %}
-  <p class="dim">No song has words yet. <a href="/scan">Scan</a> the folder first.</p>
+  <p class="dim"><a href="/scan">{{ "lyrics-none-indexed"|t }}</a></p>
 {% else if hits.is_empty() %}
-  <p class="dim">No song sings that.</p>
+  <p class="dim">{{ "lyrics-not-found"|t }}</p>
 {% else %}
 {% let scanning = false %}
 {% include "songs_pager.html" %}
@@ -15,16 +15,16 @@
     <tr>
       <th></th>
       <th class="actions"></th>
-      <th>Artist</th>
-      <th>Title</th>
-      <th class="firstwords">First words</th>
-      <th>Language</th>
-      <th class="num">Length</th>
-      <th class="num">Suitability</th>
-      <th class="num">Score</th>
-      <th class="num">Parts</th>
-      <th class="num">Copies</th>
-      <th class="num">Versions</th>
+      <th>{{ "column-artist"|t }}</th>
+      <th>{{ "column-title"|t }}</th>
+      <th class="firstwords">{{ "column-first-words"|t }}</th>
+      <th>{{ "column-language"|t }}</th>
+      <th class="num">{{ "column-length"|t }}</th>
+      <th class="num">{{ "column-suitability"|t }}</th>
+      <th class="num">{{ "column-score"|t }}</th>
+      <th class="num">{{ "column-parts"|t }}</th>
+      <th class="num">{{ "column-copies"|t }}</th>
+      <th class="num">{{ "column-versions"|t }}</th>
     </tr>
   </thead>
   {% for hit in hits %}

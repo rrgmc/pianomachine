@@ -1,37 +1,37 @@
 <!doctype html>
-<html lang="en">
+<html lang="{{ crate::server::locale().tag() }}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Open a folder &mdash; {{ crate::APP_NAME }}</title>
+<title>{{ "open-title"|t }} &mdash; {{ "app-name"|t }}</title>
 <link rel="stylesheet" href="/static/style.css">
 <link rel="icon" href="/static/icon.png">
 <script src="/static/htmx.min.js" defer></script>
 <script src="/static/ui.js" defer></script>
 </head>
-<body data-js-answered="{what} answered {status}"
-      data-js-unreachable="The Package Builder did not answer: is it still running?"
-      data-js-timed-out="{what} took too long to answer"
-      data-js-swap-failed="{what} answered something this page could not show"
-      data-js-the-tool="The Package Builder">
+<body data-js-answered="{{ "js-answered"|t }}"
+      data-js-unreachable="{{ "js-unreachable"|t }}"
+      data-js-timed-out="{{ "js-timed-out"|t }}"
+      data-js-swap-failed="{{ "js-swap-failed"|t }}"
+      data-js-the-tool="{{ "js-the-tool"|t }}">
 <div id="toasts" class="toasts"></div>
 <header>
-  <h1>{{ crate::APP_NAME }}</h1>
+  <h1>{{ "app-name"|t }}</h1>
   {% match current %}
   {% when Some with (root) %}
     <span class="root">{{ root }}</span>
-    <a href="/songs">&larr; back to it</a>
+    <a href="/songs">{{ "open-back"|t }}</a>
   {% when None %}
-    <span class="counts">Choose a folder of MIDI and KAR files to curate</span>
+    <span class="counts">{{ "open-choose-a-folder"|t }}</span>
   {% endmatch %}
-  <span class="version" title="This build of the Package Builder">{{ crate::VERSION }}</span>
+  <span class="version" title="{{ "header-version-title"|t }}">{{ crate::VERSION }}</span>
   {% if windowed %}
   <button class="quit" hx-post="/browser" hx-target="#quit-said" hx-swap="innerHTML"
           hx-vals='js:{"url": window.location.href}'
-          title="Open this page in your web browser">Open in browser</button>
+          title="{{ "header-open-browser-title"|t }}">{{ "header-open-browser"|t }}</button>
   {% else %}
   <button class="quit" hx-post="/quit" hx-target="#quit-said" hx-swap="innerHTML"
-          title="Stop the Package Builder">Quit</button>
+          title="{{ "header-quit-title"|t }}">{{ "header-quit"|t }}</button>
   {% endif %}
   <span id="quit-said"></span>
 </header>
@@ -46,7 +46,7 @@
 <div class="chooser">
 {% if !recent.is_empty() %}
 <section class="recent">
-  <h2>Recent folders</h2>
+  <h2>{{ "open-recent"|t }}</h2>
   <ul>
   {% for folder in recent %}
     <li class="{% if !folder.openable() %}missing{% endif %}">
@@ -58,32 +58,30 @@
       {% endif %}
       <span class="path">{{ folder.path }}</span>
       {% if !folder.present %}
-        <span class="warn">not found &mdash; a drive not plugged in?</span>
+        <span class="warn">{{ "open-not-found"|t }}</span>
       {% else if !folder.indexed %}
-        <span class="warn">its .pmbuild is gone</span>
+        <span class="warn">{{ "open-database-gone"|t }}</span>
       {% endif %}
       <button class="forget" hx-post="/open/forget" hx-vals='{"path": "{{ crate::views::enc(folder.path) }}", "encoded": "1"}'
-              hx-target="#said" hx-swap="innerHTML" title="Take it off this list; nothing is deleted">&times;</button>
+              hx-target="#said" hx-swap="innerHTML" title="{{ "open-forget-title"|t }}">&times;</button>
     </li>
   {% endfor %}
   </ul>
 </section>
 {% endif %}
 <section class="browse">
-  <h2>Browse</h2>
+  <h2>{{ "open-browse"|t }}</h2>
   <div id="listing">
-    <button class="link" hx-get="/open/list" hx-target="#listing" hx-swap="innerHTML">
-      Browse this computer&hellip;
-    </button>
+    <button class="link" hx-get="/open/list" hx-target="#listing" hx-swap="innerHTML">{{ "open-browse-this-computer"|t }}</button>
   </div>
 </section>
 <section class="by-path">
-  <h2>Or type a path</h2>
+  <h2>{{ "open-or-type-a-path"|t }}</h2>
   <form hx-post="/open/open" hx-target="#opening" hx-swap="innerHTML">
     <input type="text" name="path" placeholder="{{ start }}" size="60">
-    <button type="submit">Open</button>
+    <button type="submit">{{ "open-open"|t }}</button>
     <button type="submit" name="create" value="1"
-            title="Start curating this folder: makes pm-package-builder.pmbuild in it">Start curating here</button>
+            title="{{ "open-create-here-title"|t }}">{{ "open-create-here"|t }}</button>
   </form>
 </section>
 </div>

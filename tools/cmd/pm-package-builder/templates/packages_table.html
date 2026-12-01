@@ -1,11 +1,11 @@
 <div id="packages-table"{% if oob %} hx-swap-oob="true"{% endif %}>
 {% if packages.is_empty() %}
-<p class="dim">No packages yet.</p>
+<p class="dim">{{ "packages-none-yet"|t }}</p>
 {% else %}
 <div class="panel">
 <table>
   <thead>
-    <tr><th>Name</th><th>Version</th><th class="num">Songs</th><th class="num">From</th><th>Last built</th><th></th></tr>
+    <tr><th>{{ "packages-name"|t }}</th><th>{{ "packages-version"|t }}</th><th class="num">{{ "favorites-songs"|t }}</th><th class="num">{{ "packages-from"|t }}</th><th>{{ "packages-last-built"|t }}</th><th></th></tr>
   </thead>
   <tbody>
   {% for p in packages %}
@@ -19,13 +19,13 @@
         {% match p.built_at %}
         {% when Some with (when) %}{{ when }}
           {% match p.out_path %}{% when Some with (path) %}<div class="dim mono">{{ path }}</div>{% when None %}{% endmatch %}
-        {% when None %}<span class="dim">never</span>
+        {% when None %}<span class="dim">{{ "packages-never"|t }}</span>
         {% endmatch %}
       </td>
       <td>
         <button class="danger" hx-post="/packages/{{ p.id }}/delete"
-                hx-confirm="Delete the package {{ p.name }}? Its songs stay; a file already built stays too."
-                hx-target="#action-result" hx-swap="innerHTML">Delete</button>
+                hx-confirm="{{ crate::views::said_named("packages-delete-confirm", p.name) }}"
+                hx-target="#action-result" hx-swap="innerHTML">{{ "action-delete"|t }}</button>
       </td>
     </tr>
   {% endfor %}

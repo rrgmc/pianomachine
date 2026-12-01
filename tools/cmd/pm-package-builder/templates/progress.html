@@ -11,10 +11,10 @@
   {% if running %}
   <div class="row">
     {% if stopping %}
-    <span class="dim">Stopping&hellip;</span>
+    <span class="dim">{{ "scan-stopping"|t }}</span>
     {% else %}
     <button hx-post="/scan/stop" hx-target="#progress" hx-swap="outerHTML"
-            title="Stop after the files being read now; what was read is kept">Stop</button>
+            title="{{ "scan-stop-title"|t }}">{{ "scan-stop"|t }}</button>
     {% endif %}
   </div>
   {% endif %}
@@ -22,20 +22,20 @@
   {% when Some with (error) %}<div class="message error">{{ error }}</div>
   {% when None %}{% endmatch %}
   {% if canceled %}
-  <div class="message">Stopped early: what was read is kept, and the next scan carries on.</div>
+  <div class="message">{{ "scan-stopped-early"|t }}</div>
   {% endif %}
   {% if !steps.is_empty() %}
-  <ol class="steps" aria-label="Steps">
+  <ol class="steps" aria-label="{{ "scan-steps"|t }}">
     {%- for (name, state, took) in steps %}
     <li class="step {{ state }}">
       <span class="step-name">{{ name }}</span>
       {%- match took %}{% when Some with (took) %} <span class="mono dim">{{ took }}</span>{% when None %}{% endmatch %}
-      {%- if state == &"skipped" %} <span class="dim">not needed</span>{% endif %}
+      {%- if state == &"skipped" %} <span class="dim">{{ "step-not-needed"|t }}</span>{% endif %}
     </li>
     {%- endfor %}
   </ol>
   {% endif %}
   {% if finished && found_any %}
-  <p><a href="/songs">Browse what was found &rarr;</a></p>
+  <p><a href="/songs">{{ "scan-browse-what-was-found"|t }}</a></p>
   {% endif %}
 </div>

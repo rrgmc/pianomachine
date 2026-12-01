@@ -6,6 +6,7 @@ use rusqlite::{OptionalExtension, params};
 
 use super::{Db, DbError};
 use crate::model::FavoriteNode;
+use crate::words::Said;
 
 impl Db {
     /// Every favorite, filings first, then working lists, each by name.
@@ -37,12 +38,12 @@ impl Db {
     pub fn create_favorite(&self, name: &str) -> Result<i64, DbError> {
         let name = name.trim();
         if name.is_empty() {
-            return Err(DbError::Refused("a favorite needs a name".to_owned()));
+            return Err(DbError::Refused(Said::new("refused-favorite-name")));
         }
         if self.favorite_named(name)?.is_some() {
-            return Err(DbError::Refused(format!(
-                "there is already a favorite called {name}"
-            )));
+            return Err(DbError::Refused(
+                Said::new("refused-favorite-taken").with("name", name),
+            ));
         }
         self.conn
             .execute("INSERT INTO favorites(name) VALUES (?1)", [name])?;
@@ -63,12 +64,12 @@ impl Db {
     pub fn rename_favorite(&self, id: i64, name: &str) -> Result<(), DbError> {
         let name = name.trim();
         if name.is_empty() {
-            return Err(DbError::Refused("a favorite needs a name".to_owned()));
+            return Err(DbError::Refused(Said::new("refused-favorite-name")));
         }
         if self.favorite_named(name)?.is_some_and(|other| other != id) {
-            return Err(DbError::Refused(format!(
-                "there is already a favorite called {name}"
-            )));
+            return Err(DbError::Refused(
+                Said::new("refused-favorite-taken").with("name", name),
+            ));
         }
         self.conn.execute(
             "UPDATE favorites SET name = ?2 WHERE id = ?1",
