@@ -255,6 +255,14 @@ jobs:
             fi
           done
           if [ -n "$missing" ]; then
+            # Why, without a name: a certificate exported without its private key is no identity,
+            # and one whose chain does not verify is not a valid one.
+            for kind in "Developer ID Application" "Developer ID Installer"; do
+              certs=$(security find-certificate -a -c "$kind" "$keychain" 2>/dev/null | grep -c '"labl"' || true)
+              all=$(security find-identity "$keychain" | grep -c "\"$kind: " || true)
+              valid=$(security find-identity -v "$keychain" | grep -c "\"$kind: " || true)
+              echo "release: $kind: $certs certificate(s), $all identity(ies) with a private key, $valid valid"
+            done
             echo "::error::MACOS_CERTIFICATE_P12 holds no ${missing#, } identity; a .pkg needs both the Developer ID Application and the Developer ID Installer, exported into one .p12."
             exit 1
           fi
