@@ -112,7 +112,7 @@ fn a_spec_for_files_suggests_parts_and_builds_a_scored_package() {
     let manifest = spec.build(&spec_path, &out).unwrap();
     let suitability = manifest.songs[0].suitability.as_ref().unwrap();
     assert_eq!(suitability["rating"], 10);
-    assert_eq!(suitability["revision"], 1);
+    assert_eq!(suitability["revision"], pm_suitability::REVISION);
     assert_eq!(suitability["value"], u64::from(scores[0].value));
     // The words are scored too, apart: this song has none.
     let sung = manifest.songs[0].lyrics_suitability.as_ref().unwrap();
