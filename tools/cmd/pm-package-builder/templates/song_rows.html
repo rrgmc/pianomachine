@@ -32,4 +32,5 @@
 {% include "songs_pager.html" %}
 {% endif %}
 </div>
-{% include "filter_chips.html" %}
+{# Only an answer to /songs/rows carries the chips: the full page has them in its filter panel. #}
+{% if oob_chips %}{% include "filter_chips.html" %}{% endif %}

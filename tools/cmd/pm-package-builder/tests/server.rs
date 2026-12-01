@@ -202,6 +202,12 @@ async fn a_folder_is_curated_through_the_pages() {
         "the chips say what narrows it"
     );
     let id = first_id(&rows);
+    let (_, page) = tool.get("/songs?q=bohem").await;
+    assert_eq!(
+        page.matches("id=\"filter-chips\"").count(),
+        1,
+        "the full page draws the chips once, not again under the rows"
+    );
 
     // Row actions.
     let (status, row, _) = tool

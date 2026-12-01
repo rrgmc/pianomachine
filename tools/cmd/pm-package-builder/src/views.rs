@@ -410,7 +410,8 @@ pub struct SongRows {
     pub scanning: bool,
     /// The chips, sent out of band.
     pub chips: Vec<(String, String)>,
-    /// Always true here: the chips are redrawn out of band.
+    /// True when answering /songs/rows: the chips are redrawn out of band. False inside the full
+    /// page, which draws them in its filter panel, so the rows carry none.
     pub oob_chips: bool,
     /// Rows in a list are drawn closed.
     pub editing: bool,
