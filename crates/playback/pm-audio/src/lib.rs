@@ -1,0 +1,19 @@
+//! Sequencing a song into a SoundFont synthesizer, and the audio output.
+//!
+//! * [`sequencer`] sends a song's events into a [`MidiSink`] at the right moment, and seeks. It
+//!   needs no device and no SoundFont, so timing and seeking are tested on their own.
+//! * [`player`] joins a sequencer to a `rustysynth` synthesizer and fills audio buffers. It runs
+//!   inside the audio callback and takes its orders through a lock-free queue.
+//! * [`output`] opens the default output device with `cpal` and runs a player on it.
+//!
+//! **Real-time rule.** Nothing reached from the audio callback allocates, locks or does I/O. Songs
+//! and synthesizers are built on the UI thread and handed over; the ones replaced are handed back
+//! to be dropped there.
+
+pub mod output;
+pub mod player;
+pub mod sequencer;
+
+pub use crate::output::{AudioError, AudioOutput};
+pub use crate::player::{Command, Player, Retired, Shared};
+pub use crate::sequencer::{MidiSink, Sequencer};

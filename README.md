@@ -4,8 +4,23 @@ Learn to play songs from MIDI and KAR files, on any instrument. Notes fall towar
 with the music, each pitch in its own colour. Turn off the parts you want to play yourself and the
 rest of the song plays along as your accompaniment.
 
-> **Status: planning.** There is no code yet. The design is in
-> [`docs/specs/pianomachine-v1.md`](docs/specs/pianomachine-v1.md).
+> **Status: early.** The player core works: open a MIDI or KAR file and it plays through a
+> SoundFont while its notes fall onto a keyboard. Parts, packages and the rest below are still to
+> come; the design is in [`docs/specs/pianomachine-v1.md`](docs/specs/pianomachine-v1.md).
+
+## Trying it
+
+It needs a Rust toolchain, CMake and a C compiler (SDL3 is built from source), and a General MIDI
+SoundFont such as FluidR3 or Colombo. With [Task](https://taskfile.dev) installed:
+
+```sh
+export PM_SOUNDFONT=/path/to/bank.sf2
+task run SONG=/path/to/song.kar
+```
+
+or `cargo run --release -p pianomachine -- --soundfont bank.sf2 song.kar`. A file can also be
+dropped onto the window. **Space** plays and pauses, **Left** and **Right** move five seconds,
+**Home** goes back to the start, **Esc** quits. `task` lists everything else that can be run.
 
 ## What the first version will do
 

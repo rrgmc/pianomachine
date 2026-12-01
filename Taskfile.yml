@@ -1,0 +1,92 @@
+# Everything routine, in one place. `task` alone prints the list.
+#
+#   task                                   # the whole list, a line each
+#   task check                             # fmt, clippy and the tests: what CI runs, before a push
+#   task build                             # cargo build --workspace
+#   task run SONG=path/to/song.kar         # play a song (needs PM_SOUNDFONT, see below)
+#   task screenshot SONG=... AT=30         # draw the screen 30 s into a song, into OUT (a BMP)
+#   task survey DIR=path/to/songs LIMIT=5000  # read every MIDI/KAR under DIR and count failures
+#
+# **The SoundFont comes from `PM_SOUNDFONT`**, set in your shell to a General MIDI `.sf2`. Nothing
+# here names one: where a bank lives is a fact about a machine, not about the repository.
+#
+# **This file is the index of what can be run here.** The cargo aliases in `.cargo/config.toml`
+# (`cargo pm-lint`, `cargo pm-test`, `cargo pm`) are what most tasks call, so either works.
+
+version: '3'
+
+silent: true
+
+vars:
+  VERSION:
+    sh: p=$(cargo pkgid -p pianomachine); p=${p##*#}; echo "${p##*@}"
+  SONG: ''
+  AT: '0'
+  OUT: 'screenshot.bmp'
+  DIR: ''
+  LIMIT: ''
+
+env:
+  # SDL3's CMake build still declares an old minimum; newer CMake refuses it without this.
+  CMAKE_POLICY_VERSION_MINIMUM: '3.5'
+
+tasks:
+  default:
+    cmds:
+      - task --list
+
+  version:
+    desc: 'Print the workspace version'
+    cmds:
+      - echo "{{.VERSION}}"
+
+  build:
+    desc: 'Build every crate -- `cargo pm-build`'
+    cmds:
+      - cargo pm-build {{.CLI_ARGS}}
+
+  test:
+    desc: 'Run the tests -- `cargo pm-test`; set PM_SOUNDFONT to include the real-bank test'
+    cmds:
+      - cargo pm-test {{.CLI_ARGS}}
+
+  lint:
+    desc: 'Clippy over everything, warnings as errors -- `cargo pm-lint`'
+    cmds:
+      - cargo pm-lint
+
+  fmt:
+    desc: 'Format the workspace'
+    cmds:
+      - cargo fmt --all
+
+  check:
+    desc: 'What CI runs: formatting, clippy and the tests'
+    cmds:
+      - cargo fmt --all --check
+      - task: lint
+      - task: test
+
+  run:
+    desc: 'Play SONG at once (release build); without SONG, open the window and drop a file on it'
+    cmds:
+      - cargo run --release -p pianomachine -- {{if .SONG}}--play "{{.SONG}}"{{end}} {{.CLI_ARGS}}
+
+  screenshot:
+    desc: 'Draw the screen AT seconds into SONG, into OUT (default screenshot.bmp)'
+    requires:
+      vars: [SONG]
+    cmds:
+      - cargo run --release -p pianomachine -- --screenshot "{{.OUT}}" --at {{.AT}} "{{.SONG}}"
+
+  survey:
+    desc: 'Read every MIDI/KAR file under DIR (at most LIMIT) and count what fails and why'
+    requires:
+      vars: [DIR]
+    cmds:
+      - cargo run --release -q -p pm-song --example survey -- "{{.DIR}}" {{.LIMIT}}
+
+  clean:
+    desc: 'Remove the build output'
+    cmds:
+      - cargo clean

@@ -1,0 +1,22 @@
+[package]
+name = "pianomachine"
+description = "Learn to play songs from MIDI and KAR files, on any instrument"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+pm-song = { workspace = true }
+pm-audio = { workspace = true }
+pm-display = { workspace = true }
+sdl3 = { workspace = true }
+rustysynth = { workspace = true }
+anyhow = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }

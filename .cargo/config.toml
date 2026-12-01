@@ -1,0 +1,11 @@
+# Short names for what is run most, in the `pm-` namespace so they never shadow a cargo command.
+# `Taskfile.yml` is the index of everything that can be run; these are what its tasks call.
+[alias]
+pm-build = "build --workspace"
+pm-test = "test --workspace --locked"
+pm-lint = "clippy --workspace --all-targets --locked -- -D warnings"
+pm = "run -p pianomachine --"
+
+[env]
+# SDL3's CMake build still declares an old minimum; newer CMake refuses it without this.
+CMAKE_POLICY_VERSION_MINIMUM = "3.5"

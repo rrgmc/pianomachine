@@ -1,0 +1,53 @@
+[workspace]
+resolver = "3"
+members = [
+    # What a song is.
+    "crates/song/pm-song",
+    # Turning one into sound and picture.
+    "crates/playback/pm-audio",
+    "crates/playback/pm-display",
+    # The application.
+    "crates/machine/pianomachine",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+# Equal to the pin in `rust-toolchain.toml`; raise the two together.
+rust-version = "1.98.1"
+license = "MIT"
+repository = "https://github.com/rrgmc/pianomachine"
+publish = false
+
+[workspace.dependencies]
+pm-song = { path = "crates/song/pm-song" }
+pm-audio = { path = "crates/playback/pm-audio" }
+pm-display = { path = "crates/playback/pm-display" }
+
+midly = "0.5.3"
+# Taken from a git branch rather than crates.io, as KaraokeMachine does: the fork keeps SF2
+# modulators and loads banks leniently.
+rustysynth = { git = "https://github.com/rrgmc/rustysynth", branch = "custom" }
+cpal = "0.18.2"
+# Lock-free queues between the UI thread and the audio callback.
+rtrb = "0.4.1"
+sdl3 = { version = "0.18.4", features = ["build-from-source-static"] }
+thiserror = "2.0.20"
+anyhow = "1.0.104"
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+missing_docs = "warn"
+
+[workspace.lints.clippy]
+todo = "warn"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+
+# The synthesizer is unusable unoptimized: a debug build underruns the audio device.
+[profile.dev.package.rustysynth]
+opt-level = 2
