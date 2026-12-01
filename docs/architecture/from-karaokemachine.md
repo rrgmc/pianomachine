@@ -98,7 +98,7 @@ Written for the Spec Editor (23e8559, 2026-11-30) and taken from it by the Packa
 
 | PianoMachine | KaraokeMachine | Copied | Changed | Changed lines |
 |---|---|---|---|---|
-| `src/lyrics.rs` (eebb92c, 2026-11-30) | `km-display`'s lyrics | Two alternating rows with a wipe, in KaraokeMachine's amber | Drawn over the falling notes (top or middle), left of the part list, at 1.6× text size | — |
+| `src/lyrics.rs` (eebb92c, 2026-11-30) | `km-display`'s lyrics | Alternating lines with a wipe, in KaraokeMachine's amber | The two rows became the two halves of one row (2026-12-01), above the falling notes rather than over them, at 1.6× text size | — |
 | `src/text.rs` (2f93edd, 03cd0b6) | `km-display/src/text.rs` | The system font and the `FALLBACK_CANDIDATES` chain | Hangul moved up to second, Thai added; far smaller | 1,902 of 454 / 1,761 |
 
 ### The audio output (`pm-audio`)

@@ -109,8 +109,8 @@ them too. It never goes to silence: the metronome has its own switch, and a sile
 only seem to hang. Each change is confirmed on the screen, the status line shows a volume other
 than 100%, and it carries from song to song. `--click-volume PERCENT` sets it at the start.
 
-**`L` hides and shows the lyrics; `Shift+L` moves them between the top and the middle**
-(2026-11-30). `--lyrics top|middle|off` sets them at the start.
+**`L` hides and shows the lyrics** (2026-11-30). `--lyrics on|off` sets them at the start
+(2026-12-01; `Shift+L` and `--lyrics top|middle` went with the lyrics over the notes).
 
 **`C` cycles the color schemes**, naming the new one briefly on the screen (2026-11-30): pitch
 class, pitch class and octave, part, hand. `--colors pitch|octave|part|hand` sets it at the start.

@@ -63,18 +63,21 @@ The colors follow the keys notes sound on, so a transposed song is colored as it
 
 ## Lyrics are shown as KaraokeMachine shows them
 
-**When a file has lyrics, they are drawn as KaraokeMachine draws them, at the top or the middle of
-the screen** (2026-11-30).
+**When a file has lyrics, they are drawn as KaraokeMachine draws them, in a row of their own above
+the falling notes** (2026-11-30; the row 2026-12-01).
 
-- **Two rows that alternate, with a wipe** (2026-11-30): the line being sung in one row, the next
-  already waiting, dimmer, in the other; when a line is over, the line after it takes its row. The
-  sung part turns KaraokeMachine's amber as each syllable is sung. A line more than six seconds
-  away is not shown, so an instrumental shows no words.
-- **At the top by default, the middle a key away** (2026-11-30). At the top the words sit where
-  notes have only just appeared, far from the keys the player watches; the middle is nearer the
-  eye for a singer. They are drawn left of the parts list, over a dark band so they read over the
-  notes, in a font 1.6 times the size of the rest of the text.
-- A file with no lyrics draws nothing.
+- **One line of text, the lines alternating left and right, with a wipe** (2026-12-01; two rows
+  over the notes before): the line being sung on one side, the next already waiting, dimmer, on
+  the other; even lines on the left, odd on the right, so a line keeps its place from waiting to
+  sung, as KaraokeMachine's two rows alternate. A line too long for half the row is drawn alone,
+  centered, and the next waits until it is sung. The sung part turns KaraokeMachine's amber as
+  each syllable is sung. A line more than six seconds away is not shown, so an instrumental shows
+  no words.
+- **Never over the notes** (2026-12-01; over the falling notes, at the top or a key away in the
+  middle, before). Words over the roll hid the notes they sat on, and a dark band behind them hid
+  more. The row is between the control strip and the falling notes, across the whole window, in
+  a font 1.6 times the size of the rest of the text; it is kept only while a song with lyrics
+  shows them, so a song without, or with **L** off, gives the room to the notes.
 - **Words written all in capitals are drawn in sentence case: KaraokeMachine's rule is taken
   whole** (2026-12-01). A screen of capitals is harder to read at singing speed, and a file whose
   letters are nearly all capitals (under 8 lowercase in 100) says nothing with them; each line in

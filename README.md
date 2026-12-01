@@ -242,8 +242,9 @@ ends the notes it was playing through, until it returns. A build without the fea
 
 ### Lyrics
 
-A KAR or MIDI file with lyrics shows them over the falling notes, as a karaoke screen does: the line
-being sung and the next, the words turning amber as they are sung. What the file carries that is
+A KAR or MIDI file with lyrics shows them in a line of their own above the falling notes, never
+over them: the line being sung on one side and the next on the other, alternating left and right
+(a line too long for half the screen is shown alone), the words turning amber as they are sung. What the file carries that is
 not sung is left out: a sequencer's credits and contact details, publishers' notices, and chord or
 key notation; words written all in capitals are shown in sentence case. Words in Cyrillic, Greek,
 Japanese, Chinese, Korean and other non-Latin 8-bit encodings are recognized and drawn, and a
@@ -251,8 +252,7 @@ package can name a song's encoding where they are not. Polish, Czech, Slovak, Ro
 Turkish, Lithuanian and Latvian 8-bit encodings are told apart from Western ones by their letters;
 in a package, a song's language does it for short files, and for Hungarian and Estonian, whose
 letters read as Western ones. **L** hides and shows
-them, **Shift+L** moves them between the top and the middle of the screen; `--lyrics middle` or
-`--lyrics off` at the start.
+them, giving their line back to the notes; `--lyrics off` at the start.
 
 ## What the first version will do
 
