@@ -31,11 +31,12 @@ const SCHEMA: &str = include_str!("schema.sql");
 
 /// The schema's version, in `PRAGMA user_version`. A database from a newer build is refused rather
 /// than opened, so this build never curates a corpus with columns it does not know.
-pub const SCHEMA_VERSION: i64 = 3;
+pub const SCHEMA_VERSION: i64 = 4;
 
 /// What brings a database of each older version up to the next: version 1 gains the lyrics
 /// suitability, which the next scan fills in, since every row's analysis revision is older;
-/// version 2 gains the mark of a favorite imported from KaraokeMachine.
+/// version 2 gains the mark of a favorite imported from KaraokeMachine; version 3 gains the melody
+/// channel, which the next scan fills in, as the analysis revision moved with it.
 const MIGRATIONS: &[&str] = &[
     "ALTER TABLE songs ADD COLUMN lyrics_suitability INTEGER;
      ALTER TABLE songs ADD COLUMN suitability_lyrics INTEGER;
@@ -44,6 +45,10 @@ const MIGRATIONS: &[&str] = &[
     "ALTER TABLE favorites ADD COLUMN imported_from TEXT;
      ALTER TABLE favorites ADD COLUMN imported_id INTEGER;
      ALTER TABLE favorites ADD COLUMN imported_at TEXT;",
+    "ALTER TABLE songs ADD COLUMN melody_channel INTEGER;
+     ALTER TABLE songs ADD COLUMN melody_confidence REAL;
+     ALTER TABLE songs ADD COLUMN melody_abstained TEXT;
+     ALTER TABLE songs ADD COLUMN melody_signals TEXT NOT NULL DEFAULT '[]';",
 ];
 
 /// What went wrong with the database.

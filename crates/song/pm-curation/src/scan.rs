@@ -29,8 +29,8 @@ use crate::workspace;
 /// [`pm_suitability::LYRICS_REVISION`], or anything else read from a file that changes. A file read
 /// by another revision is read again.
 ///
-/// 2: the lyrics suitability. 3: the lyrics rubric's `no_melody` warning.
-pub const ANALYSIS_REVISION: u32 = 3;
+/// 2: the lyrics suitability. 3: the lyrics rubric's `no_melody` warning. 4: the melody channel.
+pub const ANALYSIS_REVISION: u32 = 4;
 
 /// The extensions a song file has.
 pub const SONG_EXTENSIONS: &[&str] = &["mid", "midi", "kar"];
@@ -81,6 +81,14 @@ pub struct Analysis {
     pub lyrics_warnings: String,
     /// Its words, a line each; `None` without any.
     pub lyrics: Option<String>,
+    /// The channel that plays the sung line, 0-based; `None` where detection abstained.
+    pub melody_channel: Option<u8>,
+    /// How sure detection is of it, 0.0 to 1.0.
+    pub melody_confidence: Option<f32>,
+    /// Why detection abstained, as KaraokeMachine stores it: `ambiguous`, `no_supporting_evidence`.
+    pub melody_abstained: Option<String>,
+    /// The signals that found it: a JSON array.
+    pub melody_signals: String,
     /// Near-identical songs share it.
     pub fingerprint: Option<String>,
 }
@@ -154,6 +162,8 @@ pub fn analyze(bytes: &[u8], file_name: &str) -> Result<Analysis, Unreadable> {
     let (det_artist, det_title) = names_of(&stem);
     let b = scored.breakdown;
     let sung = pm_suitability::assess_lyrics(&song);
+    let melody = pm_suitability::detect_melody(&song);
+    let found = melody.channel();
     Ok(Analysis {
         id,
         det_title,
@@ -172,6 +182,20 @@ pub fn analyze(bytes: &[u8], file_name: &str) -> Result<Analysis, Unreadable> {
         lyrics_components: [sung.breakdown.lyrics, sung.breakdown.sync],
         lyrics_warnings: serde_json::to_string(&sung.warnings).expect("json serializes"),
         lyrics: (!lyrics.iter().all(String::is_empty)).then(|| lyrics.join("\n")),
+        melody_channel: found.map(|m| m.channel),
+        melody_confidence: found.map(|m| m.confidence),
+        melody_abstained: match &melody {
+            pm_suitability::MelodyOutcome::Abstained { abstained } => {
+                serde_json::to_value(abstained)
+                    .ok()
+                    .and_then(|v| v.as_str().map(str::to_owned))
+            }
+            pm_suitability::MelodyOutcome::Found(_) => None,
+        },
+        melody_signals: serde_json::to_string(
+            &found.map(|m| m.signals.as_slice()).unwrap_or_default(),
+        )
+        .expect("json serializes"),
         fingerprint: crate::dupes::fingerprint(&song),
         stem,
     })

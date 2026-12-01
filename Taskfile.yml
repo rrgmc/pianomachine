@@ -300,7 +300,7 @@ tasks:
       - cargo run --release -q -p pm-song --example survey -- "{{.DIR}}" {{.LIMIT}}
 
   score-survey:
-    desc: 'Suggest parts for every MIDI/KAR file under DIR (at most LIMIT), score them, and count broken suggestions'
+    desc: 'Suggest parts for every MIDI/KAR file under DIR (at most LIMIT), score them, find their melody channel, and count broken suggestions'
     requires:
       vars: [DIR]
     cmds:

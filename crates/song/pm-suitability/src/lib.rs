@@ -10,15 +10,30 @@
 //! rescored when the rubric changes. Tuning numbers are in [`thresholds`].
 //!
 //! **How well its words serve singing along is a second score** ([`assess_lyrics`], KaraokeMachine's
-//! lyric components): PianoMachine needs no words, so they never move the first.
+//! lyric components): PianoMachine needs no words, so they never move the first. Nor does
+//! [`detect_melody`], KaraokeMachine's search for the channel that plays the sung line.
 
+pub mod channel;
 mod lyrics;
+pub mod melody;
 pub mod thresholds;
 
 pub use lyrics::{
     LYRICS_COMPONENT_MAX, LYRICS_REVISION, LyricsBreakdown, LyricsSuitability, LyricsWarning,
     LyricsWarningCode, assess_lyrics,
 };
+pub use melody::{Abstention, MelodyChannel, MelodyEvidence, MelodyOutcome, MelodySignal};
+
+/// Which channel carries the sung line, KaraokeMachine's melody detection, or why none is claimed.
+pub fn detect_melody(song: &Song) -> MelodyOutcome {
+    melody::detect(song, &channel::measure(song))
+}
+
+/// Every non-drum channel weighed as the sung line, strongest first, gates reported rather than
+/// applied: what [`detect_melody`] weighed, without the choosing.
+pub fn rank_melody(song: &Song) -> Vec<MelodyEvidence> {
+    melody::rank(song, &channel::measure(song))
+}
 
 use pm_song::{DRUM_CHANNEL, NO_PART, Part, Parts, Song};
 use serde::{Deserialize, Serialize};

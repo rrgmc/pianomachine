@@ -649,7 +649,10 @@ pub async fn song(AxumState(state): Shared, UrlPath(id): UrlPath<String>) -> Res
                     })
                     .collect::<Vec<_>>()
                     .join("; ");
-                (p.name.clone(), program, selectors)
+                let sings = song
+                    .melody_channel
+                    .is_some_and(|c| p.selectors.iter().any(|s| s.channel == c));
+                (p.name.clone(), program, selectors, sings)
             })
             .collect();
         let fixes: Vec<serde_json::Value> = serde_json::from_str(&song.fixes).unwrap_or_default();
@@ -690,6 +693,7 @@ pub async fn song(AxumState(state): Shared, UrlPath(id): UrlPath<String>) -> Res
             files,
             lyrics,
             favorites,
+            melody_said: melody_said(&song),
             notes_said: sentence(
                 &Said::new("song-notes-on-channels")
                     .with("notes", song.note_count)
@@ -699,6 +703,46 @@ pub async fn song(AxumState(state): Shared, UrlPath(id): UrlPath<String>) -> Res
         })
     })();
     page(&state, "songs", drawn)
+}
+
+/// Which channel plays the sung line, and how it was found, or why none was claimed.
+fn melody_said(song: &pm_curation::model::SongDetail) -> String {
+    if let Some(channel) = song.melody_channel {
+        let signals: Vec<String> = song
+            .parsed_melody_signals()
+            .iter()
+            .filter_map(|code| {
+                Some(say(match code.as_str() {
+                    "track_name" => "melody-signal-track-name",
+                    "lyric_alignment" => "melody-signal-lyric-alignment",
+                    "note_per_syllable" => "melody-signal-note-per-syllable",
+                    "monophonic" => "melody-signal-monophonic",
+                    "vocal_range" => "melody-signal-vocal-range",
+                    "conventional_channel" => "melody-signal-conventional-channel",
+                    _ => return None,
+                }))
+            })
+            .collect();
+        return sentence(
+            &Said::new("song-melody-channel")
+                .with("channel", channel + 1)
+                .with(
+                    "confidence",
+                    (song.melody_confidence.unwrap_or_default() * 100.0).round() as i64,
+                )
+                .with("signals", signals.join(", ")),
+        );
+    }
+    let why = match song.melody_abstained.as_deref() {
+        None => return say("song-melody-not-looked"),
+        Some("no_candidates") => "melody-abstained-no-candidates",
+        Some("nothing_monophonic") => "melody-abstained-nothing-monophonic",
+        Some("outside_vocal_range") => "melody-abstained-outside-vocal-range",
+        Some("silent_under_the_words") => "melody-abstained-silent-under-the-words",
+        Some("ambiguous") => "melody-abstained-ambiguous",
+        Some(_) => "melody-abstained-no-supporting-evidence",
+    };
+    sentence(&Said::new("song-melody-none").with("why", say(why)))
 }
 
 pub async fn bulk_language(AxumState(state): Shared, Form(pairs): Form<Pairs>) -> Answer {

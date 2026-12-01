@@ -66,6 +66,13 @@ CREATE TABLE IF NOT EXISTS songs (
     suitability_lyrics  INTEGER,
     suitability_sync    INTEGER,
     lyrics_warnings     TEXT    NOT NULL DEFAULT '[]',
+    -- The channel that plays the sung line, 0-based, KaraokeMachine's detection and its columns:
+    -- NULL when it abstained, and `melody_abstained` then says why. Shown, never scored.
+    melody_channel      INTEGER,
+    melody_confidence   REAL,
+    melody_abstained    TEXT,
+    -- The signals that found it, a JSON array.
+    melody_signals      TEXT    NOT NULL DEFAULT '[]',
     analysis_revision   INTEGER,
     -- The curator's rating, 0-10: the suitability's fifth component.
     user_score          INTEGER,

@@ -326,6 +326,9 @@ td.mono, .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace
 /* A video song, which has no automatic suitability. The dim gray of every other "nobody said" mark
    on the page rather than a color: nothing was measured, so nothing should read as a verdict. */
 .suitability.none { color: var(--dim); }
+/* The lyrics suitability, a shade darker than the song's own beside it, so the two columns of
+   the same colors read apart; still well above the background. */
+.suitability.words { filter: brightness(0.78); }
 
 /* The quality hint's place, beside the tick it belongs to.
  *

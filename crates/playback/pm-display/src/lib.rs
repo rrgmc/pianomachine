@@ -9,7 +9,7 @@
 //!   bar.
 //! * `pictures` draws a picture of each drum lane's drum on its pad.
 //! * [`choices`] draws a small list to pick from over the screen: the MIDI ports.
-//! * [`lyrics`] draws a song's lyrics over the falling notes, as KaraokeMachine does.
+//! * [`lyrics`] draws a song's lyrics in a row above the falling notes.
 //! * [`browser`] draws the song browser.
 //! * [`text`] draws text in a system font, or SDL's debug font when there is none.
 
@@ -31,7 +31,7 @@ pub use crate::color::Scheme;
 pub use crate::controls::{ControlHit, Controls};
 pub use crate::icon::set_window_icon;
 pub use crate::keyboard::{KeyRange, Keyboard};
-pub use crate::lyrics::{LyricsPlace, LyricsView};
+pub use crate::lyrics::LyricsView;
 pub use crate::screen::{Overlay, PanelHit, PartLine, Screen, Shown};
 pub use crate::text::Text;
 pub use crate::view::{DrumLane, DrumLanes, PartView, PianoRoll};
