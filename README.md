@@ -4,9 +4,9 @@ Learn to play songs from MIDI and KAR files, on any instrument. Notes fall towar
 with the music, each pitch in its own colour. Turn off the parts you want to play yourself and the
 rest of the song plays along as your accompaniment.
 
-> **Status: early.** The player core works: open a MIDI or KAR file and it plays through a
-> SoundFont while its notes fall onto a keyboard. Parts, packages and the rest below are still to
-> come; the design is in [`docs/specs/pianomachine-v1.md`](docs/specs/pianomachine-v1.md).
+> **Status: early.** Open a MIDI or KAR file and it plays through a SoundFont while its notes fall
+> onto a keyboard; each channel is a part you can take over. Packages and the rest below are still
+> to come; the design is in [`docs/specs/pianomachine-v1.md`](docs/specs/pianomachine-v1.md).
 
 ## Trying it
 
@@ -21,6 +21,11 @@ task run SONG=/path/to/song.kar
 or `cargo run --release -p pianomachine -- --soundfont bank.sf2 song.kar`. A file can also be
 dropped onto the window. **Space** plays and pauses, **Left** and **Right** move five seconds,
 **Home** goes back to the start, **Esc** quits. `task` lists everything else that can be run.
+
+The parts list, top right, has one part per MIDI channel, named by its instrument. Press a part's
+number (or click its line) to play it yourself: it goes silent and only its notes fall. **0** hands
+every part back to the song, which then shows all notes dimmed; **Tab** hides the list. Drum parts
+can be muted but are not drawn yet.
 
 ## What the first version will do
 

@@ -4,7 +4,7 @@
 #   task check                             # fmt, clippy and the tests: what CI runs, before a push
 #   task build                             # cargo build --workspace
 #   task run SONG=path/to/song.kar         # play a song (needs PM_SOUNDFONT, see below)
-#   task screenshot SONG=... AT=30         # draw the screen 30 s into a song, into OUT (a BMP)
+#   task screenshot SONG=... AT=30 MUTE=1  # draw the screen 30 s into a song, part 1 muted, into OUT
 #   task survey DIR=path/to/songs LIMIT=5000  # read every MIDI/KAR under DIR and count failures
 #
 # **The SoundFont comes from `PM_SOUNDFONT`**, set in your shell to a General MIDI `.sf2`. Nothing
@@ -22,6 +22,7 @@ vars:
     sh: p=$(cargo pkgid -p pianomachine); p=${p##*#}; echo "${p##*@}"
   SONG: ''
   AT: '0'
+  MUTE: ''
   OUT: 'screenshot.bmp'
   DIR: ''
   LIMIT: ''
@@ -68,16 +69,16 @@ tasks:
       - task: test
 
   run:
-    desc: 'Play SONG at once (release build); without SONG, open the window and drop a file on it'
+    desc: 'Play SONG at once (release build), MUTE parts (1,3) muted; without SONG, drop a file on the window'
     cmds:
-      - cargo run --release -p pianomachine -- {{if .SONG}}--play "{{.SONG}}"{{end}} {{.CLI_ARGS}}
+      - cargo run --release -p pianomachine -- {{if .MUTE}}--mute {{.MUTE}}{{end}} {{if .SONG}}--play "{{.SONG}}"{{end}} {{.CLI_ARGS}}
 
   screenshot:
-    desc: 'Draw the screen AT seconds into SONG, into OUT (default screenshot.bmp)'
+    desc: 'Draw the screen AT seconds into SONG, MUTE parts muted, into OUT (default screenshot.bmp)'
     requires:
       vars: [SONG]
     cmds:
-      - cargo run --release -p pianomachine -- --screenshot "{{.OUT}}" --at {{.AT}} "{{.SONG}}"
+      - cargo run --release -p pianomachine -- --screenshot "{{.OUT}}" --at {{.AT}} {{if .MUTE}}--mute {{.MUTE}}{{end}} "{{.SONG}}"
 
   survey:
     desc: 'Read every MIDI/KAR file under DIR (at most LIMIT) and count what fails and why'
