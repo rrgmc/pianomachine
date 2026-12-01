@@ -87,14 +87,34 @@ fn latin_language(language: &str) -> Option<(&'static [u8], &'static [&'static E
 /// which are in the encoding for the odd loanword: in a file, they are where Windows-1252 reads
 /// the bytes of another encoding's letters (Turkish `ş`, `ı`, `ğ`; Czech `š`, `ž`; Polish `ź`).
 const WESTERN_LETTERS: &str = "áàâãäåæçéèêëíìîïñóòôõöøúùûüÿßœÁÀÂÃÄÅÆÇÉÈÊËÍÌÎÏÑÓÒÔÕÖØÚÙÛÜŒ";
-/// The letters past ASCII of Polish, Czech, Slovak, Hungarian, Croatian, Slovene and Romanian (with
-/// the cedilla, as Windows-1250 has it).
-const CENTRAL_LETTERS: &str = "ąćęłńóśźżáčďéěíňřšťúůýžäöüőűôĺľŕăâîşţđ\
-                               ĄĆĘŁŃÓŚŹŻÁČĎÉĚÍŇŘŠŤÚŮÝŽÄÖÜŐŰÔĹĽŔĂÂÎŞŢĐ";
-/// The letters past ASCII of Turkish.
-const TURKISH_LETTERS: &str = "çğıöşüâîûÇĞİÖŞÜÂÎÛ";
-/// The letters past ASCII of Lithuanian, Latvian and Estonian.
-const BALTIC_LETTERS: &str = "ąčęėįšųūžāēģīķļņõäöüĄČĘĖĮŠŲŪŽĀĒĢĪĶĻŅÕÄÖÜ";
+/// The letters past ASCII of each language [`latin_family`] recognises, with the encoding its
+/// legacy files are in.
+///
+/// **One language at a time, not a family's letters together**, because what reads wrongly in a
+/// family's encoding reads as letters of several of its languages at once: Portuguese in
+/// Windows-1250 is Romanian `ă`, Hungarian `ő`, Polish `ę` and Slovak `ŕ`; Russian in Windows-1251
+/// read as Windows-1250 is `Îđęĺńňđ`, Romanian, Croatian, Polish and Slovak; Turkish is `ţ`, `ý`,
+/// `đ`. No song is written in four languages a letter at a time.
+///
+/// Hungarian is here but is not found: its `ő` and `ű` are Windows-1252's `õ` and `û`, which
+/// Portuguese and French write, so Windows-1252 reads it as plausibly. Estonian rarely is, since
+/// its letters but `š` and `ž` are Windows-1252's too.
+const LATIN_LETTERS: &[(&Encoding, &str)] = &[
+    // Lithuanian, Latvian, Estonian.
+    (WINDOWS_1257, "ąčęėįšųūžĄČĘĖĮŠŲŪŽ"),
+    (WINDOWS_1257, "āčēģīķļņšūžĀČĒĢĪĶĻŅŠŪŽ"),
+    (WINDOWS_1257, "äöõüšžÄÖÕÜŠŽ"),
+    // Turkish.
+    (WINDOWS_1254, "çğıöşüâîûÇĞİÖŞÜÂÎÛ"),
+    // Polish, Czech, Slovak, Hungarian, Croatian with Slovene and Bosnian, Romanian (with the
+    // cedilla, as Windows-1250 has it).
+    (WINDOWS_1250, "ąćęłńóśźżĄĆĘŁŃÓŚŹŻ"),
+    (WINDOWS_1250, "áčďéěíňóřšťúůýžÁČĎÉĚÍŇÓŘŠŤÚŮÝŽ"),
+    (WINDOWS_1250, "áäčďéíĺľňóôŕšťúýžÁÄČĎÉÍĹĽŇÓÔŔŠŤÚÝŽ"),
+    (WINDOWS_1250, "áéíóöőúüűÁÉÍÓÖŐÚÜŰ"),
+    (WINDOWS_1250, "čćđšžČĆĐŠŽ"),
+    (WINDOWS_1250, "ăâîşţĂÂÎŞŢ"),
+];
 
 /// Characters that sit between letters in any language's text, so are no evidence against a
 /// reading there: apostrophes, the soft hyphen, dashes and the middle dot.
@@ -125,10 +145,10 @@ const BETWEEN_LETTERS: usize = 2;
 /// A character past ASCII written twice or more in a row is skipped: a run of them is an ornament
 /// around a title (`ªªªHeresyªªª`, which Windows-1250 reads as `ŞŞŞHeresyŞŞŞ`), which says nothing
 /// about the words, and the long vowels of Finnish and Estonian (`pää`, `rõõm`) are only a little
-/// evidence lost. A capital right after a small letter is an error, even one the languages write:
-/// Vietnamese in the VNI font encoding writes a tone as a letter after the vowel, which
-/// Windows-1250 reads as `ngaĚy`, every character a Czech or Polish letter, but never in that
-/// place.
+/// evidence lost. A capital right after a small letter, or a small letter right before a capital,
+/// is an error, even one the language writes: Vietnamese in the VNI font encoding writes a tone as
+/// a letter after the vowel, which Windows-1250 reads as `ngaĚy`, and binary noise in a text event
+/// reads as `źCźAź`, never so in words.
 fn reading(encoding: &'static Encoding, bytes: &[u8], letters: &str) -> Reading {
     let (text, _, _) = encoding.decode(bytes);
     let chars: Vec<char> = text.chars().collect();
@@ -145,7 +165,10 @@ fn reading(encoding: &'static Encoding, bytes: &[u8], letters: &str) -> Reading 
         }
         if is_letter(ch) {
             let lower_before = before.is_some_and(|c| is_letter(c) && c.is_lowercase());
-            if letters.contains(ch) && !(ch.is_uppercase() && lower_before) {
+            let upper_after = after.is_some_and(|c| is_letter(c) && c.is_uppercase());
+            let misplaced =
+                (ch.is_uppercase() && lower_before) || (ch.is_lowercase() && upper_after);
+            if letters.contains(ch) && !misplaced {
                 read.letters += 1;
             } else {
                 read.errors += 1;
@@ -167,41 +190,35 @@ fn reading(encoding: &'static Encoding, bytes: &[u8], letters: &str) -> Reading 
 /// asks for evidence `chardetng` does not.** Unhinted, `chardetng` reads Portuguese as
 /// windows-1250 (see [`reads_as_another_script`]), because the bytes of `ã`, `õ` and `ê` are
 /// Romanian `ă`, Hungarian `ő` and Polish `ę` there: every byte is a plausible letter in both. So
-/// each encoding is asked whether its languages write the letters it reads, over the whole file
-/// ([`Reading`]): Windows-1252 reads Polish `ł` as `³`, `ż` as `¿`, Czech `š` as `š` and Turkish
+/// each encoding is asked whether one of its languages ([`LATIN_LETTERS`]) writes the letters it
+/// reads, over the whole file ([`Reading`]): Windows-1252 reads Polish `ł` as `³`, `ż` as `¿`, Czech `š` as `š` and Turkish
 /// `ş` as `þ`, which no Western language writes in those places. A candidate is taken only when it
 /// reads [`MIN_SCRIPT_LETTERS`] letters, at most one error in [`FAMILY_ERRORS`], and Windows-1252
 /// errs more by [`FAMILY_MARGIN`]: a Portuguese file reads clean in Windows-1252, so no candidate
 /// can beat it, however plausible its letters look.
 ///
-/// The candidates are Windows-1257, Windows-1254 and Windows-1250, and `guess` too where it is
-/// ISO-8859-2, -13 or -4, the ISO encodings of those families, which differ from the Windows ones
-/// in where some letters are. The one with the fewest errors is the best, and of two with as few,
-/// the first: a Latvian line without `ļ`, `ņ` or `ķ` reads clean in Windows-1254 too (`ē` as `ç`,
-/// `ž` as `ş`), while Turkish reads its `ı` as `ż` in Windows-1257, and a Turkish line without `ç`
-/// reads clean in Windows-1250 (`ş` as `ţ`, `ı` as `ý`), while Polish or Czech in Windows-1254
-/// keeps its `³` and `è`.
+/// Each language is read in its Windows encoding, and in `guess` too where that is ISO-8859-2, -13
+/// or -4 and the language's family: those differ from the Windows ones in where some letters are.
+/// The reading with the fewest errors is the best, and of two with as few, the first in
+/// [`LATIN_LETTERS`]: a Latvian line without `ļ`, `ņ` or `ķ` reads clean as Turkish too (`ē` as
+/// `ç`, `ž` as `ş`), while Turkish reads its `ı` as `ż` in Windows-1257.
 fn latin_family(guess: &'static Encoding, bytes: &[u8]) -> Option<&'static Encoding> {
     let western = reading(WINDOWS_1252, bytes, WESTERN_LETTERS);
     if western.errors == 0 {
         return None;
     }
-    let mut candidates = vec![
-        (WINDOWS_1257, BALTIC_LETTERS),
-        (WINDOWS_1254, TURKISH_LETTERS),
-        (WINDOWS_1250, CENTRAL_LETTERS),
-    ];
-    if guess == ISO_8859_2 {
-        candidates.push((ISO_8859_2, CENTRAL_LETTERS));
-    } else if guess == ISO_8859_13 || guess == ISO_8859_4 {
-        candidates.push((guess, BALTIC_LETTERS));
-    }
-    let readings: Vec<_> = candidates
-        .into_iter()
-        .map(|(encoding, letters)| (encoding, reading(encoding, bytes, letters)))
-        .collect();
-    let &(encoding, best) = readings
+    let iso = |family: &Encoding| {
+        let central = guess == ISO_8859_2 && family == WINDOWS_1250;
+        let baltic = (guess == ISO_8859_13 || guess == ISO_8859_4) && family == WINDOWS_1257;
+        (central || baltic).then_some(guess)
+    };
+    let (encoding, best) = LATIN_LETTERS
         .iter()
+        .flat_map(|&(family, letters)| {
+            std::iter::once(family)
+                .chain(iso(family))
+                .map(move |encoding| (encoding, reading(encoding, bytes, letters)))
+        })
         .min_by_key(|(_, read)| (read.errors, usize::MAX - read.letters))?;
     let taken = best.letters >= MIN_SCRIPT_LETTERS
         && best.errors * FAMILY_ERRORS <= best.letters
@@ -713,7 +730,7 @@ mod tests {
         }
         // An ornament around a title, `ŞŞŞ` in Windows-1250, is no evidence.
         let ornament = b"\xaa\xaa\xaa\xaa\xaa\xaaHeresy\xaa\xaa\xaa\xaa\xaa\xaa \xa91994";
-        assert_eq!(reading(WINDOWS_1250, ornament, CENTRAL_LETTERS).letters, 0);
+        assert_eq!(reading(WINDOWS_1250, ornament, "ăâîşţĂÂÎŞŢ").letters, 0);
         assert!(latin_family(WINDOWS_1252, ornament).is_none());
     }
 
@@ -728,6 +745,9 @@ mod tests {
         ];
         let joined = samples.concat();
         assert!(latin_family(WINDOWS_1252, &joined).is_none());
+        // Nor is Russian, where `chardetng` misses it: `Îé, ňî íĺ âĺ÷ĺđ` in Windows-1250, a
+        // letter each of Romanian, Slovak and Croatian.
+        assert!(latin_family(WINDOWS_1252, &RUSSIAN_WINDOWS_1251.concat()).is_none());
         assert_eq!(
             TextDecoder::resolve(&samples, None, None).name(),
             "windows-1252"
