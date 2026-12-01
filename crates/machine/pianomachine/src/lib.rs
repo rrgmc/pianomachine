@@ -36,6 +36,8 @@
 //!
 //! A part with many notes can be moved to a **second piano roll**, right of the first, so it does
 //! not bury the others: a click on its 2nd box, Alt with its number, or Alt+Enter on the cursor.
+//! A right-click on the 2nd box moves every other part to the second roll and that one to the
+//! first, or, when they already are, every part back to the first.
 //! Each roll's keys run over only the notes of its own parts: the parts played, unless none of
 //! them is. Alt+`0` moves every part back;
 //! `--second` moves parts at the start.
@@ -601,6 +603,23 @@ impl Loaded {
         }
         self.drum_muted = [false; DrumLane::ALL.len()];
         self.drum_solo = [false; DrumLane::ALL.len()];
+    }
+
+    /// Puts every part but `part` on the second piano roll and `part` on the first; when they are
+    /// already so, puts every part back on the first. Right-click on the 2nd box, to keep one part
+    /// on a roll of its own.
+    fn toggle_second_but(&mut self, part: usize) {
+        if part >= self.second.len() {
+            return;
+        }
+        let apart = self
+            .second
+            .iter()
+            .enumerate()
+            .all(|(i, &s)| s == (i != part));
+        for (i, slot) in self.second.iter_mut().enumerate() {
+            *slot = !apart && i != part;
+        }
     }
 
     /// A loose file, with one automatic part per channel.
@@ -1800,7 +1819,8 @@ impl App {
 
     /// A right-click on the song screen at `x`, `y`: on a part's Solo box, toggles solo and play
     /// together; on its Play box, play and mute together; on its Mute box, mute and hidden
-    /// together; on a drum pad, toggles that drum's solo.
+    /// together; on its 2nd box, every other part to the second roll and it to the first; on a
+    /// drum pad, toggles that drum's solo.
     fn song_right_click(&mut self, size: (f32, f32), x: f32, y: f32) {
         #[cfg(feature = "midi")]
         if self.port_list.is_some() {
@@ -1811,6 +1831,11 @@ impl App {
             Some(PanelHit::Solo(part)) => self.toggle_solo_and_played(part),
             Some(PanelHit::Play(part)) => self.toggle_played_and_muted(part),
             Some(PanelHit::Mute(part)) => self.toggle_muted_and_hidden(part),
+            Some(PanelHit::Second(part)) => {
+                if let Some(loaded) = &mut self.loaded {
+                    loaded.toggle_second_but(part);
+                }
+            }
             _ => {
                 if let Some(lane) = self.pad_hit(size, x, y) {
                     self.toggle_drum_solo(lane);
@@ -2461,6 +2486,24 @@ mod tests {
         );
         assert!(!loaded.drum_muted.contains(&true) && !loaded.drum_solo.contains(&true));
         assert_eq!(loaded.cursor, Some(1), "the cursor stays");
+    }
+
+    #[test]
+    fn a_right_click_on_the_2nd_box_moves_every_other_part_and_again_moves_them_back() {
+        let mut loaded = two_parts();
+        loaded.second[0] = true;
+        loaded.toggle_second_but(0);
+        assert_eq!(
+            loaded.second,
+            [false, true],
+            "the part clicked stays on the first"
+        );
+        loaded.toggle_second_but(0);
+        assert_eq!(loaded.second, [false, false], "again: one roll");
+        loaded.toggle_second_but(1);
+        assert_eq!(loaded.second, [true, false]);
+        loaded.toggle_second_but(5);
+        assert_eq!(loaded.second, [true, false], "no such part: nothing moves");
     }
 
     #[test]

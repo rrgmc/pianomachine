@@ -99,7 +99,8 @@ pub enum PanelHit {
     Mute(usize),
     /// A part's Solo box: toggle whether it is soloed.
     Solo(usize),
-    /// A part's 2nd box: toggle whether its notes fall on the second piano roll.
+    /// A part's 2nd box: toggle whether its notes fall on the second piano roll; a right-click
+    /// moves every other part there instead.
     Second(usize),
     /// The Reset button on the heading line: every part back as the song opened.
     Reset,
