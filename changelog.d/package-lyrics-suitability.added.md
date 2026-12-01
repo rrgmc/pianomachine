@@ -1,0 +1,1 @@
+- Packages store each song's lyrics suitability beside its suitability, and `pm-pack score` prints it.
