@@ -1,0 +1,67 @@
+# Display: the screen and the browser
+
+> Part of the [architecture notes](../ARCHITECTURE.md). Product decisions live in
+> [`docs/decisions/`](../decisions/); this file says how the thing is built.
+
+`pm-display` draws with SDL3's 2D renderer into a `WindowCanvas`. SDL3 is built from source and
+linked statically (`build-from-source-static`); its CMake build needs
+`CMAKE_POLICY_VERSION_MINIMUM=3.5`, which `Taskfile.yml` sets.
+
+## The falling-notes screen
+
+`Screen` draws one frame: octave guides, the notes of the parts played, the line notes reach, the
+keyboard, the parts list and the text.
+
+- `Screen::for_song(song, parts)` fits the keyboard to the song's melodic key range and makes a view
+  per part. `with_line_height` sizes the title line to the font.
+- `Screen::draw(canvas, text, shown, now_us, overlay)` takes the song (`Shown`: song, parts, which
+  are played) and the text (`Overlay`: title, status, messages, help, parts list).
+- Notes from `now` to `now + lookahead` (3 s) are drawn. They are grouped by part and each group is
+  drawn by its part's view. **With no part played, every note is drawn dimmed** through the view for
+  unassigned notes.
+- Keys a note is sounding on are lit in its colour (`Lit`).
+
+## Part views
+
+`PartView` draws one part's notes for a `Frame` (keyboard, top, hit line, now, lookahead) in a
+`Look` (bright or dim), and lights keys. `PianoRoll` is the only view: notes fall in the key's
+column. The drum channel is skipped by the piano roll, so drum parts draw nothing yet. An instrument
+view implements the trait and is chosen per part.
+
+## The keyboard, colours and names
+
+- `keyboard`: `KeyRange` (the piano's 88 keys, or a range around a song's keys) and `Keyboard`,
+  which lays white and black keys across a width with no drawing, so it is tested on its own.
+  `note_name` names a key's pitch class.
+- `colour`: a fixed colour per pitch class, and `text_on` to pick a readable label colour on it.
+- Keys and notes are labelled with `draw_label`, which draws only if the name fits.
+
+## The parts list
+
+Top right, in SDL's debug font at scale 1.5. A line per part, `key [play] [mute] name`. **Hits are
+worked out from the same layout that draws it** (`Screen::panel_hit`), so a click on the name or Play
+box is `PanelHit::Play`, one on the Mute box is `PanelHit::Mute`. Mouse positions come in window
+points and the screen lays out in pixels; the app converts.
+
+## Text
+
+`Text` draws in a real font with SDL3_ttf, found by `Text::system`: `PM_FONT`, then Segoe UI, Arial
+or Tahoma on Windows, Helvetica or Arial on macOS, DejaVu Sans or Noto Sans on Linux. Each string is
+rendered to a texture when drawn; nothing is cached yet. A string the font cannot render is drawn in
+the debug font instead, and with no font at all every string is.
+
+SDL3_ttf's vendored HarfBuzz and plutosvg are turned off (`sdl3-ttf-sys` features
+`no-sdlttf-harfbuzz`, `no-sdlttf-plutosvg`), as in KaraokeMachine: on MSVC they compile against the
+debug C runtime and break the link. Complex-script shaping and SVG glyphs are not needed.
+
+The help line and the parts list still use the debug font.
+
+## The song browser
+
+`browser` only lays out and draws; the app owns the state.
+
+- `BrowserLayout::new(width, height, line_h)`: the title, the search line, the list rows and the
+  footer, as arithmetic, so `row_at(y)` maps a click to a row and is tested without a window.
+- `draw_browser(canvas, text, layout, view)`: `BrowserView` gives the query, the rows in view
+  (`BrowserRow`: title, and artist and package dimmed), the selected row, the footer and any
+  messages, drawn over the bottom of the list.

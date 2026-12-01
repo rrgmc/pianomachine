@@ -1,0 +1,48 @@
+# Songs: the timeline and parts
+
+> Part of the [architecture notes](../ARCHITECTURE.md). Product decisions live in
+> [`docs/decisions/`](../decisions/); this file says how the thing is built.
+
+## `pm-song`: a MIDI file into a timeline
+
+`Song::load` and `Song::from_bytes` read a Standard MIDI File (`.mid`, `.kar`) with `midly` into two
+views of the same file, both in **microseconds from the start**:
+
+- **`Song::events`**: every channel message, merged across tracks and sorted. This is what the
+  sequencer sends to the synthesizer.
+- **`Song::notes`**: note-on and note-off pairs, sorted by start. This is what the display draws.
+
+**Ticks are converted once, at load, through the file's tempo map**, so nothing downstream knows
+about ticks or tempo. Every event and note keeps the track it came from, which selectors need.
+Events that come after `MAX_SILENCE_US` of nothing are dropped as debris of a damaged track
+rather than music, and counted in `discarded_events`, so one bad tail cannot stretch a song to hours.
+
+`melodic_key_range` gives the lowest and highest key outside the drum channel, which the screen fits
+its keyboard to. `notes_between` gives the notes sounding in a window, with their index, so the
+screen can look up each note's part.
+
+`task survey DIR=… LIMIT=…` (the `survey` example) reads every MIDI and KAR file under a folder and
+counts what fails and why, for checking the parser against a large library.
+
+## Parts
+
+`pm_song::Parts` is a song's parts and **which part every event and note belongs to, worked out
+once at load**:
+
+- `Part { name, program, selectors }`; `Selector { track, channel, time_us, keys }`, each optional
+  but the channel. `Selector::matches` is the whole rule.
+- `Parts::new(song, parts)` fills `note_part` (one byte per note) and `event_part` (one byte per
+  event). **The first matching part wins**; packages forbid overlap, so in practice there is one.
+- **A note-off takes the part of the note-on it ends**, found by pairing them as the notes are, so
+  a time range that ends mid-note does not leave it sounding.
+- Events that are not notes (programs, controllers, bends) belong to no part: they always play.
+- A part number fits in a byte. `NO_PART` (255) is "no part", so a song has at most 254 parts
+  (`MAX_PARTS`).
+
+**This is what keeps the audio thread simple**: it looks up a byte per event and checks a bit, and
+never evaluates a selector.
+
+`Parts::automatic(song)` makes the automatic parts of a loose file: one per channel that plays a
+note, in channel order, named from `GM_PROGRAMS` by the program in effect at the channel's first
+note, "Drums" for channel 10, repeated names numbered. `note_counts` says how many notes each part
+has.

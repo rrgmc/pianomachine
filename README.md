@@ -7,7 +7,8 @@ ones you want silent, and the rest of the song plays along as your accompaniment
 > **Status: early.** Pick a song from your `.pmpkg` packages, or open any MIDI or KAR file, and it
 > plays through a SoundFont while its notes fall onto a keyboard; each part can be taken over. The
 > Package Builder, practice aids and the rest below are still to come; the design is in
-> [`docs/specs/pianomachine-v1.md`](docs/specs/pianomachine-v1.md).
+> [`docs/decisions/`](docs/decisions/README.md) and the milestones in
+> [`docs/plans/v1.md`](docs/plans/v1.md).
 
 ## Trying it
 
@@ -79,6 +80,10 @@ It runs on Windows, macOS and Linux first. It is built in Rust with SDL3, follow
 
 ## Documents
 
+- [`docs/decisions/`](docs/decisions/README.md): why it is the way it is, area by area.
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and [`docs/architecture/`](docs/architecture/): how
+  it is built.
+- [`docs/plans/`](docs/plans/README.md): what is being built, in which milestones.
+- [`docs/research/`](docs/research/README.md): investigations, such as the similar apps that
+  inspired it.
 - [`docs/PLAN.md`](docs/PLAN.md): the original idea.
-- [`docs/specs/`](docs/specs/): specs, starting with the first version.
-- [`docs/references.md`](docs/references.md): similar apps that inspired it.

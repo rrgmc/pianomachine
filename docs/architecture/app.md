@@ -1,0 +1,43 @@
+# The app
+
+> Part of the [architecture notes](../ARCHITECTURE.md). Product decisions live in
+> [`docs/decisions/`](../decisions/); this file says how the thing is built.
+
+`crates/machine/pianomachine` joins the other crates: one window, one event loop, two screens.
+
+## Starting
+
+1. Parse the command line (`--soundfont`, `--packages`, `--play`, `--part`, `--mute`,
+   `--screenshot`, `--search`, `--at`, a song). `PM_SOUNDFONT` and `PM_PACKAGES` fill in what is not
+   given.
+2. Open the window (1280×720, resizable, high pixel density) and load the font at 20 pt times the
+   display scale.
+3. Work out the package folders and scan the catalog. The data folder comes from `directories`'
+   `BaseDirs::data_dir`, with `PianoMachine` (`pianomachine` on Linux) and `packages` under it,
+   created when missing.
+4. Open the audio output and load the SoundFont. Problems from any step are kept and shown, not
+   fatal.
+5. Load the song given, if any.
+
+`--screenshot OUT.bmp` draws one frame and exits before audio is opened: the song at `--at`, or the
+browser searching `--search` when no song is given. `task screenshot` wraps it; it is how changes to
+the screens are checked without a person at the window.
+
+## Two screens
+
+`App.browsing` says which is shown; with no song loaded it is always the browser.
+
+- **The browser** (`browser.rs`, `Browser`): the query, the matching songs (indices into the
+  catalog), the selected one and the first in view. Text arrives as SDL text-input events, started
+  once for the window, so typing follows the keyboard layout; key events drive the rest. Enter or a
+  click calls `open_selected`, which loads the song from its package.
+- **The song**: key events and clicks on the parts list toggle the switches, Space and the arrows
+  drive the transport, Esc pauses and goes back to the browser (Tab returns).
+
+`App::show(loaded, title)` is the one way a song becomes current, from a package or a loose file:
+it makes the screen, clears the mutes, sends `Load`, and leaves the browser.
+
+## Parts' switches
+
+`Loaded` holds the song, its parts and two `Vec<bool>`: `played` (drawn) and `muted`. `muted` is the
+UI's copy; `set_muted` also sets the bit in `Shared::mutes` for the audio thread.

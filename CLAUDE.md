@@ -1,7 +1,30 @@
 # PianoMachine
 
-A Rust + SDL3 app for learning to play songs from MIDI/KAR files. See
-[`docs/PLAN.md`](docs/PLAN.md) for the idea and [`docs/specs/`](docs/specs/) for the specs.
+A Rust + SDL3 app for learning to play songs from MIDI/KAR files, on any instrument.
+
+**This file is conventions and pointers, and stays short**; the detail lives in the documents below.
+
+## The documents, and which answers what
+
+| Read this | To answer |
+|---|---|
+| [`docs/decisions/`](docs/decisions/) | why something is the way it is, [indexed](docs/decisions/README.md) |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) + [`docs/architecture/`](docs/architecture/) | how it is built, and what was found building it |
+| [`docs/plans/`](docs/plans/) | what is being built, in which milestones |
+| [`docs/research/`](docs/research/) | investigations: findings, never commitments |
+| [`docs/PLAN.md`](docs/PLAN.md) | the original brief |
+| [`README.md`](README.md) | the front page: what it is and how to try it |
+
+1. **A new product decision gets an entry in [`docs/decisions/`](docs/decisions/)**, in the file for
+   its area, with its reasoning and date; so does a changed requirement. Never record one only in
+   an architecture note or a plan.
+2. **A change of technical direction updates the architecture notes in the same change as the
+   code**: a design that turned out wrong, a dependency swap, an invalidated assumption.
+3. **A decision is authoritative over an architecture note**; where they disagree, fix the note.
+4. **Research notes are not decisions**: nothing in one is committed until it is in `decisions/`.
+5. **A plan is deleted in the change that finishes its work**, once what it found has moved to the
+   architecture notes and the decisions. Settling a design with a spec is fine; when it is done,
+   split it into these documents rather than committing it as a spec.
 
 ## Building and checking
 
