@@ -9,7 +9,7 @@
 //! The screen's font may not draw every script decoded here; decoding them correctly is nearly
 //! free, and a font that does draw them shows them right.
 
-use encoding_rs::{Encoding, UTF_8, WINDOWS_1252};
+use encoding_rs::{EUC_KR, Encoding, SHIFT_JIS, UTF_8, WINDOWS_1252};
 
 /// Whether an encoding label names something that can actually be decoded with.
 ///
@@ -56,7 +56,93 @@ fn reads_as_another_script(guess: &'static Encoding, bytes: &[u8]) -> bool {
             other += 1;
         }
     }
-    letters > other && latin * 2 < letters
+    // A double-byte guess has been through `chardetng`'s check of every pair; a single-byte one
+    // matches anything, so it needs more letters to stand on.
+    let enough = !guess.is_single_byte() || letters - latin >= MIN_SCRIPT_LETTERS;
+    enough && letters > other && latin * 2 < letters
+}
+
+/// Whether the bytes past ASCII are pairs from KS X 1001, EUC-KR proper (both bytes `0xA1` or
+/// above), all but one in [`EUC_KR_TOLERANCE`].
+///
+/// `encoding_rs`'s EUC-KR is Windows-949, which also pairs a high byte with an ASCII letter, so
+/// `´s` and `’t` in an English file written in Windows-1252 decode as Hangul. Korean karaoke files
+/// are EUC-KR proper, give or take a stray byte in a track name.
+fn mostly_strict_euc_kr(bytes: &[u8]) -> bool {
+    let (mut pairs, mut broken) = (0usize, 0usize);
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] < 0x80 {
+            i += 1;
+            continue;
+        }
+        match bytes.get(i + 1) {
+            Some(&trail) if bytes[i] >= 0xA1 && trail >= 0xA1 => {
+                pairs += 1;
+                i += 2;
+            }
+            _ => {
+                broken += 1;
+                i += 1;
+            }
+        }
+    }
+    pairs > 0 && broken * EUC_KR_TOLERANCE <= pairs
+}
+
+/// One broken pair in this many is let pass by [`mostly_strict_euc_kr`].
+const EUC_KR_TOLERANCE: usize = 50;
+
+/// The fewest letters of another script that a single-byte guess in [`reads_as_another_script`],
+/// and [`korean_or_japanese`], take as evidence: one `°` read as a Cyrillic `А` is not a Russian
+/// song.
+const MIN_SCRIPT_LETTERS: usize = 8;
+
+/// The double-byte encoding `bytes` are written in, where they read as Korean or Japanese without
+/// a single malformed sequence.
+///
+/// **PianoMachine's, because `chardetng` misses Korean karaoke files.** Their lyric events hold
+/// one syllable each, two bytes and a space, and over 120,000 files of a real corpus it read 548
+/// such files as windows-1251, Korean drawn as Cyrillic nonsense (KaraokeMachine reads them the
+/// same way). Text in an 8-bit encoding almost never decodes as EUC-KR or Shift-JIS without an
+/// error, since a lone accented letter beside a space is a broken pair, so a whole file that does
+/// (for EUC-KR, but for a stray byte), and decodes mostly to Hangul or kana, is that.
+///
+/// A few letters are not enough: Spanish `¡¡¡B` is a valid pair and a Hangul syllable in the
+/// Windows-949 extension of EUC-KR, so a file needs [`MIN_SCRIPT_LETTERS`] of them, and more letters
+/// than other characters.
+fn korean_or_japanese(bytes: &[u8]) -> Option<&'static Encoding> {
+    let candidates: [(&'static Encoding, std::ops::RangeInclusive<u32>); 2] = [
+        (EUC_KR, 0xAC00..=0xD7AF),    // Hangul syllables
+        (SHIFT_JIS, 0x3040..=0x30FF), // Hiragana, Katakana
+    ];
+    for (encoding, script) in candidates {
+        let text = if encoding == EUC_KR {
+            if !mostly_strict_euc_kr(bytes) {
+                continue;
+            }
+            encoding.decode_without_bom_handling(bytes).0
+        } else {
+            let Some(text) = encoding.decode_without_bom_handling_and_without_replacement(bytes)
+            else {
+                continue;
+            };
+            text
+        };
+        let (mut letters, mut in_script, mut other) = (0usize, 0usize, 0usize);
+        for ch in text.chars().filter(|c| !c.is_ascii()) {
+            if ch.is_alphabetic() {
+                letters += 1;
+                in_script += usize::from(script.contains(&u32::from(ch)));
+            } else {
+                other += 1;
+            }
+        }
+        if in_script >= MIN_SCRIPT_LETTERS && letters > other && in_script * 2 > letters {
+            return Some(encoding);
+        }
+    }
+    None
 }
 
 /// A decided encoding, applied to every text event in one file.
@@ -108,6 +194,11 @@ impl TextDecoder {
         } else {
             WINDOWS_1252
         };
+        if encoding.is_single_byte()
+            && let Some(cjk) = korean_or_japanese(&joined)
+        {
+            return Self { encoding: cjk };
+        }
         Self { encoding }
     }
 
@@ -235,6 +326,32 @@ mod tests {
         );
     }
 
+    /// `간주 나 의 사 랑 그 대 여 내 가 너 를`, in EUC-KR, a syllable to an event as Korean karaoke
+    /// files write it: the shape `chardetng` reads as windows-1251.
+    const KOREAN_EUC_KR: [&[u8]; 6] = [
+        &[0xb0, 0xa3, 0xc1, 0xd6, 0x20],
+        &[0xb3, 0xaa, 0x20, 0xc0, 0xc7, 0x20],
+        &[0xbb, 0xe7, 0x20, 0xb6, 0xfb, 0x20],
+        &[0xb1, 0xd7, 0x20, 0xb4, 0xeb, 0x20, 0xbf, 0xa9, 0x20],
+        &[0xb3, 0xbb, 0x20, 0xb0, 0xa1, 0x20],
+        &[0xb3, 0xca, 0x20, 0xb8, 0xa6, 0x20],
+    ];
+
+    #[test]
+    fn korean_lyrics_a_syllable_at_a_time_are_euc_kr() {
+        let decoder = TextDecoder::resolve(&KOREAN_EUC_KR, None);
+        assert_eq!(decoder.name(), "EUC-KR");
+        assert_eq!(
+            decode_all(&decoder, &KOREAN_EUC_KR),
+            "간주 나 의 사 랑 그 대 여 내 가 너 를 "
+        );
+        // Cyrillic is not mistaken for it, nor is Latin-1.
+        assert_eq!(
+            TextDecoder::resolve(&RUSSIAN_WINDOWS_1251, None).name(),
+            "windows-1251"
+        );
+    }
+
     #[test]
     fn latin_1_lyrics_are_still_windows_1252() {
         let samples: [&[u8]; 2] = [b"cora\xE7\xE3o ", b"n\xE3o se engana"];
@@ -245,6 +362,14 @@ mod tests {
         assert_eq!(TextDecoder::resolve(&samples, None).name(), "windows-1252");
         // Spanish exclamations, which it can read as GBK punctuation.
         let samples: [&[u8]; 2] = [b"\xA1\xA1\xA1Boooomba!!! ", b"\xA1\xA1\xA1Seeexy!!!"];
+        assert_eq!(TextDecoder::resolve(&samples, None).name(), "windows-1252");
+        // Curly and acute apostrophes, which Windows-949 pairs with the letter after them.
+        let samples: [&[u8]; 4] = [
+            b"Let\x92s do it again, don\x92t stop ",
+            b"I don\xB4t believe you\xB4re not the truth ",
+            b"she\x92s the greatest, it\x92s yours, there\x92s no ",
+            b"won\xB4t you, couldn\xB4t help, I\xB4d like, you\xB4ll ",
+        ];
         assert_eq!(TextDecoder::resolve(&samples, None).name(), "windows-1252");
     }
 

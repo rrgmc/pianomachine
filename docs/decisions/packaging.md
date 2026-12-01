@@ -34,6 +34,13 @@ Spanish `¡`, against two Chinese files it read right; with the rule, those two 
 changed. A Central European, Turkish or Baltic file is therefore never guessed, and its package
 declares it.
 
+**Korean files written a syllable to an event are read as EUC-KR** (2026-11-30). `chardetng`
+takes their two-byte syllables between spaces for Windows-1251, so over 120,000 files Korean came
+out as Cyrillic nonsense in 548 of them (KaraokeMachine reads them so too). A file whose high bytes
+are, but for one in fifty, EUC-KR pairs, and which decodes to Hangul, is read as Korean; the same
+holds for Shift-JIS decoding to kana. Over those 120,000 files, 576 Korean, 6 Chinese, 2 Japanese
+and 2 Russian files now read in their own script, and no Latin-script file changed.
+
 ## A package holds many songs
 
 **One package is a collection, such as a songbook; a single song is a package of one**
