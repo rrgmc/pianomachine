@@ -118,6 +118,12 @@ Spec Editor is retired.
 |---|---|---|---|
 | `pianomachine/src/fetch.rs` (2026-12-01) | `karaokemachine/src/fetch.rs`, `km-banks/src/digest.rs`, Colombo's row of `km-banks/data/soundfont-banks.conf` | The named thread with its status behind a mutex, the size sanity check, the zip member extracted and checked, the load before the rename, the sweep of `.part` files | One bank, pinned in code rather than read from a table; sha256 only; the thread loads the bank and hands it over, and the app changes to it. No request file, no installer tick box: it downloads whenever no bank is set |
 
+### Settings (`pianomachine`)
+
+| PianoMachine | KaraokeMachine | Copied | Changed |
+|---|---|---|---|
+| `pianomachine/src/settings.rs` (2026-12-01) | `karaokemachine/src/settings.rs` | `settings.json` in the config folder; `#[serde(default)]` on every struct, a `settings_version` stamped on save, a file that does not parse moved to `settings.json.bad`, the write through a temporary file and a rename; command line switches not written | Two small sections (`practice`, `display`) instead of a dozen; no `Paths`, no stepping up of older versions, no repairs on load; written only when the person changes a switch, never with the defaults at the start; `PM_SETTINGS` names the file, empty for none, as `PM_PACKAGE_BUILDER_RECENT` |
+
 ### Building and releasing
 
 | PianoMachine | KaraokeMachine | Copied | Changed |

@@ -89,7 +89,12 @@
 //! it bare; `--repeated-names on|off` at the start.
 //! **Z**, or the Auto-fit button, fits the keyboard to the section of the song being played
 //! (fifteen seconds at least) rather than to the whole song, so the keys are wider where the
-//! notes stay close together; `--auto-fit on|off` at the start (off).
+//! notes stay close together; `--auto-fit on|off` at the start (on).
+//!
+//! The switches of the control strip that are the player's and not a song's (metronome,
+//! count-in, click volume, lyrics, names, repeats, auto-fit, colors) are remembered in
+//! `settings.json` (see [`settings`]) when changed in the app; a command line switch is for its run
+//! only.
 //! The screen shows the parts played, with the parts on the other rolls beside them, and the
 //! parts list has a timeline of where each part plays. A click on the Play heading plays every
 //! part, so every part falls; a second click goes back to the part played last before.
@@ -115,6 +120,7 @@ mod midi;
 mod opened;
 mod practice;
 mod register;
+mod settings;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -141,6 +147,7 @@ use sdl3::render::WindowCanvas;
 use crate::audio::{Device, SongPlace, carry_on_commands, restore_commands};
 use crate::browser::Browser;
 use crate::practice::{LoopSet, Practice, clock_time};
+use crate::settings::Settings;
 
 /// How far the arrow keys move.
 const SEEK_STEP_US: u64 = 5_000_000;
@@ -415,7 +422,8 @@ fn part_numbers(option: &str, list: Option<std::ffi::OsString>) -> Result<Vec<us
         .collect()
 }
 
-fn parse_args() -> Result<Args> {
+/// The command line, its switches starting from `settings`.
+fn parse_args(settings: &Settings) -> Result<Args> {
     let mut args = Args {
         soundfont: std::env::var_os("PM_SOUNDFONT")
             .filter(|v| !v.is_empty())
@@ -436,12 +444,17 @@ fn parse_args() -> Result<Args> {
         parts_view: PartsView::Full,
         drums: false,
         by_channel: false,
-        practice: Practice::default(),
-        lyrics: true,
-        note_names: true,
-        repeated_names: true,
-        auto_fit: false,
-        scheme: Scheme::default(),
+        practice: Practice {
+            metronome: settings.practice.metronome,
+            count_in: settings.practice.count_in,
+            click_volume: settings.practice.click_volume,
+            ..Practice::default()
+        },
+        lyrics: settings.display.lyrics,
+        note_names: settings.display.note_names,
+        repeated_names: settings.display.repeated_names,
+        auto_fit: settings.display.auto_fit,
+        scheme: settings.display.scheme(),
         api_port: Some(pm_api::DEFAULT_PORT),
         #[cfg(feature = "midi")]
         midi_out: None,
@@ -1173,6 +1186,9 @@ struct App {
     auto_fit: bool,
     /// How notes are colored.
     scheme: Scheme,
+    /// The switches as the person last set them in the app, which [`App::remember`] writes. Not
+    /// this run's: a command line switch changes the run and not these.
+    settings: Settings,
     /// A short notice and when it was given, shown for [`NOTICE_FOR`].
     notice: Option<(String, Instant)>,
     /// While the seek bar is dragged, the last position sought.
@@ -1847,6 +1863,12 @@ impl App {
         self.notice = Some((text.into(), Instant::now()));
     }
 
+    /// Remembers a switch the person changed: `change` sets it in the settings, which are written.
+    fn remember(&mut self, change: impl FnOnce(&mut Settings)) {
+        change(&mut self.settings);
+        self.settings.save();
+    }
+
     /// Every problem to show: sound, packages, the last song that did not open.
     fn messages(&self) -> Vec<String> {
         let mut messages = self.problems.clone();
@@ -2120,6 +2142,8 @@ impl App {
         if let Some(up) = click_volume_key(key, scancode) {
             if let Some(command) = self.practice.step_click_volume(up) {
                 self.send(command);
+                let volume = self.practice.click_volume;
+                self.remember(|s| s.practice.click_volume = volume);
             }
             self.notify(format!("Click volume {}%", self.practice.click_volume));
             return;
@@ -2283,17 +2307,21 @@ impl App {
             ControlHit::Metronome => {
                 let command = self.practice.toggle_metronome();
                 self.send(command);
-                let state = if self.practice.metronome { "on" } else { "off" };
-                self.notify(format!("Metronome {state}"));
+                let on = self.practice.metronome;
+                self.remember(|s| s.practice.metronome = on);
+                self.notify(format!("Metronome {}", if on { "on" } else { "off" }));
             }
             ControlHit::CountIn => {
                 let command = self.practice.toggle_count_in();
                 self.send(command);
-                let state = if self.practice.count_in { "on" } else { "off" };
-                self.notify(format!("Count-in {state}"));
+                let on = self.practice.count_in;
+                self.remember(|s| s.practice.count_in = on);
+                self.notify(format!("Count-in {}", if on { "on" } else { "off" }));
             }
             ControlHit::Lyrics => {
                 self.lyrics_shown = !self.lyrics_shown;
+                let on = self.lyrics_shown;
+                self.remember(|s| s.display.lyrics = on);
                 let font = self.lyrics_shown.then_some(&self.lyric_text);
                 self.screen.set_lyrics(font);
                 let has_lyrics = self
@@ -2308,11 +2336,15 @@ impl App {
             }
             ControlHit::Names => {
                 self.note_names = !self.note_names;
+                let on = self.note_names;
+                self.remember(|s| s.display.note_names = on);
                 let state = if self.note_names { "on" } else { "off" };
                 self.notify(format!("Note names {state}"));
             }
             ControlHit::Repeats => {
                 self.repeated_names = !self.repeated_names;
+                let on = self.repeated_names;
+                self.remember(|s| s.display.repeated_names = on);
                 self.notify(if self.repeated_names {
                     "Repeated notes named"
                 } else {
@@ -2321,6 +2353,8 @@ impl App {
             }
             ControlHit::AutoFit => {
                 self.auto_fit = !self.auto_fit;
+                let on = self.auto_fit;
+                self.remember(|s| s.display.auto_fit = on);
                 self.notify(if self.auto_fit {
                     "Keys fit the section being played"
                 } else {
@@ -2329,6 +2363,7 @@ impl App {
             }
             ControlHit::Scheme(scheme) => {
                 self.scheme = scheme;
+                self.remember(|s| s.display.set_scheme(scheme));
                 self.notify(format!("Colors {}", scheme.name()));
             }
             ControlHit::Seek(position_us) => {
@@ -2768,7 +2803,13 @@ pub fn main() -> Result<()> {
         )
         .with_writer(std::io::stderr)
         .init();
-    let args = parse_args()?;
+    // A screenshot draws what a new install would, whatever this person has chosen.
+    let settings = if std::env::args_os().any(|a| a == "--screenshot") {
+        Settings::default()
+    } else {
+        Settings::load()
+    };
+    let args = parse_args(&settings)?;
 
     let sdl = sdl3::init().context("starting SDL")?;
     let video = sdl.video().context("starting SDL video")?;
@@ -2826,6 +2867,7 @@ pub fn main() -> Result<()> {
         repeated_names: args.repeated_names,
         auto_fit: args.auto_fit,
         scheme: args.scheme,
+        settings,
         #[cfg(feature = "midi")]
         midi: None,
         #[cfg(feature = "midi")]

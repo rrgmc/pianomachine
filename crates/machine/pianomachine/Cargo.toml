@@ -52,13 +52,12 @@ sha2 = { workspace = true }
 zip = { workspace = true }
 # `--register`: .pmpkg packages open with the app.
 pm-register = { workspace = true }
+# `settings.json`.
+serde = { workspace = true }
+serde_json = { workspace = true }
 anyhow = { workspace = true }
 tracing = { workspace = true }
 tracing-subscriber = { workspace = true }
-
-[dev-dependencies]
-# The tests write package entries as a package's JSON.
-serde_json = { workspace = true }
 
 # `build.rs` puts the icon and version information in the Windows executable.
 [target.'cfg(windows)'.build-dependencies]

@@ -90,6 +90,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [Text is drawn in a system font](interface.md#text-is-drawn-in-a-system-font)
 - [The keys for the practice aids](interface.md#the-keys-for-the-practice-aids)
 - [The practice aids with the mouse](interface.md#the-practice-aids-with-the-mouse)
+- [The player's switches are remembered; a song's are not](interface.md#the-players-switches-are-remembered-a-songs-are-not)
 - [The keys for MIDI](interface.md#the-keys-for-midi)
 - [The app has a control API, on the loopback address only](interface.md#the-app-has-a-control-api-on-the-loopback-address-only)
 
