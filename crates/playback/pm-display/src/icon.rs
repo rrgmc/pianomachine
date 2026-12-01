@@ -3,7 +3,7 @@
 //! **Temporary drawings**, until the programs have designed icons: what matters now is that
 //! Explorer, the taskbar and the window show *something* of each program's own rather than the
 //! system's default. As KaraokeMachine's `km-display` does, this crate holds the drawing and
-//! `examples/icon.rs` renders it into the committed `icon/` folder at the repository root, where
+//! `examples/icons.rs` renders it into the committed `icon/` folder at the repository root, where
 //! each program's `build.rs` finds its `.ico`. The Package Builder and the Spec Editor draw their
 //! own (`src/icon.rs` in each).
 //!

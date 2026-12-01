@@ -160,7 +160,7 @@ tasks:
   icon:
     desc: 'Draw the app''s and pm-pack''s temporary icons (pm-display''s src/icon.rs) into icon/: the .ico build.rs puts in each executable, and a 256 px PNG'
     cmds:
-      - cargo run -q -p pm-display --example icon -- icon
+      - cargo run -q -p pm-display --example icons -- icon
 
   # -- staging ------------------------------------------------------------------------------------
   #

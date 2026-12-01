@@ -3,7 +3,7 @@
 //! draws at, which its `build.rs` puts in the executable, and `<program>-256.png`.
 //!
 //! ```text
-//! cargo run -p pm-display --example icon -- icon
+//! cargo run -p pm-display --example icons -- icon
 //! ```
 //!
 //! (`task icon`). As KaraokeMachine's `km-display` example: one place renders the icons, and the

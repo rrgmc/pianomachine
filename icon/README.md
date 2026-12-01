@@ -1,6 +1,6 @@
 # `icon/`
 
-**Generated; do not edit these files.** `task icon` (`cargo run -p pm-display --example icon -- icon`)
+**Generated; do not edit these files.** `task icon` (`cargo run -p pm-display --example icons -- icon`)
 draws them from `crates/playback/pm-display/src/icon.rs`, as KaraokeMachine's `icon/` comes from
 `km-display`.
 

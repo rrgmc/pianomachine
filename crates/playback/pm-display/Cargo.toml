@@ -18,7 +18,7 @@ sdl3-ttf-sys = { workspace = true }
 tracing = { workspace = true }
 
 [dev-dependencies]
-# `examples/icon.rs` writes the icons' `.ico` and PNG files with them.
+# `examples/icons.rs` writes the icons' `.ico` and PNG files with them.
 anyhow = { workspace = true }
 flate2 = { workspace = true }
 crc32fast = { workspace = true }
