@@ -120,7 +120,7 @@ fn groups(controls: &Controls) -> Vec<Vec<(String, Option<ControlHit>, bool)>> {
     let value = |label: String| (label, None, false);
     vec![
         // First, so a narrow window, which leaves groups off from the end, keeps it.
-        vec![button("Keys", ControlHit::Keys, false)],
+        vec![button("Keys (H)", ControlHit::Keys, false)],
         vec![
             button("\u{2212}", ControlHit::Slower, false),
             value(format!("Speed {}%", controls.speed)),

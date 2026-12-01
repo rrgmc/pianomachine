@@ -112,7 +112,8 @@ as the window holds; when it does not all fit, it has pages, turned with Left an
 round from the last to the first. While it is open it takes every key, so the arrows turn its
 pages rather than seek, and H, ? or Esc closes it; a click outside it closes it too. The Keys
 button is first in the control strip, which leaves groups off from the end on a narrow window, so
-it is always there while the strip is.
+it is always there while the strip is. The main screen always says how to open it: the button
+reads "Keys (H)", and while the strip is hidden its empty row says "H: keys".
 
 ## The keys for the practice aids
 

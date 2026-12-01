@@ -70,8 +70,9 @@ pianomachine song.kar
 | **Home** | Go back to the start (or to the loop's start) |
 | **Esc** | Go back to the song list |
 
-**H** (or **?**), or the **Keys** button, opens a sheet of every key over the song, grouped by
-what they are for; **H** or **Esc** closes it. When the window is too small for all of it, the
+**H** (or **?**), or the **Keys (H)** button, opens a sheet of every key over the song, grouped by
+what they are for (with the button strip hidden, its row still says "H: keys"); **H** or
+**Esc** closes it. When the window is too small for all of it, the
 sheet has pages: **Left** and **Right**, or a click on the sheet, turn them. `pianomachine --help`
 lists every command-line option.
 

@@ -45,6 +45,9 @@ use crate::view::{
     draw_label, draw_octave, rgb,
 };
 
+/// What the control strip's row says while the strip is hidden.
+const KEYS_HINT: &str = "H: keys";
+
 /// The text drawn over the screen.
 #[derive(Debug, Clone, Default)]
 pub struct Overlay {
@@ -837,6 +840,12 @@ impl Screen {
         if let (Some(strip), Some(controls)) = (self.strip(text, width, overlay), &overlay.controls)
         {
             controls::draw(canvas, text, &strip, controls)?;
+        } else if shown.is_some() && overlay.help.is_none() {
+            // The strip hidden: its row still says how to find the keys.
+            let row = self.controls_row(width);
+            let small = text.small();
+            let y = row.y + (row.h - small.line_height()) / 2.0;
+            small.draw(canvas, KEYS_HINT, row.x, y, Color::RGB(150, 150, 160))?;
         }
         self.draw_text(canvas, text, overlay, width, height, keys_h)?;
         if let Some(list) = &overlay.choices {

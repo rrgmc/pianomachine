@@ -208,7 +208,8 @@ column unless its heading and three of its keys fit, and one carried on into the
 its heading repeated there, marked "(more)". What does not fit goes on further pages. The panel
 takes the most columns and rows of any page, so it keeps its size as the pages turn.
 `Screen::help_pages` says how many pages a frame size gives, for the app to turn them round, and
-`Screen::help_hit` whether a click is on the sheet. The app fills the sheet (`keys_sheet`), with
+`Screen::help_hit` whether a click is on the sheet. While the strip is hidden, a song's screen
+draws `KEYS_HINT` ("H: keys") in its empty row, so the key is always on the screen. The app fills the sheet (`keys_sheet`), with
 the MIDI section only with the `midi` feature, and `--keys PAGE` draws it in a screenshot.
 
 ## Text
