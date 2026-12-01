@@ -239,6 +239,11 @@ async fn a_folder_is_curated_through_the_pages() {
         page.contains("Lyrics suitability") && page.contains("no_lyrics"),
         "{page}"
     );
+    // No words, so nothing ties a channel to the singing: no sung line is claimed.
+    assert!(
+        page.contains("Sung line:") && page.contains("none claimed:") && !page.contains('⟦'),
+        "{page}"
+    );
     let (_, rows) = tool.get("/songs/rows?lyrics_suitability=0-4").await;
     assert!(rows.contains("lyrics suitability: 0-4"), "{rows}");
 

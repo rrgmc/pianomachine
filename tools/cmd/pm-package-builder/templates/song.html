@@ -66,7 +66,7 @@
   </div>
   <div class="panel">
     <h3 style="margin-top:0">{{ "song-lyrics-suitability"|t }}
-      <span class="suitability {{ crate::views::suitability_class(song.row.lyrics_suitability) }}">{% match song.row.lyrics_suitability %}{% when Some with (s) %}{{ s }}{% when None %}&mdash;{% endmatch %}</span></h3>
+      <span class="suitability words {{ crate::views::suitability_class(song.row.lyrics_suitability) }}">{% match song.row.lyrics_suitability %}{% when Some with (s) %}{{ s }}{% when None %}&mdash;{% endmatch %}</span></h3>
     <p class="dim">{{ "song-lyrics-suitability-note"|t }}</p>
     <table>
       <tbody>
@@ -75,6 +75,8 @@
       {% endfor %}
       </tbody>
     </table>
+    <p><strong>{{ "song-melody"|t }}</strong> <span id="melody">{{ melody_said }}</span></p>
+    <p class="dim">{{ "song-melody-note"|t }}</p>
     {% if !lyrics_warnings.is_empty() %}
     <ul class="warnings">
       {% for (code, message) in lyrics_warnings %}<li><span class="tag warn">{{ code }}</span> {{ message }}</li>{% endfor %}
@@ -89,8 +91,8 @@
   <table>
     <thead><tr><th>{{ "song-part"|t }}</th><th>{{ "song-instrument"|t }}</th><th>{{ "song-notes-from"|t }}</th></tr></thead>
     <tbody>
-    {% for (name, program, selectors) in parts %}
-      <tr><td>{{ name }}</td><td>{{ program }}</td><td class="mono">{{ selectors }}</td></tr>
+    {% for (name, program, selectors, sings) in parts %}
+      <tr><td>{{ name }}{% if sings %} <span class="tag good" title="{{ "song-sings-title"|t }}">{{ "song-sings"|t }}</span>{% endif %}</td><td>{{ program }}</td><td class="mono">{{ selectors }}</td></tr>
     {% endfor %}
     </tbody>
   </table>

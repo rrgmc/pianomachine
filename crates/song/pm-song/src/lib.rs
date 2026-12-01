@@ -117,6 +117,10 @@ pub struct Song {
     /// Whether the file spaces every syllable of its words or none, so nothing in it says where a
     /// word ends and its syllables are drawn apart on a [`SYLLABLE_DIVIDER`].
     pub lyrics_divided: bool,
+    /// Whether the file marks where its lines of words break, rather than leaving them inferred.
+    pub lyrics_marked: bool,
+    /// Each track's name, decoded as the words are; `None` for a track without one.
+    pub track_names: Vec<Option<String>>,
 }
 
 /// The longest silence a song may contain. Everything after a longer one is dropped: in the
@@ -224,6 +228,8 @@ impl Song {
             tempo_map: tempo::read(&smf, &clock, duration_us),
             lyrics: lyrics.lines,
             lyrics_divided: lyrics.divided,
+            lyrics_marked: lyrics.marked,
+            track_names: lyrics.track_names,
         })
     }
 

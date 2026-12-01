@@ -32,6 +32,7 @@ fn main() {
     let mut components: BTreeMap<&str, [usize; 3]> = BTreeMap::new();
     let mut warnings: BTreeMap<String, usize> = BTreeMap::new();
     let mut parts_total = 0usize;
+    let mut melody: BTreeMap<String, usize> = BTreeMap::new();
     for path in &files {
         let Ok(mut song) = Song::load(path) else {
             unreadable += 1;
@@ -48,9 +49,10 @@ fn main() {
                 sound,
                 pm_suitability::assess(&song, &parts, 0, None),
                 pm_suitability::assess_lyrics(&song),
+                pm_suitability::detect_melody(&song),
             )
         });
-        let Ok((count, sound, s, sung)) = outcome else {
+        let Ok((count, sound, s, sung, found)) = outcome else {
             panicked += 1;
             eprintln!("panic: {}", path.display());
             continue;
@@ -61,6 +63,18 @@ fn main() {
             eprintln!("broken suggestion: {}", path.display());
         }
         values[usize::from(s.value.min(10))] += 1;
+        let said = match &found {
+            pm_suitability::MelodyOutcome::Found(m) => {
+                format!("found on channel {}", m.channel + 1)
+            }
+            pm_suitability::MelodyOutcome::Abstained { abstained } => format!("{abstained:?}"),
+        };
+        *melody
+            .entry(said.split(" on ").next().unwrap_or_default().to_owned())
+            .or_default() += 1;
+        if said.starts_with("found") {
+            *melody.entry(format!("  {said}")).or_default() += 1;
+        }
         let b = s.breakdown;
         for (name, v) in [
             ("arrangement", b.arrangement),
@@ -95,6 +109,9 @@ fn main() {
     }
     for (code, count) in &warnings {
         println!("warning {code}: {count}");
+    }
+    for (said, count) in &melody {
+        println!("melody {said}: {count}");
     }
 }
 

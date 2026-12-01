@@ -1,0 +1,1 @@
+- A right-click on a part's Play box plays and mutes it at once, and a second one undoes both.

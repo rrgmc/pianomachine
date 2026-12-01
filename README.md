@@ -54,7 +54,7 @@ dropped onto the window. **Space** plays and pauses, **Left** and **Right** move
 (headphones connected or removed), the sound moves to the new one; if none opens, or it was missing
 from the start, the song waits where it was and **Space** tries the device again. `task` lists everything else
 that can be run. Keys and falling notes are labeled with their note name (C, D, E...); sharps are
-labeled where the key or note is wide enough. The two small lines under the title list every key.
+labeled where the key or note is wide enough. A note lights up in its own color, lighter and edged, while it sounds. The two small lines under the title list every key.
 
 ### Every program in one folder
 
@@ -117,14 +117,16 @@ task builder                                # the folder opened last (-- --pick 
 
 The curation tool, laid out as KaraokeMachine's package builder: point it at a folder and it keeps
 its own database there (`pm-package-builder.pmbuild`; giving the tool a `.pmbuild` opens its folder), never
-touching the songs. **Scan** reads every MIDI and KAR file (again only when one changes), suggests
+touching the songs. Its pages are at `http://127.0.0.1:7371/` (`--port` for another). **Scan** reads every MIDI and KAR file (again only when one changes), suggests
 each song's parts and scores how well they separate. **Songs** lists them with KaraokeMachine's
 filter bar (words, artist, A–Z, suitability, lyrics suitability, your score, parts, language, tags,
 lyrics, favorites, copies, newest, every version, in no package, thrown away), a pager, and on each
 row: ▶ to hear it with its suggested parts, ☆ to file it in a favorite, ✎ to rename it, its language and your 0–10
 rating (part of its suitability). Beside the suitability, each song shows a **lyrics suitability**:
 how well its words serve singing along, rated as KaraokeMachine rates them, which never counts
-toward the suitability; a backing track, whose words no part plays, is flagged and can be filtered. The tabs above the list act on the ticked songs or on everything
+toward the suitability; a backing track, whose words no part plays, is flagged and can be filtered.
+A song's page also says which channel plays the sung line, found as KaraokeMachine finds it, and
+marks the part that plays it. The tabs above the list act on the ticked songs or on everything
 the filter matches: put them in a favorite, add them to a package (or make one from the filter),
 tag them, set their language, throw them away. **Favorites**, **Packages** (sourced from favorites,
 numbered, built to a `.pmpkg` in `_pmout` with each song's suggested parts), **Folders** (songs and
@@ -180,7 +182,7 @@ The parts list, top right, has the package's parts, or for a loose file one part
 named by its instrument, with three switches each. **Play**: press the part's number, or click its
 name, and its notes fall; only the parts you play are drawn. **Mute**: press **Shift** with the number, or click its Mute box, and it
 goes silent. They are separate, so you can play along with a part still sounding as a guide, or mute
-it and carry it alone. **Solo**: press **Ctrl** with the number, or click its Solo box, to hear only
+it and carry it alone; right-click the Play box (or the name) to play and mute the part at once (and again to undo both). **Solo**: press **Ctrl** with the number, or click its Solo box, to hear only
 the soloed parts; right-click the Solo box to solo and play the part at once (and again to undo both). **0** plays none (every note is then drawn dimmed), **Shift+0** unmutes all,
 **Ctrl+0** unsolos all, **Tab** hides the list (and the control strip). Parts past 9, like any other, are reached with the list's cursor: **Page Up**
 and **Page Down** move it, **Enter** plays the part under it, **Shift+Enter** mutes it and
@@ -188,7 +190,10 @@ and **Page Down** move it, **Enter** plays the part under it, **Shift+Enter** mu
 long for the window scrolls with the cursor or the mouse wheel. A light beside each name lights
 while the part has a note sounding, so you can see which parts are playing; **N** turns the lights
 off and on. With the colors by part, each name is drawn in its part's color. Drums fall in a strip of lanes left of the keyboard, one lane per kind of
-drum (hi-hat, snare, kick, toms, cymbals, other), onto pads that show a picture of the drum and light as they are hit.
+drum (hi-hat, snare, kick, toms, cymbals, other), onto pads that show a picture of the drum and light as they are hit. The strip shows while a
+part with drums is played; **D** (or `--drums`) keeps it shown whenever the song has drums, with
+the drums of the parts you are not playing falling dimmed, to keep time by. Click a pad to mute that drum in every part, and right-click it to solo it: while any drum is
+soloed, the others are silent. A silent pad is dark, and a soloed one is framed in blue.
 
 ### Practice
 
@@ -242,8 +247,9 @@ ends the notes it was playing through, until it returns. A build without the fea
 
 ### Lyrics
 
-A KAR or MIDI file with lyrics shows them over the falling notes, as a karaoke screen does: the line
-being sung and the next, the words turning amber as they are sung. What the file carries that is
+A KAR or MIDI file with lyrics shows them in a line of their own above the falling notes, never
+over them: the line being sung on one side and the next on the other, alternating left and right
+(a line too long for half the screen is shown alone), the words turning amber as they are sung. What the file carries that is
 not sung is left out: a sequencer's credits and contact details, publishers' notices, and chord or
 key notation; words written all in capitals are shown in sentence case. Words in Cyrillic, Greek,
 Japanese, Chinese, Korean and other non-Latin 8-bit encodings are recognized and drawn, and a
@@ -251,8 +257,7 @@ package can name a song's encoding where they are not. Polish, Czech, Slovak, Ro
 Turkish, Lithuanian and Latvian 8-bit encodings are told apart from Western ones by their letters;
 in a package, a song's language does it for short files, and for Hungarian and Estonian, whose
 letters read as Western ones. **L** hides and shows
-them, **Shift+L** moves them between the top and the middle of the screen; `--lyrics middle` or
-`--lyrics off` at the start.
+them, giving their line back to the notes; `--lyrics off` at the start.
 
 ## What the first version will do
 

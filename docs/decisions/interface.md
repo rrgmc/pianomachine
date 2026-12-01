@@ -44,6 +44,11 @@ are one key with three modifiers, and a third column of boxes sits beside Play a
 neither** (2026-12-01). Picking the part to practice and hearing it alone go together, so one click
 does both, and the same click undoes both; a left-click still toggles solo alone.
 
+**A right-click on a part's Play box toggles play and sets mute to match: played and muted, or
+neither** (2026-12-01). Taking a part over on one's own instrument usually means not hearing the
+song's copy of it too, so one click does both, and the same click undoes both; a left-click still
+toggles play alone.
+
 **Each part in the list has a light, lit while a note of the part sounds; N turns the lights off and
 on** (2026-12-01). In a song of many parts it tells at a glance which are playing now, so the part
 heard can be found by ear and eye. A short hit lights it for 150 ms, as it does a drum pad, so a
@@ -109,8 +114,8 @@ them too. It never goes to silence: the metronome has its own switch, and a sile
 only seem to hang. Each change is confirmed on the screen, the status line shows a volume other
 than 100%, and it carries from song to song. `--click-volume PERCENT` sets it at the start.
 
-**`L` hides and shows the lyrics; `Shift+L` moves them between the top and the middle**
-(2026-11-30). `--lyrics top|middle|off` sets them at the start.
+**`L` hides and shows the lyrics** (2026-11-30). `--lyrics on|off` sets them at the start
+(2026-12-01; `Shift+L` and `--lyrics top|middle` went with the lyrics over the notes).
 
 **`C` cycles the color schemes**, naming the new one briefly on the screen (2026-11-30): pitch
 class, pitch class and octave, part, hand. `--colors pitch|octave|part|hand` sets it at the start.
@@ -162,7 +167,7 @@ the song plays there; the mark says what the player is pressing, so where the tw
 **Keys held on the instrument's drum channel (10) mark the drum pads, not piano keys**
 (2026-11-30): an electronic drum kit sends drum sounds there, which on the piano would mark
 meaningless keys. Each held drum key marks its lane's pad (hi-hat, snare, kick...) while the drum
-strip is shown, that is while a drum part is played; otherwise it marks nothing.
+strip is shown, that is while a drum part is played (or always, with D); otherwise it marks nothing.
 
 ## The app has a control API, on the loopback address only
 

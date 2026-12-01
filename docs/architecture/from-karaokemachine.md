@@ -47,8 +47,11 @@ standing between the two copies and one shared crate.
 | PianoMachine | KaraokeMachine | Copied | Changed | Changed lines |
 |---|---|---|---|---|
 | `lib.rs`, the `arrangement` component (cec06d9, 2026-11-30) | `km-suitability/src/suitability.rs`, its channels and arrangement components | KaraokeMachine's file-quality checks: enough channels, long enough, enough notes | Folded into one 0–2 component. Four part-separation components and the curator's rating are PianoMachine's own | — |
-| `lyrics.rs`, `assess_lyrics` (15a89f2, 2026-12-01) | `km-suitability/src/suitability.rs`, the lyrics and sync components | Both components, their warnings and wording, credit and chord-chart detection | Scored apart from the suitability and scaled to 10. Sync uses every melodic channel (PianoMachine finds no melody channel). No encoding warning. No "lyrics without notes" warning. A `no_melody` warning of its own | 1,353 of 630 / 1,398 (the rest of KaraokeMachine's file is its other components and tests) |
+| `lyrics.rs`, `assess_lyrics` (15a89f2, 2026-12-01) | `km-suitability/src/suitability.rs`, the lyrics and sync components | Both components, their warnings and wording, credit and chord-chart detection | Scored apart from the suitability and scaled to 10. Sync uses every melodic channel, as KaraokeMachine does when it finds no melody channel. No encoding warning. No "lyrics without notes" warning. A `no_melody` warning of its own | 1,353 of 630 / 1,398 (the rest of KaraokeMachine's file is its other components and tests) |
 | `thresholds.rs`, the lyrics section | `km-suitability/src/thresholds.rs` | The numbers | Constants rather than a `Thresholds` struct | — |
+| `melody.rs`, `detect_melody` and `rank_melody` (e153cb2, 2026-12-01) | `km-suitability/src/melody.rs` | Melody detection whole: its gates, signals, weights, margin, abstentions and ranking | Measured in the song's milliseconds rather than ticks through a tempo map. Thresholds are the constants below rather than a parameter. Its tests are rewritten on synthetic songs, since KaraokeMachine's fixtures are not copied | 606 of 976 / 758 (most of it the tests) |
+| `channel.rs`, `measure` (e153cb2, 2026-12-01) | `km-suitability/src/channel.rs` | The per-channel measurements melody detection reads | Measured from the song's paired notes rather than a pass over its events; no programs | 342 of 284 / 178 |
+| `thresholds.rs`, the melody section (e153cb2, 2026-12-01) | `km-suitability/src/thresholds.rs` | The melody and singing-range numbers, and `is_vocal_range` | Constants rather than a `Thresholds` struct | — |
 
 ### Packages (`pm-pkg`)
 
@@ -98,7 +101,7 @@ Written for the Spec Editor (23e8559, 2026-11-30) and taken from it by the Packa
 
 | PianoMachine | KaraokeMachine | Copied | Changed | Changed lines |
 |---|---|---|---|---|
-| `src/lyrics.rs` (eebb92c, 2026-11-30) | `km-display`'s lyrics | Two alternating rows with a wipe, in KaraokeMachine's amber | Drawn over the falling notes (top or middle), left of the part list, at 1.6× text size | — |
+| `src/lyrics.rs` (eebb92c, 2026-11-30) | `km-display`'s lyrics | Alternating lines with a wipe, in KaraokeMachine's amber | The two rows became the two halves of one row (2026-12-01), above the falling notes rather than over them, at 1.6× text size | — |
 | `src/text.rs` (2f93edd, 03cd0b6) | `km-display/src/text.rs` | The system font and the `FALLBACK_CANDIDATES` chain | Hangul moved up to second, Thai added; far smaller | 1,902 of 454 / 1,761 |
 
 ### The audio output (`pm-audio`)
