@@ -40,9 +40,32 @@ pub fn shade((r, g, b): Rgb, factor: f32) -> Rgb {
     (scale(r), scale(g), scale(b))
 }
 
+/// The colour to write on `fill` so the text reads: a dark shade of it on a light fill, a light
+/// grey on a dark one.
+pub fn text_on(fill: Rgb) -> Rgb {
+    let (r, g, b) = fill;
+    // Perceived brightness, 0-255 (ITU-R BT.601 weights).
+    let luma = 0.299 * f32::from(r) + 0.587 * f32::from(g) + 0.114 * f32::from(b);
+    if luma > 110.0 {
+        shade(fill, 0.3)
+    } else {
+        (225, 225, 230)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn text_is_dark_on_light_fills_and_light_on_dark_ones() {
+        let on_yellow = text_on(pitch_class(62));
+        assert!(on_yellow.0 < 100, "dark on D yellow");
+        let on_f_sharp = text_on(pitch_class(66));
+        assert!(on_f_sharp.0 > 200, "light on F# dark blue");
+        assert!(text_on((20, 20, 24)).0 > 200, "light on a black key");
+        assert!(text_on((235, 235, 230)).0 < 100, "dark on a white key");
+    }
 
     #[test]
     fn same_colour_in_every_octave_and_sharps_darker() {
