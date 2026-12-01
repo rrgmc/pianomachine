@@ -268,8 +268,9 @@ NAME`, `--midi-in NAME` (a name or part of it, any case) and `--midi-thru` set t
 its hands, by itself, so its style does not light keys.
 Over a slow link such as Bluetooth MIDI, busy songs can drag; **W** (or `--midi-thin`) leaves
 out repeated controller values and runs of pitch bends that change nothing audible, so they keep
-time, and the top right says "Thin". The output is put in General MIDI mode when it opens, so a
-Yamaha or Roland keyboard plays channel 10 as drums. The
+time, and the top right says "Thin". The output is put in General MIDI mode when it opens and
+again at every new song, so a Yamaha or Roland keyboard plays channel 10 as drums and no song
+inherits the effects, tuning or drum settings of the one before. The
 top right always says where the song plays. **Shift+O** and **Shift+I**, or a click on "Out:" or
 "In:" there, open a list of the outputs or inputs: pick one with the arrows and **Enter**, or a
 click; **Esc** closes it. If the output is unplugged, or is a keyboard that sends Active Sensing

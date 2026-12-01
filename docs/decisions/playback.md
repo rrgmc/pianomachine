@@ -146,6 +146,14 @@ synthesizer with a notice and switches back when the port returns. Built in mile
   played its drums as a piano before and as drums after. A song's XG or GS bank variations are
   lost on such a device, which a General MIDI player does not miss. The reset sends no bank
   select on channel 10 either, for a device that ignores GM System On.
+- **MIDI out sends GM System On again at every new song** (2026-12-01), in place of the reset a
+  seek sends there. The reset puts back bank, program, volume, pan and bend; Reset All
+  Controllers leaves the RPN settings (bend range, tuning) and the reverb and chorus sends, and
+  the reset leaves channel 10's bank alone, so a song inherited whatever the one before set and
+  did not set again itself. GM System On puts all of it back, and whatever was changed on the
+  keyboard since the port opened. Its 100 ms pause is nothing at a song's start; a seek or the
+  loop's jump keeps the plain reset, whose notes would wait behind it. A port that refuses the
+  SysEx gets the plain reset.
 - **MIDI out can thin the song for a slow link, off by default** (2026-12-01): `--midi-thin`
   leaves out a controller or pitch bend that repeats the value its channel already has, and a
   pitch bend that a newer one on the same channel replaces within 5 ms. Over a Bluetooth MIDI
