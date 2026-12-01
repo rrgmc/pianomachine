@@ -1,8 +1,12 @@
 //! Favorites: named lists a song is filed in, as KaraokeMachine's. A favorite can be a working list
 //! (`temporary`), where a song waits instead of being filed.
+//!
+//! A favorite imported from KaraokeMachine ([`super::import`]) is read-only: no song is filed in it
+//! or taken out, and it is not renamed or made a working list, since the next import would undo
+//! any of it. It can be deleted, which leaves its songs, and the next import brings it back.
 
 use rusqlite::types::Value;
-use rusqlite::{OptionalExtension, params};
+use rusqlite::{OptionalExtension, Row, params};
 
 use super::{Db, DbError};
 use crate::model::FavoriteNode;
@@ -13,20 +17,32 @@ impl Db {
     pub fn favorites(&self) -> Result<Vec<FavoriteNode>, DbError> {
         let mut statement = self.conn.prepare(
             "SELECT f.id, f.name, f.temporary,
-                    (SELECT COUNT(*) FROM song_favorites sf WHERE sf.favorite_id = f.id)
+                    (SELECT COUNT(*) FROM song_favorites sf WHERE sf.favorite_id = f.id),
+                    f.imported_from
                FROM favorites f ORDER BY f.temporary, f.name COLLATE NOCASE",
         )?;
         let rows = statement
-            .query_map([], |r| {
-                Ok(FavoriteNode {
-                    id: r.get(0)?,
-                    name: r.get(1)?,
-                    temporary: r.get(2)?,
-                    song_count: r.get(3)?,
-                })
-            })?
+            .query_map([], favorite_node)?
             .collect::<Result<_, _>>()?;
         Ok(rows)
+    }
+
+    /// Refuses a change to a favorite imported from KaraokeMachine.
+    fn refuse_imported(&self, id: i64) -> Result<(), DbError> {
+        let imported: Option<(String, Option<String>)> = self
+            .conn
+            .query_row(
+                "SELECT name, imported_from FROM favorites WHERE id = ?1",
+                [id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()?;
+        match imported {
+            Some((name, Some(_))) => Err(DbError::Refused(
+                Said::new("refused-favorite-imported").with("name", name),
+            )),
+            _ => Ok(()),
+        }
     }
 
     /// One favorite.
@@ -62,6 +78,7 @@ impl Db {
 
     /// Renames a favorite, refusing a name another one has.
     pub fn rename_favorite(&self, id: i64, name: &str) -> Result<(), DbError> {
+        self.refuse_imported(id)?;
         let name = name.trim();
         if name.is_empty() {
             return Err(DbError::Refused(Said::new("refused-favorite-name")));
@@ -80,6 +97,7 @@ impl Db {
 
     /// Makes a favorite a working list, or a filing.
     pub fn set_favorite_temporary(&self, id: i64, temporary: bool) -> Result<(), DbError> {
+        self.refuse_imported(id)?;
         self.conn.execute(
             "UPDATE favorites SET temporary = ?2 WHERE id = ?1",
             params![id, temporary],
@@ -96,6 +114,7 @@ impl Db {
 
     /// Files a song in a favorite, or takes it out when it is there. Answers whether it is in now.
     pub fn toggle_favorite(&self, song_id: &str, favorite_id: i64) -> Result<bool, DbError> {
+        self.refuse_imported(favorite_id)?;
         let removed = self.conn.execute(
             "DELETE FROM song_favorites WHERE song_id = ?1 AND favorite_id = ?2",
             params![song_id, favorite_id],
@@ -117,6 +136,7 @@ impl Db {
         favorite_id: i64,
         add: bool,
     ) -> Result<usize, DbError> {
+        self.refuse_imported(favorite_id)?;
         self.each_chunk(ids, Value::Integer(favorite_id), |holes| {
             if add {
                 format!(
@@ -130,4 +150,15 @@ impl Db {
             }
         })
     }
+}
+
+/// A favorite from a row of `id, name, temporary, song count, imported_from`.
+pub(super) fn favorite_node(r: &Row<'_>) -> rusqlite::Result<FavoriteNode> {
+    Ok(FavoriteNode {
+        id: r.get(0)?,
+        name: r.get(1)?,
+        temporary: r.get(2)?,
+        song_count: r.get(3)?,
+        imported_from: r.get(4)?,
+    })
 }
