@@ -118,9 +118,50 @@ impl Coloring {
     pub fn of(&self, key: u8) -> Rgb {
         match self.scheme {
             Scheme::PitchClass => pitch_class(key),
-            Scheme::Part => self.part.map_or(NO_PART_COLOR, part_color),
+            Scheme::Part => {
+                let color = self.part.map_or(NO_PART_COLOR, part_color);
+                if crate::keyboard::is_black(key) {
+                    black_key_variant(color)
+                } else {
+                    color
+                }
+            }
         }
     }
+}
+
+/// A part's color on its black-key notes: the same color turned a little round the color wheel
+/// and a little darker, so it still reads as the part's while its black-key notes stand apart.
+fn black_key_variant(color: Rgb) -> Rgb {
+    shade(rotate_hue(color, BLACK_KEY_HUE_DEGREES), 0.85)
+}
+
+/// How far a black-key note's color is turned from its part's, in degrees.
+const BLACK_KEY_HUE_DEGREES: f32 = 22.0;
+
+/// `color` turned `degrees` round the color wheel, keeping its brightness (the matrix of CSS's
+/// `hue-rotate`).
+pub fn rotate_hue((r, g, b): Rgb, degrees: f32) -> Rgb {
+    let (sin, cos) = degrees.to_radians().sin_cos();
+    let (r, g, b) = (f32::from(r), f32::from(g), f32::from(b));
+    let channel = |kr: f32, kg: f32, kb: f32| (kr * r + kg * g + kb * b).clamp(0.0, 255.0) as u8;
+    (
+        channel(
+            0.213 + cos * 0.787 - sin * 0.213,
+            0.715 - cos * 0.715 - sin * 0.715,
+            0.072 - cos * 0.072 + sin * 0.928,
+        ),
+        channel(
+            0.213 - cos * 0.213 + sin * 0.143,
+            0.715 + cos * 0.285 + sin * 0.140,
+            0.072 - cos * 0.072 - sin * 0.283,
+        ),
+        channel(
+            0.213 - cos * 0.213 - sin * 0.787,
+            0.715 - cos * 0.715 + sin * 0.715,
+            0.072 + cos * 0.928 + sin * 0.072,
+        ),
+    )
 }
 
 /// `color` moved toward white by `amount` (0 keeps it, 1 is white).
@@ -171,12 +212,37 @@ mod tests {
             part,
         };
         assert_eq!(
-            coloring(Some(1)).of(30),
-            coloring(Some(1)).of(90),
-            "one color for a part"
+            coloring(Some(1)).of(60),
+            coloring(Some(1)).of(72),
+            "one color for a part's white keys"
         );
+        assert_eq!(coloring(Some(1)).of(61), coloring(Some(1)).of(73));
         assert_ne!(coloring(Some(1)).of(60), coloring(Some(2)).of(60));
         assert_eq!(coloring(None).of(60), NO_PART_COLOR);
+    }
+
+    #[test]
+    fn a_parts_black_key_notes_are_a_near_shade_of_its_color() {
+        let coloring = Coloring {
+            scheme: Scheme::Part,
+            part: Some(0),
+        };
+        let (white, black) = (coloring.of(60), coloring.of(61));
+        assert_ne!(white, black, "black keys set apart");
+        let distance = |a: u8, b: u8| u8::abs_diff(a, b);
+        assert!(
+            distance(white.0, black.0) < 80
+                && distance(white.1, black.1) < 80
+                && distance(white.2, black.2) < 80,
+            "still the part's color: {white:?} against {black:?}"
+        );
+        let gray = rotate_hue((128, 128, 128), 22.0);
+        assert!(
+            [gray.0, gray.1, gray.2]
+                .iter()
+                .all(|c| c.abs_diff(128) <= 1),
+            "a gray has no hue to turn: {gray:?}"
+        );
     }
 
     #[test]
