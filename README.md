@@ -15,8 +15,10 @@ ones you want silent, and the rest of the song plays along as your accompaniment
 ## Trying it
 
 It needs a Rust toolchain, CMake and a C compiler (SDL3 is built from source). It plays out of the
-box with the General MIDI bank that comes with it, GeneralUser GS, and says so on the screen; the
-Colombo SoundFont sounds better and is recommended, and any General MIDI `.sf2` can be set. With
+box with the General MIDI bank that comes with it, GeneralUser GS, and says so on the screen.
+With no bank set it also downloads the recommended Colombo SoundFont (262 MB) into its data folder
+and changes to it when it is ready; later starts use it at once (`--no-download` turns that off).
+Any General MIDI `.sf2` can be set instead. With
 [Task](https://taskfile.dev) installed:
 
 ```sh
@@ -219,7 +221,8 @@ them, **Shift+L** moves them between the top and the middle of the screen; `--ly
 ## What the first version will do
 
 - **Play a song with falling notes**, using a built-in SoundFont synthesizer. A small bank comes with
-  it so it plays out of the box; the Colombo soundfont is recommended. *Built.*
+  it so it plays out of the box, and the recommended Colombo soundfont is downloaded on first
+  start. *Built.*
 - **Pick parts to play and to mute while the song plays.** A part is an instrument as the song's
   curator defined it, even when it is spread over several MIDI channels or moves between them. The
   parts you play are the ones drawn on screen; muting is a separate switch.
@@ -251,4 +254,5 @@ It runs on Windows, macOS and Linux first. It is built in Rust with SDL3, follow
 The bundled SoundFont is [GeneralUser GS](https://github.com/mrbumpy409/GeneralUser-GS) 2.0.3 by
 S. Christian Collins, under its own license, which allows bundling it:
 [`crates/playback/pm-bank/assets/LICENSE-GeneralUser-GS.txt`](crates/playback/pm-bank/assets/LICENSE-GeneralUser-GS.txt).
-PianoMachine itself is MIT.
+The Colombo GM GS2 SoundFont it downloads is not part of PianoMachine; its file claims
+CC-BY-SA 4.0. PianoMachine itself is MIT.
