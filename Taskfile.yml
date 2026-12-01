@@ -9,6 +9,7 @@
 #   task screenshot SONG=... AT=30 PART=1  # draw the screen 30 s into a song, playing part 1, into OUT
 #   task screenshot SONG=... -- --speed 75 --colors hand  # with practice aids and display options
 #   task survey DIR=path/to/songs LIMIT=5000  # read every MIDI/KAR under DIR and count failures
+#   task roll-fit DIR=path/to/songs LIMIT=5000  # compare ways of resizing the roll's keys as a song plays
 #   task score-survey DIR=path/to/songs LIMIT=500  # suggest parts and score every file under DIR
 #   task builder DIR=path/to/songs         # the Package Builder on a folder (or the one opened last)
 #   task builder-icon                      # draw the Package Builder's icon files again after changing it
@@ -298,6 +299,13 @@ tasks:
       vars: [DIR]
     cmds:
       - cargo run --release -q -p pm-song --example survey -- "{{.DIR}}" {{.LIMIT}}
+
+  roll-fit:
+    desc: 'Compare ways of resizing the piano roll as a song plays over every MIDI/KAR file under DIR (at most LIMIT)'
+    requires:
+      vars: [DIR]
+    cmds:
+      - cargo run --release -q -p pm-song --example roll_fit -- "{{.DIR}}" {{.LIMIT}}
 
   score-survey:
     desc: 'Suggest parts for every MIDI/KAR file under DIR (at most LIMIT), score them, find their melody channel, and count broken suggestions'
