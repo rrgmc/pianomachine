@@ -1,1 +1,0 @@
-- With MIDI thru on and the same keyboard as both the input and the output, the keys you play no longer sound twice: thru holds back, and the status line says "Thru (same device)".
