@@ -129,6 +129,9 @@ a kit is laid out from the drummer's seat.
   louder step up to an accent. The line is there so the level does not rest on color alone. One
   to three dots in each box were tried first and dropped the same day: they cluttered the lanes
   and read less at a glance than the hit's own shade.
+  A strong hit is brightened in its own hue, lifted only a little toward white, and a hit too
+  short to show color around the line has none (both 2026-12-01): lightening toward white and a
+  line over a short box washed the drums' colors out, so a lane could not be told by color.
 - It is the one instrument view in v1, drawn through the same per-part view as the piano roll.
 
 ## A note's color is its pitch class
