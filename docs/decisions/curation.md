@@ -103,3 +103,54 @@ shown and the boxes are typed into, as they always can be.
 **The Builder has an icon of its own: note bars falling onto piano keys** (2026-11-30), drawn
 for PianoMachine rather than taken from KaraokeMachine, so the two products' builders, often open
 side by side, are told apart at a glance. It is in the Windows executable and on the window.
+
+**Changed 2026-12-01**: the spec-based program described above is now the **PM Spec Editor**
+(`pm-spec-editor`), kept for editing one song's parts; the **Package Builder** is the curation tool
+below. The window, the loopback server, in-process test play and the icon carry over to it.
+
+## The Package Builder curates a folder, as KaraokeMachine's does
+
+**The PM Package Builder works exactly as KaraokeMachine's package builder: it is pointed at a root
+folder of MIDI and KAR files, keeps its own database there (`pm-package-builder.pmbuild`), scans
+every file, and curates from the songs it found: browsing and filtering them, rating and filing
+them in favorites, and building packages from them** (2026-12-01).
+
+- **The same layout and the same dark pages**: KaraokeMachine's header, its banded filter bar with
+  the A–Z strip and the chips, its pager, its row buttons and its curation tabs, its Open page
+  (recent folders, a folder browser, a typed path), and its Scan, Favorites, Packages, Folders,
+  Duplicates, Lyrics and Settings pages, in that order, which follows the work.
+- **The database is the document**: a `.pmbuild` opens the folder it sits in; the tool reopens the
+  folder opened last. The tool never writes to the songs; packages go to `_pmout` in the root.
+- **A song is the hash of its bytes**, so identical copies are one song with several files; files
+  that play the same notes are grouped and the best shown (highest suitability, then most copies),
+  undone by *Every version*. Nothing is reviewed.
+- **What PianoMachine scores replaces what KaraokeMachine scores**: the scan suggests each song's
+  parts and scores how well they separate; the list shows the parts and the suitability where
+  KaraokeMachine shows the melody channel and lyric quality.
+- **What makes no sense here is left out**: there is no karaoke machine to reach, no video or CDG,
+  and a package is one file, so there are no volumes or held numbers.
+
+Per-song editing comes next, from the Spec Editor; playing a song on a running PianoMachine is
+planned (see `docs/plans/package-builder.md`).
+
+## A package takes each song's suggested parts until they are edited
+
+**Until a song's parts can be edited in the Builder, a package built there gives each song the
+parts the Builder suggests for it, with its automatic fixes** (2026-12-01). They are scored with the
+curator's rating as the package is built, and a song without parts, or whose file is no longer on
+the disk, stops the build with every reason listed.
+
+## The curator's rating is the Builder's "Your score"
+
+**KaraokeMachine's *your score*, 0–10, is the curator's rating that the suitability takes as its
+fifth component** (2026-12-01): setting it on a row scores the song again at once and clears the
+"not rated" warning, and a package stores it as the song's rating.
+
+## The Builder's pages are translatable
+
+**Every word the Package Builder shows comes from a message catalog, in US English and Brazilian
+Portuguese, as KaraokeMachine's surfaces do** (2026-12-01): Fluent catalogs (`pm-locale`, a copy
+of `km-locale`), keys in the markup, plurals chosen by the catalog. The pages speak the language
+chosen on Settings (remembered for the person, not the folder), else the browser's, else English.
+Song titles, artists, folders and tags are data and are never translated. The PianoMachine app is
+to become translatable the same way.

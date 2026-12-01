@@ -58,6 +58,10 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [The Builder suggests parts, the curator decides](curation.md#the-builder-suggests-parts-the-curator-decides)
 - [Suitability also rates how well the parts separate](curation.md#suitability-also-rates-how-well-the-parts-separate)
 - [The Package Builder is a local web page](curation.md#the-package-builder-is-a-local-web-page)
+- [The Package Builder curates a folder, as KaraokeMachine's does](curation.md#the-package-builder-curates-a-folder-as-karaokemachines-does)
+- [A package takes each song's suggested parts until they are edited](curation.md#a-package-takes-each-songs-suggested-parts-until-they-are-edited)
+- [The curator's rating is the Builder's "Your score"](curation.md#the-curators-rating-is-the-builders-your-score)
+- [The Builder's pages are translatable](curation.md#the-builders-pages-are-translatable)
 
 ## [The interface](interface.md)
 

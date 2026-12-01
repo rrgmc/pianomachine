@@ -63,7 +63,32 @@ score in the package. A song's `fixes` (KaraokeMachine's: mute a channel, ignore
 force its program, recenter a stray pitch bend) and its `default_transpose` are applied when it
 plays; `spec` adds the bank-select fix itself where a file needs it.
 
+### The PM Package Builder
+
+```sh
+task builder DIR=/path/to/songs -- --init   # start curating a folder of MIDI and KAR files
+task builder                                # the folder opened last (-- --pick to choose)
+```
+
+The curation tool, laid out as KaraokeMachine's package builder: point it at a folder and it keeps
+its own database there (`pm-package-builder.pmbuild`; giving the tool a `.pmbuild` opens its folder), never
+touching the songs. **Scan** reads every MIDI and KAR file (again only when one changes), suggests
+each song's parts and scores how well they separate. **Songs** lists them with KaraokeMachine's
+filter bar (words, artist, A–Z, suitability, your score, parts, language, tags, lyrics, favorites,
+copies, newest, every version, in no package, thrown away), a pager, and on each row: ▶ to hear it
+with its suggested parts, ☆ to file it in a favorite, ✎ to rename it, its language and your 0–10
+rating (part of its suitability). The tabs above the list act on the ticked songs or on everything
+the filter matches: put them in a favorite, add them to a package (or make one from the filter),
+tag them, set their language, throw them away. **Favorites**, **Packages** (sourced from favorites,
+numbered, built to a `.pmpkg` in `_pmout` with each song's suggested parts), **Folders** (songs and
+mean suitability per folder), **Duplicates** (identical files are one song; songs playing the same
+notes are grouped, the best shown), **Lyrics** (search the words) and **Settings** complete it. It
+speaks English or Brazilian Portuguese: the browser's language, or the one chosen on Settings.
+Editing a song's parts is still the Spec Editor's, below.
+
 ### The PM Spec Editor
+
+The first builder, kept for editing one song's parts by hand until the Package Builder does it.
 
 ```sh
 task spec-editor                 # the start page: open a spec or make a new one
@@ -177,8 +202,9 @@ them, **Shift+L** moves them between the top and the middle of the screen; `--ly
 - **Lyrics**, when the file has them, shown like a karaoke screen.
 - **Curated song packages** (`.pmpkg`), each song rated for file quality and for how cleanly its
   instruments can be separated. A loose `.mid` or `.kar` file plays too, with one part per channel.
-- **PM Package Builder**, a tool for curators to listen to songs, inspect their channels, and define
-  and test their parts. *Built.*
+- **PM Package Builder**, a tool for curators to scan a folder of songs, rate, file and package
+  them, listen to them, and define and test their parts. *Curation built; part editing is in the
+  PM Spec Editor until it moves in.*
 - **MIDI in and out**, optional at build time: play through an external synthesizer, and see the keys
   you press light up on screen. *Built.*
 

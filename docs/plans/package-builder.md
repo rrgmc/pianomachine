@@ -20,7 +20,9 @@ routes keep KM's paths, so a piece moves between the two with the least translat
 
 ## Milestones
 
-1. **The core** (this change): `pm-curation` with the `.pmbuild` schema (files, songs, favorites,
+1. **The core** (*done* 2026-12-01, with the pages translated into Brazilian Portuguese through
+   `pm-locale`, a copy of `km-locale`; what it found is in
+   [`architecture/package-builder.md`](../architecture/package-builder.md)): `pm-curation` with the `.pmbuild` schema (files, songs, favorites,
    tags, packages, package songs and sources, folders, duplicate groups, settings, the title and
    lyric indexes); the scan (changed files only, or re-analyse all), each song scored with its
    suggested parts; the tool with Open (recent folders, a folder browser, a typed path), Songs

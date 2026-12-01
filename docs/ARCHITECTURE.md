@@ -21,6 +21,7 @@ Two neighbors worth knowing before you start:
 | [`suitability.md`](architecture/suitability.md) | `pm-suitability`: the 0–10 score of how well a song and its parts suit PianoMachine |
 | [`packaging.md`](architecture/packaging.md) | `pm-pkg` and `pm-pack`: the container, the manifest, the catalog, specs, building packages |
 | [`app.md`](architecture/app.md) | `pianomachine`: the window, the two screens, the data folder, the command line |
+| [`package-builder.md`](architecture/package-builder.md) | `pm-package-builder`, `pm-curation`, `pm-locale`: the curation tool over a folder, its database, scan, pages and translations |
 | [`spec-editor.md`](architecture/spec-editor.md) | `pm-spec-editor`: the first, spec-based builder, kept for its per-song editing: server, page, test play and window |
 
 ## The crates
@@ -29,6 +30,8 @@ Two neighbors worth knowing before you start:
 crates/song/pm-song             MIDI into a timeline; parts
 crates/song/pm-suitability      the suitability score                    -> pm-song
 crates/song/pm-pkg              .pmpkg packages, the catalog, specs      -> pm-song, pm-suitability
+crates/song/pm-curation         the Builder's database, scan, words      -> pm-pkg, pm-locale
+crates/platform/pm-locale       locales, Fluent catalogs, askama |t
 crates/playback/pm-audio        sequencer, player, cpal output           -> pm-song
 crates/playback/pm-display      the screen and the browser, with SDL3    -> pm-song
 crates/playback/pm-midi         MIDI out and in, with midir (`midi`)     -> pm-audio
@@ -36,6 +39,7 @@ crates/playback/pm-bank         the bundled GM bank, GeneralUser GS
 crates/machine/pianomachine     the app                                  -> all of the above
 crates/machine/pm-spec-editor   the spec-based builder (kept)            -> pm-pkg, pm-audio, pm-bank
 crates/machine/pm-pack          the command line over specs              -> pm-pkg
+tools/cmd/pm-package-builder    the Package Builder                      -> pm-curation, pm-audio, pm-bank
 ```
 
 **Song crates know nothing of sound or screens**, so parsing, parts and packages are tested without
