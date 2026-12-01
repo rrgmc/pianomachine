@@ -10,6 +10,9 @@ pub const SPEED_MIN: u16 = 25;
 /// The fastest speed the keys reach, in percent.
 pub const SPEED_MAX: u16 = 150;
 
+/// The furthest the player transposes, in semitones either way.
+pub const TRANSPOSE_MAX: i8 = 12;
+
 /// The shortest loop B can close, in microseconds.
 pub const MIN_LOOP_US: u64 = 250_000;
 
@@ -22,6 +25,8 @@ pub struct Practice {
     pub loop_a: Option<u64>,
     /// The loop's end, in microseconds, always after A.
     pub loop_b: Option<u64>,
+    /// Semitones the player transposes by, on top of a package's own transpose.
+    pub transpose: i8,
 }
 
 impl Default for Practice {
@@ -30,6 +35,7 @@ impl Default for Practice {
             speed: 100,
             loop_a: None,
             loop_b: None,
+            transpose: 0,
         }
     }
 }
@@ -43,10 +49,25 @@ pub enum LoopSet {
 }
 
 impl Practice {
-    /// What a newly opened song starts with: the loop is the song's, the rest carries over.
+    /// What a newly opened song starts with: the loop and the transpose are the song's, the rest
+    /// carries over.
     pub fn for_new_song(&mut self) {
         self.loop_a = None;
         self.loop_b = None;
+        self.transpose = 0;
+    }
+
+    /// A semitone up (`up`) or down; the command to send, if it changed.
+    pub fn step_transpose(&mut self, up: bool) -> Option<Command> {
+        let transpose = if up {
+            (self.transpose + 1).min(TRANSPOSE_MAX)
+        } else {
+            (self.transpose - 1).max(-TRANSPOSE_MAX)
+        };
+        (transpose != self.transpose).then(|| {
+            self.transpose = transpose;
+            Command::Transpose(transpose)
+        })
     }
 
     /// Sets A at `now_us`, dropping B: the loop waits for a new B.
@@ -99,6 +120,9 @@ impl Practice {
         let mut tags = Vec::new();
         if self.speed != 100 {
             tags.push(format!("Speed {}%", self.speed));
+        }
+        if self.transpose != 0 {
+            tags.push(format!("Transpose {:+}", self.transpose));
         }
         match (self.loop_a, self.loop_b) {
             (Some(a), Some(b)) => tags.push(format!("Loop {}-{}", clock_time(a), clock_time(b))),
@@ -165,5 +189,22 @@ mod tests {
         practice.clear_loop();
         assert_eq!(practice.home(), 0);
         assert!(practice.tags().is_empty());
+    }
+
+    #[test]
+    fn transpose_steps_by_semitones_within_an_octave() {
+        let mut practice = Practice::default();
+        assert!(matches!(
+            practice.step_transpose(true),
+            Some(Command::Transpose(1))
+        ));
+        assert_eq!(practice.tags(), vec!["Transpose +1"]);
+        for _ in 0..30 {
+            practice.step_transpose(false);
+        }
+        assert_eq!(practice.transpose, -TRANSPOSE_MAX);
+        assert!(practice.step_transpose(false).is_none());
+        practice.for_new_song();
+        assert_eq!(practice.transpose, 0);
     }
 }

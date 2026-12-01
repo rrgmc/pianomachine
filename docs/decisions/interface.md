@@ -49,3 +49,8 @@ back to A; `Backspace` clears it** (2026-11-30). A and B are the names everyone 
 points, so they are the keys. A new A drops B, so a loop is always re-closed by its own B; B before
 A, or without one, is refused with a notice. **Home goes to A while A is set**, so a loop is
 restarted, and counted in, with one key. A and B are drawn across the falling notes as they come.
+
+**Up and Down transpose by a semitone, up to an octave either way** (2026-11-30). Up raises the
+pitch; the arrows were free on the song's screen, Left and Right being the seek. The transpose is
+the player's, on top of the one a package's curator set, so a loose file starts at 0 and so does
+every song opened; `--transpose N` sets it at the start.

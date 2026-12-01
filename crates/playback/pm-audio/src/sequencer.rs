@@ -3,12 +3,13 @@
 //!
 //! * **Speed**: [`Sequencer::advance`] takes the time that passed and moves the song by that
 //!   times the speed. The position stays in the song's own microseconds.
+//! * **Transpose**: melodic keys are shifted as they are sent, clamped to 0–127; drums are not.
 //! * **A–B loop**: when the position reaches B it goes back to A, as a seek does, so nothing is
 //!   left sounding.
 
 use std::sync::Arc;
 
-use pm_song::{NO_PART, Parts, Song};
+use pm_song::{DRUM_CHANNEL, NO_PART, Parts, Song};
 
 use crate::mutes::Mutes;
 
@@ -29,9 +30,10 @@ pub struct Sequencer {
     next: usize,
     /// Microseconds from the start of the song.
     position_us: u64,
-    /// The part of each note sounding now, by channel and key; [`NO_PART`] where none sounds or
+    /// The part of each note sounding now, by channel and the key sent (transposed); `None` where
+    /// none sounds, [`NO_PART`] for a note in no part.
     /// the note is in no part.
-    sounding: [[u8; 128]; 16],
+    sounding: [[Option<u8>; 128]; 16],
     /// How fast the song plays, in percent of its own tempo.
     speed_percent: u32,
     /// What scaling by the speed left over, in hundredths of a microsecond, so time does not
@@ -39,6 +41,13 @@ pub struct Sequencer {
     speed_remainder: u64,
     /// The loop, `(A, B)` in microseconds with A before B.
     loop_us: Option<(u64, u64)>,
+    /// Semitones every melodic key is shifted by as it is sent.
+    transpose: i8,
+}
+
+/// `key` shifted by `semitones`, clamped to 0–127.
+fn transposed(key: u8, semitones: i8) -> u8 {
+    (i16::from(key) + i16::from(semitones)).clamp(0, 127) as u8
 }
 
 /// The slowest and fastest speeds the sequencer takes, in percent.
@@ -52,11 +61,33 @@ impl Sequencer {
             parts,
             next: 0,
             position_us: 0,
-            sounding: [[NO_PART; 128]; 16],
+            sounding: [[None; 128]; 16],
             speed_percent: 100,
             speed_remainder: 0,
             loop_us: None,
+            transpose: 0,
         }
+    }
+
+    /// Shifts melodic keys by `semitones` from now on. The notes sounding are ended first: their
+    /// note-offs would otherwise go to the new keys and leave them hanging.
+    pub fn set_transpose(&mut self, semitones: i8, sink: &mut impl MidiSink) {
+        if semitones == self.transpose {
+            return;
+        }
+        for (channel, keys) in self.sounding.iter_mut().enumerate() {
+            for (key, part) in keys.iter_mut().enumerate() {
+                if part.take().is_some() {
+                    sink.message(channel as u8, 0x80, key as u8, 0);
+                }
+            }
+        }
+        self.transpose = semitones;
+    }
+
+    /// The semitones melodic keys are shifted by.
+    pub fn transpose(&self) -> i8 {
+        self.transpose
     }
 
     /// Loops from A to B, `(A, B)` in microseconds; `None`, or a B not after A, plays on.
@@ -144,26 +175,29 @@ impl Sequencer {
                 .copied()
                 .unwrap_or(NO_PART);
             self.next += 1;
-            let slot =
-                &mut self.sounding[usize::from(e.channel & 0x0F)][usize::from(e.data1 & 0x7F)];
+            let mut key = e.data1;
+            if matches!(e.command, 0x80 | 0x90 | 0xA0) && e.channel != DRUM_CHANNEL {
+                key = transposed(key, self.transpose);
+            }
+            let slot = &mut self.sounding[usize::from(e.channel & 0x0F)][usize::from(key & 0x7F)];
             if e.is_note_on() {
                 if mutes.is_muted(part) {
                     continue;
                 }
-                *slot = part;
+                *slot = Some(part);
             } else if e.is_note_off() {
-                *slot = NO_PART;
+                *slot = None;
             }
-            sink.message(e.channel, e.command, e.data1, e.data2);
+            sink.message(e.channel, e.command, key, e.data2);
         }
     }
 
     /// Ends the notes of muted parts that are still sounding.
     pub fn silence_muted(&mut self, mutes: &Mutes, sink: &mut impl MidiSink) {
         for (channel, keys) in self.sounding.iter_mut().enumerate() {
-            for (key, part) in keys.iter_mut().enumerate() {
-                if mutes.is_muted(*part) {
-                    *part = NO_PART;
+            for (key, slot) in keys.iter_mut().enumerate() {
+                if slot.is_some_and(|part| mutes.is_muted(part)) {
+                    *slot = None;
                     sink.message(channel as u8, 0x80, key as u8, 0);
                 }
             }
@@ -176,7 +210,7 @@ impl Sequencer {
     pub fn seek(&mut self, position_us: u64, sink: &mut impl MidiSink) {
         let position_us = position_us.min(self.song.duration_us);
         sink.reset();
-        self.sounding = [[NO_PART; 128]; 16];
+        self.sounding = [[None; 128]; 16];
         let events = &self.song.events;
         let next = events.partition_point(|e| e.time_us < position_us);
         for e in &events[..next] {
@@ -382,5 +416,46 @@ mod tests {
         seq.advance(3_000, &Mutes::default(), &mut sink);
         assert!(seq.finished());
         assert_eq!(sink.resets, 0);
+    }
+
+    #[test]
+    fn transpose_shifts_melodic_keys_and_ends_what_sounds_when_changed() {
+        let song = Arc::new(Song {
+            events: vec![
+                event(0, 0x90, 60, 100),
+                Event {
+                    channel: DRUM_CHANNEL,
+                    ..event(0, 0x90, 36, 100)
+                },
+                event(1_000, 0x80, 60, 0),
+                event(1_000, 0x90, 126, 100),
+                event(2_000, 0x80, 126, 0),
+            ],
+            duration_us: 2_000,
+            ..Song::default()
+        });
+        let parts = Arc::new(Parts::automatic(&song));
+        let mut seq = Sequencer::new(song, parts);
+        let mut sink = Recorder::default();
+        let mutes = Mutes::default();
+        seq.set_transpose(3, &mut sink);
+        assert!(sink.sent.is_empty(), "nothing sounds yet");
+        seq.advance(0, &mutes, &mut sink);
+        assert_eq!(sink.sent, vec![(0x90, 63, 0), (0x90, 36, 0)], "drums stay");
+        sink.sent.clear();
+        seq.set_transpose(-2, &mut sink);
+        assert_eq!(
+            sink.sent,
+            vec![(0x80, 63, 0), (0x80, 36, 0)],
+            "the sounding notes end at the keys they sound on"
+        );
+        sink.sent.clear();
+        seq.set_transpose(5, &mut sink);
+        seq.advance(1_000, &mutes, &mut sink);
+        assert_eq!(
+            sink.sent,
+            vec![(0x80, 65, 0), (0x90, 127, 0)],
+            "clamped at the top"
+        );
     }
 }

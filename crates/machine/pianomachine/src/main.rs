@@ -24,7 +24,8 @@
 //!
 //! The practice aids: **-** and **=** slow the song down and speed it up in 5% steps (25% to
 //! 150%); `--speed PERCENT` sets the speed at the start. **A** sets a loop's start, **B** its end
-//! (and goes back to A), **Backspace** clears it; Home goes to A while one is set.
+//! (and goes back to A), **Backspace** clears it; Home goes to A while one is set. **Up** and
+//! **Down** transpose by a semitone, up to an octave either way; `--transpose N` at the start.
 
 mod browser;
 mod practice;
@@ -61,14 +62,16 @@ const TEXT_PT: f32 = 20.0;
 
 const HELP: &str = "Space play/pause  Left/Right 5s  Home start  1-9 play a part  Shift+1-9 mute \
                     it  0 play none  Shift+0 unmute all  Tab parts list  Esc songs\n\
-                    -/= slower/faster  A/B loop start/end  Backspace clear loop";
+                    -/= slower/faster  A/B loop start/end  Backspace clear loop  Up/Down transpose";
 
 const BROWSER_KEYS: &str = "Type to search  Up/Down choose  Enter play  Esc quit";
 
 const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2] [--packages DIR]... [--play] \
-                     [--part N,N] [--mute N,N] [--speed PERCENT] [SONG.mid]\n       \
+                     [--part N,N] [--mute N,N] [--speed PERCENT] [--transpose N] \
+                     [SONG.mid]\n       \
                      pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT] \
-                     [--at SECONDS] [--part N,N] [--mute N,N] [--speed PERCENT] [SONG.mid]";
+                     [--at SECONDS] [--part N,N] [--mute N,N] [--speed PERCENT] \
+                     [--transpose N] [SONG.mid]";
 
 struct Args {
     soundfont: Option<PathBuf>,
@@ -150,6 +153,18 @@ fn parse_args() -> Result<Args> {
             }
             Some("--part") => args.part = part_numbers("--part", it.next())?,
             Some("--mute") => args.mute = part_numbers("--mute", it.next())?,
+            Some("--transpose") => {
+                args.practice.transpose = it
+                    .next()
+                    .and_then(|s| s.to_str()?.trim_start_matches('+').parse().ok())
+                    .filter(|t: &i8| t.abs() <= practice::TRANSPOSE_MAX)
+                    .with_context(|| {
+                        format!(
+                            "--transpose needs semitones from -{0} to {0}",
+                            practice::TRANSPOSE_MAX
+                        )
+                    })?;
+            }
             Some("--speed") => {
                 args.practice.speed = it
                     .next()
@@ -263,6 +278,7 @@ impl Loaded {
             parts: &self.parts,
             played: &self.played,
             loop_marks: [practice.loop_a, practice.loop_b],
+            transpose: practice.transpose,
         }
     }
 
@@ -318,8 +334,9 @@ impl App {
             "song loaded"
         );
         self.song_number += 1;
-        self.screen =
-            Screen::for_song(&loaded.song, &loaded.parts).with_line_height(self.text.line_height());
+        self.practice.for_new_song();
+        self.screen = Screen::for_song(&loaded.song, &loaded.parts, 0)
+            .with_line_height(self.text.line_height());
         if let Some(audio) = &mut self.audio {
             audio.shared().mutes.clear();
             audio.send(Command::Load(
@@ -328,7 +345,6 @@ impl App {
                 self.song_number,
             ));
         }
-        self.practice.for_new_song();
         self.loaded = Some(loaded);
         self.title = title;
         self.clock = Clock::default();
@@ -452,6 +468,14 @@ impl App {
     fn send(&mut self, command: Command) {
         if let Some(audio) = &mut self.audio {
             audio.send(command);
+        }
+    }
+
+    /// Fits the screen's keyboard to the song as transposed now.
+    fn refit_screen(&mut self) {
+        if let Some(loaded) = &self.loaded {
+            self.screen = Screen::for_song(&loaded.song, &loaded.parts, self.practice.transpose)
+                .with_line_height(self.text.line_height());
         }
     }
 
@@ -600,6 +624,12 @@ impl App {
                 }
                 LoopSet::Refused(why) => self.notify(why),
             },
+            Keycode::Up | Keycode::Down => {
+                if let Some(command) = self.practice.step_transpose(key == Keycode::Up) {
+                    self.send(command);
+                    self.refit_screen();
+                }
+            }
             Keycode::Backspace => {
                 let command = self.practice.clear_loop();
                 self.send(command);
@@ -681,7 +711,7 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
                     *slot = true;
                 }
             }
-            let screen = Screen::for_song(&loaded.song, &loaded.parts)
+            let screen = Screen::for_song(&loaded.song, &loaded.parts, args.practice.transpose)
                 .with_line_height(app.text.line_height());
             let overlay = Overlay {
                 title: path
@@ -804,6 +834,11 @@ fn main() -> Result<()> {
         }
         for &part in &args.mute {
             app.set_muted(part, true);
+        }
+        if args.practice.transpose != 0 && app.loaded.is_some() {
+            app.practice.transpose = args.practice.transpose;
+            app.send(Command::Transpose(args.practice.transpose));
+            app.refit_screen();
         }
         if args.play && app.loaded.is_some() {
             app.send(Command::Play);

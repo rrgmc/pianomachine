@@ -29,7 +29,7 @@ and an allocation or a lock in the callback is how one happens. So:
 ## Commands and shared state
 
 `Command`: `Load(song, parts, number)`, `Play`, `Pause`, `Seek(us)`, `Synth(synthesizer)`, and the
-practice aids' settings: `Speed(percent)`, `Loop(Option<(A, B)>)`. The player keeps the speed and gives it to every song
+practice aids' settings: `Speed(percent)`, `Loop(Option<(A, B)>)`, `Transpose(semitones)`. The player keeps the speed and gives it to every song
 loaded.
 
 `Shared`: `song` (the `Load` number the position belongs to), `position_us`, `playing`, `mutes`. The
@@ -46,7 +46,7 @@ mute from one bit.
 **Notes already sounding when their part is muted are ended.** The player compares `Mutes`'
 generation with the one it last saw; when it changed, the sequencer's `silence_muted` sends a
 note-off for every sounding note of a muted part. The sequencer keeps a fixed table of the part
-sounding on each channel and key (`[[u8; 128]; 16]`), so this needs no allocation.
+sounding on each channel and key sent (`[[Option<u8>; 128]; 16]`), so this needs no allocation.
 
 `Load` must be preceded by clearing the mutes on the UI thread, since they are read as the new
 song's.
@@ -66,6 +66,12 @@ together, and are tested with no device.
   synthesizer, so no note is left hanging, and puts the instruments back as the song has them at
   A; the time past B is played from A. The loop is `[A, B)`: a note starting at B is not struck.
   A new song does not loop.
+- **Transpose**: `set_transpose(semitones, sink)` shifts the key of every note event (note-on,
+  note-off, key pressure) outside the drum channel as it is sent, clamped to 0–127, with no
+  allocation. It is the player's own, **on top of a package's default transpose**, which
+  `Song::transpose` has already applied to the song. Changing it first ends every note sounding,
+  since their note-offs would go to the new keys. The sounding table is kept by the key sent, so
+  muting ends the right key too.
 
 ## Seeking
 

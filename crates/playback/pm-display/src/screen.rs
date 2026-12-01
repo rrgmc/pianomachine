@@ -7,7 +7,7 @@
 //! sounds is a separate switch: a part being played can stay audible as a guide, and a part not
 //! being played can be muted.
 
-use pm_song::{NO_PART, Note, Parts, Song};
+use pm_song::{DRUM_CHANNEL, NO_PART, Note, Parts, Song};
 use sdl3::pixels::Color;
 use sdl3::render::{BlendMode, FPoint, FRect, WindowCanvas};
 
@@ -65,6 +65,8 @@ pub struct Shown<'a> {
     pub played: &'a [bool],
     /// The loop's A and B, in microseconds, drawn across the falling notes as they come.
     pub loop_marks: [Option<u64>; 2],
+    /// Semitones the player transposes by: melodic notes are drawn on the keys they sound on.
+    pub transpose: i8,
 }
 
 /// The falling-notes screen for one song.
@@ -136,10 +138,12 @@ impl Screen {
         self.line_h + 8.0
     }
 
-    /// A screen fitted to the keys `song` plays, with a piano roll for each of `parts`.
-    pub fn for_song(song: &Song, parts: &Parts) -> Self {
+    /// A screen fitted to the keys `song` plays transposed by `transpose`, with a piano roll for
+    /// each of `parts`.
+    pub fn for_song(song: &Song, parts: &Parts, transpose: i8) -> Self {
+        let shift = |key: u8| (i16::from(key) + i16::from(transpose)).clamp(0, 127) as u8;
         let mut screen = match song.melodic_key_range() {
-            Some((lo, hi)) => Self::new(KeyRange::around(lo, hi)),
+            Some((lo, hi)) => Self::new(KeyRange::around(shift(lo), shift(hi))),
             None => Self::default(),
         };
         screen.views = parts
@@ -285,7 +289,11 @@ impl Screen {
                 continue;
             }
             let list = usize::from(part).min(self.views.len());
-            by_part[list].push(*note);
+            let mut note = *note;
+            if note.channel != DRUM_CHANNEL {
+                note.key = (i16::from(note.key) + i16::from(shown.transpose)).clamp(0, 127) as u8;
+            }
+            by_part[list].push(note);
         }
         for (part, notes) in by_part.iter().enumerate() {
             if notes.is_empty() {

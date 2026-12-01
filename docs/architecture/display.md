@@ -20,6 +20,10 @@ keyboard, the parts list and the text.
   drawn by its part's view. **With no part played, every note is drawn dimmed** through the view for
   unassigned notes.
 - Keys a note is sounding on are lit in its colour (`Lit`).
+- **The player's transpose** (`Shown::transpose`) moves melodic notes onto the keys they sound
+  on before they reach the views, and `Screen::for_song(song, parts, transpose)` fits the keyboard
+  to the transposed range; the app makes the screen again when the transpose changes.
+- The loop's A and B (`Shown::loop_marks`) are lines across the falling area as they come.
 
 ## Part views
 
