@@ -12,7 +12,7 @@
 
 use std::sync::Arc;
 
-use pm_song::{DRUM_CHANNEL, NO_PART, Parts, Song};
+use pm_song::{NO_PART, Parts, Song, is_drums};
 
 use crate::chase::Chase;
 use crate::mutes::Mutes;
@@ -62,6 +62,9 @@ pub struct Sequencer {
     speed_remainder: u64,
     /// The loop, `(A, B)` in microseconds with A before B.
     loop_us: Option<(u64, u64)>,
+    /// The song's drum parts ([`Song::drum_channels`]): their keys are not transposed, and drum
+    /// key mutes apply to them.
+    drums: u16,
     /// Semitones every melodic key is shifted by as it is sent.
     transpose: i8,
     /// Whether a click is sent on every beat.
@@ -86,6 +89,7 @@ pub const SPEED_RANGE: std::ops::RangeInclusive<u16> = 10..=400;
 impl Sequencer {
     /// A sequencer at the start of `song`, split into `parts`.
     pub fn new(song: Arc<Song>, parts: Arc<Parts>) -> Self {
+        let drums = song.drum_channels();
         Self {
             song,
             parts,
@@ -95,6 +99,7 @@ impl Sequencer {
             speed_percent: 100,
             speed_remainder: 0,
             loop_us: None,
+            drums,
             transpose: 0,
             metronome: false,
             next_beat: 0,
@@ -259,13 +264,13 @@ impl Sequencer {
                 .unwrap_or(NO_PART);
             self.next += 1;
             let mut key = e.data1;
-            if matches!(e.command, 0x80 | 0x90 | 0xA0) && e.channel != DRUM_CHANNEL {
+            let drums = is_drums(self.drums, e.channel);
+            if matches!(e.command, 0x80 | 0x90 | 0xA0) && !drums {
                 key = transposed(key, self.transpose);
             }
             let slot = &mut self.sounding[usize::from(e.channel & 0x0F)][usize::from(key & 0x7F)];
             if e.is_note_on() {
-                if mutes.is_muted(part) || e.channel == DRUM_CHANNEL && mutes.is_drum_key_muted(key)
-                {
+                if mutes.is_muted(part) || drums && mutes.is_drum_key_muted(key) {
                     continue;
                 }
                 *slot = Some(part);
@@ -289,7 +294,7 @@ impl Sequencer {
     /// Ends the notes of muted parts, and of muted drum keys, that are still sounding.
     pub fn silence_muted(&mut self, mutes: &Mutes, sink: &mut impl MidiSink) {
         for (channel, keys) in self.sounding.iter_mut().enumerate() {
-            let drums = channel as u8 == DRUM_CHANNEL;
+            let drums = is_drums(self.drums, channel as u8);
             for (key, slot) in keys.iter_mut().enumerate() {
                 let drum_muted = drums && mutes.is_drum_key_muted(key as u8);
                 if slot.is_some_and(|part| drum_muted || mutes.is_muted(part)) {
@@ -332,7 +337,7 @@ impl Sequencer {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use pm_song::{Event, Part, Selector};
+    use pm_song::{DRUM_CHANNEL, Event, Part, Selector};
 
     #[derive(Default)]
     struct Recorder {

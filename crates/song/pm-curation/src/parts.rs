@@ -13,7 +13,7 @@
 use pm_locale::Catalog;
 use pm_pkg::spec::suggested_parts;
 use pm_pkg::{PartRecord, SelectorRecord};
-use pm_song::{CHANNELS, DRUM_CHANNEL, GM_PROGRAMS, NO_PART, Part, Parts, Song};
+use pm_song::{CHANNELS, GM_PROGRAMS, NO_PART, Part, Parts, Song};
 
 use crate::words::Said;
 
@@ -261,8 +261,10 @@ pub fn apply(
         PartOp::Add { channel } => {
             let channel = check_channel(*channel)?;
             let program = first_program(song, channel);
-            let name = match (channel, program) {
-                (DRUM_CHANNEL, _) => Said::new("part-name-drums").in_catalog(catalog),
+            // The drum channels are the song's: channel 10, and any a GS message makes one.
+            let drums = song.is_drums(channel);
+            let name = match (drums, program) {
+                (true, _) => Said::new("part-name-drums").in_catalog(catalog),
                 (_, Some(p)) => GM_PROGRAMS[usize::from(p & 0x7F)].to_owned(),
                 (_, None) => Said::new("part-name-channel")
                     .with("channel", channel + 1)
@@ -270,7 +272,7 @@ pub fn apply(
             };
             parts.push(PartRecord {
                 name,
-                program: (channel != DRUM_CHANNEL).then_some(program.unwrap_or(0)),
+                program: (!drums).then_some(program.unwrap_or(0)),
                 selectors: vec![whole(channel)],
             });
             Ok(())

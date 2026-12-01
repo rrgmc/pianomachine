@@ -3,7 +3,7 @@
 //! A [`Part`] is a list of [`Selector`]s. [`Parts::new`] works out once, at load, which part each
 //! event and note belongs to, so the audio thread only looks a number up.
 
-use crate::{DRUM_CHANNEL, Song};
+use crate::{Song, is_drums};
 
 /// The part number of an event or note no part covers. Such notes always play.
 pub const NO_PART: u8 = u8::MAX;
@@ -118,6 +118,7 @@ impl Parts {
     /// starts with, in the order they first play. Per channel, not per track: many files put
     /// each drum on a track of its own, and the synthesizer hears 16 channels anyway.
     pub fn automatic(song: &Song) -> Self {
+        let drums = song.drum_channels();
         let mut seen: Vec<u8> = Vec::new();
         for n in &song.notes {
             if !seen.contains(&n.channel) {
@@ -127,7 +128,7 @@ impl Parts {
         let parts = seen
             .iter()
             .map(|&channel| {
-                let program = (channel != DRUM_CHANNEL).then(|| first_program(song, channel));
+                let program = (!is_drums(drums, channel)).then(|| first_program(song, channel));
                 Part {
                     name: program
                         .map_or("Drums", |p| GM_PROGRAMS[usize::from(p)])
@@ -160,12 +161,13 @@ impl Parts {
 /// one; each stretch is selected by a time range (half-open, by note start, starting on a whole
 /// millisecond so a package records it exactly), the first from 0 and the last to the end of
 /// time. Stretches of every channel playing the same program are merged into one part, a selector
-/// each. The drum channel is one part, "Drums", never merged with a melodic one. Parts are named
+/// each. The drum channels are one part, "Drums", never merged with a melodic one. Parts are named
 /// from [`GM_PROGRAMS`].
 ///
 /// Every note belongs to exactly one stretch, so the parts never overlap, and a stretch only begins
 /// at a note, so each part selects at least one.
 pub fn suggest_parts(song: &Song) -> Vec<Part> {
+    let drums = song.drum_channels();
     /// A run of one channel on one program.
     struct Stretch {
         channel: u8,
@@ -190,7 +192,7 @@ pub fn suggest_parts(song: &Song) -> Vec<Part> {
         if !e.is_note_on() {
             continue;
         }
-        let now = (channel != DRUM_CHANNEL).then_some(program[c]);
+        let now = (!is_drums(drums, channel)).then_some(program[c]);
         let runs = &mut stretches[c];
         match runs.last_mut() {
             Some(open) if open.program == now => open.last_note_us = e.time_us,
@@ -425,6 +427,7 @@ mod tests {
             velocity: 100,
             channel,
             track,
+            drums: channel == crate::DRUM_CHANNEL,
         }
     }
 

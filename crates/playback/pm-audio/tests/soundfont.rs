@@ -97,3 +97,62 @@ fn notes_sound_and_muting_or_a_pause_silences_them() {
     let paused = rms(&out);
     assert!(paused < playing / 20.0, "pause silences it, rms {paused}");
 }
+
+/// What `events` sound like for 0.2 s through the bank in `path`, played from the start.
+fn render(path: &std::ffi::OsStr, events: Vec<Event>) -> Vec<f32> {
+    let mut file = std::fs::File::open(path).expect("open the bank");
+    let soundfont = Arc::new(SoundFont::new(&mut file).expect("read the bank"));
+    let synth =
+        Synthesizer::new(&soundfont, &SynthesizerSettings::new(RATE as i32)).expect("synth");
+    let (mut commands, command_rx) = rtrb::RingBuffer::new(8);
+    let (retired_tx, _retired) = rtrb::RingBuffer::new(8);
+    let shared = Arc::new(Shared::default());
+    let mut player = Player::new(RATE, command_rx, retired_tx, Arc::clone(&shared));
+    let song = Arc::new(Song {
+        events,
+        duration_us: 1_000_000,
+        longest_note_us: 1_000_000,
+        ..Song::default()
+    });
+    let parts = Arc::new(Parts::automatic(&song));
+    commands.push(Command::Synth(Box::new(synth))).ok();
+    commands.push(Command::Load(song, parts, 1)).ok();
+    commands.push(Command::Play).ok();
+    let mut out = vec![0.0f32; 4_800 * 2];
+    let mut all = Vec::new();
+    for _ in 0..2 {
+        player.render(&mut out, 2);
+        all.extend_from_slice(&out);
+    }
+    all
+}
+
+#[test]
+fn a_gs_drum_part_plays_the_drum_kit() {
+    let Some(path) = std::env::var_os("PM_SOUNDFONT").filter(|p| !p.is_empty()) else {
+        eprintln!("PM_SOUNDFONT not set: skipped");
+        return;
+    };
+    let event = |channel, command, data1, data2| Event {
+        time_us: 0,
+        channel,
+        command,
+        data1,
+        data2,
+        track: 0,
+    };
+    // A bass drum (key 36) on channel 10, on channel 11 made a drum part, and on channel 11 as is.
+    let on_10 = render(&path, vec![event(9, 0x90, 36, 110)]);
+    let on_11_drums = render(
+        &path,
+        vec![
+            event(10, pm_song::DRUM_PART, 1, 0),
+            event(10, 0x90, 36, 110),
+        ],
+    );
+    let on_11 = render(&path, vec![event(10, 0x90, 36, 110)]);
+    assert!(rms(&on_10) > 0.005, "the drum is audible");
+    let differs = |a: &[f32], b: &[f32]| a.iter().zip(b).any(|(x, y)| (x - y).abs() > 1e-4);
+    assert!(!differs(&on_10, &on_11_drums), "a drum part plays the kit");
+    assert!(differs(&on_10, &on_11), "channel 11 as is plays a piano");
+}

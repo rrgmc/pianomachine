@@ -20,7 +20,7 @@
 
 use std::cell::RefCell;
 
-use pm_song::{DRUM_CHANNEL, NO_PART, Note, Parts, Song};
+use pm_song::{NO_PART, Note, Parts, Song};
 use sdl3::pixels::Color;
 use sdl3::render::{BlendMode, FPoint, FRect, WindowCanvas};
 
@@ -351,7 +351,7 @@ impl Screen {
         screen.part_notes = vec![Vec::new(); parts.parts.len() + 1];
         screen.duration_us = song.duration_us;
         for (i, note) in song.notes.iter().enumerate() {
-            if note.channel != DRUM_CHANNEL {
+            if !note.drums {
                 // A stray key stretches neither roll, as it does not stretch the one.
                 if !shown.is_some_and(|(lo, hi)| (lo..=hi).contains(&note.key)) {
                     continue;
@@ -1014,13 +1014,13 @@ impl Screen {
             let on_second = second.get(usize::from(part)).copied().unwrap_or(false);
             let roll_watched = roll_watching[usize::from(on_second)];
             if !(watching || played || roll_watched) {
-                if guide_drums && note.channel == DRUM_CHANNEL {
+                if guide_drums && note.drums {
                     guide[list].push(*note);
                 }
                 continue;
             }
             let mut note = *note;
-            if note.channel != DRUM_CHANNEL {
+            if !note.drums {
                 note.key = (i16::from(note.key) + i16::from(shown.transpose)).clamp(0, 127) as u8;
             }
             if watching || played {
@@ -1650,6 +1650,7 @@ fn draw_loop_marks(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pm_song::DRUM_CHANNEL;
 
     #[test]
     fn black_key_notes_of_every_part_are_drawn_after_the_white_key_notes_of_their_layer() {
@@ -1790,6 +1791,7 @@ mod tests {
                 velocity: 100,
                 channel: DRUM_CHANNEL,
                 track: 0,
+                drums: true,
             }],
             duration_us: 100_000,
             ..Song::default()
@@ -2032,6 +2034,7 @@ mod tests {
             velocity: 100,
             channel,
             track: 0,
+            drums: channel == DRUM_CHANNEL,
         }
     }
 

@@ -34,6 +34,167 @@ use crate::tempo::TickClock;
 /// The General MIDI percussion channel (channel 10, zero-based 9).
 pub const DRUM_CHANNEL: u8 = 9;
 
+/// The drum parts General MIDI starts with, one bit per channel: [`DRUM_CHANNEL`] alone.
+pub const GM_DRUM_CHANNELS: u16 = 1 << DRUM_CHANNEL;
+
+/// The [`Event::command`] of a drum part change, from Roland GS's "Use for Rhythm Part" SysEx
+/// (`F0 41 dev 42 12 40 1x 15 vv sum F7`): the event's channel becomes a drum part when `data1` is
+/// 1 or 2 (drum map 1 or 2), and a melodic one when it is 0. A GS Reset or a GM System On puts the
+/// parts back as General MIDI has them, as such events. Only changes are kept, so a file that
+/// names channel 10 drums again has none. Not a MIDI status: a sink sends it as the SysEx, or
+/// tells its synthesizer.
+pub const DRUM_PART: u8 = 0xF0;
+
+/// Whether `channel` has its bit in `drums`, a mask such as [`Song::drum_channels`].
+pub fn is_drums(drums: u16, channel: u8) -> bool {
+    drums & (1 << (channel & 0x0F)) != 0
+}
+
+/// The GS "Use for Rhythm Part" SysEx for `channel` and `map` ([`DRUM_PART`]'s `data1`), `F0` to
+/// `F7`, to device 10h: what a [`DRUM_PART`] event is sent as on a MIDI port.
+pub fn drum_part_sysex(channel: u8, map: u8) -> [u8; 11] {
+    let part = gs_channel_part(channel & 0x0F);
+    let body = [0x40, 0x10 | part, 0x15, map.min(2)];
+    let sum = body.iter().map(|&b| u32::from(b)).sum::<u32>();
+    let checksum = ((128 - sum % 128) % 128) as u8;
+    [
+        0xF0, ROLAND, 0x10, 0x42, 0x12, body[0], body[1], body[2], body[3], checksum, 0xF7,
+    ]
+}
+
+/// Roland's manufacturer ID, the byte after a SysEx's `F0`.
+const ROLAND: u8 = 0x41;
+
+/// What a SysEx does to the drum parts ([`drum_part_change`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DrumPartChange {
+    /// GS "Use for Rhythm Part": a channel becomes a drum part, or a melodic one.
+    Part {
+        /// The channel, 0–15.
+        channel: u8,
+        /// Drum map 1 or 2, or 0 for melodic.
+        map: u8,
+    },
+    /// GS Reset, GM System On or GM2 System On: the parts go back as General MIDI has them, drums
+    /// on [`DRUM_CHANNEL`] alone.
+    Reset,
+}
+
+impl DrumPartChange {
+    /// `drums`, a mask such as [`Song::drum_channels`], after this change.
+    pub fn apply(self, drums: u16) -> u16 {
+        match self {
+            Self::Part { channel, map } => {
+                let bit = 1 << (channel & 0x0F);
+                if map != 0 { drums | bit } else { drums & !bit }
+            }
+            Self::Reset => GM_DRUM_CHANNELS,
+        }
+    }
+}
+
+/// What a SysEx, from its `F0` (or from the byte after it, as `midly` gives a file's), does to the
+/// drum parts, if anything. Any device ID; the checksum is not checked.
+pub fn drum_part_change(sysex: &[u8]) -> Option<DrumPartChange> {
+    let data = sysex.strip_prefix(&[0xF0]).unwrap_or(sysex);
+    match *data {
+        // GS DT1 to address 40 1x 15: part x's rhythm mode.
+        [ROLAND, _, 0x42, 0x12, 0x40, part, 0x15, map, ..] if part & 0xF0 == 0x10 => {
+            Some(DrumPartChange::Part {
+                channel: gs_part_channel(part & 0x0F),
+                map: map.min(2),
+            })
+        }
+        // GS Reset: 40 00 7F 00.
+        [ROLAND, _, 0x42, 0x12, 0x40, 0x00, 0x7F, 0x00, ..] => Some(DrumPartChange::Reset),
+        // GM System On (09 01) and GM2 System On (09 03), universal non-real-time.
+        [0x7E, _, 0x09, 0x01 | 0x03, ..] => Some(DrumPartChange::Reset),
+        _ => None,
+    }
+}
+
+/// The drum part changes a SysEx makes, as `(channel, map)` pairs with [`DRUM_PART`]'s meaning: a
+/// reset sets all sixteen.
+fn drum_parts(data: &[u8]) -> Vec<(u8, u8)> {
+    match drum_part_change(data) {
+        Some(DrumPartChange::Part { channel, map }) => vec![(channel, map)],
+        Some(DrumPartChange::Reset) => (0..16u8)
+            .map(|c| (c, u8::from(c == DRUM_CHANNEL)))
+            .collect(),
+        None => Vec::new(),
+    }
+}
+
+/// The zero-based channel of zero-based GS part `part`: part 1 is channel 10, parts 2 to 10
+/// channels 1 to 9, parts 11 to 16 channels 11 to 16.
+fn gs_part_channel(part: u8) -> u8 {
+    match part {
+        0 => DRUM_CHANNEL,
+        1..=9 => part - 1,
+        _ => part,
+    }
+}
+
+/// The zero-based GS part of zero-based `channel`, the inverse of [`gs_part_channel`].
+fn gs_channel_part(channel: u8) -> u8 {
+    match channel {
+        DRUM_CHANNEL => 0,
+        0..=8 => channel + 1,
+        _ => channel,
+    }
+}
+
+/// Drops the [`DRUM_PART`] events that change nothing, so a reset, or a file naming channel 10
+/// drums again, leaves no event behind.
+fn keep_drum_part_changes(events: &mut Vec<Event>) {
+    let mut drums = GM_DRUM_CHANNELS;
+    events.retain(|e| {
+        if e.command != DRUM_PART {
+            return true;
+        }
+        let was = is_drums(drums, e.channel);
+        let bit = 1 << (e.channel & 0x0F);
+        if e.data1 != 0 {
+            drums |= bit;
+        } else {
+            drums &= !bit;
+        }
+        was != (e.data1 != 0)
+    });
+}
+
+/// [`Song::drum_channels`] of `events`.
+fn drum_channels(events: &[Event]) -> u16 {
+    let mut now = GM_DRUM_CHANNELS;
+    // Note-ons per channel while it is drums, and while it is not.
+    let mut counts = [(0u32, 0u32); 16];
+    for e in events {
+        let c = usize::from(e.channel & 0x0F);
+        if e.command == DRUM_PART {
+            if e.data1 != 0 {
+                now |= 1 << c;
+            } else {
+                now &= !(1 << c);
+            }
+        } else if e.is_note_on() {
+            if is_drums(now, e.channel) {
+                counts[c].0 += 1;
+            } else {
+                counts[c].1 += 1;
+            }
+        }
+    }
+    (0..16).fold(0, |mask, c| {
+        let (drums, melodic) = counts[c];
+        let is = if drums + melodic == 0 {
+            now & (1 << c) != 0
+        } else {
+            drums > melodic
+        };
+        if is { mask | (1 << c) } else { mask }
+    })
+}
+
 /// Why a file could not be read as a song.
 #[derive(Debug, thiserror::Error)]
 pub enum SongError {
@@ -93,6 +254,9 @@ pub struct Note {
     pub channel: u8,
     /// Index of the track the note came from.
     pub track: u16,
+    /// Whether the note is a drum sound rather than a pitch: it is on a drum part
+    /// ([`Song::drum_channels`]).
+    pub drums: bool,
 }
 
 /// A MIDI file read into a timeline.
@@ -176,19 +340,37 @@ impl Song {
             let mut tick: u64 = 0;
             for event in track {
                 tick += u64::from(event.delta.as_int());
-                if let TrackEventKind::Midi { channel, message } = event.kind {
-                    let (command, data1, data2) = encode(message);
-                    raw.push((
-                        tick,
-                        Event {
-                            time_us: 0,
-                            channel: channel.as_int(),
-                            command,
-                            data1,
-                            data2,
-                            track: track_index,
-                        },
-                    ));
+                match event.kind {
+                    TrackEventKind::Midi { channel, message } => {
+                        let (command, data1, data2) = encode(message);
+                        raw.push((
+                            tick,
+                            Event {
+                                time_us: 0,
+                                channel: channel.as_int(),
+                                command,
+                                data1,
+                                data2,
+                                track: track_index,
+                            },
+                        ));
+                    }
+                    TrackEventKind::SysEx(data) => {
+                        for (channel, map) in drum_parts(data) {
+                            raw.push((
+                                tick,
+                                Event {
+                                    time_us: 0,
+                                    channel,
+                                    command: DRUM_PART,
+                                    data1: map,
+                                    data2: 0,
+                                    track: track_index,
+                                },
+                            ));
+                        }
+                    }
+                    _ => {}
                 }
             }
         }
@@ -204,9 +386,10 @@ impl Song {
             })
             .collect();
         let discarded_events = cut_after_long_silence(&mut events);
+        keep_drum_part_changes(&mut events);
         events.shrink_to_fit();
 
-        let notes = pair_notes(&events);
+        let notes = pair_notes(&events, drum_channels(&events));
         if notes.is_empty() {
             return Err(SongError::NoNotes);
         }
@@ -235,11 +418,7 @@ impl Song {
 
     /// The lowest and highest key played on the melodic (non-drum) channels, if any.
     pub fn melodic_key_range(&self) -> Option<(u8, u8)> {
-        let mut keys = self
-            .notes
-            .iter()
-            .filter(|n| n.channel != DRUM_CHANNEL)
-            .map(|n| n.key);
+        let mut keys = self.notes.iter().filter(|n| !n.drums).map(|n| n.key);
         let first = keys.next()?;
         Some(keys.fold((first, first), |(lo, hi), k| (lo.min(k), hi.max(k))))
     }
@@ -251,7 +430,7 @@ impl Song {
     pub fn shown_key_range(&self) -> Option<(u8, u8)> {
         let mut counts = [0u32; 128];
         let mut total = 0u32;
-        for n in self.notes.iter().filter(|n| n.channel != DRUM_CHANNEL) {
+        for n in self.notes.iter().filter(|n| !n.drums) {
             counts[usize::from(n.key.min(127))] += 1;
             total += 1;
         }
@@ -299,16 +478,30 @@ impl Song {
             return;
         }
         let shift = |key: u8| (i16::from(key) + i16::from(semitones)).clamp(0, 127) as u8;
+        let drums = self.drum_channels();
         for e in &mut self.events {
-            if e.channel != DRUM_CHANNEL && matches!(e.command, 0x80 | 0x90 | 0xA0) {
+            if !is_drums(drums, e.channel) && matches!(e.command, 0x80 | 0x90 | 0xA0) {
                 e.data1 = shift(e.data1);
             }
         }
         for n in &mut self.notes {
-            if n.channel != DRUM_CHANNEL {
+            if !n.drums {
                 n.key = shift(n.key);
             }
         }
+    }
+
+    /// The channels that are drum parts, one bit per channel ([`is_drums`]): [`DRUM_CHANNEL`]
+    /// unless a [`DRUM_PART`] event makes it melodic, and any other channel a [`DRUM_PART`] event
+    /// makes drums. A channel that changes during the song is what it is for most of its notes
+    /// (with none, what it is at the end). Worked out from the events at each call.
+    pub fn drum_channels(&self) -> u16 {
+        drum_channels(&self.events)
+    }
+
+    /// Whether `channel` is a drum part ([`Song::drum_channels`]).
+    pub fn is_drums(&self, channel: u8) -> bool {
+        is_drums(self.drum_channels(), channel)
     }
 
     /// The notes that sound at some point in `[from_us, to_us)`, in start order, each with its
@@ -326,14 +519,17 @@ impl Song {
     }
 }
 
-/// Sort rank of an event among others at the same tick.
+/// Sort rank of an event among others at the same tick: note-offs, then drum part changes (so a
+/// bank and program after them find the channel's kind set), then other messages, then note-ons.
 fn order(e: &Event) -> u8 {
     if e.is_note_off() {
         0
-    } else if e.is_note_on() {
-        2
-    } else {
+    } else if e.command == DRUM_PART {
         1
+    } else if e.is_note_on() {
+        3
+    } else {
+        2
     }
 }
 
@@ -358,7 +554,7 @@ fn encode(message: MidiMessage) -> (u8, u8, u8) {
 
 /// Pairs note-ons with note-offs. A key struck again before it was released ends the earlier
 /// note; notes never released end with the song.
-fn pair_notes(events: &[Event]) -> Vec<Note> {
+fn pair_notes(events: &[Event], drums: u16) -> Vec<Note> {
     let mut open: [[Option<(u64, u8, u16)>; 128]; 16] = [[None; 128]; 16];
     let mut notes = Vec::new();
     let end = events.last().map_or(0, |e| e.time_us);
@@ -366,13 +562,13 @@ fn pair_notes(events: &[Event]) -> Vec<Note> {
         let slot = &mut open[usize::from(e.channel & 0x0F)][usize::from(e.data1 & 0x7F)];
         if e.is_note_on() {
             if let Some((start, velocity, track)) = slot.take() {
-                notes.push(note(start, e.time_us, e, velocity, track));
+                notes.push(note(start, e.time_us, e, velocity, track, drums));
             }
             *slot = Some((e.time_us, e.data2, e.track));
         } else if e.is_note_off()
             && let Some((start, velocity, track)) = slot.take()
         {
-            notes.push(note(start, e.time_us, e, velocity, track));
+            notes.push(note(start, e.time_us, e, velocity, track, drums));
         }
     }
     for (channel, keys) in open.iter().enumerate() {
@@ -385,6 +581,7 @@ fn pair_notes(events: &[Event]) -> Vec<Note> {
                     velocity,
                     channel: channel as u8,
                     track,
+                    drums: is_drums(drums, channel as u8),
                 });
             }
         }
@@ -393,7 +590,7 @@ fn pair_notes(events: &[Event]) -> Vec<Note> {
     notes
 }
 
-fn note(start: u64, end: u64, e: &Event, velocity: u8, track: u16) -> Note {
+fn note(start: u64, end: u64, e: &Event, velocity: u8, track: u16, drums: u16) -> Note {
     Note {
         start_us: start,
         end_us: end,
@@ -401,6 +598,7 @@ fn note(start: u64, end: u64, e: &Event, velocity: u8, track: u16) -> Note {
         velocity,
         channel: e.channel,
         track,
+        drums: is_drums(drums, e.channel),
     }
 }
 
@@ -469,6 +667,121 @@ mod tests {
         let mut out = Vec::new();
         smf.write_std(&mut out).expect("write");
         out
+    }
+
+    /// A SysEx event, `data` its bytes after `F0`.
+    fn sysex(delta: u32, data: &'static [u8]) -> TrackEvent<'static> {
+        TrackEvent {
+            delta: u28::new(delta),
+            kind: TrackEventKind::SysEx(data),
+        }
+    }
+
+    /// GS "Use for Rhythm Part" for part 11 (channel 11, zero-based 10), drum map 1.
+    const PART_11_DRUMS: &[u8] = &[0x41, 0x10, 0x42, 0x12, 0x40, 0x1A, 0x15, 0x01, 0x10, 0xF7];
+    /// GS "Use for Rhythm Part" for part 1 (channel 10), off.
+    const PART_1_MELODIC: &[u8] = &[0x41, 0x10, 0x42, 0x12, 0x40, 0x10, 0x15, 0x00, 0x1B, 0xF7];
+    /// GS Reset.
+    const GS_RESET: &[u8] = &[0x41, 0x10, 0x42, 0x12, 0x40, 0x00, 0x7F, 0x00, 0x41, 0xF7];
+
+    #[test]
+    fn a_gs_rhythm_part_sysex_makes_its_channel_drums() {
+        let song = Song::from_bytes(&bytes(vec![vec![
+            sysex(0, GS_RESET),
+            sysex(0, PART_11_DRUMS),
+            on(10, 480, 36),
+            on(9, 0, 38),
+            on(0, 0, 60),
+            off(10, 480, 36),
+            off(9, 0, 38),
+            off(0, 0, 60),
+        ]]))
+        .expect("song");
+        assert_eq!(song.drum_channels(), 1 << 9 | 1 << 10);
+        assert!(song.is_drums(10) && !song.is_drums(0));
+        let drums: Vec<_> = song.notes.iter().map(|n| (n.channel, n.drums)).collect();
+        assert_eq!(drums, vec![(10, true), (9, true), (0, false)]);
+        assert_eq!(song.melodic_key_range(), Some((60, 60)));
+        // The reset changes nothing and leaves no event; the part change leaves one, first.
+        let parts: Vec<_> = song
+            .events
+            .iter()
+            .filter(|e| e.command == DRUM_PART)
+            .collect();
+        assert_eq!(parts.len(), 1);
+        assert_eq!((parts[0].channel, parts[0].data1), (10, 1));
+        // Both drum channels are drum parts, with no program; suggested, they are one part.
+        let automatic = Parts::automatic(&song);
+        let kinds: Vec<_> = automatic
+            .parts
+            .iter()
+            .map(|p| (p.name.as_str(), p.program))
+            .collect();
+        assert_eq!(
+            kinds,
+            vec![
+                ("Drums", None),
+                ("Drums 2", None),
+                ("Acoustic Grand Piano", Some(0))
+            ]
+        );
+        let suggested = suggest_parts(&song);
+        assert_eq!(suggested.len(), 2);
+        assert_eq!(
+            (suggested[1].program, suggested[1].selectors.len()),
+            (None, 2)
+        );
+    }
+
+    #[test]
+    fn channel_10_turned_melodic_is_not_drums() {
+        let song = Song::from_bytes(&bytes(vec![vec![
+            sysex(0, PART_1_MELODIC),
+            on(9, 0, 60),
+            off(9, 480, 60),
+        ]]))
+        .expect("song");
+        assert_eq!(song.drum_channels(), 0);
+        assert!(!song.notes[0].drums);
+    }
+
+    #[test]
+    fn a_reset_after_a_rhythm_part_puts_the_channel_back() {
+        let song = Song::from_bytes(&bytes(vec![vec![
+            sysex(0, PART_11_DRUMS),
+            on(10, 0, 36),
+            off(10, 480, 36),
+            sysex(0, GS_RESET),
+            on(10, 0, 60),
+            off(10, 480, 60),
+            on(10, 0, 62),
+            off(10, 480, 62),
+        ]]))
+        .expect("song");
+        let parts: Vec<_> = song
+            .events
+            .iter()
+            .filter(|e| e.command == DRUM_PART)
+            .map(|e| (e.channel, e.data1))
+            .collect();
+        assert_eq!(parts, vec![(10, 1), (10, 0)]);
+        // Melodic for two notes of three: the channel is melodic.
+        assert!(!song.is_drums(10));
+    }
+
+    #[test]
+    fn gs_parts_map_to_channels_and_back() {
+        let channels: Vec<u8> = (0..16).map(gs_part_channel).collect();
+        assert_eq!(
+            channels,
+            [9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15]
+        );
+        for channel in 0..16 {
+            assert_eq!(gs_part_channel(gs_channel_part(channel)), channel);
+        }
+        // The SysEx a port gets is the one a file carries, checksum included.
+        assert_eq!(drum_part_sysex(10, 1)[1..], *PART_11_DRUMS);
+        assert_eq!(drum_part_sysex(9, 0)[1..], *PART_1_MELODIC);
     }
 
     #[test]

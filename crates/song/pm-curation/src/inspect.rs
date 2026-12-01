@@ -8,7 +8,7 @@
 use std::collections::BTreeMap;
 
 use pm_pkg::{PartRecord, fixes::to_json};
-use pm_song::{CHANNELS, DRUM_CHANNEL, Fix, NO_PART, Part, Parts, Song, automatic_fixes};
+use pm_song::{CHANNELS, Fix, NO_PART, Part, Parts, Song, automatic_fixes, is_drums};
 use pm_suitability::Suitability;
 
 use crate::words::Said;
@@ -52,7 +52,7 @@ pub struct ChannelRow {
     pub channel: u8,
     /// The track.
     pub track: u16,
-    /// Whether it is the drum channel.
+    /// Whether it is a drum channel: channel 10, or one a GS message makes one.
     pub drums: bool,
     /// How many notes.
     pub notes: usize,
@@ -129,6 +129,7 @@ pub fn inspect(
 
 /// What each channel plays on each track, in channel then track order.
 fn channels(song: &Song, assigned: &Parts) -> Vec<ChannelRow> {
+    let drum_channels = song.drum_channels();
     let mut programs: [Vec<(u64, u8)>; CHANNELS] = Default::default();
     for e in &song.events {
         if e.command == 0xC0 {
@@ -160,7 +161,7 @@ fn channels(song: &Song, assigned: &Parts) -> Vec<ChannelRow> {
             ChannelRow {
                 channel,
                 track,
-                drums: channel == DRUM_CHANNEL,
+                drums: is_drums(drum_channels, channel),
                 notes: notes.len(),
                 keys,
                 polyphony,

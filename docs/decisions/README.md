@@ -50,6 +50,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 ## [Playback](playback.md)
 
 - [The built-in synthesizer, with a bank that always plays](playback.md#the-built-in-synthesizer-with-a-bank-that-always-plays)
+- [A GS drum part is drums](playback.md#a-gs-drum-part-is-drums)
 - [Practice aids](playback.md#practice-aids)
 - [MIDI in and out are a build feature](playback.md#midi-in-and-out-are-a-build-feature)
 

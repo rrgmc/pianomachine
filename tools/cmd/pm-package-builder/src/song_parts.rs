@@ -20,7 +20,7 @@ use pm_curation::words::Said;
 #[allow(unused_imports, reason = "askama resolves `|t` through this name")]
 use pm_locale::filters;
 use pm_pkg::{PartRecord, SelectorRecord};
-use pm_song::{CHANNELS, DRUM_CHANNEL, Fix, GM_PROGRAMS, Song};
+use pm_song::{CHANNELS, Fix, GM_PROGRAMS, Song};
 
 use crate::server::{Refusal, State};
 use crate::views::{Draw, RowContext, ScorePanel, said, say};
@@ -429,7 +429,7 @@ fn fill(panel: &mut PartsPanel, detail: &SongDetail, edits: &SongEdits, raw: &So
     panel.add_choices = channels
         .iter()
         .map(|&c| {
-            let instrument = if c == DRUM_CHANNEL {
+            let instrument = if raw.is_drums(c) {
                 say("song-drums")
             } else {
                 seen.channels

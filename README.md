@@ -200,6 +200,9 @@ part with drums is played; **D** (or `--drums`) keeps it shown whenever the song
 the drums of the parts you are not playing falling dimmed, to keep time by. Click a pad to mute that drum in every part, and right-click it to solo it: while any drum is
 soloed, the others are silent. A silent pad is dark, and a soloed one is framed in blue. When
 the keys need the room, the lanes get narrower.
+Drums are not only on channel 10: a song that makes another channel a drum part with Roland GS's
+"Use for Rhythm Part" message has those drums played as a drum kit and falling in the lanes too,
+not played as a piano on the keyboard.
 
 ### Practice
 

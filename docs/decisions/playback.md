@@ -39,6 +39,26 @@ it is checked and loaded the app changes to it, mid-song too, and later starts l
   installers do. `--no-download` turns it off; a failure is a notice, and the next start tries
   again. Revisit when there is a settings page or an installer.
 
+## A GS drum part is drums
+
+**A channel that Roland GS's "Use for Rhythm Part" SysEx makes a drum part is drums everywhere,
+not only channel 10; and channel 10, if one makes it melodic, is melodic** (2026-12-01). About 1.4%
+of the song corpus sends it, almost always to add a second drum part, which played as a piano, was
+drawn on the keyboard as notes, transposed, and offered as a melodic part.
+
+- **Everywhere a channel's kind matters**: the built-in synthesizer plays the drum kits on it (its
+  program choosing the kit), the roll draws it in the drum lanes, transpose leaves it alone, the
+  automatic and suggested parts name it Drums, the suitability score counts it as drums, and the
+  MIDI port is sent the same SysEx, so a GS instrument does what the file asks.
+- **A GS Reset or a GM System On puts the parts back as General MIDI has them**; a seek sends the
+  drum parts as they stand at the new position.
+- **A channel that changes kind during a song is, for the roll and the parts, what it is for most of
+  its notes**; the sound follows each change as it comes.
+- **MIDI in**: an instrument that sends the SysEx itself has its drum channel's keys lit as drum
+  pads, not piano keys.
+- Only GS's message: XG's and GM2's ways of choosing a drum channel are not read; the corpus count
+  that started this found GS's.
+
 ## Practice aids
 
 **v1 has tempo slow-down, an A–B loop, transpose, and a count-in with a metronome** derived from the

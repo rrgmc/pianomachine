@@ -12,7 +12,7 @@
 
 use std::path::{Path, PathBuf};
 
-use pm_song::{DRUM_CHANNEL, Song};
+use pm_song::Song;
 
 /// How far ahead the roll shows notes, as `pm-display`'s screen.
 const LOOKAHEAD_US: u64 = 3_000_000;
@@ -310,11 +310,7 @@ fn main() {
             continue;
         };
         read += 1;
-        let melodic: Vec<_> = song
-            .notes
-            .iter()
-            .filter(|n| n.channel != DRUM_CHANNEL)
-            .collect();
+        let melodic: Vec<_> = song.notes.iter().filter(|n| !n.drums).collect();
         let mut scenarios: Vec<(usize, Vec<Span>)> = vec![(
             0,
             melodic
@@ -403,6 +399,7 @@ fn stray_free(notes: &[(u64, u64, u8)]) -> Option<(u8, u8)> {
                 key,
                 velocity: 100,
                 channel: 0,
+                drums: false,
                 track: 0,
             })
             .collect(),

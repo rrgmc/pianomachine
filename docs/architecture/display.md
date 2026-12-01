@@ -26,7 +26,7 @@ keyboard, the parts list and the text.
   bar across it above its name, near black on a light fill and near white on a dark one (`held_mark`), so
   the mark reads on white and black keys and over every pitch color, and a key both lit by a note
   and held shows the two. Keys outside the keyboard's range are not drawn. `Shown::held_drums`,
-  the keys held on the drum channel, marks the drum strip's pads the same way, by
+  the keys held on the drum channels (10, or as the instrument's own GS SysEx makes them), marks the drum strip's pads the same way, by
   `DrumLane::of_key`; with no strip shown they mark nothing.
 - **The player's transpose** (`Shown::transpose`) moves melodic notes onto the keys they sound
   on before they reach the views, and `Screen::for_song(song, parts, transpose)` fits the keyboard
@@ -88,8 +88,8 @@ measured in the font syllable by syllable so the wipe stays on the words. The fo
 `Look` (bright or dim), and lights keys. An instrument view implements the trait and is chosen per
 part by `Screen::for_song`:
 
-- `PianoRoll`: notes fall in the key's column. It skips the drum channel.
-- `DrumLanes`, for a part with any note on the drum channel (and for notes in no part): drum notes
+- `PianoRoll`: notes fall in the key's column. It skips drum notes (`Note::drums`).
+- `DrumLanes`, for a part with any drum note (and for notes in no part): drum notes
   fall in the lane of their `DrumLane` (`DrumLane::of_key` groups the General MIDI drum keys:
   hi-hat, snare, kick, toms, cymbals, other), in `DrumLane::color` whatever the scheme, each
   hit lighter or darker by its `HitLevel` (`HitLevel::fill`), with a white line at its top or
