@@ -116,6 +116,20 @@ impl Midi {
         }
     }
 
+    /// Ends the notes the output has sounding, as a pause does: for a player that stopped
+    /// without saying so (its audio output failed). Never blocks.
+    pub fn notes_off(&self) {
+        let _ = self.control.send(Control::NotesOff);
+    }
+
+    /// Takes the queues of a new audio output, opened after the old one failed
+    /// ([`pm_audio::AudioOutput::open_with_midi`]): the thread drains the new queue, and the
+    /// input's thru goes to the new player. The ports stay as they are.
+    pub fn replace_queues(&self, queues: MidiQueues) {
+        *lock(&self.tap.thru) = queues.thru;
+        let _ = self.control.send(Control::Events(queues.events));
+    }
+
     /// The output ports there are now, sorted. Enumerates afresh: call it on a key, not every
     /// frame.
     pub fn outputs() -> Vec<String> {

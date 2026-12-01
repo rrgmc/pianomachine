@@ -25,6 +25,11 @@ one thread, `midi`, which owns both connections. It takes requests on an `mpsc` 
 `Connected(name)`, `Missing`, `Failed(reason)`) behind a mutex the app reads each frame. The audio
 thread never touches either.
 
+When the audio output fails and the app opens another, `Midi::replace_queues` hands the thread
+the new player's queue (what the old one held is sent first) and swaps the thru queue's producer
+under the mutex the input's callback uses; the ports stay open. `Midi::notes_off`, sent when the
+old output is dropped, ends what the dead player left sounding on the port, as a pause does.
+
 Each turn it: takes requests; every second looks at the port lists; drains the audio thread's
 queue into a pending list (or drops it while no output is open); sends what is due; and sleeps
 until the next message is due, at most 1 ms with an output open (10 ms without).

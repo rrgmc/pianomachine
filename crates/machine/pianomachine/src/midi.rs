@@ -2,7 +2,7 @@
 //! to the built-in synthesizer while the chosen output is not there, and the status line's tags.
 
 use pm_audio::{Command, MidiQueues};
-use pm_midi::{Direction, Follow, Midi, next_choice, status_tag};
+use pm_midi::{Direction, Follow, Midi, Status, next_choice, status_tag};
 
 /// The app's MIDI: the thread, what is chosen, and how each status was last seen.
 pub struct MidiState {
@@ -49,6 +49,22 @@ impl MidiState {
             output_follow: Follow::new(Direction::Out),
             input_follow: Follow::new(Direction::In),
         }
+    }
+
+    /// Gives the MIDI thread the queues of an audio output opened again after the old one
+    /// failed; the ports stay as they are.
+    pub fn replace_queues(&self, queues: MidiQueues) {
+        self.midi.replace_queues(queues);
+    }
+
+    /// Ends the notes the output has sounding, for a player that stopped without doing so.
+    pub fn notes_off(&self) {
+        self.midi.notes_off();
+    }
+
+    /// Whether the song goes to the MIDI output: one is chosen and open.
+    pub fn to_port(&self) -> bool {
+        self.output.is_some() && matches!(self.midi.output_status(), Status::Connected(_))
     }
 
     /// Looks at what the MIDI thread reports; call it every frame.

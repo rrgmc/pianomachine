@@ -16,9 +16,11 @@
 3. Work out the package folders and scan the catalog. The data folder comes from `directories`'
    `BaseDirs::data_dir`, with `PianoMachine` (`pianomachine` on Linux) and `packages` under it,
    created when missing.
-4. Open the audio output and load the SoundFont. With the `midi` feature the output is opened with
-   its MIDI queues (`AudioOutput::open_with_midi`) and the MIDI thread is started on them, choosing
-   the ports given. Problems from any step are kept and shown, not fatal.
+4. Load the SoundFont, kept in `App::soundfont`, and open the audio output with
+   `App::open_audio`. With the `midi` feature the output is opened with its MIDI queues
+   (`AudioOutput::open_with_midi`) and the MIDI thread is started on them, choosing the ports
+   given. Problems from any step are kept and shown, not fatal; no device leaves the song waiting
+   for Play to try again (below).
 5. Load the song given, if any.
 
 `--screenshot OUT.bmp` draws one frame and exits before audio is opened: the song at `--at`, or the
@@ -65,6 +67,24 @@ from song to song, sent once the audio output is open. The speed carries over fr
 belong to the song: `for_new_song` clears them, and a changed transpose makes the screen again. B is refused, with a notice, without an A at least a quarter of a
 second before it; setting it sends the loop and a seek to A. `Shown::loop_marks` gives the screen
 A and B, which it draws as lines across the falling notes as they come.
+
+## The audio device lost and opened again
+
+`App::device` (`audio.rs`, `Device`) is `Open` or `Lost { reason, paused_at_us }`. Each frame the
+app asks the output for `failure`; when there is one, `lose_audio` keeps the position, drops the
+output, sends the MIDI thread `notes_off`, and shows the reason. While it is lost, `position`
+reports where the song waits, `send` turns a seek into a move of that place and drops the rest
+(the settings live in `Practice` and `Loaded` anyway), and `Device::problem` is shown on both
+screens.
+
+Space, while lost, calls `reopen_audio`, which is `open_audio`, the same function the start uses:
+a new output, a synthesizer from the kept SoundFont, the mutes set in the new `Shared`, then
+`restore_commands` (the lasting practice aids, `Load` with the same song number so the position
+still counts, the loop if B is set, the transpose, a seek to where the song waited, and
+`MidiOut(true)` when the MIDI output is open) and, if it opened, `Play`. With the `midi` feature the
+new output's queues go to the running MIDI thread (`MidiState::replace_queues`), or start it if
+the device never opened. `Device`'s transitions and `restore_commands` are tested without a
+device.
 
 ## MIDI
 

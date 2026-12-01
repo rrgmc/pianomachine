@@ -34,6 +34,10 @@ const PORT_CHECK: Duration = Duration::from_secs(1);
 pub(crate) enum Control {
     Output(Option<String>),
     Input(Option<String>),
+    /// The queue of a new audio output's player, which replaces the old one.
+    Events(MidiEvents),
+    /// End the notes sounding, as a pause does.
+    NotesOff,
     Stop,
 }
 
@@ -45,9 +49,9 @@ pub(crate) struct Tap {
     pub(crate) held_drums: SharedKeys,
     /// Whether the input's notes are played through.
     pub(crate) thru_on: AtomicBool,
-    /// Where they go. Locked by the callback for a push, never by the audio thread, which holds
-    /// the other end.
-    thru: Mutex<Thru>,
+    /// Where they go. Locked by the callback for a push, and by the app when a new audio output
+    /// replaces the queue; never by the audio thread, which holds the other end.
+    pub(crate) thru: Mutex<Thru>,
     /// The number of the connection whose messages count; 0 for none. A callback of a connection
     /// being closed may still run; it is ignored.
     current: AtomicU64,
@@ -238,6 +242,21 @@ impl Worker {
                 match control {
                     Control::Output(pattern) => self.select_output(pattern),
                     Control::Input(pattern) => self.select_input(pattern),
+                    Control::Events(events) => {
+                        // What the old player sent before it stopped still goes out.
+                        self.take_events();
+                        self.events = events;
+                    }
+                    Control::NotesOff => {
+                        self.take_events();
+                        let event = MidiEvent {
+                            at: Instant::now(),
+                            message: MidiMessage::NotesOff,
+                        };
+                        if self.connection.is_some() && !self.pending.push(event) {
+                            tracing::warn!("MIDI out: too many messages waiting; dropped one");
+                        }
+                    }
                     Control::Stop => {
                         self.close_output();
                         self.close_input();
@@ -562,6 +581,58 @@ mod tests {
         );
         drop(midi);
         assert!(ours.is_abandoned(), "dropping ends the thread");
+    }
+
+    #[test]
+    fn a_new_audio_output_replaces_the_queues() {
+        let (old, queues) = queues();
+        let midi = Midi::start(queues);
+        drop(old);
+        let (mut ours, queues) = queues_with_thru();
+        midi.replace_queues(queues.0);
+        for _ in 0..16 {
+            let event = MidiEvent {
+                at: Instant::now(),
+                message: MidiMessage::Channel([0x90, 60, 100]),
+            };
+            ours.push(event).ok();
+        }
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while ours.slots() < pm_audio::midi::MIDI_QUEUE_CAPACITY && Instant::now() < deadline {
+            thread::sleep(Duration::from_millis(5));
+        }
+        assert_eq!(
+            ours.slots(),
+            pm_audio::midi::MIDI_QUEUE_CAPACITY,
+            "the thread drains the new queue"
+        );
+        // The input's thru goes to the new queue too.
+        let mut thru_rx = queues.1;
+        midi.set_thru(true);
+        let mut held = HeldKeys::default();
+        let mut filter = ThruFilter::default();
+        midi.tap.current.store(7, Ordering::Release);
+        midi.tap.hear(7, &mut held, &mut filter, &[0x90, 64, 90]);
+        assert_eq!(thru_rx.pop(), Ok([0x90, 64, 90]));
+    }
+
+    /// A queue like the audio thread's and the thru queue, with the ends the test keeps.
+    fn queues_with_thru() -> (
+        rtrb::Producer<MidiEvent>,
+        (pm_audio::MidiQueues, rtrb::Consumer<[u8; 3]>),
+    ) {
+        let (events, events_rx) = rtrb::RingBuffer::new(pm_audio::midi::MIDI_QUEUE_CAPACITY);
+        let (thru, thru_rx) = rtrb::RingBuffer::new(16);
+        (
+            events,
+            (
+                pm_audio::MidiQueues {
+                    events: events_rx,
+                    thru,
+                },
+                thru_rx,
+            ),
+        )
     }
 
     /// A queue like the audio thread's, with its sending end.

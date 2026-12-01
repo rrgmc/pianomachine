@@ -31,6 +31,10 @@ and an allocation or a lock in the callback is how one happens. So:
   in `pm-midi` ([`midi.md`](midi.md)).
 - **`output`**: `AudioOutput::open` opens the default output device with `cpal` and runs a player on
   it; `open_with_midi` also gives the player the MIDI queues and returns their other ends.
+  `failure` gives the first error the stream reported (`cpal`'s error callback keeps it in a
+  `OnceLock`, read without a lock). An output that failed is of no more use: the app drops it and
+  opens another, which starts with a new player, queues and `Shared`
+  ([the app](app.md#the-audio-device-lost-and-opened-again)).
 
 ## Commands and shared state
 
