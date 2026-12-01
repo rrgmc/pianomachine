@@ -1,6 +1,7 @@
 //! Pictures of the drums on the drum lanes' pads, so a pad says which drum it is at a glance. Each
 //! is drawn from simple shapes (filled triangles), so it is sharp at any size; there are no image
-//! files. The shapes come from TickTapDrum's drum pictures, one per lane.
+//! files. The shapes come from TickTapDrum's drum pictures, one per lane. The parts list's lights
+//! are drawn with the same pen, as a [`disc`].
 
 use std::f32::consts::TAU;
 
@@ -34,6 +35,31 @@ pub(crate) fn draw(
         vertices: Vec::new(),
     };
     pen.draw(lane);
+    canvas.render_geometry(&pen.vertices, None, VertexIndices::Sequential)
+}
+
+/// A disc centered on `(x, y)`, `r` pixels across from its center, filled with `fill` and
+/// outlined with `ink`.
+pub(crate) fn disc(
+    canvas: &mut WindowCanvas,
+    (x, y): (f32, f32),
+    r: f32,
+    fill: Rgb,
+    ink: Rgb,
+) -> Result<(), sdl3::Error> {
+    let side = 2.0 * r;
+    let mut pen = Pen {
+        x: x - r,
+        y: y - r,
+        side,
+        color: fcolor(fill),
+        dark: fcolor(fill),
+        ink: fcolor(ink),
+        ink_w: (side / 8.0).max(1.0),
+        vertices: Vec::new(),
+    };
+    let fill = pen.color;
+    pen.circle(0.5, 0.5, 0.5, fill);
     canvas.render_geometry(&pen.vertices, None, VertexIndices::Sequential)
 }
 

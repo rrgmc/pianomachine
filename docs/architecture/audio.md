@@ -20,7 +20,8 @@ and an allocation or a lock in the callback is how one happens. So:
   due into a `MidiSink`. It needs no device and no SoundFont, so timing, seeking and muting are
   tested on their own.
 - **`mutes`**: `Mutes`, one bit per part in `[AtomicU64; 4]`, set by the UI thread and read by the
-  sequencer; a `generation` counter rises on every change.
+  sequencer; a `generation` counter rises on every change. `NO_PART` has a bit too (255), which the
+  app sets while a part is soloed, silencing the notes in no part.
 - **`player`**: `Player` joins a sequencer to a `rustysynth` synthesizer and fills audio buffers. It
   runs inside the callback.
 - **`click`**: `Click`, the metronome's click, a 30 ms tone with a quick fall (1760 Hz on a bar's
