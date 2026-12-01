@@ -9,6 +9,7 @@
 //!   bar.
 //! * `pictures` draws a picture of each drum lane's drum on its pad.
 //! * [`choices`] draws a small list to pick from over the screen: the MIDI ports.
+//! * [`help`] lays out and draws the keys sheet, opened over the screen with H.
 //! * [`lyrics`] draws a song's lyrics in a row above the falling notes.
 //! * [`browser`] draws the song browser.
 //! * [`text`] draws text in a system font, or SDL's debug font when there is none.
@@ -17,6 +18,7 @@ pub mod browser;
 pub mod choices;
 pub mod color;
 pub mod controls;
+pub mod help;
 pub mod icon;
 pub mod keyboard;
 pub mod lyrics;
@@ -30,6 +32,7 @@ pub use crate::browser::{BrowserLayout, BrowserRow, BrowserView, draw_browser};
 pub use crate::choices::{ChoiceHit, ChoiceList};
 pub use crate::color::Scheme;
 pub use crate::controls::{ControlHit, Controls};
+pub use crate::help::{HelpSection, HelpSheet};
 pub use crate::icon::set_window_icon;
 pub use crate::keyboard::{KeyRange, Keyboard};
 pub use crate::lyrics::LyricsView;

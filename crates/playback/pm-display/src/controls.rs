@@ -1,5 +1,5 @@
-//! The control strip: the practice aids as buttons, and a seek bar, in a row under the help
-//! lines, so the mouse reaches what the keys do.
+//! The control strip: the practice aids as buttons, and a seek bar, in a row under the title, so
+//! the mouse reaches what the keys do. Its first button opens the keys sheet.
 //!
 //! The strip is laid out by [`layout`], with no drawing, so a click is found from the same layout
 //! that draws it and is tested without a window. Groups that do not fit the window are left off
@@ -82,6 +82,8 @@ pub enum ControlHit {
     Reset,
     /// A packaged song's parts by channel or curated, as `C`.
     ByChannel,
+    /// The keys sheet opened, as `H`.
+    Keys,
 }
 
 /// One thing in the strip: a button, or a value shown between two.
@@ -117,6 +119,8 @@ fn groups(controls: &Controls) -> Vec<Vec<(String, Option<ControlHit>, bool)>> {
     let button = |label: &str, hit, on| (label.to_owned(), Some(hit), on);
     let value = |label: String| (label, None, false);
     vec![
+        // First, so a narrow window, which leaves groups off from the end, keeps it.
+        vec![button("Keys", ControlHit::Keys, false)],
         vec![
             button("\u{2212}", ControlHit::Slower, false),
             value(format!("Speed {}%", controls.speed)),
@@ -326,9 +330,11 @@ mod tests {
     fn a_click_finds_the_button_under_it() {
         let text = Text::debug();
         let controls = controls();
-        let strip = layout(&text, FRect::new(8.0, 50.0, 1264.0, 20.0), &controls);
+        // The debug font is wider than a system font, which fits it all in 1280 pixels.
+        let strip = layout(&text, FRect::new(8.0, 50.0, 1424.0, 20.0), &controls);
         let hits: Vec<ControlHit> = strip.items.iter().filter_map(|i| i.hit).collect();
-        assert_eq!(hits.len(), 16, "every button fits a wide window");
+        assert_eq!(hits.len(), 17, "every button fits a wide window");
+        assert_eq!(hits[0], ControlHit::Keys, "the keys sheet's button first");
         assert!(hits.contains(&ControlHit::Reset));
         assert!(
             !hits.contains(&ControlHit::ByChannel),
@@ -400,7 +406,8 @@ mod tests {
         let seek = strip.seek.expect("seek bar");
         assert!(seek.w >= SEEK_MIN, "{seek:?}");
         assert!(strip.items.len() < 13, "{}", strip.items.len());
-        assert_eq!(strip.items[0].hit, Some(ControlHit::Slower), "speed first");
+        assert_eq!(strip.items[0].hit, Some(ControlHit::Keys), "the keys first");
+        assert_eq!(strip.items[1].hit, Some(ControlHit::Slower), "then speed");
         let last = strip.items.last().expect("items");
         assert!(last.rect.x + last.rect.w <= seek.x);
     }

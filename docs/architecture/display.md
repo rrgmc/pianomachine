@@ -14,9 +14,10 @@ keyboard, the parts list and the text.
 
 - `Screen::for_song(song, parts)` fits the keyboard to `Song::shown_key_range` (the melodic key range
   without stray keys; a key outside the range has no `span` and is not drawn) and makes a view
-  per part. `with_text` sizes the title line to the font and the help lines to its small size.
+  per part. `with_text` sizes the title line to the font and the control strip to its small
+  size.
 - `Screen::draw(canvas, text, shown, now_us, overlay)` takes the song (`Shown`: song, parts, which
-  are played) and the text (`Overlay`: title, status, messages, help, parts list).
+  are played) and the text (`Overlay`: title, status, messages, keys sheet, parts list).
 - Notes from `now` to `now + lookahead` (3 s) are drawn. They are grouped by part and each group is
   drawn by its part's view. **With no part played, the part in focus is drawn** (below); notes
   in no part are drawn through the view for unassigned notes when they are drawn at all.
@@ -172,7 +173,7 @@ view; `panel_hit` counts lines from the first part in view.
 
 ## The control strip
 
-A row under the help lines, in the font's small size, given by `Overlay::controls` (`Controls`:
+A row under the title, in the font's small size, given by `Overlay::controls` (`Controls`:
 the speed, transpose, loop, metronome, count-in, lyrics, color scheme, position and length); `None`
 hides it but keeps its row (`Screen::controls_row`), so `top`, the falling area's top, never moves.
 The `controls` module lays it out with no drawing (`controls::layout`): groups of buttons from the
@@ -196,18 +197,26 @@ or the hint) or `Outside`.
 out; `Screen::status_hit` measures them in the font where the right-aligned status is drawn and
 says which was clicked.
 
-## The help lines
+## The keys sheet
 
-Two lines of keys under the title, in the font's small size. When the wider of them does not fit
-the window, both are drawn shrunk by the same factor (`Text::draw_scaled` scales the rendered
-texture), so they never wrap and the falling area's top does not move.
+`Overlay::help` (`HelpSheet`: a title, `HelpSection`s of `(keys, words)`, and the page shown) is
+drawn over the screen below the title, in the font's full size. The `help` module lays it out with
+no drawing (`HelpLayout`), so a click is found from the layout that draws it: one column is as
+wide as the widest keys plus the widest words, as many columns as the width holds (at most four),
+and as many rows as the height holds. Sections flow down the columns; a section starts a new
+column unless its heading and three of its keys fit, and one carried on into the next column has
+its heading repeated there, marked "(more)". What does not fit goes on further pages. The panel
+takes the most columns and rows of any page, so it keeps its size as the pages turn.
+`Screen::help_pages` says how many pages a frame size gives, for the app to turn them round, and
+`Screen::help_hit` whether a click is on the sheet. The app fills the sheet (`keys_sheet`), with
+the MIDI section only with the `midi` feature, and `--keys PAGE` draws it in a screenshot.
 
 ## Text
 
 `Text` draws in a real font with SDL3_ttf, found by `Text::system`: `PM_FONT`, then Segoe UI, Arial
 or Tahoma on Windows, Helvetica or Arial on macOS, DejaVu Sans or Noto Sans on Linux. The font is
-loaded twice, at the size asked and at 0.7 of it as `Text::small`, which the help lines and the
-parts list use; with no font, the small size is the debug font at scale 1. Each string is
+loaded twice, at the size asked and at 0.7 of it as `Text::small`, which the control strip and
+the parts list use; with no font, the small size is the debug font at scale 1. Each string is
 rendered to a texture when drawn; nothing is cached yet. A string the font cannot render is drawn in
 the debug font instead, and with no font at all every string is.
 
