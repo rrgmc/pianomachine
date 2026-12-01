@@ -21,8 +21,9 @@
 5. Load the song given, if any.
 
 `--screenshot OUT.bmp` draws one frame and exits before audio is opened: the song at `--at`, or the
-browser searching `--search` when no song is given. `task screenshot` wraps it; it is how changes to
-the screens are checked without a person at the window.
+browser searching `--search` when no song is given. The practice aids, lyrics and colour options
+given apply to it, so they can be checked too. `task screenshot` wraps it (options after `--`); it
+is how changes to the screens are checked without a person at the window.
 
 ## Two screens
 

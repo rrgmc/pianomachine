@@ -5,8 +5,9 @@ with the music, each pitch in its own colour. Pick the parts you want to play yo
 ones you want silent, and the rest of the song plays along as your accompaniment.
 
 > **Status: early.** Pick a song from your `.pmpkg` packages, or open any MIDI or KAR file, and it
-> plays through a SoundFont while its notes fall onto a keyboard; each part can be taken over. The
-> Package Builder, practice aids and the rest below are still to come; the design is in
+> plays through a SoundFont while its notes fall onto a keyboard; each part can be taken over, the
+> song slowed down, looped and transposed, and its lyrics follow along. The Package Builder and the
+> rest below are still to come; the design is in
 > [`docs/decisions/`](docs/decisions/README.md) and the milestones in
 > [`docs/plans/v1.md`](docs/plans/v1.md).
 
