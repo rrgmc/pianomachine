@@ -91,7 +91,7 @@ together, and are tested with no device.
   A; the time past B is played from A. The loop is `[A, B)`: a note starting at B is not struck.
   A new song does not loop.
 - **Transpose**: `set_transpose(semitones, sink)` shifts the key of every note event (note-on,
-  note-off, key pressure) outside the drum channel as it is sent, clamped to 0–127, with no
+  note-off, key pressure) outside the drum parts (`Song::drum_channels`) as it is sent, clamped to 0–127, with no
   allocation. It is the player's own, **on top of a package's default transpose**, which
   `Song::transpose` has already applied to the song. Changing it first ends every note sounding,
   since their note-offs would go to the new keys. The sounding table is kept by the key sent, so
@@ -120,16 +120,18 @@ channel pressure and pitch bend before the position and keeps the last of each p
 fixed arrays inside the sequencer (filled in place: nothing allocates on the audio thread, where
 the player makes a sequencer for each song loaded). Then it sends, channel by channel:
 
-1. the bank (controllers 0 and 32) as it was when the program was chosen, the program, and the
+1. the channel's last drum part change (`pm_song::DRUM_PART`), if the song made one, so what follows
+   finds the channel's kind set;
+2. the bank (controllers 0 and 32) as it was when the program was chosen, the program, and the
    bank as it is at the position if it changed since: a synthesizer that applies the bank at the
    program change and one that applies it at the next note (`rustysynth`) both end up right;
-2. every other controller's last value, by number;
-3. each RPN and NRPN parameter given data (pitch-bend range, tuning, a GS drum key's pitch), in the
+3. every other controller's last value, by number;
+4. each RPN and NRPN parameter given data (pitch-bend range, tuning, a GS drum key's pitch), in the
    order first used: its number, then its last data entry MSB (6) and LSB (38); up to
    `chase::PARAMS` (32) per channel;
-4. the parameter selection as the song left it, the kind selected last sent last, so a later data
+5. the parameter selection as the song left it, the kind selected last sent last, so a later data
    entry goes where it would have;
-5. the channel pressure and the pitch bend.
+6. the channel pressure and the pitch bend.
 
 Reset All Controllers (121) makes it forget what 121 resets (modulation, expression, the four
 pedals, the selection, pressure and bend), which the sink's own reset has left at the same
@@ -179,10 +181,15 @@ of the synthesizer, which is no longer rendered. The callback calls no MIDI API:
 loads banks leniently. It is unusable unoptimized, so the dev profile builds it at `opt-level = 2`;
 a debug build otherwise underruns the device.
 
+The fork's percussion channel used to be fixed at channel 10. A song's `DRUM_PART` event reaches it
+as `Synthesizer::set_percussion_channel`, which makes the channel play the drum banks (its bank
+select plus 128, the kit chosen by program) or the melodic ones; `reset` makes channel 10 the only
+percussion channel again, which is what a seek or a new song starts with.
+
 The bank the apps fall back on, GeneralUser GS, is the `pm-bank` crate: the `.sf2` compiled in
 with `include_bytes!` and `pm_bank::load` parsing it, once, at startup. Its test checks the
 embedded file has every General MIDI program and the drum kit.
 
 The real-SoundFont test (`tests/soundfont.rs`) reads the bank from `PM_SOUNDFONT` and is skipped
 without it: it checks that notes sound, and that muting, unmuting with a seek, and pausing silence
-them.
+them; and that a channel made a GS drum part sounds as channel 10 does.

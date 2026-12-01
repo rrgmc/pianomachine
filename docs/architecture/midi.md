@@ -51,6 +51,11 @@ until the next message is due, at most 1 ms with an output open (10 ms without).
   program 0, volume 100, pan center and bend center, as `rustysynth`'s `reset` leaves a channel,
   and leaves no channel touched. The sequencer then sends the instruments of the new position,
   as for the synthesizer.
+- **Drum parts**: a song's `DRUM_PART` event reaches the port as `MidiMessage::DrumPart` and goes
+  out as the GS "Use for Rhythm Part" SysEx (`pm_song::drum_part_sysex`, device 10h). The worker
+  keeps which channels it has told the device are drums; a `Reset` first sends the SysEx that puts
+  each changed one back as General MIDI has it, so the reset's bank and program reach a channel of
+  the right kind, and a seek's chase then sends the drum parts of the new position.
 - **Only touched channels**: a port just opened counts all sixteen as touched, since another
   program may have left any of them changed, so the first reset is the full 176 messages. Later
   ones cover only the song's channels. A full reset at every seek held up the notes after it:
@@ -134,8 +139,9 @@ was listed as "Digital Keyboard".
 - **The callback** (on `midir`'s thread) keeps a `HeldKeys` per connection: note-on with a
   velocity sets a key, note-off or note-on with velocity 0 clears it, All Notes Off and All Sound
   Off clear the channel, System Reset clears all. The sustain pedal is not a key held. The union
-  over the channels other than the drum channel goes into two `AtomicU64`s that `Midi::held`
-  reads each frame with no lock; the drum channel's keys into two more, read by
+  over the channels other than the drum channels (10, unless the input sends a GS "Use for Rhythm
+  Part" SysEx, or a reset, of its own) goes into two `AtomicU64`s that `Midi::held`
+  reads each frame with no lock; the drum channels' keys into two more, read by
   `Midi::held_drums`, which mark the drum pads.
 - **Connections are numbered**; the callback of one being closed is ignored, and closing clears
   the keys, so a lost input never leaves keys lit.
