@@ -226,8 +226,13 @@ start, for a player who reads the keys by position; the keyboard's own labels st
 the key's notes in chord after chord of the part (starts within 30 ms are one chord), so a
 repeated E under a moving line is named once, while a key the line leaves and comes back to is
 named again. Once its first note is read, the rest of a column of one letter is noise. Where the
-run's first note is too short for its name, the next with room is named, so no run is left bare,
-and the first note still falling is always named, so the note at the keys keeps its name.
+run's first note is too short for its name, the next with room is named, so no run is left bare.
+
+**A run's name stays on its first note, and a key back after a rest of a second starts a new run**
+(2026-12-01; before, once a run's first note had passed the keys, the next note still falling took
+the name, so a letter kept appearing in the lowest box of the run as each passed, which read as
+noise). A note starting a second or more after the key's last note ended is named again, even
+straight after it in the part: by then the name before it is too far up to read.
 
 **Each C on the keyboard carries its octave number, small, above its letter** (2026-12-01): C4 is
 middle C (MIDI 60), as scientific pitch notation counts. The C itself is drawn exactly as every

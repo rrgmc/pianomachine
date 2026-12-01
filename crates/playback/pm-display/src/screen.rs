@@ -43,7 +43,7 @@ use crate::sections::{Change, Glide, Sections};
 use crate::text::Text;
 use crate::view::{
     self, DrumLane, DrumLanes, DrumStrip, Frame, Keys, Lit, Look, Paint, PartView, PianoRoll,
-    draw_label, draw_octave, rgb,
+    draw_label, draw_octave, rgb, run_starts,
 };
 
 /// What the title line says, left of the status, of how to open the keys sheet.
@@ -205,6 +205,9 @@ pub struct Screen {
     part_notes: Vec<Vec<(u64, u64, u8)>>,
     /// How long the song is, in microseconds.
     duration_us: u64,
+    /// Whether each of the song's notes starts a run of its key in its part, by note index; see
+    /// [`run_starts`]. Empty for a screen not made for a song.
+    run_starts: Vec<bool>,
     /// Where in the song each part plays and how busily, by part number: [`TIMELINE_BINS`] equal
     /// stretches of it, each the height of its bar in the timeline column, from 0 (silent) to 1
     /// (the busiest stretch of any part); see [`timeline_heights`].
@@ -334,6 +337,7 @@ impl Screen {
             activity: Vec::new(),
             fitted: RefCell::new(None),
             unassigned: DrumLanes,
+            run_starts: Vec::new(),
             line_h: Self::GLYPH * Self::TEXT_SCALE,
             small_line_h: Self::GLYPH + 4.0,
             has_lyrics: false,
@@ -379,6 +383,7 @@ impl Screen {
         screen.part_keys = vec![None; parts.parts.len() + 1];
         screen.part_notes = vec![Vec::new(); parts.parts.len() + 1];
         screen.duration_us = song.duration_us;
+        screen.run_starts = run_starts(&song.notes, &parts.note_part);
         let mut sounding = vec![[false; TIMELINE_BINS]; parts.parts.len()];
         let mut onsets = vec![[0u32; TIMELINE_BINS]; parts.parts.len()];
         for (i, note) in song.notes.iter().enumerate() {
@@ -1220,7 +1225,7 @@ impl Screen {
         ];
         for (layer, keys, part) in draw_order(layers.len(), self.views.len() + 1) {
             let (lists, look, is_guide) = layers[layer];
-            let notes = &lists[part];
+            let (notes, starts) = (&lists.notes[part], &lists.starts[part]);
             if notes.is_empty() {
                 continue;
             }
@@ -1243,7 +1248,7 @@ impl Screen {
             };
             // Guides fall in the drum strip, which every frame shares: the first draws them.
             let roll = if is_guide { 0 } else { place.roll(part) };
-            view.draw(canvas, &frames[roll], notes, paint, &mut lits[roll])?;
+            view.draw(canvas, &frames[roll], notes, starts, paint, &mut lits[roll])?;
         }
         Ok(())
     }
@@ -1251,15 +1256,14 @@ impl Screen {
     /// The notes falling at `now_us`, sorted for [`Screen::draw_notes`] into the guide drums, the
     /// notes of a watching roll's parts while a part on another is played, and the rest drawn,
     /// each as one list per part and then one for notes in no part. `place` is the parts' rolls.
-    fn sort_notes(&self, shown: Shown, place: Place, now_us: u64) -> [Vec<Vec<Note>>; 3] {
+    fn sort_notes(&self, shown: Shown, place: Place, now_us: u64) -> [Falling; 3] {
         let watching = !shown.played.iter().any(|p| *p);
         // Whether each roll watches.
         let roll_watching: Vec<bool> = (0..place.count)
             .map(|roll| roll_watches(shown.played, place, roll))
             .collect();
-        let mut by_part: Vec<Vec<Note>> = vec![Vec::new(); self.views.len() + 1];
-        let mut watched: Vec<Vec<Note>> = vec![Vec::new(); self.views.len() + 1];
-        let mut guide: Vec<Vec<Note>> = vec![Vec::new(); self.views.len() + 1];
+        let [mut guide, mut watched, mut by_part] =
+            std::array::from_fn(|_| Falling::new(self.views.len() + 1));
         let until = now_us + self.lookahead_us;
         // From a moment back, so a drum hit shorter than a frame still lights its pad.
         let from = now_us.saturating_sub(DrumLanes::FLASH_US);
@@ -1271,11 +1275,12 @@ impl Screen {
                 .copied()
                 .unwrap_or(false);
             let list = usize::from(part).min(self.views.len());
+            let starts = self.run_starts.get(i).copied().unwrap_or(true);
             let roll_watched = roll_watching[place.roll(list)];
             // A part out of focus counts as hidden: its drums still fall as a guide.
             if hidden(list, shown) || !(watching || played || roll_watched) {
                 if shown.drums_always && note.drums {
-                    guide[list].push(*note);
+                    guide.push(list, *note, starts);
                 }
                 continue;
             }
@@ -1284,9 +1289,9 @@ impl Screen {
                 note.key = (i16::from(note.key) + i16::from(shown.transpose)).clamp(0, 127) as u8;
             }
             if watching || played {
-                by_part[list].push(note);
+                by_part.push(list, note, starts);
             } else {
-                watched[list].push(note);
+                watched.push(list, note, starts);
             }
         }
         [guide, watched, by_part]
@@ -2048,6 +2053,29 @@ fn draw_loop_marks(
     Ok(())
 }
 
+/// Notes falling, as [`Screen::sort_notes`] sorts them: one list per part and then one for notes
+/// in no part, and of each note whether it starts a run of its key.
+struct Falling {
+    notes: Vec<Vec<Note>>,
+    starts: Vec<Vec<bool>>,
+}
+
+impl Falling {
+    /// `lists` empty lists.
+    fn new(lists: usize) -> Self {
+        Self {
+            notes: vec![Vec::new(); lists],
+            starts: vec![Vec::new(); lists],
+        }
+    }
+
+    /// Adds `note`, which starts a run or not by `starts`, to the list `list`.
+    fn push(&mut self, list: usize, note: Note, starts: bool) {
+        self.notes[list].push(note);
+        self.starts[list].push(starts);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2733,8 +2761,11 @@ mod tests {
                 ..shown
             };
             let [guide, _, by_part] = screen.sort_notes(shown, Place::of(&shown), 0);
-            assert!(by_part[drums].is_empty(), "the drums are not in focus");
-            guide[drums].len()
+            assert!(
+                by_part.notes[drums].is_empty(),
+                "the drums are not in focus"
+            );
+            guide.notes[drums].len()
         };
         assert_eq!(guides(&off, true), 1, "none played");
         assert_eq!(
