@@ -160,7 +160,22 @@ the switches lit amber say what is on at a glance. The strip has a row of its ow
 help and the falling notes, so it hides no note and the notes never fall behind buttons; the
 row is kept when the strip is hidden, so the falling area does not jump.
 
-**Tab hides the strip with the parts list** (2026-12-01): they are the two things over the song a
+**The parts list has a column of its own at the right; the piano rolls and the drum strip take
+the width left of it** (2026-12-01). Until then the list was drawn over the right of the roll, and
+the notes and keys under it were hidden behind it. Notes must line up with their keys, so the
+keyboard narrows with the falling area. Its switches are rounded check boxes, close together,
+checked when on in the switch's color, the Mute box crossed for a part muted and hidden: the plain
+outlined squares filled with a flat color read as unfinished.
+
+**Tab steps the parts list through four views: everything, everything but the timeline, only the
+names (key, light and name), and hidden; Shift+Tab steps back** (2026-12-01). With its own column
+the list takes width from the notes, the timeline most of it, and how much of the list is worth
+that changes with what is being done: picking parts needs the switches, playing needs at most the
+names and lights. One key stepping through the views keeps them a press apart without a key each.
+The number keys and the cursor still work the switches in every view, and a click on a name still
+brings its part into focus. `--parts-view` picks the view at the start.
+
+**Tab hides the strip with the parts list**, when it steps it to hidden (2026-12-01): they are the two things over the song a
 player may want gone, and one key for both keeps them easy to remember. A narrow window leaves
 groups off from the right (the lyrics and colors first), keeping the seek bar.
 

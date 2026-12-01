@@ -1,7 +1,7 @@
 //! Pictures of the drums on the drum lanes' pads, so a pad says which drum it is at a glance. Each
 //! is drawn from simple shapes (filled triangles), so it is sharp at any size; there are no image
 //! files. The shapes come from TickTapDrum's drum pictures, one per lane. The parts list's lights
-//! are drawn with the same pen, as a [`disc`].
+//! and check boxes are drawn with the same pen, as a [`disc`] and a [`check_box`].
 
 use std::f32::consts::TAU;
 
@@ -60,6 +60,70 @@ pub(crate) fn disc(
     };
     let fill = pen.color;
     pen.circle(0.5, 0.5, 0.5, fill);
+    canvas.render_geometry(&pen.vertices, None, VertexIndices::Sequential)
+}
+
+/// How a [`check_box`] is drawn.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Mark {
+    /// Off: empty.
+    None,
+    /// On: a check.
+    Check,
+    /// A cross, for a switch that is on in a stronger way (a part muted and hidden).
+    Cross,
+}
+
+/// A check box in `rect`'s largest centered square, with rounded corners: filled with `fill`,
+/// outlined with `edge`, and marked with `mark` in `ink`.
+pub(crate) fn check_box(
+    canvas: &mut WindowCanvas,
+    rect: FRect,
+    (fill, edge, ink): (Rgb, Rgb, Rgb),
+    mark: Mark,
+) -> Result<(), sdl3::Error> {
+    let side = rect.w.min(rect.h);
+    let mut pen = Pen {
+        x: rect.x + (rect.w - side) / 2.0,
+        y: rect.y + (rect.h - side) / 2.0,
+        side,
+        color: fcolor(fill),
+        dark: fcolor(fill),
+        ink: fcolor(edge),
+        ink_w: (side / 14.0).max(1.0),
+        vertices: Vec::new(),
+    };
+    // A square whose corners are quarter circles a quarter of the side across.
+    let r = 0.25;
+    let inset = pen.ink_w / side / 2.0;
+    let corners = [
+        (1.0 - r, 1.0 - r, 0.0),
+        (r, 1.0 - r, 0.25),
+        (r, r, 0.5),
+        (1.0 - r, r, 0.75),
+    ];
+    let outline: Vec<(f32, f32)> = corners
+        .iter()
+        .flat_map(|&(cx, cy, start)| {
+            (0..=4).map(move |i| {
+                let a = (start + i as f32 / 16.0) * TAU;
+                let reach = r - inset;
+                (cx + reach * a.cos(), cy + reach * a.sin())
+            })
+        })
+        .collect();
+    let body = pen.color;
+    pen.polygon(&outline, body);
+    pen.ink = fcolor(ink);
+    pen.ink_w = (side / 7.0).max(1.5);
+    match mark {
+        Mark::None => {}
+        Mark::Check => pen.line(&[(0.26, 0.52), (0.43, 0.70), (0.75, 0.32)]),
+        Mark::Cross => {
+            pen.line(&[(0.3, 0.3), (0.7, 0.7)]);
+            pen.line(&[(0.3, 0.7), (0.7, 0.3)]);
+        }
+    }
     canvas.render_geometry(&pen.vertices, None, VertexIndices::Sequential)
 }
 

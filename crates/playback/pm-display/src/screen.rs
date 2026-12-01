@@ -59,7 +59,7 @@ pub struct Overlay {
     /// Small lines under the title: the keys, at most [`Screen::HELP_LINES`] lines, one per line
     /// of the string.
     pub help: String,
-    /// The parts list, top right; empty to hide it.
+    /// The parts list, in a column at the right; empty to hide it.
     pub parts: Vec<PartLine>,
     /// The first part in view, when the list is longer than the room for it: it scrolls.
     pub parts_first: usize,
@@ -76,6 +76,9 @@ pub struct Overlay {
     /// The moment the parts list's timeline column marks, in microseconds; `None` leaves the column
     /// out.
     pub timeline: Option<u64>,
+    /// Whether the parts list shows only each part's key, light and name: no switches, no
+    /// Reset, no *Curated / By channel* switch.
+    pub parts_names_only: bool,
 }
 
 /// One line of the parts list.
@@ -263,7 +266,7 @@ struct Panel {
     rows: usize,
     /// Left edges of the Play box's column, the Mute box's, the Solo box's, the 2nd box's, the
     /// light's, and the name's; the key's column is left of the Play box. The light's column is
-    /// empty with the lights off.
+    /// empty with the lights off, and the boxes' with only the names shown.
     play_x: f32,
     mute_x: f32,
     solo_x: f32,
@@ -273,8 +276,9 @@ struct Panel {
     /// [`Screen::TIMELINE_W`] in focus mode, empty otherwise.
     timeline_x: f32,
     name_x: f32,
-    /// Left edge of the Reset button, at the heading line's right end.
-    reset_x: f32,
+    /// Left edge of the Reset button, at the heading line's right end; none when only the names
+    /// are shown.
+    reset_x: Option<f32>,
     /// The *Curated / By channel* switch left of Reset, when it is shown: its left edge, where
     /// "By channel" starts, and its right edge.
     switch: Option<(f32, f32, f32)>,
@@ -563,11 +567,16 @@ impl Screen {
             .map(|k| small.width(k.encode_utf8(&mut [0; 4])))
             .fold(0.0, f32::max)
             + pad;
-        let box_w = Self::BOXES
-            .map(|label| small.width(label))
-            .into_iter()
-            .fold(0.0, f32::max)
-            + pad * 1.5;
+        let names_only = overlay.parts_names_only;
+        let box_w = if names_only {
+            0.0
+        } else {
+            Self::BOXES
+                .map(|label| small.width(label))
+                .into_iter()
+                .fold(0.0, f32::max)
+                + pad * 0.5
+        };
         let lights = overlay.parts.iter().any(|p| p.sounding.is_some());
         let light_w = if lights {
             Self::light_side(text) + pad
@@ -589,9 +598,13 @@ impl Screen {
         let rows = self.part_rows(text, height, count);
         let first = overlay.parts_first.min(count - rows);
         let heading_w = small.width(&Self::parts_heading(first, rows, count));
-        let reset_w = small.width(Self::RESET) + pad;
+        let reset_w = if names_only {
+            0.0
+        } else {
+            small.width(Self::RESET) + pad
+        };
         let sides = Self::GROUPINGS.map(|label| small.width(label) + pad);
-        let switch_w = if overlay.parts_by_channel.is_some() {
+        let switch_w = if overlay.parts_by_channel.is_some() && !names_only {
             sides[0] + sides[1] + pad / 2.0
         } else {
             0.0
@@ -605,7 +618,7 @@ impl Screen {
         let play_x = x + pad + key_w;
         let light_x = play_x + boxes * box_w;
         let reset_x = x + w - pad / 2.0 - reset_w;
-        let switch = overlay.parts_by_channel.map(|_| {
+        let switch = overlay.parts_by_channel.filter(|_| !names_only).map(|_| {
             let end = reset_x - pad / 2.0;
             let left = end - sides[0] - sides[1];
             (left, left + sides[0], end)
@@ -625,12 +638,24 @@ impl Screen {
             light_x,
             timeline_x: light_x + light_w,
             name_x: light_x + light_w + timeline_w,
-            reset_x,
+            reset_x: (!names_only).then_some(reset_x),
             switch,
         })
     }
 
-    /// The side of a box in the parts list, and the width of a light.
+    /// The width the piano rolls and the drum strip take from the left of a frame `size`: all of
+    /// it with the parts list hidden, otherwise what the list's column leaves.
+    fn roll_room(&self, text: &Text, size: (f32, f32), overlay: &Overlay) -> f32 {
+        self.panel(text, size, overlay)
+            .map_or(size.0, |panel| (panel.x - Panel::PAD).max(1.0))
+    }
+
+    /// The side of a check box in the parts list.
+    fn box_side(text: &Text) -> f32 {
+        (text.small().line_height() * 0.85).max(8.0)
+    }
+
+    /// The side and width of a light in the parts list.
     fn light_side(text: &Text) -> f32 {
         (text.small().line_height() * 0.6).max(6.0)
     }
@@ -659,7 +684,7 @@ impl Screen {
             return None;
         }
         let line = ((y - panel.line_y(0)) / panel.line_h) as usize;
-        if line == 0 && x >= panel.reset_x {
+        if line == 0 && panel.reset_x.is_some_and(|reset_x| x >= reset_x) {
             return Some(PanelHit::Reset);
         }
         if line == 0 && (panel.play_x..panel.mute_x).contains(&x) {
@@ -709,7 +734,9 @@ impl Screen {
         canvas.set_draw_color(Color::RGB(18, 18, 24));
         canvas.clear();
 
-        let drums = shown.and_then(|shown| self.drum_strip(text, shown, width));
+        // The notes and keys take the width left of the parts list.
+        let room = self.roll_room(text, (width, height), overlay);
+        let drums = shown.and_then(|shown| self.drum_strip(text, shown, room));
         let strip_w = drums.map_or(0.0, |d| d.width());
         // The drums alone on the screen: their lanes take the width, and there is no keyboard.
         let drums_only = drums.is_some_and(|d| d.detailed);
@@ -720,12 +747,12 @@ impl Screen {
             lay_out_rolls(
                 ranges,
                 strip_w,
-                width - strip_w,
+                room - strip_w,
                 keys_h * Self::MAX_WHITE_SHARE,
             )
         };
         let (keyboard, second) = match &fit {
-            _ if drums_only => (Keyboard::within(self.range, width, 0.0), None),
+            _ if drums_only => (Keyboard::within(self.range, room, 0.0), None),
             // Each roll glides between its sections' keys; laid out at either end, as the
             // second roll's place depends on the first's keys.
             Some(fit) => {
@@ -795,7 +822,7 @@ impl Screen {
             for (lane, hit) in lit.lanes.iter_mut().zip(lit_second.lanes) {
                 *lane = lane.or(hit);
             }
-            draw_loop_marks(canvas, &frame, shown.loop_marks, width)?;
+            draw_loop_marks(canvas, &frame, shown.loop_marks, room)?;
             if let (Some(view), Some(row)) = (shown.lyrics, self.lyrics_row(width)) {
                 draw_lyrics(canvas, view, shown.song, now_us, row)?;
             }
@@ -803,7 +830,7 @@ impl Screen {
 
         // The line notes reach.
         canvas.set_draw_color(Color::RGB(200, 200, 210));
-        canvas.fill_rect(FRect::new(0.0, hit_y - 2.0, width, 2.0))?;
+        canvas.fill_rect(FRect::new(0.0, hit_y - 2.0, room, 2.0))?;
 
         if !drums_only {
             self.draw_keyboard(canvas, &keyboard, hit_y, keys_h, &lit, held)?;
@@ -833,11 +860,13 @@ impl Screen {
         Ok(())
     }
 
-    /// The drum lane whose pad is at `(x, y)` in a frame `size`, when `shown` has the drum strip.
+    /// The drum lane whose pad is at `(x, y)` in a frame `size` with `overlay` over it, when
+    /// `shown` has the drum strip.
     pub fn pad_hit(
         &self,
         text: &Text,
         size: (f32, f32),
+        overlay: &Overlay,
         shown: Shown,
         x: f32,
         y: f32,
@@ -847,7 +876,7 @@ impl Screen {
             hidden: &focus_hidden,
             ..shown
         };
-        let strip = self.drum_strip(text, shown, size.0)?;
+        let strip = self.drum_strip(text, shown, self.roll_room(text, size, overlay))?;
         let hit_y = size.1 - Self::keys_h(size.1);
         if y < hit_y || y >= size.1 || x < strip.x || x >= strip.x + strip.width() {
             return None;
@@ -1267,33 +1296,35 @@ impl Screen {
             return Ok(());
         };
         let small = text.small();
-        canvas.set_blend_mode(BlendMode::Blend);
-        canvas.set_draw_color(Color::RGBA(10, 10, 14, 200));
+        // Its own column beside the rolls, a shade off the background.
+        canvas.set_draw_color(Color::RGB(24, 24, 32));
         canvas.fill_rect(FRect::new(panel.x, panel.y, panel.w, panel.h))?;
-        canvas.set_blend_mode(BlendMode::None);
 
         let box_w = panel.mute_x - panel.play_x;
         let centered = |label: &str, column: f32| column + (box_w - small.width(label)) / 2.0;
         let text_y = |line: usize| panel.line_y(line) + 3.0;
         let heading = Color::RGB(140, 140, 150);
         let columns = [panel.play_x, panel.mute_x, panel.solo_x, panel.second_x];
-        for (label, column) in Self::BOXES.into_iter().zip(columns) {
+        let switches = !overlay.parts_names_only;
+        for (label, column) in Self::BOXES.into_iter().zip(columns).filter(|_| switches) {
             small.draw(canvas, label, centered(label, column), text_y(0), heading)?;
         }
         let count = overlay.parts.len();
         let names = Self::parts_heading(panel.first, panel.rows, count);
         small.draw(canvas, &names, panel.name_x, text_y(0), heading)?;
-        let reset_w = panel.x + panel.w - Panel::PAD / 2.0 - panel.reset_x;
-        canvas.set_draw_color(Color::RGB(110, 110, 125));
-        canvas.draw_rect(FRect::new(
-            panel.reset_x,
-            panel.line_y(0) + 1.0,
-            reset_w,
-            panel.line_h - 2.0,
-        ))?;
-        let reset_x = panel.reset_x + (reset_w - small.width(Self::RESET)) / 2.0;
         let label = Color::RGB(210, 210, 220);
-        small.draw(canvas, Self::RESET, reset_x, text_y(0), label)?;
+        if let Some(reset_x) = panel.reset_x {
+            let reset_w = panel.x + panel.w - Panel::PAD / 2.0 - reset_x;
+            canvas.set_draw_color(Color::RGB(110, 110, 125));
+            canvas.draw_rect(FRect::new(
+                reset_x,
+                panel.line_y(0) + 1.0,
+                reset_w,
+                panel.line_h - 2.0,
+            ))?;
+            let text_x = reset_x + (reset_w - small.width(Self::RESET)) / 2.0;
+            small.draw(canvas, Self::RESET, text_x, text_y(0), label)?;
+        }
         if let (Some((left, split, end)), Some(by_channel)) =
             (panel.switch, overlay.parts_by_channel)
         {
@@ -1347,37 +1378,31 @@ impl Screen {
                 small.draw(canvas, &key, panel.x + Panel::PAD, text_y(line), rgb(state))?;
             }
             let box_y = panel.line_y(line) + (panel.line_h - side) / 2.0;
+            let check = Self::box_side(text);
+            let check_y = panel.line_y(line) + (panel.line_h - check) / 2.0;
             for (on, column, fill, crossed) in [
-                (part.played, panel.play_x, Color::RGB(255, 220, 120), false),
-                (
-                    part.muted,
-                    panel.mute_x,
-                    Color::RGB(220, 100, 100),
-                    part.hidden,
-                ),
-                (part.solo, panel.solo_x, Color::RGB(110, 190, 250), false),
-                (
-                    part.second,
-                    panel.second_x,
-                    Color::RGB(150, 220, 150),
-                    false,
-                ),
-            ] {
-                let rect = FRect::new(column + (box_w - side) / 2.0, box_y, side, side);
-                if on {
-                    canvas.set_draw_color(fill);
-                    canvas.fill_rect(rect)?;
-                }
-                canvas.set_draw_color(Color::RGB(150, 150, 160));
-                canvas.draw_rect(rect)?;
+                (part.played, panel.play_x, (255, 220, 120), false),
+                (part.muted, panel.mute_x, (230, 110, 110), part.hidden),
+                (part.solo, panel.solo_x, (110, 190, 250), false),
+                (part.second, panel.second_x, (150, 220, 150), false),
+            ]
+            .into_iter()
+            .filter(|_| switches)
+            {
+                let rect = FRect::new(column + (box_w - check) / 2.0, check_y, check, check);
                 // A hidden part's Mute box is crossed: muted, and its notes not drawn.
-                if crossed {
-                    let (l, t) = (rect.x + 2.0, rect.y + 2.0);
-                    let (r, b) = (rect.x + rect.w - 3.0, rect.y + rect.h - 3.0);
-                    canvas.set_draw_color(Color::RGB(30, 20, 20));
-                    canvas.draw_line(FPoint::new(l, t), FPoint::new(r, b))?;
-                    canvas.draw_line(FPoint::new(l, b), FPoint::new(r, t))?;
-                }
+                let (colors, mark) = match (on, crossed) {
+                    (false, _) => (((38, 38, 50), (88, 88, 104), fill), pictures::Mark::None),
+                    (true, cross) => {
+                        let mark = if cross {
+                            pictures::Mark::Cross
+                        } else {
+                            pictures::Mark::Check
+                        };
+                        ((fill, fill, (24, 22, 28)), mark)
+                    }
+                };
+                pictures::check_box(canvas, rect, colors, mark)?;
             }
             // With notes in the part's own color, the name sits on a chip in the color of its
             // notes, the same whether it is played or not, so the two are matched at a glance; a
@@ -2051,6 +2076,31 @@ mod tests {
     }
 
     #[test]
+    fn names_only_leaves_out_the_switches_and_narrows_the_list() {
+        let screen = Screen::default();
+        let text = Text::debug();
+        let size = (1280.0, 720.0);
+        let full = overlay(3);
+        let names = Overlay {
+            parts_names_only: true,
+            parts_by_channel: Some(false),
+            ..overlay(3)
+        };
+        let wide = screen.panel(&text, size, &full).expect("panel");
+        let panel = screen.panel(&text, size, &names).expect("panel");
+        assert!(panel.w < wide.w, "{} < {}", panel.w, wide.w);
+        assert_eq!((panel.reset_x, panel.switch), (None, None));
+        assert_eq!(panel.play_x, panel.light_x, "no box columns");
+        // The rolls take what the narrower list leaves.
+        assert!(screen.roll_room(&text, size, &names) > screen.roll_room(&text, size, &full));
+        assert_eq!(screen.roll_room(&text, size, &Overlay::default()), size.0);
+        let line = |l: usize| panel.line_y(l) + 2.0;
+        let hit = |x, y| screen.panel_hit(&text, size, &names, x, y);
+        assert_eq!(hit(panel.name_x + 2.0, line(1)), Some(PanelHit::Name(0)));
+        assert_eq!(hit(panel.x + panel.w - 2.0, line(0)), None, "no Reset");
+    }
+
+    #[test]
     fn the_grouping_switch_sits_left_of_reset_only_when_given() {
         let screen = Screen::default();
         let text = Text::debug();
@@ -2069,12 +2119,15 @@ mod tests {
             left > panel.name_x + text.small().width("Part"),
             "right of the heading"
         );
-        assert!(end < panel.reset_x, "left of Reset");
+        assert!(end < panel.reset_x.expect("reset"), "left of Reset");
         let y = panel.line_y(0) + panel.line_h / 2.0;
         let hit = |x| screen.panel_hit(&text, size, &packaged, x, y);
         assert_eq!(hit(left + 1.0), Some(PanelHit::ByChannel(false)));
         assert_eq!(hit(split + 1.0), Some(PanelHit::ByChannel(true)));
-        assert_eq!(hit(panel.reset_x + 1.0), Some(PanelHit::Reset));
+        assert_eq!(
+            hit(panel.reset_x.expect("reset") + 1.0),
+            Some(PanelHit::Reset)
+        );
         assert_eq!(hit(panel.name_x + 1.0), None, "the heading");
     }
 
@@ -2122,7 +2175,7 @@ mod tests {
         let size = (1280.0, 720.0);
         let strip = screen.drum_strip(&text, shown, size.0).expect("drum strip");
         let pad_y = size.1 - 10.0;
-        let hit = |x, y| screen.pad_hit(&text, size, shown, x, y);
+        let hit = |x, y| screen.pad_hit(&text, size, &Overlay::default(), shown, x, y);
         // The drums alone: a lane per sound across the width, and a pad finds its drum.
         assert!(strip.detailed && strip.width() == size.0, "{strip:?}");
         for slot in 0..strip.slots() {
@@ -2252,7 +2305,10 @@ mod tests {
             Some(PanelHit::Reset),
             "the Reset button"
         );
-        assert!(panel.reset_x > panel.name_x + 30.0, "right of the heading");
+        assert!(
+            panel.reset_x.expect("reset") > panel.name_x + 30.0,
+            "right of the heading"
+        );
         assert_eq!(
             hit(reset, line(1)),
             Some(PanelHit::Name(0)),
