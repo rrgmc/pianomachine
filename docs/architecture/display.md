@@ -144,8 +144,11 @@ piano roll skips notes that have ended.
 
 ## The parts list
 
-Top right, in the font's small size. A heading, then a line per part: its key, a Play box, a Mute
-box, a Solo box, a 2nd box (drawn squares, filled when on), its light and its name. The light's column is there
+A column of its own at the right, under the control strip and the lyrics, in the font's small
+size: `Screen::roll_room` gives the rolls and the drum strip the width left of it (all of it when
+the list is hidden), and `pad_hit` lays the pads out in the same room. A heading, then a line per
+part: its key, a Play box, a Mute box, a Solo box, a 2nd box (`pictures::check_box`, rounded,
+checked in the switch's color when on, crossed for a hidden part's Mute), its light and its name. The light's column is there
 only while `PartLine::sounding` is `Some` (the lights on); the light is a `pictures::disc`, lit in
 `PartLine::color` or green, dimmed while the part is silent (muted, or another part soloed).
 `PartLine::color` is set by the app in the colors by part (`color::part_color`), and the name is

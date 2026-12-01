@@ -142,7 +142,8 @@ Japanese, Korean, Chinese and Thai are drawn in a font for that script when the 
 A **part** is one instrument of the song. A package's songs have parts chosen by whoever made the
 package; a loose MIDI or KAR file gets one part per MIDI channel, named after its instrument.
 
-The parts list is at the top right. Each part has four switches:
+The parts list is in a column at the right, beside the falling notes; **Tab** hides it and gives
+the notes the whole width. Each part has four switches, check boxes:
 
 | Switch | Key | What it does |
 |---|---|---|

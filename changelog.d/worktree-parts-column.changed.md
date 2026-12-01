@@ -1,0 +1,1 @@
+- The parts list has a column of its own at the right, so it no longer covers the notes and keys; its switches are rounded check boxes.

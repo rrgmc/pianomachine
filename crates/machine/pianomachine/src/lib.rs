@@ -1238,7 +1238,7 @@ impl App {
     }
 
     /// The drum lane whose pad is at `x`, `y` in a frame `size`, when the drum strip is shown.
-    fn pad_hit(&self, size: (f32, f32), x: f32, y: f32) -> Option<DrumLane> {
+    fn pad_hit(&self, size: (f32, f32), overlay: &Overlay, x: f32, y: f32) -> Option<DrumLane> {
         let loaded = self.loaded.as_ref()?;
         let shown = loaded.shown(
             &self.practice,
@@ -1252,7 +1252,7 @@ impl App {
                 self.auto_fit,
             ),
         );
-        self.screen.pad_hit(&self.text, size, shown, x, y)
+        self.screen.pad_hit(&self.text, size, overlay, shown, x, y)
     }
 
     /// Moves `part` to the second piano roll, or back to the first.
@@ -2030,7 +2030,7 @@ impl App {
                 }
             }
             _ => {
-                if let Some(lane) = self.pad_hit(size, x, y) {
+                if let Some(lane) = self.pad_hit(size, &overlay, x, y) {
                     self.toggle_drum_solo(lane);
                 }
             }
@@ -2064,7 +2064,7 @@ impl App {
             self.control(hit);
             return;
         }
-        if let Some(lane) = self.pad_hit(size, x, y) {
+        if let Some(lane) = self.pad_hit(size, &overlay, x, y) {
             self.toggle_drum_muted(lane);
             return;
         }
