@@ -37,6 +37,35 @@ pub fn find_port<'a>(names: &'a [String], pattern: &str) -> Option<&'a str> {
         .map(String::as_str)
 }
 
+/// Parts of the names the systems give their own software ports: synthesizers and loopbacks
+/// that come with the system, not a device or a program the player set up. Matched ignoring case.
+const SOFTWARE_PORTS: &[&str] = &[
+    // Windows' own synthesizers: the old one, and Windows MIDI Services' "General MIDI Synth".
+    "gs wavetable",
+    "general midi synth",
+    // Windows MIDI Services' app loopback pair; the word stays English in every language.
+    "loopback",
+    // macOS's inter-application bus and Linux's ALSA thru port.
+    "iac driver",
+    "midi through",
+];
+
+/// Whether a port is one of the system's own software ports ([`SOFTWARE_PORTS`]), which the
+/// keys that cycle through the ports pass over. A port list still shows them, and a name given
+/// on the command line still finds them.
+pub fn is_software_port(name: &str) -> bool {
+    let name = name.to_lowercase();
+    SOFTWARE_PORTS.iter().any(|part| name.contains(part))
+}
+
+/// The ports the cycling keys go through: every port but the system's software ones.
+pub fn device_ports(names: Vec<String>) -> Vec<String> {
+    names
+        .into_iter()
+        .filter(|name| !is_software_port(name))
+        .collect()
+}
+
 /// The choice after `current` in the cycle "none, then each of `names`": `None` is the built-in
 /// synthesizer for an output, no input for an input. A `current` that is a pattern rather than
 /// a name counts as the port it matches; one that matches none starts the cycle over.
@@ -66,6 +95,40 @@ pub fn short_name(name: &str, max: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_cycle_passes_over_the_systems_software_ports() {
+        let names: Vec<String> = [
+            "Digital Keyboard-1",
+            "General MIDI Synth",
+            "Loopback Padrão de Aplicativo (",
+            "Loopback Padrão de Aplicativo ( #2",
+            "MD-BT01",
+            "Microsoft GS Wavetable Synth",
+            "IAC Driver Bus 1",
+            "Midi Through Port-0",
+            "loopMIDI Port",
+        ]
+        .iter()
+        .map(|s| (*s).to_owned())
+        .collect();
+        let devices = device_ports(names);
+        assert_eq!(devices, ["Digital Keyboard-1", "MD-BT01", "loopMIDI Port"]);
+        assert_eq!(
+            next_choice(&devices, None).as_deref(),
+            Some("Digital Keyboard-1")
+        );
+        assert_eq!(
+            next_choice(&devices, Some("MD-BT01")).as_deref(),
+            Some("loopMIDI Port")
+        );
+        assert_eq!(next_choice(&devices, Some("loopMIDI Port")), None);
+        assert_eq!(
+            next_choice(&devices, Some("Microsoft GS Wavetable Synth")),
+            None,
+            "from a software port chosen in the list, the cycle starts over"
+        );
+    }
 
     fn names(list: &[&str]) -> Vec<String> {
         list.iter().map(|s| (*s).to_owned()).collect()

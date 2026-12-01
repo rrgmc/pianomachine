@@ -146,7 +146,7 @@ const HELP: &str = "Space play/pause  Left/Right 5s  Home start (or A)  1-9 play
 
 /// The MIDI keys, added to the help's second line.
 #[cfg(feature = "midi")]
-const MIDI_HELP: &str = "  O/I MIDI out/in  Shift+O/I list them  T thru";
+const MIDI_HELP: &str = "  O/I MIDI out/in  Shift+O/I list them  T thru  W thin";
 
 /// What the help line says: [`HELP`], and the MIDI keys when they are built.
 fn help() -> String {
@@ -1628,6 +1628,12 @@ impl App {
             #[cfg(feature = "midi")]
             Keycode::T => {
                 if let Some(notice) = self.midi.as_mut().map(midi::MidiState::toggle_thru) {
+                    self.notify(notice);
+                }
+            }
+            #[cfg(feature = "midi")]
+            Keycode::W => {
+                if let Some(notice) = self.midi.as_mut().map(midi::MidiState::toggle_thin) {
                     self.notify(notice);
                 }
             }
