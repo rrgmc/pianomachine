@@ -65,7 +65,8 @@ track.
 
 **A song from a package can be switched, from the control strip, between its curated parts (the
 package's) and parts by channel (the ones [a loose file gets](#a-loose-file-gets-one-part-per-channel)),
-and switching starts the song again from the beginning** (2026-12-01). A curator's parts are the
+and switching carries on from where the song was** (2026-12-01; it started again from the
+beginning until the same day). A curator's parts are the
 simple answer for most players, but a grouping that suits one learner can fold away the line another
 wants, such as a short figure merged into a part with the sung line; by channel, every line in the
 file can be picked. It also shows what the curation changed.
@@ -74,9 +75,12 @@ file can be picked. It also shows what the curation changed.
   since they correct the sound, not the parts.
 - **The switch reopens the song**, as opening any song does: the play, mute, solo and hide switches
   start fresh, and the screen and the keyboard fit are worked out for the new parts. Carrying them
-  over would mean mapping a curated part onto channels it may only partly cover, and releasing notes
-  sounding mid-song; starting again avoids both. Keeping the position is left for later, if starting
-  again proves annoying.
+  over would mean mapping a curated part onto channels it may only partly cover.
+- **But it keeps the song's place** (2026-12-01): the position, playing or paused, the A–B loop and
+  the transpose, as KaraokeMachine's SoundFont switch keeps the song and its position. Starting
+  again sent the player back to the beginning just when they wanted to compare the two groupings at
+  the bar they were on. The switch now sounds like a short cut: the notes sounding are released and
+  the song comes in again where it was.
 - **A loose file has no switch**: its parts are already by channel.
 - **A song the Package Builder sends has the switch too** (2026-12-01): it carries curated parts as
   a package's song does, and the curator gets to see what the curation changed. **C** switches as

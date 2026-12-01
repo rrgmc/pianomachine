@@ -37,7 +37,16 @@ and an allocation or a lock in the callback is how one happens. So:
   channel that the output's `Drop` closes. On Windows that thread first joins COM's multithreaded
   apartment (`com::Mta`): left alone, cpal 0.18 joins it to the single-threaded one, meant for
   threads that pump window messages, and opening again there after Bluetooth headphones went away
-  failed with "Failed to get audio client" and `RPC_E_CHANGED_MODE`. The thread tries to open
+  failed with "Failed to get audio client" and `RPC_E_CHANGED_MODE`. That alone did not cure it:
+  for cpal's virtual default device, cpal registers for device notifications, and its callbacks
+  turn Windows' thread-pool threads into single-threaded apartments; once a process has a
+  multithreaded apartment, activating the virtual device runs on those threads and fails with
+  `RPC_E_CHANGED_MODE` for the rest of the process
+  ([RustAudio/cpal#1402](https://github.com/RustAudio/cpal/issues/1402)). So on Windows the
+  thread opens the default device found by its id in `output_devices()`, which is activated
+  directly and registers nothing, and while it waits it reads the default's id every 500 ms: a
+  different one ends the output ("the default output device changed"), and the app opens the
+  new one. Elsewhere cpal's default device is opened as it is. The thread tries to open
   three times, 250 ms apart, while the device is missing or refuses, since Windows may still be
   moving to the new default. `failure` gives the first error that ended the stream, `DeviceNotAvailable` or
   `StreamInvalidated` (what Windows reports when the default device changes); other errors, such

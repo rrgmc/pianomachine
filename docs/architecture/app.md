@@ -89,8 +89,11 @@ so `Loaded::grouping` is `None` and the control strip draws no By channel button
 
 `App::set_grouping` (C, or `ControlHit::ByChannel` from the control strip's button) prepares the same
 bytes again with `prepare_as` and the other grouping, and shows it through `App::show` with the same
-title: the song starts again paused at the beginning, with fresh switches, screen and keyboard fit,
-as any song opens. Nothing is read from disk again.
+title, with fresh switches, screen and keyboard fit, as any song opens. `App::carry_on` then puts
+back the loop and transpose `show` cleared and sends `audio::carry_on_commands` (loop, transpose,
+seek to where it was, and Play when it was playing), the tail `restore_commands` also sends after
+its `Load`; as a SoundFont change, the switch only silences what was sounding. Nothing is read from
+disk again.
 
 ## Parts' switches
 

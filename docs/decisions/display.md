@@ -24,7 +24,9 @@ whether hidden or not, and unmuting a part shows it again.
 
 **When the player plays no part, the part in focus falls: watch mode** (2026-11-30, changed
 2026-12-01). Otherwise a song just opened would show an empty screen. Until 2026-12-01 watch mode
-drew every note of the song; see the next entry for why it no longer does.
+drew every note of the song; see the next entry for why it no longer does. Since one part is
+always played ([the keys for parts](interface.md#the-keys-for-parts)), watch mode is no longer
+reached from the parts list; a song opens with its busiest part played instead.
 
 ## One part on the screen, the rest on a timeline
 
@@ -37,8 +39,8 @@ the Play heading could show every part, the option was removed.
 
 - **One part is in focus: the parts list's cursor, or, before it has moved, the busiest melodic
   part**, the one with the most notes, so a song just opened shows one clear part rather than
-  an empty screen or all of them. Page Up and Page Down, a click on a part's name or on its row
-  of the timeline, or playing a part move the focus.
+  an empty screen or all of them. Page Up and Page Down, or playing a part, move the focus; a
+  click on a part's name or its row of the timeline no longer does (2026-12-01).
 - **With no part played, only the part in focus falls**, and the keyboard fits it; the
   drum strip shows when the part in focus has drums, or with D. Played parts are drawn as before,
   so playing two hands at once is still two parts played.
@@ -235,6 +237,10 @@ Selectable schemes come with the practice aids: pitch class (the default) and a 
 (built 2026-11-30):
 
 - **Part**: a color per part from a palette of ten, in part order; notes in no part gray.
+  **A part's black-key notes take a near variant of its color** (2026-12-01): turned about 22°
+  round the color wheel and a little darker, so they still read as the part's while standing
+  apart from its white-key notes. Before, both fell in one color, where pitch class already
+  darkens a sharp.
 
 **Only these two schemes are offered** (2026-12-01; pitch class shaded by octave, and a color per
 hand, blue left and green right, were built 2026-11-30 and removed). Pitch class names the key to
