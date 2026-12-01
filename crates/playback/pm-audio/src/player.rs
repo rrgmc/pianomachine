@@ -89,6 +89,8 @@ pub struct Player {
     out: Out,
     sequencer: Option<Sequencer>,
     playing: bool,
+    /// Whether pausing lifted the pedals, so playing on must bring the instruments back first.
+    lifted: bool,
     /// [`Mutes::generation`] when muted notes were last silenced.
     mute_generation: u64,
     sample_rate: u32,
@@ -125,6 +127,7 @@ impl Player {
             },
             sequencer: None,
             playing: false,
+            lifted: false,
             mute_generation: 0,
             sample_rate: sample_rate.max(1),
             speed: 100,
@@ -224,13 +227,16 @@ impl Player {
         self.shared
             .counting_in
             .store(sequencer.counting_in(), Ordering::Release);
-        if sequencer.finished() {
-            self.playing = false;
-            self.shared.playing.store(false, Ordering::Release);
-        }
+        let finished = sequencer.finished();
         self.shared
             .position_us
             .store(sequencer.position_us(), Ordering::Release);
+        if finished {
+            // A song can end with a pedal down, or with notes the file never ends.
+            self.playing = false;
+            self.shared.playing.store(false, Ordering::Release);
+            self.out.notes_off(&self.shared);
+        }
     }
 
     /// Ends what newly muted parts still sound, once per change of the mutes.
@@ -275,6 +281,7 @@ impl Player {
                     }
                     self.out.sink(&self.shared).reset();
                     self.playing = false;
+                    self.lifted = false;
                     self.remainder = 0;
                     self.shared.position_us.store(0, Ordering::Release);
                     self.shared.playing.store(false, Ordering::Release);
@@ -290,6 +297,7 @@ impl Player {
                     self.shared.counting_in.store(0, Ordering::Release);
                     self.shared.playing.store(false, Ordering::Release);
                     self.out.notes_off(&self.shared);
+                    self.lifted = true;
                 }
                 Command::Seek(position_us) => self.seek(position_us),
                 Command::Transpose(semitones) => {
@@ -342,7 +350,11 @@ impl Player {
         };
         if sequencer.finished() {
             self.seek(0);
+        } else if self.lifted {
+            // Pausing lifted the pedals; seeking where the song is puts them back down.
+            self.seek_here();
         }
+        self.lifted = false;
         let Some(sequencer) = &mut self.sequencer else {
             return;
         };
@@ -386,6 +398,7 @@ impl Player {
         };
         let mut sink = self.out.sink(&self.shared);
         sequencer.seek(position_us, &mut sink);
+        self.lifted = false;
         self.shared.counting_in.store(0, Ordering::Release);
         self.remainder = 0;
         self.shared
@@ -399,6 +412,9 @@ impl Player {
         let _ = self.retired.push(item);
     }
 }
+
+/// The sustain and sostenuto pedals, which hold notes past their note-offs.
+const PEDALS: [u8; 2] = [64, 66];
 
 /// Where the player's sound goes: the synthesizer, or the MIDI queue; and the click, which
 /// always sounds on the built-in audio.
@@ -428,9 +444,15 @@ impl Out {
         Sink { out: self, shared }
     }
 
-    /// Ends every note sounding, as pausing does.
+    /// Ends every note sounding, as pausing and the song's end do. The sustain and sostenuto
+    /// pedals are lifted first: while one is down the synthesizer holds what it was told to end.
     fn notes_off(&mut self, shared: &Shared) {
         if let Some(synth) = &mut self.synth {
+            for channel in 0..16 {
+                for pedal in PEDALS {
+                    synth.process_midi_message(channel, 0xB0, i32::from(pedal), 0);
+                }
+            }
             synth.note_off_all(false);
         }
         self.sink(shared).push(MidiMessage::NotesOff);
@@ -640,6 +662,63 @@ mod tests {
         commands.push(Command::Pause).ok();
         player.render(&mut [0.0; 256], 2);
         assert_eq!(sent(&mut events), vec![MidiMessage::NotesOff]);
+    }
+
+    /// A song holding the sustain pedal down from its start to its end.
+    fn pedaled_song() -> Arc<Song> {
+        let event = |time_us, command, data1, data2| Event {
+            time_us,
+            channel: 0,
+            command,
+            data1,
+            data2,
+            track: 0,
+        };
+        Arc::new(Song {
+            events: vec![
+                event(0, 0xB0, 64, 127),
+                event(0, 0x90, 60, 100),
+                event(100_000, 0x80, 60, 0),
+            ],
+            duration_us: 200_000,
+            ..Song::default()
+        })
+    }
+
+    #[test]
+    fn the_end_of_the_song_ends_every_note() {
+        let (mut player, mut commands, mut events, _thru) = midi_player();
+        commands.push(load(pedaled_song(), 1)).ok();
+        commands.push(Command::Play).ok();
+        // 0.25 s, past the end.
+        player.render(&mut [0.0; 24_000], 2);
+        let sent = sent(&mut events);
+        assert_eq!(sent.last(), Some(&MidiMessage::NotesOff), "{sent:?}");
+        assert_eq!(
+            sent.iter().filter(|m| **m == MidiMessage::NotesOff).count(),
+            1,
+            "once"
+        );
+    }
+
+    #[test]
+    fn playing_on_after_a_pause_puts_the_pedal_back_down() {
+        let (mut player, mut commands, mut events, _thru) = midi_player();
+        commands.push(load(pedaled_song(), 1)).ok();
+        commands.push(Command::Play).ok();
+        player.render(&mut [0.0; 256], 2);
+        commands.push(Command::Pause).ok();
+        player.render(&mut [0.0; 256], 2);
+        sent(&mut events);
+        commands.push(Command::Play).ok();
+        player.render(&mut [0.0; 256], 2);
+        let sent = sent(&mut events);
+        assert_eq!(sent.first(), Some(&MidiMessage::Reset), "{sent:?}");
+        assert!(sent.contains(&channel([0xB0, 64, 127])), "{sent:?}");
+        assert!(
+            !sent.contains(&channel([0x90, 60, 100])),
+            "the note is not struck again: {sent:?}"
+        );
     }
 
     #[test]
