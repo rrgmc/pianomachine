@@ -109,6 +109,18 @@ impl Keyboard {
         }
     }
 
+    /// Lays `range` out in the `width` pixels from `left`, its white keys no wider than
+    /// `max_white`, centered when that leaves room on either side.
+    pub fn centered(range: KeyRange, left: f32, width: f32, max_white: f32) -> Self {
+        let mut keyboard = Self::within(range, left, width);
+        if keyboard.white_width > max_white {
+            let whites = width / keyboard.white_width;
+            keyboard.white_width = max_white;
+            keyboard.left = left + (width - whites * max_white) / 2.0;
+        }
+        keyboard
+    }
+
     /// The keys laid out.
     pub fn range(&self) -> KeyRange {
         self.range
@@ -213,5 +225,23 @@ mod tests {
         let moved = Keyboard::within(keyboard.range(), 50.0, 800.0);
         assert_eq!(moved.span(60).expect("C").x, 50.0);
         assert_eq!(moved.span(72).map(|s| s.x + s.w), Some(850.0));
+    }
+
+    #[test]
+    fn a_wide_window_caps_the_keys_and_centers_them() {
+        let range = KeyRange {
+            first: 60,
+            last: 72,
+        };
+        let capped = Keyboard::centered(range, 50.0, 800.0, 40.0);
+        assert_eq!(capped.white_width(), 40.0);
+        // Eight keys of 40 leave 480 pixels, 240 on each side.
+        assert_eq!(capped.span(60).expect("C").x, 290.0);
+        assert_eq!(capped.span(72).map(|s| s.x + s.w), Some(610.0));
+        // Narrow enough already: laid out as before.
+        assert_eq!(
+            Keyboard::centered(range, 50.0, 800.0, 200.0),
+            Keyboard::within(range, 50.0, 800.0)
+        );
     }
 }
