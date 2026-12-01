@@ -166,14 +166,12 @@ function drawSongs() {
         {
           class: song.number === ui.selected ? "selected" : null,
           tabindex: 0,
+          "data-song": song.number,
           "aria-selected": song.number === ui.selected ? "true" : "false",
+          "aria-keyshortcuts": "Alt+ArrowUp Alt+ArrowDown",
+          title: "Alt+Up and Alt+Down move the song in the list",
           onclick: () => selectSong(song.number),
-          onkeydown: (e) => {
-            if (e.key === "Enter" || e.key === " ") {
-              e.preventDefault();
-              selectSong(song.number);
-            }
-          },
+          onkeydown: (e) => songKey(e, song.number),
         },
         h("td", { class: "num" }, song.number),
         h("td", {}, song.title, song.artist ? h("div", { class: "dim" }, song.artist) : null),
@@ -187,6 +185,51 @@ function drawSongs() {
       ),
     ),
   );
+  const at = ui.app.songs.findIndex((s) => s.number === ui.selected);
+  $("song-up").disabled = at <= 0;
+  $("song-down").disabled = at < 0 || at === ui.app.songs.length - 1;
+}
+
+/** Keys on a row of the songs list: Enter or Space opens it, the arrows go to the next row, and
+ * Alt with an arrow moves the song itself. */
+function songKey(e, number) {
+  const rows = [...$("songs").tBodies[0].rows];
+  const at = rows.findIndex((r) => Number(r.dataset.song) === number);
+  if (e.key === "Enter" || e.key === " ") {
+    e.preventDefault();
+    selectSong(number);
+  } else if ((e.key === "ArrowUp" || e.key === "ArrowDown") && e.altKey) {
+    e.preventDefault();
+    moveSong(number, e.key === "ArrowUp" ? -1 : 1);
+  } else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+    e.preventDefault();
+    const next = rows[at + (e.key === "ArrowUp" ? -1 : 1)];
+    if (next) next.focus();
+  }
+}
+
+/** Moves a song `by` places in the list, keeping the keyboard on its row. */
+async function moveSong(number, by) {
+  await attempt(async () => {
+    await api("POST", `/api/songs/${number}/move`, { by });
+    await refresh();
+    focusSong(number);
+  });
+}
+
+function focusSong(number) {
+  const row = document.querySelector(`#songs tr[data-song="${number}"]`);
+  if (row) row.focus();
+}
+
+async function renumber() {
+  if (!confirm("Number the songs 1, 2, 3… in the order they are listed?")) return;
+  await attempt(async () => {
+    const done = await api("POST", "/api/renumber");
+    const moved = done.numbers.find(([old]) => old === ui.selected);
+    await refresh();
+    if (moved) await selectSong(moved[1]);
+  });
 }
 
 // ---------------------------------------------------------------- start screen and file pickers
@@ -302,6 +345,9 @@ function setUpWork() {
       await refresh();
     });
   });
+  $("song-up").addEventListener("click", () => ui.selected !== null && moveSong(ui.selected, -1));
+  $("song-down").addEventListener("click", () => ui.selected !== null && moveSong(ui.selected, 1));
+  $("renumber").addEventListener("click", renumber);
   const addPicker = picker($("add-picker"));
   $("add-button").addEventListener("click", () =>
     attempt(async () => {

@@ -49,6 +49,8 @@ time changes) and which song is loaded in the player. **Edits change the spec in
 | `POST /api/folder` | the `.mid`, `.midi` and `.kar` files of a folder and its subfolders, one level down, at most 5,000 |
 | `PUT /api/package` | the package metadata |
 | `POST /api/songs`, `DELETE /api/songs/{n}` | add songs (numbered after the highest) or remove one |
+| `POST /api/songs/{n}/move` | move a song `by` places up (negative) or down the list, stopping at either end; its number stays |
+| `POST /api/renumber` | number the songs 1 to N in list order; answers each `[old, new]` pair so the page follows the song it shows |
 | `GET /api/songs/{n}`, `PUT /api/songs/{n}` | a song in full (`view::SongView`); replace it with the page's edited copy |
 | `POST /api/songs/{n}/parts` | a part operation (`edit::PartOp`) |
 | `POST /api/build` | `Spec::build` to the path given, or `<package id>.pmpkg` beside the spec; a refusal is 422 with every reason |
@@ -106,5 +108,5 @@ the player has taken the song last loaded, so a reload does not flash back to th
 `tests/server.rs` drives the router with `tower::ServiceExt::oneshot` over specs made from
 synthetic MIDI written with `midly` in a temp folder: listing a folder, creating a spec, every part
 operation and the problems they cause, editing and saving a song, opening it again, building a
-package and opening it with `Package::open`, adding and removing songs, a missing file, play with no
-audio, and the host check.
+package and opening it with `Package::open`, adding and removing songs, moving and renumbering
+them, a missing file, play with no audio, and the host check.

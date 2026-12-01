@@ -393,6 +393,69 @@ async fn songs_are_added_and_removed_and_a_missing_file_is_a_problem() {
     assert!(view["suitability"].is_null());
 }
 
+fn numbers(state: &Value) -> Vec<u64> {
+    state["songs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| s["number"].as_u64().unwrap())
+        .collect()
+}
+
+#[tokio::test]
+async fn songs_are_moved_and_renumbered_in_list_order() {
+    let dir = scratch("order");
+    let app = app();
+    let spec = new_spec(&app, &dir).await;
+    ok(
+        &app,
+        "POST",
+        "/api/songs",
+        Some(json!({ "paths": [dir.join("first.mid")] })),
+    )
+    .await;
+    ok(&app, "POST", "/api/save", None).await;
+
+    // Down one, keeping its number; and an edge stops the move rather than failing it.
+    ok(&app, "POST", "/api/songs/1/move", Some(json!({ "by": 1 }))).await;
+    let state = ok(&app, "GET", "/api/state", None).await;
+    assert_eq!(numbers(&state), [2, 1, 3]);
+    assert_eq!(state["dirty"], true);
+    ok(
+        &app,
+        "POST",
+        "/api/songs/3/move",
+        Some(json!({ "by": -10 })),
+    )
+    .await;
+    ok(&app, "POST", "/api/songs/2/move", Some(json!({ "by": -1 }))).await;
+    assert_eq!(
+        numbers(&ok(&app, "GET", "/api/state", None).await),
+        [2, 3, 1]
+    );
+    let (status, _) = call(&app, "POST", "/api/songs/9/move", Some(json!({ "by": 1 }))).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+
+    // Renumbering follows the list, says which number became which, and the order is saved.
+    let done = ok(&app, "POST", "/api/renumber", None).await;
+    assert_eq!(done["numbers"], json!([[2, 1], [3, 2], [1, 3]]));
+    assert_eq!(
+        numbers(&ok(&app, "GET", "/api/state", None).await),
+        [1, 2, 3]
+    );
+    let view = ok(&app, "GET", "/api/songs/1", None).await;
+    assert!(
+        view["midi_path"].as_str().unwrap().contains("second"),
+        "{view}"
+    );
+    ok(&app, "POST", "/api/save", None).await;
+    let again = self::app();
+    ok(&again, "POST", "/api/open", Some(json!({ "path": spec }))).await;
+    let state = ok(&again, "GET", "/api/state", None).await;
+    assert_eq!(numbers(&state), [1, 2, 3]);
+    assert!(state["problems"].as_array().unwrap().is_empty(), "{state}");
+}
+
 #[tokio::test]
 async fn play_without_audio_says_why_and_other_hosts_are_refused() {
     let dir = scratch("play");

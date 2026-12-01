@@ -57,6 +57,12 @@
           <thead><tr><th>#</th><th>Title</th><th>Parts</th><th title="Suitability, 0–10">Score</th><th>Problems</th></tr></thead>
           <tbody></tbody>
         </table>
+        <div class="row">
+          <button id="song-up" type="button" class="small" title="Move the song up the list (Alt+Up)" aria-keyshortcuts="Alt+ArrowUp">Move up</button>
+          <button id="song-down" type="button" class="small" title="Move the song down the list (Alt+Down)" aria-keyshortcuts="Alt+ArrowDown">Move down</button>
+          <span class="grow"></span>
+          <button id="renumber" type="button" class="small" title="Number the songs 1, 2, 3… in the order they are listed">Renumber 1–N</button>
+        </div>
         <details id="add-songs">
           <summary>Add songs</summary>
           <div id="add-picker"></div>

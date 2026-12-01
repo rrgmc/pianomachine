@@ -126,6 +126,8 @@ pub fn router(state: Arc<State>) -> Router {
             get(get_song).put(put_song).delete(delete_song),
         )
         .route("/api/songs/{number}/parts", post(part_op))
+        .route("/api/songs/{number}/move", post(move_song))
+        .route("/api/renumber", post(renumber))
         .route("/api/build", post(build))
         .route("/api/play", get(play_status).post(play))
         .route("/api/play/mutes", post(play_mutes))
@@ -509,6 +511,68 @@ async fn delete_song(AxumState(state): Shared, UrlPath(number): UrlPath<u32>) ->
         let _ = state.player.pause();
     }
     Ok(Json(()))
+}
+
+#[derive(Debug, Deserialize)]
+struct MoveBody {
+    /// Places to move by: negative is up the list, towards the first song.
+    by: i64,
+}
+
+/// Moves song `number` up or down the list, keeping its number. A move past either end stops
+/// there, so holding a key at the top does nothing rather than fail.
+async fn move_song(
+    AxumState(state): Shared,
+    UrlPath(number): UrlPath<u32>,
+    Json(body): Json<MoveBody>,
+) -> ApiResult<()> {
+    let mut session = state.lock();
+    let (spec, _, _) = opened(&mut session)?;
+    let from = index_of(spec, number)?;
+    let last = spec.songs.len() - 1;
+    let to = usize::try_from(
+        i64::try_from(from)
+            .unwrap_or(i64::MAX)
+            .saturating_add(body.by),
+    )
+    .unwrap_or(0)
+    .min(last);
+    if to != from {
+        let song = spec.songs.remove(from);
+        spec.songs.insert(to, song);
+        session.dirty = true;
+    }
+    Ok(Json(()))
+}
+
+/// What renumbering did.
+#[derive(Debug, Serialize)]
+struct Renumbered {
+    /// Each song's number before and after, in list order, so the page can follow the song it
+    /// shows.
+    numbers: Vec<(u32, u32)>,
+}
+
+/// Numbers the songs 1 to N in the order they are listed.
+async fn renumber(AxumState(state): Shared) -> ApiResult<Renumbered> {
+    let mut session = state.lock();
+    let (spec, _, _) = opened(&mut session)?;
+    let mut numbers = Vec::with_capacity(spec.songs.len());
+    for (i, song) in spec.songs.iter_mut().enumerate() {
+        let new = u32::try_from(i + 1).unwrap_or(u32::MAX);
+        numbers.push((song.entry.number, new));
+        song.entry.number = new;
+    }
+    if numbers.iter().any(|(old, new)| old != new) {
+        session.dirty = true;
+    }
+    if let Some(playing) = session.playing {
+        session.playing = numbers
+            .iter()
+            .find(|(old, _)| *old == playing)
+            .map(|(_, new)| *new);
+    }
+    Ok(Json(Renumbered { numbers }))
 }
 
 async fn part_op(

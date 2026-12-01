@@ -86,3 +86,9 @@ sound works.
 and closing the window or the tab with unsaved changes asks first. Problems (overlaps, parts with no
 notes, selectors naming a channel or track the file lacks, an unreadable file) and the suitability
 are worked out again after every edit; a build shows every reason it was refused.
+
+**Songs keep the order of the list, and their numbers are the curator's** (2026-11-30). A song is
+moved up and down the list (buttons, or Alt with an arrow key on its row) without its number
+changing, and "Renumber 1–N" numbers them 1, 2, 3… in the order listed, so a songbook can be put in
+order first and numbered once. Numbers stay unique: a move keeps them, a renumber makes a fresh run,
+and typing a number already used is refused.
