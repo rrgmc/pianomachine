@@ -102,7 +102,7 @@ it and carry it alone. **0** plays none (every note is then drawn dimmed), **Shi
 **Tab** hides the list (and the control strip). Parts past 9, like any other, are reached with the list's cursor: **Page Up**
 and **Page Down** move it, **Enter** plays the part under it and **Shift+Enter** mutes it. A list too
 long for the window scrolls with the cursor or the mouse wheel. Drums fall in a strip of lanes left of the keyboard, one lane per kind of
-drum (hi-hat, snare, kick, toms, cymbals, other), onto pads that light as they are hit.
+drum (hi-hat, snare, kick, toms, cymbals, other), onto pads that show a picture of the drum and light as they are hit.
 
 ### Practice
 

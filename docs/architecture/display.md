@@ -59,7 +59,9 @@ part by `Screen::for_song`:
 of the keyboard, which `Keyboard::within` lays out in the rest of the width, and only when the frame
 draws drums (a part with drums played, or watch mode in a song with drums). Its lanes are as wide
 as the widest label needs in the small font, at most 35% of the window between them. Under the hit
-line each lane has a pad with its name and a stripe of its color. `Lit` holds the lit keys and the
+line each lane has a pad with its name, a stripe of its color and a picture of its drum (`pictures`,
+shapes from TickTapDrum's drum pictures drawn as triangles with `render_geometry`, no image files).
+`Lit` holds the lit keys and the
 lit pads (`Lit::lanes`); indexing it by key number reaches the keys. Notes are fetched from 150 ms
 before `now` (`DrumLanes::FLASH_US`), so a drum hit shorter than a frame still lights its pad; the
 piano roll skips notes that have ended.

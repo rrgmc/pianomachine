@@ -18,10 +18,11 @@ use sdl3::render::{BlendMode, FPoint, FRect, WindowCanvas};
 
 use crate::choices::{ChoiceHit, ChoiceLayout, ChoiceList};
 use crate::color::{Coloring, Hand, Scheme};
-use crate::color::{Rgb, text_on};
+use crate::color::{Rgb, shade, text_on, tint};
 use crate::controls::{self, ControlHit, Controls, Strip};
 use crate::keyboard::{KeyRange, Keyboard, note_name};
 use crate::lyrics::{LyricsView, draw_lyrics};
+use crate::pictures;
 use crate::text::Text;
 use crate::view::{
     DrumLane, DrumLanes, DrumStrip, Frame, Lit, Look, Paint, PartView, PianoRoll, draw_label, rgb,
@@ -834,6 +835,14 @@ fn draw_pads(
         let x = rect.x + (rect.w - w * scale) / 2.0;
         let label_y = y + h - small.line_height() * scale - 6.0;
         small.draw_scaled(canvas, name, x, label_y, rgb(label), scale)?;
+        // The drum's picture between the stripe and the name: in the lane's color on an unlit
+        // pad, lighter than the hit's color on a lit one.
+        let (picture, ink) = match lit {
+            Some(fill) => (tint(fill, 0.55), shade(fill, 0.3)),
+            None => (lane.color(), (20, 20, 26)),
+        };
+        let room = FRect::new(rect.x + 4.0, y + 8.0, rect.w - 8.0, label_y - y - 12.0);
+        pictures::draw(canvas, room, lane, picture, ink)?;
         if held_lanes[lane as usize] {
             draw_held(canvas, rect, fill)?;
         }

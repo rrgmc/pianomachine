@@ -1,0 +1,1 @@
+- The drum pads under the drum lanes show a picture of their drum.
