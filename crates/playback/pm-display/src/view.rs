@@ -7,7 +7,7 @@ use pm_song::{DRUM_CHANNEL, Note};
 use sdl3::pixels::Color;
 use sdl3::render::{FPoint, FRect, WindowCanvas};
 
-use crate::color::{Coloring, Rgb, Scheme, shade, text_on, tint};
+use crate::color::{Coloring, Rgb, shade, text_on, tint};
 use crate::keyboard::{Keyboard, note_name};
 
 /// How strongly a part's notes are drawn.
@@ -113,7 +113,7 @@ impl DrumLane {
         }
     }
 
-    /// Its color, in every scheme but [`Scheme::Part`].
+    /// Its color, in every scheme.
     pub fn color(self) -> Rgb {
         match self {
             Self::HiHat => (235, 215, 80),
@@ -288,10 +288,7 @@ impl PartView for DrumLanes {
         };
         for note in notes.iter().filter(|n| n.channel == DRUM_CHANNEL) {
             let lane = DrumLane::of_key(note.key);
-            let color = match paint.coloring.scheme {
-                Scheme::Part => paint.coloring.of(note.key),
-                _ => lane.color(),
-            };
+            let color = lane.color();
             let muted = frame.muted_lanes[lane as usize];
             if note.start_us <= frame.now_us {
                 if !muted && frame.now_us < note.end_us.max(note.start_us + Self::FLASH_US) {

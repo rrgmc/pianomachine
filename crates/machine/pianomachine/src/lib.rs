@@ -54,8 +54,9 @@
 //!
 //! A song's lyrics are drawn in a row of their own above the falling notes; **L** hides and shows
 //! them, giving the row back to the notes. `--lyrics on|off` at the start.
-//! **C** cycles the color schemes: by pitch class, by pitch class and octave, by part, by hand;
-//! `--colors pitch|octave|part|hand` at the start.
+//! **F1** to **F4**, or the Pitch, Octave, Part and Hand buttons, choose the color scheme: by
+//! pitch class, by pitch class and octave, by part, by hand; `--colors pitch|octave|part|hand` at
+//! the start.
 //!
 //! Built with the `midi` feature, the song can play through an external synthesizer and the keys
 //! pressed on a MIDI instrument light up: **O** cycles the output (the built-in synthesizer, then
@@ -122,8 +123,8 @@ const HELP: &str = "Space play/pause  Left/Right 5s  Home start (or A)  1-9 play
                     Shift/Ctrl+Enter mute/solo it  0 play none  Shift+0 unmute all  \
                     Ctrl+0 unsolo all  Tab parts and controls  Esc songs\n\
                     -/= slower/faster  Up/Down transpose  A/B loop  Backspace clear loop  \
-                    M metronome  Shift+M count-in  [/] click volume  L lyrics  C colors  \
-                    N part lights  D drum lanes always";
+                    M metronome  Shift+M count-in  [/] click volume  L lyrics  \
+                    F1-F4 colors by pitch/octave/part/hand  N part lights  D drum lanes always";
 
 /// The MIDI keys, added to the help's second line.
 #[cfg(feature = "midi")]
@@ -1231,6 +1232,7 @@ impl App {
             Some(loaded) if self.show_parts => Some(controls(
                 &self.practice,
                 self.lyrics_shown,
+                self.scheme,
                 now,
                 loaded.song.duration_us,
             )),
@@ -1457,7 +1459,10 @@ impl App {
                     self.notify(notice);
                 }
             }
-            Keycode::C => self.control(ControlHit::Colors),
+            Keycode::F1 => self.control(ControlHit::Scheme(Scheme::PitchClass)),
+            Keycode::F2 => self.control(ControlHit::Scheme(Scheme::Octave)),
+            Keycode::F3 => self.control(ControlHit::Scheme(Scheme::Part)),
+            Keycode::F4 => self.control(ControlHit::Scheme(Scheme::Hand)),
             Keycode::L => self.control(ControlHit::Lyrics),
             Keycode::M if shift => self.control(ControlHit::CountIn),
             Keycode::M => self.control(ControlHit::Metronome),
@@ -1569,9 +1574,9 @@ impl App {
                     (false, _) => self.notify("Lyrics off"),
                 }
             }
-            ControlHit::Colors => {
-                self.scheme = self.scheme.next();
-                self.notify(format!("Colors {}", self.scheme.name()));
+            ControlHit::Scheme(scheme) => {
+                self.scheme = scheme;
+                self.notify(format!("Colors {}", scheme.name()));
             }
             ControlHit::Seek(position_us) => {
                 self.send(Command::Seek(position_us));
@@ -1696,8 +1701,15 @@ impl App {
 
 /// The control strip's view of the practice aids, `lyrics` shown or not, at `now_us` of a song
 /// `duration_us` long.
-fn controls(practice: &Practice, lyrics: bool, now_us: u64, duration_us: u64) -> Controls {
+fn controls(
+    practice: &Practice,
+    lyrics: bool,
+    scheme: Scheme,
+    now_us: u64,
+    duration_us: u64,
+) -> Controls {
     Controls {
+        scheme,
         speed: practice.speed,
         transpose: practice.transpose,
         loop_a: practice.loop_a,
@@ -1832,6 +1844,7 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
                 controls: Some(controls(
                     &args.practice,
                     app.lyrics_shown,
+                    args.scheme,
                     args.at_us,
                     loaded.song.duration_us,
                 )),

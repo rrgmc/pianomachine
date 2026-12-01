@@ -190,7 +190,7 @@ and **Page Down** move it, **Enter** plays the part under it, **Shift+Enter** mu
 long for the window scrolls with the cursor or the mouse wheel. A light beside each name lights
 while the part has a note sounding, so you can see which parts are playing; **N** turns the lights
 off and on. With the colors by part, each name is drawn in its part's color. Drums fall in a strip of lanes left of the keyboard, one lane per kind of
-drum (hi-hat, snare, kick, toms, cymbals, other), onto pads that show a picture of the drum and light as they are hit. The strip shows while a
+drum (hi-hat, snare, kick, toms, cymbals, other), each in its own color whatever the colors, onto pads that show a picture of the drum and light as they are hit. The strip shows while a
 part with drums is played; **D** (or `--drums`) keeps it shown whenever the song has drums, with
 the drums of the parts you are not playing falling dimmed, to keep time by. Click a pad to mute that drum in every part, and right-click it to solo it: while any drum is
 soloed, the others are silent. A silent pad is dark, and a soloed one is framed in blue.
@@ -210,15 +210,16 @@ set. **[** and **]** make the click quieter and louder (10% to 200%); `--click-v
 60%.
 
 The same aids are on buttons in a strip under the help, for the mouse: speed and transpose − and
-+, the loop's A, B and "No loop", the metronome and count-in (lit when on), the lyrics and the
-colors. Beside them a seek bar shows where the song is, and the loop; click it, or drag along it,
++, the loop's A, B and "No loop", the metronome and count-in (lit when on), the lyrics, and the
+color schemes (the one in use lit). Beside them a seek bar shows where the song is, and the loop; click it, or drag along it,
 to move. **Tab** hides the strip with the parts list.
 
 ### Colors
 
-**C** cycles how notes are colored: by pitch class (every C one color, every F another), by pitch
-class shaded darker in low octaves and lighter in high ones, a color per part, or by hand (blue
-left, green right: a part split by key range is one hand, any other is split at middle C).
+**F1** to **F4**, or the Pitch, Octave, Part and Hand buttons, choose how notes are colored: by
+pitch class (every C one color, every F another), by pitch class shaded darker in low octaves and
+lighter in high ones, a color per part, or by hand (blue left, green right: a part split by key
+range is one hand, any other is split at middle C).
 `--colors part` starts with one.
 
 ### MIDI

@@ -8,6 +8,7 @@
 use sdl3::pixels::Color;
 use sdl3::render::{BlendMode, FRect, WindowCanvas};
 
+use crate::color::Scheme;
 use crate::text::Text;
 
 /// The practice aids as the strip shows them, and where the song is.
@@ -27,6 +28,8 @@ pub struct Controls {
     pub count_in: bool,
     /// Whether the lyrics are shown.
     pub lyrics: bool,
+    /// The color scheme, its button lit.
+    pub scheme: Scheme,
     /// The position, in microseconds.
     pub now_us: u64,
     /// The song's length, in microseconds.
@@ -56,8 +59,8 @@ pub enum ControlHit {
     CountIn,
     /// The lyrics shown or hidden, as `L`.
     Lyrics,
-    /// The next color scheme, as `C`.
-    Colors,
+    /// This color scheme, as F1 to F4.
+    Scheme(Scheme),
     /// The seek bar, at this position in microseconds.
     Seek(u64),
 }
@@ -114,10 +117,17 @@ fn groups(controls: &Controls) -> Vec<Vec<(String, Option<ControlHit>, bool)>> {
             button("Metronome", ControlHit::Metronome, controls.metronome),
             button("Count-in", ControlHit::CountIn, controls.count_in),
         ],
-        vec![
-            button("Lyrics", ControlHit::Lyrics, controls.lyrics),
-            button("Colors", ControlHit::Colors, false),
-        ],
+        vec![button("Lyrics", ControlHit::Lyrics, controls.lyrics)],
+        Scheme::ALL
+            .iter()
+            .map(|&scheme| {
+                button(
+                    scheme.label(),
+                    ControlHit::Scheme(scheme),
+                    controls.scheme == scheme,
+                )
+            })
+            .collect(),
     ]
 }
 
@@ -287,7 +297,8 @@ mod tests {
         let controls = controls();
         let strip = layout(&text, FRect::new(8.0, 50.0, 1264.0, 20.0), &controls);
         let hits: Vec<ControlHit> = strip.items.iter().filter_map(|i| i.hit).collect();
-        assert_eq!(hits.len(), 11, "every button fits a wide window");
+        assert_eq!(hits.len(), 14, "every button fits a wide window");
+        assert!(hits.contains(&ControlHit::Scheme(Scheme::Hand)));
         for item in &strip.items {
             let (x, y) = center(item.rect);
             assert_eq!(strip.hit(&controls, x, y), item.hit, "{}", item.label);
@@ -300,7 +311,7 @@ mod tests {
             .filter(|i| i.on)
             .map(|i| i.label.as_str())
             .collect();
-        assert_eq!(on, ["Count-in"]);
+        assert_eq!(on, ["Count-in", "Pitch"], "the scheme's button is lit");
     }
 
     #[test]
