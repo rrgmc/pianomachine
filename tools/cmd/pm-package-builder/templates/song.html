@@ -66,7 +66,7 @@
   </div>
   <div class="panel">
     <h3 style="margin-top:0">{{ "song-lyrics-suitability"|t }}
-      <span class="suitability {{ crate::views::suitability_class(song.row.lyrics_suitability) }}">{% match song.row.lyrics_suitability %}{% when Some with (s) %}{{ s }}{% when None %}&mdash;{% endmatch %}</span></h3>
+      <span class="suitability words {{ crate::views::suitability_class(song.row.lyrics_suitability) }}">{% match song.row.lyrics_suitability %}{% when Some with (s) %}{{ s }}{% when None %}&mdash;{% endmatch %}</span></h3>
     <p class="dim">{{ "song-lyrics-suitability-note"|t }}</p>
     <table>
       <tbody>

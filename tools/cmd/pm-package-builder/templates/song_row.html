@@ -58,7 +58,7 @@
     </td>
     <td class="num">{{ song.duration() }}</td>
     <td class="num"><span class="suitability {{ crate::views::suitability_class(song.suitability) }}">{% match song.suitability %}{% when Some with (s) %}{{ s }}{% when None %}&mdash;{% endmatch %}</span></td>
-    <td class="num"><span class="suitability {{ crate::views::suitability_class(song.lyrics_suitability) }}">{% match song.lyrics_suitability %}{% when Some with (s) %}{{ s }}{% when None %}&mdash;{% endmatch %}</span></td>
+    <td class="num"><span class="suitability words {{ crate::views::suitability_class(song.lyrics_suitability) }}">{% match song.lyrics_suitability %}{% when Some with (s) %}{{ s }}{% when None %}&mdash;{% endmatch %}</span></td>
     <td class="num">
       <select class="mini{% if song.user_score.is_some() %} set{% endif %}" name="score"
               title="{{ "row-score-title"|t }}"
