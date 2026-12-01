@@ -64,6 +64,23 @@
     </ul>
     {% endif %}
   </div>
+  <div class="panel">
+    <h3 style="margin-top:0">{{ "song-lyrics-suitability"|t }}
+      <span class="suitability {{ crate::views::suitability_class(song.row.lyrics_suitability) }}">{% match song.row.lyrics_suitability %}{% when Some with (s) %}{{ s }}{% when None %}&mdash;{% endmatch %}</span></h3>
+    <p class="dim">{{ "song-lyrics-suitability-note"|t }}</p>
+    <table>
+      <tbody>
+      {% for (name, value) in self.lyrics_components() %}
+        <tr><td>{{ name }}</td><td class="num">{{ value }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% if !lyrics_warnings.is_empty() %}
+    <ul class="warnings">
+      {% for (code, message) in lyrics_warnings %}<li><span class="tag warn">{{ code }}</span> {{ message }}</li>{% endfor %}
+    </ul>
+    {% endif %}
+  </div>
 </div>
 
 <div class="panel">

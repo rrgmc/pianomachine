@@ -25,6 +25,7 @@
         <option value="title" {% if query.sort == "title" || query.sort == "" %}selected{% endif %}>{{ "songs-sort-title"|t }}</option>
         <option value="artist" {% if query.sort == "artist" %}selected{% endif %}>{{ "songs-sort-artist"|t }}</option>
         <option value="suitability" {% if query.sort == "suitability" %}selected{% endif %}>{{ "songs-sort-suitability"|t }}</option>
+        <option value="lyrics_suitability" {% if query.sort == "lyrics_suitability" %}selected{% endif %}>{{ "songs-sort-lyrics-suitability"|t }}</option>
         <option value="user_score" {% if query.sort == "user_score" %}selected{% endif %}>{{ "songs-your-score"|t }}</option>
         <option value="parts" {% if query.sort == "parts" %}selected{% endif %}>{{ "songs-sort-parts"|t }}</option>
         <option value="duration" {% if query.sort == "duration" %}selected{% endif %}>{{ "songs-sort-length"|t }}</option>
@@ -62,6 +63,15 @@
         <option value="5-7" {% if query.suitability == "5-7" %}selected{% endif %}>{{ "songs-suitability-fair"|t }}</option>
         <option value="0-4" {% if query.suitability == "0-4" %}selected{% endif %}>{{ "songs-suitability-poor"|t }}</option>
         <option value="unset" {% if query.suitability == "unset" %}selected{% endif %}>{{ "songs-suitability-unset"|t }}</option>
+      </select>
+    </label>
+    <label>{{ "songs-sort-lyrics-suitability"|t }}
+      <select name="lyrics_suitability" title="{{ "songs-lyrics-suitability-title"|t }}">
+        <option value="" {% if query.lyrics_suitability == "" %}selected{% endif %}>{{ "any"|t }}</option>
+        <option value="8+" {% if query.lyrics_suitability == "8+" %}selected{% endif %}>{{ "songs-suitability-good"|t }}</option>
+        <option value="5-7" {% if query.lyrics_suitability == "5-7" %}selected{% endif %}>{{ "songs-suitability-fair"|t }}</option>
+        <option value="0-4" {% if query.lyrics_suitability == "0-4" %}selected{% endif %}>{{ "songs-suitability-poor"|t }}</option>
+        <option value="unset" {% if query.lyrics_suitability == "unset" %}selected{% endif %}>{{ "songs-suitability-unset"|t }}</option>
       </select>
     </label>
     <label>{{ "songs-your-score"|t }}

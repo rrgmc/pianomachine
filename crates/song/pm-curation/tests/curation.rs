@@ -256,3 +256,75 @@ fn a_database_from_before_the_lyrics_suitability_gains_it_and_is_read_again() {
     let after = db.song_rows(&Filter::default()).unwrap();
     assert!(after.rows.iter().all(|r| r.lyrics_suitability == Some(0)));
 }
+
+#[test]
+fn sung_words_are_scored_and_found() {
+    let root = corpus("words");
+    // Two minutes of a piano note every half second, a syllable on each from the fifth second, in
+    // lines of eight, words of two.
+    let mut track = vec![midi(
+        0,
+        0,
+        MidiMessage::ProgramChange {
+            program: u7::new(0),
+        },
+    )];
+    let words: Vec<String> = (0..240)
+        .map(|i| match i {
+            16 => "/hel".to_owned(),
+            17 => "lo ".to_owned(),
+            _ if i % 8 == 0 => "/la".to_owned(),
+            _ if i % 2 == 0 => "la".to_owned(),
+            _ => "la ".to_owned(),
+        })
+        .collect();
+    for (i, word) in words.iter().enumerate() {
+        if i >= 10 {
+            track.push(TrackEvent {
+                delta: u28::new(0),
+                kind: TrackEventKind::Meta(midly::MetaMessage::Lyric(word.as_bytes())),
+            });
+        }
+        let key = u7::new(60);
+        track.push(midi(
+            0,
+            0,
+            MidiMessage::NoteOn {
+                key,
+                vel: u7::new(90),
+            },
+        ));
+        track.push(midi(
+            0,
+            480,
+            MidiMessage::NoteOff {
+                key,
+                vel: u7::new(0),
+            },
+        ));
+    }
+    let smf = Smf {
+        header: Header::new(Format::SingleTrack, Timing::Metrical(u15::new(480))),
+        tracks: vec![track],
+    };
+    let mut bytes = Vec::new();
+    smf.write_std(&mut bytes).unwrap();
+    std::fs::write(root.join("Sung.mid"), bytes).unwrap();
+    let db = Db::open(&root, true).unwrap();
+    scan_all(&root, false);
+
+    let hits = db.lyric_hits("hello", 0).unwrap();
+    assert_eq!(hits.total, 1);
+    let hit = &hits.rows[0];
+    assert!(hit.passage.contains("\u{1}hello\u{2}"), "{}", hit.passage);
+    assert_eq!(hit.song.title, "Sung");
+    // Words on every note, across the song: KaraokeMachine's full marks.
+    let detail = db.song(&hit.song.id).unwrap().unwrap();
+    assert_eq!(
+        detail.lyrics_components,
+        [Some(3), Some(3)],
+        "{}",
+        detail.lyrics_warnings
+    );
+    assert_eq!(hit.song.lyrics_suitability, Some(10));
+}

@@ -481,6 +481,8 @@ pub struct SongPage {
     pub fixes: Vec<String>,
     /// Its warnings.
     pub warnings: Vec<(String, String)>,
+    /// What is wrong with its words.
+    pub lyrics_warnings: Vec<(String, String)>,
     /// Its files.
     pub files: Vec<String>,
     /// Its words, a line each.
@@ -527,6 +529,23 @@ impl SongPage {
             ),
         ));
         out
+    }
+
+    /// The lyrics suitability's components as `(name, score)`.
+    pub fn lyrics_components(&self) -> Vec<(String, String)> {
+        ["component-lyrics", "component-sync"]
+            .iter()
+            .zip(self.song.lyrics_components.iter())
+            .map(|(n, v)| {
+                (
+                    say(n),
+                    v.map_or_else(
+                        || "—".to_owned(),
+                        |v| said(&Said::new("component-of-three").with("value", v)),
+                    ),
+                )
+            })
+            .collect()
     }
 }
 
@@ -871,7 +890,7 @@ pub fn chips(filter: &Filter, favorites: &[FavoriteNode]) -> Vec<(String, String
         .find(|x| x.id.to_string() == f.favorite)
         .map_or_else(|| f.favorite.clone(), |x| x.name.clone());
     // Each text field, its chip, and the filter without it.
-    let texts: [Narrowing<'_>; 14] = [
+    let texts: [Narrowing<'_>; 15] = [
         ("chip-words", &f.q, |f| f.q.clear()),
         ("chip-artist", &f.artist, |f| f.artist.clear()),
         ("chip-initial", &f.initial, |f| f.initial.clear()),
@@ -879,6 +898,9 @@ pub fn chips(filter: &Filter, favorites: &[FavoriteNode]) -> Vec<(String, String
         ("chip-favorite", &favorite_name, |f| f.favorite.clear()),
         ("chip-suitability", &f.suitability, |f| {
             f.suitability.clear()
+        }),
+        ("chip-lyrics-suitability", &f.lyrics_suitability, |f| {
+            f.lyrics_suitability.clear()
         }),
         ("chip-user-score", &f.user_score, |f| f.user_score.clear()),
         ("chip-filed", &f.favorited, |f| f.favorited.clear()),

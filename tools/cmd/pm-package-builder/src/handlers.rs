@@ -599,6 +599,11 @@ pub async fn song(AxumState(state): Shared, UrlPath(id): UrlPath<String>) -> Res
             .into_iter()
             .map(|w| (w.code, w.message))
             .collect();
+        let lyrics_warnings = song
+            .parsed_lyrics_warnings()
+            .into_iter()
+            .map(|w| (w.code, w.message))
+            .collect();
         let files = song.row.paths.lines().map(str::to_owned).collect();
         let lyrics = song
             .lyrics
@@ -616,6 +621,7 @@ pub async fn song(AxumState(state): Shared, UrlPath(id): UrlPath<String>) -> Res
             parts,
             fixes,
             warnings,
+            lyrics_warnings,
             files,
             lyrics,
             favorites,
