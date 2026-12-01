@@ -444,7 +444,11 @@ pub fn router(state: Arc<State>) -> Router {
             post(handlers::song_favorite),
         )
         .route("/songs/{id}/play", post(handlers::play))
-        .route("/songs/{id}/parts", post(song_parts::parts))
+        .route("/songs/{id}/send", post(handlers::send_to_app))
+        .route(
+            "/songs/{id}/parts",
+            get(handlers::song_parts_page).post(song_parts::parts),
+        )
         .route(
             "/songs/{id}/parts/suggestion",
             post(song_parts::back_to_suggestion),

@@ -440,3 +440,67 @@ async fn the_play_button_sends_a_song_to_the_pianomachine_app_when_settings_say_
     tool.state.close();
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[tokio::test]
+async fn a_songs_parts_are_edited_on_a_page_of_their_own_that_sends_them_to_the_app() {
+    let root = corpus("parts-page");
+    let tool = Tool::new();
+    tool.post("/open/open", &format!("path={}&create=1", enc(&root)))
+        .await;
+    tool.scan().await;
+    let (_, rows) = tool.get("/songs/rows?q=bohem").await;
+    let id = first_id(&rows);
+    let parts_href = format!("/songs/{id}/parts");
+    assert!(rows.contains(&format!("href=\"{parts_href}\"")), "{rows}");
+
+    // The song page shows the settings and leads to the parts page; it edits nothing there.
+    let (_, page) = tool.get(&format!("/songs/{id}")).await;
+    assert!(
+        page.contains("id=\"parts-summary\"")
+            && page.contains(&format!("href=\"{parts_href}\""))
+            && !page.contains("id=\"parts-panel\"")
+            && !page.contains(&format!("hx-post=\"{parts_href}\"")),
+        "{page}"
+    );
+
+    let (status, page) = tool.get(&parts_href).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(
+        page.contains("id=\"parts-panel\"")
+            && page.contains("id=\"score-panel\"")
+            && page.contains(&format!("hx-post=\"/songs/{id}/send\"")),
+        "{page}"
+    );
+
+    // An edit made there shows on the song page.
+    tool.post(&format!("/songs/{id}/transpose"), "semitones=3")
+        .await;
+    let (_, page) = tool.get(&format!("/songs/{id}")).await;
+    assert!(page.contains("+3 semitones"), "{page}");
+
+    // Settings say ▶ plays here, yet the page sends to the app, with the edit.
+    let machine = Arc::new(pm_api::testing::TestMachine::default());
+    let server =
+        pm_api::Server::start(0, Arc::clone(&machine) as Arc<dyn pm_api::Controller>).expect("app");
+    let url = pm_api::connect::loopback_url(server.port());
+    tool.post(
+        "/settings/play",
+        &format!("play_on=here&app_url={}", enc(Path::new(&url))),
+    )
+    .await;
+    let (_, said, _) = tool.post(&format!("/songs/{id}/send"), "").await;
+    assert!(said.contains("on PianoMachine at"), "{said}");
+    assert!(
+        !said.contains("id=\"play-"),
+        "no ▶ stands for the app: {said}"
+    );
+    {
+        let played = machine.played.lock().unwrap();
+        assert_eq!(played.len(), 1);
+        assert_eq!(played[0].1.default_transpose, 3);
+    }
+
+    drop(server);
+    tool.state.close();
+    let _ = std::fs::remove_dir_all(&root);
+}

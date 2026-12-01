@@ -271,6 +271,7 @@ row-favorite-some = { $count ->
    *[other] Em { $count } listas
  }
 row-edit-title = editar o título e o artista
+row-parts-title = editar as partes, as correções e a transposição
 row-words-title = outras músicas com esta letra
 row-only-artist-title = só este artista
 row-deleted = jogada fora
@@ -452,6 +453,11 @@ song-sings-title = Toca o canal da linha cantada
 song-drums = Bateria
 ## O editor de partes da página da música.
 parts-title = Partes
+parts-edit = Editar as partes
+parts-page-back = ← A música
+parts-send = Tocar no app
+parts-send-title = Mandar para o app PianoMachine, para tocar com as partes, as correções e a transposição mostradas aqui
+parts-no-transpose = nenhuma
 parts-edited = editadas
 parts-edited-title = Alguém mudou estas partes ou correções: é o que um pacote toca.
 parts-suggested = sugeridas

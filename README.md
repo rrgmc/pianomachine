@@ -408,6 +408,7 @@ thrown away. Each row has:
 - ▶ to hear the song with its parts;
 - ☆ to file it in a favorite;
 - ✎ to rename it;
+- ♫ to edit its parts;
 - its language, and your 0–10 rating, which counts toward its suitability.
 
 The tabs above the list act on the ticked songs, or on everything the filter matches: add them to a
@@ -421,7 +422,8 @@ flagged and can be filtered. A song's page also says which channel plays the sun
 the part that plays it.
 
 **Editing a song's parts.** The parts are what a package plays of the song, and what a player picks
-from. On a song's page you can:
+from. A song's page shows its parts, fixes and transpose as they stand; **Edit the parts** there, or
+♫ in the song list, opens its parts page, where you can:
 
 - rename a part, or give it another instrument;
 - under **Change…**, split it by key (typed as C4 or 60), by time (from where the song is playing)
@@ -437,8 +439,10 @@ from. On a song's page you can:
 A table shows what each channel and track of the file plays and which part takes it, and marks the
 channels whose notes are in no part. Every change is saved at once, the problems (parts that overlap,
 or take no notes) and the suitability are worked out again, and a playing song carries on where it
-was. The player above the parts has **Solo** and **Mute** for each part. In the song list, ✎ beside
-the part count marks songs whose parts were edited; a scan never undoes an edit.
+was. The player above the parts has **Solo** and **Mute** for each part, and **Play on the app**
+sends the song to a running PianoMachine with the parts, fixes and transpose on the page, whichever
+way Settings' "Where songs play" is set. In the song list, ✎ beside the part count marks songs whose
+parts were edited; a scan never undoes an edit.
 
 **Playing in PianoMachine.** On Settings, "Where songs play" can send a song to a running
 PianoMachine instead of playing it in the page. PianoMachine opens it with its parts, fixes and

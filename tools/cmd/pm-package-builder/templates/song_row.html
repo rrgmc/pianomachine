@@ -12,6 +12,8 @@
         <button type="button" title="{{ "row-edit-title"|t }}"
                 hx-get="/songs/{{ song.id }}/row?editing=1"
                 hx-target="closest tbody" hx-swap="outerHTML">&#9998;</button>
+        <a href="/songs/{{ song.id }}/parts"><button type="button"
+           title="{{ "row-parts-title"|t }}">&#9835;</button></a>
         {% if song.has_words %}
         <a href="/lyrics?q={{ crate::views::enc(song.first_words.as_deref().unwrap_or_default()) }}" target="_blank"><button type="button"
            title="{{ "row-words-title"|t }}">&#8779;</button></a>
