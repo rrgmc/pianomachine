@@ -151,7 +151,9 @@ A KAR or MIDI file with lyrics shows them over the falling notes, as a karaoke s
 being sung and the next, the words turning amber as they are sung. What the file carries that is
 not sung is left out: a sequencer's credits and contact details, publishers' notices, and chord or
 key notation. Words in Cyrillic, Greek, Japanese, Chinese, Korean and other non-Latin 8-bit
-encodings are recognised and drawn, and a package can name a song's encoding where they are not. **L** hides and shows them,
+encodings are recognised and drawn, and a package can name a song's encoding where they are not.
+In a package, a song's language also tells Central European, Turkish and Baltic 8-bit encodings
+apart from Western ones. **L** hides and shows them,
 **Shift+L** moves them between the top and the middle of the screen; `--lyrics middle` or
 `--lyrics off` at the start.
 

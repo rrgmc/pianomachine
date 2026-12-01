@@ -48,7 +48,9 @@ pub struct SongEntry {
     /// Who performs it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub artist: Option<String>,
-    /// Its lyrics' language, as a BCP 47 tag such as `en`.
+    /// Its lyrics' language, as a BCP 47 tag such as `en`. Without a `lyrics_encoding`, it hints
+    /// the detection of their encoding: a `pl`, `cs`, `tr` or `lt` song (and the like) in an 8-bit
+    /// file is read in its language's legacy encoding rather than as Windows-1252.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub language: Option<String>,
     /// The encoding its lyrics are written in, as a WHATWG label such as `windows-1251` or

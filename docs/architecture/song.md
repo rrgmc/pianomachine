@@ -35,10 +35,13 @@ only a line here, since two lines are drawn at a time. A file with no marks is c
 A syllable runs to the next; the last of a line is held at most a second, never past the next
 line, and an empty event ends the syllable before it. The text is decoded once per file (module
 `lyrics::encoding`, KM's `TextDecoder` cut down, on `encoding_rs` and `chardetng` at KM's
-versions): in the encoding the caller declares (`Song::from_bytes_with_lyrics_encoding`, which
-`pm_pkg::prepare` feeds the entry's `lyrics_encoding`), else UTF-8 when all the file's text bytes
-are, else `chardetng`'s guess when it decodes to letters mostly outside the Latin blocks
-(`reads_as_another_script`; a single-byte guess needs 8 such letters), else Windows-1252; where
+versions): in the encoding the caller declares (`Song::from_bytes_with_lyrics`, whose
+`LyricsHints` `pm_pkg::prepare` fills from the entry's `lyrics_encoding` and `language`), else
+UTF-8 when all the file's text bytes are, else `chardetng`'s guess when it decodes to letters
+mostly outside the Latin blocks (`reads_as_another_script`; a single-byte guess needs 8 such
+letters) or, for a language in `LATIN_LANGUAGES` (Central European, Turkish, Baltic; the BCP 47
+primary subtag), when `chardetng` hinted with that language's country domain names one of its
+encodings, else Windows-1252; where
 that is a single-byte encoding, a file that is EUC-KR pairs (`mostly_strict_euc_kr`, one broken
 pair in 50 allowed) decoding to Hangul, or clean Shift-JIS decoding to kana, at least 8 letters, is
 read as that instead (`korean_or_japanese`). `is_known_encoding` is the label check the manifest
