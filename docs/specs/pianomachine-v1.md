@@ -97,11 +97,41 @@ KM's file-quality rubric plus a part-separation component made of:
 
 ## Errors
 
-TBD.
+Every failure is shown in the window with its reason, quoted from the library that raised it, and
+logged. Nothing fails silently or falls back to a sound the player did not choose without saying so.
+
+| Failure | Handling |
+|---|---|
+| No SoundFont configured, or the bank does not load | Play with a small free GM bank bundled with the app; a notice gives the reason and says Colombo is recommended and how to set it. |
+| Audio device fails to open or disappears | Pause the song, show the error, retry opening on the next play. |
+| MIDI file does not parse (`midly` error) | The song is listed but marked unplayable with the reason; the rest of the catalog works. |
+| MIDI file parses but has no notes | Same as above: unplayable, "no notes". |
+| Package is corrupt or truncated | Refuse the package as a whole, name the file and the reason; other packages load. |
+| Package schema version newer than the app | Refuse it with "needs a newer PianoMachine (schema N)". |
+| Package schema version older and still supported | Read it; older versions no longer supported are refused like newer ones. |
+| A part's selector matches no notes | The Builder refuses to package it; in a package already built, the part is shown but disabled. |
+| A note matches selectors of two parts | The Builder refuses to package overlapping parts, naming the notes; a package that has them anyway is refused. Automatic parts for loose files never overlap. |
+| Selector names a channel/track the file lacks | Builder refuses; at play time, the selector is ignored and logged. |
+| MIDI out port missing or disconnected (feature on) | Fall back to the built-in synth with a visible notice; switch back when the port returns. |
+| MIDI in port disconnected | Stop lighting keys, show a notice; reconnect when it returns. |
+| Loose file has more than 16 channels' worth of parts (multi-port) | Parts are per (track, channel), so each still gets its own part. |
 
 ## Rollout
 
-TBD.
+- **Versioning**: the tag `vX.Y.Z` is the version, as in the personal rules; `0.x` until v1's scope
+  is complete.
+- **Feature flags**: `midi` Cargo feature (default off) pulls in `midir`; builds without it have no
+  MIDI menu.
+- **Package schema** starts at 1 and is recorded in every package; the app reads every schema it
+  supports and refuses newer ones.
+- **Milestones**, in order:
+  1. Player core: load a loose MIDI file, synth playback, falling notes, transport.
+  2. Parts: selectors, mute/show, automatic parts for loose files.
+  3. Packages: `.pmpkg` read, catalog, song browser.
+  4. Package Builder: suggest, edit, test parts; suitability score.
+  5. Practice aids, lyrics, colour schemes.
+  6. `midi` feature: out and input display.
+- **Distribution**: Windows, macOS and Linux builds from CI, as KM's carriers (copied when needed).
 
 ## Open questions
 
@@ -135,3 +165,9 @@ TBD.
   2026-11-30).
 - Package MIDI files ship unchanged; fixes are play-time metadata (traceable to the source; asked
   2026-11-30).
+- A small free GM SoundFont is bundled as a fallback when none is set or the bank fails to load
+  (plays out of the box; Colombo still recommended; asked 2026-11-30).
+- Parts may not overlap: the Builder refuses parts that share a note (the player never has to
+  decide; asked 2026-11-30).
+- Milestones: player core, parts, packages, Builder, practice aids/lyrics/colours, MIDI (something
+  playable first, packaging once parts are proven; asked 2026-11-30).

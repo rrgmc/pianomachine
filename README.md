@@ -9,8 +9,8 @@ rest of the song plays along as your accompaniment.
 
 ## What the first version will do
 
-- **Play a song with falling notes**, using a built-in SoundFont synthesizer (the Colombo soundfont
-  is recommended).
+- **Play a song with falling notes**, using a built-in SoundFont synthesizer. A small bank comes with
+  it so it plays out of the box; the Colombo soundfont is recommended.
 - **Turn parts on and off while the song plays.** A part is an instrument as the song's curator
   defined it, even when it is spread over several MIDI channels or moves between them. The parts you
   turn off are the ones drawn on screen, because those are the ones you play.
