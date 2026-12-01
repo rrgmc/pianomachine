@@ -16,8 +16,10 @@ use pm_song::{DRUM_CHANNEL, NO_PART, Note, Parts, Song};
 use sdl3::pixels::Color;
 use sdl3::render::{BlendMode, FPoint, FRect, WindowCanvas};
 
+use crate::choices::{ChoiceHit, ChoiceLayout, ChoiceList};
 use crate::colour::{Colouring, Hand, Scheme};
 use crate::colour::{Rgb, text_on};
+use crate::controls::{self, ControlHit, Controls, Strip};
 use crate::keyboard::{KeyRange, Keyboard, note_name};
 use crate::lyrics::{LyricsView, draw_lyrics};
 use crate::text::Text;
@@ -32,6 +34,9 @@ pub struct Overlay {
     pub title: String,
     /// Top line, right: position and state.
     pub status: String,
+    /// Parts of the status a click picks out, as byte ranges of it: [`Screen::status_hit`] says
+    /// which was clicked.
+    pub status_spots: Vec<std::ops::Range<usize>>,
     /// A message in the middle of the screen, such as an error or how to start.
     pub message: Vec<String>,
     /// Small lines under the title: the keys, at most [`Screen::HELP_LINES`] lines, one per line
@@ -43,6 +48,10 @@ pub struct Overlay {
     pub parts_first: usize,
     /// The part the cursor is on, highlighted, if the cursor has been moved.
     pub parts_cursor: Option<usize>,
+    /// The control strip under the help lines; `None` hides it, leaving its row empty.
+    pub controls: Option<Controls>,
+    /// A list to pick from, over the middle of the screen, if one is open.
+    pub choices: Option<ChoiceList>,
 }
 
 /// One line of the parts list.
@@ -161,6 +170,8 @@ impl Screen {
     const DRUM_SHARE: f32 = 0.35;
     /// Lines of help under the title.
     pub const HELP_LINES: usize = 2;
+    /// Top of the title line.
+    const TITLE_Y: f32 = 4.0;
 
     /// A screen showing `range`.
     pub fn new(range: KeyRange) -> Self {
@@ -224,9 +235,96 @@ impl Screen {
         screen
     }
 
-    /// Top of the falling area, under the title and help lines.
+    /// The control strip's row, under the help lines, in a frame `width` wide.
+    fn controls_row(&self, width: f32) -> FRect {
+        let y = self.help_y() + Self::HELP_LINES as f32 * self.help_line_h + 4.0;
+        FRect::new(8.0, y, (width - 16.0).max(1.0), self.help_line_h + 8.0)
+    }
+
+    /// Top of the falling area, under the title, the help lines and the control strip's row,
+    /// which is kept while the strip is hidden so the notes do not move.
     fn top(&self) -> f32 {
-        self.help_y() + Self::HELP_LINES as f32 * self.help_line_h + 8.0
+        let row = self.controls_row(0.0);
+        row.y + row.h + 6.0
+    }
+
+    /// The control strip as laid out in a frame `width` wide, when the overlay shows it.
+    fn strip(&self, text: &Text, width: f32, overlay: &Overlay) -> Option<Strip> {
+        let controls = overlay.controls.as_ref()?;
+        Some(controls::layout(text, self.controls_row(width), controls))
+    }
+
+    /// What is at `(x, y)` in the control strip, in pixels of a frame `size` (width, height)
+    /// whose text is drawn with `text`.
+    pub fn control_hit(
+        &self,
+        text: &Text,
+        size: (f32, f32),
+        overlay: &Overlay,
+        x: f32,
+        y: f32,
+    ) -> Option<ControlHit> {
+        let controls = overlay.controls.as_ref()?;
+        self.strip(text, size.0, overlay)?.hit(controls, x, y)
+    }
+
+    /// The area the falling notes take in a frame `size` (width, height).
+    fn falling_area(&self, size: (f32, f32)) -> FRect {
+        let top = self.top();
+        let hit_y = size.1 - Self::keys_h(size.1);
+        FRect::new(0.0, top, size.0, (hit_y - top).max(1.0))
+    }
+
+    /// What a click at `(x, y)` hit while the overlay's list is open, in pixels of a frame
+    /// `size`; `None` with no list open.
+    pub fn choice_hit(
+        &self,
+        text: &Text,
+        size: (f32, f32),
+        overlay: &Overlay,
+        x: f32,
+        y: f32,
+    ) -> Option<ChoiceHit> {
+        let list = overlay.choices.as_ref()?;
+        Some(ChoiceLayout::new(text, self.falling_area(size), list).hit(list, x, y))
+    }
+
+    /// Which of [`Overlay::status_spots`] is at `(x, y)`, by its index, in pixels of a frame
+    /// `size` whose text is drawn with `text`.
+    pub fn status_hit(
+        &self,
+        text: &Text,
+        size: (f32, f32),
+        overlay: &Overlay,
+        x: f32,
+        y: f32,
+    ) -> Option<usize> {
+        let (top, bottom) = (Self::TITLE_Y, Self::TITLE_Y + text.line_height());
+        if !(top..=bottom).contains(&y) {
+            return None;
+        }
+        let status = &overlay.status;
+        let left = Self::status_x(text, size.0, status);
+        overlay.status_spots.iter().position(|spot| {
+            let (Some(before), Some(through)) = (status.get(..spot.start), status.get(..spot.end))
+            else {
+                return false;
+            };
+            (left + text.width(before)..=left + text.width(through)).contains(&x)
+        })
+    }
+
+    /// Where the status starts, right-aligned in a frame `width` wide.
+    fn status_x(text: &Text, width: f32, status: &str) -> f32 {
+        width - text.width(status) - 8.0
+    }
+
+    /// The position the seek bar gives at `x`, wherever the pointer is up or down and clamped to
+    /// the bar's ends: for dragging along it. `None` with no seek bar.
+    pub fn seek_at(&self, text: &Text, size: (f32, f32), overlay: &Overlay, x: f32) -> Option<u64> {
+        let controls = overlay.controls.as_ref()?;
+        let seek = self.strip(text, size.0, overlay)?.seek?;
+        Some(controls::seek_position(seek, controls, x))
     }
 
     fn keys_h(height: f32) -> f32 {
@@ -395,7 +493,15 @@ impl Screen {
             draw_pads(canvas, text, strip, hit_y, keys_h, &lit, held_drums)?;
         }
         self.draw_parts(canvas, text, overlay, (width, height))?;
+        if let (Some(strip), Some(controls)) = (self.strip(text, width, overlay), &overlay.controls)
+        {
+            controls::draw(canvas, text, &strip, controls)?;
+        }
         self.draw_text(canvas, text, overlay, width, height, keys_h)?;
+        if let Some(list) = &overlay.choices {
+            ChoiceLayout::new(text, self.falling_area((width, height)), list)
+                .draw(canvas, text, list)?;
+        }
         Ok(())
     }
 
@@ -598,10 +704,10 @@ impl Screen {
         keys_h: f32,
     ) -> Result<(), sdl3::Error> {
         let line_h = text.line_height();
-        let y = 4.0;
+        let y = Self::TITLE_Y;
         let white = Color::RGB(230, 230, 235);
         text.draw(canvas, &overlay.title, 8.0, y, white)?;
-        let status_x = width - text.width(&overlay.status) - 8.0;
+        let status_x = Self::status_x(text, width, &overlay.status);
         text.draw(canvas, &overlay.status, status_x, y, white)?;
 
         let lines = overlay.message.len() as f32;
@@ -854,6 +960,26 @@ mod tests {
         overlay.parts_first = 1000;
         let panel = screen.panel(&text, size, &overlay).expect("panel");
         assert_eq!(panel.first, 40 - rows, "scrolled no further than the end");
+    }
+
+    #[test]
+    fn a_click_on_the_status_finds_its_spot() {
+        let screen = Screen::default();
+        let text = Text::debug();
+        let size = (1280.0, 720.0);
+        let overlay = Overlay {
+            status: "Out: built-in    In: Keys    0:10 / 3:00".into(),
+            status_spots: vec![0..13, 17..25],
+            ..Overlay::default()
+        };
+        let left = Screen::status_x(&text, size.0, &overlay.status);
+        let at = |byte: usize| left + text.width(&overlay.status[..byte]) + 1.0;
+        let hit = |x, y| screen.status_hit(&text, size, &overlay, x, y);
+        assert_eq!(hit(at(0), 10.0), Some(0));
+        assert_eq!(hit(at(12), 10.0), Some(0));
+        assert_eq!(hit(at(18), 10.0), Some(1));
+        assert_eq!(hit(at(30), 10.0), None, "the position");
+        assert_eq!(hit(at(0), 200.0), None, "below the line");
     }
 
     #[test]
