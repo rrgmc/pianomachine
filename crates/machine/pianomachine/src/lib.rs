@@ -35,7 +35,8 @@
 //!
 //! A part with many notes can be moved to a **second piano roll**, right of the first, so it does
 //! not bury the others: a click on its 2nd box, Alt with its number, or Alt+Enter on the cursor.
-//! Each roll's keys run over only the notes of its own parts. Alt+`0` moves every part back;
+//! Each roll's keys run over only the notes of its own parts: the parts played, unless none of
+//! them is. Alt+`0` moves every part back;
 //! `--second` moves parts at the start.
 //! **R**, or the Reset button on the list's heading line, puts every part back as the song opened.
 //!

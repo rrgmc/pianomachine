@@ -582,7 +582,8 @@ impl Screen {
 
         let drums = shown.and_then(|shown| self.drum_strip(text, shown, width));
         let strip_w = drums.map_or(0.0, |d| d.width());
-        let (main, second) = self.roll_ranges(shown.map_or(&[], |s| s.second));
+        let (main, second) =
+            shown.map_or((self.range, None), |s| self.roll_ranges(s.played, s.second));
         let (keyboard, second) = lay_out_rolls(
             (main, second),
             strip_w,
@@ -704,7 +705,7 @@ impl Screen {
         let lanes = DrumLane::ALL.len() as f32;
         // The keys shown, on one roll or two, want a comfortable white key each; the lanes give
         // up their width to them, down to a narrow lane.
-        let (main, second) = self.roll_ranges(shown.second);
+        let (main, second) = self.roll_ranges(shown.played, shown.second);
         let whites = main.white_keys() + second.map_or(0, |r| r.white_keys());
         let gap = if second.is_some() {
             Self::ROLL_GAP
@@ -736,25 +737,31 @@ impl Screen {
         drums_played || (watching || drums_always) && self.has_drums
     }
 
-    /// The keys of the two piano rolls with `second` the parts on the second. With one roll, the
-    /// whole song's keys in whole octaves of at least three, as ever. With two, each roll runs C
-    /// to C over only the keys its own parts play: the first loses the keys only the parts moved
-    /// away used. When every melodic note is on the second, it is the one roll.
-    fn roll_ranges(&self, second: &[bool]) -> (KeyRange, Option<KeyRange>) {
-        let keys_of = |on_second: bool| {
+    /// The keys of the two piano rolls with `played` the parts played and `second` the parts on
+    /// the second. Each roll covers the keys of its parts that are drawn: the parts played, or
+    /// every part when none is (watch mode), or when no part on that roll is played with melodic
+    /// notes. With one roll, those keys in whole octaves of at least three; with two, each roll
+    /// runs C to C over only its own keys. When every melodic note is on the second, it is the
+    /// one roll.
+    fn roll_ranges(&self, played: &[bool], second: &[bool]) -> (KeyRange, Option<KeyRange>) {
+        let on = |part: usize, flags: &[bool]| flags.get(part).copied().unwrap_or(false);
+        let keys_of = |on_second: bool, played_only: bool| {
             self.part_keys
                 .iter()
                 .enumerate()
-                .filter(|(part, _)| second.get(*part).copied().unwrap_or(false) == on_second)
+                .filter(|(part, _)| on(*part, second) == on_second)
+                .filter(|(part, _)| !played_only || on(*part, played))
                 .filter_map(|(_, keys)| *keys)
                 .reduce(|(lo, hi), (l, h)| (lo.min(l), hi.max(h)))
         };
-        match (keys_of(false), keys_of(true)) {
+        // The keys drawn on a roll: its parts played, or all of its parts.
+        let drawn = |on_second: bool| keys_of(on_second, true).or(keys_of(on_second, false));
+        match (drawn(false), drawn(true)) {
             (Some((lo, hi)), Some((l, h))) => {
                 (KeyRange::fitting(lo, hi), Some(KeyRange::fitting(l, h)))
             }
-            (None, Some((l, h))) => (KeyRange::around(l, h), None),
-            _ => (self.range, None),
+            (Some((lo, hi)), None) | (None, Some((lo, hi))) => (KeyRange::around(lo, hi), None),
+            (None, None) => (self.range, None),
         }
     }
 
@@ -1547,14 +1554,14 @@ mod tests {
         };
         let parts = Parts::automatic(&song);
         let screen = Screen::for_song(&song, &parts, 0);
-        let (main, second) = screen.roll_ranges(&[]);
+        let (main, second) = screen.roll_ranges(&[], &[]);
         assert_eq!(
             main,
             KeyRange::around(36, 69),
             "one roll for the whole song"
         );
         assert_eq!(second, None);
-        let (main, second) = screen.roll_ranges(&[false, true]);
+        let (main, second) = screen.roll_ranges(&[], &[false, true]);
         assert_eq!(
             main,
             KeyRange {
@@ -1570,7 +1577,7 @@ mod tests {
                 last: 72
             })
         );
-        let (main, second) = screen.roll_ranges(&[true, true]);
+        let (main, second) = screen.roll_ranges(&[], &[true, true]);
         assert_eq!(
             (main, second),
             (KeyRange::around(36, 69), None),
@@ -1578,13 +1585,63 @@ mod tests {
         );
         // Transposed, the second roll follows the keys the notes sound on.
         let screen = Screen::for_song(&song, &parts, 5);
-        let (_, second) = screen.roll_ranges(&[false, true]);
+        let (_, second) = screen.roll_ranges(&[], &[false, true]);
         assert_eq!(
             second,
             Some(KeyRange {
                 first: 60,
                 last: 84
             })
+        );
+    }
+
+    #[test]
+    fn the_roll_fits_the_parts_played() {
+        // A bass on channel 0 two octaves down, a melody on channel 1 within one octave.
+        let song = Song {
+            notes: vec![note(28, 0), note(40, 0), note(64, 1), note(76, 1)],
+            duration_us: 100_000,
+            ..Song::default()
+        };
+        let parts = Parts::automatic(&song);
+        let screen = Screen::for_song(&song, &parts, 0);
+        assert_eq!(
+            screen.roll_ranges(&[false, false], &[]),
+            (KeyRange::around(28, 76), None),
+            "watching shows every key"
+        );
+        assert_eq!(
+            screen.roll_ranges(&[false, true], &[]),
+            (KeyRange::around(64, 76), None),
+            "the melody's keys only"
+        );
+        assert_eq!(
+            screen.roll_ranges(&[true, true], &[]),
+            (KeyRange::around(28, 76), None),
+            "both parts' keys"
+        );
+        // With two rolls, each fits the parts played on it, or all of its parts when none is.
+        assert_eq!(
+            screen.roll_ranges(&[false, true], &[false, true]),
+            (KeyRange::fitting(28, 40), Some(KeyRange::fitting(64, 76))),
+        );
+        // A part played with no melodic notes leaves the roll as in watch mode.
+        let drums = Song {
+            notes: vec![note(28, 0), note(76, 0), note(36, DRUM_CHANNEL)],
+            duration_us: 100_000,
+            ..Song::default()
+        };
+        let parts = Parts::automatic(&drums);
+        let screen = Screen::for_song(&drums, &parts, 0);
+        let mut played = vec![false; parts.parts.len()];
+        assert_ne!(
+            parts.note_part[2], parts.note_part[0],
+            "the drums are a part of their own"
+        );
+        played[usize::from(parts.note_part[2])] = true;
+        assert_eq!(
+            screen.roll_ranges(&played, &[]),
+            (KeyRange::around(28, 76), None)
         );
     }
 
@@ -1662,7 +1719,7 @@ mod tests {
         };
         let parts = Parts::automatic(&song);
         let screen = Screen::for_song(&song, &parts, 0);
-        let (main, second) = screen.roll_ranges(&[false, true]);
+        let (main, second) = screen.roll_ranges(&[], &[false, true]);
         assert_eq!(
             main,
             KeyRange {

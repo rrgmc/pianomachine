@@ -1,0 +1,1 @@
+- The keyboard spans only the keys of the parts you play, so the keys are wider; in watch mode it still spans the whole song.
