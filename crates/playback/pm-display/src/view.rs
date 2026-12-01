@@ -358,11 +358,13 @@ impl PartView for DrumLanes {
                 }
                 continue;
             }
-            let fill = match (paint.look, muted) {
-                (_, true) => shade(color, 0.25),
-                (Look::Bright, false) => color,
-                (Look::Dim, false) => shade(color, 0.45),
+            let level = HitLevel::of_velocity(note.velocity);
+            let (fill, line) = match (paint.look, muted) {
+                (_, true) => (shade(color, 0.25), shade(WHITE, 0.3)),
+                (Look::Bright, false) => (color, WHITE),
+                (Look::Dim, false) => (shade(color, 0.45), shade(WHITE, 0.55)),
             };
+            let fill = level.fill(fill);
             let y_bottom = frame.y_of(note.start_us).min(frame.hit_y);
             let y_top = frame.y_of(note.end_us).max(frame.top);
             let h = (y_bottom - y_top).max(Self::MIN_H);
@@ -376,9 +378,67 @@ impl PartView for DrumLanes {
             canvas.fill_rect(rect)?;
             canvas.set_draw_color(rgb(shade(fill, 0.55)));
             canvas.draw_rect(rect)?;
+            if let Some(mark) = level_line(rect, level) {
+                canvas.set_draw_color(rgb(line));
+                canvas.fill_rect(mark)?;
+            }
         }
         Ok(())
     }
+}
+
+/// How hard a drum is hit, in TickTapDrum's three levels: soft, normal and strong.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HitLevel {
+    /// A ghost note or a quiet hi-hat.
+    Soft,
+    /// An ordinary hit.
+    Normal,
+    /// An accent.
+    Strong,
+}
+
+impl HitLevel {
+    /// The level of a hit at MIDI `velocity`, by TickTapDrum's bands: soft up to 60, its soft
+    /// velocity; strong above 100, its normal one, as it rounds any louder step up to an accent.
+    pub fn of_velocity(velocity: u8) -> Self {
+        match velocity {
+            0..=60 => Self::Soft,
+            61..=100 => Self::Normal,
+            _ => Self::Strong,
+        }
+    }
+
+    /// A falling hit's fill at this level, from its lane's `fill`: lighter when strong, darker
+    /// when soft.
+    pub fn fill(self, fill: Rgb) -> Rgb {
+        match self {
+            Self::Soft => shade(fill, 0.6),
+            Self::Normal => fill,
+            Self::Strong => tint(fill, 0.4),
+        }
+    }
+}
+
+/// White, for the line marking a strong or soft hit.
+const WHITE: Rgb = (255, 255, 255);
+/// How thick the line marking a strong or soft hit is, in pixels.
+const LEVEL_LINE: f32 = 2.0;
+
+/// The line marking `level` in a falling drum hit `rect`, so the level does not rest on color
+/// alone: across its top when strong, its bottom when soft, inside its edge; none when normal.
+fn level_line(rect: FRect, level: HitLevel) -> Option<FRect> {
+    let y = match level {
+        HitLevel::Normal => return None,
+        HitLevel::Strong => rect.y + 1.0,
+        HitLevel::Soft => rect.y + rect.h - 1.0 - LEVEL_LINE,
+    };
+    Some(FRect::new(
+        rect.x + 1.0,
+        y,
+        (rect.w - 2.0).max(1.0),
+        LEVEL_LINE,
+    ))
 }
 
 pub(crate) fn rgb((r, g, b): Rgb) -> Color {
@@ -575,6 +635,31 @@ mod tests {
         };
         assert_eq!(strip.width(), 300.0);
         assert_eq!(strip.lane_x(DrumLane::Kick), 110.0);
+    }
+
+    #[test]
+    fn a_hit_shows_its_level_in_its_shade_and_a_line() {
+        assert_eq!(HitLevel::of_velocity(40), HitLevel::Soft);
+        assert_eq!(HitLevel::of_velocity(60), HitLevel::Soft);
+        assert_eq!(HitLevel::of_velocity(61), HitLevel::Normal);
+        assert_eq!(HitLevel::of_velocity(100), HitLevel::Normal);
+        assert_eq!(HitLevel::of_velocity(101), HitLevel::Strong);
+        assert_eq!(HitLevel::of_velocity(127), HitLevel::Strong);
+        let color = (200, 60, 40);
+        let brightness = |(r, g, b): Rgb| u32::from(r) + u32::from(g) + u32::from(b);
+        assert_eq!(HitLevel::Normal.fill(color), color);
+        assert!(brightness(HitLevel::Strong.fill(color)) > brightness(color));
+        assert!(brightness(HitLevel::Soft.fill(color)) < brightness(color));
+        // The shortest hit: a line at its top when strong, at its bottom when soft, inside it.
+        let rect = FRect::new(10.0, 100.0, 14.0, 6.0);
+        assert_eq!(level_line(rect, HitLevel::Normal), None);
+        let top = level_line(rect, HitLevel::Strong).unwrap();
+        let bottom = level_line(rect, HitLevel::Soft).unwrap();
+        assert!(top.y < bottom.y);
+        for line in [top, bottom] {
+            assert!(line.y > rect.y && line.y + line.h < rect.y + rect.h);
+            assert!(line.x > rect.x && line.x + line.w < rect.x + rect.w);
+        }
     }
 
     #[test]
