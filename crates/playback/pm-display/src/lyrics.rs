@@ -39,7 +39,7 @@ const LEAD_US: u64 = 6_000_000;
 
 /// Text not yet sung.
 const PENDING: Color = Color::RGB(240, 240, 245);
-/// Text sung: the wipe's colour, KaraokeMachine's amber.
+/// Text sung: the wipe's color, KaraokeMachine's amber.
 const SUNG: Color = Color::RGB(255, 193, 7);
 /// The line waiting in the other row, dimmer so the eye knows which is being sung.
 const WAITING: Color = Color::RGB(150, 150, 160);
@@ -199,6 +199,7 @@ mod tests {
             start_us: syllables[0].start_us,
             end_us: syllables[syllables.len() - 1].end_us,
             syllables,
+            contact_redacted: false,
         }
     }
 

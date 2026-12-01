@@ -5,7 +5,7 @@
 as distributed: 32,319,396 bytes, SHA-256
 `9575028c7a1f589f5770fccc8cff2734566af40cd26ed836944e9a5152688cfe`.
 
-Its licence is [`LICENSE-GeneralUser-GS.txt`](LICENSE-GeneralUser-GS.txt), the author's own, not
+Its license is [`LICENSE-GeneralUser-GS.txt`](LICENSE-GeneralUser-GS.txt), the author's own, not
 PianoMachine's MIT. It allows use in software projects, bundling and modification, and asks for no
 attribution. It asks that his download files not be linked to directly, which is one more reason
 the bank is a copy kept here rather than fetched.

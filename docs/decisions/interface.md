@@ -36,6 +36,21 @@ stopped at 21 parts and are taken by the system on many laptops. The cursor appe
 part, at the first Page Up or Down, and shows the list if Tab had hidden it. Up and Down were taken
 by the transpose.
 
+**Ctrl with a number, Ctrl+Enter on the cursor's part, or a click on its Solo box, toggles solo;
+Ctrl+`0` unsolos all** (2026-12-01). Ctrl takes the place Shift has for mute, so the three switches
+are one key with three modifiers, and a third column of boxes sits beside Play and Mute.
+
+**Each part in the list has a light, lit while a note of the part sounds; N turns the lights off and
+on** (2026-12-01). In a song of many parts it tells at a glance which are playing now, so the part
+heard can be found by ear and eye. A short hit lights it for 150 ms, as it does a drum pad, so a
+drum part blinks with its beat. A light still shows for a silent part, dimmed: what the song does,
+not only what is heard. The lights are on unless `--no-lights`; they take a narrow column and help
+most to someone choosing parts.
+
+**With the colors by part, each part's name is drawn in its color** (2026-12-01), so the list is
+also the legend of the falling notes; the light, when lit, takes the color too. Dimmed while the
+part is silent. In the other schemes the name stays in the colors of its switches.
+
 **A parts list longer than the room under the title scrolls**, so it never runs past the keyboard
 (2026-11-30): it follows the cursor, the mouse wheel scrolls it, and its heading says which parts are
 in view ("Part (3-12 of 20)").
@@ -93,15 +108,15 @@ than 100%, and it carries from song to song. `--click-volume PERCENT` sets it at
 **`L` hides and shows the lyrics; `Shift+L` moves them between the top and the middle**
 (2026-11-30). `--lyrics top|middle|off` sets them at the start.
 
-**`C` cycles the colour schemes**, naming the new one briefly on the screen (2026-11-30): pitch
-class, pitch class and octave, part, hand. `--colours pitch|octave|part|hand` sets it at the start.
+**`C` cycles the color schemes**, naming the new one briefly on the screen (2026-11-30): pitch
+class, pitch class and octave, part, hand. `--colors pitch|octave|part|hand` sets it at the start.
 The scheme carries from song to song.
 
 ## The practice aids with the mouse
 
 **A control strip under the help lines puts the practice aids on buttons, beside a seek bar**
 (2026-12-01): speed − and +, transpose − and +, loop A, B and "No loop", the metronome, the
-count-in, the lyrics and the colours, each doing what its key does; the seek bar, filling the rest
+count-in, the lyrics and the colors, each doing what its key does; the seek bar, filling the rest
 of the row, jumps to where it is clicked and follows a drag, and shows the loop. A player with a
 hand on the mouse, or who has not learnt the keys, reaches every aid without the help line, and
 the switches lit amber say what is on at a glance. The strip has a row of its own between the
@@ -110,7 +125,7 @@ row is kept when the strip is hidden, so the falling area does not jump.
 
 **Tab hides the strip with the parts list** (2026-12-01): they are the two things over the song a
 player may want gone, and one key for both keeps them easy to remember. A narrow window leaves
-groups off from the right (the lyrics and colours first), keeping the seek bar.
+groups off from the right (the lyrics and colors first), keeping the seek bar.
 
 ## The keys for MIDI
 
@@ -138,9 +153,25 @@ quietly playing on the built-in synthesizer when the player expects their module
 to avoid. Each change of port, and each port lost or back, is also a notice.
 
 **Keys held on the instrument are marked, not filled** (2026-11-30): an outline and a bar over the
-key's own colour, dark on light keys and light on dark ones. The key's fill already says which note
+key's own color, dark on light keys and light on dark ones. The key's fill already says which note
 the song plays there; the mark says what the player is pressing, so where the two agree both show.
 **Keys held on the instrument's drum channel (10) mark the drum pads, not piano keys**
 (2026-11-30): an electronic drum kit sends drum sounds there, which on the piano would mark
 meaningless keys. Each held drum key marks its lane's pad (hi-hat, snare, kick...) while the drum
 strip is shown, that is while a drum part is played; otherwise it marks nothing.
+
+## The app has a control API, on the loopback address only
+
+**The app serves an HTTP API, KaraokeMachine's `km-api` in shape and paths, at
+`127.0.0.1:7370`** (2026-12-01); `--api-port` moves it and `--no-api` turns it off. So far it says
+what the app is (`GET /api/v1/discover`) and takes a song to play (`POST
+/api/v1/debug/play-upload`), which is what the Package Builder's ▶ needs; KaraokeMachine's other
+routes come as PianoMachine needs them.
+
+- **Only this computer, and no web page**, since there is no password yet: it listens on the
+  loopback address and refuses a request whose `Host` is not the loopback (a DNS name rebound to it)
+  or that carries an `Origin` (a page posting a form or fetching). Passwords, access rules and
+  discovery on the network, as KaraokeMachine has them, come with a reason to reach the app from
+  elsewhere, such as a phone remote.
+- **A port in use is not fatal**: another PianoMachine may hold it, so the app starts without the
+  API and says so in a notice.

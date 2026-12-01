@@ -1,0 +1,30 @@
+{% extends "layout.html" %}
+{% block title %}{{ "nav-packages"|t }} &middot; {{ "app-name"|t }}{% endblock %}
+{% block content %}
+<h2>{{ "nav-packages"|t }}</h2>
+<div id="action-result"></div>
+<div class="grid">
+  <div class="panel">
+    <h3 style="margin-top:0">{{ "packages-new"|t }}</h3>
+    <form hx-post="/packages" hx-target="#action-result" hx-swap="innerHTML">
+      <dl class="facts">
+        <dt><label for="name">{{ "packages-name"|t }}</label></dt>
+        <dd><input id="name" name="name" required size="24" placeholder="{{ "packages-name-placeholder"|t }}"></dd>
+        <dt><label for="version">{{ "packages-version"|t }}</label></dt>
+        <dd><input id="version" name="version" size="10" value="1"></dd>
+        <dt><label for="publisher">{{ "packages-publisher"|t }}</label></dt>
+        <dd><input id="publisher" name="publisher" size="24" value="{{ publisher }}"></dd>
+        <dt><label for="start_number">{{ "packages-first-number"|t }}</label></dt>
+        <dd><input id="start_number" name="start_number" type="number" min="1" value="1" size="8"></dd>
+      </dl>
+      <p class="dim">{{ "packages-numbering"|t }}</p>
+      <button class="primary">{{ "packages-create"|t }}</button>
+    </form>
+  </div>
+  <div class="panel">
+    <h3 style="margin-top:0">{{ "packages-filling"|t }}</h3>
+    <p class="dim">{{ "packages-filling-note"|t }}</p>
+  </div>
+</div>
+{{ table|safe }}
+{% endblock %}

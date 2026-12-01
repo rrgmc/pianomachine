@@ -19,11 +19,11 @@ keyboard, the parts list and the text.
 - Notes from `now` to `now + lookahead` (3 s) are drawn. They are grouped by part and each group is
   drawn by its part's view. **With no part played, every note is drawn dimmed** through the view for
   unassigned notes.
-- Keys a note is sounding on are lit in its colour (`Lit`).
+- Keys a note is sounding on are lit in its color (`Lit`).
 - **Keys held on a MIDI instrument** (`Shown::held`, one bit per key, from the `midi` feature's
-  input) are marked over whatever colour the key has: a thick outline just inside the key and a
+  input) are marked over whatever color the key has: a thick outline just inside the key and a
   bar across it above its name, near black on a light fill and near white on a dark one (`held_mark`), so
-  the mark reads on white and black keys and over every pitch colour, and a key both lit by a note
+  the mark reads on white and black keys and over every pitch color, and a key both lit by a note
   and held shows the two. Keys outside the keyboard's range are not drawn. `Shown::held_drums`,
   the keys held on the drum channel, marks the drum strip's pads the same way, by
   `DrumLane::of_key`; with no strip shown they mark nothing.
@@ -40,7 +40,7 @@ keyboard, the parts list and the text.
 (`Song::lyric_line_at`, unless it is more than 6 s away) and the next, each in row `index % 2`, as
 KaraokeMachine's alternating rows; and how far the wipe has gone, as syllables sung and the
 fraction of the next. `draw_lyrics` draws a dark band, the waiting line dim, and the current line
-twice: in the pending colour, then in amber clipped (`set_clip_rect`) to the width of what is sung,
+twice: in the pending color, then in amber clipped (`set_clip_rect`) to the width of what is sung,
 measured in the font syllable by syllable so the wipe stays on the words. The font is a second
 `Text` the app loads at 1.6 times the size.
 
@@ -59,32 +59,38 @@ part by `Screen::for_song`:
 of the keyboard, which `Keyboard::within` lays out in the rest of the width, and only when the frame
 draws drums (a part with drums played, or watch mode in a song with drums). Its lanes are as wide
 as the widest label needs in the small font, at most 35% of the window between them. Under the hit
-line each lane has a pad with its name and a stripe of its colour. `Lit` holds the lit keys and the
+line each lane has a pad with its name, a stripe of its color and a picture of its drum (`pictures`,
+shapes from TickTapDrum's drum pictures drawn as triangles with `render_geometry`, no image files).
+`Lit` holds the lit keys and the
 lit pads (`Lit::lanes`); indexing it by key number reaches the keys. Notes are fetched from 150 ms
 before `now` (`DrumLanes::FLASH_US`), so a drum hit shorter than a frame still lights its pad; the
 piano roll skips notes that have ended.
 
-## The keyboard, colours and names
+## The keyboard, colors and names
 
 - `keyboard`: `KeyRange` (the piano's 88 keys, or a range around a song's keys) and `Keyboard`,
   which lays white and black keys across a width with no drawing, so it is tested on its own.
   `note_name` names a key's pitch class.
-- `colour`: a fixed colour per pitch class, and `text_on` to pick a readable label colour on it.
-  `Scheme` is the colour scheme (`PitchClass`, `Octave`, `Part`, `Hand`; `next` cycles them);
-  `Colouring { scheme, part, hand }` gives a note's colour from its key. `Hand::of_part` is the hand
+- `color`: a fixed color per pitch class, and `text_on` to pick a readable label color on it.
+  `Scheme` is the color scheme (`PitchClass`, `Octave`, `Part`, `Hand`; `next` cycles them);
+  `Coloring { scheme, part, hand }` gives a note's color from its key. `Hand::of_part` is the hand
   of a part split by key ranges, which `Screen::for_song` works out once per part; the screen
-  hands each part's view a `Paint` (the `Look` and the `Colouring`), and `Shown::scheme` says
+  hands each part's view a `Paint` (the `Look` and the `Coloring`), and `Shown::scheme` says
   which scheme a frame uses.
-- Keys and notes are labelled with `draw_label`, which draws only if the name fits.
+- Keys and notes are labeled with `draw_label`, which draws only if the name fits.
 
 ## The parts list
 
 Top right, in the font's small size. A heading, then a line per part: its key, a Play box, a Mute
-box (drawn squares, filled when on) and its name. The columns are measured in the font, so the
+box, a Solo box (drawn squares, filled when on), its light and its name. The light's column is there
+only while `PartLine::sounding` is `Some` (the lights on); the light is a `pictures::disc`, lit in
+`PartLine::color` or green, dimmed while the part is silent (muted, or another part soloed).
+`PartLine::color` is set by the app in the colors by part (`color::part_color`), and the name is
+drawn in it. The columns are measured in the font, so the
 layout needs the `Text`; the list is at most 45% of the window wide, and longer names are cut at its
 edge. **Hits are worked out from the same layout that draws it** (`Screen::panel_hit`, given the
-`Text`), so a click on the key, the name or the Play box is `PanelHit::Play`, one on the Mute box is
-`PanelHit::Mute`. Mouse positions come in window points and the screen lays out in pixels; the app
+`Text`), so a click on the key, the light, the name or the Play box is `PanelHit::Play`, one on the
+Mute box `PanelHit::Mute`, one on the Solo box `PanelHit::Solo`. Mouse positions come in window points and the screen lays out in pixels; the app
 converts.
 
 The list ends above the keyboard: `Screen::part_rows(text, height, parts)` says how many parts fit,
@@ -99,7 +105,7 @@ A row under the help lines, in the font's small size, given by `Overlay::control
 the speed, transpose, loop, metronome, count-in, lyrics, position and length); `None` hides it but
 keeps its row (`Screen::controls_row`), so `top`, the falling area's top, never moves. The
 `controls` module lays it out with no drawing (`controls::layout`): groups of buttons from the left
-(speed − value +, transpose − value +, A B "No loop", Metronome Count-in, Lyrics Colours), as many
+(speed − value +, transpose − value +, A B "No loop", Metronome Count-in, Lyrics Colors), as many
 as leave 120 px for the seek bar, which takes the rest. Switches that are on are drawn lit.
 **Hits come from the same layout** (`Screen::control_hit`, a `ControlHit` per button, or
 `ControlHit::Seek(us)` on the bar); `Screen::seek_at(x)` gives the bar's position at any `x`,

@@ -1,7 +1,7 @@
 # PianoMachine
 
 Learn to play songs from MIDI and KAR files, on any instrument. Notes fall toward a keyboard in time
-with the music, each pitch in its own colour. Pick the parts you want to play yourself, mute the
+with the music, each pitch in its own color. Pick the parts you want to play yourself, mute the
 ones you want silent, and the rest of the song plays along as your accompaniment.
 
 > **Status: early.** Pick a song from your `.pmpkg` packages, or open any MIDI or KAR file, and it
@@ -15,8 +15,10 @@ ones you want silent, and the rest of the song plays along as your accompaniment
 ## Trying it
 
 It needs a Rust toolchain, CMake and a C compiler (SDL3 is built from source). It plays out of the
-box with the General MIDI bank that comes with it, GeneralUser GS, and says so on the screen; the
-Colombo SoundFont sounds better and is recommended, and any General MIDI `.sf2` can be set. With
+box with the General MIDI bank that comes with it, GeneralUser GS, and says so on the screen.
+With no bank set it also downloads the recommended Colombo SoundFont (262 MB) into its data folder
+and changes to it when it is ready; later starts use it at once (`--no-download` turns that off).
+Any General MIDI `.sf2` can be set instead. With
 [Task](https://taskfile.dev) installed:
 
 ```sh
@@ -28,8 +30,8 @@ or `cargo run --release -p pianomachine -- --soundfont bank.sf2 song.kar`. A fil
 dropped onto the window. **Space** plays and pauses, **Left** and **Right** move five seconds,
 **Home** goes back to the start, **Esc** goes back to the song list. If the audio device stops
 or is missing, the song waits where it was and **Space** tries the device again. `task` lists everything else
-that can be run. Keys and falling notes are labelled with their note name (C, D, E...); sharps are
-labelled where the key or note is wide enough. The two small lines under the title list every key.
+that can be run. Keys and falling notes are labeled with their note name (C, D, E...); sharps are
+labeled where the key or note is wide enough. The two small lines under the title list every key.
 
 ### Songs and packages
 
@@ -58,19 +60,53 @@ task pack -- describe songs.pmpkg
 
 `score` rates each song from 0 to 10 for how well it suits PianoMachine (a full arrangement, one
 instrument per channel, parts that are whole channels and fit their instrument's range, and your
-rating, given in the spec as `"suitability": {"rating": 8}`), with the reasons; `build` stores the
-score in the package. A song's `fixes` (KaraokeMachine's: mute a channel, ignore its bank select,
-force its program, recentre a stray pitch bend) and its `default_transpose` are applied when it
+rating, given in the spec as `"suitability": {"rating": 8}`), with the reasons, and its words from 0
+to 10 for singing along (the lyrics suitability, which never counts toward the first); `build` stores
+both in the package. A song's `fixes` (KaraokeMachine's: mute a channel, ignore its bank select,
+force its program, recenter a stray pitch bend) and its `default_transpose` are applied when it
 plays; `spec` adds the bank-select fix itself where a file needs it.
 
 ### The PM Package Builder
 
 ```sh
-task builder                     # the start page: open a spec or make a new one
-task builder SPEC=book.json      # straight to a spec
+task builder DIR=/path/to/songs -- --init   # start curating a folder of MIDI and KAR files
+task builder                                # the folder opened last (-- --pick to choose)
 ```
 
-or `cargo run --release -p pm-builder --features desktop -- [--soundfont bank.sf2] [book.json]`. It
+The curation tool, laid out as KaraokeMachine's package builder: point it at a folder and it keeps
+its own database there (`pm-package-builder.pmbuild`; giving the tool a `.pmbuild` opens its folder), never
+touching the songs. **Scan** reads every MIDI and KAR file (again only when one changes), suggests
+each song's parts and scores how well they separate. **Songs** lists them with KaraokeMachine's
+filter bar (words, artist, A–Z, suitability, lyrics suitability, your score, parts, language, tags,
+lyrics, favorites, copies, newest, every version, in no package, thrown away), a pager, and on each
+row: ▶ to hear it with its suggested parts, ☆ to file it in a favorite, ✎ to rename it, its language and your 0–10
+rating (part of its suitability). Beside the suitability, each song shows a **lyrics suitability**:
+how well its words serve singing along, rated as KaraokeMachine rates them, which never counts
+toward the suitability. The tabs above the list act on the ticked songs or on everything
+the filter matches: put them in a favorite, add them to a package (or make one from the filter),
+tag them, set their language, throw them away. **Favorites**, **Packages** (sourced from favorites,
+numbered, built to a `.pmpkg` in `_pmout` with each song's suggested parts), **Folders** (songs and
+mean suitability per folder), **Duplicates** (identical files are one song; songs playing the same
+notes are grouped, the best shown), **Lyrics** (search the words) and **Settings** complete it. It
+speaks English or Brazilian Portuguese: the browser's language, or the one chosen on Settings.
+Editing a song's parts is still the Spec Editor's, below.
+
+**▶ plays here, or on PianoMachine.** On Settings, "Where songs play" sends a song from its row to a
+running PianoMachine instead, which opens it with its suggested parts, fixes and transpose and plays
+it, so you try it where it will be played. The header says which (▶ here, ▶ PianoMachine). The app
+listens for this on `127.0.0.1:7370`, from this computer only; `--api-port N` moves it and
+`--no-api` turns it off.
+
+### The PM Spec Editor
+
+The first builder, kept for editing one song's parts by hand until the Package Builder does it.
+
+```sh
+task spec-editor                 # the start page: open a spec or make a new one
+task spec-editor SPEC=book.json  # straight to a spec
+```
+
+or `cargo run --release -p pm-spec-editor --features desktop -- [--soundfont bank.sf2] [book.json]`. It
 opens in a window of its own on Windows and macOS (WebView2, which Windows 11 has, or WKWebView), and
 in your default browser on Linux or with `-- --browser`; it serves only this machine (`127.0.0.1`).
 The window has its own icon. In it, **Browse…** buttons pick the spec, the songs and the package file in the system's
@@ -95,14 +131,18 @@ Windows, Hiragino or Apple SD Gothic Neo on macOS, Noto Sans CJK on Linux if it 
 ### Parts
 
 The parts list, top right, has the package's parts, or for a loose file one part per MIDI channel
-named by its instrument, with two switches each. **Play**: press the part's number, or click its
+named by its instrument, with three switches each. **Play**: press the part's number, or click its
 name, and its notes fall; only the parts you play are drawn. **Mute**: press **Shift** with the number, or click its Mute box, and it
 goes silent. They are separate, so you can play along with a part still sounding as a guide, or mute
-it and carry it alone. **0** plays none (every note is then drawn dimmed), **Shift+0** unmutes all,
-**Tab** hides the list (and the control strip). Parts past 9, like any other, are reached with the list's cursor: **Page Up**
-and **Page Down** move it, **Enter** plays the part under it and **Shift+Enter** mutes it. A list too
-long for the window scrolls with the cursor or the mouse wheel. Drums fall in a strip of lanes left of the keyboard, one lane per kind of
-drum (hi-hat, snare, kick, toms, cymbals, other), onto pads that light as they are hit.
+it and carry it alone. **Solo**: press **Ctrl** with the number, or click its Solo box, to hear only
+the soloed parts. **0** plays none (every note is then drawn dimmed), **Shift+0** unmutes all,
+**Ctrl+0** unsolos all, **Tab** hides the list (and the control strip). Parts past 9, like any other, are reached with the list's cursor: **Page Up**
+and **Page Down** move it, **Enter** plays the part under it, **Shift+Enter** mutes it and
+**Ctrl+Enter** solos it. A list too
+long for the window scrolls with the cursor or the mouse wheel. A light beside each name lights
+while the part has a note sounding, so you can see which parts are playing; **N** turns the lights
+off and on. With the colors by part, each name is drawn in its part's color. Drums fall in a strip of lanes left of the keyboard, one lane per kind of
+drum (hi-hat, snare, kick, toms, cymbals, other), onto pads that show a picture of the drum and light as they are hit.
 
 ### Practice
 
@@ -120,15 +160,15 @@ set. **[** and **]** make the click quieter and louder (10% to 200%); `--click-v
 
 The same aids are on buttons in a strip under the help, for the mouse: speed and transpose − and
 +, the loop's A, B and "No loop", the metronome and count-in (lit when on), the lyrics and the
-colours. Beside them a seek bar shows where the song is, and the loop; click it, or drag along it,
+colors. Beside them a seek bar shows where the song is, and the loop; click it, or drag along it,
 to move. **Tab** hides the strip with the parts list.
 
-### Colours
+### Colors
 
-**C** cycles how notes are coloured: by pitch class (every C one colour, every F another), by pitch
-class shaded darker in low octaves and lighter in high ones, a colour per part, or by hand (blue
+**C** cycles how notes are colored: by pitch class (every C one color, every F another), by pitch
+class shaded darker in low octaves and lighter in high ones, a color per part, or by hand (blue
 left, green right: a part split by key range is one hand, any other is split at middle C).
-`--colours part` starts with one.
+`--colors part` starts with one.
 
 ### MIDI
 
@@ -144,7 +184,7 @@ task midi-ports                  # what MIDI outputs and inputs there are
 synthesizer or module, or another program). Timing, mutes, speed, the loop and transpose are the
 same either way; the count-in and metronome click stay on the computer's audio. **I** cycles the
 MIDI input: the keys you press on it are marked on the on-screen keyboard with an outline and a bar,
-over the colour of the note the song plays there. Nothing grades what you play. **T** turns thru on:
+over the color of the note the song plays there. Nothing grades what you play. **T** turns thru on:
 what you play on the input sounds with the song (useful with a keyboard that has no sound of its
 own; it plays on the channel the keyboard sends, with the song's instrument there). `--midi-out
 NAME`, `--midi-in NAME` (a name or part of it, any case) and `--midi-thru` set them at the start. The
@@ -160,7 +200,7 @@ A KAR or MIDI file with lyrics shows them over the falling notes, as a karaoke s
 being sung and the next, the words turning amber as they are sung. What the file carries that is
 not sung is left out: a sequencer's credits and contact details, publishers' notices, and chord or
 key notation; words written all in capitals are shown in sentence case. Words in Cyrillic, Greek,
-Japanese, Chinese, Korean and other non-Latin 8-bit encodings are recognised and drawn, and a
+Japanese, Chinese, Korean and other non-Latin 8-bit encodings are recognized and drawn, and a
 package can name a song's encoding where they are not. Polish, Czech, Slovak, Romanian, Croatian,
 Turkish, Lithuanian and Latvian 8-bit encodings are told apart from Western ones by their letters;
 in a package, a song's language does it for short files, and for Hungarian and Estonian, whose
@@ -171,7 +211,8 @@ them, **Shift+L** moves them between the top and the middle of the screen; `--ly
 ## What the first version will do
 
 - **Play a song with falling notes**, using a built-in SoundFont synthesizer. A small bank comes with
-  it so it plays out of the box; the Colombo soundfont is recommended. *Built.*
+  it so it plays out of the box, and the recommended Colombo soundfont is downloaded on first
+  start. *Built.*
 - **Pick parts to play and to mute while the song plays.** A part is an instrument as the song's
   curator defined it, even when it is spread over several MIDI channels or moves between them. The
   parts you play are the ones drawn on screen; muting is a separate switch.
@@ -179,8 +220,9 @@ them, **Shift+L** moves them between the top and the middle of the screen; `--ly
 - **Lyrics**, when the file has them, shown like a karaoke screen.
 - **Curated song packages** (`.pmpkg`), each song rated for file quality and for how cleanly its
   instruments can be separated. A loose `.mid` or `.kar` file plays too, with one part per channel.
-- **PM Package Builder**, a tool for curators to listen to songs, inspect their channels, and define
-  and test their parts. *Built.*
+- **PM Package Builder**, a tool for curators to scan a folder of songs, rate, file and package
+  them, listen to them, and define and test their parts. *Curation built; part editing is in the
+  PM Spec Editor until it moves in.*
 - **MIDI in and out**, optional at build time: play through an external synthesizer, and see the keys
   you press light up on screen. *Built.*
 
@@ -200,6 +242,7 @@ It runs on Windows, macOS and Linux first. It is built in Rust with SDL3, follow
 ## Credits
 
 The bundled SoundFont is [GeneralUser GS](https://github.com/mrbumpy409/GeneralUser-GS) 2.0.3 by
-S. Christian Collins, under its own licence, which allows bundling it:
+S. Christian Collins, under its own license, which allows bundling it:
 [`crates/playback/pm-bank/assets/LICENSE-GeneralUser-GS.txt`](crates/playback/pm-bank/assets/LICENSE-GeneralUser-GS.txt).
-PianoMachine itself is MIT.
+The Colombo GM GS2 SoundFont it downloads is not part of PianoMachine; its file claims
+CC-BY-SA 4.0. PianoMachine itself is MIT.

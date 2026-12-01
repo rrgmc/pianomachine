@@ -28,7 +28,7 @@
 //!   marks in a file that writes them as `%` events beside `<`-opened lines, and harmonica tabs
 //!   stacked over the syllables or on a track of their own.
 //! - **Space marks** ([`spacing`]): `_` between two letters is a space, and before the end a
-//!   cancelled one. A file that spaces every syllable, or none, has its syllables drawn apart on a
+//!   canceled one. A file that spaces every syllable, or none, has its syllables drawn apart on a
 //!   narrow [`SYLLABLE_DIVIDER`] instead, since where its words end cannot be known.
 //! - **Contact details** ([`redact`]): an email or web address, and a telephone number beside one,
 //!   are masked with a dash; the rest of the line stays.
@@ -82,6 +82,20 @@ pub struct LyricLine {
     pub end_us: u64,
     /// Its syllables, in order.
     pub syllables: Vec<Syllable>,
+    /// Whether contact details were masked in it: the line was, at least in part, its maker's
+    /// business card. Carried rather than read back from the text, since the mask has already
+    /// rewritten what would have said so; the lyrics suitability counts such a line as a credit.
+    pub contact_redacted: bool,
+}
+
+/// A song's lyrics as read: its lines, and what the file said about its word ends.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct Read {
+    /// The lines, in order.
+    pub lines: Vec<LyricLine>,
+    /// Whether the file spaces every syllable or none, so its syllables are drawn apart on a
+    /// [`SYLLABLE_DIVIDER`] rather than as written.
+    pub divided: bool,
 }
 
 impl LyricLine {
@@ -139,7 +153,7 @@ struct Raw {
 }
 
 /// The lyrics of `smf`, timed by `micros`, read as `hints` say; empty when it has none.
-pub(crate) fn read(smf: &Smf, micros: impl Fn(u64) -> u64, hints: LyricsHints) -> Vec<LyricLine> {
+pub(crate) fn read(smf: &Smf, micros: impl Fn(u64) -> u64, hints: LyricsHints) -> Read {
     let events = text_events(smf);
     // One encoding for the whole file, decided from every text payload it has.
     let samples: Vec<&[u8]> = events.iter().map(|(_, _, _, bytes)| *bytes).collect();
@@ -384,7 +398,8 @@ fn starts_word(before: Option<&Raw>, raw: &Raw) -> bool {
 /// of the second kind has nothing to leave. A break mark says where a line ends and nothing about
 /// words, so a marked file is judged for the first shape too; the second is judged only in an
 /// unmarked stream.
-fn divide_syllables(raws: &mut [Raw], marked: bool) {
+/// Whether it did.
+fn divide_syllables(raws: &mut [Raw], marked: bool) -> bool {
     let texts: Vec<&str> = raws.iter().map(|r| r.text.as_str()).collect();
     if spacing::spaces_every_syllable(&texts) {
         for raw in raws {
@@ -393,6 +408,7 @@ fn divide_syllables(raws: &mut [Raw], marked: bool) {
                 raw.text.push(SYLLABLE_DIVIDER);
             }
         }
+        true
     } else if !marked && spacing::spaces_no_syllable(&texts) {
         // The handful of fragments that do carry a space keep it, and take no divider on top: the
         // gap is already there, and a second one beside it is wider than either.
@@ -401,13 +417,16 @@ fn divide_syllables(raws: &mut [Raw], marked: bool) {
                 raw.text.push(SYLLABLE_DIVIDER);
             }
         }
+        true
+    } else {
+        false
     }
 }
 
 /// Groups syllables into lines, times them, and takes off what nobody sings.
-fn build(mut raws: Vec<Raw>, micros: &impl Fn(u64) -> u64) -> Vec<LyricLine> {
+fn build(mut raws: Vec<Raw>, micros: &impl Fn(u64) -> u64) -> Read {
     let marked = raws.iter().any(|r| r.break_before != Break::None);
-    divide_syllables(&mut raws, marked);
+    let divided = divide_syllables(&mut raws, marked);
     let mut groups: Vec<Vec<Raw>> = Vec::new();
     let mut current: Vec<Raw> = Vec::new();
     let mut chars = 0usize;
@@ -479,8 +498,10 @@ fn build(mut raws: Vec<Raw>, micros: &impl Fn(u64) -> u64) -> Vec<LyricLine> {
             start_us: 0,
             end_us: 0,
             syllables,
+            contact_redacted: false,
         };
         let redacted = redact_contact_details(&mut line);
+        line.contact_redacted = redacted;
         line.syllables.retain(|s| !s.text.is_empty());
         // **A publisher's notice is not sung, so it is not drawn.** Dropped rather than masked,
         // which is where it parts company with the contact details above: an address can sit
@@ -506,7 +527,7 @@ fn build(mut raws: Vec<Raw>, micros: &impl Fn(u64) -> u64) -> Vec<LyricLine> {
     // After the banners go, so a credit in both cases at either end does not keep the words in
     // capitals.
     recase::recase_shouted(&mut lines);
-    lines
+    Read { lines, divided }
 }
 
 /// The lines without the banners at either end of the words, at most [`MAX_BANNER_LINES`] at
@@ -607,7 +628,7 @@ mod tests {
             tracks,
         };
         let micros = |tick: u64| tick * 1_000_000 / 960;
-        read(&smf, micros, LyricsHints::default())
+        read(&smf, micros, LyricsHints::default()).lines
     }
 
     fn texts(lines: &[LyricLine]) -> Vec<String> {
@@ -694,6 +715,7 @@ mod tests {
             start_us,
             end_us,
             syllables: Vec::new(),
+            contact_redacted: false,
         };
         let song = crate::Song {
             lyrics: vec![line(1_000, 2_000), line(3_000, 4_000)],

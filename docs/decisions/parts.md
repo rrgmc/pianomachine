@@ -31,7 +31,16 @@ to thin the accompaniment.
 The first design had one switch, where muting a part meant playing it. Trying it showed that learning
 a part wants the original still sounding at first, so the two were separated.
 
-Notes covered by no part always sound, and are drawn only in watch mode.
+Notes covered by no part sound unless a part is soloed, and are drawn only in watch mode.
+
+## A part can be soloed
+
+**Each part has a third switch, solo: while any part is soloed, only the soloed parts sound; the
+others and the notes in no part are silent** (2026-12-01). It is the quick way to hear one part on
+its own, to learn how it goes, without muting every other part one by one and unmuting them after.
+Several parts can be soloed at once, to hear two hands or a section together. Solo and mute are
+separate switches as in a mixer: a soloed part that is muted stays silent, and unsoloing gives back
+the mutes as they were. Solo changes only what sounds, never what is drawn.
 
 ## Parts never overlap
 

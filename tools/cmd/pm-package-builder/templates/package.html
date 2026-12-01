@@ -1,0 +1,118 @@
+{% extends "layout.html" %}
+{% block title %}{{ package.name }} &middot; {{ "app-name"|t }}{% endblock %}
+{% block content %}
+<p><a href="/packages">{{ "package-back"|t }}</a></p>
+<div class="spread">
+  <h2>{{ package.name }}</h2>
+  <a href="/songs?unpackaged=1">{{ "package-find-songs"|t }}</a>
+</div>
+<div class="panel fit">
+  <form hx-post="/packages/{{ package.id }}/settings" hx-target="#action-result" hx-swap="innerHTML">
+    <div class="fields compact">
+      <label for="package-name">{{ "packages-name"|t }}</label>
+      <input id="package-name" name="name" value="{{ package.name }}" class="medium">
+      <label for="package-publisher">{{ "packages-publisher"|t }}</label>
+      <input id="package-publisher" name="publisher" class="medium"
+             value="{% match package.publisher %}{% when Some with (p) %}{{ p }}{% when None %}{% endmatch %}">
+      <label for="package-version">{{ "packages-version"|t }}</label>
+      <input id="package-version" name="version" value="{{ package.version }}" style="width:8rem">
+      <label for="package-start">{{ "packages-first-number"|t }}</label>
+      <input id="package-start" name="start_number" type="number" min="1" value="{{ package.start_number }}" style="width:6rem">
+      <span class="label" title="{{ "package-id-title"|t }}">{{ "package-id"|t }}</span>
+      <span class="dim mono">{{ package.id }}</span>
+      <span></span>
+      <div><button>{{ "action-save"|t }}</button></div>
+    </div>
+  </form>
+</div>
+<div id="action-result"></div>
+<div class="songtabs">
+  <input type="radio" name="package-tab" id="package-tab-songs" checked>
+  <input type="radio" name="package-tab" id="package-tab-sources">
+  <input type="radio" name="package-tab" id="package-tab-build">
+  <div class="tabstrip">
+    <label for="package-tab-songs">{{ "package-tab-songs"|t }}</label>
+    <label for="package-tab-sources">{{ "package-tab-sources"|t }}</label>
+    <label for="package-tab-build">{{ "package-tab-build"|t }}</label>
+  </div>
+  <div class="pane songs">
+    {{ members|safe }}
+    <details class="advanced">
+      <summary>{{ "package-advanced"|t }}</summary>
+      <div class="row">
+        <button hx-post="/packages/{{ package.id }}/renumber"
+                hx-confirm="{{ renumber_confirm }}"
+                hx-target="#action-result" hx-swap="innerHTML">{{ renumber }}</button>
+        <span class="dim">{{ "package-renumber-note"|t }}</span>
+      </div>
+    </details>
+  </div>
+  <div class="pane sources">
+    <div class="panel">
+      <h3 style="margin-top:0">{{ "package-tab-sources"|t }}</h3>
+      {% if sources.is_empty() %}
+      <p class="dim">{{ "package-no-sources"|t }}</p>
+      {% else %}
+      <table>
+        <thead><tr><th>{{ "favorites-name"|t }}</th><th class="num">{{ "favorites-songs"|t }}</th><th></th><th></th></tr></thead>
+        <tbody>
+        {% for f in sources %}
+          <tr>
+            <td><a href="/songs?favorite={{ f.id }}">{{ f.name }}</a></td>
+            <td class="num">{{ f.song_count }}</td>
+            <td>{% if f.temporary %}<span class="tag warn">{{ "package-working-list"|t }}</span>{% endif %}</td>
+            <td>
+              <button class="danger" hx-post="/packages/{{ package.id }}/sources/remove"
+                      hx-vals='{"favorite": "{{ f.id }}"}'
+                      hx-target="#action-result" hx-swap="innerHTML">{{ "action-remove"|t }}</button>
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      {% endif %}
+      {% if !any_favorites %}
+      <p class="dim"><a href="/favorites">{{ "package-no-favorites"|t }}</a></p>
+      {% else if choices.is_empty() %}
+      <p class="dim">{{ "package-every-list-is-a-source"|t }}</p>
+      {% else %}
+      <form class="row" hx-post="/packages/{{ package.id }}/sources/add"
+            hx-target="#action-result" hx-swap="innerHTML">
+        <label>{{ "package-also-source-from"|t }}
+          <select name="favorite">
+            {% for f in choices %}
+            <option value="{{ f.id }}">{{ f.name }} ({{ f.song_count }})</option>
+            {% endfor %}
+          </select>
+        </label>
+        <button class="primary">{{ "curate-add"|t }}</button>
+      </form>
+      {% endif %}
+      <div class="row">
+        {% if !sources.is_empty() %}
+        <button hx-post="/packages/{{ package.id }}/sync"
+                hx-target="#action-result" hx-swap="innerHTML">{{ "package-add-new"|t }}</button>
+        <span class="dim">{{ "package-add-new-note"|t }}</span>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="pane build">
+    <div class="panel">
+      <form hx-post="/packages/{{ package.id }}/build" hx-target="#build-result" hx-swap="innerHTML"
+            hx-disabled-elt="find button">
+        <div class="fields">
+          <label for="build-out">{{ "package-file"|t }}</label>
+          <input id="build-out" name="file" value="{{ out_file }}" class="wide">
+          <span></span>
+          <div class="row">
+            <button class="primary">{{ "package-build"|t }}</button>
+            <span class="dim">{{ "package-build-note"|t }}</span>
+          </div>
+        </div>
+      </form>
+      <div id="build-result"></div>
+    </div>
+  </div>
+</div>
+{% endblock %}

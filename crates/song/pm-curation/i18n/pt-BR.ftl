@@ -1,0 +1,685 @@
+# As páginas do PM Package Builder, em português do Brasil.
+#
+# Linguagem simples de aplicativo, como nos catálogos do KaraokeMachine: uma ou duas frases, a
+# consequência primeiro, e uma palavra para o controle em vez de uma explicação dele. As chaves são
+# as do KaraokeMachine onde as duas ferramentas querem dizer a mesma coisa.
+#
+# `locale` é a língua desta interface e `language` é a de uma música; nenhuma chave atravessa as duas.
+# Os dados ficam como chegam: títulos, artistas, pastas e etiquetas são valores, nunca traduzidos.
+#
+# Uma mensagem que leva um número ou um nome é composta no Rust (`msg_with`); a marcação leva uma
+# chave e mais nada.
+
+## O cabeçalho
+
+app-name = PM Package Builder
+nav-songs = Músicas
+nav-lyrics = Letras
+nav-lyrics-title = procurar uma música por um trecho da letra
+nav-favorites = Favoritas
+nav-packages = Pacotes
+nav-folders = Pastas
+nav-duplicates = Repetidas
+nav-scan = Leitura
+nav-settings = Ajustes
+nav-root-title = abrir outra pasta
+header-songs = { $count ->
+    [0] { $count } músicas
+    [one] { $count } música
+   *[other] { $count } músicas
+ }
+header-files = { $count ->
+    [0] { $count } arquivos
+    [one] { $count } arquivo
+   *[other] { $count } arquivos
+ }
+header-failed = { $count } com falha
+header-favorites = { $count ->
+    [0] { $count } favoritas
+    [one] { $count } favorita
+   *[other] { $count } favoritas
+ }
+header-no-sound = sem som
+header-builder = ▶ aqui
+header-builder-title = o ▶ toca as músicas aqui, no Package Builder; mude em Configurações
+header-app = ▶ PianoMachine
+header-app-title = o ▶ envia as músicas para o PianoMachine em
+header-version-title = a versão deste programa
+header-quit = Sair
+header-quit-title = parar o Package Builder
+header-open-browser = Abrir no navegador
+header-open-browser-title = abrir esta página no seu navegador de sempre
+
+## O que o ui.js diz, entregue no corpo da página
+
+js-answered = { "{" }what{ "}" } respondeu { "{" }status{ "}" }
+js-unreachable = Não foi possível falar com o Package Builder. Ele parou?
+js-timed-out = { "{" }what{ "}" } demorou demais e foi abandonado.
+js-swap-failed = Não foi possível desenhar a resposta de { "{" }what{ "}" }.
+js-the-tool = o Package Builder
+
+## Palavras comuns
+
+action-save = Salvar
+action-cancel = Cancelar
+action-apply = Aplicar…
+action-delete = Excluir
+action-remove = Tirar
+action-yes = Sim, fazer
+any = qualquer
+back-to-songs = Voltar para as músicas
+not-shown = Não mostrada
+
+## Abrir uma pasta
+
+open-title = Abrir uma pasta
+open-back = ← voltar
+open-choose-a-folder = Escolha uma pasta de arquivos MIDI e KAR para organizar
+open-recent = Recentes
+open-not-found = não encontrada — um disco desconectado?
+open-database-gone = o .pmbuild dela sumiu
+open-forget-title = Tirar desta lista; nada é excluído
+open-browse = Procurar
+open-browse-this-computer = Procurar neste computador…
+open-or-type-a-path = Ou digite um caminho
+open-open = Abrir
+open-create-here = Começar a organizar aqui
+open-create-here-title = Começar a organizar esta pasta: cria pm-package-builder.pmbuild dentro dela
+open-top-title = Todos os discos
+open-this-folder = Abrir esta pasta
+open-create-database = Começar a organizar esta pasta
+open-this-computer = Este computador
+open-curated = organizada
+open-curated-title = Organizada: tem um .pmbuild
+open-no-folders = Nenhuma pasta aqui.
+open-home = Pasta pessoal
+open-music = Músicas
+open-type-a-path = Digite o caminho de uma pasta.
+open-press-create = Aperte “Começar a organizar aqui” para criar o banco de dados dela.
+open-forgotten = Tirada da lista.
+open-scanning = Uma leitura está em andamento: pare-a antes de abrir outra pasta.
+open-cannot-read = Não foi possível ler { $path }: { $reason }
+said-quit = Parado: esta página não responde mais. Você pode fechá-la.
+said-browser = Aberto no seu navegador.
+said-browser-ours = Daqui só abrem as páginas deste programa.
+said-browser-none = Nenhum navegador abriu: { $reason }
+
+## A página Músicas: a barra de filtros
+
+songs-find-placeholder = título ou artista
+songs-find-title = começo de palavras no título ou no artista
+songs-only-this-artist = Só este artista
+songs-artist-title = exatamente este artista; acentos e maiúsculas são ignorados
+songs-sort = Ordenar por
+songs-sort-title = Título
+songs-sort-artist = Artista
+songs-sort-suitability = Adequação
+songs-sort-lyrics-suitability = Adequação da letra
+songs-your-score = A sua nota
+songs-sort-parts = Partes
+songs-sort-length = Duração
+songs-copies = Cópias
+songs-language = Língua
+songs-sort-updated = Mexidas há pouco
+songs-sort-added = Adicionadas há pouco
+songs-show-filenames = Nomes dos arquivos
+songs-show-filenames-title = mostrar o nome do arquivo de cada música
+songs-show-first-words = Início da letra
+songs-show-first-words-title = mostrar a primeira linha da letra de cada música
+songs-show-warnings = Avisos
+songs-show-warnings-title = mostrar o que a análise encontrou de errado em cada música
+songs-all-initials = Todas
+songs-band-quality = Qualidade
+songs-suitability-title = o quanto os instrumentos da música se separam em partes, de 0 a 10
+songs-suitability-good = 8–10, boa
+songs-suitability-fair = 5–7, razoável
+songs-suitability-poor = 0–4, fraca
+songs-suitability-unset = sem nota
+songs-lyrics-suitability-title = o quanto a letra da música serve para cantar junto, de 0 a 10; não conta na adequação
+songs-your-score-title = a sua nota para o quanto a música se separa bem, de 0 a 10
+songs-unrated = sem a sua nota
+songs-rated = com a sua nota
+songs-parts-title = quantas partes foram sugeridas
+songs-parts-many = 5 ou mais
+songs-band-song = Música
+songs-language-unknown = — desconhecida
+songs-language-any-set = — qualquer uma, se houver
+songs-tags = Etiquetas
+songs-add-tag-title = só as músicas com esta etiqueta; escolha outra para limitar mais
+songs-add-one = — acrescentar uma
+songs-lyrics = Letra
+songs-with-words = com letra
+songs-without-words = sem letra
+songs-band-state = Situação
+songs-favorite = Lista
+songs-working-lists = Listas de trabalho
+songs-filed = Guardada
+songs-filed-title = se a música está em alguma lista, e se essa lista é definitiva ou de trabalho
+songs-in-any-favorite = em alguma lista
+songs-in-filed-favorite = em lista definitiva
+songs-in-no-favorite = em nenhuma lista
+songs-in-no-filed-favorite = em nenhuma lista definitiva
+songs-copies-title = quantos arquivos idênticos no disco são esta música
+songs-more-than-one = mais de 1
+songs-more-than-ten = mais de 10
+songs-added = Adicionada
+songs-added-title = quando uma leitura encontrou a música pela primeira vez
+songs-added-day = hoje
+songs-added-week = nesta semana
+songs-added-month = neste mês
+songs-added-over-month = há mais de um mês
+songs-every-version = Todas as versões
+songs-every-version-title = mostrar todas as versões de um grupo de músicas quase idênticas, e não só a melhor
+songs-not-packaged = Fora de pacotes
+songs-only-deleted = Só as jogadas fora
+songs-only-deleted-title = só as músicas jogadas fora
+
+## A página Músicas: o que a limita
+
+chips-showing = mostrando
+chips-remove-title = parar de filtrar por isto
+chips-clear-all = limpar tudo
+chip-words = letra: { $value }
+chip-artist = artista: { $value }
+chip-initial = começa com { $value }
+chip-folder = pasta: { $value }
+chip-favorite = em { $value }
+chip-suitability = adequação: { $value }
+chip-lyrics-suitability = adequação da letra: { $value }
+chip-user-score = a sua nota: { $value }
+chip-filed = guardada: { $value }
+chip-copies = cópias: { $value }
+chip-added = adicionada: { $value }
+chip-language = língua: { $value }
+chip-parts = partes: { $value }
+chip-lyrics = letra: { $value }
+chip-tag = etiqueta: { $value }
+chip-every-version = todas as versões
+chip-unpackaged = fora de pacotes
+chip-deleted = jogadas fora
+
+## A página Músicas: as abas de curadoria
+
+curate-favorites = Favoritas
+curate-package = Pacote
+curate-tags = Etiquetas
+curate-language = Língua
+curate-delete = Excluir
+songs-put-into = Pôr em
+songs-take-out-of = Tirar de
+songs-scope-ticked = as músicas marcadas
+songs-scope-matching = todas as músicas do filtro
+songs-no-favorites = Crie primeiro uma lista na página Favoritas.
+songs-make-package-called = Fazer um pacote chamado
+songs-package-placeholder = Cancioneiro de piano
+songs-from-filter = com todas as músicas do filtro
+songs-make = Fazer…
+songs-add = Pôr
+songs-to = em
+curate-add = Adicionar
+songs-no-packages = Crie primeiro um pacote na página Pacotes.
+songs-tag = Etiquetar
+songs-untag = Tirar a etiqueta
+songs-with = com
+songs-tag-placeholder = lenta, clássica…
+songs-set-language-of = Definir a língua de
+songs-set = Definir…
+songs-language-note = A língua ajuda o player a ler a letra de uma música na codificação certa.
+songs-delete = Jogar fora
+songs-undelete = Trazer de volta
+songs-delete-note = Uma música jogada fora sai da lista e de todas as contagens; os arquivos dela ficam no disco, e “Só as jogadas fora” a traz de volta.
+
+## A página Músicas: as linhas
+
+songs-no-matches = Nada corresponde.
+songs-never-scanned = Se esta pasta nunca foi lida, mande lê-la.
+songs-select-all-title = marcar todas as músicas desta página
+column-artist = Artista
+column-title = Título
+column-first-words = Início da letra
+column-language = Língua
+column-length = Dur.
+column-suitability = Adequação
+column-suitability-title = o quanto os instrumentos dela se separam em partes, de 0 a 10
+column-lyrics-suitability = Letra
+column-lyrics-suitability-title = o quanto a letra dela serve para cantar junto, de 0 a 10; não conta na adequação
+column-score = Nota
+column-score-title = A sua nota, de 0 a 10: parte da adequação
+column-parts = Partes
+column-parts-title = quantas partes foram sugeridas
+column-copies = Cópias
+column-copies-title = quantos arquivos idênticos no disco
+column-versions = Versões
+column-versions-title = quantas versões quase idênticas
+songs-range = { $first }–{ $last } de { $total }
+songs-range-none = nada
+pager-scanning = lendo
+pager-scanning-title = uma leitura está em andamento: a lista cresce conforme ela lê
+pager-first-title = a primeira página
+pager-previous = ← Anteriores
+pager-next = Próximas →
+pager-last-title = a última página
+row-play-title = tocar, com as partes sugeridas, onde o cabeçalho diz
+row-playing-title = Tocando — aperte para parar
+row-favorite-none = Pôr numa lista
+row-favorite-some = { $count ->
+    [0] Em { $count } listas
+    [one] Em 1 lista
+   *[other] Em { $count } listas
+ }
+row-edit-title = editar o título e o artista
+row-words-title = outras músicas com esta letra
+row-only-artist-title = só este artista
+row-deleted = jogada fora
+row-deleted-title = Jogada fora: não está em lista nem contagem nenhuma
+row-from-file-name = nome do arquivo
+row-no-title-title = ninguém deu um nome e o arquivo não trazia título: este é o nome do arquivo
+row-edited = editada
+row-edited-title = alguém mudou o título ou o artista
+row-file-name-title = nome do arquivo
+row-score-title = a sua nota para o quanto ela se separa bem em partes, de 0 a 10
+row-versions-title = versões quase idênticas desta música
+row-hidden-version = de lado
+row-hidden-version-title = uma versão deixada de lado: a lista mostra outra no lugar dela
+row-which-favorite = Em qual lista?
+row-no-favorites = Nenhuma lista ainda.
+row-new-favorite = Uma nova lista
+row-create-and-file = Criar e guardar
+said-playing = Tocando { $title }
+said-cannot-play = Não foi possível tocar: { $reason }
+said-playing-on-app = Tocando { $title } no PianoMachine em { $url }
+
+## Ações em lote
+
+confirm-language = Definir a língua de { $count ->
+    [0] { $count } músicas
+    [one] 1 música
+   *[other] { $count } músicas
+ }?
+confirm-language-clear = Limpar a língua de { $count ->
+    [0] { $count } músicas
+    [one] 1 música
+   *[other] { $count } músicas
+ }?
+confirm-tag = Etiquetar { $count ->
+    [0] { $count } músicas
+    [one] 1 música
+   *[other] { $count } músicas
+ } com { $tag }?
+confirm-untag = Tirar a etiqueta { $tag } de { $count ->
+    [0] { $count } músicas
+    [one] 1 música
+   *[other] { $count } músicas
+ }?
+confirm-delete = Jogar fora { $count ->
+    [0] { $count } músicas
+    [one] 1 música
+   *[other] { $count } músicas
+ }?
+confirm-undelete = Trazer de volta { $count ->
+    [0] { $count } músicas
+    [one] 1 música
+   *[other] { $count } músicas
+ }?
+confirm-file = Pôr { $count ->
+    [0] { $count } músicas
+    [one] 1 música
+   *[other] { $count } músicas
+ } em { $favorite }?
+confirm-unfile = Tirar { $count ->
+    [0] { $count } músicas
+    [one] 1 música
+   *[other] { $count } músicas
+ } de { $favorite }?
+confirm-add-to-package = Pôr { $count ->
+    [0] { $count } músicas
+    [one] 1 música
+   *[other] { $count } músicas
+ } no pacote?
+confirm-package-from-filter = Fazer { $name } com { $count ->
+    [0] { $count } músicas
+    [one] 1 música
+   *[other] { $count } músicas
+ }?
+said-tick-some = Marque algumas músicas primeiro.
+said-choose-favorite = Escolha uma lista.
+said-favorite-gone = Essa lista não existe mais.
+said-language-set = Língua definida para { $count ->
+    [0] { $count } músicas
+    [one] 1 música
+   *[other] { $count } músicas
+ }.
+said-tagged = { $count ->
+    [0] { $count } músicas etiquetadas
+    [one] 1 música etiquetada
+   *[other] { $count } músicas etiquetadas
+ }.
+said-untagged = { $count ->
+    [0] { $count } músicas sem a etiqueta
+    [one] 1 música sem a etiqueta
+   *[other] { $count } músicas sem a etiqueta
+ }.
+said-deleted = { $count ->
+    [0] { $count } músicas jogadas fora
+    [one] 1 música jogada fora
+   *[other] { $count } músicas jogadas fora
+ }.
+said-undeleted = { $count ->
+    [0] { $count } músicas trazidas de volta
+    [one] 1 música trazida de volta
+   *[other] { $count } músicas trazidas de volta
+ }.
+said-filed-into = { $count ->
+    [0] { $count } músicas postas
+    [one] 1 música posta
+   *[other] { $count } músicas postas
+ } em { $favorite }.
+said-took-out = { $count ->
+    [0] { $count } músicas tiradas
+    [one] 1 música tirada
+   *[other] { $count } músicas tiradas
+ } de { $favorite }.
+said-filed = { $count ->
+    [0] { $count } músicas guardadas
+    [one] 1 música guardada
+   *[other] { $count } músicas guardadas
+ }.
+
+## A página de uma música
+
+song-back = ← Músicas
+song-the-song = A música
+song-title = Título
+song-artist = Artista
+song-notes = Anotações
+song-empty-goes-back = Um título ou artista vazio volta ao que o arquivo dizia.
+song-length = Duração
+song-note-count = Notas
+song-notes-on-channels = { $notes } em { $channels ->
+    [0] { $channels } canais
+    [one] 1 canal
+   *[other] { $channels } canais
+ }
+song-words = Letra
+song-lines = { $count ->
+    [0] { $count } linhas
+    [one] 1 linha
+   *[other] { $count } linhas
+ }
+song-none = nenhuma
+song-unknown = desconhecido
+song-found = Encontrada
+song-edited = Editada
+song-never = nunca
+song-id = Id
+song-suitability = Adequação
+component-arrangement = Arranjo
+component-channels = Um instrumento por canal
+component-selectors = Seletores necessários
+component-range = Extensão tocável
+component-curator = Nota de quem organiza
+component-of-two = { $value } / 2
+component-rated = { $value } / 2 (nota { $rating })
+component-not-rated = sem nota
+song-lyrics-suitability = Adequação da letra
+song-lyrics-suitability-note = O quanto a letra serve para cantar junto, avaliada como o KaraokeMachine avalia. O PianoMachine não precisa de letra, então isto não conta na adequação.
+component-lyrics = Letra
+component-sync = Sincronia com a música
+component-of-three = { $value } / 3
+song-rate = Dar nota
+song-suggested-parts = Partes sugeridas
+song-suggested-parts-note = O que um pacote recebe para esta música até que as partes sejam editadas à mão.
+song-part = Parte
+song-instrument = Instrumento
+song-notes-from = Notas de
+song-drums = Bateria
+song-fixes = Correções aplicadas quando ela toca:
+song-favorites = Favoritas
+song-packages = Pacotes
+song-in-no-package = Em nenhum pacote.
+song-number = número { $number }
+song-files = Arquivos
+song-other-versions = Outras versões
+selector-channel = canal { $channel }
+selector-track = trilha { $track }
+selector-keys = teclas { $from }–{ $to }
+selector-time = { $from }–{ $to } s
+said-saved = Salvo.
+said-rated = Nota dada.
+said-filed-one = Guardada.
+said-taken-out = Tirada.
+
+## Favoritas
+
+favorites-new-placeholder = Uma nova lista
+favorites-create = Criar
+favorites-name = Nome
+favorites-songs = Músicas
+favorites-working-list = Lista de trabalho
+favorites-working-list-title = Músicas à espera de decisão, e não guardadas
+favorites-set-aside-title = Uma lista de trabalho: onde as músicas esperam em vez de serem guardadas
+favorites-rename = Renomear
+favorites-none-yet = Nenhuma lista ainda.
+favorites-note = Uma lista favorita é onde se põe a decisão sobre uma música; um pacote pode vir das listas. Marque uma como lista de trabalho para músicas à espera de decisão, e não guardadas: o filtro Guardada da página Músicas distingue as duas.
+favorites-delete-confirm = Excluir a lista { $name }? As músicas dela continuam na pasta.
+said-made = Criada.
+said-renamed = Renomeada.
+said-deleted-one = Excluída.
+said-now-a-working-list = Agora é uma lista de trabalho.
+said-now-a-filing = Agora é uma lista definitiva.
+
+## Pacotes
+
+packages-new = Novo pacote
+packages-name = Nome
+packages-name-placeholder = Cancioneiro de piano
+packages-version = Versão
+packages-publisher = Quem publica
+packages-first-number = Primeiro número
+packages-numbering = As músicas são numeradas a partir do primeiro número, na ordem em que entram.
+packages-create = Criar
+packages-filling = Encher um
+packages-filling-note = Acrescente músicas pela página Músicas (a aba Pacote põe as músicas marcadas ou todas as de um filtro), ou faça um pacote vir das listas, na página dele, e aperte “Pôr o que é novo”. Cada música entra com as partes que o Builder sugere para ela, com a sua nota.
+packages-none-yet = Nenhum pacote ainda.
+packages-from = A partir de
+packages-last-built = Montado em
+packages-never = nunca
+packages-delete-confirm = Excluir o pacote { $name }? As músicas ficam; um arquivo já montado também.
+package-back = ← Pacotes
+package-find-songs = Procurar músicas fora de pacotes →
+package-id = Id
+package-id-title = Um pacote mantém o id entre as versões
+package-tab-songs = Músicas
+package-tab-sources = Fontes
+package-tab-build = Montagem
+package-advanced = Avançado
+package-renumber = Renumerar a partir de { $number }
+package-renumber-confirm = Numerar todas as músicas de novo, uma depois da outra a partir de { $number }, na ordem delas?
+package-renumber-note = Fecha os buracos que as músicas tiradas deixaram.
+package-no-sources = Nenhuma lista ainda: um pacote que vem de listas recebe o que está guardado nelas.
+package-working-list = lista de trabalho
+package-no-favorites = Crie primeiro uma lista na página Favoritas.
+package-every-list-is-a-source = Todas as listas já são fonte deste pacote.
+package-also-source-from = Vir também de
+package-add-new = Pôr o que é novo
+package-add-new-note = Põe as músicas guardadas nestas listas que ainda não estão no pacote, numeradas depois da última. Nada é tirado.
+package-file = Arquivo
+package-build = Montar
+package-build-note = Cada música entra com as partes e as correções sugeridas, com a sua nota. Uma música que não pode entrar interrompe a montagem, com todos os motivos listados.
+package-empty = Nenhuma música ainda.
+package-count = { $count ->
+    [0] { $count } músicas
+    [one] 1 música
+   *[other] { $count } músicas
+ }
+package-number = Nº
+package-source-missing = Nenhuma cópia do arquivo está mais no disco.
+package-numbering-note = O número é seu: tirar uma música deixa um buraco, que Renumerar fecha.
+said-choose-package = Escolha um pacote.
+said-added = { $count ->
+    [0] { $count } músicas postas
+    [one] 1 música posta
+   *[other] { $count } músicas postas
+ }.
+said-added-some = { $count ->
+    [0] { $count } músicas postas
+    [one] 1 música posta
+   *[other] { $count } músicas postas
+ } (as outras já estavam nele).
+said-nothing-new = Nada de novo: toda música guardada ali já está no pacote.
+said-no-match = Nenhuma música corresponde ao filtro.
+said-number-whole = Um número é um número inteiro a partir de 1.
+said-numbered = Numerada.
+said-removed = Tirada.
+said-renumbered = Renumerado.
+said-say-where = Diga onde gravar o pacote.
+said-built = { $name } montado com { $count ->
+    [0] { $count } músicas
+    [one] 1 música
+   *[other] { $count } músicas
+ } em { $path }.
+
+## Pastas e repetidas
+
+folders-all = todas as pastas
+folders-none = Nada aqui ainda. Leia a pasta para contar as músicas dela.
+folders-folder = Pasta
+folders-songs-title = Músicas distintas nela ou abaixo dela
+folders-suitability-title = A adequação média delas
+folders-up = ← subir
+folders-files-here = arquivos nesta pasta
+folders-browse = Abrir
+folders-only-this = Só estas músicas
+duplicates-heading = Músicas quase idênticas
+duplicates-none = Não há duas músicas que toquem as mesmas notas. Uma leitura as agrupa conforme lê.
+duplicates-found = { $groups ->
+    [0] { $groups } grupos
+    [one] 1 grupo
+   *[other] { $groups } grupos
+ } de músicas que tocam as mesmas notas; { $hidden ->
+    [0] { $hidden } versões estão
+    [one] 1 versão está
+   *[other] { $hidden } versões estão
+ } de lado, atrás da melhor de cada grupo (a de maior adequação, depois a de mais cópias no disco).
+duplicates-nothing-to-judge = Nada aqui pede julgamento: a página Músicas lista a melhor versão de cada grupo, e a caixa Todas as versões lista todas, para ouvir as duas.
+duplicates-every-version = Todas as versões →
+duplicates-look-again = Agrupar de novo
+duplicates-look-again-note = Do zero, sobre todas as músicas como estão agora.
+duplicates-identical-heading = Arquivos idênticos
+duplicates-identical = Arquivos com os mesmos bytes já são uma música só: { $count ->
+    [0] { $count } músicas têm
+    [one] 1 música tem
+   *[other] { $count } músicas têm
+ } mais de uma cópia no disco.
+duplicates-more-than-one-copy = Músicas com mais de uma cópia →
+said-grouped = Agrupadas de novo: { $groups ->
+    [0] { $groups } grupos
+    [one] 1 grupo
+   *[other] { $groups } grupos
+ }, { $hidden } de lado.
+said-scan-groups = Uma leitura está em andamento: ela agrupa quando terminar.
+
+## Letras
+
+lyrics-contain = A letra tem
+lyrics-part-of-a-line = um trecho de uma linha
+lyrics-how-it-matches = Todas as palavras precisam estar na música; acentos e maiúsculas são ignorados.
+lyrics-put-ticked-in = Pôr as músicas marcadas em
+lyrics-file-them = Guardar
+lyrics-type-a-line = Digite uma linha, ou um trecho dela.
+lyrics-none-indexed = Nenhuma música tem letra ainda. Leia a pasta primeiro.
+lyrics-not-found = Nenhuma música canta isso.
+
+## Leitura
+
+scan-reads = Lê todo arquivo MIDI e KAR dentro de { $root }, sugere as partes de cada música e dá uma nota para o quanto elas se separam.
+scan-unchanged-skipped = Arquivos que não mudaram desde a última leitura são pulados. “Reler tudo” lê todos os arquivos, para depois de uma mudança no cálculo da nota das músicas.
+scan-changed = Ler o que mudou
+scan-reanalyze = Reler tudo
+scan-last-run = Terminada { $when }
+scan-never-run = Nunca lida
+scan-none-yet = Nenhuma leitura desde que a pasta foi aberta.
+scan-finished = Terminada
+scan-tally = { $found ->
+    [0] { $found } arquivos de música
+    [one] 1 arquivo de música
+   *[other] { $found } arquivos de música
+ } encontrados · { $read } de { $total } novos ou alterados lidos
+scan-failed = { $count } não puderam ser lidos
+scan-stopping = Parando…
+scan-stop = Parar
+scan-stop-title = Para depois dos arquivos que estão sendo lidos agora; o que foi lido fica salvo
+scan-stopped-early = Parou antes de terminar: o que foi lido fica salvo, e a próxima leitura continua.
+scan-steps = Etapas
+scan-step-looking = Procurando arquivos
+scan-step-reading = Lendo arquivos novos e alterados
+scan-step-forgetting = Esquecendo arquivos que sumiram
+scan-step-grouping = Agrupando músicas quase idênticas
+scan-step-folders = Contando as pastas
+step-not-needed = não foi preciso
+scan-browse-what-was-found = Ver o que foi encontrado →
+failures-heading = Arquivos que não foram lidos
+failures-count = Quantos
+failures-reason = Motivo
+failures-example = Exemplo
+failures-set-aside = Deixar de lado
+failures-set-aside-title = Deixá-los de lado: eles deixam de contar como ilegíveis. Os arquivos ficam no disco.
+failures-restore = Trazer de volta
+failures-dismissed = { $count ->
+    [0] { $count } arquivos de lado
+    [one] 1 arquivo de lado
+   *[other] { $count } arquivos de lado
+ }
+failures-still-here = Eles continuam no disco, e continuam sendo lidos a cada leitura.
+failure-unreadable = não foi possível ler o arquivo no disco
+failure-not-midi = não é um arquivo MIDI, ou está danificado
+failure-no-notes = um arquivo MIDI sem nenhuma nota
+failure-other = não foi possível ler
+
+## Ajustes
+
+settings-this-folder = Esta pasta
+settings-publisher = Novos pacotes são publicados por
+settings-default-tags = Etiquetas oferecidas antes de qualquer música tê-las
+settings-default-tags-placeholder = clássica, lenta, iniciante
+settings-out-folder = Os pacotes são gravados em
+settings-kept = Estes ajustes ficam no banco de dados desta pasta, { $database }, e viajam com ele. Uma pasta relativa é lida a partir da raiz.
+settings-test-play = Ouvir
+settings-soundfont-note = Defina PM_SOUNDFONT com um banco General MIDI, ou inicie o Builder com --soundfont, para tocar com outro banco.
+settings-sound-ok = Ouvir usa o SoundFont definido para isso.
+settings-play-heading = Onde as músicas tocam
+settings-play-on = O ▶ da linha toca a música
+settings-play-builder = aqui, no Package Builder
+settings-play-app = no PianoMachine, com as partes sugeridas, correções e transposição
+settings-app-url = Endereço do PianoMachine
+settings-app-note = Abra o PianoMachine antes; ele escuta neste computador, no endereço mostrado quando o campo está vazio.
+settings-app-found = O PianoMachine { $version } responde em { $url }, com { $count ->
+    [one] uma música
+   *[other] { $count } músicas
+    } nos pacotes.
+app-error-unreachable = O PianoMachine não responde em { $url }: abra-o, ou toque aqui. ({ $why })
+app-error-refused = O PianoMachine não tocou: { $reason }
+app-error-unexpected = Algo que não é o PianoMachine respondeu ({ $status }): { $body }
+settings-locale-heading = Idioma destas páginas
+settings-locale-note = Lembrado neste computador; enquanto nenhum for escolhido, vale o idioma do navegador.
+
+## O que o banco de dados recusa, em palavras
+
+refused-no-folder = Nenhuma pasta está aberta: abra uma primeiro.
+refused-busy = A pasta está ocupada (uma leitura está gravando): tente de novo daqui a pouco.
+refused-favorite-name = Uma lista precisa de um nome.
+refused-favorite-taken = Já existe uma lista chamada { $name }.
+refused-no-song = Não existe a música { $id }.
+refused-tag-name = Uma etiqueta precisa de um nome.
+refused-package-name = Um pacote precisa de um nome.
+refused-no-package = Não existe o pacote { $id }.
+refused-number-from-one = Os números começam em 1.
+refused-number-taken = O número { $number } já está em uso.
+refused-not-indexed = { $path } ainda não foi organizada: não tem um .pmbuild.
+refused-not-a-folder = { $path } não é uma pasta.
+refused-newer = Este .pmbuild foi gravado por um Package Builder mais novo (esquema { $schema }); atualize este.
+build-refused = O pacote não foi montado:
+build-no-songs = o pacote não tem músicas
+build-no-parts = ele não tem partes
+build-no-file = nenhuma cópia do arquivo dela está mais no disco
+build-other = { $reason }

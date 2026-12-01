@@ -33,7 +33,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [With no part played, every note is drawn dimmed](display.md#with-no-part-played-every-note-is-drawn-dimmed)
 - [A piano roll for every melodic part, behind a view per part](display.md#a-piano-roll-for-every-melodic-part-behind-a-view-per-part)
 - [Drums fall in lanes beside the keyboard](display.md#drums-fall-in-lanes-beside-the-keyboard)
-- [A note's colour is its pitch class](display.md#a-notes-colour-is-its-pitch-class)
+- [A note's color is its pitch class](display.md#a-notes-color-is-its-pitch-class)
 - [Lyrics are shown as KaraokeMachine shows them](display.md#lyrics-are-shown-as-karaokemachine-shows-them)
 
 ## [Playback](playback.md)
@@ -57,7 +57,13 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [Parts are required to package a song](curation.md#parts-are-required-to-package-a-song)
 - [The Builder suggests parts, the curator decides](curation.md#the-builder-suggests-parts-the-curator-decides)
 - [Suitability also rates how well the parts separate](curation.md#suitability-also-rates-how-well-the-parts-separate)
+- [The words are scored apart, and never move the suitability](curation.md#the-words-are-scored-apart-and-never-move-the-suitability)
 - [The Package Builder is a local web page](curation.md#the-package-builder-is-a-local-web-page)
+- [The Package Builder curates a folder, as KaraokeMachine's does](curation.md#the-package-builder-curates-a-folder-as-karaokemachines-does)
+- [A package takes each song's suggested parts until they are edited](curation.md#a-package-takes-each-songs-suggested-parts-until-they-are-edited)
+- [The curator's rating is the Builder's "Your score"](curation.md#the-curators-rating-is-the-builders-your-score)
+- [The Builder's pages are translatable](curation.md#the-builders-pages-are-translatable)
+- [The Builder plays a song on the PianoMachine app, when Settings says so](curation.md#the-builder-plays-a-song-on-the-pianomachine-app-when-settings-says-so)
 
 ## [The interface](interface.md)
 
@@ -68,6 +74,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [The keys for the practice aids](interface.md#the-keys-for-the-practice-aids)
 - [The practice aids with the mouse](interface.md#the-practice-aids-with-the-mouse)
 - [The keys for MIDI](interface.md#the-keys-for-midi)
+- [The app has a control API, on the loopback address only](interface.md#the-app-has-a-control-api-on-the-loopback-address-only)
 
 ## [Failures](failures.md)
 
@@ -78,7 +85,10 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 
 ## [The repository itself](repository.md)
 
-- [How the documents are organised](repository.md#how-the-documents-are-organised)
+- [How the documents are organized](repository.md#how-the-documents-are-organized)
 - [The order things are built in](repository.md#the-order-things-are-built-in)
 - [The song corpus is used, never copied](repository.md#the-song-corpus-is-used-never-copied)
 - [The code mirrors KaraokeMachine's](repository.md#the-code-mirrors-karaokemachines)
+- [What is copied from KaraokeMachine is listed](repository.md#what-is-copied-from-karaokemachine-is-listed)
+- [Everything is written in US English](repository.md#everything-is-written-in-us-english)
+- [PianoMachine never uses KaraokeMachine's ports](repository.md#pianomachine-never-uses-karaokemachines-ports)

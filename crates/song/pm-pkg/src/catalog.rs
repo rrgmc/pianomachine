@@ -343,6 +343,7 @@ mod tests {
             fixes: Vec::new(),
             tags: Vec::new(),
             suitability: None,
+            lyrics_suitability: None,
             parts: vec![PartRecord {
                 name: "Piano".to_owned(),
                 program: Some(0),

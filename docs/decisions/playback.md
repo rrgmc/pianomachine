@@ -14,15 +14,30 @@ the box.
 **The bundled bank is GeneralUser GS 2.0.3, by S. Christian Collins, compiled into the programs**
 (2026-12-01). The Package Builder falls back on it too, for test play.
 
-- **Its licence allows bundling with an MIT app**: free use in software projects, bundling and
+- **Its license allows bundling with an MIT app**: free use in software projects, bundling and
   modification, with no attribution required. The author asks that his downloads not be linked
-  to, so the repository keeps its own copy, with the licence beside it.
+  to, so the repository keeps its own copy, with the license beside it.
 - **It is a plain `.sf2`, which `rustysynth` reads**; the compressed `.sf3` banks it does not.
 - **It is about 32 MB**, a fraction of FluidR3's 141 MB, and still a complete General MIDI bank
   with a GS drum set, which is what a fallback needs.
 - **TimGM6mb was rejected for its GPL**, despite being smaller: it would not sit in an MIT program.
 - **Compiled in, not a file beside the program**: nothing to find or lose at run time, and a build
   from source plays the same as a release.
+
+**With no bank set, the app downloads Colombo, for now** (2026-12-01). Colombo GM GS2 (Vanilla,
+17.11) is fetched into the data folder's `soundfonts` folder from KaraokeMachine's
+`bank-colombogmgs2-17.11` release, while the bundled bank plays with a notice of the progress; once
+it is checked and loaded the app changes to it, mid-song too, and later starts load it from there.
+
+- **From KaraokeMachine's release, not the publisher's**: SourceForge replaces the zip at one
+  address with each version, which would break the pinned digests. KaraokeMachine keeps an
+  unchanged copy on a release of its own for that reason, and its bank table's digests (the zip's
+  and the `.sf2`'s) are copied here.
+- **Fetched, not bundled**: it is 262 MB, and its CC-BY-SA claim and borrowed samples are why
+  KaraokeMachine fetches rather than bundles it too.
+- **Interim**: PianoMachine has no settings or installer yet to ask first, as KaraokeMachine's
+  installers do. `--no-download` turns it off; a failure is a notice, and the next start tries
+  again. Revisit when there is a settings page or an installer.
 
 ## Practice aids
 
@@ -79,6 +94,6 @@ synthesizer with a notice and switches back when the port returns. Built in mile
   controller keyboard with no sound of its own needs it. It plays note-ons, note-offs and the
   sustain pedal, on the channel the instrument sends, where the song goes (the built-in
   synthesizer or the MIDI out port): on the song's own channel the player hears the song's
-  instrument there, so setting the keyboard to the channel of the part being practised plays it
+  instrument there, so setting the keyboard to the channel of the part being practiced plays it
   with that part's sound. Programs and other controllers from the instrument are not played,
   so they cannot change the song's instruments.

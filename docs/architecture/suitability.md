@@ -44,6 +44,30 @@ instruments each family names, with the solo winds and synth leads monophonic. A
 50 ms after the next starts does not count as sounding with it, since a sequenced legato line
 overlaps by a few ticks.
 
+## The lyrics suitability
+
+`assess_lyrics(song) -> LyricsSuitability { value, breakdown, warnings, revision }` (the `lyrics`
+module, a port of `km-suitability`'s `suitability.rs`) scores the words apart from the suitability,
+as [the decision](../decisions/curation.md#the-words-are-scored-apart-and-never-move-the-suitability)
+says: `LyricsBreakdown { lyrics, sync }`, 0–3 each, `value = round(total × 10 / 6)`, and
+`LyricsWarning { code, message }` with KaraokeMachine's codes (`no_lyrics`, `negligible_lyrics`,
+`partial_lyrics`, `chord_names_only`, `sparse_lyrics`, `brief_singing`, `no_word_boundaries`,
+`line_level_lyrics`, `lyrics_all_at_zero`, `poor_lyric_sync`). `LYRICS_REVISION` (1) moves on its
+own. Its thresholds are KaraokeMachine's, in `thresholds`.
+
+What it reads that `pm-song` had to start carrying: `LyricLine::contact_redacted` (the line had an
+address or telephone number masked, so it counts as a credit) and `Song::lyrics_divided` (the file
+spaces every syllable or none). KaraokeMachine reads both from its parser the same way, since the
+rewritten text can no longer say so. Where the two differ:
+
+- **Sync is asked of every melodic channel**, never of a melody channel alone: PianoMachine has no
+  melody detection, so it always takes KaraokeMachine's fallback. Busy arrangements may score
+  sync a little higher than KaraokeMachine would.
+- `pm-song` already drops lines that are only a notice or contact details, and banners at either
+  end, so fewer lines reach the credit count.
+- There is no encoding warning and no "lyrics without notes": `pm-song` says nothing of whether
+  its encoding was guessed, and refuses a file without notes.
+
 ## Checking it against a library
 
 `task score-survey DIR=… LIMIT=…` (the `score_survey` example) suggests parts for every MIDI and

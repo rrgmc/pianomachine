@@ -1,0 +1,60 @@
+{% extends "layout.html" %}
+{% block title %}{{ "nav-settings"|t }} &middot; {{ "app-name"|t }}{% endblock %}
+{% block content %}
+<h2>{{ "nav-settings"|t }}</h2>
+<div id="action-result"></div>
+<div class="panel">
+  <h3 style="margin-top:0">{{ "settings-this-folder"|t }}</h3>
+  <form hx-post="/settings" hx-target="#action-result" hx-swap="innerHTML">
+    <div class="fields">
+      <label for="publisher">{{ "settings-publisher"|t }}</label>
+      <input id="publisher" name="publisher" value="{{ publisher }}" class="medium">
+      <label for="default-tags">{{ "settings-default-tags"|t }}</label>
+      <input id="default-tags" name="default_tags" value="{{ default_tags }}" class="wide"
+             placeholder="{{ "settings-default-tags-placeholder"|t }}">
+      <label for="out-folder">{{ "settings-out-folder"|t }}</label>
+      <input id="out-folder" name="out_folder" value="{{ out_folder }}" class="wide"
+             placeholder="{{ out_default }}">
+      <span></span>
+      <div><button class="primary">{{ "action-save"|t }}</button></div>
+    </div>
+  </form>
+  <p class="dim">{{ kept }}</p>
+</div>
+<div class="panel">
+  <h3 style="margin-top:0">{{ "settings-locale-heading"|t }}</h3>
+  <form class="row" hx-post="/settings/locale" hx-trigger="change">
+    <select name="locale">
+      {% for choice in locales %}
+      <option value="{{ choice.value }}" {% if choice.selected %}selected{% endif %}>{{ choice.label }}</option>
+      {% endfor %}
+    </select>
+  </form>
+  <p class="dim">{{ "settings-locale-note"|t }}</p>
+</div>
+<div class="panel">
+  <h3 style="margin-top:0">{{ "settings-play-heading"|t }}</h3>
+  <form hx-post="/settings/play" hx-target="#play-result" hx-swap="innerHTML">
+    <div class="fields">
+      <span>{{ "settings-play-on"|t }}</span>
+      <div>
+        <label><input type="radio" name="play_on" value="builder" {% if !on_app %}checked{% endif %}>
+          {{ "settings-play-builder"|t }}</label><br>
+        <label><input type="radio" name="play_on" value="app" {% if on_app %}checked{% endif %}>
+          {{ "settings-play-app"|t }}</label>
+      </div>
+      <label for="app-url">{{ "settings-app-url"|t }}</label>
+      <input id="app-url" name="app_url" value="{{ app_url }}" class="medium" placeholder="{{ app_default }}">
+      <span></span>
+      <div><button class="primary">{{ "action-save"|t }}</button></div>
+    </div>
+  </form>
+  <p id="play-result">{{ app_status }}</p>
+  <p class="dim">{{ "settings-app-note"|t }}</p>
+</div>
+<div class="panel">
+  <h3 style="margin-top:0">{{ "settings-test-play"|t }}</h3>
+  <p>{{ sound }}</p>
+  <p class="dim">{{ "settings-soundfont-note"|t }}</p>
+</div>
+{% endblock %}

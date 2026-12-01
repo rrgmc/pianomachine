@@ -8,8 +8,17 @@
 //! **The number alone would be untrustworthy**, so every score carries its breakdown and warnings
 //! saying what is wrong, and the [`REVISION`] of the rubric that made it, so a package can be
 //! rescored when the rubric changes. Tuning numbers are in [`thresholds`].
+//!
+//! **How well its words serve singing along is a second score** ([`assess_lyrics`], KaraokeMachine's
+//! lyric components): PianoMachine needs no words, so they never move the first.
 
+mod lyrics;
 pub mod thresholds;
+
+pub use lyrics::{
+    LYRICS_COMPONENT_MAX, LYRICS_REVISION, LyricsBreakdown, LyricsSuitability, LyricsWarning,
+    LyricsWarningCode, assess_lyrics,
+};
 
 use pm_song::{DRUM_CHANNEL, NO_PART, Part, Parts, Song};
 use serde::{Deserialize, Serialize};
@@ -570,7 +579,7 @@ mod tests {
     }
 
     #[test]
-    fn polyphony_counts_overlaps_not_neighbours() {
+    fn polyphony_counts_overlaps_not_neighbors() {
         let ms = 1000;
         assert_eq!(
             polyphony(&[

@@ -2,7 +2,7 @@
 //! S. Christian Collins, compiled into the program so a song always has a bank to play with.
 //!
 //! The apps load it when no SoundFont is set or the one set does not load, and say so; Colombo is
-//! still the recommended bank. Its licence allows bundling and asks for no attribution; it is
+//! still the recommended bank. Its license allows bundling and asks for no attribution; it is
 //! `assets/LICENSE-GeneralUser-GS.txt`, with where the file came from in `assets/README.md`.
 //!
 //! Parsing copies the samples out of the embedded bytes, so call [`load`] once, at startup, and

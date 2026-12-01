@@ -7,16 +7,23 @@
 
 ## Starting
 
-1. Parse the command line (`--soundfont`, `--packages`, `--play`, `--part`, `--mute`, `--speed`,
-   `--transpose`, `--loop`, `--metronome`, `--no-count-in`, `--click-volume`, `--lyrics`, `--colours`, `--screenshot`,
-   `--search`, `--at`, a song; with the `midi` feature also `--midi-out`, `--midi-in`,
+1. Parse the command line (`--soundfont`, `--packages`, `--play`, `--part`, `--mute`, `--solo`,
+   `--no-lights`, `--speed`,
+   `--transpose`, `--loop`, `--metronome`, `--no-count-in`, `--click-volume`, `--lyrics`, `--colors`, `--screenshot`,
+   `--search`, `--at`, `--api-port`, `--no-api`, a song; with the `midi` feature also `--midi-out`, `--midi-in`,
    `--midi-thru`, `--held` and `--port-list`). `PM_SOUNDFONT` and `PM_PACKAGES` fill in what is not given.
 2. Open the window (1280×720, resizable, high pixel density) and load the font at 20 pt times the
    display scale, and the lyrics' font at 1.6 times that.
 3. Work out the package folders and scan the catalog. The data folder comes from `directories`'
    `BaseDirs::data_dir`, with `PianoMachine` (`pianomachine` on Linux) and `packages` under it,
    created when missing.
-4. Load the SoundFont, kept in `App::soundfont`: the one set, else `pm_bank`'s (`choose_soundfont`),
+4. Load the SoundFont, kept in `App::soundfont`: the one set, else Colombo when it is in the data
+   folder's `soundfonts` folder, else `pm_bank`'s (`choose_soundfont`). With none set and no
+   Colombo (and no `--no-download` or `--screenshot`), `fetch::Downloader` downloads Colombo on a
+   thread of its own; each frame `App::poll_fetch` puts its progress in `App::bank_notice`, and
+   once the thread has checked and loaded it, sends it to the player (`set_soundfont`, which
+   brings the new synthesizer to where the song is) and keeps it in `App::soundfont`. The bundled
+   bank's notice
    whose notice (a line for why, a line for Colombo and how to set a bank) is a problem, on both
    screens, when a bank was set and did not load, and otherwise `App::bank_notice`, shown on the
    browser only so the song's screen keeps its "Press Space to play". It is chosen before a
@@ -24,10 +31,14 @@
    (`AudioOutput::open_with_midi`) and the MIDI thread is started on them, choosing the ports
    given. Problems from any step are kept and shown, not fatal; no device leaves the song waiting
    for Play to try again (below).
-5. Load the song given, if any.
+5. Start the API (`pm_api::Server`) on `127.0.0.1:7370`, or the `--api-port` given, with a
+   `machine::Machine` over the catalog's song count; `App::orders` keeps the channel it sends on.
+   A port that will not bind leaves the API off, with a notice. Not with `--no-api` or a
+   screenshot. See [`api.md`](api.md).
+6. Load the song given, if any.
 
 `--screenshot OUT.bmp` draws one frame and exits before audio is opened: the song at `--at`, or the
-browser searching `--search` when no song is given. The practice aids, lyrics and colour options
+browser searching `--search` when no song is given. The practice aids, lyrics and color options
 given apply to it, so they can be checked too. `task screenshot` wraps it (options after `--`); it
 is how changes to the screens are checked without a person at the window.
 
@@ -53,8 +64,12 @@ it makes the screen, clears the mutes, sends `Load`, and leaves the browser.
 
 ## Parts' switches
 
-`Loaded` holds the song, its parts and two `Vec<bool>`: `played` (drawn) and `muted`. `muted` is the
-UI's copy; `set_muted` also sets the bit in `Shared::mutes` for the audio thread. It also holds the
+`Loaded` holds the song, its parts and three `Vec<bool>`: `played` (drawn), `muted` and `solo`.
+`muted` and `solo` are the UI's copy; `set_muted` and `set_solo` call `sync_mutes`, which sets every
+part's bit in `Shared::mutes` from `Loaded::audible` (not muted, and soloed if any part is), and
+`NO_PART`'s bit while a part is soloed, so the audio thread knows nothing of solo. The same runs when
+an output opens again. `Loaded::sounding(now)` says which parts have a note sounding, or started
+within `DrumLanes::FLASH_US`, for the parts list's lights (`App::lights`, N). It also holds the
 parts list's cursor and its first part in view, so a new song starts with neither: Page Up and Down
 call `move_part_cursor`, which scrolls by `Screen::part_rows` to keep the cursor in view; Enter and
 Shift+Enter toggle the part under it; the mouse wheel on the song's screen calls `scroll_parts`.

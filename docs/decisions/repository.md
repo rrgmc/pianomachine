@@ -4,7 +4,7 @@
 > it is that way. Part of [`docs/decisions/`](README.md); how the thing is built is in
 > [`docs/ARCHITECTURE.md`](../ARCHITECTURE.md).
 
-## How the documents are organised
+## How the documents are organized
 
 **The documents follow KaraokeMachine's layout** (2026-11-30), each answering one question:
 
@@ -53,3 +53,41 @@ machine to reach, one package file instead of volumes.
 The rule applies to new work and to code being ported; existing crates are not moved for it. The
 first, spec-based builder was renamed `pm-spec-editor` and kept for editing a song's parts, so that
 `pm-package-builder` is free for the tool shaped like KaraokeMachine's.
+
+## What is copied from KaraokeMachine is listed
+
+**Every piece copied or ported from KaraokeMachine is listed in
+[`architecture/from-karaokemachine.md`](../architecture/from-karaokemachine.md), with what changed**
+(2026-12-01), updated in the same change as the copy or as a change that moves it further from the
+original. Copies drift silently; the list is what tells which ones still track KaraokeMachine, and it
+is where a library shared by both products would start.
+
+## Everything is written in US English
+
+**The app's text, the code's identifiers (types, functions, variables, modules, files, flags), its
+comments and the documents are all in US English** (2026-12-01): `color`, `center`, `canceled`,
+`license` (the noun), `-ize`, not `colour`, `centre`, `cancelled`, `licence`, `-ise`.
+
+One spelling throughout keeps search and naming predictable, and the app's users read US English.
+This overrides [mirroring KaraokeMachine's names](#the-code-mirrors-karaokemachines) where
+KaraokeMachine spells a word the UK way: the code takes the US spelling. A name on the wire stays
+as KaraokeMachine writes it, so packages remain shared: the fix `recentre_bend` in a package's
+JSON is `Fix::RecenterBend` in the code. A UK spelling a user may already type is still accepted,
+such as `--colours` beside `--colors`.
+
+## PianoMachine never uses KaraokeMachine's ports
+
+**Every port PianoMachine listens on by default is in 7370–7379, and none is ever one of
+KaraokeMachine's** (2026-12-01). KaraokeMachine takes 8177–8182 for its own programs (the machine,
+the Package Builder, the remote, `km-admin`, the simple builder, song sync) and x77–x81 in every
+hundred from 8200 up for its checkouts and worktrees, so the whole 8100–8999 range is left to it.
+
+| Port | Program |
+|---|---|
+| 7370 | The app's API (`pm-api`), on the loopback address |
+| 7371–7379 | Free, for PianoMachine's next listeners |
+
+The two apps are run on the same computer by the same person, often both at once; a shared port
+makes the second one fail to start, and worse, lets a tool aimed at one reach the other. A new
+listener takes the next free port in the block, and this table, in the same change. The Package
+Builder needs none: it listens on any free port and opens its own page.

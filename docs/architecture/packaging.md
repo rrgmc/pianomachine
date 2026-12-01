@@ -36,7 +36,7 @@ are. They change apart.
 
 - `PackageMeta { id, name, version, publisher?, created? }`;
 - `SongEntry { number, title, artist?, language?, lyrics_encoding?, file, duration_ms,
-  content_hash?, default_transpose, fixes, tags, suitability?, parts }`;
+  content_hash?, default_transpose, fixes, tags, suitability?, lyrics_suitability?, parts }`;
 - `PartRecord { name, program?, selectors }`; `SelectorRecord { channel, track?, keys: [lo, hi]?,
   time_ms: [from, to)? }`.
 
@@ -45,7 +45,8 @@ Optional fields are left out when empty, so new ones do not raise `format`. `fix
 `pm_pkg::fixes`): a kind this build does not know is kept whole as `Fix::Unknown`, and a known kind
 with a channel past 15 or a program past 127 makes the manifest unreadable. `suitability` is kept as
 raw JSON, so a field from a newer rubric survives a rewrite; a spec build fills it with
-`pm_suitability::Suitability` (see [`suitability.md`](suitability.md)). `Manifest::problems` lists
+`pm_suitability::Suitability` (see [`suitability.md`](suitability.md)); `lyrics_suitability` is
+kept the same way and filled with `pm_suitability::LyricsSuitability`. `Manifest::problems` lists
 everything wrong in words a curator can act on: an unsupported schema, duplicate or zero song
 numbers, songs without parts, parts without selectors, channels, keys or times out of range, and a
 `lyrics_encoding` that is not a WHATWG label (`pm_song::is_known_encoding`; `cp-1252` is not one).
@@ -79,7 +80,7 @@ read, and the rest load. A package whose id was already found is skipped and rep
 `songs` is every song, sorted by title then artist, each with its package's index and a folded
 `title artist` string. `search(query)` folds the query and keeps the songs containing every word.
 `fold` lower-cases and takes the accents off Latin letters ("Coração" folds to "coracao") with a
-table, not a Unicode normalisation crate.
+table, not a Unicode normalization crate.
 
 **Whether each song plays is checked after the scan.** `Catalog::checker` copies the packages and
 each song's package and number into a `Checker`, which can be sent to a thread; `Checker::run` loads
@@ -102,7 +103,10 @@ a `midi` path (relative to the spec unless absolute) instead of `file` (`SongEnt
 - `spec.score(spec_path)`: each song's `Suitability`, by `spec::score(entry, midi)`: the song with
   its fixes, its parts, its `default_transpose` and the curator's rating read from its current
   `suitability.rating`.
-- `spec.build(spec_path, out)`: scores each song into its `suitability`, adds it to a
+- `spec::score_lyrics(entry, midi)`: the song's `LyricsSuitability`, its words read with its
+  `lyrics_encoding` and `language` as `Package::load` reads them, and its fixes applied.
+- `spec.build(spec_path, out)`: scores each song into its `suitability` and `lyrics_suitability`,
+  adds it to a
   `PackageBuilder` and writes the package, returning the manifest.
 
 `Part` and `PartRecord` convert both ways; times are rounded down to whole milliseconds, so ranges
@@ -111,7 +115,7 @@ that met still meet, and a `time_ms` too large for microseconds saturates.
 ## `pm-pack`
 
 `crates/machine/pm-pack`, a thin command line over `pm_pkg::spec` for scripts; `task pack -- …`
-runs it. The Package Builder ([`builder.md`](builder.md)) edits the same specs.
+runs it. The Spec Editor ([`spec-editor.md`](spec-editor.md)) edits the same specs.
 
 - `spec SPEC.json SONG...`: `Spec::for_files`, saved.
 - `build SPEC.json OUT.pmpkg`: `Spec::build`.

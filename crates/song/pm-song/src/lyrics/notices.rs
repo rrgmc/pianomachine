@@ -241,7 +241,7 @@ fn is_a_year(word: &str) -> bool {
 /// * An ornament: nothing but punctuation, `****` or `-----`.
 /// * A telephone number: seven or more digits, and digits at least half of what is there.
 ///
-/// Note what is **not** here. Nothing judges the language, the capitalisation or the length: a line
+/// Note what is **not** here. Nothing judges the language, the capitalization or the length: a line
 /// of a song can be one word, can be shouted in capitals, and can be in any language. Everything
 /// below keys on a shape that words do not have.
 #[must_use]

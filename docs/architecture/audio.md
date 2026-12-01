@@ -20,7 +20,8 @@ and an allocation or a lock in the callback is how one happens. So:
   due into a `MidiSink`. It needs no device and no SoundFont, so timing, seeking and muting are
   tested on their own.
 - **`mutes`**: `Mutes`, one bit per part in `[AtomicU64; 4]`, set by the UI thread and read by the
-  sequencer; a `generation` counter rises on every change.
+  sequencer; a `generation` counter rises on every change. `NO_PART` has a bit too (255), which the
+  app sets while a part is soloed, silencing the notes in no part.
 - **`player`**: `Player` joins a sequencer to a `rustysynth` synthesizer and fills audio buffers. It
   runs inside the callback.
 - **`click`**: `Click`, the metronome's click, a 30 ms tone with a quick fall (1760 Hz on a bar's
@@ -147,7 +148,7 @@ of the synthesizer, which is no longer rendered. The callback calls no MIDI API:
   as late as the audio output is. Reading the clock takes no lock and does no I/O.
 - **Resetting a port**: a synthesizer's `reset` becomes `MidiMessage::Reset`, which the MIDI thread
   turns into messages (note-offs for what it sent, then per channel All Sound Off, All Notes Off,
-  Reset All Controllers, bank 0, program 0, volume 100, pan centre, bend centre). A seek or the
+  Reset All Controllers, bank 0, program 0, volume 100, pan center, bend center). A seek or the
   loop's jump to A is that reset followed, as for the synthesizer, by the instruments of the
   position ([Seeking](#seeking)): a few dozen messages per channel at most, so it goes out
   quickly even on a 31.25 kbaud DIN port. Pausing sends `NotesOff`.
@@ -163,7 +164,7 @@ of the synthesizer, which is no longer rendered. The callback calls no MIDI API:
 ## The synthesizer
 
 `rustysynth` comes from a fork on a git branch, as KaraokeMachine's: it keeps SF2 modulators and
-loads banks leniently. It is unusable unoptimised, so the dev profile builds it at `opt-level = 2`;
+loads banks leniently. It is unusable unoptimized, so the dev profile builds it at `opt-level = 2`;
 a debug build otherwise underruns the device.
 
 The bank the apps fall back on, GeneralUser GS, is the `pm-bank` crate: the `.sf2` compiled in

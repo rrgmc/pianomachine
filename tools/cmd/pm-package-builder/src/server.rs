@@ -1,0 +1,578 @@
+//! The server: the shared state, the routes, the static files and the two guards.
+//!
+//! KaraokeMachine's `km-package-builder::server`, cut to PianoMachine: one folder is open at a time,
+//! through one connection on its `.pmbuild`; a scan opens its own. Routes keep KaraokeMachine's
+//! paths. The server answers only on the loopback address, refuses a request whose `Host` is not
+//! the loopback (a page elsewhere cannot reach it through a DNS name rebound to it), and refuses a
+//! write from another origin.
+
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+
+use axum::Router;
+use axum::extract::Request;
+use axum::http::{StatusCode, header};
+use axum::middleware::Next;
+use axum::response::{IntoResponse, Redirect, Response};
+use axum::routing::{get, post};
+use pm_curation::db::{Db, DbError};
+use pm_curation::scan::Progress;
+use pm_locale::{Catalog, Locale};
+use tokio::sync::Notify;
+
+use crate::handlers;
+use crate::play::Player;
+use crate::views::Chrome;
+
+const STYLE_CSS: &str = include_str!("../static/style.css");
+const UI_JS: &str = include_str!("../static/ui.js");
+const HTMX_JS: &str = include_str!("../static/htmx.min.js");
+const ICON_PNG: &[u8] = include_bytes!("../icon/pm-package-builder-256.png");
+
+/// Shared by every request.
+pub struct State {
+    /// The folder open, through its database.
+    open: Mutex<Option<Db>>,
+    /// The scan running or last run.
+    scan: Mutex<Option<Arc<Progress>>>,
+    /// Test play.
+    pub player: Player,
+    /// The song test play last started, while it plays.
+    playing: Mutex<Option<String>>,
+    /// Whether the pages are in the Builder's own window.
+    windowed: AtomicBool,
+    /// Whether this run reads and writes what it remembers for the person: the recent folders and
+    /// the language chosen.
+    remembers: AtomicBool,
+    /// Rung by Quit.
+    quit: Notify,
+    /// The filter the Songs tab goes back to.
+    songs_href: Mutex<String>,
+    /// The language chosen for the pages; `None` follows the browser.
+    locale: Mutex<Option<Locale>>,
+}
+
+tokio::task_local! {
+    /// The language the request being answered speaks, set by [`speak`] around every route.
+    static LOCALE: Locale;
+}
+
+/// The language this request speaks: English outside a request (a log, a test calling a helper).
+pub fn locale() -> Locale {
+    LOCALE.try_with(|l| *l).unwrap_or_default()
+}
+
+/// The catalog this request speaks.
+pub fn words() -> &'static Catalog {
+    pm_curation::words::messages(locale())
+}
+
+/// Puts the request's language in reach of everything that answers it: the one chosen on the
+/// Settings page, else the browser's `Accept-Language`, else English.
+///
+/// **A task-local rather than a parameter**, for the reason `pm_locale::filters` keeps the catalog
+/// in askama's values store: every page, fragment and refusal speaks it, and threading it through
+/// each handler would be a lot of edits to say one thing.
+async fn speak(
+    axum::extract::State(state): axum::extract::State<Arc<State>>,
+    request: Request,
+    next: Next,
+) -> Response {
+    let header = request
+        .headers()
+        .get(header::ACCEPT_LANGUAGE)
+        .and_then(|v| v.to_str().ok());
+    let locale = state
+        .chosen_locale()
+        .or_else(|| header.and_then(pm_locale::negotiate))
+        .unwrap_or_default();
+    LOCALE.scope(locale, next.run(request)).await
+}
+
+/// Locks, carrying on past a panic in another request: the data is a database handle, not
+/// something a half-done request can leave inconsistent.
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+impl State {
+    /// The state, with nothing open.
+    pub fn new(player: Player) -> Arc<Self> {
+        Arc::new(Self {
+            open: Mutex::new(None),
+            scan: Mutex::new(None),
+            player,
+            playing: Mutex::new(None),
+            windowed: AtomicBool::new(false),
+            remembers: AtomicBool::new(true),
+            quit: Notify::new(),
+            songs_href: Mutex::new("/songs".to_owned()),
+            locale: Mutex::new(pm_curation::recent::locale()),
+        })
+    }
+
+    /// Opens the folder at `root` (or the folder of a `.pmbuild` given), creating its database when
+    /// `create` is set, after closing the one open. Remembers it among the recent folders.
+    pub fn open_folder(&self, given: &Path, create: bool) -> Result<PathBuf, String> {
+        if self.scanning() {
+            return Err(words().msg("open-scanning").into_owned());
+        }
+        let root = pm_curation::workspace::root_of(given);
+        let root = std::path::absolute(&root).unwrap_or(root);
+        self.close();
+        let db = Db::open(&root, create).map_err(|e| e.said(words()))?;
+        tracing::info!("opened {}", root.display());
+        if self.remembers.load(Ordering::Relaxed) {
+            pm_curation::recent::remember(&root);
+        }
+        *lock(&self.open) = Some(db);
+        Ok(root)
+    }
+
+    /// Closes the folder open, if any.
+    pub fn close(&self) {
+        *lock(&self.open) = None;
+        *lock(&self.scan) = None;
+        *lock(&self.songs_href) = "/songs".to_owned();
+        let _ = self.player.pause();
+        *lock(&self.playing) = None;
+    }
+
+    /// The root folder open.
+    pub fn root(&self) -> Option<PathBuf> {
+        lock(&self.open).as_ref().map(|db| db.root().to_owned())
+    }
+
+    /// Runs `f` on the open database.
+    pub fn with_db<T>(&self, f: impl FnOnce(&Db) -> Result<T, DbError>) -> Result<T, Refusal> {
+        let open = lock(&self.open);
+        let db = open.as_ref().ok_or_else(Refusal::no_folder)?;
+        f(db).map_err(Refusal::from)
+    }
+
+    /// Whether a scan is running.
+    pub fn scanning(&self) -> bool {
+        lock(&self.scan).as_ref().is_some_and(|p| p.running())
+    }
+
+    /// The scan running or last run.
+    pub fn scan(&self) -> Option<Arc<Progress>> {
+        lock(&self.scan).clone()
+    }
+
+    /// Starts a scan of the open folder, unless one is running.
+    pub fn start_scan(&self, force: bool) -> Result<Arc<Progress>, Refusal> {
+        let root = self.root().ok_or_else(Refusal::no_folder)?;
+        let mut scan = lock(&self.scan);
+        if let Some(running) = scan.as_ref().filter(|p| p.running()) {
+            return Ok(Arc::clone(running));
+        }
+        let progress = Arc::new(Progress::default());
+        *scan = Some(Arc::clone(&progress));
+        let running = Arc::clone(&progress);
+        std::thread::Builder::new()
+            .name("scan".to_owned())
+            .spawn(move || pm_curation::scan::run(&root, force, &running))
+            .map_err(|e| Refusal::new(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+        Ok(progress)
+    }
+
+    /// The song test play last started, while it plays.
+    pub fn playing(&self) -> Option<String> {
+        let (_, plays) = self.player.status();
+        let mut playing = lock(&self.playing);
+        if !plays {
+            *playing = None;
+        }
+        playing.clone()
+    }
+
+    /// Records the song test play started, or `None` when it stopped; answers the one before.
+    pub fn set_playing(&self, id: Option<String>) -> Option<String> {
+        std::mem::replace(&mut *lock(&self.playing), id)
+    }
+
+    /// Marks the pages as drawn in the Builder's own window.
+    pub fn set_windowed(&self, windowed: bool) {
+        self.windowed.store(windowed, Ordering::Relaxed);
+    }
+
+    /// Whether the pages are drawn in the Builder's own window.
+    pub fn windowed(&self) -> bool {
+        self.windowed.load(Ordering::Relaxed)
+    }
+
+    /// Remembers the filter the Songs tab goes back to.
+    pub fn set_songs_href(&self, query: &str) {
+        *lock(&self.songs_href) = if query.is_empty() {
+            "/songs".to_owned()
+        } else {
+            format!("/songs?{query}")
+        };
+    }
+
+    /// The language chosen for the pages, if one was.
+    pub fn chosen_locale(&self) -> Option<Locale> {
+        *lock(&self.locale)
+    }
+
+    /// Chooses the pages' language, and remembers it for this person.
+    pub fn set_locale(&self, locale: Locale) {
+        *lock(&self.locale) = Some(locale);
+        if self.remembers.load(Ordering::Relaxed) {
+            pm_curation::recent::set_locale(locale);
+        }
+    }
+
+    /// Keeps this run from reading or writing what it remembers for the person (the recent
+    /// folders, the language chosen): for tests, which open folders nobody chose.
+    pub fn remember_nothing(&self) {
+        self.remembers.store(false, Ordering::Relaxed);
+        *lock(&self.locale) = None;
+    }
+
+    /// Asks the server to stop.
+    pub fn quit(&self) {
+        self.finish();
+        self.quit.notify_waiters();
+        self.quit.notify_one();
+    }
+
+    /// Resolves once Quit was pressed.
+    pub async fn quit_requested(&self) {
+        self.quit.notified().await;
+    }
+
+    /// Lets go of what is open before the process ends: stops a scan, closes the database.
+    pub fn finish(&self) {
+        if let Some(scan) = self.scan() {
+            scan.stop.store(true, Ordering::Relaxed);
+        }
+        let _ = self.player.pause();
+    }
+
+    /// What the header shows, on the tab `tab`.
+    pub fn chrome(&self, tab: &'static str) -> Chrome {
+        let open = lock(&self.open);
+        let (root, counts) = match open.as_ref() {
+            Some(db) => (db.root().display().to_string(), db.counts().ok()),
+            None => (String::new(), None),
+        };
+        drop(open);
+        Chrome {
+            tab,
+            root,
+            counts,
+            windowed: self.windowed(),
+            songs_href: lock(&self.songs_href).clone(),
+            playing: self.playing(),
+            // Only when there is no sound at all: the bundled bank playing is said on Settings.
+            sound_notice: self.player.problem().map(str::to_owned),
+            app: self.playing_on().on_app.then(|| self.app_url()),
+        }
+    }
+}
+
+/// The PianoMachine app on this computer, at its default port: where Play goes when no address is
+/// set. KaraokeMachine's `DEFAULT_APP_URL`.
+pub fn default_app_url() -> String {
+    pm_api::connect::loopback_url(pm_api::DEFAULT_PORT)
+}
+
+impl State {
+    /// Where the row's ▶ plays: the folder's choice, or the Builder with no folder open.
+    pub fn playing_on(&self) -> pm_curation::settings::Playing {
+        self.with_db(pm_curation::settings::Playing::load)
+            .unwrap_or_default()
+    }
+
+    /// The app's address: the one set, or the app on this computer.
+    pub fn app_url(&self) -> String {
+        let set = self.playing_on().app_url;
+        if set.trim().is_empty() {
+            default_app_url()
+        } else {
+            set.trim().to_owned()
+        }
+    }
+
+    /// A client for the app.
+    pub fn app_client(&self) -> crate::app::Client {
+        crate::app::Client::new(&self.app_url())
+    }
+}
+
+/// A request refused, with the reason in words, which `ui.js` shows as a toast.
+#[derive(Debug)]
+pub struct Refusal {
+    /// The status.
+    pub status: StatusCode,
+    /// Why.
+    pub message: String,
+}
+
+impl Refusal {
+    /// A refusal with `status` and `message`.
+    pub fn new(status: StatusCode, message: impl Into<String>) -> Self {
+        Self {
+            status,
+            message: message.into(),
+        }
+    }
+
+    /// A request that makes no sense.
+    pub fn bad(message: impl Into<String>) -> Self {
+        Self::new(StatusCode::UNPROCESSABLE_ENTITY, message)
+    }
+
+    /// Nothing is open.
+    pub fn no_folder() -> Self {
+        Self::new(
+            StatusCode::CONFLICT,
+            words().msg("refused-no-folder").into_owned(),
+        )
+    }
+
+    /// Nothing by that name.
+    pub fn not_found(what: impl Into<String>) -> Self {
+        Self::new(StatusCode::NOT_FOUND, what)
+    }
+}
+
+impl From<DbError> for Refusal {
+    fn from(e: DbError) -> Self {
+        let status = match e {
+            DbError::Refused(_) => StatusCode::UNPROCESSABLE_ENTITY,
+            DbError::Sql(rusqlite_error) if is_busy(&rusqlite_error) => {
+                return Self::new(
+                    StatusCode::SERVICE_UNAVAILABLE,
+                    words().msg("refused-busy").into_owned(),
+                );
+            }
+            _ => StatusCode::INTERNAL_SERVER_ERROR,
+        };
+        Self::new(status, e.said(words()))
+    }
+}
+
+fn is_busy(e: &pm_curation::db::SqlError) -> bool {
+    e.sqlite_error_code() == Some(pm_curation::db::ErrorCode::DatabaseBusy)
+}
+
+impl From<askama::Error> for Refusal {
+    fn from(e: askama::Error) -> Self {
+        Self::new(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("cannot draw the page: {e}"),
+        )
+    }
+}
+
+impl IntoResponse for Refusal {
+    fn into_response(self) -> Response {
+        if self.status.is_server_error() {
+            tracing::error!("{}", self.message);
+        }
+        (
+            self.status,
+            [(header::CONTENT_TYPE, "text/plain; charset=utf-8")],
+            self.message,
+        )
+            .into_response()
+    }
+}
+
+/// The router over `state`.
+pub fn router(state: Arc<State>) -> Router {
+    Router::new()
+        .route("/", get(handlers::index))
+        .route("/open", get(handlers::open_page))
+        .route("/open/list", get(handlers::open_list))
+        .route("/open/open", post(handlers::open_folder))
+        .route("/open/forget", post(handlers::open_forget))
+        .route("/open/close", post(handlers::open_close))
+        .route("/quit", post(handlers::quit))
+        .route("/browser", post(handlers::open_in_browser))
+        .route("/songs", get(handlers::songs))
+        .route("/songs/rows", get(handlers::song_rows))
+        .route("/songs/language-bulk", post(handlers::bulk_language))
+        .route("/songs/tag-bulk", post(handlers::bulk_tag))
+        .route("/songs/delete-bulk", post(handlers::bulk_delete))
+        .route("/songs/favorite-bulk", post(handlers::bulk_favorite))
+        .route("/songs/{id}", get(handlers::song))
+        .route("/songs/{id}/row", get(handlers::song_row))
+        .route("/songs/{id}/rename", post(handlers::rename))
+        .route("/songs/{id}/edit", post(handlers::edit_song))
+        .route("/songs/{id}/language", post(handlers::set_song_language))
+        .route("/songs/{id}/user-score", post(handlers::user_score))
+        .route(
+            "/songs/{id}/favorites/new",
+            post(handlers::song_favorite_new),
+        )
+        .route(
+            "/songs/{id}/favorites/{favorite}",
+            post(handlers::song_favorite),
+        )
+        .route("/songs/{id}/play", post(handlers::play))
+        .route(
+            "/favorites",
+            get(handlers::favorites).post(handlers::create_favorite),
+        )
+        .route("/favorites/add", post(handlers::add_to_favorite))
+        .route("/favorites/{id}/rename", post(handlers::rename_favorite))
+        .route("/favorites/{id}/delete", post(handlers::delete_favorite))
+        .route(
+            "/favorites/{id}/temporary",
+            post(handlers::favorite_temporary),
+        )
+        .route("/lyrics", get(handlers::lyric_search))
+        .route("/lyrics/hits", get(handlers::lyric_hits))
+        .route("/folders", get(handlers::folders))
+        .route("/duplicates", get(handlers::duplicates))
+        .route("/duplicates/suggest", post(handlers::suggest_duplicates))
+        .route(
+            "/packages",
+            get(handlers::packages).post(handlers::create_package),
+        )
+        .route("/packages/add", post(handlers::add_to_package))
+        .route("/packages/from-filter", post(handlers::package_from_filter))
+        .route("/packages/{id}", get(handlers::package))
+        .route("/packages/{id}/delete", post(handlers::delete_package))
+        .route("/packages/{id}/settings", post(handlers::package_settings))
+        .route("/packages/{id}/number", post(handlers::package_number))
+        .route("/packages/{id}/remove", post(handlers::package_remove))
+        .route("/packages/{id}/renumber", post(handlers::package_renumber))
+        .route(
+            "/packages/{id}/sources/add",
+            post(handlers::package_source_add),
+        )
+        .route(
+            "/packages/{id}/sources/remove",
+            post(handlers::package_source_remove),
+        )
+        .route("/packages/{id}/sync", post(handlers::sync_package))
+        .route("/packages/{id}/build", post(handlers::build_package))
+        .route("/scan", get(handlers::scan_page).post(handlers::start_scan))
+        .route("/scan/progress", get(handlers::scan_progress))
+        .route("/scan/stop", post(handlers::stop_scan))
+        .route("/scan/failures/remove", post(handlers::remove_failures))
+        .route("/scan/failures/restore", post(handlers::restore_failures))
+        .route(
+            "/settings",
+            get(handlers::settings).post(handlers::save_settings),
+        )
+        .route("/settings/locale", post(handlers::save_locale))
+        .route("/settings/play", post(handlers::save_playing))
+        .route(
+            "/static/style.css",
+            get(|| embedded("text/css; charset=utf-8", STYLE_CSS)),
+        )
+        .route(
+            "/static/ui.js",
+            get(|| embedded("text/javascript; charset=utf-8", UI_JS)),
+        )
+        .route(
+            "/static/htmx.min.js",
+            get(|| embedded("text/javascript; charset=utf-8", HTMX_JS)),
+        )
+        .route(
+            "/static/icon.png",
+            get(|| async { ([(header::CONTENT_TYPE, "image/png")], ICON_PNG) }),
+        )
+        .layer(axum::middleware::from_fn_with_state(
+            Arc::clone(&state),
+            require_folder,
+        ))
+        .layer(axum::middleware::from_fn_with_state(
+            Arc::clone(&state),
+            speak,
+        ))
+        .layer(axum::middleware::from_fn(guard))
+        .with_state(state)
+}
+
+async fn embedded(content_type: &'static str, body: &'static str) -> impl IntoResponse {
+    (
+        [
+            (header::CONTENT_TYPE, content_type),
+            (header::CACHE_CONTROL, "no-cache"),
+        ],
+        body,
+    )
+}
+
+/// Refuses a request whose `Host` is not the loopback address, and a write from another origin.
+async fn guard(request: Request, next: Next) -> Response {
+    let host = request
+        .headers()
+        .get(header::HOST)
+        .and_then(|h| h.to_str().ok())
+        .map(str::to_owned);
+    if let Some(host) = host {
+        let name = match host.rsplit_once(':') {
+            Some((name, port)) if port.chars().all(|c| c.is_ascii_digit()) => name,
+            _ => host.as_str(),
+        };
+        if !matches!(name, "127.0.0.1" | "localhost" | "[::1]") {
+            return Refusal::new(StatusCode::FORBIDDEN, format!("not served to {host}"))
+                .into_response();
+        }
+    }
+    if is_cross_site(&request) {
+        return Refusal::new(StatusCode::FORBIDDEN, "refused: asked from another site")
+            .into_response();
+    }
+    next.run(request).await
+}
+
+/// Whether a write comes from another origin. GET and HEAD are not gated: they change nothing.
+fn is_cross_site(request: &Request) -> bool {
+    if matches!(
+        *request.method(),
+        axum::http::Method::GET | axum::http::Method::HEAD | axum::http::Method::OPTIONS
+    ) {
+        return false;
+    }
+    let headers = request.headers();
+    if let Some(site) = headers.get("sec-fetch-site").and_then(|v| v.to_str().ok()) {
+        return !matches!(site.trim(), "same-origin" | "none");
+    }
+    let Some(origin) = headers.get(header::ORIGIN) else {
+        return false;
+    };
+    let Ok(origin) = origin.to_str() else {
+        return true;
+    };
+    let host = headers
+        .get(header::HOST)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or_default();
+    origin
+        .strip_prefix("http://")
+        .or_else(|| origin.strip_prefix("https://"))
+        != Some(host)
+}
+
+/// Sends a request that needs a folder to the Open page when none is open: `HX-Redirect` for an
+/// htmx request (a 302 would swap the Open page into whatever the button aimed at), a 302 for a
+/// page.
+async fn require_folder(
+    axum::extract::State(state): axum::extract::State<Arc<State>>,
+    request: Request,
+    next: Next,
+) -> Response {
+    let path = request.uri().path();
+    let free = path == "/"
+        || path.starts_with("/open")
+        || path.starts_with("/static/")
+        || path == "/quit"
+        || path == "/browser";
+    if free || state.root().is_some() {
+        return next.run(request).await;
+    }
+    if request.headers().contains_key("hx-request") {
+        return (StatusCode::OK, [("HX-Redirect", "/open")]).into_response();
+    }
+    Redirect::to("/open").into_response()
+}

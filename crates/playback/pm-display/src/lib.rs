@@ -1,12 +1,13 @@
 //! The falling-notes screen: notes fall toward a keyboard and light the keys they reach.
 //!
 //! * [`keyboard`] lays the keys out across a width, with no drawing, so it is tested on its own.
-//! * [`colour`] gives every note its colour, in the scheme chosen.
+//! * [`color`] gives every note its color, in the scheme chosen.
 //! * [`view`] draws one part's notes: the [`PianoRoll`] on the keys, or [`DrumLanes`] for drums.
 //! * [`screen`] draws a frame with SDL3: the notes of the parts played, the keyboard, the
 //!   parts list.
 //! * [`controls`] lays out and draws the control strip: the practice aids as buttons, and a seek
 //!   bar.
+//! * `pictures` draws a picture of each drum lane's drum on its pad.
 //! * [`choices`] draws a small list to pick from over the screen: the MIDI ports.
 //! * [`lyrics`] draws a song's lyrics over the falling notes, as KaraokeMachine does.
 //! * [`browser`] draws the song browser.
@@ -14,17 +15,18 @@
 
 pub mod browser;
 pub mod choices;
-pub mod colour;
+pub mod color;
 pub mod controls;
 pub mod keyboard;
 pub mod lyrics;
+mod pictures;
 pub mod screen;
 pub mod text;
 pub mod view;
 
 pub use crate::browser::{BrowserLayout, BrowserRow, BrowserView, draw_browser};
 pub use crate::choices::{ChoiceHit, ChoiceList};
-pub use crate::colour::Scheme;
+pub use crate::color::Scheme;
 pub use crate::controls::{ControlHit, Controls};
 pub use crate::keyboard::{KeyRange, Keyboard};
 pub use crate::lyrics::{LyricsPlace, LyricsView};

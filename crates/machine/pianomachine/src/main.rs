@@ -2,9 +2,9 @@
 //!
 //! ```text
 //! pianomachine [--soundfont BANK.sf2] [--packages DIR]... [--play] [--part N,N] [--mute N,N]
-//!              [SONG.mid]
+//!              [--solo N,N] [--no-lights] [SONG.mid]
 //! pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT]
-//!              [--at SECONDS] [--part N,N] [--mute N,N] [SONG.mid]
+//!              [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [SONG.mid]
 //! ```
 //!
 //! The app opens on the **song browser**: every song of every `.pmpkg` package in the data
@@ -13,17 +13,26 @@
 //! browser. A MIDI or KAR file given on the command line or dropped on the window plays on its own,
 //! with one automatic part per channel.
 //!
-//! The SoundFont comes from `--soundfont`, else from `PM_SOUNDFONT`; with neither, or when that bank
-//! does not load, the bundled GeneralUser GS plays, with a notice saying why. `--play` starts the
+//! The SoundFont comes from `--soundfont`, else from `PM_SOUNDFONT`. With neither, the app plays
+//! the recommended Colombo GM GS2 from the data folder's `soundfonts` folder; until it is there,
+//! the bundled GeneralUser GS plays while Colombo downloads, and the app changes to it when it
+//! has (`--no-download` turns that off). When a bank set does not load, the bundled one plays,
+//! with a notice saying why. `--play` starts the
 //! song given at once. `--screenshot` draws one frame into a BMP and exits, with no sound: the song
 //! at `--at`, or the browser (searching `--search`) when no song is given.
 //!
-//! Each part has two switches: **play** (the player plays it, so its notes are drawn) and **mute**
-//! (it is silent). A number key, or a click on the part's name or Play box, toggles play; Shift
-//! with the number, or a click on the Mute box, toggles mute. Any part, past 9 too, is reached
-//! with the parts list's cursor: Page Up and Page Down move it, Enter toggles play and Shift+Enter
-//! mute; the list scrolls with it, and with the mouse wheel. `--part` and `--mute` set them by
-//! part number, from 1, at the start.
+//! Each part has three switches: **play** (the player plays it, so its notes are drawn), **mute**
+//! (it is silent) and **solo** (while any part is soloed, only the soloed parts sound). A number
+//! key, or a click on the part's name or Play box, toggles play; Shift with the number, or a click
+//! on the Mute box, toggles mute; Ctrl with the number, or a click on the Solo box, toggles solo.
+//! Any part, past 9 too, is reached with the parts list's cursor: Page Up and Page Down move it,
+//! Enter toggles play, Shift+Enter mute and Ctrl+Enter solo; the list scrolls with it, and with
+//! the mouse wheel. `0` plays none, Shift+`0` unmutes all and Ctrl+`0` unsolos all. `--part`,
+//! `--mute` and `--solo` set them by part number, from 1, at the start.
+//!
+//! Beside each part's name a light is lit while a note of the part sounds, so the parts playing
+//! can be told apart by ear and eye; **N** turns the lights off and on (`--no-lights` at the
+//! start). In the colors by part, each part's name is drawn in its color.
 //!
 //! The practice aids: **-** and **=** slow the song down and speed it up in 5% steps (25% to
 //! 150%); `--speed PERCENT` sets the speed at the start. **A** sets a loop's start, **B** its end
@@ -38,8 +47,8 @@
 //!
 //! A song's lyrics are drawn over the falling notes, at the top; **L** hides and shows them and
 //! **Shift+L** moves them between the top and the middle. `--lyrics top|middle|off` at the start.
-//! **C** cycles the colour schemes: by pitch class, by pitch class and octave, by part, by hand;
-//! `--colours pitch|octave|part|hand` at the start.
+//! **C** cycles the color schemes: by pitch class, by pitch class and octave, by part, by hand;
+//! `--colors pitch|octave|part|hand` at the start.
 //!
 //! Built with the `midi` feature, the song can play through an external synthesizer and the keys
 //! pressed on a MIDI instrument light up: **O** cycles the output (the built-in synthesizer, then
@@ -52,6 +61,8 @@
 
 mod audio;
 mod browser;
+mod fetch;
+mod machine;
 #[cfg(feature = "midi")]
 mod midi;
 mod practice;
@@ -67,11 +78,11 @@ use pm_audio::{AudioOutput, Command};
 #[cfg(feature = "midi")]
 use pm_display::ChoiceHit;
 use pm_display::{
-    BrowserLayout, BrowserView, ControlHit, Controls, LyricsPlace, LyricsView, Overlay, PanelHit,
-    PartLine, Scheme, Screen, Shown, Text, draw_browser,
+    BrowserLayout, BrowserView, ControlHit, Controls, DrumLanes, LyricsPlace, LyricsView, Overlay,
+    PanelHit, PartLine, Scheme, Screen, Shown, Text, draw_browser,
 };
 use pm_pkg::{Catalog, Playable};
-use pm_song::{Parts, Song};
+use pm_song::{NO_PART, Parts, Song};
 use rustysynth::SoundFont;
 use sdl3::event::Event;
 use sdl3::keyboard::{Keycode, Mod, Scancode};
@@ -98,10 +109,12 @@ const DRAG_SEEK_US: u64 = 50_000;
 const TEXT_PT: f32 = 20.0;
 
 const HELP: &str = "Space play/pause  Left/Right 5s  Home start (or A)  1-9 play a part  Shift+1-9 \
-                    mute it  PgUp/PgDn pick a part  Enter play it  Shift+Enter mute it  0 play none  \
-                    Shift+0 unmute all  Tab parts and controls  Esc songs\n\
+                    mute it  Ctrl+1-9 solo it  PgUp/PgDn pick a part  Enter play it  \
+                    Shift/Ctrl+Enter mute/solo it  0 play none  Shift+0 unmute all  \
+                    Ctrl+0 unsolo all  Tab parts and controls  Esc songs\n\
                     -/= slower/faster  Up/Down transpose  A/B loop  Backspace clear loop  \
-                    M metronome  Shift+M count-in  [/] click volume  L lyrics  Shift+L lyrics top/middle  C colours";
+                    M metronome  Shift+M count-in  [/] click volume  L lyrics  Shift+L lyrics top/middle  C colors  \
+                    N part lights";
 
 /// The MIDI keys, added to the help's second line.
 #[cfg(feature = "midi")]
@@ -125,17 +138,19 @@ const MIDI_USAGE: &str = "";
 
 const BROWSER_KEYS: &str = "Type to search  Up/Down choose  Enter play  Esc quit";
 
-const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2] [--packages DIR]... [--play] \
-                     [--part N,N] [--mute N,N] [--speed PERCENT] [--transpose N] \
+const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] [--packages DIR]...                      [--play] \
+                     [--part N,N] [--mute N,N] [--solo N,N] [--speed PERCENT] [--transpose N] \
                      [--loop A,B] [--metronome] [--no-count-in] [--click-volume PERCENT] \
-                     [--lyrics top|middle|off] \
-                     [--colours pitch|octave|part|hand] [SONG.mid]\n       \
+                     [--lyrics top|middle|off] [--no-lights] \
+                     [--colors pitch|octave|part|hand] [--api-port N | --no-api] [SONG.mid]\n       \
                      pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT] \
-                     [--at SECONDS] [--part N,N] [--mute N,N] [--speed PERCENT] \
+                     [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--speed PERCENT] \
                      [--transpose N] [--loop A,B] [SONG.mid]";
 
 struct Args {
     soundfont: Option<PathBuf>,
+    /// Whether, with no bank set, Colombo may be downloaded (not with `--no-download`).
+    download: bool,
     /// Package folders from `--packages`, before `PM_PACKAGES` and the data folder's.
     packages: Vec<PathBuf>,
     song: Option<PathBuf>,
@@ -146,14 +161,20 @@ struct Args {
     at_us: u64,
     /// Parts the player plays at the start, numbered from 0.
     part: Vec<usize>,
+    /// Parts soloed at the start, numbered from 0.
+    solo: Vec<usize>,
+    /// Whether the parts list has its lights, lit while a part's note sounds.
+    lights: bool,
     /// Parts muted at the start, numbered from 0.
     mute: Vec<usize>,
     /// The practice aids at the start.
     practice: Practice,
     /// Where lyrics are drawn at the start; `None` hides them.
     lyrics: Option<LyricsPlace>,
-    /// How notes are coloured at the start.
+    /// How notes are colored at the start.
     scheme: Scheme,
+    /// The port the API listens on, on the loopback address; `None` with `--no-api`.
+    api_port: Option<u16>,
     /// The MIDI output (`--midi-out`), by name or part of one.
     #[cfg(feature = "midi")]
     midi_out: Option<String>,
@@ -221,6 +242,7 @@ fn parse_args() -> Result<Args> {
         soundfont: std::env::var_os("PM_SOUNDFONT")
             .filter(|v| !v.is_empty())
             .map(PathBuf::from),
+        download: true,
         packages: Vec::new(),
         song: None,
         play: false,
@@ -229,9 +251,12 @@ fn parse_args() -> Result<Args> {
         at_us: 0,
         part: Vec::new(),
         mute: Vec::new(),
+        solo: Vec::new(),
+        lights: true,
         practice: Practice::default(),
         lyrics: Some(LyricsPlace::Top),
         scheme: Scheme::default(),
+        api_port: Some(pm_api::DEFAULT_PORT),
         #[cfg(feature = "midi")]
         midi_out: None,
         #[cfg(feature = "midi")]
@@ -273,14 +298,25 @@ fn parse_args() -> Result<Args> {
             }
             Some("--part") => args.part = part_numbers("--part", it.next())?,
             Some("--mute") => args.mute = part_numbers("--mute", it.next())?,
+            Some("--solo") => args.solo = part_numbers("--solo", it.next())?,
+            Some("--no-lights") => args.lights = false,
+            Some("--no-api") => args.api_port = None,
+            Some("--no-download") => args.download = false,
+            Some("--api-port") => {
+                let port: u16 = it
+                    .next()
+                    .and_then(|s| s.to_str()?.parse().ok())
+                    .context("--api-port needs a port number")?;
+                args.api_port = Some(port);
+            }
             Some("--metronome") => args.practice.metronome = true,
-            Some("--colours" | "--colors") => {
+            Some("--colors" | "--colours") => {
                 args.scheme = it
                     .next()
                     .as_ref()
                     .and_then(|s| s.to_str())
                     .and_then(Scheme::from_name)
-                    .context("--colours needs pitch, octave, part or hand")?;
+                    .context("--colors needs pitch, octave, part or hand")?;
             }
             Some("--lyrics") => {
                 args.lyrics = match it.next().as_ref().and_then(|s| s.to_str()) {
@@ -369,16 +405,25 @@ fn parse_args() -> Result<Args> {
     Ok(args)
 }
 
-/// The data folder's `packages` folder: `%APPDATA%\PianoMachine\packages` on Windows,
-/// `~/Library/Application Support/PianoMachine/packages` on macOS,
-/// `~/.local/share/pianomachine/packages` on Linux.
-fn default_packages_dir() -> Option<PathBuf> {
+/// The data folder: `%APPDATA%\PianoMachine` on Windows,
+/// `~/Library/Application Support/PianoMachine` on macOS, `~/.local/share/pianomachine` on Linux.
+fn data_dir() -> Option<PathBuf> {
     let name = if cfg!(any(windows, target_os = "macos")) {
         "PianoMachine"
     } else {
         "pianomachine"
     };
-    directories::BaseDirs::new().map(|dirs| dirs.data_dir().join(name).join("packages"))
+    directories::BaseDirs::new().map(|dirs| dirs.data_dir().join(name))
+}
+
+/// The data folder's `packages` folder.
+fn default_packages_dir() -> Option<PathBuf> {
+    data_dir().map(|dir| dir.join("packages"))
+}
+
+/// The data folder's `soundfonts` folder, where Colombo is downloaded to.
+fn soundfonts_dir() -> Option<PathBuf> {
+    data_dir().map(|dir| dir.join("soundfonts"))
 }
 
 /// Every folder packages are read from, and problems finding them. The data folder's is created
@@ -432,6 +477,9 @@ struct Loaded {
     /// Whether each part is silent, by part number. The UI's copy; the audio thread reads
     /// [`pm_audio::Shared::mutes`].
     muted: Vec<bool>,
+    /// Whether each part is soloed, by part number: while any is, the others and the notes in no
+    /// part are silent too. [`App::sync_mutes`] gives the audio thread what results.
+    solo: Vec<bool>,
     /// The part the parts list's cursor is on, once it has been moved.
     cursor: Option<usize>,
     /// The first part in view in the parts list.
@@ -446,6 +494,7 @@ impl Loaded {
             parts: Arc::new(parts),
             played: vec![false; count],
             muted: vec![false; count],
+            solo: vec![false; count],
             cursor: None,
             first: 0,
         }
@@ -477,7 +526,10 @@ impl Loaded {
         }
     }
 
-    fn part_lines(&self) -> Vec<PartLine> {
+    /// The parts list at `now_us`: each part's switches, its color when `scheme` colors by part,
+    /// and, with `lights`, whether a note of it sounds.
+    fn part_lines(&self, now_us: u64, scheme: Scheme, lights: bool) -> Vec<PartLine> {
+        let sounding = lights.then(|| self.sounding(now_us));
         self.parts
             .parts
             .iter()
@@ -487,9 +539,46 @@ impl Loaded {
                 key: char::from_digit(i as u32 + 1, 10).filter(|_| i < 9),
                 played: self.played[i],
                 muted: self.muted[i],
+                solo: self.solo[i],
+                color: (scheme == Scheme::Part).then(|| pm_display::color::part_color(i)),
+                sounding: sounding.as_ref().map(|s| s[i]),
             })
             .collect()
     }
+
+    /// Whether a note of each part sounds at `now_us`, by part number. A note shorter than a drum
+    /// pad's flash counts for that long, so a short hit still blinks.
+    fn sounding(&self, now_us: u64) -> Vec<bool> {
+        let mut sounding = vec![false; self.parts.parts.len()];
+        let from = now_us.saturating_sub(DrumLanes::FLASH_US);
+        for (i, note) in self.song.notes_between(from, now_us + 1) {
+            let lasts = note.end_us.max(note.start_us + DrumLanes::FLASH_US);
+            if note.start_us > now_us || lasts <= now_us {
+                continue;
+            }
+            let part = self.parts.note_part.get(i).copied().unwrap_or(NO_PART);
+            if let Some(slot) = sounding.get_mut(usize::from(part)) {
+                *slot = true;
+            }
+        }
+        sounding
+    }
+
+    /// Whether `part` sounds as switched: not muted, and soloed if any part is.
+    fn audible(&self, part: usize) -> bool {
+        let soloing = self.solo.contains(&true);
+        !self.muted.get(part).copied().unwrap_or(false)
+            && (!soloing || self.solo.get(part).copied().unwrap_or(false))
+    }
+}
+
+/// Sets `mutes` to the parts of `loaded` that are silent as switched, and the notes in no part.
+fn set_mutes(mutes: &pm_audio::Mutes, loaded: &Loaded) {
+    for part in 0..loaded.muted.len() {
+        // Part numbers fit in a byte: `Parts` holds at most `MAX_PARTS`.
+        mutes.set(part as u8, !loaded.audible(part));
+    }
+    mutes.set(NO_PART, !loaded.audible(usize::from(NO_PART)));
 }
 
 struct App {
@@ -504,6 +593,8 @@ struct App {
     screen: Screen,
     clock: Clock,
     show_parts: bool,
+    /// Whether each part in the parts list has a light that is lit while a note of it sounds.
+    lights: bool,
     /// Problems with sound, shown on both screens until they are fixed.
     problems: Vec<String>,
     /// That the bundled bank plays because none is set: shown on the browser only, so the song's
@@ -528,7 +619,7 @@ struct App {
     lyrics_shown: bool,
     /// Where lyrics are drawn.
     lyrics_place: LyricsPlace,
-    /// How notes are coloured.
+    /// How notes are colored.
     scheme: Scheme,
     /// A short notice and when it was given, shown for [`NOTICE_FOR`].
     notice: Option<(String, Instant)>,
@@ -544,9 +635,46 @@ struct App {
     /// The list of MIDI ports open to pick from, if one is.
     #[cfg(feature = "midi")]
     port_list: Option<midi::PortList>,
+    /// What the API asks of the main loop, while it serves.
+    orders: Option<Receiver<machine::Order>>,
+    /// Colombo downloading, while the bundled bank plays.
+    fetch: Option<fetch::Downloader>,
 }
 
 impl App {
+    /// Shows how Colombo's download is going, and changes to it once it has loaded.
+    fn poll_fetch(&mut self) {
+        let Some(downloader) = &self.fetch else {
+            return;
+        };
+        if let Some(soundfont) = downloader.take() {
+            self.fetch = None;
+            if let Some(audio) = &mut self.audio
+                && let Err(e) = audio.set_soundfont(&soundfont)
+            {
+                tracing::error!("Colombo refused: {e}");
+                self.bank_notice = vec![format!("{} refused: {e}", fetch::COLOMBO.title)];
+                return;
+            }
+            // An output opened later builds its synthesizer from this one.
+            self.soundfont = Some(soundfont);
+            self.bank_notice.clear();
+            self.notify(format!("Now playing with {}", fetch::COLOMBO.title));
+            return;
+        }
+        let status = downloader.status();
+        let mut notice = vec![format!("Playing the bundled {} for now", pm_bank::NAME)];
+        notice.extend(status.line(&fetch::COLOMBO));
+        if matches!(status, fetch::Fetching::Failed(_)) {
+            notice.push(
+                "Colombo is downloaded at the next start; or pass --soundfont BANK.sf2 or set                  PM_SOUNDFONT"
+                    .to_owned(),
+            );
+            self.fetch = None;
+        }
+        self.bank_notice = notice;
+    }
+
     /// Shows `loaded`, titled `title`, and hands it to the audio thread, paused at the start.
     fn show(&mut self, loaded: Loaded, title: String) {
         tracing::info!(
@@ -611,6 +739,23 @@ impl App {
         }
     }
 
+    /// Does what the API asked since the last frame; says whether a song was sent, so the window
+    /// can come forward.
+    fn take_orders(&mut self) -> bool {
+        let mut shown = false;
+        while let Some(order) = self.orders.as_ref().and_then(|o| o.try_recv().ok()) {
+            match order {
+                machine::Order::Play { loaded, title } => {
+                    tracing::info!(title, "playing a song sent to the API");
+                    self.show(Loaded::new(loaded.song, loaded.parts), title);
+                    self.send(Command::Play);
+                    shown = true;
+                }
+            }
+        }
+        shown
+    }
+
     /// Back to the browser, pausing the song.
     fn back_to_browser(&mut self) {
         self.send(Command::Pause);
@@ -649,9 +794,37 @@ impl App {
             return;
         };
         *slot = muted;
-        if let Some(audio) = &self.audio {
-            // Part numbers fit in a byte: `Parts` holds at most `MAX_PARTS`.
-            audio.shared().mutes.set(part as u8, muted);
+        self.sync_mutes();
+    }
+
+    /// Solos or unsolos `part`.
+    fn set_solo(&mut self, part: usize, solo: bool) {
+        let Some(slot) = self.loaded.as_mut().and_then(|l| l.solo.get_mut(part)) else {
+            return;
+        };
+        *slot = solo;
+        self.sync_mutes();
+    }
+
+    fn toggle_solo(&mut self, part: usize) {
+        let solo = self.loaded.as_ref().and_then(|l| l.solo.get(part).copied());
+        if let Some(solo) = solo {
+            self.set_solo(part, !solo);
+        }
+    }
+
+    fn unsolo_all(&mut self) {
+        if let Some(loaded) = &mut self.loaded {
+            loaded.solo.fill(false);
+        }
+        self.sync_mutes();
+    }
+
+    /// Tells the audio thread which parts are silent: the muted ones, and while a part is soloed,
+    /// every part not soloed and the notes in no part.
+    fn sync_mutes(&self) {
+        if let (Some(loaded), Some(audio)) = (&self.loaded, &self.audio) {
+            set_mutes(&audio.shared().mutes, loaded);
         }
     }
 
@@ -735,10 +908,7 @@ impl App {
             }
         }
         let song = self.loaded.as_ref().map(|loaded| {
-            for (part, &muted) in loaded.muted.iter().enumerate() {
-                // Part numbers fit in a byte: `Parts` holds at most `MAX_PARTS`.
-                audio.shared().mutes.set(part as u8, muted);
-            }
+            set_mutes(&audio.shared().mutes, loaded);
             SongPlace {
                 song: Arc::clone(&loaded.song),
                 parts: Arc::clone(&loaded.parts),
@@ -897,7 +1067,11 @@ impl App {
             None => String::new(),
         };
         let (parts, parts_first, parts_cursor) = match &self.loaded {
-            Some(loaded) if self.show_parts => (loaded.part_lines(), loaded.first, loaded.cursor),
+            Some(loaded) if self.show_parts => (
+                loaded.part_lines(now, self.scheme, self.lights),
+                loaded.first,
+                loaded.cursor,
+            ),
             _ => (Vec::new(), 0, None),
         };
         let controls = match &self.loaded {
@@ -1079,6 +1253,7 @@ impl App {
     /// key is on the keyboard, whatever the layout says it is.
     fn song_key(&mut self, key: Keycode, scancode: Option<Scancode>, keymod: Mod, height: f32) {
         let shift = keymod.intersects(Mod::LSHIFTMOD | Mod::RSHIFTMOD);
+        let ctrl = keymod.intersects(Mod::LCTRLMOD | Mod::RCTRLMOD);
         if let Some(up) = click_volume_key(key, scancode) {
             if let Some(command) = self.practice.step_click_volume(up) {
                 self.send(command);
@@ -1128,7 +1303,7 @@ impl App {
                     self.notify(notice);
                 }
             }
-            Keycode::C => self.control(ControlHit::Colours),
+            Keycode::C => self.control(ControlHit::Colors),
             Keycode::L if shift => {
                 self.lyrics_shown = true;
                 self.lyrics_place = match self.lyrics_place {
@@ -1142,6 +1317,7 @@ impl App {
             Keycode::Up => self.control(ControlHit::TransposeUp),
             Keycode::Down => self.control(ControlHit::TransposeDown),
             Keycode::Backspace => self.control(ControlHit::ClearLoop),
+            Keycode::_0 | Keycode::Kp0 if ctrl => self.unsolo_all(),
             Keycode::_0 | Keycode::Kp0 if shift => self.unmute_all(),
             Keycode::_0 | Keycode::Kp0 => self.play_none(),
             Keycode::Tab => self.show_parts = !self.show_parts,
@@ -1149,16 +1325,26 @@ impl App {
             Keycode::PageDown => self.move_part_cursor(1, height),
             Keycode::Return | Keycode::KpEnter => {
                 if let Some(part) = self.loaded.as_ref().and_then(|l| l.cursor) {
-                    if shift {
+                    if ctrl {
+                        self.toggle_solo(part);
+                    } else if shift {
                         self.toggle_muted(part);
                     } else {
                         self.toggle_played(part);
                     }
                 }
             }
+            Keycode::N => {
+                self.lights = !self.lights;
+                self.notify(format!(
+                    "Part lights {}",
+                    if self.lights { "on" } else { "off" }
+                ));
+            }
             Keycode::Minus | Keycode::KpMinus => self.control(ControlHit::Slower),
             Keycode::Equals | Keycode::Plus | Keycode::KpPlus => self.control(ControlHit::Faster),
             key => match part_key(key) {
+                Some(part) if ctrl => self.toggle_solo(part),
                 Some(part) if shift => self.toggle_muted(part),
                 Some(part) => self.toggle_played(part),
                 None => {}
@@ -1226,9 +1412,9 @@ impl App {
                     (false, _) => self.notify("Lyrics off"),
                 }
             }
-            ControlHit::Colours => {
+            ControlHit::Colors => {
                 self.scheme = self.scheme.next();
-                self.notify(format!("Colours {}", self.scheme.name()));
+                self.notify(format!("Colors {}", self.scheme.name()));
             }
             ControlHit::Seek(position_us) => {
                 self.send(Command::Seek(position_us));
@@ -1307,6 +1493,7 @@ impl App {
         match self.screen.panel_hit(&self.text, size, &overlay, x, y) {
             Some(PanelHit::Play(part)) => self.toggle_played(part),
             Some(PanelHit::Mute(part)) => self.toggle_muted(part),
+            Some(PanelHit::Solo(part)) => self.toggle_solo(part),
             None => {}
         }
     }
@@ -1443,6 +1630,11 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
                     *slot = true;
                 }
             }
+            for &part in &args.solo {
+                if let Some(slot) = loaded.solo.get_mut(part) {
+                    *slot = true;
+                }
+            }
             let screen = Screen::for_song(&loaded.song, &loaded.parts, args.practice.transpose)
                 .with_text(&app.text);
             let overlay = Overlay {
@@ -1453,7 +1645,7 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
                 status: status(&args.practice, "", args.at_us, loaded.song.duration_us),
                 message: Vec::new(),
                 help: help(),
-                parts: loaded.part_lines(),
+                parts: loaded.part_lines(args.at_us, args.scheme, args.lights),
                 parts_first: 0,
                 parts_cursor: None,
                 controls: Some(controls(
@@ -1551,6 +1743,7 @@ fn main() -> Result<()> {
         screen: Screen::default(),
         clock: Clock::default(),
         show_parts: true,
+        lights: args.lights,
         problems,
         bank_notice: Vec::new(),
         song_problem: None,
@@ -1573,17 +1766,37 @@ fn main() -> Result<()> {
         midi_choices: (args.midi_out.clone(), args.midi_in.clone(), args.midi_thru),
         #[cfg(feature = "midi")]
         port_list: None,
+        orders: None,
+        fetch: None,
     };
 
     // A bank set that did not load is a problem, shown on both screens; with none set, the notice
     // stays on the browser, where it is read before a song opens. Chosen before a screenshot too, so
     // the browser's shows the notice as the app would.
-    let (soundfont, notice, problem) = choose_soundfont(args.soundfont.as_deref());
+    let colombo = soundfonts_dir().map(|dir| dir.join(fetch::COLOMBO.name));
+    let chosen = args
+        .soundfont
+        .clone()
+        .or_else(|| colombo.clone().filter(|path| path.is_file()));
+    let (soundfont, notice, problem) = choose_soundfont(chosen.as_deref());
     app.soundfont = soundfont;
     if problem {
         app.problems.extend(notice);
     } else {
         app.bank_notice = notice;
+    }
+    // With no bank set and no Colombo yet, it downloads while the bundled bank plays; not for a
+    // screenshot, which exits at once.
+    if chosen.is_none()
+        && args.download
+        && args.screenshot.is_none()
+        && let Some(dir) = colombo.as_deref().and_then(Path::parent)
+    {
+        let downloader = fetch::Downloader::default();
+        match downloader.start(fetch::COLOMBO, dir.to_owned()) {
+            Ok(()) => app.fetch = Some(downloader),
+            Err(e) => tracing::warn!("could not start downloading Colombo: {e}"),
+        }
     }
 
     if let Some(out) = &args.screenshot {
@@ -1591,6 +1804,22 @@ fn main() -> Result<()> {
     }
 
     app.check_songs();
+    // The API, on the loopback address: a Builder on this computer sends songs to it. A port in
+    // use (another PianoMachine) leaves it off, with a notice, and the app works without it.
+    let _api = args.api_port.and_then(|port| {
+        let (machine, orders) = machine::Machine::new(app.catalog.songs.len());
+        match pm_api::Server::start(port, Arc::new(machine)) {
+            Ok(server) => {
+                app.orders = Some(orders);
+                Some(server)
+            }
+            Err(e) => {
+                tracing::warn!(port, "the API is off: {e}");
+                app.notify(format!("Remote play is off: port {port} is in use"));
+                None
+            }
+        }
+    });
     if let Err(e) = app.open_audio() {
         tracing::error!("no audio: {e}");
         app.device = Device::never_opened(e);
@@ -1602,6 +1831,9 @@ fn main() -> Result<()> {
         }
         for &part in &args.mute {
             app.set_muted(part, true);
+        }
+        for &part in &args.solo {
+            app.set_solo(part, true);
         }
         if args.practice.transpose != 0 && app.loaded.is_some() {
             app.practice.transpose = args.practice.transpose;
@@ -1693,6 +1925,11 @@ fn main() -> Result<()> {
         #[cfg(feature = "midi")]
         app.poll_midi();
         app.collect_checks();
+        app.poll_fetch();
+        if app.take_orders() {
+            // A curator pressed Play in the Builder: show them the song where it plays.
+            canvas.window_mut().raise();
+        }
         if let Some(audio) = &mut app.audio {
             audio.collect_retired();
             if let Some(reason) = audio.failure().map(str::to_owned) {
@@ -1733,6 +1970,43 @@ fn main() -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A song of two parts, one per channel: a half-second note on channel 1 from the start, then
+    /// a 10 ms hit on channel 2 at half a second.
+    fn two_parts() -> Loaded {
+        #[rustfmt::skip]
+        let bytes = [
+            b'M', b'T', b'h', b'd', 0, 0, 0, 6, 0, 0, 0, 1, 0x01, 0xE0,
+            b'M', b'T', b'r', b'k', 0, 0, 0, 21,
+            0x00, 0x90, 60, 100,
+            0x83, 0x60, 0x80, 60, 0,
+            0x00, 0x91, 62, 100,
+            0x0A, 0x81, 62, 0,
+            0x00, 0xFF, 0x2F, 0x00,
+        ];
+        Loaded::loose(Song::from_bytes(&bytes).expect("song"))
+    }
+
+    #[test]
+    fn a_part_lights_while_its_note_sounds_and_a_short_hit_for_a_moment() {
+        let loaded = two_parts();
+        assert_eq!(loaded.sounding(250_000), [true, false]);
+        assert_eq!(loaded.sounding(600_000), [false, true], "the hit, flashing");
+        assert_eq!(loaded.sounding(700_000), [false, false]);
+    }
+
+    #[test]
+    fn a_solo_silences_the_other_parts_and_the_notes_in_no_part() {
+        let mut loaded = two_parts();
+        let no_part = usize::from(NO_PART);
+        assert!(loaded.audible(0) && loaded.audible(1) && loaded.audible(no_part));
+        loaded.solo[1] = true;
+        assert!(!loaded.audible(0) && loaded.audible(1) && !loaded.audible(no_part));
+        loaded.muted[1] = true;
+        assert!(!loaded.audible(1), "muted, though soloed");
+        loaded.solo[1] = false;
+        assert!(loaded.audible(0) && loaded.audible(no_part));
+    }
 
     #[test]
     fn without_a_bank_the_bundled_one_plays_and_says_why() {
