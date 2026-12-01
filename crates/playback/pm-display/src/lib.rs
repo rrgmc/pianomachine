@@ -22,6 +22,7 @@ pub mod keyboard;
 pub mod lyrics;
 mod pictures;
 pub mod screen;
+mod sections;
 pub mod text;
 pub mod view;
 

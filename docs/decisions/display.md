@@ -57,12 +57,32 @@ never what sounds or which parts are played.
 in watch mode it spans every part's not hidden** (2026-12-01). Only the parts played are drawn, so the keys
 of the rest only made every key narrower: over 8,000 songs, one part played gets keys about 1.8
 times as wide. The range follows the choice of parts, never the song's progress, so the keyboard
-does not move while the player plays. Resizing as the song plays was measured too and left out: it
-added little once the keys fit the part (about 1.9 times instead of 1.8), at the cost of a change
-every few minutes. A roll with none of the parts played on it, which shows its parts dimmed,
+does not move while the player plays; following the song is a switch of its own, off by default
+(below). A roll with none of the parts played on it, which shows its parts dimmed,
 spans the keys of those not hidden. A roll whose parts would leave it no keys (only drums played
 on it, or every part on it hidden) keeps all of its parts' keys. Keys the player presses outside
 the range are not marked.
+
+## Auto-fit: the keys can follow the song, in sections of fifteen seconds
+
+**Z, or the Auto-fit button, fits each roll's keys to the section of the song being played rather
+than to the whole song; off by default, and `--auto-fit on` at the start** (2026-12-01). In many
+songs a few passages stretch the keyboard for the rest; but a keyboard that changes under the
+player gets in the way, so it is a switch, and it changes seldom:
+
+- **The song is split into sections of at least fifteen seconds**, each with only the keys its
+  notes need, chosen to show the fewest keys over the song with each change costing as much as a
+  key shown for thirty seconds more. Each section holds every note in view while it lasts, so no
+  note falls outside the keyboard, and a move between distant ranges passes through a section wide
+  enough for both.
+- The `roll_fit` experiment (8,000 songs) chose this over refitting as soon as the notes allow,
+  which changes about every seven seconds, and over a minimum time between changes, which needs
+  about as many changes for the same gain. In watch mode it makes the keys about 1.2 times as wide
+  with a change every forty seconds or so; with one part played, about 1.9 times against 1.8 for
+  the part's own range, a change every three or four minutes.
+- **The drum lanes keep the width the whole song's keys give them**, so only the keys change.
+- Sections are made again when the parts played, hidden or on the second roll change; with two
+  rolls, each has its own, C to C.
 
 ## The keyboard leaves out stray notes
 

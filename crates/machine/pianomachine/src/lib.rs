@@ -66,6 +66,9 @@
 //! the Names button, hides and shows them. `--note-names on|off` at the start. **Shift+K**, or the
 //! Repeats button, names only the first of a run of one key in a part, leaving the notes repeating
 //! it bare; `--repeated-names on|off` at the start.
+//! **Z**, or the Auto-fit button, fits the keyboard to the section of the song being played
+//! (fifteen seconds at least) rather than to the whole song, so the keys are wider where the
+//! notes stay close together; `--auto-fit on|off` at the start (off).
 //! **F1** and **F2**, or the Pitch and Part buttons, choose the color scheme: by pitch class or by
 //! part; `--colors pitch|part` at the start.
 //!
@@ -136,7 +139,7 @@ const HELP: &str = "Space play/pause  Left/Right 5s  Home start (or A)  1-9 play
                     Tab parts and controls  Esc songs\n\
                     -/= slower/faster  Up/Down transpose  A/B loop  Backspace clear loop  \
                     M metronome  Shift+M count-in  [/] click volume  L lyrics  K note names  Shift+K repeated names  \
-                    F1/F2 colors by pitch/part  N part lights  D drum lanes always";
+                    Z auto-fit keys  F1/F2 colors by pitch/part  N part lights  D drum lanes always";
 
 /// The MIDI keys, added to the help's second line.
 #[cfg(feature = "midi")]
@@ -164,7 +167,7 @@ const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] 
                      [--part N,N] [--mute N,N] [--solo N,N] [--second N,N] [--speed PERCENT] \
                      [--transpose N] \
                      [--loop A,B] [--metronome] [--no-count-in] [--click-volume PERCENT] \
-                     [--lyrics on|off] [--note-names on|off] [--repeated-names on|off] \n                     [--no-lights] [--drums] \
+                     [--lyrics on|off] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--no-lights] [--drums] \
                      [--colors pitch|part] [--api-port N | --no-api] [SONG.mid | PACKAGE.pmpkg]\n       \
                      pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT] \
                      [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--second N,N] \
@@ -204,6 +207,8 @@ struct Args {
     note_names: bool,
     /// Whether every note of a run of one key is named at the start, not only the first.
     repeated_names: bool,
+    /// Whether the keyboard fits the section of the song being played at the start.
+    auto_fit: bool,
     /// How notes are colored at the start.
     scheme: Scheme,
     /// The port the API listens on, on the loopback address; `None` with `--no-api`.
@@ -292,6 +297,7 @@ fn parse_args() -> Result<Args> {
         lyrics: true,
         note_names: true,
         repeated_names: true,
+        auto_fit: false,
         scheme: Scheme::default(),
         api_port: Some(pm_api::DEFAULT_PORT),
         #[cfg(feature = "midi")]
@@ -376,6 +382,13 @@ fn parse_args() -> Result<Args> {
                     Some("on") => true,
                     Some("off") => false,
                     _ => bail!("--repeated-names needs on or off"),
+                };
+            }
+            Some("--auto-fit") => {
+                args.auto_fit = match it.next().as_ref().and_then(|s| s.to_str()) {
+                    Some("on") => true,
+                    Some("off") => false,
+                    _ => bail!("--auto-fit needs on or off"),
                 };
             }
             Some("--no-count-in") => args.practice.count_in = false,
@@ -602,7 +615,7 @@ impl Loaded {
         lyrics: Option<LyricsView<'a>>,
         scheme: Scheme,
         (held, held_drums): (u128, u128),
-        (drums_always, note_names, repeated_names): (bool, bool, bool),
+        (drums_always, note_names, repeated_names, auto_fit): (bool, bool, bool, bool),
     ) -> Shown<'a> {
         Shown {
             lyrics,
@@ -621,6 +634,7 @@ impl Loaded {
             held,
             held_drums,
             drums_always,
+            auto_fit,
             muted_lanes: DrumLane::ALL.map(|lane| !self.drum_audible(lane)),
             solo_lanes: self.drum_solo,
         }
@@ -740,6 +754,8 @@ struct App {
     note_names: bool,
     /// Whether every note of a run of one key is named, not only the first.
     repeated_names: bool,
+    /// Whether the keyboard fits the section of the song being played, not the whole song.
+    auto_fit: bool,
     /// How notes are colored.
     scheme: Scheme,
     /// A short notice and when it was given, shown for [`NOTICE_FOR`].
@@ -1061,7 +1077,12 @@ impl App {
             None,
             self.scheme,
             (0, 0),
-            (self.drums_always, self.note_names, self.repeated_names),
+            (
+                self.drums_always,
+                self.note_names,
+                self.repeated_names,
+                self.auto_fit,
+            ),
         );
         self.screen.pad_hit(&self.text, size, shown, x, y)
     }
@@ -1350,7 +1371,12 @@ impl App {
         let controls = match &self.loaded {
             Some(loaded) if self.show_parts => Some(controls(
                 &self.practice,
-                (self.lyrics_shown, self.note_names, self.repeated_names),
+                (
+                    self.lyrics_shown,
+                    self.note_names,
+                    self.repeated_names,
+                    self.auto_fit,
+                ),
                 self.scheme,
                 now,
                 loaded.song.duration_us,
@@ -1585,6 +1611,7 @@ impl App {
             Keycode::L => self.control(ControlHit::Lyrics),
             Keycode::K if shift => self.control(ControlHit::Repeats),
             Keycode::K => self.control(ControlHit::Names),
+            Keycode::Z => self.control(ControlHit::AutoFit),
             Keycode::M if shift => self.control(ControlHit::CountIn),
             Keycode::M => self.control(ControlHit::Metronome),
             Keycode::Up => self.control(ControlHit::TransposeUp),
@@ -1710,6 +1737,14 @@ impl App {
                     "Repeated notes named"
                 } else {
                     "Only the first of repeated notes named"
+                });
+            }
+            ControlHit::AutoFit => {
+                self.auto_fit = !self.auto_fit;
+                self.notify(if self.auto_fit {
+                    "Keys fit the section being played"
+                } else {
+                    "Keys fit the whole song"
                 });
             }
             ControlHit::Scheme(scheme) => {
@@ -1845,7 +1880,7 @@ impl App {
 /// `now_us` of a song `duration_us` long.
 fn controls(
     practice: &Practice,
-    (lyrics, names, repeats): (bool, bool, bool),
+    (lyrics, names, repeats, auto_fit): (bool, bool, bool, bool),
     scheme: Scheme,
     now_us: u64,
     duration_us: u64,
@@ -1861,6 +1896,7 @@ fn controls(
         lyrics,
         names,
         repeats,
+        auto_fit,
         now_us,
         duration_us,
     }
@@ -1992,7 +2028,12 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
                 parts_cursor: None,
                 controls: Some(controls(
                     &args.practice,
-                    (app.lyrics_shown, args.note_names, args.repeated_names),
+                    (
+                        app.lyrics_shown,
+                        args.note_names,
+                        args.repeated_names,
+                        args.auto_fit,
+                    ),
                     args.scheme,
                     args.at_us,
                     loaded.song.duration_us,
@@ -2022,7 +2063,12 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
                         app.lyrics_view(),
                         args.scheme,
                         held,
-                        (app.drums_always, args.note_names, args.repeated_names),
+                        (
+                            app.drums_always,
+                            args.note_names,
+                            args.repeated_names,
+                            args.auto_fit,
+                        ),
                     )),
                     args.at_us,
                     &overlay,
@@ -2114,6 +2160,7 @@ pub fn main() -> Result<()> {
         lyrics_shown: args.lyrics,
         note_names: args.note_names,
         repeated_names: args.repeated_names,
+        auto_fit: args.auto_fit,
         scheme: args.scheme,
         #[cfg(feature = "midi")]
         midi: None,
@@ -2323,7 +2370,12 @@ pub fn main() -> Result<()> {
                             app.lyrics_view(),
                             app.scheme,
                             held,
-                            (app.drums_always, app.note_names, app.repeated_names),
+                            (
+                                app.drums_always,
+                                app.note_names,
+                                app.repeated_names,
+                                app.auto_fit,
+                            ),
                         )
                     }),
                     now,
@@ -2430,7 +2482,7 @@ mod tests {
             None,
             Scheme::default(),
             (0, 0),
-            (false, true, true),
+            (false, true, true, false),
         );
         assert!(shown.muted_lanes[kick] && !shown.muted_lanes[snare]);
         assert!(shown.solo_lanes[snare]);
