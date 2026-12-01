@@ -18,13 +18,15 @@ pub struct Filter {
     pub q: String,
     /// Only this artist, exactly (accents and case folded).
     pub artist: String,
-    /// `title` (default), `artist`, `suitability`, `user_score`, `duration`, `copies`, `parts`,
-    /// `language`, `updated`, `added`.
+    /// `title` (default), `artist`, `suitability`, `lyrics_suitability`, `user_score`, `duration`,
+    /// `copies`, `parts`, `language`, `updated`, `added`.
     pub sort: String,
     /// `A`–`Z`, or `#` for everything else; empty for all.
     pub initial: String,
     /// `8+`, `5-7`, `0-4` or `unset`.
     pub suitability: String,
+    /// The lyrics suitability: `8+`, `5-7`, `0-4` or `unset`.
+    pub lyrics_suitability: String,
     /// `set`, `unset`, or a number: at least that.
     pub user_score: String,
     /// A favorite's id.
@@ -86,6 +88,7 @@ impl Filter {
                 "sort" => f.sort = v,
                 "initial" => f.initial = v,
                 "suitability" => f.suitability = v,
+                "lyrics_suitability" => f.lyrics_suitability = v,
                 "user_score" => f.user_score = v,
                 "favorite" => f.favorite = v,
                 "favorited" => f.favorited = v,
@@ -142,6 +145,7 @@ impl Filter {
         text("sort", &self.sort);
         text("initial", &self.initial);
         text("suitability", &self.suitability);
+        text("lyrics_suitability", &self.lyrics_suitability);
         text("user_score", &self.user_score);
         text("favorite", &self.favorite);
         text("favorited", &self.favorited);
@@ -222,12 +226,17 @@ impl Filter {
                 clauses.push(format!("substr(s.sort_title, 1, 1) = {hole}"));
             }
         }
-        match self.suitability.as_str() {
-            "8+" => clauses.push("s.suitability >= 8".to_owned()),
-            "5-7" => clauses.push("s.suitability BETWEEN 5 AND 7".to_owned()),
-            "0-4" => clauses.push("s.suitability <= 4".to_owned()),
-            "unset" => clauses.push("s.suitability IS NULL".to_owned()),
-            _ => {}
+        for (column, band) in [
+            ("s.suitability", &self.suitability),
+            ("s.lyrics_suitability", &self.lyrics_suitability),
+        ] {
+            match band.as_str() {
+                "8+" => clauses.push(format!("{column} >= 8")),
+                "5-7" => clauses.push(format!("{column} BETWEEN 5 AND 7")),
+                "0-4" => clauses.push(format!("{column} <= 4")),
+                "unset" => clauses.push(format!("{column} IS NULL")),
+                _ => {}
+            }
         }
         match self.user_score.as_str() {
             "" => {}
@@ -317,6 +326,9 @@ impl Filter {
         match self.sort.as_str() {
             "artist" => "s.sort_artist IS NULL, s.sort_artist, s.sort_title, s.id",
             "suitability" => "s.suitability IS NULL, s.suitability DESC, s.sort_title, s.id",
+            "lyrics_suitability" => {
+                "s.lyrics_suitability IS NULL, s.lyrics_suitability DESC, s.sort_title, s.id"
+            }
             "user_score" => "s.user_score IS NULL, s.user_score DESC, s.sort_title, s.id",
             "duration" => "s.duration_ms DESC, s.sort_title, s.id",
             "copies" => "s.file_count DESC, s.sort_title, s.id",

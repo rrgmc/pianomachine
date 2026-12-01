@@ -2,7 +2,8 @@
 --
 -- KaraokeMachine's `km-curation` schema with the same table and column names wherever the two
 -- products mean the same thing, so code can move between them. What PianoMachine scores (how well
--- a song's instruments separate into parts) replaces KaraokeMachine's lyric and sync columns.
+-- a song's instruments separate into parts) is the suitability; KaraokeMachine's lyric and sync
+-- columns are kept apart from it, as the lyrics suitability.
 -- Applied on every open: every statement is idempotent.
 
 PRAGMA foreign_keys = ON;
@@ -59,6 +60,12 @@ CREATE TABLE IF NOT EXISTS songs (
     suitability_selectors   INTEGER,
     suitability_range       INTEGER,
     warnings            TEXT    NOT NULL DEFAULT '[]',
+    -- How well its words serve singing along, 0-10, KaraokeMachine's lyrics (0-3) and sync (0-3)
+    -- components, and what is wrong with them. Apart from the suitability, which it never moves.
+    lyrics_suitability  INTEGER,
+    suitability_lyrics  INTEGER,
+    suitability_sync    INTEGER,
+    lyrics_warnings     TEXT    NOT NULL DEFAULT '[]',
     analysis_revision   INTEGER,
     -- The curator's rating, 0-10: the suitability's fifth component.
     user_score          INTEGER,
@@ -78,6 +85,7 @@ CREATE TABLE IF NOT EXISTS songs (
     deleted_at          TEXT
 );
 CREATE INDEX IF NOT EXISTS songs_suitability ON songs(suitability);
+CREATE INDEX IF NOT EXISTS songs_lyrics_suitability ON songs(lyrics_suitability);
 CREATE INDEX IF NOT EXISTS songs_user_score ON songs(user_score);
 CREATE INDEX IF NOT EXISTS songs_duration   ON songs(duration_ms);
 CREATE INDEX IF NOT EXISTS songs_fingerprint ON songs(fingerprint);

@@ -101,6 +101,9 @@ pub fn holes(first: usize, count: usize) -> String {
         .join(", ")
 }
 
+/// How many columns [`browse_columns`] names: a query adding its own starts there.
+pub const BROWSE_COLUMNS: usize = 23;
+
 /// The `SELECT` list every browse row is built from; [`song_row`] reads it.
 pub fn browse_columns() -> String {
     format!(
@@ -126,7 +129,8 @@ pub fn browse_columns() -> String {
          s.warnings,
          (s.deleted_at IS NOT NULL) AS deleted,
          substr(s.lyrics, 1, 400) AS words_head,
-         (SELECT group_concat(t.tag, char(10)) FROM song_tags t WHERE t.song_id = s.id) AS tags",
+         (SELECT group_concat(t.tag, char(10)) FROM song_tags t WHERE t.song_id = s.id) AS tags,
+         s.lyrics_suitability",
         eff_title("s."),
         eff_artist("s."),
         title_is_filename("s."),
@@ -168,6 +172,9 @@ pub fn song_row(row: &Row<'_>) -> rusqlite::Result<SongRow> {
         deleted: row.get::<_, i64>(19)? != 0,
         first_words: words_head.as_deref().and_then(first_line),
         tags,
+        lyrics_suitability: row
+            .get::<_, Option<i64>>(22)?
+            .and_then(|v| u8::try_from(v).ok()),
     })
 }
 

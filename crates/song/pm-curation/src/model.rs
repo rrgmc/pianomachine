@@ -19,6 +19,8 @@ pub struct SongRow {
     pub suitability: Option<u8>,
     /// The curator's rating, 0–10.
     pub user_score: Option<u8>,
+    /// How well its words serve singing along, 0–10; apart from the suitability.
+    pub lyrics_suitability: Option<u8>,
     /// How many favorites it is in.
     pub favorite_count: u32,
     /// How many of those are not working lists.
@@ -106,6 +108,10 @@ pub struct SongDetail {
     pub fixes: String,
     /// The components, 0–2 each: arrangement, channels, selectors, range.
     pub components: [Option<u8>; 4],
+    /// The lyrics suitability's components, 0–3 each: lyrics, sync.
+    pub lyrics_components: [Option<u8>; 2],
+    /// What is wrong with its words: a JSON array of `{code, message}`.
+    pub lyrics_warnings: String,
     /// The default transpose.
     pub default_transpose: i8,
     /// A person's notes about it.
@@ -122,6 +128,13 @@ pub struct SongDetail {
     pub packages: Vec<(String, String, u32)>,
     /// The other versions grouped with it.
     pub versions: Vec<SongRow>,
+}
+
+impl SongDetail {
+    /// The lyrics warnings, read from their JSON.
+    pub fn parsed_lyrics_warnings(&self) -> Vec<StoredWarning> {
+        serde_json::from_str(&self.lyrics_warnings).unwrap_or_default()
+    }
 }
 
 /// A favorite list, with how many songs are in it.

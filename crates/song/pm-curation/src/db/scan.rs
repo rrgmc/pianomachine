@@ -77,9 +77,10 @@ impl Db {
                     channel_count, line_count, parts, part_count, suitability,
                     suitability_arrangement, suitability_channels, suitability_selectors,
                     suitability_range, warnings, analysis_revision, lyrics, fingerprint,
-                    first_seen, last_scanned)
+                    first_seen, last_scanned, lyrics_suitability, suitability_lyrics,
+                    suitability_sync, lyrics_warnings)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17,
-                     ?18, ?19, ?20, ?21, ?21)
+                     ?18, ?19, ?20, ?21, ?21, ?22, ?23, ?24, ?25)
              ON CONFLICT(id) DO UPDATE SET
                 det_title = CASE WHEN {NEW_NAME} THEN excluded.det_title ELSE det_title END,
                 det_artist = CASE WHEN {NEW_NAME} THEN excluded.det_artist ELSE det_artist END,
@@ -93,7 +94,11 @@ impl Db {
                 suitability_selectors = excluded.suitability_selectors,
                 suitability_range = excluded.suitability_range, warnings = excluded.warnings,
                 analysis_revision = excluded.analysis_revision, lyrics = excluded.lyrics,
-                fingerprint = excluded.fingerprint, last_scanned = excluded.last_scanned"),
+                fingerprint = excluded.fingerprint, last_scanned = excluded.last_scanned,
+                lyrics_suitability = excluded.lyrics_suitability,
+                suitability_lyrics = excluded.suitability_lyrics,
+                suitability_sync = excluded.suitability_sync,
+                lyrics_warnings = excluded.lyrics_warnings"),
             params![
                 analysis.id,
                 analysis.det_title,
@@ -112,10 +117,14 @@ impl Db {
                 analysis.components[2],
                 analysis.components[3],
                 warnings,
-                pm_suitability::REVISION,
+                crate::scan::ANALYSIS_REVISION,
                 analysis.lyrics,
                 analysis.fingerprint,
                 now,
+                analysis.lyrics_suitability,
+                analysis.lyrics_components[0],
+                analysis.lyrics_components[1],
+                analysis.lyrics_warnings,
             ],
         )?;
         tx.execute(
@@ -132,7 +141,7 @@ impl Db {
                 mtime,
                 analysis.id,
                 now,
-                pm_suitability::REVISION
+                crate::scan::ANALYSIS_REVISION
             ],
         )?;
         tx.commit()?;
@@ -163,7 +172,7 @@ impl Db {
                 status,
                 error,
                 crate::timestamp(),
-                pm_suitability::REVISION
+                crate::scan::ANALYSIS_REVISION
             ],
         )?;
         Ok(())

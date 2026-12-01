@@ -30,7 +30,14 @@ const SCHEMA: &str = include_str!("schema.sql");
 
 /// The schema's version, in `PRAGMA user_version`. A database from a newer build is refused rather
 /// than opened, so this build never curates a corpus with columns it does not know.
-pub const SCHEMA_VERSION: i64 = 1;
+pub const SCHEMA_VERSION: i64 = 2;
+
+/// What brings a database of each older version up to the next: version 1 gains the lyrics
+/// suitability, which the next scan fills in, since every row's analysis revision is older.
+const MIGRATIONS: &[&str] = &["ALTER TABLE songs ADD COLUMN lyrics_suitability INTEGER;
+     ALTER TABLE songs ADD COLUMN suitability_lyrics INTEGER;
+     ALTER TABLE songs ADD COLUMN suitability_sync INTEGER;
+     ALTER TABLE songs ADD COLUMN lyrics_warnings TEXT NOT NULL DEFAULT '[]';"];
 
 /// What went wrong with the database.
 #[derive(Debug, thiserror::Error)]
@@ -110,6 +117,12 @@ impl Db {
         let version: i64 = conn.query_row("PRAGMA user_version", [], |row| row.get(0))?;
         if version > SCHEMA_VERSION {
             return Err(DbError::Newer(version));
+        }
+        // Version 0 is a new file: the schema creates it whole.
+        if version >= 1 {
+            for migration in &MIGRATIONS[usize::try_from(version - 1).unwrap_or(0)..] {
+                conn.execute_batch(migration)?;
+            }
         }
         conn.execute_batch(SCHEMA)?;
         conn.execute_batch(&format!("PRAGMA user_version = {SCHEMA_VERSION}"))?;

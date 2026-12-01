@@ -77,7 +77,8 @@ impl Db {
             "SELECT det_title, det_artist, stem, coalesce(note_count, 0), coalesce(channel_count, 0),
                     coalesce(line_count, 0), parts, fixes, suitability_arrangement,
                     suitability_channels, suitability_selectors, suitability_range,
-                    coalesce(default_transpose, 0), notes, lyrics, first_seen, updated_at
+                    coalesce(default_transpose, 0), notes, lyrics, first_seen, updated_at,
+                    suitability_lyrics, suitability_sync, lyrics_warnings
                FROM songs WHERE id = ?1",
             [id],
             |r| {
@@ -99,6 +100,8 @@ impl Db {
                     lyrics: r.get(14)?,
                     first_seen: r.get(15)?,
                     updated_at: r.get(16)?,
+                    lyrics_components: [component(17)?, component(18)?],
+                    lyrics_warnings: r.get(19)?,
                     ..SongDetail::default()
                 })
             },
@@ -326,7 +329,7 @@ impl Db {
                 |r| {
                     Ok(LyricHit {
                         song: song_row(r)?,
-                        passage: r.get(22)?,
+                        passage: r.get(sql::BROWSE_COLUMNS)?,
                     })
                 },
             )?
