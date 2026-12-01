@@ -283,11 +283,13 @@ impl Screen {
         self.line_h + 8.0
     }
 
-    /// A screen fitted to the keys `song` plays transposed by `transpose`, with a piano roll for
+    /// A screen fitted to the keys `song` plays transposed by `transpose` (leaving out stray
+    /// keys, which are not drawn: see [`Song::shown_key_range`]), with a piano roll for
     /// each melodic part of `parts` and drum lanes for each part with drum notes.
     pub fn for_song(song: &Song, parts: &Parts, transpose: i8) -> Self {
         let shift = |key: u8| (i16::from(key) + i16::from(transpose)).clamp(0, 127) as u8;
-        let mut screen = match song.melodic_key_range() {
+        let shown = song.shown_key_range();
+        let mut screen = match shown {
             Some((lo, hi)) => Self::new(KeyRange::around(shift(lo), shift(hi))),
             None => Self::default(),
         };
@@ -296,6 +298,10 @@ impl Screen {
         screen.part_keys = vec![None; parts.parts.len() + 1];
         for (i, note) in song.notes.iter().enumerate() {
             if note.channel != DRUM_CHANNEL {
+                // A stray key stretches neither roll, as it does not stretch the one.
+                if !shown.is_some_and(|(lo, hi)| (lo..=hi).contains(&note.key)) {
+                    continue;
+                }
                 let part = parts.note_part.get(i).copied().unwrap_or(NO_PART);
                 let slot = usize::from(part).min(parts.parts.len());
                 let key = shift(note.key);
@@ -1615,6 +1621,37 @@ mod tests {
         let named = lane_w(five.clone(), &[], 1280.0, true);
         let plain = lane_w(five, &[], 1280.0, false);
         assert!(named < plain, "{named} < {plain}");
+    }
+
+    #[test]
+    fn a_stray_note_stretches_neither_roll() {
+        // A bass, and a busy part on channel 1 in one octave with one far note below the rest.
+        let mut notes: Vec<_> = (0..100).map(|i| note(36 + 12 * (i % 2), 0)).collect();
+        notes.extend((0..200).map(|i| note(64 + i % 6, 1)));
+        notes.push(note(20, 1));
+        let song = Song {
+            notes,
+            duration_us: 100_000,
+            ..Song::default()
+        };
+        let parts = Parts::automatic(&song);
+        let screen = Screen::for_song(&song, &parts, 0);
+        let (main, second) = screen.roll_ranges(&[false, true]);
+        assert_eq!(
+            main,
+            KeyRange {
+                first: 36,
+                last: 60
+            },
+            "the bass, kept"
+        );
+        assert_eq!(
+            second,
+            Some(KeyRange {
+                first: 60,
+                last: 72
+            })
+        );
     }
 
     #[test]

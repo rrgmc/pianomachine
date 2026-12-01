@@ -12,7 +12,8 @@ linked statically (`build-from-source-static`); its CMake build needs
 `Screen` draws one frame: octave guides, the notes of the parts played, the line notes reach, the
 keyboard, the parts list and the text.
 
-- `Screen::for_song(song, parts)` fits the keyboard to the song's melodic key range and makes a view
+- `Screen::for_song(song, parts)` fits the keyboard to `Song::shown_key_range` (the melodic key range
+  without stray keys; a key outside the range has no `span` and is not drawn) and makes a view
   per part. `with_text` sizes the title line to the font and the help lines to its small size.
 - `Screen::draw(canvas, text, shown, now_us, overlay)` takes the song (`Shown`: song, parts, which
   are played) and the text (`Overlay`: title, status, messages, help, parts list).
@@ -32,7 +33,8 @@ keyboard, the parts list and the text.
   to the transposed range; the app makes the screen again when the transpose changes.
 - The loop's A and B (`Shown::loop_marks`) are lines across the falling area as they come.
 - **The second piano roll** (`Shown::second`, by part number): `for_song` records each part's
-  lowest and highest melodic key, transposed (`part_keys`, the notes in no part last), so the
+  lowest and highest melodic key, transposed, within `Song::shown_key_range` so stray keys
+  stretch neither roll (`part_keys`, the notes in no part last), so the
   layout costs nothing per frame. `roll_ranges` unites them for the parts on each roll: with a
   part on each, both are `KeyRange::fitting` (C to C, at least an octave); otherwise the one
   roll keeps `KeyRange::around`. `lay_out_rolls` gives both one white-key width, the second right

@@ -37,6 +37,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [With no part played, every note is drawn dimmed](display.md#with-no-part-played-every-note-is-drawn-dimmed)
 - [A piano roll for every melodic part, behind a view per part](display.md#a-piano-roll-for-every-melodic-part-behind-a-view-per-part)
 - [A busy part can fall on a second piano roll](display.md#a-busy-part-can-fall-on-a-second-piano-roll)
+- [The keyboard leaves out stray notes](display.md#the-keyboard-leaves-out-stray-notes)
 - [Drums fall in lanes beside the keyboard](display.md#drums-fall-in-lanes-beside-the-keyboard)
 - [A note's color is its pitch class](display.md#a-notes-color-is-its-pitch-class)
 - [Lyrics are shown as KaraokeMachine shows them](display.md#lyrics-are-shown-as-karaokemachine-shows-them)

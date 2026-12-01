@@ -37,6 +37,15 @@ never what sounds or which parts are played.
 - **Both rolls have the same key width**, so the room between them is shared by how many keys each
   shows, and a note looks the same on either.
 - When every melodic part is on the second roll there is one roll, laid out as the first.
+- Stray keys (below) are left out of both rolls, as they are out of the one.
+
+## The keyboard leaves out stray notes
+
+**The keyboard spans the keys the song's melodic notes play, in whole octaves, leaving out stray
+keys at either end: a few notes (at most 1% of the melodic ones) an octave or more from every other
+note** (2026-12-01). A broken file can put a handful of notes far from the rest, such as six notes on
+key 0 in one part; fitting the keyboard to them left two octaves of it empty for the whole song and
+made every other key narrower. Stray notes are still heard, but not drawn.
 
 ## Drums fall in lanes beside the keyboard
 
