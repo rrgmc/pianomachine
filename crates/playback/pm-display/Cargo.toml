@@ -14,3 +14,5 @@ workspace = true
 [dependencies]
 pm-song = { workspace = true }
 sdl3 = { workspace = true }
+sdl3-ttf-sys = { workspace = true }
+tracing = { workspace = true }

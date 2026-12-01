@@ -4,6 +4,7 @@
 //! and one `midi/<number>.mid` per song. [`Package::open`] reads only the manifest; a song's MIDI
 //! is read when it is played, with [`Package::load`]. [`PackageBuilder`] writes one.
 
+mod catalog;
 mod container;
 mod manifest;
 
@@ -14,6 +15,7 @@ use std::path::{Path, PathBuf};
 use pm_song::{NO_PART, Part, Parts, Song, SongError};
 use sha2::{Digest, Sha256};
 
+pub use catalog::{Catalog, CatalogSong, fold};
 pub use container::ContainerError;
 use container::{Container, Method, Writer};
 pub use manifest::{

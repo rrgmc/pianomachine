@@ -1,18 +1,28 @@
-//! PianoMachine: plays a MIDI or KAR file as falling notes over a keyboard.
+//! PianoMachine: plays MIDI and KAR songs as falling notes over a keyboard.
 //!
 //! ```text
-//! pianomachine [--soundfont BANK.sf2] [--play] [--part N,N] [--mute N,N] [SONG.mid]
-//! pianomachine --screenshot OUT.bmp [--at SECONDS] [--part N,N] [--mute N,N] SONG.mid
+//! pianomachine [--soundfont BANK.sf2] [--packages DIR]... [--play] [--part N,N] [--mute N,N]
+//!              [SONG.mid]
+//! pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT]
+//!              [--at SECONDS] [--part N,N] [--mute N,N] [SONG.mid]
 //! ```
 //!
-//! The SoundFont comes from `--soundfont`, else from the `PM_SOUNDFONT` environment variable. A
-//! song can also be dropped onto the window. `--play` starts it at once. `--screenshot` draws the
-//! screen at one moment of the song into a BMP and exits, with no sound.
+//! The app opens on the **song browser**: every song of every `.pmpkg` package in the data
+//! folder's `packages` folder, in folders given with `--packages`, and in `PM_PACKAGES` (a path
+//! list). Typing searches titles and artists; Enter or a click opens the song, Esc goes back to the
+//! browser. A MIDI or KAR file given on the command line or dropped on the window plays on its own,
+//! with one automatic part per channel.
 //!
-//! A song opened on its own gets one part per channel. Each part has two switches: **play** (the
-//! player plays it, so its notes are drawn) and **mute** (it is silent). A number key, or a click
-//! on the part's name or Play box, toggles play; Shift with the number, or a click on the Mute
-//! box, toggles mute. `--part` and `--mute` set them by part number, from 1, at the start.
+//! The SoundFont comes from `--soundfont`, else from `PM_SOUNDFONT`. `--play` starts the song given
+//! at once. `--screenshot` draws one frame into a BMP and exits, with no sound: the song at `--at`,
+//! or the browser (searching `--search`) when no song is given.
+//!
+//! Each part has two switches: **play** (the player plays it, so its notes are drawn) and **mute**
+//! (it is silent). A number key, or a click on the part's name or Play box, toggles play; Shift
+//! with the number, or a click on the Mute box, toggles mute. `--part` and `--mute` set them by
+//! part number, from 1, at the start.
+
+mod browser;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -21,29 +31,44 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail};
 use pm_audio::{AudioOutput, Command};
-use pm_display::{Overlay, PanelHit, PartLine, Screen, Shown};
+use pm_display::{
+    BrowserLayout, BrowserView, Overlay, PanelHit, PartLine, Screen, Shown, Text, draw_browser,
+};
+use pm_pkg::Catalog;
 use pm_song::{Parts, Song};
 use rustysynth::SoundFont;
 use sdl3::event::Event;
 use sdl3::keyboard::{Keycode, Mod};
 use sdl3::mouse::MouseButton;
+use sdl3::render::WindowCanvas;
+
+use crate::browser::Browser;
 
 /// How far the arrow keys move.
 const SEEK_STEP_US: u64 = 5_000_000;
 
-const HELP: &str = "Space play/pause  Left/Right 5s  Home start  1-9 play a part  Shift+1-9 mute \
-                    it  0 play none  Shift+0 unmute all  Tab parts list  Esc quit";
+/// The text size, in points; multiplied by the display's scale.
+const TEXT_PT: f32 = 20.0;
 
-const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2] [--play] [--part N,N] [--mute N,N] \
-                     [SONG.mid]\n       \
-                     pianomachine --screenshot OUT.bmp [--at SECONDS] [--part N,N] [--mute N,N] \
-                     SONG.mid";
+const HELP: &str = "Space play/pause  Left/Right 5s  Home start  1-9 play a part  Shift+1-9 mute \
+                    it  0 play none  Shift+0 unmute all  Tab parts list  Esc songs";
+
+const BROWSER_KEYS: &str = "Type to search  Up/Down choose  Enter play  Esc quit";
+
+const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2] [--packages DIR]... [--play] \
+                     [--part N,N] [--mute N,N] [SONG.mid]\n       \
+                     pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT] \
+                     [--at SECONDS] [--part N,N] [--mute N,N] [SONG.mid]";
 
 struct Args {
     soundfont: Option<PathBuf>,
+    /// Package folders from `--packages`, before `PM_PACKAGES` and the data folder's.
+    packages: Vec<PathBuf>,
     song: Option<PathBuf>,
     play: bool,
     screenshot: Option<PathBuf>,
+    /// The search a browser screenshot shows.
+    search: String,
     at_us: u64,
     /// Parts the player plays at the start, numbered from 0.
     part: Vec<usize>,
@@ -73,9 +98,11 @@ fn parse_args() -> Result<Args> {
         soundfont: std::env::var_os("PM_SOUNDFONT")
             .filter(|v| !v.is_empty())
             .map(PathBuf::from),
+        packages: Vec::new(),
         song: None,
         play: false,
         screenshot: None,
+        search: String::new(),
         at_us: 0,
         part: Vec::new(),
         mute: Vec::new(),
@@ -86,9 +113,20 @@ fn parse_args() -> Result<Args> {
             Some("--soundfont") => {
                 args.soundfont = Some(it.next().context("--soundfont needs a path")?.into());
             }
+            Some("--packages") => {
+                args.packages
+                    .push(it.next().context("--packages needs a folder")?.into());
+            }
             Some("--play") => args.play = true,
             Some("--screenshot") => {
                 args.screenshot = Some(it.next().context("--screenshot needs a path")?.into());
+            }
+            Some("--search") => {
+                args.search = it
+                    .next()
+                    .context("--search needs text")?
+                    .to_string_lossy()
+                    .into_owned();
             }
             Some("--at") => {
                 let seconds: f64 = it
@@ -109,6 +147,37 @@ fn parse_args() -> Result<Args> {
         }
     }
     Ok(args)
+}
+
+/// The data folder's `packages` folder: `%APPDATA%\PianoMachine\packages` on Windows,
+/// `~/Library/Application Support/PianoMachine/packages` on macOS,
+/// `~/.local/share/pianomachine/packages` on Linux.
+fn default_packages_dir() -> Option<PathBuf> {
+    let name = if cfg!(any(windows, target_os = "macos")) {
+        "PianoMachine"
+    } else {
+        "pianomachine"
+    };
+    directories::BaseDirs::new().map(|dirs| dirs.data_dir().join(name).join("packages"))
+}
+
+/// Every folder packages are read from, and problems finding them. The data folder's is created
+/// when missing, so there is somewhere to put packages.
+fn package_dirs(args: &Args) -> (Vec<PathBuf>, Option<PathBuf>, Vec<String>) {
+    let mut dirs = args.packages.clone();
+    if let Some(list) = std::env::var_os("PM_PACKAGES").filter(|v| !v.is_empty()) {
+        dirs.extend(std::env::split_paths(&list));
+    }
+    let mut problems = Vec::new();
+    let default = default_packages_dir();
+    match &default {
+        Some(dir) => match std::fs::create_dir_all(dir) {
+            Ok(()) => dirs.push(dir.clone()),
+            Err(e) => problems.push(format!("Cannot create {}: {e}", dir.display())),
+        },
+        None => problems.push("No data folder for packages on this system".into()),
+    }
+    (dirs, default, problems)
 }
 
 /// The playing position, smoothed between the audio thread's updates.
@@ -146,8 +215,7 @@ struct Loaded {
 }
 
 impl Loaded {
-    fn new(song: Song) -> Self {
-        let parts = Parts::automatic(&song);
+    fn new(song: Song, parts: Parts) -> Self {
         let count = parts.parts.len();
         Self {
             song: Arc::new(song),
@@ -155,6 +223,12 @@ impl Loaded {
             played: vec![false; count],
             muted: vec![false; count],
         }
+    }
+
+    /// A loose file, with one automatic part per channel.
+    fn loose(song: Song) -> Self {
+        let parts = Parts::automatic(&song);
+        Self::new(song, parts)
     }
 
     fn shown(&self) -> Shown<'_> {
@@ -188,48 +262,87 @@ struct App {
     screen: Screen,
     clock: Clock,
     show_parts: bool,
-    /// Problems to show until a song is loaded.
+    /// Problems with sound, shown on both screens until they are fixed.
     problems: Vec<String>,
+    /// Why the last song did not open; cleared when one does.
+    song_problem: Option<String>,
+    catalog: Catalog,
+    /// Where the data folder's packages go, for the hint when there are none.
+    packages_dir: Option<PathBuf>,
+    browser: Browser,
+    /// Whether the browser is shown rather than the song.
+    browsing: bool,
+    text: Text,
 }
 
 impl App {
+    /// Shows `loaded`, titled `title`, and hands it to the audio thread, paused at the start.
+    fn show(&mut self, loaded: Loaded, title: String) {
+        tracing::info!(
+            title,
+            notes = loaded.song.notes.len(),
+            parts = loaded.parts.parts.len(),
+            seconds = loaded.song.duration_us / 1_000_000,
+            discarded = loaded.song.discarded_events,
+            "song loaded"
+        );
+        self.song_number += 1;
+        self.screen =
+            Screen::for_song(&loaded.song, &loaded.parts).with_line_height(self.text.line_height());
+        if let Some(audio) = &mut self.audio {
+            audio.shared().mutes.clear();
+            audio.send(Command::Load(
+                Arc::clone(&loaded.song),
+                Arc::clone(&loaded.parts),
+                self.song_number,
+            ));
+        }
+        self.loaded = Some(loaded);
+        self.title = title;
+        self.clock = Clock::default();
+        self.song_problem = None;
+        self.browsing = false;
+    }
+
+    /// Opens a loose MIDI or KAR file.
     fn load(&mut self, path: &Path) {
         let name = path.file_name().map_or_else(
             || path.display().to_string(),
             |n| n.to_string_lossy().into(),
         );
         match Song::load(path) {
-            Ok(song) => {
-                let loaded = Loaded::new(song);
-                tracing::info!(
-                    file = %path.display(),
-                    notes = loaded.song.notes.len(),
-                    parts = loaded.parts.parts.len(),
-                    seconds = loaded.song.duration_us / 1_000_000,
-                    discarded = loaded.song.discarded_events,
-                    "song loaded"
-                );
-                self.song_number += 1;
-                self.screen = Screen::for_song(&loaded.song, &loaded.parts);
-                if let Some(audio) = &mut self.audio {
-                    audio.shared().mutes.clear();
-                    audio.send(Command::Load(
-                        Arc::clone(&loaded.song),
-                        Arc::clone(&loaded.parts),
-                        self.song_number,
-                    ));
-                }
-                self.loaded = Some(loaded);
-                self.title = name;
-                self.clock = Clock::default();
-                self.problems.retain(|p| !p.starts_with("Cannot play"));
-            }
+            Ok(song) => self.show(Loaded::loose(song), name),
             Err(e) => {
                 tracing::warn!(file = %path.display(), "cannot play: {e}");
-                self.problems.retain(|p| !p.starts_with("Cannot play"));
-                self.problems.push(format!("Cannot play {name}: {e}"));
+                self.song_problem = Some(format!("Cannot play {name}: {e}"));
             }
         }
+    }
+
+    /// Opens the selected song of the browser.
+    fn open_selected(&mut self) {
+        let Some(index) = self.browser.selected_song() else {
+            return;
+        };
+        let song = &self.catalog.songs[index];
+        let package = &self.catalog.packages[song.package];
+        let title = match &song.artist {
+            Some(artist) => format!("{}  ·  {artist}", song.title),
+            None => song.title.clone(),
+        };
+        match package.load(song.number) {
+            Ok(loaded) => self.show(Loaded::new(loaded.song, loaded.parts), title),
+            Err(e) => {
+                tracing::warn!(package = %package.path.display(), song = song.number, "cannot play: {e}");
+                self.song_problem = Some(format!("Cannot play {}: {e}", song.title));
+            }
+        }
+    }
+
+    /// Back to the browser, pausing the song.
+    fn back_to_browser(&mut self) {
+        self.send(Command::Pause);
+        self.browsing = true;
     }
 
     /// Whether the player plays `part`: its notes are drawn. It still sounds unless muted.
@@ -307,6 +420,13 @@ impl App {
         }
     }
 
+    /// Every problem to show: sound, packages, the last song that did not open.
+    fn messages(&self) -> Vec<String> {
+        let mut messages = self.problems.clone();
+        messages.extend(self.song_problem.clone());
+        messages
+    }
+
     fn overlay(&mut self) -> Overlay {
         let (now, playing) = self.position();
         let mut message = self.problems.clone();
@@ -322,27 +442,111 @@ impl App {
                     clock_time(loaded.song.duration_us)
                 )
             }
-            None => {
-                if message.is_empty() {
-                    message.push("Drop a MIDI or KAR file here".into());
-                }
-                String::new()
-            }
+            None => String::new(),
         };
         let parts = match &self.loaded {
             Some(loaded) if self.show_parts => loaded.part_lines(),
             _ => Vec::new(),
         };
         Overlay {
-            title: if self.title.is_empty() {
-                "PianoMachine".into()
-            } else {
-                self.title.clone()
-            },
+            title: self.title.clone(),
             status,
             message,
             help: HELP.into(),
             parts,
+        }
+    }
+
+    /// The browser's layout in a frame of `canvas`.
+    fn browser_layout(&self, canvas: &WindowCanvas) -> BrowserLayout {
+        let (w, h) = canvas.output_size().unwrap_or((1280, 720));
+        BrowserLayout::new(w as f32, h as f32, self.text.line_height())
+    }
+
+    fn draw_browser(&self, canvas: &mut WindowCanvas) -> Result<(), sdl3::Error> {
+        let layout = self.browser_layout(canvas);
+        let (rows, selected) = self.browser.rows(&self.catalog, layout.rows);
+        let mut messages = self.messages();
+        messages.extend(self.catalog.problems.iter().cloned());
+        if self.catalog.songs.is_empty() {
+            messages.push(match &self.packages_dir {
+                Some(dir) => format!(
+                    "No songs yet: put .pmpkg packages in {}, or drop a MIDI or KAR file here",
+                    dir.display()
+                ),
+                None => "No songs yet: drop a MIDI or KAR file here".into(),
+            });
+        }
+        let footer = format!(
+            "{} of {} songs    {BROWSER_KEYS}{}",
+            self.browser.results.len(),
+            self.catalog.songs.len(),
+            if self.loaded.is_some() {
+                "  Tab back to the song"
+            } else {
+                ""
+            }
+        );
+        draw_browser(
+            canvas,
+            &self.text,
+            &layout,
+            &BrowserView {
+                query: &self.browser.query,
+                rows: &rows,
+                selected,
+                footer: &footer,
+                messages: &messages,
+            },
+        )
+    }
+
+    /// A key pressed in the browser. Returns `false` to quit.
+    fn browser_key(&mut self, key: Keycode, rows: usize) -> bool {
+        let page = rows.max(1) as isize;
+        match key {
+            Keycode::Escape if !self.browser.query.is_empty() => {
+                self.browser.set_query(&self.catalog, String::new());
+            }
+            Keycode::Escape => return false,
+            Keycode::Backspace => self.browser.backspace(&self.catalog),
+            Keycode::Up => self.browser.move_by(-1, rows),
+            Keycode::Down => self.browser.move_by(1, rows),
+            Keycode::PageUp => self.browser.move_by(-page, rows),
+            Keycode::PageDown => self.browser.move_by(page, rows),
+            Keycode::Home => self.browser.move_by(isize::MIN / 2, rows),
+            Keycode::End => self.browser.move_by(isize::MAX / 2, rows),
+            Keycode::Return | Keycode::KpEnter => self.open_selected(),
+            Keycode::Tab if self.loaded.is_some() => self.browsing = false,
+            _ => {}
+        }
+        true
+    }
+
+    /// A key pressed with a song shown.
+    fn song_key(&mut self, key: Keycode, keymod: Mod) {
+        let shift = keymod.intersects(Mod::LSHIFTMOD | Mod::RSHIFTMOD);
+        let (now, playing) = self.position();
+        match key {
+            Keycode::Escape => self.back_to_browser(),
+            Keycode::Space => {
+                self.send(if playing {
+                    Command::Pause
+                } else {
+                    Command::Play
+                });
+            }
+            Keycode::Left => self.send(Command::Seek(now.saturating_sub(SEEK_STEP_US))),
+            Keycode::Right => self.send(Command::Seek(now + SEEK_STEP_US)),
+            Keycode::Home => self.send(Command::Seek(0)),
+            Keycode::_0 | Keycode::Kp0 if shift => self.unmute_all(),
+            Keycode::_0 | Keycode::Kp0 => self.play_none(),
+            Keycode::Tab => self.show_parts = !self.show_parts,
+            key => match part_key(key) {
+                Some(part) if shift => self.toggle_muted(part),
+                Some(part) => self.toggle_played(part),
+                None => {}
+            },
         }
     }
 }
@@ -375,39 +579,54 @@ fn load_soundfont(path: &Path) -> Result<Arc<SoundFont>> {
     Ok(Arc::new(soundfont))
 }
 
-/// Draws the screen at `--at` into a BMP, with no sound, and returns.
-fn screenshot(canvas: &mut sdl3::render::WindowCanvas, args: &Args, out: &Path) -> Result<()> {
-    let path = args.song.as_deref().context("--screenshot needs a song")?;
-    let song = Song::load(path).with_context(|| format!("reading {}", path.display()))?;
-    let mut loaded = Loaded::new(song);
-    for &part in &args.part {
-        if let Some(slot) = loaded.played.get_mut(part) {
-            *slot = true;
+/// Draws one frame at `--at` into a BMP, with no sound, and returns: the song given, or the
+/// browser.
+fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path) -> Result<()> {
+    match args.song.as_deref() {
+        Some(path) => {
+            let song = Song::load(path).with_context(|| format!("reading {}", path.display()))?;
+            let mut loaded = Loaded::loose(song);
+            for &part in &args.part {
+                if let Some(slot) = loaded.played.get_mut(part) {
+                    *slot = true;
+                }
+            }
+            for &part in &args.mute {
+                if let Some(slot) = loaded.muted.get_mut(part) {
+                    *slot = true;
+                }
+            }
+            let screen = Screen::for_song(&loaded.song, &loaded.parts)
+                .with_line_height(app.text.line_height());
+            let overlay = Overlay {
+                title: path
+                    .file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_default(),
+                status: format!(
+                    "{} / {}",
+                    clock_time(args.at_us),
+                    clock_time(loaded.song.duration_us)
+                ),
+                message: Vec::new(),
+                help: HELP.into(),
+                parts: loaded.part_lines(),
+            };
+            screen
+                .draw(
+                    canvas,
+                    &app.text,
+                    Some(loaded.shown()),
+                    args.at_us,
+                    &overlay,
+                )
+                .context("drawing")?;
+        }
+        None => {
+            app.browser.set_query(&app.catalog, args.search.clone());
+            app.draw_browser(canvas).context("drawing")?;
         }
     }
-    for &part in &args.mute {
-        if let Some(slot) = loaded.muted.get_mut(part) {
-            *slot = true;
-        }
-    }
-    let screen = Screen::for_song(&loaded.song, &loaded.parts);
-    let overlay = Overlay {
-        title: path
-            .file_name()
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_default(),
-        status: format!(
-            "{} / {}",
-            clock_time(args.at_us),
-            clock_time(loaded.song.duration_us)
-        ),
-        message: Vec::new(),
-        help: HELP.into(),
-        parts: loaded.part_lines(),
-    };
-    screen
-        .draw(canvas, Some(loaded.shown()), args.at_us, &overlay)
-        .context("drawing")?;
     let surface = canvas.read_pixels(None).context("reading the frame")?;
     surface
         .save_bmp(out)
@@ -434,13 +653,18 @@ fn main() -> Result<()> {
         .high_pixel_density()
         .build()
         .context("opening the window")?;
+    let (text, font_problem) = Text::system(TEXT_PT * window.display_scale().max(1.0));
     let mut canvas = window.into_canvas();
     let mut events = sdl.event_pump().context("SDL events")?;
 
-    if let Some(out) = &args.screenshot {
-        return screenshot(&mut canvas, &args, out);
-    }
-
+    let (dirs, packages_dir, mut problems) = package_dirs(&args);
+    problems.extend(font_problem);
+    let catalog = Catalog::scan(&dirs);
+    tracing::info!(
+        packages = catalog.packages.len(),
+        songs = catalog.songs.len(),
+        "catalog read"
+    );
     let mut app = App {
         audio: None,
         loaded: None,
@@ -449,8 +673,18 @@ fn main() -> Result<()> {
         screen: Screen::default(),
         clock: Clock::default(),
         show_parts: true,
-        problems: Vec::new(),
+        problems,
+        song_problem: None,
+        browser: Browser::new(&catalog),
+        catalog,
+        packages_dir,
+        browsing: true,
+        text,
     };
+
+    if let Some(out) = &args.screenshot {
+        return screenshot(&mut canvas, &mut app, &args, out);
+    }
 
     match AudioOutput::open() {
         Ok(audio) => app.audio = Some(audio),
@@ -491,42 +725,33 @@ fn main() -> Result<()> {
         }
     }
 
+    // Typed text reaches the browser's search as text events, whatever the keyboard layout.
+    video.text_input().start(canvas.window());
+
     let mut audio_failure_shown = false;
     'running: loop {
         for event in events.poll_iter() {
+            let rows = app.browser_layout(&canvas).rows;
             match event {
-                Event::Quit { .. }
-                | Event::KeyDown {
-                    keycode: Some(Keycode::Escape),
-                    ..
-                } => break 'running,
+                Event::Quit { .. } => break 'running,
                 Event::KeyDown {
                     keycode: Some(key),
                     keymod,
                     ..
-                } if app.loaded.is_some() => {
-                    let shift = keymod.intersects(Mod::LSHIFTMOD | Mod::RSHIFTMOD);
-                    let (now, playing) = app.position();
-                    match key {
-                        Keycode::Space => {
-                            app.send(if playing {
-                                Command::Pause
-                            } else {
-                                Command::Play
-                            });
+                } => {
+                    if app.browsing {
+                        if !app.browser_key(key, rows) {
+                            break 'running;
                         }
-                        Keycode::Left => app.send(Command::Seek(now.saturating_sub(SEEK_STEP_US))),
-                        Keycode::Right => app.send(Command::Seek(now + SEEK_STEP_US)),
-                        Keycode::Home => app.send(Command::Seek(0)),
-                        Keycode::_0 | Keycode::Kp0 if shift => app.unmute_all(),
-                        Keycode::_0 | Keycode::Kp0 => app.play_none(),
-                        Keycode::Tab => app.show_parts = !app.show_parts,
-                        key => match part_key(key) {
-                            Some(part) if shift => app.toggle_muted(part),
-                            Some(part) => app.toggle_played(part),
-                            None => {}
-                        },
+                    } else {
+                        app.song_key(key, keymod);
                     }
+                }
+                Event::TextInput { text, .. } if app.browsing => {
+                    app.browser.type_text(&app.catalog, &text);
+                }
+                Event::MouseWheel { y, .. } if app.browsing => {
+                    app.browser.move_by(-(y.round() as isize) * 3, rows);
                 }
                 Event::MouseButtonDown {
                     mouse_btn: MouseButton::Left,
@@ -534,18 +759,27 @@ fn main() -> Result<()> {
                     y,
                     ..
                 } => {
-                    // Mouse positions are in window points; the screen lays out in pixels.
+                    // Mouse positions are in window points; the screens lay out in pixels.
                     let (points_w, _) = canvas.window().size();
                     let (pixels_w, _) = canvas.output_size().unwrap_or((points_w, 0));
                     let scale = pixels_w as f32 / points_w.max(1) as f32;
-                    let overlay = app.overlay();
-                    match app
-                        .screen
-                        .panel_hit(pixels_w as f32, &overlay, x * scale, y * scale)
-                    {
-                        Some(PanelHit::Play(part)) => app.toggle_played(part),
-                        Some(PanelHit::Mute(part)) => app.toggle_muted(part),
-                        None => {}
+                    if app.browsing {
+                        let layout = app.browser_layout(&canvas);
+                        if let Some(row) = layout.row_at(y * scale)
+                            && app.browser.select_in_view(row)
+                        {
+                            app.open_selected();
+                        }
+                    } else {
+                        let overlay = app.overlay();
+                        match app
+                            .screen
+                            .panel_hit(pixels_w as f32, &overlay, x * scale, y * scale)
+                        {
+                            Some(PanelHit::Play(part)) => app.toggle_played(part),
+                            Some(PanelHit::Mute(part)) => app.toggle_muted(part),
+                            None => {}
+                        }
                     }
                 }
                 Event::DropFile { filename, .. } => app.load(Path::new(&filename)),
@@ -562,16 +796,21 @@ fn main() -> Result<()> {
             }
         }
 
-        let overlay = app.overlay();
-        let (now, _) = app.position();
-        app.screen
-            .draw(
-                &mut canvas,
-                app.loaded.as_ref().map(Loaded::shown),
-                now,
-                &overlay,
-            )
-            .context("drawing")?;
+        if app.browsing || app.loaded.is_none() {
+            app.draw_browser(&mut canvas).context("drawing")?;
+        } else {
+            let overlay = app.overlay();
+            let (now, _) = app.position();
+            app.screen
+                .draw(
+                    &mut canvas,
+                    &app.text,
+                    app.loaded.as_ref().map(Loaded::shown),
+                    now,
+                    &overlay,
+                )
+                .context("drawing")?;
+        }
         if !canvas.present() {
             // Without vsync, keep the loop from spinning.
             std::thread::sleep(Duration::from_millis(8));

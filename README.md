@@ -4,9 +4,10 @@ Learn to play songs from MIDI and KAR files, on any instrument. Notes fall towar
 with the music, each pitch in its own colour. Pick the parts you want to play yourself, mute the
 ones you want silent, and the rest of the song plays along as your accompaniment.
 
-> **Status: early.** Open a MIDI or KAR file and it plays through a SoundFont while its notes fall
-> onto a keyboard; each channel is a part you can take over. Packages and the rest below are still
-> to come; the design is in [`docs/specs/pianomachine-v1.md`](docs/specs/pianomachine-v1.md).
+> **Status: early.** Pick a song from your `.pmpkg` packages, or open any MIDI or KAR file, and it
+> plays through a SoundFont while its notes fall onto a keyboard; each part can be taken over. The
+> Package Builder, practice aids and the rest below are still to come; the design is in
+> [`docs/specs/pianomachine-v1.md`](docs/specs/pianomachine-v1.md).
 
 ## Trying it
 
@@ -20,10 +21,37 @@ task run SONG=/path/to/song.kar
 
 or `cargo run --release -p pianomachine -- --soundfont bank.sf2 song.kar`. A file can also be
 dropped onto the window. **Space** plays and pauses, **Left** and **Right** move five seconds,
-**Home** goes back to the start, **Esc** quits. `task` lists everything else that can be run.
+**Home** goes back to the start, **Esc** goes back to the song list. `task` lists everything else
+that can be run.
 
-The parts list, top right, has one part per MIDI channel, named by its instrument, with two
-switches each. **Play**: press the part's number, or click its name, and its notes fall; only the
+### Songs and packages
+
+Started without a song, PianoMachine opens on the song list: every song of every `.pmpkg` package
+it finds. Type to search titles and artists (case and accents do not matter), move with the arrows,
+Page Up/Down or the mouse wheel, and press **Enter** or click to open a song; **Esc** clears the
+search, then quits. Packages are read from the `packages` folder of PianoMachine's data folder
+(`%APPDATA%\PianoMachine` on Windows, `~/Library/Application Support/PianoMachine` on macOS,
+`~/.local/share/pianomachine` on Linux), from folders given with `--packages DIR` and from the
+`PM_PACKAGES` path list.
+
+A package holds songs with their parts as a curator defined them. Until the Package Builder exists,
+`pm-pack` makes one: it writes a spec with one part per channel for a set of files, you edit the
+parts (rename them, or split a channel with `keys`, `track` or `time_ms` ranges), and it builds the
+package:
+
+```sh
+task pack -- spec songs.json first.kar second.mid
+task pack -- build songs.json songs.pmpkg
+task pack -- describe songs.pmpkg
+```
+
+Text is drawn in a system font (Segoe UI, Helvetica or DejaVu Sans); set `PM_FONT` to a `.ttf` file
+to use another.
+
+### Parts
+
+The parts list, top right, has the package's parts, or for a loose file one part per MIDI channel
+named by its instrument, with two switches each. **Play**: press the part's number, or click its name, and its notes fall; only the
 parts you play are drawn. **Mute**: press **Shift** with the number, or click its Mute box, and it
 goes silent. They are separate, so you can play along with a part still sounding as a guide, or mute
 it and carry it alone. **0** plays none (every note is then drawn dimmed), **Shift+0** unmutes all,
