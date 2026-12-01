@@ -29,6 +29,9 @@ without saying so.
 | MIDI in port missing or disconnected | Stop lighting keys (none stays lit) and end the notes and pedal thru was playing from it (none hangs), show a notice; reconnect when it returns, with a notice. |
 | A loose file has more than 16 channels' worth of parts (several ports) | Automatic parts are per channel, as the synthesizer hears them, so ports sharing a channel share a part; a package's selectors can still split them by track. |
 | No system font found | Draw text in SDL's debug font, with a notice saying to set `PM_FONT`. |
+| The API's port is in use (another PianoMachine) | Start without the API, with a notice naming the port; everything else works. |
+| A song sent to the API does not read | Refuse it in the reply, with the reason; what is on the screen stays. |
+| The Builder's ▶ is set to the app and the app does not answer | Say so in the toast, with the address and the reason; play nothing here. |
 
 ## A lost audio device is opened again on the next play
 

@@ -37,6 +37,10 @@ header-favorites = { $count ->
    *[other] { $count } favorites
  }
 header-no-sound = no sound
+header-builder = ▶ here
+header-builder-title = The ▶ plays songs here, in the Package Builder; change it on Settings
+header-app = ▶ PianoMachine
+header-app-title = The ▶ sends songs to the PianoMachine app at
 header-version-title = This build of the Package Builder
 header-quit = Quit
 header-quit-title = Stop the Package Builder
@@ -252,7 +256,7 @@ pager-first-title = The first page
 pager-previous = ← Previous
 pager-next = Next →
 pager-last-title = The last page
-row-play-title = Play it here, with its suggested parts
+row-play-title = Play it, with its suggested parts, where the header says
 row-playing-title = Playing — press to stop
 row-favorite-none = Put it in a favorite
 row-favorite-some = { $count ->
@@ -279,6 +283,7 @@ row-new-favorite = A new favorite
 row-create-and-file = Make it and file
 said-playing = Playing { $title }
 said-cannot-play = Cannot play it: { $reason }
+said-playing-on-app = Playing { $title } on PianoMachine at { $url }
 
 ## Bulk actions
 
@@ -608,6 +613,19 @@ settings-kept = These are kept in this folder's database, { $database }, so they
 settings-test-play = Test play
 settings-soundfont-note = Set PM_SOUNDFONT to a General MIDI bank, or start the Builder with --soundfont, to play with another bank.
 settings-sound-ok = Test play uses the SoundFont set for it.
+settings-play-heading = Where songs play
+settings-play-on = The row's ▶ plays a song
+settings-play-builder = here, in the Package Builder
+settings-play-app = on the PianoMachine app, with its suggested parts, fixes and transpose
+settings-app-url = PianoMachine's address
+settings-app-note = Start PianoMachine first; it listens on this computer, at the address shown when this is empty.
+settings-app-found = PianoMachine { $version } answers at { $url }, with { $count ->
+    [one] one song
+   *[other] { $count } songs
+    } in its packages.
+app-error-unreachable = PianoMachine is not answering at { $url }: start it, or play here instead. ({ $why })
+app-error-refused = PianoMachine would not play it: { $reason }
+app-error-unexpected = Something other than PianoMachine answered ({ $status }): { $body }
 settings-locale-heading = Language of these pages
 settings-locale-note = Remembered for this computer; until one is chosen, the browser's language is used.
 

@@ -88,6 +88,12 @@ notes are grouped, the best shown), **Lyrics** (search the words) and **Settings
 speaks English or Brazilian Portuguese: the browser's language, or the one chosen on Settings.
 Editing a song's parts is still the Spec Editor's, below.
 
+**▶ plays here, or on PianoMachine.** On Settings, "Where songs play" sends a song from its row to a
+running PianoMachine instead, which opens it with its suggested parts, fixes and transpose and plays
+it, so you try it where it will be played. The header says which (▶ here, ▶ PianoMachine). The app
+listens for this on `127.0.0.1:7370`, from this computer only; `--api-port N` moves it and
+`--no-api` turns it off.
+
 ### The PM Spec Editor
 
 The first builder, kept for editing one song's parts by hand until the Package Builder does it.

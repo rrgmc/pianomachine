@@ -30,6 +30,8 @@ pub struct Chrome {
     pub playing: Option<String>,
     /// Why test play is not available, or why the bundled bank plays.
     pub sound_notice: Option<String>,
+    /// The PianoMachine app's address, when the row's ▶ plays there rather than here.
+    pub app: Option<String>,
 }
 
 impl Chrome {
@@ -844,6 +846,14 @@ pub struct SettingsPage {
     pub kept: String,
     /// The SoundFont test play uses, or why none.
     pub sound: String,
+    /// Whether the row's ▶ plays on the PianoMachine app.
+    pub on_app: bool,
+    /// The app's address as set; empty for the default.
+    pub app_url: String,
+    /// The default address, the app on this computer.
+    pub app_default: String,
+    /// Whether the app answers, said; empty while the ▶ plays here.
+    pub app_status: String,
     /// The languages the pages can speak, the one speaking now chosen.
     pub locales: Vec<Choice>,
 }

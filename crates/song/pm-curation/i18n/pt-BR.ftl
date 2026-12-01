@@ -40,6 +40,10 @@ header-favorites = { $count ->
    *[other] { $count } favoritas
  }
 header-no-sound = sem som
+header-builder = ▶ aqui
+header-builder-title = o ▶ toca as músicas aqui, no Package Builder; mude em Configurações
+header-app = ▶ PianoMachine
+header-app-title = o ▶ envia as músicas para o PianoMachine em
 header-version-title = a versão deste programa
 header-quit = Sair
 header-quit-title = parar o Package Builder
@@ -255,7 +259,7 @@ pager-first-title = a primeira página
 pager-previous = ← Anteriores
 pager-next = Próximas →
 pager-last-title = a última página
-row-play-title = tocar aqui, com as partes sugeridas
+row-play-title = tocar, com as partes sugeridas, onde o cabeçalho diz
 row-playing-title = Tocando — aperte para parar
 row-favorite-none = Pôr numa lista
 row-favorite-some = { $count ->
@@ -283,6 +287,7 @@ row-new-favorite = Uma nova lista
 row-create-and-file = Criar e guardar
 said-playing = Tocando { $title }
 said-cannot-play = Não foi possível tocar: { $reason }
+said-playing-on-app = Tocando { $title } no PianoMachine em { $url }
 
 ## Ações em lote
 
@@ -642,6 +647,19 @@ settings-kept = Estes ajustes ficam no banco de dados desta pasta, { $database }
 settings-test-play = Ouvir
 settings-soundfont-note = Defina PM_SOUNDFONT com um banco General MIDI, ou inicie o Builder com --soundfont, para tocar com outro banco.
 settings-sound-ok = Ouvir usa o SoundFont definido para isso.
+settings-play-heading = Onde as músicas tocam
+settings-play-on = O ▶ da linha toca a música
+settings-play-builder = aqui, no Package Builder
+settings-play-app = no PianoMachine, com as partes sugeridas, correções e transposição
+settings-app-url = Endereço do PianoMachine
+settings-app-note = Abra o PianoMachine antes; ele escuta neste computador, no endereço mostrado quando o campo está vazio.
+settings-app-found = O PianoMachine { $version } responde em { $url }, com { $count ->
+    [one] uma música
+   *[other] { $count } músicas
+    } nos pacotes.
+app-error-unreachable = O PianoMachine não responde em { $url }: abra-o, ou toque aqui. ({ $why })
+app-error-refused = O PianoMachine não tocou: { $reason }
+app-error-unexpected = Algo que não é o PianoMachine respondeu ({ $status }): { $body }
 settings-locale-heading = Idioma destas páginas
 settings-locale-note = Lembrado neste computador; enquanto nenhum for escolhido, vale o idioma do navegador.
 

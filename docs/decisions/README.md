@@ -63,6 +63,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [A package takes each song's suggested parts until they are edited](curation.md#a-package-takes-each-songs-suggested-parts-until-they-are-edited)
 - [The curator's rating is the Builder's "Your score"](curation.md#the-curators-rating-is-the-builders-your-score)
 - [The Builder's pages are translatable](curation.md#the-builders-pages-are-translatable)
+- [The Builder plays a song on the PianoMachine app, when Settings says so](curation.md#the-builder-plays-a-song-on-the-pianomachine-app-when-settings-says-so)
 
 ## [The interface](interface.md)
 
@@ -73,6 +74,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [The keys for the practice aids](interface.md#the-keys-for-the-practice-aids)
 - [The practice aids with the mouse](interface.md#the-practice-aids-with-the-mouse)
 - [The keys for MIDI](interface.md#the-keys-for-midi)
+- [The app has a control API, on the loopback address only](interface.md#the-app-has-a-control-api-on-the-loopback-address-only)
 
 ## [Failures](failures.md)
 
@@ -88,3 +90,4 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [The song corpus is used, never copied](repository.md#the-song-corpus-is-used-never-copied)
 - [The code mirrors KaraokeMachine's](repository.md#the-code-mirrors-karaokemachines)
 - [Everything is written in US English](repository.md#everything-is-written-in-us-english)
+- [PianoMachine never uses KaraokeMachine's ports](repository.md#pianomachine-never-uses-karaokemachines-ports)

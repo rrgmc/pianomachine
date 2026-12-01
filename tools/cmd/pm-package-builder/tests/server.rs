@@ -366,3 +366,60 @@ async fn a_folder_is_curated_through_the_pages() {
     tool.state.close();
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[tokio::test]
+async fn the_play_button_sends_a_song_to_the_pianomachine_app_when_settings_say_so() {
+    let root = corpus("app");
+    let tool = Tool::new();
+    let (_, _, headers) = tool
+        .post("/open/open", &format!("path={}&create=1", enc(&root)))
+        .await;
+    assert_eq!(headers["hx-redirect"], "/songs");
+    tool.scan().await;
+    let (_, rows) = tool.get("/songs/rows?q=bohem").await;
+    let id = first_id(&rows);
+
+    // By default the button plays here, and the header says so.
+    let (_, page) = tool.get("/settings").await;
+    assert!(page.contains("▶ here"), "{page}");
+
+    // The app, in memory, on a port of its own.
+    let machine = Arc::new(pm_api::testing::TestMachine::default());
+    let server =
+        pm_api::Server::start(0, Arc::clone(&machine) as Arc<dyn pm_api::Controller>).expect("app");
+    let url = pm_api::connect::loopback_url(server.port());
+    let (status, said, headers) = tool
+        .post(
+            "/settings/play",
+            &format!("play_on=app&app_url={}", enc(Path::new(&url))),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(headers["hx-refresh"], "true");
+    assert!(said.contains("answers at"), "{said}");
+    let (_, page) = tool.get("/settings").await;
+    assert!(
+        page.contains("▶ PianoMachine") && page.contains(&url),
+        "{page}"
+    );
+
+    let (_, said, _) = tool.post(&format!("/songs/{id}/play"), "").await;
+    assert!(said.contains("on PianoMachine at"), "{said}");
+    {
+        let played = machine.played.lock().unwrap();
+        assert_eq!(played.len(), 1);
+        let (bytes, entry) = &played[0];
+        assert!(bytes.starts_with(b"MThd"));
+        assert!(entry.title.contains("Bohemian"), "{}", entry.title);
+        assert!(!entry.parts.is_empty(), "the suggested parts go with it");
+    }
+
+    // With the app gone, the button says so, and plays nothing here.
+    drop(server);
+    let (_, said, _) = tool.post(&format!("/songs/{id}/play"), "").await;
+    assert!(said.contains("is not answering"), "{said}");
+    assert!(tool.state.playing().is_none());
+
+    tool.state.close();
+    let _ = std::fs::remove_dir_all(&root);
+}

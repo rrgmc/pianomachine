@@ -269,7 +269,37 @@ impl State {
             playing: self.playing(),
             // Only when there is no sound at all: the bundled bank playing is said on Settings.
             sound_notice: self.player.problem().map(str::to_owned),
+            app: self.playing_on().on_app.then(|| self.app_url()),
         }
+    }
+}
+
+/// The PianoMachine app on this computer, at its default port: where Play goes when no address is
+/// set. KaraokeMachine's `DEFAULT_APP_URL`.
+pub fn default_app_url() -> String {
+    pm_api::connect::loopback_url(pm_api::DEFAULT_PORT)
+}
+
+impl State {
+    /// Where the row's ▶ plays: the folder's choice, or the Builder with no folder open.
+    pub fn playing_on(&self) -> pm_curation::settings::Playing {
+        self.with_db(pm_curation::settings::Playing::load)
+            .unwrap_or_default()
+    }
+
+    /// The app's address: the one set, or the app on this computer.
+    pub fn app_url(&self) -> String {
+        let set = self.playing_on().app_url;
+        if set.trim().is_empty() {
+            default_app_url()
+        } else {
+            set.trim().to_owned()
+        }
+    }
+
+    /// A client for the app.
+    pub fn app_client(&self) -> crate::app::Client {
+        crate::app::Client::new(&self.app_url())
     }
 }
 
@@ -433,6 +463,7 @@ pub fn router(state: Arc<State>) -> Router {
             get(handlers::settings).post(handlers::save_settings),
         )
         .route("/settings/locale", post(handlers::save_locale))
+        .route("/settings/play", post(handlers::save_playing))
         .route(
             "/static/style.css",
             get(|| embedded("text/css; charset=utf-8", STYLE_CSS)),

@@ -159,3 +159,19 @@ the song plays there; the mark says what the player is pressing, so where the tw
 (2026-11-30): an electronic drum kit sends drum sounds there, which on the piano would mark
 meaningless keys. Each held drum key marks its lane's pad (hi-hat, snare, kick...) while the drum
 strip is shown, that is while a drum part is played; otherwise it marks nothing.
+
+## The app has a control API, on the loopback address only
+
+**The app serves an HTTP API, KaraokeMachine's `km-api` in shape and paths, at
+`127.0.0.1:7370`** (2026-12-01); `--api-port` moves it and `--no-api` turns it off. So far it says
+what the app is (`GET /api/v1/discover`) and takes a song to play (`POST
+/api/v1/debug/play-upload`), which is what the Package Builder's ▶ needs; KaraokeMachine's other
+routes come as PianoMachine needs them.
+
+- **Only this computer, and no web page**, since there is no password yet: it listens on the
+  loopback address and refuses a request whose `Host` is not the loopback (a DNS name rebound to it)
+  or that carries an `Origin` (a page posting a form or fetching). Passwords, access rules and
+  discovery on the network, as KaraokeMachine has them, come with a reason to reach the app from
+  elsewhere, such as a phone remote.
+- **A port in use is not fatal**: another PianoMachine may hold it, so the app starts without the
+  API and says so in a notice.

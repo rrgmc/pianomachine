@@ -38,7 +38,8 @@ A Rust + SDL3 app for learning to play songs from MIDI/KAR files, on any instrum
   and the catalog), `crates/playback/pm-audio` (sequencer, player, cpal output),
   `crates/playback/pm-display` (SDL3 screen and song browser), `crates/playback/pm-midi` (MIDI
   out and in, for the app's `midi` feature), `crates/playback/pm-bank` (the bundled GM bank,
-  GeneralUser GS), `crates/machine/pianomachine` (the app), `crates/machine/pm-pack` (the
+  GeneralUser GS), `crates/machine/pianomachine` (the app), `crates/machine/pm-api` (the app's
+  loopback HTTP API, `km-api`'s shape), `crates/machine/pm-pack` (the
   command line over specs), `crates/machine/pm-spec-editor` (the first, spec-based builder),
   `crates/song/pm-curation` (the Package Builder's database, scan and words),
   `crates/platform/pm-locale` (catalogs and the `|t` filter), `tools/cmd/pm-package-builder` (the

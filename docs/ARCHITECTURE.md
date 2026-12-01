@@ -21,6 +21,7 @@ Two neighbors worth knowing before you start:
 | [`suitability.md`](architecture/suitability.md) | `pm-suitability`: the 0–10 score of how well a song and its parts suit PianoMachine |
 | [`packaging.md`](architecture/packaging.md) | `pm-pkg` and `pm-pack`: the container, the manifest, the catalog, specs, building packages |
 | [`app.md`](architecture/app.md) | `pianomachine`: the window, the two screens, the data folder, the command line |
+| [`api.md`](architecture/api.md) | `pm-api`: the app's loopback HTTP API, KaraokeMachine's `km-api` in shape; how the app and the Builder use it |
 | [`package-builder.md`](architecture/package-builder.md) | `pm-package-builder`, `pm-curation`, `pm-locale`: the curation tool over a folder, its database, scan, pages and translations |
 | [`spec-editor.md`](architecture/spec-editor.md) | `pm-spec-editor`: the first, spec-based builder, kept for its per-song editing: server, page, test play and window |
 
@@ -36,10 +37,11 @@ crates/playback/pm-audio        sequencer, player, cpal output           -> pm-s
 crates/playback/pm-display      the screen and the browser, with SDL3    -> pm-song
 crates/playback/pm-midi         MIDI out and in, with midir (`midi`)     -> pm-audio
 crates/playback/pm-bank         the bundled GM bank, GeneralUser GS
+crates/machine/pm-api           the app's HTTP API (axum)                 -> pm-pkg
 crates/machine/pianomachine     the app                                  -> all of the above
 crates/machine/pm-spec-editor   the spec-based builder (kept)            -> pm-pkg, pm-audio, pm-bank
 crates/machine/pm-pack          the command line over specs              -> pm-pkg
-tools/cmd/pm-package-builder    the Package Builder                      -> pm-curation, pm-audio, pm-bank
+tools/cmd/pm-package-builder    the Package Builder                      -> pm-curation, pm-audio, pm-bank, pm-api
 ```
 
 **Song crates know nothing of sound or screens**, so parsing, parts and packages are tested without
@@ -70,6 +72,9 @@ and the mutes.
   thread fills while the song goes to MIDI and sends each message when it falls due, and looks at
   the port lists every second. An input's callback runs on `midir`'s own thread. See
   [`midi.md`](architecture/midi.md).
+- **The API threads** (`pm-api`) serve HTTP on the loopback address. A song sent there is prepared
+  on one of them and handed to the UI thread on a channel it reads once a frame; nothing there
+  waits on the UI thread. See [`api.md`](architecture/api.md).
 
 ## Context
 

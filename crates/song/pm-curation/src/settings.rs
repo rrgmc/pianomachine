@@ -58,3 +58,35 @@ impl Settings {
         }
     }
 }
+
+/// Where the row's ▶ plays a song: `builder` (the default) or `app`.
+pub const PLAY_ON: &str = "play_on";
+/// The PianoMachine app's address, when the ▶ plays there.
+pub const APP_URL: &str = "app_url";
+
+/// Where a song is played when its ▶ is pressed, as KaraokeMachine's Builder keeps its machine's
+/// address: in the folder's database.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Playing {
+    /// On the PianoMachine app rather than here, in the Builder.
+    pub on_app: bool,
+    /// The app's address; empty for the app on this computer, at its default port.
+    pub app_url: String,
+}
+
+impl Playing {
+    /// Reads them.
+    pub fn load(db: &Db) -> Result<Self, DbError> {
+        Ok(Self {
+            on_app: db.setting(PLAY_ON)?.as_deref() == Some("app"),
+            app_url: db.setting(APP_URL)?.unwrap_or_default(),
+        })
+    }
+
+    /// Writes them.
+    pub fn save(&self, db: &Db) -> Result<(), DbError> {
+        db.set_setting(PLAY_ON, if self.on_app { "app" } else { "builder" })?;
+        db.set_setting(APP_URL, self.app_url.trim())?;
+        Ok(())
+    }
+}

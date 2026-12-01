@@ -66,3 +66,20 @@ KaraokeMachine spells a word the UK way: the code takes the US spelling. A name 
 as KaraokeMachine writes it, so packages remain shared: the fix `recentre_bend` in a package's
 JSON is `Fix::RecenterBend` in the code. A UK spelling a user may already type is still accepted,
 such as `--colours` beside `--colors`.
+
+## PianoMachine never uses KaraokeMachine's ports
+
+**Every port PianoMachine listens on by default is in 7370–7379, and none is ever one of
+KaraokeMachine's** (2026-12-01). KaraokeMachine takes 8177–8182 for its own programs (the machine,
+the Package Builder, the remote, `km-admin`, the simple builder, song sync) and x77–x81 in every
+hundred from 8200 up for its checkouts and worktrees, so the whole 8100–8999 range is left to it.
+
+| Port | Program |
+|---|---|
+| 7370 | The app's API (`pm-api`), on the loopback address |
+| 7371–7379 | Free, for PianoMachine's next listeners |
+
+The two apps are run on the same computer by the same person, often both at once; a shared port
+makes the second one fail to start, and worse, lets a tool aimed at one reach the other. A new
+listener takes the next free port in the block, and this table, in the same change. The Package
+Builder needs none: it listens on any free port and opens its own page.
