@@ -1,0 +1,33 @@
+{% extends "layout.html" %}
+{% block title %}Packages &middot; {{ crate::APP_NAME }}{% endblock %}
+{% block content %}
+<h2>Packages</h2>
+<div id="action-result"></div>
+<div class="grid">
+  <div class="panel">
+    <h3 style="margin-top:0">A new package</h3>
+    <form hx-post="/packages" hx-target="#action-result" hx-swap="innerHTML">
+      <dl class="facts">
+        <dt><label for="name">Name</label></dt>
+        <dd><input id="name" name="name" required size="24" placeholder="Piano songbook"></dd>
+        <dt><label for="version">Version</label></dt>
+        <dd><input id="version" name="version" size="10" value="1"></dd>
+        <dt><label for="publisher">Publisher</label></dt>
+        <dd><input id="publisher" name="publisher" size="24" value="{{ publisher }}"></dd>
+        <dt><label for="start_number">First number</label></dt>
+        <dd><input id="start_number" name="start_number" type="number" min="1" value="1" size="8"></dd>
+      </dl>
+      <p class="dim">Songs are numbered from the first number, in the order they are added.</p>
+      <button class="primary">Make it</button>
+    </form>
+  </div>
+  <div class="panel">
+    <h3 style="margin-top:0">Filling one</h3>
+    <p class="dim">Add songs from the Songs page (its <em>Package</em> tab adds the ticked songs or
+      every song a filter matches), or source a package from favorites on its own page and press
+      <strong>Add what is new</strong>. Each song goes in with the parts the Builder suggests for it,
+      scored with your rating.</p>
+  </div>
+</div>
+{{ table|safe }}
+{% endblock %}

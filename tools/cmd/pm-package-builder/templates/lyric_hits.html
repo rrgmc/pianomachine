@@ -1,0 +1,46 @@
+<div id="hits" class="firstwords">
+<div id="action-result"></div>
+{% if !searched %}
+  <p class="dim">Type a line, or part of one.</p>
+{% else if !indexed %}
+  <p class="dim">No song has words yet. <a href="/scan">Scan</a> the folder first.</p>
+{% else if hits.is_empty() %}
+  <p class="dim">No song sings that.</p>
+{% else %}
+{% let scanning = false %}
+{% include "songs_pager.html" %}
+<div class="scroll">
+<table class="hits">
+  <thead>
+    <tr>
+      <th></th>
+      <th class="actions"></th>
+      <th>Artist</th>
+      <th>Title</th>
+      <th class="firstwords">First words</th>
+      <th>Language</th>
+      <th class="num">Length</th>
+      <th class="num">Suitability</th>
+      <th class="num">Score</th>
+      <th class="num">Parts</th>
+      <th class="num">Copies</th>
+      <th class="num">Versions</th>
+    </tr>
+  </thead>
+  {% for hit in hits %}
+    {% let song = hit.song.clone() %}
+    {% include "song_row.html" %}
+    <tbody><tr class="passage">
+      <td colspan="2"></td>
+      <td colspan="10">
+        {% for (text, matched) in crate::views::highlight(hit.passage.as_str()) %}
+        {% if matched %}<mark>{{ text }}</mark>{% else %}{{ text }}{% endif %}
+        {%- endfor %}
+      </td>
+    </tr></tbody>
+  {% endfor %}
+</table>
+</div>
+{% include "songs_pager.html" %}
+{% endif %}
+</div>

@@ -1,0 +1,41 @@
+<div id="package-members"{% if oob %} hx-swap-oob="true"{% endif %}>
+{% if rows.is_empty() %}
+<p class="dim">No songs yet.</p>
+{% else %}
+<p class="dim">{{ crate::views::counted(rows.len(), "song", "songs") }}</p>
+<div class="panel scroll">
+<table>
+  <thead>
+    <tr><th class="num">Number</th><th>Title</th><th>Artist</th><th class="num">Length</th>
+      <th class="num">Score</th><th class="num">Parts</th><th class="num">Suitability</th><th></th></tr>
+  </thead>
+  <tbody>
+  {% for m in rows %}
+    <tr>
+      <td class="num">
+        <form hx-post="/packages/{{ package_id }}/number" hx-target="#action-result" hx-swap="innerHTML"
+              hx-trigger="change" onsubmit="return false">
+          <input type="hidden" name="song_id" value="{{ m.song_id }}">
+          <input name="number" type="number" min="1" value="{{ m.number }}" style="width:6rem">
+        </form>
+      </td>
+      <td><a href="/songs/{{ m.song_id }}">{{ m.title }}</a>
+        {% if m.path.is_none() %}<div class="bad">No copy of its file is on the disk any more.</div>{% endif %}</td>
+      <td>{% match m.artist %}{% when Some with (a) %}{{ a }}{% when None %}<span class="dim">&mdash;</span>{% endmatch %}</td>
+      <td class="num">{{ m.duration() }}</td>
+      <td class="num">{% match m.user_score %}{% when Some with (s) %}{{ s }}{% when None %}{% endmatch %}</td>
+      <td class="num">{{ m.part_count }}</td>
+      <td class="num"><span class="suitability {{ crate::views::suitability_class(m.suitability) }}">{% match m.suitability %}{% when Some with (s) %}{{ s }}{% when None %}&mdash;{% endmatch %}</span></td>
+      <td>
+        <button class="danger" hx-post="/packages/{{ package_id }}/remove"
+                hx-vals='{"song_id": "{{ m.song_id }}"}'
+                hx-target="#action-result" hx-swap="innerHTML">Remove</button>
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<p class="dim">A number is yours: removing a song leaves a gap, which <em>Renumber</em> closes.</p>
+{% endif %}
+</div>

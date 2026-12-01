@@ -62,6 +62,9 @@ directories = { workspace = true }
 winresource = { workspace = true }
 
 [dev-dependencies]
+# `examples/icon.rs` writes the icon's PNG with them.
+flate2 = { workspace = true }
+crc32fast = { workspace = true }
 midly = { workspace = true }
 tower = { workspace = true, features = ["util"] }
 tokio = { workspace = true }

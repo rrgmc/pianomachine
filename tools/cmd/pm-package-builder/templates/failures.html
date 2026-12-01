@@ -1,0 +1,48 @@
+<div id="failures">
+{% if !failures.is_empty() %}
+<div class="panel">
+  <h3>Files that could not be read</h3>
+  <table>
+    <thead><tr><th class="num">Files</th><th>Why</th><th>For example</th><th></th></tr></thead>
+    <tbody>
+    {% for failure in failures %}
+      <tr>
+        <td class="num">{{ failure.count }}</td>
+        <td>{{ pm_curation::scan::failure_reason(failure.status) }}{% match failure.error %}{% when Some with (e) %} <span class="dim">({{ e }})</span>{% when None %}{% endmatch %}</td>
+        <td class="mono">{{ failure.example }}</td>
+        <td>
+          <button hx-post="/scan/failures/remove"
+                  hx-vals='{"status": "{{ failure.status }}"}'
+                  hx-target="#failures" hx-swap="outerHTML"
+                  title="Set them aside: they stop counting as unreadable. The files stay on the disk.">Set aside</button>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% if !dismissed.is_empty() %}
+<details class="panel" {% if failures.is_empty() %}open{% endif %}>
+  <summary>{{ self.dismissed_count() }}</summary>
+  <table>
+    <thead><tr><th class="num">Files</th><th>Why</th><th>For example</th><th></th></tr></thead>
+    <tbody>
+    {% for failure in dismissed %}
+      <tr class="dim">
+        <td class="num">{{ failure.count }}</td>
+        <td>{{ pm_curation::scan::failure_reason(failure.status) }}</td>
+        <td class="mono">{{ failure.example }}</td>
+        <td>
+          <button hx-post="/scan/failures/restore"
+                  hx-vals='{"status": "{{ failure.status }}"}'
+                  hx-target="#failures" hx-swap="outerHTML">Bring back</button>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <p class="dim">They are still on the disk, and still read by every scan.</p>
+</details>
+{% endif %}
+</div>

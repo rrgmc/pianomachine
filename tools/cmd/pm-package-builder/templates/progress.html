@@ -1,0 +1,41 @@
+<div id="progress" class="panel{% if running %} polling{% endif %}{% if self.succeeded() %} succeeded{% endif %}"
+     {% if running %}hx-get="/scan/progress" hx-trigger="every 1s" hx-swap="outerHTML" hx-sync="this:replace"{% endif %}>
+  <div class="bar"><span style="width: {{ percent }}%"></span></div>
+  <p>
+    {%- if !phase.is_empty() %}
+    <strong>{{ phase }}</strong> &mdash;
+    {%- endif %}
+    {{ tally }}
+    {%- match failed_said %}{% when Some with (said) %} &middot; <span class="bad">{{ said }}</span>{% when None %}{% endmatch %}
+  </p>
+  {% if running %}
+  <div class="row">
+    {% if stopping %}
+    <span class="dim">Stopping&hellip;</span>
+    {% else %}
+    <button hx-post="/scan/stop" hx-target="#progress" hx-swap="outerHTML"
+            title="Stop after the files being read now; what was read is kept">Stop</button>
+    {% endif %}
+  </div>
+  {% endif %}
+  {% match error %}
+  {% when Some with (error) %}<div class="message error">{{ error }}</div>
+  {% when None %}{% endmatch %}
+  {% if canceled %}
+  <div class="message">Stopped early: what was read is kept, and the next scan carries on.</div>
+  {% endif %}
+  {% if !steps.is_empty() %}
+  <ol class="steps" aria-label="Steps">
+    {%- for (name, state, took) in steps %}
+    <li class="step {{ state }}">
+      <span class="step-name">{{ name }}</span>
+      {%- match took %}{% when Some with (took) %} <span class="mono dim">{{ took }}</span>{% when None %}{% endmatch %}
+      {%- if state == &"skipped" %} <span class="dim">not needed</span>{% endif %}
+    </li>
+    {%- endfor %}
+  </ol>
+  {% endif %}
+  {% if finished && found_any %}
+  <p><a href="/songs">Browse what was found &rarr;</a></p>
+  {% endif %}
+</div>

@@ -1,0 +1,332 @@
+{% extends "layout.html" %}
+{% block title %}Songs &middot; {{ crate::APP_NAME }}{% endblock %}
+{% block content %}
+{# KaraokeMachine's filter bar: one form whose every change asks for the rows again, in bands. #}
+<div class="filter-box">
+<form class="filters banded" id="filters"
+      hx-get="/songs/rows" hx-target="#rows" hx-swap="outerHTML"
+      hx-trigger="change, keyup delay:300ms from:#q, rows-changed from:body"
+      hx-indicator="#rows" hx-push-url="false"
+      hx-sync="#rows-slot:replace"
+      onsubmit="return false">
+
+  {% if !query.folder.is_empty() %}
+  <input type="hidden" name="folder" value="{{ query.folder }}">
+  {% endif %}
+
+  <div class="band find">
+    <input type="search" id="q" name="q" placeholder="Find a title or artist"
+           title="Words at the start of words in the title or the artist" value="{{ query.q }}" size="28">
+    <input type="search" name="artist" placeholder="Only this artist"
+           value="{{ query.artist }}" size="22" title="Exactly this artist; accents and case do not matter">
+    <label>Sort
+      <select name="sort">
+        <option value="title" {% if query.sort == "title" || query.sort == "" %}selected{% endif %}>Title</option>
+        <option value="artist" {% if query.sort == "artist" %}selected{% endif %}>Artist</option>
+        <option value="suitability" {% if query.sort == "suitability" %}selected{% endif %}>Suitability</option>
+        <option value="user_score" {% if query.sort == "user_score" %}selected{% endif %}>Your score</option>
+        <option value="parts" {% if query.sort == "parts" %}selected{% endif %}>Parts</option>
+        <option value="duration" {% if query.sort == "duration" %}selected{% endif %}>Length</option>
+        <option value="copies" {% if query.sort == "copies" %}selected{% endif %}>Copies</option>
+        <option value="language" {% if query.sort == "language" %}selected{% endif %}>Language</option>
+        <option value="updated" {% if query.sort == "updated" %}selected{% endif %}>Last edited</option>
+        <option value="added" {% if query.sort == "added" %}selected{% endif %}>Newest</option>
+      </select>
+    </label>
+    <label class="view"><input type="checkbox" name="filename" value="1" {% if query.filename %}checked{% endif %}
+           title="Show each song's file name"> File names</label>
+    <label class="view"><input type="checkbox" name="firstwords" value="1" {% if query.firstwords %}checked{% endif %}
+           title="Show the first line of each song's words"> First words</label>
+    <label class="view"><input type="checkbox" name="warnings" value="1" {% if query.warnings %}checked{% endif %}
+           title="Show what the analysis found wrong with each song"> Warnings</label>
+  </div>
+
+  <div class="band alphabet-band">
+    <div class="alphabet">
+      {% for choice in self.initials() %}
+      <label>
+        <input type="radio" name="initial" value="{{ choice.value }}" {% if choice.selected %}checked{% endif %}>
+        <span>{{ choice.label }}</span>
+      </label>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="band">
+    <span class="band-name">Quality</span>
+    <label>Suitability
+      <select name="suitability" title="How well the song's instruments separate into parts, 0 to 10">
+        <option value="" {% if query.suitability == "" %}selected{% endif %}>any</option>
+        <option value="8+" {% if query.suitability == "8+" %}selected{% endif %}>8&ndash;10, good</option>
+        <option value="5-7" {% if query.suitability == "5-7" %}selected{% endif %}>5&ndash;7, fair</option>
+        <option value="0-4" {% if query.suitability == "0-4" %}selected{% endif %}>0&ndash;4, poor</option>
+        <option value="unset" {% if query.suitability == "unset" %}selected{% endif %}>not scored</option>
+      </select>
+    </label>
+    <label>Your score
+      <select name="user_score" title="Your rating of how cleanly the song separates, 0 to 10">
+        <option value="" {% if query.user_score == "" %}selected{% endif %}>any</option>
+        <option value="unset" {% if query.user_score == "unset" %}selected{% endif %}>not rated</option>
+        <option value="set" {% if query.user_score == "set" %}selected{% endif %}>rated</option>
+        {% for n in ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"] %}
+        <option value="{{ n }}" {% if query.user_score.as_str() == *n %}selected{% endif %}>&ge; {{ n }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Parts
+      <select name="parts" title="How many parts were suggested">
+        <option value="" {% if query.parts == "" %}selected{% endif %}>any</option>
+        <option value="1" {% if query.parts == "1" %}selected{% endif %}>1</option>
+        <option value="2-4" {% if query.parts == "2-4" %}selected{% endif %}>2&ndash;4</option>
+        <option value="5+" {% if query.parts == "5+" %}selected{% endif %}>5 or more</option>
+      </select>
+    </label>
+  </div>
+
+  <div class="band">
+    <span class="band-name">Song</span>
+    <label>Language
+      <select name="language">
+        <option value="" {% if query.language == "" %}selected{% endif %}>any</option>
+        <option value="unset" {% if query.language == "unset" %}selected{% endif %}>&mdash; unknown</option>
+        <option value="set" {% if query.language == "set" %}selected{% endif %}>&mdash; any, if set</option>
+        {% for choice in languages %}
+        <option value="{{ choice.value }}" {% if choice.selected %}selected{% endif %}>{{ choice.label }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <input type="hidden" name="tags" value="{{ query.tags }}">
+    {% if !known_tags.is_empty() %}
+    <label>Tags
+      <select name="add_tag" title="Only songs with this tag; pick another to narrow further">
+        <option value="">&mdash; add one</option>
+        {% for tag in known_tags %}
+        <option value="{{ tag }}">{{ tag }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    {% endif %}
+    <label>Lyrics
+      <select name="words">
+        <option value="" {% if query.words == "" %}selected{% endif %}>any</option>
+        <option value="yes" {% if query.words == "yes" %}selected{% endif %}>with words</option>
+        <option value="no" {% if query.words == "no" %}selected{% endif %}>without</option>
+      </select>
+    </label>
+  </div>
+
+  <div class="band">
+    <span class="band-name">State</span>
+    <label>Favorite
+      <select name="favorite">
+        <option value="">any</option>
+        {% for f in favorites %}
+        {% if !f.temporary %}
+        <option value="{{ f.id }}" {% if self.favorite_is(f.id) %}selected{% endif %}>{{ f.name }}</option>
+        {% endif %}
+        {% endfor %}
+        {% if self.has_working_lists() %}
+        <optgroup label="Working lists">
+          {% for f in favorites %}
+          {% if f.temporary %}
+          <option value="{{ f.id }}" {% if self.favorite_is(f.id) %}selected{% endif %}>{{ f.name }}</option>
+          {% endif %}
+          {% endfor %}
+        </optgroup>
+        {% endif %}
+      </select>
+    </label>
+    <label>Filed
+      <select name="favorited" title="Whether a song is in a favorite, and whether that is a filing or a working list">
+        <option value="" {% if query.favorited == "" %}selected{% endif %}>any</option>
+        <option value="in" {% if query.favorited == "in" %}selected{% endif %}>in any favorite</option>
+        <option value="filed" {% if query.favorited == "filed" %}selected{% endif %}>in a filing</option>
+        <option value="out" {% if query.favorited == "out" %}selected{% endif %}>in no favorite</option>
+        <option value="unfiled" {% if query.favorited == "unfiled" %}selected{% endif %}>in no filing</option>
+      </select>
+    </label>
+    <label>Copies
+      <select name="copies" title="How many identical files on disk are this song">
+        <option value="" {% if query.copies == "" %}selected{% endif %}>any</option>
+        <option value="1" {% if query.copies == "1" %}selected{% endif %}>1</option>
+        <option value="2+" {% if query.copies == "2+" %}selected{% endif %}>more than one</option>
+        <option value="2-10" {% if query.copies == "2-10" %}selected{% endif %}>2&ndash;10</option>
+        <option value="10+" {% if query.copies == "10+" %}selected{% endif %}>more than ten</option>
+      </select>
+    </label>
+    <label>Added
+      <select name="added" title="When a scan first found the song">
+        <option value="" {% if query.added == "" %}selected{% endif %}>any</option>
+        <option value="1d" {% if query.added == "1d" %}selected{% endif %}>today</option>
+        <option value="7d" {% if query.added == "7d" %}selected{% endif %}>this week</option>
+        <option value="30d" {% if query.added == "30d" %}selected{% endif %}>this month</option>
+        <option value="30d+" {% if query.added == "30d+" %}selected{% endif %}>over a month ago</option>
+      </select>
+    </label>
+    <label><input type="checkbox" name="versions" value="all" {% if query.versions == "all" %}checked{% endif %}
+           title="List every version of a group of near-identical songs, not only the best"> Every version</label>
+    <label><input type="checkbox" name="unpackaged" value="1" {% if query.unpackaged %}checked{% endif %}> In no package</label>
+    <label><input type="checkbox" name="deleted" value="1" {% if query.deleted %}checked{% endif %}
+           title="Only the songs thrown away"> Only thrown away</label>
+  </div>
+</form>
+{% include "filter_chips.html" %}
+</div>
+
+<datalist id="known-tags">
+  {% for tag in known_tags %}<option value="{{ tag }}"></option>{% endfor %}
+</datalist>
+
+{# One strip, one tab per action, as KaraokeMachine's: radios and the sibling combinator. #}
+<div class="curate">
+  <input type="radio" name="curate" id="curate-favorites" checked>
+  <input type="radio" name="curate" id="curate-package">
+  <input type="radio" name="curate" id="curate-tags">
+  <input type="radio" name="curate" id="curate-language">
+  <input type="radio" name="curate" id="curate-delete">
+  <nav class="tabstrip">
+    <label for="curate-favorites">Favorites</label>
+    <label for="curate-package">Package</label>
+    <label for="curate-tags">Tags</label>
+    <label for="curate-language">Language</label>
+    <label for="curate-delete">Delete</label>
+  </nav>
+
+  <div class="panel favorites">
+    <form class="filters" id="bulk-favorite"
+          hx-post="/songs/favorite-bulk" hx-include="#filters, #rows"
+          hx-target="#bulk-favorite-result" hx-swap="innerHTML">
+      <label>
+        <select name="favorite_action">
+          <option value="add">Put into</option>
+          <option value="remove">Take out of</option>
+        </select>
+      </label>
+      <label>
+        <select name="favorite_id">
+          {% for f in favorites %}
+          <option value="{{ f.id }}">{{ f.name }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>&mdash;
+        <select name="scope">
+          <option value="ticked">the ticked songs</option>
+          <option value="matching">every song matching the filter</option>
+        </select>
+      </label>
+      <button>Apply&hellip;</button>
+      {% if favorites.is_empty() %}
+      <span class="dim">Make a favorite on the <a href="/favorites">Favorites</a> page first.</span>
+      {% endif %}
+      <span id="bulk-favorite-result"></span>
+    </form>
+  </div>
+
+  <div class="panel package">
+    <form class="filters" id="package-from-filter"
+          hx-post="/packages/from-filter" hx-include="#filters"
+          hx-target="#from-filter-result" hx-swap="innerHTML">
+      <label>Make a package called
+        <input name="name" size="24" placeholder="Piano songbook" required>
+      </label>
+      <span class="dim">from every song matching the filter</span>
+      <button>Make&hellip;</button>
+      <span id="from-filter-result"></span>
+    </form>
+    <form class="filters" id="package-add"
+          hx-post="/packages/add" hx-include="#filters, #rows"
+          hx-target="#package-add-result" hx-swap="innerHTML">
+      <label>Add
+        <select name="scope">
+          <option value="ticked">the ticked songs</option>
+          <option value="matching">every song matching the filter</option>
+        </select>
+      </label>
+      <label>to
+        <select name="package_id">
+          {% for p in packages %}
+          <option value="{{ p.id }}">{{ p.name }} ({{ p.song_count }})</option>
+          {% endfor %}
+        </select>
+      </label>
+      <button class="primary">Add</button>
+      {% if packages.is_empty() %}
+      <span class="dim">Make a package on the <a href="/packages">Packages</a> page first.</span>
+      {% endif %}
+      <span id="package-add-result"></span>
+    </form>
+  </div>
+
+  <div class="panel tags">
+    <form class="filters" id="bulk-tag"
+          hx-post="/songs/tag-bulk" hx-include="#filters, #rows"
+          hx-target="#bulk-tag-result" hx-swap="innerHTML">
+      <label>
+        <select name="tag_action">
+          <option value="add">Tag</option>
+          <option value="remove">Untag</option>
+        </select>
+      </label>
+      <label>
+        <select name="scope">
+          <option value="ticked">the ticked songs</option>
+          <option value="matching">every song matching the filter</option>
+        </select>
+      </label>
+      <label>with <input name="set_tag" list="known-tags" size="18" required placeholder="slow, classical&hellip;"></label>
+      <button>Apply&hellip;</button>
+      <span id="bulk-tag-result"></span>
+    </form>
+  </div>
+
+  <div class="panel language">
+    <form class="filters" id="bulk-language"
+          hx-post="/songs/language-bulk" hx-include="#filters, #rows"
+          hx-target="#bulk-language-result" hx-swap="innerHTML">
+      <label>Set the language of
+        <select name="scope">
+          <option value="ticked">the ticked songs</option>
+          <option value="matching">every song matching the filter</option>
+        </select>
+      </label>
+      <label>to
+        <select name="set_language">
+          <option value="">&mdash; unknown</option>
+          {% for choice in languages %}
+          <option value="{{ choice.value }}">{{ choice.label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <button>Set&hellip;</button>
+      <span class="dim">A language helps the player read a song's words in the right encoding.</span>
+      <span id="bulk-language-result"></span>
+    </form>
+  </div>
+
+  <div class="panel delete">
+    <form class="filters" id="bulk-delete"
+          hx-post="/songs/delete-bulk" hx-include="#filters, #rows"
+          hx-target="#bulk-delete-result" hx-swap="innerHTML">
+      <label>
+        <select name="delete_action">
+          <option value="delete">Throw away</option>
+          <option value="undelete">Bring back</option>
+        </select>
+      </label>
+      <label>
+        <select name="scope">
+          <option value="ticked">the ticked songs</option>
+          <option value="matching">every song matching the filter</option>
+        </select>
+      </label>
+      <button>Apply&hellip;</button>
+      <span class="dim">A song thrown away leaves the list and every count; its files stay on the disk,
+        and <em>Only thrown away</em> brings it back.</span>
+      <span id="bulk-delete-result"></span>
+    </form>
+  </div>
+</div>
+
+<div id="rows-slot">{{ rows|safe }}</div>
+{% endblock %}

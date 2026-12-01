@@ -1,0 +1,36 @@
+<div class="spread pager">
+  <span class="dim">{{ pager.range }}
+    {%- if scanning %}
+    <span class="tag warn" title="A scan is running: the list grows as it reads">scanning</span>
+    {%- endif %}
+  </span>
+  <span class="row pages">
+    {% if !pager.first_page.is_empty() %}
+    <button type="button" title="The first page"
+            hx-get="{{ pager.route }}?{{ pager.first_page }}" hx-target="{{ pager.target }}" hx-swap="outerHTML show:window:top"
+            hx-disabled-elt="this">&laquo;</button>
+    {% endif %}
+    {% if !pager.previous.is_empty() %}
+    <button type="button" hx-get="{{ pager.route }}?{{ pager.previous }}" hx-target="{{ pager.target }}" hx-swap="outerHTML show:window:top"
+            hx-disabled-elt="this">&larr; Previous</button>
+    {% endif %}
+    {% for page in pager.pages %}
+      {% if page.current %}
+    <span class="here">{{ page.number }}</span>
+      {% else %}
+    <button type="button" class="page"
+            hx-get="{{ pager.route }}?{{ page.query }}" hx-target="{{ pager.target }}" hx-swap="outerHTML show:window:top"
+            hx-disabled-elt="this">{{ page.number }}</button>
+      {% endif %}
+    {% endfor %}
+    {% if !pager.next.is_empty() %}
+    <button type="button" hx-get="{{ pager.route }}?{{ pager.next }}" hx-target="{{ pager.target }}" hx-swap="outerHTML show:window:top"
+            hx-disabled-elt="this">Next &rarr;</button>
+    {% endif %}
+    {% if !pager.last_page.is_empty() %}
+    <button type="button" title="The last page"
+            hx-get="{{ pager.route }}?{{ pager.last_page }}" hx-target="{{ pager.target }}" hx-swap="outerHTML show:window:top"
+            hx-disabled-elt="this">&raquo;</button>
+    {% endif %}
+  </span>
+</div>

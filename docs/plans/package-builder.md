@@ -27,7 +27,14 @@ routes keep KM's paths, so a piece moves between the two with the least translat
    (KM's filter bar, A–Z strip, pager, row actions, bulk tabs), Scan, Favorites, Packages
    (sourced from favorites, built with suggested parts), Folders, Duplicates, Lyrics, Settings,
    and test play in-process.
-2. **Per-song editing**: the song page edits parts, fixes and transpose as `pm-spec-editor` does,
+2. **Play on the PianoMachine app**, as KaraokeMachine's builder plays a song on the karaoke
+   machine (its row ▶ and `app::Client` over `km-api`): a song from the Builder opens and plays in
+   a running PianoMachine, with its parts, so a curator tries it where it will be played. The app
+   has no remote API yet, so this needs one: a loopback HTTP endpoint in `pianomachine`, mirroring
+   `km-api`'s play route, taking the song's bytes and its package entry (parts, fixes, transpose);
+   the address in the Builder's Settings and a machine tag in its header, as KM's; and the row's
+   ▶ choosing between test play in the Builder (kept, for no app running) and the app.
+3. **Per-song editing**: the song page edits parts, fixes and transpose as `pm-spec-editor` does,
    stored in the database; a package uses them in place of the suggestion.
-3. **Remaining KM features as they prove useful**: saved filters, backup and restore, similar-song
+4. **Remaining KM features as they prove useful**: saved filters, backup and restore, similar-song
    search, title tools.

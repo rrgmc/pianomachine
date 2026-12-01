@@ -420,6 +420,9 @@
     // press is the whole of what it is answering.
     if (elt.dataset && "keepsThePage" in elt.dataset) return putThePageBack(event, false);
     if (elt.id !== "filters") return;
+    // PianoMachine: a bulk action that changed rows asks for them again where the page is.
+    const cause = event.detail.triggeringEvent;
+    if (cause && cause.type === "rows-changed") return putThePageBack(event, true);
     // Read once and clear, so that a request the bar makes for another reason cannot inherit it. The
     // case that matters is typing in the search box: that fires `keyup`, never `change`, and a stale
     // `sort` here would hold the reader on page four of a list they have just narrowed.

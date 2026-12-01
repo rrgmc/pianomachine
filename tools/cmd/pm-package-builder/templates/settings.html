@@ -1,0 +1,31 @@
+{% extends "layout.html" %}
+{% block title %}Settings &middot; {{ crate::APP_NAME }}{% endblock %}
+{% block content %}
+<h2>Settings</h2>
+<div id="action-result"></div>
+<div class="panel">
+  <h3 style="margin-top:0">This folder</h3>
+  <form hx-post="/settings" hx-target="#action-result" hx-swap="innerHTML">
+    <div class="fields">
+      <label for="publisher">New packages are published by</label>
+      <input id="publisher" name="publisher" value="{{ publisher }}" class="medium">
+      <label for="default-tags">Tags offered before any song has them</label>
+      <input id="default-tags" name="default_tags" value="{{ default_tags }}" class="wide"
+             placeholder="classical, slow, beginner">
+      <label for="out-folder">Packages are written to</label>
+      <input id="out-folder" name="out_folder" value="{{ out_folder }}" class="wide"
+             placeholder="{{ out_default }}">
+      <span></span>
+      <div><button class="primary">Save</button></div>
+    </div>
+  </form>
+  <p class="dim">These are kept in this folder's database, <span class="mono">{{ database }}</span>,
+    so they travel with it. A relative folder is read from the root.</p>
+</div>
+<div class="panel">
+  <h3 style="margin-top:0">Test play</h3>
+  <p>{{ sound }}</p>
+  <p class="dim">Set <span class="mono">PM_SOUNDFONT</span> to a General MIDI bank, or start the
+    Builder with <span class="mono">--soundfont</span>, to play with another bank.</p>
+</div>
+{% endblock %}

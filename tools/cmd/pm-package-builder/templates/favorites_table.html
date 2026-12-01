@@ -1,0 +1,43 @@
+<div id="favorites-table"{% if oob %} hx-swap-oob="true"{% endif %}>
+{% if favorites.is_empty() %}
+<p class="dim">No favorites yet.</p>
+{% else %}
+<div class="panel">
+<table>
+  <thead><tr><th>Name</th><th class="num">Songs</th>
+      <th title="Songs waiting to be decided rather than filed">Working list</th>
+      <th></th></tr></thead>
+  <tbody>
+  {% for (f, rule_before) in favorites %}
+    {% if rule_before %}
+    <tr class="rule-row"><td colspan="4"><span class="picker-rule">Working lists</span></td></tr>
+    {% endif %}
+    <tr>
+      <td>
+        <form class="row" hx-post="/favorites/{{ f.id }}/rename" hx-target="#action-result" hx-swap="innerHTML">
+          <input name="name" value="{{ f.name }}" size="24">
+          <button>Rename</button>
+        </form>
+      </td>
+      <td class="num"><a href="/songs?favorite={{ f.id }}">{{ f.song_count }}</a></td>
+      <td>
+        <form hx-post="/favorites/{{ f.id }}/temporary" hx-trigger="change"
+              hx-target="#action-result" hx-swap="innerHTML">
+          <label><input type="checkbox" name="temporary" value="1"
+                        {% if f.temporary %}checked{% endif %}
+                        title="A working list: where songs wait instead of being filed"></label>
+        </form>
+      </td>
+      <td>
+        <button class="danger"
+                hx-post="/favorites/{{ f.id }}/delete"
+                hx-confirm="Delete the favorite {{ f.name }}? Its {{ f.song_count }} songs stay in the folder."
+                hx-target="#action-result" hx-swap="innerHTML">Delete</button>
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endif %}
+</div>

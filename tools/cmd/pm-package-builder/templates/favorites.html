@@ -1,0 +1,16 @@
+{% extends "layout.html" %}
+{% block title %}Favorites &middot; {{ crate::APP_NAME }}{% endblock %}
+{% block content %}
+<h2>Favorites</h2>
+<div class="panel">
+  <form class="row" hx-post="/favorites" hx-target="#action-result" hx-swap="innerHTML">
+    <input name="name" placeholder="A new favorite" size="24" required>
+    <button class="primary">Make it</button>
+  </form>
+  <div id="action-result"></div>
+</div>
+{{ table|safe }}
+<p class="dim">A favorite is where a decision about a song is put; a package can be sourced from
+  favorites. Mark one a <strong>working list</strong> for songs waiting to be decided rather than
+  filed: the Songs page's <em>Filed</em> filter tells the two apart.</p>
+{% endblock %}

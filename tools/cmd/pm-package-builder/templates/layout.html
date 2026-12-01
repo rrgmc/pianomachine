@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}{{ crate::APP_NAME }}{% endblock %}</title>
+<link rel="stylesheet" href="/static/style.css">
+<link rel="icon" href="/static/icon.png">
+<script src="/static/htmx.min.js" defer></script>
+<script src="/static/ui.js" defer></script>
+{% block head %}{% endblock %}
+</head>
+{# The sentences ui.js says, as KaraokeMachine hands them over: read off the body. #}
+<body data-js-answered="{what} answered {status}"
+      data-js-unreachable="The Package Builder did not answer: is it still running?"
+      data-js-timed-out="{what} took too long to answer"
+      data-js-swap-failed="{what} answered something this page could not show"
+      data-js-the-tool="The Package Builder">
+<div id="toasts" class="toasts"></div>
+<header>
+  <h1>{{ crate::APP_NAME }}</h1>
+  {# The order follows the work, as KaraokeMachine's: find it, read it, file it, build it; then the
+     passes over the corpus; then what changes how the tool behaves. #}
+  <nav>
+    <a href="{{ chrome.songs_href }}" class="{% if chrome.tab == "songs" %}on{% endif %}">Songs</a>
+    <a href="/lyrics" class="{% if chrome.tab == "lyrics" %}on{% endif %}"
+       title="Find songs by their words">Lyrics</a>
+    <a href="/favorites" class="{% if chrome.tab == "favorites" %}on{% endif %}">Favorites</a>
+    <a href="/packages" class="{% if chrome.tab == "packages" %}on{% endif %}">Packages</a>
+    <a href="/folders" class="{% if chrome.tab == "folders" %}on{% endif %}">Folders</a>
+    <a href="/duplicates" class="{% if chrome.tab == "duplicates" %}on{% endif %}">Duplicates</a>
+    <a href="/scan" class="{% if chrome.tab == "scan" %}on{% endif %}">Scan</a>
+    <a href="/settings" class="{% if chrome.tab == "settings" %}on{% endif %}">Settings</a>
+  </nav>
+  {% let said = chrome.said() %}
+  {% if !said.is_empty() %}
+  <span class="counts">
+    {%- for (text, bad) in said %}{% if !loop.first %} &middot; {% endif %}{% if bad %}<span class="bad">{{ text }}</span>{% else %}{{ text }}{% endif %}{% endfor -%}
+  </span>
+  {% endif %}
+  <a class="root" href="/open" title="Open another folder">{{ chrome.root }}</a>
+  {% match chrome.sound_notice %}
+  {% when Some with (notice) %}<span class="machine-tag none" title="{{ notice }}">no sound</span>
+  {% when None %}
+  {% endmatch %}
+  <span class="version" title="This build of the Package Builder">{{ crate::VERSION }}</span>
+  {% if chrome.windowed %}
+  <button class="quit" hx-post="/browser" hx-target="#header-said" hx-swap="innerHTML"
+          hx-vals='js:{"url": window.location.href}'
+          title="Open this page in your web browser">Open in browser</button>
+  {% else %}
+  <button class="quit" hx-post="/quit" hx-target="#header-said" hx-swap="innerHTML"
+          title="Stop the Package Builder">Quit</button>
+  {% endif %}
+  <span id="header-said"></span>
+</header>
+<main>
+{% block content %}{% endblock %}
+</main>
+</body>
+</html>

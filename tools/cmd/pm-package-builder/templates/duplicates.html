@@ -1,0 +1,32 @@
+{% extends "layout.html" %}
+{% block title %}Duplicates &middot; {{ crate::APP_NAME }}{% endblock %}
+{% block content %}
+<h2>Duplicates</h2>
+<div id="action-result"></div>
+<div class="panel">
+  <h3 style="margin-top:0">Near-identical songs</h3>
+  {% if groups == 0 %}
+  <p class="dim">
+    No two songs play the same notes. A <a href="/scan">scan</a> groups them as it reads.
+  </p>
+  {% else %}
+  <p>{{ crate::views::counted(groups, "group", "groups") }} of songs that play the same notes;
+    {{ crate::views::counted(hidden, "version is", "versions are") }} set aside behind the best of
+    each (the highest suitability, then the most copies on disk).</p>
+  <p class="dim">Nothing here asks to be judged: the Songs page lists the best version of each group,
+    and its <em>Every version</em> box lists them all, to listen to both.</p>
+  <p><a href="/songs?versions=all&amp;sort=title">Every version &rarr;</a></p>
+  {% endif %}
+  <p>
+    <button hx-post="/duplicates/suggest" hx-target="#action-result" hx-swap="innerHTML"
+            hx-disabled-elt="this">Group them again</button>
+    <span class="dim">From nothing, over every song as it is now.</span>
+  </p>
+</div>
+<div class="panel">
+  <h3 style="margin-top:0">Identical files</h3>
+  <p class="dim">Files with the same bytes are one song already: {{ crate::views::counted(identical, "song has", "songs have") }}
+    more than one copy on disk.</p>
+  <p><a href="/songs?copies=2%2B&amp;sort=copies">Songs with more than one copy &rarr;</a></p>
+</div>
+{% endblock %}

@@ -22,6 +22,8 @@ pub mod songs;
 pub mod sql;
 
 pub use filter::{Filter, Page};
+/// SQLite's own error and its codes, for a caller telling a busy database from a broken one.
+pub use rusqlite::{Error as SqlError, ErrorCode};
 
 /// The schema, applied on every open.
 const SCHEMA: &str = include_str!("schema.sql");

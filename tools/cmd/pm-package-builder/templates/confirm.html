@@ -1,0 +1,5 @@
+<span class="row">
+  <span>{{ said }}</span>
+  <button class="primary" hx-post="{{ action }}" hx-include="{{ include }}"
+          hx-vals='{"confirmed": "1"}' hx-target="{{ target }}" hx-swap="innerHTML">Yes, do it</button>
+</span>
