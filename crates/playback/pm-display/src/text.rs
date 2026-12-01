@@ -1,0 +1,157 @@
+//! Text in a real font, so titles with accents and non-Latin letters show as written.
+//!
+//! The font is a system one, as KaraokeMachine does: [`Text::system`] tries `PM_FONT`, then the
+//! usual sans-serif of each platform. With none found, text falls back to SDL's built-in 8×8 debug
+//! font (ASCII only), and the caller is told why.
+
+use std::path::PathBuf;
+
+use sdl3::pixels::Color;
+use sdl3::render::{FPoint, FRect, WindowCanvas};
+use sdl3::ttf::Font;
+
+/// The debug font's glyph size, in pixels at scale 1.
+const GLYPH: f32 = 8.0;
+
+/// How much the debug font is scaled when it stands in for the real one.
+const DEBUG_SCALE: f32 = 2.0;
+
+/// Fonts tried in order, after `PM_FONT`: the platform's usual sans-serif.
+fn candidates() -> Vec<PathBuf> {
+    let mut paths = Vec::new();
+    if let Some(font) = std::env::var_os("PM_FONT").filter(|f| !f.is_empty()) {
+        paths.push(PathBuf::from(font));
+    }
+    if cfg!(windows) {
+        let windows =
+            std::env::var_os("WINDIR").map_or_else(|| "C:\\Windows".into(), PathBuf::from);
+        for name in ["segoeui.ttf", "arial.ttf", "tahoma.ttf"] {
+            paths.push(windows.join("Fonts").join(name));
+        }
+    } else if cfg!(target_os = "macos") {
+        for path in [
+            "/System/Library/Fonts/Helvetica.ttc",
+            "/System/Library/Fonts/Supplemental/Arial.ttf",
+            "/Library/Fonts/Arial Unicode.ttf",
+        ] {
+            paths.push(path.into());
+        }
+    } else {
+        for path in [
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+            "/usr/share/fonts/TTF/DejaVuSans.ttf",
+            "/usr/share/fonts/dejavu/DejaVuSans.ttf",
+            "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",
+            "/usr/share/fonts/noto/NotoSans-Regular.ttf",
+        ] {
+            paths.push(path.into());
+        }
+    }
+    paths
+}
+
+/// Draws text in one size, with a real font when one was found.
+pub struct Text {
+    font: Option<Font<'static>>,
+}
+
+impl std::fmt::Debug for Text {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Text")
+            .field("font", &self.font.is_some())
+            .finish()
+    }
+}
+
+impl Text {
+    /// The first system font that loads, `px` pixels high; or the debug font and the reason none
+    /// loaded.
+    pub fn system(px: f32) -> (Self, Option<String>) {
+        let ttf = match sdl3::ttf::init() {
+            Ok(ttf) => ttf,
+            Err(e) => {
+                return (
+                    Self::debug(),
+                    Some(format!("No fonts: SDL_ttf failed: {e}")),
+                );
+            }
+        };
+        let tried = candidates();
+        for path in &tried {
+            if !path.is_file() {
+                continue;
+            }
+            match ttf.load_font(path, px) {
+                Ok(font) => {
+                    tracing::info!(font = %path.display(), "font loaded");
+                    return (Self { font: Some(font) }, None);
+                }
+                Err(e) => tracing::warn!(font = %path.display(), "font refused: {e}"),
+            }
+        }
+        (
+            Self::debug(),
+            Some("No system font found; set PM_FONT to a .ttf file".to_owned()),
+        )
+    }
+
+    /// SDL's debug font, scaled: ASCII only.
+    pub fn debug() -> Self {
+        Self { font: None }
+    }
+
+    /// Height of a line, in pixels.
+    pub fn line_height(&self) -> f32 {
+        match &self.font {
+            Some(font) => font.height() as f32,
+            None => GLYPH * DEBUG_SCALE,
+        }
+    }
+
+    /// Width of `text`, in pixels.
+    pub fn width(&self, text: &str) -> f32 {
+        match &self.font {
+            Some(font) if !text.is_empty() => font.size_of(text).map_or(0.0, |(w, _)| w as f32),
+            Some(_) => 0.0,
+            None => text.chars().count() as f32 * GLYPH * DEBUG_SCALE,
+        }
+    }
+
+    /// Draws `text` with its top left at `(x, y)`. A line the font cannot render is drawn in the
+    /// debug font instead, so nothing silently disappears.
+    pub fn draw(
+        &self,
+        canvas: &mut WindowCanvas,
+        text: &str,
+        x: f32,
+        y: f32,
+        color: Color,
+    ) -> Result<(), sdl3::Error> {
+        if text.is_empty() {
+            return Ok(());
+        }
+        if let Some(font) = &self.font {
+            let creator = canvas.texture_creator();
+            let rendered = font
+                .render(text)
+                .blended(color)
+                .map_err(|e| e.to_string())
+                .and_then(|surface| {
+                    let (w, h) = (surface.width() as f32, surface.height() as f32);
+                    creator
+                        .create_texture_from_surface(&surface)
+                        .map(|texture| (texture, w, h))
+                        .map_err(|e| e.to_string())
+                });
+            match rendered {
+                Ok((texture, w, h)) => return canvas.copy(&texture, None, FRect::new(x, y, w, h)),
+                Err(e) => tracing::warn!("text {text:?} not rendered: {e}"),
+            }
+        }
+        canvas.set_draw_color(color);
+        canvas.set_scale(DEBUG_SCALE, DEBUG_SCALE)?;
+        let drawn = canvas.draw_debug_text(text, FPoint::new(x / DEBUG_SCALE, y / DEBUG_SCALE));
+        canvas.set_scale(1.0, 1.0)?;
+        drawn
+    }
+}

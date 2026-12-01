@@ -13,6 +13,7 @@ use sdl3::render::{BlendMode, FPoint, FRect, WindowCanvas};
 
 use crate::colour::{Rgb, text_on};
 use crate::keyboard::{KeyRange, Keyboard, note_name};
+use crate::text::Text;
 use crate::view::{Frame, Lit, Look, PartView, PianoRoll, draw_label, rgb};
 
 /// The text drawn over the screen.
@@ -73,6 +74,8 @@ pub struct Screen {
     views: Vec<Box<dyn PartView>>,
     /// How notes in no part are drawn, in watch mode.
     unassigned: PianoRoll,
+    /// Height of a line of [`Text`], which sets the height of the title line.
+    line_h: f32,
 }
 
 impl Default for Screen {
@@ -111,7 +114,19 @@ impl Screen {
             lookahead_us: 3_000_000,
             views: Vec::new(),
             unassigned: PianoRoll,
+            line_h: Self::GLYPH * Self::TEXT_SCALE,
         }
+    }
+
+    /// Lays the title line out for text `line_h` pixels high, as [`Text::line_height`] gives it.
+    pub fn with_line_height(mut self, line_h: f32) -> Self {
+        self.line_h = line_h;
+        self
+    }
+
+    /// Where the help line goes, under the title line.
+    fn help_y(&self) -> f32 {
+        self.line_h + 8.0
     }
 
     /// A screen fitted to the keys `song` plays, with a piano roll for each of `parts`.
@@ -129,15 +144,15 @@ impl Screen {
     }
 
     /// Top of the falling area, under the title and help lines.
-    fn top() -> f32 {
-        Self::GLYPH * Self::TEXT_SCALE + Self::GLYPH + 22.0
+    fn top(&self) -> f32 {
+        self.help_y() + Self::GLYPH + 12.0
     }
 
     fn keys_h(height: f32) -> f32 {
         (height * 0.18).clamp(60.0, 200.0)
     }
 
-    fn panel(width: f32, overlay: &Overlay) -> Option<Panel> {
+    fn panel(&self, width: f32, overlay: &Overlay) -> Option<Panel> {
         if overlay.parts.is_empty() {
             return None;
         }
@@ -154,7 +169,7 @@ impl Screen {
         let h = (overlay.parts.len() + 1) as f32 * line_h + 8.0;
         Some(Panel {
             x: (width - w - 8.0).max(0.0),
-            y: Self::top() + 6.0,
+            y: self.top() + 6.0,
             w,
             h,
             line_h,
@@ -174,7 +189,7 @@ impl Screen {
 
     /// What is at `(x, y)` in the parts list, in pixels of a frame `width` wide.
     pub fn panel_hit(&self, width: f32, overlay: &Overlay, x: f32, y: f32) -> Option<PanelHit> {
-        let panel = Self::panel(width, overlay)?;
+        let panel = self.panel(width, overlay)?;
         if x < panel.x || x > panel.x + panel.w || y < panel.y + 4.0 {
             return None;
         }
@@ -188,17 +203,19 @@ impl Screen {
         })
     }
 
-    /// Draws one frame at `now_us` into `canvas`, which is cleared first.
+    /// Draws one frame at `now_us` into `canvas`, which is cleared first. The title, status and
+    /// messages are drawn with `text`.
     pub fn draw(
         &self,
         canvas: &mut WindowCanvas,
+        text: &Text,
         shown: Option<Shown>,
         now_us: u64,
         overlay: &Overlay,
     ) -> Result<(), sdl3::Error> {
         let (width, height) = canvas.output_size()?;
         let (width, height) = (width as f32, height as f32);
-        let top = Self::top();
+        let top = self.top();
         let keys_h = Self::keys_h(height);
         let hit_y = height - keys_h;
 
@@ -231,8 +248,8 @@ impl Screen {
         canvas.fill_rect(FRect::new(0.0, hit_y - 2.0, width, 2.0))?;
 
         self.draw_keyboard(canvas, &keyboard, hit_y, keys_h, &lit)?;
-        Self::draw_parts(canvas, overlay, width)?;
-        Self::draw_text(canvas, overlay, width, height, keys_h)?;
+        self.draw_parts(canvas, overlay, width)?;
+        self.draw_text(canvas, text, overlay, width, height, keys_h)?;
         Ok(())
     }
 
@@ -310,11 +327,12 @@ impl Screen {
     }
 
     fn draw_parts(
+        &self,
         canvas: &mut WindowCanvas,
         overlay: &Overlay,
         width: f32,
     ) -> Result<(), sdl3::Error> {
-        let Some(panel) = Self::panel(width, overlay) else {
+        let Some(panel) = self.panel(width, overlay) else {
             return Ok(());
         };
         canvas.set_blend_mode(BlendMode::Blend);
@@ -341,38 +359,32 @@ impl Screen {
     }
 
     fn draw_text(
+        &self,
         canvas: &mut WindowCanvas,
+        text: &Text,
         overlay: &Overlay,
         width: f32,
         height: f32,
         keys_h: f32,
     ) -> Result<(), sdl3::Error> {
-        let s = Self::TEXT_SCALE;
-        let glyph = Self::GLYPH;
-        // Text is drawn in scaled coordinates.
-        canvas.set_scale(s, s)?;
-        let (w, h) = (width / s, height / s);
-        let text_width = |t: &str| t.chars().count() as f32 * glyph;
-
-        canvas.set_draw_color(Color::RGB(230, 230, 235));
-        canvas.draw_debug_text(&overlay.title, FPoint::new(4.0, 3.0))?;
-        canvas.draw_debug_text(
-            &overlay.status,
-            FPoint::new(w - text_width(&overlay.status) - 4.0, 3.0),
-        )?;
+        let line_h = text.line_height();
+        let y = 4.0;
+        let white = Color::RGB(230, 230, 235);
+        text.draw(canvas, &overlay.title, 8.0, y, white)?;
+        let status_x = width - text.width(&overlay.status) - 8.0;
+        text.draw(canvas, &overlay.status, status_x, y, white)?;
 
         let lines = overlay.message.len() as f32;
-        let mut y = (h - keys_h / s) / 2.0 - lines * (glyph + 4.0) / 2.0;
-        canvas.set_draw_color(Color::RGB(255, 220, 120));
+        let mut y = (height - keys_h) / 2.0 - lines * (line_h + 8.0) / 2.0;
         for line in &overlay.message {
-            canvas.draw_debug_text(line, FPoint::new((w - text_width(line)) / 2.0, y))?;
-            y += glyph + 4.0;
+            let x = (width - text.width(line)) / 2.0;
+            text.draw(canvas, line, x, y, Color::RGB(255, 220, 120))?;
+            y += line_h + 8.0;
         }
 
         // The keys, small, under the title, where no note falls.
-        canvas.set_scale(1.0, 1.0)?;
         canvas.set_draw_color(Color::RGB(140, 140, 150));
-        canvas.draw_debug_text(&overlay.help, FPoint::new(8.0, glyph * s + 10.0))?;
+        canvas.draw_debug_text(&overlay.help, FPoint::new(8.0, self.help_y()))?;
         Ok(())
     }
 }
@@ -399,7 +411,7 @@ mod tests {
     fn a_click_on_the_parts_list_finds_the_part_and_the_column() {
         let screen = Screen::default();
         let overlay = overlay(3);
-        let panel = Screen::panel(1280.0, &overlay).expect("panel");
+        let panel = screen.panel(1280.0, &overlay).expect("panel");
         let column = |c: usize| panel.x + 8.0 + (c as f32 + 0.5) * Screen::GLYPH * 1.5;
         let line = |l: usize| panel.y + 4.0 + (l as f32 + 0.5) * panel.line_h;
         let hit = |x, y| screen.panel_hit(1280.0, &overlay, x, y);
