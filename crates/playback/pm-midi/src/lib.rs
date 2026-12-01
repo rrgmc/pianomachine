@@ -126,7 +126,7 @@ impl Midi {
     /// ([`pm_audio::AudioOutput::open_with_midi`]): the thread drains the new queue, and the
     /// input's thru goes to the new player. The ports stay as they are.
     pub fn replace_queues(&self, queues: MidiQueues) {
-        *lock(&self.tap.thru) = queues.thru;
+        lock(&self.tap.thru).queue = queues.thru;
         let _ = self.control.send(Control::Events(queues.events));
     }
 

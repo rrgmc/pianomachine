@@ -112,6 +112,25 @@ impl ThruFilter {
         };
         pass.then_some([status, data1, data2])
     }
+
+    /// Ends whatever it let through and is still down, for an input that is gone and will send
+    /// no more ends: a note-off for each key, then the pedal up on each channel. Forgets them.
+    pub fn release(&mut self, mut send: impl FnMut([u8; 3])) {
+        for (channel, keys) in self.keys.iter_mut().enumerate() {
+            for key in 0..128u8 {
+                if *keys & (1u128 << key) != 0 {
+                    send([0x80 | channel as u8, key, 0]);
+                }
+            }
+            *keys = 0;
+        }
+        for channel in 0..16u8 {
+            if self.pedals & (1 << channel) != 0 {
+                send([0xB0 | channel, SUSTAIN, 0]);
+            }
+        }
+        self.pedals = 0;
+    }
 }
 
 /// The keys held, shared between the input's callback and the screen without a lock: the low
@@ -214,6 +233,28 @@ mod tests {
         assert_eq!(thru.pass(false, &[0x80, 62, 0]), None);
         assert_eq!(thru.pass(false, &[0xB0, 64, 0]), Some([0xB0, 64, 0]));
         assert_eq!(thru.pass(false, &[0xB0, 64, 0]), None);
+    }
+
+    #[test]
+    fn release_ends_what_was_let_through() {
+        let mut thru = ThruFilter::default();
+        thru.pass(true, &[0x90, 62, 100]);
+        thru.pass(true, &[0x93, 40, 100]);
+        thru.pass(true, &[0xB3, 64, 127]);
+        thru.pass(false, &[0x90, 70, 100]);
+        thru.pass(true, &[0x90, 72, 100]);
+        thru.pass(true, &[0x80, 72, 0]);
+        let mut sent = Vec::new();
+        thru.release(|bytes| sent.push(bytes));
+        assert_eq!(
+            sent,
+            vec![[0x80, 62, 0], [0x83, 40, 0], [0xB3, 64, 0]],
+            "the keys still down, then the pedal; not what was never let through or already ended"
+        );
+        sent.clear();
+        thru.release(|bytes| sent.push(bytes));
+        assert!(sent.is_empty(), "only once");
+        assert_eq!(thru.pass(false, &[0x80, 62, 0]), None, "forgotten");
     }
 
     #[test]

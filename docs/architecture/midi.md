@@ -78,8 +78,13 @@ millisecond would cut it, at a core's cost.
   the keys, so a lost input never leaves keys lit.
 - **Thru**: `ThruFilter` lets note-ons and the sustain pedal through while thru is on, and
   whatever ends a note or pedal it let through even after thru is off, so nothing hangs. They go
-  into `pm-audio`'s thru queue (a mutex around its producer, locked only by this callback), which
-  the player plays where the song goes. The input ignores SysEx, clock and Active Sensing.
+  into `pm-audio`'s thru queue, which the player plays where the song goes. The queue's producer
+  and the filter share one mutex (`ThruOut`), locked by the callback for each message, by the
+  thread when it closes the input, and by `replace_queues`; never by the audio thread. The input
+  ignores SysEx, clock and Active Sensing.
+- **An input closed** (lost, or another chosen) ends what thru let through and is still down:
+  `ThruFilter::release` gives a note-off for each key and the pedal up for each channel, pushed
+  into the thru queue, so a note held when the cable is pulled does not sound on.
 
 ## Ports coming and going
 

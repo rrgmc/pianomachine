@@ -49,9 +49,10 @@ pub(crate) struct Tap {
     pub(crate) held_drums: SharedKeys,
     /// Whether the input's notes are played through.
     pub(crate) thru_on: AtomicBool,
-    /// Where they go. Locked by the callback for a push, and by the app when a new audio output
-    /// replaces the queue; never by the audio thread, which holds the other end.
-    pub(crate) thru: Mutex<Thru>,
+    /// Where they go, and what was let through. Locked by the callback for each message, by the
+    /// thread when it closes the input, and by the app when a new audio output replaces the
+    /// queue; never by the audio thread, which holds the other end of the queue.
+    pub(crate) thru: Mutex<ThruOut>,
     /// The number of the connection whose messages count; 0 for none. A callback of a connection
     /// being closed may still run; it is ignored.
     current: AtomicU64,
@@ -63,13 +64,16 @@ impl Tap {
             held: SharedKeys::default(),
             held_drums: SharedKeys::default(),
             thru_on: AtomicBool::new(false),
-            thru: Mutex::new(thru),
+            thru: Mutex::new(ThruOut {
+                queue: thru,
+                filter: ThruFilter::default(),
+            }),
             current: AtomicU64::new(0),
         }
     }
 
     /// Handles one message from connection `id`, on `midir`'s thread.
-    fn hear(&self, id: u64, held: &mut HeldKeys, filter: &mut ThruFilter, message: &[u8]) {
+    fn hear(&self, id: u64, held: &mut HeldKeys, message: &[u8]) {
         if self.current.load(Ordering::Acquire) != id {
             return;
         }
@@ -78,12 +82,33 @@ impl Tap {
             self.held_drums.store(held.drums());
         }
         let on = self.thru_on.load(Ordering::Acquire);
-        if let Some(bytes) = filter.pass(on, message)
-            && lock(&self.thru).push(bytes).is_err()
+        let mut thru = lock(&self.thru);
+        if let Some(bytes) = thru.filter.pass(on, message)
+            && thru.queue.push(bytes).is_err()
         {
             tracing::debug!("MIDI in: the thru queue is full; dropped {bytes:?}");
         }
     }
+
+    /// Ends the notes and pedals thru let through that are still down: the input that would
+    /// have ended them is gone.
+    fn end_thru(&self) {
+        let mut thru = lock(&self.thru);
+        let ThruOut { queue, filter } = &mut *thru;
+        filter.release(|bytes| {
+            if queue.push(bytes).is_err() {
+                tracing::debug!("MIDI in: the thru queue is full; dropped {bytes:?}");
+            }
+        });
+    }
+}
+
+/// The thru queue and the filter that says what goes into it, behind one mutex.
+pub(crate) struct ThruOut {
+    /// The player's thru queue.
+    pub(crate) queue: Thru,
+    /// What thru let through and has not ended yet.
+    filter: ThruFilter,
 }
 
 /// How late the messages sent to the output went: from when each was due (when the audio it
@@ -410,9 +435,8 @@ impl Worker {
         let id = self.last_id;
         let tap = Arc::clone(&self.tap);
         let mut held = HeldKeys::default();
-        let mut filter = ThruFilter::default();
         let callback = move |_stamp: u64, message: &[u8], _: &mut ()| {
-            tap.hear(id, &mut held, &mut filter, message);
+            tap.hear(id, &mut held, message);
         };
         let connection = MidiInput::new(CLIENT_NAME)
             .map_err(|e| e.to_string())
@@ -442,6 +466,7 @@ impl Worker {
         if let Some(connection) = self.input_connection.take() {
             connection.close();
         }
+        self.tap.end_thru();
         self.tap.held.store(0);
         self.tap.held_drums.store(0);
         self.input.open = None;
@@ -610,10 +635,31 @@ mod tests {
         let mut thru_rx = queues.1;
         midi.set_thru(true);
         let mut held = HeldKeys::default();
-        let mut filter = ThruFilter::default();
         midi.tap.current.store(7, Ordering::Release);
-        midi.tap.hear(7, &mut held, &mut filter, &[0x90, 64, 90]);
+        midi.tap.hear(7, &mut held, &[0x90, 64, 90]);
         assert_eq!(thru_rx.pop(), Ok([0x90, 64, 90]));
+    }
+
+    #[test]
+    fn closing_the_input_ends_the_thru_notes_still_down() {
+        let (thru, mut thru_rx) = rtrb::RingBuffer::new(16);
+        let tap = Tap::new(thru);
+        tap.thru_on.store(true, Ordering::Release);
+        tap.current.store(1, Ordering::Release);
+        let mut held = HeldKeys::default();
+        tap.hear(1, &mut held, &[0x90, 60, 100]);
+        tap.hear(1, &mut held, &[0xB0, 64, 127]);
+        tap.hear(1, &mut held, &[0x90, 62, 100]);
+        tap.hear(1, &mut held, &[0x80, 62, 0]);
+        let passed: Vec<_> = std::iter::from_fn(|| thru_rx.pop().ok()).collect();
+        assert_eq!(passed.len(), 4);
+        // The input is lost with 60 and the pedal down.
+        tap.current.store(0, Ordering::Release);
+        tap.end_thru();
+        let ended: Vec<_> = std::iter::from_fn(|| thru_rx.pop().ok()).collect();
+        assert_eq!(ended, vec![[0x80, 60, 0], [0xB0, 64, 0]]);
+        tap.end_thru();
+        assert!(thru_rx.pop().is_err(), "only once");
     }
 
     /// A queue like the audio thread's and the thru queue, with the ends the test keeps.
