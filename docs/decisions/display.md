@@ -22,6 +22,22 @@ Otherwise a song just opened would show an empty screen.
 instrument (2026-11-30). The renderer draws each part through a per-part view, so instrument views
 (a fretboard) can plug in later without changing the screen.
 
+## A busy part can fall on a second piano roll
+
+**Each part has a fourth switch, 2nd: its notes fall on a second piano roll, with its own keyboard,
+right of the first** (2026-12-01). Some parts have so many notes that, sharing the keys with the
+rest, they get in the way of the part being learned; moved aside, they can still be followed without
+burying it. Several parts can share the second roll. The switch changes only where notes are drawn,
+never what sounds or which parts are played.
+
+- **Each roll runs C to C over only the keys its own parts play**, over the whole song, so it does
+  not move while the song plays: the second takes only the width its parts need, and the first
+  gives up the keys only the moved parts used. With one roll, the keyboard is as before: the
+  song's keys in whole octaves, at least three.
+- **Both rolls have the same key width**, so the room between them is shared by how many keys each
+  shows, and a note looks the same on either.
+- When every melodic part is on the second roll there is one roll, laid out as the first.
+
 ## Drums fall in lanes beside the keyboard
 
 **A part with drum notes is drawn as drum lanes: a strip left of the keyboard with one lane per
@@ -43,6 +59,10 @@ a kit is laid out from the drummer's seat.
   parts, and one part color over every lane hid which drum is which, the colors also tying each
   hit to its pad's picture and stripe.
 - A hit stays lit on its pad for at least 150 ms, so a drum note shorter than a frame is still seen.
+- **The lanes narrow when the keys need the room** (2026-12-01): when the keys shown, on one roll
+  or two, would get less than 22 pixels a white key, the lanes give up their width down to 20
+  pixels each, their names and pictures shrinking with them. The keys are what is played; a
+  narrow lane still reads by its color.
 - **Each pad shows a picture of its drum** over its name (2026-12-01), so the lanes read at a glance,
   before the names are learned; the pictures are TickTapDrum's, one per lane.
 - It is the one instrument view in v1, drawn through the same per-part view as the piano roll.

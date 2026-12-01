@@ -179,21 +179,25 @@ Loma) on Linux if they are installed.
 ### Parts
 
 The parts list, top right, has the package's parts, or for a loose file one part per MIDI channel
-named by its instrument, with three switches each. **Play**: press the part's number, or click its
+named by its instrument, with four switches each. **Play**: press the part's number, or click its
 name, and its notes fall; only the parts you play are drawn. **Mute**: press **Shift** with the number, or click its Mute box, and it
 goes silent. They are separate, so you can play along with a part still sounding as a guide, or mute
 it and carry it alone; right-click the Play box (or the name) to play and mute the part at once (and again to undo both). **Solo**: press **Ctrl** with the number, or click its Solo box, to hear only
 the soloed parts; right-click the Solo box to solo and play the part at once (and again to undo both). **0** plays none (every note is then drawn dimmed), **Shift+0** unmutes all,
 **Ctrl+0** unsolos all, **Tab** hides the list (and the control strip). Parts past 9, like any other, are reached with the list's cursor: **Page Up**
 and **Page Down** move it, **Enter** plays the part under it, **Shift+Enter** mutes it and
-**Ctrl+Enter** solos it. A list too
+**Ctrl+Enter** solos it. **2nd**: press **Alt** with the number, click its 2nd box, or
+**Alt+Enter** on the cursor, and the part's notes fall on a second piano roll right of the first, so
+a part with many notes does not get in the way of the others; each roll shows only the keys its own
+parts play, and **Alt+0** puts every part back on one roll. A list too
 long for the window scrolls with the cursor or the mouse wheel. A light beside each name lights
 while the part has a note sounding, so you can see which parts are playing; **N** turns the lights
 off and on. With the colors by part, each name is drawn in its part's color. Drums fall in a strip of lanes left of the keyboard, one lane per kind of
 drum (hi-hat, snare, kick, toms, cymbals, other), each in its own color whatever the colors, onto pads that show a picture of the drum and light as they are hit. The strip shows while a
 part with drums is played; **D** (or `--drums`) keeps it shown whenever the song has drums, with
 the drums of the parts you are not playing falling dimmed, to keep time by. Click a pad to mute that drum in every part, and right-click it to solo it: while any drum is
-soloed, the others are silent. A silent pad is dark, and a soloed one is framed in blue.
+soloed, the others are silent. A silent pad is dark, and a soloed one is framed in blue. When
+the keys need the room, the lanes get narrower.
 
 ### Practice
 

@@ -2,9 +2,9 @@
 //!
 //! ```text
 //! pianomachine [--soundfont BANK.sf2] [--packages DIR]... [--play] [--part N,N] [--mute N,N]
-//!              [--solo N,N] [--no-lights] [--drums] [SONG.mid]
+//!              [--solo N,N] [--second N,N] [--no-lights] [--drums] [SONG.mid]
 //! pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT]
-//!              [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [SONG.mid]
+//!              [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--second N,N] [SONG.mid]
 //! ```
 //!
 //! The app opens on the **song browser**: every song of every `.pmpkg` package in the data
@@ -32,6 +32,11 @@
 //! Enter toggles play, Shift+Enter mute and Ctrl+Enter solo; the list scrolls with it, and with
 //! the mouse wheel. `0` plays none, Shift+`0` unmutes all and Ctrl+`0` unsolos all. `--part`,
 //! `--mute` and `--solo` set them by part number, from 1, at the start.
+//!
+//! A part with many notes can be moved to a **second piano roll**, right of the first, so it does
+//! not bury the others: a click on its 2nd box, Alt with its number, or Alt+Enter on the cursor.
+//! Each roll's keys run over only the notes of its own parts. Alt+`0` moves every part back;
+//! `--second` moves parts at the start.
 //!
 //! Beside each part's name a light is lit while a note of the part sounds, so the parts playing
 //! can be told apart by ear and eye; **N** turns the lights off and on (`--no-lights` at the
@@ -120,8 +125,9 @@ const TEXT_PT: f32 = 20.0;
 
 const HELP: &str = "Space play/pause  Left/Right 5s  Home start (or A)  1-9 play a part  Shift+1-9 \
                     mute it  Ctrl+1-9 solo it  PgUp/PgDn pick a part  Enter play it  \
-                    Shift/Ctrl+Enter mute/solo it  0 play none  Shift+0 unmute all  \
-                    Ctrl+0 unsolo all  Tab parts and controls  Esc songs\n\
+                    Shift/Ctrl+Enter mute/solo it  Alt+1-9 2nd roll  0 play none  \
+                    Shift+0 unmute all  Ctrl+0 unsolo all  Alt+0 one roll  \
+                    Tab parts and controls  Esc songs\n\
                     -/= slower/faster  Up/Down transpose  A/B loop  Backspace clear loop  \
                     M metronome  Shift+M count-in  [/] click volume  L lyrics  \
                     F1-F4 colors by pitch/octave/part/hand  N part lights  D drum lanes always";
@@ -149,12 +155,14 @@ const MIDI_USAGE: &str = "";
 const BROWSER_KEYS: &str = "Type to search  Up/Down choose  Enter play  Esc quit";
 
 const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] [--packages DIR]...                      [--play] \
-                     [--part N,N] [--mute N,N] [--solo N,N] [--speed PERCENT] [--transpose N] \
+                     [--part N,N] [--mute N,N] [--solo N,N] [--second N,N] [--speed PERCENT] \
+                     [--transpose N] \
                      [--loop A,B] [--metronome] [--no-count-in] [--click-volume PERCENT] \
                      [--lyrics on|off] [--no-lights] [--drums] \
                      [--colors pitch|octave|part|hand] [--api-port N | --no-api] [SONG.mid | PACKAGE.pmpkg]\n       \
                      pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT] \
-                     [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--speed PERCENT] \
+                     [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--second N,N] \
+                     [--speed PERCENT] \
                      [--transpose N] [--loop A,B] [SONG.mid]\n       \
                      pianomachine --register | --unregister   (.pmpkg packages open with this app)";
 
@@ -174,6 +182,8 @@ struct Args {
     part: Vec<usize>,
     /// Parts soloed at the start, numbered from 0.
     solo: Vec<usize>,
+    /// Parts on the second piano roll at the start, numbered from 0.
+    second: Vec<usize>,
     /// Whether the parts list has its lights, lit while a part's note sounds.
     lights: bool,
     /// Whether the drum lanes are shown whenever the song has drums (`--drums`).
@@ -265,6 +275,7 @@ fn parse_args() -> Result<Args> {
         part: Vec::new(),
         mute: Vec::new(),
         solo: Vec::new(),
+        second: Vec::new(),
         lights: true,
         drums: false,
         practice: Practice::default(),
@@ -313,6 +324,7 @@ fn parse_args() -> Result<Args> {
             Some("--part") => args.part = part_numbers("--part", it.next())?,
             Some("--mute") => args.mute = part_numbers("--mute", it.next())?,
             Some("--solo") => args.solo = part_numbers("--solo", it.next())?,
+            Some("--second") => args.second = part_numbers("--second", it.next())?,
             Some("--no-lights") => args.lights = false,
             Some("--drums") => args.drums = true,
             Some("--no-api") => args.api_port = None,
@@ -503,6 +515,8 @@ struct Loaded {
     /// Whether each part is soloed, by part number: while any is, the others and the notes in no
     /// part are silent too. [`App::sync_mutes`] gives the audio thread what results.
     solo: Vec<bool>,
+    /// Whether each part's notes fall on the second piano roll, by part number.
+    second: Vec<bool>,
     /// The part the parts list's cursor is on, once it has been moved.
     cursor: Option<usize>,
     /// The first part in view in the parts list.
@@ -522,6 +536,7 @@ impl Loaded {
             played: vec![false; count],
             muted: vec![false; count],
             solo: vec![false; count],
+            second: vec![false; count],
             cursor: None,
             first: 0,
             drum_muted: [false; DrumLane::ALL.len()],
@@ -549,6 +564,7 @@ impl Loaded {
             song: &self.song,
             parts: &self.parts,
             played: &self.played,
+            second: &self.second,
             loop_marks: [practice.loop_a, practice.loop_b],
             transpose: practice.transpose,
             held,
@@ -573,6 +589,7 @@ impl Loaded {
                 played: self.played[i],
                 muted: self.muted[i],
                 solo: self.solo[i],
+                second: self.second[i],
                 color: (scheme == Scheme::Part).then(|| pm_display::color::part_color(i)),
                 sounding: sounding.as_ref().map(|s| s[i]),
             })
@@ -969,6 +986,20 @@ impl App {
         let loaded = self.loaded.as_ref()?;
         let shown = loaded.shown(&self.practice, None, self.scheme, (0, 0), self.drums_always);
         self.screen.pad_hit(&self.text, size, shown, x, y)
+    }
+
+    /// Moves `part` to the second piano roll, or back to the first.
+    fn toggle_second(&mut self, part: usize) {
+        if let Some(slot) = self.loaded.as_mut().and_then(|l| l.second.get_mut(part)) {
+            *slot ^= true;
+        }
+    }
+
+    /// Moves every part back to the first piano roll.
+    fn one_roll(&mut self) {
+        if let Some(loaded) = &mut self.loaded {
+            loaded.second.fill(false);
+        }
     }
 
     fn unmute_all(&mut self) {
@@ -1410,6 +1441,7 @@ impl App {
     fn song_key(&mut self, key: Keycode, scancode: Option<Scancode>, keymod: Mod, height: f32) {
         let shift = keymod.intersects(Mod::LSHIFTMOD | Mod::RSHIFTMOD);
         let ctrl = keymod.intersects(Mod::LCTRLMOD | Mod::RCTRLMOD);
+        let alt = keymod.intersects(Mod::LALTMOD | Mod::RALTMOD);
         if let Some(up) = click_volume_key(key, scancode) {
             if let Some(command) = self.practice.step_click_volume(up) {
                 self.send(command);
@@ -1469,6 +1501,7 @@ impl App {
             Keycode::Up => self.control(ControlHit::TransposeUp),
             Keycode::Down => self.control(ControlHit::TransposeDown),
             Keycode::Backspace => self.control(ControlHit::ClearLoop),
+            Keycode::_0 | Keycode::Kp0 if alt => self.one_roll(),
             Keycode::_0 | Keycode::Kp0 if ctrl => self.unsolo_all(),
             Keycode::_0 | Keycode::Kp0 if shift => self.unmute_all(),
             Keycode::_0 | Keycode::Kp0 => self.play_none(),
@@ -1477,7 +1510,9 @@ impl App {
             Keycode::PageDown => self.move_part_cursor(1, height),
             Keycode::Return | Keycode::KpEnter => {
                 if let Some(part) = self.loaded.as_ref().and_then(|l| l.cursor) {
-                    if ctrl {
+                    if alt {
+                        self.toggle_second(part);
+                    } else if ctrl {
                         self.toggle_solo(part);
                     } else if shift {
                         self.toggle_muted(part);
@@ -1504,6 +1539,7 @@ impl App {
             Keycode::Minus | Keycode::KpMinus => self.control(ControlHit::Slower),
             Keycode::Equals | Keycode::Plus | Keycode::KpPlus => self.control(ControlHit::Faster),
             key => match part_key(key) {
+                Some(part) if alt => self.toggle_second(part),
                 Some(part) if ctrl => self.toggle_solo(part),
                 Some(part) if shift => self.toggle_muted(part),
                 Some(part) => self.toggle_played(part),
@@ -1679,6 +1715,7 @@ impl App {
             Some(PanelHit::Play(part)) => self.toggle_played(part),
             Some(PanelHit::Mute(part)) => self.toggle_muted(part),
             Some(PanelHit::Solo(part)) => self.toggle_solo(part),
+            Some(PanelHit::Second(part)) => self.toggle_second(part),
             None => {}
         }
     }
@@ -1824,6 +1861,11 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
             }
             for &part in &args.solo {
                 if let Some(slot) = loaded.solo.get_mut(part) {
+                    *slot = true;
+                }
+            }
+            for &part in &args.second {
+                if let Some(slot) = loaded.second.get_mut(part) {
                     *slot = true;
                 }
             }
@@ -2038,6 +2080,9 @@ pub fn main() -> Result<()> {
         }
         for &part in &args.solo {
             app.set_solo(part, true);
+        }
+        for &part in &args.second {
+            app.toggle_second(part);
         }
         if args.practice.transpose != 0 && app.loaded.is_some() {
             app.practice.transpose = args.practice.transpose;
