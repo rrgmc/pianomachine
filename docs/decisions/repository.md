@@ -85,9 +85,15 @@ hundred from 8200 up for its checkouts and worktrees, so the whole 8100–8999 r
 | Port | Program |
 |---|---|
 | 7370 | The app's API (`pm-api`), on the loopback address |
-| 7371–7379 | Free, for PianoMachine's next listeners |
+| 7371 | The Package Builder (`--port 0` for any free one) |
+| 7372–7379 | Free, for PianoMachine's next listeners |
 
 The two apps are run on the same computer by the same person, often both at once; a shared port
 makes the second one fail to start, and worse, lets a tool aimed at one reach the other. A new
-listener takes the next free port in the block, and this table, in the same change. The Package
-Builder needs none: it listens on any free port and opens its own page.
+listener takes the next free port in the block, and this table, in the same change.
+
+**The Package Builder listens on 7371, not on any free port** (2026-12-01; it took any free one
+before). It opens its own page, so nobody has to know the address, but a fixed one can be
+bookmarked, is the same in every run's log, and is where KaraokeMachine's builder puts its own:
+one past its app. A second builder started while one runs fails to start, saying so, rather than
+opening a second copy of the same database on another port.

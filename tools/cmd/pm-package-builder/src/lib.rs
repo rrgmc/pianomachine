@@ -38,6 +38,12 @@ pub use server::{State, router};
 /// What the tool calls itself.
 pub const APP_NAME: &str = "PM Package Builder";
 
+/// The port this serves on when nothing says otherwise; `--port 0` takes any free one.
+///
+/// One past the app's API (7370), in PianoMachine's block, as KaraokeMachine's builder sits one
+/// past its machine; see the port decision in `docs/decisions/repository.md`.
+pub const DEFAULT_PORT: u16 = 7371;
+
 /// This build's version.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -52,7 +58,7 @@ pub struct Cli {
     pub soundfont: Option<PathBuf>,
     /// A browser tab rather than a window.
     pub browser: bool,
-    /// The port, 0 for any free one.
+    /// The port, [`DEFAULT_PORT`] unless given; 0 for any free one.
     pub port: u16,
     /// Ask which folder rather than reopening the last.
     pub pick: bool,
@@ -69,6 +75,7 @@ impl Cli {
             soundfont: std::env::var_os("PM_SOUNDFONT")
                 .filter(|s| !s.is_empty())
                 .map(PathBuf::from),
+            port: DEFAULT_PORT,
             ..Self::default()
         };
         let mut it = args.into_iter();
@@ -142,7 +149,13 @@ pub fn run(cli: Cli) -> Result<()> {
         .context("cannot start the server's runtime")?;
     let listener = runtime
         .block_on(tokio::net::TcpListener::bind(("127.0.0.1", cli.port)))
-        .with_context(|| format!("cannot listen on 127.0.0.1:{}", cli.port))?;
+        .with_context(|| {
+            format!(
+                "cannot listen on 127.0.0.1:{} (is another Package Builder running? \
+                 --port 0 takes any free port)",
+                cli.port
+            )
+        })?;
     let url = format!("http://{}/", listener.local_addr()?);
     let serving = runtime.spawn({
         let state = Arc::clone(&state);
@@ -209,6 +222,7 @@ mod tests {
         assert_eq!(c.soundfont, Some(PathBuf::from("b.sf2")));
         assert_eq!(c.folder, Some(PathBuf::from("corpus")));
         assert!(cli(&["--port", "x"]).is_err());
+        assert_eq!(cli(&[]).unwrap().port, DEFAULT_PORT);
         assert!(cli(&["a", "b"]).is_err());
         assert!(cli(&["--what"]).is_err());
     }
