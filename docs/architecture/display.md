@@ -25,7 +25,9 @@ keyboard, the parts list and the text.
   and the notes in no part (the slot past the parts), and `draw` and `pad_hit` draw with that in
   place of `Shown::hidden`, so watch mode, the keyboard fit, auto-fit and the drum strip all follow
   it without code of their own. `for_song` bins each part's notes into 96 stretches of the song
-  (`activity`) for the parts list's timeline column, drawn when `Overlay::timeline` gives the
+  (`activity`) for the parts list's timeline column, each bar as high as how many of the part's
+  notes start in it (`timeline_heights`: the square root of the share of the busiest stretch of
+  any part, over a floor that a stretch with only held notes stands at), drawn when `Overlay::timeline` gives the
   moment; a click on the column or a name is `PanelHit::Name`, which brings the part into focus.
   Every layer of notes is drawn with `Look::Dim`: a part's notes fall in one color, played or not.
 - Keys a note is sounding on are lit in its color (`Lit`).

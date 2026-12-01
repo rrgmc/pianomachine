@@ -110,7 +110,8 @@ click on another part's name moves the focus, and playing a part brings it into 
 put on the second roll (**2nd**) fall there beside it, so another part can stay in view.
 
 The parts list shows a timeline beside each name, marking where in the song that part plays, with a
-line at the current moment.
+line at the current moment. Each bar stands as high as how busy the part is there: the more notes
+start in it, the taller, and a stretch where the part only holds notes is a low bar.
 
 To see every part fall at once, click the **Play** heading over the boxes: it plays every part, and
 a second click plays none again.

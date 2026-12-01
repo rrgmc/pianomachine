@@ -197,9 +197,10 @@ pub struct Screen {
     part_notes: Vec<Vec<(u64, u64, u8)>>,
     /// How long the song is, in microseconds.
     duration_us: u64,
-    /// Where in the song each part plays, by part number: [`TIMELINE_BINS`] equal stretches of
-    /// it, each true when a note of the part sounds in it. For the timeline column.
-    activity: Vec<[bool; TIMELINE_BINS]>,
+    /// Where in the song each part plays and how busily, by part number: [`TIMELINE_BINS`] equal
+    /// stretches of it, each the height of its bar in the timeline column, from 0 (silent) to 1
+    /// (the busiest stretch of any part); see [`timeline_heights`].
+    activity: Vec<[f32; TIMELINE_BINS]>,
     /// The sections of auto-fit for the last choice of parts it was asked for.
     fitted: RefCell<Option<Fitted>>,
     /// How notes in no part are drawn, in watch mode.
@@ -374,12 +375,14 @@ impl Screen {
         screen.part_keys = vec![None; parts.parts.len() + 1];
         screen.part_notes = vec![Vec::new(); parts.parts.len() + 1];
         screen.duration_us = song.duration_us;
-        screen.activity = vec![[false; TIMELINE_BINS]; parts.parts.len()];
+        let mut sounding = vec![[false; TIMELINE_BINS]; parts.parts.len()];
+        let mut onsets = vec![[0u32; TIMELINE_BINS]; parts.parts.len()];
         for (i, note) in song.notes.iter().enumerate() {
-            let part = parts.note_part.get(i).copied().unwrap_or(NO_PART);
-            if let Some(bins) = screen.activity.get_mut(usize::from(part)) {
+            let part = usize::from(parts.note_part.get(i).copied().unwrap_or(NO_PART));
+            if let (Some(on), Some(starts)) = (sounding.get_mut(part), onsets.get_mut(part)) {
                 let (from, to) = timeline_bins(note.start_us, note.end_us, song.duration_us);
-                bins[from..=to].fill(true);
+                on[from..=to].fill(true);
+                starts[from] += 1;
             }
             if !note.drums {
                 // A stray key stretches neither roll, as it does not stretch the one.
@@ -400,6 +403,7 @@ impl Screen {
                 *drums = true;
             }
         }
+        screen.activity = timeline_heights(&sounding, &onsets);
         screen.views = screen
             .drum_parts
             .iter()
@@ -1379,7 +1383,7 @@ impl Screen {
                     .activity
                     .get(i)
                     .copied()
-                    .unwrap_or([false; TIMELINE_BINS]);
+                    .unwrap_or([0.0; TIMELINE_BINS]);
                 self.draw_timeline(canvas, row, &bins, ink, now_us)?;
             }
             small.draw(canvas, &part.name, panel.name_x, text_y(line), rgb(name))?;
@@ -1389,12 +1393,13 @@ impl Screen {
     }
 
     /// Draws one part's row of the timeline in `row`: a bar over each stretch of the song where
-    /// `bins` says it plays, in `ink`, and a line at `now_us`.
+    /// it plays, standing from the row's foot as high as `bins` says, in `ink`, and a line at
+    /// `now_us`.
     fn draw_timeline(
         &self,
         canvas: &mut WindowCanvas,
         row: FRect,
-        bins: &[bool; TIMELINE_BINS],
+        bins: &[f32; TIMELINE_BINS],
         ink: Rgb,
         now_us: u64,
     ) -> Result<(), sdl3::Error> {
@@ -1402,18 +1407,15 @@ impl Screen {
         canvas.fill_rect(row)?;
         let bin_w = row.w / TIMELINE_BINS as f32;
         canvas.set_draw_color(rgb(ink));
-        // Each run of stretches as one bar, so no seams show between them.
-        let mut start = None;
-        for (at, on) in bins.iter().copied().chain([false]).enumerate() {
-            match (on, start) {
-                (true, None) => start = Some(at),
-                (false, Some(from)) => {
-                    let x = row.x + from as f32 * bin_w;
-                    canvas.fill_rect(FRect::new(x, row.y, (at - from) as f32 * bin_w, row.h))?;
-                    start = None;
-                }
-                _ => {}
+        // Each stretch from where the last one ended, so no seams show between them.
+        for (at, height) in bins.iter().copied().enumerate() {
+            if height <= 0.0 {
+                continue;
             }
+            let x = (row.x + at as f32 * bin_w).round();
+            let w = (row.x + (at + 1) as f32 * bin_w).round() - x;
+            let h = (row.h * height).round().max(1.0);
+            canvas.fill_rect(FRect::new(x, row.y + row.h - h, w, h))?;
         }
         let progress = now_us as f32 / self.duration_us.max(1) as f32;
         let x = row.x + progress.clamp(0.0, 1.0) * (row.w - 1.0);
@@ -1486,6 +1488,33 @@ fn timeline_bins(start_us: u64, end_us: u64, duration_us: u64) -> (usize, usize)
     };
     let from = bin(start_us);
     (from, bin(end_us.saturating_sub(1)).max(from))
+}
+
+/// How high a stretch where a part only holds notes stands, of the row; a stretch where notes
+/// start stands from there to the full row as more of them start.
+const TIMELINE_HELD: f32 = 0.2;
+
+/// The heights of each part's timeline bars, from where its notes sound (`sounding`) and how many
+/// start in each stretch (`onsets`). How many notes start is how busy a part is there, which a
+/// held chord and a run of quick notes alike would fill with an on-or-off bar. The busiest stretch
+/// of any part stands at full height, so the parts compare with each other; the square root keeps
+/// a dense drum part from flattening every other row.
+fn timeline_heights(
+    sounding: &[[bool; TIMELINE_BINS]],
+    onsets: &[[u32; TIMELINE_BINS]],
+) -> Vec<[f32; TIMELINE_BINS]> {
+    let busiest = onsets.iter().flatten().copied().max().unwrap_or(0).max(1) as f32;
+    sounding
+        .iter()
+        .zip(onsets)
+        .map(|(on, starts)| {
+            std::array::from_fn(|at| match starts[at] {
+                0 if on[at] => TIMELINE_HELD,
+                0 => 0.0,
+                n => TIMELINE_HELD + (1.0 - TIMELINE_HELD) * (n as f32 / busiest).sqrt(),
+            })
+        })
+        .collect()
 }
 
 fn draw_order(layers: usize, parts: usize) -> impl Iterator<Item = (usize, Keys, usize)> {
@@ -2556,8 +2585,25 @@ mod tests {
         };
         let parts = Parts::automatic(&song);
         let screen = Screen::for_song(&song, &parts, 0);
-        let marked = screen.activity[0].iter().filter(|b| **b).count();
+        let marked = screen.activity[0].iter().filter(|h| **h > 0.0).count();
         assert_eq!(marked, 10, "the first tenth of the song");
+    }
+
+    #[test]
+    fn a_timeline_bar_stands_as_high_as_the_notes_that_start_in_it() {
+        let mut sounding = [[false; TIMELINE_BINS]; 2];
+        let mut onsets = [[0u32; TIMELINE_BINS]; 2];
+        sounding[0][..3].fill(true);
+        onsets[0][0] = 4;
+        onsets[0][1] = 1;
+        sounding[1][0] = true;
+        onsets[1][0] = 16;
+        let heights = timeline_heights(&sounding, &onsets);
+        assert_eq!(heights[1][0], 1.0, "the busiest stretch of any part");
+        assert!((heights[0][0] - (TIMELINE_HELD + (1.0 - TIMELINE_HELD) * 0.5)).abs() < 1e-6);
+        assert!(heights[0][1] > TIMELINE_HELD && heights[0][1] < heights[0][0]);
+        assert_eq!(heights[0][2], TIMELINE_HELD, "a held note, none starting");
+        assert_eq!(heights[0][3], 0.0, "silent");
     }
 
     #[test]
