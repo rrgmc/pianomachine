@@ -41,7 +41,12 @@ UTF-8 when all the file's text bytes are, else `chardetng`'s guess when it decod
 mostly outside the Latin blocks (`reads_as_another_script`; a single-byte guess needs 8 such
 letters) or, for a language in `LATIN_LANGUAGES` (Central European, Turkish, Baltic; the BCP 47
 primary subtag), when `chardetng` hinted with that language's country domain names one of its
-encodings, else Windows-1252; where
+encodings, else, for a file that names no language, the Central European, Turkish or Baltic
+encoding whose reading fits one language's letters (`latin_family`, over `LATIN_LETTERS`: at
+least 8 letters, at most one error in 20, and Windows-1252, read against the Western letters,
+erring by 4 more or a tenth of the letters, whichever is more; an error is a letter the language
+does not write, a capital after a small letter, or, counting 2, a non-letter between two
+letters; runs of one character are skipped), else Windows-1252; where
 that is a single-byte encoding, a file that is EUC-KR pairs (`mostly_strict_euc_kr`, one broken
 pair in 50 allowed) decoding to Hangul, or clean Shift-JIS decoding to kana, at least 8 letters, is
 read as that instead (`korean_or_japanese`). `is_known_encoding` is the label check the manifest
@@ -98,7 +103,10 @@ and note outside the drum channel, clamping at 0 and 127. **Every index stays wh
 `Package::load` transposes by `default_transpose` after working out the parts.
 
 `task survey DIR=… LIMIT=…` (the `survey` example) reads every MIDI and KAR file under a folder and
-counts what fails and why, for checking the parser against a large library.
+counts what fails and why, for checking the parser against a large library. With
+`SURVEY_ENCODINGS` set it also counts the encodings lyrics are decoded in
+(`Song::lyrics_encoding`, which decides as loading does) and lists every file not in UTF-8 with
+its first line past ASCII, so two builds can be compared file by file.
 
 ## Parts
 
