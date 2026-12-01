@@ -40,6 +40,10 @@ by the transpose.
 Ctrl+`0` unsolos all** (2026-12-01). Ctrl takes the place Shift has for mute, so the three switches
 are one key with three modifiers, and a third column of boxes sits beside Play and Mute.
 
+**A right-click on a part's Solo box toggles solo and sets play to match: soloed and played, or
+neither** (2026-12-01). Picking the part to practice and hearing it alone go together, so one click
+does both, and the same click undoes both; a left-click still toggles solo alone.
+
 **Each part in the list has a light, lit while a note of the part sounds; N turns the lights off and
 on** (2026-12-01). In a song of many parts it tells at a glance which are playing now, so the part
 heard can be found by ear and eye. A short hit lights it for 150 ms, as it does a drum pad, so a

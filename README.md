@@ -181,7 +181,7 @@ named by its instrument, with three switches each. **Play**: press the part's nu
 name, and its notes fall; only the parts you play are drawn. **Mute**: press **Shift** with the number, or click its Mute box, and it
 goes silent. They are separate, so you can play along with a part still sounding as a guide, or mute
 it and carry it alone. **Solo**: press **Ctrl** with the number, or click its Solo box, to hear only
-the soloed parts. **0** plays none (every note is then drawn dimmed), **Shift+0** unmutes all,
+the soloed parts; right-click the Solo box to solo and play the part at once (and again to undo both). **0** plays none (every note is then drawn dimmed), **Shift+0** unmutes all,
 **Ctrl+0** unsolos all, **Tab** hides the list (and the control strip). Parts past 9, like any other, are reached with the list's cursor: **Page Up**
 and **Page Down** move it, **Enter** plays the part under it, **Shift+Enter** mutes it and
 **Ctrl+Enter** solos it. A list too
