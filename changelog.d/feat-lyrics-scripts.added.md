@@ -4,3 +4,4 @@
 - A package song's `language` (such as `pl`, `cs`, `tr` or `lt`) now hints how its lyrics are
   decoded, so Polish, Czech, Turkish, Baltic and other Central European words in older 8-bit files
   show their own letters without a `lyrics_encoding`.
+- Lyrics written all in capitals are shown in sentence case, as KaraokeMachine shows them.

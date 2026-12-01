@@ -58,7 +58,10 @@ fragments) or, unmarked, none, gets `SYLLABLE_DIVIDER` (U+2006) between its syll
 em dash per syllable, times untouched. `notices`: after the lines are formed, a line that is only a
 legal notice, or only masked contact details, is dropped; then `looks_like_a_banner` lines (credits,
 labels, ornaments, telephone numbers, or any line that had contact details masked) are dropped from
-each end, at most 8 per end. KM's recasing of a file written in capitals is not taken.
+each end, at most 8 per end. `recase`: last, KM's `recase_shouted`: words with at least 20
+capitals, a run of 5 letters (a chord chart has none) and under 8% of their cased letters
+lowercase have each line whose capitals outnumber its lowercase letters lowercased with its first
+letter a capital, per syllable.
 `lyric_line_at(now)` is the line
 to draw as the current one: the first that has not ended. The `survey` example counts files with
 lyrics, and lists them with `SURVEY_LYRICS` set.

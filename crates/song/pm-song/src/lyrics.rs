@@ -34,10 +34,12 @@
 //! - **Notices and banners** ([`notices`]): a line that is a publisher's notice and nothing else
 //!   is dropped wherever it is; credits, labels and ornaments are dropped from either end of the
 //!   words, at most [`MAX_BANNER_LINES`] at each.
+//! - **Capitals** ([`recase`]): words written nearly all in capitals are drawn in sentence case.
 
 mod annotations;
 mod encoding;
 mod notices;
+mod recase;
 mod redact;
 mod spacing;
 
@@ -486,7 +488,11 @@ fn build(mut raws: Vec<Raw>, micros: &impl Fn(u64) -> u64) -> Vec<LyricLine> {
             lines.push((line, redacted));
         }
     }
-    trim_banners(lines)
+    let mut lines = trim_banners(lines);
+    // After the banners go, so a credit in both cases at either end does not keep the words in
+    // capitals.
+    recase::recase_shouted(&mut lines);
+    lines
 }
 
 /// The lines without the banners at either end of the words, at most [`MAX_BANNER_LINES`] at
@@ -759,7 +765,8 @@ mod tests {
         assert!(!text.contains('%'), "a chord reached the words: {text}");
         assert!(!text.contains('<'), "a line mark reached the words: {text}");
         assert_eq!(lines.len(), 8, "{text}");
-        assert_eq!(lines[0].text(), "WELL MY FRIENDS THE TIME HAS COME");
+        // Written in capitals, so drawn in sentence case.
+        assert_eq!(lines[0].text(), "Well my friends the time has come");
 
         // A writer that closes its lines on the chord: the chord hands its break on.
         let mut file = CHORD_FILE;
