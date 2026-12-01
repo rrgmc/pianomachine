@@ -266,8 +266,7 @@ impl TextDecoder {
     }
 
     /// The encoding's canonical name.
-    #[cfg(test)]
-    fn name(&self) -> &'static str {
+    pub(super) fn name(&self) -> &'static str {
         self.encoding.name()
     }
 
