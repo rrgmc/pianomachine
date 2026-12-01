@@ -102,6 +102,18 @@ of a solo, lights no keys.
 - **F1** and **F2** (or the **Pitch** and **Part** buttons) color the notes by pitch (every C one
   color, every F another) or by part. Start with `--colors part` to color by part.
 
+### One part at a time
+
+The screen shows one part at a time. Until you play a part, only the part **in focus** falls, and
+the keyboard fits it. At first that is the part with the most notes; **Page Up** / **Page Down** or a
+click on another part's name moves the focus, and playing a part brings it into focus. Parts you
+put on the second roll (**2nd**) fall there beside it, so another part can stay in view.
+
+The parts list shows a timeline beside each name, marking where in the song that part plays, with a
+line at the current moment.
+
+Start with `--view all` for the earlier screen, where every part falls on the keyboard together.
+
 ### Auto-fit
 
 By default the keyboard covers the range of the whole song. **Z** (or the **Auto-fit** button)

@@ -76,6 +76,10 @@
 //! **Z**, or the Auto-fit button, fits the keyboard to the section of the song being played
 //! (fifteen seconds at least) rather than to the whole song, so the keys are wider where the
 //! notes stay close together; `--auto-fit on|off` at the start (off).
+//! The screen is in focus mode, `--view focus` (the default): with no part played, only the part
+//! in focus falls (the cursor's, or the busiest melodic part's), with the parts on the second
+//! roll beside it, and the parts list has a timeline of where each part plays; a click on a
+//! part's name brings it into focus. `--view all` draws every part, as before focus mode.
 //! **F1** and **F2**, or the Pitch and Part buttons, choose the color scheme: by pitch class or by
 //! part; `--colors pitch|part` at the start.
 //!
@@ -177,7 +181,7 @@ const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] 
                      [--part N,N] [--mute N,N] [--solo N,N] [--second N,N] [--speed PERCENT] \
                      [--transpose N] \
                      [--loop A,B] [--metronome] [--no-count-in] [--click-volume PERCENT] \
-                     [--lyrics on|off] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--no-lights] [--drums] \
+                     [--lyrics on|off] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--view focus|all] [--no-lights] [--drums] \
                      [--colors pitch|part] [--api-port N | --no-api] [SONG.mid | PACKAGE.pmpkg]\n       \
                      pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT] \
                      [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--second N,N] \
@@ -221,6 +225,9 @@ struct Args {
     repeated_names: bool,
     /// Whether the keyboard fits the section of the song being played at the start.
     auto_fit: bool,
+    /// Whether the screen is in focus mode, one part on it (`--view focus`), or draws every part
+    /// (`--view all`).
+    focus_view: bool,
     /// How notes are colored at the start.
     scheme: Scheme,
     /// The port the API listens on, on the loopback address; `None` with `--no-api`.
@@ -317,6 +324,7 @@ fn parse_args() -> Result<Args> {
         note_names: true,
         repeated_names: true,
         auto_fit: false,
+        focus_view: true,
         scheme: Scheme::default(),
         api_port: Some(pm_api::DEFAULT_PORT),
         #[cfg(feature = "midi")]
@@ -413,6 +421,13 @@ fn parse_args() -> Result<Args> {
                     Some("on") => true,
                     Some("off") => false,
                     _ => bail!("--auto-fit needs on or off"),
+                };
+            }
+            Some("--view") => {
+                args.focus_view = match it.next().as_ref().and_then(|s| s.to_str()) {
+                    Some("focus") => true,
+                    Some("all") => false,
+                    _ => bail!("--view needs focus or all"),
                 };
             }
             Some("--no-count-in") => args.practice.count_in = false,
@@ -610,6 +625,9 @@ struct Loaded {
     second: Vec<bool>,
     /// The part the parts list's cursor is on, once it has been moved.
     cursor: Option<usize>,
+    /// The part with the most melodic notes, or the first: in focus mode, the part in focus until
+    /// the cursor moves.
+    busiest: usize,
     /// The first part in view in the parts list.
     first: usize,
     /// Whether each drum lane is muted, in [`DrumLane::ALL`]'s order, in every part.
@@ -621,6 +639,19 @@ struct Loaded {
 impl Loaded {
     fn new(song: Song, parts: Parts) -> Self {
         let count = parts.parts.len();
+        let mut notes = vec![0usize; count];
+        for (note, &part) in song.notes.iter().zip(&parts.note_part) {
+            if let Some(n) = notes.get_mut(usize::from(part)).filter(|_| !note.drums) {
+                *n += 1;
+            }
+        }
+        // The first of the busiest, so a tie goes to the part listed first.
+        let busiest = notes
+            .iter()
+            .enumerate()
+            .rev()
+            .max_by_key(|(_, n)| **n)
+            .map_or(0, |(part, _)| part);
         Self {
             song: Arc::new(song),
             parts: Arc::new(parts),
@@ -631,6 +662,7 @@ impl Loaded {
             solo: vec![false; count],
             second: vec![false; count],
             cursor: None,
+            busiest,
             first: 0,
             drum_muted: [false; DrumLane::ALL.len()],
             drum_solo: [false; DrumLane::ALL.len()],
@@ -668,6 +700,11 @@ impl Loaded {
         for (i, slot) in self.second.iter_mut().enumerate() {
             *slot = !apart && i != part;
         }
+    }
+
+    /// The part in focus in focus mode: the cursor's, or before it has moved the busiest.
+    fn focus(&self) -> usize {
+        self.cursor.unwrap_or(self.busiest)
     }
 
     /// A loose file, with one automatic part per channel.
@@ -716,8 +753,10 @@ impl Loaded {
         scheme: Scheme,
         (held, held_drums): (u128, u128),
         (drums_always, note_names, repeated_names, auto_fit): (bool, bool, bool, bool),
+        focus_view: bool,
     ) -> Shown<'a> {
         Shown {
+            focus: focus_view.then(|| self.focus()),
             lyrics,
             scheme,
             song: &self.song,
@@ -856,6 +895,9 @@ struct App {
     repeated_names: bool,
     /// Whether the keyboard fits the section of the song being played, not the whole song.
     auto_fit: bool,
+    /// Whether the screen is in focus mode: one part on it, the rest on the parts list's
+    /// timeline.
+    focus_view: bool,
     /// How notes are colored.
     scheme: Scheme,
     /// A short notice and when it was given, shown for [`NOTICE_FOR`].
@@ -1047,9 +1089,39 @@ impl App {
     }
 
     /// Whether the player plays `part`: its notes are drawn. It still sounds unless muted.
+    /// In focus mode, playing a part brings it into focus.
     fn set_played(&mut self, part: usize, played: bool) {
-        if let Some(slot) = self.loaded.as_mut().and_then(|l| l.played.get_mut(part)) {
+        let focus_view = self.focus_view;
+        let Some(loaded) = &mut self.loaded else {
+            return;
+        };
+        if let Some(slot) = loaded.played.get_mut(part) {
             *slot = played;
+            if played && focus_view {
+                loaded.cursor = Some(part);
+            }
+        }
+    }
+
+    /// The part Enter acts on: the cursor's, and in focus mode the part in focus, which the
+    /// cursor shows from the start.
+    fn cursor_part(&self) -> Option<usize> {
+        let loaded = self.loaded.as_ref()?;
+        if self.focus_view {
+            Some(loaded.focus()).filter(|&part| part < loaded.played.len())
+        } else {
+            loaded.cursor
+        }
+    }
+
+    /// A click on a part's name or its row of the timeline: in focus mode, brings it into focus;
+    /// otherwise toggles play, as the Play box does.
+    fn name_click(&mut self, part: usize) {
+        if !self.focus_view {
+            return self.toggle_played(part);
+        }
+        if let Some(loaded) = self.loaded.as_mut().filter(|l| part < l.played.len()) {
+            loaded.cursor = Some(part);
         }
     }
 
@@ -1191,6 +1263,7 @@ impl App {
                 self.repeated_names,
                 self.auto_fit,
             ),
+            self.focus_view,
         );
         self.screen.pad_hit(&self.text, size, shown, x, y)
     }
@@ -1507,7 +1580,11 @@ impl App {
             Some(loaded) if self.show_parts => (
                 loaded.part_lines(now, self.scheme, self.lights),
                 loaded.first,
-                loaded.cursor,
+                if self.focus_view {
+                    Some(loaded.focus())
+                } else {
+                    loaded.cursor
+                },
                 loaded.grouping().map(|g| g == Grouping::ByChannel),
             ),
             _ => (Vec::new(), 0, None, None),
@@ -1538,6 +1615,7 @@ impl App {
             parts_by_channel,
             controls,
             status_spots,
+            timeline: self.focus_view.then_some(now),
             #[cfg(feature = "midi")]
             choices: self.port_list.as_ref().map(midi::PortList::view),
             #[cfg(not(feature = "midi"))]
@@ -1555,9 +1633,13 @@ impl App {
         let Some(last) = count.checked_sub(1) else {
             return;
         };
-        let cursor = loaded
-            .cursor
-            .map_or(0, |c| c.saturating_add_signed(delta).min(last));
+        // In focus mode the cursor starts from the part in focus, which it shows from the start.
+        let from = if self.focus_view {
+            Some(loaded.focus())
+        } else {
+            loaded.cursor
+        };
+        let cursor = from.map_or(0, |c| c.saturating_add_signed(delta).min(last));
         loaded.cursor = Some(cursor);
         let rows = self.screen.part_rows(&self.text, height, count).max(1);
         let first = loaded.first.min(count - rows);
@@ -1777,7 +1859,7 @@ impl App {
             Keycode::PageUp => self.move_part_cursor(-1, height),
             Keycode::PageDown => self.move_part_cursor(1, height),
             Keycode::Return | Keycode::KpEnter => {
-                if let Some(part) = self.loaded.as_ref().and_then(|l| l.cursor) {
+                if let Some(part) = self.cursor_part() {
                     if alt {
                         self.toggle_second(part);
                     } else if ctrl {
@@ -1962,7 +2044,7 @@ impl App {
         let overlay = self.overlay();
         match self.screen.panel_hit(&self.text, size, &overlay, x, y) {
             Some(PanelHit::Solo(part)) => self.toggle_solo_and_played(part),
-            Some(PanelHit::Play(part)) => self.toggle_played_and_muted(part),
+            Some(PanelHit::Play(part) | PanelHit::Name(part)) => self.toggle_played_and_muted(part),
             Some(PanelHit::Mute(part)) => self.toggle_muted_and_hidden(part),
             Some(PanelHit::Second(part)) => {
                 if let Some(loaded) = &mut self.loaded {
@@ -2010,6 +2092,7 @@ impl App {
         }
         match self.screen.panel_hit(&self.text, size, &overlay, x, y) {
             Some(PanelHit::Play(part)) => self.toggle_played(part),
+            Some(PanelHit::Name(part)) => self.name_click(part),
             Some(PanelHit::Mute(part)) => self.toggle_muted(part),
             Some(PanelHit::Solo(part)) => self.toggle_solo(part),
             Some(PanelHit::Second(part)) => self.toggle_second(part),
@@ -2212,7 +2295,7 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
                 help: help(),
                 parts: loaded.part_lines(args.at_us, args.scheme, args.lights),
                 parts_first: 0,
-                parts_cursor: None,
+                parts_cursor: args.focus_view.then(|| loaded.focus()),
                 parts_by_channel: loaded.grouping().map(|g| g == Grouping::ByChannel),
                 controls: Some(controls(
                     &args.practice,
@@ -2227,6 +2310,7 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
                     loaded.song.duration_us,
                 )),
                 status_spots: Vec::new(),
+                timeline: args.focus_view.then_some(args.at_us),
                 #[cfg(feature = "midi")]
                 choices: args.port_list.map(|direction| {
                     let ports = match direction {
@@ -2257,6 +2341,7 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
                             args.repeated_names,
                             args.auto_fit,
                         ),
+                        app.focus_view,
                     )),
                     args.at_us,
                     &overlay,
@@ -2349,6 +2434,7 @@ pub fn main() -> Result<()> {
         note_names: args.note_names,
         repeated_names: args.repeated_names,
         auto_fit: args.auto_fit,
+        focus_view: args.focus_view,
         scheme: args.scheme,
         #[cfg(feature = "midi")]
         midi: None,
@@ -2570,6 +2656,7 @@ pub fn main() -> Result<()> {
                                 app.repeated_names,
                                 app.auto_fit,
                             ),
+                            app.focus_view,
                         )
                     }),
                     now,
@@ -2692,6 +2779,30 @@ mod tests {
     }
 
     #[test]
+    fn the_part_in_focus_is_the_busiest_until_the_cursor_moves() {
+        let mut loaded = two_parts();
+        assert_eq!(loaded.focus(), 0, "a tie goes to the part listed first");
+        loaded.busiest = 1;
+        assert_eq!(loaded.focus(), 1);
+        loaded.cursor = Some(0);
+        assert_eq!(loaded.focus(), 0, "the cursor's part");
+        let shown = |focus_view| {
+            loaded
+                .shown(
+                    &Practice::default(),
+                    None,
+                    Scheme::default(),
+                    (0, 0),
+                    (false, true, true, false),
+                    focus_view,
+                )
+                .focus
+        };
+        assert_eq!(shown(true), Some(0));
+        assert_eq!(shown(false), None, "--view all");
+    }
+
+    #[test]
     fn a_right_click_on_the_2nd_box_moves_every_other_part_and_again_moves_them_back() {
         let mut loaded = two_parts();
         loaded.second[0] = true;
@@ -2729,6 +2840,7 @@ mod tests {
             Scheme::default(),
             (0, 0),
             (false, true, true, false),
+            false,
         );
         assert!(shown.muted_lanes[kick] && !shown.muted_lanes[snare]);
         assert!(shown.solo_lanes[snare]);
