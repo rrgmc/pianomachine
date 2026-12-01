@@ -74,10 +74,12 @@ The curation tool, laid out as KaraokeMachine's package builder: point it at a f
 its own database there (`pm-package-builder.pmbuild`; giving the tool a `.pmbuild` opens its folder), never
 touching the songs. **Scan** reads every MIDI and KAR file (again only when one changes), suggests
 each song's parts and scores how well they separate. **Songs** lists them with KaraokeMachine's
-filter bar (words, artist, A–Z, suitability, your score, parts, language, tags, lyrics, favorites,
-copies, newest, every version, in no package, thrown away), a pager, and on each row: ▶ to hear it
-with its suggested parts, ☆ to file it in a favorite, ✎ to rename it, its language and your 0–10
-rating (part of its suitability). The tabs above the list act on the ticked songs or on everything
+filter bar (words, artist, A–Z, suitability, lyrics suitability, your score, parts, language, tags,
+lyrics, favorites, copies, newest, every version, in no package, thrown away), a pager, and on each
+row: ▶ to hear it with its suggested parts, ☆ to file it in a favorite, ✎ to rename it, its language and your 0–10
+rating (part of its suitability). Beside the suitability, each song shows a **lyrics suitability**:
+how well its words serve singing along, rated as KaraokeMachine rates them, which never counts
+toward the suitability. The tabs above the list act on the ticked songs or on everything
 the filter matches: put them in a favorite, add them to a package (or make one from the filter),
 tag them, set their language, throw them away. **Favorites**, **Packages** (sourced from favorites,
 numbered, built to a `.pmpkg` in `_pmout` with each song's suggested parts), **Folders** (songs and

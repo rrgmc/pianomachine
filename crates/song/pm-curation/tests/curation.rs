@@ -120,6 +120,16 @@ fn a_corpus_is_scanned_browsed_filed_and_packaged() {
     assert_eq!(bohemian.version_count, 2);
     assert_eq!(bohemian.part_count, 2);
     assert!(bohemian.suitability.is_some());
+    // No words: the lyrics suitability says so, and leaves the suitability alone.
+    assert_eq!(bohemian.lyrics_suitability, Some(0));
+    let detail = db.song(&bohemian.id).unwrap().unwrap();
+    assert_eq!(detail.lyrics_components, [Some(0), Some(0)]);
+    let codes: Vec<String> = detail
+        .parsed_lyrics_warnings()
+        .into_iter()
+        .map(|w| w.code)
+        .collect();
+    assert_eq!(codes, ["no_lyrics"]);
     assert!(page.rows[0].from_filename);
 
     // Filters.
@@ -134,6 +144,14 @@ fn a_corpus_is_scanned_browsed_filed_and_packaged() {
     assert_eq!(only(&[("copies", "2+")]), 1);
     assert_eq!(only(&[("initial", "A")]), 1);
     assert_eq!(only(&[("unpackaged", "1")]), 2);
+    assert_eq!(only(&[("lyrics_suitability", "0-4")]), 2);
+    assert_eq!(only(&[("lyrics_suitability", "8+")]), 0);
+    assert_eq!(
+        db.song_rows(&Filter::from_pairs([("sort", "lyrics_suitability")]))
+            .unwrap()
+            .total,
+        2
+    );
 
     // A rating is the score's fifth component.
     db.set_user_score(&bohemian.id, Some(10)).unwrap();
@@ -205,4 +223,108 @@ fn a_corpus_is_scanned_browsed_filed_and_packaged() {
 
     drop(db);
     let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn a_database_from_before_the_lyrics_suitability_gains_it_and_is_read_again() {
+    let root = corpus("migrate");
+    drop(Db::open(&root, true).unwrap());
+    scan_all(&root, false);
+    // Take the database back to version 1: no lyrics columns, read by revision 1.
+    {
+        let conn = rusqlite::Connection::open(root.join(workspace::DB_FILE)).unwrap();
+        conn.execute_batch(
+            "DROP INDEX songs_lyrics_suitability;
+             ALTER TABLE songs DROP COLUMN lyrics_suitability;
+             ALTER TABLE songs DROP COLUMN suitability_lyrics;
+             ALTER TABLE songs DROP COLUMN suitability_sync;
+             ALTER TABLE songs DROP COLUMN lyrics_warnings;
+             UPDATE files SET analysis_revision = 1;
+             PRAGMA user_version = 1;",
+        )
+        .unwrap();
+    }
+    let db = Db::open(&root, false).unwrap();
+    let before = db.song_rows(&Filter::default()).unwrap();
+    assert!(before.rows.iter().all(|r| r.lyrics_suitability.is_none()));
+    // The scan reads every file again, as an older revision read them.
+    let progress = scan_all(&root, false);
+    assert_eq!(
+        progress.to_read.load(std::sync::atomic::Ordering::Relaxed),
+        5
+    );
+    let after = db.song_rows(&Filter::default()).unwrap();
+    assert!(after.rows.iter().all(|r| r.lyrics_suitability == Some(0)));
+}
+
+#[test]
+fn sung_words_are_scored_and_found() {
+    let root = corpus("words");
+    // Two minutes of a piano note every half second, a syllable on each from the fifth second, in
+    // lines of eight, words of two.
+    let mut track = vec![midi(
+        0,
+        0,
+        MidiMessage::ProgramChange {
+            program: u7::new(0),
+        },
+    )];
+    let words: Vec<String> = (0..240)
+        .map(|i| match i {
+            16 => "/hel".to_owned(),
+            17 => "lo ".to_owned(),
+            _ if i % 8 == 0 => "/la".to_owned(),
+            _ if i % 2 == 0 => "la".to_owned(),
+            _ => "la ".to_owned(),
+        })
+        .collect();
+    for (i, word) in words.iter().enumerate() {
+        if i >= 10 {
+            track.push(TrackEvent {
+                delta: u28::new(0),
+                kind: TrackEventKind::Meta(midly::MetaMessage::Lyric(word.as_bytes())),
+            });
+        }
+        let key = u7::new(60);
+        track.push(midi(
+            0,
+            0,
+            MidiMessage::NoteOn {
+                key,
+                vel: u7::new(90),
+            },
+        ));
+        track.push(midi(
+            0,
+            480,
+            MidiMessage::NoteOff {
+                key,
+                vel: u7::new(0),
+            },
+        ));
+    }
+    let smf = Smf {
+        header: Header::new(Format::SingleTrack, Timing::Metrical(u15::new(480))),
+        tracks: vec![track],
+    };
+    let mut bytes = Vec::new();
+    smf.write_std(&mut bytes).unwrap();
+    std::fs::write(root.join("Sung.mid"), bytes).unwrap();
+    let db = Db::open(&root, true).unwrap();
+    scan_all(&root, false);
+
+    let hits = db.lyric_hits("hello", 0).unwrap();
+    assert_eq!(hits.total, 1);
+    let hit = &hits.rows[0];
+    assert!(hit.passage.contains("\u{1}hello\u{2}"), "{}", hit.passage);
+    assert_eq!(hit.song.title, "Sung");
+    // Words on every note, across the song: KaraokeMachine's full marks.
+    let detail = db.song(&hit.song.id).unwrap().unwrap();
+    assert_eq!(
+        detail.lyrics_components,
+        [Some(3), Some(3)],
+        "{}",
+        detail.lyrics_warnings
+    );
+    assert_eq!(hit.song.lyrics_suitability, Some(10));
 }

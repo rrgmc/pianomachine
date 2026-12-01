@@ -228,6 +228,13 @@ async fn a_folder_is_curated_through_the_pages() {
         page.contains("Suggested parts") && page.contains("Curator&#x27;s rating")
             || page.contains("Curator")
     );
+    // The words are scored apart: no words here, and the suitability is not moved by it.
+    assert!(
+        page.contains("Lyrics suitability") && page.contains("no_lyrics"),
+        "{page}"
+    );
+    let (_, rows) = tool.get("/songs/rows?lyrics_suitability=0-4").await;
+    assert!(rows.contains("lyrics suitability: 0-4"), "{rows}");
 
     // Test play with no audio device says why.
     let (_, said, _) = tool.post(&format!("/songs/{id}/play"), "").await;

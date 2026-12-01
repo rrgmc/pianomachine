@@ -25,6 +25,13 @@ use crate::db::{Db, DbError};
 use crate::settings;
 use crate::workspace;
 
+/// The revision of what a scan stores about a song: raised with [`pm_suitability::REVISION`],
+/// [`pm_suitability::LYRICS_REVISION`], or anything else read from a file that changes. A file read
+/// by another revision is read again.
+///
+/// 2: the lyrics suitability.
+pub const ANALYSIS_REVISION: u32 = 2;
+
 /// The extensions a song file has.
 pub const SONG_EXTENSIONS: &[&str] = &["mid", "midi", "kar"];
 
@@ -66,6 +73,12 @@ pub struct Analysis {
     pub components: [u8; 4],
     /// What is wrong, without the "not rated" warning: a JSON array.
     pub warnings: String,
+    /// How well its words serve singing along, 0–10; it never moves the suitability.
+    pub lyrics_suitability: u8,
+    /// Its lyrics and sync components, 0–3 each.
+    pub lyrics_components: [u8; 2],
+    /// What is wrong with the words: a JSON array.
+    pub lyrics_warnings: String,
     /// Its words, a line each; `None` without any.
     pub lyrics: Option<String>,
     /// Near-identical songs share it.
@@ -140,6 +153,7 @@ pub fn analyze(bytes: &[u8], file_name: &str) -> Result<Analysis, Unreadable> {
         .unwrap_or_default();
     let (det_artist, det_title) = names_of(&stem);
     let b = scored.breakdown;
+    let sung = pm_suitability::assess_lyrics(&song);
     Ok(Analysis {
         id,
         det_title,
@@ -154,6 +168,9 @@ pub fn analyze(bytes: &[u8], file_name: &str) -> Result<Analysis, Unreadable> {
         parts: serde_json::to_string(&records).expect("json serializes"),
         components: [b.arrangement, b.channels, b.selectors, b.range],
         warnings: serde_json::to_string(&warnings).expect("json serializes"),
+        lyrics_suitability: sung.value,
+        lyrics_components: [sung.breakdown.lyrics, sung.breakdown.sync],
+        lyrics_warnings: serde_json::to_string(&sung.warnings).expect("json serializes"),
         lyrics: (!lyrics.iter().all(String::is_empty)).then(|| lyrics.join("\n")),
         fingerprint: crate::dupes::fingerprint(&song),
         stem,
@@ -266,7 +283,7 @@ fn scan(root: &Path, force: bool, progress: &Arc<Progress>) -> Result<(), DbErro
             let unchanged = known.get(&rel).is_some_and(|k| {
                 k.size == size
                     && k.mtime == mtime
-                    && k.revision == Some(i64::from(pm_suitability::REVISION))
+                    && k.revision == Some(i64::from(ANALYSIS_REVISION))
             });
             (force || !unchanged).then_some((rel, path, size, mtime))
         })

@@ -114,6 +114,9 @@ pub struct Song {
     pub tempo_map: TempoMap,
     /// The words, in lines of timed syllables; empty when the file has none.
     pub lyrics: Vec<LyricLine>,
+    /// Whether the file spaces every syllable of its words or none, so nothing in it says where a
+    /// word ends and its syllables are drawn apart on a [`SYLLABLE_DIVIDER`].
+    pub lyrics_divided: bool,
 }
 
 /// The longest silence a song may contain. Everything after a longer one is dropped: in the
@@ -202,6 +205,7 @@ impl Song {
             .max()
             .unwrap_or(0);
         let duration_us = last_event.max(last_note);
+        let lyrics = lyrics::read(&smf, |tick| clock.micros(tick), hints);
         Ok(Self {
             events,
             notes,
@@ -209,7 +213,8 @@ impl Song {
             longest_note_us,
             discarded_events,
             tempo_map: tempo::read(&smf, &clock, duration_us),
-            lyrics: lyrics::read(&smf, |tick| clock.micros(tick), hints),
+            lyrics: lyrics.lines,
+            lyrics_divided: lyrics.divided,
         })
     }
 

@@ -75,3 +75,32 @@ pub const FAMILIES: [Family; 16] = [
     family("percussive", 21, 108, 4),
     family("sound effect", 0, 127, 16),
 ];
+
+// --- The lyrics suitability, KaraokeMachine's numbers (`km-suitability`'s `Thresholds`). --------
+
+/// How close to a note's start a syllable must land to count as synced, in milliseconds.
+pub const SYNC_WINDOW_MS: u64 = 120;
+
+/// The share of syllables landing near a note below which the words are called badly synced.
+pub const POOR_SYNC_ALIGNMENT: f32 = 0.5;
+
+/// Fewer syllables than this, credits set aside, and the file cannot be sung from.
+pub const MIN_LYRIC_SYLLABLES: usize = 20;
+
+/// The least share of the song the words must span, first syllable to last, to be sung from.
+pub const MIN_LYRIC_COVERAGE: f32 = 0.15;
+
+/// Fewer syllables than this and the words are thinner than a song's, without being absent.
+pub const SPARSE_LYRIC_SYLLABLES: usize = 60;
+
+/// A span below this share of the song and the words are thinner than a song's.
+pub const SPARSE_LYRIC_COVERAGE: f32 = 0.40;
+
+/// The least singing, first counted syllable to last, worth choosing a song for, in milliseconds.
+pub const MIN_SUNG_MS: u64 = 45_000;
+
+/// The fewest lines of chord names before a lyric track is read as a chord chart.
+pub const MIN_CHORD_LINES: usize = 8;
+
+/// The least share of the judged lines that must be chord names for a chord chart.
+pub const CHORD_CHART_SHARE: f32 = 0.80;
