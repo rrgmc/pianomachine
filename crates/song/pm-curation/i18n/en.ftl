@@ -258,6 +258,7 @@ pager-next = Next →
 pager-last-title = The last page
 row-play-title = Play it, with its suggested parts, where the header says
 row-playing-title = Playing — press to stop
+row-sent-title = The last song sent to PianoMachine — press to play it again
 row-favorite-none = Put it in a favorite
 row-favorite-some = { $count ->
     [one] In 1 favorite

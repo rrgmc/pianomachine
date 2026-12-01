@@ -419,6 +419,12 @@ async fn the_play_button_sends_a_song_to_the_pianomachine_app_when_settings_say_
         assert!(entry.title.contains("Bohemian"), "{}", entry.title);
         assert!(!entry.parts.is_empty(), "the suggested parts go with it");
     }
+    // The song sent stays lit, as KaraokeMachine's does, and its ▶ sends it again.
+    let (_, page) = tool.get(&format!("/songs/{id}")).await;
+    assert!(
+        page.contains(r#"class="primary""#) && page.contains("press to play it again"),
+        "{page}"
+    );
 
     // With the app gone, the button says so, and plays nothing here.
     drop(server);

@@ -155,8 +155,14 @@ fn confirm_first(
 /// What a row needs besides its song.
 fn row_context(state: &State) -> RowContext {
     let corpus = state.with_db(Db::corpus_languages).unwrap_or_default();
+    let on_app = state.playing_on().on_app;
     RowContext {
-        playing: state.playing(),
+        playing: if on_app {
+            state.last_sent()
+        } else {
+            state.playing()
+        },
+        on_app,
         ratings: views::ratings(),
         languages: views::row_languages(&corpus),
     }
@@ -555,16 +561,15 @@ pub async fn play(AxumState(state): Shared, UrlPath(id): UrlPath<String>) -> Ans
 /// The row's ▶ with Settings saying the app: the song and its package entry, built as a package
 /// would hold it (the suggested parts, the fixes, the transpose), are sent to the PianoMachine app,
 /// which shows and plays it. As KaraokeMachine's ▶ plays on its machine. Whatever plays here
-/// stops, so two copies do not sound at once.
+/// stops, so two copies do not sound at once. The song sent stays lit, as KaraokeMachine's does:
+/// the app is not asked whether it still plays, so the button says what was last sent there.
 async fn play_on_app(state: &State, id: String) -> Answer {
     let mut ctx = row_context(state);
-    let before = state.set_playing(None);
-    if before.is_some() {
+    if state.set_playing(None).is_some() {
         let _ = state.player.pause();
     }
-    ctx.playing = None;
+    let before = ctx.playing.clone();
     let mut play_ids = vec![id.clone()];
-    play_ids.extend(before.filter(|b| !play_ids.contains(b)));
 
     let built = state
         .with_db(|db| Ok(build::entry_of(db, &id, 1)))
@@ -578,14 +583,20 @@ async fn play_on_app(state: &State, id: String) -> Answer {
         Ok((entry, midi)) => {
             let client = state.app_client();
             match client.play_upload(midi, &entry).await {
-                Ok(_) => (
-                    sentence(
-                        &Said::new("said-playing-on-app")
-                            .with("title", &entry.title)
-                            .with("url", client.base()),
-                    ),
-                    false,
-                ),
+                Ok(_) => {
+                    // Moved only once the app has taken it, so a refused play keeps the highlight.
+                    state.set_last_sent(&id);
+                    ctx.playing = Some(id.clone());
+                    play_ids.extend(before.filter(|b| *b != id));
+                    (
+                        sentence(
+                            &Said::new("said-playing-on-app")
+                                .with("title", &entry.title)
+                                .with("url", client.base()),
+                        ),
+                        false,
+                    )
+                }
                 Err(why) => (sentence(&why.said()), true),
             }
         }
