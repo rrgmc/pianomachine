@@ -37,6 +37,7 @@
 //! not bury the others: a click on its 2nd box, Alt with its number, or Alt+Enter on the cursor.
 //! Each roll's keys run over only the notes of its own parts. Alt+`0` moves every part back;
 //! `--second` moves parts at the start.
+//! **R**, or the Reset button on the list's heading line, puts every part back as the song opened.
 //!
 //! Beside each part's name a light is lit while a note of the part sounds, so the parts playing
 //! can be told apart by ear and eye; **N** turns the lights off and on (`--no-lights` at the
@@ -61,9 +62,8 @@
 //! them, giving the row back to the notes. `--lyrics on|off` at the start.
 //! Each falling note carries its note's name, stacked where it is too wide for the note; **K**, or
 //! the Names button, hides and shows them. `--note-names on|off` at the start.
-//! **F1** to **F4**, or the Pitch, Octave, Part and Hand buttons, choose the color scheme: by
-//! pitch class, by pitch class and octave, by part, by hand; `--colors pitch|octave|part|hand` at
-//! the start.
+//! **F1** and **F2**, or the Pitch and Part buttons, choose the color scheme: by pitch class or by
+//! part; `--colors pitch|part` at the start.
 //!
 //! Built with the `midi` feature, the song can play through an external synthesizer and the keys
 //! pressed on a MIDI instrument light up: **O** cycles the output (the built-in synthesizer, then
@@ -128,11 +128,11 @@ const TEXT_PT: f32 = 20.0;
 const HELP: &str = "Space play/pause  Left/Right 5s  Home start (or A)  1-9 play a part  Shift+1-9 \
                     mute it  Ctrl+1-9 solo it  PgUp/PgDn pick a part  Enter play it  \
                     Shift/Ctrl+Enter mute/solo it  Alt+1-9 2nd roll  0 play none  \
-                    Shift+0 unmute all  Ctrl+0 unsolo all  Alt+0 one roll  \
+                    Shift+0 unmute all  Ctrl+0 unsolo all  Alt+0 one roll  R reset parts  \
                     Tab parts and controls  Esc songs\n\
                     -/= slower/faster  Up/Down transpose  A/B loop  Backspace clear loop  \
                     M metronome  Shift+M count-in  [/] click volume  L lyrics  K note names  \
-                    F1-F4 colors by pitch/octave/part/hand  N part lights  D drum lanes always";
+                    F1/F2 colors by pitch/part  N part lights  D drum lanes always";
 
 /// The MIDI keys, added to the help's second line.
 #[cfg(feature = "midi")]
@@ -161,7 +161,7 @@ const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] 
                      [--transpose N] \
                      [--loop A,B] [--metronome] [--no-count-in] [--click-volume PERCENT] \
                      [--lyrics on|off] [--note-names on|off] [--no-lights] [--drums] \
-                     [--colors pitch|octave|part|hand] [--api-port N | --no-api] [SONG.mid | PACKAGE.pmpkg]\n       \
+                     [--colors pitch|part] [--api-port N | --no-api] [SONG.mid | PACKAGE.pmpkg]\n       \
                      pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT] \
                      [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--second N,N] \
                      [--speed PERCENT] \
@@ -348,7 +348,7 @@ fn parse_args() -> Result<Args> {
                     .as_ref()
                     .and_then(|s| s.to_str())
                     .and_then(Scheme::from_name)
-                    .context("--colors needs pitch, octave, part or hand")?;
+                    .context("--colors needs pitch or part")?;
             }
             Some("--lyrics") => {
                 args.lyrics = match it.next().as_ref().and_then(|s| s.to_str()) {
@@ -554,6 +554,21 @@ impl Loaded {
             drum_muted: [false; DrumLane::ALL.len()],
             drum_solo: [false; DrumLane::ALL.len()],
         }
+    }
+
+    /// Every part back as the song opened: none played, muted or soloed, all on the first piano
+    /// roll, and every drum lane sounding. The cursor and the scroll stay.
+    fn reset(&mut self) {
+        for switches in [
+            &mut self.played,
+            &mut self.muted,
+            &mut self.solo,
+            &mut self.second,
+        ] {
+            switches.fill(false);
+        }
+        self.drum_muted = [false; DrumLane::ALL.len()];
+        self.drum_solo = [false; DrumLane::ALL.len()];
     }
 
     /// A loose file, with one automatic part per channel.
@@ -1023,6 +1038,16 @@ impl App {
         if let Some(loaded) = &mut self.loaded {
             loaded.second.fill(false);
         }
+    }
+
+    /// Puts every part back as the song opened: see [`Loaded::reset`].
+    fn reset_parts(&mut self) {
+        let Some(loaded) = &mut self.loaded else {
+            return;
+        };
+        loaded.reset();
+        self.sync_mutes();
+        self.notify("Parts reset");
     }
 
     fn unmute_all(&mut self) {
@@ -1515,9 +1540,8 @@ impl App {
                 }
             }
             Keycode::F1 => self.control(ControlHit::Scheme(Scheme::PitchClass)),
-            Keycode::F2 => self.control(ControlHit::Scheme(Scheme::Octave)),
-            Keycode::F3 => self.control(ControlHit::Scheme(Scheme::Part)),
-            Keycode::F4 => self.control(ControlHit::Scheme(Scheme::Hand)),
+            Keycode::F2 => self.control(ControlHit::Scheme(Scheme::Part)),
+            Keycode::R => self.reset_parts(),
             Keycode::L => self.control(ControlHit::Lyrics),
             Keycode::K => self.control(ControlHit::Names),
             Keycode::M if shift => self.control(ControlHit::CountIn),
@@ -1745,6 +1769,7 @@ impl App {
             Some(PanelHit::Mute(part)) => self.toggle_muted(part),
             Some(PanelHit::Solo(part)) => self.toggle_solo(part),
             Some(PanelHit::Second(part)) => self.toggle_second(part),
+            Some(PanelHit::Reset) => self.reset_parts(),
             None => {}
         }
     }
@@ -2304,6 +2329,31 @@ mod tests {
         assert!(!loaded.audible(1), "muted, though soloed");
         loaded.solo[1] = false;
         assert!(loaded.audible(0) && loaded.audible(no_part));
+    }
+
+    #[test]
+    fn a_reset_puts_every_part_back_as_it_opened() {
+        let mut loaded = two_parts();
+        let opened = (
+            loaded.played.clone(),
+            loaded.muted.clone(),
+            loaded.solo.clone(),
+            loaded.second.clone(),
+        );
+        loaded.played[0] = true;
+        loaded.muted[1] = true;
+        loaded.solo[0] = true;
+        loaded.second[1] = true;
+        loaded.drum_muted[DrumLane::Kick as usize] = true;
+        loaded.drum_solo[DrumLane::Snare as usize] = true;
+        loaded.cursor = Some(1);
+        loaded.reset();
+        assert_eq!(
+            (loaded.played, loaded.muted, loaded.solo, loaded.second),
+            opened
+        );
+        assert!(!loaded.drum_muted.contains(&true) && !loaded.drum_solo.contains(&true));
+        assert_eq!(loaded.cursor, Some(1), "the cursor stays");
     }
 
     #[test]
