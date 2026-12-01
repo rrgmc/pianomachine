@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- What a .pmpkg is, for shared-mime-info: the .deb installs it in /usr/share/mime/packages and
+     its register option in ~/.local/share/mime/packages. pianomachine.desktop's MimeType= names
+     the type, so the app is what opens it. -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-pianomachine-package">
+    <comment>PianoMachine song package</comment>
+    <glob pattern="*.pmpkg"/>
+  </mime-type>
+</mime-info>

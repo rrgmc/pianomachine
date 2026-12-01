@@ -50,6 +50,8 @@ rustysynth = { workspace = true }
 ureq = { workspace = true }
 sha2 = { workspace = true }
 zip = { workspace = true }
+# `--register`: .pmpkg packages open with the app.
+pm-register = { workspace = true }
 anyhow = { workspace = true }
 tracing = { workspace = true }
 tracing-subscriber = { workspace = true }

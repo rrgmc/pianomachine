@@ -68,6 +68,7 @@ mod machine;
 mod midi;
 mod opened;
 mod practice;
+mod register;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -144,10 +145,11 @@ const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] 
                      [--part N,N] [--mute N,N] [--solo N,N] [--speed PERCENT] [--transpose N] \
                      [--loop A,B] [--metronome] [--no-count-in] [--click-volume PERCENT] \
                      [--lyrics top|middle|off] [--no-lights] \
-                     [--colors pitch|octave|part|hand] [--api-port N | --no-api] [SONG.mid | PACKAGE.pmpkg]\n      \
+                     [--colors pitch|octave|part|hand] [--api-port N | --no-api] [SONG.mid | PACKAGE.pmpkg]\n       \
                      pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT] \
                      [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--speed PERCENT] \
-                     [--transpose N] [--loop A,B] [SONG.mid]";
+                     [--transpose N] [--loop A,B] [SONG.mid]\n       \
+                     pianomachine --register | --unregister   (.pmpkg packages open with this app)";
 
 struct Args {
     soundfont: Option<PathBuf>,
@@ -394,6 +396,15 @@ fn parse_args() -> Result<Args> {
                     Some("in") => Some(pm_midi::Direction::In),
                     _ => bail!("--port-list needs out or in"),
                 };
+            }
+            // Done at once, like --help: nothing else on the line matters, and no window opens.
+            Some("--register") => {
+                register::register()?;
+                std::process::exit(0);
+            }
+            Some("--unregister") => {
+                register::unregister()?;
+                std::process::exit(0);
             }
             Some("-h" | "--help") => {
                 println!("{USAGE}{MIDI_USAGE}");
