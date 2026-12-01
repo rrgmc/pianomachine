@@ -109,6 +109,7 @@ Written for the Spec Editor (23e8559, 2026-11-30) and taken from it by the Packa
 | PianoMachine | KaraokeMachine | Copied | Changed |
 |---|---|---|---|
 | `pm-audio/src/output.rs` (2026-12-01) | `km-audio/src/audio.rs` (`ends_the_stream`, `on_error`), `karaokemachine/src/engine.rs` (the audio thread) | Only `DeviceNotAvailable` and `StreamInvalidated` end a stream; other errors are logged and it carries on. The stream is opened, kept and dropped on a thread of its own | No commands over a channel, no idle release, no retries on a timer: the thread only holds the stream, and the app opens another at once when one ends |
+| `pm-audio/src/output.rs` `com::Mta` (2026-12-01) | `km-audio/src/level.rs` `platform::Com` | Joining COM's multithreaded apartment, and leaving only if this call joined | Held for the stream thread's whole life instead of one call; logs when the thread kept another apartment |
 
 ### The bank download (`pianomachine`)
 
