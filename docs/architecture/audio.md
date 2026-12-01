@@ -25,18 +25,24 @@ and an allocation or a lock in the callback is how one happens. So:
   runs inside the callback.
 - **`click`**: `Click`, the metronome's click, a 30 ms tone with a quick fall (1760 Hz on a bar's
   first beat, 1320 Hz on the others), generated in the callback and mixed over the synthesizer.
+- **`midi`**: the song sent to an external MIDI port instead of the synthesizer, through a queue
+  to the MIDI thread, and notes from a MIDI input played through (thru); see
+  [MIDI out from the audio thread](#midi-out-from-the-audio-thread). It needs no `midir`: that is
+  in `pm-midi` ([`midi.md`](midi.md)).
 - **`output`**: `AudioOutput::open` opens the default output device with `cpal` and runs a player on
-  it.
+  it; `open_with_midi` also gives the player the MIDI queues and returns their other ends.
 
 ## Commands and shared state
 
 `Command`: `Load(song, parts, number)`, `Play`, `Pause`, `Seek(us)`, `Synth(synthesizer)`, and the
 practice aids' settings: `Speed(percent)`, `Loop(Option<(A, B)>)`, `Transpose(semitones)`,
-`Metronome(on)`, `CountIn(on)`. The player keeps the speed, the metronome and the count-in and gives them to every
+`Metronome(on)`, `CountIn(on)`; and `MidiOut(on)`, which sends the song to the MIDI port or back
+to the synthesizer. The player keeps the speed, the metronome and the count-in and gives them to every
 song loaded; the loop and the transpose belong to the song.
 
 `Shared`: `song` (the `Load` number the position belongs to), `position_us`, `playing`,
-`counting_in` (the clicks a count-in has still to give), `mutes`. The
+`counting_in` (the clicks a count-in has still to give), `mutes`, `midi_dropped` (messages the
+MIDI queue had no room for). The
 UI reads the position only when `song` matches the song it shows, so a position from the previous
 song is never drawn. It smooths the position between buffer reports with its own clock, never by
 more than a buffer's worth.
@@ -94,6 +100,34 @@ together, and are tested with no device.
 `Sequencer::seek` resets the synthesizer, then sends again every program, controller and pitch bend
 before the new position, so the instruments are the ones the song has there. Notes already sounding
 at the new position are not struck again. The table of sounding notes is reset.
+
+## MIDI out from the audio thread
+
+**The audio callback stays the clock when the song goes to a MIDI port**, so the timing, the
+mutes, the practice aids and seeking are the sequencer's, unchanged, and the metronome's click
+stays on the built-in audio. Only the sink changes: with `Command::MidiOut(true)`, what the
+sequencer sends goes into an `rtrb` queue of `MidiEvent`s (`MIDI_QUEUE_CAPACITY`, 32 768) instead
+of the synthesizer, which is no longer rendered. The callback calls no MIDI API: a thread in
+`pm-midi` drains the queue and sends each message when it falls due.
+
+- **When a message is due**: `output` reads the device's timestamps in each callback (from the
+  callback to playback, at most 0.5 s) and calls `Player::set_heard_at`; each 64-frame block's
+  messages are due when that block would be heard. So a note sent to the port sounds when the
+  synthesizer's would have, in step with the click and the screen; the cost is that MIDI out is
+  as late as the audio output is. Reading the clock takes no lock and does no I/O.
+- **Resetting a port**: a synthesizer's `reset` becomes `MidiMessage::Reset`, which the MIDI thread
+  turns into messages (note-offs for what it sent, then per channel All Sound Off, All Notes Off,
+  Reset All Controllers, bank 0, program 0, volume 100, pan centre, bend centre). A seek or the
+  loop's jump to A is that reset followed, as for the synthesizer, by every program, controller
+  and bend before the position. Pausing sends `NotesOff`.
+- **Switching**: `MidiOut(on)` resets the output left, so nothing hangs on it, and seeks to the
+  position, which brings the output taken to the song's instruments there. A new synthesizer
+  while the song is on MIDI is brought there when it comes back.
+- **Thru**: a second queue, from the MIDI input, holds channel messages played where the song goes
+  (the synthesizer or the port), every block.
+- **A full queue** drops the message and counts it in `Shared::midi_dropped`; it only fills if the
+  MIDI thread stops or a seek in a song with tens of thousands of controller messages before the
+  position sends them all at once.
 
 ## The synthesizer
 
