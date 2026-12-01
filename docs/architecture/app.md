@@ -43,7 +43,15 @@ executable, and the window gets the same drawing at run time from `pm_display::s
    `machine::Machine` over the catalog's song count; `App::orders` keeps the channel it sends on.
    A port that will not bind leaves the API off, with a notice. Not with `--no-api` or a
    screenshot. See [`api.md`](api.md).
-6. Load the song given, if any.
+6. Open the file given, if any, as a dropped one is opened (`App::open`, `opened.rs`): a `.pmpkg`
+   is added (copied into the packages folder unless a folder the catalog reads holds it already,
+   never over a different file of the same name; then the catalog is scanned again and the browser
+   shown with a line naming it), anything else is loaded as a loose song. On macOS a double-clicked
+   file arrives the same way, as SDL's drop event.
+
+`--register` and `--unregister` (`register.rs`, over `pm-register`) are done during parsing, like
+`--help`, and exit before any window: they associate `.pmpkg` with this executable for the current
+user. See [`releases.md`](releases.md#file-associations-pm-register).
 
 `--screenshot OUT.bmp` draws one frame and exits before audio is opened: the song at `--at`, or the
 browser searching `--search` when no song is given. The practice aids, lyrics and color options

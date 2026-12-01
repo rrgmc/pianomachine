@@ -1,0 +1,104 @@
+# shellcheck shell=bash
+#
+# What every carrier script needs, as KaraokeMachine's `tools/dist/common.sh` gives it, cut down to
+# what PianoMachine's carriers use.
+#
+#   . tools/dist/common.sh        # from the repository root
+#
+# Sourced, never run: no shebang and no `set -euo pipefail`, because a sourced file must not change
+# the caller's shell. Set DIST_SCRIPT to the script's name, for the messages.
+#
+# **The carriers gather; they do not build.** Every one of them starts from what `tools/dist/bin.sh`
+# staged in `dist/bin/<platform>` (and `dist/bin-console/<platform>`), so which programs exist, which
+# features each is built with and what their licenses are is said once, there.
+
+DIST_VERBOSE="${DIST_VERBOSE:-0}"
+
+# The workspace version, read from `[workspace.package]` in Cargo.toml: no toolchain needed, so the
+# release job and a Docker host can ask it. The same awk the release check uses.
+dist_version() {
+  awk '
+    /^\[/ { section = $0 }
+    /^version[[:space:]]*=/ && section == "[workspace.package]" {
+      gsub(/^version[[:space:]]*=[[:space:]]*"|".*$/, ""); print; exit
+    }
+  ' Cargo.toml
+}
+
+# windows, macos or linux: the platform this shell runs on.
+dist_platform() {
+  case "$(uname -s)" in
+    MINGW* | MSYS* | CYGWIN* | Windows_NT) printf 'windows' ;;
+    Darwin) printf 'macos' ;;
+    *) printf 'linux' ;;
+  esac
+}
+
+# x86_64 or aarch64: the machine this shell runs on, in Rust's spelling (macOS says arm64).
+dist_arch() {
+  case "$(uname -m)" in
+    x86_64 | amd64) printf 'x86_64' ;;
+    arm64 | aarch64) printf 'aarch64' ;;
+    *) uname -m ;;
+  esac
+}
+
+# A path as the host's own programs want it: Windows' spelling under Git Bash, for Docker's bind
+# mounts and for ISCC, and the path itself elsewhere.
+host_path() { # <path>
+  if command -v cygpath >/dev/null 2>&1; then cygpath -w "$1"; else printf '%s' "$1"; fi
+}
+
+dist_verbose() { [ "$DIST_VERBOSE" = "1" ]; }
+
+# A phase, and a fact about it.
+dist_step() { printf '== %s\n' "$*"; }
+dist_detail() { printf '   %s\n' "$*"; }
+
+# Runs a command quietly, keeping what it printed, and replays every line if it fails: a build log
+# is not a report, but a failure without its log is useless. `-v` (DIST_VERBOSE=1) shows it all.
+dist_run() { # <label> <command...>
+  local label="$1" log status=0
+  shift
+  if dist_verbose; then
+    "$@"
+    return
+  fi
+  log="$(mktemp)"
+  "$@" >"$log" 2>&1 || status=$?
+  if [ "$status" -ne 0 ]; then
+    echo "${DIST_SCRIPT:-dist}: $label failed (exit $status); its output:" >&2
+    cat "$log" >&2
+  fi
+  rm -f "$log"
+  return "$status"
+}
+
+# Seconds since <start>, as `1m 05s`.
+dist_elapsed() { # <start, from $SECONDS>
+  local s=$((SECONDS - $1))
+  printf '%dm %02ds' $((s / 60)) $((s % 60))
+}
+
+# The programs every carrier holds, in the order their menus list them, and which of them have a
+# window (and so a menu entry, an icon and, on macOS, a bundle). pm-pack is the command line.
+DIST_PROGRAMS=(pianomachine pm-package-builder pm-spec-editor pm-pack)
+DIST_GUI_PROGRAMS=(pianomachine pm-package-builder pm-spec-editor)
+
+# A program's name in a menu, and where its 256-pixel icon is.
+dist_program_title() { # <program>
+  case "$1" in
+    pianomachine) printf 'PianoMachine' ;;
+    pm-package-builder) printf 'PM Package Builder' ;;
+    pm-spec-editor) printf 'PM Spec Editor' ;;
+    pm-pack) printf 'pm-pack' ;;
+  esac
+}
+dist_program_icon() { # <program>
+  case "$1" in
+    pianomachine) printf 'icon/pianomachine-256.png' ;;
+    pm-package-builder) printf 'tools/cmd/pm-package-builder/icon/pm-package-builder-256.png' ;;
+    pm-spec-editor) printf 'crates/machine/pm-spec-editor/icon/pm-spec-editor-256.png' ;;
+    pm-pack) printf 'icon/pm-pack-256.png' ;;
+  esac
+}

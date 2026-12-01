@@ -9,6 +9,8 @@ members = [
     "crates/song/pm-curation",
     # Which language a surface speaks, and its messages: KaraokeMachine's `km-locale`.
     "crates/platform/pm-locale",
+    # Associating file types with the programs, per user (`--register`), as KaraokeMachine does.
+    "crates/platform/pm-register",
     # Turning one into sound and picture.
     "crates/playback/pm-audio",
     "crates/playback/pm-display",
@@ -46,6 +48,7 @@ pm-midi = { path = "crates/playback/pm-midi" }
 pm-bank = { path = "crates/playback/pm-bank" }
 pm-curation = { path = "crates/song/pm-curation" }
 pm-locale = { path = "crates/platform/pm-locale" }
+pm-register = { path = "crates/platform/pm-register" }
 pm-api = { path = "crates/machine/pm-api" }
 
 midly = "0.5.3"
@@ -112,6 +115,8 @@ rfd = { version = "0.18.0", default-features = false }
 # Build-time only, and Windows-only: puts the Builder's icon and version information in its
 # executable, at KaraokeMachine's version. See `crates/machine/pm-spec-editor/build.rs`.
 winresource = "0.1.31"
+# `--register` writes file associations under HKEY_CURRENT_USER, at KaraokeMachine's version.
+windows-registry = "0.6.1"
 
 [workspace.lints.rust]
 unsafe_code = "deny"

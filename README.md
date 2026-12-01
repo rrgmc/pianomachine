@@ -12,6 +12,28 @@ ones you want silent, and the rest of the song plays along as your accompaniment
 > [`docs/decisions/`](docs/decisions/README.md) and the milestones in
 > [`docs/plans/v1.md`](docs/plans/v1.md).
 
+## Installing
+
+From the release after 0.3.0, each [release](https://github.com/rrgmc/pianomachine/releases) holds
+every program (the app, the PM Package Builder, the PM Spec Editor and `pm-pack`), in the carrier
+each platform expects:
+
+| Platform | File | |
+|---|---|---|
+| Windows | `pianomachine-setup-<version>-windows-x86_64.exe` | the setup program: installs for you alone, no administrator; tick what you want |
+| Windows | `pianomachine-portable-<version>-windows-x86_64.zip` | every program in one folder, nothing installed |
+| macOS | `pianomachine-setup-<version>-macos-<arch>.pkg` | the installer, notarized: the programs go in Applications |
+| Debian, Ubuntu | `pianomachine_<version>-1_amd64.deb` (or `_arm64`) | `sudo apt install ./pianomachine_<version>-1_amd64.deb` |
+| Other Linux | `pianomachine-<version>-x86_64-unknown-linux-gnu.tar.gz` (or `aarch64`) | unpack anywhere; `./install.sh` adds the menu entries |
+| Linux | `pianomachine-portable-<version>-linux-x86_64.tar.gz` (or `aarch64`) | every program in one folder, nothing installed |
+
+Installed, **double-clicking a `.pmpkg` song package adds it to PianoMachine**, and a folder's
+`.pmbuild` opens in the Package Builder (the Windows setup program asks, ticked by default). MIDI
+and KAR files keep opening with whatever opens them now; drop one on PianoMachine's window, or
+give it on the command line, to play it. A portable copy or the tarball associates nothing until
+you run `pianomachine --register` and `pm-package-builder --register` (`./install.sh` runs both);
+`--unregister` takes them back.
+
 ## Trying it
 
 It needs a Rust toolchain, CMake and a C compiler (SDL3 is built from source). It plays out of the
@@ -45,6 +67,13 @@ builds the release and gathers the app, the Package Builder, the Spec Editor and
 folder, with nothing to install: the instrument bank and the pages are inside them. On Windows,
 `dist/bin` holds the ones to double-click, which open no console beside their window, and
 `dist/bin-console` their `-console` twins, which print `--help` and the log to the terminal.
+
+The release carriers are built from those folders, with the same scripts the release workflow runs:
+`task dist:windows` (the setup program, tested by installing it into a scratch folder, and the
+portable copy; needs [Inno Setup 6](https://jrsoftware.org/isinfo.php)), `task dist:linux` (the
+`.deb`, the tarball and the portable copy, built and checked in Docker), and `task dist:macos` (the
+`.pkg`, unsigned, for the Mac that built it). See
+[`docs/architecture/releases.md`](docs/architecture/releases.md).
 
 ### Songs and packages
 

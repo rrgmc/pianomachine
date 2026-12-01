@@ -47,7 +47,8 @@ and `dist/bin-console/<platform>` the same with each program's console form** (2
 `task dist:bin` (`tools/dist/bin.sh`), with `ZIP=1` for a versioned archive of each. It is what
 somebody trying the programs asks for, one folder rather than one per product, and the programs need
 nothing beside them: the bank, the pages and SDL are inside. The folders carry no version; the
-archives do. Per-product releases, installers and bundles come later, as KaraokeMachine's.
+archives do. Every release carrier starts from these folders; the carriers themselves are in
+[Distribution](distribution.md) (2026-12-01).
 
 ## Two executables on Windows
 

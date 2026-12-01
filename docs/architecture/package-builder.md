@@ -15,6 +15,7 @@
 
 ```text
 pm-package-builder [--soundfont BANK.sf2] [--browser] [--port N] [--pick] [--init] [FOLDER | FILE.pmbuild]
+pm-package-builder --register | --unregister
 ```
 
 `task builder DIR=…` runs it. With no folder it reopens the one opened last (the recent list in
@@ -23,6 +24,13 @@ window (`desktop` feature, Windows and macOS), the icon, `build.rs` and test pla
 the Spec Editor's, unchanged but for the window having no dialogs and no unsaved state. With the
 window it is two executables, as `km-package-builder`: `pm-package-builder`, GUI-subsystem on
 Windows, and `pm-package-builder-console` for a terminal, both a line on `pm_package_builder::main`.
+
+`--register` and `--unregister` (`register.rs`, over `pm-register`) associate `.pmbuild` with the
+executable for the current user and exit, as `km-package-builder`'s do; see
+[`releases.md`](releases.md#file-associations-pm-register). A `.pmbuild` given on the command line
+opens its folder (`pm_curation::workspace::root_of`); on macOS a double-clicked one arrives instead
+as `tao`'s `Event::Opened`, which the window's loop answers by opening its folder and reloading
+the page.
 
 ## The database
 

@@ -1,0 +1,127 @@
+# Distribution
+
+> Product decisions, each with the reasoning that produced it: what the product must do, and why
+> it is that way. Part of [`docs/decisions/`](README.md); how releases are built is in
+> [`docs/architecture/releases.md`](../architecture/releases.md).
+
+## A release carries KaraokeMachine's kinds of carriers
+
+**Every release carries, for every PianoMachine program, the same kinds of files KaraokeMachine
+releases** (2026-12-01):
+
+- **Windows**: the setup program (Inno Setup) and the portable copy (a zip).
+- **macOS**: a `.pkg` installing an `.app` per windowed program, notarized.
+- **Linux, x86_64 and arm64**: a `.deb`, a tarball with an `install.sh` for the menus, and the
+  portable copy.
+
+They replace the plain archive of the app alone that the shared release template published. A
+person picks the carrier their platform expects (a setup program, a package, a `.deb`), and the
+programs arrive with their icons in the menus and their file types associated, which an archive of
+one executable could not do. Copying KaraokeMachine's rather than inventing them keeps the two
+products installing the same way, and lets the scripts be compared and later shared, as
+[The code mirrors KaraokeMachine's](repository.md#the-code-mirrors-karaokemachines) says.
+
+What is left out is what PianoMachine does not have: KaraokeMachine's Android, iOS and television
+carriers, its carol pack, its remote's own installers, and the video libraries.
+
+## One carrier holds every program
+
+**Each carrier holds all four programs (the app, the PM Package Builder, the PM Spec Editor and
+`pm-pack`); there is no product split** (2026-12-01). KaraokeMachine ships its machine and its tools
+apart so a television box can leave the tools out; PianoMachine has no appliance, and its four
+programs together are smaller than one of KaraokeMachine's. The installers on Windows and macOS
+offer each program as a component that can be left out instead; the `.deb` is one package.
+
+## The Windows setup program installs per user
+
+**The setup program installs for the current user, in `%LOCALAPPDATA%\Programs\PianoMachine`, with
+no administrator prompt** (2026-12-01), as KaraokeMachine's does. Everything it configures beyond
+the files is per user already: the associations under `HKEY_CURRENT_USER\Software\Classes`, the
+PATH entry in `HKEY_CURRENT_USER\Environment`. It installs the windowed programs and not their
+`-console` twins, which exist so a folder gives somebody something to type; an installed program has
+a Start menu entry and a PATH entry instead. The portable copy carries both forms.
+
+It fetches Microsoft's WebView2 bootstrapper only when the Package Builder or the Spec Editor is
+ticked and the runtime is missing; a failed download is not a failed install, since both then open
+their pages in the browser.
+
+The Windows carriers are not code-signed yet. KaraokeMachine signs its through SignPath when a token
+is set; that is to be copied once PianoMachine has a signing project.
+
+## macOS packages are notarized or not published
+
+**The release's macOS package is signed with the project's Developer ID and notarized, or the
+release has no macOS package from the workflow at all** (2026-12-01), KaraokeMachine's rule. A
+package Gatekeeper refuses on a Mac it was downloaded to is worse than none: it looks like a broken
+download, and the way round it teaches people to disable a protection.
+
+So the release workflow's `macos` job builds and notarizes when the signing secrets are set, and
+otherwise builds nothing and warns. The release notes then say the package is added from a Mac, and
+a maintainer there runs `task release:macos` at the tag, which builds the notarized package with the
+Developer ID identities in their keychain and adds it to the draft. There is no unsigned fallback in
+a release; `task dist:macos` builds an unsigned package only to try on the Mac that built it.
+
+## A release is a draft until somebody publishes it
+
+**The release workflow creates the GitHub release as a draft, and a person publishes it from its
+page** (2026-12-01), as KaraokeMachine's does, replacing the shared template's publishing at once. A
+release is the moment a dozen files built on four kinds of runner reach the public; a draft is where
+somebody looks at them first, and where the Mac adds its package when the secrets are not set. A
+published release is never changed by the scripts.
+
+The tag must still be `v` and `Cargo.toml`'s version and be on the default branch, or nothing is
+built, and the notes are still the version's section of `CHANGELOG.md`.
+
+## Every carrier is built by CI, and a dry run builds them all
+
+**A pushed tag builds every carrier on GitHub's runners, with the same scripts a person runs by
+hand; the workflow run by hand on a branch, with no tag, is a dry run** (2026-12-01). The dry run
+builds and checks every carrier and keeps them as workflow artifacts, and checks no tag and creates
+or touches no release, so a change to the carriers is proven before the release that needs it.
+
+The Linux carriers are built in a Debian 13 container, which is their compatibility floor (a binary
+from a newer glibc does not start on an older one), on an x86_64 and an arm64 runner. Each is then
+installed or unpacked in clean containers of Debian and Fedora with only the runtime libraries its
+README names, and every program is started there. The Windows setup program is installed per user
+into a scratch folder, every program is started from it, and it is uninstalled.
+
+## The portable copy is the programs, not yet a portable mode
+
+**The portable copy is every program in one folder to unpack anywhere and run; the programs still
+keep packages, the downloaded bank and their settings in the user's data folder** (2026-12-01).
+KaraokeMachine's portable copy also keeps everything it writes beside itself, through a marker file
+its programs look for; PianoMachine's programs have no such mode yet, and the copy's README says
+where its files go. A portable mode is a change to the programs, not to the carrier.
+
+## File associations
+
+**`.pmpkg` song packages open with PianoMachine, and a folder's `.pmbuild` opens with the PM Package
+Builder, on every platform; MIDI and KAR files are left to the programs that already own them**
+(2026-12-01).
+
+PianoMachine invents both types, so nothing else claims them, and a double-click on one should
+reach the program that made sense of it. **MIDI and KAR files are not associated anywhere** (no
+installer task, no `--register` entry, no macOS document type, no Linux MIME type): they are common
+files that a music player or an editor usually owns, and taking them over is not the installer's
+call. The app still plays one given on its command line or dropped on its window.
+
+How each platform records it, as KaraokeMachine's programs do:
+
+- **Windows**: each program writes its own association under `HKEY_CURRENT_USER\Software\Classes`
+  with `--register` and removes it with `--unregister`, giving an extension back the program it
+  pointed at before. The setup program offers the two as tasks, **ticked by default**, and calls them
+  at install and uninstall, so the values are written in one place.
+- **macOS**: each bundle's `Info.plist` declares the type it opens and exports its definition.
+  LaunchServices reads it when the bundle is installed; there is nothing for a command to write.
+- **Linux**: the `.deb` installs each program's desktop entry, whose `MimeType=` names its type, and
+  a shared-mime-info definition of the type. `--register` writes the same files under
+  `~/.local/share` for the tarball and the portable copy.
+
+## Opening a package adds it
+
+**A `.pmpkg` given to the app (on its command line, dropped on its window, or double-clicked) is
+copied into the data folder's `packages` folder and its songs listed** (2026-12-01), as
+KaraokeMachine installs a double-clicked `.kmpkg`. Packages are found in that folder
+([Where packages are found](packaging.md#where-packages-are-found)), so a package opened once is
+there at every later start. A package already in a folder the app reads is not copied, and a
+different file of the same name already there is never written over.

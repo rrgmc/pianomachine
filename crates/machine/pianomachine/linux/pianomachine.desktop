@@ -1,0 +1,21 @@
+[Desktop Entry]
+Type=Application
+# The .deb installs this file as it is; `pianomachine --register` (the tarball's install.sh) writes it
+# per user with every `Exec=pianomachine` pointing at the executable's own path. See pm-register.
+Name=PianoMachine
+GenericName=Music practice
+Comment=Learn to play songs from MIDI and KAR files, on any instrument
+# `%f`: one local file, which is what a double-clicked package delivers; with none it is the app.
+Exec=pianomachine %f
+# A theme name: the PNG is installed under /usr/share/icons/hicolor/256x256/apps/.
+Icon=pianomachine
+Terminal=false
+Categories=AudioVideo;Audio;Music;Education;
+# The one type the app claims, defined by pianomachine-package.xml beside this file. MIDI and KAR
+# files are left to the programs that already own them: see `File associations` in
+# docs/decisions/distribution.md.
+MimeType=application/x-pianomachine-package;
+Keywords=piano;midi;karaoke;practice;keyboard;
+# SDL names the X11 window class after the executable.
+StartupWMClass=pianomachine
+StartupNotify=false
