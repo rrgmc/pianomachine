@@ -54,8 +54,8 @@ A record converts to a `pm_song::Part`; `time_ms` becomes microseconds.
 ## Reading and writing
 
 - `Package::open(path)` reads the manifest only and refuses the package if it has problems.
-- `Package::load(number)` reads that song's MIDI, parses it, applies its fixes, and works out its
-  parts. **Overlapping
+- `Package::load(number)` reads that song's MIDI, parses it, applies its fixes, works out its parts
+  on the file's keys, then transposes it by `default_transpose`. **Overlapping
   parts are refused here**, with the notes named (`overlaps`).
 - `PackageBuilder::new(meta)`, `.add(entry, midi)`, `.write(path)`. `add` parses the MIDI, applies
   the fixes, refuses

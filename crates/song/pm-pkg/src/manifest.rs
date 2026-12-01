@@ -61,7 +61,8 @@ pub struct SongEntry {
     /// `sha256:` and the hex SHA-256 of the MIDI file, to trace it to its source.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub content_hash: Option<String>,
-    /// Semitones to transpose by when played. Kept, applied from milestone 4.
+    /// Semitones to transpose by when played, applied by [`crate::Package::load`] to every melodic
+    /// note. Selectors still name the file's own keys.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub default_transpose: i8,
     /// Play-time corrections, as KM's `km-fixes`, applied by [`crate::Package::load`]. Written as

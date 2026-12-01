@@ -193,3 +193,32 @@ fn fixes_are_kept_in_the_manifest_and_applied_when_a_song_loads() {
 
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn a_song_is_transposed_after_its_parts_are_worked_out_on_the_file_keys() {
+    let dir = std::env::temp_dir().join(format!("pm-pkg-transpose-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("transpose.pmpkg");
+
+    // The left hand ends at 40; transposed by 3 it would be 43, still below the split at 41.
+    let mut song = entry(
+        1,
+        vec![part("Left hand", [0, 40]), part("Right hand", [41, 127])],
+    );
+    song.default_transpose = 3;
+    let mut builder = PackageBuilder::new(meta());
+    builder.add(song, two_hands()).unwrap();
+    builder.write(&path).unwrap();
+
+    let loaded = Package::open(&path).unwrap().load(1).unwrap();
+    let notes: Vec<_> = loaded
+        .song
+        .notes
+        .iter()
+        .zip(&loaded.parts.note_part)
+        .map(|(n, p)| (n.key, *p))
+        .collect();
+    assert_eq!(notes, [(43, 0), (75, 1)]);
+
+    std::fs::remove_dir_all(&dir).unwrap();
+}

@@ -41,6 +41,13 @@ Indices change, so fixes are applied before `Parts` are worked out. `automatic_f
 detector: a bank select of 126 or above (an XG kit or effects bank) on a melodic channel that plays
 notes, which `IgnoreBankSelect` makes every bank play the same way.
 
+## Transposing
+
+`Song::transpose(semitones)` shifts the key of every note event (note-on, note-off, key pressure)
+and note outside the drum channel, clamping at 0 and 127. **Every index stays where it was**, so a
+`Parts` worked out before it stays valid: a package's selectors name the file's own keys, and
+`Package::load` transposes by `default_transpose` after working out the parts.
+
 `task survey DIR=… LIMIT=…` (the `survey` example) reads every MIDI and KAR file under a folder and
 counts what fails and why, for checking the parser against a large library.
 

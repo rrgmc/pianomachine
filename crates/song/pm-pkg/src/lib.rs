@@ -113,8 +113,9 @@ impl Package {
         })
     }
 
-    /// Reads song `number`, applies its fixes and works out its parts. A package whose parts
-    /// overlap is refused, as the Builder refuses to write one.
+    /// Reads song `number`, applies its fixes, works out its parts and transposes it by its
+    /// `default_transpose`. A package whose parts overlap is refused, as the Builder refuses to
+    /// write one.
     pub fn load(&self, number: u32) -> Result<LoadedSong, PackageError> {
         let entry = self
             .manifest
@@ -140,7 +141,9 @@ impl Package {
         if !overlaps.is_empty() {
             return Err(PackageError::Refused(overlaps));
         }
+        // Selectors name the file's own keys, so parts are worked out before transposing.
         let parts = Parts::new(&song, parts);
+        song.transpose(entry.default_transpose);
         Ok(LoadedSong { song, parts })
     }
 }

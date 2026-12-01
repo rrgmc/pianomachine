@@ -29,7 +29,8 @@ can always be traced to its source by its content hash.
 
 Schema 1 has `fixes` and `default_transpose`. **Fixes are applied when a song is loaded**
 (milestone 4, 2026-11-30): KaraokeMachine's four kinds, in its JSON, with a kind this build does not
-know kept in the manifest and skipped. `default_transpose` is kept as written.
+know kept in the manifest and skipped. **`default_transpose` moves every melodic note when the
+song loads**, after its parts are worked out, so selectors keep naming the file's own keys.
 
 ## The catalog is held in memory
 
