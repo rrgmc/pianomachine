@@ -1,0 +1,841 @@
+//! Chords named from a song's notes: what the harmony is, beat by beat, for showing over a part's
+//! piano roll.
+//!
+//! The method is the one `docs/research/chord-detection.md` measured against the charts some files
+//! carry (about three beats in four agree on root and major or minor):
+//!
+//! 1. **Windows**: each beat of the tempo map (or each bar).
+//! 2. **Pitch classes**: every note heard in the window, weighted by how long it sounds there; the
+//!    bass is the lowest note sounding through at least a quarter of the window.
+//! 3. **Scores**: for each root and each of the 14 [`ChordKind::DETECTED`] kinds, the cosine
+//!    similarity of the window's pitch classes with the chord's tones, less a prior against rarer
+//!    kinds, plus a bonus when the bass is the root.
+//! 4. **Smoothing**: the best path through the windows (Viterbi), with a fixed cost for each change
+//!    of chord, so one passing beat does not become a chord.
+//!
+//! Over one part rather than the whole arrangement, a [`Gate`] keeps a part that plays one note at
+//! a time (a melody, a bass line) from being named: a window is named only where it holds a chord
+//! (see [`Detector::PART`]). What is left unnamed stays so, rather than guessed.
+//!
+//! It runs once per song, at load: a few milliseconds a song, never in the audio callback.
+
+use std::fmt;
+
+use crate::{Note, Parts, Song};
+
+/// A chord's quality.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum ChordKind {
+    /// Major triad: `C`.
+    Maj,
+    /// Minor triad: `Cm`.
+    Min,
+    /// Diminished triad: `Cdim`.
+    Dim,
+    /// Augmented triad: `Caug`.
+    Aug,
+    /// Suspended second: `Csus2`.
+    Sus2,
+    /// Suspended fourth: `Csus4`.
+    Sus4,
+    /// Root and fifth only: `C5`. Read from charts, never detected.
+    Power,
+    /// Dominant seventh: `C7`.
+    Dom7,
+    /// Major seventh: `Cmaj7`.
+    Maj7,
+    /// Minor seventh: `Cm7`.
+    Min7,
+    /// Half-diminished seventh: `Cm7b5`.
+    HalfDim7,
+    /// Diminished seventh: `Cdim7`.
+    Dim7,
+    /// Major sixth: `C6`.
+    Maj6,
+    /// Minor sixth: `Cm6`.
+    Min6,
+    /// Minor with a major seventh: `CmMaj7`.
+    MinMaj7,
+}
+
+impl ChordKind {
+    /// The kinds the detector names.
+    pub const DETECTED: [ChordKind; 14] = [
+        ChordKind::Maj,
+        ChordKind::Min,
+        ChordKind::Dim,
+        ChordKind::Aug,
+        ChordKind::Sus2,
+        ChordKind::Sus4,
+        ChordKind::Dom7,
+        ChordKind::Maj7,
+        ChordKind::Min7,
+        ChordKind::HalfDim7,
+        ChordKind::Dim7,
+        ChordKind::Maj6,
+        ChordKind::Min6,
+        ChordKind::MinMaj7,
+    ];
+
+    /// The chord's tones, as semitones above the root.
+    pub fn tones(self) -> &'static [u8] {
+        match self {
+            ChordKind::Maj => &[0, 4, 7],
+            ChordKind::Min => &[0, 3, 7],
+            ChordKind::Dim => &[0, 3, 6],
+            ChordKind::Aug => &[0, 4, 8],
+            ChordKind::Sus2 => &[0, 2, 7],
+            ChordKind::Sus4 => &[0, 5, 7],
+            ChordKind::Power => &[0, 7],
+            ChordKind::Dom7 => &[0, 4, 7, 10],
+            ChordKind::Maj7 => &[0, 4, 7, 11],
+            ChordKind::Min7 => &[0, 3, 7, 10],
+            ChordKind::HalfDim7 => &[0, 3, 6, 10],
+            ChordKind::Dim7 => &[0, 3, 6, 9],
+            ChordKind::Maj6 => &[0, 4, 7, 9],
+            ChordKind::Min6 => &[0, 3, 7, 9],
+            ChordKind::MinMaj7 => &[0, 3, 7, 11],
+        }
+    }
+
+    /// The triad under a four-note chord; a triad's own kind.
+    pub fn triad(self) -> ChordKind {
+        match self {
+            ChordKind::Dom7 | ChordKind::Maj7 | ChordKind::Maj6 => ChordKind::Maj,
+            ChordKind::Min7 | ChordKind::Min6 | ChordKind::MinMaj7 => ChordKind::Min,
+            ChordKind::HalfDim7 | ChordKind::Dim7 => ChordKind::Dim,
+            other => other,
+        }
+    }
+
+    /// Major (`true`) or minor (`false`), for a chord whose triad is one of the two.
+    pub fn major(self) -> Option<bool> {
+        match self.triad() {
+            ChordKind::Maj => Some(true),
+            ChordKind::Min => Some(false),
+            _ => None,
+        }
+    }
+
+    /// What follows the root in the chord's name: `m`, `7`, `maj7`.
+    pub fn suffix(self) -> &'static str {
+        match self {
+            ChordKind::Maj => "",
+            ChordKind::Min => "m",
+            ChordKind::Dim => "dim",
+            ChordKind::Aug => "aug",
+            ChordKind::Sus2 => "sus2",
+            ChordKind::Sus4 => "sus4",
+            ChordKind::Power => "5",
+            ChordKind::Dom7 => "7",
+            ChordKind::Maj7 => "maj7",
+            ChordKind::Min7 => "m7",
+            ChordKind::HalfDim7 => "m7b5",
+            ChordKind::Dim7 => "dim7",
+            ChordKind::Maj6 => "6",
+            ChordKind::Min6 => "m6",
+            ChordKind::MinMaj7 => "mMaj7",
+        }
+    }
+
+    /// A prior against the kind, taken off its score: the rarer in charts, the more.
+    fn prior(self) -> f32 {
+        match self {
+            ChordKind::Maj | ChordKind::Min => 0.0,
+            ChordKind::Dom7 | ChordKind::Min7 => 0.02,
+            ChordKind::Maj7 => 0.03,
+            ChordKind::Sus4 | ChordKind::Dim => 0.04,
+            ChordKind::HalfDim7 => 0.05,
+            _ => 0.06,
+        }
+    }
+}
+
+/// A chord: its root, its kind and its bass, as pitch classes from C = 0.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Chord {
+    /// The root.
+    pub root: u8,
+    /// The quality.
+    pub kind: ChordKind,
+    /// The bass: the root unless the chord is inverted or a slash chord.
+    pub bass: u8,
+}
+
+/// The pitch classes' names, sharps or flats as each is most often written.
+const NAMES: [&str; 12] = [
+    "C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B",
+];
+
+impl Chord {
+    /// The chord moved by `semitones`.
+    pub fn transposed(self, semitones: i8) -> Self {
+        let up = |pc: u8| (i16::from(pc) + i16::from(semitones)).rem_euclid(12) as u8;
+        Self {
+            root: up(self.root),
+            kind: self.kind,
+            bass: up(self.bass),
+        }
+    }
+
+    /// The chord's tones, one bit per pitch class.
+    pub fn mask(self) -> u16 {
+        mask(self.root, self.kind)
+    }
+}
+
+impl fmt::Display for Chord {
+    /// In English: `Am7`, `F#`, `C/E`.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "{}{}",
+            NAMES[usize::from(self.root % 12)],
+            self.kind.suffix()
+        )?;
+        if self.bass != self.root {
+            write!(f, "/{}", NAMES[usize::from(self.bass % 12)])?;
+        }
+        Ok(())
+    }
+}
+
+/// The tones of `kind` on `root`, one bit per pitch class.
+fn mask(root: u8, kind: ChordKind) -> u16 {
+    kind.tones()
+        .iter()
+        .fold(0u16, |m, t| m | 1 << ((root + t) % 12))
+}
+
+/// A chord named from `start_us` to `end_us`, in microseconds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ChordSpan {
+    /// When the chord starts.
+    pub start_us: u64,
+    /// When it ends: the next chord's start, or where the notes stop naming one.
+    pub end_us: u64,
+    /// The chord.
+    pub chord: Chord,
+}
+
+/// The chord of `spans` sounding at `t_us`, if one is named there.
+pub fn chord_at(spans: &[ChordSpan], t_us: u64) -> Option<Chord> {
+    let i = spans.partition_point(|s| s.start_us <= t_us);
+    let span = spans.get(i.checked_sub(1)?)?;
+    (t_us < span.end_us).then_some(span.chord)
+}
+
+/// What a song is read in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Windows {
+    /// Each beat: the measured best.
+    Beats,
+    /// Each bar: a bar often holds two chords.
+    Bars,
+}
+
+/// Which windows hold a chord, and so are named.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Gate {
+    /// Any window with a note in it: right for a whole arrangement, where something always
+    /// harmonizes.
+    Any,
+    /// Windows with at least this many distinct pitch classes, whenever in the window they sound.
+    Distinct(u8),
+    /// Windows where at least this many distinct pitch classes sound at one moment.
+    Together(u8),
+}
+
+/// How chords are detected.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Detector {
+    /// What the song is read in.
+    pub windows: Windows,
+    /// Whether a bass on the root scores the chord up.
+    pub bass: bool,
+    /// What a change of chord costs the smoothing; `None` names each window alone.
+    pub change_cost: Option<f32>,
+    /// Only major and minor triads.
+    pub major_minor_only: bool,
+    /// Which windows are named.
+    pub gate: Gate,
+    /// How many silent windows in a row keep the chord before them; past that, nothing is named
+    /// until the notes name a chord again. 0 names no silent window.
+    pub hold_silence: usize,
+}
+
+/// The score added when the bass is the chord's root.
+const BASS_ROOT_BONUS: f32 = 0.10;
+
+impl Detector {
+    /// The whole arrangement, as the research note scores it: beats, the bass, smoothing at 0.25
+    /// a change, every kind, every window with a note named.
+    pub const ARRANGEMENT: Detector = Detector {
+        windows: Windows::Beats,
+        bass: true,
+        change_cost: Some(0.25),
+        major_minor_only: false,
+        gate: Gate::Any,
+        hold_silence: 0,
+    };
+
+    /// One part, as the piano rolls show it: as [`Detector::ARRANGEMENT`], but a window is named
+    /// only where three distinct pitch classes sound at one moment, so a melody or a bass line is
+    /// left unnamed; a window between those whose notes are all the chord's tones keeps it, as
+    /// does a rest of up to a bar.
+    pub const PART: Detector = Detector {
+        gate: Gate::Together(3),
+        hold_silence: 4,
+        ..Detector::ARRANGEMENT
+    };
+
+    /// The chords of the notes of `song` that `include` takes, by their index in
+    /// [`Song::notes`]. Drum notes are never heard.
+    pub fn detect(&self, song: &Song, include: impl Fn(usize, &Note) -> bool) -> Vec<ChordSpan> {
+        self.detect_groups(song, 1, |i, n| include(i, n).then_some(0))
+            .pop()
+            .unwrap_or_default()
+    }
+
+    /// The chords of each of `groups` groups of the notes of `song`, `group_of` putting each note
+    /// in one, or in none. Drum notes are never heard. One pass over the notes, then one detection
+    /// per group.
+    pub fn detect_groups(
+        &self,
+        song: &Song,
+        groups: usize,
+        group_of: impl Fn(usize, &Note) -> Option<usize>,
+    ) -> Vec<Vec<ChordSpan>> {
+        let wins = windows(song, self.windows);
+        // Each group's notes in each window, clipped to it: (start, end, key).
+        let mut heard: Vec<Vec<Vec<(u64, u64, u8)>>> = vec![vec![Vec::new(); wins.len()]; groups];
+        for (i, note) in song.notes.iter().enumerate() {
+            if note.drums || note.end_us <= note.start_us {
+                continue;
+            }
+            let Some(group) = group_of(i, note).filter(|&g| g < groups) else {
+                continue;
+            };
+            let first = wins.partition_point(|w| w.1 <= note.start_us);
+            for (w, &(from, to)) in wins.iter().enumerate().skip(first) {
+                if from >= note.end_us {
+                    break;
+                }
+                heard[group][w].push((note.start_us.max(from), note.end_us.min(to), note.key));
+            }
+        }
+        let vocab = vocabulary(self.major_minor_only);
+        heard
+            .iter()
+            .map(|group| self.detect_one(&wins, group, &vocab))
+            .collect()
+    }
+
+    /// One group's chords, from its notes in each of `wins`.
+    fn detect_one(
+        &self,
+        wins: &[(u64, u64)],
+        notes: &[Vec<(u64, u64, u8)>],
+        vocab: &[(u8, ChordKind, u16)],
+    ) -> Vec<ChordSpan> {
+        let heard: Vec<Option<Heard>> = wins
+            .iter()
+            .zip(notes)
+            .map(|(&w, notes)| Heard::of(notes, w))
+            .collect();
+        let chordal = |h: &Heard| match self.gate {
+            Gate::Any => true,
+            Gate::Distinct(n) => h.distinct >= n,
+            Gate::Together(n) => h.together >= n,
+        };
+        let scores: Vec<Option<Vec<f32>>> = heard
+            .iter()
+            .map(|h| {
+                let h = h.as_ref().filter(|h| chordal(h))?;
+                Some(vocab.iter().map(|&c| self.score(h, c)).collect())
+            })
+            .collect();
+        let path: Vec<Option<usize>> = match self.change_cost {
+            None => scores
+                .iter()
+                .map(|s| s.as_ref().map(|s| argmax(s)))
+                .collect(),
+            Some(cost) => viterbi(&scores, vocab.len(), cost),
+        };
+
+        // Each window's chord and its length, then runs of one root and kind as spans.
+        let mut labels: Vec<Option<Chord>> = Vec::with_capacity(wins.len());
+        let mut silent = 0usize;
+        for (h, state) in heard.iter().zip(&path) {
+            let before = labels.last().copied().flatten();
+            let label = match (h, state) {
+                (Some(h), Some(state)) => {
+                    let (root, kind, mask) = vocab[*state];
+                    Some(Chord {
+                        root,
+                        kind,
+                        bass: if mask & 1 << h.bass != 0 {
+                            h.bass
+                        } else {
+                            root
+                        },
+                    })
+                }
+                // Notes that hold no chord: the chord before, while they are its tones.
+                (Some(h), None) => before.filter(|c| h.mask & !c.mask() == 0),
+                (None, _) => {
+                    silent += 1;
+                    before.filter(|_| silent <= self.hold_silence)
+                }
+            };
+            if h.is_some() {
+                silent = 0;
+            }
+            labels.push(label);
+        }
+        spans(wins, &labels)
+    }
+
+    /// The score of chord `(root, kind, mask)` for the window heard as `h`.
+    fn score(&self, h: &Heard, (root, kind, mask): (u8, ChordKind, u16)) -> f32 {
+        let inside: f32 = (0..12).filter(|p| mask & 1 << p != 0).map(|p| h.x[p]).sum();
+        let n = kind.tones().len() as f32;
+        let mut s = inside / (h.norm * n.sqrt()) - kind.prior();
+        if self.bass && h.bass == root {
+            s += BASS_ROOT_BONUS;
+        }
+        s
+    }
+}
+
+/// The chords each part of `parts` plays, by part number, as the piano rolls show them
+/// ([`Detector::PART`]): empty for a part that never holds a chord.
+pub fn detect_parts(song: &Song, parts: &Parts) -> Vec<Vec<ChordSpan>> {
+    Detector::PART.detect_groups(song, parts.parts.len(), |i, _| {
+        parts.note_part.get(i).map(|&p| usize::from(p))
+    })
+}
+
+/// A window as heard.
+#[derive(Debug, Clone, Copy)]
+struct Heard {
+    /// Each pitch class's share of the window.
+    x: [f32; 12],
+    /// The length of `x`.
+    norm: f32,
+    /// The pitch classes heard, one bit each.
+    mask: u16,
+    /// The bass: the lowest note sounding through at least a quarter of the window, or the
+    /// lowest of all.
+    bass: u8,
+    /// How many distinct pitch classes are heard.
+    distinct: u8,
+    /// The most distinct pitch classes sounding at one moment.
+    together: u8,
+}
+
+impl Heard {
+    /// The window `(from, to)` with `notes` in it, clipped to it; `None` when silent.
+    fn of(notes: &[(u64, u64, u8)], (from, to): (u64, u64)) -> Option<Self> {
+        let len = (to - from).max(1) as f32;
+        let mut x = [0f32; 12];
+        let mut lowest: Option<u8> = None;
+        let mut lowest_long: Option<u8> = None;
+        for &(start, end, key) in notes {
+            let overlap = end.saturating_sub(start);
+            x[usize::from(key % 12)] += overlap as f32 / len;
+            lowest = Some(lowest.map_or(key, |l| l.min(key)));
+            if overlap as f32 * 4.0 >= len {
+                lowest_long = Some(lowest_long.map_or(key, |l| l.min(key)));
+            }
+        }
+        let norm = x.iter().map(|v| v * v).sum::<f32>().sqrt();
+        if norm <= 0.0 {
+            return None;
+        }
+        let mask = (0..12)
+            .filter(|&p| x[p] > 0.0)
+            .fold(0u16, |m, p| m | 1 << p);
+        Some(Self {
+            x,
+            norm,
+            mask,
+            bass: lowest_long.or(lowest)? % 12,
+            distinct: mask.count_ones() as u8,
+            together: together(notes),
+        })
+    }
+}
+
+/// The most distinct pitch classes of `notes` sounding at one moment; a note ending as another
+/// starts does not sound with it.
+fn together(notes: &[(u64, u64, u8)]) -> u8 {
+    // (time, starts, pitch class), the ends before the starts at one time.
+    let mut edges: Vec<(u64, bool, u8)> = notes
+        .iter()
+        .filter(|n| n.1 > n.0)
+        .flat_map(|&(start, end, key)| [(start, true, key % 12), (end, false, key % 12)])
+        .collect();
+    edges.sort_unstable();
+    let mut sounding = [0u16; 12];
+    let mut most = 0u8;
+    for (_, starts, pc) in edges {
+        let count = &mut sounding[usize::from(pc)];
+        if starts {
+            *count += 1;
+            let now = sounding.iter().filter(|&&c| c > 0).count() as u8;
+            most = most.max(now);
+        } else {
+            *count = count.saturating_sub(1);
+        }
+    }
+    most
+}
+
+/// The windows `song` is read in, `[start, end)` in microseconds: its beats or bars, or every
+/// half second for a song with no tempo map.
+fn windows(song: &Song, windows: Windows) -> Vec<(u64, u64)> {
+    let beats = &song.tempo_map.beats;
+    let mut starts: Vec<u64> = match windows {
+        Windows::Beats => beats.iter().map(|b| b.time_us).collect(),
+        Windows::Bars => beats
+            .iter()
+            .filter(|b| b.is_downbeat())
+            .map(|b| b.time_us)
+            .collect(),
+    };
+    if starts.is_empty() {
+        starts = (0..=song.duration_us / 500_000)
+            .map(|i| i * 500_000)
+            .collect();
+    }
+    starts.dedup();
+    let last = starts.last().copied().unwrap_or(0);
+    starts.push(song.duration_us.max(last + 1));
+    starts.windows(2).map(|w| (w[0], w[1])).collect()
+}
+
+/// Every chord the detector may name, with its tones as a mask of pitch classes.
+fn vocabulary(major_minor_only: bool) -> Vec<(u8, ChordKind, u16)> {
+    let kinds: &[ChordKind] = if major_minor_only {
+        &[ChordKind::Maj, ChordKind::Min]
+    } else {
+        &ChordKind::DETECTED
+    };
+    (0..12u8)
+        .flat_map(|root| {
+            kinds
+                .iter()
+                .map(move |&kind| (root, kind, mask(root, kind)))
+        })
+        .collect()
+}
+
+fn argmax(s: &[f32]) -> usize {
+    let mut best = 0;
+    for (i, &v) in s.iter().enumerate() {
+        if v > s[best] {
+            best = i;
+        }
+    }
+    best
+}
+
+/// The best path through the windows' scores, `cost` taken off at each change of chord. A window
+/// with no score keeps the path where it was, and is given no state.
+fn viterbi(scores: &[Option<Vec<f32>>], states: usize, cost: f32) -> Vec<Option<usize>> {
+    let mut total = vec![0f32; states];
+    let mut back: Vec<Vec<u16>> = Vec::with_capacity(scores.len());
+    for s in scores {
+        let Some(s) = s else {
+            // Nothing heard: every state stays.
+            back.push((0..states as u16).collect());
+            continue;
+        };
+        let best_prev = argmax(&total);
+        let best_total = total[best_prev];
+        let mut from = vec![0u16; states];
+        let mut next = vec![0f32; states];
+        for j in 0..states {
+            let (stay, switch) = (total[j], best_total - cost);
+            let (t, f) = if stay >= switch {
+                (stay, j)
+            } else {
+                (switch, best_prev)
+            };
+            next[j] = t + s[j];
+            from[j] = f as u16;
+        }
+        total = next;
+        back.push(from);
+    }
+    let mut path = vec![None; scores.len()];
+    let mut state = argmax(&total);
+    for i in (0..scores.len()).rev() {
+        if scores[i].is_some() {
+            path[i] = Some(state);
+        }
+        state = usize::from(back[i][state]);
+    }
+    path
+}
+
+/// The windows' chords as spans: a run of windows with one root and kind is one chord, its bass
+/// the one heard longest through the run.
+fn spans(wins: &[(u64, u64)], labels: &[Option<Chord>]) -> Vec<ChordSpan> {
+    let mut out: Vec<ChordSpan> = Vec::new();
+    // The run being gathered: its first window, and how long each bass is heard in it.
+    let mut run: Option<(usize, [u64; 12])> = None;
+    let close = |out: &mut Vec<ChordSpan>, first: usize, last: usize, basses: &[u64; 12]| {
+        let Some(chord) = labels[first] else {
+            return;
+        };
+        let bass = (0..12u8)
+            .max_by_key(|&b| (basses[usize::from(b)], b == chord.root))
+            .unwrap_or(chord.root);
+        out.push(ChordSpan {
+            start_us: wins[first].0,
+            end_us: wins[last].1,
+            chord: Chord { bass, ..chord },
+        });
+    };
+    for (i, label) in labels.iter().enumerate() {
+        let same = |first: usize| matches!((labels[first], label), (Some(a), Some(b)) if a.root == b.root && a.kind == b.kind);
+        match run {
+            Some((first, _)) if same(first) => {}
+            Some((first, basses)) => {
+                close(&mut out, first, i - 1, &basses);
+                run = None;
+            }
+            None => {}
+        }
+        if let Some(chord) = label {
+            let (_, basses) = run.get_or_insert((i, [0; 12]));
+            basses[usize::from(chord.bass % 12)] += wins[i].1 - wins[i].0;
+        }
+    }
+    if let Some((first, basses)) = run {
+        close(&mut out, first, labels.len() - 1, &basses);
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{Beat, TempoMap};
+
+    /// A song of `notes` `(start beat, beats long, key, channel)`, at 120 beats a minute (half a
+    /// second a beat), with a beat every half second.
+    fn song(notes: &[(u64, u64, u8, u8)]) -> Song {
+        const BEAT: u64 = 500_000;
+        let mut notes: Vec<Note> = notes
+            .iter()
+            .map(|&(at, len, key, channel)| Note {
+                start_us: at * BEAT,
+                end_us: (at + len) * BEAT,
+                key,
+                velocity: 90,
+                channel,
+                track: 0,
+                drums: false,
+            })
+            .collect();
+        notes.sort_by_key(|n| n.start_us);
+        let end = notes.iter().map(|n| n.end_us).max().unwrap_or(0);
+        let beats = (0..end / BEAT)
+            .map(|i| Beat {
+                time_us: i * BEAT,
+                bar: (i / 4) as u32,
+                beat: (i % 4) as u8,
+                beats_in_bar: 4,
+            })
+            .collect();
+        Song {
+            notes,
+            duration_us: end,
+            tempo_map: TempoMap {
+                beats,
+                ..TempoMap::default()
+            },
+            ..Song::default()
+        }
+    }
+
+    /// A block chord of `keys` held `len` beats from beat `at`, on channel 0.
+    fn block(at: u64, len: u64, keys: &[u8]) -> Vec<(u64, u64, u8, u8)> {
+        keys.iter().map(|&k| (at, len, k, 0)).collect()
+    }
+
+    fn names(spans: &[ChordSpan]) -> Vec<(u64, String)> {
+        spans
+            .iter()
+            .map(|s| (s.start_us / 500_000, s.chord.to_string()))
+            .collect()
+    }
+
+    #[test]
+    fn chords_are_named_in_english() {
+        let c = |root, kind, bass| Chord { root, kind, bass }.to_string();
+        assert_eq!(c(9, ChordKind::Min7, 9), "Am7");
+        assert_eq!(c(6, ChordKind::Maj, 6), "F#");
+        assert_eq!(c(0, ChordKind::Maj, 4), "C/E");
+        assert_eq!(c(10, ChordKind::Dom7, 8), "Bb7/Ab");
+        let up = Chord {
+            root: 11,
+            kind: ChordKind::Maj,
+            bass: 3,
+        }
+        .transposed(2);
+        assert_eq!(up.to_string(), "C#/F");
+        assert_eq!(up.transposed(-14).to_string(), "B/Eb");
+    }
+
+    #[test]
+    fn block_chords_are_named_and_change_where_the_harmony_does() {
+        // C for a bar, Am for a bar, F for a bar, then G7.
+        let mut notes = block(0, 4, &[48, 64, 67, 72]);
+        notes.extend(block(4, 4, &[45, 60, 64, 69]));
+        notes.extend(block(8, 4, &[53, 60, 65, 69]));
+        notes.extend(block(12, 4, &[43, 59, 62, 65]));
+        let song = song(&notes);
+        let spans = Detector::PART.detect(&song, |_, _| true);
+        assert_eq!(
+            names(&spans),
+            [
+                (0, "C".to_owned()),
+                (4, "Am".to_owned()),
+                (8, "F".to_owned()),
+                (12, "G7".to_owned())
+            ]
+        );
+        assert_eq!(
+            spans[0].end_us, spans[1].start_us,
+            "one chord runs to the next"
+        );
+        assert_eq!(
+            chord_at(&spans, 5 * 500_000).map(|c| c.to_string()),
+            Some("Am".into())
+        );
+        assert_eq!(chord_at(&spans, 99 * 500_000), None);
+    }
+
+    #[test]
+    fn an_inversion_names_its_bass() {
+        let song = song(&block(0, 4, &[52, 60, 67, 72]));
+        let spans = Detector::PART.detect(&song, |_, _| true);
+        assert_eq!(names(&spans), [(0, "C/E".to_owned())]);
+    }
+
+    #[test]
+    fn a_line_of_single_notes_is_left_unnamed() {
+        // A melody of quarter and eighth notes walking up and down a C major scale, and a bass
+        // line: never three pitch classes at once.
+        let scale = [60u8, 62, 64, 65, 67, 69, 71, 72];
+        let mut notes: Vec<(u64, u64, u8, u8)> = Vec::new();
+        for bar in 0..4u64 {
+            for (i, &k) in scale.iter().enumerate().take(4) {
+                notes.push((bar * 4 + i as u64, 1, k + (bar as u8 % 2) * 4, 0));
+            }
+            notes.push((bar * 4, 2, 36, 1));
+            notes.push((bar * 4 + 2, 2, 43, 1));
+        }
+        let song = song(&notes);
+        let parts = Detector::PART.detect_groups(&song, 2, |_, n| Some(usize::from(n.channel)));
+        assert!(parts[0].is_empty(), "the melody: {:?}", names(&parts[0]));
+        assert!(parts[1].is_empty(), "the bass: {:?}", names(&parts[1]));
+        // The whole arrangement names every window with a note.
+        assert!(!Detector::ARRANGEMENT.detect(&song, |_, _| true).is_empty());
+    }
+
+    #[test]
+    fn a_part_keeps_its_chord_through_its_own_tones_and_a_short_rest() {
+        // G for a beat, then its third alone, a beat's rest, its root and fifth, then a rest of
+        // two bars and the G again: one G, held a bar into the rest, and a G after it.
+        let mut notes = block(0, 1, &[55, 59, 62]);
+        notes.push((1, 1, 59, 0));
+        notes.extend(block(3, 1, &[55, 62]));
+        notes.extend(block(12, 1, &[55, 59, 62]));
+        let song = song(&notes);
+        let spans = Detector::PART.detect(&song, |_, _| true);
+        assert_eq!(names(&spans), [(0, "G".to_owned()), (12, "G".to_owned())]);
+        assert_eq!(
+            spans[0].end_us,
+            8 * 500_000,
+            "held through a bar of the rest"
+        );
+        // A note outside the chord, alone, ends it.
+        let mut notes = block(0, 1, &[55, 59, 62]);
+        notes.push((1, 1, 61, 0));
+        let spans = Detector::PART.detect(&song_of(notes), |_, _| true);
+        assert_eq!(spans[0].end_us, 500_000);
+    }
+
+    fn song_of(notes: Vec<(u64, u64, u8, u8)>) -> Song {
+        song(&notes)
+    }
+
+    #[test]
+    fn a_passing_beat_does_not_become_a_chord() {
+        // C for two bars with one beat of Dm in the middle of it.
+        let mut notes = block(0, 3, &[48, 64, 67]);
+        notes.extend(block(3, 1, &[50, 65, 69]));
+        notes.extend(block(4, 4, &[48, 64, 67]));
+        let smooth = Detector::PART.detect(&song(&notes), |_, _| true);
+        assert_eq!(
+            names(&smooth),
+            [
+                (0, "C".to_owned()),
+                (3, "Dm".to_owned()),
+                (4, "C".to_owned())
+            ],
+            "a whole beat of another triad still counts"
+        );
+        let mut notes = block(0, 3, &[48, 64, 67]);
+        // A passing tone over the C: the C holds.
+        notes.extend(block(3, 1, &[48, 65, 67]));
+        notes.extend(block(4, 4, &[48, 64, 67]));
+        let smooth = Detector::PART.detect(&song(&notes), |_, _| true);
+        assert_eq!(names(&smooth), [(0, "C".to_owned())]);
+    }
+
+    #[test]
+    fn each_part_is_detected_from_its_own_notes() {
+        // Channel 0 plays C then F as block chords; channel 1, a melody over them.
+        let mut notes = block(0, 4, &[60, 64, 67]);
+        notes.extend(block(4, 4, &[53, 60, 69]));
+        for b in 0..8u64 {
+            notes.push((b, 1, 74 + (b % 3) as u8, 1));
+        }
+        let song = song(&notes);
+        let parts = Parts::new(
+            &song,
+            vec![
+                crate::Part {
+                    name: "Piano".into(),
+                    program: Some(0),
+                    selectors: vec![crate::Selector::channel(0)],
+                },
+                crate::Part {
+                    name: "Voice".into(),
+                    program: Some(73),
+                    selectors: vec![crate::Selector::channel(1)],
+                },
+            ],
+        );
+        let chords = detect_parts(&song, &parts);
+        assert_eq!(chords.len(), 2);
+        assert_eq!(
+            names(&chords[0]),
+            [(0, "C".to_owned()), (4, "F".to_owned())]
+        );
+        assert!(chords[1].is_empty());
+    }
+
+    #[test]
+    fn together_counts_pitch_classes_sounding_at_once() {
+        assert_eq!(together(&[(0, 10, 60), (0, 10, 64), (0, 10, 72)]), 2);
+        assert_eq!(together(&[(0, 10, 60), (5, 10, 64), (8, 12, 67)]), 3);
+        assert_eq!(together(&[(0, 5, 60), (5, 10, 64), (10, 15, 67)]), 1);
+    }
+}

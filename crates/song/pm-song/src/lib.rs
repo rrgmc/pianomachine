@@ -12,6 +12,7 @@
 //! toggles; [`Fix`]es and [`Song::transpose`] are a package's corrections, applied in memory when
 //! a song is loaded.
 
+pub mod chords;
 mod fixes;
 mod lyrics;
 mod parts;
@@ -19,6 +20,7 @@ mod tempo;
 
 use std::path::Path;
 
+pub use chords::{Chord, ChordKind, ChordSpan, Detector, Gate, Windows, chord_at, detect_parts};
 pub use fixes::{
     BEND_CENTER, CC_BANK_SELECT_LSB, CC_BANK_SELECT_MSB, CHANNELS, FIRST_KIT_BANK, Fix,
     RECENTER_GAP_US, automatic_fixes,

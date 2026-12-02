@@ -21,6 +21,10 @@
 //! transposition and offset that would suit its chart best; `CHORDS_SHOW=<text>` prints, for
 //! every file whose path holds the text, the chart and the detection bar by bar.
 //!
+//! `CHORDS_PARTS` scores the detection per part as well, as the app shows it on a part's roll:
+//! each part of `Parts::automatic` on its own notes, against the chart where the part sounds, by
+//! the part's General MIDI family, for several ways of telling the windows that hold a chord.
+//!
 //! ```text
 //! cargo run --release -p pm-song --example chords -- <folder> [limit]
 //! ```
@@ -30,7 +34,9 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use midly::{MetaMessage, Smf, Timing, TrackEventKind};
-use pm_song::{Beat, Song};
+use pm_song::{
+    Beat, Chord, ChordKind as Kind, ChordSpan, Detector, Gate, Parts, Song, Windows, chord_at,
+};
 
 /// How often the chart and the detection are compared, in microseconds.
 const SAMPLE_US: u64 = 50_000;
@@ -49,126 +55,7 @@ const NO_OFFSET: usize = 4;
 // ---------------------------------------------------------------------------------------------
 // Chords
 
-/// A chord's quality, as far as the detector and the scoring tell them apart.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-enum Kind {
-    Maj,
-    Min,
-    Dim,
-    Aug,
-    Sus2,
-    Sus4,
-    Power,
-    Dom7,
-    Maj7,
-    Min7,
-    HalfDim7,
-    Dim7,
-    Maj6,
-    Min6,
-    MinMaj7,
-}
-
-impl Kind {
-    const DETECTED: [Kind; 14] = [
-        Kind::Maj,
-        Kind::Min,
-        Kind::Dim,
-        Kind::Aug,
-        Kind::Sus2,
-        Kind::Sus4,
-        Kind::Dom7,
-        Kind::Maj7,
-        Kind::Min7,
-        Kind::HalfDim7,
-        Kind::Dim7,
-        Kind::Maj6,
-        Kind::Min6,
-        Kind::MinMaj7,
-    ];
-
-    /// The chord's tones, as semitones above the root.
-    fn tones(self) -> &'static [u8] {
-        match self {
-            Kind::Maj => &[0, 4, 7],
-            Kind::Min => &[0, 3, 7],
-            Kind::Dim => &[0, 3, 6],
-            Kind::Aug => &[0, 4, 8],
-            Kind::Sus2 => &[0, 2, 7],
-            Kind::Sus4 => &[0, 5, 7],
-            Kind::Power => &[0, 7],
-            Kind::Dom7 => &[0, 4, 7, 10],
-            Kind::Maj7 => &[0, 4, 7, 11],
-            Kind::Min7 => &[0, 3, 7, 10],
-            Kind::HalfDim7 => &[0, 3, 6, 10],
-            Kind::Dim7 => &[0, 3, 6, 9],
-            Kind::Maj6 => &[0, 4, 7, 9],
-            Kind::Min6 => &[0, 3, 7, 9],
-            Kind::MinMaj7 => &[0, 3, 7, 11],
-        }
-    }
-
-    /// The triad under a four-note chord.
-    fn triad(self) -> Kind {
-        match self {
-            Kind::Dom7 | Kind::Maj7 | Kind::Maj6 => Kind::Maj,
-            Kind::Min7 | Kind::Min6 | Kind::MinMaj7 => Kind::Min,
-            Kind::HalfDim7 | Kind::Dim7 => Kind::Dim,
-            other => other,
-        }
-    }
-
-    /// Major (`true`) or minor (`false`), for a chord whose triad is one of the two.
-    fn major(self) -> Option<bool> {
-        match self.triad() {
-            Kind::Maj => Some(true),
-            Kind::Min => Some(false),
-            _ => None,
-        }
-    }
-
-    fn suffix(self) -> &'static str {
-        match self {
-            Kind::Maj => "",
-            Kind::Min => "m",
-            Kind::Dim => "dim",
-            Kind::Aug => "aug",
-            Kind::Sus2 => "sus2",
-            Kind::Sus4 => "sus4",
-            Kind::Power => "5",
-            Kind::Dom7 => "7",
-            Kind::Maj7 => "maj7",
-            Kind::Min7 => "m7",
-            Kind::HalfDim7 => "m7b5",
-            Kind::Dim7 => "dim7",
-            Kind::Maj6 => "6",
-            Kind::Min6 => "m6",
-            Kind::MinMaj7 => "mMaj7",
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-struct Chord {
-    root: u8,
-    kind: Kind,
-    /// The bass pitch class: the root unless the chord is inverted or a slash chord.
-    bass: u8,
-}
-
-const NAMES: [&str; 12] = [
-    "C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B",
-];
-
-impl std::fmt::Display for Chord {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}{}", NAMES[usize::from(self.root)], self.kind.suffix())?;
-        if self.bass != self.root {
-            write!(f, "/{}", NAMES[usize::from(self.bass)])?;
-        }
-        Ok(())
-    }
-}
+// The chords, their kinds and their names are the library's: `pm_song::chords`.
 
 /// What one symbol of a chart says.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -595,20 +482,9 @@ fn find_chart(smf: &Smf) -> Option<Chart> {
 // The detector
 
 #[derive(Clone, Copy)]
-enum Window {
-    Beat,
-    Bar,
-}
-
-#[derive(Clone, Copy)]
 struct Variant {
     name: &'static str,
-    window: Window,
-    bass: bool,
-    /// The cost of a change of chord between windows; `None` decides each window alone.
-    change_cost: Option<f32>,
-    /// Only major and minor triads.
-    majmin: bool,
+    detector: Detector,
     /// Leaves out the channel [`melody_channel`] guesses carries the tune.
     melody_out: bool,
 }
@@ -616,66 +492,64 @@ struct Variant {
 const VARIANTS: [Variant; 8] = [
     Variant {
         name: "beat",
-        window: Window::Beat,
-        bass: false,
-        change_cost: None,
-        majmin: false,
+        detector: Detector {
+            bass: false,
+            change_cost: None,
+            ..Detector::ARRANGEMENT
+        },
         melody_out: false,
     },
     Variant {
         name: "beat+bass",
-        window: Window::Beat,
-        bass: true,
-        change_cost: None,
-        majmin: false,
+        detector: Detector {
+            change_cost: None,
+            ..Detector::ARRANGEMENT
+        },
         melody_out: false,
     },
     Variant {
         name: "beat+bass+smooth",
-        window: Window::Beat,
-        bass: true,
-        change_cost: Some(0.25),
-        majmin: false,
+        detector: Detector::ARRANGEMENT,
         melody_out: false,
     },
     Variant {
         name: "beat+bass+smooth, melody out",
-        window: Window::Beat,
-        bass: true,
-        change_cost: Some(0.25),
-        majmin: false,
+        detector: Detector::ARRANGEMENT,
         melody_out: true,
     },
     Variant {
         name: "...melody out, maj/min only",
-        window: Window::Beat,
-        bass: true,
-        change_cost: Some(0.25),
-        majmin: true,
+        detector: Detector {
+            major_minor_only: true,
+            ..Detector::ARRANGEMENT
+        },
         melody_out: true,
     },
     Variant {
         name: "bar+bass",
-        window: Window::Bar,
-        bass: true,
-        change_cost: None,
-        majmin: false,
+        detector: Detector {
+            windows: Windows::Bars,
+            change_cost: None,
+            ..Detector::ARRANGEMENT
+        },
         melody_out: false,
     },
     Variant {
         name: "beat+bass+smooth, maj/min only",
-        window: Window::Beat,
-        bass: true,
-        change_cost: Some(0.25),
-        majmin: true,
+        detector: Detector {
+            major_minor_only: true,
+            ..Detector::ARRANGEMENT
+        },
         melody_out: false,
     },
     Variant {
         name: "beat, maj/min only",
-        window: Window::Beat,
-        bass: false,
-        change_cost: None,
-        majmin: true,
+        detector: Detector {
+            bass: false,
+            change_cost: None,
+            major_minor_only: true,
+            ..Detector::ARRANGEMENT
+        },
         melody_out: false,
     },
 ];
@@ -685,69 +559,6 @@ const COSTS: [f32; 6] = [0.04, 0.08, 0.15, 0.25, 0.4, 0.6];
 
 /// The variant the per-file list and `CHORDS_SHOW` use.
 const MAIN_VARIANT: usize = 2;
-
-/// The score added when the lowest note is the chord's root.
-const BASS_ROOT_BONUS: f32 = 0.10;
-
-/// A prior against each kind, subtracted from its score: the rarer, the more.
-fn prior(kind: Kind) -> f32 {
-    match kind {
-        Kind::Maj | Kind::Min => 0.0,
-        Kind::Dom7 | Kind::Min7 => 0.02,
-        Kind::Maj7 => 0.03,
-        Kind::Sus4 | Kind::Dim => 0.04,
-        Kind::HalfDim7 => 0.05,
-        _ => 0.06,
-    }
-}
-
-/// The windows a song is read in, `[start, end)` in microseconds.
-fn windows(song: &Song, window: Window) -> Vec<(u64, u64)> {
-    let beats = &song.tempo_map.beats;
-    let mut starts: Vec<u64> = match window {
-        Window::Beat => beats.iter().map(|b| b.time_us).collect(),
-        Window::Bar => beats
-            .iter()
-            .filter(|b| b.is_downbeat())
-            .map(|b| b.time_us)
-            .collect(),
-    };
-    if starts.is_empty() {
-        starts = (0..=song.duration_us / 500_000)
-            .map(|i| i * 500_000)
-            .collect();
-    }
-    starts.push(
-        song.duration_us
-            .max(starts.last().copied().unwrap_or(0) + 1),
-    );
-    starts.windows(2).map(|w| (w[0], w[1])).collect()
-}
-
-/// A window's pitch classes, weighted by how long each sounds, and its bass: the lowest note that
-/// sounds through at least a quarter of the window, or the lowest of all.
-fn chroma(song: &Song, (from, to): (u64, u64), left_out: Option<u8>) -> Option<([f32; 12], u8)> {
-    let mut x = [0f32; 12];
-    let mut lowest: Option<u8> = None;
-    let mut lowest_long: Option<u8> = None;
-    let len = (to - from).max(1);
-    for (_, note) in song.notes_between(from, to) {
-        if note.drums || Some(note.channel) == left_out {
-            continue;
-        }
-        let overlap = note.end_us.min(to) - note.start_us.max(from);
-        x[usize::from(note.key % 12)] += overlap as f32 / len as f32;
-        lowest = Some(lowest.map_or(note.key, |l| l.min(note.key)));
-        if overlap * 4 >= len {
-            lowest_long = Some(lowest_long.map_or(note.key, |l| l.min(note.key)));
-        }
-    }
-    let total: f32 = x.iter().sum();
-    if total <= 0.0 {
-        return None;
-    }
-    Some((x, lowest_long.or(lowest)? % 12))
-}
 
 /// A guess at the channel that carries the tune, as a karaoke file plays the sung line: of the
 /// channels with at least 100 notes that seldom overlap, the highest on average.
@@ -775,125 +586,16 @@ fn melody_channel(song: &Song) -> Option<u8> {
         })
 }
 
-/// Every chord the variant may name, with its tones as a mask of pitch classes.
-fn vocabulary(variant: &Variant) -> Vec<(u8, Kind, u16)> {
-    let kinds: &[Kind] = if variant.majmin {
-        &[Kind::Maj, Kind::Min]
-    } else {
-        &Kind::DETECTED
-    };
-    let mut out = Vec::new();
-    for root in 0..12u8 {
-        for &kind in kinds {
-            let mask = kind
-                .tones()
-                .iter()
-                .fold(0u16, |m, t| m | 1 << ((root + t) % 12));
-            out.push((root, kind, mask));
-        }
-    }
-    out
-}
-
-/// The chord detected in each window, `None` where nothing pitched sounds.
-fn detect(song: &Song, variant: &Variant) -> Vec<((u64, u64), Option<Chord>)> {
-    let vocab = vocabulary(variant);
-    let wins = windows(song, variant.window);
+/// The chords `variant` detects over the whole arrangement.
+fn detect(song: &Song, variant: &Variant) -> Vec<ChordSpan> {
     let left_out = if variant.melody_out {
         melody_channel(song)
     } else {
         None
     };
-    let chromas: Vec<_> = wins.iter().map(|&w| chroma(song, w, left_out)).collect();
-    // Each window's score for each chord of the vocabulary.
-    let scores: Vec<Option<Vec<f32>>> = chromas
-        .iter()
-        .map(|c| {
-            let (x, bass) = (*c)?;
-            let norm = x.iter().map(|v| v * v).sum::<f32>().sqrt();
-            Some(
-                vocab
-                    .iter()
-                    .map(|&(root, kind, mask)| {
-                        let inside: f32 =
-                            (0..12).filter(|p| mask & 1 << p != 0).map(|p| x[p]).sum();
-                        let n = kind.tones().len() as f32;
-                        let mut s = inside / (norm * n.sqrt()) - prior(kind);
-                        if variant.bass && bass == root {
-                            s += BASS_ROOT_BONUS;
-                        }
-                        s
-                    })
-                    .collect(),
-            )
-        })
-        .collect();
-    let choice: Vec<Option<usize>> = match variant.change_cost {
-        None => scores
-            .iter()
-            .map(|s| s.as_ref().map(|s| argmax(s)))
-            .collect(),
-        Some(cost) => viterbi(&scores, vocab.len(), cost),
-    };
-    wins.iter()
-        .zip(&choice)
-        .zip(&chromas)
-        .map(|((&w, c), x)| {
-            let chord = c.zip(*x).map(|(i, (_, bass))| {
-                let (root, kind, mask) = vocab[i];
-                Chord {
-                    root,
-                    kind,
-                    bass: if mask & 1 << bass != 0 { bass } else { root },
-                }
-            });
-            (w, chord)
-        })
-        .collect()
-}
-
-fn argmax(s: &[f32]) -> usize {
-    let mut best = 0;
-    for (i, &v) in s.iter().enumerate() {
-        if v > s[best] {
-            best = i;
-        }
-    }
-    best
-}
-
-/// The best path through the windows' scores, `cost` taken off at each change of chord. A
-/// silent window keeps the path where it was.
-fn viterbi(scores: &[Option<Vec<f32>>], states: usize, cost: f32) -> Vec<Option<usize>> {
-    let mut total = vec![0f32; states];
-    let mut back: Vec<Vec<u16>> = Vec::with_capacity(scores.len());
-    for s in scores {
-        let best_prev = argmax(&total);
-        let best_total = total[best_prev];
-        let mut from = vec![0u16; states];
-        let mut next = vec![0f32; states];
-        for j in 0..states {
-            let (stay, switch) = (total[j], best_total - cost);
-            let (t, f) = if stay >= switch {
-                (stay, j)
-            } else {
-                (switch, best_prev)
-            };
-            next[j] = t + s.as_ref().map_or(0.0, |s| s[j]);
-            from[j] = f as u16;
-        }
-        total = next;
-        back.push(from);
-    }
-    let mut path = vec![None; scores.len()];
-    let mut state = argmax(&total);
-    for i in (0..scores.len()).rev() {
-        if scores[i].is_some() {
-            path[i] = Some(state);
-        }
-        state = usize::from(back[i][state]);
-    }
-    path
+    variant
+        .detector
+        .detect(song, |_, note| Some(note.channel) != left_out)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -951,9 +653,8 @@ fn symbol_at(symbols: &[(u64, Symbol)], t: u64) -> Option<Symbol> {
 }
 
 /// The detection at `t`.
-fn detected_at(detection: &[((u64, u64), Option<Chord>)], t: u64) -> Option<Chord> {
-    let i = detection.partition_point(|d| d.0.0 <= t);
-    detection.get(i.checked_sub(1)?).and_then(|d| d.1)
+fn detected_at(detection: &[ChordSpan], t: u64) -> Option<Chord> {
+    chord_at(detection, t)
 }
 
 /// `t` moved by `k` beats, keeping its place within the beat.
@@ -977,7 +678,7 @@ fn shift(beats: &[Beat], t: u64, k: i32) -> u64 {
 /// transposed by `transpose` semitones.
 fn score(
     chart: &Chart,
-    detection: &[((u64, u64), Option<Chord>)],
+    detection: &[ChordSpan],
     beats: &[Beat],
     end_us: u64,
     offset_beats: i32,
@@ -1029,7 +730,7 @@ const CONFUSIONS: [&str; 4] = [
     "other",
 ];
 
-fn confusions(chart: &Chart, detection: &[((u64, u64), Option<Chord>)], end_us: u64) -> [u64; 4] {
+fn confusions(chart: &Chart, detection: &[ChordSpan], end_us: u64) -> [u64; 4] {
     let mask = |c: Chord| {
         c.kind
             .triad()
@@ -1062,6 +763,283 @@ fn confusions(chart: &Chart, detection: &[((u64, u64), Option<Chord>)], end_us: 
         t += SAMPLE_US;
     }
     out
+}
+
+// ---------------------------------------------------------------------------------------------
+// Per part (`CHORDS_PARTS`)
+
+/// The ways of telling a part's windows that hold a chord tried per part; the first is what the
+/// app shows on a part's roll.
+const GATES: [(&str, Detector); 5] = [
+    ("3 together (the app's)", Detector::PART),
+    (
+        "3 together, maj/min only",
+        Detector {
+            major_minor_only: true,
+            ..Detector::PART
+        },
+    ),
+    (
+        "2 together",
+        Detector {
+            gate: Gate::Together(2),
+            ..Detector::PART
+        },
+    ),
+    (
+        "3 distinct in the beat",
+        Detector {
+            gate: Gate::Distinct(3),
+            ..Detector::PART
+        },
+    ),
+    (
+        "any note",
+        Detector {
+            gate: Gate::Any,
+            hold_silence: 0,
+            ..Detector::PART
+        },
+    ),
+];
+
+/// The General MIDI program families, by program / 8.
+const FAMILIES: [&str; 16] = [
+    "piano",
+    "chromatic percussion",
+    "organ",
+    "guitar",
+    "bass",
+    "strings",
+    "ensemble",
+    "brass",
+    "reed",
+    "pipe",
+    "synth lead",
+    "synth pad",
+    "synth effects",
+    "ethnic",
+    "percussive",
+    "sound effects",
+];
+
+/// What one way of detecting per part scored, over some parts.
+#[derive(Clone, Copy, Default)]
+struct PartTally {
+    /// Parts scored.
+    parts: u64,
+    /// Parts that named any chord.
+    naming: u64,
+    /// Samples where the chart names a chord and the part sounds.
+    sounding: u64,
+    /// Of those, the samples where the part names a chord.
+    named: u64,
+    /// The named samples against the chart.
+    tally: Tally,
+}
+
+impl PartTally {
+    fn add(&mut self, o: &PartTally) {
+        self.parts += o.parts;
+        self.naming += o.naming;
+        self.sounding += o.sounding;
+        self.named += o.named;
+        self.tally.add(&o.tally);
+    }
+
+    fn print(&self, name: &str) {
+        println!(
+            "  {name:28} {:5} parts, {:5.1}% naming any; named {:5.1}% of the chart where it sounds; root {:5.1}% maj-min {:5.1}% sevenths {:5.1}%",
+            self.parts,
+            self.naming as f64 * 100.0 / self.parts.max(1) as f64,
+            self.named as f64 * 100.0 / self.sounding.max(1) as f64,
+            pct(self.tally.root),
+            pct(self.tally.majmin),
+            pct(self.tally.full),
+        );
+    }
+}
+
+/// The per-part scores of every file, for each of [`GATES`].
+#[derive(Default)]
+struct PartScores {
+    /// By gate, then by family (16 for a part with no program).
+    families: Vec<Vec<PartTally>>,
+    /// By gate: the part of each file that names a chord longest, as a roll holding all the
+    /// song's parts would show.
+    top: Vec<PartTally>,
+    /// The whole arrangement on the samples where the top part (the app's gate) names a chord.
+    arrangement_on_top: Tally,
+    /// By gate: the part guessed to carry the tune.
+    melody: Vec<PartTally>,
+    /// The detection time of the app's gate.
+    time: Duration,
+}
+
+impl PartScores {
+    fn new() -> Self {
+        Self {
+            families: vec![vec![PartTally::default(); FAMILIES.len() + 1]; GATES.len()],
+            top: vec![PartTally::default(); GATES.len()],
+            arrangement_on_top: Tally::default(),
+            melody: vec![PartTally::default(); GATES.len()],
+            time: Duration::ZERO,
+        }
+    }
+
+    /// Scores each part of `song`, as `Parts::automatic` makes them, against `chart`.
+    fn add(&mut self, song: &Song, chart: &Chart, arrangement: &[ChordSpan], end_us: u64) {
+        let parts = Parts::automatic(song);
+        let Some(&(first, _)) = chart.symbols.first() else {
+            return;
+        };
+        let samples = (end_us.saturating_sub(first) / SAMPLE_US + 1) as usize;
+        // Whether each part sounds at each sample, its program family, and its channel.
+        let mut sounds = vec![vec![false; samples]; parts.parts.len()];
+        let mut drums = vec![false; parts.parts.len()];
+        let mut channel = vec![None; parts.parts.len()];
+        for (i, note) in song.notes.iter().enumerate() {
+            let Some(&p) = parts.note_part.get(i) else {
+                continue;
+            };
+            let p = usize::from(p);
+            if p >= parts.parts.len() {
+                continue;
+            }
+            if note.drums {
+                drums[p] = true;
+                continue;
+            }
+            channel[p].get_or_insert(note.channel);
+            if note.end_us <= first {
+                continue;
+            }
+            let from = (note.start_us.saturating_sub(first)).div_ceil(SAMPLE_US) as usize;
+            let to = ((note.end_us - 1).saturating_sub(first) / SAMPLE_US) as usize;
+            for s in sounds[p].iter_mut().take(to + 1).skip(from) {
+                *s = true;
+            }
+        }
+        let melody = melody_channel(song);
+        for (g, (_, detector)) in GATES.iter().enumerate() {
+            let t0 = Instant::now();
+            let detected = detector.detect_groups(song, parts.parts.len(), |i, _| {
+                parts.note_part.get(i).map(|&p| usize::from(p))
+            });
+            if g == 0 {
+                self.time += t0.elapsed();
+            }
+            let mut per_part: Vec<PartTally> = Vec::new();
+            for (p, spans) in detected.iter().enumerate() {
+                let mut t = PartTally {
+                    parts: 1,
+                    naming: u64::from(!spans.is_empty()),
+                    ..PartTally::default()
+                };
+                for (s, &on) in sounds[p].iter().enumerate() {
+                    let at = first + s as u64 * SAMPLE_US;
+                    let Some(Symbol::Chord(truth)) = symbol_at(&chart.symbols, at) else {
+                        continue;
+                    };
+                    if !on {
+                        continue;
+                    }
+                    t.sounding += 1;
+                    if let Some(d) = chord_at(spans, at) {
+                        t.named += 1;
+                        tally_one(&mut t.tally, truth, d);
+                    }
+                }
+                per_part.push(t);
+            }
+            for (p, t) in per_part.iter().enumerate() {
+                if drums[p] && channel[p].is_none() {
+                    continue;
+                }
+                let family = parts.parts[p]
+                    .program
+                    .map_or(FAMILIES.len(), |pr| usize::from(pr / 8));
+                self.families[g][family].add(t);
+                if melody.is_some() && channel[p] == melody {
+                    self.melody[g].add(t);
+                }
+            }
+            // The part naming a chord longest.
+            let longest = |p: &usize| {
+                detected[*p]
+                    .iter()
+                    .map(|s| s.end_us - s.start_us)
+                    .sum::<u64>()
+            };
+            if let Some(top) = (0..detected.len())
+                .filter(|p| !detected[*p].is_empty())
+                .max_by_key(longest)
+            {
+                self.top[g].add(&per_part[top]);
+                if g == 0 {
+                    for (s, &on) in sounds[top].iter().enumerate() {
+                        let at = first + s as u64 * SAMPLE_US;
+                        if let (true, Some(Symbol::Chord(truth)), Some(_), Some(d)) = (
+                            on,
+                            symbol_at(&chart.symbols, at),
+                            chord_at(&detected[top], at),
+                            chord_at(arrangement, at),
+                        ) {
+                            tally_one(&mut self.arrangement_on_top, truth, d);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fn print(&self) {
+        println!(
+            "\nPer part (`Parts::automatic`), against the chart where the part sounds; detection with the app's gate: {:.0?}",
+            self.time
+        );
+        for (g, (name, _)) in GATES.iter().enumerate() {
+            println!("\n{name}:");
+            let mut all = PartTally::default();
+            let mut rows: Vec<(usize, &PartTally)> = self.families[g].iter().enumerate().collect();
+            rows.sort_by_key(|(_, t)| std::cmp::Reverse(t.named));
+            for (f, t) in rows {
+                all.add(t);
+                if t.parts > 0 {
+                    t.print(FAMILIES.get(f).copied().unwrap_or("no program"));
+                }
+            }
+            all.print("every part");
+            self.top[g].print("the part naming longest");
+            self.melody[g].print("the tune, guessed");
+        }
+        let a = self.arrangement_on_top;
+        println!(
+            "\nThe whole arrangement where the part naming longest names a chord (3 together): root {:5.1}% maj-min {:5.1}% sevenths {:5.1}%",
+            pct(a.root),
+            pct(a.majmin),
+            pct(a.full)
+        );
+    }
+}
+
+/// Counts detection `d` against the chart's `truth` in `tally`, as [`score`] does.
+fn tally_one(tally: &mut Tally, truth: Chord, d: Chord) {
+    let root = d.root == truth.root;
+    count(&mut tally.root, root);
+    if let Some(major) = truth.kind.major() {
+        count(&mut tally.majmin, root && d.kind.major() == Some(major));
+    }
+    if truth.kind != Kind::Power {
+        count(
+            &mut tally.triad,
+            root && d.kind.triad() == truth.kind.triad(),
+        );
+        count(&mut tally.full, root && d.kind == truth.kind);
+    }
+    if truth.bass != truth.root {
+        count(&mut tally.bass, d.bass == truth.bass);
+    }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1106,6 +1084,7 @@ fn main() {
         .unwrap_or(usize::MAX);
     let list = std::env::var_os("CHORDS_LIST").is_some();
     let show = std::env::var("CHORDS_SHOW").ok();
+    let mut by_part = std::env::var_os("CHORDS_PARTS").map(|_| PartScores::new());
     let exclude = std::env::var("CHORDS_EXCLUDE")
         .ok()
         .filter(|e| !e.is_empty());
@@ -1188,6 +1167,9 @@ fn main() {
             }
         }
         let (detection, tally) = main.expect("the main variant ran");
+        if let Some(scores) = by_part.as_mut() {
+            scores.add(&song, &chart, &detection, end_us);
+        }
         for (m, n) in mistakes
             .iter_mut()
             .zip(confusions(&chart, &detection, end_us))
@@ -1196,7 +1178,10 @@ fn main() {
         }
         for (c, &cost) in COSTS.iter().enumerate() {
             let variant = Variant {
-                change_cost: Some(cost),
+                detector: Detector {
+                    change_cost: Some(cost),
+                    ..VARIANTS[MAIN_VARIANT].detector
+                },
                 ..VARIANTS[MAIN_VARIANT]
             };
             sweep[c].add(&score(
@@ -1341,6 +1326,9 @@ fn main() {
         "\nDetection ({}): {:.0?} for {:.0?} of music",
         VARIANTS[MAIN_VARIANT].name, detect_time, song_time
     );
+    if let Some(scores) = &by_part {
+        scores.print();
+    }
     let mut unread: Vec<_> = unread.into_iter().collect();
     unread.sort_by_key(|(_, n)| std::cmp::Reverse(*n));
     println!(
@@ -1359,7 +1347,7 @@ fn median(values: &mut [f64]) -> f64 {
 }
 
 /// The chart and the detection, bar by bar: the chart's symbol and the detection on each beat.
-fn show_bars(path: &Path, song: &Song, chart: &Chart, detection: &[((u64, u64), Option<Chord>)]) {
+fn show_bars(path: &Path, song: &Song, chart: &Chart, detection: &[ChordSpan]) {
     println!("\n{}", path.display());
     println!(
         "{:?}, written: {:?}",
