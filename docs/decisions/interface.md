@@ -109,6 +109,15 @@ already the rolls' modifier, and `-` and `=` already step the speed: the same ke
 the rolls. The stepper is the strip's last group, so a narrow window leaves it off before By
 channel. `--rolls N` and `--roll R:N,N` (parts on roll R) set them at the start.
 
+**A left-click that starts the Play all mode also colors the notes by part, and its end puts
+back the colors it changed; a right-click starts the mode with the colors as they are**
+(2026-12-02). With every part falling, pitch colors cannot tell one part from another, so the mode
+is most useful in part colors; but someone who knows the song may want pitch colors, so the colors
+still switch in the mode, and the right-click leaves them alone. The end of the mode (a second
+click, Reset or another song) puts back the colors from before the left-click, whatever was chosen
+meanwhile, as the Play boxes go back. The switch to part colors is not remembered between runs;
+only the person's own choice is.
+
 **The Play all button, left of Reset under the parts list, is a mode: on, every part is
 played; off, every Play box goes back exactly as it was when the mode began** (2026-12-02;
 replaces the click on the Play heading, below). A click on a heading that checked or unchecked a
@@ -163,6 +172,12 @@ amends the entry above). The first roll is where the part learned is; the parts 
 are accompaniment set up on purpose, and stopping them with every right-click meant setting them up
 again after each. Now the right-click plays the part picked and stops the others on the first roll;
 parts on other rolls keep their Play boxes, and the part picked keeps its roll, wherever it is.
+
+**Reset asks to be confirmed: its first click, or R, lights the button and labels it "Sure?", and
+only a second within 2.5 seconds resets** (2026-12-02). Reset throws away every switch at once, with
+no undo, and its button sits beside Play all, so a slip cost a whole setup. A second click on the
+same spot is quicker than a dialog, needs nothing new on the screen, and the button itself says what
+it waits for; a notice says how to confirm. Unconfirmed, it lapses as the notice fades.
 
 **R, or the Reset button under the parts list, puts every part back as the
 song opened: only the busiest played, none muted or soloed, one piano roll, every drum lane sounding**
