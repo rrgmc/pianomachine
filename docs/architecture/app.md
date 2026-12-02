@@ -97,9 +97,11 @@ disk again.
 
 ## Parts' switches
 
-`Loaded` holds the song, its parts and four `Vec<bool>`: `played` (drawn), `muted`, `hidden`
-(muted and not drawn while not played, given to `Shown::hidden`; a right-click on the Mute box sets
-it with `muted`, and unmuting clears it) and `solo`; and the piano rolls, `rolls` (how many, 1 to
+`Loaded` holds the song, its parts and three `Vec<bool>`: `played` (drawn), `muted` and `solo`
+(`Shown::hidden` gets an empty slice: the app hides no part, only focus mode uses it). A
+left-click on a box toggles it; a right-click checks it alone (`play_only_on_roll`, `mute_only`,
+`solo_only`); a middle-click pairs it (`App::toggle_played_and_muted`,
+`toggle_muted_and_played`, `toggle_solo_and_played`); and the piano rolls, `rolls` (how many, 1 to
 `Screen::MAX_ROLLS`) and `roll` (each part's, from 0, always below `rolls`), given to `Shown`.
 `step_roll` cycles a part through the rolls there are (a click on the Roll box, the wheel over it,
 Alt with a number, Alt+Enter; `App::step_roll_and_play`, a middle-click, plays it too); `new_roll`

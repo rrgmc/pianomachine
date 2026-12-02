@@ -97,9 +97,6 @@ pub struct PartLine {
     pub played: bool,
     /// Whether it is silent.
     pub muted: bool,
-    /// Whether it is muted and hidden too: while not played, its notes are drawn nowhere. Its
-    /// Mute box is crossed.
-    pub hidden: bool,
     /// Whether it is soloed: while any part is, only the soloed parts sound.
     pub solo: bool,
     /// The piano roll its notes fall on, from 0 for the first.
@@ -174,7 +171,7 @@ pub enum PanelHit {
     Play(usize),
     /// A part's name, or its row of the timeline: selects the part's line.
     Name(usize),
-    /// A part's Mute box: toggle whether it sounds; a right-click mutes and hides it.
+    /// A part's Mute box: toggle whether it sounds.
     Mute(usize),
     /// A part's Solo box: toggle whether it is soloed.
     Solo(usize),
@@ -210,7 +207,8 @@ pub struct Shown<'a> {
     /// Whether each part is muted, by part number.
     pub muted: &'a [bool],
     /// Whether each part is hidden, by part number: while not played, its notes are drawn
-    /// nowhere, not even dimmed.
+    /// nowhere, not even dimmed. The app hides none (an empty slice); focus mode hides the parts
+    /// out of focus with it.
     pub hidden: &'a [bool],
     /// Whether each part is soloed, by part number. A part that is muted, or not soloed while
     /// another is, is silent: its notes fall as usual but light neither themselves nor any key.
@@ -1612,26 +1610,19 @@ impl Screen {
             } else {
                 (255, 220, 120)
             };
-            for (on, column, fill, crossed) in [
-                (part.played, panel.play_x, play_fill, false),
-                (part.muted, panel.mute_x, (230, 110, 110), part.hidden),
-                (part.solo, panel.solo_x, (110, 190, 250), false),
+            for (on, column, fill) in [
+                (part.played, panel.play_x, play_fill),
+                (part.muted, panel.mute_x, (230, 110, 110)),
+                (part.solo, panel.solo_x, (110, 190, 250)),
             ]
             .into_iter()
             .filter(|_| switches)
             {
                 let rect = FRect::new(column + (box_w - check) / 2.0, check_y, check, check);
-                // A hidden part's Mute box is crossed: muted, and its notes not drawn.
-                let (colors, mark) = match (on, crossed) {
-                    (false, _) => (((38, 38, 50), (88, 88, 104), fill), pictures::Mark::None),
-                    (true, cross) => {
-                        let mark = if cross {
-                            pictures::Mark::Cross
-                        } else {
-                            pictures::Mark::Check
-                        };
-                        ((fill, fill, (24, 22, 28)), mark)
-                    }
+                let (colors, mark) = if on {
+                    ((fill, fill, (24, 22, 28)), pictures::Mark::Check)
+                } else {
+                    (((38, 38, 50), (88, 88, 104), fill), pictures::Mark::None)
                 };
                 pictures::check_box(canvas, rect, colors, mark)?;
             }
@@ -2473,7 +2464,6 @@ mod tests {
                     key: None,
                     played: false,
                     muted: false,
-                    hidden: false,
                     solo: false,
                     roll: 0,
                     color: None,

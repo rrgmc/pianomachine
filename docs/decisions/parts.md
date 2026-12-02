@@ -31,9 +31,7 @@ to thin the accompaniment.
 The first design had one switch, where muting a part meant playing it. Trying it showed that learning
 a part wants the original still sounding at first, so the two were separated.
 
-Notes covered by no part sound unless a part is soloed, and are drawn only in watch mode. A right-click
-on the Mute box mutes a part and hides it too; see
-[A part can be muted and hidden at once](display.md#a-part-can-be-muted-and-hidden-at-once).
+Notes covered by no part sound unless a part is soloed, and are drawn only in watch mode.
 
 ## A part can be soloed
 

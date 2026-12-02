@@ -40,16 +40,26 @@ by the transpose.
 Ctrl+`0` unsolos all** (2026-12-01). Ctrl takes the place Shift has for mute, so the three switches
 are one key with three modifiers, and a third column of boxes sits beside Play and Mute.
 
-**A right-click on a part's Solo box toggles solo and sets play to match: soloed and played, or
-neither** (2026-12-01). Picking the part to practice and hearing it alone go together, so one click
+**A middle-click on a part's Solo box toggles solo and sets play to match: soloed and played, or
+neither** (2026-12-01; a right-click until 2026-12-02). Picking the part to practice and hearing it alone go together, so one click
 does both, and the same click undoes both; a left-click still toggles solo alone.
 
-**A right-click on a part's Play box toggles play and sets mute to match: played and muted, or
-neither** (2026-12-01). Taking a part over on one's own instrument usually means not hearing the
+**A middle-click on a part's Play box toggles play and sets mute to match: played and muted, or
+neither** (2026-12-01; a right-click until 2026-12-02). Taking a part over on one's own instrument usually means not hearing the
 song's copy of it too, so one click does both, and the same click undoes both; a left-click still
 toggles play alone. On the only part played, which cannot be unchecked, the right-click toggles
 mute alone and keeps the part played (2026-12-01): refusing it with a notice left no way to mute
 the one part being played from its own box, which is exactly what taking it over needs.
+
+**The Play, Mute and Solo boxes take the three mouse buttons alike** (2026-12-02; moves the two
+entries above to the middle button). A left-click toggles the box alone. A right-click checks the
+box and unchecks it on every other part: only this part muted, only this part soloed; for Play,
+only the other parts on the same roll, as the parts kept on other rolls are accompaniment set up on
+purpose. A middle-click sets a second switch with the first: on Play or Mute, play and mute
+together (muting from the Mute box plays the part, unmuting stops it), on Solo, solo and play.
+Each button had meant something different on each box, so a click could not be guessed from the
+one beside it; now each button means one thing across the row. On the only part played, which
+cannot be unchecked, the middle-click toggles the other switch alone.
 
 **A part's Roll box shows the number of the piano roll it falls on; a click on it, the mouse wheel
 over it, Alt with the part's number or Alt+Enter on the cursor moves it to the next roll there is,
@@ -276,7 +286,7 @@ row is kept when the strip is hidden, so the falling area does not jump.
 the width left of it** (2026-12-01). Until then the list was drawn over the right of the roll, and
 the notes and keys under it were hidden behind it. Notes must line up with their keys, so the
 keyboard narrows with the falling area. Its switches are rounded check boxes, close together,
-checked when on in the switch's color, the Mute box crossed for a part muted and hidden: the plain
+checked when on in the switch's color: the plain
 outlined squares filled with a flat color read as unfinished.
 
 **Tab steps the parts list through four views: everything, everything but the timeline, only the

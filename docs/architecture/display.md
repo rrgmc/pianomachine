@@ -171,7 +171,7 @@ A column of its own at the right, under the control strip and the lyrics, in the
 size: `Screen::roll_room` gives the rolls and the drum strip the width left of it (all of it when
 the list is hidden), and `pad_hit` lays the pads out in the same room. A heading, then a line per
 part: its key, a Play box, a Mute box, a Solo box (`pictures::check_box`, rounded, checked in
-the switch's color when on, crossed for a hidden part's Mute), a Roll box (the same box with the
+the switch's color when on), a Roll box (the same box with the
 part's roll's number in it, from 1: with several rolls filled with that roll's
 `Screen::ROLL_COLORS` color, as `draw_roll_number`'s chip over the roll is; with one, unfilled and
 the number dim on the first roll), its light and its
