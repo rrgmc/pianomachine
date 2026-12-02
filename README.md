@@ -287,6 +287,8 @@ with its own keyboard, and put each part on the one you want.
 - With more than one roll, each roll has its own color, always the same for the same roll: its
   number at the top is in that color, and so is the **Play** box of every part on it. Beside the
   number are the pictures of the parts on that roll, dimmed for those you do not play.
+- With more than one roll shown, the roll of the part picked in the parts list is framed, keys and
+  all, so you see which roll it falls on. The drums fall on no roll, so picking them frames none.
 - **Name a roll**, such as "Right hand": click its number at the top of the roll, or press
   **Alt+N** for the roll of the part picked in the parts list (even with just one roll), type the
   name and press **Enter**; **Esc** leaves it as it was, and an empty name takes it away. The name
