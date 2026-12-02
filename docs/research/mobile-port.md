@@ -1,0 +1,278 @@
+# A mobile port: tablets first, phones after
+
+> A research note: findings, not commitments. See [`README.md`](README.md).
+
+What it would take to run PianoMachine on tablets (iPad as the target, Android tablets first) and,
+later, on phones, and whether a simpler playing-only mode belongs there. It bears on
+[Desktop first](../decisions/foundations.md#desktop-first), which a port would end.
+
+Each point says whether it was **read** in this repository's code or in KaraokeMachine's and
+TickTapDrum's notes, **measured** there on a device (by those projects, not by PianoMachine), or
+**inferred**. Screen sizes are from memory and were not checked. Nothing was built or run for this
+note (2026-12-02).
+
+## The answer, short
+
+- **The engine ports; the screen is the work.** KaraokeMachine has already put the same stack
+  (Rust, SDL3 built from source, `cpal`, the `rustysynth` fork, `midir`) on Android phones,
+  televisions and an iPad, and every crate PianoMachine would ship was among the ones that built
+  with no change. What PianoMachine lacks is touch: its input is a keyboard and three mouse
+  buttons, its options are command-line flags, and its sizes are desktop pixels.
+- **A tablet in landscape is a small desktop window, so the desktop layout carries over.** An
+  iPad is about 1,130 to 1,370 points wide, an Android tablet about 1,280 dp; the app's default
+  window is 1,280×720. The layout needs touch, larger targets and a menu in place of the keys,
+  not a new design.
+- **A phone needs a different screen**, and a playing-only mode is the natural one. Its
+  landscape height (about 390 to 430 points) cannot hold a title, the control strip, falling notes,
+  the keyboard and a parts column.
+- **Build Android first, on this Windows machine; the iPad follows as a shell.** iOS needs a Mac
+  with Xcode, and Android builds entirely on Windows. Everything that matters to the person
+  (touch, layout, settings, playing-only) is shared Rust code, so the iPad later costs only its
+  shell, which KaraokeMachine's iOS port has already worked out.
+
+## What carries over from KaraokeMachine
+
+**Read** in KaraokeMachine's `docs/architecture/android.md` and `ios.md`:
+
+- **Every crate cross-compiled for `aarch64-linux-android` and `armv7-linux-androideabi`**, six of
+  seven with no change; the fixes were build plumbing (Ninja for CMake, the NDK's toolchain file,
+  API level 26 for AAudio, a version node for armv7), each a comment in its build script.
+- **SDL is shared on Android and static on iOS**, and the split has to be declared in both the
+  display crate and the app crate, since Cargo features add up.
+- **`sdl3-sys` builds SDL3 and SDL3_ttf for `aarch64-apple-ios` with no patch.** The app is a
+  static library with an Objective-C `main.m` that calls `SDL_RunApp`; the crate exporting
+  `SDL_main` must be the one built as the static library.
+- **Measured there: AAudio and CoreAudio play through `cpal`**, once two gaps were filled. On
+  Android `cpal` reads the JavaVM and Activity from `ndk-context`, which nothing fills when SDL
+  owns the activity; KaraokeMachine fills it from its own `JNI_OnLoad` and
+  `SDL_GetAndroidActivity`. On iOS `cpal` sets no `AVAudioSession`, so the app must set the
+  `playback` category itself or the ringer switch silences it.
+- **Measured there: an iPad 6th generation ran it** (Metal, 2048×1536 at density 2.0, the 31 MB
+  GeneralUser GS bank from the bundle), and a Galaxy S23 and a Google TV Streamer on Android.
+- **Logs need a route** (`__android_log_write`), and **a panic needs a hook that logs**, or a
+  device fails silently.
+- **A tap arrives twice**, as a `FingerDown` and as a mouse event SDL synthesizes from it; the
+  synthetic one carries a touch id and must be ignored.
+- **Assets are not files on Android**: KaraokeMachine unpacks them on first run, through
+  `SDL_IOFromFile`, against a manifest written last. iOS keeps them as a folder in the bundle.
+- **A package arrives as a document**: `ACTION_VIEW`/`ACTION_OPEN_DOCUMENT` staged to a file on
+  Android, `application:openURL:` (a `file:` URL, percent-encoded) on iOS, both through SDL's drop
+  event, which PianoMachine already handles (`Event::DropFile`).
+- **Leaving the screen pauses**: iOS suspends the app and its sockets; Samsung kills a background
+  Android app in seconds.
+
+So PianoMachine's port is mostly copying KaraokeMachine's `ports/machine/{android,ios}` shells and
+build scripts, which [the mirroring decision](../decisions/repository.md#the-code-mirrors-karaokemachines)
+asks for anyway, listed in [`from-karaokemachine.md`](../architecture/from-karaokemachine.md).
+
+## The crates, one by one
+
+| Crate | On a tablet | Work |
+|---|---|---|
+| `pm-song`, `pm-suitability`, `pm-pkg` | as is | none (read: pure Rust, no I/O beyond files) |
+| `pm-audio` | as is | the `ndk-context` fill and the iOS audio session live in the shells, not here |
+| `pm-bank` | as is | the 31 MB bank is `include_bytes!`, so no asset unpacking is needed for it |
+| `pm-midi` | builds | port listing differs; see [MIDI](#midi-is-the-reason-to-have-it-on-a-tablet) |
+| `pm-display` | builds | touch, sizes, fonts; the bulk of the work |
+| `pianomachine` | builds | an entry point other than `main`, a data folder, settings in place of flags |
+| `pm-api` | builds | off on a tablet to begin with; see [songs](#how-songs-reach-the-tablet) |
+| `pm-register` | not needed | the app declares its document type in its manifest or `Info.plist` |
+| `pm-curation`, `pm-package-builder`, `pm-pack`, `pm-locale` | not ported | the Package Builder stays a desktop tool |
+
+**Read** in the code:
+
+- **The data folder comes from `directories`**, which has no answer on Android (**inferred**: it
+  knows no app context); KaraokeMachine's `Paths` takes the folder from the shell
+  (`getFilesDir`, `getExternalFilesDir`) and an iOS container.
+- **Text uses system fonts found by path** (`pm-display/src/text.rs`), with candidates for
+  Windows, macOS and Linux only. On iOS the paths are undocumented and on Android none are listed,
+  so the app would fall back to SDL's ASCII debug font. KaraokeMachine bundles a pinned DejaVu Sans
+  for this; Android's `/system/fonts/Roboto-Regular.ttf` is readable (**inferred**).
+- **The window is 1,280×720, resizable, high pixel density**; on a device SDL makes it full screen.
+  Fonts scale with the display (`TEXT_PT * scale`), but the layout's paddings and gaps
+  (`PAD`, `GAP`, `GROUP_GAP`, `ROLL_GAP`, `MIN_LANE` and others) are constants in pixels, so on a
+  density-2 or 3 screen the text grows and the space around it does not.
+- **Every option is a command-line flag** (`--soundfont`, `--midi-in`, `--midi-in-channels`,
+  `--midi-thru`, `--midi-thin`, `--parts-view`, `--packages`...), and `SDL_main` gets no argument
+  vector on a phone. `settings.json` already keeps the player's switches; the rest need a place
+  on the screen.
+- **The Colombo download is 274 MB** (`fetch.rs`). On a tablet's Wi-Fi it is fine with a prompt;
+  KaraokeMachine **measured** a 274 MB bank taking two thirds of a 32-bit Android address space,
+  which matters only for 32-bit devices, few of them tablets.
+- **Text textures**: KaraokeMachine leaked one texture per string per frame through the
+  `unsafe_textures` feature and only Android's memory limit showed it. PianoMachine does not turn
+  that feature on (read), so the same leak cannot happen the same way; worth watching memory on
+  the first device run anyway.
+
+## The screen on a tablet
+
+**What changes, read off the current input code** (`pianomachine/src/lib.rs`, the event loop):
+
+1. **Three mouse buttons on the parts boxes.** Left toggles the box, right makes it the only one,
+   middle sets a second switch with it
+   ([the decision](../decisions/interface.md#the-keys-for-parts)). A finger has one button.
+   Options: a tap is the left button and a long press opens a small menu on the box with the other
+   two ("Only this part", "Play and mute"); or a long press is the right button and a two-finger
+   tap the middle. **The menu is discoverable and the gestures are not**, so the menu is the safer
+   first answer.
+2. **The keys.** Tab's four views of the parts list, Esc back to the list, the keys sheet, the
+   number keys, `O`/`I`/`T` for MIDI. Every practice aid already has a button in the control strip,
+   and the MIDI port lists already open from a click on "Out:" and "In:". What has no button: the
+   parts list's views, going back to the song list, MIDI in before an input is chosen ("In:" shows
+   only once one is), thru, thin, the input channels. A menu button (☰) in the title row holding
+   them is the smallest change; Android's BACK maps to Esc.
+3. **The song list's search is typed.** SDL's text input raises the on-screen keyboard on both
+   platforms (**inferred** from SDL's documented behavior), and that keyboard covers about half a
+   landscape tablet, so the list has to lay out above it. Scrolling is the mouse wheel today; a
+   finger needs drag-to-scroll with a fling.
+4. **The seek bar's drag** is a mouse drag today and maps to a finger drag directly.
+5. **Target size.** Apple asks for 44 points and Android for 48 dp. The parts boxes and the strip's
+   buttons are sized around their text plus a few unscaled pixels; a layout scale factor (points
+   to pixels, with a touch minimum) has to reach every layout constant.
+6. **Hover and drop** have no meaning; the "drop a file here" wording goes (KaraokeMachine's
+   `DRAG_AND_DROP` constant), and the keys hints go (`KEY_HINTS`).
+
+**What does not change**: the falling notes, the keyboard, the drum lanes, the timeline, the
+colors, the lyrics. A tablet's landscape width is the desktop window's.
+
+**Portrait** gives a tall, narrow falling area (about 820 points wide on a 10-inch iPad), where
+the parts column takes a large share; landscape-only is the simple start, and the
+[narrow-roll warning](../decisions/display.md#busy-parts-can-fall-on-piano-rolls-of-their-own)
+already exists for the rest.
+
+**It can be developed on the desktop.** SDL3's `SDL_HINT_MOUSE_TOUCH_EVENTS` makes the mouse send
+touch events (**inferred** from SDL's documentation), and a window sized to a tablet's points, with
+`--screenshot` for checking layouts, covers most of the work before a device is needed.
+
+## Phones
+
+**Inferred** from the sizes: a phone in landscape is about 840 to 930 points wide and 390 to 430
+high. Take away the title row and the control strip and roughly 300 points are left for falling
+notes and the keyboard, with the parts column eating into the width. Auto-fit (the keys follow the
+song's range) keeps the white keys wide enough for most parts, so **the playing screen itself fits;
+the managing around it does not**. Portrait is worse: 390 points across a keyboard.
+
+So a phone wants **fewer things on the screen at once, not smaller ones**, which is the
+playing-only mode below. Its other limits are the tablet's, smaller: a USB-C phone takes a USB MIDI
+cable as a tablet does, and Bluetooth MIDI the same way.
+
+## A playing-only mode
+
+The person asked whether mobile devices should have a simpler mode that only plays.
+
+**What it would be**: the song list, then one screen with the falling notes and the keyboard for the
+part being played, and a bar with play/pause, the seek bar and the speed. Choosing the part happens
+once, before playing, in a short list (the part's instrument icon and name, the sung line marked);
+picking one is the "take it over" action, which today is the middle-click on Play (played and
+muted). No parts column, no timeline, no Mute and Solo boxes, no views to step through; the loop,
+transpose, metronome and colors behind one "More" sheet.
+
+**Why it fits a phone**:
+
+- It needs the screen for one thing at a time, and that is what a phone has.
+- It needs one tap per action, so the three-button question above disappears.
+- It is most of what someone does with a song once it is set up, and curated packages already
+  carry the setup: [parts are curated](../decisions/parts.md#a-part-is-a-list-of-selectors) in the
+  Package Builder on the desktop, so the phone only picks which one to play.
+
+**Why it is worth having on the tablet too**, as a switch rather than the only mode: a tablet on a
+piano's music stand is read from a distance and touched rarely, and a screen with only notes and
+keys reads better there. The full screen stays for setting a song up, which is a desk activity.
+
+**Why it belongs on the desktop as well** (the person suggested it, 2026-12-02): the same reasons
+hold there in a smaller way. A laptop on a piano's stand, or a desktop screen across the room from
+the instrument, is read more than clicked; a player who has set a song up wants the notes and keys
+large and nothing else; and a newcomer gets one obvious way to play before meeting the parts list's
+three switches. Having it on the desktop also means it is built and tried first where development
+happens, with the mouse standing in for a finger, and that the mobile builds add no screen the
+desktop lacks, so the two never drift apart. On the desktop it is one switch away from the full
+screen, a key and a button, as Tab's views are.
+
+**What it costs**: the drawing is the existing screen with the parts list hidden (Tab's fourth view
+already does that) and the strip trimmed, so it is a layout and a part picker, not a new renderer.
+The risk is two interfaces to keep in step; keeping playing-only a *view* of the one app state, as
+Tab's views are, avoids two sets of rules.
+
+**Where it falls short**: loose MIDI files get one part per channel, often a dozen named "Channel
+3"; a picker of those is a guess, and the full screen is better for them. The playing-only picker
+could show the suitability score's best guesses first.
+
+**Recommendation (inferred, not decided)**: build playing-only as a mode of the one app, available
+on every platform: the default on phones, and a switch on tablets and the desktop. Build it
+before the tablet touch work, because it is the smaller surface to make touch-ready, it alone
+makes phones possible, and it gives a first mobile build something complete to do.
+
+## MIDI is the reason to have it on a tablet
+
+A tablet on a digital piano's stand, with the piano's keys lighting the screen and the song playing
+through the piano's own sound, is the use the tablet is for. So the `midi` feature, off by default
+on the desktop, would be on in the mobile builds.
+
+- **Read**: `midir` 0.11 has a CoreMIDI backend for iOS and an Android backend over NDK AMidi
+  (API 29 and up). PianoMachine pins 0.11.1, which has both.
+- **Read** in TickTapDrum's design notes: on iOS, USB MIDI (through the camera adapter or USB-C) and
+  network MIDI appear in CoreMIDI with no extra work; **Bluetooth MIDI must first be paired through
+  Apple's `CABTMIDICentralViewController`**, which the shell would show. TickTapDrum played to a
+  keyboard from an iPad over a cable.
+- **Read** in `midir`'s Android backend: it lists `MidiManager.getDevices()`, which covers USB.
+  A Bluetooth LE MIDI device needs a scan and `MidiManager.openBluetoothDevice`, with Bluetooth
+  permissions, which `midir` does not do (**inferred** from the code: no Bluetooth call in it); the
+  shell would do it in Kotlin or Java.
+- **Inferred**: API 29 means Android 10 as the minimum with MIDI, above KaraokeMachine's 26. That
+  excludes few tablets still in use.
+- The [Bluetooth findings](bluetooth-midi-adapters.md) (busy songs drag, `--midi-thin` helps) apply
+  as they do on the desktop; `--midi-thin` becomes a setting.
+- **Latency matters only for thru** (a controller keyboard with no sound of its own), since there is
+  no grading. AAudio and CoreAudio are both low-latency paths; not measured for this.
+
+## How songs reach the tablet
+
+- **A `.pmpkg` opened from Files, a download or a share sheet**, the route KaraokeMachine built on
+  both platforms; the Package Builder stays on the desktop and makes the packages.
+- **The app's packages folder**: Android's external files folder takes an `adb push` and is hidden
+  from file managers since Android 11; iOS's `Documents/packages` shows in the Files app if the
+  `Info.plist` allows it (`UIFileSharingEnabled`, `LSSupportsOpeningDocumentsInPlace`).
+- **Loose MIDI files opened the same way**, played as the desktop plays one dropped on the window.
+- **Later, the Package Builder sending to a tablet** on the network ("Play on the tablet"), as
+  KaraokeMachine's builder sends to its machine. That needs the API off the loopback with a password
+  and discovery, which [the API decision](../decisions/interface.md#the-app-has-a-control-api-on-the-loopback-address-only)
+  defers until there is a reason; a tablet would be that reason. Until then the API is off on
+  mobile.
+
+## What else a device needs
+
+- **Keep the screen on while a song plays**, and let it sleep otherwise (SDL's screen saver calls;
+  **inferred** to reach iOS's idle timer and Android's keep-screen-on flag).
+- **Pause when leaving the screen**, and take Android's audio focus as KaraokeMachine does.
+- **Landscape lock** to begin with.
+- **Store distribution**: KaraokeMachine's [iOS carrier is unsigned](../decisions/distribution.md)
+  in its own repository's decisions and the person installing signs it; the App Store or Play Store
+  would each be a decision of their own, with their review rules. Not looked into here.
+
+## A possible order
+
+1. **Playing-only mode on the desktop**, touch-ready (one-tap actions, a part picker, larger
+   targets), tested with the mouse sending touch events.
+2. **Settings on the screen** for what is now only a flag (bank, MIDI in and out, channels, thru,
+   thin), as a menu that also serves the desktop.
+3. **The Android shell and build**, copied from KaraokeMachine: `cargo-ndk`, the Gradle project,
+   `ndk-context`, logging, assets, the data folder, opening a package. First on an Android tablet,
+   playing-only.
+4. **The full screen with touch**: the long-press menu on the parts boxes, drag-scrolling, the
+   on-screen keyboard for search, a layout scale.
+5. **MIDI on Android**: USB first, Bluetooth pairing in the shell after.
+6. **The iPad shell**, on a Mac, copied from KaraokeMachine's: `main.m`, the audio session, the
+   bundled font, Bluetooth pairing through `CABTMIDICentralViewController`.
+7. **Phones**, playing-only by default, once the tablet is settled.
+
+## Questions for decisions
+
+- Does PianoMachine end [Desktop first](../decisions/foundations.md#desktop-first) now, and with
+  Android tablets or the iPad as the first device?
+- Playing-only on every platform, desktop included, as the person suggested: which parts of the
+  control strip it keeps, and whether it is where the app opens on a tablet.
+- On a tablet, which is the default: playing-only or the full screen?
+- Does a tablet stay a player only, or does the Package Builder (or a part of it, such as choosing
+  the parts) ever come to it?
+- Is the network API with a password (Builder to tablet) in scope for the first mobile version?
+- Which minimum versions: Android 10 (for MIDI), and which iPadOS?
