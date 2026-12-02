@@ -456,6 +456,10 @@ not only what is heard. The lights are on by default, N's choice is
 off for one run; they take a narrow column and help
 most to someone choosing parts.
 
+**On a tablet or a phone the lights are always on, with no switch** (2026-12-02). There a touch in
+the View panel turned them off unnoticed, a choice then remembered, and with no N key in sight
+nothing told how to get them back. They show in the slim Parts panel too.
+
 **With the colors by part, each part's name sits on a chip drawn as its falling notes are**
 (2026-12-01; since 2026-12-02 each row of the Parts panel has a number square in its part's color
 instead, in every scheme), so the list is also the legend of the falling notes; the light, when lit, takes the

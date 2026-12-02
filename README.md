@@ -284,7 +284,8 @@ The panel scrolls to keep the cursor in view.
 ### Activity lights and colors
 
 A light beside each part's name glows while that part has a note sounding, so you can see which
-parts are playing. **N** turns the lights off and on. When notes are colored by part, each name is
+parts are playing, in the full Parts panel and the slim one. **N** turns the lights off and on; on
+the iPad they are always on. When notes are colored by part, each name is
 drawn in its part's color.
 
 ### More piano rolls
@@ -407,7 +408,8 @@ count-in, the click volume, and the loop, with **Start here**, then **End here**
 The bottom bar's **Loop** button does the same three steps.
 
 The **View** panel has what the screen shows: lyrics, chords over the lyrics, note names, repeated
-note names, how the keys fit, the colors, the drum lanes, the part lights, and the piano rolls:
+note names, how the keys fit, the colors, the drum lanes, the part lights (not on the iPad, where
+they are always on), and the piano rolls:
 **Rotate**, and a **Rename** for each (how many is set in the Parts panel). Under **Experimental** is what is still being
 tried: beat lines on the rolls, which chords the rolls show, and the last chord played.
 

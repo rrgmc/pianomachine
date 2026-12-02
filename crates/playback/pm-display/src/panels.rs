@@ -98,8 +98,8 @@ pub struct PanelState {
     pub click_volume: u16,
     /// Whether the chord that last reached the keys is named.
     pub last_chord: bool,
-    /// Whether the parts have lights.
-    pub part_lights: bool,
+    /// Whether the parts have lights; `None` where they are always on, with no switch.
+    pub part_lights: Option<bool>,
     /// The rolls' names, by roll from 0; empty for one with none.
     pub roll_names: Vec<String>,
     /// The bank playing, by name.
@@ -575,11 +575,9 @@ fn view(rows: &mut Rows, state: &PanelState) {
         Some(&drums_hint),
         Control::Switch(c.drums_always, SideHit::Control(ControlHit::DrumLanes)),
     );
-    rows.row(
-        &lights,
-        None,
-        Control::Switch(state.part_lights, SideHit::PartLights),
-    );
+    if let Some(on) = state.part_lights {
+        rows.row(&lights, None, Control::Switch(on, SideHit::PartLights));
+    }
     rows.end();
     // The rolls: each one's name, and with several, Rotate. How many is set in the Parts panel.
     rows.begin();

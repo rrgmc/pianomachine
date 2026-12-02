@@ -1,0 +1,1 @@
+- On the iPad, the light beside each part is always on, in the full and the slim Parts panel; the View panel no longer has its switch there.
