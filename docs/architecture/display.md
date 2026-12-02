@@ -53,10 +53,13 @@ keyboard, the parts list and the text.
   parts), and `roll_ranges` unites their keys: with one roll, `KeyRange::around` them; with more,
   each `KeyRange::fitting` (C to C, at least an octave), and `Screen::EMPTY_ROLL` (middle C's
   octave) for a roll with no melodic part played, which `draw` shades and `draw_roll_number` labels with
-  the rest. With several rolls, `draw_roll_number` draws a `RollLabel`: the roll's number on a chip
-  in its `ROLL_COLORS` color, then `roll_icons`' kind pictures of the melodic parts played on it, or of all
+  the rest. With several rolls, or a roll named (`Overlay::roll_names`) or being named
+  (`Overlay::roll_naming`, drawn with a caret), `draw_roll_number` draws a `RollLabel`: the roll's
+  number on a chip in its `ROLL_COLORS` color, then its name in that color, cut short with an
+  ellipsis by `fit_name` when the roll is too narrow, then `roll_icons`' kind pictures of the melodic parts played on it, or of all
   of them, dimmed, while none is played (by `PartLine::roll`, the overlay's lines being the parts by number), on a dark band, as many as the
-  roll's width holds. How many rolls there are is the app's to say, but `draw` lays out only those
+  roll's width holds. Each label's rectangle is kept in `Screen::roll_labels` as it is drawn, as a
+  roll's place depends on auto-fit's glide at that moment, for `roll_label_hit`. How many rolls there are is the app's to say, but `draw` lays out only those
   with a melodic part on them: `rolls_kept` renumbers the parts' rolls over the kept ones, and
   everything after works on that `Shown`, while the labels and the parts list keep the rolls' own
   numbers. A frame without `Shown` keeps the whole song's range. The window's width never limits

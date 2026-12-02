@@ -43,6 +43,7 @@ keys-picked-new-roll = picked part, new roll
 keys-fewer-more-rolls = fewer / more rolls
 keys-rotate-rolls = rotate the rolls
 keys-all-first-roll = every part on roll 1
+keys-name-roll = name the picked part's roll
 keys-speed = slower / faster
 keys-transpose = transpose
 keys-loop = loop start / end
@@ -128,6 +129,7 @@ rolls-at-least = One roll at least
 rolls-rotated-left = Rolls rotated left
 rolls-rotated-right = Rolls rotated right
 rolls-all-first = Every part on roll 1
+rolls-naming = Naming roll { $roll }: Enter keeps, Esc drops
 
 ## What a key or a button just did
 

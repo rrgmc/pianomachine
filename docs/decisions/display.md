@@ -139,6 +139,15 @@ only where its notes are drawn, never what sounds or which parts are played.
   right comes to the left without moving its parts one by one. Empty rolls rotate too, so the
   rolls keep their order round the circle; each part takes its new roll's color, as the color
   belongs to the roll's number. It never adds or removes a roll.
+- **A roll can be named, and the name is drawn at its top after its number** (2026-12-02): a
+  number says nothing of what a roll is for ("Right hand", "Bass"). The name is typed after a
+  click on the roll's label, or Alt+N for the roll of the part in focus, which also names a roll
+  alone, whose label is otherwise not drawn; Enter keeps it, Esc drops it, empty takes it away.
+  A roll with a name is labeled even alone. The name belongs to the roll's place, as its color
+  does, but moves with the parts when the rolls rotate, as it names what is on it. **A view keeps
+  the names**; nothing else saves them. **A roll taken away keeps its name for the next roll
+  added**, the most recent first, so Alt+- by mistake is undone by Alt+= with nothing retyped;
+  that memory lasts only while the song is open, and Reset or a view put back clears it.
 - **Each roll runs C to C over only the keys its own parts play** (of those, the parts played; see
   below), over the whole song, so it does not move while the song plays: a roll takes only the
   width its parts need. With one roll, the keyboard is those keys in whole octaves, at least three.

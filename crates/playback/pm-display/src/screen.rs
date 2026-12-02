@@ -92,6 +92,13 @@ pub struct Overlay {
     /// The language the screen's own words are drawn in. What the app words for itself (the
     /// title, the status, the message, the parts' names) arrives already in it.
     pub locale: pm_locale::Locale,
+    /// Each piano roll's name, by roll number from 0, drawn at its top after its number; empty,
+    /// or past the list, for a roll with none. A roll is labeled whenever one is named, even
+    /// alone.
+    pub roll_names: Vec<String>,
+    /// The roll whose name is being typed: its name in [`Overlay::roll_names`] is the text so far,
+    /// drawn with a caret.
+    pub roll_naming: Option<u8>,
 }
 
 impl Overlay {
@@ -297,6 +304,9 @@ pub struct Screen {
     activity: Vec<[f32; TIMELINE_BINS]>,
     /// The sections of auto-fit for the last choice of parts it was asked for.
     fitted: RefCell<Option<Fitted>>,
+    /// Where the last frame drew each roll's label, with the roll's number from 0, for
+    /// [`Screen::roll_label_hit`]: a roll's place depends on auto-fit's glide at that moment.
+    roll_labels: RefCell<Vec<(FRect, u8)>>,
     /// How notes in no part are drawn, in watch mode.
     unassigned: DrumLanes,
     /// Height of a line of [`Text`], which sets the height of the title line.
@@ -473,6 +483,7 @@ impl Screen {
             duration_us: 0,
             activity: Vec::new(),
             fitted: RefCell::new(None),
+            roll_labels: RefCell::new(Vec::new()),
             unassigned: DrumLanes,
             run_starts: Vec::new(),
             line_h: Self::GLYPH * Self::TEXT_SCALE,
@@ -624,6 +635,18 @@ impl Screen {
     ) -> Option<ControlHit> {
         let controls = overlay.controls.as_ref()?;
         self.strip(text, size.0, overlay)?.hit(controls, x, y)
+    }
+
+    /// The roll whose label the last frame drew at `(x, y)`, numbered from 0: a click there names
+    /// it.
+    pub fn roll_label_hit(&self, x: f32, y: f32) -> Option<u8> {
+        self.roll_labels
+            .borrow()
+            .iter()
+            .find(|(spot, _)| {
+                x >= spot.x && x < spot.x + spot.w && y >= spot.y && y < spot.y + spot.h
+            })
+            .map(|&(_, roll)| roll)
     }
 
     /// The area the falling notes take in a frame `size` (width, height).
@@ -1114,8 +1137,11 @@ impl Screen {
             self.draw_keyboard(canvas, board, hit_y, keys_h, lit, held)?;
         }
         // Labeled whenever there are several rolls, as the Roll boxes are colored then, even
-        // with one drawn.
-        if rolls_set > 1 {
+        // with one drawn; and whenever a roll is named, or being named.
+        let named = overlay.roll_names.iter().any(|n| !n.is_empty());
+        let mut labels = self.roll_labels.borrow_mut();
+        labels.clear();
+        if rolls_set > 1 || named || overlay.roll_naming.is_some() {
             let icons = self.roll_icons(&overlay.parts, usize::from(rolls_set));
             let side = Self::note_side(text);
             for ((board, empty), &number) in drawn.iter().zip(&empty).zip(&numbers) {
@@ -1125,13 +1151,20 @@ impl Screen {
                     .map_or(&[][..], Vec::as_slice);
                 let label = RollLabel {
                     number: u32::from(number) + 1,
+                    name: overlay
+                        .roll_names
+                        .get(usize::from(number))
+                        .map_or("", String::as_str),
+                    typing: overlay.roll_naming == Some(number),
                     color,
                     icons,
                     side,
                 };
-                draw_roll_number(canvas, text, board, &label, *empty, (top, height))?;
+                let spot = draw_roll_number(canvas, text, board, &label, *empty, (top, height))?;
+                labels.push((spot, number));
             }
         }
+        drop(labels);
         // A roll whose keys the window squeezes too narrow to read says so, rather than a roll
         // being refused: the player widens the window or takes a roll away.
         for board in drawn.iter().filter(|b| too_narrow(b)) {
@@ -2104,18 +2137,23 @@ fn lay_out_rolls(ranges: &[KeyRange], left: f32, width: f32, max_white: f32) -> 
         .collect()
 }
 
-/// What labels a roll at its top left: its number, from 1, on a chip in its color, and the kind
-/// pictures of the parts on it, `side` pixels square, after the chip.
+/// What labels a roll at its top left: its number, from 1, on a chip in its color, its name, and
+/// the kind pictures of the parts on it, `side` pixels square, after the chip.
 struct RollLabel<'a> {
     number: u32,
+    /// The name the player gave it; empty for none.
+    name: &'a str,
+    /// Whether its name is being typed: drawn with a caret, even empty.
+    typing: bool,
     color: Rgb,
     icons: &'a [(PartKind, Rgb)],
     side: f32,
 }
 
 /// Draws `label` at the top left of a roll's falling area (`top` down to `bottom`) over `board`;
-/// a roll with no melodic part played on it, `empty`, is shaded too. The pictures that do not fit
-/// in the roll's width are left out.
+/// a roll with no melodic part played on it, `empty`, is shaded too. A name too long for the
+/// roll's width is cut short with an ellipsis, and the pictures that do not fit after it are left
+/// out. Returns where the label is, chip and band.
 fn draw_roll_number(
     canvas: &mut WindowCanvas,
     text: &Text,
@@ -2123,7 +2161,7 @@ fn draw_roll_number(
     label: &RollLabel,
     empty: bool,
     (top, bottom): (f32, f32),
-) -> Result<(), sdl3::Error> {
+) -> Result<FRect, sdl3::Error> {
     let (left, right) = board.edges();
     if empty {
         canvas.set_blend_mode(BlendMode::Blend);
@@ -2149,25 +2187,63 @@ fn draw_roll_number(
         chip.y + pad / 2.0,
         Color::RGB(24, 22, 28),
     )?;
-    // The parts' pictures on a dark band after the chip, as tall, so they read over the notes.
-    let step = label.side + pad;
+    // The name, then the parts' pictures, on a dark band after the chip, as tall, so they read
+    // over the notes.
     let room = right - pad - (chip.x + chip.w);
-    let fit = ((room - pad) / step).floor().max(0.0) as usize;
+    let caret = if label.typing { 2.0 } else { 0.0 };
+    let name = fit_name(small, label.name, room - 2.0 * pad - caret);
+    let name_w = if name.is_empty() && !label.typing {
+        0.0
+    } else {
+        pad + small.width(&name) + caret
+    };
+    let step = label.side + pad;
+    let fit = ((room - name_w - pad) / step).floor().max(0.0) as usize;
     let shown = label.icons.len().min(fit);
-    if shown == 0 {
-        return Ok(());
+    if shown == 0 && name_w == 0.0 {
+        return Ok(chip);
     }
-    let band = FRect::new(chip.x + chip.w, chip.y, pad + shown as f32 * step, chip.h);
+    let icons_w = if shown == 0 { 0.0 } else { shown as f32 * step };
+    let band = FRect::new(chip.x + chip.w, chip.y, name_w + pad + icons_w, chip.h);
     canvas.set_blend_mode(BlendMode::Blend);
     canvas.set_draw_color(Color::RGBA(12, 12, 16, 190));
     canvas.fill_rect(band)?;
     canvas.set_blend_mode(BlendMode::None);
+    if name_w > 0.0 {
+        let x = band.x + pad;
+        small.draw(canvas, &name, x, chip.y + pad / 2.0, rgb(label.color))?;
+        if label.typing {
+            canvas.set_draw_color(Color::RGB(235, 235, 240));
+            canvas.fill_rect(FRect::new(
+                x + small.width(&name),
+                chip.y + pad / 2.0,
+                caret,
+                small.line_height(),
+            ))?;
+        }
+    }
     let y = chip.y + (chip.h - label.side) / 2.0;
     for (n, &(kind, ink)) in label.icons[..shown].iter().enumerate() {
-        let x = band.x + pad + n as f32 * step;
+        let x = band.x + name_w + pad + n as f32 * step;
         pictures::kind(canvas, FRect::new(x, y, label.side, label.side), kind, ink)?;
     }
-    Ok(())
+    Ok(FRect::new(chip.x, chip.y, chip.w + band.w, chip.h))
+}
+
+/// `name` as it fits in `width` pixels of `font`: whole when it does, else as many of its first
+/// characters as fit with an ellipsis after them; empty when not even the ellipsis does.
+fn fit_name(font: &Text, name: &str, width: f32) -> String {
+    if font.width(name) <= width {
+        return name.to_owned();
+    }
+    let mut cut = name.to_owned();
+    while cut.pop().is_some() {
+        let shorter = format!("{}\u{2026}", cut.trim_end());
+        if font.width(&shorter) <= width {
+            return shorter;
+        }
+    }
+    String::new()
 }
 
 /// The room between two rolls: darker than the falling area, from its top to the bottom of
