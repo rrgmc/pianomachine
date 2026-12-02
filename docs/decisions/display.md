@@ -134,6 +134,11 @@ only where its notes are drawn, never what sounds or which parts are played.
   notes over them stop reading. It only warns: the roll is drawn as usual.
 - **Taking a roll away takes the rightmost empty one**; with none empty, the last roll's parts
   join the one before it. Nothing is lost from the screen without a place to go.
+- **The rolls can be rotated as a whole** (2026-12-02): every part moves to the next roll and the
+  last roll's parts to the first (1 to 2, 2 to 3, 3 to 1), or the other way, so the roll on the
+  right comes to the left without moving its parts one by one. Empty rolls rotate too, so the
+  rolls keep their order round the circle; each part takes its new roll's color, as the color
+  belongs to the roll's number. It never adds or removes a roll.
 - **Each roll runs C to C over only the keys its own parts play** (of those, the parts played; see
   below), over the whole song, so it does not move while the song plays: a roll takes only the
   width its parts need. With one roll, the keyboard is those keys in whole octaves, at least three.
