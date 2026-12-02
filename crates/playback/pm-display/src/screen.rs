@@ -459,6 +459,18 @@ impl Screen {
         let rolls = rolls.min(Self::MAX_ROLLS);
         (rolls > 1).then(|| Self::ROLL_COLORS[usize::from(roll.min(rolls - 1))])
     }
+    /// How bright a Roll box's color is for a part whose notes are not on the screen.
+    const OFF_SCREEN_ROLL: f32 = 0.35;
+
+    /// Whether `part`'s notes fall on the screen for `shown`: played, or not hidden while the
+    /// screen [watches](watches).
+    fn drawn(part: usize, shown: Shown) -> bool {
+        if watches(shown.played) {
+            !hidden(part, shown)
+        } else {
+            shown.played.get(part).copied().unwrap_or(false)
+        }
+    }
     /// The keys of a roll with no melodic part on it, beside others: the octave from middle C.
     const EMPTY_ROLL: KeyRange = KeyRange {
         first: 60,
@@ -1179,7 +1191,12 @@ impl Screen {
             };
             draw_pads(canvas, text, overlay.words(), strip, hit_y, keys_h, pads)?;
         }
-        self.draw_parts(canvas, text, overlay, (width, height), rolls_set)?;
+        let drawn: Vec<bool> = shown.map_or_else(Vec::new, |s| {
+            (0..overlay.parts.len())
+                .map(|part| Self::drawn(part, s))
+                .collect()
+        });
+        self.draw_parts(canvas, text, overlay, (width, height), rolls_set, &drawn)?;
         if let (Some(strip), Some(controls)) = (self.strip(text, width, overlay), &overlay.controls)
         {
             controls::draw(canvas, text, &strip, controls)?;
@@ -1713,6 +1730,7 @@ impl Screen {
         overlay: &Overlay,
         size: (f32, f32),
         rolls: u8,
+        drawn: &[bool],
     ) -> Result<(), sdl3::Error> {
         let Some(panel) = self.panel(text, size, overlay) else {
             return Ok(());
@@ -1851,10 +1869,16 @@ impl Screen {
             if switches {
                 // The Roll box: says which roll the part falls on. With several rolls it is
                 // filled with that roll's color, as its number over the roll is; with one, it is
-                // never lit, as a switch is, and its number is dim, the usual case kept quiet.
+                // never lit, as a switch is, and its number is dim, the usual case kept quiet. A
+                // part whose notes are not on the screen has its roll's color darkened.
                 let rect = FRect::new(panel.roll_x + (box_w - check) / 2.0, check_y, check, check);
+                let on_screen = drawn.get(i).copied().unwrap_or(true);
                 let (colors, ink) = match Self::roll_color(part.roll, rolls) {
-                    Some(fill) => ((fill, fill, (24, 22, 28)), (24, 22, 28)),
+                    Some(fill) if on_screen => ((fill, fill, (24, 22, 28)), (24, 22, 28)),
+                    Some(fill) => {
+                        let dark = shade(fill, Self::OFF_SCREEN_ROLL);
+                        ((dark, dark, (24, 22, 28)), shade(fill, 0.9))
+                    }
                     None => {
                         let ink = if part.roll == 0 {
                             (110, 110, 124)

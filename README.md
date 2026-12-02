@@ -282,7 +282,8 @@ with its own keyboard, and put each part on the one you want.
   roll with no part you play shows one octave, dimmed. A roll with no part on it at all is not
   shown until you move a part onto it; the other rolls keep their numbers.
 - With more than one roll, each roll has its own color, always the same for the same roll: its
-  number at the top is in that color, and so is the **Roll** box of every part on it. Beside the
+  number at the top is in that color, and so is the **Roll** box of every part on it, darker for a part
+  whose notes are not on the screen. Beside the
   number are the pictures of the parts on that roll, dimmed for those you do not play.
 - **Name a roll**, such as "Right hand": click its number at the top of the roll, or press
   **Alt+N** for the roll of the part picked in the parts list (even with just one roll), type the
