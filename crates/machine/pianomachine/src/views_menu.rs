@@ -284,6 +284,7 @@ impl Menu {
                     say("views-hint")
                 };
                 ChoiceList {
+                    headings: Vec::new(),
                     title: say("views-title"),
                     items,
                     selected: *selected,
@@ -299,6 +300,7 @@ impl Menu {
             } => {
                 let songs = plan.new.len() + plan.differ.len();
                 ChoiceList {
+                    headings: Vec::new(),
                     title: say_with("views-moving-title", &[("count", songs.into())]),
                     items: vec![
                         say("views-moving-append"),
@@ -318,6 +320,7 @@ impl Menu {
             } => {
                 let songs = plan.differ.len();
                 ChoiceList {
+                    headings: Vec::new(),
                     title: say_with("views-import-title", &[("count", songs.into())]),
                     items: vec![
                         say("views-import-append"),

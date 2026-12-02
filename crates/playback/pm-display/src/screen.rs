@@ -298,6 +298,8 @@ pub struct Screen {
     small_line_h: f32,
     /// Whether the song has lyrics, so the screen keeps a row for them.
     has_lyrics: bool,
+    /// Whether the song marks chords, so the lyrics row can keep a line for them.
+    has_chords: bool,
     /// Height of the lyrics row over the falling notes; 0 with no row.
     lyrics_h: f32,
 }
@@ -460,21 +462,24 @@ impl Screen {
             line_h: Self::GLYPH * Self::TEXT_SCALE,
             small_line_h: Self::GLYPH + 4.0,
             has_lyrics: false,
+            has_chords: false,
             lyrics_h: 0.0,
         }
     }
 
     /// Keeps a row above the falling notes for lyrics drawn in `font`, when the song has lyrics
-    /// and `font` is given (the lyrics are shown); otherwise the notes take the room.
-    pub fn with_lyrics(mut self, font: Option<&Text>) -> Self {
-        self.set_lyrics(font);
+    /// and `font` is given (the lyrics are shown); otherwise the notes take the room. With
+    /// `chords`, and a song that marks chords, the row keeps a line for them over the words.
+    pub fn with_lyrics(mut self, font: Option<&Text>, chords: bool) -> Self {
+        self.set_lyrics(font, chords);
         self
     }
 
-    /// As [`Screen::with_lyrics`], for the screen in place: when the lyrics are shown or hidden.
-    pub fn set_lyrics(&mut self, font: Option<&Text>) {
+    /// As [`Screen::with_lyrics`], for the screen in place: when the lyrics or the chords are
+    /// shown or hidden.
+    pub fn set_lyrics(&mut self, font: Option<&Text>, chords: bool) {
         self.lyrics_h = match font {
-            Some(font) if self.has_lyrics => lyrics::row_height(font),
+            Some(font) if self.has_lyrics => lyrics::row_height(font, chords && self.has_chords),
             _ => 0.0,
         };
     }
@@ -498,6 +503,7 @@ impl Screen {
             None => Self::default(),
         };
         screen.has_lyrics = !song.lyrics.is_empty();
+        screen.has_chords = !song.chord_marks.is_empty();
         screen.drum_parts = vec![false; parts.parts.len()];
         screen.part_keys = vec![None; parts.parts.len() + 1];
         screen.part_notes = vec![Vec::new(); parts.parts.len() + 1];

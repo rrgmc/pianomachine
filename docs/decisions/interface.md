@@ -341,7 +341,9 @@ window of the system's: it is used with the same keys and mouse as the rest of t
 
 - **The lines are grouped by rules**: the language and the instrument names; what the screen shows
   (note names, repeated note names, the keys' fit, the colors, the drum lanes, the part lights); the
-  count-in and the click's volume; the views folder.
+  count-in and the click's volume; the views folder; and, under an **Experimental** heading, what
+  is still being tried (2026-12-02), so a feature can be used before it is settled without being
+  mistaken for one that is. A heading is no setting: the arrows and a click pass over it.
 - **Every key keeps working**, and a strip button stays where it is: the list adds a way to each
   setting, it takes none away. A change made in the list shows the same notice the key does, and is
   remembered in `settings.json` the same way.

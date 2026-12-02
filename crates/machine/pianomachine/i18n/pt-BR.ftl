@@ -137,6 +137,9 @@ notice-count-in-on = Contagem ligada
 notice-count-in-off = Contagem desligada
 notice-no-lyrics = Esta música não tem letra
 notice-lyrics-on = Letra ligada
+notice-chords-on = Cifras sobre a letra ligadas
+notice-chords-off = Cifras sobre a letra desligadas
+notice-no-chords = Esta música não marca acordes
 notice-lyrics-off = Letra desligada
 notice-note-names-on = Nomes das notas ligados
 notice-note-names-off = Nomes das notas desligados
@@ -180,6 +183,8 @@ settings-part-lights = Luzes das partes
 settings-count-in = Contagem
 settings-click-volume = Volume do clique
 settings-percent = { $percent }%
+settings-experimental = Experimental
+settings-chords = Cifras sobre a letra
 
 ## O som e o banco SoundFont
 

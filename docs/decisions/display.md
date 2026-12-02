@@ -383,11 +383,12 @@ the falling notes** (2026-11-30; the row 2026-12-01).
   it reads 49 lines, as KaraokeMachine reads it, where it read 174; over the first 60,000 files of
   the corpus, "God God on on high, high" and the like now read once.
 
-## A file's own chord marks are kept, for showing later
+## A file's own chord marks are kept, and can be shown over the lyrics
 
-**The chord symbols a file marks with `%` are kept with the song, as written, though nothing
-shows them yet** (2026-12-02). They still go from the words, as KaraokeMachine drops them; what
-changes is that they are no longer thrown away.
+**The chord symbols a file marks with `%` are kept with the song, as written** (2026-12-02). They
+still go from the words, as KaraokeMachine drops them; what changes is that they are no longer
+thrown away. **They can be drawn over the lyrics, an experimental setting, off by default**
+(2026-12-02): see the last points.
 
 - **Why**: a file's own chart is the best chord information a song can have. Chords detected from
   the notes agree with a chart only about three beats in four, and charts are aligned with the
@@ -409,3 +410,14 @@ changes is that they are no longer thrown away.
 - Charts in text or marker events without the `%` mark (`E  min_7th`, the French sequencers'
   habit) are not kept yet: there the whole event is the symbol, and telling a chart from words
   needs the symbol read.
+- **Shown in a smaller line over the words, each chord over the syllable sung when it starts**, as
+  a lead sheet writes them, in blue apart from the words' white and amber, and dimmer over the line
+  waiting. The chord still sounding when a line starts is written at its start, so every line says
+  what to play from its first word. A chord never overlaps the one before: a quick change is pushed
+  right. Where a file writes a whole line in one event, every chord of the line falls on its start
+  and they are spaced along it in order: the file says no more.
+- **Experimental, in Settings, off by default**: the symbols are shown as written, so a solfège
+  chart reads `LA-` and `FA7+`, a stray note under the mark shows as one, and a transposed song's
+  chords still name the written key. Reading the symbols, in either spelling, would settle all
+  three; until then the chords are for whoever wants them as they are. `--chords on` starts with
+  them shown. The row grows by the chord line only while they are shown and the song marks any.
