@@ -2,14 +2,16 @@
 //!
 //! A view belongs to the song, the SHA-256 of its file's bytes (the Package Builder's song id), so
 //! it follows the song into every package holding the same file and works for a loose file. The
-//! views are the player's: one file a song, `<hash>.json`, in the `views` folder beside
-//! `settings.json`, never in a package. `PM_VIEWS` names another folder for the run, and set but
-//! empty keeps none, as `PM_SETTINGS` does.
+//! views are the player's: one file a song, `<hash>.json`, in the views folder, never in a package.
+//! The views folder is `PianoMachine/Views` in the person's documents unless they choose another,
+//! so a folder a cloud drive syncs keeps their computers in step with nothing to export.
+//! `PM_VIEWS` names another folder for the run, and set but empty keeps none, as `PM_SETTINGS`
+//! does.
 //!
-//! Views move between devices as a folder: [`Store::export`] writes every song's file into one,
-//! and [`Store::plan_import`] reads one only when Import is pressed. Where this device's views of a
-//! song differ from the imported ones, the player chooses to append or to overwrite
-//! ([`Store::import`]); there is no automatic merge.
+//! A folder can still be copied to and from by hand: [`Store::export`] writes every song's file
+//! into one, and [`Store::plan_import`] reads one. Where the views here of a song differ from the
+//! folder's, the player chooses to append or to overwrite ([`Store::import`]); there is no
+//! automatic merge.
 
 use std::path::{Path, PathBuf};
 
@@ -221,29 +223,25 @@ pub struct Store {
     dir: Option<PathBuf>,
 }
 
-/// This run's views folder: `PM_VIEWS`, else `views` in the per-user config folder; `None` when
-/// this run keeps none.
-pub fn folder() -> Option<PathBuf> {
+/// This run's views folder: `PM_VIEWS` when set (empty keeps none), else `chosen`, the folder the
+/// person chose, else [`default_folder`]; `None` when this run keeps none.
+pub fn folder(chosen: Option<&str>) -> Option<PathBuf> {
     if let Some(named) = std::env::var_os(ENV) {
         return (!named.is_empty()).then(|| PathBuf::from(named));
     }
     if cfg!(test) {
         return None;
     }
-    let name = if cfg!(any(windows, target_os = "macos")) {
-        "PianoMachine"
-    } else {
-        "pianomachine"
-    };
-    directories::BaseDirs::new().map(|dirs| dirs.config_dir().join(name).join("views"))
+    chosen
+        .filter(|chosen| !chosen.is_empty())
+        .map(PathBuf::from)
+        .or_else(default_folder)
 }
 
-/// The folder views are exported to and imported from when the person has not chosen one: a
-/// `PianoMachine/Views` folder in their documents, which a cloud drive often syncs already. None
-/// for a run with `PM_VIEWS` set, so a trial run never reaches the person's documents, and none
-/// where there is no documents folder.
+/// The views folder when the person has not chosen one: `PianoMachine/Views` in their documents,
+/// which a cloud drive often syncs already; none where there is no documents folder.
 pub fn default_folder() -> Option<PathBuf> {
-    if std::env::var_os(ENV).is_some() || cfg!(test) {
+    if cfg!(test) {
         return None;
     }
     directories::UserDirs::new()
@@ -304,15 +302,29 @@ fn hashes_in(dir: &Path) -> std::io::Result<Vec<String>> {
 }
 
 impl Store {
-    /// This run's store: [`folder`]'s.
-    pub fn open() -> Self {
-        Self { dir: folder() }
+    /// This run's store: [`folder`]'s, with the folder the person chose.
+    pub fn open(chosen: Option<&str>) -> Self {
+        Self {
+            dir: folder(chosen),
+        }
     }
 
     /// A store in `dir`.
-    #[cfg(test)]
     pub fn at(dir: PathBuf) -> Self {
         Self { dir: Some(dir) }
+    }
+
+    /// The views folder, if this run keeps views.
+    pub fn dir(&self) -> Option<&Path> {
+        self.dir.as_deref()
+    }
+
+    /// Whether the folder holds any song's views.
+    pub fn has_views(&self) -> bool {
+        self.dir
+            .as_deref()
+            .and_then(|dir| hashes_in(dir).ok())
+            .is_some_and(|hashes| !hashes.is_empty())
     }
 
     /// Whether this run keeps views at all.
@@ -566,6 +578,17 @@ mod tests {
         assert_eq!(store.load(A), list);
         store.save(A, &SongViews::default()).unwrap();
         assert!(!dir.join(format!("{A}.json")).exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_folder_has_views_once_a_song_has_some() {
+        let dir = folder("has");
+        let store = Store::at(dir.clone());
+        assert!(!store.has_views(), "a folder not made yet");
+        store.save(A, &views(&[view("Hands")])).unwrap();
+        assert!(store.has_views());
+        assert_eq!(store.dir(), Some(dir.as_path()));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

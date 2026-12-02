@@ -1440,11 +1440,10 @@ struct App {
     applied_view: Option<usize>,
     /// The Views list, or the question an import asks, while it is open.
     views_menu: Option<Menu>,
-    /// A folder to ask for, which the main loop does with the system's dialog, and whether it
-    /// becomes the views folder.
-    folder_wanted: Option<(FolderFor, bool)>,
-    /// The folder dialog open, what its answer is for, and whether it becomes the views folder.
-    folder_pick: Option<(FolderFor, bool, Receiver<Option<PathBuf>>)>,
+    /// A folder to ask for, which the main loop does with the system's dialog.
+    folder_wanted: Option<FolderFor>,
+    /// The folder dialog open, and what its answer is for.
+    folder_pick: Option<(FolderFor, Receiver<Option<PathBuf>>)>,
 }
 
 impl App {
@@ -2956,9 +2955,18 @@ impl App {
         if !self.views.keeps() {
             return self.notify("This run keeps no views: PM_VIEWS is set and empty");
         }
-        if loaded.hash.is_none() {
+        let Some(hash) = loaded.hash.clone() else {
             return self.notify("This song's file is not known, so it has no views");
-        }
+        };
+        // Read again: another computer may have changed them through a synced views folder. The
+        // view put back is found again by its name.
+        let applied = self
+            .applied_view
+            .and_then(|i| self.song_views.views.get(i))
+            .map(|v| v.name.clone());
+        self.song_views = self.views.load(&hash);
+        self.applied_view =
+            applied.and_then(|name| self.song_views.views.iter().position(|v| v.name == name));
         #[cfg(feature = "midi")]
         {
             self.port_list = None;
@@ -3033,11 +3041,9 @@ impl App {
                     Some(&Line::View(view)) => self.apply_view(view),
                     Some(&Line::Update(view)) => self.update_view(view),
                     Some(Line::Save) => self.save_new_view(),
-                    Some(Line::Export) => self.with_views_folder(FolderFor::Export),
-                    Some(Line::Import) => self.with_views_folder(FolderFor::Import),
-                    Some(Line::SaveTo) => self.want_folder(FolderFor::Export, false),
-                    Some(Line::LoadFrom) => self.want_folder(FolderFor::Import, false),
-                    Some(Line::Folder) => self.want_folder(FolderFor::Choose, true),
+                    Some(Line::SaveTo) => self.want_folder(FolderFor::Export),
+                    Some(Line::LoadFrom) => self.want_folder(FolderFor::Import),
+                    Some(Line::Folder) => self.want_folder(FolderFor::Choose),
                     None => {}
                 }
             }
@@ -3224,41 +3230,45 @@ impl App {
         self.notify(format!("Deleted \u{201c}{name}\u{201d}"));
     }
 
-    /// The views folder: the one chosen, else [`views::default_folder`].
+    /// The views folder, where the views live, if this run keeps any.
     fn views_folder(&self) -> Option<PathBuf> {
-        self.settings
-            .views_folder
-            .as_deref()
-            .filter(|f| !f.is_empty())
-            .map(PathBuf::from)
-            .or_else(views::default_folder)
+        self.views.dir().map(Path::to_path_buf)
     }
 
-    /// Exports to or imports from the views folder, closing the list; with none yet, asks the
-    /// system for one first, which becomes the views folder.
-    fn with_views_folder(&mut self, purpose: FolderFor) {
-        match self.views_folder() {
-            Some(folder) => {
-                self.views_menu = None;
-                self.use_folder(purpose, &folder);
-            }
-            None => self.want_folder(purpose, true),
+    /// Asks the system for a folder, closing the list.
+    fn want_folder(&mut self, purpose: FolderFor) {
+        self.views_menu = None;
+        if self.folder_pick.is_none() {
+            self.folder_wanted = Some(purpose);
         }
     }
 
-    /// Asks the system for a folder, closing the list; with `remember`, it becomes the views
-    /// folder.
-    fn want_folder(&mut self, purpose: FolderFor, remember: bool) {
-        self.views_menu = None;
-        if self.folder_pick.is_none() {
-            self.folder_wanted = Some((purpose, remember));
+    /// Keeps the views in `folder` from now on, remembered in the settings; when the old views
+    /// folder has views, asks whether to bring them along.
+    fn change_views_folder(&mut self, folder: PathBuf) {
+        let shown = views::short_path(&folder);
+        let old = std::mem::replace(&mut self.views, views::Store::at(folder.clone()));
+        let chosen = folder.to_string_lossy().into_owned();
+        self.remember(|s| s.views_folder = Some(chosen));
+        if let Some(hash) = self.loaded.as_ref().and_then(|l| l.hash.as_deref()) {
+            self.song_views = self.views.load(hash);
+        }
+        self.applied_view = None;
+        let moving = old
+            .dir()
+            .filter(|dir| *dir != folder.as_path() && old.has_views())
+            .and_then(|dir| self.views.plan_import(dir).ok())
+            .filter(|plan| !plan.new.is_empty() || !plan.differ.is_empty());
+        match moving {
+            Some(plan) => self.views_menu = Some(Menu::moving(plan)),
+            None => self.notify(format!("Views folder: {shown}")),
         }
     }
 
     /// Does what the folder dialog's answer was for, once it has one; a cancelled dialog does
     /// nothing.
     fn poll_folder(&mut self) {
-        let Some((purpose, remember, answered)) = &self.folder_pick else {
+        let Some((purpose, answered)) = &self.folder_pick else {
             return;
         };
         let picked = match answered.try_recv() {
@@ -3266,42 +3276,38 @@ impl App {
             Err(TryRecvError::Empty) => return,
             Err(TryRecvError::Disconnected) => None,
         };
-        let (purpose, remember) = (*purpose, *remember);
+        let purpose = *purpose;
         self.folder_pick = None;
         let Some(folder) = picked else {
             return;
         };
-        if remember {
-            let chosen = folder.to_string_lossy().into_owned();
-            self.remember(|s| s.views_folder = Some(chosen));
-        }
-        self.use_folder(purpose, &folder);
+        self.use_folder(purpose, folder);
     }
 
-    /// Exports every song's views to `folder`, imports its views, or only says it is now the
-    /// views folder.
-    fn use_folder(&mut self, purpose: FolderFor, folder: &Path) {
-        let shown = views::short_path(folder);
+    /// Saves every song's views to `folder`, loads its views, or keeps the views in it from now
+    /// on.
+    fn use_folder(&mut self, purpose: FolderFor, folder: PathBuf) {
+        let shown = views::short_path(&folder);
         match purpose {
-            FolderFor::Choose => self.notify(format!("Views folder: {shown}")),
-            FolderFor::Export => match self.views.export(folder) {
+            FolderFor::Choose => self.change_views_folder(folder),
+            FolderFor::Export => match self.views.export(&folder) {
                 Ok(songs) => self.notify(format!(
-                    "Exported the views of {songs} song{} to {shown}",
+                    "Saved the views of {songs} song{} to {shown}",
                     if songs == 1 { "" } else { "s" }
                 )),
                 Err(e) => {
-                    tracing::warn!(folder = %folder.display(), "cannot export the views: {e}");
-                    self.notify(format!("Cannot export the views: {e}"));
+                    tracing::warn!(folder = %folder.display(), "cannot save the views: {e}");
+                    self.notify(format!("Cannot save the views: {e}"));
                 }
             },
-            FolderFor::Import => match self.views.plan_import(folder) {
+            FolderFor::Import => match self.views.plan_import(&folder) {
                 Ok(plan) if plan.differ.is_empty() => self.finish_import(&plan, false),
                 Ok(plan) => self.views_menu = Some(Menu::import(plan)),
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-                    self.notify(format!("No views to import in {shown} yet"));
+                    self.notify(format!("No views to load in {shown}"));
                 }
                 Err(e) => {
-                    tracing::warn!(folder = %folder.display(), "cannot import the views: {e}");
+                    tracing::warn!(folder = %folder.display(), "cannot load the views: {e}");
                     self.notify(format!("Cannot read {shown}: {e}"));
                 }
             },
@@ -3310,13 +3316,14 @@ impl App {
 
     /// The player's answer to the import question.
     fn answer_import(&mut self, answer: Answer) {
-        let Some(Menu::Import { plan, .. }) = self.views_menu.take() else {
+        let Some(Menu::Import { plan, moving, .. }) = self.views_menu.take() else {
             return;
         };
         match answer {
             Answer::Append => self.finish_import(&plan, false),
             Answer::Overwrite => self.finish_import(&plan, true),
-            Answer::Cancel => self.notify("Nothing imported"),
+            Answer::Cancel if moving => self.notify("The old folder's views stay where they are"),
+            Answer::Cancel => self.notify("Nothing loaded"),
         }
     }
 
@@ -3330,7 +3337,7 @@ impl App {
                     self.applied_view = None;
                 }
                 let mut said = format!(
-                    "Imported: {} new song{}, {} {}, {} the same",
+                    "Views: {} new song{}, {} {}, {} the same",
                     done.new,
                     if done.new == 1 { "" } else { "s" },
                     done.changed,
@@ -3347,8 +3354,8 @@ impl App {
                 self.notify(said);
             }
             Err(e) => {
-                tracing::warn!("cannot import the views: {e}");
-                self.notify(format!("Cannot import the views: {e}"));
+                tracing::warn!("cannot bring in the views: {e}");
+                self.notify(format!("Cannot bring in the views: {e}"));
             }
         }
     }
@@ -3666,6 +3673,7 @@ pub fn main() -> Result<()> {
         songs = catalog.songs.len(),
         "catalog read"
     );
+    let views = views::Store::open(settings.views_folder.as_deref());
     let mut app = App {
         audio: None,
         device: Device::Open,
@@ -3717,7 +3725,7 @@ pub fn main() -> Result<()> {
         orders: None,
         fetch: None,
         frame_size: (1280.0, 720.0),
-        views: views::Store::open(),
+        views,
         song_views: views::SongViews::default(),
         applied_view: None,
         views_menu: None,
@@ -3915,7 +3923,7 @@ pub fn main() -> Result<()> {
             }
         }
 
-        if let Some((purpose, remember)) = app.folder_wanted.take() {
+        if let Some(purpose) = app.folder_wanted.take() {
             let (answer, answered) = std::sync::mpsc::channel();
             let start = app.views_folder().filter(|f| f.is_dir());
             sdl3::dialog::show_open_folder_dialog(
@@ -3926,7 +3934,7 @@ pub fn main() -> Result<()> {
                     let _ = answer.send(picked.ok().and_then(|folders| folders.into_iter().next()));
                 }),
             );
-            app.folder_pick = Some((purpose, remember, answered));
+            app.folder_pick = Some((purpose, answered));
         }
         app.poll_folder();
         #[cfg(feature = "midi")]

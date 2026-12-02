@@ -287,21 +287,21 @@ muted or soloed. Save as many as you like for a song, such as "Right hand" or "B
   parts it still finds and says how many it did not.
 - A song still opens as it always has; nothing changes until you pick a view. The speed, the
   transpose and the loop are not part of a view.
-- Views are yours, kept on this computer, never in the package: a file per song in `views`, beside
-  `settings.json`.
+- Views are yours, never in the package: a file per song in your **views folder**,
+  `PianoMachine\Views` in your Documents. The last line of the list shows it; pick that line to
+  choose another. If the old folder has views, you are asked whether to bring them along.
 
-**To take your views to another computer**, pick **Export every song's views to the views
-folder**, and on the other computer open any song's views and pick **Import views from the views
-folder**. The views folder is `PianoMachine\Views` in your Documents, which a cloud drive such as
-OneDrive or Dropbox often syncs already; the last line of the list shows it, and picking that line
-chooses another, such as a folder your cloud drive syncs. Songs that have no views there take the
-imported ones; where a song has other views there, you are asked once whether to **append** the
-imported views (a name already used gets a number) or **overwrite** them. The folder is only read
-when you press Import.
+**To share your views between computers**, keep the views folder in a folder your cloud drive
+syncs (OneDrive often syncs Documents already), and choose the same folder on each computer. A
+song's views are read when you open it and when you open its views, so a view saved on one
+computer shows up on the other once the drive has copied it. Avoid changing the same song's views
+on two computers at the same moment.
 
 For a one-off copy, such as onto a USB stick, **Save every song's views to another folder** and
 **Load views from another folder** ask for a folder each time and leave the views folder as it
-is.
+is. When loading, songs with no views here take the loaded ones; where a song has other views
+here, you are asked once whether to **append** the loaded views (a name already used gets a
+number) or **overwrite** them.
 
 ## Drums
 
@@ -556,7 +556,7 @@ program, recenter a stray pitch bend) and its `default_transpose` are applied wh
 | **Page Up** / **Page Down**, **Enter** | Move the parts cursor, play the part under it |
 | **R** | Reset every part (press twice to confirm) |
 | **C** | Curated parts or parts by channel (packaged songs) |
-| **V** | The song's views: save, rename, delete, export, import; **1**–**9** in the list apply one |
+| **V** | The song's views: save, rename, delete, save to or load from a folder; **1**–**9** in the list apply one |
 | **Tab** / **Shift+Tab** | Step the parts list through full, no timeline, names only and hidden |
 | **N** | Activity lights on or off |
 | **D** | Always show the drum lanes |

@@ -90,7 +90,7 @@ file can be picked. It also shows what the curation changed.
 **A view is a named setting of a song's parts that one click puts back: the grouping (curated or by
 channel), each part's play, mute and solo switches, how many rolls there are and the roll each
 part falls on, and the drum lanes muted or soloed. The player saves as many as they like for a song, and they are the player's, kept
-on their device by the song's hash, never in the package** (2026-12-02). Setting up the same parts
+in their views folder by the song's hash, never in the package** (2026-12-02). Setting up the same parts
 by hand every time a song is opened, such as "right hand, bass muted, drums on their own roll", is
 the chore a view removes. A view stored in the package could be changed only by whoever builds it,
 and the player is the one who knows how they practice a song.
@@ -128,35 +128,40 @@ and the player is the one who knows how they practice a song.
 - **Speed, transpose and the loop are not part of a view**: they are set for a passage and a sitting,
   [as before](interface.md#the-players-switches-are-remembered-a-songs-are-not).
 
-**Views move between devices as a folder, exported and imported with a button, never synced in the
-background** (2026-12-02). Export writes a folder with one file per song, named by its hash; Import
-takes the views of every song the folder holds a file for. A synced cloud folder
-is not the answer on every device: on iOS a provider's files are only reached through the Files app,
-downloaded when opened, and the app is not told when another device changed them. A folder can be
-carried any way the person already has (a share sheet, a cloud drive, a USB stick), which is
-[how KaraokeMachine's remotes move favorites](https://github.com/rrgmc/karaokemachine)
-between devices too: no account, no service of ours, nothing leaving unasked.
+**The views live in a views folder of the person's, which a cloud drive can keep in step between
+their computers; a folder can also be saved to and loaded from by hand** (2026-12-02; for part of
+the same day the views lived in the app's own config folder and moved only by Export and Import
+through the views folder, which had the person export and import every time for what a synced
+folder does by itself). One file per song, named by its hash, so two computers rarely write the
+same file, and only when the same song's views change on both.
 
-- **The folder is read only when Import is pressed**, even one that a cloud service keeps in step:
-  the player is never asked a question in the middle of opening a song.
-- **A song with no views on this device takes the imported ones; a song whose views here are the
-  same is skipped. Where they differ the player is asked to append or overwrite**: append keeps
-  this device's views and adds the imported ones (a name already used gets " 2"), overwrite
-  replaces this device's views of that song with the imported ones. The player decides every
-  difference, so there is no automatic merge, no clock to trust and no record of deletions to keep.
-  **The question is asked once for the import**, with how many songs differ (2026-12-02): a folder
-  from another device usually differs for many songs at once, and the answer is the same for all.
-- **On a desktop the views folder is set beforehand, so Export and Import ask nothing**
-  (2026-12-02; until the same day each asked for a folder): a person keeping two computers in
-  step exports and imports through the same folder every time, and picking it each time was the
-  chore. It is `PianoMachine/Views` in the person's documents until they choose another, which the
-  list shows and changes, kept in `settings.json`. Documents is a folder a cloud drive often syncs
-  already (OneDrive does on Windows), so the default can be all the setup there is. A run with
-  `PM_VIEWS` set has no default, so a trial never reaches the person's documents.
-- **Save to and load from another folder are separate lines that ask for a folder each time**
-  (2026-12-02), for a one-off copy, such as a USB stick, without changing the views folder.
+- **The views folder is `PianoMachine/Views` in the person's documents until they choose
+  another**, which the list shows and changes, kept in `settings.json`. Documents is a folder a
+  cloud drive often syncs already (OneDrive does on Windows), so the default can be all the setup
+  there is. Nothing of ours syncs: no account, no service, nothing leaving the computer that the
+  person's own drive does not send.
+- **A song's views are read when it opens and again when the list opens**, so a view saved on
+  another computer shows up once the drive has brought it; nothing is watched in the background
+  and nothing asks a question while a song opens.
+- **Choosing another views folder asks whether to bring the old one's views along**, when it has
+  any for songs the new one lacks or has otherwise: bring them, keeping the new folder's views and
+  adding the old ones; bring them, replacing the new folder's where they differ; or leave them.
+  Choosing a folder another computer already uses should not lose either side's views.
+- **Save to and load from another folder ask for a folder each time** (2026-12-02), for a one-off
+  copy, such as a USB stick, or a device whose storage cannot be synced, without changing the
+  views folder. On iOS a provider's files are only reached through the Files app and downloaded
+  when opened, so a phone port is likely to rely on these, as
+  [KaraokeMachine's remotes move favorites](https://github.com/rrgmc/karaokemachine) as a file.
+- **Loading a folder: a song with no views here takes the loaded ones; a song whose views here are
+  the same is skipped. Where they differ the player is asked to append or overwrite**: append
+  keeps the views here and adds the loaded ones (a name already used gets " 2"), overwrite replaces
+  the views here of that song with the loaded ones. The player decides every difference, so there
+  is no automatic merge, no clock to trust and no record of deletions to keep. **The question is
+  asked once**, with how many songs differ: a folder from another device usually differs for many
+  songs at once, and the answer is the same for all.
 - **A folder is picked with the system's folder dialog** (2026-12-02), the one dialog the app
   shows: drawing a folder browser in the window would be much more work for a step taken rarely,
   and on a phone the system's picker is the only way to reach a cloud drive's folders.
-- `PM_VIEWS` names another views folder for the run; set and empty, the run reads and writes none
-  (see [trial runs](repository.md#trial-runs-keep-off-the-persons-own-ports-and-data)).
+- `PM_VIEWS` names another views folder for the run, over the one chosen; set and empty, the run
+  reads and writes none (see
+  [trial runs](repository.md#trial-runs-keep-off-the-persons-own-ports-and-data)).

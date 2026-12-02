@@ -38,8 +38,8 @@ pub struct Settings {
     pub practice: PracticeSettings,
     /// What the screen shows.
     pub display: DisplaySettings,
-    /// The views folder: the one Export writes to and Import reads, chosen in the Views list;
-    /// when none, `views::default_folder`'s.
+    /// The views folder, where the song views live, chosen in the Views list; when none,
+    /// `views::default_folder`'s.
     pub views_folder: Option<String>,
 }
 

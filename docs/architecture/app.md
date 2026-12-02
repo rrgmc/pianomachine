@@ -127,10 +127,13 @@ Shift+Enter toggle the part under it; the mouse wheel on the song's screen calls
 `Loaded::prepared` takes it from the curation's MIDI and `App::load` from a loose file's bytes, so
 the same file has the same views in every package and loose. `views::Store` holds one
 `<hash>.json` a song (`SongViews`, `serde` with every field defaulted, a file that does not parse
-moved aside as `.json.bad`, written through a temporary file) in `views` beside `settings.json`,
-or `PM_VIEWS`'s folder; set and empty, `Store::keeps` is false and nothing is read or written.
-`App::show` loads the song's views into `App::song_views`; they are written at once on every
-change, and a song left with none has no file.
+moved aside as `.json.bad`, written through a temporary file) in the views folder:
+`views::folder`, which is `PM_VIEWS` when set, else `Settings::views_folder`, else
+`views::default_folder` (`PianoMachine/Views` in the documents folder); `PM_VIEWS` set and empty
+makes `Store::keeps` false and nothing is read or written. `App::show` loads the song's views into
+`App::song_views`, and `App::open_views` loads them again (finding the view put back by its name),
+for a folder a cloud drive changes; they are written at once on every change, and a song left
+with none has no file.
 
 `Loaded::capture` gives the switches as a `views::View`: the grouping, each part's play, mute,
 solo and roll with its name and channels (`views::channels`), the roll count and the drum lanes.
@@ -151,17 +154,17 @@ the same hash, grouped the other way, keeps `App::applied_view`.
 (`views_key`), text typed while a view is renamed (`type_view_name`), and the first look at a
 click (`views_click`, a right-click on a view deleting it). Its `ChoiceList` is the overlay's
 `choices`, before the MIDI port list. Delete is armed by the first press and done by a second within
-`DELETE_CONFIRM_FOR`. Export and Import use `App::views_folder`, `Settings::views_folder` or else
-`views::default_folder` (`PianoMachine/Views` in the documents folder; none with `PM_VIEWS` set),
-at once, through `App::use_folder`; with no folder, or for Save to, Load from and choosing the
-views folder, they set `App::folder_wanted`, with whether the answer becomes the views folder. The
-main loop, which holds the window, opens SDL's folder dialog
-(`sdl3::dialog::show_open_folder_dialog`) there, whose callback sends the folder down a channel
-that `App::poll_folder` reads once a frame. Paths shown are shortened by `views::short_path`.
-Export is `Store::export`. Import is `Store::plan_import`, which sorts the
-folder's songs into new, the same and differing; with none differing `Store::import` writes at
-once, otherwise the question is shown and its answer appends (a view already there is skipped, a
-name used gets a number through `views::unused_name`) or overwrites.
+`DELETE_CONFIRM_FOR`. Save to, Load from and choosing the views folder set `App::folder_wanted`;
+the main loop, which holds the window, opens SDL's folder dialog
+(`sdl3::dialog::show_open_folder_dialog`) at the views folder, whose callback sends the folder
+down a channel that `App::poll_folder` reads once a frame and hands to `App::use_folder`. Paths
+shown are shortened by `views::short_path`. Save to is `Store::export`. Load from is
+`Store::plan_import`, which sorts the folder's songs into new, the same and differing; with none
+differing `Store::import` writes at once, otherwise the question is shown and its answer appends
+(a view already there is skipped, a name used gets a number through `views::unused_name`) or
+overwrites. `App::change_views_folder` puts a `Store` on the folder chosen, remembers it, and when
+the old folder has views the new one lacks or has otherwise, plans an import from the old folder
+and asks (`Menu::moving`) whether to bring them.
 
 ## The practice aids
 

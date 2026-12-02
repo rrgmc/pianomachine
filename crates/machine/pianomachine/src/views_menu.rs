@@ -23,10 +23,6 @@ pub enum Line {
     Update(usize),
     /// Saves the parts as they are as a new view.
     Save,
-    /// Writes every song's views into the views folder.
-    Export,
-    /// Reads the views folder's views.
-    Import,
     /// Writes every song's views into a folder asked for now.
     SaveTo,
     /// Reads the views of a folder asked for now.
@@ -38,11 +34,11 @@ pub enum Line {
 /// What a folder asked of the system is for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FolderFor {
-    /// Writing every song's views into it.
+    /// Writing every song's views into it: Save to another folder.
     Export,
-    /// Reading its views.
+    /// Reading its views: Load from another folder.
     Import,
-    /// Making it the views folder.
+    /// Keeping the views in it from now on.
     Choose,
 }
 
@@ -72,12 +68,15 @@ pub enum Menu {
         /// The view a first Delete asked to delete, and when.
         delete_asked: Option<(usize, Instant)>,
     },
-    /// An import whose songs have other views here, waiting for append or overwrite.
+    /// Views to bring in, waiting for append, overwrite or cancel: from a folder loaded, or from
+    /// the old views folder when another was chosen.
     Import {
         /// What the folder brought.
         plan: ImportPlan,
         /// The line the arrows are on.
         selected: usize,
+        /// Whether the views come from the old views folder.
+        moving: bool,
     },
 }
 
@@ -100,9 +99,23 @@ impl Menu {
         }
     }
 
-    /// The question for `plan`, on Append.
+    /// The question for `plan`, loaded from a folder, on Append.
     pub fn import(plan: ImportPlan) -> Self {
-        Self::Import { plan, selected: 0 }
+        Self::Import {
+            plan,
+            selected: 0,
+            moving: false,
+        }
+    }
+
+    /// The question for `plan`, the old views folder's views, when another was chosen: bring them
+    /// along or leave them.
+    pub fn moving(plan: ImportPlan) -> Self {
+        Self::Import {
+            plan,
+            selected: 0,
+            moving: true,
+        }
     }
 
     /// How many lines there are, the Views list having `list` lines.
@@ -255,8 +268,6 @@ impl Menu {
                             views.views[i].name
                         ),
                         Line::Save => "+  Save the parts as a new view".to_owned(),
-                        Line::Export => "Export every song's views to the views folder".to_owned(),
-                        Line::Import => "Import views from the views folder".to_owned(),
                         Line::SaveTo => {
                             "Save every song's views to another folder\u{2026}".to_owned()
                         }
@@ -288,23 +299,48 @@ impl Menu {
                     hint,
                 }
             }
-            Self::Import { plan, selected } => {
+            Self::Import {
+                plan,
+                selected,
+                moving: true,
+            } => {
+                let songs = plan.new.len() + plan.differ.len();
+                ChoiceList {
+                    title: format!(
+                        "The old views folder has views of {songs} song{}",
+                        if songs == 1 { "" } else { "s" }
+                    ),
+                    items: vec![
+                        "Bring them, keeping this folder's views and adding the old ones".into(),
+                        "Bring them, replacing this folder's views where they differ".into(),
+                        "Leave them in the old folder".into(),
+                    ],
+                    selected: *selected,
+                    current: None,
+                    hint: format!("{} of them differ from this folder's", plan.differ.len()),
+                }
+            }
+            Self::Import {
+                plan,
+                selected,
+                moving: false,
+            } => {
                 let songs = plan.differ.len();
                 ChoiceList {
                     title: format!(
-                        "{songs} song{} {} other views on this device",
+                        "{songs} song{} {} other views here",
                         if songs == 1 { "" } else { "s" },
                         if songs == 1 { "has" } else { "have" }
                     ),
                     items: vec![
-                        "Append: keep this device's views and add the imported ones".into(),
-                        "Overwrite: replace this device's views with the imported ones".into(),
-                        "Cancel: import nothing".into(),
+                        "Append: keep the views here and add the loaded ones".into(),
+                        "Overwrite: replace the views here with the loaded ones".into(),
+                        "Cancel: load nothing".into(),
                     ],
                     selected: *selected,
                     current: None,
                     hint: format!(
-                        "{} new song{} and {} the same are imported either way",
+                        "{} new song{} and {} the same are loaded either way",
                         plan.new.len(),
                         if plan.new.len() == 1 { "" } else { "s" },
                         plan.same
@@ -316,19 +352,13 @@ impl Menu {
 }
 
 /// The Views list's lines, with `views` saved for the song: the views, saving the changes to the
-/// view put back when `changed` names it, then saving a new one, exporting and importing.
+/// view put back when `changed` names it, saving a new one, saving to and loading from another
+/// folder, and the views folder.
 pub fn lines(views: usize, changed: Option<usize>) -> Vec<Line> {
     (0..views)
         .map(Line::View)
         .chain(changed.map(Line::Update))
-        .chain([
-            Line::Save,
-            Line::Export,
-            Line::Import,
-            Line::SaveTo,
-            Line::LoadFrom,
-            Line::Folder,
-        ])
+        .chain([Line::Save, Line::SaveTo, Line::LoadFrom, Line::Folder])
         .collect()
 }
 
@@ -362,10 +392,10 @@ mod tests {
     #[test]
     fn the_list_numbers_the_views_and_ends_with_save_export_import() {
         let list = Menu::list().view(&song(&["Hands", "Bass"]), Some(1), false, Some("F"));
-        assert_eq!(list.items.len(), 8);
+        assert_eq!(list.items.len(), 6);
         assert_eq!(list.items[0], "1  Hands");
         assert!(list.items[2].contains("Save"));
-        assert!(list.items[7].starts_with("Views folder: F"));
+        assert!(list.items[5].starts_with("Views folder: F"));
         assert_eq!(list.current, Some(1));
         let none = Menu::list().view(&song(&[]), None, false, None);
         assert!(none.items.last().is_some_and(|l| l.contains("none yet")));
@@ -375,8 +405,6 @@ mod tests {
                 Line::View(0),
                 Line::View(1),
                 Line::Save,
-                Line::Export,
-                Line::Import,
                 Line::SaveTo,
                 Line::LoadFrom,
                 Line::Folder
@@ -401,10 +429,10 @@ mod tests {
             delete_asked: Some((0, Instant::now())),
         };
         assert_eq!(menu.delete_armed(), Some(0));
-        menu.move_by(10, 7);
-        assert_eq!(menu.selected(), 6, "the last line");
+        menu.move_by(10, 5);
+        assert_eq!(menu.selected(), 4, "the last line");
         assert_eq!(menu.delete_armed(), None);
-        menu.move_by(-10, 7);
+        menu.move_by(-10, 5);
         assert_eq!(menu.selected(), 0);
     }
 
@@ -429,6 +457,17 @@ mod tests {
         };
         let list = Menu::import(plan).view(&SongViews::default(), None, false, None);
         assert!(list.title.starts_with("2 songs have"));
+        let moving = Menu::moving(ImportPlan {
+            new: vec![("c".into(), song(&["Z"]))],
+            ..ImportPlan::default()
+        })
+        .view(&SongViews::default(), None, false, None);
+        assert!(
+            moving
+                .title
+                .contains("old views folder has views of 1 song")
+        );
+        assert!(moving.items[2].starts_with("Leave them"));
         assert_eq!(answer(0), Answer::Append);
         assert_eq!(answer(1), Answer::Overwrite);
         assert_eq!(answer(2), Answer::Cancel);
