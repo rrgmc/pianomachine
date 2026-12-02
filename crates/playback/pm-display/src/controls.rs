@@ -80,8 +80,6 @@ pub enum ControlHit {
     Scheme(Scheme),
     /// The seek bar, at this position in microseconds.
     Seek(u64),
-    /// Every part back as the song opened, as `R`.
-    Reset,
     /// A packaged song's parts by channel or curated, as `C`.
     ByChannel,
     /// One piano roll fewer, as Alt+`-`.
@@ -158,12 +156,10 @@ fn groups(controls: &Controls) -> Vec<Vec<(String, Option<ControlHit>, bool)>> {
                 )
             })
             .collect(),
-        std::iter::once(button("Reset", ControlHit::Reset, false))
-            .chain(
-                controls
-                    .by_channel
-                    .map(|on| button("By channel", ControlHit::ByChannel, on)),
-            )
+        controls
+            .by_channel
+            .map(|on| button("By channel", ControlHit::ByChannel, on))
+            .into_iter()
             .collect(),
         // Last, so a narrow window leaves it off before the parts' switches: Alt+-/= still work.
         vec![
@@ -181,7 +177,8 @@ pub(crate) fn layout(text: &Text, row: FRect, controls: &Controls) -> Strip {
     let mut items = Vec::new();
     let mut x = row.x;
     let right = row.x + row.w;
-    for group in groups(controls) {
+    // A loose file's By channel group is empty.
+    for group in groups(controls).into_iter().filter(|g| !g.is_empty()) {
         let widths: Vec<f32> = group
             .iter()
             .map(|(label, hit, _)| small.width(label) + if hit.is_some() { 2.0 * PAD } else { PAD })
@@ -340,8 +337,7 @@ mod tests {
         let controls = controls();
         let strip = layout(&text, FRect::new(8.0, 50.0, 1264.0, 20.0), &controls);
         let hits: Vec<ControlHit> = strip.items.iter().filter_map(|i| i.hit).collect();
-        assert_eq!(hits.len(), 16, "every button fits a wide window");
-        assert!(hits.contains(&ControlHit::Reset));
+        assert_eq!(hits.len(), 15, "every button fits a wide window");
         assert!(
             !hits.contains(&ControlHit::ByChannel),
             "a loose file has none"

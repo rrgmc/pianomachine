@@ -180,6 +180,8 @@ pub enum PanelHit {
     Roll(usize),
     /// The Play heading over the Play boxes: play every part, or none when all are played.
     PlayAll,
+    /// The Reset button on the list's last line: every part back as the song opened.
+    Reset,
 }
 
 /// A song as the screen shows it: its notes, its parts, and which parts the player plays.
@@ -315,7 +317,8 @@ struct Panel {
     y: f32,
     w: f32,
     h: f32,
-    /// Height of a line; line 0 is the heading, line `n + 1` is part `first + n`.
+    /// Height of a line; line 0 is the heading, line `n + 1` is part `first + n`, and line
+    /// `rows + 1` holds the Reset button.
     line_h: f32,
     /// The first part in view.
     first: usize,
@@ -336,6 +339,8 @@ struct Panel {
     /// Left edge of the part's kind picture, between the timeline and the name.
     kind_x: f32,
     name_x: f32,
+    /// The Reset button, at the right end of the line under the parts.
+    reset: FRect,
 }
 
 impl Panel {
@@ -355,6 +360,8 @@ impl Screen {
     const TEXT_SCALE: f32 = 2.0;
     /// The parts list's widest share of the window; longer names are cut.
     const PANEL_SHARE: f32 = 0.45;
+    /// The label of the parts list's Reset button.
+    const RESET: &str = "Reset";
     /// The drum strip's widest share of the window.
     const DRUM_SHARE: f32 = 0.35;
     /// A white key's width the drum lanes leave the keys before taking their own, in pixels, with
@@ -678,8 +685,8 @@ impl Screen {
     pub fn part_rows(&self, text: &Text, height: f32, parts: usize) -> usize {
         let line_h = Self::panel_line_h(text);
         let room = height - Self::keys_h(height) - 8.0 - self.panel_y() - Panel::PAD;
-        // Less one line for the heading.
-        let rows = ((room / line_h).floor() as usize).saturating_sub(1).max(1);
+        // Less one line for the heading and one for Reset.
+        let rows = ((room / line_h).floor() as usize).saturating_sub(2).max(1);
         rows.min(parts)
     }
 
@@ -741,15 +748,19 @@ impl Screen {
         let name_w = name_w.max(heading_w);
         let kind_w = Self::kind_w(text);
         let boxes = Self::BOXES.len() as f32;
+        let reset_w = small.width(Self::RESET) + 2.0 * pad;
         let w = (key_w + boxes * box_w + light_w + timeline_w + kind_w + name_w + 2.0 * pad)
+            .max(reset_w + 2.0 * pad)
             .min(width * Self::PANEL_SHARE);
-        let h = (rows + 1) as f32 * line_h + pad;
+        let h = (rows + 2) as f32 * line_h + pad;
         let x = (width - w - 8.0).max(0.0);
+        let y = self.panel_y();
+        let reset_y = y + pad / 2.0 + (rows + 1) as f32 * line_h;
         let play_x = x + pad + key_w;
         let light_x = play_x + boxes * box_w;
         Some(Panel {
             x,
-            y: self.panel_y(),
+            y,
             w,
             h,
             line_h,
@@ -764,6 +775,7 @@ impl Screen {
             timeline_w: overlay.timeline.map_or(0.0, |_| Self::timeline_w(width)),
             kind_x: light_x + light_w + timeline_w,
             name_x: light_x + light_w + timeline_w + kind_w,
+            reset: FRect::new(x + w - pad - reset_w, reset_y + 2.0, reset_w, line_h - 4.0),
         })
     }
 
@@ -829,6 +841,11 @@ impl Screen {
         let panel = self.panel(text, size, overlay)?;
         if x < panel.x || x > panel.x + panel.w || y < panel.line_y(0) {
             return None;
+        }
+        let reset = panel.reset;
+        if (reset.x..=reset.x + reset.w).contains(&x) && (reset.y..=reset.y + reset.h).contains(&y)
+        {
+            return Some(PanelHit::Reset);
         }
         let line = ((y - panel.line_y(0)) / panel.line_h) as usize;
         if line == 0 && (panel.play_x..panel.mute_x).contains(&x) {
@@ -1529,6 +1546,20 @@ impl Screen {
         let count = overlay.parts.len();
         let names = Self::parts_heading(panel.first, panel.rows, count);
         small.draw(canvas, &names, panel.name_x, text_y(0), heading)?;
+        // Reset, under the parts: a button as the control strip's are.
+        canvas.set_draw_color(Color::RGB(40, 40, 52));
+        canvas.fill_rect(panel.reset)?;
+        canvas.set_draw_color(Color::RGB(72, 72, 88));
+        canvas.draw_rect(panel.reset)?;
+        let reset_x = panel.reset.x + (panel.reset.w - small.width(Self::RESET)) / 2.0;
+        let reset_y = panel.reset.y + (panel.reset.h - small.line_height()) / 2.0;
+        small.draw(
+            canvas,
+            Self::RESET,
+            reset_x,
+            reset_y,
+            Color::RGB(190, 190, 200),
+        )?;
         // Names longer than the list is wide are cut at its edge.
         let previous = canvas.clip_rect();
         canvas.set_clip_rect(sdl3::rect::Rect::new(
@@ -2655,7 +2686,15 @@ mod tests {
         let end = panel.x + panel.w - Panel::PAD;
         assert_eq!(hit(end, line(0)), None, "the heading's end");
         assert_eq!(hit(end, line(1)), Some(PanelHit::Name(0)), "a part's line");
-        assert_eq!(hit(panel.play_x + 2.0, line(4)), None, "below");
+        let reset = panel.reset;
+        assert_eq!(
+            hit(reset.x + reset.w / 2.0, line(4)),
+            Some(PanelHit::Reset),
+            "Reset, on the line under the parts"
+        );
+        assert!(reset.x + reset.w <= panel.x + panel.w, "{panel:?}");
+        assert_eq!(hit(panel.play_x + 2.0, line(4)), None, "left of Reset");
+        assert_eq!(hit(panel.play_x + 2.0, line(5)), None, "below");
         assert_eq!(hit(5.0, line(1)), None, "left of the list");
         assert_eq!(
             screen.panel_hit(&text, size, &Overlay::default(), panel.play_x, line(1)),

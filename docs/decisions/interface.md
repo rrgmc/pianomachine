@@ -96,8 +96,8 @@ those right-clicks it is not a toggle: a second one does not stop playing the pa
 **Alt+`-` and Alt+`=`, or the Rolls stepper at the end of the control strip, take a roll away and
 add one; Alt+`0` puts every part on the first roll and keeps the rolls** (2026-12-01). Alt is
 already the rolls' modifier, and `-` and `=` already step the speed: the same keys with Alt step
-the rolls. The stepper is the strip's last group, so a narrow window leaves it off before Reset
-and By channel. `--rolls N` and `--roll R:N,N` (parts on roll R) set them at the start.
+the rolls. The stepper is the strip's last group, so a narrow window leaves it off before By
+channel. `--rolls N` and `--roll R:N,N` (parts on roll R) set them at the start.
 
 **A click on the Play heading over the Play boxes plays every part, or, when every part is
 played already, only the part played last before** (2026-12-01, changed the same day). With every
@@ -143,7 +143,7 @@ are accompaniment set up on purpose, and stopping them with every right-click me
 again after each. Now the right-click plays the part picked and stops the others on the first roll;
 parts on other rolls keep their Play boxes, and the part picked keeps its roll, wherever it is.
 
-**R, or the Reset button in the control strip, puts every part back as the
+**R, or the Reset button under the parts list, puts every part back as the
 song opened: only the busiest played, none muted or soloed, one piano roll, every drum lane sounding**
 (2026-12-01). After trying parts out the switches are scattered over several columns and the drum
 pads, and undoing them one at a time, or with the four `0` keys, is a chore; one press starts over.
@@ -274,6 +274,12 @@ the list takes width from the notes, the timeline most of it, and how much of th
 that changes with what is being done: picking parts needs the switches, playing needs at most the
 names and lights. One key stepping through the views keeps them a press apart without a key each.
 The number keys and the cursor still work the switches in every view. `--parts-view` picks the view at the start.
+
+**Reset is on a line of its own under the parts list, at its right end** (2026-12-02),
+superseding its place in the control strip below. Among the strip's buttons it was easy to hit by
+mistake while reaching for the others, and one click undoes every part's switches. Under the list
+it sits with the switches it resets, away from the buttons used while playing, and on its own line
+it does not widen the name column as it did on the heading. It shows in every view of the list.
 
 **Reset and the By channel switch are in the control strip, not on the parts list's heading;
 the timeline column is 6% of the window wide, from 60 to 120 pixels** (2026-12-01). On the heading
