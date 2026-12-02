@@ -317,11 +317,21 @@ layers still go under the bright one, each drawn white keys first, then black.
 Selectable schemes come with the practice aids: pitch class (the default) and a color per part
 (built 2026-11-30):
 
-- **Part**: a color per part from a palette of ten, in part order; notes in no part gray.
-  **A part's black-key notes take a near variant of its color** (2026-12-01): turned about 22°
-  round the color wheel and a little darker, so they still read as the part's while standing
-  apart from its white-key notes. Before, both fell in one color, where pitch class already
-  darkens a sharp.
+- **Part**: a color per part from a ranked palette of sixteen; notes in no part gray.
+  - **The palette is ranked by perceived difference** (2026-12-02): each color is the one
+    farthest (CIEDE2000) from every color before it and from their black-key shades, so the first
+    parts get the most distinct colors. No sixteen colors can all be told apart at a glance as
+    thin falling notes; about eight can, so the ranking makes sure the parts a song usually has
+    get those. The hand-picked sixteen it replaced had near-twins (orange and yellow, red and
+    pink): their closest pair, shades included, was about a quarter as far apart as now.
+  - **The keyboard's parts take the colors in order, drum parts from the end** (2026-12-02): a
+    drum part's notes fall in the drum lanes' own colors, so it would only waste a distinct
+    color on its name. The colors stay put for a song, whatever is played or watched: a color
+    that changed at a click read as another part.
+  - **A part's black-key notes are a darker shade of its color** (2026-12-02), the same hue. From
+    2026-12-01 they were also turned about 22° round the color wheel, which carried them toward
+    the next part's color (orange toward yellow, red toward pink). Before that, both fell in one
+    color, where pitch class already darkens a sharp.
 
 **Only these two schemes are offered** (2026-12-01; pitch class shaded by octave, and a color per
 hand, blue left and green right, were built 2026-11-30 and removed). Pitch class names the key to

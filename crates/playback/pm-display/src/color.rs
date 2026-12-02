@@ -79,42 +79,61 @@ impl Scheme {
     }
 }
 
-/// The colors parts take in [`Scheme::Part`], in turn: sixteen, one per MIDI channel, so no
-/// two parts share one unless a song has more parts than a file has channels.
+/// The colors parts take in [`Scheme::Part`], ranked: each the farthest, in perceived
+/// difference (CIEDE2000), from every color before it and from their black-key shades, so the
+/// first few parts get the most distinct colors. Sixteen, one per MIDI channel; past them, they
+/// repeat.
 const PART_COLORS: [Rgb; 16] = [
-    (240, 170, 60),
-    (80, 160, 245),
-    (110, 205, 100),
-    (230, 90, 110),
-    (175, 120, 235),
-    (60, 200, 200),
-    (235, 215, 80),
-    (240, 130, 190),
-    (150, 190, 90),
-    (200, 140, 100),
-    (250, 105, 65),
-    (130, 135, 250),
-    (150, 230, 200),
-    (210, 70, 200),
-    (175, 215, 255),
-    (255, 195, 150),
+    (245, 165, 40),  // orange
+    (0, 195, 0),     // green
+    (255, 75, 90),   // red
+    (240, 15, 255),  // magenta
+    (0, 195, 195),   // teal
+    (0, 150, 255),   // blue
+    (255, 255, 180), // cream
+    (225, 150, 195), // rose
+    (135, 240, 180), // mint
+    (165, 150, 255), // lavender
+    (255, 180, 150), // peach
+    (255, 105, 15),  // vermilion
+    (210, 195, 0),   // mustard
+    (255, 60, 150),  // pink
+    (75, 195, 240),  // sky
+    (165, 225, 45),  // lime
 ];
 
-/// The color of part `part`, by number, in [`Scheme::Part`].
-pub fn part_color(part: usize) -> Rgb {
-    PART_COLORS[part % PART_COLORS.len()]
+/// Each part's color in [`Scheme::Part`], by part number, from whether each is a drum part.
+///
+/// The parts on the keyboard take the ranked colors in order, so they get the most distinct ones;
+/// drum parts take them from the end, as their notes fall in the drum lanes' own colors and only
+/// their names show the part's.
+pub fn part_colors(drums: impl IntoIterator<Item = bool>) -> Vec<Rgb> {
+    let (mut keys, mut lanes) = (0, 0);
+    drums
+        .into_iter()
+        .map(|drum| {
+            let rank = if drum {
+                lanes += 1;
+                PART_COLORS.len() - 1 - (lanes - 1) % PART_COLORS.len()
+            } else {
+                keys += 1;
+                (keys - 1) % PART_COLORS.len()
+            };
+            PART_COLORS[rank]
+        })
+        .collect()
 }
 
 /// A note in no part, in [`Scheme::Part`].
 const NO_PART_COLOR: Rgb = (150, 150, 160);
 
-/// What a part's notes are colored by: the scheme, and the part.
+/// What a part's notes are colored by: the scheme, and the part's color.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Coloring {
     /// The scheme.
     pub scheme: Scheme,
-    /// The part, by number; `None` for notes in no part.
-    pub part: Option<usize>,
+    /// The part's color in [`Scheme::Part`], from [`part_colors`]; `None` for notes in no part.
+    pub part_color: Option<Rgb>,
 }
 
 impl Coloring {
@@ -123,7 +142,7 @@ impl Coloring {
         match self.scheme {
             Scheme::PitchClass => pitch_class(key),
             Scheme::Part => {
-                let color = self.part.map_or(NO_PART_COLOR, part_color);
+                let color = self.part_color.unwrap_or(NO_PART_COLOR);
                 if crate::keyboard::is_black(key) {
                     black_key_variant(color)
                 } else {
@@ -134,39 +153,14 @@ impl Coloring {
     }
 }
 
-/// A part's color on its black-key notes: the same color turned a little round the color wheel
-/// and a little darker, so it still reads as the part's while its black-key notes stand apart.
+/// A part's color on its black-key notes: a darker shade of it, the same hue, so it reads as the
+/// part's and never drifts toward another part's color.
 fn black_key_variant(color: Rgb) -> Rgb {
-    shade(rotate_hue(color, BLACK_KEY_HUE_DEGREES), 0.85)
+    shade(color, BLACK_KEY_SHADE)
 }
 
-/// How far a black-key note's color is turned from its part's, in degrees.
-const BLACK_KEY_HUE_DEGREES: f32 = 22.0;
-
-/// `color` turned `degrees` round the color wheel, keeping its brightness (the matrix of CSS's
-/// `hue-rotate`).
-pub fn rotate_hue((r, g, b): Rgb, degrees: f32) -> Rgb {
-    let (sin, cos) = degrees.to_radians().sin_cos();
-    let (r, g, b) = (f32::from(r), f32::from(g), f32::from(b));
-    let channel = |kr: f32, kg: f32, kb: f32| (kr * r + kg * g + kb * b).clamp(0.0, 255.0) as u8;
-    (
-        channel(
-            0.213 + cos * 0.787 - sin * 0.213,
-            0.715 - cos * 0.715 - sin * 0.715,
-            0.072 - cos * 0.072 + sin * 0.928,
-        ),
-        channel(
-            0.213 - cos * 0.213 + sin * 0.143,
-            0.715 + cos * 0.285 + sin * 0.140,
-            0.072 - cos * 0.072 - sin * 0.283,
-        ),
-        channel(
-            0.213 - cos * 0.213 - sin * 0.787,
-            0.715 - cos * 0.715 + sin * 0.715,
-            0.072 + cos * 0.928 + sin * 0.072,
-        ),
-    )
-}
+/// How bright a part's black-key notes are against its white-key ones.
+const BLACK_KEY_SHADE: f32 = 0.7;
 
 /// `color` moved toward white by `amount` (0 keeps it, 1 is white).
 pub fn tint((r, g, b): Rgb, amount: f32) -> Rgb {
@@ -211,9 +205,10 @@ mod tests {
     fn a_part_has_one_color() {
         assert_eq!(Scheme::from_name("part"), Some(Scheme::Part));
         assert_eq!(Scheme::from_name("octave"), None);
-        let coloring = |part| Coloring {
+        let colors = part_colors([false; 3]);
+        let coloring = |part: Option<usize>| Coloring {
             scheme: Scheme::Part,
-            part,
+            part_color: part.map(|p| colors[p]),
         };
         assert_eq!(
             coloring(Some(1)).of(60),
@@ -226,39 +221,40 @@ mod tests {
     }
 
     #[test]
-    fn a_parts_black_key_notes_are_a_near_shade_of_its_color() {
+    fn a_parts_black_key_notes_are_a_darker_shade_of_its_color() {
         let coloring = Coloring {
             scheme: Scheme::Part,
-            part: Some(0),
+            part_color: Some(PART_COLORS[0]),
         };
         let (white, black) = (coloring.of(60), coloring.of(61));
-        assert_ne!(white, black, "black keys set apart");
-        let distance = |a: u8, b: u8| u8::abs_diff(a, b);
-        assert!(
-            distance(white.0, black.0) < 80
-                && distance(white.1, black.1) < 80
-                && distance(white.2, black.2) < 80,
-            "still the part's color: {white:?} against {black:?}"
-        );
-        let gray = rotate_hue((128, 128, 128), 22.0);
-        assert!(
-            [gray.0, gray.1, gray.2]
-                .iter()
-                .all(|c| c.abs_diff(128) <= 1),
-            "a gray has no hue to turn: {gray:?}"
-        );
+        assert_eq!(black, shade(white, BLACK_KEY_SHADE), "the same hue, darker");
     }
 
     #[test]
     fn sixteen_parts_have_sixteen_colors() {
-        let colors: Vec<Rgb> = (0..16).map(part_color).collect();
-        for (i, a) in colors.iter().enumerate() {
+        let colors = part_colors([false; 17]);
+        for (i, a) in colors[..16].iter().enumerate() {
             assert_ne!(*a, NO_PART_COLOR);
-            for b in &colors[i + 1..] {
+            for b in &colors[i + 1..16] {
                 assert_ne!(a, b, "two parts share a color");
             }
         }
-        assert_eq!(part_color(16), part_color(0), "past sixteen, they repeat");
+        assert_eq!(colors[16], colors[0], "past sixteen, they repeat");
+    }
+
+    #[test]
+    fn the_keyboards_parts_take_the_first_colors_and_drums_the_last() {
+        let colors = part_colors([true, false, false, true, false]);
+        assert_eq!(
+            colors,
+            [
+                PART_COLORS[15],
+                PART_COLORS[0],
+                PART_COLORS[1],
+                PART_COLORS[14],
+                PART_COLORS[2]
+            ]
+        );
     }
 
     #[test]
