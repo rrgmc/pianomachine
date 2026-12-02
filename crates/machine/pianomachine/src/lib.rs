@@ -6007,9 +6007,9 @@ mod tests {
         assert!(soundfont.is_some());
         assert!(!problem);
         assert_eq!(notice.len(), 2);
-        assert_eq!(notice[0], "No SoundFont set");
+        assert_eq!(notice[0], "No sound bank chosen");
         assert!(notice[1].starts_with("Playing the bundled GeneralUser GS"));
-        assert!(notice[1].contains("Colombo") && notice[1].contains("PM_SOUNDFONT"));
+        assert!(notice[1].contains("Colombo") && !notice[1].contains("PM_SOUNDFONT"));
     }
 
     #[test]
@@ -6018,7 +6018,7 @@ mod tests {
         assert!(soundfont.is_some());
         assert!(problem);
         assert_eq!(notice.len(), 2);
-        assert!(notice[0].starts_with("Cannot load SoundFont no-such-bank.sf2: "));
+        assert!(notice[0].starts_with("Cannot load the sound bank no-such-bank.sf2: "));
         assert!(notice[1].starts_with("Playing the bundled"));
     }
 }

@@ -10,7 +10,7 @@ linked statically (`build-from-source-static`); its CMake build needs
 ## Widgets and the scale
 
 `ui` holds the widgets the redesigned screens are built from
-([the plan](../plans/layout.md)). **Sizes are in points**: `ui::Scale` turns them into pixels from
+([the layout](../decisions/interface.md#one-layout-for-the-mouse-and-for-touch)). **Sizes are in points**: `ui::Scale` turns them into pixels from
 the window's display scale (`Window::display_scale`, the same factor the font is sized by), and
 `Scale::touch`, set on iOS and Android, makes every target at least 44 points
 (`Scale::TOUCH_TARGET`; 30 with a mouse). The app keeps one `Scale` and hands it to every frame

@@ -13,9 +13,11 @@ and key hints and command-line text in the notices. It worked with a mouse and k
 like a developer's tool, and a finger could not use it: a finger has one button, and the targets
 were sized for a pointer. Fitting that screen to touch one item at a time (a long-press menu for
 each right-click, a "More" button for what does not fit) would have kept the clutter and added
-gestures. One redesign, for both kinds of screen, replaces it. It is built to
-[the layout plan](../plans/layout.md), from a clickable mockup kept beside it; until a piece is
-built, the entries below describe the screen as it is.
+gestures. One redesign, for both kinds of screen, replaces it. It was built the same day, from a clickable
+mockup. The entries further down that describe the control strip, the status line, the parts
+list's boxes and their mouse buttons, Tab's views of the list and the Settings list are marked
+replaced; they are kept for their reasoning, and their keys still work unless an entry says
+otherwise.
 
 - **The falling notes and the keyboard take the screen.** A bar along the bottom holds only what
   is used all the time: back to the start, play and pause, the time, the seek bar with the loop on
@@ -71,6 +73,27 @@ the title, the artist, the length and the number of parts, in a grid that uses t
 Filters above it pick **All**, **Recent**, **Favorites** or one package. Typing still searches at
 once on a desktop, and a tap on the field searches on a tablet.
 
+**Any part's role can be changed, the last part played's too; with no part played, the part in
+focus falls** (2026-12-02; replaces one part always played, in [the keys for parts](#the-keys-for-parts)). With
+the roles a row of four buttons, refusing *Heard* or *Off* on the only part that falls would leave a
+button that does nothing, and a notice to explain it. Watch mode
+([the part in focus](display.md#with-no-part-played-the-part-in-focus-is-drawn)) keeps the screen
+from going empty, so nothing needs refusing. A song still opens with its busiest part played, and
+Reset and `0` still play one part.
+
+**The drum strip's pads keep their clicks: a click mutes a drum, a right-click solos it**
+(2026-12-02). The pads are where the drums fall and light, so the eye is already there; a drums row
+in the Parts panel would add six lanes of switches to a panel kept to one row a part. Solo stays on
+the right button, which a finger lacks: soloing one drum is rare, and Reset clears it.
+
+**Song views are opened from the Parts panel**, its Views button under the rows naming the view put
+back, and with V (2026-12-02). A view saves the parts' setup, so it sits where the parts are set
+up, not in View with the display's switches. The views folder, chosen once, is in Settings.
+
+**The lyrics stay a row of their own over the notes** (2026-12-02). Drawn over the top of the rolls,
+the words would cover the notes arriving and be hard to read across their colors; the row costs a
+little of the notes' height only when the song has lyrics and they are on.
+
 ## Songs are picked in the app's own window
 
 **The song list and the parts list are in the app window, used with the keyboard and the mouse**
@@ -119,7 +142,12 @@ content hash, so a song keeps its star when its package is rebuilt or copied els
 
 **A number key, or a click on a part's name or Play box, toggles play; Shift with the number, or a
 click on its Mute box, toggles mute; `0` plays none and Shift+`0` unmutes all** (milestone 2,
-2026-11-30).
+2026-11-30; the clicks replaced 2026-12-02 by [the layout](#one-layout-for-the-mouse-and-for-touch): a part's role buttons set play and mute, and a click on its row
+picks it).
+
+**The mouse-button entries below, on the Play, Mute, Solo and Roll boxes, the Play heading, the
+part's name and the timelines, are replaced 2026-12-02 by [the layout](#one-layout-for-the-mouse-and-for-touch)**: the Parts panel's role buttons, Solo button and roll
+chip take one click each, the same on every mouse button and with a finger. Their keys still work.
 
 **Every part, past 9 too, is reached with a cursor in the parts list: Page Up and Page Down move it
 a part at a time, Enter toggles play and Shift+Enter mute** (2026-11-30). The number keys stay the
@@ -227,12 +255,14 @@ switch. A part already alone on the last roll stays there, and is played if it w
 those right-clicks it is not a toggle: a second one does not stop playing the part.
 
 **Alt+`-` and Alt+`=`, or the Rolls stepper at the end of the control strip, take a roll away and
-add one; Alt+`0` puts every part on the first roll and keeps the rolls** (2026-12-01). Alt is
+add one; Alt+`0` puts every part on the first roll and keeps the rolls** (2026-12-01; the stepper
+is in the View panel since 2026-12-02). Alt is
 already the rolls' modifier, and `-` and `=` already step the speed: the same keys with Alt step
 the rolls. The stepper is the strip's last group, so a narrow window leaves it off before By
 channel. `--rolls N` and `--roll R:N,N` (parts on roll R) set them at the start.
 
-**The control strip starts with Play/Pause and Stop, drawn as icons** (2026-12-02). Playing is
+**The control strip starts with Play/Pause and Stop, drawn as icons** (2026-12-02; replaced 2026-12-02 by [the layout](#one-layout-for-the-mouse-and-for-touch), whose
+bottom bar holds them). Playing is
 what every other control waits on, so a mouse user should not need Space for it, and the first
 group is the one a narrow window keeps. One button toggles play and pause, showing what a click
 will do (▶, or ❚❚ while playing); Stop pauses and goes back to where Home goes, the start or the
@@ -240,7 +270,7 @@ loop's A. Icons rather than words: they are understood in every language and nar
 word, and are drawn as shapes so no font has to carry the glyphs.
 
 **The control strip is two rows: what is heard and where, then what the screen shows**
-(2026-12-02). One row had grown past a 1280-pixel window: the transport pushed the rolls off it,
+(2026-12-02; replaced 2026-12-02 by [the layout](#one-layout-for-the-mouse-and-for-touch): the Practice and View panels). One row had grown past a 1280-pixel window: the transport pushed the rolls off it,
 and in Portuguese the note aids too. The first row holds the transport, speed, transpose,
 metronome and count-in, and the loop, then the seek bar, so the loop's buttons sit beside the bar
 that shows it; the second holds Views and Settings, the note aids, the colors, By channel and the
@@ -248,7 +278,8 @@ rolls. The second row ends with room to spare, and is where a new display settin
 sound setting takes from the seek bar. The falling notes give up one row's height for it.
 
 **The strip's second row also holds the chords over the lyrics, the chords and beat lines on the
-rolls, the drum lanes, and the MIDI port lists** (2026-12-02). Each was only a key or a line of
+rolls, the drum lanes, and the MIDI port lists** (2026-12-02; replaced 2026-12-02 by [the layout](#one-layout-for-the-mouse-and-for-touch): the View and Settings
+panels). Each was only a key or a line of
 the Settings list (they stay there too), and they change what is seen or heard as a song is
 learned. Chords sit beside Lyrics, which they are drawn over; the roll chords button names its
 choice and steps through them, a right-click back, as the Settings line does. The two still
@@ -257,7 +288,8 @@ channel, leaves them off before the rest; MIDI in and out are there only in an a
 
 **A left-click that starts the Play all mode also colors the notes by part, and its end puts
 back the colors it changed; a right-click starts the mode with the colors as they are**
-(2026-12-02). With every part falling, pitch colors cannot tell one part from another, so the mode
+(2026-12-02; the right-click went with the layout the same day: *Show every part* in the Parts
+panel always colors by part, and the colors can be changed in View while the mode is on). With every part falling, pitch colors cannot tell one part from another, so the mode
 is most useful in part colors; but someone who knows the song may want pitch colors, so the colors
 still switch in the mode, and the right-click leaves them alone. The end of the mode (a second
 click, Reset or another song) puts back the colors from before the left-click, whatever was chosen
@@ -266,7 +298,8 @@ only the person's own choice is.
 
 **The Play all button, left of Reset under the parts list, is a mode: on, every part is
 played; off, every Play box goes back exactly as it was when the mode began** (2026-12-02;
-replaces the click on the Play heading, below). A click on a heading that checked or unchecked a
+replaces the click on the Play heading, below; named *Show every part* under the Parts panel's rows
+since the layout). A click on a heading that checked or unchecked a
 whole column was confusing: nothing said it was a switch, and its second click went to the part
 played last rather than to what was there before. A button says what it does, and a mode that
 remembers the boxes makes the round trip exact, however many parts were played. In the mode the
@@ -281,7 +314,9 @@ part played they all fall, so the whole song falls as on the screen before one p
 time; a second click goes back to where the player was, rather than to no part played, which is no
 longer allowed (see the next entry).
 
-**One part is always played, and a click on a part's name does nothing** (2026-12-01). A click on
+**One part is always played, and a click on a part's name does nothing** (2026-12-01; replaced
+2026-12-02 by [any part's role can be changed](#one-layout-for-the-mouse-and-for-touch), and a
+click on a part's row now picks it). A click on
 the name moved the focus, which changed what fell on the screen without any box changing, and was
 confusing; a song with no part played then drew the part in focus, another rule to learn. Now a song
 opens with its busiest part played, the only part played cannot be unchecked (a notice says why;
@@ -314,7 +349,7 @@ were played, the Play boxes showing the change; the part keeps its roll. Steppin
 is one right-click each.
 
 **A right-click on a part's name stops only the other parts on the first roll** (2026-12-01;
-amends the entry above). The first roll is where the part learned is; the parts played on other rolls
+amends the entry above; gone 2026-12-02 with the right-click on the name). The first roll is where the part learned is; the parts played on other rolls
 are accompaniment set up on purpose, and stopping them with every right-click meant setting them up
 again after each. Now the right-click plays the part picked and stops the others on the first roll;
 parts on other rolls keep their Play boxes, and the part picked keeps its roll, wherever it is.
@@ -323,7 +358,7 @@ parts on other rolls keep their Play boxes, and the part picked keeps its roll, 
 or several rolls, the parts are told apart by color, and finding a note's part meant matching it
 to the chips in the list. A left click on a note's box now selects that part's line, as a click on
 its name does: it changes nothing that is played, shows the parts list if it was hidden, and
-scrolls it to the line, as the arrow keys do. Where notes overlap, the note drawn on top is the
+scrolls it to the line, as the arrow keys do (the Parts panel since 2026-12-02). Where notes overlap, the note drawn on top is the
 one picked; a black key's note is over a white key's. The note boxes move while the song plays, so
 it is easiest when paused. Drum hits are not picked this way: a click on the drum strip mutes a lane,
 as before.
@@ -352,7 +387,8 @@ off for one run; they take a narrow column and help
 most to someone choosing parts.
 
 **With the colors by part, each part's name sits on a chip drawn as its falling notes are**
-(2026-12-01), so the list is also the legend of the falling notes; the light, when lit, takes the
+(2026-12-01; since 2026-12-02 each row of the Parts panel has a number square in its part's color
+instead, in every scheme), so the list is also the legend of the falling notes; the light, when lit, takes the
 part's color too. The chip is in the color a part not played falls in, under half brightness: a
 name written in the full color did not match it (a bright orange name beside dark brown notes was
 read as another part's). **The chip keeps that color when the part is played; its writing turns
@@ -362,7 +398,7 @@ played and keeps each part's color fixed, on its chip and its row of the timelin
 other schemes the name stays in the colors of its switches.
 
 **A parts list longer than the room under the title scrolls**, so it never runs past the keyboard
-(2026-11-30): it follows the cursor, the mouse wheel scrolls it, and its heading says which parts are
+(2026-11-30; replaced 2026-12-02 by [the layout](#one-layout-for-the-mouse-and-for-touch): the Parts panel's densities, scrolling past the densest): it follows the cursor, the mouse wheel scrolls it, and its heading says which parts are
 in view ("Part (3-12 of 20)").
 
 ## Text is drawn in a system font
@@ -374,14 +410,17 @@ as KaraokeMachine uses, rather than one bundled, leaves no font file to vendor. 
 falls back to SDL's built-in debug font, with a notice.
 
 **The control strip and the parts list are in the same font, smaller (0.7 of the size)**
-(2026-11-30; the help lines it once named too gave way to the keys sheet on 2026-12-01). They are
+(2026-11-30; the help lines it once named too gave way to the keys sheet on 2026-12-01; since
+2026-12-02 the song's frame, the panels and the song list's rows use the small size). They are
 read less than the title and the lyrics, and must leave room for the notes; the parts list is at
 most 45% of the window wide, cutting long names.
 
 ## The keys are listed on a sheet, not under the title
 
 **H (or ?), or a click on "H: keys" on the title line, opens a sheet of every key over the song; the two small lines of
-keys under the title are gone** (2026-12-01). Those lines had grown past what a glance reads: too
+keys under the title are gone** (2026-12-01; the "H: keys" button went 2026-12-02 with the
+[layout](#one-layout-for-the-mouse-and-for-touch), which draws no key hints; H and ? still open the
+sheet). Those lines had grown past what a glance reads: too
 small to read from the piano, shrunk further on a narrow window, and two rows of the screen taken
 from the notes for good. The sheet is drawn in the full text size, grouped by what the keys are
 for (playing, parts, practice, view, MIDI), each key in amber beside its words, in as many columns
@@ -394,6 +433,10 @@ strip was tried first, but it cost the strip's last group (the rolls) its room o
 window.
 
 ## The keys for the practice aids
+
+> The status line these entries name went with [the layout](#one-layout-for-the-mouse-and-for-touch)
+> (2026-12-02): the bottom bar shows the speed and the loop, the Practice panel the rest, and a
+> change is still confirmed in a notice.
 
 **`-` and `=` slow the song down and speed it up, in 5% steps from 25% to 150%** (milestone 5,
 2026-11-30). They sit together at the top right of the main block, need no Shift on any common
@@ -441,6 +484,10 @@ the F keys were free, sit in a row in the schemes' order, and leave the letters 
 `--colors pitch|part` sets it at the start. The scheme carries from song to song.
 
 ## The practice aids with the mouse
+
+> The control strip, the parts list's column and Tab's views of it, below, were replaced 2026-12-02 by [the layout](#one-layout-for-the-mouse-and-for-touch): the
+> bottom bar, the four panels and Tab opening and closing the Parts panel. The entries are kept for
+> their reasoning.
 
 **A control strip under the title puts the practice aids on buttons, beside a seek bar**
 (2026-12-01): speed − and +, transpose − and +, loop A, B and "No loop", the metronome, the
@@ -507,6 +554,9 @@ groups off from the right (the lyrics and colors first), keeping the seek bar.
 
 ## The Settings list holds what is changed less often
 
+> Replaced 2026-12-02 by [the layout](#one-layout-for-the-mouse-and-for-touch): the Settings panel holds these settings, Ctrl+`,` opens it, and the
+> Experimental group is kept. The entry is kept for its reasoning.
+
 **A Settings list over the song, opened with Ctrl+`,` or the Settings button beside Views at the
 start of the control strip, shows the player's settings each with its value, and changes one with
 Enter, Right or a click (Left or a right-click steps back)** (2026-12-02). Several settings were
@@ -536,7 +586,7 @@ window of the system's: it is used with the same keys and mouse as the rest of t
 
 ## The player's switches are remembered; a song's are not
 
-**The control strip's switches that are the player's are kept in `settings.json` and come back at
+**The switches that are the player's are kept in `settings.json` and come back at
 the next start: the metronome, the count-in and its click volume, the lyrics, the note names, the
 repeated names, auto-fit, the drum lanes always shown (D), the part lights (N) and the color
 scheme** (2026-12-01; the drum lanes and the part lights added the same day, being how the player
@@ -569,7 +619,8 @@ A cycle rather than a menu keeps the screen as it is, and most players have one 
 `--midi-out NAME`, `--midi-in NAME` and `--midi-thru` set them at the start.
 
 **`Shift+O` and `Shift+I`, or a click on "Out:" or "In:" in the status line, open a list of the
-outputs or the inputs to pick from** (2026-12-01): the built-in synthesizer (or no input) first,
+outputs or the inputs to pick from** (2026-12-01; since 2026-12-02 a click on the title row's port
+tag, or Change in the Settings panel): the built-in synthesizer (or no input) first,
 then the ports as the system lists them, read afresh, the one chosen marked. Up and Down move,
 Enter or a click picks and closes it, Esc or a click outside closes it; while it is open it takes
 every key. The cycle stays for one or two ports, but with loopback ports, a wavetable synthesizer
@@ -587,12 +638,12 @@ reach every port, so a player who does route through a loopback or the wavetable
 there. A loopback a program creates under its own name (loopMIDI) is not told apart and stays in
 the cycle.
 
-**`W` turns thinning for a slow link on and off** (2026-12-01; [thinning](playback.md#midi-in-and-out-are-a-build-feature)):
+**`W` turns thinning for a slow link on and off** (2026-12-01; a switch in Settings since 2026-12-02; [thinning](playback.md#midi-in-and-out-are-a-build-feature)):
 W for wireless, since Bluetooth is the slow link it is for, and T is thru. `--midi-thin` turns it
 on at the start. While it is on and an output is chosen, the status line says "Thin" beside
 "Out:", as it says "Thru".
 
-**The status line always says where the song plays** ("Out: built-in", "Out: NAME", or
+**The status line always says where the song plays** (the title row's port tags since 2026-12-02) ("Out: built-in", "Out: NAME", or
 "Out: built-in (NAME missing)" while a chosen port is away), **and which input lights the keys**
 when one is chosen ("In: NAME", "In: NAME missing"), and "Thru" when it is on (2026-11-30). A song
 quietly playing on the built-in synthesizer when the player expects their module is the confusion

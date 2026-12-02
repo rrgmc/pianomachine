@@ -68,7 +68,7 @@ browser-parts = { $count ->
 ## Fontes
 
 font-ttf-failed = Sem fontes: o SDL_ttf falhou: { $error }
-font-none = Nenhuma fonte do sistema encontrada; defina PM_FONT com um arquivo .ttf
+font-none = Nenhuma fonte do sistema encontrada; o texto é desenhado numa fonte simples
 
 ## The side panels: Practice, View and Settings.
 panel-speed = Velocidade

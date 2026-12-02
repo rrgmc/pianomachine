@@ -17,15 +17,18 @@ does not change what is drawn; see
 and hid it, its notes falling nowhere while not played, the box crossed). Hiding only changed what
 was drawn for a part not played, in watch mode; since one part is always played, watch mode is not
 reached from the parts list, so hiding did nothing a player could see but cross the box. The
-right-click went to [the mouse buttons' common meaning](interface.md#the-keys-for-parts).
+right-click went to [the mouse buttons' common meaning](interface.md#the-keys-for-parts). Watch
+mode is reached again since [the layout](interface.md#one-layout-for-the-mouse-and-for-touch), but hiding stays gone: a part's role says what falls.
 
 ## With no part played, the part in focus is drawn
 
 **When the player plays no part, the part in focus falls: watch mode** (2026-11-30, changed
 2026-12-01). Otherwise a song just opened would show an empty screen. Until 2026-12-01 watch mode
-drew every note of the song; see the next entry for why it no longer does. Since one part is
-always played ([the keys for parts](interface.md#the-keys-for-parts)), watch mode is no longer
-reached from the parts list; a song opens with its busiest part played instead.
+drew every note of the song; see the next entry for why it no longer does. From 2026-12-01 one part was
+always played ([the keys for parts](interface.md#the-keys-for-parts)), so watch mode was reached
+only before a part was chosen. Since [the layout](interface.md#one-layout-for-the-mouse-and-for-touch) (2026-12-02) the last part played can be given
+*Heard* or *Off*, and the screen then watches the part in focus. A song still opens with its
+busiest part played.
 
 ## One part on the screen, the rest on a timeline
 
@@ -51,7 +54,9 @@ the Play heading could show every part, the option was removed (the Play all but
   was one more way for the screen to change without a switch showing it. To keep a part in view
   beside the one learned, play it on another roll; playing changes nothing that is heard.
 - **The parts list gets a timeline column: where in the song each part plays, with a line at the
-  current moment.** The rest of the arrangement is still seen (where the strings come in, where
+  current moment** (gone 2026-12-02 with
+  [the layout](interface.md#one-layout-for-the-mouse-and-for-touch), which keeps the Parts panel
+  to one row a part). The rest of the arrangement is still seen (where the strings come in, where
   the guitar drops out) without its notes on the keys.
 - **Each bar of the timeline stands as high as how many of the part's notes start there**
   (2026-12-01), on one scale for all the parts, the square root of the busiest stretch's count, so

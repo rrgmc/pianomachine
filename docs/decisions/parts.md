@@ -68,7 +68,8 @@ curator can still put them elsewhere.
 
 ## A packaged song can be played by channel instead of its curated parts
 
-**A song from a package can be switched, from the control strip, between its curated parts (the
+**A song from a package can be switched, from the control strip (the Parts panel's By channel
+switch since 2026-12-02), between its curated parts (the
 package's) and parts by channel (the ones [a loose file gets](#a-loose-file-gets-one-part-per-channel)),
 and switching carries on from where the song was** (2026-12-01; it started again from the
 beginning until the same day). A curator's parts are the
@@ -117,13 +118,13 @@ and the player is the one who knows how they practice a song.
   view was saved, the parts it no longer finds are left as they are and the view says it applied
   only in part, rather than failing.
 - **The views are a list over the song, opened with V or the Views button that starts the control
-  strip** (2026-12-02), as the MIDI port list is: a view is put back with a click or its number
+  strip** (2026-12-02; the button is under the Parts panel's rows since [the layout](interface.md#one-layout-for-the-mouse-and-for-touch)), as the MIDI port list is: a view is put back with a click or its number
   (1–9) in the list. Shift, Ctrl and Alt with a number are already the parts' mute, solo and roll,
   so a view's number works inside the list, and the button comes first in the strip so a narrow
   window keeps it. The list is the views, then saving a new view; then importing and exporting,
   set apart by a rule (2026-12-02; the person found one run of lines confusing). The views folder
   was a third group until it moved to the [Settings list](interface.md#the-settings-list-holds-what-is-changed-less-often)
-  (2026-12-02): it is chosen once, not while practicing.
+  (2026-12-02; the Settings panel since the layout): it is chosen once, not while practicing.
 - **A view saved is named "View N" and renamed by typing** (F2 in the list), rather than asking
   for a name before saving: saving stays one step, and most views never need another name.
 - **The view put back is named under the parts, with an asterisk once the parts have changed
@@ -146,7 +147,7 @@ folder does by itself). One file per song, named by its hash, so two computers r
 same file, and only when the same song's views change on both.
 
 - **The views folder is `PianoMachine/Views` in the person's documents until they choose
-  another**, which the Settings list shows and changes, kept in `settings.json`. Documents is a folder a
+  another**, which the Settings panel shows and changes, kept in `settings.json`. Documents is a folder a
   cloud drive often syncs already (OneDrive does on Windows), so the default can be all the setup
   there is. Nothing of ours syncs: no account, no service, nothing leaving the computer that the
   person's own drive does not send.

@@ -1,0 +1,1 @@
+- The notices about the sound bank, the font and song views say what is happening in plain words, without naming command-line options or environment variables.
