@@ -39,7 +39,7 @@ standing between the two copies and one shared crate.
 
 | PianoMachine | KaraokeMachine | Copied | Changed |
 |---|---|---|---|
-| `pm-song/src/fixes.rs`, `automatic_fixes` (c74e350, 2026-11-30) | `km-fixes`, and its bank-select detector | `IgnoreBankSelect`, `MuteChannel`, `ForceProgram`, `RecenterBend` (KaraokeMachine's `RecentreBend`), unknown kinds kept whole | A stray bend is recentered after a fixed 0.5 s; KaraokeMachine waits one beat of the file |
+| `pm-song/src/fixes.rs`, `automatic_fixes` (c74e350, 2026-11-30) | `km-fixes`, and its bank-select detector | `IgnoreBankSelect`, `MuteChannel`, `ForceProgram`, `RecenterBend` (KaraokeMachine's `RecentreBend`), unknown kinds kept whole | A stray bend is recentered after a fixed 0.5 s; KaraokeMachine waits one beat of the file. `automatic_fixes` also mutes a channel held at volume 0 under every note (`silent_channels`) |
 | `pm-pkg/src/fixes.rs` | KaraokeMachine's manifest JSON for fixes | `{"fix":"mute_channel","channel":3}` | The UK name `recentre_bend` is kept in the JSON so the two formats agree |
 
 ### Suitability (`pm-suitability`)
