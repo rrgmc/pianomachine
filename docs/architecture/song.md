@@ -40,11 +40,10 @@ signature that changes mid-bar starts a new bar. The sequencer walks `beats` for
 `km-song`. The conventions are tried in KM's order: Soft Karaoke (a `@KMIDI KARAOKE FILE` text
 event; the other text events of the track named `Words`, else of the one with the most, `@` lines
 left out), then lyric meta events, then text events on a track named `Words`, `Lyrics` or the like.
-Lyric events on more than one track (one per singer) are read a track at a time by
-`one_singer_at_a_time`: each track is cut into phrases at its marks (or 1.2 s pauses), and where
-phrases of different tracks overlap for half the shorter one only the one with the most letters
-is kept (the earlier track on a tie); the kept phrases are joined whole, in the order they start,
-each opening a line in a marked file.
+Events of more than one track whose later tracks repeat an earlier one (a quarter of their
+syllables with the same letters on the same tick) are read by `once_per_singer`, KaraokeMachine's:
+the track with the most letters is kept whole, and the others, fullest first, add only the lines
+(their own breaks) that overlap no line kept, each opening a line in a marked file.
 `\` and `/` (or a carriage return or newline) at either end of a syllable start a line; a page is
 only a line here, since two lines are drawn at a time. A file with no marks is cut at pauses of
 1.2 s and at about 40 characters, at a word; a marked line past 64 characters is cut at a word.

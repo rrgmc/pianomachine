@@ -31,7 +31,8 @@ use crate::workspace;
 ///
 /// 2: the lyrics suitability. 3: the lyrics rubric's `no_melody` warning. 4: the melody channel.
 /// 5: the suitability rubric's revision 2. 6: words on several singers' tracks read once.
-pub const ANALYSIS_REVISION: u32 = 6;
+/// 7: that, by KaraokeMachine's rule.
+pub const ANALYSIS_REVISION: u32 = 7;
 
 /// The extensions a song file has.
 pub const SONG_EXTENSIONS: &[&str] = &["mid", "midi", "kar"];
