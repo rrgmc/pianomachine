@@ -1,12 +1,12 @@
-//! The Parts panel: a row per part, with its role, Solo and the roll it falls on.
+//! The Parts panel: a row per part, with its role, Solo and the column it falls on.
 //!
 //! **Each part has one of four roles** ([`Role`]), the four combinations of the play and mute
 //! switches named for what the person wants: *I play* (played and muted: the notes fall and the
 //! person plays them), *Shown* (played and heard: the notes fall as a guide), *Heard* (not
 //! played, heard: accompaniment) and *Off* (neither), each with a picture ([`Role::glyph`]). Solo
 //! is a button of its own, headphones, as it changes only what sounds. A part whose notes fall has
-//! a roll chip, the roll's number in its color, which a click moves to the next roll; with one
-//! roll there is none. Above the parts is how many piano rolls there are; under them Show every
+//! a column chip, the column's number in its color, which a click moves to the next column; with
+//! one column there is none. Above the parts is how many columns there are; under them Show every
 //! part, Reset and Views, and at the foot By channel.
 //!
 //! **The panel fits its parts on the screen, down to a limit.** It takes the roomiest of three
@@ -127,10 +127,10 @@ pub enum PartsHit {
     Solo(usize),
     /// A part's controls opened on a line under it in the slim panel, or closed.
     Open(usize),
-    /// A part's roll chip: to the next roll.
-    Roll(usize),
-    /// One piano roll fewer (`false`) or one more.
-    Rolls(bool),
+    /// A part's column chip: to the next column.
+    Column(usize),
+    /// One column fewer (`false`) or one more.
+    Columns(bool),
     /// Anywhere else on a part's row: the cursor to it.
     Select(usize),
     /// The parts by channel or curated, for a packaged song.
@@ -174,12 +174,12 @@ pub struct PartsView<'a> {
     pub view: Option<&'a str>,
     /// Whether the parts are by channel; `None` for a loose file, which has no curated parts.
     pub by_channel: Option<bool>,
-    /// How many piano rolls there are.
-    pub rolls: u8,
+    /// How many columns there are.
+    pub columns: u8,
     /// Each part's timeline, by part number, and how far into the song the mark across them
     /// is, from 0 to 1: shown in place of the roles (G). `None` shows the roles.
     pub timelines: Option<(&'a [[f32; TIMELINE_BINS]], f32)>,
-    /// The slim panel (the header's width button): the rolls, each part's name with a button that
+    /// The slim panel (the header's width button): the columns, each part's name with a button that
     /// opens its controls on a line under it, and the buttons under them as pictures.
     pub slim: bool,
     /// The parts whose controls the slim panel shows on a line under them.
@@ -243,7 +243,7 @@ fn opened_h(scale: Scale) -> f32 {
     control_h(scale, Density::Compact) + scale.pt(8.0)
 }
 
-/// A small control's height: the roles, Solo and the roll chip.
+/// A small control's height: the roles, Solo and the column chip.
 fn control_h(scale: Scale, density: Density) -> f32 {
     match (density, scale.touch) {
         (Density::Full, false) => scale.pt(28.0),
@@ -304,7 +304,7 @@ impl PartsLayout {
         } else {
             0.0
         };
-        rolls_h(scale) + rows + scale.pt(8.0) + scale.target() + by_channel
+        columns_h(scale) + rows + scale.pt(8.0) + scale.target() + by_channel
     }
 
     /// Lays out the panel at the right of `area`, `over` the stage or beside it, scrolled down by
@@ -333,7 +333,7 @@ impl PartsLayout {
         let top = panel.body.y - scroll;
         let (x, w) = (panel.body.x, panel.body.w);
         let mut y = top;
-        y = rolls(&mut rows, text, words, (x, y, w), view);
+        y = columns(&mut rows, text, words, (x, y, w), view);
         for (index, part) in view.parts.iter().enumerate() {
             let open = view.slim && view.opened.contains(&index);
             let extra = if open { opened_h(s) } else { 0.0 };
@@ -343,7 +343,7 @@ impl PartsLayout {
                 words,
                 scale: s,
                 density,
-                rolls: view.rolls,
+                columns: view.columns,
                 timelines: view.timelines.map(|(bins, _)| bins),
                 slim: view.slim,
                 opened: view.opened,
@@ -601,14 +601,14 @@ fn draw_timeline(
     Ok(())
 }
 
-/// How tall the piano rolls' line at the top is, with the room under it.
-fn rolls_h(scale: Scale) -> f32 {
+/// How tall the columns' line at the top is, with the room under it.
+fn columns_h(scale: Scale) -> f32 {
     scale.target() + 2.0 * scale.pt(6.0) + scale.pt(10.0)
 }
 
-/// Lays out the piano rolls' line at the top of the panel, at `y` across `x` to `x + w`: how
+/// Lays out the columns' line at the top of the panel, at `y` across `x` to `x + w`: how
 /// many, with a stepper. Returns where what follows starts.
-fn rolls(
+fn columns(
     layer: &mut Layer<PartsHit>,
     text: &Text,
     words: &Catalog,
@@ -617,22 +617,22 @@ fn rolls(
 ) -> f32 {
     let s = layer.scale;
     let t = s.target();
-    let h = rolls_h(s) - s.pt(10.0);
+    let h = columns_h(s) - s.pt(10.0);
     layer.fill(FRect::new(x, y, w, h), theme::STAGE, s.pt(10.0));
     let inner = FRect::new(x + s.pt(12.0), y + s.pt(6.0), w - s.pt(24.0), t);
     let right = layer.stepper(
         text,
         inner,
-        &view.rolls.to_string(),
-        (PartsHit::Rolls(false), PartsHit::Rolls(true)),
+        &view.columns.to_string(),
+        (PartsHit::Columns(false), PartsHit::Columns(true)),
     );
     layer.label(
         FRect::new(inner.x, inner.y, (right - s.gap() - inner.x).max(0.0), t),
         // The slim panel's line is too short for the whole name.
         &words.msg(if view.slim {
-            "panel-rolls-short"
+            "panel-columns-short"
         } else {
-            "panel-rolls"
+            "panel-columns"
         }),
         Size::Small,
         theme::INK,
@@ -648,10 +648,10 @@ struct RowLayout<'a> {
     words: &'a Catalog,
     scale: Scale,
     density: Density,
-    rolls: u8,
+    columns: u8,
     /// Each part's timeline, by part number, drawn in place of the roles; `None` for the roles.
     timelines: Option<&'a [[f32; TIMELINE_BINS]]>,
-    /// The slim panel: the roles, the roll chip and Solo only on the parts opened.
+    /// The slim panel: the roles, the column chip and Solo only on the parts opened.
     slim: bool,
     /// The parts whose controls show on a line under them, in the slim panel.
     opened: &'a [usize],
@@ -708,8 +708,8 @@ impl RowLayout<'_> {
             line_h,
         );
         let control_y = line.y + (line.h - ch) / 2.0;
-        // From the right: Solo, the roll chip, and in the denser two the roles. The slim panel has
-        // a button there that opens them on a line under the name.
+        // From the right: Solo, the column chip, and in the denser two the roles. The slim panel
+        // has a button there that opens them on a line under the name.
         let mut right = line.x + line.w;
         let open = self.slim && self.opened.contains(&index);
         if self.slim {
@@ -723,7 +723,7 @@ impl RowLayout<'_> {
             right -= ch + s.pt(6.0);
         }
         if open {
-            // On their own line under the name: the compact layout's roles, as pictures, the roll
+            // On their own line under the name: the compact layout's roles, as pictures, the column
             // chip and Solo, whatever the density.
             let compact = RowLayout {
                 density: Density::Compact,
@@ -760,7 +760,7 @@ impl RowLayout<'_> {
         );
     }
 
-    /// Lays out part `index`'s roll chip and, in the denser two layouts, its roles or its
+    /// Lays out part `index`'s column chip and, in the denser two layouts, its roles or its
     /// timeline, leftward from `right`; returns where they end.
     fn controls(
         &self,
@@ -773,16 +773,16 @@ impl RowLayout<'_> {
         let d = self.density;
         let ch = control_h(s, d);
         let role = Role::of(part.played, part.muted);
-        // With several rolls, the roll chip's room is kept on every row, so the names line up. It
-        // shows the roll's number on the roll's color.
+        // With several columns, the column chip's room is kept on every row, so the names line up.
+        // It shows the column's number on the column's color.
         let chip_w = ch * 0.8;
-        if self.rolls > 1 {
+        if self.columns > 1 {
             right -= chip_w + s.pt(4.0);
         }
-        if part.played && self.rolls > 1 {
-            let label = (u32::from(part.roll) + 1).to_string();
+        if part.played && self.columns > 1 {
+            let label = (u32::from(part.column) + 1).to_string();
             let chip = FRect::new(right, control_y, chip_w, ch);
-            match Screen::roll_color(part.roll, self.rolls) {
+            match Screen::column_color(part.column, self.columns) {
                 Some(color) => {
                     layer.push(
                         chip,
@@ -790,7 +790,7 @@ impl RowLayout<'_> {
                             color,
                             radius: s.pt(6.0),
                         },
-                        Some(PartsHit::Roll(index)),
+                        Some(PartsHit::Column(index)),
                     );
                     layer.label(chip, &label, Size::Small, text_on(color), Align::Center);
                 }
@@ -799,7 +799,7 @@ impl RowLayout<'_> {
                     (&label, None),
                     Style::Mini,
                     false,
-                    PartsHit::Roll(index),
+                    PartsHit::Column(index),
                 ),
             }
         }
@@ -999,7 +999,7 @@ mod tests {
             played,
             muted,
             solo: false,
-            roll: 0,
+            column: 0,
             color: Some((200, 100, 100)),
             sounding: Some(false),
             sings: n == 2,
@@ -1019,7 +1019,7 @@ mod tests {
             reset_armed: false,
             view: None,
             by_channel: Some(false),
-            rolls: 2,
+            columns: 2,
             timelines: None,
             slim: false,
             opened: &[],
@@ -1117,7 +1117,7 @@ mod tests {
             PartsHit::Solo(2),
             PartsHit::Role(2, Role::Off),
             PartsHit::Solo(4),
-            PartsHit::Rolls(true),
+            PartsHit::Columns(true),
             PartsHit::Select(0),
             PartsHit::ShowEvery,
             PartsHit::Reset,
@@ -1132,7 +1132,7 @@ mod tests {
             PartsHit::Solo(1),
             PartsHit::Role(0, Role::Play),
             PartsHit::NextRole(0),
-            PartsHit::Roll(0),
+            PartsHit::Column(0),
             PartsHit::ByChannel,
             PartsHit::Timelines,
         ] {
@@ -1179,13 +1179,13 @@ mod tests {
             let mut hits = vec![
                 PartsHit::Close,
                 PartsHit::Solo(1),
-                PartsHit::Roll(1),
+                PartsHit::Column(1),
                 PartsHit::Select(0),
                 PartsHit::Pin,
                 PartsHit::Slim,
                 PartsHit::Timelines,
-                PartsHit::Rolls(false),
-                PartsHit::Rolls(true),
+                PartsHit::Columns(false),
+                PartsHit::Columns(true),
             ];
             match layout.density {
                 Density::Dense => hits.push(PartsHit::NextRole(0)),
@@ -1199,21 +1199,21 @@ mod tests {
                     .rows
                     .widgets
                     .iter()
-                    .any(|w| w.hit == Some(PartsHit::Roll(0))),
-                "a part not played has no roll chip"
+                    .any(|w| w.hit == Some(PartsHit::Column(0))),
+                "a part not played has no column chip"
             );
         }
     }
 
     #[test]
-    fn with_one_roll_no_part_has_a_roll_chip() {
+    fn with_one_column_no_part_has_a_column_chip() {
         let list = parts(6);
         let layout = PartsLayout::new(
             &Text::debug(),
             (Scale::new(1.0, false), Locale::English),
             FRect::new(0.0, 0.0, 1280.0, 720.0),
             &PartsView {
-                rolls: 1,
+                columns: 1,
                 ..view(&list)
             },
             false,
@@ -1224,19 +1224,19 @@ mod tests {
                 .rows
                 .widgets
                 .iter()
-                .any(|w| matches!(w.hit, Some(PartsHit::Roll(_))))
+                .any(|w| matches!(w.hit, Some(PartsHit::Column(_))))
         );
     }
 
     #[test]
-    fn the_rolls_lead_the_panel_and_by_channel_ends_it() {
+    fn the_columns_lead_the_panel_and_by_channel_ends_it() {
         let list = parts(6);
         let layout = lay_out(&list, false, 720.0, 0.0);
-        let rolls = rect_of(&layout, PartsHit::Rolls(true));
+        let columns = rect_of(&layout, PartsHit::Columns(true));
         let first = rect_of(&layout, PartsHit::Select(0));
         let views = rect_of(&layout, PartsHit::Views);
         let by_channel = rect_of(&layout, PartsHit::ByChannel);
-        assert!(rolls.y < first.y, "the rolls are above the parts");
+        assert!(columns.y < first.y, "the columns are above the parts");
         assert!(by_channel.y > views.y, "by channel is under the buttons");
         assert_eq!(
             click(&layout, PartsHit::ByChannel),

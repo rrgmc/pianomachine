@@ -25,7 +25,7 @@ otherwise.
   largest button.
 - **Everything else is in four labeled panels**, opened from buttons in the title row: **Parts**,
   **Practice** (speed, transpose, metronome, count-in, the loop), **View** (lyrics, chords, note
-  names, colors, rolls, drum lanes, beat lines, song views) and **Settings** (the sound bank, MIDI,
+  names, colors, columns, drum lanes, beat lines, song views) and **Settings** (the sound bank, MIDI,
   the language). A panel groups its controls under plain names, with a short line saying what each
   does where the name is not enough. Settings becomes a panel and replaces the Settings list over
   the song.
@@ -47,7 +47,7 @@ the person wants: *I play* is played and muted (the notes fall and the person pl
 What goes is the meaning tied to each mouse button: a right-click that plays a part alone and a
 middle-click that plays and mutes together were quick but could not be guessed, and a finger has
 neither. Solo stays a button of its own on each part, as it changes only what sounds. A part whose
-notes fall has a **roll chip** in its roll's color, which a click moves to the next roll. *I play*
+notes fall has a **column chip** in its column's color, which a click moves to the next column. *I play*
 notes are drawn bright and *Shown* notes dimmer, so the part to play stands out.
 
 **The Parts panel always fits its parts on the screen, down to a limit** (2026-12-02). It takes
@@ -63,7 +63,7 @@ the notes; a list that scrolls hides parts that matter.
 and the Parts panel can be pinned beside them, which it is at first** (2026-12-02). A wide window
 has room for the panel and the notes together. A tablet has less, so a panel covers the notes and
 closes when done. The Parts panel is the exception while a song is being set up: the person tries
-roles and rolls and watches the notes change, which a panel over the notes would hide. So it opens
+roles and columns and watches the notes change, which a panel over the notes would hide. So it opens
 pinned, the notes narrowing beside it, and a **Pinned** button in its header lets it slide over
 again once the song is set up.
 
@@ -89,7 +89,7 @@ shorter than the window stops after its last row, its bottom-left corner rounded
 shadow wrapping under it, and the notes fall on below it; one taller than the window fills it and
 scrolls, as before. Its height follows what it holds: the Loop row growing, or a part added, makes
 it taller. A click on the notes under it does what it does beside it (picks a note's part, mutes a
-drum, names a roll) rather than closing it, so the panel behaves the same on both of its sides. A
+drum, names a column) rather than closing it, so the panel behaves the same on both of its sides. A
 full-height panel hid the notes under the empty part of it for nothing: Practice is a third of the
 window's height. A pinned panel takes a column of its own and keeps the full height, as the notes
 never fall there.
@@ -99,30 +99,30 @@ and close it** (2026-12-02; replaces Tab stepping through whole, slim and closed
 doing two things was found confusing in use, and a tablet needs a button anyway. The slim panel
 is remembered while the panel is closed.
 
-**The slim panel keeps the piano rolls, and each part's controls open on a line under it**
+**The slim panel keeps the columns, and each part's controls open on a line under it**
 (2026-12-02; amends the entry below). A part's row ends in a **⋯** button that opens a line under
-the row with its roles as pictures, its roll chip and Solo; any number of parts can be open, and
+the row with its roles as pictures, its column chip and Solo; any number of parts can be open, and
 they close when another song opens. Trying a part's role is the commonest change once a song is
-set up, and the rolls are set alongside it. Shown in place of the name, the controls hid which part
+set up, and the columns are set alongside it. Shown in place of the name, the controls hid which part
 they were for and made the panel wider; under it the name stays, and a tablet has room to tap. The
-slim panel is 270 points wide (320 on a touch screen), its rolls line saying only *Rolls*. The
+slim panel is 270 points wide (320 on a touch screen), its columns line saying only *Columns*. The
 part's kind picture does not show: tried before the name, it added little and took room from it.
 
 **Tab steps the Parts panel through three: whole, slim and closed**, as does the Parts tab
 (2026-12-02). The slim panel keeps each part's name and Solo, and Show every part, Reset and Views
-as pictures; the roles, the rolls, the timelines and By channel go. Once a song is set up the roles
+as pictures; the roles, the columns, the timelines and By channel go. Once a song is set up the roles
 are seldom touched, but which part is which and soloing one to hear it are still wanted, in a panel
 narrow enough to leave the notes most of the window. The tab steps too, so a tablet reaches it.
 
-**How many piano rolls there are is set at the top of the Parts panel; By channel is at its foot**
-(2026-12-02; the stepper was in the View panel). Which roll a part falls on is set in the Parts
-panel, so how many rolls there are belongs beside it, on one line above the parts. Rotate and the
-rolls' names stay in the View panel: they are set once a song's rolls are, not while trying parts
-out, and a line of them a roll would push the parts down. By channel is seldom changed once a song
+**How many columns there are is set at the top of the Parts panel; By channel is at its foot**
+(2026-12-02; the stepper was in the View panel). Which column a part falls on is set in the Parts
+panel, so how many columns there are belongs beside it, on one line above the parts. Rotate and the
+columns' names stay in the View panel: they are set once a song's columns are, not while trying parts
+out, and a line of them a column would push the parts down. By channel is seldom changed once a song
 is set up, so it moves under Show every part, Reset and Views, out of the way of the parts.
 
 **The Parts panel's header has only its title, Pin and close** (2026-12-02; it also said how
-many parts the person plays and on how many rolls). The rolls' count is on the line under it, and
+many parts the person plays and on how many columns). The columns' count is on the line under it, and
 the parts played are lit in their rows, so the sum said nothing the panel did not show.
 
 **G shows each part's timeline in the Parts panel in place of its roles, and is remembered**
@@ -141,8 +141,8 @@ short verb each so the four fit a row: **Play**, **View**, **Hear** and **Off**;
 the compact and dense layouts show the pictures alone. The role chosen is lit so it reads across
 the panel at a glance: *I play* in the accent, *Shown* in blue, *Off* in red, and *Heard*, the
 usual role of accompaniment, in the gray any choice has; a color each tells apart at a glance the
-parts to play, those that guide and those left out. The roll chip shows only the
-roll's number, in its color, so it takes the room of one character.
+parts to play, those that guide and those left out. The column chip shows only the
+column's number, in its color, so it takes the room of one character.
 
 **The song list shows each song as a row large enough to tap, with a search field and filters**
 (2026-12-02; amends [the song list](#the-song-list-is-one-list-searched-as-you-type)). Each row has
@@ -178,7 +178,7 @@ the right button, which a finger lacks: soloing one drum is rare, and Reset clea
 back, and with V (2026-12-02). A view saves the parts' setup, so it sits where the parts are set
 up, not in View with the display's switches. The views folder, chosen once, is in Settings.
 
-**The lyrics stay a row of their own over the notes** (2026-12-02). Drawn over the top of the rolls,
+**The lyrics stay a row of their own over the notes** (2026-12-02). Drawn over the top of the columns,
 the words would cover the notes arriving and be hard to read across their colors; the row costs a
 little of the notes' height only when the song has lyrics and they are on.
 
@@ -218,7 +218,7 @@ plays on its own.
 
 **On a tablet the search is typed after a tap on the search box** (2026-12-02). Typing turns on
 the on-screen keyboard, which covers half of a landscape iPad, so the app asks for typed text only
-while the search box has been tapped or a name (a roll's or a view's) is being typed; leaving the
+while the search box has been tapped or a name (a column's or a view's) is being typed; leaving the
 list puts the keyboard away. A desktop keeps typing at once, as above.
 
 **Filters narrow the one list: All, Recent, Favorites, and one per package** (2026-12-02). The
@@ -255,7 +255,7 @@ click on its Mute box, toggles mute; `0` plays none and Shift+`0` unmutes all** 
 picks it).
 
 **The mouse-button entries below, on the Play, Mute, Solo and Roll boxes, the Play heading, the
-part's name and the timelines, are replaced 2026-12-02 by [the layout](#one-layout-for-the-mouse-and-for-touch)**: the Parts panel's role buttons, Solo button and roll
+part's name and the timelines, are replaced 2026-12-02 by [the layout](#one-layout-for-the-mouse-and-for-touch)**: the Parts panel's role buttons, Solo button and column
 chip take one click each, the same on every mouse button and with a finger. Their keys still work.
 
 **Every part, past 9 too, is reached with a cursor in the parts list: Page Up and Page Down move it
@@ -284,91 +284,91 @@ the one part being played from its own box, which is exactly what taking it over
 **The Play, Mute and Solo boxes take the three mouse buttons alike** (2026-12-02; moves the two
 entries above to the middle button). A left-click toggles the box alone. A right-click checks the
 box and unchecks it on every other part: only this part muted, only this part soloed; for Play,
-only the other parts on the same roll, as the parts kept on other rolls are accompaniment set up on
+only the other parts on the same column, as the parts kept on other columns are accompaniment set up on
 purpose. A middle-click sets a second switch with the first: on Play or Mute, play and mute
 together (muting from the Mute box plays the part, unmuting stops it), on Solo, solo and play.
 Each button had meant something different on each box, so a click could not be guessed from the
 one beside it; now each button means one thing across the row. On the only part played, which
 cannot be unchecked, the middle-click toggles the other switch alone.
 
-**The Play box is also the roll box: it shows the piano roll a part falls on, and there is no
+**The Play box is also the column box: it shows the column a part falls on, and there is no
 Roll column** (2026-12-02; until then a Roll box of its own sat after Solo). Since only played
-parts fall, a part's roll matters only once it is played, and the Roll box, darkened for parts not
+parts fall, a part's column matters only once it is played, and the Roll box, darkened for parts not
 on the screen, had come to say the same as the Play box beside it. One box now says both:
 
-- **Played, it is filled**: with its roll's color and number when there are several rolls, as the
-  Roll box was; with one roll, checked as the other switches are (in the Play all mode's color
-  while that is on). This replaces the single roll's quiet unfilled box below: the box is now a
+- **Played, it is filled**: with its column's color and number when there are several columns, as the
+  Roll box was; with one column, checked as the other switches are (in the Play all mode's color
+  while that is on). This replaces the single column's quiet unfilled box below: the box is now a
   switch, so looking lit is right.
-- **Not played, it is empty**, its roll's number still written in the roll's color with several
-  rolls, so a part set up on a roll keeps it while it is off; the part in focus while none is
+- **Not played, it is empty**, its column's number still written in the column's color with several
+  columns, so a part set up on a column keeps it while it is off; the part in focus while none is
   played, whose notes fall all the same, is filled darkly.
 - **The three mouse buttons keep their meaning across the row**: a click toggles play and keeps the
-  roll, a right-click plays only this part on its roll, a middle-click plays and mutes. **Shift+click
-  moves the part to the next roll, Shift+right-click puts it alone on a new roll and plays it, and
-  the wheel over the box steps the roll**; the Alt keys are unchanged. Left-click does not cycle
-  through "off, roll 1, roll 2…": turning a part on roll 3 off and on again would take a lap of
-  every roll, longer at each roll added, and would lose the roll it was set up on.
+  column, a right-click plays only this part on its column, a middle-click plays and mutes. **Shift+click
+  moves the part to the next column, Shift+right-click puts it alone on a new column and plays it, and
+  the wheel over the box steps the column**; the Alt keys are unchanged. Left-click does not cycle
+  through "off, column 1, column 2…": turning a part on column 3 off and on again would take a lap of
+  every column, longer at each column added, and would lose the column it was set up on.
 - The column keeps the play triangle as its heading and stays first; its word says Shift+click
-  moves the roll.
+  moves the column.
 
 The entries below on the Roll box, its colors, its darkening and its middle- and right-clicks are
 kept for their reasoning; where they name the Roll box, read the Play box with the clicks above.
 
-**A part's Roll box shows the number of the piano roll it falls on; a click on it, the mouse wheel
-over it, Alt with the part's number or Alt+Enter on the cursor moves it to the next roll there is,
-from the last back to the first** (2026-12-01, replaced 2026-12-02 by the Play box above; see [the rolls](display.md#busy-parts-can-fall-on-piano-rolls-of-their-own)).
-One box that cycles keeps the list as narrow with any number of rolls as it was with two; a column
-per roll would have widened it at every roll. The wheel goes up to the next roll and down to the
-one before. The first roll's number is dim, so the usual case stays quiet. **Moving a part does not
+**A part's Roll box shows the number of the column it falls on; a click on it, the mouse wheel
+over it, Alt with the part's number or Alt+Enter on the cursor moves it to the next column there is,
+from the last back to the first** (2026-12-01, replaced 2026-12-02 by the Play box above; see [the columns](display.md#busy-parts-can-fall-on-columns-of-their-own)).
+One box that cycles keeps the list as narrow with any number of columns as it was with two; a column
+per column would have widened it at every column. The wheel goes up to the next column and down to the
+one before. The first column's number is dim, so the usual case stays quiet. **Moving a part does not
 play it, and the box is never lit** (2026-12-01): it says where the part falls once played and is
-not a switch, so it is drawn as an unchecked box with the number, where past the first roll it had
+not a switch, so it is drawn as an unchecked box with the number, where past the first column it had
 been filled green like a checked box.
 
-**With more than one roll, each roll has a fixed color of its own, by its number: its number chip
-over the roll and the Roll box of every part on it are filled with it; with one roll the box stays
-unfilled** (2026-12-01). The numbers alone made a part's roll slow to match to the roll on screen;
-a color is matched at a glance. The colors go by the roll's number, never by how many rolls there
-are, so roll 2 keeps its color as rolls come and go. A single roll has nothing to be told from, so
-it keeps the quiet unfilled box; the filled box is not a lit switch, as only several rolls fill it.
+**With more than one column, each column has a fixed color of its own, by its number: its number chip
+over the column and the Roll box of every part on it are filled with it; with one column the box stays
+unfilled** (2026-12-01). The numbers alone made a part's column slow to match to the column on screen;
+a color is matched at a glance. The colors go by the column's number, never by how many columns there
+are, so column 2 keeps its color as columns come and go. A single column has nothing to be told from, so
+it keeps the quiet unfilled box; the filled box is not a lit switch, as only several columns fill it.
 
 **A part whose notes are not on the screen has its Roll box's color darkened** (2026-12-02): not
 played while others are, or out of focus while none is. The bright boxes then pick out the parts
-falling now, and the dark ones still say which roll the rest would fall on.
+falling now, and the dark ones still say which column the rest would fall on.
 
-**With more than one roll, the kind pictures of the melodic parts played on a roll follow its
-number at its top** (2026-12-01). Which parts a roll holds could only be read from the parts list,
-one Roll box at a time; over the roll it is read where the notes fall. Drum parts are left out,
-their notes falling in the drum strip whatever their roll. Pictures that do not fit in a narrow
-roll's width are left out rather than spilling onto the next roll.
+**With more than one column, the kind pictures of the melodic parts played on a column follow its
+number at its top** (2026-12-01). Which parts a column holds could only be read from the parts list,
+one Roll box at a time; over the column it is read where the notes fall. Drum parts are left out,
+their notes falling in the drum strip whatever their column. Pictures that do not fit in a narrow
+column's width are left out rather than spilling onto the next column.
 
-**Only the parts played show their pictures over a roll; with no part played, every part does,
+**Only the parts played show their pictures over a column; with no part played, every part does,
 dimmed** (2026-12-01, replacing every part shown and the unplayed ones dimmed). With a song's
-dozen parts spread over the rolls, the dimmed pictures of parts not played crowded out the few
+dozen parts spread over the columns, the dimmed pictures of parts not played crowded out the few
 whose notes are falling, which are the ones the label is read for. With nothing played the screen
 watches the part in focus, and the dimmed pictures still say where each part would fall.
 
-**A middle-click on a part's Roll box moves it to the next roll and plays it** (2026-12-01; gone
+**A middle-click on a part's Roll box moves it to the next column and plays it** (2026-12-01; gone
 2026-12-02 with the Roll box, Shift+click on a played part's Play box doing it in one click). With
-only parts played falling, moving a part aside to see it is two clicks, Roll then Play; this is
-one. A middle-click, since the right-click on the box was taken by the new roll; it has no key of
+only parts played falling, moving a part aside to see it is two clicks, Column then Play; this is
+one. A middle-click, since the right-click on the box was taken by the new column; it has no key of
 its own, Alt with the number and then the number alone doing the same.
 
 **A right-click on a part's Roll box, Alt+Shift with its number, or Alt+Shift+Enter puts it alone
-on a new roll at the right, and plays it** (2026-12-01; Shift+right-click on the Play box since
+on a new column at the right, and plays it** (2026-12-01; Shift+right-click on the Play box since
 2026-12-02). Moving one part clear of the rest is the
-common case; this replaced a right-click that moved every other part to the second roll, which had
-no meaning once there could be more than two. A new roll is asked for to see the part on it, and
+common case; this replaced a right-click that moved every other part to the second column, which had
+no meaning once there could be more than two. A new column is asked for to see the part on it, and
 only parts played fall, so it plays the part too, as the right-clicks on Play and Solo set a second
-switch. A part already alone on the last roll stays there, and is played if it was not. Unlike
+switch. A part already alone on the last column stays there, and is played if it was not. Unlike
 those right-clicks it is not a toggle: a second one does not stop playing the part.
 
-**Alt+`-` and Alt+`=`, or the Rolls stepper at the end of the control strip, take a roll away and
-add one; Alt+`0` puts every part on the first roll and keeps the rolls** (2026-12-01; the stepper
+**Alt+`-` and Alt+`=`, or the Columns stepper at the end of the control strip, take a column away and
+add one; Alt+`0` puts every part on the first column and keeps the columns** (2026-12-01; the stepper
 is in the View panel since 2026-12-02). Alt is
-already the rolls' modifier, and `-` and `=` already step the speed: the same keys with Alt step
-the rolls. The stepper is the strip's last group, so a narrow window leaves it off before By
-channel. `--rolls N` and `--roll R:N,N` (parts on roll R) set them at the start.
+already the columns' modifier, and `-` and `=` already step the speed: the same keys with Alt step
+the columns. The stepper is the strip's last group, so a narrow window leaves it off before By
+channel. `--columns N` and `--column R:N,N` (parts on column R) set them at the start.
 
 **The control strip starts with Play/Pause and Stop, drawn as icons** (2026-12-02; replaced 2026-12-02 by [the layout](#one-layout-for-the-mouse-and-for-touch), whose
 bottom bar holds them). Playing is
@@ -379,20 +379,20 @@ loop's A. Icons rather than words: they are understood in every language and nar
 word, and are drawn as shapes so no font has to carry the glyphs.
 
 **The control strip is two rows: what is heard and where, then what the screen shows**
-(2026-12-02; replaced 2026-12-02 by [the layout](#one-layout-for-the-mouse-and-for-touch): the Practice and View panels). One row had grown past a 1280-pixel window: the transport pushed the rolls off it,
+(2026-12-02; replaced 2026-12-02 by [the layout](#one-layout-for-the-mouse-and-for-touch): the Practice and View panels). One row had grown past a 1280-pixel window: the transport pushed the columns off it,
 and in Portuguese the note aids too. The first row holds the transport, speed, transpose,
 metronome and count-in, and the loop, then the seek bar, so the loop's buttons sit beside the bar
 that shows it; the second holds Views and Settings, the note aids, the colors, By channel and the
-rolls. The second row ends with room to spare, and is where a new display setting goes; a new
+columns. The second row ends with room to spare, and is where a new display setting goes; a new
 sound setting takes from the seek bar. The falling notes give up one row's height for it.
 
 **The strip's second row also holds the chords over the lyrics, the chords and beat lines on the
-rolls, the drum lanes, and the MIDI port lists** (2026-12-02; replaced 2026-12-02 by [the layout](#one-layout-for-the-mouse-and-for-touch): the View and Settings
+columns, the drum lanes, and the MIDI port lists** (2026-12-02; replaced 2026-12-02 by [the layout](#one-layout-for-the-mouse-and-for-touch): the View and Settings
 panels). Each was only a key or a line of
 the Settings list (they stay there too), and they change what is seen or heard as a song is
-learned. Chords sit beside Lyrics, which they are drawn over; the roll chords button names its
+learned. Chords sit beside Lyrics, which they are drawn over; the column chords button names its
 choice and steps through them, a right-click back, as the Settings line does. The two still
-experimental, roll chords and beat lines, come last, so a narrow window, or a packaged song's By
+experimental, column chords and beat lines, come last, so a narrow window, or a packaged song's By
 channel, leaves them off before the rest; MIDI in and out are there only in an app built with MIDI.
 
 **A left-click that starts the Play all mode also colors the notes by part, and its end puts
@@ -448,31 +448,31 @@ instead, so stepping through the parts one at a time is one click each rather th
 uncheck the other; the Play box moves with it, so nothing changes without a box showing it. With
 several parts played the click only selects, leaving the Play boxes alone.
 
-**The Play check a name click moves is the one on the first roll** (2026-12-01; amends the entry
-above). Once only parts played fall, keeping a part in view on another roll means playing it, so
+**The Play check a name click moves is the one on the first column** (2026-12-01; amends the entry
+above). Once only parts played fall, keeping a part in view on another column means playing it, so
 two parts are played and the click would only select: stepping through the parts stopped as soon
-as one was kept beside them. Now, when one part is played on the first roll, a click on another
-part's name plays that part instead and brings it to the first roll, where the part learned is;
-the parts played on other rolls stay. With none played on the first roll and one in all, the click
-moves it as before, the part picked staying on its own roll. A click on a part played only selects
-it, and with several played on the first roll the click only selects.
+as one was kept beside them. Now, when one part is played on the first column, a click on another
+part's name plays that part instead and brings it to the first column, where the part learned is;
+the parts played on other columns stay. With none played on the first column and one in all, the click
+moves it as before, the part picked staying on its own column. A click on a part played only selects
+it, and with several played on the first column the click only selects.
 
 **A click on a part's name only selects its line; a right-click plays that part alone**
 (2026-12-01; replaces the two entries above). Whether a click moved the Play check hung on how many
-parts were played and on which roll, so the same click sometimes played and sometimes did not.
+parts were played and on which column, so the same click sometimes played and sometimes did not.
 Now the left click never changes what is played: it moves the selection, as Page Up and Page Down
 do. A right-click on the name selects the line and plays that part and no other, however many
-were played, the Play boxes showing the change; the part keeps its roll. Stepping through the parts
+were played, the Play boxes showing the change; the part keeps its column. Stepping through the parts
 is one right-click each.
 
-**A right-click on a part's name stops only the other parts on the first roll** (2026-12-01;
-amends the entry above; gone 2026-12-02 with the right-click on the name). The first roll is where the part learned is; the parts played on other rolls
+**A right-click on a part's name stops only the other parts on the first column** (2026-12-01;
+amends the entry above; gone 2026-12-02 with the right-click on the name). The first column is where the part learned is; the parts played on other columns
 are accompaniment set up on purpose, and stopping them with every right-click meant setting them up
-again after each. Now the right-click plays the part picked and stops the others on the first roll;
-parts on other rolls keep their Play boxes, and the part picked keeps its roll, wherever it is.
+again after each. Now the right-click plays the part picked and stops the others on the first column;
+parts on other columns keep their Play boxes, and the part picked keeps its column, wherever it is.
 
-**A click on a falling note selects its part's line** (2026-12-02). With several parts on a roll,
-or several rolls, the parts are told apart by color, and finding a note's part meant matching it
+**A click on a falling note selects its part's line** (2026-12-02). With several parts on a column,
+or several columns, the parts are told apart by color, and finding a note's part meant matching it
 to the chips in the list. A left click on a note's box now selects that part's line, as a click on
 its name does: it changes nothing that is played, shows the parts list if it was hidden, and
 scrolls it to the line, as the arrow keys do (the Parts panel since 2026-12-02). Where notes overlap, the note drawn on top is the
@@ -487,7 +487,7 @@ same spot is quicker than a dialog, needs nothing new on the screen, and the but
 it waits for; a notice says how to confirm. Unconfirmed, it lapses as the notice fades.
 
 **R, or the Reset button under the parts list, puts every part back as the
-song opened: only the busiest played, none muted or soloed, one piano roll, every drum lane sounding**
+song opened: only the busiest played, none muted or soloed, one column, every drum lane sounding**
 (2026-12-01). After trying parts out the switches are scattered over several columns and the drum
 pads, and undoing them one at a time, or with the four `0` keys, is a chore; one press starts over.
 It resets only the parts: the cursor, the scroll and the practice aids (speed, loop, transpose) stay,
@@ -550,7 +550,7 @@ round from the last to the first. While it is open it takes every key, so the ar
 pages rather than seek, and H, ? or Esc closes it; a click outside it closes it too. The main
 screen always says how to open it: "H: keys", a small button on the title line left of the time,
 where the line has room to spare, shown whether the control strip is or not. A Keys button in the
-strip was tried first, but it cost the strip's last group (the rolls) its room on a 1280-pixel
+strip was tried first, but it cost the strip's last group (the columns) its room on a 1280-pixel
 window.
 
 ## The keys for the practice aids
@@ -620,8 +620,8 @@ the switches lit amber say what is on at a glance. The strip has a row of its ow
 title and the falling notes, so it hides no note and the notes never fall behind buttons; the
 row is kept when the strip is hidden, so the falling area does not jump.
 
-**The parts list has a column of its own at the right; the piano rolls and the drum strip take
-the width left of it** (2026-12-01). Until then the list was drawn over the right of the roll, and
+**The parts list has a column of its own at the right; the columns and the drum strip take
+the width left of it** (2026-12-01). Until then the list was drawn over the right of the column, and
 the notes and keys under it were hidden behind it. Notes must line up with their keys, so the
 keyboard narrows with the falling area. Its switches are rounded check boxes, close together,
 checked when on in the switch's color: the plain
@@ -648,8 +648,8 @@ round of Tab. In the other views there is no timeline to show, so G does nothing
 
 **The columns of boxes are headed by pictures, not words, and are as wide as a box** (2026-12-02):
 a play triangle over Play, a crossed-out speaker over Mute, headphones over Solo, falling notes over
-Roll. Each column was as wide as the longest of the four words, so the list took room from the rolls
-(two rolls at a 916-pixel window were both too narrow), and a longer translation would widen all
+Column. Each column was as wide as the longest of the four words, so the list took room from the columns
+(two columns at a 916-pixel window were both too narrow), and a longer translation would widen all
 four. A picture is the same in every language. The words are not lost: the mouse over a column,
 heading or boxes, shows its word under the pointer. The boxes keep their size, so they are no
 harder to click; making them smaller as well was weighed and left, as it works against the touch
@@ -691,8 +691,8 @@ window of the system's: it is used with the same keys and mouse as the rest of t
   count-in and the click's volume; the views folder; and, under an **Experimental** heading, what
   is still being tried (2026-12-02), so a feature can be used before it is settled without being
   mistaken for one that is. A heading is no setting: the arrows and a click pass over it.
-  It holds the chords over the lyrics, the chords on the rolls, the last chord in their corner and the beat lines; a setting with more than two
-  values, as the chords on the rolls (off, the song's chart, detected per part at the beat or where struck), cycles: Enter,
+  It holds the chords over the lyrics, the chords on the columns, the last chord in their corner and the beat lines; a setting with more than two
+  values, as the chords on the columns (off, the song's chart, detected per part at the beat or where struck), cycles: Enter,
   Right or a click to the next, Left or a right-click back.
 - **Every key keeps working**, and a strip button stays where it is: the list adds a way to each
   setting, it takes none away. A change made in the list shows the same notice the key does, and is
@@ -713,7 +713,7 @@ repeated names, auto-fit, the drum lanes always shown (D), the part lights (N) a
 scheme** (2026-12-01; the drum lanes and the part lights added the same day, being how the player
 likes to see every song). Those that belong to the song open
 are not: the speed, the transpose, the loop, the parts and grouping by channel, and the number of
-rolls, which follow the song's parts. A player who turns the lyrics off, or auto-fit on, means it
+columns, which follow the song's parts. A player who turns the lyrics off, or auto-fit on, means it
 for every song, and setting them again at every start is the chore; a speed or a loop set for one
 hard passage would be wrong for the next song.
 

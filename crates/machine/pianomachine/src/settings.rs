@@ -140,8 +140,9 @@ pub struct DisplaySettings {
     /// The window's width, in window coordinates.
     ///
     /// **Written back when the app closes in a plain window**, with [`Self::height`], [`Self::x`]
-    /// and [`Self::y`], so the window opens where it was left; only where the rect changed. A device
-    /// never writes it. See `The window opens where it was left` in `docs/decisions/interface.md`.
+    /// and [`Self::y`], so the window opens where it was left; only where the rect changed. A
+    /// device never writes it. See `The window opens where it was left` in
+    /// `docs/decisions/interface.md`.
     pub width: u32,
     /// The window's height. See [`Self::width`].
     pub height: u32,
@@ -161,14 +162,14 @@ pub struct DisplaySettings {
     pub translate_instruments: bool,
     /// Whether the chord symbols a song marks are drawn over its lyrics (Settings, experimental).
     pub chords: bool,
-    /// Which chords the piano rolls show (Settings, experimental), as `--roll-chords` names it:
+    /// Which chords the columns show (Settings, experimental), as `--roll-chords` names it:
     /// `off`, `chart`, `detected` or `struck`.
     pub roll_chords: String,
-    /// Whether a line falls across the rolls at every beat, the bar's first in a color of its own
+    /// Whether a line falls across the columns at every beat, the bar's first in a color of its own
     /// (Settings, experimental).
     pub beat_lines: bool,
-    /// Whether, with chords on the rolls, the chord that last reached the keyboard is named in each
-    /// roll's top-right corner (Settings, experimental).
+    /// Whether, with chords on the columns, the chord that last reached the keyboard is named in
+    /// each column's top-right corner (Settings, experimental).
     pub last_chord: bool,
     /// When the screen is kept from sleeping (Settings, on a tablet or a phone only): `never`,
     /// `playing` (while a song plays) or `always`.
@@ -231,7 +232,7 @@ impl DisplaySettings {
         Scheme::from_name(&self.colors).unwrap_or_default()
     }
 
-    /// Which chords the piano rolls show; none for a name this build does not know.
+    /// Which chords the columns show; none for a name this build does not know.
     pub fn roll_chords(&self) -> RollChords {
         RollChords::from_name(&self.roll_chords).unwrap_or_default()
     }

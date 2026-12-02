@@ -36,15 +36,15 @@ pub struct Controls {
     /// Whether a packaged song's parts are grouped by channel rather than curated, its button
     /// lit; `None` for a loose file, whose parts are already by channel, which has no button.
     pub by_channel: Option<bool>,
-    /// How many piano rolls there are.
-    pub rolls: u8,
+    /// How many columns there are.
+    pub columns: u8,
     /// Whether the song is playing: the transport button shows Pause, else Play.
     pub playing: bool,
     /// Whether the chords a song marks are drawn over its lyrics.
     pub chords: bool,
-    /// Which chords the piano rolls show, the button saying which and lit unless none.
+    /// Which chords the columns show, the button saying which and lit unless none.
     pub roll_chords: RollChords,
-    /// Whether a line falls across the rolls at every beat.
+    /// Whether a line falls across the columns at every beat.
     pub beat_lines: bool,
     /// Whether the drum lanes are shown whenever the song has drums.
     pub drums_always: bool,
@@ -92,22 +92,22 @@ pub enum ControlHit {
     Seek(u64),
     /// A packaged song's parts by channel or curated, as `C`.
     ByChannel,
-    /// One piano roll fewer, as Alt+`-`.
-    FewerRolls,
-    /// One piano roll more, as Alt+`=`.
-    MoreRolls,
-    /// Every part to the next piano roll, the last roll's to the first, as Alt+`]`.
-    RotateRolls,
+    /// One column fewer, as Alt+`-`.
+    FewerColumns,
+    /// One column more, as Alt+`=`.
+    MoreColumns,
+    /// Every part to the next column, the last column's to the first, as Alt+`]`.
+    RotateColumns,
     /// The song's views, as `V`.
     Views,
     /// The Settings list, as Ctrl+`,`.
     Settings,
     /// The chords a song marks drawn over its lyrics or not, as the Settings list's line.
     Chords,
-    /// The next source of the chords on the piano rolls, as the Settings list's line; a
+    /// The next source of the chords on the columns, as the Settings list's line; a
     /// right-click steps back.
     RollChords,
-    /// A line across the rolls at every beat or not, as the Settings list's line.
+    /// A line across the columns at every beat or not, as the Settings list's line.
     BeatLines,
     /// The drum lanes always shown or only with a part with drums, as `D`.
     DrumLanes,

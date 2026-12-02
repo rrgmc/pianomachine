@@ -49,7 +49,7 @@ keyboard and the text.
   per part.
 - `Screen::draw(canvas, text, shown, now_us, overlay, stage)` takes the song (`Shown`: song,
   parts, which are played) and what is drawn over it (`Overlay`: the keys sheet, the parts' pictures for the
-  rolls, the lists to pick from), and draws into `stage`, the song frame's room between its bars,
+  columns, the lists to pick from), and draws into `stage`, the song frame's room between its bars,
   through an SDL viewport: everything the screen lays out, and every hit test it answers, is in
   the stage's own pixels, and the app subtracts the stage's origin first. `Screen::draw_over`
   draws the lists and the keys sheet after the frame, so they lie over it.
@@ -57,11 +57,11 @@ keyboard and the text.
   drawn by its part's view. **With no part played, the part in focus is drawn** (below); notes
   in no part are drawn through the view for unassigned notes when they are drawn at all.
 - **The part in focus** (`Shown::focus`) works as the hide switch applied for the
-  frame: `Screen::focus_hidden` marks every part on the first roll but the one in focus,
+  frame: `Screen::focus_hidden` marks every part on the first column but the one in focus,
   and the notes in no part (the slot past the parts), and `draw` and `pad_hit` draw with that in
   place of `Shown::hidden`, so watch mode, the keyboard fit, auto-fit and the drum strip all follow
   it without code of their own. A click on a part's row in the Parts panel, or on one of its
-  notes (`roll_note_hit`), brings the part into focus.
+  notes (`column_note_hit`), brings the part into focus.
   Every layer of notes is drawn with `Look::Dim`: a part's notes fall in one color, played or not.
 - Keys a note is sounding on are lit in its color (`Lit`).
 - **Keys held on a MIDI instrument** (`Shown::held`, one bit per key, from the `midi` feature's
@@ -75,58 +75,58 @@ keyboard and the text.
   on before they reach the views, and `Screen::for_song(song, parts, transpose)` fits the keyboard
   to the transposed range; the app makes the screen again when the transpose changes.
 - The loop's A and B (`Shown::loop_marks`) are lines across the falling area as they come.
-- **The piano rolls** (`Shown::rolls` of them, and `Shown::roll`, each part's, from 0; read
-  through `Place`, which clamps a roll past the last to the last and puts a part past the list,
+- **The columns** (`Shown::columns` of them, and `Shown::column`, each part's, from 0; read
+  through `Place`, which clamps a column past the last to the last and puts a part past the list,
   such as the notes in no part, on the first): `for_song` records each part's
   lowest and highest melodic key, transposed, within `Song::shown_key_range` so stray keys
-  stretch no roll (`part_keys`, the notes in no part last), so the
-  layout costs nothing per frame. `roll_parts` lists the parts drawn on each roll (its melodic
+  stretch no column (`part_keys`, the notes in no part last), so the
+  layout costs nothing per frame. `column_parts` lists the parts drawn on each column (its melodic
   parts played; in watch mode, `watches`, those not hidden, failing that all of its melodic
-  parts), and `roll_ranges` unites their keys: with one roll, `KeyRange::around` them; with more,
-  each `KeyRange::fitting` (C to C, at least an octave), and `Screen::EMPTY_ROLL` (middle C's
-  octave) for a roll with no melodic part played, which `draw` shades and `draw_roll_number` labels with
-  the rest. With several rolls, or a roll named (`Overlay::roll_names`) or being named
-  (`Overlay::roll_naming`, drawn with a caret), `draw_roll_number` draws a `RollLabel`: the roll's
-  number on a chip in its `ROLL_COLORS` color, then its name in that color, cut short with an
-  ellipsis by `fit_name` when the roll is too narrow, then `roll_icons`' kind pictures of the melodic parts played on it, or of all
-  of them, dimmed, while none is played (by `PartLine::roll`, the overlay's lines being the parts by number), on a dark band, as many as the
-  roll's width holds. Each label's rectangle is kept in `Screen::roll_labels` as it is drawn, as a
-  roll's place depends on auto-fit's glide at that moment, for `roll_label_hit`. Likewise
+  parts), and `column_ranges` unites their keys: with one column, `KeyRange::around` them; with more,
+  each `KeyRange::fitting` (C to C, at least an octave), and `Screen::EMPTY_COLUMN` (middle C's
+  octave) for a column with no melodic part played, which `draw` shades and `draw_column_number` labels with
+  the rest. With several columns, or a column named (`Overlay::column_names`) or being named
+  (`Overlay::column_naming`, drawn with a caret), `draw_column_number` draws a `ColumnLabel`: the column's
+  number on a chip in its `COLUMN_COLORS` color, then its name in that color, cut short with an
+  ellipsis by `fit_name` when the column is too narrow, then `column_icons`' kind pictures of the melodic parts played on it, or of all
+  of them, dimmed, while none is played (by `PartLine::column`, the overlay's lines being the parts by number), on a dark band, as many as the
+  column's width holds. Each label's rectangle is kept in `Screen::column_labels` as it is drawn, as a
+  column's place depends on auto-fit's glide at that moment, for `column_label_hit`. Likewise
   `draw_notes` keeps every melodic note box of a part in `Screen::note_spots`, with the part, pass
-  by pass (`view::pass_boxes`) in the order drawn, so `roll_note_hit` takes the last one under the
-  point, the note on top. How many rolls there are is the app's to say, but `draw` lays out only those
-  with a melodic part on them: `rolls_kept` renumbers the parts' rolls over the kept ones, and
-  everything after works on that `Shown`, while the labels and the Parts panel keep the rolls' own
+  by pass (`view::pass_boxes`) in the order drawn, so `column_note_hit` takes the last one under the
+  point, the note on top. How many columns there are is the app's to say, but `draw` lays out only those
+  with a melodic part on them: `columns_kept` renumbers the parts' columns over the kept ones, and
+  everything after works on that `Shown`, while the labels and the Parts panel keep the columns' own
   numbers. A frame without `Shown` keeps the whole song's range. The window's width never limits
-  the rolls: their keys narrow to share it, and a roll whose white keys fall under `NARROW_WHITE`
-  (12 pixels) draws a warning band under its number (`too_narrow`, `draw_too_narrow`). `keys_shown` counts the white keys the rolls show
+  the columns: their keys narrow to share it, and a column whose white keys fall under `NARROW_WHITE`
+  (12 pixels) draws a warning band under its number (`too_narrow`, `draw_too_narrow`). `keys_shown` counts the white keys the columns show
   together, for the drum strip's narrowing; with auto-fit, `sections::widest_together`, the most
-  white keys the rolls' sections show at once (each roll taking its wider section for a glide's
+  white keys the columns' sections show at once (each column taking its wider section for a glide's
   length around any change), from the same cached `Fitted` sections `draw` uses
   (`with_fitted`). The
   `roll_fit` example of `pm-song` (`task roll-fit`) measured this against resizing as the song
   plays: over 8,000 songs, fitting a single played part makes the keys about 1.8 times as wide,
   with no change while it plays, where the best resizing added only about 0.1 more.
-  **Auto-fit** (`Shown::auto_fit`) takes each roll's keys at the frame's time from `Sections`
+  **Auto-fit** (`Shown::auto_fit`) takes each column's keys at the frame's time from `Sections`
   (`sections.rs`): a dynamic programme over half-second steps, each needing the keys of the notes
   in view during it (`part_notes`, kept by `for_song` beside `part_keys`), that splits the song into
   sections of at least `MIN_SECTION_US` minimizing white keys shown over time plus a fixed cost per
-  change; once a stretch needs the roll's whole range, every longer one does too, so a running
+  change; once a stretch needs the column's whole range, every longer one does too, so a running
   minimum ends the inner loop (only once the stretch has a note, as a step with none takes the
-  `idle` keys: `EMPTY_ROLL` beside other rolls, the roll's whole range alone). `roll_parts` names the parts each roll covers for both this and
-  `roll_ranges`; `fitted_at` keeps the sections in a `RefCell` keyed by the parts played and
-  hidden, their rolls and the number of rolls, so they are made once per choice. Between sections the keys
+  `idle` keys: `EMPTY_COLUMN` beside other columns, the column's whole range alone). `column_parts` names the parts each column covers for both this and
+  `column_ranges`; `fitted_at` keeps the sections in a `RefCell` keyed by the parts played and
+  hidden, their columns and the number of columns, so they are made once per choice. Between sections the keys
   glide: `Sections::glide_at` gives the two ranges and an eased progress over `GLIDE_US`, `draw`
-  lays the rolls out at both ends and `Keyboard::blend` interpolates each roll's origin and
+  lays the columns out at both ends and `Keyboard::blend` interpolates each column's origin and
   white-key width over the union of the two ranges, cutting key spans at the interpolated edges
   (the only clip, since every note and key is drawn through `span`). `draw_fit_change` draws
   `Sections::change_within` the lookahead as a falling line. `drum_strip` still sizes the
-  lanes from `roll_ranges`. `lay_out_rolls` gives every roll one white-key width, left to right
-  `ROLL_GAP` apart, centered together when capped. Each roll has its own `Frame` and its own
-  `Lit`, since the keyboards share key numbers; `draw_notes` sends a part's notes to its roll's
+  lanes from `column_ranges`. `lay_out_columns` gives every column one white-key width, left to right
+  `COLUMN_GAP` apart, centered together when capped. Each column has its own `Frame` and its own
+  `Lit`, since the keyboards share key numbers; `draw_notes` sends a part's notes to its column's
   frame (drum guides to the first, as every frame shares the strip), and the drum pads take lit
-  lanes from all of them. Only parts played fall, on any roll: a part's roll only says where it
-  falls once played. Until 2026-12-01 a roll with no part played on it watched, drawing its
+  lanes from all of them. Only parts played fall, on any column: a part's column only says where it
+  falls once played. Until 2026-12-01 a column with no part played on it watched, drawing its
   parts' notes dimmed (a `watched` list in `sort_notes`); that went with the rule, and only watch
   mode (`watches`: no part played anywhere) still draws a part not played.
 - **Lyrics** (`Shown::lyrics`, a `LyricsView`: the font, and whether chords are drawn) are drawn
@@ -134,13 +134,13 @@ keyboard and the text.
   toggles them) keeps the row, `lyrics::row_height` high, when the song has lyrics and a font is
   given, with a line for chords on top when `chords` is asked and the song has `chord_marks`; `Screen::top` counts it, so the notes and every hit
   test move down with it.
-- **Chords on the rolls** (`Shown::roll_chords`, a `RollChords`: off, the chart, detected, struck) are
+- **Chords on the columns** (`Shown::roll_chords`, a `RollChords`: off, the chart, detected, struck) are
   drawn by `Screen::draw_roll_chords` once the frames are laid out and after `draw_notes`, so they
-  lie over the notes; never with the drums alone. See [Chords on the rolls](#chords-on-the-rolls).
+  lie over the notes; never with the drums alone. See [Chords on the columns](#chords-on-the-columns).
   **Beat lines** (`Shown::beat_lines`) are drawn before `draw_notes`, under the notes, by
   `roll_chords::draw_beats`, and across the drum strip by `roll_chords::draw_beats_across`,
   with the drums alone too. **The last chord** (`Shown::last_chord`) is drawn by
-  `roll_chords::draw` with the chords, in the roll's top-right corner (`last_passed` picks the
+  `roll_chords::draw` with the chords, in the column's top-right corner (`last_passed` picks the
   last mark started at or before `now_us`, `draw_last` draws it on a plate).
 
 ## Lyrics
@@ -162,21 +162,21 @@ start at 0, unless a mark falls on the first syllable; and each pushed past the 
 space after. `draw_lyrics` draws them in the lyrics font's `small()` above the words, blue, dimmer
 over the line waiting.
 
-## Chords on the rolls
+## Chords on the columns
 
-`roll_chords::draw_beats` draws, over one roll's `Frame`, a line one pixel high at each of the
+`roll_chords::draw_beats` draws, over one column's `Frame`, a line one pixel high at each of the
 `TempoMap::beats` between now and the lookahead (`beats_in_view`, with no SDL) that
 `TempoMap::is_counted`: every beat, but in a compound meter (`TimeSignature::is_compound`: 6/8,
 9/8, 12/8) only every third, the dotted beats. Faint gray, amber at a `Beat::is_downbeat`. Drawn
 before the notes, so the notes cover them.
 
-`roll_chords::draw` draws, over one roll's `Frame`, a line one pixel high across the keyboard's
+`roll_chords::draw` draws, over one column's `Frame`, a line one pixel high across the keyboard's
 `edges` at `Frame::y_of` each mark's start, blended faint, and the mark's name in the main `Text`
 above it. `roll_chords::placed` decides with no SDL which marks between now and the lookahead are
-drawn, which keep their name and where it goes: at the roll's left, or slid right by `clear_x` to
+drawn, which keep their name and where it goes: at the column's left, or slid right by `clear_x` to
 the first place no note box crosses the name's band, so it covers no note's name. The boxes are
-what `Screen::draw_notes` returns, per roll, from `view::note_boxes`, the rectangles `PianoRoll`
-draws, and from `fit_arrows` the boxes around auto-fit's arrows on that roll (`draw_fit_change`'s
+what `Screen::draw_notes` returns, per column, from `view::note_boxes`, the rectangles `PianoRoll`
+draws, and from `fit_arrows` the boxes around auto-fit's arrows on that column (`draw_fit_change`'s
 chevrons, from `fit_arrow_ends`, which both share). A mark whose name would rise past the falling
 area's top, overlap the name of the mark below it, or find no gap between the boxes keeps only its
 line.
@@ -185,18 +185,18 @@ A chord held long is named again: `roll_chords::with_repeats` adds, to the marks
 (with the one before the view, the chord sounding now), the first `Beat::is_downbeat` at least half
 the lookahead after the chord's start, then half the lookahead after that, while the chord lasts
 (each mark carries its end: a detected span's, or the chart's next mark). A repeat is placed like a
-mark but draws no line. Counted from the chord's start, the repeats keep their bars as the roll
+mark but draws no line. Counted from the chord's start, the repeats keep their bars as the column
 falls.
 
 The marks come from `RollChords`. **The chart**: `Song::chord_marks` in view, as written, the same
-on every roll. **Detected**: `Screen::for_song` runs `pm_song::detect_parts` (the `Detector::PART`
+on every column. **Detected**: `Screen::for_song` runs `pm_song::detect_parts` (the `Detector::PART`
 gate, a few milliseconds a song) and keeps, per part, each chord's start, end and name transposed by
 the screen's transposition (`part_chords`), and how long the part names chords (`part_chords_us`).
 `RollChords::Struck` draws the same chords at `pm_song::struck_parts`' times instead
 (`part_chords_struck`, also kept by `for_song`): `Detector::struck` moves each span's start to the
 first note of the part, from half the beat before to the end of the span's first beat, of one of
-the chord's tones the chord before lacks, or keeps it; the times stay in order. Each roll draws the
-chords of the part among its `roll_parts` that names them longest, none when no part on it names any: a melody's roll shows nothing. As `for_song` runs again when the song is
+the chord's tones the chord before lacks, or keeps it; the times stay in order. Each column draws the
+chords of the part among its `column_parts` that names them longest, none when no part on it names any: a melody's column shows nothing. As `for_song` runs again when the song is
 transposed, the names follow.
 
 ## Part views
@@ -210,7 +210,7 @@ part by `Screen::for_song`:
   fall in the lane of their `DrumLane` (`DrumLane::of_key` groups the General MIDI drum keys:
   hi-hat, snare, kick, toms, cymbals, other), in `DrumLane::color` whatever the scheme, each
   hit lighter or darker by its `HitLevel` (`HitLevel::fill`), with a white line at its top or
-  bottom (`level_line`) when the hit is tall enough for one; its melodic notes, if any, go to the piano roll.
+  bottom (`level_line`) when the hit is tall enough for one; its melodic notes, if any, go to the column.
 
 **The drum strip** (`DrumStrip`, in `Frame::drums`) is laid out by the screen for each frame: left
 of the keyboard, which `Keyboard::within` lays out in the rest of the width, and only when the frame
@@ -224,13 +224,13 @@ notes of the parts not played into guide lists, drawn first with `Look::Dim` thr
 whatever the part's view. Its lanes are as wide
 as the widest label needs in the small font while a drum part is played (`Screen::drums_played`),
 `NARROW_LANE` (60%) of that otherwise, at most 35% of the window between them, and narrower,
-down to `MIN_LANE`, when the white keys of every roll would get less than `COMFORT_WHITE` each. Under the hit
+down to `MIN_LANE`, when the white keys of every column would get less than `COMFORT_WHITE` each. Under the hit
 line each lane has a pad with its name, a stripe of its color and a picture of its drum (`pictures`,
 shapes from TickTapDrum's drum pictures drawn as triangles with `render_geometry`, no image files).
 `Lit` holds the lit keys and the
 lit pads (`Lit::lanes`); indexing it by key number reaches the keys. Notes are fetched from 150 ms
 before `now` (`DrumLanes::FLASH_US`), so a drum hit shorter than a frame still lights its pad; the
-piano roll skips notes that have ended.
+column skips notes that have ended.
 
 ## The keyboard, colors and names
 
@@ -275,19 +275,19 @@ row's words, a smaller line under them when they need explaining, and its contro
 under the words. A panel taller than the window scrolls (`max_scroll`); its rows are drawn
 clipped to the room under the header, and a click outside that room never reaches a row scrolled
 away. What the panels show arrives as `PanelState`: the practice aids and switches (`Controls`),
-the click volume, the rolls' names, the bank, the MIDI settings (`None` without the `midi`
+the click volume, the columns' names, the bank, the MIDI settings (`None` without the `midi`
 feature), the language and the views folder, each already worded by the app. A click is a
 `SideHit`; a practice aid or switch is `SideHit::Control(ControlHit)`, what its key does.
 
 `parts::PartsLayout` lays out the Parts panel in the same place, from a `PartsView`: the parts
 (`PartLine`), the cursor, whether Show every part is on, whether Reset is armed, the view put
-back, whether the song is by channel (`None` for a loose file), how many rolls there are, and
+back, whether the song is by channel (`None` for a loose file), how many columns there are, and
 whether it is pinned (`None` with a mouse, where there is no Pin). A part's **role**
 (`parts::Role`) folds the app's two switches into one choice: I play (played and muted), Shown
 (played), Heard (neither) and Off (muted only); `Role::switches` turns it back. Each row has a
 number square in the part's color, its light, its kind picture, its name with the sung note, the
-roles as a segmented choice, Solo, and the roll chip in the roll's `Screen::ROLL_COLORS` color.
-The chip shows only with several rolls, but its room is kept on every row so the columns line
+roles as a segmented choice, Solo, and the column chip in the column's `Screen::COLUMN_COLORS` color.
+The chip shows only with several columns, but its room is kept on every row so the columns line
 up.
 
 The panel always fits the window, within limits. `PartsLayout::density` picks the roomiest
@@ -300,15 +300,15 @@ draws its part's timeline (`Screen::timelines`, 96 stretches of how busily it pl
 roles were, drawn straight to the canvas after the layer. The denser
 two are wider (460 or 480 points), never more than 60% of the window, so the names keep their room.
 Past `Dense` the rows scroll (`max_scroll`, `scroll_to` to keep a part in view). Over the rows is
-the piano rolls' stepper; under them, Show every part, Reset ("Sure?" while armed) and Views (with
+the columns' stepper; under them, Show every part, Reset ("Sure?" while armed) and Views (with
 the view's name once one is put back), and at the foot the By channel switch. The header has the
 title, the timelines button (`PartsHit::Timelines`, `Glyph::Timelines`), a Pin chip and Close.
 A width button (`PartsHit::Slim`, `Glyph::Narrower` or `Glyph::Wider`) sits beside Close.
-`PartsView::slim` lays out the slim panel (270 or 320 points, never `Full`): the rolls' stepper,
+`PartsView::slim` lays out the slim panel (270 or 320 points, never `Full`): the columns' stepper,
 rows of number, light, kind picture, name and a `Glyph::More` button (`PartsHit::Open`), the three
 buttons as `Glyph::Every`, `Glyph::Restart` and `Glyph::Views`, the pin as a picture, and no
 timelines or By channel. Each part in `PartsView::opened` is taller by `opened_h`, a line under
-its name holding a `Compact` copy of its `RowLayout`'s controls (roles, roll chip, Solo).
+its name holding a `Compact` copy of its `RowLayout`'s controls (roles, column chip, Solo).
 `SidePanelLayout::new` takes `(id, over)`: the app passes the Parts panel's pin for every panel. Show every part is the app's `Loaded::play_all`: `Loaded::shown`
 hands the screen every part as played while it is on, and the roles stay as they are. A click is a `PartsHit`, worked out from the same
 layout that draws it.
