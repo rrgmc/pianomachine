@@ -108,7 +108,10 @@ panel-drum-lanes-hint = Always, not only for a part with drums
 panel-part-lights = Part lights
 panel-rolls = Piano rolls
 panel-rotate = Rotate
+panel-rotate-hint = Move every part to the next roll
 panel-roll = Roll { $roll }
+panel-roll-unnamed = No name
+panel-rename = Rename
 panel-experimental = Experimental
 panel-beat-lines = Beat lines
 panel-roll-chords = Chords on the rolls
@@ -147,9 +150,9 @@ parts-summary = { $mine } for you · { $rolls ->
     [one] 1 roll
    *[other] { $rolls } rolls
 }
-parts-role-play = I play
-parts-role-shown = Shown
-parts-role-heard = Heard
+parts-role-play = Play
+parts-role-shown = View
+parts-role-heard = Hear
 parts-role-off = Off
 parts-by-channel = By channel
 parts-by-channel-hint = One part per MIDI channel

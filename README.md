@@ -118,9 +118,9 @@ device opens, the song waits where it was; press **Space** to try again.
 The song fills the window between two bars. The **title row** at the top has **‹ Songs** (back to
 the song list), the song's title and artist, the MIDI instruments in use, and four tabs: **Parts**,
 **Practice**, **View** and **Settings**. Each tab opens a panel at the right and closes it again;
-one is open at a time. With a mouse the panel sits beside the notes, which narrow to make room; on
-a touch screen it lies over them. **Pin** in a panel's header moves it between the two: pinned, it
-sits beside the notes; unpinned, it lies over them. A panel taller than the window scrolls. The **bottom bar** has
+one is open at a time. The Parts panel sits beside the notes, which narrow to make room; the others
+lie over them. **Pin** in a panel's header moves it between the two: pinned, it sits beside the
+notes; unpinned, it lies over them. A panel taller than the window scrolls. The **bottom bar** has
 **Restart** (back to the start, or to the loop's start), **Play**/**Pause**, the time, a seek bar
 you click or drag along, **Loop**, and the speed, which opens Practice. Messages, such as a sound
 problem, show at the top of the notes, with a button when there is something to do about it.
@@ -208,12 +208,13 @@ number in the part's color, a light, its name, and its **role**:
 
 | Role | Picture | What it does |
 |---|---|---|
-| **I play** | ▶ play | Its notes fall on the screen and it is silent, so you carry it yourself. |
-| **Shown** | an eye | Its notes fall and it sounds: play along with a guide. |
-| **Heard** | a loudspeaker | It sounds, but its notes do not fall. |
+| **Play** | ▶ play | Its notes fall on the screen and it is silent, so you carry it yourself. |
+| **View** | an eye | Its notes fall and it sounds: play along with a guide. |
+| **Hear** | a loudspeaker | It sounds, but its notes do not fall. |
 | **Off** | a circle struck through | It neither falls nor sounds. |
 
-Click a role to give it to the part; I play and Shown, whose notes fall, light up in yellow. The
+Click a role to give it to the part. The role chosen lights up in its own color: Play in yellow,
+View in blue and Off in red; Hear in gray. The
 headphones after the roles are **Solo**: they make only the soloed parts heard. With more than one
 [piano roll](#more-piano-rolls), a small chip before them shows the number of the roll the part
 falls on, in the roll's color; click it to move the part to the next roll.
@@ -221,11 +222,10 @@ falls on, in the roll's color; click it to move the part to the next roll.
 The panel fits the window. With many parts it changes to a denser layout: a single row per part
 with the roles as pictures only, and then a row with just the role's picture, which you click to
 step it through the four. When even that does not fit, the list scrolls with the mouse wheel or by dragging it. On a
-tablet the panel starts pinned beside the notes, like every panel with a mouse; unpinned with
-**Pin**, it lies over the notes.
+Unpinned with **Pin**, it lies over the notes.
 
-Above the parts are the [piano rolls](#more-piano-rolls): how many, **Rotate**, and with more than
-one a chip for each roll with its name, which you click to rename it. Under the parts are **Show
+Above the parts is how many [piano rolls](#more-piano-rolls) there are, with **−** and **+**. Under
+the parts are **Show
 every part**, **Reset** and **Views**, and at the foot **By channel**, which switches to the parts
 by channel (see below).
 
@@ -295,7 +295,7 @@ with its own keyboard, and put each part on the one you want.
   Click it, or press **Alt** + number, to move the part to the next roll (after the last it goes
   back to the first). This does not change its role.
 - **Alt+Shift** + number puts that part alone on a new roll at the right, and plays it.
-- **Alt+]**, or **Rotate** at the top of the Parts panel, rotates the rolls: every part
+- **Alt+]**, or **Rotate** in the View panel, rotates the rolls: every part
   moves to the next roll, and the last roll's parts to the first (roll 1 to 2, 2 to 3, 3 to 1), so
   the rightmost roll comes to the left. **Alt+[** rotates them the other way.
 - Only the parts you play fall, on whichever roll they are. Each roll shows only the keys of the
@@ -308,8 +308,8 @@ with its own keyboard, and put each part on the one you want.
 - With more than one roll shown, the roll of the part picked in the Parts panel is framed where its
   notes fall, so you see which roll it falls on, while that part is played. The drums fall on no
   roll, so picking them frames none.
-- **Name a roll**, such as "Right hand": click its number at the top of the roll or its chip at the
-  top of the Parts panel, or press
+- **Name a roll**, such as "Right hand": click its number at the top of the roll or its
+  **Rename** in the View panel, or press
   **Alt+N** for the roll of the part picked in the Parts panel (even with just one roll), type the
   name and press **Enter**; **Esc** leaves it as it was, and an empty name takes it away. The name
   shows at the top of the roll, after its number. It moves with the roll's parts when you rotate
@@ -401,7 +401,7 @@ The bottom bar's **Loop** button does the same three steps.
 
 The **View** panel has what the screen shows: lyrics, chords over the lyrics, note names, repeated
 note names, how the keys fit, the colors, the drum lanes, the part lights, and the piano rolls:
-how many, **Rotate**, and a **Rename** for each. Under **Experimental** is what is still being
+**Rotate**, and a **Rename** for each (how many is set in the Parts panel). Under **Experimental** is what is still being
 tried: beat lines on the rolls, which chords the rolls show, and the last chord played.
 
 The **Settings** panel has what you change least: the sound bank playing (**Choose…** another, and

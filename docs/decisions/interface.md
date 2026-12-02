@@ -67,27 +67,30 @@ roles and rolls and watches the notes change, which a panel over the notes would
 pinned, the notes narrowing beside it, and a **Pinned** button in its header lets it slide over
 again once the song is set up.
 
-**Every panel has a pin, on a desktop too: pinned it sits beside the notes, unpinned it lies over
-them** (2026-12-02; amends the entry above). A desktop window is not always wide, and a panel
-glanced at, such as Settings, need not narrow the notes. So Parts, Practice, View and Settings each
-have a **Pin** button in their header. Each panel starts where the entry above puts it (all pinned
-with a mouse; only Parts on a tablet), and a click moves it for the rest of the run.
+**Every panel has a pin, on a desktop too, and only Parts starts pinned** (2026-12-02; amends the
+entry above). Pinned, a panel sits beside the notes; unpinned, it lies over them. A desktop window
+is not always wide, and a panel glanced at, such as Settings, need not narrow the notes, so
+Practice, View and Settings start over the notes on a desktop as on a tablet. Parts starts pinned
+everywhere, for the reason above. Each panel has a **Pin** button in its header, and a click moves
+it for the rest of the run.
 
-**The piano rolls are set at the top of the Parts panel; By channel is at its foot** (2026-12-02;
-the rolls were in the View panel). Which roll a part falls on is set in the Parts panel, so how
-many rolls there are, Rotate and the rolls' names belong beside it: a group above the parts, a
-stepper and Rotate on one line and a chip a roll, in its color and with its name, which a click
-renames. By channel is seldom changed once a song is set up, so it moves under Show every part,
-Reset and Views, out of the way of the parts. The group costs the full layout some room: about
-four parts fit in it on a laptop's window rather than six.
+**How many piano rolls there are is set at the top of the Parts panel; By channel is at its foot**
+(2026-12-02; the stepper was in the View panel). Which roll a part falls on is set in the Parts
+panel, so how many rolls there are belongs beside it, on one line above the parts. Rotate and the
+rolls' names stay in the View panel: they are set once a song's rolls are, not while trying parts
+out, and a line of them a roll would push the parts down. By channel is seldom changed once a song
+is set up, so it moves under Show every part, Reset and Views, out of the way of the parts.
 
-**The roles and Solo are pictures, and both roles whose notes fall are lit in the accent**
+**The roles and Solo are pictures, and the role chosen is lit in its own color**
 (2026-12-02; replaces the shortened role names *Me*, *Shown*, *Heard* and *Off*, and *S*). A row
 of four words beside every part was most of the panel's width and read as a wall of text. The
 pictures are a play triangle (*I play*), an eye (*Shown*), a loudspeaker (*Heard*) and a circle
-struck through (*Off*); Solo is headphones. The full layout keeps the words beside the pictures;
-the compact and dense layouts show the pictures alone. *Shown* is lit in the accent as *I play*
-is, since in both the notes fall; the picture tells them apart. The roll chip shows only the
+struck through (*Off*); Solo is headphones. The full layout keeps words beside the pictures, one
+short verb each so the four fit a row: **Play**, **View**, **Hear** and **Off**;
+the compact and dense layouts show the pictures alone. The role chosen is lit so it reads across
+the panel at a glance: *I play* in the accent, *Shown* in blue, *Off* in red, and *Heard*, the
+usual role of accompaniment, in the gray any choice has; a color each tells apart at a glance the
+parts to play, those that guide and those left out. The roll chip shows only the
 roll's number, in its color, so it takes the room of one character.
 
 **The song list shows each song as a row large enough to tap, with a search field and filters**

@@ -36,6 +36,8 @@ pub enum SideHit {
     PartLights,
     /// The chords the rolls show.
     RollChords(RollChords),
+    /// Name the roll, from 0, as a click on its label.
+    NameRoll(u8),
     /// The list of MIDI outputs.
     MidiOut,
     /// The list of MIDI inputs.
@@ -100,6 +102,8 @@ pub struct PanelState {
     pub last_chord: bool,
     /// Whether the parts have lights.
     pub part_lights: bool,
+    /// The rolls' names, by roll from 0; empty for one with none.
+    pub roll_names: Vec<String>,
     /// The bank playing, by name.
     pub bank: String,
     /// How the recommended bank's download is going, while it downloads.
@@ -586,6 +590,34 @@ fn view(rows: &mut Rows, state: &PanelState) {
         Control::Switch(state.part_lights, SideHit::PartLights),
     );
     rows.end();
+    // The rolls: each one's name, and with several, Rotate. How many is set in the Parts panel.
+    rows.begin();
+    if c.rolls > 1 {
+        rows.row(
+            &w("panel-rotate-hint"),
+            None,
+            Control::Button(w("panel-rotate"), SideHit::Control(ControlHit::RotateRolls)),
+        );
+    }
+    let rename = w("panel-rename");
+    for roll in 0..c.rolls {
+        let label = rows
+            .words
+            .msg_with("panel-roll", &[("roll", (u32::from(roll) + 1).into())])
+            .into_owned();
+        let name = state
+            .roll_names
+            .get(usize::from(roll))
+            .filter(|n| !n.is_empty())
+            .cloned()
+            .unwrap_or_else(|| w("panel-roll-unnamed"));
+        rows.row(
+            &label,
+            Some(&name),
+            Control::Button(rename.clone(), SideHit::NameRoll(roll)),
+        );
+    }
+    rows.end();
     // What is still being tried out.
     rows.heading(&w("panel-experimental"));
     let (beats, roll_chords, last) = (
@@ -788,6 +820,7 @@ mod tests {
                 bluetooth: true,
                 ..MidiSettings::default()
             }),
+            roll_names: vec!["Left hand".into()],
             language: "English".into(),
             translate_instruments: true,
             views_folder: Some("~/Dropbox/PianoMachine".into()),

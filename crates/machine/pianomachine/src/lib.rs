@@ -49,7 +49,7 @@
 //! Alt+Enter on the cursor, moves the part to the next roll; Alt+Shift with its number, or
 //! Alt+Shift+Enter, puts it alone on a new roll and plays it. Only the parts played fall, on whichever roll: each roll's keys run over only the
 //! notes of its own parts played, and a roll with none played shows an octave, dimmed.
-//! Alt+`]`, or the Parts panel's Rotate, rotates the rolls: every part moves to
+//! Alt+`]`, or the View panel's Rotate, rotates the rolls: every part moves to
 //! the next roll and the last roll's to the first, so the rolls trade places (1 to 2, 2 to 3, 3 to
 //! 1); Alt+`[` rotates them the other way.
 //! Alt+`0` moves every part back to the first roll; `--rolls N` and `--roll R:N,N` (parts on
@@ -119,9 +119,8 @@
 //! parts in that language or in their original English, remembered too;
 //! `--instrument-names translated|original` for a run. See [`words`].
 //!
-//! The title row's Practice, View and Settings open a panel at the side of the song: docked
-//! beside the notes with a mouse, over them on a touch screen; each panel's Pin button moves it
-//! between the two, Parts starting pinned beside the notes everywhere. **Ctrl+,** opens and closes
+//! The title row's Practice, View and Settings open a panel at the side of the song, over the
+//! notes; each panel's Pin button moves it beside them, as the Parts panel starts. **Ctrl+,** opens and closes
 //! Settings, and Escape closes the panel open. `--panel practice|view|settings` draws one in a
 //! screenshot. See `pm_display::panels`.
 
@@ -2904,13 +2903,12 @@ impl App {
         }
         let lines = self.parts_lines();
         let named = self.view_shown();
-        let roll_names = self.roll_names_shown();
         let body_h =
             self.frame_size.1 - SongFrame::title_h(self.scale) - SongFrame::bar_h(self.scale);
         let width = PartsLayout::width_for(
             self.scale,
             (self.frame_size.0, body_h),
-            &self.parts_view(&lines, named.as_deref(), &roll_names),
+            &self.parts_view(&lines, named.as_deref()),
         );
         Some((width, self.parts_over()))
     }
@@ -2963,6 +2961,7 @@ impl App {
             click_volume: self.practice.click_volume,
             last_chord: self.last_chord,
             part_lights: self.lights,
+            roll_names: self.roll_names_shown(),
             bank: self.bank_name.clone(),
             bank_status: self
                 .fetch
@@ -3014,13 +3013,8 @@ impl App {
         })
     }
 
-    /// The Parts panel's view of `lines`, with the view put back and the rolls' names.
-    fn parts_view<'a>(
-        &'a self,
-        lines: &'a [PartLine],
-        view: Option<&'a str>,
-        roll_names: &'a [String],
-    ) -> PartsView<'a> {
+    /// The Parts panel's view of `lines`, with the view put back.
+    fn parts_view<'a>(&'a self, lines: &'a [PartLine], view: Option<&'a str>) -> PartsView<'a> {
         let loaded = self.loaded.as_ref();
         PartsView {
             parts: lines,
@@ -3032,7 +3026,6 @@ impl App {
                 .and_then(Loaded::grouping)
                 .map(|g| g == Grouping::ByChannel),
             rolls: loaded.map_or(1, |l| l.rolls),
-            roll_names,
         }
     }
 
@@ -3041,11 +3034,11 @@ impl App {
         self.panel_over(PanelId::Parts)
     }
 
-    /// Whether panel `id` is pinned beside the notes. Until its pin is clicked, every panel is
-    /// with a mouse; on a touch screen only Parts is, the others sliding over the notes.
+    /// Whether panel `id` is pinned beside the notes. Until its pin is clicked only Parts is,
+    /// the others sliding over the notes.
     fn pinned(&self, id: PanelId) -> bool {
         let at = PanelId::ALL.iter().position(|&p| p == id).unwrap_or(0);
-        self.pins[at].unwrap_or(id == PanelId::Parts || !self.scale.touch)
+        self.pins[at].unwrap_or(id == PanelId::Parts)
     }
 
     /// Whether panel `id` lies over the notes rather than beside them.
@@ -3066,12 +3059,11 @@ impl App {
         }
         let lines = self.parts_lines();
         let named = self.view_shown();
-        let roll_names = self.roll_names_shown();
         Some(PartsLayout::new(
             &self.text,
             (self.scale, words::locale()),
             frame.body,
-            &self.parts_view(&lines, named.as_deref(), &roll_names),
+            &self.parts_view(&lines, named.as_deref()),
             self.parts_over(),
             self.panel_scroll,
         ))
@@ -3107,8 +3099,6 @@ impl App {
             } else {
                 ControlHit::FewerRolls
             }),
-            PartsHit::RotateRolls => self.control(ControlHit::RotateRolls),
-            PartsHit::NameRoll(roll) => self.start_roll_naming(roll),
         }
     }
 
@@ -3136,6 +3126,7 @@ impl App {
             SideHit::ClickVolume(up) => self.step_click_volume(up),
             SideHit::LastChord => self.toggle_last_chord(),
             SideHit::PartLights => self.toggle_part_lights(),
+            SideHit::NameRoll(roll) => self.start_roll_naming(roll),
             SideHit::RollChords(choice) => {
                 if choice != self.roll_chords {
                     // Stepped to from the one before, so it is remembered and said.
