@@ -178,7 +178,7 @@ have it off for one run.
 ### Your switches are remembered
 
 The metronome, the count-in and its click volume, the lyrics, the note names, the repeated names,
-auto-fit, always showing the drum lanes, the activity lights, the colors, the language and the instrument names stay as you last set them, the next time you start PianoMachine. The
+auto-fit, always showing the drum lanes, the activity lights, the colors, the language and the instrument names stay as you last set them, the next time you start PianoMachine. On a computer the window also opens where you left it, at the size you left it; if that place is on a monitor that is no longer there, it opens in the middle of the screen. The
 speed, the transpose, the loop and the parts belong to the song, and start afresh with each one;
 to keep a setup of the parts, save it as a [view](#views).
 They are kept in `settings.json`, in `%APPDATA%\PianoMachine` on Windows,

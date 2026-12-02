@@ -662,6 +662,20 @@ hard passage would be wrong for the next song.
   [view](parts.md#a-songs-parts-can-be-saved-as-views-kept-by-the-player) the player picks; nothing
   of a song comes back on its own.
 
+## The window opens where it was left
+
+**On a desktop the window opens at the place and size it had when the app was last closed, as
+KaraokeMachine's does** (2026-12-02). A player who puts the window beside a score or on a second
+screen means it to be there every time; moving it back at each start is the chore.
+
+- **Written when the app closes, and only when the place or size changed**, into `settings.json`'s
+  `display` section (`x`, `y`, `width`, `height`); a run with `PM_SETTINGS` empty keeps none.
+- **A fullscreen, maximized or minimized window is not written**: none of them is a rect somebody
+  chose, so the last ordinary rect is kept and the window opens at it.
+- **A place that would put the title bar on no connected display is ignored and the window is
+  centered**, so a monitor unplugged since cannot hold the window off screen.
+- A tablet or a phone fills the screen and keeps nothing.
+
 ## The keys for MIDI
 
 **With the `midi` feature, `O` cycles the output and `I` the input; `T` turns thru on and off**

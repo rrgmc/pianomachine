@@ -174,7 +174,7 @@ use sdl3::render::WindowCanvas;
 use crate::audio::{Device, SongPlace, carry_on_commands, restore_commands};
 use crate::browser::{Browser, Grid};
 use crate::practice::{LoopSet, Practice, clock_time};
-use crate::settings::Settings;
+use crate::settings::{Settings, WindowRect};
 use crate::views_menu::{Answer, FolderFor, Line, Menu};
 
 /// How far the arrow keys move.
@@ -2676,6 +2676,16 @@ impl App {
         self.settings.save();
     }
 
+    /// Remembers where the window was left, so it opens there next time. Nothing is written when
+    /// the rect has not changed.
+    fn remember_window_rect(&mut self, rect: WindowRect) {
+        if self.settings.display.window_rect() == rect {
+            return;
+        }
+        tracing::info!(?rect, "remembering where the window was left");
+        self.remember(|s| s.display.set_window_rect(rect));
+    }
+
     /// Every problem to show: sound, packages, the last song that did not open.
     fn messages(&self) -> Vec<String> {
         let mut messages = self.problems.clone();
@@ -4975,6 +4985,58 @@ fn left_press(app: &mut App, canvas: &WindowCanvas, size: (f32, f32), (x, y): (f
     }
 }
 
+/// Whether the window fills a device's screen, with no place or size of its own to remember.
+const WINDOW_IS_FIXED: bool = cfg!(any(target_os = "android", target_os = "ios"));
+
+/// The window's rect right now, or `None` where it is not an ordinary window.
+///
+/// **Fullscreen, maximized and minimized are all skipped**, because none of them is a rect somebody
+/// chose: a maximized window closed and reopened at the size of the screen can no longer be
+/// un-maximized to anything, and a minimized one reports a place off the desktop on Windows.
+fn plain_window_rect(canvas: &WindowCanvas) -> Option<WindowRect> {
+    let window = canvas.window();
+    let fullscreen = window.fullscreen_state() != sdl3::video::FullscreenType::Off;
+    if fullscreen || window.is_maximized() || window.is_minimized() {
+        return None;
+    }
+    let (width, height) = window.size();
+    Some(WindowRect {
+        position: Some(window.position()),
+        width,
+        height,
+    })
+}
+
+/// How much of a saved window's top edge must land on a display for the position to be used.
+///
+/// The title bar is what a window is dragged by, so a window whose title bar is off every screen
+/// cannot be brought back without a keyboard trick most people do not know.
+const REACHABLE_STRIP: (u32, u32) = (100, 32);
+
+/// The saved position, if it would put the window's title bar on a display that is still there.
+///
+/// **A monitor unplugged since the last close is the case this exists for.** The position was
+/// real when it was written; opened on a desk with one screen fewer, it is a window nobody can
+/// see. Centered is the answer there, and so is a position with no displays to test it against.
+fn reachable_position(rect: WindowRect, displays: &[sdl3::rect::Rect]) -> Option<(i32, i32)> {
+    let (x, y) = rect.position?;
+    let strip = sdl3::rect::Rect::new(
+        x,
+        y,
+        rect.width.max(1),
+        REACHABLE_STRIP.1.min(rect.height.max(1)),
+    );
+    let wanted = REACHABLE_STRIP.0.min(strip.width());
+    displays
+        .iter()
+        .any(|display| {
+            display
+                .intersection(strip)
+                .is_some_and(|shared| shared.width() >= wanted)
+        })
+        .then_some((x, y))
+}
+
 /// Runs the app with `settings` and the switches in `args`, until it is closed.
 fn run(settings: Settings, args: Args) -> Result<()> {
     words::set_translate_instruments(args.translate_instruments);
@@ -4999,8 +5061,34 @@ fn run(settings: Settings, args: Args) -> Result<()> {
     if cfg!(target_os = "ios") {
         sdl3::hint::set("SDL_RENDER_DRIVER", "opengles2");
     }
-    let mut builder = video.window("PianoMachine", 1280, 720);
+    // The rect the window opens at, and the one written down at close: the saved one, its position
+    // tested against the displays connected now. Kept up to date as the window is moved and
+    // resized.
+    let mut windowed = {
+        let saved = settings.display.window_rect();
+        let displays: Vec<sdl3::rect::Rect> = video
+            .displays()
+            .map(|all| all.iter().filter_map(|d| d.get_bounds().ok()).collect())
+            .unwrap_or_default();
+        let position = reachable_position(saved, &displays);
+        if saved.position.is_some() && position.is_none() {
+            tracing::info!(
+                rect = ?saved,
+                "the saved window position is on no connected display; centering it"
+            );
+        }
+        WindowRect { position, ..saved }
+    };
+    let mut builder = video.window(
+        "PianoMachine",
+        windowed.width.max(320),
+        windowed.height.max(240),
+    );
     builder.resizable().high_pixel_density();
+    match windowed.position {
+        Some((x, y)) if !WINDOW_IS_FIXED => builder.position(x, y),
+        _ => builder.position_centered(),
+    };
     // On a device the window fills the screen anyway; borderless also hides the status bar, which
     // SDL's UIKit view controller shows over a window with a border, on top of the title.
     if cfg!(any(target_os = "android", target_os = "ios")) {
@@ -5340,6 +5428,16 @@ fn run(settings: Settings, args: Args) -> Result<()> {
                     win_event: WindowEvent::MouseLeave,
                     ..
                 } => app.pointer = None,
+                // Where the window is, read from the window rather than taken from the event,
+                // as the event may describe a maximize that has already landed.
+                Event::Window {
+                    win_event: WindowEvent::Moved(..) | WindowEvent::Resized(..),
+                    ..
+                } => {
+                    if let Some(rect) = plain_window_rect(&canvas) {
+                        windowed = rect;
+                    }
+                }
                 Event::MouseButtonUp {
                     mouse_btn: MouseButton::Left,
                     ..
@@ -5436,6 +5534,14 @@ fn run(settings: Settings, args: Args) -> Result<()> {
         }
         meter.frame(frame_start, events_done, drawn, song_at);
     }
+    // Where the window was, read once more for a drag whose last move never reached the loop, and
+    // written down so it opens there next time. A device's window fills the screen: nothing to keep.
+    if !WINDOW_IS_FIXED {
+        if let Some(rect) = plain_window_rect(&canvas) {
+            windowed = rect;
+        }
+        app.remember_window_rect(windowed);
+    }
     #[cfg(feature = "midi")]
     if let (Some(midi), Some(audio)) = (&app.midi, &app.audio) {
         midi.log_lateness(audio.shared().midi_dropped.load(Ordering::Relaxed));
@@ -5446,6 +5552,42 @@ fn run(settings: Settings, args: Args) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_window_saved_on_a_missing_monitor_is_centered() {
+        use sdl3::rect::Rect;
+        let rect = |x, y| WindowRect {
+            position: Some((x, y)),
+            width: 1000,
+            height: 600,
+        };
+        // Two screens, the left one at a negative x, which is how a desk with the primary on the
+        // right reports itself.
+        let primary = Rect::new(0, 0, 1920, 1080);
+        let left = Rect::new(-1920, 0, 1920, 1080);
+
+        assert_eq!(
+            reachable_position(rect(200, 100), &[primary]),
+            Some((200, 100))
+        );
+        assert_eq!(
+            reachable_position(rect(-1500, 100), &[primary, left]),
+            Some((-1500, 100))
+        );
+        // The left monitor has gone.
+        assert_eq!(reachable_position(rect(-1500, 100), &[primary]), None);
+        // A title bar with only a sliver on screen cannot be grabbed.
+        assert_eq!(reachable_position(rect(1900, 100), &[primary]), None);
+        // Above the top edge, where the bar is off screen and the body is not.
+        assert_eq!(reachable_position(rect(200, -200), &[primary]), None);
+        // Nothing to test against, and nothing saved.
+        assert_eq!(reachable_position(rect(200, 100), &[]), None);
+        let centered = WindowRect {
+            position: None,
+            ..rect(0, 0)
+        };
+        assert_eq!(reachable_position(centered, &[primary]), None);
+    }
 
     #[test]
     fn the_clock_runs_smoothly_through_uneven_reports() {
