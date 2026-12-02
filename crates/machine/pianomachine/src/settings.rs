@@ -84,6 +84,9 @@ pub struct DisplaySettings {
     pub repeated_names: bool,
     /// Whether the keys fit the section of the song being played (Z), rather than the whole song.
     pub auto_fit: bool,
+    /// Whether the drum lanes are shown whenever the song has drums (D), rather than only while a
+    /// part with drums is played.
+    pub drums_always: bool,
     /// How notes are colored (F1, F2), as `--colors` names it: `pitch` or `part`.
     pub colors: String,
 }
@@ -95,6 +98,7 @@ impl Default for DisplaySettings {
             note_names: true,
             repeated_names: true,
             auto_fit: true,
+            drums_always: false,
             colors: scheme_name(Scheme::default()).to_owned(),
         }
     }
@@ -217,6 +221,7 @@ mod tests {
         let mut settings = Settings::default();
         settings.display.auto_fit = false;
         settings.practice.metronome = true;
+        settings.display.drums_always = true;
         settings.display.set_scheme(Scheme::Part);
         settings.write(&file).unwrap();
         assert_eq!(Settings::read(&file), settings);

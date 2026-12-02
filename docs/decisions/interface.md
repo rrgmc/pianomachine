@@ -264,7 +264,8 @@ groups off from the right (the lyrics and colors first), keeping the seek bar.
 
 **The control strip's switches that are the player's are kept in `settings.json` and come back at
 the next start: the metronome, the count-in and its click volume, the lyrics, the note names, the
-repeated names, auto-fit and the color scheme** (2026-12-01). Those that belong to the song open
+repeated names, auto-fit, the drum lanes always shown (D) and the color scheme** (2026-12-01;
+the drum lanes added the same day, being how the player likes to see every song with drums). Those that belong to the song open
 are not: the speed, the transpose, the loop, the parts and grouping by channel, and the number of
 rolls, which follow the song's parts. A player who turns the lyrics off, or auto-fit on, means it
 for every song, and setting them again at every start is the chore; a speed or a loop set for one

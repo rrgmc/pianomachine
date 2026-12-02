@@ -139,7 +139,7 @@ have it off for one run.
 ### Your switches are remembered
 
 The metronome, the count-in and its click volume, the lyrics, the note names, the repeated names,
-auto-fit and the colors stay as you last set them, the next time you start PianoMachine. The
+auto-fit, always showing the drum lanes and the colors stay as you last set them, the next time you start PianoMachine. The
 speed, the transpose, the loop and the parts belong to the song, and start afresh with each one.
 They are kept in `settings.json`, in `%APPDATA%\PianoMachine` on Windows,
 `~/Library/Application Support/PianoMachine` on macOS and `~/.config/pianomachine` on Linux;

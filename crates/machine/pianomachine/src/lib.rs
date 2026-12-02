@@ -68,7 +68,7 @@
 //!
 //! The drum lanes are shown while a part with drums is played; **D** keeps them shown whenever the
 //! song has drums (`--drums` at the start), with the drums of the parts not played falling dimmed,
-//! to keep time by while playing another part.
+//! to keep time by while playing another part. The choice is remembered for the next start.
 //!
 //! The practice aids: **-** and **=** slow the song down and speed it up in 5% steps (25% to
 //! 150%); `--speed PERCENT` sets the speed at the start. **A** sets a loop's start, **B** its end
@@ -444,7 +444,7 @@ fn parse_args(settings: &Settings) -> Result<Args> {
         roll: Vec::new(),
         lights: true,
         parts_view: PartsView::Full,
-        drums: false,
+        drums: settings.display.drums_always,
         by_channel: false,
         practice: Practice {
             metronome: settings.practice.metronome,
@@ -2292,6 +2292,8 @@ impl App {
             }
             Keycode::D => {
                 self.drums_always = !self.drums_always;
+                let on = self.drums_always;
+                self.remember(|s| s.display.drums_always = on);
                 self.notify(if self.drums_always {
                     "Drum lanes always shown"
                 } else {
