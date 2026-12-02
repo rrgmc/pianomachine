@@ -98,8 +98,9 @@
 //! `settings.json` (see [`settings`]) when changed in the app; a command line switch is for its run
 //! only.
 //! The screen shows the parts played, with the parts on the other rolls beside them, and the
-//! parts list has a timeline of where each part plays. A click on the Play heading plays every
-//! part, so every part falls; a second click goes back to the part played last before.
+//! parts list has a timeline of where each part plays. The Play all button, left of Reset, starts
+//! a mode in which every part is played, so every part falls; its Play boxes, in the mode's color,
+//! switch as usual, and a second click puts every Play box back as it was before.
 //! **F1** and **F2**, or the Pitch and Part buttons, choose the color scheme: by pitch class or by
 //! part; `--colors pitch|part` at the start.
 //!
@@ -791,9 +792,9 @@ struct Loaded {
     /// Whether the player plays each part, by part number: its notes are drawn. At least one part
     /// is always played; [`Loaded::set_played`] refuses to take away the last.
     played: Vec<bool>,
-    /// The part played last, which a click on the Play heading leaves played when it takes every
-    /// other part away again.
-    last: usize,
+    /// The Play boxes as they were when the Play all mode began, put back when it ends; `None`
+    /// outside the mode.
+    play_all: Option<Vec<bool>>,
     /// Whether each part is silent, by part number. The UI's copy; the audio thread reads
     /// [`pm_audio::Shared::mutes`].
     muted: Vec<bool>,
@@ -844,7 +845,7 @@ impl Loaded {
             parts: Arc::new(parts),
             curation: None,
             played: (0..count).map(|part| part == busiest).collect(),
-            last: busiest,
+            play_all: None,
             muted: vec![false; count],
             hidden: vec![false; count],
             solo: vec![false; count],
@@ -860,8 +861,10 @@ impl Loaded {
     }
 
     /// Every part back as the song opened: only the busiest played, none muted, hidden or soloed,
-    /// one piano roll, and every drum lane sounding. The cursor and the scroll stay.
+    /// one piano roll, every drum lane sounding, and the Play all mode off. The cursor and the
+    /// scroll stay.
     fn reset(&mut self) {
+        self.play_all = None;
         self.play_only(self.busiest);
         for switches in [&mut self.muted, &mut self.hidden, &mut self.solo] {
             switches.fill(false);
@@ -952,13 +955,16 @@ impl Loaded {
         self.cursor.unwrap_or(self.busiest)
     }
 
-    /// Plays every part, or, when every part is played already, only the part played last before:
-    /// a click on the Play heading. With every part played, every part falls.
+    /// Starts the Play all mode, playing every part so every part falls, or ends it, putting every
+    /// Play box back as it was when it began, whatever was switched meanwhile: the Play all
+    /// button.
     fn toggle_play_all(&mut self) {
-        if self.played.iter().all(|p| *p) {
-            self.play_only(self.last);
-        } else {
-            self.played.fill(true);
+        match self.play_all.take() {
+            Some(before) => self.played = before,
+            None => {
+                self.play_all = Some(self.played.clone());
+                self.played.fill(true);
+            }
         }
     }
 
@@ -968,12 +974,10 @@ impl Loaded {
             for (i, slot) in self.played.iter_mut().enumerate() {
                 *slot = i == part;
             }
-            self.last = part;
         }
     }
 
-    /// Plays the parts given (`--part`) and no other, the last of them made the part played last;
-    /// none given, or none in the song, leaves the parts as they are.
+    /// Plays the parts given (`--part`) and no other; none given, or none in the song, leaves the parts as they are.
     fn play_parts(&mut self, parts: &[usize]) {
         let count = self.played.len();
         let mut given = parts.iter().filter(|&&part| part < count);
@@ -1004,7 +1008,6 @@ impl Loaded {
                 }
             }
             self.played[part] = true;
-            self.last = part;
         }
     }
 
@@ -1017,7 +1020,7 @@ impl Loaded {
     }
 
     /// Plays `part` or stops; refused, returning false, when it is the only part played. Playing a
-    /// part brings it into focus and makes it the part played last.
+    /// part brings it into focus.
     fn set_played(&mut self, part: usize, played: bool) -> bool {
         if part >= self.played.len() || (!played && self.only_played(part)) {
             return false;
@@ -1025,7 +1028,6 @@ impl Loaded {
         self.played[part] = played;
         if played {
             self.cursor = Some(part);
-            self.last = part;
         }
         true
     }
@@ -1995,6 +1997,7 @@ impl App {
             status_spots,
             timeline: (self.parts_view == PartsView::Full).then_some(now),
             parts_names_only: self.parts_view == PartsView::Names,
+            play_all: self.loaded.as_ref().is_some_and(|l| l.play_all.is_some()),
             #[cfg(feature = "midi")]
             choices: self.port_list.as_ref().map(midi::PortList::view),
             #[cfg(not(feature = "midi"))]
@@ -2816,6 +2819,7 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
                 status_spots: Vec::new(),
                 timeline: (args.parts_view == PartsView::Full).then_some(args.at_us),
                 parts_names_only: args.parts_view == PartsView::Names,
+                play_all: false,
                 #[cfg(feature = "midi")]
                 choices: args.port_list.map(|direction| {
                     let ports = match direction {
@@ -3398,7 +3402,9 @@ mod tests {
         loaded.drum_muted[DrumLane::Kick as usize] = true;
         loaded.drum_solo[DrumLane::Snare as usize] = true;
         loaded.cursor = Some(1);
+        loaded.toggle_play_all();
         loaded.reset();
+        assert_eq!(loaded.play_all, None, "the Play all mode ends");
         assert!(!loaded.hidden.contains(&true), "every part shown");
         assert_eq!(
             (
@@ -3437,23 +3443,26 @@ mod tests {
     }
 
     #[test]
-    fn the_play_heading_plays_every_part_then_the_last_played() {
+    fn the_play_all_mode_plays_every_part_then_puts_the_boxes_back() {
         let mut loaded = two_parts();
-        loaded.set_played(1, true);
+        loaded.toggle_play_all();
+        assert_eq!(loaded.played, [true, true], "every part played");
+        // The boxes switch as usual in the mode.
+        assert!(loaded.set_played(0, false));
+        assert!(
+            !loaded.set_played(1, false),
+            "one part is still always played"
+        );
+        assert_eq!(loaded.played, [false, true]);
+        loaded.toggle_play_all();
+        assert_eq!(loaded.played, [true, false], "back as before the mode");
+        assert_eq!(loaded.play_all, None);
+        // Every part played before: the mode ends as it began, whatever was switched in it.
+        loaded.played.fill(true);
+        loaded.toggle_play_all();
         loaded.set_played(0, false);
         loaded.toggle_play_all();
-        assert_eq!(loaded.played, [true, true], "some played: all");
-        loaded.toggle_play_all();
-        assert_eq!(
-            loaded.played,
-            [false, true],
-            "all played: the part played last"
-        );
-        loaded.set_played(0, true);
-        loaded.set_played(1, false);
-        loaded.toggle_play_all();
-        loaded.toggle_play_all();
-        assert_eq!(loaded.played, [true, false]);
+        assert_eq!(loaded.played, [true, true]);
     }
 
     #[test]
@@ -3472,7 +3481,6 @@ mod tests {
         loaded.pick(1);
         assert_eq!(loaded.cursor, Some(1), "the line is selected");
         assert_eq!(loaded.played, [true, false], "the play stays");
-        assert_eq!(loaded.last, 0);
         loaded.pick(5);
         assert_eq!(loaded.cursor, Some(1), "a part past the song is ignored");
     }
@@ -3484,7 +3492,6 @@ mod tests {
         loaded.pick_and_play(1);
         assert_eq!(loaded.cursor, Some(1), "the line is selected");
         assert_eq!(loaded.played, [false, true], "only that part is played");
-        assert_eq!(loaded.last, 1);
         loaded.pick_and_play(5);
         assert_eq!(
             (loaded.cursor, loaded.played.as_slice()),
@@ -3505,7 +3512,7 @@ mod tests {
         loaded.played[1] = false;
         loaded.pick_and_play(1);
         assert_eq!(loaded.played, [false, true]);
-        assert_eq!((loaded.roll[1], loaded.last), (1, 1));
+        assert_eq!(loaded.roll[1], 1);
     }
 
     #[test]
