@@ -425,17 +425,30 @@ thrown away. **They can be drawn over the lyrics, an experimental setting, off b
 ## Chords can be shown on the piano rolls, from the chart or detected per part
 
 **A roll can show the song's chords as it plays: at each change, a faint line across the roll at
-the moment the chord starts, falling with the notes, and the chord's name small just above it at
-the roll's left. An experimental setting, off by default, that cycles through off, the song's
+the moment the chord starts, falling with the notes, and the chord's name just above it, at the
+roll's left or as near it as the notes allow. An experimental setting, off by default, that cycles through off, the song's
 chart and chords detected per part** (2026-12-02).
 
 - **Why**: a chord player (a pianist's left hand, a guitarist reading along) reads the harmony,
   not every note; a name where the chord starts says what the coming notes make. A line falling
   with the notes needs no reading of time: the chord sounds as its line reaches the keys.
-- **Behind the notes, faint, and small**: drawn before the notes so they cover it, in a dim blue
-  apart from every note color; a name without room (too close to the one below, or past the top)
+- **Over the notes, and faint**: drawn after the notes, in a dim blue apart from every note
+  color; a name without room (too close to the one below, or past the top)
   is left out, its line kept. Nothing is drawn for the chord already sounding: the notes on the
   keys say it.
+- **The name as large as the note names in the boxes** (changed 2026-12-02; it was the small
+  text size): in the main text size, whose capitals stand as tall as the boxes' letters, so a
+  name reads at the same glance as the notes under it.
+- **Over the notes** (changed 2026-12-02; they were drawn behind them): a long held note hid the
+  name and the line where it crossed them, just where a chord player looks; the line is faint
+  enough to leave the notes readable through it.
+- **The name slides right, clear of the notes** (2026-12-02): a name sits where the notes that
+  start with its chord have their own names, at the bottom of their boxes, so at the roll's left it
+  covered the name of a low note. It goes at the roll's left, or at the first place to its right
+  that no note box, and none of auto-fit's arrows where the keys change, crosses; with no such
+  place it is left out, its line kept. Rather than a dark
+  plate behind it, which would hide the note's name instead, or the name below the line, which
+  reached the keys after its chord had started.
 - **The song's chart** is the `%` chord marks the lyrics show (see the decision above), as written
   and untransposed, on every roll: they are song-wide.
 - **Detected per part** names the chords of each part from its own notes, in English (`Am7`, `F#`,

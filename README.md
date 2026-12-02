@@ -129,7 +129,8 @@ learn: a right-click leaves the parts on the other rolls as they are.
 
 The parts list shows a timeline beside each name, marking where in the song that part plays, with a
 line at the current moment. Each bar stands as high as how busy the part is there: the more notes
-start in it, the taller, and a stretch where the part only holds notes is a low bar.
+start in it, the taller, and a stretch where the part only holds notes is a low bar. **G** hides
+the timelines, giving their width to the notes, and shows them again; the app remembers which.
 
 A small picture before each part's name says what kind of instrument it is: keys, mallets,
 guitar, bass, strings, voice, brass, winds, synth, drums or effects.
@@ -185,10 +186,10 @@ Japanese, Korean, Chinese and Thai are drawn in a font for that script when the 
 A **part** is one instrument of the song. A package's songs have parts chosen by whoever made the
 package; a loose MIDI or KAR file gets one part per MIDI channel, named after its instrument.
 
-The parts list is in a column at the right, beside the falling notes. **Tab** steps it through four
-views, each narrower, so the notes get more of the width: everything; everything but the timeline;
-only the names and lights; and hidden, with the control strip. **Shift+Tab** steps back.
-**Ctrl+Tab** hides the list, and pressed again brings back the view it had. Each part
+The parts list is in a column at the right, beside the falling notes. **Tab** steps it through three
+views, each narrower, so the notes get more of the width: everything (with the timelines, unless
+**G** hid them); only the names and lights; and hidden, with the control strip. **Shift+Tab** steps
+back. **Ctrl+Tab** hides the list, and pressed again brings back the view it had. Each part
 has three switches, check boxes, and a box with the number of its piano roll:
 
 | Switch | Key | What it does |
@@ -224,8 +225,9 @@ For every part at once:
 | **Alt+-** / **Alt+=** | One piano roll fewer / more |
 | **Alt+]** / **Alt+[** | [Rotate the piano rolls](#more-piano-rolls) right / left |
 | **R**, or the **Reset** button under the parts list | Put everything back as the song opened: nothing played, muted or soloed, one roll, every drum sounding. Press or click it twice: the first asks "Sure?" |
-| **Tab** / **Shift+Tab** | Step the parts list through full, no timeline, names only and hidden (hiding the control strip too) |
+| **Tab** / **Shift+Tab** | Step the parts list through full, names only and hidden (hiding the control strip too) |
 | **Ctrl+Tab** | Hide the parts list, or bring back the view it had |
+| **G** | Show or hide the timelines in the full parts list, remembered |
 
 ### Curated parts or parts by channel
 
@@ -389,11 +391,12 @@ line. They are shown as the file writes them: a file in solfège shows `LA-` for
 transposed song still shows the chords of the original key.
 
 **Chords on the rolls** (Settings, under Experimental; off at first, or `--roll-chords
-off|chart|detected|struck`) draws a faint line across a piano roll where each chord starts, falling with
-the notes, with the chord's name small above it at the roll's left. **The song's chart** shows the
-chords the file marks, as written, on every roll. **Detected per part** names the chords each part
-plays from its own notes (`Am7`, `F#`, `C/E`, following a transposition), on the roll of the part
-that holds the most chords: a part that plays one note at a time, such as the tune or the bass,
+off|chart|detected|struck`) draws a faint line across a piano roll where each chord starts, falling
+with the notes, with the chord's name above it, as large as the notes' names, at the roll's left or,
+past the notes there, the first free place to the right. **The song's chart** shows the chords the
+file marks, as written, on every roll. **Detected per part** names the chords each part plays
+from its own notes (`Am7`, `F#`, `C/E`, following a transposition), on the roll of the part that
+holds the most chords: a part that plays one note at a time, such as the tune or the bass,
 gets none. A detected chord's line falls at the beat it is named from, or, with **detected per
 part, where struck**, where the chord's notes are played, so a chord played a little early or late
 lines up with its notes. Detected chords agree with a human chart about three beats in four.
@@ -612,8 +615,9 @@ program, recenter a stray pitch bend) and its `default_transpose` are applied wh
 | **R** | Reset every part (press twice to confirm) |
 | **C** | Curated parts or parts by channel (packaged songs) |
 | **V** | The song's views: save, rename, delete, export to or import from a folder; **1**–**9** in the list apply one |
-| **Tab** / **Shift+Tab** | Step the parts list through full, no timeline, names only and hidden |
+| **Tab** / **Shift+Tab** | Step the parts list through full, names only and hidden |
 | **Ctrl+Tab** | Hide the parts list, or bring back the view it had |
+| **G** | Timelines in the full parts list on or off |
 | **N** | Activity lights on or off |
 | **D** | Always show the drum lanes |
 | **-** / **=** | Slower, faster (with **Alt**: one piano roll fewer, more) |
