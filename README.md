@@ -134,34 +134,27 @@ of a solo, lights no keys.
 
 ### One part at a time
 
-The screen shows the parts you play, and one part is always played: a song opens with the part
-that has the most notes, and the last part checked cannot be unchecked (check another first).
-Clicking a part's name, or one of its falling notes, selects its line. Right-clicking it plays that part and no other on the first
-roll, however many were checked, so you can step through the parts one right-click at a time. To
-keep another part in view, play it on [another piano roll](#more-piano-rolls), beside the one you
-learn: a right-click leaves the parts on the other rolls as they are. The drums are always the last part
-of a song opened as a file, wherever they start.
+The screen shows the parts you play. A song opens with the part that has the most notes played.
+Clicking a part's row in the Parts panel, or one of its falling notes, selects it. To keep another
+part in view, play it on [another piano roll](#more-piano-rolls), beside the one you learn. The
+drums are always the last part of a song opened as a file, wherever they start.
 
-The parts list shows a timeline beside each name, marking where in the song that part plays, with a
-line at the current moment. Each bar stands as high as how busy the part is there: the more notes
-start in it, the taller, and a stretch where the part only holds notes is a low bar. **G** hides
-the timelines, giving their width to the notes, and shows them again; the app remembers which.
+If no part is left for you to play, the screen just shows the song falling, which is handy for
+watching or listening to it first.
 
 A small picture before each part's name says what kind of instrument it is: keys, mallets,
-guitar, bass, strings, voice, brass, winds, synth, drums or effects.
+guitar, bass, strings, voice, brass, winds, synth, drums or effects. The roomiest layout of the
+Parts panel shows it.
 
 A small pink note after a part's name marks the part that plays the tune of the words, when the
 song has lyrics and the tune can be told apart from the rest (the same detection as
 KaraokeMachine's). Songs where it cannot tell show no note.
 
-To see every part fall at once, click **Play all**, left of **Reset** under the parts list: every
-part is played, and the Play boxes turn green while the mode is on. They still switch as usual, so
-you can leave a few parts out. Click **Play all** again and every Play box goes back exactly as it
-was before.
-
-Play all also colors the notes by part, so you can tell the parts apart, and puts your colors back
-when it ends; **Pitch** still switches to colors by pitch in the meantime. Right-click **Play all**
-to start it without changing the colors.
+To see every part fall at once, click **Show every part** at the foot of the Parts panel: every
+part is played while the mode is on. The roles still change as usual, so you can leave a few parts
+out. Click it again and every part goes back exactly as it was before. It also colors the notes by
+part, so you can tell the parts apart, and puts your colors back when it ends; **Pitch** still
+switches to colors by pitch in the meantime.
 
 ### Auto-fit
 
@@ -201,34 +194,37 @@ Japanese, Korean, Chinese and Thai are drawn in a font for that script when the 
 A **part** is one instrument of the song. A package's songs have parts chosen by whoever made the
 package; a loose MIDI or KAR file gets one part per MIDI channel, named after its instrument.
 
-The parts list is in a column at the right, beside the falling notes. **Tab** steps it through three
-views, each narrower, so the notes get more of the width: everything (with the timelines, unless
-**G** hid them); only the names and lights; and hidden. The **Parts** tab shows and hides it too. **Shift+Tab** steps
-back. **Ctrl+Tab** hides the list, and pressed again brings back the view it had. Each part
-has three switches, check boxes. The columns are headed by pictures (a play triangle, a crossed-out
-speaker, headphones); point at a column to see its name. With more than one
-[piano roll](#more-piano-rolls), the Play box also shows the number of the roll the part falls on:
+The **Parts** panel opens at the right of the falling notes, beside them. **Tab**, or the
+**Parts** button, opens and closes it. A song opens with it open. Each part has a row with its
+number in the part's color, a light, its name, and its **role**:
 
-| Switch | Key | What it does |
+| Role | Short | What it does |
 |---|---|---|
-| **Play** | the part's number, or click Play; right-click the name to play only that part | Its notes fall on the screen. Only the parts you play are drawn. |
-| **Mute** | **Shift** + number, or click Mute | The part goes silent. |
-| **Solo** | **Ctrl** + number, or click Solo | Only soloed parts are heard. |
+| **I play** | **Me** | Its notes fall on the screen and it is silent, so you carry it yourself. |
+| **Shown** | | Its notes fall and it sounds: play along with a guide. |
+| **Heard** | | It sounds, but its notes do not fall. |
+| **Off** | | It neither falls nor sounds. |
 
-Play and Mute are separate switches, so you can choose:
+Click a role to give it to the part. **Solo**, after the roles, makes only the soloed parts heard.
+With more than one [piano roll](#more-piano-rolls), a chip after Solo shows the roll the part falls
+on, in the roll's color; click it to move the part to the next roll.
 
-- **play along with a guide**: play the part and leave it sounding;
-- **play it alone**: play the part and mute it, so you carry it yourself.
+The panel fits the window. With many parts it changes to a denser layout: a single row per part
+with shorter role names, and then a row with just the role, which you click to step it through the
+four. When even that does not fit, the list scrolls with the mouse wheel or by dragging it. On a
+tablet the panel stays open beside the notes while **Pin** is on, as it is at first; unpinned, it
+lies over the notes and closes when you tap outside it.
 
-The three boxes take the mouse the same way:
+Above the parts, **By channel** switches to the parts by channel (see below). At the foot are
+**Show every part**, **Reset** and **Views**.
 
-- **Click** a box to check or uncheck it, and nothing else.
-- **Right-click** a box to check it and uncheck it on every other part: only this part muted, only
-  this part soloed. For Play it is only the parts on the same [piano roll](#more-piano-rolls), so
-  the parts you keep on other rolls stay played.
-- **Middle-click Play or Mute** to play and mute the part at once; middle-click again to undo both.
-  On the only part played, which stays played, it just mutes or unmutes it.
-- **Middle-click Solo** to solo and play the part at once; middle-click again to undo both.
+The keys still work with the panel closed:
+
+| Key | What it does |
+|---|---|
+| the part's number | Play it or stop playing it |
+| **Shift** + number | Mute it or unmute it |
+| **Ctrl** + number | Solo it or unsolo it |
 
 For every part at once:
 
@@ -241,31 +237,31 @@ For every part at once:
 | **Alt+N** | [Name the piano roll](#more-piano-rolls) of the part picked: type, then **Enter** |
 | **Alt+-** / **Alt+=** | One piano roll fewer / more |
 | **Alt+]** / **Alt+[** | [Rotate the piano rolls](#more-piano-rolls) right / left |
-| **R**, or the **Reset** button under the parts list | Put everything back as the song opened: nothing played, muted or soloed, one roll, every drum sounding. Press or click it twice: the first asks "Sure?" |
-| **Tab** / **Shift+Tab** | Step the parts list through full, names only and hidden |
-| **Ctrl+Tab** | Hide the parts list, or bring back the view it had |
-| **G** | Show or hide the timelines in the full parts list, remembered |
+| **R**, or **Reset** in the Parts panel | Put everything back as the song opened: nothing played, muted or soloed, one roll, every drum sounding. Press or click it twice: the first asks "Sure?" |
+| **Tab** | Open or close the Parts panel |
 
 ### Curated parts or parts by channel
 
-A song from a package can have its parts by channel: press **C**, and again to switch back. By channel, the song has one part per MIDI channel, as a loose file
-has, and carries on from where it was, so you can pick out a line the curator merged into another part. The song's fixes and transpose
-still apply. Switch back to get the curated parts again.
+A song from a package can have its parts by channel: press **C**, or switch **By channel** in the
+Parts panel, and again to switch back. By channel, the song has one part per MIDI channel, as a
+loose file has, and carries on from where it was, so you can pick out a line the curator merged
+into another part. The song's fixes and transpose still apply. Switch back to get the curated parts
+again.
 
 ### More than nine parts
 
-Every part, including those past 9, can be reached with the list's cursor:
+Every part, including those past 9, can be reached with the panel's cursor:
 
 | Key | Does |
 |---|---|
-| **Page Up** / **Page Down** | Move the cursor |
+| **Page Up** / **Page Down** | Move the cursor, opening the Parts panel |
 | **Enter** | Play the part under the cursor |
 | **Shift+Enter** | Mute it |
 | **Ctrl+Enter** | Solo it |
 | **Alt+Enter** | Move it to the next piano roll |
 | **Alt+Shift+Enter** | Put it alone on a new piano roll |
 
-A list too long for the window scrolls with the cursor or the mouse wheel.
+The panel scrolls to keep the cursor in view.
 
 ### Activity lights and colors
 
@@ -284,12 +280,10 @@ with its own keyboard, and put each part on the one you want.
   take a roll away.
   Taking one away removes an empty roll if there is one; otherwise the last roll's parts move to
   the one before it.
-- Each part's **Play** box shows which roll it falls on: its number, filled with the roll's color
-  while the part is played, and written in that color while it is not. **Shift+click** it, turn the
-  mouse wheel over it, or press **Alt** + number, to move the part to the next roll (after the last
-  it goes back to the first). This does not play or stop it.
-- **Shift+right-click Play** (or **Alt+Shift** + number) to put that part alone on a new roll at
-  the right, and play it.
+- Each part's roll chip in the Parts panel shows which roll it falls on, in the roll's color.
+  Click it, or press **Alt** + number, to move the part to the next roll (after the last it goes
+  back to the first). This does not change its role.
+- **Alt+Shift** + number puts that part alone on a new roll at the right, and plays it.
 - **Alt+]**, or **Rotate** in the View panel, rotates the rolls: every part
   moves to the next roll, and the last roll's parts to the first (roll 1 to 2, 2 to 3, 3 to 1), so
   the rightmost roll comes to the left. **Alt+[** rotates them the other way.
@@ -298,13 +292,13 @@ with its own keyboard, and put each part on the one you want.
   roll with no part you play shows one octave, dimmed. A roll with no part on it at all is not
   shown until you move a part onto it; the other rolls keep their numbers.
 - With more than one roll, each roll has its own color, always the same for the same roll: its
-  number at the top is in that color, and so is the **Play** box of every part on it. Beside the
+  number at the top is in that color, and so is the roll chip of every part on it. Beside the
   number are the pictures of the parts on that roll, dimmed for those you do not play.
-- With more than one roll shown, the roll of the part picked in the parts list is framed where its
+- With more than one roll shown, the roll of the part picked in the Parts panel is framed where its
   notes fall, so you see which roll it falls on, while that part is played. The drums fall on no
   roll, so picking them frames none.
 - **Name a roll**, such as "Right hand": click its number at the top of the roll, or press
-  **Alt+N** for the roll of the part picked in the parts list (even with just one roll), type the
+  **Alt+N** for the roll of the part picked in the Parts panel (even with just one roll), type the
   name and press **Enter**; **Esc** leaves it as it was, and an empty name takes it away. The name
   shows at the top of the roll, after its number. It moves with the roll's parts when you rotate
   the rolls, and a view keeps it. If you take a roll away by mistake, the next roll you add gets
@@ -321,7 +315,7 @@ the drum lanes muted or soloed. Save as many as you like for a song, such as "Ri
 - **V** opens the song's views.
   Click one, or press its number, to put it back. **Save as new view** saves the parts as they
   are now, as "View 1", "View 2" and so on.
-- The view you put back is named under the parts list, left of **Play all**. Once you change a
+- The view you put back is named on the **Views** chip at the foot of the Parts panel. Once you change a
   part, an asterisk follows its name there and in the list, and the list offers **Save changes
   to** that view. Nothing asks you to save: pick another view or carry on as you like.
 - **F2** renames the view picked: type the name and press **Enter** (**Esc** keeps the old one).
@@ -651,9 +645,7 @@ program, recenter a stray pitch bend) and its `default_transpose` are applied wh
 | **R** | Reset every part (press twice to confirm) |
 | **C** | Curated parts or parts by channel (packaged songs) |
 | **V** | The song's views: save, rename, delete, export to or import from a folder; **1**–**9** in the list apply one |
-| **Tab** / **Shift+Tab** | Step the parts list through full, names only and hidden |
-| **Ctrl+Tab** | Hide the parts list, or bring back the view it had |
-| **G** | Timelines in the full parts list on or off |
+| **Tab** | Open or close the Parts panel |
 | **N** | Activity lights on or off |
 | **D** | Always show the drum lanes |
 | **-** / **=** | Slower, faster (with **Alt**: one piano roll fewer, more) |

@@ -41,89 +41,6 @@ pub(crate) fn draw(
     canvas.render_geometry(&pen.vertices, None, VertexIndices::Sequential)
 }
 
-/// A disc centered on `(x, y)`, `r` pixels across from its center, filled with `fill` and
-/// outlined with `ink`.
-pub(crate) fn disc(
-    canvas: &mut WindowCanvas,
-    (x, y): (f32, f32),
-    r: f32,
-    fill: Rgb,
-    ink: Rgb,
-) -> Result<(), sdl3::Error> {
-    let side = 2.0 * r;
-    let mut pen = Pen {
-        x: x - r,
-        y: y - r,
-        side,
-        color: fcolor(fill),
-        dark: fcolor(fill),
-        ink: fcolor(ink),
-        ink_w: (side / 8.0).max(1.0),
-        vertices: Vec::new(),
-    };
-    let fill = pen.color;
-    pen.circle(0.5, 0.5, 0.5, fill);
-    canvas.render_geometry(&pen.vertices, None, VertexIndices::Sequential)
-}
-
-/// How a [`check_box`] is drawn.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Mark {
-    /// Off: empty.
-    None,
-    /// On: a check.
-    Check,
-}
-
-/// A check box in `rect`'s largest centered square, with rounded corners: filled with `fill`,
-/// outlined with `edge`, and marked with `mark` in `ink`.
-pub(crate) fn check_box(
-    canvas: &mut WindowCanvas,
-    rect: FRect,
-    (fill, edge, ink): (Rgb, Rgb, Rgb),
-    mark: Mark,
-) -> Result<(), sdl3::Error> {
-    let side = rect.w.min(rect.h);
-    let mut pen = Pen {
-        x: rect.x + (rect.w - side) / 2.0,
-        y: rect.y + (rect.h - side) / 2.0,
-        side,
-        color: fcolor(fill),
-        dark: fcolor(fill),
-        ink: fcolor(edge),
-        ink_w: (side / 14.0).max(1.0),
-        vertices: Vec::new(),
-    };
-    // A square whose corners are quarter circles a quarter of the side across.
-    let r = 0.25;
-    let inset = pen.ink_w / side / 2.0;
-    let corners = [
-        (1.0 - r, 1.0 - r, 0.0),
-        (r, 1.0 - r, 0.25),
-        (r, r, 0.5),
-        (1.0 - r, r, 0.75),
-    ];
-    let outline: Vec<(f32, f32)> = corners
-        .iter()
-        .flat_map(|&(cx, cy, start)| {
-            (0..=4).map(move |i| {
-                let a = (start + i as f32 / 16.0) * TAU;
-                let reach = r - inset;
-                (cx + reach * a.cos(), cy + reach * a.sin())
-            })
-        })
-        .collect();
-    let body = pen.color;
-    pen.polygon(&outline, body);
-    pen.ink = fcolor(ink);
-    pen.ink_w = (side / 7.0).max(1.5);
-    match mark {
-        Mark::None => {}
-        Mark::Check => pen.line(&[(0.26, 0.52), (0.43, 0.70), (0.75, 0.32)]),
-    }
-    canvas.render_geometry(&pen.vertices, None, VertexIndices::Sequential)
-}
-
 /// An eighth note in `rect`'s largest centered square, in `ink`: a head leaning on its stem, and a
 /// flag. It marks the part that plays the sung line; text cannot, as the 8×8 debug font the text
 /// falls back to has no ♪.
@@ -166,45 +83,6 @@ pub(crate) fn kind(
         vertices: Vec::new(),
     };
     pen.kind(kind);
-    canvas.render_geometry(&pen.vertices, None, VertexIndices::Sequential)
-}
-
-/// What the heading over one of the parts list's columns of boxes shows: a picture in place of a
-/// word, so the columns are as narrow as their boxes in every language.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Heading {
-    /// The parts played, and the roll each falls on: the play triangle.
-    Play,
-    /// The parts silenced: a speaker, crossed out.
-    Mute,
-    /// The parts heard alone: headphones.
-    Solo,
-}
-
-impl Heading {
-    /// The headings, left to right.
-    pub(crate) const ALL: [Self; 3] = [Self::Play, Self::Mute, Self::Solo];
-}
-
-/// The picture of a column's `heading` in `rect`'s largest centered square, in `ink`.
-pub(crate) fn heading(
-    canvas: &mut WindowCanvas,
-    rect: FRect,
-    heading: Heading,
-    ink: Rgb,
-) -> Result<(), sdl3::Error> {
-    let side = rect.w.min(rect.h);
-    let mut pen = Pen {
-        x: rect.x + (rect.w - side) / 2.0,
-        y: rect.y + (rect.h - side) / 2.0,
-        side,
-        color: fcolor(ink),
-        dark: fcolor(ink),
-        ink: fcolor(ink),
-        ink_w: (side / 9.0).max(1.2),
-        vertices: Vec::new(),
-    };
-    pen.heading(heading);
     canvas.render_geometry(&pen.vertices, None, VertexIndices::Sequential)
 }
 
@@ -453,43 +331,6 @@ impl Pen {
         }
     }
 
-    /// A column's heading, in the unit square; see [`heading`].
-    fn heading(&mut self, heading: Heading) {
-        let fill = self.color;
-        match heading {
-            Heading::Play => {
-                // The play triangle.
-                self.solid(&[(0.18, 0.08), (0.9, 0.5), (0.18, 0.92)], fill);
-            }
-            Heading::Mute => {
-                // A speaker: its box and its cone, then a cross where the sound would be.
-                self.solid(
-                    &[(0.06, 0.36), (0.3, 0.36), (0.3, 0.64), (0.06, 0.64)],
-                    fill,
-                );
-                self.solid(
-                    &[(0.26, 0.36), (0.54, 0.12), (0.54, 0.88), (0.26, 0.64)],
-                    fill,
-                );
-                self.line(&[(0.66, 0.34), (0.94, 0.66)]);
-                self.line(&[(0.66, 0.66), (0.94, 0.34)]);
-            }
-            Heading::Solo => {
-                // Headphones: the band over the top, and the two ear cups.
-                let band: Vec<(f32, f32)> = (0..=12)
-                    .map(|i| {
-                        let a = (0.5 + i as f32 / 24.0) * TAU;
-                        (0.5 + 0.36 * a.cos(), 0.56 + 0.42 * a.sin())
-                    })
-                    .collect();
-                self.line(&band);
-                for (l, r) in [(0.06, 0.3), (0.7, 0.94)] {
-                    self.polygon(&[(l, 0.5), (r, 0.5), (r, 0.92), (l, 0.92)], fill);
-                }
-            }
-        }
-    }
-
     fn draw(&mut self, lane: DrumLane) {
         match lane {
             DrumLane::Kick => {
@@ -570,26 +411,6 @@ mod tests {
                     (10.0 - slack..=110.0 + slack).contains(&x)
                         && (20.0 - slack..=120.0 + slack).contains(&y),
                     "{lane:?}: ({x}, {y})"
-                );
-            }
-        }
-    }
-
-    #[test]
-    fn every_heading_has_a_picture_inside_its_square() {
-        for heading in Heading::ALL {
-            let mut pen = pen();
-            pen.heading(heading);
-            assert!(!pen.vertices.is_empty(), "{heading:?}");
-            assert_eq!(pen.vertices.len() % 3, 0, "{heading:?}: whole triangles");
-            // Outlines may reach half their width past the square.
-            let slack = pen.ink_w;
-            for v in &pen.vertices {
-                let FPoint { x, y } = v.position;
-                assert!(
-                    (10.0 - slack..=110.0 + slack).contains(&x)
-                        && (20.0 - slack..=120.0 + slack).contains(&y),
-                    "{heading:?}: ({x}, {y})"
                 );
             }
         }

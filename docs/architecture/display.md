@@ -40,14 +40,14 @@ at a desktop's sizes or a tablet's.
 ## The falling-notes screen
 
 `Screen` draws one frame: octave guides, the notes of the parts played, the line notes reach, the
-keyboard, the parts list and the text.
+keyboard and the text.
 
 - `Screen::for_song(song, parts)` fits the keyboard to `Song::shown_key_range` (the melodic key range
   without stray keys; a key outside the range has no `span` and is not drawn) and makes a view
   per part.
 - `Screen::draw(canvas, text, shown, now_us, overlay, stage)` takes the song (`Shown`: song,
-  parts, which are played) and what is drawn over it (`Overlay`: the keys sheet, the parts list,
-  the lists to pick from), and draws into `stage`, the song frame's room between its bars,
+  parts, which are played) and what is drawn over it (`Overlay`: the keys sheet, the parts' pictures for the
+  rolls, the lists to pick from), and draws into `stage`, the song frame's room between its bars,
   through an SDL viewport: everything the screen lays out, and every hit test it answers, is in
   the stage's own pixels, and the app subtracts the stage's origin first. `Screen::draw_over`
   draws the lists and the keys sheet after the frame, so they lie over it.
@@ -58,11 +58,8 @@ keyboard, the parts list and the text.
   frame: `Screen::focus_hidden` marks every part on the first roll but the one in focus,
   and the notes in no part (the slot past the parts), and `draw` and `pad_hit` draw with that in
   place of `Shown::hidden`, so watch mode, the keyboard fit, auto-fit and the drum strip all follow
-  it without code of their own. `for_song` bins each part's notes into 96 stretches of the song
-  (`activity`) for the parts list's timeline column, each bar as high as how many of the part's
-  notes start in it (`timeline_heights`: the square root of the share of the busiest stretch of
-  any part, over a floor that a stretch with only held notes stands at), drawn when `Overlay::timeline` gives the
-  moment; a click on the column or a name is `PanelHit::Name`, which brings the part into focus.
+  it without code of their own. A click on a part's row in the Parts panel, or on one of its
+  notes (`roll_note_hit`), brings the part into focus.
   Every layer of notes is drawn with `Look::Dim`: a part's notes fall in one color, played or not.
 - Keys a note is sounding on are lit in its color (`Lit`).
 - **Keys held on a MIDI instrument** (`Shown::held`, one bit per key, from the `midi` feature's
@@ -95,9 +92,9 @@ keyboard, the parts list and the text.
   roll's place depends on auto-fit's glide at that moment, for `roll_label_hit`. Likewise
   `draw_notes` keeps every melodic note box of a part in `Screen::note_spots`, with the part, pass
   by pass (`view::pass_boxes`) in the order drawn, so `roll_note_hit` takes the last one under the
-  point, the note on top, and none under the parts list. How many rolls there are is the app's to say, but `draw` lays out only those
+  point, the note on top. How many rolls there are is the app's to say, but `draw` lays out only those
   with a melodic part on them: `rolls_kept` renumbers the parts' rolls over the kept ones, and
-  everything after works on that `Shown`, while the labels and the parts list keep the rolls' own
+  everything after works on that `Shown`, while the labels and the Parts panel keep the rolls' own
   numbers. A frame without `Shown` keeps the whole song's range. The window's width never limits
   the rolls: their keys narrow to share it, and a roll whose white keys fall under `NARROW_WHITE`
   (12 pixels) draws a warning band under its number (`too_narrow`, `draw_too_narrow`). `keys_shown` counts the white keys the rolls show
@@ -133,7 +130,7 @@ keyboard, the parts list and the text.
 - **Lyrics** (`Shown::lyrics`, a `LyricsView`: the font, and whether chords are drawn) are drawn
   by the `lyrics` module in a row of their own at the top of the stage, over the falling area. `Screen::with_lyrics(font, chords)` (and `set_lyrics`, when `L` or the chords setting
   toggles them) keeps the row, `lyrics::row_height` high, when the song has lyrics and a font is
-  given, with a line for chords on top when `chords` is asked and the song has `chord_marks`; `Screen::top` counts it, so the notes, the parts list and every hit
+  given, with a line for chords on top when `chords` is asked and the song has `chord_marks`; `Screen::top` counts it, so the notes and every hit
   test move down with it.
 - **Chords on the rolls** (`Shown::roll_chords`, a `RollChords`: off, the chart, detected, struck) are
   drawn by `Screen::draw_roll_chords` once the frames are laid out and after `draw_notes`, so they
@@ -256,54 +253,6 @@ piano roll skips notes that have ended.
   key's width at which a sharp fits across a black-key note on one line, which the drum strip
   leaves the keys while names are shown.
 
-## The parts list
-
-A column of its own at the right, under the lyrics, in the font's small
-size: `Screen::roll_room` gives the rolls and the drum strip the width left of it (all of it when
-the list is hidden), and `pad_hit` lays the pads out in the same room. A heading, then a line per
-part: its key, a Play box, a Mute box, a Solo box (`pictures::check_box`, rounded, checked in
-the switch's color when on), its light and its name. The Play box also shows the part's roll
-(`Screen::draw_play_box`): with several rolls it holds the roll's number, from 1, and played it is
-filled with that roll's `Screen::ROLL_COLORS` color, as `draw_roll_number`'s chip over the roll is;
-not played it is empty with the number in the roll's color, darkly filled
-(`Screen::WATCHED_PLAY`) when its notes are drawn all the same (`Screen::drawn`, the part in focus
-in watch mode). With one roll it is a plain check box.
-With `Overlay::parts_names_only` the box columns are left out, so the list is narrower and the
-rolls get the rest. Each box column is `Screen::box_side` or `Screen::heading_side`, whichever is
-wider, and `Panel::PAD`, whatever the language: its heading is a `pictures::heading`
-(`pictures::Heading`), and `Screen::column_hint` gives the column under `Overlay::pointer` (the
-app's last `MouseMotion`, `None` once the mouse leaves the window), whose word, from
-`Screen::BOXES`, `draw_parts` draws under the pointer as a tooltip. The heading line holds only the
-pictures and "Part", so the name column is only as wide
-as the longest name; By channel is the C key, and Reset on a line of its own under the
-parts, at the right end (`Panel::reset`), in every view. The timeline
-column is 6% of the window, from 60 to 120 px (`Screen::timeline_w`). The light's column is there
-only while `PartLine::sounding` is `Some` (the lights on); the light is a `pictures::disc`, lit in
-`PartLine::color` or green, dimmed while the part is silent (muted, or another part soloed).
-`PartLine::color` is set by the app in the colors by part (`color::part_colors`, from which parts are drums, as
-`Screen::for_song` colors the rolls), and the name is
-drawn in it. With `PartLine::sings` a `pictures::note` follows the name (or its chip),
-`Screen::note_w` past it, which the name column's width counts; the app sets it from
-`singing_parts`, which runs `pm_suitability::detect_melody` once as the song opens. Before the
-name, in a column of its own (`Panel::kind_x`, `Screen::kind_w` wide), `pictures::kind` draws
-`PartLine::kind`, a `PartKind` the app takes from the part's program (`PartKind::of_program`,
-which folds the GM families into eleven kinds). The columns are measured in the font, so the
-layout needs the `Text`; the list is at most 45% of the window wide, and longer names are cut at its
-edge. **Hits are worked out from the same layout that draws it** (`Screen::panel_hit`, given the
-`Text`), so a click on the key, the light or the Play box is `PanelHit::Play`, one on the name or
-the timeline `PanelHit::Name` (a click selects the line, a right-click also plays the part alone on the first roll), one on the
-Mute box `PanelHit::Mute`, one on the Solo box `PanelHit::Solo`, one on the Play all button `PanelHit::PlayAll`, and one on Reset `PanelHit::Reset`;
-the two buttons share the line under the parts, Play all left of Reset. `Overlay::play_all` lights
-the button and draws the Play column, its heading and its checked boxes in the mode's color;
-`Overlay::reset_armed` lights Reset and labels it "Sure?" (the button is as wide as the wider label). Mouse positions come in window points and the screen lays out in pixels; the app
-converts.
-
-The list ends above the keyboard: `Screen::part_rows(text, height, parts)` says how many parts fit,
-and a longer list shows that many from `Overlay::parts_first` (clamped so the last page is full), with
-"Part (3-12 of 20)" as its heading. The app owns the scroll and the cursor
-(`Overlay::parts_cursor`, drawn as a highlighted line) and uses `part_rows` to keep the cursor in
-view; `panel_hit` counts lines from the first part in view.
-
 ## The song frame and the side panels
 
 `frame::SongFrame` lays out what is around the stage, with no drawing, from a `FrameView`: the
@@ -327,10 +276,32 @@ the click volume, the rolls' names, the bank, the MIDI settings (`None` without 
 feature), the language and the views folder, each already worded by the app. A click is a
 `SideHit`; a practice aid or switch is `SideHit::Control(ControlHit)`, what its key does.
 
+`parts::PartsLayout` lays out the Parts panel in the same place, from a `PartsView`: the parts
+(`PartLine`), the cursor, whether Show every part is on, whether Reset is armed, the view put
+back, whether the song is by channel (`None` for a loose file), how many rolls there are, and
+whether it is pinned (`None` with a mouse, where there is no Pin). A part's **role**
+(`parts::Role`) folds the app's two switches into one choice: I play (played and muted), Shown
+(played), Heard (neither) and Off (muted only); `Role::switches` turns it back. Each row has a
+number square in the part's color, its light, its kind picture, its name with the sung note, the
+roles as a segmented choice, Solo, and the roll chip in the roll's `Screen::ROLL_COLORS` color.
+The chip shows only with several rolls, but its room is kept on every row so the columns line
+up.
+
+The panel always fits the window, within limits. `PartsLayout::density` picks the roomiest
+`Density` whose rows fit the body: `Full` (two lines a part, with the kind picture), `Compact` (one
+line, short role names) or `Dense` (a strip for the number and one button that steps the role,
+`PartsHit::NextRole`), which is never shorter than the touch target on a touch screen. The denser
+two are wider (460 or 480 points), never more than 60% of the window, so the names keep their room.
+Past `Dense` the rows scroll (`max_scroll`, `scroll_to` to keep a part in view). Over the rows is
+the By channel switch; under them, Show every part, Reset ("Sure?" while armed) and Views (with
+the view's name once one is put back). The header has Close, a Pin chip on a touch screen, and a
+summary of the parts played and the rolls. A click is a `PartsHit`, worked out from the same
+layout that draws it.
+
 ## Words
 
 `words.rs` holds the screen's own Fluent catalogs (`i18n/en.ftl`, `i18n/pt-BR.ftl`): the song
-frame's and the side panels' words, the parts list's headings and buttons, the drum lanes, the
+frame's and the side panels' and the Parts panel's words, the drum lanes, the
 color schemes, the keys sheet's footer, the browser's search hint and unplayable mark, and why no font
 loaded (`FontProblem::said`). The crate holds no locale: `Overlay::locale`, `BrowserView::locale`
 and `HelpSheet::locale` say which catalog a frame is drawn in, and everything else arrives already
@@ -367,8 +338,8 @@ the MIDI section only with the `midi` feature, and `--keys PAGE` draws it in a s
 
 `Text` draws in a real font with SDL3_ttf, found by `Text::system`: `PM_FONT`, then Segoe UI, Arial
 or Tahoma on Windows, Helvetica or Arial on macOS, DejaVu Sans or Noto Sans on Linux. The font is
-loaded twice, at the size asked and at 0.7 of it as `Text::small`, which the frame, the panels and
-the parts list use; with no font, the small size is the debug font at scale 1. A string the font
+loaded twice, at the size asked and at 0.7 of it as `Text::small`, which the frame and the panels
+use; with no font, the small size is the debug font at scale 1. A string the font
 cannot render is drawn in the debug font instead, and with no font at all every string is.
 
 **Kerning is off on every face.** SDL3_ttf 3.2.2 without HarfBuzz moves the second glyph of a

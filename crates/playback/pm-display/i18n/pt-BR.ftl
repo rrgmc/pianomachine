@@ -14,15 +14,6 @@ frame-loop-span = Repetir { $from }-{ $to }
 
 ## A lista de partes
 
-screen-part = Parte
-screen-part-range = Parte  ({ $first }-{ $last } de { $count })
-screen-box-play = Tocar (Shift+clique: próximo rolo)
-screen-box-mute = Mudo
-screen-box-solo = Solo
-screen-reset = Zerar
-screen-reset-armed = Certeza?
-screen-play-all = Tocar tudo
-screen-view = Visão: { $name }
 
 ## Um rolo estreito demais
 
@@ -130,3 +121,27 @@ panel-names-translated = Traduzidos
 panel-names-original = Originais
 panel-views-folder = Pasta das vistas
 panel-views-folder-none = As vistas não são guardadas nesta execução
+
+## The Parts panel.
+parts-summary = { $mine } para você · { $rolls ->
+    [one] 1 rolo
+   *[other] { $rolls } rolos
+}
+parts-pin = Fixar
+parts-pinned = Fixado
+parts-role-play = Eu toco
+parts-role-play-short = Eu
+parts-role-shown = Mostrar
+parts-role-heard = Ouvir
+parts-role-off = Nada
+parts-solo = Solo
+parts-solo-short = S
+parts-roll = Rolo { $roll }
+parts-roll-short = R{ $roll }
+parts-by-channel = Por canal
+parts-by-channel-hint = Uma parte por canal MIDI
+parts-show-every = Mostrar todas
+parts-reset = Recomeçar
+parts-reset-sure = Certeza?
+parts-views = Vistas
+parts-views-named = Vista: { $view }

@@ -22,9 +22,7 @@
 //!
 //! **One part is on the screen at a time ([`Shown::focus`])**: with no part played, only the part
 //! in focus falls, and the parts on the rolls after the first beside it; the rest is not drawn. Every part
-//! played falls, so playing them all shows the whole song. The parts list has a timeline column
-//! ([`Overlay::timeline`]): where in the song each part plays, so the arrangement is still seen
-//! without its notes on the keys.
+//! played falls, so playing them all shows the whole song.
 
 use std::cell::RefCell;
 
@@ -53,27 +51,12 @@ use crate::view::{
 pub struct Overlay {
     /// The keys sheet, over the whole screen below the title, if it is open.
     pub help: Option<HelpSheet>,
-    /// The parts list, in a column at the right; empty to hide it.
+    /// The parts, for the pictures on each roll's label; the Parts panel lists them.
     pub parts: Vec<PartLine>,
-    /// The first part in view, when the list is longer than the room for it: it scrolls.
-    pub parts_first: usize,
     /// The part the cursor is on, highlighted, if the cursor has been moved.
     pub parts_cursor: Option<usize>,
     /// A list to pick from, over the middle of the screen, if one is open.
     pub choices: Option<ChoiceList>,
-    /// The moment the parts list's timeline column marks, in microseconds; `None` leaves the column
-    /// out.
-    pub timeline: Option<u64>,
-    /// Whether the parts list shows only each part's key, light and name, without the switches.
-    pub parts_names_only: bool,
-    /// Whether the Play all mode is on: every part was played when it began, and the parts played
-    /// before come back when it ends. Its button is lit, and the Play boxes take its color.
-    pub play_all: bool,
-    /// Whether Reset waits for a second click to confirm it: its button is lit and asks.
-    pub reset_armed: bool,
-    /// The song view last put back, as the parts list names it left of Play all: its name, with
-    /// ` *` once the parts have changed since; `None` when no view was put back.
-    pub view: Option<String>,
     /// The language the screen's own words are drawn in. What the app words for itself (the
     /// the parts' names, the lists' lines) arrives already in it.
     pub locale: pm_locale::Locale,
@@ -84,9 +67,6 @@ pub struct Overlay {
     /// The roll whose name is being typed: its name in [`Overlay::roll_names`] is the text so far,
     /// drawn with a caret.
     pub roll_naming: Option<u8>,
-    /// Where the mouse is, in pixels: over a column of the parts list's boxes, the column's word
-    /// is shown under it. `None` with no mouse in the window.
-    pub pointer: Option<(f32, f32)>,
     /// Points to pixels, and whether the screen is touched.
     pub scale: crate::ui::Scale,
 }
@@ -175,24 +155,6 @@ impl PartKind {
             _ => Self::Effects,
         }
     }
-}
-
-/// What a click on the parts list hit.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PanelHit {
-    /// A part's Play box, which also shows the roll it falls on: toggle whether the player plays
-    /// it; with Shift, or the wheel, move it to another roll.
-    Play(usize),
-    /// A part's name, or its row of the timeline: selects the part's line.
-    Name(usize),
-    /// A part's Mute box: toggle whether it sounds.
-    Mute(usize),
-    /// A part's Solo box: toggle whether it is soloed.
-    Solo(usize),
-    /// The Play all button, left of Reset: start the Play all mode, or end it.
-    PlayAll,
-    /// The Reset button on the list's last line: every part back as the song opened.
-    Reset,
 }
 
 /// A song as the screen shows it: its notes, its parts, and which parts the player plays.
@@ -292,10 +254,6 @@ pub struct Screen {
     /// Whether each of the song's notes starts a run of its key in its part, by note index; see
     /// [`run_starts`]. Empty for a screen not made for a song.
     run_starts: Vec<bool>,
-    /// Where in the song each part plays and how busily, by part number: [`TIMELINE_BINS`] equal
-    /// stretches of it, each the height of its bar in the timeline column, from 0 (silent) to 1
-    /// (the busiest stretch of any part); see [`timeline_heights`].
-    activity: Vec<[f32; TIMELINE_BINS]>,
     /// The sections of auto-fit for the last choice of parts it was asked for.
     fitted: RefCell<Option<Fitted>>,
     /// Where the last frame drew each roll's label, with the roll's number from 0, for
@@ -347,59 +305,7 @@ struct FitNow {
     coming: Vec<Option<Change>>,
 }
 
-/// Where the parts list lies, in pixels.
-#[derive(Debug, Clone, Copy, PartialEq)]
-struct Panel {
-    x: f32,
-    y: f32,
-    w: f32,
-    h: f32,
-    /// Height of a line; line 0 is the heading, line `n + 1` is part `first + n`, and line
-    /// `rows + 1` holds the Play all and Reset buttons.
-    line_h: f32,
-    /// The first part in view.
-    first: usize,
-    /// How many parts are in view.
-    rows: usize,
-    /// Left edges of the Play box's column, the Mute box's, the Solo box's, the light's, and the
-    /// name's; the key's column is left of the Play box. The light's column is empty with the
-    /// lights off, and the boxes' with only the names shown.
-    play_x: f32,
-    mute_x: f32,
-    solo_x: f32,
-    light_x: f32,
-    /// Left edge of the timeline column, between the light's and the name's, and its width:
-    /// [`Screen::timeline_w`] with the timeline shown, none otherwise.
-    timeline_x: f32,
-    timeline_w: f32,
-    /// Left edge of the part's kind picture, between the timeline and the name.
-    kind_x: f32,
-    name_x: f32,
-    /// The Reset button, at the right end of the line under the parts.
-    reset: FRect,
-    /// The Play all button, left of Reset.
-    play_all: FRect,
-}
-
-impl Panel {
-    /// Room left around the list's text, in pixels.
-    const PAD: f32 = 8.0;
-
-    /// Top of line `line`.
-    fn line_y(&self, line: usize) -> f32 {
-        self.y + Self::PAD / 2.0 + line as f32 * self.line_h
-    }
-}
-
 impl Screen {
-    /// The parts list's widest share of the window; longer names are cut.
-    const PANEL_SHARE: f32 = 0.45;
-    /// The color of Reset while it waits for a second click.
-    const RESET_ARMED_INK: Rgb = (240, 140, 90);
-    /// The color of the name of the view put back, under the parts.
-    const VIEW_INK: Rgb = (255, 220, 120);
-    /// The color of the Play all mode: its button, lit, and the Play boxes while it is on.
-    const PLAY_ALL_INK: Rgb = (110, 220, 170);
     /// The drum strip's widest share of the window.
     const DRUM_SHARE: f32 = 0.35;
     /// A white key's width the drum lanes leave the keys before taking their own, in pixels, with
@@ -409,17 +315,6 @@ impl Screen {
     const MIN_LANE: f32 = 20.0;
     /// The room between two piano rolls, in pixels.
     const ROLL_GAP: f32 = 16.0;
-    /// The parts list's timeline column's share of the window's width.
-    const TIMELINE_SHARE: f32 = 0.06;
-    /// The narrowest and the widest the timeline column gets, in pixels.
-    const TIMELINE_W: (f32, f32) = (60.0, 120.0);
-    /// The words for the parts list's columns of boxes, left to right, as message ids: their
-    /// headings are pictures, and these are shown while the mouse is over a column.
-    const BOXES: [&str; 3] = ["screen-box-play", "screen-box-mute", "screen-box-solo"];
-    /// The room between a part's name, or its chip, and the note marking the sung line.
-    const NOTE_GAP: f32 = 6.0;
-    /// The color of the note marking the part that plays the sung line.
-    const NOTE_INK: Rgb = (240, 150, 200);
     /// The most piano rolls there can be: a roll's number is one digit.
     pub const MAX_ROLLS: u8 = 9;
     /// Each roll's own color, by its number from 0, the same whichever song is shown: its number
@@ -439,23 +334,11 @@ impl Screen {
 
     /// The color of roll `roll`, from 0, out of `rolls`: none with a single roll, which needs
     /// telling from no other. A roll past the last is the last, as its parts fall there.
-    fn roll_color(roll: u8, rolls: u8) -> Option<Rgb> {
+    pub(crate) fn roll_color(roll: u8, rolls: u8) -> Option<Rgb> {
         let rolls = rolls.min(Self::MAX_ROLLS);
         (rolls > 1).then(|| Self::ROLL_COLORS[usize::from(roll.min(rolls - 1))])
     }
-    /// How bright a Play box's fill is for a part not played whose notes are on the screen all
-    /// the same: the part in focus, while no part is played.
-    const WATCHED_PLAY: f32 = 0.35;
 
-    /// Whether `part`'s notes fall on the screen for `shown`: played, or not hidden while the
-    /// screen [watches](watches).
-    fn drawn(part: usize, shown: Shown) -> bool {
-        if watches(shown.played) {
-            !hidden(part, shown)
-        } else {
-            shown.played.get(part).copied().unwrap_or(false)
-        }
-    }
     /// The keys of a roll with no melodic part on it, beside others: the octave from middle C.
     const EMPTY_ROLL: KeyRange = KeyRange {
         first: 60,
@@ -477,7 +360,6 @@ impl Screen {
             part_keys: Vec::new(),
             part_notes: Vec::new(),
             duration_us: 0,
-            activity: Vec::new(),
             fitted: RefCell::new(None),
             roll_labels: RefCell::new(Vec::new()),
             note_spots: RefCell::new(Vec::new()),
@@ -528,15 +410,7 @@ impl Screen {
         screen.part_notes = vec![Vec::new(); parts.parts.len() + 1];
         screen.duration_us = song.duration_us;
         screen.run_starts = run_starts(&song.notes, &parts.note_part);
-        let mut sounding = vec![[false; TIMELINE_BINS]; parts.parts.len()];
-        let mut onsets = vec![[0u32; TIMELINE_BINS]; parts.parts.len()];
         for (i, note) in song.notes.iter().enumerate() {
-            let part = usize::from(parts.note_part.get(i).copied().unwrap_or(NO_PART));
-            if let (Some(on), Some(starts)) = (sounding.get_mut(part), onsets.get_mut(part)) {
-                let (from, to) = timeline_bins(note.start_us, note.end_us, song.duration_us);
-                on[from..=to].fill(true);
-                starts[from] += 1;
-            }
             if !note.drums {
                 // A stray key stretches neither roll, as it does not stretch the one.
                 if !shown.is_some_and(|(lo, hi)| (lo..=hi).contains(&note.key)) {
@@ -556,7 +430,6 @@ impl Screen {
                 *drums = true;
             }
         }
-        screen.activity = timeline_heights(&sounding, &onsets);
         (
             screen.part_chords,
             screen.part_chords_struck,
@@ -598,28 +471,9 @@ impl Screen {
             .map(|&(_, roll)| roll)
     }
 
-    /// The part whose note the last frame drew at `(x, y)` on a roll, in pixels of a frame `size`
-    /// whose text is drawn with `text`: the one drawn on top where notes overlap, and none under
-    /// the parts list, which covers them. A click there picks the part in the parts list.
-    pub fn roll_note_hit(
-        &self,
-        text: &Text,
-        size: (f32, f32),
-        overlay: &Overlay,
-        x: f32,
-        y: f32,
-    ) -> Option<usize> {
-        if let Some(panel) = self.panel(text, size, overlay)
-            && (panel.x..=panel.x + panel.w).contains(&x)
-            && (panel.y..=panel.y + panel.h).contains(&y)
-        {
-            return None;
-        }
-        self.note_hit(x, y)
-    }
-
-    /// As [`Screen::roll_note_hit`], wherever the parts list is.
-    fn note_hit(&self, x: f32, y: f32) -> Option<usize> {
+    /// The part whose note the last frame drew at `(x, y)` on a roll, in the stage's pixels: the
+    /// one drawn on top where notes overlap. A click there picks the part.
+    pub fn roll_note_hit(&self, x: f32, y: f32) -> Option<usize> {
         self.note_spots
             .borrow()
             .iter()
@@ -683,233 +537,10 @@ impl Screen {
         (height * 0.18).clamp(60.0, 200.0)
     }
 
-    /// How many parts the list shows at once in a frame `height` high, its text in `text`'s small
-    /// size, out of `parts`: the list scrolls when there are more.
-    pub fn part_rows(&self, text: &Text, height: f32, parts: usize) -> usize {
-        let line_h = Self::panel_line_h(text);
-        let room = height - Self::keys_h(height) - 8.0 - self.panel_y() - Panel::PAD;
-        // Less one line for the heading and one for the buttons.
-        let rows = ((room / line_h).floor() as usize).saturating_sub(2).max(1);
-        rows.min(parts)
-    }
-
-    fn panel_line_h(text: &Text) -> f32 {
-        text.small().line_height() + 6.0
-    }
-
-    fn panel_y(&self) -> f32 {
-        self.top() + 6.0
-    }
-
-    /// Where the parts list lies in a frame `size` (width, height), its text in `text`'s small
-    /// size.
-    fn panel(&self, text: &Text, size: (f32, f32), overlay: &Overlay) -> Option<Panel> {
-        if overlay.parts.is_empty() {
-            return None;
-        }
-        let (width, height) = size;
-        let small = text.small();
-        let pad = Panel::PAD;
-        let words = overlay.words();
-        let key_w = overlay
-            .parts
-            .iter()
-            .filter_map(|p| p.key)
-            .map(|k| small.width(k.encode_utf8(&mut [0; 4])))
-            .fold(0.0, f32::max)
-            + pad;
-        let names_only = overlay.parts_names_only;
-        // A column is as wide as its box or its heading's picture, whatever the language.
-        let box_w = if names_only {
-            0.0
-        } else {
-            Self::box_side(text).max(Self::heading_side(text)) + pad
-        };
-        let lights = overlay.parts.iter().any(|p| p.sounding.is_some());
-        let light_w = if lights {
-            Self::light_side(text) + pad
-        } else {
-            0.0
-        };
-        let timeline_w = if overlay.timeline.is_some() {
-            Self::timeline_w(width) + pad
-        } else {
-            0.0
-        };
-        let name_w = overlay
-            .parts
-            .iter()
-            .map(|p| small.width(&p.name) + if p.sings { Self::note_w(text) } else { 0.0 })
-            .fold(small.width(&words.msg("screen-part")), f32::max);
-        let line_h = Self::panel_line_h(text);
-        let count = overlay.parts.len();
-        let rows = self.part_rows(text, height, count);
-        let first = overlay.parts_first.min(count - rows);
-        let heading_w = small.width(&Self::parts_heading(words, first, rows, count));
-        let name_w = name_w.max(heading_w);
-        let kind_w = Self::kind_w(text);
-        let boxes = Self::BOXES.len() as f32;
-        let reset_w = small
-            .width(&words.msg("screen-reset"))
-            .max(small.width(&words.msg("screen-reset-armed")))
-            + 2.0 * pad;
-        let play_all_w = small.width(&words.msg("screen-play-all")) + 2.0 * pad;
-        let w = (key_w + boxes * box_w + light_w + timeline_w + kind_w + name_w + 2.0 * pad)
-            .max(play_all_w + reset_w + 3.0 * pad)
-            .min(width * Self::PANEL_SHARE);
-        let h = (rows + 2) as f32 * line_h + pad;
-        let x = (width - w - 8.0).max(0.0);
-        let y = self.panel_y();
-        let reset_y = y + pad / 2.0 + (rows + 1) as f32 * line_h;
-        let play_x = x + pad + key_w;
-        let light_x = play_x + boxes * box_w;
-        Some(Panel {
-            x,
-            y,
-            w,
-            h,
-            line_h,
-            first,
-            rows,
-            play_x,
-            mute_x: play_x + box_w,
-            solo_x: play_x + 2.0 * box_w,
-            light_x,
-            timeline_x: light_x + light_w,
-            timeline_w: overlay.timeline.map_or(0.0, |_| Self::timeline_w(width)),
-            kind_x: light_x + light_w + timeline_w,
-            name_x: light_x + light_w + timeline_w + kind_w,
-            reset: FRect::new(x + w - pad - reset_w, reset_y + 2.0, reset_w, line_h - 4.0),
-            play_all: FRect::new(
-                x + w - 2.0 * pad - reset_w - play_all_w,
-                reset_y + 2.0,
-                play_all_w,
-                line_h - 4.0,
-            ),
-        })
-    }
-
-    /// The width the piano rolls and the drum strip take from the left of a frame `size`: all of
-    /// it with the parts list hidden, otherwise what the list's column leaves.
-    fn roll_room(&self, text: &Text, size: (f32, f32), overlay: &Overlay) -> f32 {
-        self.panel(text, size, overlay)
-            .map_or(size.0, |panel| (panel.x - Panel::PAD).max(1.0))
-    }
-
-    /// The width of the parts list's timeline column in a window `width` wide: a share of it,
-    /// within [`Screen::TIMELINE_W`], so a small window gives up some of it to the notes.
-    fn timeline_w(width: f32) -> f32 {
-        let (narrowest, widest) = Self::TIMELINE_W;
-        (width * Self::TIMELINE_SHARE).clamp(narrowest, widest)
-    }
-
-    /// The side of a check box in the parts list.
-    fn box_side(text: &Text) -> f32 {
-        (text.small().line_height() * 0.85).max(8.0)
-    }
-
-    /// The side of the picture heading a column of boxes.
-    fn heading_side(text: &Text) -> f32 {
-        (text.small().line_height() * 0.9).max(8.0)
-    }
-
-    /// The words for the column of boxes the mouse is over, from its heading down to the last
-    /// part in view, as a message id, with the column's left edge and width; `None` elsewhere,
-    /// with only the names shown, or with no mouse.
-    fn column_hint(
-        &self,
-        text: &Text,
-        size: (f32, f32),
-        overlay: &Overlay,
-    ) -> Option<(&'static str, f32, f32)> {
-        let (x, y) = overlay.pointer?;
-        if overlay.parts_names_only {
-            return None;
-        }
-        let panel = self.panel(text, size, overlay)?;
-        if y < panel.line_y(0) || y >= panel.line_y(panel.rows + 1) {
-            return None;
-        }
-        let box_w = panel.mute_x - panel.play_x;
-        let columns = [panel.play_x, panel.mute_x, panel.solo_x];
-        Self::BOXES
-            .into_iter()
-            .zip(columns)
-            .find(|(_, left)| (*left..left + box_w).contains(&x))
-            .map(|(id, left)| (id, left, box_w))
-    }
-
-    /// The room the sung line's note takes after a part's name: a gap, and the note's side.
-    fn note_w(text: &Text) -> f32 {
-        Self::NOTE_GAP + Self::note_side(text)
-    }
-
-    /// The room a part's kind picture takes before its name: the picture's side, and a gap.
-    fn kind_w(text: &Text) -> f32 {
-        Self::note_side(text) + Self::NOTE_GAP
-    }
-
     /// The side of the note marking the part that plays the sung line, and of a part's kind
     /// picture.
     fn note_side(text: &Text) -> f32 {
         (text.small().line_height() * 0.8).max(8.0)
-    }
-
-    /// The side and width of a light in the parts list.
-    fn light_side(text: &Text) -> f32 {
-        (text.small().line_height() * 0.6).max(6.0)
-    }
-
-    /// The list's heading over the names: "Part", or which parts are in view when it scrolls.
-    fn parts_heading(words: &Catalog, first: usize, rows: usize, count: usize) -> String {
-        if rows < count {
-            words
-                .msg_with(
-                    "screen-part-range",
-                    &[
-                        ("first", (first + 1).into()),
-                        ("last", (first + rows).into()),
-                        ("count", count.into()),
-                    ],
-                )
-                .into_owned()
-        } else {
-            words.msg("screen-part").into_owned()
-        }
-    }
-
-    /// What is at `(x, y)` in the parts list, in pixels of a frame `size` (width, height) whose
-    /// text is drawn with `text`.
-    pub fn panel_hit(
-        &self,
-        text: &Text,
-        size: (f32, f32),
-        overlay: &Overlay,
-        x: f32,
-        y: f32,
-    ) -> Option<PanelHit> {
-        let panel = self.panel(text, size, overlay)?;
-        if x < panel.x || x > panel.x + panel.w || y < panel.line_y(0) {
-            return None;
-        }
-        let inside = |r: FRect| (r.x..=r.x + r.w).contains(&x) && (r.y..=r.y + r.h).contains(&y);
-        if inside(panel.reset) {
-            return Some(PanelHit::Reset);
-        }
-        if inside(panel.play_all) {
-            return Some(PanelHit::PlayAll);
-        }
-        let line = ((y - panel.line_y(0)) / panel.line_h) as usize;
-        let part = line.checked_sub(1).filter(|p| *p < panel.rows)? + panel.first;
-        Some(if (panel.mute_x..panel.solo_x).contains(&x) {
-            PanelHit::Mute(part)
-        } else if (panel.solo_x..panel.light_x).contains(&x) {
-            PanelHit::Solo(part)
-        } else if x >= panel.light_x {
-            PanelHit::Name(part)
-        } else {
-            PanelHit::Play(part)
-        })
     }
 
     /// Draws one frame at `now_us` into `stage`, a rectangle of `canvas` in pixels, which is
@@ -984,7 +615,7 @@ impl Screen {
         canvas.fill_rect(FRect::new(0.0, 0.0, width, height))?;
 
         // The notes and keys take the width left of the parts list.
-        let room = self.roll_room(text, (width, height), overlay);
+        let room = width;
         let drums = shown.and_then(|shown| self.drum_strip(text, overlay.words(), shown, room));
         let strip_w = drums.map_or(0.0, |d| d.width());
         // The drums alone on the screen: their lanes take the width, and there is no keyboard.
@@ -1179,12 +810,6 @@ impl Screen {
             };
             draw_pads(canvas, text, overlay.words(), strip, hit_y, keys_h, pads)?;
         }
-        let drawn: Vec<bool> = shown.map_or_else(Vec::new, |s| {
-            (0..overlay.parts.len())
-                .map(|part| Self::drawn(part, s))
-                .collect()
-        });
-        self.draw_parts(canvas, text, overlay, (width, height), rolls_set, &drawn)?;
         Ok(())
     }
 
@@ -1204,12 +829,7 @@ impl Screen {
             hidden: &focus_hidden,
             ..shown
         };
-        let strip = self.drum_strip(
-            text,
-            overlay.words(),
-            shown,
-            self.roll_room(text, size, overlay),
-        )?;
+        let strip = self.drum_strip(text, overlay.words(), shown, size.0)?;
         let hit_y = size.1 - Self::keys_h(size.1);
         if y < hit_y || y >= size.1 || x < strip.x || x >= strip.x + strip.width() {
             return None;
@@ -1744,339 +1364,6 @@ impl Screen {
         }
         Ok(())
     }
-
-    fn draw_parts(
-        &self,
-        canvas: &mut WindowCanvas,
-        text: &Text,
-        overlay: &Overlay,
-        size: (f32, f32),
-        rolls: u8,
-        drawn: &[bool],
-    ) -> Result<(), sdl3::Error> {
-        let Some(panel) = self.panel(text, size, overlay) else {
-            return Ok(());
-        };
-        let small = text.small();
-        // Its own column beside the rolls, a shade off the background.
-        canvas.set_draw_color(Color::RGB(24, 24, 32));
-        canvas.fill_rect(FRect::new(panel.x, panel.y, panel.w, panel.h))?;
-
-        let box_w = panel.mute_x - panel.play_x;
-        let text_y = |line: usize| panel.line_y(line) + 3.0;
-        let heading = Color::RGB(140, 140, 150);
-        let columns = [panel.play_x, panel.mute_x, panel.solo_x];
-        let switches = !overlay.parts_names_only;
-        if switches && overlay.play_all {
-            // The Play column, tinted from its heading to the last part in view: every Play box
-            // belongs to the Play all mode while it is on.
-            canvas.set_draw_color(rgb(shade(Self::PLAY_ALL_INK, 0.22)));
-            let top = panel.line_y(0);
-            let bottom = panel.line_y(panel.rows + 1);
-            canvas.fill_rect(FRect::new(panel.play_x, top, box_w, bottom - top))?;
-        }
-        let words = overlay.words();
-        let hint = self.column_hint(text, size, overlay);
-        let picture = Self::heading_side(text);
-        let picture_y = panel.line_y(0) + (panel.line_h - picture) / 2.0;
-        for (kind, column) in pictures::Heading::ALL
-            .into_iter()
-            .zip(columns)
-            .filter(|_| switches)
-        {
-            let ink = if overlay.play_all && column == panel.play_x {
-                Self::PLAY_ALL_INK
-            } else if hint.is_some_and(|(_, left, _)| left == column) {
-                (220, 220, 230)
-            } else {
-                (140, 140, 150)
-            };
-            let rect = FRect::new(
-                column + (box_w - picture) / 2.0,
-                picture_y,
-                picture,
-                picture,
-            );
-            pictures::heading(canvas, rect, kind, ink)?;
-        }
-        let count = overlay.parts.len();
-        let names = Self::parts_heading(words, panel.first, panel.rows, count);
-        small.draw(canvas, &names, panel.name_x, text_y(0), heading)?;
-        // Play all and Reset, under the parts: buttons as the control strip's are, Play all lit
-        // while its mode is on, Reset lit and asking while it waits for a second click.
-        let plain: (Rgb, Rgb, Rgb) = ((40, 40, 52), (72, 72, 88), (190, 190, 200));
-        let lit = |color: Rgb| (color, color, (24, 22, 28));
-        let play_all = if overlay.play_all {
-            lit(Self::PLAY_ALL_INK)
-        } else {
-            plain
-        };
-        let reset = if overlay.reset_armed {
-            (words.msg("screen-reset-armed"), lit(Self::RESET_ARMED_INK))
-        } else {
-            (words.msg("screen-reset"), plain)
-        };
-        // The view put back, left of Play all, cut where the button starts.
-        if let Some(view) = &overlay.view {
-            let previous = canvas.clip_rect();
-            let room = (panel.play_all.x - panel.x - Panel::PAD).max(1.0);
-            canvas.set_clip_rect(sdl3::rect::Rect::new(
-                panel.x as i32,
-                panel.play_all.y as i32,
-                room as u32,
-                panel.play_all.h.max(1.0) as u32,
-            ));
-            let y = panel.play_all.y + (panel.play_all.h - small.line_height()) / 2.0;
-            small.draw(
-                canvas,
-                &words.msg_with("screen-view", &[("name", view.as_str().into())]),
-                panel.x + Panel::PAD,
-                y,
-                rgb(Self::VIEW_INK),
-            )?;
-            canvas.set_clip_rect(previous);
-        }
-        for (rect, label, (fill, edge, ink)) in [
-            (panel.play_all, words.msg("screen-play-all"), play_all),
-            (panel.reset, reset.0, reset.1),
-        ] {
-            let label = &*label;
-            canvas.set_draw_color(rgb(fill));
-            canvas.fill_rect(rect)?;
-            canvas.set_draw_color(rgb(edge));
-            canvas.draw_rect(rect)?;
-            let x = rect.x + (rect.w - small.width(label)) / 2.0;
-            let y = rect.y + (rect.h - small.line_height()) / 2.0;
-            small.draw(canvas, label, x, y, rgb(ink))?;
-        }
-        // Names longer than the list is wide are cut at its edge.
-        let previous = canvas.clip_rect();
-        canvas.set_clip_rect(sdl3::rect::Rect::new(
-            panel.x as i32,
-            panel.y as i32,
-            (panel.w - Panel::PAD / 2.0).max(1.0) as u32,
-            panel.h as u32,
-        ));
-        let side = Self::light_side(text);
-        let soloing = overlay.parts.iter().any(|p| p.solo);
-        let in_view = overlay.parts.iter().enumerate().skip(panel.first);
-        for (line, (i, part)) in (1..).zip(in_view.take(panel.rows)) {
-            if overlay.parts_cursor == Some(i) {
-                canvas.set_draw_color(Color::RGB(52, 52, 70));
-                let y = panel.line_y(line);
-                canvas.fill_rect(FRect::new(panel.x, y, panel.w, panel.line_h))?;
-            }
-            // Silent when muted, or while another part is soloed.
-            let silent = part.muted || soloing && !part.solo;
-            let state: Rgb = match (part.played, silent) {
-                (true, _) => (255, 220, 120),
-                (false, false) => (170, 170, 180),
-                (false, true) => (100, 100, 110),
-            };
-            if let Some(key) = part.key {
-                let key = key.encode_utf8(&mut [0; 4]).to_owned();
-                small.draw(canvas, &key, panel.x + Panel::PAD, text_y(line), rgb(state))?;
-            }
-            let box_y = panel.line_y(line) + (panel.line_h - side) / 2.0;
-            let check = Self::box_side(text);
-            let check_y = panel.line_y(line) + (panel.line_h - check) / 2.0;
-            for (on, column, fill) in [
-                (part.muted, panel.mute_x, (230, 110, 110)),
-                (part.solo, panel.solo_x, (110, 190, 250)),
-            ]
-            .into_iter()
-            .filter(|_| switches)
-            {
-                let rect = FRect::new(column + (box_w - check) / 2.0, check_y, check, check);
-                let (colors, mark) = if on {
-                    ((fill, fill, (24, 22, 28)), pictures::Mark::Check)
-                } else {
-                    (((38, 38, 50), (88, 88, 104), fill), pictures::Mark::None)
-                };
-                pictures::check_box(canvas, rect, colors, mark)?;
-            }
-            if switches {
-                let rect = FRect::new(panel.play_x + (box_w - check) / 2.0, check_y, check, check);
-                let on_screen = drawn.get(i).copied().unwrap_or(part.played);
-                Self::draw_play_box(canvas, text, rect, part, rolls, overlay.play_all, on_screen)?;
-            }
-            // With notes in the part's own color, the name sits on a chip in the color of its
-            // notes, the same whether it is played or not, so the two are matched at a glance; a
-            // part played is told by its writing, brighter, and a silent part's is dimmed.
-            let name = match part.color {
-                Some(color) => {
-                    let (fill, edge) = view::note_box(color, Look::Dim, false);
-                    let chip = FRect::new(
-                        panel.name_x - 3.0,
-                        panel.line_y(line) + 1.0,
-                        small.width(&part.name) + 6.0,
-                        panel.line_h - 2.0,
-                    );
-                    canvas.set_draw_color(rgb(fill));
-                    canvas.fill_rect(chip)?;
-                    canvas.set_draw_color(rgb(edge));
-                    canvas.draw_rect(chip)?;
-                    let ink = chip_ink(text_on(fill), part.played);
-                    if silent { shade(ink, 0.6) } else { ink }
-                }
-                None => state,
-            };
-            if let Some(sounding) = part.sounding {
-                let lit = part.color.unwrap_or((120, 230, 120));
-                let fill = match (sounding, silent) {
-                    (false, _) => (40, 40, 50),
-                    (true, false) => lit,
-                    (true, true) => shade(lit, 0.5),
-                };
-                let center = (panel.light_x + side / 2.0, box_y + side / 2.0);
-                pictures::disc(canvas, center, side / 2.0, fill, (110, 110, 120))?;
-            }
-            if let Some(now_us) = overlay.timeline {
-                let row = FRect::new(
-                    panel.timeline_x,
-                    panel.line_y(line) + 3.0,
-                    panel.timeline_w,
-                    panel.line_h - 6.0,
-                );
-                let color = part.color.unwrap_or((150, 150, 170));
-                // One color whether the part is played or not, as its name's chip.
-                let ink = shade(color, if silent { 0.35 } else { 0.6 });
-                let bins = self
-                    .activity
-                    .get(i)
-                    .copied()
-                    .unwrap_or([0.0; TIMELINE_BINS]);
-                self.draw_timeline(canvas, row, &bins, ink, now_us)?;
-            }
-            let kind_side = Self::note_side(text);
-            let kind_y = panel.line_y(line) + (panel.line_h - kind_side) / 2.0;
-            // In the part's own color when notes are colored by part, as its chip; else as its
-            // name is written.
-            let kind_ink = match part.color {
-                Some(color) => shade(color, if silent { 0.5 } else { 1.0 }),
-                None => state,
-            };
-            let kind_rect = FRect::new(panel.kind_x, kind_y, kind_side, kind_side);
-            pictures::kind(canvas, kind_rect, part.kind, kind_ink)?;
-            small.draw(canvas, &part.name, panel.name_x, text_y(line), rgb(name))?;
-            if part.sings {
-                let side = Self::note_side(text);
-                let x = panel.name_x + small.width(&part.name) + Self::NOTE_GAP;
-                let y = panel.line_y(line) + (panel.line_h - side) / 2.0;
-                let ink = shade(Self::NOTE_INK, if silent { 0.5 } else { 1.0 });
-                pictures::note(canvas, FRect::new(x, y, side, side), ink)?;
-            }
-        }
-        canvas.set_clip_rect(previous);
-        // The column's word under the mouse, as a tooltip: the headings are pictures.
-        if let (Some((id, left, column_w)), Some((_, y))) = (hint, overlay.pointer) {
-            let label = words.msg(id);
-            let w = small.width(&label) + Panel::PAD;
-            let h = small.line_height() + 4.0;
-            let x = (left + (column_w - w) / 2.0).clamp(0.0, (size.0 - w).max(0.0));
-            let y = (y + panel.line_h).min(size.1 - h);
-            let rect = FRect::new(x, y, w, h);
-            canvas.set_draw_color(Color::RGB(52, 52, 70));
-            canvas.fill_rect(rect)?;
-            canvas.set_draw_color(Color::RGB(110, 110, 130));
-            canvas.draw_rect(rect)?;
-            let ink = Color::RGB(220, 220, 230);
-            small.draw(canvas, &label, x + Panel::PAD / 2.0, y + 2.0, ink)?;
-        }
-        Ok(())
-    }
-
-    /// Draws `part`'s Play box in `rect`, which also says which of the `rolls` it falls on. Played,
-    /// it is filled: with its roll's color and number when there are several rolls, otherwise
-    /// checked, in the Play all mode's color while that is on. Not played, it is empty, its roll's
-    /// number still written in the roll's color with several rolls; and darkly filled when its
-    /// notes fall all the same (`on_screen`), the part in focus while none is played.
-    fn draw_play_box(
-        canvas: &mut WindowCanvas,
-        text: &Text,
-        rect: FRect,
-        part: &PartLine,
-        rolls: u8,
-        play_all: bool,
-        on_screen: bool,
-    ) -> Result<(), sdl3::Error> {
-        let dark: Rgb = (24, 22, 28);
-        let roll = Self::roll_color(part.roll, rolls);
-        let fill = roll.unwrap_or(if play_all {
-            Self::PLAY_ALL_INK
-        } else {
-            (255, 220, 120)
-        });
-        let (colors, ink) = if part.played {
-            ((fill, fill, dark), dark)
-        } else if on_screen {
-            let dim = shade(fill, Self::WATCHED_PLAY);
-            ((dim, dim, dark), shade(fill, 0.9))
-        } else {
-            let edge = roll.map_or((88, 88, 104), |c| shade(c, 0.6));
-            (((38, 38, 50), edge, dark), shade(fill, 0.9))
-        };
-        if roll.is_none() {
-            let mark = if part.played {
-                pictures::Mark::Check
-            } else {
-                pictures::Mark::None
-            };
-            return pictures::check_box(canvas, rect, colors, mark);
-        }
-        pictures::check_box(canvas, rect, colors, pictures::Mark::None)?;
-        let small = text.small();
-        let number = (u32::from(part.roll) + 1).to_string();
-        let x = rect.x + (rect.w - small.width(&number)) / 2.0;
-        let y = rect.y + (rect.h - small.line_height()) / 2.0;
-        small.draw(canvas, &number, x, y, rgb(ink))
-    }
-
-    /// Draws one part's row of the timeline in `row`: a bar over each stretch of the song where
-    /// it plays, standing from the row's foot as high as `bins` says, in `ink`, and a line at
-    /// `now_us`.
-    fn draw_timeline(
-        &self,
-        canvas: &mut WindowCanvas,
-        row: FRect,
-        bins: &[f32; TIMELINE_BINS],
-        ink: Rgb,
-        now_us: u64,
-    ) -> Result<(), sdl3::Error> {
-        canvas.set_draw_color(Color::RGB(32, 32, 42));
-        canvas.fill_rect(row)?;
-        let bin_w = row.w / TIMELINE_BINS as f32;
-        canvas.set_draw_color(rgb(ink));
-        // Each stretch from where the last one ended, so no seams show between them.
-        for (at, height) in bins.iter().copied().enumerate() {
-            if height <= 0.0 {
-                continue;
-            }
-            let x = (row.x + at as f32 * bin_w).round();
-            let w = (row.x + (at + 1) as f32 * bin_w).round() - x;
-            let h = (row.h * height).round().max(1.0);
-            canvas.fill_rect(FRect::new(x, row.y + row.h - h, w, h))?;
-        }
-        let progress = now_us as f32 / self.duration_us.max(1) as f32;
-        let x = row.x + progress.clamp(0.0, 1.0) * (row.w - 1.0);
-        canvas.set_draw_color(Color::RGB(240, 240, 250));
-        canvas.fill_rect(FRect::new(x, row.y - 2.0, 1.5, row.h + 4.0))?;
-        Ok(())
-    }
-}
-
-/// The order the note lists are drawn in, as (layer, keys, part), for `layers` layers of
-/// `parts` lists each: layer by layer, so a brighter layer covers a dimmer one; in each, the
-/// white-key notes of every part before the black-key notes of any, so a black-key note,
-/// narrower, is never hidden under another part's white-key note; and part by part in a pass.
-/// The writing on a part's name chip, from `ink`, the color that reads on the chip: white while
-/// the part is `played`, a step grayer otherwise, so a part played stands out by its name alone.
-fn chip_ink(ink: Rgb, played: bool) -> Rgb {
-    if played {
-        (255, 255, 255)
-    } else {
-        shade(ink, 0.78)
-    }
 }
 
 /// `stage` as SDL's whole-pixel rectangle, for the viewport.
@@ -2087,47 +1374,6 @@ fn stage_rect(stage: FRect) -> sdl3::rect::Rect {
         stage.w.round().max(1.0) as u32,
         stage.h.round().max(1.0) as u32,
     )
-}
-
-/// How many stretches of the song the parts list's timeline marks.
-const TIMELINE_BINS: usize = 96;
-
-/// The first and last of the [`TIMELINE_BINS`] stretches of a song `duration_us` long that a note
-/// from `start_us` to `end_us` sounds in.
-fn timeline_bins(start_us: u64, end_us: u64, duration_us: u64) -> (usize, usize) {
-    let bin = |t: u64| {
-        let at = u128::from(t) * TIMELINE_BINS as u128 / u128::from(duration_us.max(1));
-        (at as usize).min(TIMELINE_BINS - 1)
-    };
-    let from = bin(start_us);
-    (from, bin(end_us.saturating_sub(1)).max(from))
-}
-
-/// How high a stretch where a part only holds notes stands, of the row; a stretch where notes
-/// start stands from there to the full row as more of them start.
-const TIMELINE_HELD: f32 = 0.2;
-
-/// The heights of each part's timeline bars, from where its notes sound (`sounding`) and how many
-/// start in each stretch (`onsets`). How many notes start is how busy a part is there, which a
-/// held chord and a run of quick notes alike would fill with an on-or-off bar. The busiest stretch
-/// of any part stands at full height, so the parts compare with each other; the square root keeps
-/// a dense drum part from flattening every other row.
-fn timeline_heights(
-    sounding: &[[bool; TIMELINE_BINS]],
-    onsets: &[[u32; TIMELINE_BINS]],
-) -> Vec<[f32; TIMELINE_BINS]> {
-    let busiest = onsets.iter().flatten().copied().max().unwrap_or(0).max(1) as f32;
-    sounding
-        .iter()
-        .zip(onsets)
-        .map(|(on, starts)| {
-            std::array::from_fn(|at| match starts[at] {
-                0 if on[at] => TIMELINE_HELD,
-                0 => 0.0,
-                n => TIMELINE_HELD + (1.0 - TIMELINE_HELD) * (n as f32 / busiest).sqrt(),
-            })
-        })
-        .collect()
 }
 
 fn draw_order(layers: usize, parts: usize) -> impl Iterator<Item = (usize, Keys, usize)> {
@@ -2858,12 +2104,12 @@ mod tests {
         *screen.note_spots.borrow_mut() = vec![(c, 1), (c_sharp, 0)];
         let middle = |r: FRect| (r.x + r.w / 2.0, r.y + r.h / 2.0);
         let (x, y) = middle(c);
-        assert_eq!(screen.note_hit(x, y), Some(1), "the C");
+        assert_eq!(screen.roll_note_hit(x, y), Some(1), "the C");
         // Where the C# covers the C, it is on top.
         let (x, y) = (c_sharp.x + 1.0, middle(c_sharp).1);
         assert!(x >= c.x && x < c.x + c.w, "the keys overlap there");
-        assert_eq!(screen.note_hit(x, y), Some(0), "the C#");
-        assert_eq!(screen.note_hit(x, 450.0), None, "under the notes");
+        assert_eq!(screen.roll_note_hit(x, y), Some(0), "the C#");
+        assert_eq!(screen.roll_note_hit(x, 450.0), None, "under the notes");
     }
     use pm_song::DRUM_CHANNEL;
 
@@ -2966,35 +2212,6 @@ mod tests {
     }
 
     #[test]
-    fn names_only_leaves_out_the_switches_and_narrows_the_list() {
-        let screen = Screen::default();
-        let text = Text::debug();
-        let size = (1280.0, 720.0);
-        let full = overlay(3);
-        let names = Overlay {
-            parts_names_only: true,
-            ..overlay(3)
-        };
-        let wide = screen.panel(&text, size, &full).expect("panel");
-        let panel = screen.panel(&text, size, &names).expect("panel");
-        assert!(panel.w < wide.w, "{} < {}", panel.w, wide.w);
-        assert_eq!(panel.play_x, panel.light_x, "no box columns");
-        // The rolls take what the narrower list leaves.
-        assert!(screen.roll_room(&text, size, &names) > screen.roll_room(&text, size, &full));
-        assert_eq!(screen.roll_room(&text, size, &Overlay::default()), size.0);
-        let line = |l: usize| panel.line_y(l) + 2.0;
-        let hit = |x, y| screen.panel_hit(&text, size, &names, x, y);
-        assert_eq!(hit(panel.name_x + 2.0, line(1)), Some(PanelHit::Name(0)));
-        assert_eq!(hit(panel.play_x + 2.0, line(0)), None, "no Play heading");
-        let play_all = panel.play_all;
-        assert_eq!(
-            hit(play_all.x + play_all.w / 2.0, play_all.y + 2.0),
-            Some(PanelHit::PlayAll),
-            "Play all stays without the switches"
-        );
-    }
-
-    #[test]
     fn a_roll_is_too_narrow_below_its_white_key_floor() {
         let whites = f32::from(KeyRange::PIANO.white_keys());
         let roll = |white: f32| Keyboard::new(KeyRange::PIANO, whites * white);
@@ -3035,50 +2252,6 @@ mod tests {
         for (program, expected, name) in cases {
             assert_eq!(kind(program), expected, "{name}");
         }
-    }
-
-    #[test]
-    fn the_list_leaves_room_for_the_sung_lines_note() {
-        let screen = Screen::default();
-        let text = Text::debug();
-        let size = (1280.0, 720.0);
-        let mut list = overlay(3);
-        let plain = screen.panel(&text, size, &list).expect("panel");
-        list.parts[2].sings = true;
-        let marked = screen.panel(&text, size, &list).expect("panel");
-        assert_eq!(
-            marked.w,
-            plain.w + Screen::note_w(&text),
-            "the longest name sings"
-        );
-        list.parts[2].sings = false;
-        list.parts[0].name = "A much, much longer part name".to_owned();
-        list.parts[1].sings = true;
-        let longer = screen.panel(&text, size, &list).expect("panel");
-        list.parts[1].sings = false;
-        let without = screen.panel(&text, size, &list).expect("panel");
-        assert_eq!(
-            longer.w, without.w,
-            "a short name's note fits beside the longest"
-        );
-    }
-
-    #[test]
-    fn the_list_is_only_as_wide_as_its_longest_name_needs() {
-        let screen = Screen::default();
-        let text = Text::debug();
-        let size = (1280.0, 720.0);
-        let list = overlay(3);
-        let panel = screen.panel(&text, size, &list).expect("panel");
-        let longest = text.small().width("Electric Grand Piano 2");
-        assert_eq!(panel.x + panel.w, panel.name_x + longest + Panel::PAD);
-        let y = panel.line_y(0) + panel.line_h / 2.0;
-        let end = panel.x + panel.w - 2.0;
-        assert_eq!(
-            screen.panel_hit(&text, size, &list, end, y),
-            None,
-            "no button there"
-        );
     }
 
     #[test]
@@ -3230,153 +2403,6 @@ mod tests {
             ..some
         };
         assert!(!hidden(0, muted_only), "muted only: still drawn");
-    }
-
-    #[test]
-    fn a_click_on_the_parts_list_finds_the_part_and_the_column() {
-        let screen = Screen::default();
-        let text = Text::debug();
-        let overlay = overlay(3);
-        let size = (1280.0, 720.0);
-        let panel = screen.panel(&text, size, &overlay).expect("panel");
-        let line = |l: usize| panel.line_y(l) + panel.line_h / 2.0;
-        let hit = |x, y| screen.panel_hit(&text, size, &overlay, x, y);
-        assert_eq!(hit(panel.play_x + 2.0, line(1)), Some(PanelHit::Play(0)));
-        assert_eq!(hit(panel.mute_x + 2.0, line(1)), Some(PanelHit::Mute(0)));
-        assert_eq!(hit(panel.solo_x + 2.0, line(2)), Some(PanelHit::Solo(1)));
-        assert_eq!(
-            panel.light_x, panel.kind_x,
-            "no light column with the lights off"
-        );
-        assert_eq!(
-            hit(panel.name_x + 20.0, line(3)),
-            Some(PanelHit::Name(2)),
-            "the name"
-        );
-        assert_eq!(hit(panel.play_x + 2.0, line(0)), None, "the Play heading");
-        assert_eq!(hit(panel.mute_x + 2.0, line(0)), None, "the Mute heading");
-        let end = panel.x + panel.w - Panel::PAD;
-        assert_eq!(hit(end, line(0)), None, "the heading's end");
-        assert_eq!(hit(end, line(1)), Some(PanelHit::Name(0)), "a part's line");
-        let reset = panel.reset;
-        assert_eq!(
-            hit(reset.x + reset.w / 2.0, line(4)),
-            Some(PanelHit::Reset),
-            "Reset, on the line under the parts"
-        );
-        assert!(reset.x + reset.w <= panel.x + panel.w, "{panel:?}");
-        let play_all = panel.play_all;
-        assert_eq!(
-            hit(play_all.x + play_all.w / 2.0, line(4)),
-            Some(PanelHit::PlayAll),
-            "Play all, left of Reset"
-        );
-        assert!(play_all.x + play_all.w < reset.x, "{panel:?}");
-        assert!(play_all.x >= panel.x, "{panel:?}");
-        assert_eq!(
-            hit(panel.play_x + 2.0, line(4)),
-            None,
-            "left of the buttons"
-        );
-        assert_eq!(hit(panel.play_x + 2.0, line(5)), None, "below");
-        assert_eq!(hit(5.0, line(1)), None, "left of the list");
-        assert_eq!(
-            screen.panel_hit(&text, size, &Overlay::default(), panel.play_x, line(1)),
-            None
-        );
-    }
-
-    #[test]
-    fn the_mouse_over_a_column_of_boxes_names_it() {
-        let screen = Screen::default();
-        let text = Text::debug();
-        let mut overlay = overlay(3);
-        let size = (1280.0, 720.0);
-        let panel = screen.panel(&text, size, &overlay).expect("panel");
-        let line = |l: usize| panel.line_y(l) + panel.line_h / 2.0;
-        let mut hint = |at: (f32, f32)| {
-            overlay.pointer = Some(at);
-            screen.column_hint(&text, size, &overlay).map(|(id, ..)| id)
-        };
-        assert_eq!(hint((panel.play_x + 2.0, line(0))), Some("screen-box-play"));
-        assert_eq!(hint((panel.mute_x + 2.0, line(2))), Some("screen-box-mute"));
-        assert_eq!(hint((panel.solo_x + 2.0, line(3))), Some("screen-box-solo"));
-        assert_eq!(hint((panel.name_x + 2.0, line(1))), None, "the names");
-        assert_eq!(
-            hint((panel.play_x + 2.0, line(4))),
-            None,
-            "the buttons' line"
-        );
-        overlay.pointer = None;
-        assert_eq!(screen.column_hint(&text, size, &overlay), None, "no mouse");
-    }
-
-    #[test]
-    fn the_columns_of_boxes_are_as_narrow_in_every_language() {
-        let screen = Screen::default();
-        let text = Text::debug();
-        let mut overlay = overlay(2);
-        let size = (1280.0, 720.0);
-        let width = |o: &Overlay| {
-            let panel = screen.panel(&text, size, o).expect("panel");
-            panel.mute_x - panel.play_x
-        };
-        let english = width(&overlay);
-        overlay.locale = pm_locale::Locale::BrazilianPortuguese;
-        assert_eq!(width(&overlay), english);
-        let widest = Screen::box_side(&text).max(Screen::heading_side(&text));
-        assert_eq!(
-            english,
-            widest + Panel::PAD,
-            "a box or a picture, and a gap"
-        );
-    }
-
-    #[test]
-    fn the_lights_take_a_column_before_the_names() {
-        let screen = Screen::default();
-        let text = Text::debug();
-        let mut overlay = overlay(2);
-        for part in &mut overlay.parts {
-            part.sounding = Some(false);
-        }
-        let size = (1280.0, 720.0);
-        let panel = screen.panel(&text, size, &overlay).expect("panel");
-        assert!(panel.name_x > panel.light_x, "{panel:?}");
-        let y = panel.line_y(1) + panel.line_h / 2.0;
-        assert_eq!(
-            screen.panel_hit(&text, size, &overlay, panel.light_x + 1.0, y),
-            Some(PanelHit::Name(0)),
-            "the light acts as the name does"
-        );
-    }
-
-    #[test]
-    fn a_long_parts_list_scrolls_and_clicks_find_the_part_in_view() {
-        let screen = Screen::default();
-        let text = Text::debug();
-        let size = (1280.0, 400.0);
-        let mut overlay = overlay(40);
-        let rows = screen.part_rows(&text, size.1, 40);
-        assert!((1..40).contains(&rows), "{rows}");
-        assert_eq!(
-            screen.part_rows(&text, size.1, 2),
-            2,
-            "a short list all shows"
-        );
-        overlay.parts_first = 10;
-        let panel = screen.panel(&text, size, &overlay).expect("panel");
-        assert_eq!((panel.first, panel.rows), (10, rows));
-        assert!(
-            panel.y + panel.h <= size.1 - Screen::keys_h(size.1),
-            "{panel:?}"
-        );
-        let line = |l: usize| panel.line_y(l) + panel.line_h / 2.0;
-        let hit = screen.panel_hit(&text, size, &overlay, panel.play_x + 2.0, line(1));
-        assert_eq!(hit, Some(PanelHit::Play(10)));
-        overlay.parts_first = 1000;
-        let panel = screen.panel(&text, size, &overlay).expect("panel");
-        assert_eq!(panel.first, 40 - rows, "scrolled no further than the end");
     }
 
     fn note(key: u8, channel: u8) -> pm_song::Note {
@@ -3647,77 +2673,6 @@ mod tests {
             "the melody played"
         );
         assert_eq!(guides(&off, false), 0, "only with the lanes always shown");
-    }
-
-    #[test]
-    fn a_played_part_is_told_by_its_brighter_name() {
-        let ink = text_on(view::note_box((80, 160, 245), Look::Dim, false).0);
-        let brightness = |(r, g, b): Rgb| u32::from(r) + u32::from(g) + u32::from(b);
-        assert!(brightness(chip_ink(ink, true)) > brightness(chip_ink(ink, false)) + 100);
-    }
-
-    #[test]
-    fn a_note_marks_the_stretches_of_the_timeline_it_sounds_in() {
-        let bins = TIMELINE_BINS;
-        assert_eq!(timeline_bins(0, 1, 96_000), (0, 0));
-        assert_eq!(timeline_bins(0, 2_000, 96_000), (0, 1));
-        assert_eq!(timeline_bins(95_500, 96_000, 96_000), (bins - 1, bins - 1));
-        assert_eq!(
-            timeline_bins(90_000, 200_000, 96_000),
-            (90 * bins / 96, bins - 1),
-            "past the end"
-        );
-        assert_eq!(timeline_bins(5, 5, 0), (bins - 1, bins - 1), "no length");
-        let song = Song {
-            notes: vec![pm_song::Note {
-                start_us: 0,
-                end_us: 10_000,
-                ..note(60, 0)
-            }],
-            duration_us: 96_000,
-            ..Song::default()
-        };
-        let parts = Parts::automatic(&song);
-        let screen = Screen::for_song(&song, &parts, 0);
-        let marked = screen.activity[0].iter().filter(|h| **h > 0.0).count();
-        assert_eq!(marked, 10, "the first tenth of the song");
-    }
-
-    #[test]
-    fn a_timeline_bar_stands_as_high_as_the_notes_that_start_in_it() {
-        let mut sounding = [[false; TIMELINE_BINS]; 2];
-        let mut onsets = [[0u32; TIMELINE_BINS]; 2];
-        sounding[0][..3].fill(true);
-        onsets[0][0] = 4;
-        onsets[0][1] = 1;
-        sounding[1][0] = true;
-        onsets[1][0] = 16;
-        let heights = timeline_heights(&sounding, &onsets);
-        assert_eq!(heights[1][0], 1.0, "the busiest stretch of any part");
-        assert!((heights[0][0] - (TIMELINE_HELD + (1.0 - TIMELINE_HELD) * 0.5)).abs() < 1e-6);
-        assert!(heights[0][1] > TIMELINE_HELD && heights[0][1] < heights[0][0]);
-        assert_eq!(heights[0][2], TIMELINE_HELD, "a held note, none starting");
-        assert_eq!(heights[0][3], 0.0, "silent");
-    }
-
-    #[test]
-    fn the_timeline_takes_a_column_before_the_names_in_focus_mode() {
-        let screen = Screen::default();
-        let text = Text::debug();
-        let size = (1280.0, 720.0);
-        let mut overlay = overlay(2);
-        let without = screen.panel(&text, size, &overlay).expect("panel");
-        assert_eq!(without.timeline_x, without.kind_x);
-        assert_eq!(without.name_x, without.kind_x + Screen::kind_w(&text));
-        overlay.timeline = Some(0);
-        let panel = screen.panel(&text, size, &overlay).expect("panel");
-        assert!(panel.name_x >= panel.timeline_x + Screen::timeline_w(size.0));
-        let y = panel.line_y(2) + panel.line_h / 2.0;
-        assert_eq!(
-            screen.panel_hit(&text, size, &overlay, panel.timeline_x + 5.0, y),
-            Some(PanelHit::Name(1)),
-            "a row of the timeline acts as its name does"
-        );
     }
 
     #[test]
