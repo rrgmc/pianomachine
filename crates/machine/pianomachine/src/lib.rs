@@ -125,6 +125,7 @@
 //! screenshot. See `pm_display::panels`.
 
 mod audio;
+mod bank;
 mod browser;
 mod fetch;
 pub mod ioscfg;
@@ -1803,6 +1804,15 @@ struct App {
     folder_wanted: Option<FolderFor>,
     /// The folder dialog open, and what its answer is for.
     folder_pick: Option<(FolderFor, Receiver<Option<PathBuf>>)>,
+    /// Whether the recommended bank's download is offered in a notice, as on a device, which asks
+    /// before downloading it.
+    download_offered: bool,
+    /// Whether a bank file is to be asked for, which the main loop does with the system's dialog.
+    bank_wanted: bool,
+    /// The bank file dialog open.
+    bank_pick: Option<Receiver<Option<PathBuf>>>,
+    /// A bank being read, which plays once read.
+    bank_load: Option<bank::Loading>,
 }
 
 impl App {
@@ -1813,6 +1823,11 @@ impl App {
         };
         if let Some(soundfont) = downloader.take() {
             self.fetch = None;
+            if self.settings.soundfont.is_some() {
+                // A bank file was chosen while it downloaded: that one stays, and Default plays
+                // the one downloaded.
+                return;
+            }
             if let Some(audio) = &mut self.audio
                 && let Err(e) = audio.set_soundfont(&soundfont)
             {
@@ -2725,6 +2740,16 @@ impl App {
                 vec![NoticeAction::ReopenAudio],
             ));
         }
+        if let Some(offer) = self.download_offer() {
+            notices.push((
+                Notice {
+                    text: offer,
+                    actions: vec![say("notice-download"), say("notice-not-now")],
+                    problem: false,
+                },
+                vec![NoticeAction::Download, NoticeAction::NotNow],
+            ));
+        }
         let counting_in = self
             .audio
             .as_ref()
@@ -2830,6 +2855,8 @@ impl App {
                         NoticeAction::ReopenAudio => {
                             self.reopen_audio();
                         }
+                        NoticeAction::Download => self.start_download(),
+                        NoticeAction::NotNow => self.decline_download(),
                     }
                 }
             }
@@ -2940,6 +2967,7 @@ impl App {
                 .fetch
                 .as_ref()
                 .and_then(|d| d.status().line(&fetch::COLOMBO)),
+            bank_choices: self.bank_choices(),
             midi,
             language: words::locale().endonym().to_owned(),
             translate_instruments: self.settings.display.translate_instruments,
@@ -3108,6 +3136,9 @@ impl App {
                 }
             }
             SideHit::ViewsFolder => self.want_folder(FolderFor::Choose),
+            SideHit::DownloadBank => self.start_download(),
+            SideHit::ChooseBank => self.want_bank_file(),
+            SideHit::DefaultBank => self.default_bank(),
         }
     }
 
@@ -3641,6 +3672,13 @@ impl App {
         }
     }
 
+    /// Pauses the song, if it plays.
+    fn pause(&mut self) {
+        if self.position().1 {
+            self.send(Command::Pause);
+        }
+    }
+
     /// A practice aid changed, by its key or by its row in a panel.
     fn control(&mut self, hit: ControlHit) {
         let (now, playing) = self.position();
@@ -4026,6 +4064,10 @@ impl App {
 enum NoticeAction {
     /// Opens the audio output again.
     ReopenAudio,
+    /// Downloads the recommended bank.
+    Download,
+    /// Offers the download no more in this run.
+    NotNow,
 }
 
 /// The switches the panels show, used less often than the practice aids.
@@ -5052,6 +5094,10 @@ fn run(settings: Settings, args: Args) -> Result<()> {
         bank_name: String::new(),
         folder_wanted: None,
         folder_pick: None,
+        download_offered: false,
+        bank_wanted: false,
+        bank_pick: None,
+        bank_load: None,
     };
 
     // A bank set that did not load is a problem, shown on both screens; with none set, the notice
@@ -5061,6 +5107,7 @@ fn run(settings: Settings, args: Args) -> Result<()> {
     let chosen = args
         .soundfont
         .clone()
+        .or_else(|| app.settings.soundfont.as_ref().map(PathBuf::from))
         .or_else(|| colombo.clone().filter(|path| path.is_file()));
     let (soundfont, notice, problem) = choose_soundfont(chosen.as_deref());
     app.bank_name = match chosen.as_deref() {
@@ -5080,10 +5127,12 @@ fn run(settings: Settings, args: Args) -> Result<()> {
         app.bank_notice = notice;
     }
     // With no bank set and no Colombo yet, it downloads while the bundled bank plays; not for a
-    // screenshot, which exits at once.
-    if chosen.is_none()
-        && args.download
-        && args.screenshot.is_none()
+    // screenshot, which exits at once. A device asks first, in a notice over the song: the bank is
+    // 274 MB, perhaps over a phone's data.
+    let wants_colombo = chosen.is_none() && args.download && args.screenshot.is_none();
+    app.download_offered = wants_colombo && ON_SCREEN_KEYBOARD;
+    if wants_colombo
+        && !ON_SCREEN_KEYBOARD
         && let Some(dir) = colombo.as_deref().and_then(Path::parent)
     {
         let downloader = fetch::Downloader::default();
@@ -5162,6 +5211,8 @@ fn run(settings: Settings, args: Args) -> Result<()> {
     let text_input = video.text_input();
 
     let mut meter = FrameMeter::default();
+    // SDL keeps the screen on from the start; the app keeps it on only while a song plays.
+    let mut screen_kept_on = !video.is_screen_saver_enabled();
     'running: loop {
         let frame_start = Instant::now();
         app.frame_at = frame_start;
@@ -5184,6 +5235,9 @@ fn run(settings: Settings, args: Args) -> Result<()> {
             app.frame_size = pixels;
             match event {
                 Event::Quit { .. } => break 'running,
+                // A device's app leaving the screen (another app, the home screen, the lock)
+                // pauses the song, which would otherwise play on unseen.
+                Event::AppWillEnterBackground { .. } => app.pause(),
                 Event::KeyDown {
                     keycode: Some(key),
                     scancode,
@@ -5310,7 +5364,19 @@ fn run(settings: Settings, args: Args) -> Result<()> {
             );
             app.folder_pick = Some((purpose, answered));
         }
+        let playing = app.position().1;
+        if playing != screen_kept_on {
+            if playing {
+                video.disable_screen_saver();
+            } else {
+                video.enable_screen_saver();
+            }
+            screen_kept_on = playing;
+        }
         app.poll_folder();
+        app.ask_bank_file(canvas.window());
+        app.poll_bank_pick();
+        app.poll_bank_load();
         if let Some(fling) = &mut app.fling {
             match fling.step(Instant::now()) {
                 Some(0) => {}

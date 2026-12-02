@@ -226,6 +226,7 @@ mod tests {
         let sources = [
             include_str!("lib.rs"),
             include_str!("audio.rs"),
+            include_str!("bank.rs"),
             include_str!("fetch.rs"),
             include_str!("language.rs"),
             include_str!("midi.rs"),

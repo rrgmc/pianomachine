@@ -55,7 +55,12 @@ beside the executable. In the simulator the CJK fallbacks are found too, since t
 the Mac's `/System/Library/Fonts`; on a device they are not (not yet checked).
 
 **The General MIDI bank needs no staging**: `pm-bank` compiles it into the app. The Colombo download
-runs as on the desktop, into Application Support, on the first start.
+goes into Application Support, as on the desktop, but only once asked for: a notice over the song
+offers it (`App::download_offered`, set on a device), and so does Settings. Settings has no
+Choose… for a bank file on a device, as SDL has no file dialog there.
+
+**The app pauses on `SDL_EVENT_WILL_ENTER_BACKGROUND`**, and the main loop turns SDL's screen saver
+off only while a song plays, which on iOS is `idleTimerDisabled`.
 
 ## The build
 

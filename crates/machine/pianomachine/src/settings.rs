@@ -45,6 +45,10 @@ pub struct Settings {
     /// The views folder, where the song views live, chosen in the Views list; when none,
     /// `views::default_folder`'s.
     pub views_folder: Option<String>,
+    /// The sound bank file chosen in the Settings panel; when none, the downloaded Colombo bank,
+    /// else the bundled one. `--soundfont` and `PM_SOUNDFONT` win over it for their run.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub soundfont: Option<String>,
     /// The songs opened from the song list, most recent first, by their catalog key
     /// (`pm_pkg::CatalogSong::key`); at most [`RECENT_MOST`].
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -65,6 +69,7 @@ impl Default for Settings {
             display: DisplaySettings::default(),
             locale: None,
             views_folder: None,
+            soundfont: None,
             recent: Vec::new(),
             favorites: Vec::new(),
         }

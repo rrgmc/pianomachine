@@ -27,14 +27,15 @@ executable, and the window gets the same drawing at run time from `pm_display::s
 3. Work out the package folders and scan the catalog. The data folder comes from `directories`'
    `BaseDirs::data_dir`, with `PianoMachine` (`pianomachine` on Linux) and `packages` under it,
    created when missing.
-4. Load the SoundFont, kept in `App::soundfont`: the one set, else Colombo when it is in the data
+4. Load the SoundFont, kept in `App::soundfont`: the one set (`--soundfont`, `PM_SOUNDFONT`),
+   else the file chosen in Settings (`Settings::soundfont`), else Colombo when it is in the data
    folder's `soundfonts` folder, else `pm_bank`'s (`choose_soundfont`). With none set and no
    Colombo (and no `--no-download` or `--screenshot`), `fetch::Downloader` downloads Colombo on a
-   thread of its own; each frame `App::poll_fetch` puts its progress in `App::bank_notice`, and
+   thread of its own, at once on a computer and on a device once asked for (`bank.rs`: the
+   notice's Download, or Settings'); each frame `App::poll_fetch` puts its progress in `App::bank_notice`, and
    once the thread has checked and loaded it, sends it to the player (`set_soundfont`, which
    brings the new synthesizer to where the song is) and keeps it in `App::soundfont`. The bundled
-   bank's notice
-   whose notice (a line for why, a line for Colombo and how to set a bank) is a problem, on both
+   bank's notice (a line for why, a line for Colombo and how to set a bank) is a problem, on both
    screens, when a bank was set and did not load, and otherwise `App::bank_notice`, shown on the
    browser only so the song's screen keeps its "Press Space to play". It is chosen before a
    screenshot too, so the browser's shows the notice. Then open the audio output with `App::open_audio`. With the `midi` feature the output is opened with its MIDI queues
@@ -296,3 +297,16 @@ draws keys as held in a screenshot, to check the marks without an instrument.
 
 Notices (`App::notify`) are short messages drawn with the others in the middle of the screen for
 two and a half seconds.
+
+## The sound bank chosen in Settings
+
+`bank.rs` holds what the Settings panel does with the bank (`BankChoices`): **Download** starts
+`fetch::Downloader` while Colombo is not on the device; **Choose…** (not on a device) asks for a
+`.sf2` with SDL's file dialog, its answer coming over a channel as the folder dialog's does; and
+**Default** forgets the file. A bank is read on a thread of its own (`bank::Loading`), and
+`App::poll_bank_load` hands it to the player with `set_soundfont` once read, then remembers the
+choice. A Colombo download that finishes after a file was chosen is kept on disk but not played.
+
+The main loop turns SDL's screen saver off while a song plays and on otherwise, and pauses the
+song on `SDL_EVENT_WILL_ENTER_BACKGROUND`
+([the decision](../decisions/interface.md#the-screen-stays-on-while-a-song-plays)).

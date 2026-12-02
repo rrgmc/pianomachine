@@ -52,6 +52,24 @@ pub enum SideHit {
     InstrumentNames(bool),
     /// Ask for another views folder.
     ViewsFolder,
+    /// Download the recommended bank.
+    DownloadBank,
+    /// Ask for a sound bank file.
+    ChooseBank,
+    /// Forget the bank file chosen: the recommended bank, or the bundled one.
+    DefaultBank,
+}
+
+/// What the Settings panel offers to do with the sound bank.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct BankChoices {
+    /// The recommended bank to download, worded with its size; `None` when it is on the device,
+    /// downloading, or cannot be.
+    pub download: Option<String>,
+    /// Whether a bank file can be chosen: not where the system has no file dialog.
+    pub choose: bool,
+    /// Whether a bank file is chosen, which Default forgets.
+    pub chosen: bool,
 }
 
 /// The MIDI settings, as the Settings panel shows them.
@@ -86,6 +104,8 @@ pub struct PanelState {
     pub bank: String,
     /// How the recommended bank's download is going, while it downloads.
     pub bank_status: Option<String>,
+    /// What can be done with the bank.
+    pub bank_choices: BankChoices,
     /// The MIDI settings; `None` for a build without MIDI.
     pub midi: Option<MidiSettings>,
     /// The language the app speaks, by its own name.
@@ -652,9 +672,30 @@ fn settings(rows: &mut Rows, state: &PanelState) {
     let w = |id: &str| words.msg(id).into_owned();
     let bank = w("panel-bank");
     rows.begin();
-    rows.row(&bank, Some(&state.bank), Control::Nothing);
+    let choices = &state.bank_choices;
+    let mut buttons = Vec::new();
+    if choices.choose {
+        buttons.push((w("panel-bank-choose"), SideHit::ChooseBank));
+    }
+    if choices.chosen {
+        buttons.push((w("panel-bank-default"), SideHit::DefaultBank));
+    }
+    let control = if buttons.is_empty() {
+        Control::Nothing
+    } else {
+        Control::Buttons(buttons)
+    };
+    rows.row(&bank, Some(&state.bank), control);
     if let Some(status) = &state.bank_status {
         rows.row(status, None, Control::Nothing);
+    }
+    if let Some(offer) = &choices.download {
+        let download = w("panel-bank-download");
+        rows.row(
+            offer,
+            None,
+            Control::Button(download, SideHit::DownloadBank),
+        );
     }
     rows.end();
     if let Some(midi) = &state.midi {
@@ -761,6 +802,11 @@ mod tests {
             roll_names: vec!["Left hand".into()],
             bank: "GeneralUser GS".into(),
             bank_status: Some("Downloading Colombo: 40%".into()),
+            bank_choices: BankChoices {
+                download: Some("Colombo GM GS2, 274 MB".into()),
+                choose: true,
+                chosen: true,
+            },
             midi: Some(MidiSettings::default()),
             language: "English".into(),
             translate_instruments: true,

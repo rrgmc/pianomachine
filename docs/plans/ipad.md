@@ -51,10 +51,14 @@ behind a ‹ on the title (Android's BACK to be mapped to it later).
 
 ## 4. Settings and device behavior
 
-- **Choosing a sound bank file** is still only a flag; the Settings panel shows the bank and the
-  Colombo download, and MIDI thru, thin and MIDI in's channels.
-- **Ask before the Colombo download** on a device (237 MB), rather than starting it on the first run.
-- **Keep the screen on while a song plays**, and pause when the app leaves the screen.
+Done (2026-12-02), not yet tried on the iPad: the Colombo download asked for in a notice and in
+Settings, a bank file chosen in Settings on a computer, the screen kept on only while a song
+plays, and a pause when the app leaves the screen.
+
+- **To check on the iPad**: the offer's Download and Not now, the screen dimming while paused and
+  not while playing, and the pause on going to the home screen.
+- **A bank file on a device**: SDL has no file dialog there; a `.sf2` copied in through the Files
+  app could be listed in Settings.
 - **Song views' folders**: SDL's folder dialog may do nothing on iOS (to check); a fixed
   `Documents/Views` works already, and import and export would go through the document picker.
 
