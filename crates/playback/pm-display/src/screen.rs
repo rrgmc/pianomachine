@@ -576,10 +576,15 @@ impl Screen {
         screen
     }
 
-    /// The control strip's row, under the title line, in a frame `width` wide.
+    /// The control strip's two rows, under the title line, in a frame `width` wide.
     fn controls_row(&self, width: f32) -> FRect {
         let y = Self::TITLE_Y + self.line_h + 6.0;
-        FRect::new(8.0, y, (width - 16.0).max(1.0), self.small_line_h + 8.0)
+        FRect::new(
+            8.0,
+            y,
+            (width - 16.0).max(1.0),
+            controls::strip_height(self.small_line_h + 8.0),
+        )
     }
 
     /// The lyrics row, under the control strip's row, in a frame `width` wide; `None` when no row

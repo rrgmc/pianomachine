@@ -1,0 +1,1 @@
+- The song's controls are in two rows: play/pause and stop buttons (drawn as icons), speed, transpose, metronome, loop and the seek bar on the first; what the screen shows on the second. Stop pauses and goes back to the start, or to the loop's A.

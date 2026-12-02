@@ -2520,7 +2520,7 @@ impl App {
                     self.auto_fit,
                 ),
                 self.scheme,
-                now,
+                (now, playing),
                 loaded,
             )),
             _ => None,
@@ -2746,18 +2746,12 @@ impl App {
             self.port_list_key(key);
             return;
         }
-        let (now, playing) = self.position();
+        let (now, _) = self.position();
         match key {
             Keycode::H | Keycode::Slash | Keycode::Question => self.keys_page = Some(0),
             Keycode::Comma if ctrl => self.open_settings(),
             Keycode::Escape => self.back_to_browser(),
-            Keycode::Space if playing => self.send(Command::Pause),
-            Keycode::Space => {
-                // A lost output is opened again on the next play.
-                if !self.device.is_lost() || self.reopen_audio() {
-                    self.send(Command::Play);
-                }
-            }
+            Keycode::Space => self.control(ControlHit::PlayPause),
             Keycode::Left => self.send(Command::Seek(now.saturating_sub(SEEK_STEP_US))),
             Keycode::Right => self.send(Command::Seek(now + SEEK_STEP_US)),
             Keycode::Home => self.send(Command::Seek(self.practice.home())),
@@ -2852,8 +2846,21 @@ impl App {
 
     /// A practice aid changed, by its key or by its button in the control strip.
     fn control(&mut self, hit: ControlHit) {
-        let (now, _) = self.position();
+        let (now, playing) = self.position();
         match hit {
+            ControlHit::PlayPause if playing => self.send(Command::Pause),
+            ControlHit::PlayPause => {
+                // A lost output is opened again on the next play.
+                if !self.device.is_lost() || self.reopen_audio() {
+                    self.send(Command::Play);
+                }
+            }
+            ControlHit::Stop => {
+                if playing {
+                    self.send(Command::Pause);
+                }
+                self.send(Command::Seek(self.practice.home()));
+            }
             ControlHit::ByChannel => self.toggle_grouping(),
             ControlHit::Views => self.open_views(),
             ControlHit::Settings => self.open_settings(),
@@ -3855,12 +3862,12 @@ impl App {
 }
 
 /// The control strip's view of the practice aids, the lyrics and the note names shown or not, at
-/// `now_us` of `loaded`, and how its parts are grouped.
+/// `now_us` of `loaded`, playing or not, and how its parts are grouped.
 fn controls(
     practice: &Practice,
     (lyrics, names, repeats, auto_fit): (bool, bool, bool, bool),
     scheme: Scheme,
-    now_us: u64,
+    (now_us, playing): (u64, bool),
     loaded: &Loaded,
 ) -> Controls {
     Controls {
@@ -3879,6 +3886,7 @@ fn controls(
         repeats,
         auto_fit,
         now_us,
+        playing,
     }
 }
 
@@ -4073,7 +4081,7 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
                             args.auto_fit,
                         ),
                         args.scheme,
-                        args.at_us,
+                        (args.at_us, false),
                         &loaded,
                     )
                 }),

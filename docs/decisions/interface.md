@@ -109,6 +109,21 @@ already the rolls' modifier, and `-` and `=` already step the speed: the same ke
 the rolls. The stepper is the strip's last group, so a narrow window leaves it off before By
 channel. `--rolls N` and `--roll R:N,N` (parts on roll R) set them at the start.
 
+**The control strip starts with Play/Pause and Stop, drawn as icons** (2026-12-02). Playing is
+what every other control waits on, so a mouse user should not need Space for it, and the first
+group is the one a narrow window keeps. One button toggles play and pause, showing what a click
+will do (▶, or ❚❚ while playing); Stop pauses and goes back to where Home goes, the start or the
+loop's A. Icons rather than words: they are understood in every language and narrower than any
+word, and are drawn as shapes so no font has to carry the glyphs.
+
+**The control strip is two rows: what is heard and where, then what the screen shows**
+(2026-12-02). One row had grown past a 1280-pixel window: the transport pushed the rolls off it,
+and in Portuguese the note aids too. The first row holds the transport, speed, transpose,
+metronome and count-in, and the loop, then the seek bar, so the loop's buttons sit beside the bar
+that shows it; the second holds Views and Settings, the note aids, the colors, By channel and the
+rolls. The second row ends with room to spare, and is where a new display setting goes; a new
+sound setting takes from the seek bar. The falling notes give up one row's height for it.
+
 **A left-click that starts the Play all mode also colors the notes by part, and its end puts
 back the colors it changed; a right-click starts the mode with the colors as they are**
 (2026-12-02). With every part falling, pitch colors cannot tell one part from another, so the mode
