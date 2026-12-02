@@ -56,7 +56,10 @@ keyboard, the parts list and the text.
   the rest. How many rolls there are is the app's to say; the screen never drops an empty one. A
   frame without `Shown` keeps the whole song's range. `Screen::rolls_fit` says whether every
   white key of the rolls would be at least `COMFORT_WHITE` wide in a given window, beside the drum
-  strip as `drum_strip` sizes it; the app asks it before adding a roll. The
+  strip as `drum_strip` sizes it; the app asks it before adding a roll. With auto-fit it counts
+  `sections::widest_together`, the most white keys the rolls' sections show at once (each roll
+  taking its wider section for a glide's length around any change), from the same cached
+  `Fitted` sections `draw` uses (`with_fitted`). The
   `roll_fit` example of `pm-song` (`task roll-fit`) measured this against resizing as the song
   plays: over 8,000 songs, fitting a single played part makes the keys about 1.8 times as wide,
   with no change while it plays, where the best resizing added only about 0.1 more.
