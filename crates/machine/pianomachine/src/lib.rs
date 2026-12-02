@@ -532,7 +532,7 @@ fn parse_args(
         rolls: 1,
         roll: Vec::new(),
         roll_names: Vec::new(),
-        lights: settings.display.part_lights,
+        lights: settings.display.part_lights || LIGHTS_ALWAYS,
         timelines: settings.display.part_timelines,
         translate_instruments: settings.display.translate_instruments,
         drums: settings.display.drums_always,
@@ -2984,7 +2984,7 @@ impl App {
             controls,
             click_volume: self.practice.click_volume,
             last_chord: self.last_chord,
-            part_lights: self.lights,
+            part_lights: (!LIGHTS_ALWAYS).then_some(self.lights),
             roll_names: self.roll_names_shown(),
             bank: self.bank_name.clone(),
             bank_status: self
@@ -4179,6 +4179,9 @@ impl App {
 
     /// The parts list's lights on or off (N), remembered.
     fn toggle_part_lights(&mut self) {
+        if LIGHTS_ALWAYS {
+            return;
+        }
         self.lights = !self.lights;
         let on = self.lights;
         self.remember(|s| s.display.part_lights = on);
@@ -5018,6 +5021,10 @@ fn left_press(app: &mut App, canvas: &WindowCanvas, size: (f32, f32), (x, y): (f
 
 /// Whether the window fills a device's screen, with no place or size of its own to remember.
 const WINDOW_IS_FIXED: bool = cfg!(any(target_os = "android", target_os = "ios"));
+
+/// Whether the parts' lights are always on, with no switch: on a tablet or a phone, where a touch
+/// in the side panel turns them off unnoticed and nothing on screen says how they went.
+const LIGHTS_ALWAYS: bool = cfg!(any(target_os = "android", target_os = "ios"));
 
 /// The window's rect right now, or `None` where it is not an ordinary window.
 ///

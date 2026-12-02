@@ -1058,6 +1058,13 @@ mod tests {
         ] {
             assert!(!has(hit), "{hit:?} gone");
         }
+        let lights = layout
+            .rows
+            .widgets
+            .iter()
+            .filter(|w| matches!(w.kind, Kind::Dot { .. }))
+            .count();
+        assert_eq!(lights, list.len(), "every part keeps its light");
         let whole = lay_out(&list, false, 720.0, 0.0);
         assert!(layout.panel.rect.w < whole.panel.rect.w, "narrower");
     }
