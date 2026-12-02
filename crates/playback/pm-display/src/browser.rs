@@ -39,6 +39,8 @@ pub struct BrowserView<'a> {
     pub locale: pm_locale::Locale,
     /// A list to pick from, over the middle of the browser, if one is open.
     pub choices: Option<&'a ChoiceList>,
+    /// Points to pixels, and whether the screen is touched.
+    pub scale: crate::ui::Scale,
 }
 
 /// Where the browser's parts lie in a frame, in pixels.
@@ -215,22 +217,22 @@ pub fn draw_browser(
     if let Some(list) = view.choices {
         let (w, h) = canvas.output_size()?;
         let area = FRect::new(0.0, 0.0, w as f32, h as f32);
-        ChoiceLayout::new(text, area, list).draw(canvas, text, list)?;
+        ChoiceLayout::new(text, area, list, view.scale).draw(canvas, text, list)?;
     }
     Ok(())
 }
 
 /// What a click at `(x, y)` hits of `list`, drawn over the browser in a frame `size` (width,
-/// height) whose text is drawn with `text`.
+/// height) at `scale` whose text is drawn with `text`.
 pub fn browser_choice_hit(
     text: &Text,
-    size: (f32, f32),
+    (size, scale): ((f32, f32), crate::ui::Scale),
     list: &ChoiceList,
     x: f32,
     y: f32,
 ) -> ChoiceHit {
     let area = FRect::new(0.0, 0.0, size.0, size.1);
-    ChoiceLayout::new(text, area, list).hit(list, x, y)
+    ChoiceLayout::new(text, area, list, scale).hit(list, x, y)
 }
 
 #[cfg(test)]

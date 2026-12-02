@@ -7,10 +7,11 @@
 //! and a section carried on into the next column has its heading there again, marked as more.
 //! The panel keeps one size on every page, so it does not jump as the pages turn.
 
-use sdl3::pixels::Color;
-use sdl3::render::{BlendMode, FRect, WindowCanvas};
+use sdl3::render::{FRect, WindowCanvas};
 
 use crate::text::Text;
+use crate::ui::theme;
+use crate::view::rgb;
 
 /// The keys sheet, as the app fills it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -162,13 +163,11 @@ impl HelpLayout {
         sheet: &HelpSheet,
     ) -> Result<(), sdl3::Error> {
         let r = self.rect;
-        canvas.set_blend_mode(BlendMode::Blend);
-        canvas.set_draw_color(Color::RGBA(14, 14, 20, 242));
-        canvas.fill_rect(r)?;
-        canvas.set_blend_mode(BlendMode::None);
-        let amber = Color::RGB(255, 220, 120);
-        canvas.set_draw_color(amber);
-        canvas.draw_rect(r)?;
+        let mut pen = crate::ui::Shapes::default();
+        pen.rounded(r, 12.0, theme::PANEL);
+        pen.rounded_outline(r, 12.0, 1.0, theme::LINE);
+        pen.draw(canvas)?;
+        let amber = rgb(theme::ACCENT);
         let previous = canvas.clip_rect();
         canvas.set_clip_rect(sdl3::rect::Rect::new(
             r.x as i32,
@@ -176,7 +175,7 @@ impl HelpLayout {
             r.w.max(1.0) as u32,
             r.h.max(1.0) as u32,
         ));
-        let white = Color::RGB(235, 235, 240);
+        let white = rgb(theme::INK);
         text.draw(canvas, &sheet.title, r.x + PAD, r.y + PAD, white)?;
 
         let page = self.page(sheet.page);
@@ -190,16 +189,16 @@ impl HelpLayout {
                     if more {
                         let x = x + text.width(title) + text.width(" ");
                         let more = crate::words::messages(sheet.locale).msg("help-more");
-                        text.draw(canvas, &more, x, y_text, Color::RGB(140, 140, 150))?;
+                        text.draw(canvas, &more, x, y_text, rgb(theme::DIM))?;
                     }
-                    canvas.set_draw_color(Color::RGB(90, 90, 110));
+                    canvas.set_draw_color(rgb(theme::LINE));
                     canvas.fill_rect(FRect::new(x, y + self.line_h - 3.0, self.column_w, 1.0))?;
                 }
                 HelpLine::Key(s, k) => {
                     let (keys, words) = &sheet.sections[s].keys[k];
                     text.draw(canvas, keys, x, y_text, amber)?;
                     let words_x = x + self.keys_w + KEYS_GAP;
-                    text.draw(canvas, words, words_x, y_text, Color::RGB(200, 200, 210))?;
+                    text.draw(canvas, words, words_x, y_text, rgb(theme::INK))?;
                 }
             }
         }
@@ -208,7 +207,7 @@ impl HelpLayout {
         if let Some(footer) = footer(words, self.pages.len(), page) {
             let small = text.small();
             let y = r.y + r.h - PAD - small.line_height();
-            small.draw(canvas, &footer, r.x + PAD, y, Color::RGB(150, 150, 160))?;
+            small.draw(canvas, &footer, r.x + PAD, y, rgb(theme::DIM))?;
         }
         canvas.set_clip_rect(previous);
         Ok(())

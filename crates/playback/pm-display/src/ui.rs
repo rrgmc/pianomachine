@@ -1,0 +1,1184 @@
+//! The widgets the screens are built from: buttons, switches, choices of several, steppers,
+//! chips, and a panel that opens at the side, in one set of colors.
+//!
+//! **Sizes are in points**, turned into pixels by a [`Scale`] made from the window's display
+//! scale, so a widget is as big on a Retina screen as on any other. On a touch screen
+//! ([`Scale::touch`]) nothing to press is smaller than [`Scale::TOUCH_TARGET`] points.
+//!
+//! Widgets are laid out into a [`Layer`] with no drawing: each is a rectangle, what it shows, and
+//! what a click on it means (`H`, the screen's own hit type). The same layer draws and answers
+//! [`Layer::hit`], so a click is found from the layout that draws it and is tested without a
+//! window. The helpers ([`Layer::stepper`], [`Layer::choice`] and the rest) lay out a widget made of
+//! several pieces, each piece a widget of its own.
+//!
+//! Nothing here holds words: every label arrives worded.
+
+use std::f32::consts::TAU;
+
+use sdl3::pixels::{Color, FColor};
+use sdl3::render::{FPoint, FRect, Vertex, VertexIndices, WindowCanvas};
+
+use crate::color::Rgb;
+use crate::text::Text;
+
+/// Points to pixels, and whether the screen is touched rather than clicked.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Scale {
+    /// Pixels per point: the window's display scale, 2 on a Retina screen.
+    pub px: f32,
+    /// Whether the screen is a touch screen, a tablet's: what is pressed is at least
+    /// [`Scale::TOUCH_TARGET`] points, and the panel buttons are pictures only.
+    pub touch: bool,
+}
+
+impl Default for Scale {
+    fn default() -> Self {
+        Self {
+            px: 1.0,
+            touch: false,
+        }
+    }
+}
+
+impl Scale {
+    /// The least a finger can press reliably, in points: Apple's guideline.
+    pub const TOUCH_TARGET: f32 = 44.0;
+    /// The least a mouse presses comfortably, in points.
+    pub const MOUSE_TARGET: f32 = 30.0;
+
+    /// A scale of `px` pixels per point, at least 1; `touch` for a touch screen.
+    #[must_use]
+    pub fn new(px: f32, touch: bool) -> Self {
+        Self {
+            px: if px.is_finite() { px.max(1.0) } else { 1.0 },
+            touch,
+        }
+    }
+
+    /// `points` in pixels.
+    #[must_use]
+    pub fn pt(&self, points: f32) -> f32 {
+        points * self.px
+    }
+
+    /// The height of a button, in pixels: the touch target on a touch screen.
+    #[must_use]
+    pub fn target(&self) -> f32 {
+        self.pt(if self.touch {
+            Self::TOUCH_TARGET
+        } else {
+            Self::MOUSE_TARGET
+        })
+    }
+
+    /// The room between widgets, in pixels.
+    #[must_use]
+    pub fn gap(&self) -> f32 {
+        self.pt(if self.touch { 8.0 } else { 6.0 })
+    }
+}
+
+/// The colors of the frame and its widgets: a night stage with quiet panels and one amber accent.
+pub mod theme {
+    use crate::color::Rgb;
+
+    /// Behind the notes.
+    pub const STAGE: Rgb = (16, 18, 24);
+    /// A panel, the title row and the bottom bar.
+    pub const PANEL: Rgb = (25, 28, 37);
+    /// A button on a panel, a chosen tab.
+    pub const RAISED: Rgb = (34, 38, 50);
+    /// Between things: borders, rules, an empty track.
+    pub const LINE: Rgb = (44, 49, 64);
+    /// A choice chosen in a choice of several.
+    pub const CHOSEN: Rgb = (58, 64, 80);
+    /// Writing.
+    pub const INK: Rgb = (232, 234, 240);
+    /// Writing that matters less: subtitles, buttons at rest.
+    pub const DIM: Rgb = (141, 147, 163);
+    /// The accent: what is on, what is played, the main button.
+    pub const ACCENT: Rgb = (245, 179, 1);
+    /// Writing on the accent.
+    pub const ON_ACCENT: Rgb = (17, 17, 17);
+    /// A notice's background and border, warm.
+    pub const NOTICE: Rgb = (42, 36, 18);
+    /// A notice's border.
+    pub const NOTICE_LINE: Rgb = (92, 74, 18);
+    /// Something that went wrong.
+    pub const PROBLEM: Rgb = (240, 140, 90);
+    /// The MIDI port's light while connected.
+    pub const CONNECTED: Rgb = (62, 207, 110);
+}
+
+/// A picture drawn on a button, from lines and shapes so it is sharp at any size.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Glyph {
+    /// A chevron pointing left: back.
+    Back,
+    /// Three lines, the last shorter: the parts.
+    Parts,
+    /// A stopwatch: practice.
+    Practice,
+    /// An eye: what is shown.
+    View,
+    /// A gear: the settings.
+    Settings,
+    /// An arrow turning back: to the start.
+    Restart,
+    /// Two arrows chasing each other: the loop.
+    Loop,
+    /// A magnifying glass: search.
+    Search,
+    /// A triangle pointing right, filled.
+    Play,
+    /// Two bars, filled.
+    Pause,
+    /// A cross: close.
+    Close,
+    /// A minus sign.
+    Minus,
+    /// A plus sign.
+    Plus,
+    /// A five-pointed star, outlined.
+    Star,
+    /// A five-pointed star, filled.
+    StarFilled,
+    /// A pin: kept in place.
+    Pin,
+}
+
+/// How a button looks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Style {
+    /// No background until it is on or the mouse is over it: the title row's buttons and tabs.
+    Plain,
+    /// A rounded pill with a border, lit in the accent while on.
+    Chip,
+    /// A small rounded box, filled in ink while on: the parts' Solo and roll buttons.
+    Mini,
+    /// A round button on a raised fill: the bottom bar's.
+    Round,
+    /// A round button in the accent: play.
+    Primary,
+    /// One choice of several, side by side on a shared track: filled while chosen.
+    Segment,
+    /// As [`Style::Segment`], in the accent while chosen: the role the player plays.
+    SegmentAccent,
+}
+
+/// Where text sits in its rectangle.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Align {
+    /// At the left.
+    Left,
+    /// In the middle.
+    Center,
+    /// At the right.
+    Right,
+}
+
+/// Which of the font's sizes text is drawn in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Size {
+    /// The font's full size: titles.
+    Large,
+    /// [`Text::small`]: everything else.
+    Small,
+}
+
+impl Size {
+    fn of(self, text: &Text) -> &Text {
+        match self {
+            Self::Large => text,
+            Self::Small => text.small(),
+        }
+    }
+}
+
+/// What a widget shows.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Kind {
+    /// A rounded fill: a group's background, a panel, a track.
+    Fill {
+        /// Its color.
+        color: Rgb,
+        /// The corners' radius, in pixels.
+        radius: f32,
+    },
+    /// A rounded outline.
+    Outline {
+        /// Its color.
+        color: Rgb,
+        /// The corners' radius, in pixels.
+        radius: f32,
+    },
+    /// Text, on one line, cut short with an ellipsis when it does not fit.
+    Label {
+        /// The words.
+        text: String,
+        /// Which size.
+        size: Size,
+        /// Its color.
+        color: Rgb,
+        /// Where it sits.
+        align: Align,
+    },
+    /// A picture on its own.
+    Picture {
+        /// Which.
+        glyph: Glyph,
+        /// Its color.
+        color: Rgb,
+    },
+    /// Something to press: a label, a picture, or both, the picture first.
+    Button {
+        /// The words; empty for a picture alone.
+        label: String,
+        /// The picture, if any.
+        glyph: Option<Glyph>,
+        /// How it looks.
+        style: Style,
+        /// Whether it is on, chosen or lit.
+        on: bool,
+    },
+    /// An on/off switch: a track with a knob, the knob right and the track lit while on.
+    Switch {
+        /// Whether it is on.
+        on: bool,
+    },
+    /// A disc: a light.
+    Dot {
+        /// Its color.
+        color: Rgb,
+    },
+}
+
+/// One widget: where it is, what it shows, and what a click on it means.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Widget<H> {
+    /// Where, in pixels.
+    pub rect: FRect,
+    /// What it shows.
+    pub kind: Kind,
+    /// What a click on it means; `None` for one that only shows.
+    pub hit: Option<H>,
+}
+
+/// Widgets laid out, in the order they are drawn: a later one is over an earlier one.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Layer<H> {
+    /// The widgets.
+    pub widgets: Vec<Widget<H>>,
+    /// The scale they were laid out at.
+    pub scale: Scale,
+}
+
+/// Whether `(x, y)` is in `rect`.
+#[must_use]
+pub fn inside(rect: FRect, x: f32, y: f32) -> bool {
+    x >= rect.x && x < rect.x + rect.w && y >= rect.y && y < rect.y + rect.h
+}
+
+/// The width a button needs for `label` and `glyph` at `scale`, in pixels, its text in
+/// `text`'s small size.
+#[must_use]
+pub fn button_width(text: &Text, scale: Scale, label: &str, glyph: Option<Glyph>) -> f32 {
+    let pad = scale.pt(12.0);
+    let glyph_w = glyph.map_or(0.0, |_| glyph_side(scale));
+    let between = if glyph.is_some() && !label.is_empty() {
+        scale.pt(7.0)
+    } else {
+        0.0
+    };
+    let label_w = if label.is_empty() {
+        0.0
+    } else {
+        text.small().width(label)
+    };
+    if label.is_empty() {
+        // A picture alone is square.
+        return scale.target();
+    }
+    pad * 2.0 + glyph_w + between + label_w
+}
+
+/// The side of a picture on a button, in pixels.
+#[must_use]
+pub fn glyph_side(scale: Scale) -> f32 {
+    scale.pt(18.0)
+}
+
+impl<H: Copy> Layer<H> {
+    /// An empty layer at `scale`.
+    #[must_use]
+    pub fn new(scale: Scale) -> Self {
+        Self {
+            widgets: Vec::new(),
+            scale,
+        }
+    }
+
+    /// Adds a widget.
+    pub fn push(&mut self, rect: FRect, kind: Kind, hit: Option<H>) {
+        self.widgets.push(Widget { rect, kind, hit });
+    }
+
+    /// Adds a button.
+    pub fn button(
+        &mut self,
+        rect: FRect,
+        (label, glyph): (&str, Option<Glyph>),
+        style: Style,
+        on: bool,
+        hit: H,
+    ) {
+        self.push(
+            rect,
+            Kind::Button {
+                label: label.to_owned(),
+                glyph,
+                style,
+                on,
+            },
+            Some(hit),
+        );
+    }
+
+    /// Adds a label.
+    pub fn label(&mut self, rect: FRect, text: &str, size: Size, color: Rgb, align: Align) {
+        self.push(
+            rect,
+            Kind::Label {
+                text: text.to_owned(),
+                size,
+                color,
+                align,
+            },
+            None,
+        );
+    }
+
+    /// Adds a rounded fill.
+    pub fn fill(&mut self, rect: FRect, color: Rgb, radius: f32) {
+        self.push(rect, Kind::Fill { color, radius }, None);
+    }
+
+    /// Adds an on/off switch, [`Layer::switch_size`] at the right of `row`, centered in it.
+    pub fn switch(&mut self, row: FRect, on: bool, hit: H) {
+        let (w, h) = self.switch_size();
+        let rect = FRect::new(row.x + row.w - w, row.y + (row.h - h) / 2.0, w, h);
+        self.push(rect, Kind::Switch { on }, Some(hit));
+    }
+
+    /// A switch's width and height, in pixels.
+    #[must_use]
+    pub fn switch_size(&self) -> (f32, f32) {
+        let s = self.scale;
+        if s.touch {
+            (s.pt(51.0), s.pt(31.0))
+        } else {
+            (s.pt(42.0), s.pt(24.0))
+        }
+    }
+
+    /// Adds a stepper at the right of `row`: a minus button, `value`, and a plus button; returns
+    /// its left edge.
+    pub fn stepper(&mut self, text: &Text, row: FRect, value: &str, (minus, plus): (H, H)) -> f32 {
+        let s = self.scale;
+        let side = if s.touch { s.pt(40.0) } else { s.pt(30.0) };
+        let value_w = text.small().width(value).max(s.pt(56.0));
+        let gap = s.pt(6.0);
+        let w = side * 2.0 + value_w + gap * 2.0;
+        let x = row.x + row.w - w;
+        let y = row.y + (row.h - side) / 2.0;
+        let rect = |x| FRect::new(x, y, side, side);
+        self.button(rect(x), ("", Some(Glyph::Minus)), Style::Mini, false, minus);
+        self.label(
+            FRect::new(x + side + gap, y, value_w, side),
+            value,
+            Size::Small,
+            theme::INK,
+            Align::Center,
+        );
+        self.button(
+            rect(x + w - side),
+            ("", Some(Glyph::Plus)),
+            Style::Mini,
+            false,
+            plus,
+        );
+        x
+    }
+
+    /// The width a choice of `options` takes, in pixels.
+    #[must_use]
+    pub fn choice_width(&self, text: &Text, options: &[String]) -> f32 {
+        let pad = self.scale.pt(9.0);
+        let inner: f32 = options
+            .iter()
+            .map(|o| text.small().width(o) + 2.0 * pad)
+            .sum();
+        inner + self.scale.pt(4.0)
+    }
+
+    /// Adds a choice of several in `rect`, side by side on a track, `chosen` filled; each option
+    /// as wide as its words need, the rest shared out, so the track fills `rect`. `accent` gives
+    /// an option the accent while chosen.
+    pub fn choice(
+        &mut self,
+        text: &Text,
+        rect: FRect,
+        (options, chosen): (&[String], Option<usize>),
+        accent: impl Fn(usize) -> bool,
+        hit: impl Fn(usize) -> H,
+    ) {
+        let s = self.scale;
+        let inset = s.pt(2.0);
+        let radius = s.pt(8.0);
+        self.fill(rect, theme::RAISED, radius);
+        let pad = s.pt(9.0);
+        let needs: Vec<f32> = options
+            .iter()
+            .map(|o| text.small().width(o) + 2.0 * pad)
+            .collect();
+        let total: f32 = needs.iter().sum();
+        let room = rect.w - 2.0 * inset;
+        // What is left over is shared out evenly; too little, and each shrinks in proportion.
+        let extra = ((room - total) / options.len().max(1) as f32).max(0.0);
+        let squeeze = if total > room { room / total } else { 1.0 };
+        let mut x = rect.x + inset;
+        for (i, (option, need)) in options.iter().zip(&needs).enumerate() {
+            let w = need * squeeze + extra;
+            let style = if accent(i) {
+                Style::SegmentAccent
+            } else {
+                Style::Segment
+            };
+            self.button(
+                FRect::new(x, rect.y + inset, w, rect.h - 2.0 * inset),
+                (option, None),
+                style,
+                chosen == Some(i),
+                hit(i),
+            );
+            x += w;
+        }
+    }
+
+    /// What a click at `(x, y)` means: the topmost widget there that takes clicks.
+    #[must_use]
+    pub fn hit(&self, x: f32, y: f32) -> Option<H> {
+        self.widgets
+            .iter()
+            .rev()
+            .filter(|w| w.hit.is_some())
+            .find(|w| inside(w.rect, x, y))
+            .and_then(|w| w.hit)
+    }
+
+    /// Whether `(x, y)` is on any widget, taking clicks or not.
+    #[must_use]
+    pub fn covers(&self, x: f32, y: f32) -> bool {
+        self.widgets.iter().any(|w| inside(w.rect, x, y))
+    }
+
+    /// Draws every widget, with `text`; `pointer`, where the mouse is, lights the button under it.
+    pub fn draw(
+        &self,
+        canvas: &mut WindowCanvas,
+        text: &Text,
+        pointer: Option<(f32, f32)>,
+    ) -> Result<(), sdl3::Error> {
+        let over = pointer.and_then(|(x, y)| {
+            self.widgets
+                .iter()
+                .rposition(|w| w.hit.is_some() && inside(w.rect, x, y))
+        });
+        for (i, widget) in self.widgets.iter().enumerate() {
+            draw_widget(canvas, text, self.scale, widget, over == Some(i))?;
+        }
+        Ok(())
+    }
+}
+
+/// Draws one widget; `hover` while the mouse is over it.
+fn draw_widget<H>(
+    canvas: &mut WindowCanvas,
+    text: &Text,
+    scale: Scale,
+    widget: &Widget<H>,
+    hover: bool,
+) -> Result<(), sdl3::Error> {
+    let r = widget.rect;
+    let mut pen = Shapes::default();
+    match &widget.kind {
+        Kind::Fill { color, radius } => {
+            pen.rounded(r, *radius, *color);
+            pen.draw(canvas)
+        }
+        Kind::Outline { color, radius } => {
+            pen.rounded_outline(r, *radius, scale.pt(1.0), *color);
+            pen.draw(canvas)
+        }
+        Kind::Label {
+            text: words,
+            size,
+            color,
+            align,
+        } => draw_label(canvas, size.of(text), words, r, *color, *align),
+        Kind::Picture { glyph, color } => {
+            let side = r.w.min(r.h);
+            let square = FRect::new(
+                r.x + (r.w - side) / 2.0,
+                r.y + (r.h - side) / 2.0,
+                side,
+                side,
+            );
+            pen.glyph(*glyph, square, *color);
+            pen.draw(canvas)
+        }
+        Kind::Button {
+            label,
+            glyph,
+            style,
+            on,
+        } => draw_button(
+            canvas,
+            text,
+            scale,
+            r,
+            (label, *glyph),
+            *style,
+            (*on, hover),
+        ),
+        Kind::Switch { on } => {
+            let track = if *on { theme::ACCENT } else { theme::LINE };
+            pen.rounded(r, r.h / 2.0, track);
+            let inset = scale.pt(3.0);
+            let knob = r.h - 2.0 * inset;
+            let x = if *on {
+                r.x + r.w - inset - knob
+            } else {
+                r.x + inset
+            };
+            pen.circle(
+                (x + knob / 2.0, r.y + r.h / 2.0),
+                knob / 2.0,
+                (255, 255, 255),
+            );
+            pen.draw(canvas)
+        }
+        Kind::Dot { color } => {
+            pen.circle(
+                (r.x + r.w / 2.0, r.y + r.h / 2.0),
+                r.w.min(r.h) / 2.0,
+                *color,
+            );
+            pen.draw(canvas)
+        }
+    }
+}
+
+/// Draws a button in `r`.
+fn draw_button(
+    canvas: &mut WindowCanvas,
+    text: &Text,
+    scale: Scale,
+    r: FRect,
+    (label, glyph): (&str, Option<Glyph>),
+    style: Style,
+    (on, hover): (bool, bool),
+) -> Result<(), sdl3::Error> {
+    let mut pen = Shapes::default();
+    let radius = match style {
+        Style::Round | Style::Primary => r.h.min(r.w) / 2.0,
+        Style::Chip => r.h / 2.0,
+        Style::Mini | Style::Segment | Style::SegmentAccent => scale.pt(7.0),
+        Style::Plain => scale.pt(8.0),
+    };
+    let lift = |c: Rgb| {
+        if hover {
+            crate::color::tint(c, 0.08)
+        } else {
+            c
+        }
+    };
+    let (fill, ink, edge) = match (style, on) {
+        (Style::Plain, true) => (Some(theme::RAISED), theme::INK, None),
+        (Style::Plain, false) => (
+            hover.then_some(theme::RAISED),
+            if hover { theme::INK } else { theme::DIM },
+            None,
+        ),
+        (Style::Chip, true) => (
+            Some(lift(theme::RAISED)),
+            theme::ACCENT,
+            Some(theme::ACCENT),
+        ),
+        (Style::Chip, false) => (Some(lift(theme::RAISED)), theme::INK, Some(theme::LINE)),
+        (Style::Mini, true) => (Some(theme::INK), theme::ON_ACCENT, Some(theme::INK)),
+        (Style::Mini, false) => (
+            hover.then_some(theme::RAISED),
+            theme::DIM,
+            Some(theme::LINE),
+        ),
+        (Style::Round, _) => (Some(lift(theme::RAISED)), theme::INK, None),
+        (Style::Primary, _) => (Some(lift(theme::ACCENT)), theme::ON_ACCENT, None),
+        (Style::Segment, true) => (Some(theme::CHOSEN), theme::INK, None),
+        (Style::SegmentAccent, true) => (Some(theme::ACCENT), theme::ON_ACCENT, None),
+        (Style::Segment | Style::SegmentAccent, false) => (
+            hover.then_some(theme::CHOSEN),
+            if hover { theme::INK } else { theme::DIM },
+            None,
+        ),
+    };
+    if let Some(fill) = fill {
+        pen.rounded(r, radius, fill);
+    }
+    if let Some(edge) = edge {
+        pen.rounded_outline(r, radius, scale.pt(1.0), edge);
+    }
+    let small = text.small();
+    let side = if style == Style::Primary {
+        (r.h * 0.42).min(glyph_side(scale) * 1.2)
+    } else {
+        glyph_side(scale).min(r.h * 0.6)
+    };
+    let between = scale.pt(7.0);
+    let label_w = small.width(label);
+    let content = glyph.map_or(0.0, |_| side)
+        + if glyph.is_some() && !label.is_empty() {
+            between
+        } else {
+            0.0
+        }
+        + label_w;
+    // Centered; a label too long for its button starts at the left and is cut.
+    let pad = scale.pt(6.0);
+    let mut x = (r.x + (r.w - content) / 2.0).max(r.x + pad);
+    if let Some(glyph) = glyph {
+        pen.glyph(
+            glyph,
+            FRect::new(x, r.y + (r.h - side) / 2.0, side, side),
+            ink,
+        );
+        x += side + between;
+    }
+    pen.draw(canvas)?;
+    if !label.is_empty() {
+        let room = FRect::new(x, r.y, (r.x + r.w - pad - x).max(0.0), r.h);
+        draw_label(canvas, small, label, room, ink, Align::Left)?;
+    }
+    Ok(())
+}
+
+/// Draws `words` in `font` on one line in `r`, centered up and down, cut short with an ellipsis
+/// when it does not fit.
+pub(crate) fn draw_label(
+    canvas: &mut WindowCanvas,
+    font: &Text,
+    words: &str,
+    r: FRect,
+    color: Rgb,
+    align: Align,
+) -> Result<(), sdl3::Error> {
+    let shown = fit(font, words, r.w);
+    let w = font.width(&shown);
+    let x = match align {
+        Align::Left => r.x,
+        Align::Center => r.x + (r.w - w) / 2.0,
+        Align::Right => r.x + r.w - w,
+    };
+    let y = r.y + (r.h - font.line_height()) / 2.0;
+    font.draw(canvas, &shown, x, y, Color::RGB(color.0, color.1, color.2))
+}
+
+/// `words` cut short with an ellipsis to fit `width` in `font`; whole when they fit.
+#[must_use]
+pub fn fit(font: &Text, words: &str, width: f32) -> String {
+    if font.width(words) <= width {
+        return words.to_owned();
+    }
+    // The debug font draws ASCII only.
+    let ellipsis = if font.turns() { "\u{2026}" } else { "..." };
+    let chars: Vec<char> = words.chars().collect();
+    // The longest start that fits with the ellipsis, found by halving.
+    let (mut lo, mut hi) = (0, chars.len());
+    while lo < hi {
+        let mid = (lo + hi).div_ceil(2);
+        let tried: String = chars[..mid].iter().collect::<String>() + ellipsis;
+        if font.width(&tried) <= width {
+            lo = mid;
+        } else {
+            hi = mid - 1;
+        }
+    }
+    if lo == 0 {
+        return String::new();
+    }
+    chars[..lo].iter().collect::<String>().trim_end().to_owned() + ellipsis
+}
+
+/// Triangles to draw in one call, in pixels.
+#[derive(Debug, Default)]
+pub(crate) struct Shapes {
+    vertices: Vec<Vertex>,
+}
+
+fn fcolor((r, g, b): Rgb) -> FColor {
+    FColor {
+        r: f32::from(r) / 255.0,
+        g: f32::from(g) / 255.0,
+        b: f32::from(b) / 255.0,
+        a: 1.0,
+    }
+}
+
+impl Shapes {
+    /// Draws what was added, and forgets it.
+    pub(crate) fn draw(&mut self, canvas: &mut WindowCanvas) -> Result<(), sdl3::Error> {
+        if self.vertices.is_empty() {
+            return Ok(());
+        }
+        let drawn = canvas.render_geometry(&self.vertices, None, VertexIndices::Sequential);
+        self.vertices.clear();
+        drawn
+    }
+
+    fn triangle(&mut self, points: [FPoint; 3], color: FColor) {
+        for position in points {
+            self.vertices.push(Vertex {
+                position,
+                color,
+                tex_coord: FPoint::new(0.0, 0.0),
+            });
+        }
+    }
+
+    /// A convex polygon, filled.
+    fn convex(&mut self, points: &[FPoint], color: Rgb) {
+        let color = fcolor(color);
+        for pair in points.windows(2).skip(1) {
+            self.triangle([points[0], pair[0], pair[1]], color);
+        }
+    }
+
+    /// The outline of `r` with corners `radius` round, as points going round.
+    fn rounded_points(r: FRect, radius: f32) -> Vec<FPoint> {
+        let radius = radius.min(r.w / 2.0).min(r.h / 2.0).max(0.0);
+        let steps = 6;
+        let corners = [
+            (r.x + r.w - radius, r.y + r.h - radius, 0.0),
+            (r.x + radius, r.y + r.h - radius, 0.25),
+            (r.x + radius, r.y + radius, 0.5),
+            (r.x + r.w - radius, r.y + radius, 0.75),
+        ];
+        corners
+            .iter()
+            .flat_map(|&(cx, cy, start)| {
+                (0..=steps).map(move |i| {
+                    let a = (start + 0.25 * i as f32 / steps as f32) * TAU;
+                    FPoint::new(cx + radius * a.cos(), cy + radius * a.sin())
+                })
+            })
+            .collect()
+    }
+
+    /// `r` filled, with corners `radius` round.
+    pub(crate) fn rounded(&mut self, r: FRect, radius: f32, color: Rgb) {
+        if r.w <= 0.0 || r.h <= 0.0 {
+            return;
+        }
+        let points = Self::rounded_points(r, radius);
+        self.convex(&points, color);
+    }
+
+    /// `r`'s outline, `width` thick, just inside it, with corners `radius` round.
+    pub(crate) fn rounded_outline(&mut self, r: FRect, radius: f32, width: f32, color: Rgb) {
+        let half = width / 2.0;
+        let inner = FRect::new(r.x + half, r.y + half, r.w - width, r.h - width);
+        if inner.w <= 0.0 || inner.h <= 0.0 {
+            return;
+        }
+        let points = Self::rounded_points(inner, (radius - half).max(0.0));
+        self.stroke(&points, true, width, color);
+    }
+
+    /// Lines through `points`, `width` thick; back to the first when `closed`.
+    pub(crate) fn stroke(&mut self, points: &[FPoint], closed: bool, width: f32, color: Rgb) {
+        let color = fcolor(color);
+        let half = width / 2.0;
+        let n = points.len();
+        let segments = if closed { n } else { n.saturating_sub(1) };
+        for i in 0..segments {
+            let (a, b) = (points[i], points[(i + 1) % n]);
+            let (dx, dy) = (b.x - a.x, b.y - a.y);
+            let len = dx.hypot(dy);
+            if len == 0.0 {
+                continue;
+            }
+            // Across the segment, and a little along it so the corners close.
+            let (nx, ny) = (-dy / len * half, dx / len * half);
+            let (ex, ey) = (dx / len * half, dy / len * half);
+            let a = FPoint::new(a.x - ex, a.y - ey);
+            let b = FPoint::new(b.x + ex, b.y + ey);
+            let corners = [
+                FPoint::new(a.x + nx, a.y + ny),
+                FPoint::new(b.x + nx, b.y + ny),
+                FPoint::new(b.x - nx, b.y - ny),
+                FPoint::new(a.x - nx, a.y - ny),
+            ];
+            self.triangle([corners[0], corners[1], corners[2]], color);
+            self.triangle([corners[0], corners[2], corners[3]], color);
+        }
+    }
+
+    /// A disc.
+    pub(crate) fn circle(&mut self, (x, y): (f32, f32), r: f32, color: Rgb) {
+        let points: Vec<FPoint> = (0..32)
+            .map(|i| {
+                let a = i as f32 / 32.0 * TAU;
+                FPoint::new(x + r * a.cos(), y + r * a.sin())
+            })
+            .collect();
+        self.convex(&points, color);
+    }
+
+    /// `glyph` in the square `r`, in `color`. The pictures are drawn on a 24-unit grid, their
+    /// lines 2 units wide, as the mockup's.
+    pub(crate) fn glyph(&mut self, glyph: Glyph, r: FRect, color: Rgb) {
+        let u = r.w / 24.0;
+        let p = |x: f32, y: f32| FPoint::new(r.x + x * u, r.y + y * u);
+        let w = 2.0 * u;
+        let arc = |cx: f32, cy: f32, radius: f32, from: f32, to: f32| -> Vec<FPoint> {
+            let steps = 24;
+            (0..=steps)
+                .map(|i| {
+                    let a = (from + (to - from) * i as f32 / steps as f32).to_radians();
+                    p(cx + radius * a.cos(), cy + radius * a.sin())
+                })
+                .collect()
+        };
+        let ring = |cx: f32, cy: f32, radius: f32| arc(cx, cy, radius, 0.0, 360.0);
+        match glyph {
+            Glyph::Back => self.stroke(
+                &[p(15.0, 5.0), p(8.0, 12.0), p(15.0, 19.0)],
+                false,
+                w,
+                color,
+            ),
+            Glyph::Parts => {
+                self.stroke(&[p(4.0, 6.0), p(20.0, 6.0)], false, w, color);
+                self.stroke(&[p(4.0, 12.0), p(20.0, 12.0)], false, w, color);
+                self.stroke(&[p(4.0, 18.0), p(14.0, 18.0)], false, w, color);
+            }
+            Glyph::Practice => {
+                self.stroke(&ring(12.0, 13.0, 7.5), true, w, color);
+                self.stroke(&[p(12.0, 13.0), p(12.0, 9.0)], false, w, color);
+                self.stroke(&[p(9.0, 3.0), p(15.0, 3.0)], false, w, color);
+            }
+            Glyph::View => {
+                // An almond: two arcs meeting at the eye's corners.
+                let mut eye = arc(12.0, 15.64, 10.64, 200.0, 340.0);
+                eye.extend(arc(12.0, 8.36, 10.64, 20.0, 160.0));
+                self.stroke(&eye, true, w, color);
+                self.stroke(&ring(12.0, 12.0, 3.0), true, w, color);
+            }
+            Glyph::Settings => {
+                self.stroke(&ring(12.0, 12.0, 3.5), true, w, color);
+                for i in 0..8 {
+                    let a = (i as f32 * 45.0).to_radians();
+                    let (c, s) = (a.cos(), a.sin());
+                    self.stroke(
+                        &[
+                            p(12.0 + 6.5 * c, 12.0 + 6.5 * s),
+                            p(12.0 + 10.0 * c, 12.0 + 10.0 * s),
+                        ],
+                        false,
+                        w,
+                        color,
+                    );
+                }
+            }
+            Glyph::Restart => {
+                // Most of a circle, from the left round under and up to the top left, and an
+                // arrowhead where it starts.
+                self.stroke(&arc(12.0, 12.0, 7.5, 180.0, -135.0), false, w, color);
+                self.stroke(&[p(4.5, 5.0), p(4.5, 10.0), p(9.5, 10.0)], false, w, color);
+            }
+            Glyph::Loop => {
+                let mut top = vec![p(4.0, 11.0)];
+                top.extend(arc(8.0, 9.0, 4.0, 180.0, 270.0));
+                top.push(p(20.0, 5.0));
+                self.stroke(&top, false, w, color);
+                self.stroke(&[p(17.0, 2.0), p(20.0, 5.0), p(17.0, 8.0)], false, w, color);
+                let mut bottom = vec![p(20.0, 13.0)];
+                bottom.extend(arc(16.0, 15.0, 4.0, 0.0, 90.0));
+                bottom.push(p(4.0, 19.0));
+                self.stroke(&bottom, false, w, color);
+                self.stroke(&[p(7.0, 22.0), p(4.0, 19.0), p(7.0, 16.0)], false, w, color);
+            }
+            Glyph::Search => {
+                self.stroke(&ring(11.0, 11.0, 7.0), true, w, color);
+                self.stroke(&[p(16.0, 16.0), p(20.5, 20.5)], false, w, color);
+            }
+            Glyph::Play => self.convex(&[p(7.0, 4.0), p(20.0, 12.0), p(7.0, 20.0)], color),
+            Glyph::Pause => {
+                self.convex(
+                    &[p(6.0, 5.0), p(10.0, 5.0), p(10.0, 19.0), p(6.0, 19.0)],
+                    color,
+                );
+                self.convex(
+                    &[p(14.0, 5.0), p(18.0, 5.0), p(18.0, 19.0), p(14.0, 19.0)],
+                    color,
+                );
+            }
+            Glyph::Close => {
+                self.stroke(&[p(6.0, 6.0), p(18.0, 18.0)], false, w, color);
+                self.stroke(&[p(18.0, 6.0), p(6.0, 18.0)], false, w, color);
+            }
+            Glyph::Minus => self.stroke(&[p(6.0, 12.0), p(18.0, 12.0)], false, w, color),
+            Glyph::Plus => {
+                self.stroke(&[p(6.0, 12.0), p(18.0, 12.0)], false, w, color);
+                self.stroke(&[p(12.0, 6.0), p(12.0, 18.0)], false, w, color);
+            }
+            Glyph::Star | Glyph::StarFilled => {
+                let points: Vec<FPoint> = (0..10)
+                    .map(|i| {
+                        let reach = if i % 2 == 0 { 10.0 } else { 4.2 };
+                        let a = (-90.0 + i as f32 * 36.0f32).to_radians();
+                        p(12.0 + reach * a.cos(), 12.5 + reach * a.sin())
+                    })
+                    .collect();
+                if glyph == Glyph::StarFilled {
+                    // Not convex: a fan from the middle.
+                    let center = p(12.0, 12.5);
+                    let fill = fcolor(color);
+                    for i in 0..points.len() {
+                        self.triangle([center, points[i], points[(i + 1) % points.len()]], fill);
+                    }
+                }
+                self.stroke(&points, true, w * 0.8, color);
+            }
+            Glyph::Pin => {
+                // A pushpin, leaning: a head, a collar and a point.
+                self.convex(
+                    &[p(14.0, 3.0), p(21.0, 10.0), p(17.0, 12.0), p(12.0, 7.0)],
+                    color,
+                );
+                self.stroke(&[p(9.0, 9.0), p(15.0, 15.0)], false, w * 1.2, color);
+                self.stroke(&[p(11.0, 13.0), p(4.0, 20.0)], false, w, color);
+            }
+        }
+    }
+}
+
+/// A panel that opens at the side of the window: where it lies, its header, and the room under
+/// the header for what it holds.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SidePanel {
+    /// The whole panel, in pixels.
+    pub rect: FRect,
+    /// Its header: the title at the left, buttons at the right.
+    pub header: FRect,
+    /// Under the header, inside the panel's padding.
+    pub body: FRect,
+    /// Whether it lies over what is beside it, rather than taking its room: drawn with a shadow.
+    pub over: bool,
+}
+
+impl SidePanel {
+    /// A panel `width` pixels wide at the right of `area`; `over` lays it over the area's right
+    /// edge rather than beside it.
+    #[must_use]
+    pub fn at_right(area: FRect, width: f32, scale: Scale, over: bool) -> Self {
+        let width = width.min(area.w);
+        let rect = FRect::new(area.x + area.w - width, area.y, width, area.h);
+        let pad = scale.pt(14.0);
+        let header_h = scale.target();
+        let header = FRect::new(
+            rect.x + pad,
+            rect.y + pad / 2.0,
+            rect.w - 2.0 * pad,
+            header_h,
+        );
+        let top = header.y + header.h + scale.pt(6.0);
+        let body = FRect::new(
+            rect.x + pad,
+            top,
+            rect.w - 2.0 * pad,
+            (rect.y + rect.h - pad - top).max(0.0),
+        );
+        Self {
+            rect,
+            header,
+            body,
+            over,
+        }
+    }
+
+    /// Lays out the panel's background and its title into `layer`.
+    pub fn lay_out<H: Copy>(&self, layer: &mut Layer<H>, title: &str, title_w: f32) {
+        let s = layer.scale;
+        if self.over {
+            // A shadow to the left, so the panel reads as lying over the notes.
+            for i in 1..=4 {
+                let step = s.pt(5.0) * i as f32;
+                let shade = 16 - i * 3;
+                layer.fill(
+                    FRect::new(self.rect.x - step, self.rect.y, step, self.rect.h),
+                    (shade as u8, shade as u8, (shade + 4) as u8),
+                    0.0,
+                );
+            }
+        }
+        layer.fill(self.rect, theme::PANEL, 0.0);
+        layer.fill(
+            FRect::new(self.rect.x, self.rect.y, s.pt(1.0), self.rect.h),
+            theme::LINE,
+            0.0,
+        );
+        layer.label(
+            FRect::new(self.header.x, self.header.y, title_w, self.header.h),
+            title,
+            Size::Large,
+            theme::INK,
+            Align::Left,
+        );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    enum Hit {
+        A,
+        B,
+        Option(usize),
+    }
+
+    #[test]
+    fn a_point_is_as_many_pixels_as_the_display_scale() {
+        let retina = Scale::new(2.0, false);
+        assert!((retina.pt(10.0) - 20.0).abs() < f32::EPSILON);
+        assert!((Scale::new(0.5, false).px - 1.0).abs() < f32::EPSILON);
+        assert!((Scale::new(f32::NAN, false).px - 1.0).abs() < f32::EPSILON);
+    }
+
+    #[test]
+    fn a_touch_screen_presses_nothing_smaller_than_the_touch_target() {
+        let touch = Scale::new(2.0, true);
+        assert!((touch.target() - 88.0).abs() < f32::EPSILON);
+        assert!(Scale::new(2.0, false).target() < touch.target());
+        let text = Text::debug();
+        let mut layer = Layer::new(touch);
+        layer.stepper(
+            &text,
+            FRect::new(0.0, 0.0, 600.0, 88.0),
+            "100%",
+            (Hit::A, Hit::B),
+        );
+        for widget in layer.widgets.iter().filter(|w| w.hit.is_some()) {
+            assert!(widget.rect.h >= touch.pt(40.0), "{widget:?}");
+        }
+    }
+
+    #[test]
+    fn a_click_finds_the_topmost_widget_that_takes_it() {
+        let mut layer = Layer::new(Scale::default());
+        layer.button(
+            FRect::new(0.0, 0.0, 100.0, 30.0),
+            ("A", None),
+            Style::Chip,
+            false,
+            Hit::A,
+        );
+        layer.button(
+            FRect::new(50.0, 0.0, 100.0, 30.0),
+            ("B", None),
+            Style::Chip,
+            false,
+            Hit::B,
+        );
+        layer.label(
+            FRect::new(0.0, 0.0, 200.0, 30.0),
+            "over",
+            Size::Small,
+            theme::INK,
+            Align::Left,
+        );
+        assert_eq!(layer.hit(10.0, 10.0), Some(Hit::A));
+        assert_eq!(layer.hit(60.0, 10.0), Some(Hit::B));
+        assert_eq!(layer.hit(160.0, 10.0), None);
+        assert!(layer.covers(160.0, 10.0));
+        assert!(!layer.covers(260.0, 10.0));
+    }
+
+    #[test]
+    fn a_choice_fills_its_track_and_each_option_takes_its_click() {
+        let text = Text::debug();
+        let mut layer = Layer::new(Scale::default());
+        let options: Vec<String> = ["I play", "Shown", "Heard", "Off"].map(String::from).into();
+        let track = FRect::new(0.0, 0.0, 400.0, 30.0);
+        layer.choice(&text, track, (&options, Some(1)), |i| i == 0, Hit::Option);
+        let buttons: Vec<&Widget<Hit>> = layer.widgets.iter().filter(|w| w.hit.is_some()).collect();
+        assert_eq!(buttons.len(), 4);
+        let last = buttons[3].rect;
+        assert!((last.x + last.w - 398.0).abs() < 0.01, "{last:?}");
+        for (i, button) in buttons.iter().enumerate() {
+            let r = button.rect;
+            assert_eq!(layer.hit(r.x + r.w / 2.0, 15.0), Some(Hit::Option(i)));
+        }
+        assert!(matches!(
+            buttons[1].kind,
+            Kind::Button {
+                on: true,
+                style: Style::Segment,
+                ..
+            }
+        ));
+        assert!(matches!(
+            buttons[0].kind,
+            Kind::Button {
+                on: false,
+                style: Style::SegmentAccent,
+                ..
+            }
+        ));
+    }
+
+    #[test]
+    fn a_choice_too_wide_for_its_track_shrinks_to_fit() {
+        let text = Text::debug();
+        let mut layer: Layer<Hit> = Layer::new(Scale::default());
+        let options: Vec<String> = ["Pitch", "Part"].map(String::from).into();
+        let track = FRect::new(10.0, 0.0, 60.0, 30.0);
+        layer.choice(&text, track, (&options, None), |_| false, Hit::Option);
+        let last = layer.widgets.last().unwrap().rect;
+        assert!(last.x + last.w <= 70.0 + 0.01, "{last:?}");
+    }
+
+    #[test]
+    fn words_too_long_are_cut_with_an_ellipsis() {
+        let text = Text::debug();
+        // The debug font: 8 pixels a character at scale 1.
+        let w = text.width("A");
+        assert_eq!(fit(&text, "Short", 100.0 * w), "Short");
+        let cut = fit(&text, "Electric Guitar (clean)", 10.0 * w);
+        assert!(cut.ends_with("..."), "{cut}");
+        assert!(text.width(&cut) <= 10.0 * w);
+        assert_eq!(fit(&text, "Long", 1.0), "");
+    }
+
+    #[test]
+    fn a_side_panel_lies_at_the_right_with_its_header_above_its_body() {
+        let scale = Scale::new(2.0, true);
+        let panel = SidePanel::at_right(FRect::new(0.0, 100.0, 2000.0, 1000.0), 800.0, scale, true);
+        assert!((panel.rect.x - 1200.0).abs() < 0.01);
+        assert!(panel.body.y >= panel.header.y + panel.header.h);
+        assert!(panel.body.x + panel.body.w <= panel.rect.x + panel.rect.w);
+        assert!((panel.header.h - scale.target()).abs() < 0.01);
+    }
+}

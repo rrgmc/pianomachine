@@ -7,6 +7,36 @@
 linked statically (`build-from-source-static`); its CMake build needs
 `CMAKE_POLICY_VERSION_MINIMUM=3.5`, which `Taskfile.yml` sets.
 
+## Widgets and the scale
+
+`ui` holds the widgets the redesigned screens are built from
+([the plan](../plans/layout.md)). **Sizes are in points**: `ui::Scale` turns them into pixels from
+the window's display scale (`Window::display_scale`, the same factor the font is sized by), and
+`Scale::touch`, set on iOS and Android, makes every target at least 44 points
+(`Scale::TOUCH_TARGET`; 30 with a mouse). The app keeps one `Scale` and hands it to every frame
+(`Overlay::scale`, `BrowserView::scale`).
+
+Widgets are laid out into a `ui::Layer<H>` with no drawing: each a rectangle, a `ui::Kind` (a
+fill, an outline, a label, a picture, a button, a switch or a dot) and what a click on it means,
+`H` being the screen's own hit type. The layer draws itself and answers `Layer::hit`, the topmost
+widget there that takes clicks, so hits come from the layout that draws them, as everywhere in
+the crate. Helpers lay out the widgets made of pieces: `Layer::choice` (one of several on a
+track, each as wide as its words, the rest shared out; one option can take the accent),
+`Layer::stepper` (minus, value, plus), `Layer::switch`, and `ui::SidePanel` (a panel at the
+right of an area, beside it or `over` it with a shadow, with a header and a body). Button
+`Style`s are the title row's plain buttons, chips, minis, the bottom bar's round buttons, the
+accent's primary button and the choice's segments.
+
+`ui::Glyph`s are pictures drawn as lines and fills on a 24-unit grid, lines 2 units wide, as the
+mockup's icons: no image files and no glyphs the font may lack. `ui::Shapes` gathers the
+triangles of rounded rectangles, outlines, lines and discs and draws them in one
+`render_geometry` call. Labels are cut short with an ellipsis (`ui::fit`). `ui::theme` is the one
+set of colors: the stage, the panel, a raised fill, lines, ink, dim ink and the amber accent. The
+list to pick from and the keys sheet are drawn in it too.
+
+`cargo run -p pm-display --example widgets -- OUT.bmp [touch]` draws every widget into a picture,
+at a desktop's sizes or a tablet's.
+
 ## The falling-notes screen
 
 `Screen` draws one frame: octave guides, the notes of the parts played, the line notes reach, the
@@ -314,7 +344,7 @@ hint) draws a box over the middle of the falling area, on top of everything, for
 and the languages. `BrowserView::choices` draws one over the browser, and `browser_choice_hit`
 finds a click on it there.
 `ChoiceLayout` lays it out with no drawing: as wide as its longest line (at most 80% of the
-window), as many lines as fit, scrolled to keep the selected line in view, so the app keeps only
+window), each line at least the touch target high on a touch screen, as many lines as fit, scrolled to keep the selected line in view, so the app keeps only
 which line is selected. `Screen::choice_hit` gives `ChoiceHit::Item(line)`, `Inside` (the heading
 or the hint) or `Outside`.
 

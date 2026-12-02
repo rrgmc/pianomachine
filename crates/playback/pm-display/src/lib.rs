@@ -29,6 +29,7 @@ pub mod roll_chords;
 pub mod screen;
 mod sections;
 pub mod text;
+pub mod ui;
 pub mod view;
 pub mod words;
 
