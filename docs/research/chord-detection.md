@@ -1,0 +1,131 @@
+# Chord detection from a song's notes
+
+> A research note: findings, not commitments. See [`README.md`](README.md).
+
+Whether PianoMachine can name the chords of a song from its MIDI notes, how well, and what that
+would be good for. A prototype detector,
+[`crates/song/pm-song/examples/chords.rs`](../../crates/song/pm-song/examples/chords.rs)
+(`task chords DIR=…`), was scored against the chord charts some files in a large karaoke corpus
+carry. Each point says whether it was **measured** (2026-12-02, that corpus of about 600,000
+MIDI and KAR files), **read**, or **inferred**.
+
+## The question is easier than it sounds
+
+- **Inferred**: from audio, chord recognition has to hear the pitches first; from MIDI they are
+  given exactly, with their times, channels and instruments. What is left is naming the harmony:
+  deciding which notes belong to the chord, where a chord starts and ends, and which name fits a
+  set of pitch classes that several names fit (`Am7` and `C6` hold the same four).
+- **Read** (in this repository): `pm-display` already groups notes starting within 30 ms into a
+  chord as a set of keys, `pm-suitability` counts polyphony chord by chord, and `pm-song`'s lyrics
+  reader recognizes `%`-marked chord symbols among the words and drops them. None of them names a
+  chord.
+
+## The ground truth: charts some files carry
+
+- **Measured**: 661 files carry a chart, of 243,248 distinct files (the corpus's 620,834 hold
+  377,586 exact copies): 222 in `%`-marked lyric events, 341 as text events, 68 as markers, 30 as
+  a lyric stream of chord symbols and nothing else. That is about 40 hours of music where the
+  chart and the notes can be compared.
+- **Measured**: the spellings vary by the charts' origin; the prototype reads each of these:
+  - English: `Bm7`, `F#m7`, `Bb7/Ab`, `Dm7(add11)`, `Asus2`, `no_chord`.
+  - Solfège, in `%`-marked lyrics: `SOL`, `LA-` (minor), `FA7+` and `SOL7+` (major seventh),
+    `SIb-7`, `LA/DO#`.
+  - French text events, padded to a column: `E  min_7th`, `D  Maj_7th    /F#`, `B7/4` (a seventh
+    over a suspended fourth), `B5+` (augmented).
+- **Measured**: two lookalikes are not charts. Markers `A`, `B`, `C` name a song's sections; an
+  unmarked chart of single letters is not believed. And in a lyric stream of chord symbols, a
+  trailing `-` joins syllables (`C-`, `G7-`) rather than marking a minor chord; reading it as
+  minor scored that file 3% where its roots scored 100%.
+- **Measured**: the charts' chords, by time: major 48%, minor 23%, 7 13%, m7 8%, maj7 4%, sus4
+  2%, and everything else (6, sus2, dim, aug, m7b5, m6, mMaj7, power chords) 3% together.
+- **Measured**: what the prototype does not read yet: two chords in one event (`C-F`, `B7-E7`,
+  `Am7/-5 -D7`, about 250 events), stacked extensions (`B7/9/+11/13`) and odd spellings; such an
+  event leaves the chord before it in place.
+- **Measured**: the charts are aligned with the music. Read a beat early or late, major-minor
+  accuracy falls from 73% to about 60%; a bar, to 26%. Only 18 charts read better by 25 points or
+  more when moved, 8 of them a bar ahead (a chart that shows the chord coming), and 2 when
+  transposed (a chart for a capo or another key). The scores below take every chart as it is
+  written; moving the 18 would add one point.
+- **Inferred**: a chart is a guitarist's reduction, not the arrangement's harmony. Where a chart
+  writes `F#` in B minor, the arrangement often holds the melody's D over the F# bass, which is
+  `F#m` or `Bm/F#` by its notes. Part of every disagreement below is the chart's, not the
+  detector's.
+
+## The prototype
+
+1. **Windows**: each beat of the tempo map (or each bar, as a variant).
+2. **Pitch classes**: every note but the drums', weighted by how long it sounds in the window. The
+   bass is the lowest note sounding through at least a quarter of the window.
+3. **Scores**: for each root and each of 14 kinds (major, minor, diminished, augmented, sus2,
+   sus4, 7, maj7, m7, m7b5, dim7, 6, m6, mMaj7), the cosine similarity of the window's pitch
+   classes with the chord's tones, less a prior against rarer kinds, plus 0.1 when the bass is the
+   root. A bass that is another chord tone makes it an inversion (`C/E`).
+4. **Smoothing**: the best path through the windows (Viterbi), with a fixed cost for each change
+   of chord, so one passing beat does not become a chord.
+
+It is one pass over a loaded song, as the parts and the lyrics are, and fast: **measured**,
+0.4 s of detection for 41 hours of music, all 661 charted songs together.
+
+## Results
+
+Accuracy is by time: the chart and the detection are compared every 50 ms where anything pitched
+sounds. *Root*: the root alone. *Maj-min*: root, and major or minor, where the chart's chord is one
+of the two (sevenths reduced to their triad). *Triad*: root and triad kind. *Sevenths*: the full
+kind. *Slash bass*: the written bass, where the chart writes one.
+
+**Measured**, the whole corpus:
+
+| Variant | Root | Maj-min | Triad | Sevenths | Slash bass | Median file, maj-min |
+|---|---|---|---|---|---|---|
+| Beat windows | 68.8% | 66.3% | 64.8% | 53.6% | 59.5% | 70.0% |
+| + bass | 72.3% | 67.4% | 66.1% | 54.1% | 60.9% | 71.1% |
+| + smoothing (**the main variant**) | **76.0%** | **73.1%** | **71.5%** | **59.3%** | 60.1% | 79.8% |
+| + smoothing, melody guessed and left out | 75.6% | 72.7% | 71.1% | 59.2% | 58.0% | 79.3% |
+| + smoothing, major and minor only | 74.8% | 74.8% | 72.2% | 55.7% | 53.9% | 82.0% |
+| Beat windows, major and minor only | 69.6% | 69.2% | 66.7% | 52.2% | 52.3% | 74.4% |
+| Bar windows, + bass | 69.2% | 63.9% | 62.5% | 50.5% | 50.0% | 68.2% |
+
+- **Measured**, by where the chart was found (the main variant, maj-min): text events 77%, lyric
+  streams 73%, `%`-marked lyrics 71%, markers 54%. Some marker streams are likely not charts at
+  all. Across files: 324 of 661 score 80% or more, 30 under 20%.
+
+- **Measured**: smoothing is worth more than anything else tried (6 points of maj-min); bar
+  windows are worse than beat windows (a bar often holds two chords); the bass bonus helps the
+  root; leaving out a guessed melody channel changed nothing.
+- **Measured**: the cost of a change, swept with the main variant, maj-min: 69.7% at 0.04, 70.9%
+  at 0.08, 72.3% at 0.15, **73.1% at 0.25**, 72.4% at 0.4, 69.4% at 0.6. 0.25 was chosen on one
+  folder (`packs`, 328 charts, 78.8% there). On the 359 charts outside it, which never saw it,
+  0.25 is still the best of the sweep (68.4%; 64.6% at 0.04, 65.6% at 0.6). They score lower
+  overall because more of them are markers and marked lyrics, the sources that agree least.
+- **Measured**: of the main variant's maj-min mistakes, 14% have the right root and the wrong
+  quality, 27% name the chart chord's relative or a mediant (two tones shared, `Am` for `C`), 29%
+  a chord a fifth away (`G` or `F` for `C`), and 30% anything else.
+- **Measured**: a vocabulary of major and minor alone scores best on the maj-min measure (74.8%,
+  82% for the median file), and loses the sevenths.
+
+## What it could be used for
+
+- **Inferred**: about three beats in four agree with a human chart on root and major or minor,
+  four in five for the median song. That is enough for anything that summarizes a song, not yet
+  for anything that judges a player beat by beat:
+  - **Showing chord symbols** over the roll or the words, marked as detected, with the
+    major-minor vocabulary (it scores best and reads easiest). Chord players (guitar, ukulele,
+    an accompanying pianist) would read along.
+  - **A chord-complexity score** for suitability and the catalog: distinct chords, changes per
+    minute, sevenths and rarer kinds. Aggregates forgive the mistakes of single beats.
+  - **Key detection** and the spelling of chords in it (`F#` or `Gb`), which the prototype does
+    not attempt.
+- **Inferred**: a file's own chart is better than any detection, and it is aligned with the
+  music. The app could keep the `%`-marked symbols the lyrics reader now drops, and read text and
+  marker charts as the prototype does.
+- **Inferred**: judging a played chord does not need its name: the keys a part holds at a beat are
+  in the song already. A detected name is for showing, not for scoring.
+
+## Not tried
+
+- A melody channel found the way `pm-suitability` finds it, rather than the prototype's guess.
+- Key-aware smoothing: transitions weighted by the key (a V to I more likely than a change to a
+  chord outside the key), which should cut the mistakes a fifth away.
+- Detecting per part, for a guitar or piano part rather than the whole arrangement.
+- Anything beyond 14 kinds: ninths, elevenths and thirteenths are read from charts as their
+  seventh chords and never detected.

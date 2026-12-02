@@ -12,3 +12,4 @@ trust it. Add one when an investigation produces knowledge worth not repeating.
 | [`similar-apps.md`](similar-apps.md) | Synthesia and the open-source falling-notes apps | The model PianoMachine follows. **Not yet studied**: links only. |
 | [`yamaha-keyboards.md`](yamaha-keyboards.md) | What a Yamaha arranger sends and expects over MIDI | The input's channels, General MIDI mode, Active Sensing, the USB driver |
 | [`bluetooth-midi-adapters.md`](bluetooth-midi-adapters.md) | Bluetooth MIDI adapters for a keyboard, and why busy songs drag | `--midi-thin`, and which adapter to suggest |
+| [`chord-detection.md`](chord-detection.md) | Naming a song's chords from its notes, scored against the charts some files carry | Chord symbols to show, a chord-complexity score, keeping the files' own charts |
