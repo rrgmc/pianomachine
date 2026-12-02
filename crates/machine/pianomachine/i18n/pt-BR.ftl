@@ -43,6 +43,7 @@ keys-metronome = metrônomo
 keys-count-in = contagem
 keys-click-volume = clique mais baixo / mais alto
 keys-parts-view = visual da lista de partes
+keys-parts-hide = ocultar ou mostrar a lista de partes
 keys-lyrics = letra
 keys-note-names = nomes das notas
 keys-repeated-names = nomes das notas repetidas

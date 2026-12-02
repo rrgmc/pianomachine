@@ -311,6 +311,11 @@ that changes with what is being done: picking parts needs the switches, playing 
 names and lights. One key stepping through the views keeps them a press apart without a key each.
 The number keys and the cursor still work the switches in every view. `--parts-view` picks the view at the start.
 
+**Ctrl+Tab hides the parts list and, pressed again, brings back the view it had** (2026-12-02).
+Getting the list out of the way to play, and back to change a switch, took up to three presses of
+Tab and lost the view picked; one key toggles it and keeps that view. Moving the parts cursor while
+the list is hidden also brings back that view, not always the full one.
+
 **The timelines are a switch of their own, G, in the full view only, and remembered** (2026-12-02),
 replacing the view "everything but the timeline" that Tab stepped through. Whether the timelines
 are worth their width is a standing preference, not something changed as the song is played, so it
