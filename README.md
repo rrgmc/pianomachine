@@ -380,7 +380,8 @@ top; a soft one falls darker.
   (every hi-hat, for one).
 - **Click a pad** to mute that drum in every part. **Right-click** it to solo it: while any drum is
   soloed, the others are silent. A silent pad is dark; a soloed pad is framed in blue.
-- When the keyboard needs the room, the lanes get narrower.
+- The lanes are wide enough for their names only while you play a part with drums; otherwise they
+  are narrower, leaving the keys more room. When the keyboard needs the room, they get narrower still.
 
 Drums are not only on MIDI channel 10. When a song turns another channel into a drum part (with
 Roland GS's "Use for Rhythm Part" message), those drums play as a drum kit and fall in the lanes too.

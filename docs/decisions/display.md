@@ -267,6 +267,10 @@ a kit is laid out from the drummer's seat.
   narrow lane still reads by its color. With note names shown, the comfortable width is the one at
   which a sharp's name fits across a falling black-key note (about 35 pixels a white key); with
   them hidden, 22 pixels.
+- **The lanes are full width only while a drum part is played** (2026-12-02): watching, or with
+  the drums shown as guides beside a melody played, each lane is 60% of the width its name needs,
+  the names shrinking or turning sideways to fit. Full-width lanes took a third of a tablet's
+  screen from the keys the person plays; only someone playing the drums needs the pads that big.
 - **Each pad shows a picture of its drum** over its name (2026-12-01), so the lanes read at a glance,
   before the names are learned; the pictures are TickTapDrum's, one per lane.
 - **Each falling hit shows how hard it is struck, as TickTapDrum's three levels: a strong hit is

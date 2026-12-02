@@ -220,7 +220,8 @@ is `detailed`: a lane per `DrumSound` (13) across the whole width, and `draw` la
 a finer pad mutes its whole drum. With `drums_always` and parts played, `draw_notes` gathers the drum
 notes of the parts not played into guide lists, drawn first with `Look::Dim` through `DrumLanes`
 whatever the part's view. Its lanes are as wide
-as the widest label needs in the small font, at most 35% of the window between them, and narrower,
+as the widest label needs in the small font while a drum part is played (`Screen::drums_played`),
+`NARROW_LANE` (60%) of that otherwise, at most 35% of the window between them, and narrower,
 down to `MIN_LANE`, when the white keys of every roll would get less than `COMFORT_WHITE` each. Under the hit
 line each lane has a pad with its name, a stripe of its color and a picture of its drum (`pictures`,
 shapes from TickTapDrum's drum pictures drawn as triangles with `render_geometry`, no image files).
