@@ -44,6 +44,7 @@ controls-by-channel = By channel
 controls-rolls = Rolls { $count }
 controls-rotate = Rotate
 controls-views = Views
+controls-settings = Settings
 
 ## The color schemes: a button's label, and the name a notice says
 

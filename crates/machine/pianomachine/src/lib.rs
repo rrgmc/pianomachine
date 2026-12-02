@@ -127,6 +127,10 @@
 //! the list in a screenshot. **Ctrl+Shift+L** says the General MIDI instrument names that name
 //! parts in that language or in their original English, remembered too;
 //! `--instrument-names translated|original` for a run. See [`words`].
+//!
+//! **Ctrl+,**, or the strip's Settings button, opens the Settings list over a song: the settings
+//! changed less often, each with its value, and the views folder; `--settings-list` draws it in a
+//! screenshot. See [`settings_menu`].
 
 mod audio;
 mod browser;
@@ -139,6 +143,7 @@ mod opened;
 mod practice;
 mod register;
 mod settings;
+mod settings_menu;
 mod views;
 mod views_menu;
 mod words;
@@ -213,6 +218,7 @@ fn keys_sheet(page: usize) -> HelpSheet {
                 ("Esc", "keys-back"),
                 ("H or ?", "keys-sheet"),
                 ("Ctrl+L", "keys-language"),
+                ("Ctrl+,", "keys-settings"),
             ],
         ),
         section(
@@ -309,7 +315,7 @@ const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] 
                      [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--rolls N] \
                      [--roll R:N,N]... \
                      [--speed PERCENT] [--parts-view full|switches|names|hidden] \
-                     [--transpose N] [--loop A,B] [--keys PAGE] [--language-list] \
+                     [--transpose N] [--loop A,B] [--keys PAGE] [--language-list] [--settings-list] \
                      [SONG.mid | PACKAGE.pmpkg [--by-channel]]\n       \
                      pianomachine --register | --unregister   (.pmpkg packages open with this app)";
 
@@ -387,6 +393,8 @@ struct Args {
     port_list: Option<pm_midi::Direction>,
     /// Whether a screenshot shows the language list open (`--language-list`).
     language_list: bool,
+    /// Whether a screenshot shows the Settings list open (`--settings-list`).
+    settings_list: bool,
     /// The page of the keys sheet a screenshot shows open, from 0 (`--keys PAGE`, from 1).
     keys_page: Option<usize>,
 }
@@ -509,6 +517,7 @@ fn parse_args(settings: &Settings) -> Result<Args> {
         #[cfg(feature = "midi")]
         port_list: None,
         language_list: false,
+        settings_list: false,
         keys_page: None,
     };
     let mut it = std::env::args_os().skip(1);
@@ -557,6 +566,7 @@ fn parse_args(settings: &Settings) -> Result<Args> {
             Some("--by-channel") => args.by_channel = true,
             Some("--no-api") => args.api_port = None,
             Some("--language-list") => args.language_list = true,
+            Some("--settings-list") => args.settings_list = true,
             Some("--locale") => {
                 let tag = it.next().and_then(|s| s.into_string().ok());
                 let tag = tag.filter(|t| pm_locale::Locale::best_match(t).is_some());
@@ -1487,6 +1497,8 @@ struct App {
     applied_view: Option<usize>,
     /// The Views list, or the question an import asks, while it is open.
     views_menu: Option<Menu>,
+    /// The Settings list (Ctrl+`,`), while it is open: under the language list it opens.
+    settings_menu: Option<settings_menu::Menu>,
     /// A folder to ask for, which the main loop does with the system's dialog.
     folder_wanted: Option<FolderFor>,
     /// The folder dialog open, and what its answer is for.
@@ -1705,6 +1717,7 @@ impl App {
     /// Back to the browser, pausing the song.
     fn back_to_browser(&mut self) {
         self.send(Command::Pause);
+        self.settings_menu = None;
         self.browsing = true;
     }
 
@@ -2258,14 +2271,11 @@ impl App {
             return Some(list.view());
         }
         if let Some(menu) = &self.views_menu {
-            let folder = self.views_folder().map(|f| views::short_path(&f));
             let changed = self.changed_view().is_some();
-            return Some(menu.view(
-                &self.song_views,
-                self.applied_view,
-                changed,
-                folder.as_deref(),
-            ));
+            return Some(menu.view(&self.song_views, self.applied_view, changed));
+        }
+        if let Some(menu) = &self.settings_menu {
+            return Some(menu.view(&self.settings_values()));
         }
         #[cfg(feature = "midi")]
         if let Some(list) = &self.port_list {
@@ -2648,20 +2658,15 @@ impl App {
             self.views_key(key);
             return;
         }
+        if self.settings_menu.is_some() {
+            self.settings_key(key, ctrl);
+            return;
+        }
         if let Some(up) = click_volume_key(key, scancode) {
             if alt {
                 return self.rotate_rolls(!up);
             }
-            if let Some(command) = self.practice.step_click_volume(up) {
-                self.send(command);
-                let volume = self.practice.click_volume;
-                self.remember(|s| s.practice.click_volume = volume);
-            }
-            self.notify(say_with(
-                "notice-click-volume",
-                &[("percent", self.practice.click_volume.into())],
-            ));
-            return;
+            return self.step_click_volume(up);
         }
         #[cfg(feature = "midi")]
         if self.port_list.is_some() {
@@ -2671,6 +2676,7 @@ impl App {
         let (now, playing) = self.position();
         match key {
             Keycode::H | Keycode::Slash | Keycode::Question => self.keys_page = Some(0),
+            Keycode::Comma if ctrl => self.open_settings(),
             Keycode::Escape => self.back_to_browser(),
             Keycode::Space if playing => self.send(Command::Pause),
             Keycode::Space => {
@@ -2748,26 +2754,8 @@ impl App {
                     }
                 }
             }
-            Keycode::N => {
-                self.lights = !self.lights;
-                let on = self.lights;
-                self.remember(|s| s.display.part_lights = on);
-                self.notify(say(if self.lights {
-                    "notice-part-lights-on"
-                } else {
-                    "notice-part-lights-off"
-                }));
-            }
-            Keycode::D => {
-                self.drums_always = !self.drums_always;
-                let on = self.drums_always;
-                self.remember(|s| s.display.drums_always = on);
-                self.notify(say(if self.drums_always {
-                    "notice-drums-always"
-                } else {
-                    "notice-drums-with-part"
-                }));
-            }
+            Keycode::N => self.toggle_part_lights(),
+            Keycode::D => self.toggle_drums_always(),
             Keycode::Minus | Keycode::KpMinus if alt => self.control(ControlHit::FewerRolls),
             Keycode::Equals | Keycode::Plus | Keycode::KpPlus if alt => {
                 self.control(ControlHit::MoreRolls);
@@ -2791,6 +2779,7 @@ impl App {
         match hit {
             ControlHit::ByChannel => self.toggle_grouping(),
             ControlHit::Views => self.open_views(),
+            ControlHit::Settings => self.open_settings(),
             ControlHit::FewerRolls => self.change_rolls(Loaded::remove_roll),
             ControlHit::MoreRolls => self.change_rolls(Loaded::add_roll),
             ControlHit::RotateRolls => self.rotate_rolls(false),
@@ -2987,6 +2976,15 @@ impl App {
             }
             return;
         }
+        if self.settings_menu.is_some() {
+            let overlay = self.overlay();
+            if let Some(ChoiceHit::Item(line)) =
+                self.screen.choice_hit(&self.text, size, &overlay, x, y)
+            {
+                self.settings_click(line, false);
+            }
+            return;
+        }
         #[cfg(feature = "midi")]
         if self.port_list.is_some() {
             return;
@@ -3027,10 +3025,14 @@ impl App {
             Some(ChoiceHit::Item(line)) if self.views_menu.is_some() => {
                 return self.views_click(line);
             }
+            Some(ChoiceHit::Item(line)) if self.settings_menu.is_some() => {
+                return self.settings_click(line, true);
+            }
             #[cfg(feature = "midi")]
             Some(ChoiceHit::Item(line)) => return self.pick_port(line),
             Some(ChoiceHit::Outside) => {
                 self.close_views();
+                self.settings_menu = None;
                 #[cfg(feature = "midi")]
                 {
                     self.port_list = None;
@@ -3083,7 +3085,7 @@ impl App {
     /// together; on its Mute box, mute and play together; on its Solo box, solo and play together;
     /// on its Roll box, moves it to the next roll and plays it.
     fn song_middle_click(&mut self, size: (f32, f32), x: f32, y: f32) {
-        if self.keys_page.is_some() || self.views_menu.is_some() {
+        if self.keys_page.is_some() || self.views_menu.is_some() || self.settings_menu.is_some() {
             return;
         }
         #[cfg(feature = "midi")]
@@ -3128,6 +3130,139 @@ impl App {
             self.send(Command::Seek(at));
             self.dragging = Some(at);
         }
+    }
+}
+
+/// The Settings list: see [`settings_menu`].
+impl App {
+    /// Opens the Settings list over the song: Ctrl+`,`, or the strip's Settings button.
+    fn open_settings(&mut self) {
+        self.close_views();
+        #[cfg(feature = "midi")]
+        {
+            self.port_list = None;
+        }
+        self.settings_menu = Some(settings_menu::Menu::default());
+    }
+
+    /// Each setting's value now, as the Settings list says it.
+    fn settings_values(&self) -> settings_menu::Values {
+        settings_menu::Values {
+            language: words::locale().endonym().to_owned(),
+            translate_instruments: self.settings.display.translate_instruments,
+            note_names: self.note_names,
+            repeated_names: self.repeated_names,
+            auto_fit: self.auto_fit,
+            colors: self
+                .scheme
+                .name(pm_display::words::messages(words::locale())),
+            drums_always: self.drums_always,
+            part_lights: self.lights,
+            count_in: self.practice.count_in,
+            click_volume: self.practice.click_volume,
+            views_folder: self.views_folder().map(|f| views::short_path(&f)),
+        }
+    }
+
+    /// A key pressed while the Settings list is open: it takes every key.
+    fn settings_key(&mut self, key: Keycode, ctrl: bool) {
+        let Some(menu) = &mut self.settings_menu else {
+            return;
+        };
+        match key {
+            Keycode::Up => menu.move_by(-1),
+            Keycode::Down => menu.move_by(1),
+            Keycode::PageUp | Keycode::Home => menu.move_by(isize::MIN / 2),
+            Keycode::PageDown | Keycode::End => menu.move_by(isize::MAX / 2),
+            Keycode::Return | Keycode::KpEnter | Keycode::Right => {
+                let line = menu.selected();
+                self.settings_click(line, true);
+            }
+            Keycode::Left => {
+                let line = menu.selected();
+                self.settings_click(line, false);
+            }
+            Keycode::Escape => self.settings_menu = None,
+            Keycode::Comma if ctrl => self.settings_menu = None,
+            _ => {}
+        }
+    }
+
+    /// Line `line` of the Settings list chosen: `forward` by Enter, Right or a click, back by
+    /// Left or a right-click. The list stays open, so the change shows in it.
+    fn settings_click(&mut self, line: usize, forward: bool) {
+        if let Some(menu) = &mut self.settings_menu {
+            menu.select(line);
+        }
+        let Some(line) = settings_menu::line(line) else {
+            return;
+        };
+        self.settings_change(line, forward);
+    }
+
+    /// Changes the setting `line` names: a switch flips, the colors and the click volume step
+    /// `forward` or back, the language and the views folder ask.
+    fn settings_change(&mut self, line: settings_menu::Line, forward: bool) {
+        use settings_menu::Line;
+        match line {
+            Line::Language => {
+                // Over the Settings list, which shows the language chosen once it closes.
+                self.language_list =
+                    Some(language::LanguageList::new(self.settings.locale.as_deref()));
+            }
+            Line::InstrumentNames => self.toggle_instrument_names(),
+            Line::NoteNames => self.control(ControlHit::Names),
+            Line::RepeatedNames => self.control(ControlHit::Repeats),
+            Line::AutoFit => self.control(ControlHit::AutoFit),
+            Line::Colors => {
+                let all = Scheme::ALL;
+                let at = all.iter().position(|&s| s == self.scheme).unwrap_or(0);
+                let step = if forward { 1 } else { all.len() - 1 };
+                self.control(ControlHit::Scheme(all[(at + step) % all.len()]));
+            }
+            Line::DrumsAlways => self.toggle_drums_always(),
+            Line::PartLights => self.toggle_part_lights(),
+            Line::CountIn => self.control(ControlHit::CountIn),
+            Line::ClickVolume => self.step_click_volume(forward),
+            Line::ViewsFolder => self.want_folder(FolderFor::Choose),
+        }
+    }
+
+    /// The parts list's lights on or off (N), remembered.
+    fn toggle_part_lights(&mut self) {
+        self.lights = !self.lights;
+        let on = self.lights;
+        self.remember(|s| s.display.part_lights = on);
+        self.notify(say(if on {
+            "notice-part-lights-on"
+        } else {
+            "notice-part-lights-off"
+        }));
+    }
+
+    /// The drum lanes shown always, or only while a part with drums is played (D), remembered.
+    fn toggle_drums_always(&mut self) {
+        self.drums_always = !self.drums_always;
+        let on = self.drums_always;
+        self.remember(|s| s.display.drums_always = on);
+        self.notify(say(if on {
+            "notice-drums-always"
+        } else {
+            "notice-drums-with-part"
+        }));
+    }
+
+    /// The click a step louder or quieter (`]` and `[`), remembered.
+    fn step_click_volume(&mut self, up: bool) {
+        if let Some(command) = self.practice.step_click_volume(up) {
+            self.send(command);
+            let volume = self.practice.click_volume;
+            self.remember(|s| s.practice.click_volume = volume);
+        }
+        self.notify(say_with(
+            "notice-click-volume",
+            &[("percent", self.practice.click_volume.into())],
+        ));
     }
 }
 
@@ -3229,7 +3364,6 @@ impl App {
                     Some(Line::Save) => self.save_new_view(),
                     Some(Line::SaveTo) => self.want_folder(FolderFor::Export),
                     Some(Line::LoadFrom) => self.want_folder(FolderFor::Import),
-                    Some(Line::Folder) => self.want_folder(FolderFor::Choose),
                     None => {}
                 }
             }
@@ -3428,9 +3562,10 @@ impl App {
         self.views.dir().map(Path::to_path_buf)
     }
 
-    /// Asks the system for a folder, closing the list.
+    /// Asks the system for a folder, closing the list that asked.
     fn want_folder(&mut self, purpose: FolderFor) {
         self.views_menu = None;
+        self.settings_menu = None;
         if self.folder_pick.is_none() {
             self.folder_wanted = Some(purpose);
         }
@@ -3732,6 +3867,9 @@ fn screenshot_song(path: &Path, by_channel: bool) -> Result<Loaded> {
 /// Draws one frame at `--at` into a BMP, with no sound, and returns: the song given (a package's
 /// first song), or the browser.
 fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path) -> Result<()> {
+    if args.settings_list {
+        app.settings_menu = Some(settings_menu::Menu::default());
+    }
     if args.language_list {
         app.language_list = Some(language::LanguageList::new(args.locale.as_deref()));
     }
@@ -3958,6 +4096,7 @@ pub fn main() -> Result<()> {
         song_views: views::SongViews::default(),
         applied_view: None,
         views_menu: None,
+        settings_menu: None,
         folder_wanted: None,
         folder_pick: None,
     };

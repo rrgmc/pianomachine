@@ -301,7 +301,7 @@ muted or soloed. Save as many as you like for a song, such as "Right hand" or "B
 - A song still opens as it always has; nothing changes until you pick a view. The speed, the
   transpose and the loop are not part of a view.
 - Views are yours, never in the package: a file per song in your **views folder**,
-  `PianoMachine\Views` in your Documents. The last line of the list shows it; pick that line to
+  `PianoMachine\Views` in your Documents. The **Settings** list shows it; pick that line to
   choose another. If the old folder has views, you are asked whether to bring them along.
 
 **To share your views between computers**, keep the views folder in a folder your cloud drive
@@ -362,6 +362,14 @@ The same controls are on buttons in a strip under the title: speed and transpose
 loop's A, B and No loop; the metronome and count-in (lit when on); lyrics; note names; and the color
 schemes (the one in use lit); and By channel for a song from a package. Beside them, a seek bar shows where the song is and where the loop is;
 click or drag along it to move. **Tab** hides the strip when it steps the parts list to hidden.
+
+### Settings
+
+**Ctrl+,** or the **Settings** button beside **Views** opens a list of the settings you change less
+often, each with its value: the language, the instrument names, note names, repeated note names,
+how the keys fit, the colors, the drum lanes, the part lights, the count-in, the click volume and
+the views folder. **Enter**, **Right** or a click changes the setting picked, **Left** or a
+right-click steps it back, and **Esc** closes the list. The keys for each still work as before.
 
 ## Lyrics
 
@@ -566,12 +574,13 @@ program, recenter a stray pitch bend) and its `default_transpose` are applied wh
 | **Esc** | Back to the song list |
 | **Ctrl+L** | Choose the language (on the song list too) |
 | **Ctrl+Shift+L** | Instrument names translated or in their original English |
+| **Ctrl+,** | Settings |
 | **1**–**9** | Play a part (with **Shift**: mute; **Ctrl**: solo; **Alt**: next roll; **Alt+Shift**: a new roll) |
 | **0** | Play only the part under the cursor (with **Shift**: unmute all; **Ctrl**: unsolo all; **Alt**: all on roll 1) |
 | **Page Up** / **Page Down**, **Enter** | Move the parts cursor, play the part under it |
 | **R** | Reset every part (press twice to confirm) |
 | **C** | Curated parts or parts by channel (packaged songs) |
-| **V** | The song's views: save, rename, delete, save to or load from a folder; **1**–**9** in the list apply one |
+| **V** | The song's views: save, rename, delete, export to or import from a folder; **1**–**9** in the list apply one |
 | **Tab** / **Shift+Tab** | Step the parts list through full, no timeline, names only and hidden |
 | **N** | Activity lights on or off |
 | **D** | Always show the drum lanes |

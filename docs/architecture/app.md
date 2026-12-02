@@ -188,7 +188,7 @@ A new view's name, "View N", is said in the language spoken when it is saved.
 (`views_key`), text typed while a view is renamed (`type_view_name`), and the first look at a
 click (`views_click`, a right-click on a view deleting it). Its `ChoiceList` is the overlay's
 `choices`, before the MIDI port list. Delete is armed by the first press and done by a second within
-`DELETE_CONFIRM_FOR`. Export, Import and choosing the views folder set `App::folder_wanted`;
+`DELETE_CONFIRM_FOR`. Export, Import and choosing the views folder (from the Settings list) set `App::folder_wanted`;
 the main loop, which holds the window, opens SDL's folder dialog
 (`sdl3::dialog::show_open_folder_dialog`) at the views folder, whose callback sends the folder
 down a channel that `App::poll_folder` reads once a frame and hands to `App::use_folder`. Paths
@@ -199,6 +199,21 @@ differing `Store::import` writes at once, otherwise the question is shown and it
 overwrites. `App::change_views_folder` puts a `Store` on the folder chosen, remembers it, and when
 the old folder has views the new one lacks or has otherwise, plans an import from the old folder
 and asks (`Menu::moving`) whether to bring them.
+
+## The Settings list
+
+`settings_menu.rs` holds the Settings list's lines (`Line`, in `LINES`, with rules above
+`GROUPS`) and draws it from `Values`, which `App::settings_values` fills from the app's state each
+frame, so a value changed by a key while the list is open shows at once. `App::settings_menu` is
+open while the list is; like `views_menu` it takes every key (`settings_key`) and the first look at
+a click, left (`settings_click(line, true)`) or right (`false`). `App::settings_change` does what a
+line names through the same methods as the keys (`control` with a `ControlHit`,
+`toggle_instrument_names`, `toggle_part_lights`, `toggle_drums_always`, `step_click_volume`), so a
+setting changed either way cannot differ. The language line opens `language_list` over the
+Settings list, which the main loop asks first; the views folder line is `want_folder(Choose)`,
+which closes the list. Its words are the app catalog's `settings-` keys, the views folder line
+reusing `views-folder`; the strip's button is `pm-display`'s `ControlHit::Settings`
+(`controls-settings`).
 
 ## The practice aids
 

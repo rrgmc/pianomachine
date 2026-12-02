@@ -37,6 +37,7 @@ controls-by-channel = Por canal
 controls-rolls = Rolos { $count }
 controls-rotate = Girar
 controls-views = Visões
+controls-settings = Configurações
 
 ## Os esquemas de cores
 
