@@ -40,6 +40,27 @@ projects share a toolchain, a layout and code, and KaraokeMachine has already pr
 **v1 runs on Windows, macOS and Linux** (2026-11-30). The core is proved on desktops before any port;
 KaraokeMachine's carriers (installers, bundles, packages) are copied when distribution starts.
 
+## The iPad is the first device, Android after it
+
+**When PianoMachine leaves the desktop, the first device is the iPad; Android tablets and phones come
+after it** (2026-12-02). This sets the order of a port and does not end [Desktop first](#desktop-first);
+when the port starts is a decision of its own.
+
+- **The iPad is the device the app is wanted on**: on a piano's music stand, with the piano over MIDI.
+- **There is no Android tablet to try it on, only an emulator**, which cannot show what needs a
+  device: MIDI from a piano over USB or Bluetooth, audio latency, and how touch targets and
+  scrolling feel. Android first would pay for a second shell without feedback from a real device.
+- **The work that matters is shared code, done on the desktop**: touch, the layout scale, settings on
+  the screen and the playing-only mode, tried in a window of an iPad's size and shape (about
+  1,180×820 points, near 4:3, not the 16:10 of most Android tablets).
+- **The Mac builds the iPad shell and little else**, since it is slower than the Windows machine the
+  code is written on. KaraokeMachine has already put the same stack on an iPad, so the shell is
+  mostly a copy.
+- **Android follows when phones or Android users become a goal**; it builds on Windows, and a phone
+  is enough to try its shell, audio and USB MIDI on a real device.
+
+What a port involves is in [the mobile research](../research/mobile-port.md).
+
 ## A folder with everything in it
 
 **The first carrier is KaraokeMachine's one-folder one: `dist/bin/<platform>` holds every program,
