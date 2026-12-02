@@ -1287,11 +1287,12 @@ impl Screen {
             }
         }
         drop(labels);
-        // The roll of the part under the parts list's cursor, framed, keys and all.
-        let cursor_roll =
-            shown.and_then(|s| self.cursor_roll(overlay.parts_cursor, s.roll, drawn.len()));
+        // The roll of the part under the parts list's cursor, framed where its notes fall, down
+        // to the line they reach: the keys stay unframed.
+        let cursor_roll = shown
+            .and_then(|s| self.cursor_roll(overlay.parts_cursor, s.played, s.roll, drawn.len()));
         if let Some(board) = cursor_roll.and_then(|r| drawn.get(r)) {
-            draw_roll_frame(canvas, board, top, height)?;
+            draw_roll_frame(canvas, board, top, hit_y - 2.0)?;
         }
         // A roll whose keys the window squeezes too narrow to read says so, rather than a roll
         // being refused: the player widens the window or takes a roll away.
@@ -1486,12 +1487,19 @@ impl Screen {
 
     /// The roll drawn, among `drawn` rolls, that the part under the parts list's `cursor` falls
     /// on, with `roll` each part's roll among those drawn: framed, so the player sees which roll
-    /// is the part's. None with one roll drawn, which needs no telling, and none for a part with
-    /// no melodic notes, such as the drums, which falls on no roll.
-    fn cursor_roll(&self, cursor: Option<usize>, roll: &[u8], drawn: usize) -> Option<usize> {
+    /// is the part's. None with one roll drawn, which needs no telling, none for a part not
+    /// `played`, whose notes do not light its roll, and none for a part with no melodic notes,
+    /// such as the drums, which falls on no roll.
+    fn cursor_roll(
+        &self,
+        cursor: Option<usize>,
+        played: &[bool],
+        roll: &[u8],
+        drawn: usize,
+    ) -> Option<usize> {
         let part = cursor?;
         let melodic = self.part_keys.get(part).is_some_and(Option::is_some);
-        (drawn > 1 && melodic)
+        (drawn > 1 && melodic && played.get(part).copied().unwrap_or(false))
             .then(|| usize::from(roll.get(part).copied().unwrap_or(0)))
             .filter(|&r| r < drawn)
     }
@@ -2538,8 +2546,8 @@ fn draw_too_narrow(
 /// the roll, [`Screen::ROLL_GAP`] wide, so it covers no key.
 const ROLL_FRAME: f32 = 3.0;
 
-/// Frames `board`'s roll, from `top` down to `bottom` over its keys, just outside its edges, as
-/// the roll of the part under the parts list's cursor.
+/// Frames `board`'s roll, from `top` down to `bottom`, the line its notes reach, just outside its
+/// edges, as the roll of the part under the parts list's cursor.
 fn draw_roll_frame(
     canvas: &mut WindowCanvas,
     board: &Keyboard,
@@ -4074,7 +4082,7 @@ mod tests {
     }
 
     #[test]
-    fn the_cursor_parts_roll_is_framed_only_beside_others() {
+    fn the_cursor_parts_roll_is_framed_only_when_played_beside_others() {
         // Two melodic parts and the drums.
         let song = Song {
             notes: vec![note(36, 0), note(64, 1), note(38, 9)],
@@ -4089,14 +4097,32 @@ mod tests {
         let melodic: Vec<usize> = (0..3).filter(|&i| i != drums).collect();
         let mut roll = vec![0; 3];
         roll[melodic[1]] = 1;
+        let all = [true; 3];
         // Each melodic part's own roll, with two drawn.
-        assert_eq!(screen.cursor_roll(Some(melodic[0]), &roll, 2), Some(0));
-        assert_eq!(screen.cursor_roll(Some(melodic[1]), &roll, 2), Some(1));
+        assert_eq!(
+            screen.cursor_roll(Some(melodic[0]), &all, &roll, 2),
+            Some(0)
+        );
+        assert_eq!(
+            screen.cursor_roll(Some(melodic[1]), &all, &roll, 2),
+            Some(1)
+        );
+        // A part not played frames nothing.
+        let mut played = all;
+        played[melodic[1]] = false;
+        assert_eq!(
+            screen.cursor_roll(Some(melodic[1]), &played, &roll, 2),
+            None
+        );
+        assert_eq!(
+            screen.cursor_roll(Some(melodic[0]), &played, &roll, 2),
+            Some(0)
+        );
         // The drums fall on no roll; no cursor, no frame.
-        assert_eq!(screen.cursor_roll(Some(drums), &roll, 2), None);
-        assert_eq!(screen.cursor_roll(None, &roll, 2), None);
+        assert_eq!(screen.cursor_roll(Some(drums), &all, &roll, 2), None);
+        assert_eq!(screen.cursor_roll(None, &all, &roll, 2), None);
         // One roll drawn needs no telling.
-        assert_eq!(screen.cursor_roll(Some(melodic[1]), &[0; 3], 1), None);
+        assert_eq!(screen.cursor_roll(Some(melodic[1]), &all, &[0; 3], 1), None);
     }
 
     #[test]
