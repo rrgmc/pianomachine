@@ -96,6 +96,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [The player's switches are remembered; a song's are not](interface.md#the-players-switches-are-remembered-a-songs-are-not)
 - [The keys for MIDI](interface.md#the-keys-for-midi)
 - [The app has a control API, on the loopback address only](interface.md#the-app-has-a-control-api-on-the-loopback-address-only)
+- [The app speaks a language chosen in it](interface.md#the-app-speaks-a-language-chosen-in-it)
 
 ## [Failures](failures.md)
 

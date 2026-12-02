@@ -19,7 +19,9 @@ executable, and the window gets the same drawing at run time from `pm_display::s
    `--no-lights`, `--drums`, `--speed`,
    `--transpose`, `--loop`, `--metronome`, `--no-count-in`, `--click-volume`, `--lyrics`, `--note-names`, `--colors`, `--screenshot`,
    `--search`, `--at`, `--api-port`, `--no-api`, a song; with the `midi` feature also `--midi-out`, `--midi-in`,
-   `--midi-thru`, `--held` and `--port-list`). `PM_SOUNDFONT` and `PM_PACKAGES` fill in what is not given.
+   `--midi-thru`, `--held` and `--port-list`; `--locale` and `--language-list`). `PM_SOUNDFONT` and
+   `PM_PACKAGES` fill in what is not given. Then the language is set (below), before any word is
+   said.
 2. Open the window (1280×720, resizable, high pixel density, with the app's icon) and load the font at 20 pt times the
    display scale, and the lyrics' font at 1.6 times that.
 3. Work out the package folders and scan the catalog. The data folder comes from `directories`'
@@ -57,6 +59,27 @@ user. See [`releases.md`](releases.md#file-associations-pm-register).
 browser searching `--search` when no song is given. The practice aids, lyrics and color options
 given apply to it, so they can be checked too. `task screenshot` wraps it (options after `--`); it
 is how changes to the screens are checked without a person at the window.
+
+## The language
+
+`words.rs` holds the app's Fluent catalogs (`i18n/en.ftl`, `i18n/pt-BR.ftl`) and **the one locale
+the whole window speaks**, in a static (`words::set_locale`, `words::locale`): sentences come from
+all over the app (MIDI, the sound device, the practice aids, the bank download), so `say(id)` and
+`say_with(id, values)` read it rather than have it threaded through each. `pm-display` stays
+stateless: the locale rides on its `Overlay`, `BrowserView` and `HelpSheet`, and it words its own
+labels from its own catalog. `pm-midi` says no sentence: a port's `Notice` and status `Tag` are
+values the app words.
+
+The locale is `--locale` for the run, else `locale` in `settings.json`, else the system's
+(`words::system_locale`: the first of SDL's `SDL_GetPreferredLocales` that `Locale::best_match`
+answers, read through `sdl3::sys` in the crate's one `unsafe` block), else English. **Ctrl+L**
+opens `language::LanguageList` over either screen (`App::language_key` and `App::language_click`
+take every key and left click while it is open, before the screen's own); a pick sets the locale,
+writes the setting (`None` for the system's line) and says so in the new language. The next frame
+is drawn in it; strings already kept (a notice, the start's problems) stay as they were said.
+
+Each catalog's tests check that both locales hold the same keys, that every key the source quotes
+(by its prefix: `keys-`, `songs-`, `midi-`, …) is in the catalog, and that none is left unused.
 
 ## Two screens
 

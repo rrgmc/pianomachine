@@ -199,6 +199,8 @@ was listed as "Digital Keyboard".
 - **The app follows the status** with `Follow`, one per direction: when the output's status turns
   connected or not, it sends `Command::MidiOut` (the fallback to the built-in synthesizer and the
   switch back) and shows the notice; `status_tag` gives the status line's "Out: …" and "In: …".
+  Both are values (`Notice`, `Tag`), worded by the app in the language it speaks; its
+  `MidiState::tags` pairs each tag with the direction a click on it lists the ports of.
 
 ## Tests without devices
 

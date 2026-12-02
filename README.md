@@ -75,6 +75,14 @@ every key over the song, grouped by what they are for; **H** or **Esc** closes i
 is too small for all of it, the sheet has pages: **Left** and **Right**, or a click on the sheet, turn them. `pianomachine --help`
 lists every command-line option.
 
+### Language
+
+PianoMachine speaks English and Brazilian Portuguese. It starts in your system's language when it
+has it, and in English otherwise. **Ctrl+L**, on the song list or a song, opens the list of
+languages: pick one with the arrows and **Enter**, or a click, and the window changes at once. The
+first line goes back to following the system. Your choice is remembered; `--locale pt-BR` (or `en`)
+picks one for a single run. Song titles, artists and part names stay as they were written.
+
 ### Sound
 
 PianoMachine plays out of the box with the General MIDI bank that comes with it, GeneralUser GS, and
@@ -147,7 +155,7 @@ have it off for one run.
 ### Your switches are remembered
 
 The metronome, the count-in and its click volume, the lyrics, the note names, the repeated names,
-auto-fit, always showing the drum lanes, the activity lights and the colors stay as you last set them, the next time you start PianoMachine. The
+auto-fit, always showing the drum lanes, the activity lights, the colors and the language stay as you last set them, the next time you start PianoMachine. The
 speed, the transpose, the loop and the parts belong to the song, and start afresh with each one.
 They are kept in `settings.json`, in `%APPDATA%\PianoMachine` on Windows,
 `~/Library/Application Support/PianoMachine` on macOS and `~/.config/pianomachine` on Linux;
@@ -515,6 +523,7 @@ program, recenter a stray pitch bend) and its `default_transpose` are applied wh
 | **Left** / **Right** | Back or forward five seconds |
 | **Home** | Go to the start, or to the loop's start |
 | **Esc** | Back to the song list |
+| **Ctrl+L** | Choose the language (on the song list too) |
 | **1**–**9** | Play a part (with **Shift**: mute; **Ctrl**: solo; **Alt**: next roll; **Alt+Shift**: a new roll) |
 | **0** | Play only the part under the cursor (with **Shift**: unmute all; **Ctrl**: unsolo all; **Alt**: all on roll 1) |
 | **Page Up** / **Page Down**, **Enter** | Move the parts cursor, play the part under it |
