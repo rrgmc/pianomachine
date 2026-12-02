@@ -24,7 +24,7 @@ use crate::ui::{self, Align, Glyph, Layer, Scale, SidePanel, Size, Style, theme}
 pub enum SideHit {
     /// The header's close button.
     Close,
-    /// The header's pin button (the Parts panel, on a tablet).
+    /// The header's pin button: the panel beside the notes or over them.
     Pin,
     /// A practice aid or a display switch, as its key does it.
     Control(ControlHit),
@@ -337,14 +337,22 @@ impl SidePanelLayout {
         let panel = SidePanel::at_right(area, width, scale, over);
         let mut chrome = Layer::new(scale);
         let t = scale.target();
-        panel.lay_out(&mut chrome, &id.name(words), panel.header.w - t);
+        let pin = words.msg(if over { "panel-pin" } else { "panel-pinned" });
+        let pin_w = ui::button_width(text, scale, &pin, Some(Glyph::Pin));
+        panel.lay_out(
+            &mut chrome,
+            &id.name(words),
+            panel.header.w - t - scale.gap() - pin_w,
+        );
+        let close = panel.header.x + panel.header.w - t;
         chrome.button(
-            FRect::new(panel.header.x + panel.header.w - t, panel.header.y, t, t),
+            FRect::new(close, panel.header.y, t, t),
             ("", Some(Glyph::Close)),
             Style::Plain,
             false,
             SideHit::Close,
         );
+        panel.pin(&mut chrome, text, &pin, close, SideHit::Pin);
         let mut layer = Layer::new(scale);
         let top = panel.body.y - scroll;
         let mut rows = Rows {

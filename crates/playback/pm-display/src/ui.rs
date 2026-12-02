@@ -1046,6 +1046,30 @@ impl SidePanel {
             Align::Left,
         );
     }
+
+    /// Lays out the header's pin button, its words `label` (Pin or Pinned), ending a gap before
+    /// `right`, lit while the panel is pinned beside the notes rather than over them. Returns
+    /// where it starts, for what comes before it.
+    pub fn pin<H: Copy>(
+        &self,
+        layer: &mut Layer<H>,
+        text: &Text,
+        label: &str,
+        right: f32,
+        hit: H,
+    ) -> f32 {
+        let s = layer.scale;
+        let w = button_width(text, s, label, Some(Glyph::Pin));
+        let x = right - s.gap() - w;
+        layer.button(
+            FRect::new(x, self.header.y, w, s.target()),
+            (label, Some(Glyph::Pin)),
+            Style::Chip,
+            !self.over,
+            hit,
+        );
+        x
+    }
 }
 
 #[cfg(test)]

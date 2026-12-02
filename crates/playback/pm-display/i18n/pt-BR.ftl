@@ -71,6 +71,8 @@ font-ttf-failed = Sem fontes: o SDL_ttf falhou: { $error }
 font-none = Nenhuma fonte do sistema encontrada; o texto é desenhado numa fonte simples
 
 ## The side panels: Practice, View and Settings.
+panel-pin = Fixar
+panel-pinned = Fixado
 panel-speed = Velocidade
 panel-speed-hint = Mais lento para aprender
 panel-transpose = Transpor
@@ -141,8 +143,6 @@ parts-summary = { $mine } para você · { $rolls ->
     [one] 1 rolo
    *[other] { $rolls } rolos
 }
-parts-pin = Fixar
-parts-pinned = Fixado
 parts-role-play = Eu toco
 parts-role-play-short = Eu
 parts-role-shown = Mostrar

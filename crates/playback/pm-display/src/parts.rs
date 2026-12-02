@@ -90,7 +90,7 @@ impl Role {
 pub enum PartsHit {
     /// The header's close button.
     Close,
-    /// The header's pin button, on a touch screen: the panel beside the notes or over them.
+    /// The header's pin button: the panel beside the notes or over them.
     Pin,
     /// A part's role picked.
     Role(usize, Role),
@@ -145,9 +145,6 @@ pub struct PartsView<'a> {
     pub by_channel: Option<bool>,
     /// How many piano rolls there are.
     pub rolls: u8,
-    /// Whether the panel is pinned beside the notes; `None` where it cannot be (with a mouse it
-    /// always is).
-    pub pinned: Option<bool>,
 }
 
 /// The Parts panel laid out.
@@ -276,20 +273,8 @@ impl PartsLayout {
             false,
             PartsHit::Close,
         );
-        if let Some(pinned) = view.pinned {
-            let label = words
-                .msg(if pinned { "parts-pinned" } else { "parts-pin" })
-                .into_owned();
-            let w = ui::button_width(text, s, &label, Some(Glyph::Pin));
-            right -= w + s.gap();
-            chrome.button(
-                FRect::new(right, header.y, w, t),
-                (&label, Some(Glyph::Pin)),
-                Style::Chip,
-                pinned,
-                PartsHit::Pin,
-            );
-        }
+        let pin = if over { "panel-pin" } else { "panel-pinned" };
+        right = panel.pin(&mut chrome, text, &words.msg(pin), right, PartsHit::Pin);
         let summary = summary(words, view);
         let left = header.x + title_w;
         chrome.label(
@@ -786,7 +771,6 @@ mod tests {
             view: None,
             by_channel: Some(false),
             rolls: 2,
-            pinned: None,
         }
     }
 

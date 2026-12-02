@@ -67,6 +67,12 @@ roles and rolls and watches the notes change, which a panel over the notes would
 pinned, the notes narrowing beside it, and a **Pinned** button in its header lets it slide over
 again once the song is set up.
 
+**Every panel has a pin, on a desktop too: pinned it sits beside the notes, unpinned it lies over
+them** (2026-12-02; amends the entry above). A desktop window is not always wide, and a panel
+glanced at, such as Settings, need not narrow the notes. So Parts, Practice, View and Settings each
+have a **Pin** button in their header. Each panel starts where the entry above puts it (all pinned
+with a mouse; only Parts on a tablet), and a click moves it for the rest of the run.
+
 **The song list shows each song as a row large enough to tap, with a search field and filters**
 (2026-12-02; amends [the song list](#the-song-list-is-one-list-searched-as-you-type)). Each row has
 the title, the artist, the length and the number of parts, in a grid that uses the window's width.

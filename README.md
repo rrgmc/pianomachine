@@ -119,7 +119,8 @@ The song fills the window between two bars. The **title row** at the top has **â
 the song list), the song's title and artist, the MIDI instruments in use, and four tabs: **Parts**,
 **Practice**, **View** and **Settings**. Each tab opens a panel at the right and closes it again;
 one is open at a time. With a mouse the panel sits beside the notes, which narrow to make room; on
-a touch screen it lies over them. A panel taller than the window scrolls. The **bottom bar** has
+a touch screen it lies over them. **Pin** in a panel's header moves it between the two: pinned, it
+sits beside the notes; unpinned, it lies over them. A panel taller than the window scrolls. The **bottom bar** has
 **Restart** (back to the start, or to the loop's start), **Play**/**Pause**, the time, a seek bar
 you click or drag along, **Loop**, and the speed, which opens Practice. Messages, such as a sound
 problem, show at the top of the notes, with a button when there is something to do about it.
@@ -219,8 +220,8 @@ on, in the roll's color; click it to move the part to the next roll.
 The panel fits the window. With many parts it changes to a denser layout: a single row per part
 with shorter role names, and then a row with just the role, which you click to step it through the
 four. When even that does not fit, the list scrolls with the mouse wheel or by dragging it. On a
-tablet the panel stays open beside the notes while **Pin** is on, as it is at first; unpinned, it
-lies over the notes and closes when you tap outside it.
+tablet the panel starts pinned beside the notes, like every panel with a mouse; unpinned with
+**Pin**, it lies over the notes.
 
 Above the parts, **By channel** switches to the parts by channel (see below). At the foot are
 **Show every part**, **Reset** and **Views**.

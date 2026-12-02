@@ -79,6 +79,8 @@ font-ttf-failed = No fonts: SDL_ttf failed: { $error }
 font-none = No system font found, so the text is drawn in a plain font
 
 ## The side panels: Practice, View and Settings.
+panel-pin = Pin
+panel-pinned = Pinned
 panel-speed = Speed
 panel-speed-hint = Slower to learn it
 panel-transpose = Transpose
@@ -149,8 +151,6 @@ parts-summary = { $mine } for you · { $rolls ->
     [one] 1 roll
    *[other] { $rolls } rolls
 }
-parts-pin = Pin
-parts-pinned = Pinned
 parts-role-play = I play
 parts-role-play-short = Me
 parts-role-shown = Shown

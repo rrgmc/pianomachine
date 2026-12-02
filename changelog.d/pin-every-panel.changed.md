@@ -1,0 +1,1 @@
+- Every panel at the right (Parts, Practice, View and Settings) has a Pin button, on a desktop too: pinned it sits beside the notes, unpinned it lies over them.

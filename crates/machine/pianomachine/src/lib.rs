@@ -120,7 +120,8 @@
 //! `--instrument-names translated|original` for a run. See [`words`].
 //!
 //! The title row's Practice, View and Settings open a panel at the side of the song: docked
-//! beside the notes with a mouse, over them on a touch screen. **Ctrl+,** opens and closes
+//! beside the notes with a mouse, over them on a touch screen; each panel's Pin button moves it
+//! between the two, Parts starting pinned beside the notes everywhere. **Ctrl+,** opens and closes
 //! Settings, and Escape closes the panel open. `--panel practice|view|settings` draws one in a
 //! screenshot. See `pm_display::panels`.
 
@@ -1677,9 +1678,9 @@ struct App {
     shown_position: (u64, bool),
     screen: Screen,
     clock: Clock,
-    /// Whether the Parts panel is pinned beside the notes on a touch screen, rather than over
-    /// them; with a mouse it always is.
-    parts_pinned: bool,
+    /// Whether each panel, in [`PanelId::ALL`]'s order, is pinned beside the notes rather than
+    /// over them; `None` until its pin is clicked, for [`App::pinned`]'s default.
+    pins: [Option<bool>; 4],
     /// Whether each part in the parts list has a light that is lit while a note of it sounds.
     lights: bool,
     /// Whether the drum lanes are shown whenever the song has drums, the drums of the parts not
@@ -2895,7 +2896,7 @@ impl App {
         if self.side_open() {
             return Some((
                 SidePanelLayout::width(self.scale, self.frame_size.0),
-                self.scale.touch,
+                self.panel.is_some_and(|id| self.panel_over(id)),
             ));
         }
         if self.panel != Some(PanelId::Parts) || self.loaded.is_none() {
@@ -2982,7 +2983,7 @@ impl App {
             &self.text,
             (self.scale, words::locale()),
             frame.body,
-            (id, self.scale.touch),
+            (id, self.panel_over(id)),
             &self.panel_state(),
             self.panel_scroll,
         ))
@@ -3026,13 +3027,30 @@ impl App {
                 .and_then(Loaded::grouping)
                 .map(|g| g == Grouping::ByChannel),
             rolls: loaded.map_or(1, |l| l.rolls),
-            pinned: self.scale.touch.then_some(self.parts_pinned),
         }
     }
 
     /// Whether the Parts panel lies over the notes rather than beside them.
     fn parts_over(&self) -> bool {
-        self.scale.touch && !self.parts_pinned
+        self.panel_over(PanelId::Parts)
+    }
+
+    /// Whether panel `id` is pinned beside the notes. Until its pin is clicked, every panel is
+    /// with a mouse; on a touch screen only Parts is, the others sliding over the notes.
+    fn pinned(&self, id: PanelId) -> bool {
+        let at = PanelId::ALL.iter().position(|&p| p == id).unwrap_or(0);
+        self.pins[at].unwrap_or(id == PanelId::Parts || !self.scale.touch)
+    }
+
+    /// Whether panel `id` lies over the notes rather than beside them.
+    fn panel_over(&self, id: PanelId) -> bool {
+        !self.pinned(id)
+    }
+
+    /// Pins panel `id` beside the notes, or unpins it to lie over them.
+    fn toggle_pin(&mut self, id: PanelId) {
+        let at = PanelId::ALL.iter().position(|&p| p == id).unwrap_or(0);
+        self.pins[at] = Some(!self.pinned(id));
     }
 
     /// The Parts panel laid out in `frame`, when it is open.
@@ -3056,7 +3074,7 @@ impl App {
     fn parts_click(&mut self, hit: PartsHit) {
         match hit {
             PartsHit::Close => self.panel = None,
-            PartsHit::Pin => self.parts_pinned = !self.parts_pinned,
+            PartsHit::Pin => self.toggle_pin(PanelId::Parts),
             PartsHit::Role(part, role) => self.set_role(part, role),
             PartsHit::NextRole(part) => {
                 if let Some(loaded) = &self.loaded
@@ -3095,7 +3113,11 @@ impl App {
     fn side_click(&mut self, hit: SideHit) {
         match hit {
             SideHit::Close => self.panel = None,
-            SideHit::Pin => {}
+            SideHit::Pin => {
+                if let Some(id) = self.panel {
+                    self.toggle_pin(id);
+                }
+            }
             SideHit::Control(control) => self.control(control),
             SideHit::ClickVolume(up) => self.step_click_volume(up),
             SideHit::LastChord => self.toggle_last_chord(),
@@ -5025,7 +5047,7 @@ fn run(settings: Settings, args: Args) -> Result<()> {
         shown_position: (0, false),
         screen: Screen::default(),
         clock: Clock::default(),
-        parts_pinned: true,
+        pins: [None; 4],
         lights: args.lights,
         drums_always: args.drums,
         problems,
