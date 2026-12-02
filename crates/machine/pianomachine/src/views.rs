@@ -170,6 +170,19 @@ pub fn unused_name(name: &str, used: &[&str]) -> String {
         .unwrap_or_else(|| name.to_owned())
 }
 
+/// `path` short enough for a line of the list or a notice: as it is up to 48 characters, else its
+/// last three folders after an ellipsis.
+pub fn short_path(path: &Path) -> String {
+    let full = path.to_string_lossy();
+    if full.chars().count() <= 48 {
+        return full.into_owned();
+    }
+    let names: Vec<_> = path.iter().map(|n| n.to_string_lossy()).collect();
+    let sep = std::path::MAIN_SEPARATOR.to_string();
+    let tail = names[names.len().saturating_sub(3)..].join(&sep);
+    format!("\u{2026}{sep}{tail}")
+}
+
 /// "View N" for the next view, N one more than the views there are, or past it when that name
 /// is used.
 pub fn next_name(views: &SongViews) -> String {
@@ -223,6 +236,19 @@ pub fn folder() -> Option<PathBuf> {
         "pianomachine"
     };
     directories::BaseDirs::new().map(|dirs| dirs.config_dir().join(name).join("views"))
+}
+
+/// The folder views are exported to and imported from when the person has not chosen one: a
+/// `PianoMachine/Views` folder in their documents, which a cloud drive often syncs already. None
+/// for a run with `PM_VIEWS` set, so a trial run never reaches the person's documents, and none
+/// where there is no documents folder.
+pub fn default_folder() -> Option<PathBuf> {
+    if std::env::var_os(ENV).is_some() || cfg!(test) {
+        return None;
+    }
+    directories::UserDirs::new()
+        .and_then(|dirs| dirs.document_dir().map(Path::to_path_buf))
+        .map(|documents| documents.join("PianoMachine").join("Views"))
 }
 
 /// The views in `file`; none when it is missing, and when it does not parse, which moves it aside
@@ -504,6 +530,21 @@ mod tests {
         let parts = [part("Drums", &[9]), part("Drums", &[9])];
         let saved = [setting("Kit", &[9])];
         assert_eq!(match_parts(&saved, &parts), [None]);
+    }
+
+    #[test]
+    fn a_long_folder_is_shown_by_its_last_three_names() {
+        assert_eq!(short_path(Path::new("views")), "views");
+        let long = Path::new("a-long-root-folder")
+            .join("with-many-levels-of-folders")
+            .join("Documents")
+            .join("PianoMachine")
+            .join("Views");
+        let sep = std::path::MAIN_SEPARATOR;
+        assert_eq!(
+            short_path(&long),
+            format!("\u{2026}{sep}Documents{sep}PianoMachine{sep}Views")
+        );
     }
 
     #[test]

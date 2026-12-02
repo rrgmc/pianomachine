@@ -123,7 +123,7 @@ and the player is the one who knows how they practice a song.
 
 **Views move between devices as a folder, exported and imported with a button, never synced in the
 background** (2026-12-02). Export writes a folder with one file per song, named by its hash; Import
-asks only for a folder and takes the views of every song it holds a file for. A synced cloud folder
+takes the views of every song the folder holds a file for. A synced cloud folder
 is not the answer on every device: on iOS a provider's files are only reached through the Files app,
 downloaded when opened, and the app is not told when another device changed them. A folder can be
 carried any way the person already has (a share sheet, a cloud drive, a USB stick), which is
@@ -139,9 +139,17 @@ between devices too: no account, no service of ours, nothing leaving unasked.
   difference, so there is no automatic merge, no clock to trust and no record of deletions to keep.
   **The question is asked once for the import**, with how many songs differ (2026-12-02): a folder
   from another device usually differs for many songs at once, and the answer is the same for all.
-- **The folder is picked with the system's folder dialog** (2026-12-02), the one dialog the app
+- **On a desktop the views folder is set beforehand, so Export and Import ask nothing**
+  (2026-12-02; until the same day each asked for a folder): a person keeping two computers in
+  step exports and imports through the same folder every time, and picking it each time was the
+  chore. It is `PianoMachine/Views` in the person's documents until they choose another, which the
+  list shows and changes, kept in `settings.json`. Documents is a folder a cloud drive often syncs
+  already (OneDrive does on Windows), so the default can be all the setup there is. A run with
+  `PM_VIEWS` set has no default, so a trial never reaches the person's documents.
+- **Save to and load from another folder are separate lines that ask for a folder each time**
+  (2026-12-02), for a one-off copy, such as a USB stick, without changing the views folder.
+- **A folder is picked with the system's folder dialog** (2026-12-02), the one dialog the app
   shows: drawing a folder browser in the window would be much more work for a step taken rarely,
-  and on a phone the system's picker is the only way to reach a cloud drive's folders. It opens
-  where the last export or import was, remembered in `settings.json`.
+  and on a phone the system's picker is the only way to reach a cloud drive's folders.
 - `PM_VIEWS` names another views folder for the run; set and empty, the run reads and writes none
   (see [trial runs](repository.md#trial-runs-keep-off-the-persons-own-ports-and-data)).

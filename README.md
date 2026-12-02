@@ -287,12 +287,18 @@ muted or soloed. Save as many as you like for a song, such as "Right hand" or "B
 - Views are yours, kept on this computer, never in the package: a file per song in `views`, beside
   `settings.json`.
 
-**To take your views to another computer**, pick **Export every song's views to a folder** and
-choose a folder (a USB stick, or a folder your cloud drive syncs). On the other computer, open any
-song's views and pick **Import views from a folder**, choosing the same folder. Songs that have no
-views there take the imported ones; where a song has other views there, you are asked once whether
-to **append** the imported views (a name already used gets a number) or **overwrite** them. The
-folder is only read when you press Import.
+**To take your views to another computer**, pick **Export every song's views to the views
+folder**, and on the other computer open any song's views and pick **Import views from the views
+folder**. The views folder is `PianoMachine\Views` in your Documents, which a cloud drive such as
+OneDrive or Dropbox often syncs already; the last line of the list shows it, and picking that line
+chooses another, such as a folder your cloud drive syncs. Songs that have no views there take the
+imported ones; where a song has other views there, you are asked once whether to **append** the
+imported views (a name already used gets a number) or **overwrite** them. The folder is only read
+when you press Import.
+
+For a one-off copy, such as onto a USB stick, **Save every song's views to another folder** and
+**Load views from another folder** ask for a folder each time and leave the views folder as it
+is.
 
 ## Drums
 

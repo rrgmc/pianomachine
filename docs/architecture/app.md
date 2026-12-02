@@ -144,10 +144,14 @@ the song again where it was, then applies and `sync_mutes`.
 (`views_key`), text typed while a view is renamed (`type_view_name`), and the first look at a
 click (`views_click`, a right-click on a view deleting it). Its `ChoiceList` is the overlay's
 `choices`, before the MIDI port list. Delete is armed by the first press and done by a second within
-`DELETE_CONFIRM_FOR`. Export and Import set `App::folder_wanted`; the main loop, which holds the
-window, opens SDL's folder dialog (`sdl3::dialog::show_open_folder_dialog`) at
-`Settings::views_folder`, whose callback sends the folder down a channel that `App::poll_folder`
-reads once a frame. Export is `Store::export`. Import is `Store::plan_import`, which sorts the
+`DELETE_CONFIRM_FOR`. Export and Import use `App::views_folder`, `Settings::views_folder` or else
+`views::default_folder` (`PianoMachine/Views` in the documents folder; none with `PM_VIEWS` set),
+at once, through `App::use_folder`; with no folder, or for Save to, Load from and choosing the
+views folder, they set `App::folder_wanted`, with whether the answer becomes the views folder. The
+main loop, which holds the window, opens SDL's folder dialog
+(`sdl3::dialog::show_open_folder_dialog`) there, whose callback sends the folder down a channel
+that `App::poll_folder` reads once a frame. Paths shown are shortened by `views::short_path`.
+Export is `Store::export`. Import is `Store::plan_import`, which sorts the
 folder's songs into new, the same and differing; with none differing `Store::import` writes at
 once, otherwise the question is shown and its answer appends (a view already there is skipped, a
 name used gets a number through `views::unused_name`) or overwrites.

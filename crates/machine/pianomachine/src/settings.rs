@@ -38,7 +38,8 @@ pub struct Settings {
     pub practice: PracticeSettings,
     /// What the screen shows.
     pub display: DisplaySettings,
-    /// The folder views were last exported to or imported from, where the next dialog opens.
+    /// The views folder: the one Export writes to and Import reads, chosen in the Views list;
+    /// when none, `views::default_folder`'s.
     pub views_folder: Option<String>,
 }
 

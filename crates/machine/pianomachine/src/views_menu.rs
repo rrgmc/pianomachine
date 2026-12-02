@@ -20,10 +20,16 @@ pub enum Line {
     View(usize),
     /// Saves the parts as they are as a new view.
     Save,
-    /// Writes every song's views into a folder.
+    /// Writes every song's views into the views folder.
     Export,
-    /// Reads a folder's views.
+    /// Reads the views folder's views.
     Import,
+    /// Writes every song's views into a folder asked for now.
+    SaveTo,
+    /// Reads the views of a folder asked for now.
+    LoadFrom,
+    /// Chooses the views folder.
+    Folder,
 }
 
 /// What a folder asked of the system is for.
@@ -33,6 +39,8 @@ pub enum FolderFor {
     Export,
     /// Reading its views.
     Import,
+    /// Making it the views folder.
+    Choose,
 }
 
 /// What a line of the import question does.
@@ -208,8 +216,13 @@ impl Menu {
     }
 
     /// The list as the screen draws it, for the song's `views`; `applied` is the view last put
-    /// back, marked.
-    pub fn view(&self, views: &SongViews, applied: Option<usize>) -> ChoiceList {
+    /// back, marked, and `folder` the views folder, if there is one.
+    pub fn view(
+        &self,
+        views: &SongViews,
+        applied: Option<usize>,
+        folder: Option<&str>,
+    ) -> ChoiceList {
         match self {
             Self::List {
                 selected, renaming, ..
@@ -229,8 +242,16 @@ impl Menu {
                             }
                         }
                         Line::Save => "+  Save the parts as a new view".to_owned(),
-                        Line::Export => "Export every song's views to a folder\u{2026}".to_owned(),
-                        Line::Import => "Import views from a folder\u{2026}".to_owned(),
+                        Line::Export => "Export every song's views to the views folder".to_owned(),
+                        Line::Import => "Import views from the views folder".to_owned(),
+                        Line::SaveTo => {
+                            "Save every song's views to another folder\u{2026}".to_owned()
+                        }
+                        Line::LoadFrom => "Load views from another folder\u{2026}".to_owned(),
+                        Line::Folder => match folder {
+                            Some(folder) => format!("Views folder: {folder}  (change\u{2026})"),
+                            None => "Views folder: none yet  (choose\u{2026})".to_owned(),
+                        },
                     })
                     .collect();
                 let hint = if renaming.is_some() {
@@ -286,7 +307,14 @@ impl Menu {
 pub fn lines(views: usize) -> Vec<Line> {
     (0..views)
         .map(Line::View)
-        .chain([Line::Save, Line::Export, Line::Import])
+        .chain([
+            Line::Save,
+            Line::Export,
+            Line::Import,
+            Line::SaveTo,
+            Line::LoadFrom,
+            Line::Folder,
+        ])
         .collect()
 }
 
@@ -319,11 +347,14 @@ mod tests {
 
     #[test]
     fn the_list_numbers_the_views_and_ends_with_save_export_import() {
-        let list = Menu::list().view(&song(&["Hands", "Bass"]), Some(1));
-        assert_eq!(list.items.len(), 5);
+        let list = Menu::list().view(&song(&["Hands", "Bass"]), Some(1), Some("F"));
+        assert_eq!(list.items.len(), 8);
         assert_eq!(list.items[0], "1  Hands");
         assert!(list.items[2].contains("Save"));
+        assert!(list.items[7].starts_with("Views folder: F"));
         assert_eq!(list.current, Some(1));
+        let none = Menu::list().view(&song(&[]), None, None);
+        assert!(none.items.last().is_some_and(|l| l.contains("none yet")));
         assert_eq!(
             lines(2),
             [
@@ -331,7 +362,10 @@ mod tests {
                 Line::View(1),
                 Line::Save,
                 Line::Export,
-                Line::Import
+                Line::Import,
+                Line::SaveTo,
+                Line::LoadFrom,
+                Line::Folder
             ]
         );
     }
@@ -345,7 +379,7 @@ mod tests {
         };
         assert_eq!(menu.delete_armed(), Some(0));
         menu.move_by(10, 1);
-        assert_eq!(menu.selected(), 3);
+        assert_eq!(menu.selected(), 6, "the last line");
         assert_eq!(menu.delete_armed(), None);
         menu.move_by(-10, 1);
         assert_eq!(menu.selected(), 0);
@@ -359,7 +393,7 @@ mod tests {
             delete_asked: None,
         };
         assert!(menu.renaming());
-        let list = menu.view(&song(&["Hands"]), None);
+        let list = menu.view(&song(&["Hands"]), None, None);
         assert!(list.items[0].starts_with("1  Left ha"));
         assert!(list.hint.contains("Enter keeps"));
     }
@@ -370,7 +404,7 @@ mod tests {
             differ: vec![("a".into(), song(&["X"])), ("b".into(), song(&["Y"]))],
             ..ImportPlan::default()
         };
-        let list = Menu::import(plan).view(&SongViews::default(), None);
+        let list = Menu::import(plan).view(&SongViews::default(), None, None);
         assert!(list.title.starts_with("2 songs have"));
         assert_eq!(answer(0), Answer::Append);
         assert_eq!(answer(1), Answer::Overwrite);
