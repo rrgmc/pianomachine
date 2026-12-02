@@ -1,1 +1,0 @@
-﻿- A part put alone on a new roll during Play all stays played when Play all is turned off.

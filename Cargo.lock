@@ -2522,7 +2522,7 @@ dependencies = [
 
 [[package]]
 name = "pianomachine"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "directories",
@@ -2562,7 +2562,7 @@ checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
 
 [[package]]
 name = "pm-api"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "axum",
  "pm-api",
@@ -2577,7 +2577,7 @@ dependencies = [
 
 [[package]]
 name = "pm-audio"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "cpal",
  "pm-song",
@@ -2590,14 +2590,14 @@ dependencies = [
 
 [[package]]
 name = "pm-bank"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "rustysynth",
 ]
 
 [[package]]
 name = "pm-curation"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "directories",
  "midly",
@@ -2615,7 +2615,7 @@ dependencies = [
 
 [[package]]
 name = "pm-display"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "crc32fast",
@@ -2629,7 +2629,7 @@ dependencies = [
 
 [[package]]
 name = "pm-locale"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "askama",
  "fluent-bundle",
@@ -2639,7 +2639,7 @@ dependencies = [
 
 [[package]]
 name = "pm-midi"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "midir",
@@ -2652,7 +2652,7 @@ dependencies = [
 
 [[package]]
 name = "pm-pack"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "pm-pkg",
@@ -2662,7 +2662,7 @@ dependencies = [
 
 [[package]]
 name = "pm-package-builder"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "askama",
@@ -2697,7 +2697,7 @@ dependencies = [
 
 [[package]]
 name = "pm-pkg"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "crc32fast",
  "flate2",
@@ -2713,7 +2713,7 @@ dependencies = [
 
 [[package]]
 name = "pm-register"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "tracing",
@@ -2722,7 +2722,7 @@ dependencies = [
 
 [[package]]
 name = "pm-song"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "chardetng",
  "encoding_rs",
@@ -2732,7 +2732,7 @@ dependencies = [
 
 [[package]]
 name = "pm-suitability"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "pm-song",
  "serde",

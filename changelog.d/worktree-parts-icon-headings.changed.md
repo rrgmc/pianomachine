@@ -1,1 +1,0 @@
-- The parts list's Play, Mute, Solo and Roll columns are headed by pictures instead of words, so each is only as wide as its boxes, in every language, and the piano rolls get the room; point at a column to see its name.

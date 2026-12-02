@@ -1,1 +1,0 @@
-- **Ctrl+Tab** hides the parts list and, pressed again, brings back the view it had.
