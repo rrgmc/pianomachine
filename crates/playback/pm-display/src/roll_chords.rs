@@ -2,7 +2,7 @@
 //! across the roll at the moment the chord starts, falling with the notes so it reaches the
 //! keyboard as the chord sounds, and the chord's name just above it at the roll's left, in the
 //! main text size, whose capitals stand as tall as the note names in the falling boxes.
-//! Both are drawn before the notes, so the notes cover them.
+//! Both are drawn after the notes, over them, so a long note never hides a chord.
 //!
 //! The chords come from one of two sources ([`RollChords`]): the song's own chart
 //! ([`Song::chord_marks`], as written, the same on every roll), or chords detected from each part's

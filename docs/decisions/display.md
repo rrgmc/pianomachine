@@ -432,13 +432,16 @@ chart and chords detected per part** (2026-12-02).
 - **Why**: a chord player (a pianist's left hand, a guitarist reading along) reads the harmony,
   not every note; a name where the chord starts says what the coming notes make. A line falling
   with the notes needs no reading of time: the chord sounds as its line reaches the keys.
-- **Behind the notes and faint**: drawn before the notes so they cover it, in a dim blue apart
-  from every note color; a name without room (too close to the one below, or past the top)
+- **Over the notes, and faint**: drawn after the notes, in a dim blue apart from every note
+  color; a name without room (too close to the one below, or past the top)
   is left out, its line kept. Nothing is drawn for the chord already sounding: the notes on the
   keys say it.
 - **The name as large as the note names in the boxes** (changed 2026-12-02; it was the small
   text size): in the main text size, whose capitals stand as tall as the boxes' letters, so a
   name reads at the same glance as the notes under it.
+- **Over the notes** (changed 2026-12-02; they were drawn behind them): a long held note hid the
+  name and the line where it crossed them, just where a chord player looks; the line is faint
+  enough to leave the notes readable through it.
 - **The song's chart** is the `%` chord marks the lyrics show (see the decision above), as written
   and untransposed, on every roll: they are song-wide.
 - **Detected per part** names the chords of each part from its own notes, in English (`Am7`, `F#`,

@@ -1055,10 +1055,10 @@ impl Screen {
                 .iter()
                 .map(|keyboard| Frame { keyboard, ..frame })
                 .collect();
+            self.draw_notes(canvas, &frames, shown, &mut lits)?;
             if !drums_only {
                 self.draw_roll_chords(canvas, text, &frames, shown)?;
             }
-            self.draw_notes(canvas, &frames, shown, &mut lits)?;
             if let Some(fit) = &fit {
                 for (frame, change) in frames.iter().zip(&fit.coming) {
                     if let Some(change) = change {
@@ -1510,7 +1510,7 @@ impl Screen {
         Ok(())
     }
 
-    /// The chords [`Shown::roll_chords`] asks for, across each roll of `frames`, behind its notes:
+    /// The chords [`Shown::roll_chords`] asks for, across each roll of `frames`, over its notes:
     /// the song's chart on every roll, or on each the chords of the part drawn on it that names
     /// chords longest.
     fn draw_roll_chords(

@@ -98,8 +98,8 @@ keyboard, the parts list and the text.
   given, with a line for chords on top when `chords` is asked and the song has `chord_marks`; `Screen::top` counts it, so the notes, the parts list and every hit
   test move down with it.
 - **Chords on the rolls** (`Shown::roll_chords`, a `RollChords`: off, the chart, detected) are
-  drawn by `Screen::draw_roll_chords` once the frames are laid out and before `draw_notes`, so the
-  notes cover them; never with the drums alone. See [Chords on the rolls](#chords-on-the-rolls).
+  drawn by `Screen::draw_roll_chords` once the frames are laid out and after `draw_notes`, so they
+  lie over the notes; never with the drums alone. See [Chords on the rolls](#chords-on-the-rolls).
 
 ## Lyrics
 
