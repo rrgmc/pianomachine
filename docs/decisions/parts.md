@@ -113,7 +113,9 @@ and the player is the one who knows how they practice a song.
   strip** (2026-12-02), as the MIDI port list is: a view is put back with a click or its number
   (1–9) in the list. Shift, Ctrl and Alt with a number are already the parts' mute, solo and roll,
   so a view's number works inside the list, and the button comes first in the strip so a narrow
-  window keeps it. The list ends with saving a new view, exporting and importing.
+  window keeps it. The list is the views, then saving a new view; importing and exporting; and
+  the views folder, the three groups set apart by rules (2026-12-02; the person found one run of
+  lines confusing).
 - **A view saved is named "View N" and renamed by typing** (F2 in the list), rather than asking
   for a name before saving: saving stays one step, and most views never need another name.
 - **The view put back is named under the parts, with an asterisk once the parts have changed
@@ -147,7 +149,7 @@ same file, and only when the same song's views change on both.
   any for songs the new one lacks or has otherwise: bring them, keeping the new folder's views and
   adding the old ones; bring them, replacing the new folder's where they differ; or leave them.
   Choosing a folder another computer already uses should not lose either side's views.
-- **Save to and load from another folder ask for a folder each time** (2026-12-02), for a one-off
+- **Import views from and export all views to ask for a folder each time** (2026-12-02), for a one-off
   copy, such as a USB stick, or a device whose storage cannot be synced, without changing the
   views folder. On iOS a provider's files are only reached through the Files app and downloaded
   when opened, so a phone port is likely to rely on these, as

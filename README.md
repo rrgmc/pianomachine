@@ -275,10 +275,10 @@ or soloed, curated or by channel, how many rolls and which roll each part is on,
 muted or soloed. Save as many as you like for a song, such as "Right hand" or "Bass and drums".
 
 - **V**, or the **Views** button at the start of the control strip, opens the song's views.
-  Click one, or press its number, to put it back. **Save the parts as a new view** saves them as
-  they are now, as "View 1", "View 2" and so on.
+  Click one, or press its number, to put it back. **Save as new view** saves the parts as they
+  are now, as "View 1", "View 2" and so on.
 - The view you put back is named under the parts list, left of **Play all**. Once you change a
-  part, an asterisk follows its name there and in the list, and the list offers **Save the changes
+  part, an asterisk follows its name there and in the list, and the list offers **Save changes
   to** that view. Nothing asks you to save: pick another view or carry on as you like.
 - **F2** renames the view picked: type the name and press **Enter** (**Esc** keeps the old one).
 - **Delete**, or a right-click on a view, deletes it; press or click it again to confirm.
@@ -297,11 +297,11 @@ song's views are read when you open it and when you open its views, so a view sa
 computer shows up on the other once the drive has copied it. Avoid changing the same song's views
 on two computers at the same moment.
 
-For a one-off copy, such as onto a USB stick, **Save every song's views to another folder** and
-**Load views from another folder** ask for a folder each time and leave the views folder as it
-is. When loading, songs with no views here take the loaded ones; where a song has other views
-here, you are asked once whether to **append** the loaded views (a name already used gets a
-number) or **overwrite** them.
+For a one-off copy, such as onto a USB stick, **Export all views to…** and **Import views
+from…** ask for a folder each time and leave the views folder as it is. When importing, songs with
+no views here take the imported ones; where a song has other views here, you are asked once
+whether to **append** the imported views (a name already used gets a number) or **overwrite**
+them.
 
 ## Drums
 

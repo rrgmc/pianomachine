@@ -3292,22 +3292,22 @@ impl App {
             FolderFor::Choose => self.change_views_folder(folder),
             FolderFor::Export => match self.views.export(&folder) {
                 Ok(songs) => self.notify(format!(
-                    "Saved the views of {songs} song{} to {shown}",
+                    "Exported the views of {songs} song{} to {shown}",
                     if songs == 1 { "" } else { "s" }
                 )),
                 Err(e) => {
-                    tracing::warn!(folder = %folder.display(), "cannot save the views: {e}");
-                    self.notify(format!("Cannot save the views: {e}"));
+                    tracing::warn!(folder = %folder.display(), "cannot export the views: {e}");
+                    self.notify(format!("Cannot export the views: {e}"));
                 }
             },
             FolderFor::Import => match self.views.plan_import(&folder) {
                 Ok(plan) if plan.differ.is_empty() => self.finish_import(&plan, false),
                 Ok(plan) => self.views_menu = Some(Menu::import(plan)),
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-                    self.notify(format!("No views to load in {shown}"));
+                    self.notify(format!("No views to import in {shown}"));
                 }
                 Err(e) => {
-                    tracing::warn!(folder = %folder.display(), "cannot load the views: {e}");
+                    tracing::warn!(folder = %folder.display(), "cannot import the views: {e}");
                     self.notify(format!("Cannot read {shown}: {e}"));
                 }
             },
@@ -3323,7 +3323,7 @@ impl App {
             Answer::Append => self.finish_import(&plan, false),
             Answer::Overwrite => self.finish_import(&plan, true),
             Answer::Cancel if moving => self.notify("The old folder's views stay where they are"),
-            Answer::Cancel => self.notify("Nothing loaded"),
+            Answer::Cancel => self.notify("Nothing imported"),
         }
     }
 

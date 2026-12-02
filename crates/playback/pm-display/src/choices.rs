@@ -5,7 +5,7 @@
 //! keeps which line is selected.
 
 use sdl3::pixels::Color;
-use sdl3::render::{BlendMode, FRect, WindowCanvas};
+use sdl3::render::{BlendMode, FPoint, FRect, WindowCanvas};
 
 use crate::text::Text;
 
@@ -22,6 +22,8 @@ pub struct ChoiceList {
     pub current: Option<usize>,
     /// How to use it, dim at the bottom.
     pub hint: String,
+    /// The lines a thin rule is drawn above, setting groups of lines apart.
+    pub separators: Vec<usize>,
 }
 
 /// What a click hit while a list is open.
@@ -143,6 +145,10 @@ impl ChoiceLayout {
                 break;
             };
             let y = self.row_y(row);
+            if row > 0 && list.separators.contains(&i) {
+                canvas.set_draw_color(Color::RGB(72, 72, 88));
+                canvas.draw_line(FPoint::new(r.x + PAD, y), FPoint::new(r.x + r.w - PAD, y))?;
+            }
             if i == list.selected {
                 canvas.set_draw_color(Color::RGB(52, 52, 70));
                 canvas.fill_rect(FRect::new(r.x + 2.0, y, r.w - 4.0, self.line_h))?;
@@ -182,6 +188,7 @@ mod tests {
             selected,
             current: Some(0),
             hint: "Up/Down  Enter  Esc".into(),
+            separators: vec![1],
         }
     }
 

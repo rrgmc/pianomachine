@@ -329,6 +329,7 @@ impl PortList {
             selected: self.selected,
             current: self.current,
             hint: "Up/Down choose   Enter or click pick   Esc close".into(),
+            separators: Vec::new(),
         }
     }
 }
