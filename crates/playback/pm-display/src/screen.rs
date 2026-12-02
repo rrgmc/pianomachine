@@ -861,10 +861,19 @@ impl Screen {
         let (width, height) = canvas.output_size()?;
         let (width, height) = (width as f32, height as f32);
         let focus_hidden = shown.map(|s| self.focus_hidden(&s));
+        // Only the rolls with a part on them are drawn, numbered from 0 in their order; `numbers`
+        // keeps each one's own number, from 0, for its label and color.
+        let rolls_set = shown.map_or(1, |s| s.rolls);
+        let kept = shown.map(|s| self.rolls_kept(&s));
         let shown = shown.map(|s| Shown {
             hidden: focus_hidden.as_deref().unwrap_or(s.hidden),
+            roll: kept.as_ref().map_or(s.roll, |(roll, _)| roll),
+            rolls: kept
+                .as_ref()
+                .map_or(s.rolls, |(_, numbers)| numbers.len() as u8),
             ..s
         });
+        let numbers: Vec<u8> = kept.as_ref().map_or_else(|| vec![0], |(_, n)| n.clone());
         let top = self.top();
         let keys_h = Self::keys_h(height);
         let hit_y = height - keys_h;
@@ -985,14 +994,18 @@ impl Screen {
         for (board, lit) in drawn.iter().zip(&lits) {
             self.draw_keyboard(canvas, board, hit_y, keys_h, lit, held)?;
         }
-        if drawn.len() > 1 {
-            let icons = self.roll_icons(&overlay.parts, drawn.len());
+        // Labeled whenever there are several rolls, as the Roll boxes are colored then, even
+        // with one drawn.
+        if rolls_set > 1 {
+            let icons = self.roll_icons(&overlay.parts, usize::from(rolls_set));
             let side = Self::note_side(text);
-            for (number, ((board, empty), icons)) in (1..).zip(drawn.iter().zip(&empty).zip(&icons))
-            {
-                let color = Self::ROLL_COLORS[(number as usize - 1) % Self::ROLL_COLORS.len()];
+            for ((board, empty), &number) in drawn.iter().zip(&empty).zip(&numbers) {
+                let color = Self::ROLL_COLORS[usize::from(number) % Self::ROLL_COLORS.len()];
+                let icons = icons
+                    .get(usize::from(number))
+                    .map_or(&[][..], Vec::as_slice);
                 let label = RollLabel {
-                    number,
+                    number: u32::from(number) + 1,
                     color,
                     icons,
                     side,
@@ -1009,8 +1022,7 @@ impl Screen {
             };
             draw_pads(canvas, text, strip, hit_y, keys_h, pads)?;
         }
-        let rolls = shown.map_or(1, |s| s.rolls);
-        self.draw_parts(canvas, text, overlay, (width, height), rolls)?;
+        self.draw_parts(canvas, text, overlay, (width, height), rolls_set)?;
         if let (Some(strip), Some(controls)) = (self.strip(text, width, overlay), &overlay.controls)
         {
             controls::draw(canvas, text, &strip, controls)?;
@@ -1141,6 +1153,34 @@ impl Screen {
                     || part != shown.focus && place.roll(part) == 0
             })
             .collect()
+    }
+
+    /// The rolls of `shown` drawn: those with a melodic part on them, played or not, and the
+    /// first when none has. As each part's roll among them, from 0 in their order, by part
+    /// number; and each one's own roll, from 0. A roll with no part is left out of the screen
+    /// rather than drawn empty, though it is still counted as a roll.
+    fn rolls_kept(&self, shown: &Shown) -> (Vec<u8>, Vec<u8>) {
+        let place = Place::of(shown);
+        let mut used = vec![false; place.count];
+        for part in (0..self.views.len()).filter(|&p| self.part_keys[p].is_some()) {
+            used[place.roll(part)] = true;
+        }
+        if !used.contains(&true) {
+            used[0] = true;
+        }
+        let numbers: Vec<u8> = (0..place.count)
+            .filter(|&r| used[r])
+            .map(|r| r as u8)
+            .collect();
+        let roll = (0..shown.roll.len())
+            .map(|part| {
+                // Past every kept roll, or on a dropped one: then the part has no melodic notes,
+                // so any roll does; the first kept one at or before it.
+                let own = place.roll(part) as u8;
+                numbers.iter().rposition(|&n| n <= own).unwrap_or(0) as u8
+            })
+            .collect();
+        (roll, numbers)
     }
 
     /// The kind pictures over each of `rolls` piano rolls, beside its number: every melodic part
@@ -3118,6 +3158,60 @@ mod tests {
             ],
             "the bass kept, the far note left out"
         );
+    }
+
+    #[test]
+    fn a_roll_with_no_part_on_it_is_not_drawn() {
+        // Two melodic parts and the drums.
+        let song = Song {
+            notes: vec![note(36, 0), note(64, 1), note(38, 9)],
+            duration_us: 100_000,
+            ..Song::default()
+        };
+        let parts = Parts::automatic(&song);
+        let screen = Screen::for_song(&song, &parts, 0);
+        let drums = (0..3)
+            .find(|&i| screen.part_keys[i].is_none())
+            .expect("a drum part");
+        let melodic: Vec<usize> = (0..3).filter(|&i| i != drums).collect();
+        let kept = |rolls: u8, on: [u8; 2], drum_roll: u8| {
+            let mut roll = vec![0; 3];
+            roll[melodic[0]] = on[0];
+            roll[melodic[1]] = on[1];
+            roll[drums] = drum_roll;
+            let shown = Shown {
+                song: &song,
+                parts: &parts,
+                played: &[],
+                roll: &roll,
+                rolls,
+                note_names: true,
+                repeated_names: true,
+                muted: &[],
+                hidden: &[],
+                solo: &[],
+                loop_marks: [None; 2],
+                transpose: 0,
+                lyrics: None,
+                scheme: Scheme::default(),
+                held: 0,
+                held_drums: 0,
+                drums_always: false,
+                auto_fit: false,
+                muted_lanes: [false; DrumLane::ALL.len()],
+                solo_lanes: [false; DrumLane::ALL.len()],
+                focus: 0,
+            };
+            let (roll, numbers) = screen.rolls_kept(&shown);
+            ([roll[melodic[0]], roll[melodic[1]], roll[drums]], numbers)
+        };
+        // Three rolls, the middle one holding only the drums: it is left out, and the third
+        // is drawn second, keeping its own number.
+        assert_eq!(kept(3, [0, 2], 1), ([0, 1, 0], vec![0, 2]));
+        // Nothing on the first: the second is drawn alone.
+        assert_eq!(kept(3, [1, 1], 0), ([0, 0, 0], vec![1]));
+        // Every roll used: all drawn as they are.
+        assert_eq!(kept(2, [0, 1], 1), ([0, 1, 1], vec![0, 1]));
     }
 
     #[test]

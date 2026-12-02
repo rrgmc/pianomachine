@@ -56,8 +56,11 @@ keyboard, the parts list and the text.
   the rest. With several rolls, `draw_roll_number` draws a `RollLabel`: the roll's number on a chip
   in its `ROLL_COLORS` color, then `roll_icons`' kind pictures of the melodic parts on it (by
   `PartLine::roll`, the overlay's lines being the parts by number), on a dark band, as many as the
-  roll's width holds. How many rolls there are is the app's to say; the screen never drops an empty one. A
-  frame without `Shown` keeps the whole song's range. `Screen::rolls_fit` says whether every
+  roll's width holds. How many rolls there are is the app's to say, but `draw` lays out only those
+  with a melodic part on them: `rolls_kept` renumbers the parts' rolls over the kept ones, and
+  everything after works on that `Shown`, while the labels and the parts list keep the rolls' own
+  numbers. `rolls_fit` counts every roll, an empty one as `EMPTY_ROLL`, so another roll is added
+  only with room for a part moved onto it. A frame without `Shown` keeps the whole song's range. `Screen::rolls_fit` says whether every
   white key of the rolls would be at least `COMFORT_WHITE` wide in a given window, beside the drum
   strip as `drum_strip` sizes it; the app asks it before adding a roll. With auto-fit it counts
   `sections::widest_together`, the most white keys the rolls' sections show at once (each roll
