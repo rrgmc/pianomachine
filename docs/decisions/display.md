@@ -453,5 +453,14 @@ chart and chords detected per part** (2026-12-02).
   agree about 3 points more on root and major-minor, but lose the sevenths a chord player wants
   and a quarter of charted chords are.
 - **Experimental**: three beats in four is enough to read along, not to trust beat by beat, and
-  the chart is shown as written (solfège, untransposed). `--roll-chords off|chart|detected` starts
-  with a choice, for screenshots.
+  the chart is shown as written (solfège, untransposed). `--roll-chords off|chart|detected|struck`
+  starts with a choice, for screenshots.
+- **Detected chords can be drawn where they are struck, as a fourth choice beside the beat**
+  (2026-12-02): the chord is still named beat by beat, but its line falls at the earliest start of
+  a note bringing in one of its tones the chord before lacks, from half a beat before the beat to
+  the end of it; at the beat when none is struck there (a chord from a held note, or a rest).
+  **Why**: reading along, the eye follows the attacks; a line between two attacks reads as a cue
+  to play something there, and a chord pushed an eighth early had its line after the hands moved.
+  **Both are kept**: the beat is where the harmony is measured and reads as a bar grid; which
+  reads better while playing is still being tried. Only the line moves: the names, and what the
+  Package Builder measures against charts, are the beat's.

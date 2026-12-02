@@ -350,7 +350,7 @@ window of the system's: it is used with the same keys and mouse as the rest of t
   is still being tried (2026-12-02), so a feature can be used before it is settled without being
   mistaken for one that is. A heading is no setting: the arrows and a click pass over it.
   It holds the chords over the lyrics and the chords on the rolls; a setting with more than two
-  values, as the chords on the rolls (off, the song's chart, detected per part), cycles: Enter,
+  values, as the chords on the rolls (off, the song's chart, detected per part at the beat or where struck), cycles: Enter,
   Right or a click to the next, Left or a right-click back.
 - **Every key keeps working**, and a strip button stays where it is: the list adds a way to each
   setting, it takes none away. A change made in the list shows the same notice the key does, and is

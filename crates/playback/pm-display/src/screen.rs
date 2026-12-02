@@ -309,7 +309,9 @@ pub struct Screen {
     /// The chords detected from each part's notes, transposed, as the rolls label them: each
     /// change's start and the chord's name, by part number. Empty for a screen not made for a
     /// song.
-    part_chords: Vec<Vec<(u64, String)>>,
+    part_chords: roll_chords::PartMarks,
+    /// As [`Screen::part_chords`], each change where it is struck.
+    part_chords_struck: roll_chords::PartMarks,
     /// How long each part names a chord, in microseconds, by part number: a roll shows the
     /// chords of the part on it that names them longest.
     part_chords_us: Vec<u64>,
@@ -476,6 +478,7 @@ impl Screen {
             has_chords: false,
             lyrics_h: 0.0,
             part_chords: Vec::new(),
+            part_chords_struck: Vec::new(),
             part_chords_us: Vec::new(),
         }
     }
@@ -551,8 +554,11 @@ impl Screen {
             }
         }
         screen.activity = timeline_heights(&sounding, &onsets);
-        (screen.part_chords, screen.part_chords_us) =
-            roll_chords::part_marks(song, parts, transpose);
+        (
+            screen.part_chords,
+            screen.part_chords_struck,
+            screen.part_chords_us,
+        ) = roll_chords::part_marks(song, parts, transpose);
         screen.views = screen
             .drum_parts
             .iter()
@@ -1539,7 +1545,12 @@ impl Screen {
                     roll_chords::draw(canvas, small, frame, &in_view)?;
                 }
             }
-            RollChords::Detected => {
+            RollChords::Detected | RollChords::Struck => {
+                let marks = if shown.roll_chords == RollChords::Struck {
+                    &self.part_chords_struck
+                } else {
+                    &self.part_chords
+                };
                 let place = Place::of(&shown);
                 let on_rolls = self.roll_parts(shown.played, shown.hidden, place);
                 for (frame, parts) in frames.iter().zip(&on_rolls) {
@@ -1548,7 +1559,7 @@ impl Screen {
                     else {
                         continue;
                     };
-                    roll_chords::draw(canvas, small, frame, &self.part_chords[part])?;
+                    roll_chords::draw(canvas, small, frame, &marks[part])?;
                 }
             }
         }

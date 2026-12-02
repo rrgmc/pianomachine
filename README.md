@@ -389,12 +389,14 @@ line. They are shown as the file writes them: a file in solfège shows `LA-` for
 transposed song still shows the chords of the original key.
 
 **Chords on the rolls** (Settings, under Experimental; off at first, or `--roll-chords
-off|chart|detected`) draws a faint line across a piano roll where each chord starts, falling with
+off|chart|detected|struck`) draws a faint line across a piano roll where each chord starts, falling with
 the notes, with the chord's name small above it at the roll's left. **The song's chart** shows the
 chords the file marks, as written, on every roll. **Detected per part** names the chords each part
 plays from its own notes (`Am7`, `F#`, `C/E`, following a transposition), on the roll of the part
 that holds the most chords: a part that plays one note at a time, such as the tune or the bass,
-gets none. Detected chords agree with a human chart about three beats in four.
+gets none. A detected chord's line falls at the beat it is named from, or, with **detected per
+part, where struck**, where the chord's notes are played, so a chord played a little early or late
+lines up with its notes. Detected chords agree with a human chart about three beats in four.
 
 Text in the file that is not sung is left out: sequencer credits and contact details, publishers'
 notices, and chord or key names. Words written all in capitals are shown in sentence case.

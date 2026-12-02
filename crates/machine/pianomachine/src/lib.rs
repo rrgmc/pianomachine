@@ -311,7 +311,7 @@ const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] 
                      [--speed PERCENT] \
                      [--transpose N] \
                      [--loop A,B] [--metronome] [--no-count-in] [--click-volume PERCENT] \
-                     [--lyrics on|off] [--chords on|off] [--roll-chords off|chart|detected] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--no-lights] [--drums] [--parts-view full|switches|names|hidden] \
+                     [--lyrics on|off] [--chords on|off] [--roll-chords off|chart|detected|struck] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--no-lights] [--drums] [--parts-view full|switches|names|hidden] \
                      [--colors pitch|part] [--api-port N | --no-api] [SONG.mid | PACKAGE.pmpkg]\n       \
                      pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT] \
                      [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--rolls N] \
@@ -617,7 +617,7 @@ fn parse_args(settings: &Settings) -> Result<Args> {
                     .as_ref()
                     .and_then(|s| s.to_str())
                     .and_then(RollChords::from_name)
-                    .context("--roll-chords needs off, chart or detected")?;
+                    .context("--roll-chords needs off, chart, detected or struck")?;
             }
             Some("--chords") => {
                 args.chords = match it.next().as_ref().and_then(|s| s.to_str()) {

@@ -233,6 +233,7 @@ pub fn roll_chords_key(choice: RollChords) -> &'static str {
         RollChords::Off => "settings-off",
         RollChords::Chart => "settings-roll-chords-chart",
         RollChords::Detected => "settings-roll-chords-detected",
+        RollChords::Struck => "settings-roll-chords-struck",
     }
 }
 
@@ -280,6 +281,14 @@ mod tests {
             ..values()
         });
         assert_eq!(detected.items[13], "Chords on the rolls: detected per part");
+        let struck = Menu::default().view(&Values {
+            roll_chords: RollChords::Struck,
+            ..values()
+        });
+        assert_eq!(
+            struck.items[13],
+            "Chords on the rolls: detected per part, where struck"
+        );
         assert_eq!(list.separators, [2, 8, 10, 11], "rules above each group");
         assert_eq!(list.headings, [11]);
         let none = Menu::default().view(&Values {

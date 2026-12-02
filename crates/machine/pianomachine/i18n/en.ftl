@@ -198,6 +198,7 @@ settings-chords = Chords over the lyrics
 settings-roll-chords = Chords on the rolls
 settings-roll-chords-chart = the song's chart
 settings-roll-chords-detected = detected per part
+settings-roll-chords-struck = detected per part, where struck
 
 ## Sound and the SoundFont bank
 

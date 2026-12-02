@@ -106,7 +106,7 @@ pub struct DisplaySettings {
     /// Whether the chord symbols a song marks are drawn over its lyrics (Settings, experimental).
     pub chords: bool,
     /// Which chords the piano rolls show (Settings, experimental), as `--roll-chords` names it:
-    /// `off`, `chart` or `detected`.
+    /// `off`, `chart`, `detected` or `struck`.
     pub roll_chords: String,
 }
 

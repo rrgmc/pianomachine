@@ -396,6 +396,58 @@ impl Detector {
         spans(wins, &labels)
     }
 
+    /// Where each of `spans` (as [`Detector::detect`] gave them for the same `include`) is struck:
+    /// the earliest start of a note that `include` takes, of one of the chord's tones that the
+    /// chord before it lacks, from half the window before the span's start to the end of its first
+    /// window; the span's start when none is struck there, as when the chord comes from a held
+    /// note. With a chord before it of the same tones, or
+    /// none just before it, any of its tones counts. Never before
+    /// the span before it is struck.
+    pub fn struck(
+        &self,
+        song: &Song,
+        include: impl Fn(usize, &Note) -> bool,
+        spans: &[ChordSpan],
+    ) -> Vec<u64> {
+        let wins = windows(song, self.windows);
+        let notes = &song.notes;
+        let mut out: Vec<u64> = Vec::with_capacity(spans.len());
+        for (s, span) in spans.iter().enumerate() {
+            let at = {
+                let start = span.start_us;
+                let w = wins.partition_point(|w| w.0 < start);
+                let before = w
+                    .checked_sub(1)
+                    .and_then(|p| wins.get(p))
+                    .map_or(start, |p| start - (start - p.0) / 2);
+                let prev = s.checked_sub(1).map(|p| &spans[p]);
+                // After the chord before is struck, so the lines keep their order.
+                let from = out.last().map_or(before, |&p| before.max(p + 1));
+                let to = wins.get(w).map_or(span.end_us, |w| w.1.min(span.end_us));
+                let tones = span.chord.mask();
+                let new = match prev {
+                    Some(p) if p.end_us == start => tones & !p.chord.mask(),
+                    _ => 0,
+                };
+                let wanted = if new == 0 { tones } else { new };
+                let first = notes.partition_point(|n| n.start_us < from);
+                notes[first..]
+                    .iter()
+                    .enumerate()
+                    .take_while(|(_, n)| n.start_us < to)
+                    .find(|&(i, n)| {
+                        !n.drums
+                            && n.end_us > n.start_us
+                            && wanted & 1 << (n.key % 12) != 0
+                            && include(first + i, n)
+                    })
+                    .map_or(start, |(_, n)| n.start_us)
+            };
+            out.push(at);
+        }
+        out
+    }
+
     /// The score of chord `(root, kind, mask)` for the window heard as `h`.
     fn score(&self, h: &Heard, (root, kind, mask): (u8, ChordKind, u16)) -> f32 {
         let inside: f32 = (0..12).filter(|p| mask & 1 << p != 0).map(|p| h.x[p]).sum();
@@ -414,6 +466,25 @@ pub fn detect_parts(song: &Song, parts: &Parts) -> Vec<Vec<ChordSpan>> {
     Detector::PART.detect_groups(song, parts.parts.len(), |i, _| {
         parts.note_part.get(i).map(|&p| usize::from(p))
     })
+}
+
+/// Where each chord of [`detect_parts`]' `detected` is struck, by part number
+/// ([`Detector::struck`]).
+pub fn struck_parts(song: &Song, parts: &Parts, detected: &[Vec<ChordSpan>]) -> Vec<Vec<u64>> {
+    detected
+        .iter()
+        .enumerate()
+        .map(|(p, spans)| {
+            if spans.is_empty() {
+                return Vec::new();
+            }
+            Detector::PART.struck(
+                song,
+                |i, _| parts.note_part.get(i).map(|&q| usize::from(q)) == Some(p),
+                spans,
+            )
+        })
+        .collect()
 }
 
 /// A window as heard.
@@ -1143,6 +1214,58 @@ mod tests {
             [(0, "C".to_owned()), (4, "F".to_owned())]
         );
         assert!(chords[1].is_empty());
+    }
+
+    #[test]
+    fn a_chord_is_struck_where_its_new_tones_start() {
+        // In eighths: C for a bar less an eighth; F pushed an eighth before beat 4 and held; on
+        // beat 8 its F holds on and G, B and D come in a quarter beat late, as G7.
+        const BEAT: u64 = 500_000;
+        let note = |from: u64, to: u64, key| Note {
+            start_us: from,
+            end_us: to,
+            key,
+            velocity: 90,
+            channel: 0,
+            track: 0,
+            drums: false,
+        };
+        let push = 4 * BEAT - BEAT / 2;
+        let late = 8 * BEAT + BEAT / 4;
+        let mut song = song(&block(0, 12, &[]));
+        song.notes = [48, 64, 67]
+            .map(|k| note(0, push, k))
+            .into_iter()
+            .chain([53, 57, 60].map(|k| note(push, 8 * BEAT, k)))
+            .chain([note(8 * BEAT, 12 * BEAT, 53)])
+            .chain([55, 59, 62].map(|k| note(late, 12 * BEAT, k)))
+            .collect();
+        song.notes.sort_by_key(|n| n.start_us);
+        song.duration_us = 12 * BEAT;
+        song.tempo_map.beats = (0..12u64)
+            .map(|i| crate::Beat {
+                time_us: i * BEAT,
+                bar: (i / 4) as u32,
+                beat: (i % 4) as u8,
+                beats_in_bar: 4,
+            })
+            .collect();
+        let spans = Detector::PART.detect(&song, |_, _| true);
+        assert_eq!(
+            names(&spans),
+            [
+                (0, "C".to_owned()),
+                (4, "F".to_owned()),
+                (8, "G7/F".to_owned())
+            ]
+        );
+        let struck = Detector::PART.struck(&song, |_, _| true, &spans);
+        assert_eq!(struck, [0, push, late], "the push, then the late G");
+        // With no note to strike it, a chord keeps its start.
+        assert_eq!(
+            Detector::PART.struck(&song, |_, _| false, &spans),
+            [0, 4 * BEAT, 8 * BEAT]
+        );
     }
 
     #[test]

@@ -190,6 +190,7 @@ settings-chords = Cifras sobre a letra
 settings-roll-chords = Acordes nos rolos
 settings-roll-chords-chart = a cifra da música
 settings-roll-chords-detected = detectados por parte
+settings-roll-chords-struck = detectados por parte, onde são tocados
 
 ## O som e o banco SoundFont
 

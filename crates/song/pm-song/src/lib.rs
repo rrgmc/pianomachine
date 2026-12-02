@@ -22,7 +22,7 @@ use std::path::Path;
 
 pub use chords::{
     Agreement, Chord, ChordKind, ChordSpan, ChordSymbol, Detector, Gate, Windows, agreement,
-    chord_at, detect_parts, read_chart, read_symbol,
+    chord_at, detect_parts, read_chart, read_symbol, struck_parts,
 };
 pub use fixes::{
     BEND_CENTER, CC_BANK_SELECT_LSB, CC_BANK_SELECT_MSB, CHANNELS, FIRST_KIT_BANK, Fix,
