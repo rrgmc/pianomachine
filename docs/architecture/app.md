@@ -107,8 +107,7 @@ puts it alone on a new one and plays it (a right-click, Alt+Shift);
 `add_roll` and `remove_roll` (Alt+`=`/`-`, the strip's Rolls stepper) change the count, the
 latter taking the rightmost empty roll or merging the last into the one before; `place_rolls`
 applies `--rolls` and `--roll`. Each refuses with a reason the app shows. `App::change_rolls`
-runs one, and when it added a roll asks `Screen::rolls_fit` with the window's size as last seen
-(`App::frame_size`), undoing it, and any part it played, when there is no room.
+runs one and names the new count; the window's width never refuses a roll.
 `muted` and `solo` are the UI's copy; `set_muted` and `set_solo` call `sync_mutes`, which sets every
 part's bit in `Shared::mutes` from `Loaded::audible` (not muted, and soloed if any part is), and
 `NO_PART`'s bit while a part is soloed, so the audio thread knows nothing of solo. The same runs when

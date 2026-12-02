@@ -122,13 +122,12 @@ only where its notes are drawn, never what sounds or which parts are played.
   too easy to set off by accident; so a part's left-click only cycles the rolls there are, and the
   count is a stepper of its own (see [the keys](interface.md#the-keys-for-parts)). The one way a
   roll is made with a part on it is the right-click that asks for exactly that.
-- **As many rolls as the window has room for, nine at most**: a roll is added only while every
-  white key stays at least as wide as the drum lanes leave the keys before narrowing
-  (22 pixels), at every moment of the song; otherwise the app says there is no room. With
-  auto-fit on, that counts the keys the rolls' sections show together at each moment (2026-12-01):
-  counting each roll over the whole song refused a roll that auto-fit would have drawn with room
-  to spare, as two rolls rarely need their widest keys at once. Nine keeps a roll's number one
-  digit, which the parts list's column is sized for.
+- **Up to nine rolls, whatever the window's width** (2026-12-02): the keys narrow to share the
+  room. Until then a roll was added only while every white key stayed at least 22 pixels wide,
+  but the check refused a right-click's new roll that was then drawn with keys well wider than
+  that, while adding an empty roll and moving the part onto it went unchecked; the player can
+  judge narrow keys on the screen and take the roll away. Nine keeps a roll's number one digit,
+  which the parts list's column is sized for.
 - **Taking a roll away takes the rightmost empty one**; with none empty, the last roll's parts
   join the one before it. Nothing is lost from the screen without a place to go.
 - **Each roll runs C to C over only the keys its own parts play** (of those, the parts played; see
