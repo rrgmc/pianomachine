@@ -138,6 +138,12 @@ only where its notes are drawn, never what sounds or which parts are played.
   number**: it was asked for, so it stays in its place rather than vanishing, and a roll that moved
   when it emptied would lose the player's sense of where each roll is. With more than one roll each
   is numbered at its top left, matching the digits in the parts list.
+- **A roll with no melodic part on it at all, played or not, is not drawn** (2026-12-01): an empty
+  octave with nothing that could ever fall there only took room from the rolls in use. The rolls
+  left keep their own numbers and colors, so roll 3 stays roll 3 with roll 2 gone, and the roll is
+  still counted: moving a part onto it brings it back in its place. The rule above stands for a
+  roll whose parts are all unplayed, as it is where they fall once played. A drum part does not
+  keep a roll, its notes falling in the drum strip. With every roll empty, the first is drawn.
 - **Every roll has the same key width**, so the room between them is shared by how many keys each
   shows, and a note looks the same on any.
 - **A roll with no part played on it shows no notes** (2026-12-01, the same day it was made to

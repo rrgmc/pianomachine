@@ -61,6 +61,20 @@ play it, and the box is never lit** (2026-12-01): it says where the part falls o
 not a switch, so it is drawn as an unchecked box with the number, where past the first roll it had
 been filled green like a checked box.
 
+**With more than one roll, each roll has a fixed color of its own, by its number: its number chip
+over the roll and the Roll box of every part on it are filled with it; with one roll the box stays
+unfilled** (2026-12-01). The numbers alone made a part's roll slow to match to the roll on screen;
+a color is matched at a glance. The colors go by the roll's number, never by how many rolls there
+are, so roll 2 keeps its color as rolls come and go. A single roll has nothing to be told from, so
+it keeps the quiet unfilled box; the filled box is not a lit switch, as only several rolls fill it.
+
+**With more than one roll, the kind pictures of the melodic parts on a roll follow its number at
+its top, dimmed for a part not played** (2026-12-01). Which parts a roll holds could only be read
+from the parts list, one Roll box at a time; over the roll it is read where the notes fall. Every
+part on the roll is shown, played or not, as the roll is where it will fall once played; drum
+parts are left out, their notes falling in the drum strip whatever their roll. Pictures that do
+not fit in a narrow roll's width are left out rather than spilling onto the next roll.
+
 **A middle-click on a part's Roll box moves it to the next roll and plays it** (2026-12-01). With
 only parts played falling, moving a part aside to see it is two clicks, Roll then Play; this is
 one. A middle-click, since the right-click on the box was taken by the new roll; it has no key of
