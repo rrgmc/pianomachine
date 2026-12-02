@@ -48,7 +48,8 @@ executable, and the window gets the same drawing at run time from `pm_display::s
    screenshot. See [`api.md`](api.md).
 6. Open the file given, if any, as a dropped one is opened (`App::open`, `opened.rs`): a `.pmpkg`
    is added (copied into the packages folder unless a folder the catalog reads holds it already,
-   never over a different file of the same name; then the catalog is scanned again and the browser
+   named by `PackageMeta::file_stem`, replacing an older version of the same package and removing
+   its other files there, never over another package's; then the catalog is scanned again and the browser
    shown with a line naming it), anything else is loaded as a loose song. On macOS a double-clicked
    file arrives the same way, as SDL's drop event.
 

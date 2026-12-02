@@ -541,6 +541,10 @@ Packages are read from:
 - any folder given with `--packages DIR`;
 - the folders listed in the `PM_PACKAGES` variable.
 
+A package you double-click, drop on the window or open from the Files app is copied into the
+`packages` folder, named after the package. Adding a newer version of a package you already have
+replaces the older one.
+
 ## Making packages
 
 A package holds songs together with their parts, as its curator defined them. There are two ways to
