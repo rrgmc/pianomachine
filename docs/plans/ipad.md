@@ -51,12 +51,13 @@ behind a ‹ on the title (Android's BACK to be mapped to it later).
 
 ## 4. Settings and device behavior
 
-Done (2026-12-02), not yet tried on the iPad: the Colombo download asked for in a notice and in
-Settings, a bank file chosen in Settings on a computer, the screen kept on only while a song
-plays, and a pause when the app leaves the screen.
+Done (2026-12-02): the Colombo download asked for in a notice and in Settings, a bank file chosen
+in Settings on a computer, the screen kept on only while a song plays, and a pause when the app
+leaves the screen. Tried on the iPad the same day: the pause on going to the home screen, the
+screen dimming while paused, and Settings' bank row (Colombo, no Choose…).
 
-- **To check on the iPad**: the offer's Download and Not now, the screen dimming while paused and
-  not while playing, and the pause on going to the home screen.
+- **Still to check on the iPad**: the offer's Download and Not now, which shows only before Colombo
+  is on the device (a fresh install, or the bank deleted).
 - **A bank file on a device**: SDL has no file dialog there; a `.sf2` copied in through the Files
   app could be listed in Settings.
 - **Song views' folders**: SDL's folder dialog may do nothing on iOS (to check); a fixed
@@ -64,9 +65,9 @@ plays, and a pause when the app leaves the screen.
 
 ## 5. Bluetooth MIDI
 
-Done (2026-12-02), built but not yet tried on the iPad: Settings' Bluetooth MIDI row shows Apple's
-`CABTMIDICentralViewController` from the shell. To check on the iPad: the sheet opens and closes
-with Done, a keyboard pairs, and it then shows in the MIDI lists.
+Done (2026-12-02): Settings' Bluetooth MIDI row shows Apple's `CABTMIDICentralViewController` from
+the shell; on the iPad the sheet opens and closes with Done. Still to check: a keyboard paired
+there shows in the MIDI lists.
 
 ## 6. Distribution
 
