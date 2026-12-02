@@ -1,1 +1,0 @@
-- The **Roll** box of a part whose notes are not on the screen shows its roll's color darker.
