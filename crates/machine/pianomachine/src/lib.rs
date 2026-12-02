@@ -64,7 +64,7 @@
 //!
 //! Beside each part's name a light is lit while a note of the part sounds, so the parts playing
 //! can be told apart by ear and eye; **N** turns the lights off and on (`--no-lights` at the
-//! start). In the colors by part, each part's name is drawn in its color.
+//! start), and the choice is remembered for the next start. In the colors by part, each part's name is drawn in its color.
 //!
 //! The drum lanes are shown while a part with drums is played; **D** keeps them shown whenever the
 //! song has drums (`--drums` at the start), with the drums of the parts not played falling dimmed,
@@ -442,7 +442,7 @@ fn parse_args(settings: &Settings) -> Result<Args> {
         solo: Vec::new(),
         rolls: 1,
         roll: Vec::new(),
-        lights: true,
+        lights: settings.display.part_lights,
         parts_view: PartsView::Full,
         drums: settings.display.drums_always,
         by_channel: false,
@@ -2285,6 +2285,8 @@ impl App {
             }
             Keycode::N => {
                 self.lights = !self.lights;
+                let on = self.lights;
+                self.remember(|s| s.display.part_lights = on);
                 self.notify(format!(
                     "Part lights {}",
                     if self.lights { "on" } else { "off" }

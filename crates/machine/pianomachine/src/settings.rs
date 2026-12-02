@@ -87,6 +87,8 @@ pub struct DisplaySettings {
     /// Whether the drum lanes are shown whenever the song has drums (D), rather than only while a
     /// part with drums is played.
     pub drums_always: bool,
+    /// Whether the parts list lights a part while its note sounds (N).
+    pub part_lights: bool,
     /// How notes are colored (F1, F2), as `--colors` names it: `pitch` or `part`.
     pub colors: String,
 }
@@ -99,6 +101,7 @@ impl Default for DisplaySettings {
             repeated_names: true,
             auto_fit: true,
             drums_always: false,
+            part_lights: true,
             colors: scheme_name(Scheme::default()).to_owned(),
         }
     }
@@ -222,6 +225,7 @@ mod tests {
         settings.display.auto_fit = false;
         settings.practice.metronome = true;
         settings.display.drums_always = true;
+        settings.display.part_lights = false;
         settings.display.set_scheme(Scheme::Part);
         settings.write(&file).unwrap();
         assert_eq!(Settings::read(&file), settings);
