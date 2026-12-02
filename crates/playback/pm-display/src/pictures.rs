@@ -72,8 +72,6 @@ pub(crate) enum Mark {
     None,
     /// On: a check.
     Check,
-    /// A cross, for a switch that is on in a stronger way (a part muted and hidden).
-    Cross,
 }
 
 /// A check box in `rect`'s largest centered square, with rounded corners: filled with `fill`,
@@ -121,10 +119,6 @@ pub(crate) fn check_box(
     match mark {
         Mark::None => {}
         Mark::Check => pen.line(&[(0.26, 0.52), (0.43, 0.70), (0.75, 0.32)]),
-        Mark::Cross => {
-            pen.line(&[(0.3, 0.3), (0.7, 0.7)]);
-            pen.line(&[(0.3, 0.7), (0.7, 0.3)]);
-        }
     }
     canvas.render_geometry(&pen.vertices, None, VertexIndices::Sequential)
 }

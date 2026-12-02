@@ -32,11 +32,12 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [Parts never overlap](parts.md#parts-never-overlap)
 - [A loose file gets one part per channel](parts.md#a-loose-file-gets-one-part-per-channel)
 - [A packaged song can be played by channel instead of its curated parts](parts.md#a-packaged-song-can-be-played-by-channel-instead-of-its-curated-parts)
+- [A song's parts can be saved as views, kept by the player](parts.md#a-songs-parts-can-be-saved-as-views-kept-by-the-player)
 
 ## [The screen](display.md)
 
 - [Only the parts being played are drawn](display.md#only-the-parts-being-played-are-drawn)
-- [A part can be muted and hidden at once](display.md#a-part-can-be-muted-and-hidden-at-once)
+- [A part is no longer hidden](display.md#a-part-is-no-longer-hidden)
 - [With no part played, the part in focus is drawn](display.md#with-no-part-played-the-part-in-focus-is-drawn)
 - [One part on the screen, the rest on a timeline](display.md#one-part-on-the-screen-the-rest-on-a-timeline)
 - [Each part's kind of instrument is drawn before its name](display.md#each-parts-kind-of-instrument-is-drawn-before-its-name)
@@ -95,6 +96,8 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [The player's switches are remembered; a song's are not](interface.md#the-players-switches-are-remembered-a-songs-are-not)
 - [The keys for MIDI](interface.md#the-keys-for-midi)
 - [The app has a control API, on the loopback address only](interface.md#the-app-has-a-control-api-on-the-loopback-address-only)
+- [The app speaks a language chosen in it](interface.md#the-app-speaks-a-language-chosen-in-it)
+- [The instrument names can stay in English](interface.md#the-instrument-names-can-stay-in-english)
 
 ## [Failures](failures.md)
 

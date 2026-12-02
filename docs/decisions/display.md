@@ -8,17 +8,16 @@
 
 **The notes of the parts the player plays fall; the accompaniment is heard but not drawn**
 (2026-11-30). Drawing everything would bury the player's notes under the rest of the song. Muting
-does not change what is drawn, unless the part is also [hidden](#a-part-can-be-muted-and-hidden-at-once); see
+does not change what is drawn; see
 [Playing a part and muting it are separate switches](parts.md#playing-a-part-and-muting-it-are-separate-switches).
 
-## A part can be muted and hidden at once
+## A part is no longer hidden
 
-**A right-click on a part's Mute box mutes it and hides it: while not played, its notes fall
-nowhere, not in watch mode, not on a roll with no part played on it, not as a drum guide; the Mute
-box is crossed** (2026-12-01). A left-click only mutes, and the part is drawn as before. Some muted
-parts still help as a guide to watch, others are clutter once silent; one switch could not serve
-both, so hiding rides on the Mute box the way muting rides on the Play box. A played part is drawn
-whether hidden or not, and unmuting a part shows it again.
+**A part can no longer be hidden** (2026-12-02; until then a right-click on the Mute box muted it
+and hid it, its notes falling nowhere while not played, the box crossed). Hiding only changed what
+was drawn for a part not played, in watch mode; since one part is always played, watch mode is not
+reached from the parts list, so hiding did nothing a player could see but cross the box. The
+right-click went to [the mouse buttons' common meaning](interface.md#the-keys-for-parts).
 
 ## With no part played, the part in focus is drawn
 
@@ -135,6 +134,11 @@ only where its notes are drawn, never what sounds or which parts are played.
   notes over them stop reading. It only warns: the roll is drawn as usual.
 - **Taking a roll away takes the rightmost empty one**; with none empty, the last roll's parts
   join the one before it. Nothing is lost from the screen without a place to go.
+- **The rolls can be rotated as a whole** (2026-12-02): every part moves to the next roll and the
+  last roll's parts to the first (1 to 2, 2 to 3, 3 to 1), or the other way, so the roll on the
+  right comes to the left without moving its parts one by one. Empty rolls rotate too, so the
+  rolls keep their order round the circle; each part takes its new roll's color, as the color
+  belongs to the roll's number. It never adds or removes a roll.
 - **Each roll runs C to C over only the keys its own parts play** (of those, the parts played; see
   below), over the whole song, so it does not move while the song plays: a roll takes only the
   width its parts need. With one roll, the keyboard is those keys in whole octaves, at least three.

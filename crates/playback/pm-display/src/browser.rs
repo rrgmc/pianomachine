@@ -6,6 +6,7 @@
 use sdl3::pixels::Color;
 use sdl3::render::{BlendMode, FRect, WindowCanvas};
 
+use crate::choices::{ChoiceHit, ChoiceLayout, ChoiceList};
 use crate::text::Text;
 
 /// One song as the browser lists it.
@@ -33,6 +34,11 @@ pub struct BrowserView<'a> {
     pub footer: &'a str,
     /// Problems and notices, drawn over the bottom of the list.
     pub messages: &'a [String],
+    /// The language of what this crate words: the search hint and the unplayable mark. The rest
+    /// arrives already in it.
+    pub locale: pm_locale::Locale,
+    /// A list to pick from, over the middle of the browser, if one is open.
+    pub choices: Option<&'a ChoiceList>,
 }
 
 /// Where the browser's parts lie in a frame, in pixels.
@@ -99,6 +105,8 @@ pub fn draw_browser(
     canvas.set_draw_color(Color::RGB(18, 18, 24));
     canvas.clear();
 
+    let words = crate::words::messages(view.locale);
+    // The product's name, which is not translated.
     text.draw(canvas, "PianoMachine", m, m, Color::RGB(230, 230, 235))?;
 
     // The search line, with a caret after what has been typed.
@@ -113,7 +121,7 @@ pub fn draw_browser(
     if view.query.is_empty() {
         text.draw(
             canvas,
-            "Type to search",
+            &words.msg("browser-search-hint"),
             m + 8.0,
             layout.search_y,
             Color::RGB(110, 110, 120),
@@ -158,9 +166,12 @@ pub fn draw_browser(
         }
         if let Some(problem) = &row.problem {
             let mark = if selected {
-                format!("Unplayable: {problem}")
+                words.msg_with(
+                    "browser-unplayable-why",
+                    &[("problem", problem.as_str().into())],
+                )
             } else {
-                "Unplayable".to_owned()
+                words.msg("browser-unplayable")
             };
             text.draw(canvas, &mark, x, y, Color::RGB(220, 120, 100))?;
         }
@@ -186,7 +197,25 @@ pub fn draw_browser(
         layout.footer_y,
         Color::RGB(140, 140, 150),
     )?;
+    if let Some(list) = view.choices {
+        let (w, h) = canvas.output_size()?;
+        let area = FRect::new(0.0, 0.0, w as f32, h as f32);
+        ChoiceLayout::new(text, area, list).draw(canvas, text, list)?;
+    }
     Ok(())
+}
+
+/// What a click at `(x, y)` hits of `list`, drawn over the browser in a frame `size` (width,
+/// height) whose text is drawn with `text`.
+pub fn browser_choice_hit(
+    text: &Text,
+    size: (f32, f32),
+    list: &ChoiceList,
+    x: f32,
+    y: f32,
+) -> ChoiceHit {
+    let area = FRect::new(0.0, 0.0, size.0, size.1);
+    ChoiceLayout::new(text, area, list).hit(list, x, y)
 }
 
 #[cfg(test)]

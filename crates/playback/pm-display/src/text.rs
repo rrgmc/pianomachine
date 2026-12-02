@@ -276,17 +276,36 @@ impl std::fmt::Debug for Text {
     }
 }
 
+/// Why no system font loaded, so the screen draws in SDL's debug font.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum FontProblem {
+    /// `SDL_ttf` would not start, for this reason.
+    TtfFailed(String),
+    /// No font file was found, or none loaded.
+    NoFont,
+}
+
+impl FontProblem {
+    /// What the screen says of it, in `words`' language.
+    #[must_use]
+    pub fn said(&self, words: &pm_locale::Catalog) -> String {
+        match self {
+            Self::TtfFailed(error) => words
+                .msg_with("font-ttf-failed", &[("error", error.as_str().into())])
+                .into_owned(),
+            Self::NoFont => words.msg("font-none").into_owned(),
+        }
+    }
+}
+
 impl Text {
     /// The first system font that loads, `px` pixels high; or the debug font and the reason none
     /// loaded.
-    pub fn system(px: f32) -> (Self, Option<String>) {
+    pub fn system(px: f32) -> (Self, Option<FontProblem>) {
         let ttf = match sdl3::ttf::init() {
             Ok(ttf) => ttf,
             Err(e) => {
-                return (
-                    Self::debug(),
-                    Some(format!("No fonts: SDL_ttf failed: {e}")),
-                );
+                return (Self::debug(), Some(FontProblem::TtfFailed(e.to_string())));
             }
         };
         let tried = candidates();
@@ -316,10 +335,7 @@ impl Text {
                 Err(e) => tracing::warn!(font = %path.display(), "font refused: {e}"),
             }
         }
-        (
-            Self::debug(),
-            Some("No system font found; set PM_FONT to a .ttf file".to_owned()),
-        )
+        (Self::debug(), Some(FontProblem::NoFont))
     }
 
     /// SDL's debug font, scaled: ASCII only.

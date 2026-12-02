@@ -260,8 +260,9 @@ fifth component** (2026-12-01): setting it on a row scores the song again at onc
 Portuguese, as KaraokeMachine's surfaces do** (2026-12-01): Fluent catalogs (`pm-locale`, a copy
 of `km-locale`), keys in the markup, plurals chosen by the catalog. The pages speak the language
 chosen on Settings (remembered for the person, not the folder), else the browser's, else English.
-Song titles, artists, folders and tags are data and are never translated. The PianoMachine app is
-to become translatable the same way.
+Song titles, artists, folders and tags are data and are never translated. The PianoMachine app
+became translatable the same way (2026-12-02); see
+[The app speaks a language chosen in it](interface.md#the-app-speaks-a-language-chosen-in-it).
 
 ## The Builder plays a song on the PianoMachine app, when Settings says so
 

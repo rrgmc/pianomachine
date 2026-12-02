@@ -171,7 +171,7 @@ A column of its own at the right, under the control strip and the lyrics, in the
 size: `Screen::roll_room` gives the rolls and the drum strip the width left of it (all of it when
 the list is hidden), and `pad_hit` lays the pads out in the same room. A heading, then a line per
 part: its key, a Play box, a Mute box, a Solo box (`pictures::check_box`, rounded, checked in
-the switch's color when on, crossed for a hidden part's Mute), a Roll box (the same box with the
+the switch's color when on), a Roll box (the same box with the
 part's roll's number in it, from 1: with several rolls filled with that roll's
 `Screen::ROLL_COLORS` color, as `draw_roll_number`'s chip over the roll is; with one, unfilled and
 the number dim on the first roll), its light and its
@@ -197,7 +197,8 @@ the timeline `PanelHit::Name` (a click selects the line, a right-click also play
 Mute box `PanelHit::Mute`, one on the Solo box `PanelHit::Solo`, one on the Roll box
 `PanelHit::Roll`, one on the Play all button `PanelHit::PlayAll`, and one on Reset `PanelHit::Reset`;
 the two buttons share the line under the parts, Play all left of Reset. `Overlay::play_all` lights
-the button and draws the Play column, its heading and its checked boxes in the mode's color. Mouse positions come in window points and the screen lays out in pixels; the app
+the button and draws the Play column, its heading and its checked boxes in the mode's color;
+`Overlay::reset_armed` lights Reset and labels it "Sure?" (the button is as wide as the wider label). Mouse positions come in window points and the screen lays out in pixels; the app
 converts.
 
 The list ends above the keyboard: `Screen::part_rows(text, height, parts)` says how many parts fit,
@@ -219,10 +220,22 @@ channel), as many as leave 120 px for the seek bar, which takes the rest. Switch
 `ControlHit::Seek(us)` on the bar); `Screen::seek_at(x)` gives the bar's position at any `x`,
 clamped to its ends, for a drag that leaves it.
 
+## Words
+
+`words.rs` holds the screen's own Fluent catalogs (`i18n/en.ftl`, `i18n/pt-BR.ftl`): the control
+strip's labels, the parts list's headings and buttons, the drum lanes, the color schemes, the keys
+hint, the keys sheet's footer, the browser's search hint and unplayable mark, and why no font
+loaded (`FontProblem::said`). The crate holds no locale: `Overlay::locale`, `BrowserView::locale`
+and `HelpSheet::locale` say which catalog a frame is drawn in, and everything else arrives already
+worded by the app. A width measured for a layout is measured on the words drawn, so a longer
+translation moves the layout with it.
+
 ## The list to pick from
 
 `Overlay::choices` (`ChoiceList`: a heading, the lines, the selected line, the current one and a
-hint) draws a box over the middle of the falling area, on top of everything, for the MIDI ports.
+hint) draws a box over the middle of the falling area, on top of everything, for the MIDI ports
+and the languages. `BrowserView::choices` draws one over the browser, and `browser_choice_hit`
+finds a click on it there.
 `ChoiceLayout` lays it out with no drawing: as wide as its longest line (at most 80% of the
 window), as many lines as fit, scrolled to keep the selected line in view, so the app keeps only
 which line is selected. `Screen::choice_hit` gives `ChoiceHit::Item(line)`, `Inside` (the heading
@@ -240,10 +253,10 @@ no drawing (`HelpLayout`), so a click is found from the layout that draws it: on
 wide as the widest keys plus the widest words, as many columns as the width holds (at most four),
 and as many rows as the height holds. Sections flow down the columns; a section starts a new
 column unless its heading and three of its keys fit, one carried on into the next column has
-its heading repeated there, marked "(more)", and never carries one key on alone. What does not fit goes on further pages. The panel
+its heading repeated there, marked "(more)" in the sheet's language, and never carries one key on alone. What does not fit goes on further pages. The panel
 takes the most columns and rows of any page, so it keeps its size as the pages turn.
 `Screen::help_pages` says how many pages a frame size gives, for the app to turn them round, and
-`Screen::help_hit` whether a click is on the sheet. A song's screen draws `KEYS_HINT`
+`Screen::help_hit` whether a click is on the sheet. A song's screen draws `screen-keys-hint`
 ("H: keys") as a small button on the title line, left of the status, whether the strip is shown or
 not, unless the title reaches it; `Screen::keys_hint_hit` finds a click on it. The app fills the
 sheet (`keys_sheet`), with

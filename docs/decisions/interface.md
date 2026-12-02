@@ -40,16 +40,26 @@ by the transpose.
 Ctrl+`0` unsolos all** (2026-12-01). Ctrl takes the place Shift has for mute, so the three switches
 are one key with three modifiers, and a third column of boxes sits beside Play and Mute.
 
-**A right-click on a part's Solo box toggles solo and sets play to match: soloed and played, or
-neither** (2026-12-01). Picking the part to practice and hearing it alone go together, so one click
+**A middle-click on a part's Solo box toggles solo and sets play to match: soloed and played, or
+neither** (2026-12-01; a right-click until 2026-12-02). Picking the part to practice and hearing it alone go together, so one click
 does both, and the same click undoes both; a left-click still toggles solo alone.
 
-**A right-click on a part's Play box toggles play and sets mute to match: played and muted, or
-neither** (2026-12-01). Taking a part over on one's own instrument usually means not hearing the
+**A middle-click on a part's Play box toggles play and sets mute to match: played and muted, or
+neither** (2026-12-01; a right-click until 2026-12-02). Taking a part over on one's own instrument usually means not hearing the
 song's copy of it too, so one click does both, and the same click undoes both; a left-click still
 toggles play alone. On the only part played, which cannot be unchecked, the right-click toggles
 mute alone and keeps the part played (2026-12-01): refusing it with a notice left no way to mute
 the one part being played from its own box, which is exactly what taking it over needs.
+
+**The Play, Mute and Solo boxes take the three mouse buttons alike** (2026-12-02; moves the two
+entries above to the middle button). A left-click toggles the box alone. A right-click checks the
+box and unchecks it on every other part: only this part muted, only this part soloed; for Play,
+only the other parts on the same roll, as the parts kept on other rolls are accompaniment set up on
+purpose. A middle-click sets a second switch with the first: on Play or Mute, play and mute
+together (muting from the Mute box plays the part, unmuting stops it), on Solo, solo and play.
+Each button had meant something different on each box, so a click could not be guessed from the
+one beside it; now each button means one thing across the row. On the only part played, which
+cannot be unchecked, the middle-click toggles the other switch alone.
 
 **A part's Roll box shows the number of the piano roll it falls on; a click on it, the mouse wheel
 over it, Alt with the part's number or Alt+Enter on the cursor moves it to the next roll there is,
@@ -98,6 +108,15 @@ add one; Alt+`0` puts every part on the first roll and keeps the rolls** (2026-1
 already the rolls' modifier, and `-` and `=` already step the speed: the same keys with Alt step
 the rolls. The stepper is the strip's last group, so a narrow window leaves it off before By
 channel. `--rolls N` and `--roll R:N,N` (parts on roll R) set them at the start.
+
+**A left-click that starts the Play all mode also colors the notes by part, and its end puts
+back the colors it changed; a right-click starts the mode with the colors as they are**
+(2026-12-02). With every part falling, pitch colors cannot tell one part from another, so the mode
+is most useful in part colors; but someone who knows the song may want pitch colors, so the colors
+still switch in the mode, and the right-click leaves them alone. The end of the mode (a second
+click, Reset or another song) puts back the colors from before the left-click, whatever was chosen
+meanwhile, as the Play boxes go back. The switch to part colors is not remembered between runs;
+only the person's own choice is.
 
 **The Play all button, left of Reset under the parts list, is a mode: on, every part is
 played; off, every Play box goes back exactly as it was when the mode began** (2026-12-02;
@@ -153,6 +172,12 @@ amends the entry above). The first roll is where the part learned is; the parts 
 are accompaniment set up on purpose, and stopping them with every right-click meant setting them up
 again after each. Now the right-click plays the part picked and stops the others on the first roll;
 parts on other rolls keep their Play boxes, and the part picked keeps its roll, wherever it is.
+
+**Reset asks to be confirmed: its first click, or R, lights the button and labels it "Sure?", and
+only a second within 2.5 seconds resets** (2026-12-02). Reset throws away every switch at once, with
+no undo, and its button sits beside Play all, so a slip cost a whole setup. A second click on the
+same spot is quicker than a dialog, needs nothing new on the screen, and the button itself says what
+it waits for; a notice says how to confirm. Unconfirmed, it lapses as the notice fades.
 
 **R, or the Reset button under the parts list, puts every part back as the
 song opened: only the busiest played, none muted or soloed, one piano roll, every drum lane sounding**
@@ -276,7 +301,7 @@ row is kept when the strip is hidden, so the falling area does not jump.
 the width left of it** (2026-12-01). Until then the list was drawn over the right of the roll, and
 the notes and keys under it were hidden behind it. Notes must line up with their keys, so the
 keyboard narrows with the falling area. Its switches are rounded check boxes, close together,
-checked when on in the switch's color, the Mute box crossed for a part muted and hidden: the plain
+checked when on in the switch's color: the plain
 outlined squares filled with a flat color read as unfinished.
 
 **Tab steps the parts list through four views: everything, everything but the timeline, only the
@@ -325,6 +350,9 @@ hard passage would be wrong for the next song.
 - `PM_SETTINGS` names another file for the run; set and empty, the run keeps none (see [trial
   runs](repository.md#trial-runs-keep-off-the-persons-own-ports-and-data)). A screenshot draws
   the defaults, whatever the person chose.
+- **A song's parts can still be saved on purpose**, as a
+  [view](parts.md#a-songs-parts-can-be-saved-as-views-kept-by-the-player) the player picks; nothing
+  of a song comes back on its own.
 
 ## The keys for MIDI
 
@@ -388,3 +416,40 @@ routes come as PianoMachine needs them.
   elsewhere, such as a phone remote.
 - **A port in use is not fatal**: another PianoMachine may hold it, so the app starts without the
   API and says so in a notice.
+
+## The app speaks a language chosen in it
+
+**Every word the app shows comes from a message catalog, in US English and Brazilian Portuguese,
+as the Package Builder's pages do** (2026-12-02): Fluent catalogs (`pm-locale`), one beside each
+crate whose code says the words. **Ctrl+L, on either screen, opens the list of languages**, each
+named in itself (`Português (Brasil)`, not "Portuguese"), after a first line that follows the
+system's. The choice takes effect on the next frame, with no restart, is said in the language just
+chosen, and is remembered (`locale` in `settings.json`).
+
+- **The app's language belongs to whoever sits at it**, as KaraokeMachine's television language
+  belongs to its room: one setting, not a page's cookie. **Unset, it is the system's** first
+  preferred language that has a catalog, else English, so a Portuguese system speaks Portuguese
+  from the first start with nothing chosen. A tag no catalog answers to reads as unset: a
+  hand-edited file cannot stop the app starting.
+- **A key and not a menu**, because the app has no menu bar; the keys sheet and the song list's
+  footer name Ctrl+L, in the language spoken, so it is found by somebody who cannot read the rest.
+- **What is data is never translated**: song titles, artists, part names written by a curator,
+  port names, and errors the system words. The key caps (Space, Shift+O) stay as printed on keys.
+- **A sentence already said stays as it was said**: a notice on screen, or a problem found at the
+  start, keeps its language until it is said again.
+- **Not yet translated**: the command line's usage and errors, which are for a terminal.
+
+## The instrument names can stay in English
+
+**The General MIDI instrument names that name a part ("Electric Bass (pick)", "Drums") are said
+in the app's language, or kept in their original English, as a setting of their own**
+(2026-12-02): `display.translate_instruments` in `settings.json`, translated by default, switched
+in the app with **Ctrl+Shift+L**, which says which in a notice.
+
+- **Apart from the app's language** because many players know the instruments by their English
+  names, the ones printed on their keyboard's sound list, whatever language they read the rest in.
+  So it is a switch, original or translated, and not a third language to choose.
+- **What is translated is a name that is a General MIDI name**: the names `pm-song` gives a loose
+  file's parts or a song played by channel, and a curated part left with the name the Builder
+  suggested, which is the same name. The ` 2` that tells a second one apart is kept. A name a
+  curator wrote ("Melody", "Piano") is data and stays as written.

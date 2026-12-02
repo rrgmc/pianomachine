@@ -67,6 +67,9 @@ standing between the two copies and one shared crate.
 | `crates/platform/pm-locale/src/lib.rs` (d18c2ca, 2026-12-01) | `crates/platform/km-locale/src/lib.rs` | Fluent catalogs, choosing a locale from the cookie and Accept-Language | Re-exports `FluentValue`; comments reworded | 42 of 671 / 669 |
 | `crates/platform/pm-locale/src/filters.rs` | `crates/platform/km-locale/src/filters.rs` | The askama `\|t` filter | Comments only | 14 of 166 / 166 |
 | `pm-curation/i18n/{en,pt-BR}.ftl` (7dc82d2) | KaraokeMachine's catalogs | The style, and the keys wherever the meaning is the same | PianoMachine's own messages | — |
+| `pm-display/src/words.rs` (03009ba, 2026-12-02) | `km-display/src/words.rs` | The screen's catalogs beside its code, `include_str!`-ed, the locale on each frame rather than in the crate, and the tests that both locales agree and no key is left unused | Keys are quoted where they are used and found by their prefix, as `karaokemachine/src/sync.rs` finds its own, rather than named constants; no drawable-character check, since the font is a system one with fallbacks | — |
+| `pianomachine/src/words.rs` (03009ba) | `karaokemachine/src/sync.rs`'s catalog | The app's catalogs, and the test that every key the source quotes is in them | Adds the one locale the window speaks, held in a static, and the system's preferred language from SDL; KaraokeMachine's is a machine setting with no system to ask | — |
+| `pm-display/i18n/*.ftl`, `pianomachine/i18n/*.ftl` (03009ba) | KaraokeMachine's catalogs | The style | PianoMachine's own messages | — |
 
 ### The Package Builder (`pm-curation`, `pm-package-builder`)
 

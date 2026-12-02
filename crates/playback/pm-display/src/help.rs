@@ -21,6 +21,8 @@ pub struct HelpSheet {
     pub sections: Vec<HelpSection>,
     /// The page shown, from 0; past the last, the last.
     pub page: usize,
+    /// The language of the footer, which this crate words; the rest arrives already in it.
+    pub locale: pm_locale::Locale,
 }
 
 /// One section of the sheet: a heading and its keys.
@@ -78,6 +80,7 @@ impl HelpLayout {
     /// Lays `sheet` out over `area`, its keys and words in `text`, the heading and the footer
     /// too.
     pub fn new(text: &Text, area: FRect, sheet: &HelpSheet) -> Self {
+        let more = crate::words::messages(sheet.locale).msg("help-more");
         let line_h = text.line_height() + 2.0;
         let keys_w = sheet
             .sections
@@ -92,7 +95,7 @@ impl HelpLayout {
                 s.keys
                     .iter()
                     .map(|(_, words)| text.width(words))
-                    .chain([text.width(&s.title) + text.width(" (more)")])
+                    .chain([text.width(&s.title) + text.width(" ") + text.width(&more)])
             })
             .fold(0.0, f32::max);
         let max_w = (area.w * SHARE - 2.0 * PAD).max(1.0);
@@ -111,7 +114,8 @@ impl HelpLayout {
             .max()
             .unwrap_or(1);
         let used_rows = pages.iter().flatten().map(|p| p.row + 1).max().unwrap_or(1);
-        let footer_w = footer(pages.len(), 0).map_or(0.0, |f| text.small().width(&f));
+        let words = crate::words::messages(sheet.locale);
+        let footer_w = footer(words, pages.len(), 0).map_or(0.0, |f| text.small().width(&f));
         let w = (used_columns as f32 * column_w + (used_columns - 1) as f32 * COLUMN_GAP)
             .max(text.width(&sheet.title))
             .max(footer_w)
@@ -185,7 +189,8 @@ impl HelpLayout {
                     text.draw(canvas, title, x, y_text, white)?;
                     if more {
                         let x = x + text.width(title) + text.width(" ");
-                        text.draw(canvas, "(more)", x, y_text, Color::RGB(140, 140, 150))?;
+                        let more = crate::words::messages(sheet.locale).msg("help-more");
+                        text.draw(canvas, &more, x, y_text, Color::RGB(140, 140, 150))?;
                     }
                     canvas.set_draw_color(Color::RGB(90, 90, 110));
                     canvas.fill_rect(FRect::new(x, y + self.line_h - 3.0, self.column_w, 1.0))?;
@@ -199,7 +204,8 @@ impl HelpLayout {
             }
         }
 
-        if let Some(footer) = footer(self.pages.len(), page) {
+        let words = crate::words::messages(sheet.locale);
+        if let Some(footer) = footer(words, self.pages.len(), page) {
             let small = text.small();
             let y = r.y + r.h - PAD - small.line_height();
             small.draw(canvas, &footer, r.x + PAD, y, Color::RGB(150, 150, 160))?;
@@ -210,14 +216,16 @@ impl HelpLayout {
 }
 
 /// What the footer says on page `page` of `pages`.
-fn footer(pages: usize, page: usize) -> Option<String> {
+fn footer(words: &pm_locale::Catalog, pages: usize, page: usize) -> Option<String> {
     Some(if pages > 1 {
-        format!(
-            "Page {} of {pages}    Left/Right or a click: more    H or Esc: close",
-            page + 1
-        )
+        words
+            .msg_with(
+                "help-footer-pages",
+                &[("page", (page + 1).into()), ("pages", pages.into())],
+            )
+            .into_owned()
     } else {
-        "H or Esc: close".to_owned()
+        words.msg("help-footer").into_owned()
     })
 }
 
@@ -290,6 +298,7 @@ mod tests {
     fn sheet(sizes: &[usize]) -> HelpSheet {
         HelpSheet {
             title: "Keys".into(),
+            locale: pm_locale::Locale::English,
             sections: sizes
                 .iter()
                 .enumerate()
