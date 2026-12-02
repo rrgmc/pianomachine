@@ -1,0 +1,202 @@
+#!/usr/bin/env bash
+#
+# Builds the app for iOS: the Rust static library for the device and the simulator, the
+# xcframework holding them, the Xcode project, and the app. Copied from KaraokeMachine's
+# tools/port/machine/ios/build.sh, without its video decoder.
+#
+#   tools/port/machine/ios/build.sh [--release] [--device-only | --sim-only] [--no-app] [--no-midi]
+#
+# --device-only  skips the simulator's slice (a whole second SDL build)
+# --sim-only     skips the device's slice, and compiles the app for the simulator
+# --no-app       stops after generating the project
+# --no-midi      builds without MIDI in and out, which is otherwise on: a piano over MIDI is what
+#                the iPad is for
+#
+# Anything else goes to cargo. Prerequisites, all checked before anything is built:
+#   - Xcode, with the iOS platform (not only the Command Line Tools)
+#   - rustup target add aarch64-apple-ios aarch64-apple-ios-sim
+#   - brew install xcodegen
+
+set -euo pipefail
+
+cd "$(dirname "$0")/../../../.."
+
+. tools/dist/common.sh
+DIST_SCRIPT=build
+
+# **Must match `deploymentTarget.iOS` in ports/machine/ios/project.yml.** The C code cargo compiles
+# obeys this variable and Xcode compiles main.m against its own setting; a mismatch is a link error
+# inside Xcode naming object files.
+MIN_IOS=15.0
+export IPHONEOS_DEPLOYMENT_TARGET="$MIN_IOS"
+# SDL3's CMake build declares an old minimum, and CMake 4 refuses it (the FreeType inside SDL3_ttf
+# fails with an error naming neither). The Taskfile sets it too; this is for running the script alone.
+export CMAKE_POLICY_VERSION_MINIMUM="${CMAKE_POLICY_VERSION_MINIMUM:-3.5}"
+
+PORT=ports/machine/ios
+OUT=$PORT/Frameworks
+BUILD=$PORT/build/lib
+HEADER=crates/machine/pm-machine-ios/include/pm_machine.h
+
+SLICES=("device" "sim")
+APP=1
+MIDI=1
+CARGO_ARGS=()
+for arg in "$@"; do
+  case "$arg" in
+    --device-only) SLICES=("device") ;;
+    --sim-only) SLICES=("sim") ;;
+    --no-app) APP=0 ;;
+    --no-midi) MIDI=0 ;;
+    *) CARGO_ARGS+=("$arg") ;;
+  esac
+done
+
+triple_of() {
+  case "$1" in
+    device) echo "aarch64-apple-ios" ;;
+    sim) echo "aarch64-apple-ios-sim" ;;
+  esac
+}
+
+# -- Xcode ---------------------------------------------------------------------------------------
+#
+# **`DEVELOPER_DIR` for this process rather than `sudo xcode-select -s`**: xcode-select often points
+# at the Command Line Tools, which have no iOS SDK. A `DEVELOPER_DIR` already set still wins.
+XCODE="${XCODE:-/Applications/Xcode.app}"
+if [ ! -d "$XCODE" ]; then
+  echo "$DIST_SCRIPT: no Xcode at $XCODE; install it, or set XCODE to its path." >&2
+  exit 1
+fi
+export DEVELOPER_DIR="${DEVELOPER_DIR:-$XCODE/Contents/Developer}"
+
+# The iOS platform is a download of its own; without it every destination is reported ineligible.
+if ! xcodebuild -showsdks 2>/dev/null | grep -q -- '-sdk iphoneos'; then
+  echo "$DIST_SCRIPT: no iOS platform in $XCODE." >&2
+  echo "       Run: xcodebuild -downloadPlatform iOS" >&2
+  exit 1
+fi
+
+for slice in "${SLICES[@]}"; do
+  triple="$(triple_of "$slice")"
+  if ! rustup target list --installed | grep -qx "$triple"; then
+    echo "$DIST_SCRIPT: the $triple target is not installed." >&2
+    echo "       Run: rustup target add aarch64-apple-ios aarch64-apple-ios-sim" >&2
+    exit 1
+  fi
+done
+
+XCODEGEN="${XCODEGEN:-$(command -v xcodegen || true)}"
+if [ -z "$XCODEGEN" ]; then
+  echo "$DIST_SCRIPT: no xcodegen found; brew install xcodegen, or set XCODEGEN." >&2
+  exit 1
+fi
+
+# The bundle's version is a copy in project.yml; a carrier is where the two disagreeing costs
+# something, so they are checked before a minute of building.
+version="$(dist_version)"
+bundled="$(sed -n 's/^ *CFBundleShortVersionString: *"\(.*\)"/\1/p' $PORT/project.yml)"
+if [ "$bundled" != "$version" ]; then
+  echo "$DIST_SCRIPT: $PORT/project.yml says $bundled where Cargo.toml says $version." >&2
+  exit 1
+fi
+
+# -- Build ---------------------------------------------------------------------------------------
+
+profile="debug"
+for arg in ${CARGO_ARGS+"${CARGO_ARGS[@]}"}; do [ "$arg" = "--release" ] && profile="release"; done
+features=""
+[ "$MIDI" = "1" ] && features="midi"
+
+dist_step "building the app for ${SLICES[*]} (iOS $MIN_IOS, $profile)"
+dist_detail "features: ${features:-<none>}"
+dist_detail "developer dir: $DEVELOPER_DIR"
+
+for slice in "${SLICES[@]}"; do
+  # `--lib`: the package has no binary; an app links the archive.
+  cargo build --locked -p pm-machine-ios --lib --target "$(triple_of "$slice")" \
+    --features "$features" ${CARGO_ARGS+"${CARGO_ARGS[@]}"}
+done
+
+# -- Assemble ------------------------------------------------------------------------------------
+
+target_dir="$(cargo metadata --format-version 1 --no-deps | sed -n 's/.*"target_directory":"\([^"]*\)".*/\1/p')"
+
+# `-create-xcframework` refuses an output that exists.
+rm -rf "$OUT" "$BUILD"
+mkdir -p "$OUT"
+
+args=()
+for slice in "${SLICES[@]}"; do
+  triple="$(triple_of "$slice")"
+  archive="$target_dir/$triple/$profile/libpm_machine_ios.a"
+  if [ ! -f "$archive" ]; then
+    echo "$DIST_SCRIPT: $slice produced no archive at $archive" >&2
+    exit 1
+  fi
+  mkdir -p "$BUILD/$slice/inc"
+  cp "$archive" "$BUILD/$slice/"
+  cp "$HEADER" "$BUILD/$slice/inc/"
+  args+=(-library "$BUILD/$slice/libpm_machine_ios.a" -headers "$BUILD/$slice/inc")
+done
+
+dist_step "assembling PmMachine.xcframework"
+# **Two `-library` arguments, never one fat archive**: both slices are arm64, and `lipo` would
+# merge them into something no linker can tell apart.
+xcodebuild -create-xcframework "${args[@]}" -output "$OUT/PmMachine.xcframework" >/dev/null
+
+# -- The assets and the icon ---------------------------------------------------------------------
+#
+# Before the project, because xcodegen writes a reference to a folder that has to exist.
+tools/port/machine/ios/assets.sh
+cp icon/pianomachine-1024.png "$PORT/PianoMachine/Assets.xcassets/AppIcon.appiconset/icon-1024.png"
+
+dist_step "generating the Xcode project"
+(cd "$PORT" && "$XCODEGEN" generate --quiet)
+
+# -- Compile the app -----------------------------------------------------------------------------
+#
+# **Generating a project is not compiling it**: xcodegen reads no line of main.m. Unsigned
+# (`CODE_SIGNING_ALLOWED=NO`), because the question here is whether it compiles; Xcode signs it on
+# Run, and `task install:ios` signs it for a device. The log is printed only on failure.
+if [ "$APP" = "1" ]; then
+  case "$profile" in
+    release) configuration=Release ;;
+    *) configuration=Debug ;;
+  esac
+  if [ "${SLICES[*]}" = "sim" ]; then
+    destination='generic/platform=iOS Simulator'
+    products="$configuration-iphonesimulator"
+  else
+    destination='generic/platform=iOS'
+    products="$configuration-iphoneos"
+  fi
+  dist_step "compiling the app ($configuration, $destination)"
+  app_log="$PORT/build/xcodebuild.log"
+  mkdir -p "$(dirname "$app_log")"
+  if ! (cd "$PORT" && xcodebuild \
+    -project PianoMachine.xcodeproj \
+    -scheme PianoMachine \
+    -configuration "$configuration" \
+    -destination "$destination" \
+    -derivedDataPath build/dd \
+    CODE_SIGNING_ALLOWED=NO \
+    build) >"$app_log" 2>&1; then
+    echo >&2
+    echo "$DIST_SCRIPT: the app did not compile. The errors, from $app_log:" >&2
+    grep -E 'error:' "$app_log" >&2 || tail -30 "$app_log" >&2
+    exit 1
+  fi
+  APP_BUNDLE="$PORT/build/dd/Build/Products/$products/PianoMachine.app"
+fi
+
+echo
+echo "built:"
+for slice in "${SLICES[@]}"; do
+  printf '  %-8s %s\n' "$slice" "$(du -h "$BUILD/$slice/libpm_machine_ios.a" | cut -f1)"
+done
+if [ "$APP" = "1" ]; then
+  printf '  %-8s %s %s\n' "app" "$(du -sh "$APP_BUNDLE" | cut -f1)" "$APP_BUNDLE"
+else
+  printf '  %-8s %s\n' "app" "not compiled: --no-app was given"
+fi

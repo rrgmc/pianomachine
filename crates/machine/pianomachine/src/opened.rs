@@ -13,6 +13,39 @@ use pm_pkg::Package;
 
 use crate::words::say_with;
 
+/// The path SDL means by a dropped file, copied from KaraokeMachine's `dropped_path`.
+///
+/// **On iOS the payload is a URL; everywhere else it is a path.** SDL's UIKit delegate answers
+/// `application:openURL:` (a package or song opened in the app from the Files app or a share sheet)
+/// with a drop event carrying `file:///private/var/…/song.pmpkg`, percent-encoded. No file system
+/// path starts with `file://`, so this needs no `cfg`. The escapes are decoded as bytes, since an
+/// accented letter is two escapes that mean one character together; a `%` not followed by two hex
+/// digits is kept as itself.
+pub fn dropped_path(filename: &str) -> PathBuf {
+    let Some(rest) = filename.strip_prefix("file://") else {
+        return PathBuf::from(filename);
+    };
+    // The authority, empty or `localhost` for a local file.
+    let rest = rest.strip_prefix("localhost").unwrap_or(rest);
+    let src = rest.as_bytes();
+    let mut out: Vec<u8> = Vec::with_capacity(src.len());
+    let mut at = 0;
+    while at < src.len() {
+        if src[at] == b'%'
+            && let Some(hex) = src.get(at + 1..at + 3)
+            && hex.iter().all(u8::is_ascii_hexdigit)
+            && let Ok(byte) = u8::from_str_radix(&String::from_utf8_lossy(hex), 16)
+        {
+            out.push(byte);
+            at += 3;
+            continue;
+        }
+        out.push(src[at]);
+        at += 1;
+    }
+    PathBuf::from(String::from_utf8_lossy(&out).into_owned())
+}
+
 /// Whether `path` names a package rather than a song.
 pub fn is_package(path: &Path) -> bool {
     path.extension()
@@ -205,5 +238,37 @@ mod tests {
         let packages = scratch.0.join("packages");
         assert!(place_package(&given, &[], Some(&packages)).is_err());
         assert!(!packages.exists());
+    }
+
+    /// A desktop drop is a path and passes through; an iOS URL becomes the path it names, its
+    /// escapes decoded as bytes of UTF-8.
+    #[test]
+    fn dropped_path_turns_a_drop_into_the_file_it_names() {
+        let cases = [
+            ("/songs/party.pmpkg", "/songs/party.pmpkg"),
+            (r"D:\songs\party.pmpkg", r"D:\songs\party.pmpkg"),
+            (
+                "file:///var/mobile/Documents/party.pmpkg",
+                "/var/mobile/Documents/party.pmpkg",
+            ),
+            (
+                "file:///var/mobile/party%20night.pmpkg",
+                "/var/mobile/party night.pmpkg",
+            ),
+            (
+                "file://localhost/var/mobile/party.pmpkg",
+                "/var/mobile/party.pmpkg",
+            ),
+            (
+                "file:///var/mobile/can%C3%A7%C3%B5es.mid",
+                "/var/mobile/canções.mid",
+            ),
+            ("file:///var/mobile/100%.mid", "/var/mobile/100%.mid"),
+            ("file:///var/mobile/a%2", "/var/mobile/a%2"),
+            ("file:///var/mobile/%+1.mid", "/var/mobile/%+1.mid"),
+        ];
+        for (dropped, path) in cases {
+            assert_eq!(dropped_path(dropped), PathBuf::from(path), "{dropped}");
+        }
     }
 }

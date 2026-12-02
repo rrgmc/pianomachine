@@ -171,6 +171,9 @@ pub fn file() -> Option<PathBuf> {
     if cfg!(test) {
         return None;
     }
+    if let Some(dirs) = crate::ioscfg::dirs() {
+        return Some(dirs.support.join("settings.json"));
+    }
     let name = if cfg!(any(windows, target_os = "macos")) {
         "PianoMachine"
     } else {

@@ -2638,6 +2638,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "pm-machine-ios"
+version = "0.6.0"
+dependencies = [
+ "pianomachine",
+ "tracing",
+]
+
+[[package]]
 name = "pm-midi"
 version = "0.6.0"
 dependencies = [

@@ -35,7 +35,8 @@ const SMALL_DEBUG_SCALE: f32 = 1.0;
 /// The small size against the main one.
 const SMALL: f32 = 0.7;
 
-/// Fonts tried in order, after `PM_FONT`: the platform's usual sans-serif.
+/// Fonts tried in order, after `PM_FONT`: the platform's usual sans-serif, or on iOS the one in
+/// the app's bundle.
 fn candidates() -> Vec<PathBuf> {
     let mut paths = Vec::new();
     if let Some(font) = std::env::var_os("PM_FONT").filter(|f| !f.is_empty()) {
@@ -46,6 +47,14 @@ fn candidates() -> Vec<PathBuf> {
             std::env::var_os("WINDIR").map_or_else(|| "C:\\Windows".into(), PathBuf::from);
         for name in ["segoeui.ttf", "arial.ttf", "tahoma.ttf"] {
             paths.push(windows.join("Fonts").join(name));
+        }
+    } else if cfg!(target_os = "ios") {
+        // The face the iOS bundle carries, beside the executable at the bundle's root: iOS keeps
+        // its own fonts at paths it does not document. DejaVu Sans, as KaraokeMachine's iOS app.
+        if let Ok(exe) = std::env::current_exe()
+            && let Some(dir) = exe.parent()
+        {
+            paths.push(dir.join("assets").join("fonts").join("DejaVuSans.ttf"));
         }
     } else if cfg!(target_os = "macos") {
         for path in [

@@ -19,6 +19,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [Language and toolkit](foundations.md#language-and-toolkit)
 - [Desktop first](foundations.md#desktop-first)
 - [The iPad is the first device, Android after it](foundations.md#the-ipad-is-the-first-device-android-after-it)
+- [The iPad port runs the whole app, and starts now](foundations.md#the-ipad-port-runs-the-whole-app-and-starts-now)
 - [A folder with everything in it](foundations.md#a-folder-with-everything-in-it)
 - [Two executables on Windows](foundations.md#two-executables-on-windows)
 - [Every program has its own icon](foundations.md#every-program-has-its-own-icon)

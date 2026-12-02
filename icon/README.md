@@ -6,6 +6,8 @@ draws them from `crates/playback/pm-display/src/icon.rs`, as KaraokeMachine's `i
 
 - `pianomachine.ico`, `pianomachine-256.png`: the app. `build.rs` puts the `.ico` in the Windows
   executable; the window draws the same picture at run time (`pm_display::set_window_icon`).
+- `pianomachine-1024.png`: the iOS app's icon, copied into its asset catalog by
+  `tools/port/machine/ios/build.sh`.
 - `pm-pack.ico`, `pm-pack-256.png`: the command line over specs; the `.ico` is in its executable.
 
 **Temporary drawings**, until the programs have designed icons. The Package Builder and the Spec

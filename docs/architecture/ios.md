@@ -1,0 +1,100 @@
+# iOS
+
+> Part of the [architecture notes](../ARCHITECTURE.md). Product decisions live in
+> [`docs/decisions/`](../decisions/); this file says how the thing is built.
+
+The app as an iPad application. The decision is
+[The iPad port runs the whole app](../decisions/foundations.md#the-ipad-port-runs-the-whole-app-and-starts-now);
+the work still to do is in [the iPad plan](../plans/ipad.md). It is KaraokeMachine's machine on iOS
+(its `docs/architecture/ios.md`), copied and cut down: no video decoder, no web pages, no menu over
+the screen.
+
+## The pieces
+
+| Where | What |
+|---|---|
+| `crates/machine/pianomachine` | the app, with what every mobile platform shares: `run_on_phone`, `install_logging`, the panic log, `ioscfg` (the container's folders), the on-screen keyboard rule, `opened::dropped_path` |
+| `crates/machine/pm-machine-ios` | a `staticlib`: `pm_machine_configure` and `SDL_main`, in C, and nothing that thinks |
+| `ports/machine/ios` | `project.yml` (XcodeGen), `PianoMachine/main.m`, the asset catalog |
+| `tools/port/machine/ios` | `build.sh` (the library, the xcframework, the project, the app), `assets.sh` (the font), `install.sh` (signed, onto an iPad) |
+
+`task build:ios` and `task install:ios` run the scripts; [`BUILDING.md`](../../BUILDING.md) says how.
+
+## How it starts
+
+1. **`main.m`** creates `Library/Application Support/PianoMachine` and `Documents/packages`, sets
+   the audio session to playback, and calls `pm_machine_configure` with the two folders.
+2. **`pm_machine_configure`** starts the log and publishes the folders (`ioscfg::publish`).
+3. **`SDL_RunApp`** starts UIKit with SDL's own delegate and calls `SDL_main` on its thread.
+4. **`SDL_main`**, defined in `pm-machine-ios`, calls `pianomachine::run_on_phone`, which loads the
+   settings, takes the switches from them (there is no command line), turns the API off and runs the
+   same `run` as the desktop's `main`.
+
+**`SDL_main` is in the iOS crate, not the app's**: a `no_mangle` symbol in an upstream rlib need not
+reach a `staticlib` that never references it, and Xcode then reports `_SDL_main` undefined. Every
+export catches its own panic, since a panic across `extern "C"` aborts the process with nothing
+logged. `tests/header_matches.rs` keeps the hand-written `pm_machine.h` and `src/ffi.rs` agreeing.
+
+## Where things are kept
+
+`directories` has no iOS answer of its own: it gives a macOS path outside the container. So the
+folders come from `main.m`:
+
+| What | Where |
+|---|---|
+| `settings.json`, the downloaded Colombo bank | `Library/Application Support/PianoMachine` |
+| packages | `Documents/packages`, shown in the Files app (`UIFileSharingEnabled`) |
+| song views | `Documents/Views` |
+| the font | `PianoMachine.app/assets/fonts/DejaVuSans.ttf`, in the bundle |
+
+**The font is bundled**: `pm-display` finds the desktop's by path, and iOS keeps its own at paths it
+does not document. `assets.sh` fetches DejaVu Sans 2.37, the face KaraokeMachine's iPad app carries,
+checks the archive and the file by SHA-256, caches it in `~/.cache/pianomachine`, and stages it with
+its license. `project.yml` adds the `assets` folder as a folder reference, so Xcode copies it whole
+beside the executable. In the simulator the CJK fallbacks are found too, since the simulator reads
+the Mac's `/System/Library/Fonts`; on a device they are not (not yet checked).
+
+**The General MIDI bank needs no staging**: `pm-bank` compiles it into the app. The Colombo download
+runs as on the desktop, into Application Support, on the first start.
+
+## The build
+
+- **SDL3 and SDL3_ttf build from source for `aarch64-apple-ios` and `-sim` with no patch**, as
+  KaraokeMachine found, and so does every other crate the app links, `midir`'s CoreMIDI backend
+  included. Nothing needed a change to build (2026-12-02).
+- **`DEVELOPER_DIR` and `CMAKE_POLICY_VERSION_MINIMUM` are set by the script**: `xcode-select` often
+  points at the Command Line Tools, which have no iOS SDK, and CMake 4 refuses the FreeType inside
+  SDL3_ttf without the second.
+- **`IPHONEOS_DEPLOYMENT_TARGET` must match `project.yml`'s 15.0**, or the link fails inside Xcode.
+- **The xcframework holds the two archives as two `-library` arguments**, never one fat archive,
+  since both are arm64.
+- **The frameworks are asked of rustc** (`--print native-static-libs`) and listed in
+  `OTHER_LDFLAGS`: SDL's, `AVFAudio` (cpal), `CoreMIDI` (midir) and `-liconv`.
+- **`build.sh` compiles the app, unsigned**, because generating a project is not compiling it.
+  `install.sh` builds again, signed with the development team in `project.yml`
+  (`-allowProvisioningUpdates` makes the profile the first time), and installs with `devicectl`.
+- **A debug static library is about 350 MB**; the release one is far smaller and is what goes on a
+  device.
+
+## What the screen needed
+
+- **A tap is a left click already**: SDL makes a mouse event from each touch, so the song list, the
+  control strip, the parts boxes and the seek bar work by touch unchanged.
+- **Text input is on only while typing is wanted** (`App::wants_text`, `ON_SCREEN_KEYBOARD`), since
+  on a device it raises the on-screen keyboard: the search box once tapped
+  (`BrowserLayout::on_search`), a roll's name, a view's name.
+- **The window is borderless on a device**, which is what makes SDL's UIKit view controller hide
+  the status bar over the title.
+- **Landscape only**: `SDL_ORIENTATIONS` in the app and the `Info.plist`'s list, since SDL overrules
+  the list when it makes the window.
+- **A file opened in the app arrives as a drop event carrying a `file://` URL**, percent-encoded;
+  `opened::dropped_path` turns it into the path.
+
+## Checked
+
+**In the iPad Air 11-inch (M4) simulator, iOS 27.0, debug build (2026-12-02)**: the app starts in
+about two seconds, finds the container's folders, loads the bundled font, opens CoreAudio at
+48 kHz, lists CoreMIDI's ports (none), downloads Colombo on the first start and loads it on the next,
+lists a package copied into `Documents/packages`, opens a song by a tap, and plays it by a tap on the
+play button, the notes falling. The search box raises the keyboard on a tap, and typing filters the
+list.

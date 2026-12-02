@@ -5,6 +5,15 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- An iPad app, built from source on a Mac and not released yet: the whole app, landscape, with
+  MIDI in and out. Packages go in its folder in the Files app, and a package or MIDI file can be
+  opened in it from there. A tap works as a click; the on-screen keyboard shows when the search box
+  is tapped.
+
 ## [0.6.0] - 2026-12-02
 
 ### Added

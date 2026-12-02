@@ -24,7 +24,8 @@ Not in v1:
 - **MIDI-input practice** (a wait mode that holds the song until the right key is pressed).
 - **Instrument views** other than the piano roll and the drum lanes (a fretboard); see
   [A piano roll for every melodic part](display.md#a-piano-roll-for-every-melodic-part-behind-a-view-per-part).
-- **A phone remote**, and Android, iOS, TV and headset ports.
+- **A phone remote**, and Android, TV and headset ports; the iPad port is under way beside v1
+  ([the entry](#the-ipad-port-runs-the-whole-app-and-starts-now)).
 - **Importing favorites or user ratings** from KaraokeMachine's Package Builder (a later version).
 - **A crate repository shared with KaraokeMachine**; see
   [Code from KaraokeMachine is copied](#code-from-karaokemachine-is-copied-not-shared).
@@ -60,6 +61,34 @@ when the port starts is a decision of its own.
   is enough to try its shell, audio and USB MIDI on a real device.
 
 What a port involves is in [the mobile research](../research/mobile-port.md).
+
+## The iPad port runs the whole app, and starts now
+
+**The iPad port has started, and it is the whole app: the same song list, screen, parts list,
+control strip and Settings as the desktop, made usable by touch** (2026-12-02). It answers the
+question [the iPad entry](#the-ipad-is-the-first-device-android-after-it) left open (when the port
+starts) and the research note's (a playing-only mode or the full screen): a playing-only mode is not
+a step on the way, and the iPad opens on the same screen as the desktop.
+
+- **The shell comes first, then touch.** The app as it is already runs on an iPad, since SDL turns
+  a tap into a left click; building the shell first puts every later touch change on a device at
+  once, rather than designing touch blind on the desktop. The order is in
+  [the iPad plan](../plans/ipad.md).
+- **iPadOS 15 and up, iPad only, landscape only, to begin with**: 15 is KaraokeMachine's minimum, so
+  its shell and build settings copy over unchanged; phones come after the tablet, and the screen is
+  laid out for a wide window.
+- **MIDI is on in the iPad app**, where it is off by default on the desktop: a piano over MIDI is
+  what the iPad is for.
+- **The API is off on the iPad**: it serves a Package Builder on the same computer, and an iPad has
+  none. Packages arrive through the Files app instead (`Documents/packages`), or by Open in.
+- **It is built and signed on the Mac, with the person's own development team, and installed with
+  `devicectl`**, as KaraokeMachine's iPad app is; the App Store is a decision for later.
+- **What every mobile platform shares lives in the app's own crate**, laid out as KaraokeMachine's
+  (`run_on_phone`, the panic log, the on-screen keyboard, the landscape lock); the iOS crate and
+  shell hold only what is iOS's own. So Android, when it comes, adds a shell and not a second app.
+
+This does not end [Desktop first](#desktop-first) for v1: the desktops stay where the app is built,
+checked and released.
 
 ## A folder with everything in it
 

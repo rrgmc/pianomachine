@@ -1,0 +1,33 @@
+[package]
+name = "pm-machine-ios"
+description = "The app as an iOS application: SDL over the app's own library, in the app binary."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+# **A `staticlib`, as KaraokeMachine's `km-machine-ios`**: iOS loads no arbitrary dynamic library,
+# so a static archive linked into the app binary is the only shape there is. A shim crate rather
+# than a third crate type on `pianomachine`, so the desktop crate is left alone and `SDL_main` lives
+# in the crate the archive is built from (see `src/ffi.rs`).
+#
+# On a desktop this compiles to an empty archive: everything in it is behind
+# `cfg(target_os = "ios")`.
+[lib]
+name = "pm_machine_ios"
+crate-type = ["staticlib"]
+
+[lints]
+workspace = true
+
+[features]
+# MIDI out and in, passed through to the app; `tools/port/machine/ios/build.sh` turns it on, since a
+# piano over MIDI is what the iPad is for.
+midi = ["pianomachine/midi"]
+
+[dependencies]
+# The app itself, which links SDL3 and SDL3_ttf.
+pianomachine = { workspace = true }
+tracing = { workspace = true }

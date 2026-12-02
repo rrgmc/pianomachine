@@ -1,0 +1,149 @@
+# XcodeGen spec for the app's iOS application, copied from KaraokeMachine's
+# `ports/machine/ios/project.yml`.
+#
+# **Generate the project with `tools/port/machine/ios/build.sh`** (`task build:ios`), which builds
+# the Rust static library first: the app cannot compile without the xcframework it makes, nor run
+# without the font it stages. The `.xcodeproj` and the `Info.plist` are generated from this file and
+# are git-ignored. **Edit this file, never the project in Xcode**: the next build regenerates it.
+
+name: PianoMachine
+
+options:
+  bundleIdPrefix: com.rrgmc
+  developmentLanguage: en
+  deploymentTarget:
+    # Must match `IPHONEOS_DEPLOYMENT_TARGET` in build.sh, which the C code cargo compiles obeys. A
+    # mismatch is a link error inside Xcode that names object files rather than this line.
+    iOS: "15.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    # iPad only, to begin with: the screen is laid out for a tablet's width, and phones come after
+    # (`The iPad is the first device` in docs/decisions/foundations.md).
+    TARGETED_DEVICE_FAMILY: "2"
+    # No Intel simulator: build.sh builds `aarch64-apple-ios` and `aarch64-apple-ios-sim` only, and
+    # without this a generic simulator destination asks for x86_64 as well.
+    EXCLUDED_ARCHS[sdk=iphonesimulator*]: x86_64
+
+targets:
+  PianoMachine:
+    type: application
+    platform: iOS
+    sources:
+      # The shell, without the staged tree below, which is git-ignored.
+      - path: PianoMachine
+        excludes:
+          - assets
+      # **A folder reference**: Xcode copies the folder whole to the bundle's root, beside the
+      # executable, where `pm-display` looks for `assets/fonts/DejaVuSans.ttf`. A group of file
+      # references would flatten it into the bundle and the font would not be found.
+      - path: PianoMachine/assets
+        type: folder
+    dependencies:
+      # A static archive holding the app, SDL3 and SDL3_ttf: rustc copies SDL into it, so nothing
+      # here points into cargo's build folder. Nothing to embed.
+      - framework: Frameworks/PmMachine.xcframework
+        embed: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.rrgmc.pianomachine
+        # **On the target, not the project**: XcodeGen writes an empty one into every app target,
+        # which overrides a project-level one. KaraokeMachine's team.
+        DEVELOPMENT_TEAM: "5XV6P36QZR"
+        CODE_SIGN_STYLE: Automatic
+        # Or the icon is not used, with no warning.
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # The crate's header, `#import "pm_machine.h"` in main.m, copied into the xcframework.
+        HEADER_SEARCH_PATHS: $(inherited) $(SRCROOT)/Frameworks/PmMachine.xcframework/ios-arm64/Headers
+        # **Asked of rustc** (`cargo rustc -p pm-machine-ios --target aarch64-apple-ios --features
+        # midi -- --print native-static-libs`) rather than guessed: SDL's frameworks, `AVFAudio` from
+        # cpal's CoreAudio backend, `CoreMIDI` from midir, and `CoreFoundation` under them.
+        # `-lSystem`, `-lc`, `-lm`, `-lobjc` and `-lpthread` are in that answer too and are left out:
+        # Xcode links them. A missing one is a wall of undefined `_SDL_*` or `_OBJC_CLASS_$_AV*`.
+        OTHER_LDFLAGS: >-
+          -liconv
+          -framework AVFAudio
+          -framework AVFoundation
+          -framework AudioToolbox
+          -framework CoreAudio
+          -framework CoreBluetooth
+          -framework CoreFoundation
+          -framework CoreGraphics
+          -framework CoreHaptics
+          -framework CoreMedia
+          -framework CoreMIDI
+          -framework CoreMotion
+          -framework CoreVideo
+          -framework Foundation
+          -framework GameController
+          -framework Metal
+          -framework OpenGLES
+          -framework QuartzCore
+          -framework UIKit
+    info:
+      path: PianoMachine/Info.plist
+      properties:
+        CFBundleDisplayName: PianoMachine
+        CFBundleName: PianoMachine
+        # The workspace version; build.sh checks the two agree. CFBundleVersion is the build within
+        # it, which must rise between uploads of the same version.
+        CFBundleShortVersionString: "0.6.0"
+        CFBundleVersion: "1"
+        # **Landscape only**, as SDL is told through `SDL_ORIENTATIONS` in the app: SDL overrules
+        # this list when it makes the window.
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        # **`Documents` in the Files app and in Finder over USB**: how a package arrives by hand,
+        # into `Documents/packages`, and where song views are kept, in `Documents/Views`.
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        # No `UIBackgroundModes`: the app plays nothing off the screen.
+        UIRequiresFullScreen: true
+        # A trackpad or mouse on an iPad reaches the screen; without this UIKit says "You need
+        # UIApplicationSupportsIndirectInputEvents in your Info.plist for mouse support".
+        UIApplicationSupportsIndirectInputEvents: true
+        LSApplicationCategoryType: public.app-category.music
+        # A MIDI keyboard over Bluetooth is reached through CoreMIDI, which asks for this the first
+        # time the app looks at Bluetooth MIDI ports.
+        NSBluetoothAlwaysUsageDescription:
+          PianoMachine lights the screen's keys from a piano or keyboard connected over Bluetooth MIDI.
+        # **The `.pmpkg` type, so Open in reaches the app**: the same type as the macOS bundle's
+        # (tools/platform/macos/Info.plist). SDL's UIKit delegate answers `application:openURL:` with
+        # a drop event carrying a `file://` URL, which `opened::dropped_path` turns into a path.
+        # **MIDI files too, as an alternative**: on a desktop the app leaves them to the programs
+        # that own them, but on an iPad Open in is the only way to play one loose.
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: PianoMachine song package
+            LSItemContentTypes:
+              - com.rrgmc.pianomachine.pmpkg
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Owner
+          - CFBundleTypeName: MIDI song
+            LSItemContentTypes:
+              - public.midi-audio
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: com.rrgmc.pianomachine.pmpkg
+            UTTypeDescription: PianoMachine song package
+            # public.data, not public.archive, though a package is a zip: an archive type invites
+            # every unarchiver to offer to open one.
+            UTTypeConformsTo:
+              - public.data
+            UTTypeTagSpecification:
+              public.filename-extension:
+                - pmpkg
+
+# Declared rather than left to Xcode: without a scheme on disk `xcodebuild` makes one whose target
+# has no supported platforms, and rejects every `-destination`.
+schemes:
+  PianoMachine:
+    build:
+      targets:
+        PianoMachine: all
+    run:
+      config: Debug
+    archive:
+      config: Release

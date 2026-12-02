@@ -1,6 +1,7 @@
 //! Renders the icons drawn in [`pm_display::icon`] into the files the repository carries, in the
 //! folder given (the repository's `icon/`): for each program, `<program>.ico`, every size Windows
-//! draws at, which its `build.rs` puts in the executable, and `<program>-256.png`.
+//! draws at, which its `build.rs` puts in the executable, and `<program>-256.png`; for the app also
+//! `pianomachine-1024.png`, the iOS app's icon.
 //!
 //! ```text
 //! cargo run -p pm-display --example icons -- icon
@@ -29,6 +30,11 @@ fn main() -> Result<()> {
         let name = program.name();
         let big = png(256, &icon::rgba(program, 256))?;
         std::fs::write(dir.join(format!("{name}-256.png")), &big)?;
+        // The iPad's home screen icon: one 1024 px picture, which iOS scales down itself.
+        if program == Program::App {
+            let ios = png(1024, &icon::rgba(program, 1024))?;
+            std::fs::write(dir.join(format!("{name}-1024.png")), &ios)?;
+        }
 
         let frames: Vec<(u32, Vec<u8>)> = icon::ICO_SIZES
             .iter()

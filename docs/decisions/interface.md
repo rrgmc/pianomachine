@@ -22,6 +22,11 @@ Enter or a click opens a song; Esc from a song goes back to the list, and Esc in
 search, then quits. It is the fastest way to a song by keyboard. A file dropped on the window still
 plays on its own.
 
+**On a tablet the search is typed after a tap on the search box** (2026-12-02). Typing turns on
+the on-screen keyboard, which covers half of a landscape iPad, so the app asks for typed text only
+while the search box has been tapped or a name (a roll's or a view's) is being typed; leaving the
+list puts the keyboard away. A desktop keeps typing at once, as above.
+
 ## The keys for parts
 
 **A number key, or a click on a part's name or Play box, toggles play; Shift with the number, or a
