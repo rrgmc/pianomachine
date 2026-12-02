@@ -422,6 +422,12 @@ lines up with its notes. A chord held for a long time is named again, with no li
 about half a roll further up, so its name stays in sight while it lasts. Detected chords agree with
 a human chart about three beats in four.
 
+**Last chord in the rolls' corner** (Settings, under Experimental; off at first, or
+`--last-chord on`) names, in the top-right corner of each roll, the last chord to reach the
+keyboard, in larger letters on a dark plate, until the next one does: what is sounding, without
+looking down the roll. After a chord ends with none after it, as in a break, it goes away two
+seconds later. It shows the chords the rolls show, so it needs **Chords on the rolls** on.
+
 **Beat lines on the rolls** (Settings, under Experimental; off at first, or `--beat-lines on`)
 draws a faint gray line across the piano rolls at every beat, falling with the notes, and an amber
 one at the first beat of each bar. The beats are the ones the file's time signature counts, and in

@@ -113,6 +113,9 @@ pub struct DisplaySettings {
     /// Whether a line falls across the rolls at every beat, the bar's first in a color of its own
     /// (Settings, experimental).
     pub beat_lines: bool,
+    /// Whether, with chords on the rolls, the chord that last reached the keyboard is named in each
+    /// roll's top-right corner (Settings, experimental).
+    pub last_chord: bool,
 }
 
 impl Default for DisplaySettings {
@@ -130,6 +133,7 @@ impl Default for DisplaySettings {
             chords: false,
             roll_chords: RollChords::Off.name().to_owned(),
             beat_lines: false,
+            last_chord: false,
         }
     }
 }

@@ -42,13 +42,15 @@ pub enum Line {
     Chords,
     /// The chords on the piano rolls: none, the song's chart, or detected per part.
     RollChords,
+    /// The chord that last reached the keyboard, named in each roll's top-right corner.
+    LastChord,
     /// A line across the rolls at every beat, the bar's first in a color of its own.
     BeatLines,
 }
 
 /// The lines, in the order the list shows them: the language, the screen, the practice aids, the
 /// views folder, what is experimental.
-pub const LINES: [Line; 16] = [
+pub const LINES: [Line; 17] = [
     Line::Language,
     Line::InstrumentNames,
     Line::NoteNames,
@@ -64,6 +66,7 @@ pub const LINES: [Line; 16] = [
     Line::Experimental,
     Line::Chords,
     Line::RollChords,
+    Line::LastChord,
     Line::BeatLines,
 ];
 
@@ -114,6 +117,8 @@ pub struct Values {
     pub chords: bool,
     /// Which chords the piano rolls show.
     pub roll_chords: RollChords,
+    /// Whether the chord that last reached the keyboard is named in each roll's corner.
+    pub last_chord: bool,
     /// Whether a line falls across the rolls at every beat.
     pub beat_lines: bool,
 }
@@ -210,6 +215,7 @@ impl Menu {
                         "settings-roll-chords",
                         say(roll_chords_key(values.roll_chords)),
                     ),
+                    Line::LastChord => ("settings-last-chord", on_off(values.last_chord)),
                     Line::BeatLines => ("settings-beat-lines", on_off(values.beat_lines)),
                     Line::ViewsFolder => {
                         return match &values.views_folder {
@@ -276,6 +282,7 @@ mod tests {
             views_folder: Some("Documents/PianoMachine/Views".into()),
             chords: false,
             roll_chords: RollChords::Off,
+            last_chord: false,
             beat_lines: false,
         }
     }
@@ -293,7 +300,8 @@ mod tests {
         assert_eq!(list.items[12], "Experimental");
         assert_eq!(list.items[13], "Chords over the lyrics: off");
         assert_eq!(list.items[14], "Chords on the rolls: off");
-        assert_eq!(list.items[15], "Beat lines on the rolls: off");
+        assert_eq!(list.items[15], "Last chord in the rolls' corner: off");
+        assert_eq!(list.items[16], "Beat lines on the rolls: off");
         let detected = Menu::default().view(&Values {
             roll_chords: RollChords::Detected,
             ..values()

@@ -254,6 +254,9 @@ pub struct Shown<'a> {
     /// Whether a faint line falls across the piano rolls at every beat, the bar's first in a
     /// color of its own (experimental).
     pub beat_lines: bool,
+    /// Whether, with [`Shown::roll_chords`], the chord that last reached the keyboard is named in
+    /// each roll's top-right corner (experimental).
+    pub last_chord: bool,
     /// Keys held down on a MIDI instrument, outside its drum channel, one bit per key: drawn with
     /// an outline and a mark, over whatever color the key has. 0 with no MIDI input.
     pub held: u128,
@@ -1654,14 +1657,23 @@ impl Screen {
                     .enumerate()
                     .take_while(|(_, m)| m.time_us <= until)
                     .map(|(i, m)| {
-                        // A chart's chord lasts until the next.
-                        let end = marks.get(first + i + 1).map_or(u64::MAX, |n| n.time_us);
+                        // A chart's chord lasts until the next, the last until the song ends.
+                        let end = marks
+                            .get(first + i + 1)
+                            .map_or(shown.song.duration_us, |n| n.time_us);
                         (m.time_us, end, m.symbol.as_str())
                     })
                     .collect();
                 let map = &shown.song.tempo_map;
                 for (frame, boxes) in frames.iter().zip(boxes) {
-                    roll_chords::draw(canvas, text, frame, boxes, &in_view, map)?;
+                    roll_chords::draw(
+                        canvas,
+                        text,
+                        frame,
+                        boxes,
+                        &in_view,
+                        (map, shown.last_chord),
+                    )?;
                 }
             }
             RollChords::Detected | RollChords::Struck => {
@@ -1684,7 +1696,7 @@ impl Screen {
                         frame,
                         boxes,
                         &marks[part],
-                        &shown.song.tempo_map,
+                        (&shown.song.tempo_map, shown.last_chord),
                     )?;
                 }
             }
@@ -3084,6 +3096,7 @@ mod tests {
             lyrics: None,
             roll_chords: RollChords::Off,
             beat_lines: false,
+            last_chord: false,
             scheme: Scheme::default(),
             held: 0,
             held_drums: 0,
@@ -3131,6 +3144,7 @@ mod tests {
             lyrics: None,
             roll_chords: RollChords::Off,
             beat_lines: false,
+            last_chord: false,
             scheme: Scheme::default(),
             held: 0,
             held_drums: 0,
@@ -3176,6 +3190,7 @@ mod tests {
             lyrics: None,
             roll_chords: RollChords::Off,
             beat_lines: false,
+            last_chord: false,
             scheme: Scheme::default(),
             held: 0,
             held_drums: 0,
@@ -3554,6 +3569,7 @@ mod tests {
             lyrics: None,
             roll_chords: RollChords::Off,
             beat_lines: false,
+            last_chord: false,
             scheme: Scheme::default(),
             held: 0,
             held_drums: 0,
@@ -3733,6 +3749,7 @@ mod tests {
                 lyrics: None,
                 roll_chords: RollChords::Off,
                 beat_lines: false,
+                last_chord: false,
                 scheme: Scheme::default(),
                 held: 0,
                 held_drums: 0,
@@ -3842,6 +3859,7 @@ mod tests {
                 lyrics: None,
                 roll_chords: RollChords::Off,
                 beat_lines: false,
+                last_chord: false,
                 scheme: Scheme::default(),
                 held: 0,
                 held_drums: 0,
