@@ -145,6 +145,12 @@ pub enum Glyph {
     StarFilled,
     /// A pin: kept in place.
     Pin,
+    /// A loudspeaker sounding: heard.
+    Heard,
+    /// A circle struck through: off.
+    Off,
+    /// Headphones: solo, the part heard alone.
+    Solo,
 }
 
 /// How a button looks.
@@ -413,12 +419,37 @@ impl<H: Copy> Layer<H> {
     /// The width a choice of `options` takes, in pixels.
     #[must_use]
     pub fn choice_width(&self, text: &Text, options: &[String]) -> f32 {
-        let pad = self.scale.pt(9.0);
-        let inner: f32 = options
+        let items: Vec<(&str, Option<Glyph>)> =
+            options.iter().map(|o| (o.as_str(), None)).collect();
+        self.segments_width(text, &items)
+    }
+
+    /// The width a choice of `items`, each its words and a picture, takes, in pixels.
+    #[must_use]
+    pub fn segments_width(&self, text: &Text, items: &[(&str, Option<Glyph>)]) -> f32 {
+        let inner: f32 = items
             .iter()
-            .map(|o| text.small().width(o) + 2.0 * pad)
+            .map(|&item| self.segment_need(text, item))
             .sum();
         inner + self.scale.pt(4.0)
+    }
+
+    /// How wide one option of a choice needs to be: its picture, its words and its padding.
+    fn segment_need(&self, text: &Text, (label, glyph): (&str, Option<Glyph>)) -> f32 {
+        let s = self.scale;
+        let pad = s.pt(9.0);
+        let words = if label.is_empty() {
+            0.0
+        } else {
+            text.small().width(label)
+        };
+        let picture = glyph.map_or(0.0, |_| glyph_side(s));
+        let between = if glyph.is_some() && !label.is_empty() {
+            s.pt(7.0)
+        } else {
+            0.0
+        };
+        words + picture + between + 2.0 * pad
     }
 
     /// Adds a choice of several in `rect`, side by side on a track, `chosen` filled; each option
@@ -432,22 +463,35 @@ impl<H: Copy> Layer<H> {
         accent: impl Fn(usize) -> bool,
         hit: impl Fn(usize) -> H,
     ) {
+        let items: Vec<(&str, Option<Glyph>)> =
+            options.iter().map(|o| (o.as_str(), None)).collect();
+        self.segments(text, rect, (&items, chosen), accent, hit);
+    }
+
+    /// As [`Layer::choice`], each option its words, a picture, or both.
+    pub fn segments(
+        &mut self,
+        text: &Text,
+        rect: FRect,
+        (items, chosen): (&[(&str, Option<Glyph>)], Option<usize>),
+        accent: impl Fn(usize) -> bool,
+        hit: impl Fn(usize) -> H,
+    ) {
         let s = self.scale;
         let inset = s.pt(2.0);
         let radius = s.pt(8.0);
         self.fill(rect, theme::RAISED, radius);
-        let pad = s.pt(9.0);
-        let needs: Vec<f32> = options
+        let needs: Vec<f32> = items
             .iter()
-            .map(|o| text.small().width(o) + 2.0 * pad)
+            .map(|&item| self.segment_need(text, item))
             .collect();
         let total: f32 = needs.iter().sum();
         let room = rect.w - 2.0 * inset;
         // What is left over is shared out evenly; too little, and each shrinks in proportion.
-        let extra = ((room - total) / options.len().max(1) as f32).max(0.0);
+        let extra = ((room - total) / items.len().max(1) as f32).max(0.0);
         let squeeze = if total > room { room / total } else { 1.0 };
         let mut x = rect.x + inset;
-        for (i, (option, need)) in options.iter().zip(&needs).enumerate() {
+        for (i, (&item, need)) in items.iter().zip(&needs).enumerate() {
             let w = need * squeeze + extra;
             let style = if accent(i) {
                 Style::SegmentAccent
@@ -456,7 +500,7 @@ impl<H: Copy> Layer<H> {
             };
             self.button(
                 FRect::new(x, rect.y + inset, w, rect.h - 2.0 * inset),
-                (option, None),
+                item,
                 style,
                 chosen == Some(i),
                 hit(i),
@@ -642,7 +686,8 @@ fn draw_button(
     let side = if style == Style::Primary {
         (r.h * 0.42).min(glyph_side(scale) * 1.2)
     } else {
-        glyph_side(scale).min(r.h * 0.6)
+        // A picture alone fills more of a small button, so it reads at a glance.
+        glyph_side(scale).min(r.h * if label.is_empty() { 0.8 } else { 0.6 })
     };
     let between = scale.pt(7.0);
     let label_w = small.width(label);
@@ -968,6 +1013,35 @@ impl Shapes {
                 );
                 self.stroke(&[p(9.0, 9.0), p(15.0, 15.0)], false, w * 1.2, color);
                 self.stroke(&[p(11.0, 13.0), p(4.0, 20.0)], false, w, color);
+            }
+            Glyph::Heard => {
+                // A box and a horn, filled, and two waves leaving it.
+                self.convex(
+                    &[p(3.0, 9.0), p(7.0, 9.0), p(7.0, 15.0), p(3.0, 15.0)],
+                    color,
+                );
+                self.convex(
+                    &[p(7.0, 9.0), p(12.0, 4.5), p(12.0, 19.5), p(7.0, 15.0)],
+                    color,
+                );
+                self.stroke(&arc(12.0, 12.0, 4.0, -45.0, 45.0), false, w, color);
+                self.stroke(&arc(12.0, 12.0, 8.0, -50.0, 50.0), false, w, color);
+            }
+            Glyph::Off => {
+                self.stroke(&ring(12.0, 12.0, 8.0), true, w, color);
+                self.stroke(&[p(6.4, 17.6), p(17.6, 6.4)], false, w, color);
+            }
+            Glyph::Solo => {
+                // The band over the head, and a cup at each end.
+                self.stroke(&arc(12.0, 13.0, 8.0, 180.0, 360.0), false, w, color);
+                self.convex(
+                    &[p(3.0, 13.0), p(7.5, 13.0), p(7.5, 20.0), p(3.0, 20.0)],
+                    color,
+                );
+                self.convex(
+                    &[p(16.5, 13.0), p(21.0, 13.0), p(21.0, 20.0), p(16.5, 20.0)],
+                    color,
+                );
             }
         }
     }

@@ -42,14 +42,14 @@
 //! and closes the Parts panel.
 //!
 //! There can be **several piano rolls** side by side, so a part with many notes does not bury the
-//! others. Alt+`-` and Alt+`=`, or the View panel's Piano rolls stepper, take one away and
+//! others. Alt+`-` and Alt+`=`, or the Parts panel's Piano rolls stepper, take one away and
 //! add one, as many as the window has room for; taking one away takes the rightmost empty roll, or
 //! puts the last roll's parts on the one before it. A part played has a roll chip in the
 //! Parts panel, in its roll's color with several rolls: a click on it, Alt with its number, or
 //! Alt+Enter on the cursor, moves the part to the next roll; Alt+Shift with its number, or
 //! Alt+Shift+Enter, puts it alone on a new roll and plays it. Only the parts played fall, on whichever roll: each roll's keys run over only the
 //! notes of its own parts played, and a roll with none played shows an octave, dimmed.
-//! Alt+`]`, or the View panel's Rotate, rotates the rolls: every part moves to
+//! Alt+`]`, or the Parts panel's Rotate, rotates the rolls: every part moves to
 //! the next roll and the last roll's to the first, so the rolls trade places (1 to 2, 2 to 3, 3 to
 //! 1); Alt+`[` rotates them the other way.
 //! Alt+`0` moves every part back to the first roll; `--rolls N` and `--roll R:N,N` (parts on
@@ -2904,12 +2904,13 @@ impl App {
         }
         let lines = self.parts_lines();
         let named = self.view_shown();
+        let roll_names = self.roll_names_shown();
         let body_h =
             self.frame_size.1 - SongFrame::title_h(self.scale) - SongFrame::bar_h(self.scale);
         let width = PartsLayout::width_for(
             self.scale,
             (self.frame_size.0, body_h),
-            &self.parts_view(&lines, named.as_deref()),
+            &self.parts_view(&lines, named.as_deref(), &roll_names),
         );
         Some((width, self.parts_over()))
     }
@@ -2962,7 +2963,6 @@ impl App {
             click_volume: self.practice.click_volume,
             last_chord: self.last_chord,
             part_lights: self.lights,
-            roll_names: self.roll_names_shown(),
             bank: self.bank_name.clone(),
             bank_status: self
                 .fetch
@@ -3014,8 +3014,13 @@ impl App {
         })
     }
 
-    /// The Parts panel's view of `lines`.
-    fn parts_view<'a>(&'a self, lines: &'a [PartLine], view: Option<&'a str>) -> PartsView<'a> {
+    /// The Parts panel's view of `lines`, with the view put back and the rolls' names.
+    fn parts_view<'a>(
+        &'a self,
+        lines: &'a [PartLine],
+        view: Option<&'a str>,
+        roll_names: &'a [String],
+    ) -> PartsView<'a> {
         let loaded = self.loaded.as_ref();
         PartsView {
             parts: lines,
@@ -3027,6 +3032,7 @@ impl App {
                 .and_then(Loaded::grouping)
                 .map(|g| g == Grouping::ByChannel),
             rolls: loaded.map_or(1, |l| l.rolls),
+            roll_names,
         }
     }
 
@@ -3060,11 +3066,12 @@ impl App {
         }
         let lines = self.parts_lines();
         let named = self.view_shown();
+        let roll_names = self.roll_names_shown();
         Some(PartsLayout::new(
             &self.text,
             (self.scale, words::locale()),
             frame.body,
-            &self.parts_view(&lines, named.as_deref()),
+            &self.parts_view(&lines, named.as_deref(), &roll_names),
             self.parts_over(),
             self.panel_scroll,
         ))
@@ -3095,6 +3102,13 @@ impl App {
             PartsHit::ShowEvery => self.toggle_play_all(true),
             PartsHit::Reset => self.reset_parts(),
             PartsHit::Views => self.open_views(),
+            PartsHit::Rolls(more) => self.control(if more {
+                ControlHit::MoreRolls
+            } else {
+                ControlHit::FewerRolls
+            }),
+            PartsHit::RotateRolls => self.control(ControlHit::RotateRolls),
+            PartsHit::NameRoll(roll) => self.start_roll_naming(roll),
         }
     }
 
@@ -3129,7 +3143,6 @@ impl App {
                     self.step_roll_chords(true);
                 }
             }
-            SideHit::NameRoll(roll) => self.start_roll_naming(roll),
             #[cfg(feature = "midi")]
             SideHit::MidiOut => self.open_port_list(pm_midi::Direction::Out),
             #[cfg(feature = "midi")]

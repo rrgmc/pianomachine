@@ -73,6 +73,23 @@ glanced at, such as Settings, need not narrow the notes. So Parts, Practice, Vie
 have a **Pin** button in their header. Each panel starts where the entry above puts it (all pinned
 with a mouse; only Parts on a tablet), and a click moves it for the rest of the run.
 
+**The piano rolls are set at the top of the Parts panel; By channel is at its foot** (2026-12-02;
+the rolls were in the View panel). Which roll a part falls on is set in the Parts panel, so how
+many rolls there are, Rotate and the rolls' names belong beside it: a group above the parts, a
+stepper and Rotate on one line and a chip a roll, in its color and with its name, which a click
+renames. By channel is seldom changed once a song is set up, so it moves under Show every part,
+Reset and Views, out of the way of the parts. The group costs the full layout some room: about
+four parts fit in it on a laptop's window rather than six.
+
+**The roles and Solo are pictures, and both roles whose notes fall are lit in the accent**
+(2026-12-02; replaces the shortened role names *Me*, *Shown*, *Heard* and *Off*, and *S*). A row
+of four words beside every part was most of the panel's width and read as a wall of text. The
+pictures are a play triangle (*I play*), an eye (*Shown*), a loudspeaker (*Heard*) and a circle
+struck through (*Off*); Solo is headphones. The full layout keeps the words beside the pictures;
+the compact and dense layouts show the pictures alone. *Shown* is lit in the accent as *I play*
+is, since in both the notes fall; the picture tells them apart. The roll chip shows only the
+roll's number, in its color, so it takes the room of one character.
+
 **The song list shows each song as a row large enough to tap, with a search field and filters**
 (2026-12-02; amends [the song list](#the-song-list-is-one-list-searched-as-you-type)). Each row has
 the title, the artist, the length and the number of parts, in a grid that uses the window's width.
