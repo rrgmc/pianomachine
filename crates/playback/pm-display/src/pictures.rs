@@ -2,7 +2,8 @@
 //! is drawn from simple shapes (filled triangles), so it is sharp at any size; there are no image
 //! files. The shapes come from TickTapDrum's drum pictures, one per lane. The parts list's lights
 //! and check boxes are drawn with the same pen, as a [`disc`] and a [`check_box`], and so is the
-//! [`note`] that marks the part playing the sung line, and each part's [`kind`].
+//! [`note`] that marks the part playing the sung line, each part's [`kind`], and the [`heading`]
+//! over each column of boxes.
 
 use std::f32::consts::TAU;
 
@@ -165,6 +166,47 @@ pub(crate) fn kind(
         vertices: Vec::new(),
     };
     pen.kind(kind);
+    canvas.render_geometry(&pen.vertices, None, VertexIndices::Sequential)
+}
+
+/// What the heading over one of the parts list's columns of boxes shows: a picture in place of a
+/// word, so the columns are as narrow as their boxes in every language.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Heading {
+    /// The parts played: the play triangle.
+    Play,
+    /// The parts silenced: a speaker, crossed out.
+    Mute,
+    /// The parts heard alone: headphones.
+    Solo,
+    /// The roll a part falls on: notes falling onto a line.
+    Roll,
+}
+
+impl Heading {
+    /// The headings, left to right.
+    pub(crate) const ALL: [Self; 4] = [Self::Play, Self::Mute, Self::Solo, Self::Roll];
+}
+
+/// The picture of a column's `heading` in `rect`'s largest centered square, in `ink`.
+pub(crate) fn heading(
+    canvas: &mut WindowCanvas,
+    rect: FRect,
+    heading: Heading,
+    ink: Rgb,
+) -> Result<(), sdl3::Error> {
+    let side = rect.w.min(rect.h);
+    let mut pen = Pen {
+        x: rect.x + (rect.w - side) / 2.0,
+        y: rect.y + (rect.h - side) / 2.0,
+        side,
+        color: fcolor(ink),
+        dark: fcolor(ink),
+        ink: fcolor(ink),
+        ink_w: (side / 9.0).max(1.2),
+        vertices: Vec::new(),
+    };
+    pen.heading(heading);
     canvas.render_geometry(&pen.vertices, None, VertexIndices::Sequential)
 }
 
@@ -413,6 +455,51 @@ impl Pen {
         }
     }
 
+    /// A column's heading, in the unit square; see [`heading`].
+    fn heading(&mut self, heading: Heading) {
+        let fill = self.color;
+        match heading {
+            Heading::Play => {
+                // The play triangle.
+                self.solid(&[(0.18, 0.08), (0.9, 0.5), (0.18, 0.92)], fill);
+            }
+            Heading::Mute => {
+                // A speaker: its box and its cone, then a cross where the sound would be.
+                self.solid(
+                    &[(0.06, 0.36), (0.3, 0.36), (0.3, 0.64), (0.06, 0.64)],
+                    fill,
+                );
+                self.solid(
+                    &[(0.26, 0.36), (0.54, 0.12), (0.54, 0.88), (0.26, 0.64)],
+                    fill,
+                );
+                self.line(&[(0.66, 0.34), (0.94, 0.66)]);
+                self.line(&[(0.66, 0.66), (0.94, 0.34)]);
+            }
+            Heading::Solo => {
+                // Headphones: the band over the top, and the two ear cups.
+                let band: Vec<(f32, f32)> = (0..=12)
+                    .map(|i| {
+                        let a = (0.5 + i as f32 / 24.0) * TAU;
+                        (0.5 + 0.36 * a.cos(), 0.56 + 0.42 * a.sin())
+                    })
+                    .collect();
+                self.line(&band);
+                for (l, r) in [(0.06, 0.3), (0.7, 0.94)] {
+                    self.polygon(&[(l, 0.5), (r, 0.5), (r, 0.92), (l, 0.92)], fill);
+                }
+            }
+            Heading::Roll => {
+                // Three notes falling, at different heights, onto the line they are played at.
+                for (x, top, bottom) in [(0.2, 0.06, 0.4), (0.5, 0.3, 0.68), (0.8, 0.12, 0.5)] {
+                    let (l, r) = (x - 0.09, x + 0.09);
+                    self.solid(&[(l, top), (r, top), (r, bottom), (l, bottom)], fill);
+                }
+                self.line(&[(0.04, 0.86), (0.96, 0.86)]);
+            }
+        }
+    }
+
     fn draw(&mut self, lane: DrumLane) {
         match lane {
             DrumLane::Kick => {
@@ -493,6 +580,26 @@ mod tests {
                     (10.0 - slack..=110.0 + slack).contains(&x)
                         && (20.0 - slack..=120.0 + slack).contains(&y),
                     "{lane:?}: ({x}, {y})"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn every_heading_has_a_picture_inside_its_square() {
+        for heading in Heading::ALL {
+            let mut pen = pen();
+            pen.heading(heading);
+            assert!(!pen.vertices.is_empty(), "{heading:?}");
+            assert_eq!(pen.vertices.len() % 3, 0, "{heading:?}: whole triangles");
+            // Outlines may reach half their width past the square.
+            let slack = pen.ink_w;
+            for v in &pen.vertices {
+                let FPoint { x, y } = v.position;
+                assert!(
+                    (10.0 - slack..=110.0 + slack).contains(&x)
+                        && (20.0 - slack..=120.0 + slack).contains(&y),
+                    "{heading:?}: ({x}, {y})"
                 );
             }
         }

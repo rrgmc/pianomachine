@@ -338,6 +338,15 @@ is a remembered switch, on in the Settings list too, rather than a view to step 
 round of Tab. In the other views there is no timeline to show, so G does nothing there.
 `--part-timelines on|off` sets it for a run.
 
+**The columns of boxes are headed by pictures, not words, and are as wide as a box** (2026-12-02):
+a play triangle over Play, a crossed-out speaker over Mute, headphones over Solo, falling notes over
+Roll. Each column was as wide as the longest of the four words, so the list took room from the rolls
+(two rolls at a 916-pixel window were both too narrow), and a longer translation would widen all
+four. A picture is the same in every language. The words are not lost: the mouse over a column,
+heading or boxes, shows its word under the pointer. The boxes keep their size, so they are no
+harder to click; making them smaller as well was weighed and left, as it works against the touch
+sizes a tablet needs ([the research](../research/mobile-port.md#the-screen-on-a-tablet)).
+
 **Reset is on a line of its own under the parts list, at its right end** (2026-12-02),
 superseding its place in the control strip below. Among the strip's buttons it was easy to hit by
 mistake while reaching for the others, and one click undoes every part's switches. Under the list
