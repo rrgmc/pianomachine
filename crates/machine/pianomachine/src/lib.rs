@@ -3061,6 +3061,7 @@ impl App {
             language: words::locale().endonym().to_owned(),
             translate_instruments: self.settings.display.translate_instruments,
             views_folder: self.views_folder().map(|f| views::short_path(&f)),
+            views_folder_choice: VIEWS_FOLDER_CHOICE,
         }
     }
 
@@ -5138,6 +5139,10 @@ const LIGHTS_ALWAYS: bool = cfg!(any(target_os = "android", target_os = "ios"));
 /// Whether Settings offers a choice of when the screen is kept on: on a tablet or a phone, which
 /// sleeps after a minute or two untouched. A computer keeps it on while a song plays.
 const SCREEN_ON_CHOICE: bool = cfg!(any(target_os = "android", target_os = "ios"));
+
+/// Whether Settings offers to change the views folder: not on a tablet or a phone, whose app keeps
+/// its files in a folder of its own that no other place would serve better.
+const VIEWS_FOLDER_CHOICE: bool = !cfg!(any(target_os = "android", target_os = "ios"));
 
 /// The window's rect right now, or `None` where it is not an ordinary window.
 ///

@@ -306,7 +306,8 @@ the drum lanes muted or soloed. Save as many as you like for a song, such as "Ri
   transpose and the loop are not part of a view.
 - Views are yours, never in the package: a file per song in your **views folder**,
   `PianoMachine\Views` in your Documents. The **Settings** list shows it; pick that line to
-  choose another. If the old folder has views, you are asked whether to bring them along.
+  choose another. If the old folder has views, you are asked whether to bring them along. On an
+  iPad the views stay in the app's own folder, and Settings does not show the line.
 
 **To share your views between computers**, keep the views folder in a folder your cloud drive
 syncs (OneDrive often syncs Documents already), and choose the same folder on each computer. A
@@ -376,7 +377,7 @@ tried: beat lines on the columns, which chords the columns show, and the last ch
 The **Settings** panel has what you change least: the sound bank playing (**Choose…** another, and
 how its download is going), the MIDI instruments out and in (**Change** opens their lists), the channels heard, MIDI
 thru and thinning, the language, the instrument names translated or in their original English,
-and the views folder. **Ctrl+,** opens and closes it, and **Esc** closes any panel. The keys for
+and the views folder (not on an iPad). **Ctrl+,** opens and closes it, and **Esc** closes any panel. The keys for
 each setting still work as before, and every change is remembered.
 
 ## Lyrics
