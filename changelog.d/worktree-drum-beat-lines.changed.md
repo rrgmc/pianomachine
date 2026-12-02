@@ -1,0 +1,1 @@
+- Beat lines, when on, fall across the drum lanes too, not only the piano rolls.

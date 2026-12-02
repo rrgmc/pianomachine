@@ -104,7 +104,8 @@ keyboard, the parts list and the text.
   drawn by `Screen::draw_roll_chords` once the frames are laid out and after `draw_notes`, so they
   lie over the notes; never with the drums alone. See [Chords on the rolls](#chords-on-the-rolls).
   **Beat lines** (`Shown::beat_lines`) are drawn before `draw_notes`, under the notes, by
-  `roll_chords::draw_beats`.
+  `roll_chords::draw_beats`, and across the drum strip by `roll_chords::draw_beats_across`,
+  with the drums alone too.
 
 ## Lyrics
 

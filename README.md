@@ -423,7 +423,7 @@ about half a roll further up, so its name stays in sight while it lasts. Detecte
 a human chart about three beats in four.
 
 **Beat lines on the rolls** (Settings, under Experimental; off at first, or `--beat-lines on`)
-draws a faint gray line across the piano rolls at every beat, falling with the notes, and an amber
+draws a faint gray line across the piano rolls and the drum lanes at every beat, falling with the notes, and an amber
 one at the first beat of each bar. The beats are the ones the file's time signature counts, and in
 6/8, 9/8 and 12/8 the dotted beats a player counts: two, three and four to a bar.
 

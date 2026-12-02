@@ -1136,9 +1136,16 @@ impl Screen {
                 .iter()
                 .map(|keyboard| Frame { keyboard, ..frame })
                 .collect();
-            if shown.beat_lines && !drums_only {
-                for frame in &frames {
-                    roll_chords::draw_beats(canvas, frame, &shown.song.tempo_map)?;
+            if shown.beat_lines {
+                if !drums_only {
+                    for frame in &frames {
+                        roll_chords::draw_beats(canvas, frame, &shown.song.tempo_map)?;
+                    }
+                }
+                // The drum lanes too, so a hit reads against the beat.
+                if let Some(strip) = drums {
+                    let span = (strip.x, strip.x + strip.width());
+                    roll_chords::draw_beats_across(canvas, &frame, &shown.song.tempo_map, span)?;
                 }
             }
             let mut boxes = self.draw_notes(canvas, &frames, shown, &mut lits)?;
