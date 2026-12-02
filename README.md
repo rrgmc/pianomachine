@@ -238,7 +238,9 @@ A part with many notes can crowd the others. You can have several piano rolls si
 with its own keyboard, and put each part on the one you want.
 
 - **Alt+=** and **Alt+-**, or the **Rolls** **+** and **−** buttons at the end of the control strip,
-  add a roll and take one away. You can add as many as the window has room for, up to nine.
+  add a roll and take one away, up to nine. The keys narrow to share the window; a roll whose
+  keys get too narrow to read says **Too narrow** across its top, until you widen the window or
+  take a roll away.
   Taking one away removes an empty roll if there is one; otherwise the last roll's parts move to
   the one before it.
 - The **Roll** box beside each part shows which roll it falls on when played. Click it, or turn

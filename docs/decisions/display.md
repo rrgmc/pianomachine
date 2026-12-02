@@ -128,6 +128,11 @@ only where its notes are drawn, never what sounds or which parts are played.
   that, while adding an empty roll and moving the part onto it went unchecked; the player can
   judge narrow keys on the screen and take the roll away. Nine keeps a roll's number one digit,
   which the parts list's column is sized for.
+- **A roll whose white keys are under 12 pixels says it is too narrow** (2026-12-02): an amber
+  band under its number reads "Too narrow: widen the window" (shortened to fit). With nothing
+  refusing a roll, the screen has to say when one has become too cramped to read, rather than
+  leave the player to puzzle over tiny keys; 12 pixels is about where the keys' names and the
+  notes over them stop reading. It only warns: the roll is drawn as usual.
 - **Taking a roll away takes the rightmost empty one**; with none empty, the last roll's parts
   join the one before it. Nothing is lost from the screen without a place to go.
 - **Each roll runs C to C over only the keys its own parts play** (of those, the parts played; see

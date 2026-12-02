@@ -60,7 +60,8 @@ keyboard, the parts list and the text.
   with a melodic part on them: `rolls_kept` renumbers the parts' rolls over the kept ones, and
   everything after works on that `Shown`, while the labels and the parts list keep the rolls' own
   numbers. A frame without `Shown` keeps the whole song's range. The window's width never limits
-  the rolls: their keys narrow to share it. `keys_shown` counts the white keys the rolls show
+  the rolls: their keys narrow to share it, and a roll whose white keys fall under `NARROW_WHITE`
+  (12 pixels) draws a warning band under its number (`too_narrow`, `draw_too_narrow`). `keys_shown` counts the white keys the rolls show
   together, for the drum strip's narrowing; with auto-fit, `sections::widest_together`, the most
   white keys the rolls' sections show at once (each roll taking its wider section for a glide's
   length around any change), from the same cached `Fitted` sections `draw` uses

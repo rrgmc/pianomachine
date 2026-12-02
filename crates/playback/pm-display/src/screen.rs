@@ -1045,6 +1045,11 @@ impl Screen {
                 draw_roll_number(canvas, text, board, &label, *empty, (top, height))?;
             }
         }
+        // A roll whose keys the window squeezes too narrow to read says so, rather than a roll
+        // being refused: the player widens the window or takes a roll away.
+        for board in drawn.iter().filter(|b| too_narrow(b)) {
+            draw_too_narrow(canvas, text, board, top)?;
+        }
         if let Some(strip) = drums {
             let pads = Pads {
                 lit: &lits[0],
@@ -1981,6 +1986,57 @@ fn draw_roll_number(
 
 /// The room between two rolls: darker than the falling area, from its top to the bottom of
 /// the keys, so the rolls read apart.
+/// The narrowest a white key gets before its roll says it is too narrow, in pixels: below it the
+/// keys' names and the notes over them no longer read.
+const NARROW_WHITE: f32 = 12.0;
+
+/// What a roll too narrow says, longest first: the first that fits its width is drawn.
+const TOO_NARROW: [&str; 3] = ["Too narrow: widen the window", "Too narrow", "!"];
+
+/// Whether `board`'s white keys are narrower than [`NARROW_WHITE`].
+fn too_narrow(board: &Keyboard) -> bool {
+    board.white_width() < NARROW_WHITE
+}
+
+/// Warns across the top of a roll too narrow, under its number: an amber band with the longest
+/// of [`TOO_NARROW`] that fits.
+fn draw_too_narrow(
+    canvas: &mut WindowCanvas,
+    text: &Text,
+    board: &Keyboard,
+    top: f32,
+) -> Result<(), sdl3::Error> {
+    let (left, right) = board.edges();
+    let small = text.small();
+    let pad = 4.0;
+    let width = right - left;
+    let Some(message) = TOO_NARROW
+        .into_iter()
+        .find(|m| small.width(m) + 2.0 * pad <= width)
+    else {
+        return Ok(());
+    };
+    // Below the roll's number chip, which is a line and two pads tall from `top + pad`.
+    let band = FRect::new(
+        left,
+        top + small.line_height() + 3.0 * pad,
+        width,
+        small.line_height() + pad,
+    );
+    canvas.set_blend_mode(BlendMode::Blend);
+    canvas.set_draw_color(Color::RGBA(70, 50, 10, 210));
+    canvas.fill_rect(band)?;
+    canvas.set_blend_mode(BlendMode::None);
+    let x = left + (width - small.width(message)) / 2.0;
+    small.draw(
+        canvas,
+        message,
+        x,
+        band.y + pad / 2.0,
+        Color::RGB(250, 205, 100),
+    )
+}
+
 fn draw_roll_gap(
     canvas: &mut WindowCanvas,
     main: &Keyboard,
@@ -2457,6 +2513,15 @@ mod tests {
             Some(PanelHit::PlayAll),
             "Play all stays without the switches"
         );
+    }
+
+    #[test]
+    fn a_roll_is_too_narrow_below_its_white_key_floor() {
+        let whites = f32::from(KeyRange::PIANO.white_keys());
+        let roll = |white: f32| Keyboard::new(KeyRange::PIANO, whites * white);
+        assert!(too_narrow(&roll(NARROW_WHITE - 1.0)));
+        assert!(!too_narrow(&roll(NARROW_WHITE)));
+        assert!(!too_narrow(&roll(Screen::COMFORT_WHITE)));
     }
 
     #[test]
