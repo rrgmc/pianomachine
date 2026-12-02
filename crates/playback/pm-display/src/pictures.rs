@@ -2,7 +2,7 @@
 //! is drawn from simple shapes (filled triangles), so it is sharp at any size; there are no image
 //! files. The shapes come from TickTapDrum's drum pictures, one per lane. The parts list's lights
 //! and check boxes are drawn with the same pen, as a [`disc`] and a [`check_box`], and so is the
-//! [`note`] that marks the part playing the sung line.
+//! [`note`] that marks the part playing the sung line, and each part's [`kind`].
 
 use std::f32::consts::TAU;
 
@@ -10,6 +10,7 @@ use sdl3::pixels::FColor;
 use sdl3::render::{FPoint, FRect, Vertex, VertexIndices, WindowCanvas};
 
 use crate::color::{Rgb, shade};
+use crate::screen::PartKind;
 use crate::view::DrumLane;
 
 /// Draws the picture of `lane` in the largest square that fits `rect`, filled with `color` and
@@ -150,6 +151,29 @@ pub(crate) fn note(canvas: &mut WindowCanvas, rect: FRect, ink: Rgb) -> Result<(
     canvas.render_geometry(&pen.vertices, None, VertexIndices::Sequential)
 }
 
+/// The picture of a part's `kind` in `rect`'s largest centered square, in `ink`: a few bold
+/// strokes each, to read at the size of a line of small text.
+pub(crate) fn kind(
+    canvas: &mut WindowCanvas,
+    rect: FRect,
+    kind: PartKind,
+    ink: Rgb,
+) -> Result<(), sdl3::Error> {
+    let side = rect.w.min(rect.h);
+    let mut pen = Pen {
+        x: rect.x + (rect.w - side) / 2.0,
+        y: rect.y + (rect.h - side) / 2.0,
+        side,
+        color: fcolor(ink),
+        dark: fcolor(shade(ink, 0.55)),
+        ink: fcolor(ink),
+        ink_w: (side / 8.0).max(1.2),
+        vertices: Vec::new(),
+    };
+    pen.kind(kind);
+    canvas.render_geometry(&pen.vertices, None, VertexIndices::Sequential)
+}
+
 fn fcolor((r, g, b): Rgb) -> FColor {
     FColor::RGB(
         f32::from(r) / 255.0,
@@ -195,6 +219,14 @@ impl Pen {
             self.triangle([points[0], pair[0], pair[1]], fill);
         }
         self.stroke(&points, true);
+    }
+
+    /// A convex polygon, filled with no outline.
+    fn solid(&mut self, points: &[(f32, f32)], fill: FColor) {
+        let points: Vec<FPoint> = points.iter().map(|&p| self.p(p)).collect();
+        for pair in points.windows(2).skip(1) {
+            self.triangle([points[0], pair[0], pair[1]], fill);
+        }
     }
 
     /// Lines through `points`, in pixels, `ink_w` wide; back to the first when `closed`.
@@ -271,6 +303,120 @@ impl Pen {
             })
             .collect();
         self.polygon(&points, self.color);
+    }
+
+    /// A part's kind, in the unit square; see [`kind`].
+    fn kind(&mut self, kind: PartKind) {
+        let fill = self.color;
+        match kind {
+            PartKind::Keys => {
+                // Three white keys, and two black ones cut into them, near black so they show
+                // at the size of a line of text: filled only, as an outline would cover them.
+                let black = FColor {
+                    r: fill.r * 0.15,
+                    g: fill.g * 0.15,
+                    b: fill.b * 0.15,
+                    a: fill.a,
+                };
+                self.polygon(
+                    &[(0.06, 0.18), (0.94, 0.18), (0.94, 0.86), (0.06, 0.86)],
+                    fill,
+                );
+                for x in [0.36, 0.64] {
+                    let (l, r) = (x - 0.1, x + 0.1);
+                    self.solid(&[(l, 0.18), (r, 0.18), (r, 0.6), (l, 0.6)], black);
+                }
+            }
+            PartKind::Mallets => {
+                // Two crossed mallets.
+                self.line(&[(0.18, 0.9), (0.62, 0.32)]);
+                self.line(&[(0.82, 0.9), (0.38, 0.32)]);
+                self.circle(0.68, 0.24, 0.13, fill);
+                self.circle(0.32, 0.24, 0.13, fill);
+            }
+            PartKind::Guitar => {
+                // A body of two bouts, leaning, and its neck.
+                self.line(&[(0.5, 0.52), (0.9, 0.1)]);
+                self.circle(0.34, 0.7, 0.22, fill);
+                self.circle(0.5, 0.5, 0.15, fill);
+            }
+            PartKind::Bass => {
+                // A bass clef: a curl from its dot, and two dots after it.
+                self.circle(0.24, 0.32, 0.1, fill);
+                self.line(&[
+                    (0.2, 0.3),
+                    (0.28, 0.16),
+                    (0.44, 0.1),
+                    (0.6, 0.17),
+                    (0.66, 0.36),
+                    (0.58, 0.58),
+                    (0.42, 0.76),
+                    (0.2, 0.9),
+                ]);
+                self.circle(0.84, 0.24, 0.07, fill);
+                self.circle(0.84, 0.5, 0.07, fill);
+            }
+            PartKind::Strings => {
+                // A violin standing, and its bow beside it.
+                self.line(&[(0.32, 0.4), (0.32, 0.04)]);
+                self.ellipse(0.32, 0.74, 0.2, 0.18, fill);
+                self.ellipse(0.32, 0.46, 0.14, 0.13, fill);
+                self.line(&[(0.94, 0.06), (0.74, 0.96)]);
+            }
+            PartKind::Voice => {
+                // A microphone on its stand.
+                self.ellipse(0.5, 0.28, 0.13, 0.24, fill);
+                self.line(&[
+                    (0.16, 0.34),
+                    (0.22, 0.58),
+                    (0.5, 0.68),
+                    (0.78, 0.58),
+                    (0.84, 0.34),
+                ]);
+                self.line(&[(0.5, 0.66), (0.5, 0.88)]);
+                self.line(&[(0.3, 0.9), (0.7, 0.9)]);
+            }
+            PartKind::Brass => {
+                // A trumpet: mouthpiece, valves and bell.
+                self.line(&[(0.06, 0.58), (0.62, 0.58)]);
+                for x in [0.28, 0.4, 0.52] {
+                    self.line(&[(x, 0.58), (x, 0.34)]);
+                }
+                self.polygon(&[(0.6, 0.52), (0.94, 0.3), (0.94, 0.86), (0.6, 0.64)], fill);
+            }
+            PartKind::Winds => {
+                // A clarinet, leaning, its bell at the foot.
+                self.line(&[(0.14, 0.1), (0.74, 0.7)]);
+                self.polygon(
+                    &[(0.69, 0.75), (0.75, 0.69), (0.98, 0.8), (0.8, 0.98)],
+                    fill,
+                );
+                self.line(&[(0.08, 0.04), (0.2, 0.16)]);
+            }
+            PartKind::Synth => {
+                // A square wave.
+                self.line(&[
+                    (0.06, 0.68),
+                    (0.06, 0.32),
+                    (0.3, 0.32),
+                    (0.3, 0.68),
+                    (0.52, 0.68),
+                    (0.52, 0.32),
+                    (0.74, 0.32),
+                    (0.74, 0.68),
+                    (0.94, 0.68),
+                ]);
+            }
+            PartKind::Drums => {
+                // A drum seen a little from above.
+                self.drum(0.5, 0.3, 0.76, 0.44, 0.18);
+            }
+            PartKind::Effects => {
+                // A four-pointed spark.
+                self.polygon(&[(0.5, 0.04), (0.62, 0.5), (0.5, 0.96), (0.38, 0.5)], fill);
+                self.polygon(&[(0.04, 0.5), (0.5, 0.38), (0.96, 0.5), (0.5, 0.62)], fill);
+            }
+        }
     }
 
     fn draw(&mut self, lane: DrumLane) {

@@ -1103,6 +1103,7 @@ impl Loaded {
                 color: (scheme == Scheme::Part).then(|| pm_display::color::part_color(i)),
                 sounding: sounding.as_ref().map(|s| s[i]),
                 sings: self.sings[i],
+                kind: pm_display::PartKind::of_program(part.program),
             })
             .collect()
     }

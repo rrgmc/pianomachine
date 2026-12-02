@@ -58,6 +58,22 @@ the Play heading could show every part, the option was removed.
   what a player feels as busy, where time sounding would favor long held notes.
 - The focus changes only what is drawn, never what sounds or which parts are played.
 
+## Each part's kind of instrument is drawn before its name
+
+**A small picture before each name in the parts list says what kind of instrument the part is**
+(2026-12-01), from its GM program: keys (pianos and organs), mallets, guitar, bass, strings,
+voice, brass, winds, synth, drums and effects. A list of program names reads slowly ("Electric
+Piano 2 2", "Overdriven Guitar"); a shape is told at a glance, which is what a player looking for
+the bass or the drums wants.
+
+- **Broad kinds, not a picture per instrument.** The sixteen GM families are folded into eleven
+  shapes that stay distinct at the height of a line of small text: pianos and organs share the
+  keys, reeds and pipes share the winds, the plucked ethnic strings go with the guitars, the
+  unpitched percussion programs with the drums. A picture per program would be too small to
+  tell apart.
+- A part with no program is a drum part. The picture is in the part's color when notes are colored
+  by part, otherwise in its name's, and it dims with it.
+
 ## The part playing the sung line is marked in the parts list
 
 **A part that plays the sung line has a small note after its name in the parts list** (2026-12-01).
