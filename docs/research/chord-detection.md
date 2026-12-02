@@ -163,6 +163,16 @@ The app's gate, by the parts' General MIDI family:
 - **Inferred**: a solo strings part names little and agrees least (56%): a section written as
   several parts plays its chord across them, and each part alone holds two notes.
 
+**Measured**, the whole corpus (661 charts, 6,251 parts; 47 minutes, almost all of it reading
+files): the same order, a few points lower, as the main variant is outside `packs`. With the app's
+gate, every part 36.2% named and 68.6% maj-min; guitars 59% named, 73.7%; organs 72.0%; pads
+74.7%; pianos 65.9%; ensembles 63.0%; the guessed tune 0.2% named, basses 1.0%. The part naming
+longest agrees 72.6%, the whole arrangement on the same moments 77.9%. The other gates keep their
+places: three distinct in the beat 58.1% maj-min and the tune 15% named; two at one moment 53.2%
+and 13%; any note 45.0%. Major and minor alone: 71.8% over every part. Detecting every part took
+2 s for the 661 songs. The whole arrangement's main variant still scores 73.1% maj-min, as before
+the detector moved.
+
 ## What it could be used for
 
 - **Inferred**: about three beats in four agree with a human chart on root and major or minor,
