@@ -148,6 +148,8 @@ pub struct DisplaySettings {
     pub y: Option<i32>,
     /// How notes are colored (F1, F2), as `--colors` names it: `pitch` or `part`.
     pub colors: String,
+    /// Whether the song list shows the songs as a table rather than a grid.
+    pub song_table: bool,
     /// Whether the General MIDI instrument names that name a part are said in the app's language
     /// (Ctrl+Shift+L), rather than in their original English.
     pub translate_instruments: bool,
@@ -182,6 +184,7 @@ impl Default for DisplaySettings {
             y: None,
             colors: scheme_name(Scheme::default()).to_owned(),
             translate_instruments: true,
+            song_table: false,
             chords: false,
             roll_chords: RollChords::Off.name().to_owned(),
             beat_lines: false,

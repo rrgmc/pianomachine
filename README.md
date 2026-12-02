@@ -204,9 +204,12 @@ A **part** is one instrument of the song. A package's songs have parts chosen by
 package; a loose MIDI or KAR file gets one part per MIDI channel, named after its instrument.
 
 The **Parts** panel opens at the right of the falling notes, beside them. **Tab**, or the
-**Parts** button, steps it through three: open, **slim** and closed. A song opens with it open.
-The slim panel is narrower: each part's name and Solo, and Show every part, Reset and Views as
-pictures. Each part has a row with its
+**Parts** button, opens and closes it. A song opens with it open. The double arrow beside its
+close button makes it **slim**, and back: a narrower panel with the piano rolls, each part's
+picture and name, and Show every part, Reset and Views as pictures. The **⋯** button at the end of
+a part's row opens a line under it with its roles, roll and Solo; click it again to close it. Open
+as many as you like.
+Each part has a row with its
 number in the part's color, a light, its name, and its **role**:
 
 | Role | Picture | What it does |
@@ -256,7 +259,7 @@ For every part at once:
 | **Alt+-** / **Alt+=** | One piano roll fewer / more |
 | **Alt+]** / **Alt+[** | [Rotate the piano rolls](#more-piano-rolls) right / left |
 | **R**, or **Reset** in the Parts panel | Put everything back as the song opened: nothing played, muted or soloed, one roll, every drum sounding. Press or click it twice: the first asks "Sure?" |
-| **Tab** | The Parts panel open, slim or closed |
+| **Tab** | Open or close the Parts panel |
 
 ### Curated parts or parts by channel
 
@@ -515,7 +518,9 @@ thru are ended, until it returns.
 
 When started without a song, PianoMachine opens on the song list: every song of every `.pmpkg`
 package it finds. Each song shows its title, its artist, how long it plays and how many parts it
-has, side by side in as many columns as the window has room for.
+has, side by side in as many columns as the window has room for. The two buttons at the right of
+the filters switch between that grid and a **table**: a line a song, with a column each for the
+title, the artist, the length and the parts. PianoMachine remembers which you chose.
 
 - **Type** to search titles and artists; case and accents do not matter. On a tablet, tap the
   search field first to bring up the keyboard. The **×** in the field, or **Esc**, clears the
@@ -681,7 +686,7 @@ program, recenter a stray pitch bend) and its `default_transpose` are applied wh
 | **R** | Reset every part (press twice to confirm) |
 | **C** | Curated parts or parts by channel (packaged songs) |
 | **V** | The song's views: save, rename, delete, export to or import from a folder; **1**–**9** in the list apply one |
-| **Tab** | The Parts panel open, slim or closed |
+| **Tab** | Open or close the Parts panel |
 | **N** | Activity lights on or off |
 | **G** | The parts' timelines in place of their roles, or the roles |
 | **D** | Always show the drum lanes |

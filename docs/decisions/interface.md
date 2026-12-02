@@ -79,6 +79,20 @@ View and Settings open beside the notes too; unpinned, all of them lie over the 
 the Parts panel's header, sets it for every panel: a person who wants the notes uncovered wants it
 for every panel, and the panel that matters most while setting up a song is where it is set.
 
+**A button beside the Parts panel's close makes it slim and back; Tab and the Parts tab only open
+and close it** (2026-12-02; replaces Tab stepping through whole, slim and closed, below). One key
+doing two things was found confusing in use, and a tablet needs a button anyway. The slim panel
+is remembered while the panel is closed.
+
+**The slim panel keeps the piano rolls, and each part's controls open on a line under it**
+(2026-12-02; amends the entry below). A part's row ends in a **⋯** button that opens a line under
+the row with its roles as pictures, its roll chip and Solo; any number of parts can be open, and
+they close when another song opens. Trying a part's role is the commonest change once a song is
+set up, and the rolls are set alongside it. Shown in place of the name, the controls hid which part
+they were for and made the panel wider; under it the name stays, and a tablet has room to tap. The
+slim panel is 270 points wide (320 on a touch screen), its rolls line saying only *Rolls*. The
+part's kind picture shows before its name, as in the full layout.
+
 **Tab steps the Parts panel through three: whole, slim and closed**, as does the Parts tab
 (2026-12-02). The slim panel keeps each part's name and Solo, and Show every part, Reset and Views
 as pictures; the roles, the rolls, the timelines and By channel go. Once a song is set up the roles
@@ -120,6 +134,12 @@ roll's number, in its color, so it takes the room of one character.
 the title, the artist, the length and the number of parts, in a grid that uses the window's width.
 Filters above it pick **All**, **Recent**, **Favorites** or one package. Typing still searches at
 once on a desktop, and a tap on the field searches on a tablet.
+
+**The song list can also be a table, and remembers which** (2026-12-02). Two buttons at the right of
+the filters switch between the grid and a table: a line a song, under a line naming the columns,
+with a column each for the title, the artist, the length and the parts, and the star. The grid
+suits a few songs looked over at a glance; the table fits more on a screen and lines the
+artists and lengths up, which a long catalog is scanned by.
 
 **One part always falls: the last part played cannot be given *Heard* or *Off*, and a notice
 says why** (2026-12-02; replaces the entry below). A screen watching the part in focus, with every

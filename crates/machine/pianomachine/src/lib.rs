@@ -424,7 +424,9 @@ struct Args {
     language_list: bool,
     /// The panel a screenshot shows open (`--panel`): Parts unless another is named, or none.
     panel: Option<PanelId>,
-    /// Whether that panel is the slim Parts panel (`--panel slim`).
+    /// Whether a screenshot of the song list shows it as a table (`--table`).
+    table: bool,
+    /// Whether that panel is the slim Parts panel, the part in focus opened (`--panel slim`).
     parts_slim: bool,
     /// The page of the keys sheet a screenshot shows open, from 0 (`--keys PAGE`, from 1).
     keys_page: Option<usize>,
@@ -580,6 +582,7 @@ fn parse_args(
         language_list: false,
         panel: Some(PanelId::Parts),
         parts_slim: false,
+        table: false,
         keys_page: None,
     };
     let mut it = arguments.into_iter();
@@ -593,6 +596,7 @@ fn parse_args(
                     .push(it.next().context("--packages needs a folder")?.into());
             }
             Some("--play") => args.play = true,
+            Some("--table") => args.table = true,
             Some("--screenshot") => {
                 args.screenshot = Some(it.next().context("--screenshot needs a path")?.into());
             }
@@ -1693,8 +1697,11 @@ struct App {
     /// Whether the panels are pinned beside the notes rather than over them; the Parts panel's
     /// pin sets it for all of them.
     panels_pinned: bool,
-    /// Whether the Parts panel is slim (Tab's second press): names and Solo only.
+    /// Whether the Parts panel is slim (its header's width button): names, each with a button
+    /// that opens its controls in place of the name. Kept while the panel is closed.
     parts_slim: bool,
+    /// The parts whose controls the slim panel shows on a line under them.
+    parts_opened: Vec<usize>,
     /// Whether the Parts panel shows each part's timeline in place of its roles (G), remembered.
     timelines: bool,
     /// Whether each part in the parts list has a light that is lit while a note of it sounds.
@@ -1924,6 +1931,7 @@ impl App {
         }
         self.views_menu = None;
         self.loaded = Some(loaded);
+        self.parts_opened.clear();
         self.restore_scheme();
         self.reset_asked = None;
         self.title = title;
@@ -2940,16 +2948,9 @@ impl App {
     }
 
     /// Opens panel `id` at the side, or closes it when it is open; one panel is open at a time.
-    /// Parts opens scrolled to the part in focus, and steps through three: whole, slim, closed.
+    /// Parts opens scrolled to the part in focus, slim or whole as it was last.
     fn toggle_panel(&mut self, id: PanelId) {
         let open = self.panel == Some(id);
-        if id == PanelId::Parts && open && !self.parts_slim {
-            self.parts_slim = true;
-            return;
-        }
-        if id == PanelId::Parts {
-            self.parts_slim = false;
-        }
         self.panel = if open { None } else { Some(id) };
         self.panel_scroll = 0.0;
         if self.panel == Some(PanelId::Parts)
@@ -3101,6 +3102,7 @@ impl App {
                 (self.screen.timelines(), self.screen.progress(now))
             }),
             slim: self.parts_slim,
+            opened: &self.parts_opened,
         }
     }
 
@@ -3132,6 +3134,7 @@ impl App {
             PartsHit::Close => self.panel = None,
             PartsHit::Pin => self.panels_pinned = !self.panels_pinned,
             PartsHit::Timelines => self.toggle_timelines(),
+            PartsHit::Slim => self.parts_slim = !self.parts_slim,
             PartsHit::Role(part, role) => self.set_role(part, role),
             PartsHit::NextRole(part) => {
                 if let Some(loaded) = &self.loaded
@@ -3142,6 +3145,13 @@ impl App {
                 }
             }
             PartsHit::Solo(part) => self.toggle_solo(part),
+            PartsHit::Open(part) => {
+                if let Some(at) = self.parts_opened.iter().position(|&p| p == part) {
+                    self.parts_opened.remove(at);
+                } else {
+                    self.parts_opened.push(part);
+                }
+            }
             PartsHit::Roll(part) => self.step_roll(part, false),
             PartsHit::Select(part) => {
                 if let Some(loaded) = &mut self.loaded {
@@ -3410,6 +3420,7 @@ impl App {
                 scale: self.scale,
                 packages: &packages,
                 locale: words::locale(),
+                table: self.settings.display.song_table,
             },
             self.loaded.is_some(),
         )
@@ -3534,6 +3545,7 @@ impl App {
                 }
             }
             Some(BrowserHit::Back) => self.browsing = false,
+            Some(BrowserHit::Table(table)) => self.remember(|s| s.display.song_table = table),
         }
     }
 
@@ -4930,6 +4942,13 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
             app.shown_position = (args.at_us, false);
             app.panel = args.panel;
             app.parts_slim = args.parts_slim;
+            // The slim panel with the part in focus opened, so its controls are seen.
+            app.parts_opened = args
+                .parts_slim
+                .then(|| app.loaded.as_ref().map(Loaded::focus))
+                .flatten()
+                .into_iter()
+                .collect();
             #[cfg(feature = "midi")]
             {
                 app.screenshot_held = args.held;
@@ -4957,6 +4976,7 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
                 app.catalog.set_playable(index, playable);
             }
             app.browser.set_query(&app.catalog, args.search.clone());
+            app.settings.display.song_table = args.table;
             app.draw_browser(canvas).context("drawing")?;
         }
     }
@@ -5211,6 +5231,7 @@ fn run(settings: Settings, args: Args) -> Result<()> {
         clock: Clock::default(),
         panels_pinned: true,
         parts_slim: false,
+        parts_opened: Vec::new(),
         timelines: args.timelines,
         lights: args.lights,
         drums_always: args.drums,

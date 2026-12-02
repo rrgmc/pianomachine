@@ -60,6 +60,10 @@ browser-back = Voltar à música
 browser-all = Todas
 browser-recent = Recentes
 browser-favorites = Favoritas
+browser-column-title = Título
+browser-column-artist = Artista
+browser-column-length = Duração
+browser-column-parts = Partes
 browser-parts = { $count ->
     [one] 1 parte
    *[other] { $count } partes
@@ -99,6 +103,7 @@ panel-drum-lanes = Faixas de bateria
 panel-drum-lanes-hint = Sempre, não só para uma parte com bateria
 panel-part-lights = Luzes das partes
 panel-rolls = Rolos de piano
+panel-rolls-short = Rolos
 panel-rotate = Girar
 panel-rotate-hint = Passar cada parte para o próximo rolo
 panel-roll = Rolo { $roll }
