@@ -12,6 +12,11 @@
 //! ([`pm_song::struck_parts`]). [`placed`] decides, with no SDL, which lines are in view and which of them have room
 //! for their name.
 //!
+//! A chord held long is named again ([`with_repeats`]): at the first bar line at least half the
+//! roll's height after its name, and so on while it lasts, the name alone with no line, since the
+//! chord does not change there. The repeats count from the chord's start, so they keep their bars
+//! as the roll falls, and the chord sounding at the keyboard is named on the roll above it too.
+//!
 //! Beat lines ([`draw_beats`]), another experimental setting, are drawn the same way, before the
 //! chords: a fainter line at every beat of the tempo map, the bar's first in a color of its own.
 
@@ -86,8 +91,9 @@ const PAD: f32 = 3.0;
 /// it reads without standing out over them.
 const NAME_SCALE: f32 = 0.8;
 
-/// The marks of each part, by part number: each change of chord's time and the chord's name.
-pub(crate) type PartMarks = Vec<Vec<(u64, String)>>;
+/// The marks of each part, by part number: each change of chord's time, when the chord ends, and
+/// the chord's name.
+pub(crate) type PartMarks = Vec<Vec<(u64, u64, String)>>;
 
 /// The chords detected for each part of `parts`, transposed by `transpose`, as the rolls label
 /// them, by part number: at each change's start, and where each change is struck; and how long
@@ -108,7 +114,10 @@ pub(crate) fn part_marks(
         .map(|spans| {
             spans
                 .iter()
-                .map(|s| (s.start_us, s.chord.transposed(transpose).to_string()))
+                .map(|s| {
+                    let name = s.chord.transposed(transpose).to_string();
+                    (s.start_us, s.end_us, name)
+                })
                 .collect()
         })
         .collect::<PartMarks>();
@@ -119,24 +128,60 @@ pub(crate) fn part_marks(
             marks
                 .iter()
                 .zip(at)
-                .map(|((_, name), &t)| (t, name.clone()))
+                .map(|((_, end, name), &t)| (t, *end, name.clone()))
                 .collect()
         })
         .collect();
     (marks, struck_marks, named)
 }
 
-/// The marks of `marks` (by time, as `(start, name)`) in view between `from_us` and `until_us`.
+/// The marks of `marks` (by time, as `(start, end, name)`) in view between `from_us` and
+/// `until_us`, with the one before them, as `(start, end, name)`: the chord sounding at `from_us`,
+/// whose repeats may be in view though its start is not.
 pub(crate) fn in_view<S: AsRef<str>>(
-    marks: &[(u64, S)],
+    marks: &[(u64, u64, S)],
     from_us: u64,
     until_us: u64,
-) -> impl Iterator<Item = (u64, &str)> {
+) -> impl Iterator<Item = (u64, u64, &str)> {
     let first = marks.partition_point(|m| m.0 < from_us);
-    marks[first..]
+    marks[first.saturating_sub(1)..]
         .iter()
         .take_while(move |m| m.0 <= until_us)
-        .map(|(t, s)| (*t, s.as_ref()))
+        .map(|(t, end, s)| (*t, *end, s.as_ref()))
+}
+
+/// Each of `marks` (by time, as `(start, end, name)`, see [`in_view`]) as `(time, name, line)`,
+/// with its repeats: the first bar line of `beats` at least `gap_us` after the chord's start, then
+/// the first at least `gap_us` after that, and so on before its end. A change has its `line`; a
+/// repeat has not. Only those between `from_us` and `until_us` are kept.
+pub(crate) fn with_repeats<'a>(
+    marks: impl Iterator<Item = (u64, u64, &'a str)>,
+    beats: &[Beat],
+    gap_us: u64,
+    (from_us, until_us): (u64, u64),
+) -> Vec<(u64, &'a str, bool)> {
+    let mut out = Vec::new();
+    for (start, end, name) in marks {
+        if (from_us..=until_us).contains(&start) {
+            out.push((start, name, true));
+        }
+        let mut last = start;
+        loop {
+            let after = last.saturating_add(gap_us.max(1));
+            let next = beats.partition_point(|b| b.time_us < after);
+            let Some(bar) = beats[next..].iter().find(|b| b.is_downbeat()) else {
+                break;
+            };
+            if bar.time_us >= end || bar.time_us > until_us {
+                break;
+            }
+            if bar.time_us >= from_us {
+                out.push((bar.time_us, name, false));
+            }
+            last = bar.time_us;
+        }
+    }
+    out
 }
 
 /// Where a name `w` wide goes between `left` and `right` across the band from `top` to `bottom`:
@@ -215,19 +260,27 @@ pub(crate) fn draw_beats(
     Ok(())
 }
 
-/// Draws `marks` (by time, as `(start, name)`) over `frame`'s roll, the names in `text` scaled to
-/// [`NAME_SCALE`], clear of the note `boxes` drawn on it.
+/// Draws `marks` (by time, as `(start, end, name)`) over `frame`'s roll, the names in `text`
+/// scaled to [`NAME_SCALE`], clear of the note `boxes` drawn on it; a chord held for more than half
+/// the roll named again at the bars of `map` ([`with_repeats`]).
 pub(crate) fn draw<S: AsRef<str>>(
     canvas: &mut WindowCanvas,
     text: &Text,
     frame: &Frame,
     boxes: &[FRect],
-    marks: &[(u64, S)],
+    marks: &[(u64, u64, S)],
+    map: &TempoMap,
 ) -> Result<(), sdl3::Error> {
     let (left, right) = frame.keyboard.edges();
     let until = frame.now_us + frame.lookahead_us;
-    let placed = placed(
+    let shown = with_repeats(
         in_view(marks, frame.now_us, until),
+        &map.beats,
+        frame.lookahead_us / 2,
+        (frame.now_us, until),
+    );
+    let placed = placed(
+        shown.iter().map(|&(t, name, _)| (t, name)),
         |t| frame.y_of(t),
         frame.top,
         text.line_height() * NAME_SCALE,
@@ -237,7 +290,7 @@ pub(crate) fn draw<S: AsRef<str>>(
     );
     canvas.set_blend_mode(BlendMode::Blend);
     canvas.set_draw_color(LINE);
-    for (y, _) in &placed {
+    for ((y, _), _) in placed.iter().zip(&shown).filter(|(_, m)| m.2) {
         canvas.fill_rect(FRect::new(left, y - 1.0, right - left, 1.0))?;
     }
     canvas.set_blend_mode(BlendMode::None);
@@ -268,9 +321,51 @@ mod tests {
 
     #[test]
     fn only_the_marks_in_view_are_placed() {
-        let marks = [(0u64, "C"), (1_000, "G"), (2_000, "Am"), (5_000, "F")];
+        let marks = [
+            (0u64, 1_000, "C"),
+            (1_000, 2_000, "G"),
+            (2_000, 5_000, "Am"),
+            (5_000, 6_000, "F"),
+        ];
         let seen: Vec<_> = in_view(&marks, 500, 2_000).collect();
-        assert_eq!(seen, [(1_000, "G"), (2_000, "Am")]);
+        assert_eq!(
+            seen,
+            [(0, 1_000, "C"), (1_000, 2_000, "G"), (2_000, 5_000, "Am")],
+            "with the chord sounding at the start of the view"
+        );
+    }
+
+    /// Bars of 4 beats 100 apart, from 0 to 3_000.
+    fn bars() -> Vec<Beat> {
+        (0..=30u64)
+            .map(|i| Beat {
+                time_us: i * 100,
+                bar: (i / 4) as u32,
+                beat: (i % 4) as u8,
+                beats_in_bar: 4,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_held_chord_is_named_again_at_a_far_bar() {
+        let beats = bars();
+        // Bars at 0, 400, 800 ... ; a gap of 500 lands on 800, then 1_600, then 2_400.
+        let marks = [(0u64, 2_000, "F"), (2_000, 2_100, "C")];
+        let all = with_repeats(marks.into_iter(), &beats, 500, (0, 3_000));
+        assert_eq!(
+            all,
+            [
+                (0, "F", true),
+                (800, "F", false),
+                (1_600, "F", false),
+                (2_000, "C", true)
+            ],
+            "none at or past the chord's end; a short chord has none"
+        );
+        // Further on, the chord's start is below the view: its repeats keep their bars.
+        let later = with_repeats(marks.into_iter(), &beats, 500, (700, 1_700));
+        assert_eq!(later, [(800, "F", false), (1_600, "F", false)]);
     }
 
     #[test]

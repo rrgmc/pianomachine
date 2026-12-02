@@ -1644,15 +1644,24 @@ impl Screen {
                     return Ok(());
                 };
                 let marks = &shown.song.chord_marks;
-                let first = marks.partition_point(|m| m.time_us < frame.now_us);
+                // The chord before the view too: its name may be repeated in it.
+                let first = marks
+                    .partition_point(|m| m.time_us < frame.now_us)
+                    .saturating_sub(1);
                 let until = frame.now_us + frame.lookahead_us;
-                let in_view: Vec<(u64, &str)> = marks[first..]
+                let in_view: Vec<(u64, u64, &str)> = marks[first..]
                     .iter()
-                    .take_while(|m| m.time_us <= until)
-                    .map(|m| (m.time_us, m.symbol.as_str()))
+                    .enumerate()
+                    .take_while(|(_, m)| m.time_us <= until)
+                    .map(|(i, m)| {
+                        // A chart's chord lasts until the next.
+                        let end = marks.get(first + i + 1).map_or(u64::MAX, |n| n.time_us);
+                        (m.time_us, end, m.symbol.as_str())
+                    })
                     .collect();
+                let map = &shown.song.tempo_map;
                 for (frame, boxes) in frames.iter().zip(boxes) {
-                    roll_chords::draw(canvas, text, frame, boxes, &in_view)?;
+                    roll_chords::draw(canvas, text, frame, boxes, &in_view, map)?;
                 }
             }
             RollChords::Detected | RollChords::Struck => {
@@ -1669,7 +1678,14 @@ impl Screen {
                     else {
                         continue;
                     };
-                    roll_chords::draw(canvas, text, frame, boxes, &marks[part])?;
+                    roll_chords::draw(
+                        canvas,
+                        text,
+                        frame,
+                        boxes,
+                        &marks[part],
+                        &shown.song.tempo_map,
+                    )?;
                 }
             }
         }

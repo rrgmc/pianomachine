@@ -488,6 +488,14 @@ chart and chords detected per part** (2026-12-02).
   reads better while playing is still being tried. Only the line moves: the names, and what the
   Package Builder measures against charts, are the beat's.
 
+- **A chord held long is named again at a bar** (2026-12-02): at the first bar line at least half
+  the roll's height after the chord's name, and again half a roll on, while it lasts; the name
+  alone, with no line, since nothing changes there. **Why**: a name is drawn only where the chord
+  changes, so a chord held over several bars had its name far below, or already past the
+  keyboard, while its notes still fell. **At a bar** so the repeat reads as a lead sheet's, and
+  stays put as the roll falls; **half a roll** so a roll shows the chord's name at least once
+  without repeating a short one.
+
 ## Beat lines can be drawn on the piano rolls
 
 **A faint line can fall across the piano rolls at every beat, the bar's first beat in a color of
