@@ -721,7 +721,8 @@ mod tests {
             .collect();
         assert_eq!(parts.len(), 1);
         assert_eq!((parts[0].channel, parts[0].data1), (10, 1));
-        // Both drum channels are drum parts, with no program; suggested, they are one part.
+        // Both drum channels are drum parts, with no program, after the melody; suggested, they
+        // are one part.
         let automatic = Parts::automatic(&song);
         let kinds: Vec<_> = automatic
             .parts
@@ -731,9 +732,9 @@ mod tests {
         assert_eq!(
             kinds,
             vec![
+                ("Acoustic Grand Piano", Some(0)),
                 ("Drums", None),
-                ("Drums 2", None),
-                ("Acoustic Grand Piano", Some(0))
+                ("Drums 2", None)
             ]
         );
         let suggested = suggest_parts(&song);

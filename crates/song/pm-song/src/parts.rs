@@ -115,8 +115,9 @@ impl Parts {
     }
 
     /// Parts for a loose file: one per channel that plays notes, named by the GM program it
-    /// starts with, in the order they first play. Per channel, not per track: many files put
-    /// each drum on a track of its own, and the synthesizer hears 16 channels anyway.
+    /// starts with, in the order they first play, the drums last, so they are always found at the
+    /// bottom of the list. Per channel, not per track: many files put each drum on a track of its
+    /// own, and the synthesizer hears 16 channels anyway.
     pub fn automatic(song: &Song) -> Self {
         let drums = song.drum_channels();
         let mut seen: Vec<u8> = Vec::new();
@@ -125,6 +126,7 @@ impl Parts {
                 seen.push(n.channel);
             }
         }
+        seen.sort_by_key(|&channel| is_drums(drums, channel));
         let parts = seen
             .iter()
             .map(|&channel| {
@@ -155,7 +157,7 @@ impl Parts {
 }
 
 /// The parts the Package Builder suggests for `song`: one per instrument, in the order they first
-/// play.
+/// play, the drums last.
 ///
 /// A channel is split into stretches where its program changes, after its first note, to another
 /// one; each stretch is selected by a time range (half-open, by note start, starting on a whole
@@ -242,7 +244,9 @@ pub fn suggest_parts(song: &Song) -> Vec<Part> {
             }
         }
     }
-    groups.sort_by_key(|(_, first, selectors)| (*first, selectors[0].channel));
+    groups.sort_by_key(|(program, first, selectors)| {
+        (program.is_none(), *first, selectors[0].channel)
+    });
     let parts = groups
         .into_iter()
         .map(|(program, _, selectors)| Part {
@@ -527,7 +531,8 @@ mod tests {
 
     #[test]
     fn automatic_parts_are_per_channel_named_by_program() {
-        // Two tracks on channel 0 share a part; channel 2 plays the same program as channel 0.
+        // Two tracks on channel 0 share a part; channel 2 plays the same program as channel 0; the
+        // drums, though they play first, come last.
         let song = song(
             &[
                 (0, 60, 0, 1),
@@ -544,13 +549,13 @@ mod tests {
             names,
             [
                 "Acoustic Grand Piano",
-                "Drums",
                 "Electric Bass (finger)",
-                "Acoustic Grand Piano 2"
+                "Acoustic Grand Piano 2",
+                "Drums"
             ]
         );
-        assert_eq!(parts.parts[1].program, None);
-        assert_eq!(parts.note_part, vec![0, 1, 2, 0, 3]);
+        assert_eq!(parts.parts[3].program, None);
+        assert_eq!(parts.note_part, vec![0, 3, 1, 0, 2]);
     }
 
     /// Checks the promises of [`suggest_parts`]: no note in two parts, and none of them empty.
@@ -586,13 +591,14 @@ mod tests {
         let names: Vec<_> = parts.iter().map(|p| p.name.as_str()).collect();
         assert_eq!(
             names,
-            ["Acoustic Grand Piano", "Drums", "Electric Bass (finger)"]
+            ["Acoustic Grand Piano", "Electric Bass (finger)", "Drums"],
+            "the drums last, though they play first"
         );
         assert_eq!(
             parts[0].selectors,
             [Selector::channel(0), Selector::channel(2)]
         );
-        assert_eq!(parts[1].program, None);
+        assert_eq!(parts[2].program, None);
         assert_sound(&song, &parts);
     }
 

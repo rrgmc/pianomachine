@@ -510,6 +510,8 @@ on|off` at the start** (2026-12-02).
   still clicks the written beats. A file's signature is believed as it is written.
 - **Gray, and amber on the 1**: the gray is barely there, under every note color and under the
   chords' blue lines; the bar's line is warm and a little brighter, so bars read apart from beats.
+- **The drum lanes have them too** (2026-12-02): a hit reads against the beat as a note does,
+  and with the drums alone on the screen.
 - **Experimental**: whether it helps or clutters while playing is still being tried.
 
 ## The last chord can be named in the rolls' corner

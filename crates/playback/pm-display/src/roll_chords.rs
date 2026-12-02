@@ -299,7 +299,17 @@ pub(crate) fn draw_beats(
     frame: &Frame,
     map: &TempoMap,
 ) -> Result<(), sdl3::Error> {
-    let (left, right) = frame.keyboard.edges();
+    draw_beats_across(canvas, frame, map, frame.keyboard.edges())
+}
+
+/// Draws the beat lines of `map` falling in `frame` from `left` to `right`, as [`draw_beats`]
+/// does over a roll: the drum strip has them too.
+pub(crate) fn draw_beats_across(
+    canvas: &mut WindowCanvas,
+    frame: &Frame,
+    map: &TempoMap,
+    (left, right): (f32, f32),
+) -> Result<(), sdl3::Error> {
     canvas.set_blend_mode(BlendMode::Blend);
     let in_view = beats_in_view(&map.beats, frame.now_us, frame.now_us + frame.lookahead_us);
     for beat in in_view.iter().filter(|b| map.is_counted(b)) {

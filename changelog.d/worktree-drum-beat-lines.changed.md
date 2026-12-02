@@ -1,0 +1,2 @@
+- Beat lines, when on, fall across the drum lanes too, not only the piano rolls.
+- The drums are always the last part of a loose file, and of the parts the Package Builder suggests, instead of wherever they first play.

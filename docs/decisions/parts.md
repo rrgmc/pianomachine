@@ -59,6 +59,13 @@ drum on its own track, which gave six parts called "Drums". Channels are also wh
 hears, so ports that share a channel share a part; a package's selectors can still split them by
 track.
 
+## The drums are the last part
+
+**Automatic and suggested parts list the drums last; the others stay in the order they first
+play** (2026-12-02). The drums then have one place in the parts list, at the bottom, whatever the
+song, instead of wherever the file first struck them. A package keeps the order it was saved in: its
+curator can still put them elsewhere.
+
 ## A packaged song can be played by channel instead of its curated parts
 
 **A song from a package can be switched, from the control strip, between its curated parts (the
