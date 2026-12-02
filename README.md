@@ -130,6 +130,10 @@ part is played, and the Play boxes turn green while the mode is on. They still s
 you can leave a few parts out. Click **Play all** again and every Play box goes back exactly as it
 was before.
 
+Play all also colors the notes by part, so you can tell the parts apart, and puts your colors back
+when it ends; **Pitch** still switches to colors by pitch in the meantime. Right-click **Play all**
+to start it without changing the colors.
+
 ### Auto-fit
 
 The keyboard fits the passage being played, so the keys get wider where the notes stay close

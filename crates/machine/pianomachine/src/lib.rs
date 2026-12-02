@@ -101,7 +101,9 @@
 //! The screen shows the parts played, with the parts on the other rolls beside them, and the
 //! parts list has a timeline of where each part plays. The Play all button, left of Reset, starts
 //! a mode in which every part is played, so every part falls; its Play boxes, in the mode's color,
-//! switch as usual, and a second click puts every Play box back as it was before.
+//! switch as usual, and a second click puts every Play box back as it was before. A left-click
+//! that starts it also colors the notes by part until it ends, then puts the colors back; a
+//! right-click starts it and leaves the colors.
 //! **F1** and **F2**, or the Pitch and Part buttons, choose the color scheme: by pitch class or by
 //! part; `--colors pitch|part` at the start.
 //!
@@ -1253,6 +1255,10 @@ struct App {
     auto_fit: bool,
     /// How notes are colored.
     scheme: Scheme,
+    /// The scheme to go back to when the Play all mode ends, if a left-click on the Play all
+    /// button began it and turned the colors to by part; `None` if it is off or a right-click
+    /// began it.
+    scheme_before_play_all: Option<Scheme>,
     /// The switches as the person last set them in the app, which [`App::remember`] writes. Not
     /// this run's: a command line switch changes the run and not these.
     settings: Settings,
@@ -1338,6 +1344,7 @@ impl App {
             ));
         }
         self.loaded = Some(loaded);
+        self.restore_scheme();
         self.title = title;
         self.clock = Clock::default();
         self.song_problem = None;
@@ -1529,9 +1536,28 @@ impl App {
         self.sync_mutes();
     }
 
-    fn toggle_play_all(&mut self) {
-        if let Some(loaded) = &mut self.loaded {
-            loaded.toggle_play_all();
+    /// Starts or ends the Play all mode. A start with `part_colors` (a left-click) also colors the
+    /// notes by part, until the mode ends; a right-click leaves the colors. Ending it puts back the
+    /// colors a left-click changed, whatever was chosen meanwhile.
+    fn toggle_play_all(&mut self, part_colors: bool) {
+        let Some(loaded) = &mut self.loaded else {
+            return;
+        };
+        loaded.toggle_play_all();
+        if loaded.play_all.is_none() {
+            self.restore_scheme();
+        } else if part_colors {
+            self.scheme_before_play_all = Some(self.scheme);
+            self.scheme = Scheme::Part;
+        }
+    }
+
+    /// Puts back the colors a left-click on the Play all button changed, as its mode ends, and
+    /// remembers them again, in case a choice made meanwhile was remembered.
+    fn restore_scheme(&mut self) {
+        if let Some(scheme) = self.scheme_before_play_all.take() {
+            self.scheme = scheme;
+            self.remember(|s| s.display.set_scheme(scheme));
         }
     }
 
@@ -1689,6 +1715,7 @@ impl App {
             return;
         };
         loaded.reset();
+        self.restore_scheme();
         self.sync_mutes();
         self.notify("Parts reset");
     }
@@ -2539,6 +2566,7 @@ impl App {
             Some(PanelHit::Mute(part)) => self.mute_only(part),
             Some(PanelHit::Solo(part)) => self.solo_only(part),
             Some(PanelHit::Roll(part)) => self.change_rolls(|loaded| loaded.new_roll(part)),
+            Some(PanelHit::PlayAll) => self.toggle_play_all(false),
             Some(PanelHit::Name(part)) => {
                 if let Some(loaded) = &mut self.loaded {
                     loaded.pick_and_play(part);
@@ -2601,7 +2629,7 @@ impl App {
             Some(PanelHit::Mute(part)) => self.toggle_muted(part),
             Some(PanelHit::Solo(part)) => self.toggle_solo(part),
             Some(PanelHit::Roll(part)) => self.step_roll(part, false),
-            Some(PanelHit::PlayAll) => self.toggle_play_all(),
+            Some(PanelHit::PlayAll) => self.toggle_play_all(true),
             Some(PanelHit::Reset) => self.reset_parts(),
             Some(PanelHit::Name(part)) => {
                 if let Some(loaded) = &mut self.loaded {
@@ -3006,6 +3034,7 @@ pub fn main() -> Result<()> {
         repeated_names: args.repeated_names,
         auto_fit: args.auto_fit,
         scheme: args.scheme,
+        scheme_before_play_all: None,
         settings,
         #[cfg(feature = "midi")]
         midi: None,
