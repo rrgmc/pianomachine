@@ -86,6 +86,8 @@ pub enum ControlHit {
     FewerRolls,
     /// One piano roll more, as Alt+`=`.
     MoreRolls,
+    /// Every part to the next piano roll, the last roll's to the first, as Alt+`]`.
+    RotateRolls,
 }
 
 /// One thing in the strip: a button, or a value shown between two.
@@ -166,6 +168,7 @@ fn groups(controls: &Controls) -> Vec<Vec<(String, Option<ControlHit>, bool)>> {
             button("\u{2212}", ControlHit::FewerRolls, false),
             value(format!("Rolls {}", controls.rolls)),
             button("+", ControlHit::MoreRolls, false),
+            button("Rotate", ControlHit::RotateRolls, false),
         ],
     ]
 }
@@ -387,11 +390,18 @@ mod tests {
         };
         let strip = layout(&text, FRect::new(8.0, 50.0, 1800.0, 20.0), &controls);
         let labels: Vec<&str> = strip.items.iter().map(|i| i.label.as_str()).collect();
-        assert_eq!(labels[labels.len() - 3..], ["\u{2212}", "Rolls 3", "+"]);
+        assert_eq!(
+            labels[labels.len() - 4..],
+            ["\u{2212}", "Rolls 3", "+", "Rotate"]
+        );
         let hits: Vec<_> = strip.items.iter().filter_map(|i| i.hit).collect();
         assert_eq!(
-            hits[hits.len() - 2..],
-            [ControlHit::FewerRolls, ControlHit::MoreRolls]
+            hits[hits.len() - 3..],
+            [
+                ControlHit::FewerRolls,
+                ControlHit::MoreRolls,
+                ControlHit::RotateRolls
+            ]
         );
     }
 

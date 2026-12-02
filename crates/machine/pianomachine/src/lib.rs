@@ -54,6 +54,9 @@
 //! right-click, Alt+Shift with its number, or Alt+Shift+Enter puts it alone on a new roll and
 //! plays it. Only the parts played fall, on whichever roll: each roll's keys run over only the
 //! notes of its own parts played, and a roll with none played shows an octave, dimmed.
+//! Alt+`]`, or the Rotate button beside the Rolls buttons, rotates the rolls: every part moves to
+//! the next roll and the last roll's to the first, so the rolls trade places (1 to 2, 2 to 3, 3 to
+//! 1); Alt+`[` rotates them the other way.
 //! Alt+`0` moves every part back to the first roll; `--rolls N` and `--roll R:N,N` (parts on
 //! roll R, from 1) set them at the start.
 //! **R**, or the Reset button under the parts list, puts every part back as the song opened; the
@@ -222,6 +225,7 @@ fn keys_sheet(page: usize) -> HelpSheet {
                 ("Alt+Enter", "picked part, next roll"),
                 ("Alt+Shift+Enter", "picked part, new roll"),
                 ("Alt+- / Alt+=", "fewer / more rolls"),
+                ("Alt+[ / Alt+]", "rotate the rolls"),
                 ("Alt+0", "every part on roll 1"),
             ],
         ),
@@ -908,6 +912,21 @@ impl Loaded {
         self.add_roll()?;
         self.roll[part] = self.rolls - 1;
         self.set_played(part, true);
+        Ok(())
+    }
+
+    /// Moves every part to the next piano roll, the last roll's parts to the first, so each roll
+    /// takes the place right of it (1 to 2, 2 to 3, 3 to 1) and the rightmost the first place;
+    /// with `back`, the other way. An empty roll moves too. Refused with one roll.
+    fn rotate_rolls(&mut self, back: bool) -> Result<(), String> {
+        let rolls = self.rolls;
+        if rolls <= 1 {
+            return Err("One roll: nothing to rotate".into());
+        }
+        let step = if back { rolls - 1 } else { 1 };
+        for roll in &mut self.roll {
+            *roll = (*roll + step) % rolls;
+        }
         Ok(())
     }
 
@@ -1709,6 +1728,20 @@ impl App {
         }
     }
 
+    /// Moves every part one piano roll to the right, the last roll's parts to the first, so the
+    /// rolls trade places: 1 to 2, 2 to 3, 3 to 1; with `back`, the other way. See
+    /// [`Loaded::rotate_rolls`].
+    fn rotate_rolls(&mut self, back: bool) {
+        let Some(loaded) = &mut self.loaded else {
+            return;
+        };
+        match loaded.rotate_rolls(back) {
+            Ok(()) if back => self.notify("Rolls rotated left"),
+            Ok(()) => self.notify("Rolls rotated right"),
+            Err(why) => self.notify(why),
+        }
+    }
+
     /// Moves every part back to the first piano roll, keeping the rolls.
     fn one_roll(&mut self) {
         if let Some(loaded) = &mut self.loaded {
@@ -2272,6 +2305,9 @@ impl App {
             return;
         }
         if let Some(up) = click_volume_key(key, scancode) {
+            if alt {
+                return self.rotate_rolls(!up);
+            }
             if let Some(command) = self.practice.step_click_volume(up) {
                 self.send(command);
                 let volume = self.practice.click_volume;
@@ -2407,6 +2443,7 @@ impl App {
             ControlHit::ByChannel => self.toggle_grouping(),
             ControlHit::FewerRolls => self.change_rolls(Loaded::remove_roll),
             ControlHit::MoreRolls => self.change_rolls(Loaded::add_roll),
+            ControlHit::RotateRolls => self.rotate_rolls(false),
             ControlHit::Slower | ControlHit::Faster => {
                 if let Some(command) = self.practice.step_speed(hit == ControlHit::Faster) {
                     self.send(command);
@@ -3758,6 +3795,28 @@ mod tests {
         assert_eq!((loaded.roll.as_slice(), loaded.rolls), (&[0, 1][..], 2));
         assert_eq!(loaded.add_roll(), Ok(()));
         assert_eq!(loaded.rolls, 3, "more rolls: an empty one at the right");
+    }
+
+    #[test]
+    fn rotating_the_rolls_moves_every_part_one_roll_round() {
+        let mut loaded = two_parts();
+        assert!(
+            loaded.rotate_rolls(false).is_err(),
+            "one roll: nothing to rotate"
+        );
+        // Three rolls, the parts on the first and the third, the second empty.
+        loaded.rolls = 3;
+        loaded.roll = vec![0, 2];
+        assert_eq!(loaded.rotate_rolls(false), Ok(()));
+        assert_eq!(
+            (loaded.roll.as_slice(), loaded.rolls),
+            (&[1, 0][..], 3),
+            "1 to 2, 3 to 1, and the empty roll moves to 3"
+        );
+        assert_eq!(loaded.rotate_rolls(true), Ok(()));
+        assert_eq!(loaded.roll, [0, 2], "back undoes it");
+        assert_eq!(loaded.rotate_rolls(true), Ok(()));
+        assert_eq!(loaded.roll, [2, 1], "1 to 3, 3 to 2");
     }
 
     #[test]

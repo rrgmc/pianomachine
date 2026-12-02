@@ -207,6 +207,7 @@ For every part at once:
 | **Ctrl+0** | Unsolo all |
 | **Alt+0** | Put every part back on the first piano roll |
 | **Alt+-** / **Alt+=** | One piano roll fewer / more |
+| **Alt+]** / **Alt+[** | [Rotate the piano rolls](#more-piano-rolls) right / left |
 | **R**, or the **Reset** button under the parts list | Put everything back as the song opened: nothing played, muted or soloed, one roll, every drum sounding. Press or click it twice: the first asks "Sure?" |
 | **Tab** / **Shift+Tab** | Step the parts list through full, no timeline, names only and hidden (hiding the control strip too) |
 
@@ -254,6 +255,9 @@ with its own keyboard, and put each part on the one you want.
   first). This does not play it; **middle-click Roll** to move it and play it.
 - **Right-click Roll** (or **Alt+Shift** + number) to put that part alone on a new roll at the
   right, and play it.
+- **Alt+]**, or the **Rotate** button beside the Rolls buttons, rotates the rolls: every part
+  moves to the next roll, and the last roll's parts to the first (roll 1 to 2, 2 to 3, 3 to 1), so
+  the rightmost roll comes to the left. **Alt+[** rotates them the other way.
 - Only the parts you play fall, on whichever roll they are. Each roll shows only the keys of the
   parts you play on it, so its keys are as wide as possible. Each is numbered at its top left; a
   roll with no part you play shows one octave, dimmed. A roll with no part on it at all is not
