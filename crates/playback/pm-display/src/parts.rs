@@ -340,7 +340,14 @@ impl PartsLayout {
         }
         // Under the rows: every part shown, Reset and the views.
         y += s.pt(8.0) - row_gap(s, density);
-        let every = words.msg("parts-show-every").into_owned();
+        // While every part falls the button stays lit and says so; the roles keep their own.
+        let every = words
+            .msg(if view.play_all {
+                "parts-show-every-on"
+            } else {
+                "parts-show-every"
+            })
+            .into_owned();
         let reset = words
             .msg(if view.reset_armed {
                 "parts-reset-sure"

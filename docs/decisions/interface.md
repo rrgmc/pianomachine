@@ -341,6 +341,14 @@ click, Reset or another song) puts back the colors from before the left-click, w
 meanwhile, as the Play boxes go back. The switch to part colors is not remembered between runs;
 only the person's own choice is.
 
+**Show every part only lets every part fall: the roles keep their values and can be set while
+it is on** (2026-12-02; replaces the mode below, which played every part). With the roles in a row
+of pictures, the mode lit every part's eye, so the roles said nothing while it lasted and a role
+set meanwhile was forgotten at its end. Now the roles are the person's own throughout: a part falls
+because the mode is on or because its role says so, and the mode only adds the first. The button
+stays lit and says *Showing every part* while it lasts. A view saved meanwhile keeps the roles, not
+the mode.
+
 **The Play all button, left of Reset under the parts list, is a mode: on, every part is
 played; off, every Play box goes back exactly as it was when the mode began** (2026-12-02;
 replaces the click on the Play heading, below; named *Show every part* under the Parts panel's rows

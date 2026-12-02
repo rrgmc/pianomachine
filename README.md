@@ -158,9 +158,10 @@ A small pink note after a part's name marks the part that plays the tune of the 
 song has lyrics and the tune can be told apart from the rest (the same detection as
 KaraokeMachine's). Songs where it cannot tell show no note.
 
-To see every part fall at once, click **Show every part** at the foot of the Parts panel: every
-part is played while the mode is on. The roles still change as usual, so you can leave a few parts
-out. Click it again and every part goes back exactly as it was before. It also colors the notes by
+To see every part fall at once, click **Show every part** under the parts: while it is on, every
+part falls, whatever its role, and the button stays lit and says **Showing every part**. The roles
+keep their own values and change as usual meanwhile, so you can set up the song while you watch
+all of it; click the button again and only the parts your roles say fall. It also colors the notes by
 part, so you can tell the parts apart, and puts your colors back when it ends; **Pitch** still
 switches to colors by pitch in the meantime.
 

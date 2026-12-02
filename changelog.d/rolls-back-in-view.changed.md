@@ -1,0 +1,1 @@
+- Show every part no longer changes the roles: every part falls while it is on, the roles keep their values and can be changed meanwhile, and the button says Showing every part.

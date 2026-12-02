@@ -153,6 +153,7 @@ parts-role-off = Off
 parts-by-channel = By channel
 parts-by-channel-hint = One part per MIDI channel
 parts-show-every = Show every part
+parts-show-every-on = Showing every part
 parts-reset = Reset
 parts-reset-sure = Sure?
 parts-views = Views

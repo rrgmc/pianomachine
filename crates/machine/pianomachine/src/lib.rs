@@ -1081,9 +1081,11 @@ struct Loaded {
     /// Whether the player plays each part, by part number: its notes are drawn. At least one part
     /// is always played; [`Loaded::set_played`] refuses to take away the last.
     played: Vec<bool>,
-    /// The Play boxes as they were when the Play all mode began, put back when it ends; `None`
-    /// outside the mode.
-    play_all: Option<Vec<bool>>,
+    /// Whether every part falls for now (Show every part), whatever its role: the roles keep
+    /// their values, and can be changed, while it lasts.
+    play_all: bool,
+    /// Every part, played: what falls while [`Loaded::play_all`] is on.
+    every: Vec<bool>,
     /// Whether each part is silent, by part number. The UI's copy; the audio thread reads
     /// [`pm_audio::Shared::mutes`].
     muted: Vec<bool>,
@@ -1137,7 +1139,8 @@ impl Loaded {
             parts: Arc::new(parts),
             curation: None,
             played: (0..count).map(|part| part == busiest).collect(),
-            play_all: None,
+            play_all: false,
+            every: vec![true; count],
             muted: vec![false; count],
             solo: vec![false; count],
             roll: vec![0; count],
@@ -1156,7 +1159,7 @@ impl Loaded {
     /// one piano roll, every drum lane sounding, and the Play all mode off. The cursor and the
     /// scroll stay.
     fn reset(&mut self) {
-        self.play_all = None;
+        self.play_all = false;
         self.play_only(self.busiest);
         for switches in [&mut self.muted, &mut self.solo] {
             switches.fill(false);
@@ -1182,8 +1185,7 @@ impl Loaded {
     /// Puts `part` alone on a new piano roll, right of the others, and plays it, as only a part
     /// played falls: Alt+Shift with the part's number. Refused,
     /// saying why, with as many rolls as there can be, or when the part is alone on the last roll
-    /// and played already; alone there and not played, it is only played. In the Play all mode it
-    /// stays played when the mode ends, too.
+    /// and played already; alone there and not played, it is only played.
     fn new_roll(&mut self, part: usize) -> Result<(), String> {
         let Some(&roll) = self.roll.get(part) else {
             return Err(say_with("rolls-no-part", &[("part", (part + 1).into())]));
@@ -1191,29 +1193,16 @@ impl Loaded {
         let last = self.rolls - 1;
         let alone = self.roll.iter().filter(|&&r| r == last).count() == 1;
         if roll == last && alone && last > 0 {
-            let kept = self.play_all.as_ref().is_none_or(|before| before[part]);
-            if self.played[part] && kept {
+            if self.played[part] {
                 return Err(say_with("rolls-alone", &[("part", (part + 1).into())]));
             }
-            self.play_on_new_roll(part);
+            self.set_played(part, true);
             return Ok(());
         }
         self.add_roll()?;
         self.roll[part] = self.rolls - 1;
-        self.play_on_new_roll(part);
-        Ok(())
-    }
-
-    /// Plays `part`, put alone on a new roll, and in the Play all mode also where the mode ends.
-    fn play_on_new_roll(&mut self, part: usize) {
         self.set_played(part, true);
-        if let Some(slot) = self
-            .play_all
-            .as_mut()
-            .and_then(|before| before.get_mut(part))
-        {
-            *slot = true;
-        }
+        Ok(())
     }
 
     /// Moves every part to the next piano roll, the last roll's parts to the first, so each roll
@@ -1334,17 +1323,10 @@ impl Loaded {
         self.cursor.unwrap_or(self.busiest)
     }
 
-    /// Starts the Play all mode, playing every part so every part falls, or ends it, putting every
-    /// Play box back as it was when it began, whatever was switched meanwhile: the Play all
-    /// button.
+    /// Starts or ends Show every part, in which every part falls whatever its role: the Show
+    /// every part button. The roles are left as they are, and change as usual meanwhile.
     fn toggle_play_all(&mut self) {
-        match self.play_all.take() {
-            Some(before) => self.played = before,
-            None => {
-                self.play_all = Some(self.played.clone());
-                self.played.fill(true);
-            }
-        }
+        self.play_all = !self.play_all;
     }
 
     /// Plays `part` and no other.
@@ -1445,7 +1427,11 @@ impl Loaded {
             last_chord: false,
             song: &self.song,
             parts: &self.parts,
-            played: &self.played,
+            played: if self.play_all {
+                &self.every
+            } else {
+                &self.played
+            },
             roll: &self.roll,
             rolls: self.rolls,
             note_names,
@@ -1614,7 +1600,7 @@ impl Loaded {
     /// Says how many of the view's parts the song no longer has. The grouping is the caller's.
     fn apply(&mut self, view: &views::View) -> usize {
         let (switches, missing) = self.switches_of(view);
-        self.play_all = None;
+        self.play_all = false;
         Switches {
             played: self.played,
             muted: self.muted,
@@ -2108,7 +2094,7 @@ impl App {
             return;
         };
         loaded.toggle_play_all();
-        if loaded.play_all.is_none() {
+        if !loaded.play_all {
             self.restore_scheme();
         } else if part_colors {
             self.scheme_before_play_all = Some(self.scheme);
@@ -3024,7 +3010,7 @@ impl App {
         PartsView {
             parts: lines,
             cursor: loaded.map(Loaded::focus),
-            play_all: loaded.is_some_and(|l| l.play_all.is_some()),
+            play_all: loaded.is_some_and(|l| l.play_all),
             reset_armed: self.reset_armed(),
             view,
             by_channel: loaded
@@ -5710,7 +5696,7 @@ mod tests {
         loaded.reset();
         loaded.toggle_play_all();
         assert_eq!(loaded.apply(&view), 0);
-        assert_eq!(loaded.play_all, None);
+        assert!(!loaded.play_all);
         assert_eq!(
             (
                 loaded.played,
@@ -5753,7 +5739,7 @@ mod tests {
         loaded.muted[1] = false;
         assert!(loaded.shows(&view), "and changed back");
         loaded.toggle_play_all();
-        assert!(!loaded.shows(&view), "Play all changes what is played");
+        assert!(loaded.shows(&view), "Show every part changes no role");
         loaded.toggle_play_all();
         view.parts.clear();
         loaded.apply(&view);
@@ -5783,7 +5769,7 @@ mod tests {
         loaded.cursor = Some(1);
         loaded.toggle_play_all();
         loaded.reset();
-        assert_eq!(loaded.play_all, None, "the Play all mode ends");
+        assert!(!loaded.play_all, "Show every part ends");
         assert_eq!(
             (
                 loaded.played,
@@ -5821,22 +5807,31 @@ mod tests {
     }
 
     #[test]
-    fn the_play_all_mode_plays_every_part_then_puts_the_boxes_back() {
+    fn show_every_part_lets_every_part_fall_and_keeps_the_roles() {
         let mut loaded = two_parts();
+        let practice = Practice::default();
+        let shown = |l: &Loaded| {
+            l.shown(
+                &practice,
+                None,
+                Scheme::default(),
+                (0, 0),
+                (false, false, false, false),
+            )
+            .played
+            .to_vec()
+        };
+        assert_eq!(shown(&loaded), [true, false]);
         loaded.toggle_play_all();
-        assert_eq!(loaded.played, [true, true], "every part played");
-        // The boxes switch as usual in the mode.
+        assert_eq!(shown(&loaded), [true, true], "every part falls");
+        assert_eq!(loaded.played, [true, false], "the roles are kept");
+        // The roles change as usual meanwhile, and stay when it ends.
         assert!(loaded.set_played(0, false));
+        assert!(loaded.set_played(1, true));
+        assert_eq!(shown(&loaded), [true, true]);
+        loaded.toggle_play_all();
+        assert_eq!(shown(&loaded), [false, true]);
         assert_eq!(loaded.played, [false, true]);
-        loaded.toggle_play_all();
-        assert_eq!(loaded.played, [true, false], "back as before the mode");
-        assert_eq!(loaded.play_all, None);
-        // Every part played before: the mode ends as it began, whatever was switched in it.
-        loaded.played.fill(true);
-        loaded.toggle_play_all();
-        loaded.set_played(0, false);
-        loaded.toggle_play_all();
-        assert_eq!(loaded.played, [true, true]);
     }
 
     #[test]
@@ -5927,17 +5922,13 @@ mod tests {
     }
 
     #[test]
-    fn a_part_put_on_a_new_roll_in_the_play_all_mode_stays_played_when_it_ends() {
+    fn a_part_put_on_a_new_roll_in_show_every_part_is_played() {
         let mut loaded = two_parts();
         loaded.toggle_play_all();
         assert_eq!(loaded.new_roll(1), Ok(()));
         loaded.toggle_play_all();
-        assert_eq!(loaded.played, [true, true], "played after the mode too");
-        loaded.toggle_play_all();
-        loaded.set_played(0, false);
-        loaded.toggle_play_all();
-        assert_eq!(loaded.played, [true, true]);
-        // Alone on the last roll and played only by the mode: played for good, not refused.
+        assert_eq!(loaded.played, [true, true], "played after it ends too");
+        // Alone on the last roll and falling only because every part does: played, not refused.
         let mut loaded = two_parts();
         loaded.rolls = 2;
         loaded.roll = vec![0, 1];

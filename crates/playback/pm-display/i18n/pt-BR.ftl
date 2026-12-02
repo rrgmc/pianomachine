@@ -145,6 +145,7 @@ parts-role-off = Nada
 parts-by-channel = Por canal
 parts-by-channel-hint = Uma parte por canal MIDI
 parts-show-every = Mostrar todas
+parts-show-every-on = Mostrando todas
 parts-reset = Recomeçar
 parts-reset-sure = Certeza?
 parts-views = Vistas

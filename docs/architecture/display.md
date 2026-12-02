@@ -288,14 +288,19 @@ The chip shows only with several rolls, but its room is kept on every row so the
 up.
 
 The panel always fits the window, within limits. `PartsLayout::density` picks the roomiest
-`Density` whose rows fit the body: `Full` (two lines a part, with the kind picture), `Compact` (one
-line, short role names) or `Dense` (a strip for the number and one button that steps the role,
-`PartsHit::NextRole`), which is never shorter than the touch target on a touch screen. The denser
+`Density` whose rows fit the body: `Full` (two lines a part, with the kind picture and the roles
+with their words), `Compact` (one line, the roles as pictures) or `Dense` (a strip for the number
+and one picture that steps the role, `PartsHit::NextRole`), which is never shorter than the touch
+target on a touch screen. Each role has a `Glyph` (`Role::glyph`) and its own color while chosen
+(`Style::SegmentTint`); Solo is the headphones glyph. With `PartsView::timelines` (G) each row
+draws its part's timeline (`Screen::timelines`, 96 stretches of how busily it plays) where the
+roles were, drawn straight to the canvas after the layer. The denser
 two are wider (460 or 480 points), never more than 60% of the window, so the names keep their room.
 Past `Dense` the rows scroll (`max_scroll`, `scroll_to` to keep a part in view). Over the rows is
-the By channel switch; under them, Show every part, Reset ("Sure?" while armed) and Views (with
-the view's name once one is put back). The header has Close, a Pin chip on a touch screen, and a
-summary of the parts played and the rolls. A click is a `PartsHit`, worked out from the same
+the piano rolls' stepper; under them, Show every part, Reset ("Sure?" while armed) and Views (with
+the view's name once one is put back), and at the foot the By channel switch. The header has the
+title, a Pin chip and Close. Show every part is the app's `Loaded::play_all`: `Loaded::shown`
+hands the screen every part as played while it is on, and the roles stay as they are. A click is a `PartsHit`, worked out from the same
 layout that draws it.
 
 ## Words
