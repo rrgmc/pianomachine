@@ -1,223 +1,614 @@
-//! The song browser: a search line over one list of songs.
+//! The song list: a title row, a search field, the filters, and the songs as a grid of rows.
 //!
-//! This module only lays out and draws; which songs match and which is selected is the app's.
-//! [`BrowserLayout`] is pure arithmetic, so a click can be mapped to a row without drawing.
+//! This module only lays out and draws; which songs match, which is selected and which are
+//! favorites is the app's. [`BrowserLayout`] lays everything out with no drawing, so a click is
+//! mapped to what it hits without drawing.
 
-use sdl3::pixels::Color;
-use sdl3::render::{BlendMode, FRect, WindowCanvas};
+use sdl3::render::{FRect, WindowCanvas};
 
 use crate::choices::{ChoiceHit, ChoiceLayout, ChoiceList};
+use crate::color::Rgb;
+use crate::frame::{SongFrame, clock};
 use crate::text::Text;
+use crate::ui::{self, Align, Glyph, Kind, Layer, Scale, Size, Style, theme};
 
-/// One song as the browser lists it.
+/// Which songs the list shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum SongFilter {
+    /// Every song.
+    #[default]
+    All,
+    /// The songs opened last, most recent first.
+    Recent,
+    /// The songs starred.
+    Favorites,
+    /// The songs of one package, by its index among the packages.
+    Package(usize),
+}
+
+/// One song as the list shows it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BrowserRow {
     /// The title, drawn bright.
     pub title: String,
-    /// Artist and package, drawn dim after the title.
-    pub detail: String,
+    /// Who performs it, drawn dim under the title.
+    pub artist: Option<String>,
+    /// How long it plays, in milliseconds; 0 when it is not known.
+    pub duration_ms: u32,
+    /// How many parts it has.
+    pub parts: usize,
+    /// Whether it is starred.
+    pub favorite: bool,
     /// Why the song does not play, if it was checked and does not: the row is drawn dimmed,
     /// marked unplayable, with the reason when it is selected.
     pub problem: Option<String>,
 }
 
-/// What the browser shows this frame.
+/// What a click on the song list hits.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BrowserHit {
+    /// The search field: on a touch screen, it shows the on-screen keyboard.
+    Search,
+    /// The cross that empties the search.
+    ClearSearch,
+    /// A filter.
+    Filter(SongFilter),
+    /// A song, by its place among those in view.
+    Song(usize),
+    /// A song's star, by its place among those in view.
+    Star(usize),
+    /// Back to the song open.
+    Back,
+}
+
+/// What the list's layout depends on: the window, the scale, and the filters.
+#[derive(Debug, Clone, Copy)]
+pub struct BrowserFrame<'a> {
+    /// The window's width and height, in pixels.
+    pub size: (f32, f32),
+    /// Points to pixels, and whether the screen is touched.
+    pub scale: Scale,
+    /// The packages' names, a filter each.
+    pub packages: &'a [String],
+    /// The language of what this crate words.
+    pub locale: pm_locale::Locale,
+}
+
+/// What the song list shows this frame.
 #[derive(Debug, Clone, Copy)]
 pub struct BrowserView<'a> {
     /// What has been typed.
     pub query: &'a str,
-    /// The rows in view, from the list's `first`.
+    /// Whether typing goes to the search now: its caret is drawn.
+    pub typing: bool,
+    /// The filter chosen.
+    pub filter: SongFilter,
+    /// The rows in view, from the list's first.
     pub rows: &'a [BrowserRow],
     /// Which of `rows` is selected, if it is in view.
     pub selected: Option<usize>,
+    /// Under the product's name: how many songs there are, and in how many packages.
+    pub subtitle: &'a str,
+    /// What the list says when no song shows.
+    pub empty: &'a str,
     /// A line at the bottom: how many songs match, and the keys.
     pub footer: &'a str,
     /// Problems and notices, drawn over the bottom of the list.
     pub messages: &'a [String],
-    /// The language of what this crate words: the search hint and the unplayable mark. The rest
-    /// arrives already in it.
-    pub locale: pm_locale::Locale,
-    /// A list to pick from, over the middle of the browser, if one is open.
+    /// Whether a song is open, so the title row offers the way back to it.
+    pub back: bool,
+    /// A list to pick from, over the middle of the list, if one is open.
     pub choices: Option<&'a ChoiceList>,
-    /// Points to pixels, and whether the screen is touched.
-    pub scale: crate::ui::Scale,
+    /// Where the mouse is, to light what is under it.
+    pub pointer: Option<(f32, f32)>,
 }
 
-/// Where the browser's parts lie in a frame, in pixels.
-#[derive(Debug, Clone, Copy, PartialEq)]
+/// Where the song list's parts lie in a frame, in pixels.
+#[derive(Debug, Clone)]
 pub struct BrowserLayout {
-    width: f32,
-    line_h: f32,
-    search_y: f32,
-    list_y: f32,
-    row_h: f32,
-    /// How many rows fit.
+    /// The title row, the search field and the filters.
+    chrome: Layer<BrowserHit>,
+    /// The search field.
+    search: FRect,
+    /// Where the songs lie.
+    list: FRect,
+    /// How many songs a line holds.
+    pub cols: usize,
+    /// How many lines of songs fit.
     pub rows: usize,
-    footer_y: f32,
+    /// A song's width and height, and the gap between two.
+    cell: (f32, f32, f32),
+    /// The footer's line.
+    footer: FRect,
+    size: (f32, f32),
+    scale: Scale,
 }
 
 impl BrowserLayout {
-    const MARGIN: f32 = 24.0;
+    /// The song list laid out in `frame`, its text drawn with `text`; `back` offers the way back to
+    /// the song open.
+    #[must_use]
+    pub fn new(text: &Text, frame: &BrowserFrame, back: bool) -> Self {
+        let s = frame.scale;
+        let words = crate::words::messages(frame.locale);
+        let (width, height) = frame.size;
+        let mut chrome = Layer::new(s);
+        let title_h = SongFrame::title_h(s);
+        let pad = s.pt(12.0);
+        let t = s.target();
+        chrome.fill(FRect::new(0.0, 0.0, width, title_h), theme::PANEL, 0.0);
+        chrome.fill(
+            FRect::new(0.0, title_h - s.pt(1.0), width, s.pt(1.0)),
+            theme::LINE,
+            0.0,
+        );
+        let mut right = width - pad;
+        if back {
+            let label = words.msg("browser-back");
+            let w = ui::button_width(text, s, &label, Some(Glyph::Play));
+            right -= w;
+            chrome.button(
+                FRect::new(right, (title_h - t) / 2.0, w, t),
+                (&label, Some(Glyph::Play)),
+                Style::Chip,
+                false,
+                BrowserHit::Back,
+            );
+        }
 
-    /// The layout of a `width` × `height` frame with lines `line_h` high.
-    pub fn new(width: f32, height: f32, line_h: f32) -> Self {
-        let search_y = Self::MARGIN + line_h + 16.0;
-        let list_y = search_y + line_h + 28.0;
-        let row_h = line_h + 14.0;
-        let footer_y = height - Self::MARGIN - line_h;
-        let rows = ((footer_y - 12.0 - list_y) / row_h).max(1.0) as usize;
-        Self {
-            width,
-            line_h,
-            search_y,
+        let margin = if s.touch { s.pt(28.0) } else { s.pt(24.0) };
+        let inner = (width - 2.0 * margin).max(1.0);
+        let search_h = s.target().max(s.pt(40.0));
+        let search = FRect::new(margin, title_h + s.pt(16.0), inner, search_h);
+        chrome.fill(search, theme::RAISED, s.pt(12.0));
+        chrome.push(
+            search,
+            Kind::Outline {
+                color: theme::LINE,
+                radius: s.pt(12.0),
+            },
+            Some(BrowserHit::Search),
+        );
+        let glyph = ui::glyph_side(s);
+        chrome.push(
+            FRect::new(
+                search.x + s.pt(12.0),
+                search.y + (search.h - glyph) / 2.0,
+                glyph,
+                glyph,
+            ),
+            Kind::Picture {
+                glyph: Glyph::Search,
+                color: theme::DIM,
+            },
+            None,
+        );
+
+        // The filters, wrapping onto more lines when they do not fit on one.
+        let mut filters: Vec<(String, SongFilter)> = vec![
+            (words.msg("browser-all").into_owned(), SongFilter::All),
+            (words.msg("browser-recent").into_owned(), SongFilter::Recent),
+            (
+                words.msg("browser-favorites").into_owned(),
+                SongFilter::Favorites,
+            ),
+        ];
+        filters.extend(
+            frame
+                .packages
+                .iter()
+                .enumerate()
+                .map(|(i, name)| (name.clone(), SongFilter::Package(i))),
+        );
+        let gap = s.pt(8.0);
+        let mut x = margin;
+        let mut y = search.y + search.h + s.pt(12.0);
+        for (label, filter) in &filters {
+            let w = ui::button_width(text, s, label, None).min(inner);
+            if x > margin && x + w > margin + inner {
+                x = margin;
+                y += t + gap;
+            }
+            chrome.push(
+                FRect::new(x, y, w, t),
+                Kind::Button {
+                    label: label.clone(),
+                    glyph: None,
+                    style: Style::Chip,
+                    on: false,
+                },
+                Some(BrowserHit::Filter(*filter)),
+            );
+            x += w + gap;
+        }
+        let list_y = y + t + s.pt(14.0);
+
+        let small = text.small().line_height();
+        let footer = FRect::new(margin, height - s.pt(10.0) - small, inner, small);
+        let list = FRect::new(
+            margin,
             list_y,
-            row_h,
+            inner,
+            (footer.y - s.pt(8.0) - list_y).max(1.0),
+        );
+        let cell_gap = s.pt(10.0);
+        let min_w = s.pt(340.0);
+        let cols = (((inner + cell_gap) / (min_w + cell_gap)).floor() as usize).max(1);
+        let cell_w = (inner - cell_gap * (cols - 1) as f32) / cols as f32;
+        let cell_h = s.pt(52.0).max(text.line_height() + small) + 2.0 * s.pt(10.0);
+        let rows = (((list.h + cell_gap) / (cell_h + cell_gap)).floor() as usize).max(1);
+        Self {
+            chrome,
+            search,
+            list,
+            cols,
             rows,
-            footer_y,
+            cell: (cell_w, cell_h, cell_gap),
+            footer,
+            size: frame.size,
+            scale: s,
         }
     }
 
-    /// The height of a row, in pixels.
+    /// How many songs are in view at once.
+    #[must_use]
+    pub fn in_view(&self) -> usize {
+        self.cols * self.rows
+    }
+
+    /// The height of a line of songs, with the gap under it, in pixels: what a finger drags to
+    /// scroll by a line.
+    #[must_use]
     pub fn row_height(&self) -> f32 {
-        self.row_h
+        self.cell.1 + self.cell.2
     }
 
-    /// The row in view at height `y`, counted from the first in view.
-    pub fn row_at(&self, y: f32) -> Option<usize> {
-        if y < self.list_y {
-            return None;
+    /// Where song `i` of those in view lies.
+    fn cell_rect(&self, i: usize) -> FRect {
+        let (w, h, gap) = self.cell;
+        let (col, row) = (i % self.cols, i / self.cols);
+        FRect::new(
+            self.list.x + col as f32 * (w + gap),
+            self.list.y + row as f32 * (h + gap),
+            w,
+            h,
+        )
+    }
+
+    /// The star's place on a song's row.
+    fn star_rect(&self, cell: FRect) -> FRect {
+        let side = self.scale.target();
+        FRect::new(
+            cell.x + cell.w - side - self.scale.pt(6.0),
+            cell.y + (cell.h - side) / 2.0,
+            side,
+            side,
+        )
+    }
+
+    /// What a click at `(x, y)` hits, with `count` songs in view.
+    #[must_use]
+    pub fn hit(&self, count: usize, x: f32, y: f32) -> Option<BrowserHit> {
+        if let Some(hit) = self.chrome.hit(x, y) {
+            return Some(hit);
         }
-        let row = ((y - self.list_y) / self.row_h) as usize;
-        (row < self.rows).then_some(row)
+        (0..count.min(self.in_view())).find_map(|i| {
+            let cell = self.cell_rect(i);
+            if ui::inside(self.star_rect(cell), x, y) {
+                Some(BrowserHit::Star(i))
+            } else {
+                ui::inside(cell, x, y).then_some(BrowserHit::Song(i))
+            }
+        })
     }
 
-    /// Whether height `y` is on the search box, which a tap on a touch screen opens the on-screen
-    /// keyboard for.
-    pub fn on_search(&self, y: f32) -> bool {
-        let search = self.search_rect();
-        y >= search.y && y < search.y + search.h
-    }
+    /// The songs, the search's text and the footer laid out for `view`.
+    fn content(
+        &self,
+        text: &Text,
+        view: &BrowserView,
+        locale: pm_locale::Locale,
+    ) -> Layer<BrowserHit> {
+        let s = self.scale;
+        let words = crate::words::messages(locale);
+        let mut layer = Layer::new(s);
+        let small = text.small();
 
-    fn search_rect(&self) -> FRect {
-        FRect::new(
-            Self::MARGIN - 8.0,
-            self.search_y - 8.0,
-            self.width - 2.0 * Self::MARGIN + 16.0,
-            self.line_h + 16.0,
-        )
-    }
+        // The search's words, the hint while it is empty, the caret while typing goes to it.
+        let left = self.search.x + s.pt(12.0) + ui::glyph_side(s) + s.pt(10.0);
+        let clear = s.target();
+        let room = (self.search.x + self.search.w - left - clear).max(1.0);
+        let line = text.line_height();
+        let text_y = self.search.y + (self.search.h - line) / 2.0;
+        if view.query.is_empty() {
+            layer.label(
+                FRect::new(left, text_y, room, line),
+                &words.msg("browser-search-hint"),
+                Size::Large,
+                theme::DIM,
+                Align::Left,
+            );
+        } else {
+            layer.label(
+                FRect::new(left, text_y, room, line),
+                view.query,
+                Size::Large,
+                theme::INK,
+                Align::Left,
+            );
+            layer.button(
+                FRect::new(
+                    self.search.x + self.search.w - clear,
+                    self.search.y + (self.search.h - clear) / 2.0,
+                    clear,
+                    clear,
+                ),
+                ("", Some(Glyph::Close)),
+                Style::Plain,
+                false,
+                BrowserHit::ClearSearch,
+            );
+        }
+        if view.typing {
+            let caret_x = (left + text.width(view.query) + s.pt(1.0)).min(left + room);
+            layer.fill(
+                FRect::new(caret_x, text_y, s.pt(2.0), line),
+                theme::ACCENT,
+                0.0,
+            );
+        }
 
-    fn row_rect(&self, row: usize) -> FRect {
-        FRect::new(
-            Self::MARGIN - 8.0,
-            self.list_y + row as f32 * self.row_h,
-            self.width - 2.0 * Self::MARGIN + 16.0,
-            self.row_h,
-        )
+        // The songs.
+        let (_, h, _) = self.cell;
+        let cover = s.pt(52.0).min(h - 2.0 * s.pt(10.0));
+        for (i, row) in view.rows.iter().enumerate().take(self.in_view()) {
+            let cell = self.cell_rect(i);
+            let selected = view.selected == Some(i);
+            let radius = s.pt(12.0);
+            layer.fill(
+                cell,
+                if selected {
+                    theme::CHOSEN
+                } else {
+                    theme::PANEL
+                },
+                radius,
+            );
+            if selected {
+                layer.push(
+                    cell,
+                    Kind::Outline {
+                        color: theme::ACCENT,
+                        radius,
+                    },
+                    None,
+                );
+            }
+            let inset = s.pt(10.0);
+            let art = FRect::new(cell.x + inset, cell.y + (h - cover) / 2.0, cover, cover);
+            let color = cover_color(&row.title);
+            layer.fill(art, color, s.pt(9.0));
+            layer.label(
+                art,
+                &initial(&row.title),
+                Size::Large,
+                crate::color::text_on(color),
+                Align::Center,
+            );
+            let star = self.star_rect(cell);
+            let (glyph, star_color) = if row.favorite {
+                (Glyph::StarFilled, theme::ACCENT)
+            } else {
+                (Glyph::Star, theme::DIM)
+            };
+            layer.push(
+                star,
+                Kind::Button {
+                    label: String::new(),
+                    glyph: Some(glyph),
+                    style: Style::Plain,
+                    on: false,
+                },
+                Some(BrowserHit::Star(i)),
+            );
+            if row.favorite {
+                let side = ui::glyph_side(s);
+                layer.push(
+                    FRect::new(
+                        star.x + (star.w - side) / 2.0,
+                        star.y + (star.h - side) / 2.0,
+                        side,
+                        side,
+                    ),
+                    Kind::Picture {
+                        glyph,
+                        color: star_color,
+                    },
+                    None,
+                );
+            }
+            // The length and the parts, right of the words and left of the star.
+            let length = if row.duration_ms > 0 {
+                clock(u64::from(row.duration_ms) * 1000)
+            } else {
+                String::new()
+            };
+            let parts = words
+                .msg_with("browser-parts", &[("count", row.parts.into())])
+                .into_owned();
+            let detail_w = small.width(&length).max(small.width(&parts));
+            let detail_x = star.x - s.pt(4.0) - detail_w;
+            let lines_h = 2.0 * small.line_height();
+            let detail_y = cell.y + (h - lines_h) / 2.0;
+            for (n, words) in [&length, &parts].into_iter().enumerate() {
+                layer.label(
+                    FRect::new(
+                        detail_x,
+                        detail_y + n as f32 * small.line_height(),
+                        detail_w,
+                        small.line_height(),
+                    ),
+                    words,
+                    Size::Small,
+                    theme::DIM,
+                    Align::Right,
+                );
+            }
+            let words_x = art.x + art.w + s.pt(12.0);
+            let words_w = (detail_x - s.pt(10.0) - words_x).max(1.0);
+            let second = match (&row.problem, selected) {
+                (Some(problem), true) => Some((
+                    words
+                        .msg_with(
+                            "browser-unplayable-why",
+                            &[("problem", problem.as_str().into())],
+                        )
+                        .into_owned(),
+                    theme::PROBLEM,
+                )),
+                (Some(_), false) => {
+                    Some((words.msg("browser-unplayable").into_owned(), theme::PROBLEM))
+                }
+                (None, _) => row.artist.clone().map(|a| (a, theme::DIM)),
+            };
+            let lines_h = line + second.as_ref().map_or(0.0, |_| small.line_height());
+            let top = cell.y + (h - lines_h) / 2.0;
+            let title_color = if row.problem.is_some() {
+                theme::DIM
+            } else {
+                theme::INK
+            };
+            layer.label(
+                FRect::new(words_x, top, words_w, line),
+                &row.title,
+                Size::Large,
+                title_color,
+                Align::Left,
+            );
+            if let Some((words, color)) = second {
+                layer.label(
+                    FRect::new(words_x, top + line, words_w, small.line_height()),
+                    &words,
+                    Size::Small,
+                    color,
+                    Align::Left,
+                );
+            }
+        }
+        if view.rows.is_empty() && !view.empty.is_empty() {
+            layer.label(
+                FRect::new(self.list.x, self.list.y + s.pt(8.0), self.list.w, line),
+                view.empty,
+                Size::Large,
+                theme::DIM,
+                Align::Left,
+            );
+        }
+
+        // The messages, over the bottom of the list.
+        if !view.messages.is_empty() {
+            let step = small.line_height() + s.pt(4.0);
+            let h = view.messages.len() as f32 * step + 2.0 * s.pt(8.0);
+            let rect = FRect::new(self.list.x, self.footer.y - s.pt(8.0) - h, self.list.w, h);
+            layer.fill(rect, theme::NOTICE, s.pt(10.0));
+            layer.push(
+                rect,
+                Kind::Outline {
+                    color: theme::NOTICE_LINE,
+                    radius: s.pt(10.0),
+                },
+                None,
+            );
+            for (i, message) in view.messages.iter().enumerate() {
+                layer.label(
+                    FRect::new(
+                        rect.x + s.pt(12.0),
+                        rect.y + s.pt(8.0) + i as f32 * step,
+                        rect.w - 2.0 * s.pt(12.0),
+                        small.line_height(),
+                    ),
+                    message,
+                    Size::Small,
+                    theme::INK,
+                    Align::Left,
+                );
+            }
+        }
+        layer.label(
+            self.footer,
+            view.footer,
+            Size::Small,
+            theme::DIM,
+            Align::Left,
+        );
+        layer
     }
 }
 
-/// Draws the browser into `canvas`, which is cleared first.
+/// The first letter or digit of `title`, for its cover.
+fn initial(title: &str) -> String {
+    title
+        .chars()
+        .find(|c| c.is_alphanumeric())
+        .map(|c| c.to_uppercase().collect())
+        .unwrap_or_default()
+}
+
+/// A cover's color, always the same for the same title.
+fn cover_color(title: &str) -> Rgb {
+    let hash = title.bytes().fold(2_166_136_261_u32, |h, b| {
+        (h ^ u32::from(b)).wrapping_mul(16_777_619)
+    });
+    crate::color::PART_COLORS[hash as usize % crate::color::PART_COLORS.len()]
+}
+
+/// Draws the song list into `canvas`, which is cleared first.
 pub fn draw_browser(
     canvas: &mut WindowCanvas,
     text: &Text,
-    layout: &BrowserLayout,
+    (layout, locale): (&BrowserLayout, pm_locale::Locale),
     view: &BrowserView,
 ) -> Result<(), sdl3::Error> {
-    let m = BrowserLayout::MARGIN;
-    canvas.set_draw_color(Color::RGB(18, 18, 24));
+    let (r, g, b) = theme::STAGE;
+    canvas.set_draw_color(sdl3::pixels::Color::RGB(r, g, b));
     canvas.clear();
-
-    let words = crate::words::messages(view.locale);
-    // The product's name, which is not translated.
-    text.draw(canvas, "PianoMachine", m, m, Color::RGB(230, 230, 235))?;
-
-    // The search line, with a caret after what has been typed.
-    canvas.set_draw_color(Color::RGB(34, 34, 44));
-    canvas.fill_rect(layout.search_rect())?;
-    if view.query.is_empty() {
-        text.draw(
-            canvas,
-            &words.msg("browser-search-hint"),
-            m + 8.0,
-            layout.search_y,
-            Color::RGB(110, 110, 120),
-        )?;
-    } else {
-        text.draw(
-            canvas,
-            view.query,
-            m,
-            layout.search_y,
-            Color::RGB(230, 230, 235),
-        )?;
-    }
-    let caret_x = m + text.width(view.query) + 2.0;
-    canvas.set_draw_color(Color::RGB(255, 220, 120));
-    canvas.fill_rect(FRect::new(caret_x, layout.search_y, 2.0, layout.line_h))?;
-
-    for (i, row) in view.rows.iter().enumerate().take(layout.rows) {
-        let rect = layout.row_rect(i);
-        let selected = view.selected == Some(i);
-        if selected {
-            canvas.set_draw_color(Color::RGB(52, 52, 70));
-            canvas.fill_rect(rect)?;
-        }
-        let y = rect.y + 7.0;
-        let title = match (selected, row.problem.is_some()) {
-            (true, false) => Color::RGB(255, 220, 120),
-            (false, false) => Color::RGB(230, 230, 235),
-            (true, true) => Color::RGB(170, 150, 120),
-            (false, true) => Color::RGB(110, 110, 120),
-        };
-        text.draw(canvas, &row.title, m, y, title)?;
-        let mut x = m + text.width(&row.title) + 24.0;
-        if !row.detail.is_empty() {
-            let detail = if row.problem.is_some() {
-                Color::RGB(85, 85, 98)
-            } else {
-                Color::RGB(130, 130, 145)
-            };
-            text.draw(canvas, &row.detail, x, y, detail)?;
-            x += text.width(&row.detail) + 24.0;
-        }
-        if let Some(problem) = &row.problem {
-            let mark = if selected {
-                words.msg_with(
-                    "browser-unplayable-why",
-                    &[("problem", problem.as_str().into())],
-                )
-            } else {
-                words.msg("browser-unplayable")
-            };
-            text.draw(canvas, &mark, x, y, Color::RGB(220, 120, 100))?;
+    let s = layout.scale;
+    let mut chrome = layout.chrome.clone();
+    for widget in &mut chrome.widgets {
+        if let (Kind::Button { on, .. }, Some(BrowserHit::Filter(filter))) =
+            (&mut widget.kind, widget.hit)
+        {
+            *on = filter == view.filter;
         }
     }
-
-    if !view.messages.is_empty() {
-        let h = view.messages.len() as f32 * (layout.line_h + 6.0) + 16.0;
-        let y = layout.footer_y - 12.0 - h;
-        canvas.set_blend_mode(BlendMode::Blend);
-        canvas.set_draw_color(Color::RGBA(10, 10, 14, 230));
-        canvas.fill_rect(FRect::new(m - 8.0, y, layout.width - 2.0 * m + 16.0, h))?;
-        canvas.set_blend_mode(BlendMode::None);
-        for (i, line) in view.messages.iter().enumerate() {
-            let line_y = y + 8.0 + i as f32 * (layout.line_h + 6.0);
-            text.draw(canvas, line, m, line_y, Color::RGB(255, 170, 120))?;
-        }
-    }
-
-    text.draw(
-        canvas,
-        view.footer,
-        m,
-        layout.footer_y,
-        Color::RGB(140, 140, 150),
-    )?;
+    // The product's name, which is not translated, and the subtitle.
+    let title_h = SongFrame::title_h(s);
+    let large = text.line_height();
+    let small = text.small().line_height();
+    let top = (title_h - large - small) / 2.0;
+    let name_w = layout.size.0 / 2.0;
+    chrome.label(
+        FRect::new(s.pt(16.0), top, name_w, large),
+        "PianoMachine",
+        Size::Large,
+        theme::INK,
+        Align::Left,
+    );
+    chrome.label(
+        FRect::new(s.pt(16.0), top + large, name_w, small),
+        view.subtitle,
+        Size::Small,
+        theme::DIM,
+        Align::Left,
+    );
+    chrome.draw(canvas, text, view.pointer)?;
+    // Only whole lines of songs are laid out, so nothing needs clipping.
+    layout
+        .content(text, view, locale)
+        .draw(canvas, text, view.pointer)?;
     if let Some(list) = view.choices {
-        let (w, h) = canvas.output_size()?;
-        let area = FRect::new(0.0, 0.0, w as f32, h as f32);
-        ChoiceLayout::new(text, area, list, view.scale).draw(canvas, text, list)?;
+        let area = FRect::new(0.0, 0.0, layout.size.0, layout.size.1);
+        ChoiceLayout::new(text, area, list, s).draw(canvas, text, list)?;
     }
     Ok(())
 }
@@ -239,16 +630,86 @@ pub fn browser_choice_hit(
 mod tests {
     use super::*;
 
+    fn layout(size: (f32, f32), touch: bool, packages: &[String]) -> BrowserLayout {
+        let text = Text::debug();
+        let frame = BrowserFrame {
+            size,
+            scale: Scale::new(1.0, touch),
+            packages,
+            locale: pm_locale::Locale::English,
+        };
+        BrowserLayout::new(&text, &frame, false)
+    }
+
     #[test]
-    fn a_click_finds_the_row_under_it() {
-        let layout = BrowserLayout::new(1280.0, 720.0, 20.0);
-        assert!(layout.rows > 10, "{layout:?}");
-        let row = layout.row_rect(3);
-        assert_eq!(layout.row_at(row.y + 1.0), Some(3));
-        assert_eq!(layout.row_at(row.y + row.h - 1.0), Some(3));
-        assert_eq!(layout.row_at(layout.search_y), None);
-        assert_eq!(layout.row_at(layout.footer_y + 5.0), None);
-        assert!(layout.on_search(layout.search_y));
-        assert!(!layout.on_search(row.y + 1.0));
+    fn the_songs_lie_in_as_many_columns_as_fit() {
+        let wide = layout((1280.0, 800.0), false, &[]);
+        assert_eq!(wide.cols, 3, "{wide:?}");
+        assert!(wide.rows >= 5, "{wide:?}");
+        let narrow = layout((500.0, 800.0), false, &[]);
+        assert_eq!(narrow.cols, 1);
+        assert!(narrow.row_height() > 0.0);
+    }
+
+    #[test]
+    fn a_click_finds_the_song_its_star_and_the_filters() {
+        let packages = vec!["PMTest1".to_owned()];
+        let l = layout((1280.0, 800.0), false, &packages);
+        let cell = l.cell_rect(5);
+        assert_eq!(
+            l.hit(10, cell.x + 4.0, cell.y + 4.0),
+            Some(BrowserHit::Song(5))
+        );
+        let star = l.star_rect(cell);
+        assert_eq!(
+            l.hit(10, star.x + 2.0, star.y + 2.0),
+            Some(BrowserHit::Star(5))
+        );
+        assert_eq!(l.hit(3, cell.x + 4.0, cell.y + 4.0), None, "no song there");
+        assert_eq!(
+            l.hit(0, l.search.x + 5.0, l.search.y + 5.0),
+            Some(BrowserHit::Search)
+        );
+        let filters: Vec<SongFilter> = l
+            .chrome
+            .widgets
+            .iter()
+            .filter_map(|w| match w.hit {
+                Some(BrowserHit::Filter(f)) => Some(f),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            filters,
+            [
+                SongFilter::All,
+                SongFilter::Recent,
+                SongFilter::Favorites,
+                SongFilter::Package(0)
+            ]
+        );
+    }
+
+    #[test]
+    fn filters_that_do_not_fit_wrap_and_push_the_list_down() {
+        let one = layout((700.0, 800.0), false, &[]);
+        let many: Vec<String> = (0..12).map(|i| format!("Package number {i}")).collect();
+        let wrapped = layout((700.0, 800.0), false, &many);
+        assert!(wrapped.list.y > one.list.y);
+    }
+
+    #[test]
+    fn rows_are_tall_enough_for_a_finger() {
+        let l = layout((1180.0, 820.0), true, &[]);
+        assert!(l.cell.1 >= Scale::TOUCH_TARGET);
+        assert!(l.search.h >= Scale::TOUCH_TARGET);
+    }
+
+    #[test]
+    fn a_cover_takes_the_first_letter_or_digit() {
+        assert_eq!(initial("(I Can't Get no) Satisfaction"), "I");
+        assert_eq!(initial("1999"), "1");
+        assert_eq!(initial("águas"), "Á");
+        assert_eq!(cover_color("Wonderwall"), cover_color("Wonderwall"));
     }
 }

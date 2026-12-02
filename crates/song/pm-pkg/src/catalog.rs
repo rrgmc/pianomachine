@@ -22,8 +22,38 @@ pub struct CatalogSong {
     pub title: String,
     /// Who performs it.
     pub artist: Option<String>,
+    /// How long it plays, in milliseconds.
+    pub duration_ms: u32,
+    /// How many parts it has.
+    pub parts: usize,
+    /// What names it wherever it is: its MIDI file's content hash, or else its package's id and
+    /// its number. The song list's Recent and Favorites keep it.
+    pub key: String,
     /// Title and artist, [`fold`]ed, for searching.
     folded: String,
+}
+
+impl CatalogSong {
+    /// Song `number` of package `package`, titled `title` by `artist`, with no length or parts,
+    /// keyed by its package and number.
+    #[must_use]
+    pub fn new(package: usize, number: u32, title: &str, artist: Option<&str>) -> Self {
+        let mut folded = fold(title);
+        if let Some(artist) = artist {
+            folded.push(' ');
+            folded.push_str(&fold(artist));
+        }
+        Self {
+            package,
+            number,
+            title: title.to_owned(),
+            artist: artist.map(str::to_owned),
+            duration_ms: 0,
+            parts: 0,
+            key: format!("{package}#{number}"),
+            folded,
+        }
+    }
 }
 
 /// Whether a song plays, as far as it has been checked.
@@ -136,18 +166,15 @@ impl Catalog {
         }
         let index = self.packages.len();
         for song in &package.manifest.songs {
-            let mut folded = fold(&song.title);
-            if let Some(artist) = &song.artist {
-                folded.push(' ');
-                folded.push_str(&fold(artist));
-            }
-            self.songs.push(CatalogSong {
-                package: index,
-                number: song.number,
-                title: song.title.clone(),
-                artist: song.artist.clone(),
-                folded,
-            });
+            let mut entry =
+                CatalogSong::new(index, song.number, &song.title, song.artist.as_deref());
+            entry.duration_ms = song.duration_ms;
+            entry.parts = song.parts.len();
+            entry.key = song
+                .content_hash
+                .clone()
+                .unwrap_or_else(|| format!("{}#{}", package.manifest.package.id, song.number));
+            self.songs.push(entry);
         }
         tracing::info!(
             package = %path.display(),
@@ -256,18 +283,9 @@ mod tests {
     fn catalog(songs: &[(&str, Option<&str>)]) -> Catalog {
         let mut catalog = Catalog::default();
         for (i, (title, artist)) in songs.iter().enumerate() {
-            let mut folded = fold(title);
-            if let Some(artist) = artist {
-                folded.push(' ');
-                folded.push_str(&fold(artist));
-            }
-            catalog.songs.push(CatalogSong {
-                package: 0,
-                number: i as u32 + 1,
-                title: (*title).to_owned(),
-                artist: artist.map(str::to_owned),
-                folded,
-            });
+            catalog
+                .songs
+                .push(CatalogSong::new(0, i as u32 + 1, title, *artist));
         }
         catalog
     }

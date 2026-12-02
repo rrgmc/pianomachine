@@ -82,12 +82,17 @@ runs as on the desktop, into Application Support, on the first start.
   song frame, the side panels, the Parts panel and the seek bar work by touch unchanged.
 - **A drag scrolls** (`touch.rs`, in the shared crate): a press SDL made from a touch (`which` is
   `SDL_TOUCH_MOUSEID`) waits, except on the seek bar. Moved ten points it scrolls the song list,
-  an open list a line per line moved, and an open panel by the distance moved; lifted before that it is the click it
-  would have been. A mouse press still clicks at once.
+  an open list or the open panel a line per line moved; lifted before that it is the click it
+  would have been. A mouse press still clicks at once. Let go while it still moves, a drag flings
+  (`touch::Fling`): `Press` keeps the finger's speed, smoothed over its last moves, and the app
+  steps the fling once a frame, scrolling what the finger scrolled until the speed falls under
+  20 points a second; it keeps 13.5% of its speed a second, near iOS's own. A new press stops it.
+- **The empty song list points to the Files app**, where packages are copied in, on a device
+  (`ON_SCREEN_KEYBOARD`); a desktop names the packages folder.
 - **A tap on the title goes back to the song list**, behind a ‹, as Esc does.
 - **Text input is on only while typing is wanted** (`App::wants_text`, `ON_SCREEN_KEYBOARD`), since
   on a device it raises the on-screen keyboard: the search box once tapped
-  (`BrowserLayout::on_search`), a roll's name, a view's name.
+  (`BrowserHit::Search`), a roll's name, a view's name.
 - **The window is borderless on a device**, which is what makes SDL's UIKit view controller hide
   the status bar over the title.
 - **The renderer is OpenGL ES, not Metal** (`SDL_RENDER_DRIVER`, set in `run` on iOS). Profiled

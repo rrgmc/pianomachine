@@ -493,12 +493,22 @@ thru are ended, until it returns.
 ## Songs and packages
 
 When started without a song, PianoMachine opens on the song list: every song of every `.pmpkg`
-package it finds.
+package it finds. Each song shows its title, its artist, how long it plays and how many parts it
+has, side by side in as many columns as the window has room for.
 
-- **Type** to search titles and artists; case and accents do not matter.
-- **Arrows**, **Page Up** / **Page Down** or the mouse wheel move through the list.
-- **Enter**, or a click, opens a song.
-- **Esc** clears the search; with no search, it quits.
+- **Type** to search titles and artists; case and accents do not matter. On a tablet, tap the
+  search field first to bring up the keyboard. The **×** in the field, or **Esc**, clears the
+  search; with no search, **Esc** quits.
+- The filters under the search show **All** the songs, the **Recent** ones (the songs you opened
+  last, most recent first), your **Favorites**, or the songs of one package. **Ctrl+Left** and
+  **Ctrl+Right** step through them.
+- Click the **star** on a song, or press **Ctrl+D**, to make it a favorite, and again to undo it.
+  A song opened from the list has the same star after its name in the title row. Recent and
+  Favorites are kept on each computer or tablet, with your other settings.
+- The **arrows**, **Page Up** / **Page Down** or the mouse wheel move through the list. On a
+  tablet, drag it; let go while it moves and it keeps scrolling for a moment, as every list does.
+- **Enter**, or a click, opens a song. With a song open, **Back to the song** at the top right
+  returns to it, as **Tab** does.
 
 Songs that cannot be played (a damaged file, or one with no notes) are found in the background after
 the app starts. They are shown dimmed and marked unplayable, with the reason when selected.

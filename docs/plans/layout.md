@@ -81,9 +81,6 @@ The keys sheet, the Views list and the port lists keep working over the new widg
 
 - **One part is always played** today. With roles, what does picking *Heard* or *Off* on the only
   part that falls do: refuse it with a notice, as now, or allow it and draw the part in focus?
-- **Recent and Favorites** need to be kept somewhere: recent from the songs opened, favorites from
-  a star on a row (and in the title row). Where they are stored, and whether they follow song
-  views' folder between devices.
 - **The drum strip**: a click on a lane mutes it today. Does it stay, or move into a drums row of
   the Parts panel?
 - **Song views** in View or in Parts: they save the parts' setup, so Parts may be the better home.

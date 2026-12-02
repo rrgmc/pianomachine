@@ -59,7 +59,7 @@ keys-thin = enxugar para uma ligação lenta
 
 ## A lista de músicas
 
-songs-keys = Digite para buscar  Cima/Baixo escolher  Enter tocar  Esc sair  Ctrl+L idioma
+songs-keys = Digite para buscar  Setas escolher  Enter tocar  Ctrl+D estrela  Ctrl+Esq/Dir filtro  Esc sair  Ctrl+L idioma
 songs-count = { $shown } de { $total ->
     [one] { $total } música
    *[other] { $total } músicas
@@ -71,6 +71,17 @@ songs-unplayable = ({ $count ->
 songs-back = Tab volta à música
 songs-none-in = Nenhuma música ainda: ponha pacotes .pmpkg em { $folder }, ou solte aqui um arquivo MIDI ou KAR
 songs-none = Nenhuma música ainda: solte aqui um arquivo MIDI ou KAR
+songs-subtitle = { $songs ->
+    [one] 1 música
+   *[other] { $songs } músicas
+ } em { $packages ->
+    [one] 1 pacote
+   *[other] { $packages } pacotes
+ }
+songs-none-files = Nenhuma música ainda: copie pacotes .pmpkg para a pasta PianoMachine no app Arquivos
+songs-no-match = Nenhuma música encontrada.
+songs-no-recent = As músicas que você abrir aparecem aqui.
+songs-no-favorites = Marque uma música com a estrela para achá-la aqui.
 songs-added = { $package }: { $count ->
     [one] { $count } música
    *[other] { $count } músicas

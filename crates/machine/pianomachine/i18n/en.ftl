@@ -67,7 +67,7 @@ keys-thin = thin for a slow link
 
 ## The song list
 
-songs-keys = Type to search  Up/Down choose  Enter play  Esc quit  Ctrl+L language
+songs-keys = Type to search  Arrows choose  Enter play  Ctrl+D star  Ctrl+Left/Right filter  Esc quit  Ctrl+L language
 songs-count = { $shown } of { $total ->
     [one] { $total } song
    *[other] { $total } songs
@@ -76,6 +76,17 @@ songs-unplayable = ({ $count } unplayable)
 songs-back = Tab back to the song
 songs-none-in = No songs yet: put .pmpkg packages in { $folder }, or drop a MIDI or KAR file here
 songs-none = No songs yet: drop a MIDI or KAR file here
+songs-subtitle = { $songs ->
+    [one] 1 song
+   *[other] { $songs } songs
+ } in { $packages ->
+    [one] 1 package
+   *[other] { $packages } packages
+ }
+songs-none-files = No songs yet: copy .pmpkg packages into the PianoMachine folder in the Files app
+songs-no-match = No song matches.
+songs-no-recent = The songs you open show here.
+songs-no-favorites = Star a song to find it here.
 songs-added = { $package }: { $count ->
     [one] { $count } song
    *[other] { $count } songs

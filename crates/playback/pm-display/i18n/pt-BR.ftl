@@ -56,6 +56,14 @@ help-footer-pages = Página { $page } de { $pages }    Esquerda/Direita ou um cl
 browser-search-hint = Digite para buscar
 browser-unplayable = Não toca
 browser-unplayable-why = Não toca: { $problem }
+browser-back = Voltar à música
+browser-all = Todas
+browser-recent = Recentes
+browser-favorites = Favoritas
+browser-parts = { $count ->
+    [one] 1 parte
+   *[other] { $count } partes
+}
 
 ## Fontes
 

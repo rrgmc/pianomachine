@@ -11,8 +11,8 @@
 //!
 //! The app opens on the **song browser**: every song of every `.pmpkg` package in the data
 //! folder's `packages` folder, in folders given with `--packages`, and in `PM_PACKAGES` (a path
-//! list). Typing searches titles and artists; Enter or a click opens the song, Esc goes back to the
-//! browser. A MIDI or KAR file given on the command line or dropped on the window plays on its own,
+//! list). Typing searches titles and artists, and filters show the songs opened last, the songs
+//! starred or one package's; Enter or a click opens the song, Esc goes back to the browser. A MIDI or KAR file given on the command line or dropped on the window plays on its own,
 //! with one automatic part per channel. A `.pmpkg` given or dropped is added: copied into the
 //! packages folder and listed (see [`opened`]).
 //!
@@ -152,8 +152,9 @@ use std::time::{Duration, Instant};
 use anyhow::{Context, Result, bail};
 use pm_audio::{AudioOutput, Command};
 use pm_display::{
-    BrowserLayout, BrowserView, ControlHit, Controls, DrumLane, DrumLanes, HelpSection, HelpSheet,
-    LyricsView, Overlay, PartLine, Scheme, Screen, Shown, Text, draw_browser,
+    BrowserFrame, BrowserHit, BrowserLayout, BrowserView, ControlHit, Controls, DrumLane,
+    DrumLanes, HelpSection, HelpSheet, LyricsView, Overlay, PartLine, Scheme, Screen, Shown,
+    SongFilter, Text, draw_browser,
 };
 use pm_display::{
     ChoiceHit, FrameHit, FrameView, Notice, PanelId, PanelState, PartsHit, PartsLayout, PartsView,
@@ -169,7 +170,7 @@ use sdl3::render::FRect;
 use sdl3::render::WindowCanvas;
 
 use crate::audio::{Device, SongPlace, carry_on_commands, restore_commands};
-use crate::browser::Browser;
+use crate::browser::{Browser, Grid};
 use crate::practice::{LoopSet, Practice, clock_time};
 use crate::settings::Settings;
 use crate::views_menu::{Answer, FolderFor, Line, Menu};
@@ -1665,6 +1666,9 @@ struct App {
     title: String,
     /// Its artist, under the title, when it is known.
     artist: Option<String>,
+    /// The song's catalog key when it was opened from the song list, so the title row can star
+    /// it; `None` for a file opened on its own.
+    song_key: Option<String>,
     /// The panel open at the side, if any.
     panel: Option<PanelId>,
     /// Where the song was and whether it played, as [`App::position`] last read it: what the
@@ -1742,6 +1746,8 @@ struct App {
     dragging: Option<u64>,
     /// A finger down over something that scrolls, until it is lifted: see [`touch`].
     touch: Option<touch::Press>,
+    /// What a finger flung keeps scrolling, until it stops or a press stops it.
+    fling: Option<touch::Fling>,
     /// When this frame started, right after the last one was presented: the instant the song's
     /// time is read at, so a frame's time does not wander with how long its events took. Read
     /// when the events were done, it moved up to 7 ms from frame to frame on an iPad.
@@ -1858,6 +1864,7 @@ impl App {
             "song loaded"
         );
         self.song_number += 1;
+        self.song_key = None;
         self.practice.for_new_song();
         self.screen = Screen::for_song(&loaded.song, &loaded.parts, 0)
             .with_lyrics(self.lyrics_font(), self.chords_shown);
@@ -1913,7 +1920,11 @@ impl App {
             Ok((package, placed)) => {
                 tracing::info!(package = %path.display(), ?placed, "package opened");
                 self.catalog = Catalog::scan(&self.package_dirs);
-                self.browser = Browser::new(&self.catalog);
+                self.browser = Browser::new(
+                    &self.catalog,
+                    std::mem::take(&mut self.browser.recent),
+                    std::mem::take(&mut self.browser.favorites),
+                );
                 self.check_songs();
                 let songs = package.manifest.songs.len();
                 self.added = Some(say_with(
@@ -1969,12 +1980,19 @@ impl App {
         };
         let song = &self.catalog.songs[index];
         let package = &self.catalog.packages[song.package];
-        let (title, artist) = (song.title.clone(), song.artist.clone());
+        let (title, artist, key) = (song.title.clone(), song.artist.clone(), song.key.clone());
         let loaded = package.read(song.number).and_then(|(midi, entry)| {
             Loaded::curated(midi.into(), Arc::new(entry), Grouping::Curated)
         });
         match loaded {
-            Ok(loaded) => self.show(loaded, title, artist),
+            Ok(loaded) => {
+                self.show(loaded, title, artist);
+                self.song_key = Some(key);
+                if self.browser.opened(&self.catalog, index) {
+                    let recent = self.browser.recent.clone();
+                    self.remember(|s| s.recent = recent);
+                }
+            }
             Err(e) => {
                 tracing::warn!(package = %package.path.display(), song = song.number, "cannot play: {e}");
                 self.song_problem = Some(say_with(
@@ -2009,6 +2027,24 @@ impl App {
             }
         }
         shown
+    }
+
+    /// Stars song `index` of the catalog, or takes its star away, and remembers it.
+    fn toggle_favorite(&mut self, index: usize) {
+        self.browser.toggle_favorite(&self.catalog, index);
+        let favorites = self.browser.favorites.clone();
+        self.remember(|s| s.favorites = favorites);
+    }
+
+    /// The title row's star: stars the song open, or takes its star away.
+    fn toggle_song_favorite(&mut self) {
+        let index = self
+            .song_key
+            .as_ref()
+            .and_then(|key| self.catalog.songs.iter().position(|s| &s.key == key));
+        if let Some(index) = index {
+            self.toggle_favorite(index);
+        }
     }
 
     /// Back to the browser, pausing the song.
@@ -2740,6 +2776,10 @@ impl App {
         let view = FrameView {
             title: &self.title,
             artist: self.artist.as_deref(),
+            favorite: self
+                .song_key
+                .as_ref()
+                .map(|key| self.browser.favorites.contains(key)),
             midi: &tags,
             midi_connected: connected,
             panel: self.panel,
@@ -2777,6 +2817,7 @@ impl App {
             FrameHit::Back => self.back_to_browser(),
             FrameHit::Panel(id) => self.toggle_panel(id),
             FrameHit::Midi(index) => self.midi_tag_click(index),
+            FrameHit::Favorite => self.toggle_song_favorite(),
             FrameHit::Restart => self.control(ControlHit::Stop),
             FrameHit::PlayPause => self.control(ControlHit::PlayPause),
             FrameHit::Seek => self.control(ControlHit::Seek(frame.seek_at(x))),
@@ -3237,27 +3278,69 @@ impl App {
             || (self.browsing && self.search_typing && self.language_list.is_none())
     }
 
-    /// The browser's layout in a frame of `canvas`.
+    /// The song list's layout in a frame of `canvas`.
     fn browser_layout(&self, canvas: &WindowCanvas) -> BrowserLayout {
         let (w, h) = canvas.output_size().unwrap_or((1280, 720));
-        BrowserLayout::new(w as f32, h as f32, self.text.line_height())
+        let packages: Vec<String> = self
+            .catalog
+            .packages
+            .iter()
+            .map(|p| p.manifest.package.name.clone())
+            .collect();
+        BrowserLayout::new(
+            &self.text,
+            &BrowserFrame {
+                size: (w as f32, h as f32),
+                scale: self.scale,
+                packages: &packages,
+                locale: words::locale(),
+            },
+            self.loaded.is_some(),
+        )
+    }
+
+    /// The songs in view of the song list in a frame of `canvas`.
+    fn grid(&self, canvas: &WindowCanvas) -> Grid {
+        let layout = self.browser_layout(canvas);
+        Grid {
+            cols: layout.cols,
+            rows: layout.rows,
+        }
+    }
+
+    /// What the song list says when it shows no song.
+    fn browser_empty(&self) -> String {
+        if self.catalog.songs.is_empty() {
+            return if ON_SCREEN_KEYBOARD {
+                say("songs-none-files")
+            } else {
+                match &self.packages_dir {
+                    Some(dir) => say_with(
+                        "songs-none-in",
+                        &[("folder", dir.display().to_string().into())],
+                    ),
+                    None => say("songs-none"),
+                }
+            };
+        }
+        match self.browser.filter {
+            _ if !self.browser.query.is_empty() => say("songs-no-match"),
+            SongFilter::Recent => say("songs-no-recent"),
+            SongFilter::Favorites => say("songs-no-favorites"),
+            SongFilter::All | SongFilter::Package(_) => say("songs-no-match"),
+        }
     }
 
     fn draw_browser(&self, canvas: &mut WindowCanvas) -> Result<(), sdl3::Error> {
         let layout = self.browser_layout(canvas);
-        let (rows, selected) = self.browser.rows(&self.catalog, layout.rows);
+        let grid = Grid {
+            cols: layout.cols,
+            rows: layout.rows,
+        };
+        let (rows, selected) = self.browser.rows(&self.catalog, grid);
         let mut messages = self.messages();
         messages.extend(self.added.iter().cloned());
         messages.extend(self.catalog.problems.iter().cloned());
-        if self.catalog.songs.is_empty() {
-            messages.push(match &self.packages_dir {
-                Some(dir) => say_with(
-                    "songs-none-in",
-                    &[("folder", dir.display().to_string().into())],
-                ),
-                None => say("songs-none"),
-            });
-        }
         let unplayable = match self.catalog.unplayable() {
             0 => String::new(),
             n => format!(" {}", say_with("songs-unplayable", &[("count", n.into())])),
@@ -3269,28 +3352,73 @@ impl App {
                 ("total", self.catalog.songs.len().into()),
             ],
         );
-        let back = if self.loaded.is_some() {
-            format!("  {}", say("songs-back"))
-        } else {
+        let keys = if self.scale.touch {
             String::new()
+        } else {
+            let back = if self.loaded.is_some() {
+                format!("  {}", say("songs-back"))
+            } else {
+                String::new()
+            };
+            format!("    {}{back}", say("songs-keys"))
         };
-        let footer = format!("{count}{unplayable}    {}{back}", say("songs-keys"));
+        let footer = format!("{count}{unplayable}{keys}");
+        let subtitle = say_with(
+            "songs-subtitle",
+            &[
+                ("songs", self.catalog.songs.len().into()),
+                ("packages", self.catalog.packages.len().into()),
+            ],
+        );
+        let empty = self.browser_empty();
         let choices = self.choices();
         draw_browser(
             canvas,
             &self.text,
-            &layout,
+            (&layout, words::locale()),
             &BrowserView {
                 query: &self.browser.query,
+                typing: self.wants_text() && self.language_list.is_none(),
+                filter: self.browser.filter,
                 rows: &rows,
                 selected,
+                subtitle: &subtitle,
+                empty: &empty,
                 footer: &footer,
                 messages: &messages,
-                locale: words::locale(),
+                back: self.loaded.is_some(),
                 choices: choices.as_ref(),
-                scale: self.scale,
+                pointer: self.pointer,
             },
         )
+    }
+
+    /// A click on the song list at `(x, y)`, laid out as `layout`.
+    fn browser_click(&mut self, layout: &BrowserLayout, x: f32, y: f32) {
+        let in_view = self
+            .browser
+            .results
+            .len()
+            .saturating_sub(self.browser.first)
+            .min(layout.in_view());
+        let hit = layout.hit(in_view, x, y);
+        self.search_typing = matches!(hit, Some(BrowserHit::Search | BrowserHit::ClearSearch));
+        match hit {
+            Some(BrowserHit::Search) | None => {}
+            Some(BrowserHit::ClearSearch) => self.browser.set_query(&self.catalog, String::new()),
+            Some(BrowserHit::Filter(filter)) => self.browser.set_filter(&self.catalog, filter),
+            Some(BrowserHit::Song(cell)) => {
+                if self.browser.select_in_view(cell) {
+                    self.open_selected();
+                }
+            }
+            Some(BrowserHit::Star(cell)) => {
+                if let Some(&index) = self.browser.results.get(self.browser.first + cell) {
+                    self.toggle_favorite(index);
+                }
+            }
+            Some(BrowserHit::Back) => self.browsing = false,
+        }
     }
 
     /// Checks whether each song of the catalog plays, on a thread, so the browser can mark those
@@ -3333,21 +3461,32 @@ impl App {
         }
     }
 
-    /// A key pressed in the browser. Returns `false` to quit.
-    fn browser_key(&mut self, key: Keycode, rows: usize) -> bool {
-        let page = rows.max(1) as isize;
+    /// A key pressed in the song list, with `keymod` held. Returns `false` to quit.
+    fn browser_key(&mut self, key: Keycode, keymod: Mod, grid: Grid) -> bool {
+        let ctrl = keymod.intersects(Mod::LCTRLMOD | Mod::RCTRLMOD | Mod::LGUIMOD | Mod::RGUIMOD);
+        let line = grid.cols.max(1) as isize;
+        let page = line * grid.rows.max(1) as isize;
         match key {
             Keycode::Escape if !self.browser.query.is_empty() => {
                 self.browser.set_query(&self.catalog, String::new());
             }
             Keycode::Escape => return false,
             Keycode::Backspace => self.browser.backspace(&self.catalog),
-            Keycode::Up => self.browser.move_by(-1, rows),
-            Keycode::Down => self.browser.move_by(1, rows),
-            Keycode::PageUp => self.browser.move_by(-page, rows),
-            Keycode::PageDown => self.browser.move_by(page, rows),
-            Keycode::Home => self.browser.move_by(isize::MIN / 2, rows),
-            Keycode::End => self.browser.move_by(isize::MAX / 2, rows),
+            Keycode::Left if ctrl => self.browser.step_filter(&self.catalog, true),
+            Keycode::Right if ctrl => self.browser.step_filter(&self.catalog, false),
+            Keycode::D if ctrl => {
+                if let Some(index) = self.browser.selected_song() {
+                    self.toggle_favorite(index);
+                }
+            }
+            Keycode::Left => self.browser.move_by(-1, grid),
+            Keycode::Right => self.browser.move_by(1, grid),
+            Keycode::Up => self.browser.move_by(-line, grid),
+            Keycode::Down => self.browser.move_by(line, grid),
+            Keycode::PageUp => self.browser.move_by(-page, grid),
+            Keycode::PageDown => self.browser.move_by(page, grid),
+            Keycode::Home => self.browser.move_by(isize::MIN / 2, grid),
+            Keycode::End => self.browser.move_by(isize::MAX / 2, grid),
             Keycode::Return | Keycode::KpEnter => self.open_selected(),
             Keycode::Tab if self.loaded.is_some() => self.browsing = false,
             _ => {}
@@ -3857,11 +3996,11 @@ impl App {
 
     /// A finger dragged `lines` lines, down when positive: scrolls the open list, the song list
     /// (`rows` in view) or the panel open at the side, when the finger pressed on it.
-    fn drag_scroll(&mut self, _window: (f32, f32), rows: usize, lines: isize) {
+    fn drag_scroll(&mut self, _window: (f32, f32), grid: Grid, lines: isize) {
         if self.choices_wheel(lines) {
             // An open list took it.
         } else if self.browsing {
-            self.browser.scroll_by(-lines, rows);
+            self.browser.scroll_by(-lines, grid);
         } else if self.drag_on_panel {
             let line = self.text.line_height() + 8.0;
             self.scroll_panel(-(lines as f32) * line);
@@ -4775,12 +4914,7 @@ fn left_press(app: &mut App, canvas: &WindowCanvas, size: (f32, f32), (x, y): (f
         // The language list took it.
     } else if app.browsing {
         let layout = app.browser_layout(canvas);
-        app.search_typing = layout.on_search(y);
-        if let Some(row) = layout.row_at(y)
-            && app.browser.select_in_view(row)
-        {
-            app.open_selected();
-        }
+        app.browser_click(&layout, x, y);
     } else {
         app.song_click(size, x, y);
     }
@@ -4854,7 +4988,11 @@ fn run(settings: Settings, args: Args) -> Result<()> {
         problems,
         bank_notice: Vec::new(),
         song_problem: None,
-        browser: Browser::new(&catalog),
+        browser: Browser::new(
+            &catalog,
+            settings.recent.clone(),
+            settings.favorites.clone(),
+        ),
         catalog,
         checks: None,
         packages_dir,
@@ -4909,6 +5047,8 @@ fn run(settings: Settings, args: Args) -> Result<()> {
         search_typing: false,
         panel_scroll: 0.0,
         drag_on_panel: false,
+        fling: None,
+        song_key: None,
         bank_name: String::new(),
         folder_wanted: None,
         folder_pick: None,
@@ -5038,7 +5178,7 @@ fn run(settings: Settings, args: Args) -> Result<()> {
             }
         }
         for event in events.poll_iter() {
-            let rows = app.browser_layout(&canvas).rows;
+            let grid = app.grid(&canvas);
             let (pixels_w, pixels_h) = canvas.output_size().unwrap_or((1280, 720));
             let pixels = (pixels_w as f32, pixels_h as f32);
             app.frame_size = pixels;
@@ -5053,7 +5193,7 @@ fn run(settings: Settings, args: Args) -> Result<()> {
                     if app.language_key(key, keymod) {
                         // The language list took it, or Ctrl+L opened it.
                     } else if app.browsing {
-                        if !app.browser_key(key, rows) {
+                        if !app.browser_key(key, keymod, grid) {
                             break 'running;
                         }
                     } else {
@@ -5074,7 +5214,7 @@ fn run(settings: Settings, args: Args) -> Result<()> {
                     if app.choices_wheel(steps) {
                         // An open list took it.
                     } else if app.browsing {
-                        app.browser.move_by(-steps * 3, rows);
+                        app.browser.scroll_by(-steps, grid);
                     } else {
                         // Mouse positions are in window points; the screens lay out in pixels.
                         let (points_w, _) = canvas.window().size();
@@ -5094,8 +5234,9 @@ fn run(settings: Settings, args: Args) -> Result<()> {
                     let (points_w, _) = canvas.window().size();
                     let scale = pixels.0 / points_w.max(1) as f32;
                     let at = (x * scale, y * scale);
+                    app.fling = None;
                     if which == TOUCH_MOUSE && app.touch_waits(pixels, at) {
-                        app.touch = Some(touch::Press::new(at));
+                        app.touch = Some(touch::Press::new(at, Instant::now()));
                     } else {
                         left_press(&mut app, &canvas, pixels, at);
                     }
@@ -5119,9 +5260,9 @@ fn run(settings: Settings, args: Args) -> Result<()> {
                     let lines = app
                         .touch
                         .as_mut()
-                        .map_or(0, |p| p.moved(y * scale, line, slop));
+                        .map_or(0, |p| p.moved(y * scale, Instant::now(), line, slop));
                     if lines != 0 {
-                        app.drag_scroll(pixels, rows, lines);
+                        app.drag_scroll(pixels, grid, lines);
                     }
                     if app.dragging.is_some() && !app.browsing {
                         app.drag_seek(pixels, x * scale);
@@ -5136,10 +5277,13 @@ fn run(settings: Settings, args: Args) -> Result<()> {
                     ..
                 } => {
                     // A touch that did not become a drag is the click it waited to be.
-                    if let Some(press) = app.touch.take()
-                        && !press.dragged
-                    {
-                        left_press(&mut app, &canvas, pixels, press.start);
+                    if let Some(press) = app.touch.take() {
+                        if press.dragged {
+                            let line = app.drag_line(&app.browser_layout(&canvas));
+                            app.fling = press.fling(Instant::now(), line, app.scale.pt(1.0));
+                        } else {
+                            left_press(&mut app, &canvas, pixels, press.start);
+                        }
                     }
                     app.dragging = None;
                 }
@@ -5167,6 +5311,17 @@ fn run(settings: Settings, args: Args) -> Result<()> {
             app.folder_pick = Some((purpose, answered));
         }
         app.poll_folder();
+        if let Some(fling) = &mut app.fling {
+            match fling.step(Instant::now()) {
+                Some(0) => {}
+                Some(lines) => {
+                    let grid = app.grid(&canvas);
+                    let pixels = app.frame_size;
+                    app.drag_scroll(pixels, grid, lines);
+                }
+                None => app.fling = None,
+            }
+        }
         #[cfg(feature = "midi")]
         app.poll_midi();
         app.collect_checks();
