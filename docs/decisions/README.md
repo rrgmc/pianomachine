@@ -18,6 +18,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [What the first version does, and does not](foundations.md#what-the-first-version-does-and-does-not)
 - [Language and toolkit](foundations.md#language-and-toolkit)
 - [Desktop first](foundations.md#desktop-first)
+- [The iPad is the first device, Android after it](foundations.md#the-ipad-is-the-first-device-android-after-it)
 - [A folder with everything in it](foundations.md#a-folder-with-everything-in-it)
 - [Two executables on Windows](foundations.md#two-executables-on-windows)
 - [Every program has its own icon](foundations.md#every-program-has-its-own-icon)
