@@ -24,7 +24,7 @@ use sdl3::render::{FRect, WindowCanvas};
 
 use crate::color::{Rgb, text_on};
 use crate::pictures;
-use crate::screen::{PartKind, PartLine, Screen};
+use crate::screen::{PartKind, PartLine, Screen, TIMELINE_BINS};
 use crate::text::Text;
 use crate::ui::{self, Align, Glyph, Kind, Layer, Scale, SidePanel, Size, Style, theme};
 
@@ -170,6 +170,9 @@ pub struct PartsView<'a> {
     pub by_channel: Option<bool>,
     /// How many piano rolls there are.
     pub rolls: u8,
+    /// Each part's timeline, by part number, and how far into the song the mark across them
+    /// is, from 0 to 1: shown in place of the roles (G). `None` shows the roles.
+    pub timelines: Option<(&'a [[f32; TIMELINE_BINS]], f32)>,
 }
 
 /// The Parts panel laid out.
@@ -191,7 +194,14 @@ pub struct PartsLayout {
     kinds: Vec<(FRect, PartKind)>,
     /// The note after the name of the part that plays the sung line.
     notes: Vec<FRect>,
+    /// Each part's timeline, where it is drawn, its bars and their color.
+    timelines: Vec<Timeline>,
+    /// How far into the song the mark across the timelines is, from 0 to 1.
+    progress: f32,
 }
+
+/// A part's timeline as the panel draws it: where, its bars, and their color.
+type Timeline = (FRect, [f32; TIMELINE_BINS], Rgb);
 
 /// The color of the note marking the part that plays the sung line.
 const NOTE_INK: Rgb = (240, 150, 200);
@@ -290,7 +300,7 @@ impl PartsLayout {
         panel.lay_out(&mut chrome, &title, title_w);
         let t = s.target();
         let header = panel.header;
-        let mut right = header.x + header.w - t;
+        let right = header.x + header.w - t;
         chrome.button(
             FRect::new(right, header.y, t, t),
             ("", Some(Glyph::Close)),
@@ -299,20 +309,12 @@ impl PartsLayout {
             PartsHit::Close,
         );
         let pin = if over { "panel-pin" } else { "panel-pinned" };
-        right = panel.pin(&mut chrome, text, &words.msg(pin), right, PartsHit::Pin);
-        let summary = summary(words, view);
-        let left = header.x + title_w;
-        chrome.label(
-            FRect::new(left, header.y, (right - s.gap() - left).max(0.0), t),
-            &summary,
-            Size::Small,
-            theme::DIM,
-            Align::Right,
-        );
+        panel.pin(&mut chrome, text, &words.msg(pin), right, PartsHit::Pin);
 
         let mut rows = Layer::new(s);
         let mut kinds = Vec::new();
         let mut notes = Vec::new();
+        let mut timelines = Vec::new();
         let top = panel.body.y - scroll;
         let (x, w) = (panel.body.x, panel.body.w);
         let mut y = top;
@@ -325,10 +327,11 @@ impl PartsLayout {
                 scale: s,
                 density,
                 rolls: view.rolls,
+                timelines: view.timelines.map(|(bins, _)| bins),
             };
             lay.row(
                 &mut rows,
-                (&mut kinds, &mut notes),
+                (&mut kinds, &mut notes, &mut timelines),
                 rect,
                 (index, part),
                 view.cursor,
@@ -407,6 +410,8 @@ impl PartsLayout {
             density,
             kinds,
             notes,
+            timelines,
+            progress: view.timelines.map_or(0.0, |(_, at)| at),
         }
     }
 
@@ -478,6 +483,9 @@ impl PartsLayout {
             for &rect in &self.notes {
                 pictures::note(canvas, rect, NOTE_INK)?;
             }
+            for (rect, bins, ink) in &self.timelines {
+                draw_timeline(canvas, *rect, bins, *ink, self.progress)?;
+            }
             Ok(())
         })();
         canvas.set_clip_rect(previous);
@@ -485,19 +493,34 @@ impl PartsLayout {
     }
 }
 
-/// "2 for you · 3 rolls": how many parts the person plays, and on how many rolls.
-fn summary(words: &Catalog, view: &PartsView) -> String {
-    let mine = view
-        .parts
-        .iter()
-        .filter(|p| Role::of(p.played, p.muted) == Role::Play)
-        .count();
-    words
-        .msg_with(
-            "parts-summary",
-            &[("mine", mine.into()), ("rolls", view.rolls.into())],
-        )
-        .into_owned()
+/// Draws one part's timeline in `row`: a bar over each stretch of the song where it plays,
+/// standing from the row's foot as high as `bins` says, in `ink`, and a line at `progress`.
+fn draw_timeline(
+    canvas: &mut WindowCanvas,
+    row: FRect,
+    bins: &[f32; TIMELINE_BINS],
+    ink: Rgb,
+    progress: f32,
+) -> Result<(), sdl3::Error> {
+    let rgb = |(r, g, b): Rgb| sdl3::pixels::Color::RGB(r, g, b);
+    canvas.set_draw_color(rgb(theme::RAISED));
+    canvas.fill_rect(row)?;
+    let bin_w = row.w / TIMELINE_BINS as f32;
+    canvas.set_draw_color(rgb(ink));
+    // Each stretch from where the last one ended, so no seams show between them.
+    for (at, height) in bins.iter().copied().enumerate() {
+        if height <= 0.0 {
+            continue;
+        }
+        let x = (row.x + at as f32 * bin_w).round();
+        let w = (row.x + (at + 1) as f32 * bin_w).round() - x;
+        let h = (row.h * height).round().max(1.0);
+        canvas.fill_rect(FRect::new(x, row.y + row.h - h, w, h))?;
+    }
+    let x = row.x + progress.clamp(0.0, 1.0) * (row.w - 1.0);
+    canvas.set_draw_color(rgb(theme::INK));
+    canvas.fill_rect(FRect::new(x, row.y - 2.0, 1.5, row.h + 4.0))?;
+    Ok(())
 }
 
 /// How tall the piano rolls' line at the top is, with the room under it.
@@ -542,14 +565,21 @@ struct RowLayout<'a> {
     scale: Scale,
     density: Density,
     rolls: u8,
+    /// Each part's timeline, by part number, drawn in place of the roles; `None` for the roles.
+    timelines: Option<&'a [[f32; TIMELINE_BINS]]>,
 }
 
 impl RowLayout<'_> {
-    /// Lays out part `index`'s row in `rect`; its pictures go in `kinds` and `notes`.
+    /// Lays out part `index`'s row in `rect`; its pictures go in `kinds` and `notes`, and its
+    /// timeline, when shown in place of the roles, in `lines`.
     fn row(
         &self,
         layer: &mut Layer<PartsHit>,
-        (kinds, notes): (&mut Vec<(FRect, PartKind)>, &mut Vec<FRect>),
+        (kinds, notes, lines): (
+            &mut Vec<(FRect, PartKind)>,
+            &mut Vec<FRect>,
+            &mut Vec<Timeline>,
+        ),
         rect: FRect,
         (index, part): (usize, &PartLine),
         cursor: Option<usize>,
@@ -631,9 +661,24 @@ impl RowLayout<'_> {
                 ),
             }
         }
-        match d {
-            Density::Full => {}
-            Density::Compact => {
+        // The timeline, in place of the roles: as wide as the compact roles, across the full
+        // layout's line of them.
+        let timeline = self.timelines.map(|all| {
+            let bins = all.get(index).copied().unwrap_or([0.0; TIMELINE_BINS]);
+            (bins, part.color.unwrap_or(theme::DIM))
+        });
+        let compact_w = {
+            let items: Vec<(&str, Option<Glyph>)> =
+                Role::ALL.iter().map(|r| ("", Some(r.glyph()))).collect();
+            layer.segments_width(self.text, &items)
+        };
+        match (d, timeline) {
+            (Density::Full, _) => {}
+            (_, Some((bins, ink))) => {
+                right -= compact_w + s.pt(6.0);
+                lines.push((FRect::new(right, control_y, compact_w, ch), bins, ink));
+            }
+            (Density::Compact, None) => {
                 let items: Vec<(&str, Option<Glyph>)> =
                     Role::ALL.iter().map(|r| ("", Some(r.glyph()))).collect();
                 let w = layer.segments_width(self.text, &items);
@@ -646,7 +691,7 @@ impl RowLayout<'_> {
                     (role, index),
                 );
             }
-            Density::Dense => {
+            (Density::Dense, None) => {
                 let w = ch * 1.5;
                 right -= w + s.pt(6.0);
                 layer.button(
@@ -728,7 +773,12 @@ impl RowLayout<'_> {
                 note_side,
             ));
         }
-        if d == Density::Full {
+        if d == Density::Full
+            && let Some((bins, ink)) = timeline
+        {
+            let roles_y = rect.y + rect.h - pad - ch;
+            lines.push((FRect::new(line.x, roles_y, line.w, ch), bins, ink));
+        } else if d == Density::Full {
             let roles_y = rect.y + rect.h - pad - ch;
             let names: Vec<String> = Role::ALL
                 .iter()
@@ -801,6 +851,7 @@ mod tests {
             view: None,
             by_channel: Some(false),
             rolls: 2,
+            timelines: None,
         }
     }
 
@@ -941,6 +992,35 @@ mod tests {
             bottom <= end + 0.01 && end - bottom < 20.0,
             "the content ends with it"
         );
+    }
+
+    #[test]
+    fn with_timelines_a_row_has_its_timeline_in_place_of_the_roles() {
+        let busy = [[0.5; TIMELINE_BINS]; 16];
+        for count in [4, 16] {
+            let list = parts(count);
+            let layout = PartsLayout::new(
+                &Text::debug(),
+                (Scale::new(1.0, false), Locale::English),
+                FRect::new(0.0, 0.0, 1280.0, 720.0),
+                &PartsView {
+                    timelines: Some((&busy, 0.25)),
+                    ..view(&list)
+                },
+                false,
+                0.0,
+            );
+            assert_eq!(layout.timelines.len(), count, "{count} parts");
+            assert!(
+                !layout
+                    .rows
+                    .widgets
+                    .iter()
+                    .any(|w| matches!(w.hit, Some(PartsHit::Role(..) | PartsHit::NextRole(_)))),
+                "{count} parts: no roles"
+            );
+            assert_eq!(click(&layout, PartsHit::Solo(0)), Some(PartsHit::Solo(0)));
+        }
     }
 
     #[test]

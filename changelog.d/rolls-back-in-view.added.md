@@ -1,0 +1,1 @@
+- G shows each part's timeline in the Parts panel in place of its roles: where in the song it plays and how busily, with a line where the song is now. It is remembered; `--timelines` turns it on for a run.

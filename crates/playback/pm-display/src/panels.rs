@@ -24,8 +24,6 @@ use crate::ui::{self, Align, Glyph, Layer, Scale, SidePanel, Size, Style, theme}
 pub enum SideHit {
     /// The header's close button.
     Close,
-    /// The header's pin button: the panel beside the notes or over them.
-    Pin,
     /// A practice aid or a display switch, as its key does it.
     Control(ControlHit),
     /// The click louder (`true`) or quieter, as `]` and `[`.
@@ -321,29 +319,23 @@ impl SidePanelLayout {
             .min(width * 0.6)
     }
 
-    /// Lays out panel `id` at the right of `area` (between the frame's bars), `over` the stage or
-    /// beside it, scrolled down by `scroll` pixels, its text in `text`.
+    /// Lays out panel `id` at the right of `area` (between the frame's bars), over the stage,
+    /// scrolled down by `scroll` pixels, its text in `text`.
     #[must_use]
     pub fn new(
         text: &Text,
         (scale, locale): (Scale, pm_locale::Locale),
         area: FRect,
-        (id, over): (PanelId, bool),
+        id: PanelId,
         state: &PanelState,
         scroll: f32,
     ) -> Self {
         let words = crate::words::messages(locale);
         let width = Self::width(scale, area.w);
-        let panel = SidePanel::at_right(area, width, scale, over);
+        let panel = SidePanel::at_right(area, width, scale, true);
         let mut chrome = Layer::new(scale);
         let t = scale.target();
-        let pin = words.msg(if over { "panel-pin" } else { "panel-pinned" });
-        let pin_w = ui::button_width(text, scale, &pin, Some(Glyph::Pin));
-        panel.lay_out(
-            &mut chrome,
-            &id.name(words),
-            panel.header.w - t - scale.gap() - pin_w,
-        );
+        panel.lay_out(&mut chrome, &id.name(words), panel.header.w - t);
         let close = panel.header.x + panel.header.w - t;
         chrome.button(
             FRect::new(close, panel.header.y, t, t),
@@ -352,7 +344,6 @@ impl SidePanelLayout {
             false,
             SideHit::Close,
         );
-        panel.pin(&mut chrome, text, &pin, close, SideHit::Pin);
         let mut layer = Layer::new(scale);
         let top = panel.body.y - scroll;
         let mut rows = Rows {
@@ -833,7 +824,7 @@ mod tests {
             &Text::debug(),
             (Scale::new(2.0, touch), pm_locale::Locale::English),
             FRect::new(0.0, 100.0, 2560.0, height),
-            (id, touch),
+            id,
             &state(),
             scroll,
         )
@@ -900,7 +891,7 @@ mod tests {
                 &Text::debug(),
                 (Scale::new(2.0, false), pm_locale::Locale::English),
                 FRect::new(0.0, 100.0, 2560.0, 3000.0),
-                (PanelId::Practice, false),
+                PanelId::Practice,
                 state,
                 0.0,
             )
@@ -926,7 +917,7 @@ mod tests {
             &Text::debug(),
             (Scale::new(1.0, false), pm_locale::Locale::English),
             FRect::new(0.0, 0.0, 1280.0, 2000.0),
-            (PanelId::Settings, false),
+            PanelId::Settings,
             &PanelState {
                 midi: None,
                 ..state()

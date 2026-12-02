@@ -115,6 +115,8 @@ pub struct DisplaySettings {
     pub drums_always: bool,
     /// Whether the parts list lights a part while its note sounds (N).
     pub part_lights: bool,
+    /// Whether the Parts panel shows each part's timeline in place of its roles (G).
+    pub part_timelines: bool,
     /// How notes are colored (F1, F2), as `--colors` names it: `pitch` or `part`.
     pub colors: String,
     /// Whether the General MIDI instrument names that name a part are said in the app's language
@@ -142,6 +144,7 @@ impl Default for DisplaySettings {
             auto_fit: true,
             drums_always: false,
             part_lights: true,
+            part_timelines: false,
             colors: scheme_name(Scheme::default()).to_owned(),
             translate_instruments: true,
             chords: false,
@@ -279,6 +282,7 @@ mod tests {
         settings.practice.metronome = true;
         settings.display.drums_always = true;
         settings.display.part_lights = false;
+        settings.display.part_timelines = true;
         settings.display.set_scheme(Scheme::Part);
         settings.write(&file).unwrap();
         assert_eq!(Settings::read(&file), settings);

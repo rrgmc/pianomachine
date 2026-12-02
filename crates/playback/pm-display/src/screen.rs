@@ -251,6 +251,10 @@ pub struct Screen {
     part_notes: Vec<Vec<(u64, u64, u8)>>,
     /// How long the song is, in microseconds.
     duration_us: u64,
+    /// Where in the song each part plays and how busily, by part number: [`TIMELINE_BINS`] equal
+    /// stretches of it, each the height of its bar in the part's timeline, from 0 (silent) to 1
+    /// (the busiest stretch of any part); see [`timeline_heights`].
+    activity: Vec<[f32; TIMELINE_BINS]>,
     /// Whether each of the song's notes starts a run of its key in its part, by note index; see
     /// [`run_starts`]. Empty for a screen not made for a song.
     run_starts: Vec<bool>,
@@ -339,6 +343,19 @@ impl Screen {
         (rolls > 1).then(|| Self::ROLL_COLORS[usize::from(roll.min(rolls - 1))])
     }
 
+    /// Each part's timeline, by part number: how busily it plays in each of [`TIMELINE_BINS`]
+    /// stretches of the song, from 0 to 1. Empty for a screen not made for a song.
+    #[must_use]
+    pub fn timelines(&self) -> &[[f32; TIMELINE_BINS]] {
+        &self.activity
+    }
+
+    /// How far into the song `now_us` is, from 0 to 1, for the mark across the timelines.
+    #[must_use]
+    pub fn progress(&self, now_us: u64) -> f32 {
+        (now_us as f32 / self.duration_us.max(1) as f32).clamp(0.0, 1.0)
+    }
+
     /// The keys of a roll with no melodic part on it, beside others: the octave from middle C.
     const EMPTY_ROLL: KeyRange = KeyRange {
         first: 60,
@@ -360,6 +377,7 @@ impl Screen {
             part_keys: Vec::new(),
             part_notes: Vec::new(),
             duration_us: 0,
+            activity: Vec::new(),
             fitted: RefCell::new(None),
             roll_labels: RefCell::new(Vec::new()),
             note_spots: RefCell::new(Vec::new()),
@@ -410,7 +428,15 @@ impl Screen {
         screen.part_notes = vec![Vec::new(); parts.parts.len() + 1];
         screen.duration_us = song.duration_us;
         screen.run_starts = run_starts(&song.notes, &parts.note_part);
+        let mut sounding = vec![[false; TIMELINE_BINS]; parts.parts.len()];
+        let mut onsets = vec![[0u32; TIMELINE_BINS]; parts.parts.len()];
         for (i, note) in song.notes.iter().enumerate() {
+            let part = usize::from(parts.note_part.get(i).copied().unwrap_or(NO_PART));
+            if let (Some(on), Some(starts)) = (sounding.get_mut(part), onsets.get_mut(part)) {
+                let (from, to) = timeline_bins(note.start_us, note.end_us, song.duration_us);
+                on[from..=to].fill(true);
+                starts[from] += 1;
+            }
             if !note.drums {
                 // A stray key stretches neither roll, as it does not stretch the one.
                 if !shown.is_some_and(|(lo, hi)| (lo..=hi).contains(&note.key)) {
@@ -430,6 +456,7 @@ impl Screen {
                 *drums = true;
             }
         }
+        screen.activity = timeline_heights(&sounding, &onsets);
         (
             screen.part_chords,
             screen.part_chords_struck,
@@ -1364,6 +1391,47 @@ impl Screen {
         }
         Ok(())
     }
+}
+
+/// How many stretches of the song a part's timeline marks.
+pub const TIMELINE_BINS: usize = 96;
+
+/// The first and last of the [`TIMELINE_BINS`] stretches of a song `duration_us` long that a note
+/// from `start_us` to `end_us` sounds in.
+fn timeline_bins(start_us: u64, end_us: u64, duration_us: u64) -> (usize, usize) {
+    let bin = |t: u64| {
+        let at = u128::from(t) * TIMELINE_BINS as u128 / u128::from(duration_us.max(1));
+        (at as usize).min(TIMELINE_BINS - 1)
+    };
+    let from = bin(start_us);
+    (from, bin(end_us.saturating_sub(1)).max(from))
+}
+
+/// How high a stretch where a part only holds notes stands, of the row; a stretch where notes
+/// start stands from there to the full row as more of them start.
+const TIMELINE_HELD: f32 = 0.2;
+
+/// The heights of each part's timeline bars, from where its notes sound (`sounding`) and how many
+/// start in each stretch (`onsets`). How many notes start is how busy a part is there, which a
+/// held chord and a run of quick notes alike would fill with an on-or-off bar. The busiest stretch
+/// of any part stands at full height, so the parts compare with each other; the square root keeps
+/// a dense drum part from flattening every other row.
+fn timeline_heights(
+    sounding: &[[bool; TIMELINE_BINS]],
+    onsets: &[[u32; TIMELINE_BINS]],
+) -> Vec<[f32; TIMELINE_BINS]> {
+    let busiest = onsets.iter().flatten().copied().max().unwrap_or(0).max(1) as f32;
+    sounding
+        .iter()
+        .zip(onsets)
+        .map(|(on, starts)| {
+            std::array::from_fn(|at| match starts[at] {
+                0 if on[at] => TIMELINE_HELD,
+                0 => 0.0,
+                n => TIMELINE_HELD + (1.0 - TIMELINE_HELD) * (n as f32 / busiest).sqrt(),
+            })
+        })
+        .collect()
 }
 
 /// `stage` as SDL's whole-pixel rectangle, for the viewport.
@@ -2987,5 +3055,49 @@ mod tests {
         assert_eq!(shrink_to_fit(500.0, 1000.0), 1.0);
         assert_eq!(shrink_to_fit(1000.0, 500.0), 0.5);
         assert_eq!(shrink_to_fit(0.0, 500.0), 1.0);
+    }
+
+    #[test]
+    fn a_note_marks_the_stretches_of_the_timeline_it_sounds_in() {
+        let bins = TIMELINE_BINS;
+        assert_eq!(timeline_bins(0, 1, 96_000), (0, 0));
+        assert_eq!(timeline_bins(0, 2_000, 96_000), (0, 1));
+        assert_eq!(timeline_bins(95_500, 96_000, 96_000), (bins - 1, bins - 1));
+        assert_eq!(
+            timeline_bins(90_000, 200_000, 96_000),
+            (90 * bins / 96, bins - 1),
+            "past the end"
+        );
+        assert_eq!(timeline_bins(5, 5, 0), (bins - 1, bins - 1), "no length");
+        let song = Song {
+            notes: vec![pm_song::Note {
+                start_us: 0,
+                end_us: 10_000,
+                ..note(60, 0)
+            }],
+            duration_us: 96_000,
+            ..Song::default()
+        };
+        let parts = Parts::automatic(&song);
+        let screen = Screen::for_song(&song, &parts, 0);
+        let marked = screen.activity[0].iter().filter(|h| **h > 0.0).count();
+        assert_eq!(marked, 10, "the first tenth of the song");
+    }
+
+    #[test]
+    fn a_timeline_bar_stands_as_high_as_the_notes_that_start_in_it() {
+        let mut sounding = [[false; TIMELINE_BINS]; 2];
+        let mut onsets = [[0u32; TIMELINE_BINS]; 2];
+        sounding[0][..3].fill(true);
+        onsets[0][0] = 4;
+        onsets[0][1] = 1;
+        sounding[1][0] = true;
+        onsets[1][0] = 16;
+        let heights = timeline_heights(&sounding, &onsets);
+        assert_eq!(heights[1][0], 1.0, "the busiest stretch of any part");
+        assert!((heights[0][0] - (TIMELINE_HELD + (1.0 - TIMELINE_HELD) * 0.5)).abs() < 1e-6);
+        assert!(heights[0][1] > TIMELINE_HELD && heights[0][1] < heights[0][0]);
+        assert_eq!(heights[0][2], TIMELINE_HELD, "a held note, none starting");
+        assert_eq!(heights[0][3], 0.0, "silent");
     }
 }

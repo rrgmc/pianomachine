@@ -138,10 +138,6 @@ panel-views-folder = Pasta das vistas
 panel-views-folder-none = As vistas não são guardadas nesta execução
 
 ## The Parts panel.
-parts-summary = { $mine } para você · { $rolls ->
-    [one] 1 rolo
-   *[other] { $rolls } rolos
-}
 parts-role-play = Tocar
 parts-role-shown = Ver
 parts-role-heard = Ouvir

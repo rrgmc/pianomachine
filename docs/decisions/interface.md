@@ -67,12 +67,12 @@ roles and rolls and watches the notes change, which a panel over the notes would
 pinned, the notes narrowing beside it, and a **Pinned** button in its header lets it slide over
 again once the song is set up.
 
-**Every panel has a pin, on a desktop too, and only Parts starts pinned** (2026-12-02; amends the
-entry above). Pinned, a panel sits beside the notes; unpinned, it lies over them. A desktop window
-is not always wide, and a panel glanced at, such as Settings, need not narrow the notes, so
-Practice, View and Settings start over the notes on a desktop as on a tablet. Parts starts pinned
-everywhere, for the reason above. Each panel has a **Pin** button in its header, and a click moves
-it for the rest of the run.
+**Only the Parts panel has a pin; Practice, View and Settings always lie over the notes**
+(2026-12-02; amends the entry above). The Parts panel starts pinned beside the notes, on a desktop
+too, and its **Pin** button moves it over them for the rest of the run. The other panels are
+glanced at and closed, so they never need to share the window with the notes: a desktop window is
+not always wide, and pinning them only narrowed the notes for nothing. A pin was tried on every
+panel the same day, and dropped.
 
 **How many piano rolls there are is set at the top of the Parts panel; By channel is at its foot**
 (2026-12-02; the stepper was in the View panel). Which roll a part falls on is set in the Parts
@@ -80,6 +80,16 @@ panel, so how many rolls there are belongs beside it, on one line above the part
 rolls' names stay in the View panel: they are set once a song's rolls are, not while trying parts
 out, and a line of them a roll would push the parts down. By channel is seldom changed once a song
 is set up, so it moves under Show every part, Reset and Views, out of the way of the parts.
+
+**The Parts panel's header has only its title, Pin and close** (2026-12-02; it also said how
+many parts the person plays and on how many rolls). The rolls' count is on the line under it, and
+the parts played are lit in their rows, so the sum said nothing the panel did not show.
+
+**G shows each part's timeline in the Parts panel in place of its roles, and is remembered**
+(2026-12-02; brings back the timelines, which went with the parts list). Where in the song a part plays is what is looked for while
+choosing what to play, and the roles are set once that is chosen; a row has room for one or the
+other. The timeline takes the roles' place: as wide as the compact layout's roles, across the full
+layout's line of them, in the part's color, with a line where the song is now. Off at first.
 
 **The roles and Solo are pictures, and the role chosen is lit in its own color**
 (2026-12-02; replaces the shortened role names *Me*, *Shown*, *Heard* and *Off*, and *S*). A row

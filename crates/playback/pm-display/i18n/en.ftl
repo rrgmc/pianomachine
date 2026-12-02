@@ -146,10 +146,6 @@ panel-views-folder = Views folder
 panel-views-folder-none = Views are not kept this run
 
 ## The Parts panel.
-parts-summary = { $mine } for you · { $rolls ->
-    [one] 1 roll
-   *[other] { $rolls } rolls
-}
 parts-role-play = Play
 parts-role-shown = View
 parts-role-heard = Hear

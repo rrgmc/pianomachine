@@ -118,9 +118,9 @@ device opens, the song waits where it was; press **Space** to try again.
 The song fills the window between two bars. The **title row** at the top has **‹ Songs** (back to
 the song list), the song's title and artist, the MIDI instruments in use, and four tabs: **Parts**,
 **Practice**, **View** and **Settings**. Each tab opens a panel at the right and closes it again;
-one is open at a time. The Parts panel sits beside the notes, which narrow to make room; the others
-lie over them. **Pin** in a panel's header moves it between the two: pinned, it sits beside the
-notes; unpinned, it lies over them. A panel taller than the window scrolls. The **bottom bar** has
+one is open at a time. The Parts panel sits beside the notes, which narrow to make room; **Pin** in
+its header moves it over them and back. Practice, View and Settings always lie over the notes. A
+panel taller than the window scrolls. The **bottom bar** has
 **Restart** (back to the start, or to the loop's start), **Play**/**Pause**, the time, a seek bar
 you click or drag along, **Loop**, and the speed, which opens Practice. Messages, such as a sound
 problem, show at the top of the notes, with a button when there is something to do about it.
@@ -221,8 +221,11 @@ falls on, in the roll's color; click it to move the part to the next roll.
 
 The panel fits the window. With many parts it changes to a denser layout: a single row per part
 with the roles as pictures only, and then a row with just the role's picture, which you click to
-step it through the four. When even that does not fit, the list scrolls with the mouse wheel or by dragging it. On a
-Unpinned with **Pin**, it lies over the notes.
+step it through the four. When even that does not fit, the list scrolls with the mouse wheel or by dragging it.
+
+**G** shows each part's **timeline** in place of its roles: a bar over every stretch of the song
+where the part plays, as high as how busy it is there, with a line where the song is now. Press
+**G** again for the roles. PianoMachine remembers which you chose.
 
 Above the parts is how many [piano rolls](#more-piano-rolls) there are, with **−** and **+**. Under
 the parts are **Show
@@ -669,6 +672,7 @@ program, recenter a stray pitch bend) and its `default_transpose` are applied wh
 | **V** | The song's views: save, rename, delete, export to or import from a folder; **1**–**9** in the list apply one |
 | **Tab** | Open or close the Parts panel |
 | **N** | Activity lights on or off |
+| **G** | The parts' timelines in place of their roles, or the roles |
 | **D** | Always show the drum lanes |
 | **-** / **=** | Slower, faster (with **Alt**: one piano roll fewer, more) |
 | **A** / **B** / **Backspace** | Loop start, loop end, clear the loop |

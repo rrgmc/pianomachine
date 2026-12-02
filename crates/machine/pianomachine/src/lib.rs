@@ -2,7 +2,7 @@
 //!
 //! ```text
 //! pianomachine [--soundfont BANK.sf2] [--packages DIR]... [--play] [--part N,N] [--mute N,N]
-//!              [--solo N,N] [--rolls N] [--roll R:N,N]... [--roll-name R:NAME]... [--no-lights]
+//!              [--solo N,N] [--rolls N] [--roll R:N,N]... [--roll-name R:NAME]... [--no-lights] [--timelines]
 //!              [--drums] [SONG.mid]
 //! pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT]
 //!              [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--rolls N]
@@ -120,7 +120,8 @@
 //! `--instrument-names translated|original` for a run. See [`words`].
 //!
 //! The title row's Practice, View and Settings open a panel at the side of the song, over the
-//! notes; each panel's Pin button moves it beside them, as the Parts panel starts. **Ctrl+,** opens and closes
+//! notes. The Parts panel starts pinned beside them, and its Pin button moves it over them.
+//! **G** shows each part's timeline in the Parts panel in place of its roles, remembered. **Ctrl+,** opens and closes
 //! Settings, and Escape closes the panel open. `--panel practice|view|settings` draws one in a
 //! screenshot. See `pm_display::panels`.
 
@@ -279,6 +280,7 @@ fn keys_sheet(page: usize) -> HelpSheet {
                 ("Z", "keys-auto-fit"),
                 ("F1 / F2", "keys-colors"),
                 ("N", "keys-part-lights"),
+                ("G", "keys-part-timelines"),
                 ("D", "keys-drums-always"),
                 ("Ctrl+Shift+L", "keys-instrument-names"),
             ],
@@ -316,7 +318,7 @@ const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] 
                      [--roll-name R:NAME]... [--speed PERCENT] \
                      [--transpose N] \
                      [--loop A,B] [--metronome] [--no-count-in] [--click-volume PERCENT] \
-                     [--lyrics on|off] [--chords on|off] [--roll-chords off|chart|detected|struck] [--beat-lines on|off] [--last-chord on|off] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--no-lights] [--drums] \
+                     [--lyrics on|off] [--chords on|off] [--roll-chords off|chart|detected|struck] [--beat-lines on|off] [--last-chord on|off] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--no-lights] [--timelines] [--drums] \
                      [--colors pitch|part] [--api-port N | --no-api] [SONG.mid | PACKAGE.pmpkg]\n       \
                      pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT] \
                      [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--rolls N] \
@@ -351,6 +353,8 @@ struct Args {
     roll_names: Vec<(u8, String)>,
     /// Whether the parts list has its lights, lit while a part's note sounds.
     lights: bool,
+    /// Whether the Parts panel shows the parts' timelines in place of their roles (`--timelines`).
+    timelines: bool,
     /// Whether the General MIDI instrument names are said in the app's language at the start,
     /// rather than in their original English.
     translate_instruments: bool,
@@ -527,6 +531,7 @@ fn parse_args(
         roll: Vec::new(),
         roll_names: Vec::new(),
         lights: settings.display.part_lights,
+        timelines: settings.display.part_timelines,
         translate_instruments: settings.display.translate_instruments,
         drums: settings.display.drums_always,
         by_channel: false,
@@ -608,6 +613,7 @@ fn parse_args(
             Some("--roll") => args.roll.extend(roll_parts(it.next())?),
             Some("--roll-name") => args.roll_names.push(roll_name(it.next())?),
             Some("--no-lights") => args.lights = false,
+            Some("--timelines") => args.timelines = true,
             Some("--drums") => args.drums = true,
             Some("--by-channel") => args.by_channel = true,
             Some("--no-api") => args.api_port = None,
@@ -1677,9 +1683,11 @@ struct App {
     shown_position: (u64, bool),
     screen: Screen,
     clock: Clock,
-    /// Whether each panel, in [`PanelId::ALL`]'s order, is pinned beside the notes rather than
-    /// over them; `None` until its pin is clicked, for [`App::pinned`]'s default.
-    pins: [Option<bool>; 4],
+    /// Whether the Parts panel is pinned beside the notes, rather than over them as the other
+    /// panels always are.
+    parts_pinned: bool,
+    /// Whether the Parts panel shows each part's timeline in place of its roles (G), remembered.
+    timelines: bool,
     /// Whether each part in the parts list has a light that is lit while a note of it sounds.
     lights: bool,
     /// Whether the drum lanes are shown whenever the song has drums, the drums of the parts not
@@ -2893,10 +2901,7 @@ impl App {
     /// the notes.
     fn side_width(&self) -> Option<(f32, bool)> {
         if self.side_open() {
-            return Some((
-                SidePanelLayout::width(self.scale, self.frame_size.0),
-                self.panel.is_some_and(|id| self.panel_over(id)),
-            ));
+            return Some((SidePanelLayout::width(self.scale, self.frame_size.0), true));
         }
         if self.panel != Some(PanelId::Parts) || self.loaded.is_none() {
             return None;
@@ -2982,7 +2987,7 @@ impl App {
             &self.text,
             (self.scale, words::locale()),
             frame.body,
-            (id, self.panel_over(id)),
+            id,
             &self.panel_state(),
             self.panel_scroll,
         ))
@@ -3026,30 +3031,16 @@ impl App {
                 .and_then(Loaded::grouping)
                 .map(|g| g == Grouping::ByChannel),
             rolls: loaded.map_or(1, |l| l.rolls),
+            timelines: self.timelines.then(|| {
+                let (now, _) = self.shown_position;
+                (self.screen.timelines(), self.screen.progress(now))
+            }),
         }
     }
 
     /// Whether the Parts panel lies over the notes rather than beside them.
     fn parts_over(&self) -> bool {
-        self.panel_over(PanelId::Parts)
-    }
-
-    /// Whether panel `id` is pinned beside the notes. Until its pin is clicked only Parts is,
-    /// the others sliding over the notes.
-    fn pinned(&self, id: PanelId) -> bool {
-        let at = PanelId::ALL.iter().position(|&p| p == id).unwrap_or(0);
-        self.pins[at].unwrap_or(id == PanelId::Parts)
-    }
-
-    /// Whether panel `id` lies over the notes rather than beside them.
-    fn panel_over(&self, id: PanelId) -> bool {
-        !self.pinned(id)
-    }
-
-    /// Pins panel `id` beside the notes, or unpins it to lie over them.
-    fn toggle_pin(&mut self, id: PanelId) {
-        let at = PanelId::ALL.iter().position(|&p| p == id).unwrap_or(0);
-        self.pins[at] = Some(!self.pinned(id));
+        !self.parts_pinned
     }
 
     /// The Parts panel laid out in `frame`, when it is open.
@@ -3073,7 +3064,7 @@ impl App {
     fn parts_click(&mut self, hit: PartsHit) {
         match hit {
             PartsHit::Close => self.panel = None,
-            PartsHit::Pin => self.toggle_pin(PanelId::Parts),
+            PartsHit::Pin => self.parts_pinned = !self.parts_pinned,
             PartsHit::Role(part, role) => self.set_role(part, role),
             PartsHit::NextRole(part) => {
                 if let Some(loaded) = &self.loaded
@@ -3117,11 +3108,6 @@ impl App {
     fn side_click(&mut self, hit: SideHit) {
         match hit {
             SideHit::Close => self.panel = None,
-            SideHit::Pin => {
-                if let Some(id) = self.panel {
-                    self.toggle_pin(id);
-                }
-            }
             SideHit::Control(control) => self.control(control),
             SideHit::ClickVolume(up) => self.step_click_volume(up),
             SideHit::LastChord => self.toggle_last_chord(),
@@ -3681,6 +3667,7 @@ impl App {
                 }
             }
             Keycode::N => self.toggle_part_lights(),
+            Keycode::G => self.toggle_timelines(),
             Keycode::D => self.toggle_drums_always(),
             Keycode::Minus | Keycode::KpMinus if alt => self.control(ControlHit::FewerRolls),
             Keycode::Equals | Keycode::Plus | Keycode::KpPlus if alt => {
@@ -4173,6 +4160,19 @@ impl App {
             "notice-part-lights-on"
         } else {
             "notice-part-lights-off"
+        }));
+    }
+
+    /// Each part's timeline in the Parts panel in place of its roles, or the roles (G),
+    /// remembered.
+    fn toggle_timelines(&mut self) {
+        self.timelines = !self.timelines;
+        let on = self.timelines;
+        self.remember(|s| s.display.part_timelines = on);
+        self.notify(say(if on {
+            "notice-part-timelines-on"
+        } else {
+            "notice-part-timelines-off"
         }));
     }
 
@@ -5051,7 +5051,8 @@ fn run(settings: Settings, args: Args) -> Result<()> {
         shown_position: (0, false),
         screen: Screen::default(),
         clock: Clock::default(),
-        pins: [None; 4],
+        parts_pinned: true,
+        timelines: args.timelines,
         lights: args.lights,
         drums_always: args.drums,
         problems,
