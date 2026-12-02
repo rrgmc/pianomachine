@@ -4,6 +4,73 @@
 > it is that way. Part of [`docs/decisions/`](README.md); how the thing is built is in
 > [`docs/ARCHITECTURE.md`](../ARCHITECTURE.md).
 
+## One layout for the mouse and for touch
+
+**The song screen and the song list are redesigned as one layout that serves a desktop and a
+tablet alike** (2026-12-02). The screen had grown into two rows of about thirty text buttons of
+equal weight, a parts list of small unlabeled boxes whose meaning changed with the mouse button,
+and key hints and command-line text in the notices. It worked with a mouse and keys, but it looked
+like a developer's tool, and a finger could not use it: a finger has one button, and the targets
+were sized for a pointer. Fitting that screen to touch one item at a time (a long-press menu for
+each right-click, a "More" button for what does not fit) would have kept the clutter and added
+gestures. One redesign, for both kinds of screen, replaces it. It is built to
+[the layout plan](../plans/layout.md), from a clickable mockup kept beside it; until a piece is
+built, the entries below describe the screen as it is.
+
+- **The falling notes and the keyboard take the screen.** A bar along the bottom holds only what
+  is used all the time: back to the start, play and pause, the time, the seek bar with the loop on
+  it, the loop button and the speed. Playing is what everything else waits on, so it is the
+  largest button.
+- **Everything else is in four labeled panels**, opened from buttons in the title row: **Parts**,
+  **Practice** (speed, transpose, metronome, count-in, the loop), **View** (lyrics, chords, note
+  names, colors, rolls, drum lanes, beat lines, song views) and **Settings** (the sound bank, MIDI,
+  the language). A panel groups its controls under plain names, with a short line saying what each
+  does where the name is not enough. Settings becomes a panel and replaces the Settings list over
+  the song.
+- **The title row names the song and its artist**, never the file, with **‹ Songs** before them to
+  go back, and the MIDI port's state beside the panel buttons.
+- **The keys stay, but leave the screen.** Every key keeps working as a shortcut. Key hints are no
+  longer drawn on the screen or in the song list's footer; the keys sheet lists them, and a
+  button's tooltip names its key.
+- **Notices use the person's words, with a button for what to do next**: "Playing with the
+  built-in sound bank. Colombo sounds better (237 MB)." with *Download* and *Not now*, never an
+  option or an environment variable.
+
+**Each part has one of four roles, picked with one tap or click: *I play*, *Shown*, *Heard* and
+*Off*** (2026-12-02). The roles are the four combinations of the play and mute switches
+([separate switches](parts.md#playing-a-part-and-muting-it-are-separate-switches)), named for what
+the person wants: *I play* is played and muted (the notes fall and the person plays them),
+*Shown* is played and heard (the notes fall as a guide), *Heard* is not played and heard
+(accompaniment), and *Off* is neither. The switches underneath do not change, nor do their keys.
+What goes is the meaning tied to each mouse button: a right-click that plays a part alone and a
+middle-click that plays and mutes together were quick but could not be guessed, and a finger has
+neither. Solo stays a button of its own on each part, as it changes only what sounds. A part whose
+notes fall has a **roll chip** in its roll's color, which a click moves to the next roll. *I play*
+notes are drawn bright and *Shown* notes dimmer, so the part to play stands out.
+
+**The Parts panel always fits its parts on the screen, down to a limit** (2026-12-02). It takes
+the roomiest of three layouts whose rows all fit: **full** (the name on one line, the four roles
+below it), **compact** (one line a part, the roles inline and shortened) and **dense** (a color
+strip, the name, and one role button that steps to the next role on each tap). The panel widens a
+little in the denser layouts so the names stay readable. Past dense the list scrolls: on a tablet
+a row never drops below the 44-point touch size, so a song of two dozen parts scrolls there. A song
+is set up in this panel, and seeing every part at once while doing it is worth more than room for
+the notes; a list that scrolls hides parts that matter.
+
+**On a desktop the Parts panel stays beside the notes; on a tablet the panels slide over them,
+and the Parts panel can be pinned beside them, which it is at first** (2026-12-02). A wide window
+has room for the panel and the notes together. A tablet has less, so a panel covers the notes and
+closes when done. The Parts panel is the exception while a song is being set up: the person tries
+roles and rolls and watches the notes change, which a panel over the notes would hide. So it opens
+pinned, the notes narrowing beside it, and a **Pinned** button in its header lets it slide over
+again once the song is set up.
+
+**The song list shows each song as a row large enough to tap, with a search field and filters**
+(2026-12-02; amends [the song list](#the-song-list-is-one-list-searched-as-you-type)). Each row has
+the title, the artist, the length and the number of parts, in a grid that uses the window's width.
+Filters above it pick **All**, **Recent**, **Favorites** or one package. Typing still searches at
+once on a desktop, and a tap on the field searches on a tablet.
+
 ## Songs are picked in the app's own window
 
 **The song list and the parts list are in the app window, used with the keyboard and the mouse**

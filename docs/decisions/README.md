@@ -96,6 +96,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 
 ## [The interface](interface.md)
 
+- [One layout for the mouse and for touch](interface.md#one-layout-for-the-mouse-and-for-touch)
 - [Songs are picked in the app's own window](interface.md#songs-are-picked-in-the-apps-own-window)
 - [The song list is one list, searched as you type](interface.md#the-song-list-is-one-list-searched-as-you-type)
 - [The keys for parts](interface.md#the-keys-for-parts)
