@@ -108,6 +108,59 @@ pub struct PartLine {
     /// Whether it plays the sung line, KaraokeMachine's melody channel: a note is drawn after its
     /// name.
     pub sings: bool,
+    /// The broad kind of instrument it is, drawn as a small picture before its name.
+    pub kind: PartKind,
+}
+
+/// The broad kind of instrument a part is, for the picture before its name in the parts list:
+/// the sixteen GM families folded into the shapes a player tells apart at a glance, not one per
+/// instrument.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PartKind {
+    /// Pianos and organs.
+    Keys,
+    /// Struck pitched percussion: celesta to dulcimer, kalimba, tinkle bell, agogo, steel drums.
+    Mallets,
+    /// Guitars, and the plucked ethnic strings (sitar, banjo, shamisen, koto).
+    Guitar,
+    /// Basses.
+    Bass,
+    /// Bowed strings and string ensembles, and the fiddle.
+    Strings,
+    /// Choirs and synth voices.
+    Voice,
+    /// Brass.
+    Brass,
+    /// Reeds and pipes, the bagpipe and the shanai.
+    Winds,
+    /// Synth leads, pads and effects that play notes.
+    Synth,
+    /// Drum kits (a part with no program), and the unpitched percussion programs.
+    Drums,
+    /// The orchestra hit and the sound effects.
+    Effects,
+}
+
+impl PartKind {
+    /// The kind of a part playing GM `program`, from 0; `None` is a drum part.
+    pub fn of_program(program: Option<u8>) -> Self {
+        let Some(program) = program else {
+            return Self::Drums;
+        };
+        match program & 0x7F {
+            0..=7 | 16..=23 => Self::Keys,
+            8..=15 | 108 | 112..=114 => Self::Mallets,
+            24..=31 | 104..=107 => Self::Guitar,
+            32..=39 => Self::Bass,
+            40..=51 | 110 => Self::Strings,
+            52..=54 | 85 => Self::Voice,
+            56..=63 => Self::Brass,
+            64..=79 | 109 | 111 => Self::Winds,
+            80..=103 => Self::Synth,
+            115..=119 => Self::Drums,
+            _ => Self::Effects,
+        }
+    }
 }
 
 /// What a click on the parts list hit.
@@ -278,6 +331,8 @@ struct Panel {
     /// [`Screen::timeline_w`] with the timeline shown, none otherwise.
     timeline_x: f32,
     timeline_w: f32,
+    /// Left edge of the part's kind picture, between the timeline and the name.
+    kind_x: f32,
     name_x: f32,
 }
 
@@ -661,8 +716,9 @@ impl Screen {
         let first = overlay.parts_first.min(count - rows);
         let heading_w = small.width(&Self::parts_heading(first, rows, count));
         let name_w = name_w.max(heading_w);
+        let kind_w = Self::kind_w(text);
         let boxes = Self::BOXES.len() as f32;
-        let w = (key_w + boxes * box_w + light_w + timeline_w + name_w + 2.0 * pad)
+        let w = (key_w + boxes * box_w + light_w + timeline_w + kind_w + name_w + 2.0 * pad)
             .min(width * Self::PANEL_SHARE);
         let h = (rows + 1) as f32 * line_h + pad;
         let x = (width - w - 8.0).max(0.0);
@@ -683,7 +739,8 @@ impl Screen {
             light_x,
             timeline_x: light_x + light_w,
             timeline_w: overlay.timeline.map_or(0.0, |_| Self::timeline_w(width)),
-            name_x: light_x + light_w + timeline_w,
+            kind_x: light_x + light_w + timeline_w,
+            name_x: light_x + light_w + timeline_w + kind_w,
         })
     }
 
@@ -711,7 +768,13 @@ impl Screen {
         Self::NOTE_GAP + Self::note_side(text)
     }
 
-    /// The side of the note marking the part that plays the sung line.
+    /// The room a part's kind picture takes before its name: the picture's side, and a gap.
+    fn kind_w(text: &Text) -> f32 {
+        Self::note_side(text) + Self::NOTE_GAP
+    }
+
+    /// The side of the note marking the part that plays the sung line, and of a part's kind
+    /// picture.
     fn note_side(text: &Text) -> f32 {
         (text.small().line_height() * 0.8).max(8.0)
     }
@@ -1504,6 +1567,16 @@ impl Screen {
                     .unwrap_or([0.0; TIMELINE_BINS]);
                 self.draw_timeline(canvas, row, &bins, ink, now_us)?;
             }
+            let kind_side = Self::note_side(text);
+            let kind_y = panel.line_y(line) + (panel.line_h - kind_side) / 2.0;
+            // In the part's own color when notes are colored by part, as its chip; else as its
+            // name is written.
+            let kind_ink = match part.color {
+                Some(color) => shade(color, if silent { 0.5 } else { 1.0 }),
+                None => state,
+            };
+            let kind_rect = FRect::new(panel.kind_x, kind_y, kind_side, kind_side);
+            pictures::kind(canvas, kind_rect, part.kind, kind_ink)?;
             small.draw(canvas, &part.name, panel.name_x, text_y(line), rgb(name))?;
             if part.sings {
                 let side = Self::note_side(text);
@@ -2244,6 +2317,7 @@ mod tests {
                     color: None,
                     sounding: None,
                     sings: false,
+                    kind: PartKind::Keys,
                 })
                 .collect(),
             ..Overlay::default()
@@ -2271,6 +2345,40 @@ mod tests {
         let hit = |x, y| screen.panel_hit(&text, size, &names, x, y);
         assert_eq!(hit(panel.name_x + 2.0, line(1)), Some(PanelHit::Name(0)));
         assert_eq!(hit(panel.play_x + 2.0, line(0)), None, "no Play heading");
+    }
+
+    #[test]
+    fn programs_fold_into_broad_kinds() {
+        use PartKind::*;
+        let kind = |p| PartKind::of_program(Some(p));
+        assert_eq!(
+            PartKind::of_program(None),
+            Drums,
+            "a part with no program is drums"
+        );
+        let cases = [
+            (0, Keys, "Acoustic Grand Piano"),
+            (19, Keys, "Church Organ"),
+            (11, Mallets, "Vibraphone"),
+            (25, Guitar, "Acoustic Guitar (steel)"),
+            (105, Guitar, "Banjo"),
+            (33, Bass, "Electric Bass (finger)"),
+            (48, Strings, "String Ensemble 1"),
+            (110, Strings, "Fiddle"),
+            (52, Voice, "Choir Aahs"),
+            (85, Voice, "Lead 6 (voice)"),
+            (56, Brass, "Trumpet"),
+            (65, Winds, "Alto Sax"),
+            (73, Winds, "Flute"),
+            (81, Synth, "Lead 2 (sawtooth)"),
+            (88, Synth, "Pad 1 (new age)"),
+            (116, Drums, "Taiko Drum"),
+            (55, Effects, "Orchestra Hit"),
+            (120, Effects, "Guitar Fret Noise"),
+        ];
+        for (program, expected, name) in cases {
+            assert_eq!(kind(program), expected, "{name}");
+        }
     }
 
     #[test]
@@ -2471,7 +2579,7 @@ mod tests {
         assert_eq!(hit(panel.solo_x + 2.0, line(2)), Some(PanelHit::Solo(1)));
         assert_eq!(hit(panel.roll_x + 2.0, line(2)), Some(PanelHit::Roll(1)));
         assert_eq!(
-            panel.light_x, panel.name_x,
+            panel.light_x, panel.kind_x,
             "no light column with the lights off"
         );
         assert_eq!(
@@ -2885,7 +2993,8 @@ mod tests {
         let size = (1280.0, 720.0);
         let mut overlay = overlay(2);
         let without = screen.panel(&text, size, &overlay).expect("panel");
-        assert_eq!(without.timeline_x, without.name_x);
+        assert_eq!(without.timeline_x, without.kind_x);
+        assert_eq!(without.name_x, without.kind_x + Screen::kind_w(&text));
         overlay.timeline = Some(0);
         let panel = screen.panel(&text, size, &overlay).expect("panel");
         assert!(panel.name_x >= panel.timeline_x + Screen::timeline_w(size.0));

@@ -173,7 +173,10 @@ only while `PartLine::sounding` is `Some` (the lights on); the light is a `pictu
 `PartLine::color` is set by the app in the colors by part (`color::part_color`), and the name is
 drawn in it. With `PartLine::sings` a `pictures::note` follows the name (or its chip),
 `Screen::note_w` past it, which the name column's width counts; the app sets it from
-`singing_parts`, which runs `pm_suitability::detect_melody` once as the song opens. The columns are measured in the font, so the
+`singing_parts`, which runs `pm_suitability::detect_melody` once as the song opens. Before the
+name, in a column of its own (`Panel::kind_x`, `Screen::kind_w` wide), `pictures::kind` draws
+`PartLine::kind`, a `PartKind` the app takes from the part's program (`PartKind::of_program`,
+which folds the GM families into eleven kinds). The columns are measured in the font, so the
 layout needs the `Text`; the list is at most 45% of the window wide, and longer names are cut at its
 edge. **Hits are worked out from the same layout that draws it** (`Screen::panel_hit`, given the
 `Text`), so a click on the key, the light or the Play box is `PanelHit::Play`, one on the name or

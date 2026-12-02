@@ -36,6 +36,6 @@ pub use crate::help::{HelpSection, HelpSheet};
 pub use crate::icon::set_window_icon;
 pub use crate::keyboard::{KeyRange, Keyboard};
 pub use crate::lyrics::LyricsView;
-pub use crate::screen::{Overlay, PanelHit, PartLine, Screen, Shown};
+pub use crate::screen::{Overlay, PanelHit, PartKind, PartLine, Screen, Shown};
 pub use crate::text::Text;
 pub use crate::view::{DrumLane, DrumLanes, PartView, PianoRoll};
