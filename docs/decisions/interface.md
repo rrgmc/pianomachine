@@ -350,6 +350,9 @@ hard passage would be wrong for the next song.
 - `PM_SETTINGS` names another file for the run; set and empty, the run keeps none (see [trial
   runs](repository.md#trial-runs-keep-off-the-persons-own-ports-and-data)). A screenshot draws
   the defaults, whatever the person chose.
+- **A song's parts can still be saved on purpose**, as a
+  [view](parts.md#a-songs-parts-can-be-saved-as-views-kept-by-the-player) the player picks; nothing
+  of a song comes back on its own.
 
 ## The keys for MIDI
 

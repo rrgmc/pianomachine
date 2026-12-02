@@ -84,3 +84,49 @@ file can be picked. It also shows what the curation changed.
   a package's song does, and the curator gets to see what the curation changed. **C** switches as
   well as the panel's button.
 - **The choice is not remembered**: a song opens with its curated parts every time.
+
+## A song's parts can be saved as views, kept by the player
+
+**A view is a named setting of a song's parts that one click puts back: the grouping (curated or by
+channel), each part's play, mute, solo and hide switches, how many rolls there are and the roll each
+part falls on. The player saves as many as they like for a song, and they are the player's, kept
+on their device by the song's hash, never in the package** (2026-12-02). Setting up the same parts
+by hand every time a song is opened, such as "right hand, bass muted, drums on their own roll", is
+the chore a view removes. A view stored in the package could be changed only by whoever builds it,
+and the player is the one who knows how they practice a song.
+
+- **A view belongs to the song, the hash of its file** (as
+  [the Builder's edits](curation.md#a-songs-parts-are-edited-on-its-page-in-the-builder) do), so it
+  follows the song into every package holding the same file, works for a loose file, and is found
+  whatever the file's folder or name. Another file of the same song has other parts and its own
+  views.
+- **A song's views are found by its hash when it opens**; the player never picks a file. A song
+  still opens as it always has, with its curated parts, until the player picks one of its views:
+  nothing is applied on its own, so [a song's switches are still not
+  remembered](interface.md#the-players-switches-are-remembered-a-songs-are-not), only saved when
+  asked.
+- **Parts are matched by what they are, not by their place in the list**: a part by channel by its
+  channel, a curated part by its name and its channels. If the song's parts have changed since the
+  view was saved, the parts it no longer finds are left as they are and the view says it applied
+  only in part, rather than failing.
+- **Speed, transpose and the loop are not part of a view**: they are set for a passage and a sitting,
+  [as before](interface.md#the-players-switches-are-remembered-a-songs-are-not).
+
+**Views move between devices as a folder, exported and imported with a button, never synced in the
+background** (2026-12-02). Export writes a folder with one file per song, named by its hash; Import
+asks only for a folder and takes the views of every song it holds a file for. A synced cloud folder
+is not the answer on every device: on iOS a provider's files are only reached through the Files app,
+downloaded when opened, and the app is not told when another device changed them. A folder can be
+carried any way the person already has (a share sheet, a cloud drive, a USB stick), which is
+[how KaraokeMachine's remotes move favorites](https://github.com/rrgmc/karaokemachine)
+between devices too: no account, no service of ours, nothing leaving unasked.
+
+- **The folder is read only when Import is pressed**, even one that a cloud service keeps in step:
+  the player is never asked a question in the middle of opening a song.
+- **A song with no views on this device takes the imported ones; a song whose views here are the
+  same is skipped. Where they differ the player is asked to append or overwrite**: append keeps
+  this device's views and adds the imported ones (a name already used gets " 2"), overwrite
+  replaces this device's views of that song with the imported ones. The player decides every
+  difference, so there is no automatic merge, no clock to trust and no record of deletions to keep.
+- `PM_VIEWS` names another views folder for the run; set and empty, the run reads and writes none
+  (see [trial runs](repository.md#trial-runs-keep-off-the-persons-own-ports-and-data)).
