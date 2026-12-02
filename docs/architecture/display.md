@@ -165,7 +165,9 @@ size: `Screen::roll_room` gives the rolls and the drum strip the width left of i
 the list is hidden), and `pad_hit` lays the pads out in the same room. A heading, then a line per
 part: its key, a Play box, a Mute box, a Solo box (`pictures::check_box`, rounded, checked in
 the switch's color when on, crossed for a hidden part's Mute), a Roll box (the same box with the
-part's roll's number in it, from 1: dim on the first roll, on green past it), its light and its
+part's roll's number in it, from 1: with several rolls filled with that roll's
+`Screen::ROLL_COLORS` color, as `draw_roll_number`'s chip over the roll is; with one, unfilled and
+the number dim on the first roll), its light and its
 name.
 With `Overlay::parts_names_only` the box columns are left out, so the list is narrower and the
 rolls get the rest. The heading line holds only the boxes' labels and "Part": Reset and By channel

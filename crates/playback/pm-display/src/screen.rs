@@ -376,6 +376,27 @@ impl Screen {
     const NOTE_INK: Rgb = (240, 150, 200);
     /// The most piano rolls there can be: a roll's number is one digit.
     pub const MAX_ROLLS: u8 = 9;
+    /// Each roll's own color, by its number from 0, the same whichever song is shown: its number
+    /// chip over the roll and the Roll box of every part on it are filled with it, so a part's
+    /// roll is told at a glance. One for each of the [`Self::MAX_ROLLS`].
+    const ROLL_COLORS: [Rgb; Self::MAX_ROLLS as usize] = [
+        (130, 210, 140),
+        (110, 170, 240),
+        (240, 150, 90),
+        (200, 140, 235),
+        (235, 210, 90),
+        (90, 205, 205),
+        (240, 120, 150),
+        (175, 205, 95),
+        (195, 165, 125),
+    ];
+
+    /// The color of roll `roll`, from 0, out of `rolls`: none with a single roll, which needs
+    /// telling from no other. A roll past the last is the last, as its parts fall there.
+    fn roll_color(roll: u8, rolls: u8) -> Option<Rgb> {
+        let rolls = rolls.min(Self::MAX_ROLLS);
+        (rolls > 1).then(|| Self::ROLL_COLORS[usize::from(roll.min(rolls - 1))])
+    }
     /// The keys of a roll with no melodic part on it, beside others: the octave from middle C.
     const EMPTY_ROLL: KeyRange = KeyRange {
         first: 60,
@@ -966,7 +987,8 @@ impl Screen {
         }
         if drawn.len() > 1 {
             for (number, (board, empty)) in (1..).zip(drawn.iter().zip(&empty)) {
-                draw_roll_number(canvas, text, board, number, *empty, (top, height))?;
+                let color = Self::ROLL_COLORS[(number as usize - 1) % Self::ROLL_COLORS.len()];
+                draw_roll_number(canvas, text, board, number, color, *empty, (top, height))?;
             }
         }
         if let Some(strip) = drums {
@@ -978,7 +1000,8 @@ impl Screen {
             };
             draw_pads(canvas, text, strip, hit_y, keys_h, pads)?;
         }
-        self.draw_parts(canvas, text, overlay, (width, height))?;
+        let rolls = shown.map_or(1, |s| s.rolls);
+        self.draw_parts(canvas, text, overlay, (width, height), rolls)?;
         if let (Some(strip), Some(controls)) = (self.strip(text, width, overlay), &overlay.controls)
         {
             controls::draw(canvas, text, &strip, controls)?;
@@ -1410,6 +1433,7 @@ impl Screen {
         text: &Text,
         overlay: &Overlay,
         size: (f32, f32),
+        rolls: u8,
     ) -> Result<(), sdl3::Error> {
         let Some(panel) = self.panel(text, size, overlay) else {
             return Ok(());
@@ -1486,15 +1510,21 @@ impl Screen {
                 pictures::check_box(canvas, rect, colors, mark)?;
             }
             if switches {
-                // The Roll box: only says which roll the part falls on, so it is never lit, as a
-                // switch is; the first roll's number is dim, the usual case kept quiet.
+                // The Roll box: says which roll the part falls on. With several rolls it is
+                // filled with that roll's color, as its number over the roll is; with one, it is
+                // never lit, as a switch is, and its number is dim, the usual case kept quiet.
                 let rect = FRect::new(panel.roll_x + (box_w - check) / 2.0, check_y, check, check);
-                let ink = if part.roll == 0 {
-                    (110, 110, 124)
-                } else {
-                    (200, 200, 212)
+                let (colors, ink) = match Self::roll_color(part.roll, rolls) {
+                    Some(fill) => ((fill, fill, (24, 22, 28)), (24, 22, 28)),
+                    None => {
+                        let ink = if part.roll == 0 {
+                            (110, 110, 124)
+                        } else {
+                            (200, 200, 212)
+                        };
+                        (((38, 38, 50), (88, 88, 104), (24, 22, 28)), ink)
+                    }
                 };
-                let colors = ((38, 38, 50), (88, 88, 104), (24, 22, 28));
                 pictures::check_box(canvas, rect, colors, pictures::Mark::None)?;
                 let number = (u32::from(part.roll) + 1).to_string();
                 let x = rect.x + (rect.w - small.width(&number)) / 2.0;
@@ -1762,13 +1792,15 @@ fn lay_out_rolls(ranges: &[KeyRange], left: f32, width: f32, max_white: f32) -> 
         .collect()
 }
 
-/// Labels a roll with its `number`, from 1, at the top left of its falling area (`top` down to
-/// `bottom`) over `board`; a roll with no melodic part on it, `empty`, is shaded too.
+/// Labels a roll with its `number`, from 1, on a chip in its `color` at the top left of its
+/// falling area (`top` down to `bottom`) over `board`; a roll with no melodic part on it,
+/// `empty`, is shaded too.
 fn draw_roll_number(
     canvas: &mut WindowCanvas,
     text: &Text,
     board: &Keyboard,
     number: u32,
+    color: Rgb,
     empty: bool,
     (top, bottom): (f32, f32),
 ) -> Result<(), sdl3::Error> {
@@ -1788,7 +1820,7 @@ fn draw_roll_number(
         small.width(&label) + 2.0 * pad,
         small.line_height() + pad,
     );
-    canvas.set_draw_color(Color::RGB(150, 220, 150));
+    canvas.set_draw_color(rgb(color));
     canvas.fill_rect(chip)?;
     small.draw(
         canvas,
@@ -3032,6 +3064,26 @@ mod tests {
             ],
             "the bass kept, the far note left out"
         );
+    }
+
+    #[test]
+    fn each_roll_has_its_own_color_only_beside_others() {
+        // One roll: no color, whatever a part's roll says.
+        assert_eq!(Screen::roll_color(0, 1), None);
+        assert_eq!(Screen::roll_color(2, 1), None);
+        // Several: a roll's color is fixed by its number, not by how many rolls there are.
+        assert_eq!(Screen::roll_color(1, 2), Some(Screen::ROLL_COLORS[1]));
+        assert_eq!(Screen::roll_color(1, 5), Some(Screen::ROLL_COLORS[1]));
+        // A part on a roll past the last falls on the last, and takes its color.
+        assert_eq!(Screen::roll_color(7, 3), Some(Screen::ROLL_COLORS[2]));
+        let colors = Screen::ROLL_COLORS;
+        for (i, a) in colors.iter().enumerate() {
+            assert!(
+                !colors[i + 1..].contains(a),
+                "roll {} shares its color",
+                i + 1
+            );
+        }
     }
 
     #[test]
