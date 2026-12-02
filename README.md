@@ -133,7 +133,8 @@ a second click goes back to the part you played last before.
 The keyboard fits the passage being played, so the keys get wider where the notes stay close
 together. **Z** (or the **Auto-fit** button) turns this off, and the keyboard covers the range of
 the whole song. To keep the keyboard from changing all the time, it is fitted in sections of at least
-fifteen seconds. Each change falls toward the keyboard as a blue line, with arrows showing which way
+fifteen seconds. With several rolls, a roll whose parts have finished, or rest for a long while,
+shrinks to one octave, giving its room to the others. Each change falls toward the keyboard as a blue line, with arrows showing which way
 each end will move, and then the keys slide smoothly to the new range. Start with `--auto-fit off` to
 have it off for one run.
 

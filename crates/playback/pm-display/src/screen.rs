@@ -1338,12 +1338,21 @@ impl Screen {
                 let notes = parts
                     .iter()
                     .flat_map(|&part| self.part_notes[part].iter().copied());
-                let fit = if several {
-                    KeyRange::fitting
+                // Beside other rolls, one with no note in view for a while (a long rest, or past
+                // its last note) shrinks to the empty roll's octave, leaving the others its room;
+                // alone, it keeps its keys.
+                let (fit, idle): (fn(u8, u8) -> KeyRange, _) = if several {
+                    (KeyRange::fitting, Self::EMPTY_ROLL)
                 } else {
-                    KeyRange::around
+                    (KeyRange::around, whole)
                 };
-                Sections::new(notes, self.duration_us, self.lookahead_us, fit, whole)
+                Sections::new(
+                    notes,
+                    self.duration_us,
+                    self.lookahead_us,
+                    fit,
+                    (whole, idle),
+                )
             };
             *fitted = Some(Fitted {
                 rolls: parts
