@@ -176,6 +176,13 @@ as any other app, so a forgotten tablet still sleeps. Until then SDL kept the sc
 time the app ran. A song playing on unseen, with the app behind another or the device locked,
 is never what was meant: the player comes back to it paused where it was.
 
+**On a tablet or a phone, Settings chooses when the screen is kept on: never, while a song plays,
+or always** (2026-12-02). While a song plays is the default, as above; the choice is remembered. A
+device sleeps after a minute or two untouched, so a player who reads a passage, sets up parts or
+practices with the song paused loses the screen in the middle of it: Always is for them. Never
+leaves the device's own sleep in charge, for one whose battery matters more. A computer has no
+choice: its sleep timeout is long and set by the person.
+
 ## Songs are picked in the app's own window
 
 **The song list and the parts list are in the app window, used with the keyboard and the mouse**

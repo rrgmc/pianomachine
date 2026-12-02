@@ -12,7 +12,7 @@
 
 use std::path::{Path, PathBuf};
 
-use pm_display::{RollChords, Scheme};
+use pm_display::{RollChords, Scheme, ScreenOn};
 use serde::{Deserialize, Serialize};
 
 /// The environment variable naming the file this run's settings live in.
@@ -164,6 +164,9 @@ pub struct DisplaySettings {
     /// Whether, with chords on the rolls, the chord that last reached the keyboard is named in each
     /// roll's top-right corner (Settings, experimental).
     pub last_chord: bool,
+    /// When the screen is kept from sleeping (Settings, on a tablet or a phone only): `never`,
+    /// `playing` (while a song plays) or `always`.
+    pub screen_on: String,
 }
 
 impl Default for DisplaySettings {
@@ -189,6 +192,7 @@ impl Default for DisplaySettings {
             roll_chords: RollChords::Off.name().to_owned(),
             beat_lines: false,
             last_chord: false,
+            screen_on: ScreenOn::default().name().to_owned(),
         }
     }
 }
@@ -222,6 +226,11 @@ impl DisplaySettings {
     /// Which chords the piano rolls show; none for a name this build does not know.
     pub fn roll_chords(&self) -> RollChords {
         RollChords::from_name(&self.roll_chords).unwrap_or_default()
+    }
+
+    /// When the screen is kept from sleeping; an unknown name is the default.
+    pub fn screen_on(&self) -> ScreenOn {
+        ScreenOn::from_name(&self.screen_on).unwrap_or_default()
     }
 
     /// Names `scheme`.
@@ -340,6 +349,7 @@ mod tests {
         settings.practice.metronome = true;
         settings.display.drums_always = true;
         settings.display.part_lights = false;
+        settings.display.screen_on = ScreenOn::Always.name().to_owned();
         settings.display.part_timelines = true;
         settings.display.set_scheme(Scheme::Part);
         settings.write(&file).unwrap();

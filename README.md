@@ -107,8 +107,9 @@ To use another General MIDI bank, pick its `.sf2` file with **Choose…** in the
 **Default** goes back to Colombo. For one run, give it with `--soundfont bank.sf2` or the
 `PM_SOUNDFONT` variable instead.
 
-The screen stays on while a song plays, and may sleep while it is paused. On an iPad, the song
-pauses when you leave the app.
+The screen stays on while a song plays, and may sleep while it is paused. On an iPad, **Keep the
+screen on** in the Settings panel chooses instead: **Never**, **While a song plays** or **Always**.
+On an iPad the song also pauses when you leave the app.
 
 If the audio device changes (headphones plugged in or out), the sound moves to the new one. If no
 device opens, the song waits where it was; press **Space** to try again.
