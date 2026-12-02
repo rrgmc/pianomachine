@@ -352,12 +352,14 @@ fn rows_of(state: &State, filter: &Filter) -> Result<SongRows, Refusal> {
 pub async fn songs(AxumState(state): Shared, Query(pairs): Query<Pairs>) -> Response {
     let drawn = (|| {
         let filter = filter_of(&pairs);
-        state.set_songs_href(&filter.query_string(false));
         let rows = SongRows {
             oob_chips: false,
             ..rows_of(&state, &filter)?
-        }
-        .draw()?;
+        };
+        // The page travels with the filter, as in KaraokeMachine: the Songs tab comes back to the
+        // page somebody was on. The offset *shown*, which an offset past the end has had clamped.
+        state.set_songs_href(&shown(&filter, rows.offset));
+        let rows = rows.draw()?;
         let favorites = state.with_db(Db::favorites)?;
         html(&SongsPage {
             chrome: state.chrome("songs"),
@@ -376,9 +378,11 @@ pub async fn songs(AxumState(state): Shared, Query(pairs): Query<Pairs>) -> Resp
 
 pub async fn song_rows(AxumState(state): Shared, Query(pairs): Query<Pairs>) -> Answer {
     let filter = filter_of(&pairs);
-    let query = filter.query_string(false);
+    let rows = rows_of(&state, &filter)?;
+    // With the page, so that reloading, a bookmark or Back lands where the list was, not at the top.
+    let query = shown(&filter, rows.offset);
     state.set_songs_href(&query);
-    let mut response = html(&rows_of(&state, &filter)?)?;
+    let mut response = html(&rows)?;
     let url = if query.is_empty() {
         "/songs".to_owned()
     } else {
@@ -388,6 +392,15 @@ pub async fn song_rows(AxumState(state): Shared, Query(pairs): Query<Pairs>) -> 
         response.headers_mut().insert("HX-Push-Url", url);
     }
     Ok(response)
+}
+
+/// `filter`'s query string at the page actually drawn, `offset`.
+fn shown(filter: &Filter, offset: usize) -> String {
+    Filter {
+        offset,
+        ..filter.clone()
+    }
+    .query_string(true)
 }
 
 /// One row, drawn as asked.
@@ -1681,4 +1694,20 @@ pub async fn save_locale(AxumState(state): Shared, Form(pairs): Form<Pairs>) -> 
     };
     state.set_locale(chosen);
     (StatusCode::OK, [("HX-Refresh", "true")]).into_response()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_shown_page_goes_in_the_query() {
+        let filter = Filter {
+            q: "abba".to_owned(),
+            offset: 900,
+            ..Filter::default()
+        };
+        assert_eq!(shown(&filter, 200), "q=abba&offset=200");
+        assert_eq!(shown(&filter, 0), "q=abba", "the first page says nothing");
+    }
 }
