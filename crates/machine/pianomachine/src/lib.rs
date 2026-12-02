@@ -3139,10 +3139,10 @@ impl App {
             return;
         };
         if !self.views.keeps() {
-            return self.notify("This run keeps no views: PM_VIEWS is set and empty");
+            return self.notify(say("views-none-kept"));
         }
         let Some(hash) = loaded.hash.clone() else {
-            return self.notify("This song's file is not known, so it has no views");
+            return self.notify(say("views-no-hash"));
         };
         // Read again: another computer may have changed them through a synced views folder. The
         // view put back is found again by its name.
@@ -3254,7 +3254,10 @@ impl App {
             Ok(()) => true,
             Err(e) => {
                 tracing::warn!(song = &*hash, "cannot save the views: {e}");
-                self.notify(format!("Cannot save the views: {e}"));
+                self.notify(say_with(
+                    "views-cannot-save",
+                    &[("error", e.to_string().into())],
+                ));
                 false
             }
         }
@@ -3294,7 +3297,10 @@ impl App {
         if self.save_views() {
             self.applied_view = Some(index);
             self.views_menu = None;
-            self.notify(format!("Saved the changes to \u{201c}{}\u{201d}", old.name));
+            self.notify(say_with(
+                "views-saved-changes",
+                &[("name", old.name.as_str().into())],
+            ));
         } else {
             self.song_views.views[index] = old;
         }
@@ -3305,13 +3311,16 @@ impl App {
         let Some(loaded) = &self.loaded else {
             return;
         };
-        let name = views::next_name(&self.song_views);
+        let name = views::next_name(&self.song_views, &say("views-default-name"));
         self.song_views.views.push(loaded.capture(name.clone()));
         let index = self.song_views.views.len() - 1;
         if self.save_views() {
             self.applied_view = Some(index);
             self.views_menu = Some(Menu::list_at(index));
-            self.notify(format!("Saved \u{201c}{name}\u{201d}: F2 renames it"));
+            self.notify(say_with(
+                "views-saved-new",
+                &[("name", name.as_str().into())],
+            ));
         } else {
             self.song_views.views.pop();
         }
@@ -3344,15 +3353,12 @@ impl App {
         self.sync_mutes();
         self.applied_view = Some(index);
         self.views_menu = None;
+        let name = view.name.as_str().into();
         self.notify(match missing {
-            0 => format!("View \u{201c}{}\u{201d}", view.name),
-            1 => format!(
-                "View \u{201c}{}\u{201d}: one of its parts is not in this song",
-                view.name
-            ),
-            n => format!(
-                "View \u{201c}{}\u{201d}: {n} of its parts are not in this song",
-                view.name
+            0 => say_with("views-applied", &[("name", name)]),
+            n => say_with(
+                "views-applied-missing",
+                &[("name", name), ("count", n.into())],
             ),
         });
     }
@@ -3397,8 +3403,9 @@ impl App {
         };
         if menu.delete_armed() != Some(index) {
             menu.ask_delete(index);
-            return self.notify(format!(
-                "Press Delete again (or right-click it) to delete \u{201c}{name}\u{201d}"
+            return self.notify(say_with(
+                "views-delete-confirm",
+                &[("name", name.as_str().into())],
             ));
         }
         let removed = self.song_views.views.remove(index);
@@ -3413,7 +3420,7 @@ impl App {
         };
         let last = self.view_lines().len() - 1;
         self.views_menu = Some(Menu::list_at(index.min(last)));
-        self.notify(format!("Deleted \u{201c}{name}\u{201d}"));
+        self.notify(say_with("views-deleted", &[("name", name.as_str().into())]));
     }
 
     /// The views folder, where the views live, if this run keeps any.
@@ -3447,7 +3454,7 @@ impl App {
             .filter(|plan| !plan.new.is_empty() || !plan.differ.is_empty());
         match moving {
             Some(plan) => self.views_menu = Some(Menu::moving(plan)),
-            None => self.notify(format!("Views folder: {shown}")),
+            None => self.notify(say_with("views-folder-now", &[("folder", shown.into())])),
         }
     }
 
@@ -3477,24 +3484,33 @@ impl App {
         match purpose {
             FolderFor::Choose => self.change_views_folder(folder),
             FolderFor::Export => match self.views.export(&folder) {
-                Ok(songs) => self.notify(format!(
-                    "Exported the views of {songs} song{} to {shown}",
-                    if songs == 1 { "" } else { "s" }
+                Ok(songs) => self.notify(say_with(
+                    "views-exported",
+                    &[("count", songs.into()), ("folder", shown.into())],
                 )),
                 Err(e) => {
                     tracing::warn!(folder = %folder.display(), "cannot export the views: {e}");
-                    self.notify(format!("Cannot export the views: {e}"));
+                    self.notify(say_with(
+                        "views-cannot-export",
+                        &[("error", e.to_string().into())],
+                    ));
                 }
             },
             FolderFor::Import => match self.views.plan_import(&folder) {
                 Ok(plan) if plan.differ.is_empty() => self.finish_import(&plan, false),
                 Ok(plan) => self.views_menu = Some(Menu::import(plan)),
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-                    self.notify(format!("No views to import in {shown}"));
+                    self.notify(say_with(
+                        "views-nothing-to-import",
+                        &[("folder", shown.into())],
+                    ));
                 }
                 Err(e) => {
                     tracing::warn!(folder = %folder.display(), "cannot import the views: {e}");
-                    self.notify(format!("Cannot read {shown}: {e}"));
+                    self.notify(say_with(
+                        "views-cannot-read",
+                        &[("folder", shown.into()), ("error", e.to_string().into())],
+                    ));
                 }
             },
         }
@@ -3508,8 +3524,8 @@ impl App {
         match answer {
             Answer::Append => self.finish_import(&plan, false),
             Answer::Overwrite => self.finish_import(&plan, true),
-            Answer::Cancel if moving => self.notify("The old folder's views stay where they are"),
-            Answer::Cancel => self.notify("Nothing imported"),
+            Answer::Cancel if moving => self.notify(say("views-left-in-old")),
+            Answer::Cancel => self.notify(say("views-nothing-imported")),
         }
     }
 
@@ -3522,26 +3538,32 @@ impl App {
                     self.song_views = self.views.load(hash);
                     self.applied_view = None;
                 }
-                let mut said = format!(
-                    "Views: {} new song{}, {} {}, {} the same",
-                    done.new,
-                    if done.new == 1 { "" } else { "s" },
-                    done.changed,
+                let mut said = say_with(
                     if overwrite {
-                        "overwritten"
+                        "views-imported-overwritten"
                     } else {
-                        "appended to"
+                        "views-imported-appended"
                     },
-                    plan.same
+                    &[
+                        ("new", done.new.into()),
+                        ("changed", done.changed.into()),
+                        ("same", plan.same.into()),
+                    ],
                 );
                 if plan.unreadable > 0 {
-                    said.push_str(&format!(", {} files not views", plan.unreadable));
+                    said.push_str(&say_with(
+                        "views-not-views",
+                        &[("count", plan.unreadable.into())],
+                    ));
                 }
                 self.notify(said);
             }
             Err(e) => {
                 tracing::warn!("cannot bring in the views: {e}");
-                self.notify(format!("Cannot bring in the views: {e}"));
+                self.notify(say_with(
+                    "views-cannot-bring",
+                    &[("error", e.to_string().into())],
+                ));
             }
         }
     }

@@ -9,6 +9,7 @@ use std::time::{Duration, Instant};
 use pm_display::ChoiceList;
 
 use crate::views::{ImportPlan, SongViews};
+use crate::words::{say, say_with};
 
 /// How long a first Delete waits for the second that confirms it.
 pub const DELETE_CONFIRM_FOR: Duration = Duration::from_millis(2500);
@@ -263,15 +264,16 @@ impl Menu {
                                 _ => format!("{number}{}", views.views[i].name),
                             }
                         }
-                        Line::Update(i) => {
-                            format!("Save changes to \u{201c}{}\u{201d}", views.views[i].name)
-                        }
-                        Line::Save => "Save as new view".to_owned(),
-                        Line::LoadFrom => "Import views from\u{2026}".to_owned(),
-                        Line::SaveTo => "Export all views to\u{2026}".to_owned(),
+                        Line::Update(i) => say_with(
+                            "views-update",
+                            &[("name", views.views[i].name.as_str().into())],
+                        ),
+                        Line::Save => say("views-save"),
+                        Line::LoadFrom => say("views-import"),
+                        Line::SaveTo => say("views-export"),
                         Line::Folder => match folder {
-                            Some(folder) => format!("Views folder: {folder}"),
-                            None => "Views folder: none yet".to_owned(),
+                            Some(folder) => say_with("views-folder", &[("folder", folder.into())]),
+                            None => say("views-folder-none"),
                         },
                     })
                     .collect();
@@ -283,20 +285,17 @@ impl Menu {
                     .map(|(i, _)| i)
                     .collect();
                 let hint = if renaming.is_some() {
-                    "Type the name   Enter keeps it   Esc cancels".to_owned()
+                    say("views-hint-rename")
                 } else if let Some(view) = self.delete_armed() {
-                    format!(
-                        "Press Delete again (or right-click it) to delete \u{201c}{}\u{201d}",
-                        views.views.get(view).map_or("", |v| v.name.as_str())
-                    )
+                    let name = views.views.get(view).map_or("", |v| v.name.as_str());
+                    say_with("views-hint-delete", &[("name", name.into())])
                 } else if views.views.is_empty() {
-                    "Enter or click picks   Esc closes".to_owned()
+                    say("views-hint-empty")
                 } else {
-                    "Enter or click applies   1\u{2013}9 apply   F2 renames   Delete or right-click deletes   Esc closes"
-                        .to_owned()
+                    say("views-hint")
                 };
                 ChoiceList {
-                    title: "Views of this song".into(),
+                    title: say("views-title"),
                     items,
                     selected: *selected,
                     current: applied,
@@ -311,18 +310,15 @@ impl Menu {
             } => {
                 let songs = plan.new.len() + plan.differ.len();
                 ChoiceList {
-                    title: format!(
-                        "The old views folder has views of {songs} song{}",
-                        if songs == 1 { "" } else { "s" }
-                    ),
+                    title: say_with("views-moving-title", &[("count", songs.into())]),
                     items: vec![
-                        "Bring them, keeping this folder's views and adding the old ones".into(),
-                        "Bring them, replacing this folder's views where they differ".into(),
-                        "Leave them in the old folder".into(),
+                        say("views-moving-append"),
+                        say("views-moving-overwrite"),
+                        say("views-moving-leave"),
                     ],
                     selected: *selected,
                     current: None,
-                    hint: format!("{} of them differ from this folder's", plan.differ.len()),
+                    hint: say_with("views-moving-hint", &[("count", plan.differ.len().into())]),
                     separators: Vec::new(),
                 }
             }
@@ -333,23 +329,17 @@ impl Menu {
             } => {
                 let songs = plan.differ.len();
                 ChoiceList {
-                    title: format!(
-                        "{songs} song{} {} other views here",
-                        if songs == 1 { "" } else { "s" },
-                        if songs == 1 { "has" } else { "have" }
-                    ),
+                    title: say_with("views-import-title", &[("count", songs.into())]),
                     items: vec![
-                        "Append: keep the views here and add the imported ones".into(),
-                        "Overwrite: replace the views here with the imported ones".into(),
-                        "Cancel: import nothing".into(),
+                        say("views-import-append"),
+                        say("views-import-overwrite"),
+                        say("views-import-cancel"),
                     ],
                     selected: *selected,
                     current: None,
-                    hint: format!(
-                        "{} new song{} and {} the same are imported either way",
-                        plan.new.len(),
-                        if plan.new.len() == 1 { "" } else { "s" },
-                        plan.same
+                    hint: say_with(
+                        "views-import-hint",
+                        &[("new", plan.new.len().into()), ("same", plan.same.into())],
                     ),
                     separators: Vec::new(),
                 }

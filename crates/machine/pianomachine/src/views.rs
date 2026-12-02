@@ -185,14 +185,14 @@ pub fn short_path(path: &Path) -> String {
     format!("\u{2026}{sep}{tail}")
 }
 
-/// "View N" for the next view, N one more than the views there are, or past it when that name
-/// is used.
-pub fn next_name(views: &SongViews) -> String {
+/// "`word` N" for the next view (`word` is "View" in the language spoken), N one more than the
+/// views there are, or past it when that name is used.
+pub fn next_name(views: &SongViews, word: &str) -> String {
     let used: Vec<&str> = views.views.iter().map(|v| v.name.as_str()).collect();
     (views.views.len() + 1..)
-        .map(|n| format!("View {n}"))
+        .map(|n| format!("{word} {n}"))
         .find(|candidate| !used.contains(&candidate.as_str()))
-        .unwrap_or_else(|| "View".to_owned())
+        .unwrap_or_else(|| word.to_owned())
 }
 
 /// What a folder brought, read when Import is pressed and written once the player has chosen.
@@ -563,9 +563,9 @@ mod tests {
     fn a_name_already_used_gets_a_number() {
         assert_eq!(unused_name("Hands", &["Bass"]), "Hands");
         assert_eq!(unused_name("Hands", &["Hands", "Hands 2"]), "Hands 3");
-        assert_eq!(next_name(&views(&[view("Guitar")])), "View 2");
+        assert_eq!(next_name(&views(&[view("Guitar")]), "View"), "View 2");
         let list = views(&[view("View 1"), view("View 3")]);
-        assert_eq!(next_name(&list), "View 4");
+        assert_eq!(next_name(&list, "View"), "View 4");
     }
 
     #[test]

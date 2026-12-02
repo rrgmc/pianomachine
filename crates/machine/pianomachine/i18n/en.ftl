@@ -219,3 +219,75 @@ tag-channels = { $tag } ch { $channels }
 tag-thin = Thin
 tag-thru = Thru
 tag-thru-same = Thru (same device)
+
+## Song views: the list, its questions and what it says
+
+views-default-name = View
+views-title = Views of this song
+views-update = Save changes to “{ $name }”
+views-save = Save as new view
+views-import = Import views from…
+views-export = Export all views to…
+views-folder = Views folder: { $folder }
+views-folder-none = Views folder: none yet
+views-hint-rename = Type the name   Enter keeps it   Esc cancels
+views-hint-delete = Press Delete again (or right-click it) to delete “{ $name }”
+views-hint-empty = Enter or click picks   Esc closes
+views-hint = Enter or click applies   1–9 apply   F2 renames   Delete or right-click deletes   Esc closes
+views-moving-title = { $count ->
+    [one] The old views folder has views of { $count } song
+   *[other] The old views folder has views of { $count } songs
+ }
+views-moving-append = Bring them, keeping this folder's views and adding the old ones
+views-moving-overwrite = Bring them, replacing this folder's views where they differ
+views-moving-leave = Leave them in the old folder
+views-moving-hint = { $count ->
+    [one] { $count } of them differs from this folder's
+   *[other] { $count } of them differ from this folder's
+ }
+views-import-title = { $count ->
+    [one] { $count } song has other views here
+   *[other] { $count } songs have other views here
+ }
+views-import-append = Append: keep the views here and add the imported ones
+views-import-overwrite = Overwrite: replace the views here with the imported ones
+views-import-cancel = Cancel: import nothing
+views-import-hint = { $new ->
+    [one] { $new } new song and { $same } the same are imported either way
+   *[other] { $new } new songs and { $same } the same are imported either way
+ }
+views-none-kept = This run keeps no views: PM_VIEWS is set and empty
+views-no-hash = This song's file is not known, so it has no views
+views-cannot-save = Cannot save the views: { $error }
+views-saved-changes = Saved the changes to “{ $name }”
+views-saved-new = Saved “{ $name }”: F2 renames it
+views-applied = View “{ $name }”
+views-applied-missing = { $count ->
+    [one] View “{ $name }”: one of its parts is not in this song
+   *[other] View “{ $name }”: { $count } of its parts are not in this song
+ }
+views-delete-confirm = Press Delete again (or right-click it) to delete “{ $name }”
+views-deleted = Deleted “{ $name }”
+views-folder-now = Views folder: { $folder }
+views-exported = { $count ->
+    [one] Exported the views of { $count } song to { $folder }
+   *[other] Exported the views of { $count } songs to { $folder }
+ }
+views-cannot-export = Cannot export the views: { $error }
+views-nothing-to-import = No views to import in { $folder }
+views-cannot-read = Cannot read { $folder }: { $error }
+views-left-in-old = The old folder's views stay where they are
+views-nothing-imported = Nothing imported
+views-imported-appended = { $new ->
+    [one] Views: { $new } new song, { $changed } appended to, { $same } the same
+   *[other] Views: { $new } new songs, { $changed } appended to, { $same } the same
+ }
+views-imported-overwritten = { $new ->
+    [one] Views: { $new } new song, { $changed } overwritten, { $same } the same
+   *[other] Views: { $new } new songs, { $changed } overwritten, { $same } the same
+ }
+views-not-views = { $count ->
+    [one] , { $count } file not views
+   *[other] , { $count } files not views
+ }
+views-cannot-bring = Cannot bring in the views: { $error }

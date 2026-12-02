@@ -180,6 +180,10 @@ the overlay's `view` (drawn under the parts left of Play all) and its list line 
 and the list has `Line::Update`, which `App::update_view` saves into it. A song shown again with
 the same hash, grouped the other way, keeps `App::applied_view`.
 
+The list's lines, its questions and the views' notices are the app catalog's `views-` keys; the
+Views button and the name under the parts are `pm-display`'s `controls-views` and `screen-view`.
+A new view's name, "View N", is said in the language spoken when it is saved.
+
 `App::views_menu` (`Menu`) is the list or the import question; while open it takes every key
 (`views_key`), text typed while a view is renamed (`type_view_name`), and the first look at a
 click (`views_click`, a right-click on a view deleting it). Its `ChoiceList` is the overlay's

@@ -211,3 +211,75 @@ tag-channels = { $tag } can { $channels }
 tag-thin = Enxuto
 tag-thru = Thru
 tag-thru-same = Thru (mesmo dispositivo)
+
+## Visões das músicas: a lista, suas perguntas e o que ela diz
+
+views-default-name = Visão
+views-title = Visões desta música
+views-update = Salvar as mudanças em “{ $name }”
+views-save = Salvar como nova visão
+views-import = Importar visões de…
+views-export = Exportar todas as visões para…
+views-folder = Pasta das visões: { $folder }
+views-folder-none = Pasta das visões: nenhuma ainda
+views-hint-rename = Digite o nome   Enter confirma   Esc cancela
+views-hint-delete = Pressione Delete de novo (ou clique com o botão direito) para apagar “{ $name }”
+views-hint-empty = Enter ou clique escolhe   Esc fecha
+views-hint = Enter ou clique aplica   1–9 aplicam   F2 renomeia   Delete ou botão direito apaga   Esc fecha
+views-moving-title = { $count ->
+    [one] A pasta antiga tem visões de { $count } música
+   *[other] A pasta antiga tem visões de { $count } músicas
+ }
+views-moving-append = Trazê-las, mantendo as visões desta pasta e somando as antigas
+views-moving-overwrite = Trazê-las, substituindo as visões desta pasta onde forem diferentes
+views-moving-leave = Deixá-las na pasta antiga
+views-moving-hint = { $count ->
+    [one] { $count } delas difere das desta pasta
+   *[other] { $count } delas diferem das desta pasta
+ }
+views-import-title = { $count ->
+    [one] { $count } música tem outras visões aqui
+   *[other] { $count } músicas têm outras visões aqui
+ }
+views-import-append = Somar: manter as visões daqui e acrescentar as importadas
+views-import-overwrite = Substituir: trocar as visões daqui pelas importadas
+views-import-cancel = Cancelar: não importar nada
+views-import-hint = { $new ->
+    [one] { $new } música nova e { $same } iguais são importadas de qualquer forma
+   *[other] { $new } músicas novas e { $same } iguais são importadas de qualquer forma
+ }
+views-none-kept = Esta execução não guarda visões: PM_VIEWS está definida e vazia
+views-no-hash = O arquivo desta música não é conhecido, então ela não tem visões
+views-cannot-save = Não foi possível salvar as visões: { $error }
+views-saved-changes = Mudanças salvas em “{ $name }”
+views-saved-new = “{ $name }” salva: F2 a renomeia
+views-applied = Visão “{ $name }”
+views-applied-missing = { $count ->
+    [one] Visão “{ $name }”: uma das suas partes não está nesta música
+   *[other] Visão “{ $name }”: { $count } das suas partes não estão nesta música
+ }
+views-delete-confirm = Pressione Delete de novo (ou clique com o botão direito) para apagar “{ $name }”
+views-deleted = “{ $name }” apagada
+views-folder-now = Pasta das visões: { $folder }
+views-exported = { $count ->
+    [one] Visões de { $count } música exportadas para { $folder }
+   *[other] Visões de { $count } músicas exportadas para { $folder }
+ }
+views-cannot-export = Não foi possível exportar as visões: { $error }
+views-nothing-to-import = Nenhuma visão para importar em { $folder }
+views-cannot-read = Não foi possível ler { $folder }: { $error }
+views-left-in-old = As visões da pasta antiga ficam onde estão
+views-nothing-imported = Nada importado
+views-imported-appended = { $new ->
+    [one] Visões: { $new } música nova, { $changed } somadas, { $same } iguais
+   *[other] Visões: { $new } músicas novas, { $changed } somadas, { $same } iguais
+ }
+views-imported-overwritten = { $new ->
+    [one] Visões: { $new } música nova, { $changed } substituídas, { $same } iguais
+   *[other] Visões: { $new } músicas novas, { $changed } substituídas, { $same } iguais
+ }
+views-not-views = { $count ->
+    [one] , { $count } arquivo que não é de visões
+   *[other] , { $count } arquivos que não são de visões
+ }
+views-cannot-bring = Não foi possível trazer as visões: { $error }
