@@ -92,10 +92,16 @@ Each catalog's tests check that both locales hold the same keys, that every key 
 
 `App.browsing` says which is shown; with no song loaded it is always the browser.
 
-- **The browser** (`browser.rs`, `Browser`): the query, the matching songs (indices into the
-  catalog), the selected one and the first in view. Text arrives as SDL text-input events, started
+- **The browser** (`browser.rs`, `Browser`): the query, the filter, the matching songs (indices
+  into the catalog), the selected one and the first in view, always the first of a line of the
+  `Grid` the layout gives; and the songs opened last and starred, by `pm_pkg::CatalogSong::key`
+  (the MIDI file's content hash, else the package's id and the song's number). Recent and
+  Favorites are kept in `settings.json` (`Settings::recent`, at most `RECENT_MOST`, and
+  `Settings::favorites`), so each device has its own. A song unstarred under Favorites stays in
+  view until the filter or the search changes. Text arrives as SDL text-input events, started
   once for the window, so typing follows the keyboard layout; key events drive the rest. Enter or a
-  click calls `open_selected`, which loads the song from its package.
+  click calls `open_selected`, which loads the song from its package, puts it first in Recent and
+  keeps its key in `App::song_key` for the title row's star.
 - **The song**: key events and clicks on the Parts panel set the parts' roles, Space and the arrows
   drive the transport, Esc pauses and goes back to the browser (Tab returns).
 

@@ -12,7 +12,7 @@
 //! * [`help`] lays out and draws the keys sheet, opened over the screen with H.
 //! * [`lyrics`] draws a song's lyrics in a row above the falling notes.
 //! * [`roll_chords`] draws a song's chords across the piano rolls (experimental).
-//! * [`browser`] draws the song browser.
+//! * [`browser`] draws the song list.
 //! * [`text`] draws text in a system font, or SDL's debug font when there is none.
 //! * [`words`] holds what the screen says, in each language.
 
@@ -37,7 +37,8 @@ pub mod view;
 pub mod words;
 
 pub use crate::browser::{
-    BrowserLayout, BrowserRow, BrowserView, browser_choice_hit, draw_browser,
+    BrowserFrame, BrowserHit, BrowserLayout, BrowserRow, BrowserView, SongFilter,
+    browser_choice_hit, draw_browser,
 };
 pub use crate::choices::{ChoiceHit, ChoiceList};
 pub use crate::color::Scheme;

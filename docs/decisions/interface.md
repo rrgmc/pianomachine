@@ -94,6 +94,27 @@ the on-screen keyboard, which covers half of a landscape iPad, so the app asks f
 while the search box has been tapped or a name (a roll's or a view's) is being typed; leaving the
 list puts the keyboard away. A desktop keeps typing at once, as above.
 
+**Filters narrow the one list: All, Recent, Favorites, and one per package** (2026-12-02). The
+search still applies under each, and the list is still sorted by title, except Recent, which is
+most recent first. The songs lie in as many columns as the window has room for, each with its
+length and how many parts it has, so the list reads at a glance on a tablet as on a desktop. The
+arrows move through them; Ctrl+Left and Ctrl+Right step the filters, as typing takes the letters.
+
+## Recent and Favorites are kept on each device
+
+**The songs opened last and the songs starred are kept in `settings.json`, on each computer or
+tablet, and do not follow the song views' folder** (2026-12-02). Each is kept by the song's
+content hash, so a song keeps its star when its package is rebuilt or copied elsewhere.
+
+- **Settings, not the views folder**, because they are a person's habits on that device, like the
+  other remembered switches, and need nothing set up. The views folder is for what is worth
+  sharing between devices and is chosen on purpose.
+- **A star, on the row and in the title row**, with Ctrl+D, is the one way to make a favorite.
+  Under Favorites a song unstarred stays in view until the list changes, so a slip is undone where
+  it happened.
+- **Recent keeps the last 50 songs opened** from the list; a file opened on its own is not kept,
+  as it has no place in the list to go back to.
+
 ## The keys for parts
 
 **A number key, or a click on a part's name or Play box, toggles play; Shift with the number, or a

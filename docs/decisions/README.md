@@ -99,6 +99,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [One layout for the mouse and for touch](interface.md#one-layout-for-the-mouse-and-for-touch)
 - [Songs are picked in the app's own window](interface.md#songs-are-picked-in-the-apps-own-window)
 - [The song list is one list, searched as you type](interface.md#the-song-list-is-one-list-searched-as-you-type)
+- [Recent and Favorites are kept on each device](interface.md#recent-and-favorites-are-kept-on-each-device)
 - [The keys for parts](interface.md#the-keys-for-parts)
 - [Text is drawn in a system font](interface.md#text-is-drawn-in-a-system-font)
 - [The keys for the practice aids](interface.md#the-keys-for-the-practice-aids)

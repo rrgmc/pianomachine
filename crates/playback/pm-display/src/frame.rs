@@ -69,6 +69,8 @@ pub enum FrameHit {
     Panel(PanelId),
     /// One of the MIDI ports' tags in the title row, by its index.
     Midi(usize),
+    /// The star after Songs: star the song, or take its star away.
+    Favorite,
     /// Back to the start (the loop's start, if set), as Home.
     Restart,
     /// Play, or pause while playing, as Space.
@@ -119,6 +121,8 @@ pub struct FrameView<'a> {
     pub title: &'a str,
     /// Its artist, under the title.
     pub artist: Option<&'a str>,
+    /// Whether the song is starred; `None` for one that cannot be, a file opened on its own.
+    pub favorite: Option<bool>,
     /// The MIDI ports' tags, each with whether a click on it lists ports: empty without MIDI.
     pub midi: &'a [(String, bool)],
     /// Whether a MIDI port is open: its light is green.
@@ -238,7 +242,22 @@ impl SongFrame {
         }
         // The MIDI ports' tags, left of the panel buttons, as long as the title keeps some room.
         let small = text.small();
-        let title_x = pad + back_w + gap * 2.0;
+        let mut title_x = pad + back_w + gap * 2.0;
+        if let Some(favorite) = view.favorite {
+            let glyph = if favorite {
+                Glyph::StarFilled
+            } else {
+                Glyph::Star
+            };
+            layer.button(
+                FRect::new(title_x - gap, y, t, t),
+                ("", Some(glyph)),
+                Style::Plain,
+                favorite,
+                FrameHit::Favorite,
+            );
+            title_x += t;
+        }
         let min_title = s.pt(160.0);
         if !view.midi.is_empty() {
             right -= gap;
@@ -545,6 +564,7 @@ mod tests {
         FrameView {
             title: "(I Can't Get no) Satisfaction",
             artist: Some("Rolling Stones"),
+            favorite: Some(false),
             midi: &[],
             midi_connected: false,
             panel: Some(PanelId::Parts),
@@ -580,6 +600,7 @@ mod tests {
         let frame = SongFrame::new(&text, &view(false), (2560.0, 1600.0));
         for hit in [
             FrameHit::Back,
+            FrameHit::Favorite,
             FrameHit::Panel(PanelId::Parts),
             FrameHit::Panel(PanelId::Settings),
             FrameHit::Restart,

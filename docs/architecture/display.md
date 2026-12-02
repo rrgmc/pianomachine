@@ -369,13 +369,22 @@ SDL3_ttf's vendored HarfBuzz and plutosvg are turned off (`sdl3-ttf-sys` feature
 `no-sdlttf-harfbuzz`, `no-sdlttf-plutosvg`), as in KaraokeMachine: on MSVC they compile against the
 debug C runtime and break the link. Complex-script shaping and SVG glyphs are not needed.
 
-## The song browser
+## The song list
 
 `browser` only lays out and draws; the app owns the state.
 
-- `BrowserLayout::new(width, height, line_h)`: the title, the search line, the list rows and the
-  footer, as arithmetic, so `row_at(y)` maps a click to a row and is tested without a window.
-- `draw_browser(canvas, text, layout, view)`: `BrowserView` gives the query, the rows in view
-  (`BrowserRow`: title, and artist and package dimmed), the selected row, the footer and any
-  messages, drawn over the bottom of the list. A row with a `problem` (a song found unplayable) is
-  drawn dimmed and marked "Unplayable", followed by the reason when it is selected.
+- `BrowserLayout::new(text, frame, back)` lays out, with no drawing, what does not change from
+  frame to frame (`BrowserFrame`: the window, the scale, the packages' names): a title row as the
+  song screen's is high, with "Back to the song" at the right while one is open, the search field,
+  the filters (`SongFilter`: All, Recent, Favorites, and one per package) as chips that wrap onto
+  more lines when they do not fit, and the songs. The songs lie in as many columns as fit 340
+  points each (`cols`) and as many whole lines as fit (`rows`); each row is at least the touch
+  target high. `hit(count, x, y)` gives a `BrowserHit`: the search field, its clear cross, a
+  filter, a song or its star by its place in view, or Back.
+- `draw_browser(canvas, text, (layout, locale), view)`: `BrowserView` gives the query, whether its
+  caret shows, the filter chosen (its chip lit), the songs in view (`BrowserRow`: title, artist,
+  length, how many parts, whether starred, and a `problem` when it was found unplayable), the
+  selected one, the subtitle, what to say when no song shows, the footer and the messages, drawn
+  over the bottom of the list. A row has a cover in a color from its title with its first letter
+  or digit, the title over the artist, the length over the parts at the right, and the star. A
+  song found unplayable is drawn dimmed and marked "Unplayable", with the reason when selected.

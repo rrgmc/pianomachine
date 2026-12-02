@@ -4,11 +4,24 @@
 //! though, and a list under a finger would take the touch as a click on the row it started on. So
 //! a touch press over something that scrolls waits ([`Press`]): moved past [`SLOP_POINTS`] it scrolls
 //! that thing a line for every line the finger moves, and lifted before that it is the click it
-//! would have been. A mouse press is a click at once, as before. For every mobile platform.
+//! would have been. A mouse press is a click at once, as before. A drag let go while the finger
+//! still moves flings ([`Fling`]): what it scrolled keeps scrolling, slowing to a stop. For every
+//! mobile platform.
+
+use std::time::{Duration, Instant};
 
 /// How far a finger moves, in points, before a press becomes a drag: Apple's and Android's own
 /// thresholds are near ten.
 pub const SLOP_POINTS: f32 = 10.0;
+
+/// The slowest a finger can be let go, in points a second, and still fling.
+const FLING_FROM: f32 = 250.0;
+/// Below this speed, in points a second, a fling stops.
+const FLING_UNTIL: f32 = 20.0;
+/// How much of its speed a fling keeps after a second.
+const FLING_KEEPS: f32 = 0.135;
+/// A finger held still this long before it lifts does not fling.
+const STILL: Duration = Duration::from_millis(80);
 
 /// A touch press that may become a drag.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -21,27 +34,44 @@ pub struct Press {
     last_y: f32,
     /// How far it moved past the last whole line scrolled, in pixels.
     carry: f32,
+    /// When it last moved.
+    last_at: Instant,
+    /// How fast it moves, in pixels a second, down when positive.
+    velocity: f32,
 }
 
 impl Press {
-    /// A finger down at `start`, in pixels.
-    pub fn new(start: (f32, f32)) -> Self {
+    /// A finger down at `start`, in pixels, at `at`.
+    pub fn new(start: (f32, f32), at: Instant) -> Self {
         Self {
             start,
             dragged: false,
             last_y: start.1,
             carry: 0.0,
+            last_at: at,
+            velocity: 0.0,
         }
     }
 
-    /// The finger moved to `y`: how many whole lines of `line` pixels to scroll, positive when it
-    /// moved down, as a wheel turned up is. `slop` is [`SLOP_POINTS`] in pixels.
-    pub fn moved(&mut self, y: f32, line: f32, slop: f32) -> isize {
+    /// The finger moved to `y` at `at`: how many whole lines of `line` pixels to scroll, positive
+    /// when it moved down, as a wheel turned up is. `slop` is [`SLOP_POINTS`] in pixels.
+    pub fn moved(&mut self, y: f32, at: Instant, line: f32, slop: f32) -> isize {
         if !self.dragged {
             if (y - self.start.1).abs() < slop {
                 return 0;
             }
             self.dragged = true;
+        }
+        let seconds = at.duration_since(self.last_at).as_secs_f32();
+        if seconds > 0.0 {
+            let now = (y - self.last_y) / seconds;
+            // Smoothed, so one uneven event does not decide the fling.
+            self.velocity = if at.duration_since(self.last_at) > STILL {
+                now
+            } else {
+                0.6 * now + 0.4 * self.velocity
+            };
+            self.last_at = at;
         }
         self.carry += y - self.last_y;
         self.last_y = y;
@@ -49,29 +79,125 @@ impl Press {
         self.carry -= lines * line.max(1.0);
         lines as isize
     }
+
+    /// The finger lifted at `at`: the fling it leaves, if it was dragging and still moving fast
+    /// enough. `line` is the pixels of a line, `point` the pixels of a point.
+    pub fn fling(&self, at: Instant, line: f32, point: f32) -> Option<Fling> {
+        let moving = at.duration_since(self.last_at) < STILL;
+        (self.dragged && moving && self.velocity.abs() >= FLING_FROM * point).then_some(Fling {
+            velocity: self.velocity,
+            carry: self.carry,
+            line: line.max(1.0),
+            stop: FLING_UNTIL * point,
+            last: at,
+        })
+    }
+}
+
+/// What keeps scrolling after a finger flung it, slowing down.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Fling {
+    /// Pixels a second, down when positive.
+    velocity: f32,
+    /// Pixels moved past the last whole line.
+    carry: f32,
+    /// The pixels of a line.
+    line: f32,
+    /// The speed it stops below.
+    stop: f32,
+    /// When it last moved.
+    last: Instant,
+}
+
+impl Fling {
+    /// The fling at `at`: how many whole lines to scroll since it last moved, as [`Press::moved`]
+    /// gives them, or `None` once it has stopped.
+    pub fn step(&mut self, at: Instant) -> Option<isize> {
+        let seconds = at.duration_since(self.last).as_secs_f32();
+        self.last = at;
+        let keeps = FLING_KEEPS.powf(seconds);
+        // How far it goes while slowing from v to v·keeps: the integral of v·k^t.
+        let distance = if keeps < 1.0 {
+            self.velocity * (keeps - 1.0) / FLING_KEEPS.ln()
+        } else {
+            0.0
+        };
+        self.velocity *= keeps;
+        if self.velocity.abs() < self.stop {
+            return None;
+        }
+        self.carry += distance;
+        let lines = (self.carry / self.line).trunc();
+        self.carry -= lines * self.line;
+        Some(lines as isize)
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    fn t(ms: u64) -> Instant {
+        // A fixed start, so the tests do not depend on the clock.
+        static START: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
+        *START.get_or_init(Instant::now) + Duration::from_millis(ms)
+    }
+
     #[test]
     fn a_small_movement_is_still_a_tap() {
-        let mut press = Press::new((100.0, 200.0));
-        assert_eq!(press.moved(205.0, 40.0, 20.0), 0);
-        assert_eq!(press.moved(195.0, 40.0, 20.0), 0);
+        let mut press = Press::new((100.0, 200.0), t(0));
+        assert_eq!(press.moved(205.0, t(10), 40.0, 20.0), 0);
+        assert_eq!(press.moved(195.0, t(20), 40.0, 20.0), 0);
         assert!(!press.dragged);
     }
 
     #[test]
     fn a_drag_scrolls_a_line_for_each_line_moved() {
-        let mut press = Press::new((100.0, 200.0));
+        let mut press = Press::new((100.0, 200.0), t(0));
         // Past the slop, the movement counts from where the finger came down.
-        assert_eq!(press.moved(230.0, 40.0, 20.0), 0);
+        assert_eq!(press.moved(230.0, t(30), 40.0, 20.0), 0);
         assert!(press.dragged);
-        assert_eq!(press.moved(245.0, 40.0, 20.0), 1);
-        assert_eq!(press.moved(330.0, 40.0, 20.0), 2);
+        assert_eq!(press.moved(245.0, t(40), 40.0, 20.0), 1);
+        assert_eq!(press.moved(330.0, t(50), 40.0, 20.0), 2);
         // Up is the other way, and what was left over carries.
-        assert_eq!(press.moved(240.0, 40.0, 20.0), -2);
+        assert_eq!(press.moved(240.0, t(60), 40.0, 20.0), -2);
+    }
+
+    #[test]
+    fn a_quick_drag_let_go_flings_and_slows_to_a_stop() {
+        let mut press = Press::new((100.0, 200.0), t(0));
+        for i in 1..=10 {
+            press.moved(200.0 + 30.0 * i as f32, t(i * 16), 40.0, 20.0);
+        }
+        let mut fling = press.fling(t(170), 40.0, 1.0).expect("a fling");
+        let mut lines = 0;
+        let mut steps = 0;
+        let mut ms = 170;
+        while let Some(n) = fling.step(t(ms)) {
+            assert!(n >= 0, "it keeps going down");
+            lines += n;
+            steps += 1;
+            ms += 16;
+            assert!(steps < 1000, "it stops");
+        }
+        assert!(lines > 10, "{lines} lines");
+    }
+
+    #[test]
+    fn a_slow_drag_or_one_held_still_does_not_fling() {
+        let mut press = Press::new((100.0, 200.0), t(0));
+        for i in 1..=10 {
+            press.moved(200.0 + 2.0 * i as f32 + 20.0, t(i * 100), 40.0, 20.0);
+        }
+        assert_eq!(press.fling(t(1010), 40.0, 1.0), None, "too slow");
+        let mut press = Press::new((100.0, 200.0), t(0));
+        press.moved(300.0, t(16), 40.0, 20.0);
+        press.moved(400.0, t(32), 40.0, 20.0);
+        assert_eq!(press.fling(t(500), 40.0, 1.0), None, "held still first");
+        assert_eq!(
+            Press::new((0.0, 0.0), t(0)).fling(t(1), 40.0, 1.0),
+            None,
+            "a tap"
+        );
     }
 }

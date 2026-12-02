@@ -45,7 +45,17 @@ pub struct Settings {
     /// The views folder, where the song views live, chosen in the Views list; when none,
     /// `views::default_folder`'s.
     pub views_folder: Option<String>,
+    /// The songs opened from the song list, most recent first, by their catalog key
+    /// (`pm_pkg::CatalogSong::key`); at most [`RECENT_MOST`].
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub recent: Vec<String>,
+    /// The songs starred in the song list, by their catalog key, in the order starred.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub favorites: Vec<String>,
 }
+
+/// How many songs the song list's Recent keeps.
+pub const RECENT_MOST: usize = 50;
 
 impl Default for Settings {
     fn default() -> Self {
@@ -55,6 +65,8 @@ impl Default for Settings {
             display: DisplaySettings::default(),
             locale: None,
             views_folder: None,
+            recent: Vec::new(),
+            favorites: Vec::new(),
         }
     }
 }

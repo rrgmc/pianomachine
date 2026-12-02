@@ -83,7 +83,7 @@ impl Scheme {
 /// difference (CIEDE2000), from every color before it and from their darker shades, so the
 /// first few parts get the most distinct colors. Sixteen, one per MIDI channel; past them, they
 /// repeat.
-const PART_COLORS: [Rgb; 16] = [
+pub(crate) const PART_COLORS: [Rgb; 16] = [
     (245, 165, 40),  // orange
     (0, 195, 0),     // green
     (255, 75, 90),   // red

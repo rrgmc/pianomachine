@@ -64,6 +64,14 @@ help-footer-pages = Page { $page } of { $pages }    Left/Right or a click: more 
 browser-search-hint = Type to search
 browser-unplayable = Unplayable
 browser-unplayable-why = Unplayable: { $problem }
+browser-back = Back to the song
+browser-all = All
+browser-recent = Recent
+browser-favorites = Favorites
+browser-parts = { $count ->
+    [one] 1 part
+   *[other] { $count } parts
+}
 
 ## Fonts
 
