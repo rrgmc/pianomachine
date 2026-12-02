@@ -1255,6 +1255,12 @@ impl Screen {
             }
         }
         drop(labels);
+        // The roll of the part under the parts list's cursor, framed, keys and all.
+        let cursor_roll =
+            shown.and_then(|s| self.cursor_roll(overlay.parts_cursor, s.roll, drawn.len()));
+        if let Some(board) = cursor_roll.and_then(|r| drawn.get(r)) {
+            draw_roll_frame(canvas, board, top, height)?;
+        }
         // A roll whose keys the window squeezes too narrow to read says so, rather than a roll
         // being refused: the player widens the window or takes a roll away.
         for board in drawn.iter().filter(|b| too_narrow(b)) {
@@ -1444,6 +1450,18 @@ impl Screen {
             })
             .collect();
         (roll, numbers)
+    }
+
+    /// The roll drawn, among `drawn` rolls, that the part under the parts list's `cursor` falls
+    /// on, with `roll` each part's roll among those drawn: framed, so the player sees which roll
+    /// is the part's. None with one roll drawn, which needs no telling, and none for a part with
+    /// no melodic notes, such as the drums, which falls on no roll.
+    fn cursor_roll(&self, cursor: Option<usize>, roll: &[u8], drawn: usize) -> Option<usize> {
+        let part = cursor?;
+        let melodic = self.part_keys.get(part).is_some_and(Option::is_some);
+        (drawn > 1 && melodic)
+            .then(|| usize::from(roll.get(part).copied().unwrap_or(0)))
+            .filter(|&r| r < drawn)
     }
 
     /// The kind pictures over each of `rolls` piano rolls, beside its number: every melodic part
@@ -2479,6 +2497,32 @@ fn draw_too_narrow(
         band.y + pad / 2.0,
         Color::RGB(250, 205, 100),
     )
+}
+
+/// How thick the frame around the cursor part's roll is, in pixels: it sits in the gap beside
+/// the roll, [`Screen::ROLL_GAP`] wide, so it covers no key.
+const ROLL_FRAME: f32 = 3.0;
+
+/// Frames `board`'s roll, from `top` down to `bottom` over its keys, just outside its edges, as
+/// the roll of the part under the parts list's cursor.
+fn draw_roll_frame(
+    canvas: &mut WindowCanvas,
+    board: &Keyboard,
+    top: f32,
+    bottom: f32,
+) -> Result<(), sdl3::Error> {
+    let (left, right) = board.edges();
+    canvas.set_draw_color(Color::RGB(150, 150, 235));
+    for i in 0..ROLL_FRAME as i32 {
+        let i = i as f32 + 1.0;
+        canvas.draw_rect(FRect::new(
+            left - i,
+            top + i - 1.0,
+            right - left + 2.0 * i,
+            bottom - top - 2.0 * (i - 1.0),
+        ))?;
+    }
+    Ok(())
 }
 
 fn draw_roll_gap(
@@ -3992,6 +4036,32 @@ mod tests {
         assert_eq!(kept(3, [1, 1], 0), ([0, 0, 0], vec![1]));
         // Every roll used: all drawn as they are.
         assert_eq!(kept(2, [0, 1], 1), ([0, 1, 1], vec![0, 1]));
+    }
+
+    #[test]
+    fn the_cursor_parts_roll_is_framed_only_beside_others() {
+        // Two melodic parts and the drums.
+        let song = Song {
+            notes: vec![note(36, 0), note(64, 1), note(38, 9)],
+            duration_us: 100_000,
+            ..Song::default()
+        };
+        let parts = Parts::automatic(&song);
+        let screen = Screen::for_song(&song, &parts, 0);
+        let drums = (0..3)
+            .find(|&i| screen.part_keys[i].is_none())
+            .expect("a drum part");
+        let melodic: Vec<usize> = (0..3).filter(|&i| i != drums).collect();
+        let mut roll = vec![0; 3];
+        roll[melodic[1]] = 1;
+        // Each melodic part's own roll, with two drawn.
+        assert_eq!(screen.cursor_roll(Some(melodic[0]), &roll, 2), Some(0));
+        assert_eq!(screen.cursor_roll(Some(melodic[1]), &roll, 2), Some(1));
+        // The drums fall on no roll; no cursor, no frame.
+        assert_eq!(screen.cursor_roll(Some(drums), &roll, 2), None);
+        assert_eq!(screen.cursor_roll(None, &roll, 2), None);
+        // One roll drawn needs no telling.
+        assert_eq!(screen.cursor_roll(Some(melodic[1]), &[0; 3], 1), None);
     }
 
     #[test]
