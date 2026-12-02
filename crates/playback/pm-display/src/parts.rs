@@ -382,7 +382,12 @@ impl PartsLayout {
                     .into_owned()
             },
         );
-        // In the slim panel, their pictures alone.
+        // In the slim panel, their pictures alone, as low as the rows' own buttons.
+        let button_h = if view.slim {
+            control_h(s, Density::Compact)
+        } else {
+            t
+        };
         let buttons = [
             (every, Glyph::Every, view.play_all, PartsHit::ShowEvery),
             (reset, Glyph::Restart, view.reset_armed, PartsHit::Reset),
@@ -396,9 +401,15 @@ impl PartsLayout {
             } else {
                 (label.as_str(), None)
             };
-            rows.button(FRect::new(bx, y, each, t), face, Style::Chip, *on, *hit);
+            rows.button(
+                FRect::new(bx, y, each, button_h),
+                face,
+                Style::Chip,
+                *on,
+                *hit,
+            );
         }
-        y += t;
+        y += button_h;
         // At the foot, as it is seldom changed: the parts by channel.
         if let Some(on) = view.by_channel.filter(|_| !view.slim) {
             y += s.pt(10.0);
@@ -1139,6 +1150,11 @@ mod tests {
             assert!(!has(hit), "{hit:?} gone");
         }
         assert!(layout.kinds.is_empty(), "no kind pictures");
+        let views = rect_of(&layout, PartsHit::Views);
+        assert!(
+            views.h < Scale::new(1.0, false).target(),
+            "the buttons under the rows are low"
+        );
         let lights = layout
             .rows
             .widgets
