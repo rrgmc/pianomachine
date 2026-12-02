@@ -440,6 +440,18 @@ impl PartView for PianoRoll {
 const CHORD_US: u64 = 30_000;
 
 /// Where `note`, on the key at `span`, falls in `frame`, in pixels.
+/// The boxes [`PianoRoll`] draws for `notes` on `frame`'s roll, both passes': every pitched note
+/// still falling or sounding on a key the roll shows.
+pub(crate) fn note_boxes<'a>(
+    frame: &'a Frame,
+    notes: &'a [Note],
+) -> impl Iterator<Item = FRect> + 'a {
+    notes
+        .iter()
+        .filter(|note| !note.drums && note.end_us > frame.now_us)
+        .filter_map(|note| Some(note_rect(frame, frame.keyboard.span(note.key)?, note)))
+}
+
 fn note_rect(frame: &Frame, span: crate::keyboard::KeySpan, note: &Note) -> FRect {
     let y_top = frame.y_of(note.end_us).max(frame.top);
     let y_bottom = frame.y_of(note.start_us).min(frame.hit_y);

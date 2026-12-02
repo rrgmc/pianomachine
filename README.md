@@ -388,10 +388,11 @@ transposed song still shows the chords of the original key.
 
 **Chords on the rolls** (Settings, under Experimental; off at first, or `--roll-chords
 off|chart|detected`) draws a faint line across a piano roll where each chord starts, falling with
-the notes, with the chord's name above it at the roll's left, as large as the notes' names. **The
-song's chart** shows the chords the file marks, as written, on every roll. **Detected per part** names the chords each part
-plays from its own notes (`Am7`, `F#`, `C/E`, following a transposition), on the roll of the part
-that holds the most chords: a part that plays one note at a time, such as the tune or the bass,
+the notes, with the chord's name above it, as large as the notes' names, at the roll's left or, past
+the notes there, the first free place to the right. **The song's chart** shows the chords the
+file marks, as written, on every roll. **Detected per part** names the chords each part plays
+from its own notes (`Am7`, `F#`, `C/E`, following a transposition), on the roll of the part that
+holds the most chords: a part that plays one note at a time, such as the tune or the bass,
 gets none. Detected chords agree with a human chart about three beats in four.
 
 Text in the file that is not sung is left out: sequencer credits and contact details, publishers'

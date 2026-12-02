@@ -46,7 +46,7 @@ use crate::sections::{Change, Glide, Sections, widest_together};
 use crate::text::Text;
 use crate::view::{
     self, DrumLane, DrumLanes, DrumStrip, Frame, Keys, Lit, Look, Paint, PartView, PianoRoll,
-    draw_label, draw_octave, rgb, run_starts,
+    draw_label, draw_octave, note_boxes, rgb, run_starts,
 };
 
 /// Room between the keys hint and the status, and the title.
@@ -1055,9 +1055,9 @@ impl Screen {
                 .iter()
                 .map(|keyboard| Frame { keyboard, ..frame })
                 .collect();
-            self.draw_notes(canvas, &frames, shown, &mut lits)?;
+            let boxes = self.draw_notes(canvas, &frames, shown, &mut lits)?;
             if !drums_only {
-                self.draw_roll_chords(canvas, text, &frames, shown)?;
+                self.draw_roll_chords(canvas, text, &frames, &boxes, shown)?;
             }
             if let Some(fit) = &fit {
                 for (frame, change) in frames.iter().zip(&fit.coming) {
@@ -1462,13 +1462,16 @@ impl Screen {
     /// no part played on it shows no notes. With [`Shown::drums_always`], the drum notes of the
     /// parts not drawn so, hidden or out of focus included, are drawn dimmed too, under the rest,
     /// as a guide. Otherwise a part hidden and not played is drawn in none of these ways.
+    ///
+    /// Returns the boxes drawn on each roll, by frame, for the chords' names to keep clear of.
     fn draw_notes(
         &self,
         canvas: &mut WindowCanvas,
         frames: &[Frame],
         shown: Shown,
         lits: &mut [Lit],
-    ) -> Result<(), sdl3::Error> {
+    ) -> Result<Vec<Vec<FRect>>, sdl3::Error> {
+        let mut boxes = vec![Vec::new(); frames.len()];
         // One roll per frame: a part on a roll past them falls on the last.
         let place = Place {
             count: frames.len(),
@@ -1506,18 +1509,23 @@ impl Screen {
             // Guides fall in the drum strip, which every frame shares: the first draws them.
             let roll = if is_guide { 0 } else { place.roll(part) };
             view.draw(canvas, &frames[roll], notes, starts, paint, &mut lits[roll])?;
+            // Once a part, in its first pass, which finds both passes' boxes.
+            if !is_guide && keys == Keys::White {
+                boxes[roll].extend(note_boxes(&frames[roll], notes));
+            }
         }
-        Ok(())
+        Ok(boxes)
     }
 
     /// The chords [`Shown::roll_chords`] asks for, across each roll of `frames`, over its notes:
     /// the song's chart on every roll, or on each the chords of the part drawn on it that names
-    /// chords longest.
+    /// chords longest. Each name keeps clear of its roll's `boxes`, by frame.
     fn draw_roll_chords(
         &self,
         canvas: &mut WindowCanvas,
         text: &Text,
         frames: &[Frame],
+        boxes: &[Vec<FRect>],
         shown: Shown,
     ) -> Result<(), sdl3::Error> {
         match shown.roll_chords {
@@ -1534,20 +1542,20 @@ impl Screen {
                     .take_while(|m| m.time_us <= until)
                     .map(|m| (m.time_us, m.symbol.as_str()))
                     .collect();
-                for frame in frames {
-                    roll_chords::draw(canvas, text, frame, &in_view)?;
+                for (frame, boxes) in frames.iter().zip(boxes) {
+                    roll_chords::draw(canvas, text, frame, boxes, &in_view)?;
                 }
             }
             RollChords::Detected => {
                 let place = Place::of(&shown);
                 let on_rolls = self.roll_parts(shown.played, shown.hidden, place);
-                for (frame, parts) in frames.iter().zip(&on_rolls) {
+                for ((frame, parts), boxes) in frames.iter().zip(&on_rolls).zip(boxes) {
                     let named = |p: &&usize| self.part_chords_us.get(**p).copied().unwrap_or(0);
                     let Some(&part) = parts.iter().filter(|p| named(p) > 0).max_by_key(named)
                     else {
                         continue;
                     };
-                    roll_chords::draw(canvas, text, frame, &self.part_chords[part])?;
+                    roll_chords::draw(canvas, text, frame, boxes, &self.part_chords[part])?;
                 }
             }
         }

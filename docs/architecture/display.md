@@ -123,10 +123,13 @@ over the line waiting.
 ## Chords on the rolls
 
 `roll_chords::draw` draws, over one roll's `Frame`, a line one pixel high across the keyboard's
-`edges` at `Frame::y_of` each mark's start, blended faint, and the mark's name in `Text::small`
-above it at the roll's left. `roll_chords::placed` decides with no SDL which marks between now and
-the lookahead are drawn and which keep their name: one whose name would rise past the falling
-area's top, or overlap the name of the mark below it, keeps only its line.
+`edges` at `Frame::y_of` each mark's start, blended faint, and the mark's name in the main `Text`
+above it. `roll_chords::placed` decides with no SDL which marks between now and the lookahead are
+drawn, which keep their name and where it goes: at the roll's left, or slid right by `clear_x` to
+the first place no note box crosses the name's band, so it covers no note's name. The boxes are
+what `Screen::draw_notes` returns, per roll, from `view::note_boxes`, the rectangles `PianoRoll`
+draws. A mark whose name would rise past the falling area's top, overlap the name of the mark
+below it, or find no gap between the boxes keeps only its line.
 
 The marks come from `RollChords`. **The chart**: `Song::chord_marks` in view, as written, the same
 on every roll. **Detected**: `Screen::for_song` runs `pm_song::detect_parts` (the `Detector::PART`
