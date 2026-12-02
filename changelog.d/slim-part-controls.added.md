@@ -1,0 +1,1 @@
+- The song list can be a table: a line a song with a column each for the title, the artist, the length and the parts. Two buttons at the right of the filters switch between it and the grid, and the choice is remembered.

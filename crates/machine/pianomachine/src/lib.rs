@@ -160,7 +160,7 @@ use pm_display::{
 };
 use pm_display::{
     ChoiceHit, FrameHit, FrameView, Notice, PanelId, PanelState, PartsHit, PartsLayout, PartsView,
-    Role, RollChords, SideHit, SidePanelLayout, SongFrame, Transport,
+    Role, RollChords, ScreenOn, SideHit, SidePanelLayout, SongFrame, Transport,
 };
 use pm_pkg::{Catalog, Grouping, Playable, SongEntry};
 use pm_song::{NO_PART, Parts, Song};
@@ -201,6 +201,10 @@ const TEXT_PT: f32 = 20.0;
 /// Whether text input brings up an on-screen keyboard, as it does on a tablet or a phone, so the
 /// app turns it on only while something waits for typing (see `App::wants_text`).
 const ON_SCREEN_KEYBOARD: bool = cfg!(any(target_os = "android", target_os = "ios"));
+
+/// Whether F10 opens the packages folder in a file manager, as KaraokeMachine's `FILE_MANAGER`:
+/// nothing on iOS or Android takes a folder and shows it (`pm-osopen` would answer `NotFound`).
+const FILE_MANAGER: bool = !cfg!(any(target_os = "android", target_os = "ios"));
 
 /// The keys sheet, open on page `page`: every key of the song screen, by what it is for.
 fn keys_sheet(page: usize) -> HelpSheet {
@@ -286,6 +290,11 @@ fn keys_sheet(page: usize) -> HelpSheet {
             ],
         ),
     ];
+    if FILE_MANAGER {
+        sections[0]
+            .keys
+            .push(("F10".into(), say("keys-packages-folder")));
+    }
     #[cfg(feature = "midi")]
     sections.push(section(
         "keys-section-midi",
@@ -415,7 +424,9 @@ struct Args {
     language_list: bool,
     /// The panel a screenshot shows open (`--panel`): Parts unless another is named, or none.
     panel: Option<PanelId>,
-    /// Whether that panel is the slim Parts panel (`--panel slim`).
+    /// Whether a screenshot of the song list shows it as a table (`--table`).
+    table: bool,
+    /// Whether that panel is the slim Parts panel, the part in focus opened (`--panel slim`).
     parts_slim: bool,
     /// Whether that panel lies over the notes rather than pinned beside them (`--panel-over`).
     panel_over: bool,
@@ -534,7 +545,7 @@ fn parse_args(
         rolls: 1,
         roll: Vec::new(),
         roll_names: Vec::new(),
-        lights: settings.display.part_lights,
+        lights: settings.display.part_lights || LIGHTS_ALWAYS,
         timelines: settings.display.part_timelines,
         translate_instruments: settings.display.translate_instruments,
         drums: settings.display.drums_always,
@@ -574,6 +585,7 @@ fn parse_args(
         panel: Some(PanelId::Parts),
         parts_slim: false,
         panel_over: false,
+        table: false,
         keys_page: None,
     };
     let mut it = arguments.into_iter();
@@ -587,6 +599,7 @@ fn parse_args(
                     .push(it.next().context("--packages needs a folder")?.into());
             }
             Some("--play") => args.play = true,
+            Some("--table") => args.table = true,
             Some("--screenshot") => {
                 args.screenshot = Some(it.next().context("--screenshot needs a path")?.into());
             }
@@ -1688,12 +1701,17 @@ struct App {
     /// Whether the panels are pinned beside the notes rather than over them; the Parts panel's
     /// pin sets it for all of them.
     panels_pinned: bool,
-    /// Whether the Parts panel is slim (Tab's second press): names and Solo only.
+    /// Whether the Parts panel is slim (its header's width button): names, each with a button
+    /// that opens its controls in place of the name. Kept while the panel is closed.
     parts_slim: bool,
+    /// The parts whose controls the slim panel shows on a line under them.
+    parts_opened: Vec<usize>,
     /// Whether the Parts panel shows each part's timeline in place of its roles (G), remembered.
     timelines: bool,
     /// Whether each part in the parts list has a light that is lit while a note of it sounds.
     lights: bool,
+    /// When the screen is kept from sleeping (Settings, on a tablet or a phone), remembered.
+    screen_on: ScreenOn,
     /// Whether the drum lanes are shown whenever the song has drums, the drums of the parts not
     /// played falling dimmed; otherwise only while a part with drums is played.
     drums_always: bool,
@@ -1919,6 +1937,7 @@ impl App {
         }
         self.views_menu = None;
         self.loaded = Some(loaded);
+        self.parts_opened.clear();
         self.restore_scheme();
         self.reset_asked = None;
         self.title = title;
@@ -2551,6 +2570,43 @@ impl App {
         }
     }
 
+    /// Shows the packages folder in the system's file manager (F10, on either screen), made first
+    /// if it is not there, as KaraokeMachine's F10 does. A failure is said where the person looks:
+    /// the song list's line, or the song screen's notice.
+    ///
+    /// On the event loop rather than KaraokeMachine's thread: the opener (`start`, `open`,
+    /// `xdg-open`) hands the folder over and returns at once, and audio plays on its own thread.
+    fn open_packages_folder(&mut self) {
+        let Some(dir) = self.packages_dir.clone() else {
+            return self.say_failure(say("folder-none"));
+        };
+        let opened = std::fs::create_dir_all(&dir).and_then(|()| pm_osopen::open(&dir));
+        match opened {
+            Ok(()) => tracing::debug!(folder = %dir.display(), "opened the packages folder"),
+            Err(error) => {
+                tracing::warn!(folder = %dir.display(), %error, "cannot open the packages folder");
+                self.say_failure(say_with(
+                    "folder-cannot-open",
+                    &[
+                        ("folder", dir.display().to_string().into()),
+                        ("error", error.to_string().into()),
+                    ],
+                ));
+            }
+        }
+    }
+
+    /// Says `why` something asked for failed: on the song list's line, or as the song screen's
+    /// notice.
+    fn say_failure(&mut self, why: String) {
+        if self.browsing {
+            self.added = None;
+            self.song_problem = Some(why);
+        } else {
+            self.notify(why);
+        }
+    }
+
     /// Shows `text` briefly in the middle of the song's screen.
     fn notify(&mut self, text: impl Into<String>) {
         self.notice = Some((text.into(), Instant::now()));
@@ -2898,16 +2954,9 @@ impl App {
     }
 
     /// Opens panel `id` at the side, or closes it when it is open; one panel is open at a time.
-    /// Parts opens scrolled to the part in focus, and steps through three: whole, slim, closed.
+    /// Parts opens scrolled to the part in focus, slim or whole as it was last.
     fn toggle_panel(&mut self, id: PanelId) {
         let open = self.panel == Some(id);
-        if id == PanelId::Parts && open && !self.parts_slim {
-            self.parts_slim = true;
-            return;
-        }
-        if id == PanelId::Parts {
-            self.parts_slim = false;
-        }
         self.panel = if open { None } else { Some(id) };
         self.panel_scroll = 0.0;
         if self.panel == Some(PanelId::Parts)
@@ -2988,7 +3037,8 @@ impl App {
             controls,
             click_volume: self.practice.click_volume,
             last_chord: self.last_chord,
-            part_lights: self.lights,
+            part_lights: (!LIGHTS_ALWAYS).then_some(self.lights),
+            screen_on: SCREEN_ON_CHOICE.then_some(self.screen_on),
             roll_names: self.roll_names_shown(),
             bank: self.bank_name.clone(),
             bank_status: self
@@ -3059,6 +3109,7 @@ impl App {
                 (self.screen.timelines(), self.screen.progress(now))
             }),
             slim: self.parts_slim,
+            opened: &self.parts_opened,
         }
     }
 
@@ -3090,6 +3141,7 @@ impl App {
             PartsHit::Close => self.panel = None,
             PartsHit::Pin => self.panels_pinned = !self.panels_pinned,
             PartsHit::Timelines => self.toggle_timelines(),
+            PartsHit::Slim => self.parts_slim = !self.parts_slim,
             PartsHit::Role(part, role) => self.set_role(part, role),
             PartsHit::NextRole(part) => {
                 if let Some(loaded) = &self.loaded
@@ -3100,6 +3152,13 @@ impl App {
                 }
             }
             PartsHit::Solo(part) => self.toggle_solo(part),
+            PartsHit::Open(part) => {
+                if let Some(at) = self.parts_opened.iter().position(|&p| p == part) {
+                    self.parts_opened.remove(at);
+                } else {
+                    self.parts_opened.push(part);
+                }
+            }
             PartsHit::Roll(part) => self.step_roll(part, false),
             PartsHit::Select(part) => {
                 if let Some(loaded) = &mut self.loaded {
@@ -3142,6 +3201,7 @@ impl App {
             SideHit::ClickVolume(up) => self.step_click_volume(up),
             SideHit::LastChord => self.toggle_last_chord(),
             SideHit::PartLights => self.toggle_part_lights(),
+            SideHit::ScreenOn(choice) => self.choose_screen_on(choice),
             SideHit::NameRoll(roll) => self.start_roll_naming(roll),
             SideHit::RollChords(choice) => {
                 if choice != self.roll_chords {
@@ -3368,6 +3428,7 @@ impl App {
                 scale: self.scale,
                 packages: &packages,
                 locale: words::locale(),
+                table: self.settings.display.song_table,
             },
             self.loaded.is_some(),
         )
@@ -3492,6 +3553,7 @@ impl App {
                 }
             }
             Some(BrowserHit::Back) => self.browsing = false,
+            Some(BrowserHit::Table(table)) => self.remember(|s| s.display.song_table = table),
         }
     }
 
@@ -4181,8 +4243,25 @@ impl App {
         }));
     }
 
+    /// When the screen is kept from sleeping (Settings), remembered.
+    fn choose_screen_on(&mut self, choice: ScreenOn) {
+        if !SCREEN_ON_CHOICE || choice == self.screen_on {
+            return;
+        }
+        self.screen_on = choice;
+        self.remember(|s| choice.name().clone_into(&mut s.display.screen_on));
+        self.notify(say(match choice {
+            ScreenOn::Never => "notice-screen-on-never",
+            ScreenOn::Playing => "notice-screen-on-playing",
+            ScreenOn::Always => "notice-screen-on-always",
+        }));
+    }
+
     /// The parts list's lights on or off (N), remembered.
     fn toggle_part_lights(&mut self) {
+        if LIGHTS_ALWAYS {
+            return;
+        }
         self.lights = !self.lights;
         let on = self.lights;
         self.remember(|s| s.display.part_lights = on);
@@ -4886,6 +4965,13 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
             app.panel = args.panel;
             app.parts_slim = args.parts_slim;
             app.panels_pinned = !args.panel_over;
+            // The slim panel with the part in focus opened, so its controls are seen.
+            app.parts_opened = args
+                .parts_slim
+                .then(|| app.loaded.as_ref().map(Loaded::focus))
+                .flatten()
+                .into_iter()
+                .collect();
             #[cfg(feature = "midi")]
             {
                 app.screenshot_held = args.held;
@@ -4913,6 +4999,7 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
                 app.catalog.set_playable(index, playable);
             }
             app.browser.set_query(&app.catalog, args.search.clone());
+            app.settings.display.song_table = args.table;
             app.draw_browser(canvas).context("drawing")?;
         }
     }
@@ -5023,6 +5110,14 @@ fn left_press(app: &mut App, canvas: &WindowCanvas, size: (f32, f32), (x, y): (f
 
 /// Whether the window fills a device's screen, with no place or size of its own to remember.
 const WINDOW_IS_FIXED: bool = cfg!(any(target_os = "android", target_os = "ios"));
+
+/// Whether the parts' lights are always on, with no switch: on a tablet or a phone, where a touch
+/// in the side panel turns them off unnoticed and nothing on screen says how they went.
+const LIGHTS_ALWAYS: bool = cfg!(any(target_os = "android", target_os = "ios"));
+
+/// Whether Settings offers a choice of when the screen is kept on: on a tablet or a phone, which
+/// sleeps after a minute or two untouched. A computer keeps it on while a song plays.
+const SCREEN_ON_CHOICE: bool = cfg!(any(target_os = "android", target_os = "ios"));
 
 /// The window's rect right now, or `None` where it is not an ordinary window.
 ///
@@ -5163,8 +5258,14 @@ fn run(settings: Settings, args: Args) -> Result<()> {
         clock: Clock::default(),
         panels_pinned: true,
         parts_slim: false,
+        parts_opened: Vec::new(),
         timelines: args.timelines,
         lights: args.lights,
+        screen_on: if SCREEN_ON_CHOICE {
+            settings.display.screen_on()
+        } else {
+            ScreenOn::default()
+        },
         drums_always: args.drums,
         problems,
         bank_notice: Vec::new(),
@@ -5350,7 +5451,8 @@ fn run(settings: Settings, args: Args) -> Result<()> {
     let text_input = video.text_input();
 
     let mut meter = FrameMeter::default();
-    // SDL keeps the screen on from the start; the app keeps it on only while a song plays.
+    // SDL keeps the screen on from the start; the app keeps it on as Settings chooses, by default
+    // only while a song plays.
     let mut screen_kept_on = !video.is_screen_saver_enabled();
     'running: loop {
         let frame_start = Instant::now();
@@ -5385,6 +5487,8 @@ fn run(settings: Settings, args: Args) -> Result<()> {
                 } => {
                     if app.language_key(key, keymod) {
                         // The language list took it, or Ctrl+L opened it.
+                    } else if key == Keycode::F10 && FILE_MANAGER {
+                        app.open_packages_folder();
                     } else if app.browsing {
                         if !app.browser_key(key, keymod, grid) {
                             break 'running;
@@ -5514,13 +5618,14 @@ fn run(settings: Settings, args: Args) -> Result<()> {
             app.folder_pick = Some((purpose, answered));
         }
         let playing = app.position().1;
-        if playing != screen_kept_on {
-            if playing {
+        let keep_on = app.screen_on.keeps_on(playing);
+        if keep_on != screen_kept_on {
+            if keep_on {
                 video.disable_screen_saver();
             } else {
                 video.enable_screen_saver();
             }
-            screen_kept_on = playing;
+            screen_kept_on = keep_on;
         }
         app.poll_folder();
         app.ask_bank_file(canvas.window());

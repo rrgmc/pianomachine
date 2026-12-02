@@ -89,6 +89,20 @@ full-height panel hid the notes under the empty part of it for nothing: Practice
 window's height. A pinned panel takes a column of its own and keeps the full height, as the notes
 never fall there.
 
+**A button beside the Parts panel's close makes it slim and back; Tab and the Parts tab only open
+and close it** (2026-12-02; replaces Tab stepping through whole, slim and closed, below). One key
+doing two things was found confusing in use, and a tablet needs a button anyway. The slim panel
+is remembered while the panel is closed.
+
+**The slim panel keeps the piano rolls, and each part's controls open on a line under it**
+(2026-12-02; amends the entry below). A part's row ends in a **⋯** button that opens a line under
+the row with its roles as pictures, its roll chip and Solo; any number of parts can be open, and
+they close when another song opens. Trying a part's role is the commonest change once a song is
+set up, and the rolls are set alongside it. Shown in place of the name, the controls hid which part
+they were for and made the panel wider; under it the name stays, and a tablet has room to tap. The
+slim panel is 270 points wide (320 on a touch screen), its rolls line saying only *Rolls*. The
+part's kind picture shows before its name, as in the full layout.
+
 **Tab steps the Parts panel through three: whole, slim and closed**, as does the Parts tab
 (2026-12-02). The slim panel keeps each part's name and Solo, and Show every part, Reset and Views
 as pictures; the roles, the rolls, the timelines and By channel go. Once a song is set up the roles
@@ -131,6 +145,12 @@ the title, the artist, the length and the number of parts, in a grid that uses t
 Filters above it pick **All**, **Recent**, **Favorites** or one package. Typing still searches at
 once on a desktop, and a tap on the field searches on a tablet.
 
+**The song list can also be a table, and remembers which** (2026-12-02). Two buttons at the right of
+the filters switch between the grid and a table: a line a song, under a line naming the columns,
+with a column each for the title, the artist, the length and the parts, and the star. The grid
+suits a few songs looked over at a glance; the table fits more on a screen and lines the
+artists and lengths up, which a long catalog is scanned by.
+
 **One part always falls: the last part played cannot be given *Heard* or *Off*, and a notice
 says why** (2026-12-02; replaces the entry below). A screen watching the part in focus, with every
 role saying nothing falls, read as a mistake rather than a mode; the notice explains the refusal.
@@ -166,6 +186,13 @@ as any other app, so a forgotten tablet still sleeps. Until then SDL kept the sc
 time the app ran. A song playing on unseen, with the app behind another or the device locked,
 is never what was meant: the player comes back to it paused where it was.
 
+**On a tablet or a phone, Settings chooses when the screen is kept on: never, while a song plays,
+or always** (2026-12-02). While a song plays is the default, as above; the choice is remembered. A
+device sleeps after a minute or two untouched, so a player who reads a passage, sets up parts or
+practices with the song paused loses the screen in the middle of it: Always is for them. Never
+leaves the device's own sleep in charge, for one whose battery matters more. A computer has no
+choice: its sleep timeout is long and set by the person.
+
 ## Songs are picked in the app's own window
 
 **The song list and the parts list are in the app window, used with the keyboard and the mouse**
@@ -194,6 +221,11 @@ search still applies under each, and the list is still sorted by title, except R
 most recent first. The songs lie in as many columns as the window has room for, each with its
 length and how many parts it has, so the list reads at a glance on a tablet as on a desktop. The
 arrows move through them; Ctrl+Left and Ctrl+Right step the filters, as typing takes the letters.
+
+**F10 opens the packages folder in the system's file manager** (2026-12-02), on the song list and
+the song screen, as KaraokeMachine's F10 does: the quickest way to put a package there or take one
+out. It is made first if it is not there yet. Not on iOS or Android, which have nothing that shows
+a folder; the iPad's packages are in the Files app.
 
 ## Recent and Favorites are kept on each device
 
@@ -465,6 +497,10 @@ not only what is heard. The lights are on by default, N's choice is
 [remembered](#the-players-switches-are-remembered-a-songs-are-not), and `--no-lights` turns them
 off for one run; they take a narrow column and help
 most to someone choosing parts.
+
+**On a tablet or a phone the lights are always on, with no switch** (2026-12-02). There a touch in
+the View panel turned them off unnoticed, a choice then remembered, and with no N key in sight
+nothing told how to get them back. They show in the slim Parts panel too.
 
 **With the colors by part, each part's name sits on a chip drawn as its falling notes are**
 (2026-12-01; since 2026-12-02 each row of the Parts panel has a number square in its part's color

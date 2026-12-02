@@ -157,8 +157,16 @@ pub enum Glyph {
     Solo,
     /// Three bars staggered along a line: the parts' timelines.
     Timelines,
-    /// Four squares: every part.
+    /// Four squares: every part, and the song list as a grid.
     Every,
+    /// Three lines, each after a dot: the song list as a table.
+    Rows,
+    /// Three dots in a row: more, opened in place.
+    More,
+    /// Two chevrons pointing right: narrower, toward the right edge.
+    Narrower,
+    /// Two chevrons pointing left: wider, away from the right edge.
+    Wider,
     /// A bookmark: the saved views.
     Views,
 }
@@ -1118,6 +1126,27 @@ impl Shapes {
                 // A chart of when each part plays: bars starting and ending at different times.
                 for (x0, x1, y) in [(3.0, 13.0, 4.5), (8.0, 21.0, 10.5), (5.0, 16.0, 16.5)] {
                     self.convex(&[p(x0, y), p(x1, y), p(x1, y + 3.0), p(x0, y + 3.0)], color);
+                }
+            }
+            Glyph::Narrower => {
+                for x in [5.0, 12.0] {
+                    self.stroke(&[p(x, 6.0), p(x + 6.0, 12.0), p(x, 18.0)], false, w, color);
+                }
+            }
+            Glyph::Wider => {
+                for x in [19.0, 12.0] {
+                    self.stroke(&[p(x, 6.0), p(x - 6.0, 12.0), p(x, 18.0)], false, w, color);
+                }
+            }
+            Glyph::More => {
+                for x in [6.0, 12.0, 18.0] {
+                    self.convex(&ring(x, 12.0, 2.0), color);
+                }
+            }
+            Glyph::Rows => {
+                for y in [6.0, 12.0, 18.0] {
+                    self.convex(&ring(4.5, y, 1.6), color);
+                    self.stroke(&[p(9.0, y), p(20.0, y)], false, w, color);
                 }
             }
             Glyph::Every => {

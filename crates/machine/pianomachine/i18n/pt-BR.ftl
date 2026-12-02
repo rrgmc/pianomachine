@@ -16,6 +16,7 @@ keys-back = voltar às músicas
 keys-sheet = esta folha
 keys-language = idioma
 keys-settings = configurações
+keys-packages-folder = a pasta de pacotes
 keys-play-part = tocar uma parte
 keys-mute-part = silenciá-la
 keys-solo-part = solo nela
@@ -94,9 +95,9 @@ folder-none = Este sistema não tem pasta de dados para os pacotes
 
 open-cannot-open = Não foi possível abrir { $name }: { $error }
 open-no-folder = Não foi possível adicionar { $name }: este sistema não tem pasta de pacotes
-open-no-name = Não foi possível adicionar { $name }: ele não tem nome de arquivo
-open-name-taken = Não foi possível adicionar { $name }: já há outro pacote com esse nome em { $folder }; renomeie um deles
+open-name-taken = Não foi possível adicionar { $name }: { $folder } já tem 32 arquivos de outros pacotes com o nome dele
 open-cannot-copy = Não foi possível adicionar { $name } a { $folder }: { $error }
+folder-cannot-open = Não foi possível abrir { $folder }: { $error }
 songs-cannot-play = Não foi possível tocar { $name }: { $error }
 
 ## A linha de estado
@@ -133,6 +134,9 @@ rolls-naming = Nome do rolo { $roll }: Enter guarda, Esc desiste
 notice-click-volume = Volume do clique { $percent }%
 notice-part-lights-on = Luzes das partes ligadas
 notice-part-lights-off = Luzes das partes desligadas
+notice-screen-on-never = A tela apaga como o aparelho manda
+notice-screen-on-playing = A tela fica ligada enquanto uma música toca
+notice-screen-on-always = A tela fica ligada
 notice-part-timelines-on = Linha do tempo das partes
 notice-part-timelines-off = Papéis das partes
 notice-one-part-shown = Uma parte sempre cai: mostre outra antes

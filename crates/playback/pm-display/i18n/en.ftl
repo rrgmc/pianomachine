@@ -68,6 +68,10 @@ browser-back = Back to the song
 browser-all = All
 browser-recent = Recent
 browser-favorites = Favorites
+browser-column-title = Title
+browser-column-artist = Artist
+browser-column-length = Length
+browser-column-parts = Parts
 browser-parts = { $count ->
     [one] 1 part
    *[other] { $count } parts
@@ -107,6 +111,7 @@ panel-drum-lanes = Drum lanes
 panel-drum-lanes-hint = Always, not only for a part with drums
 panel-part-lights = Part lights
 panel-rolls = Piano rolls
+panel-rolls-short = Rolls
 panel-rotate = Rotate
 panel-rotate-hint = Move every part to the next roll
 panel-roll = Roll { $roll }
@@ -144,6 +149,10 @@ panel-names-translated = Translated
 panel-names-original = Original
 panel-views-folder = Views folder
 panel-views-folder-none = Views are not kept this run
+panel-screen-on = Keep the screen on
+panel-screen-on-never = Never
+panel-screen-on-playing = While a song plays
+panel-screen-on-always = Always
 
 ## The Parts panel.
 parts-role-play = Play

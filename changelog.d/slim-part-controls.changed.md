@@ -1,0 +1,2 @@
+- Tab and the Parts tab only open and close the Parts panel again; a double-arrow button beside its close button makes it slim and back.
+- The slim Parts panel keeps the piano rolls and each part's picture, and a ⋯ button on each part opens a line under it with its roles, roll and Solo; several can be open at once.

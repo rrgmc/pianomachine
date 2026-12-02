@@ -302,9 +302,12 @@ Past `Dense` the rows scroll (`max_scroll`, `scroll_to` to keep a part in view).
 the piano rolls' stepper; under them, Show every part, Reset ("Sure?" while armed) and Views (with
 the view's name once one is put back), and at the foot the By channel switch. The header has the
 title, the timelines button (`PartsHit::Timelines`, `Glyph::Timelines`), a Pin chip and Close.
-`PartsView::slim` lays out the slim panel (250 or 300 points, never `Full`): rows of number, light,
-name and Solo (`RowLayout::controls` skipped), the three buttons as `Glyph::Every`,
-`Glyph::Restart` and `Glyph::Views`, the pin as a picture, and no rolls, timelines or By channel.
+A width button (`PartsHit::Slim`, `Glyph::Narrower` or `Glyph::Wider`) sits beside Close.
+`PartsView::slim` lays out the slim panel (270 or 320 points, never `Full`): the rolls' stepper,
+rows of number, light, kind picture, name and a `Glyph::More` button (`PartsHit::Open`), the three
+buttons as `Glyph::Every`, `Glyph::Restart` and `Glyph::Views`, the pin as a picture, and no
+timelines or By channel. Each part in `PartsView::opened` is taller by `opened_h`, a line under
+its name holding a `Compact` copy of its `RowLayout`'s controls (roles, roll chip, Solo).
 `SidePanelLayout::new` takes `(id, over)`: the app passes the Parts panel's pin for every panel. Show every part is the app's `Loaded::play_all`: `Loaded::shown`
 hands the screen every part as played while it is on, and the roles stay as they are. A click is a `PartsHit`, worked out from the same
 layout that draws it.
@@ -388,7 +391,10 @@ debug C runtime and break the link. Complex-script shaping and SVG glyphs are no
   frame to frame (`BrowserFrame`: the window, the scale, the packages' names): a title row as the
   song screen's is high, with "Back to the song" at the right while one is open, the search field,
   the filters (`SongFilter`: All, Recent, Favorites, and one per package) as chips that wrap onto
-  more lines when they do not fit, and the songs. The songs lie in as many columns as fit 340
+  more lines when they do not fit, the grid and table buttons (`BrowserHit::Table`, with
+  `BrowserFrame::table` saying which shows) at the right of the filters' first line, and the songs.
+  As a table they are one column of lines (`columns` gives the title, artist, length and parts
+  columns), under a line naming the columns. The songs lie in as many columns as fit 340
   points each (`cols`) and as many whole lines as fit (`rows`); each row is at least the touch
   target high. `hit(count, x, y)` gives a `BrowserHit`: the search field, its clear cross, a
   filter, a song or its star by its place in view, or Back.

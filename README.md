@@ -107,8 +107,9 @@ To use another General MIDI bank, pick its `.sf2` file with **Choose…** in the
 **Default** goes back to Colombo. For one run, give it with `--soundfont bank.sf2` or the
 `PM_SOUNDFONT` variable instead.
 
-The screen stays on while a song plays, and may sleep while it is paused. On an iPad, the song
-pauses when you leave the app.
+The screen stays on while a song plays, and may sleep while it is paused. On an iPad, **Keep the
+screen on** in the Settings panel chooses instead: **Never**, **While a song plays** or **Always**.
+On an iPad the song also pauses when you leave the app.
 
 If the audio device changes (headphones plugged in or out), the sound moves to the new one. If no
 device opens, the song waits where it was; press **Space** to try again.
@@ -204,9 +205,12 @@ A **part** is one instrument of the song. A package's songs have parts chosen by
 package; a loose MIDI or KAR file gets one part per MIDI channel, named after its instrument.
 
 The **Parts** panel opens at the right of the falling notes, beside them. **Tab**, or the
-**Parts** button, steps it through three: open, **slim** and closed. A song opens with it open.
-The slim panel is narrower: each part's name and Solo, and Show every part, Reset and Views as
-pictures. Each part has a row with its
+**Parts** button, opens and closes it. A song opens with it open. The double arrow beside its
+close button makes it **slim**, and back: a narrower panel with the piano rolls, each part's
+picture and name, and Show every part, Reset and Views as pictures. The **⋯** button at the end of
+a part's row opens a line under it with its roles, roll and Solo; click it again to close it. Open
+as many as you like.
+Each part has a row with its
 number in the part's color, a light, its name, and its **role**:
 
 | Role | Picture | What it does |
@@ -256,7 +260,7 @@ For every part at once:
 | **Alt+-** / **Alt+=** | One piano roll fewer / more |
 | **Alt+]** / **Alt+[** | [Rotate the piano rolls](#more-piano-rolls) right / left |
 | **R**, or **Reset** in the Parts panel | Put everything back as the song opened: nothing played, muted or soloed, one roll, every drum sounding. Press or click it twice: the first asks "Sure?" |
-| **Tab** | The Parts panel open, slim or closed |
+| **Tab** | Open or close the Parts panel |
 
 ### Curated parts or parts by channel
 
@@ -284,7 +288,8 @@ The panel scrolls to keep the cursor in view.
 ### Activity lights and colors
 
 A light beside each part's name glows while that part has a note sounding, so you can see which
-parts are playing. **N** turns the lights off and on. When notes are colored by part, each name is
+parts are playing, in the full Parts panel and the slim one. **N** turns the lights off and on; on
+the iPad they are always on. When notes are colored by part, each name is
 drawn in its part's color.
 
 ### More piano rolls
@@ -407,7 +412,8 @@ count-in, the click volume, and the loop, with **Start here**, then **End here**
 The bottom bar's **Loop** button does the same three steps.
 
 The **View** panel has what the screen shows: lyrics, chords over the lyrics, note names, repeated
-note names, how the keys fit, the colors, the drum lanes, the part lights, and the piano rolls:
+note names, how the keys fit, the colors, the drum lanes, the part lights (not on the iPad, where
+they are always on), and the piano rolls:
 **Rotate**, and a **Rename** for each (how many is set in the Parts panel). Under **Experimental** is what is still being
 tried: beat lines on the rolls, which chords the rolls show, and the last chord played.
 
@@ -513,7 +519,9 @@ thru are ended, until it returns.
 
 When started without a song, PianoMachine opens on the song list: every song of every `.pmpkg`
 package it finds. Each song shows its title, its artist, how long it plays and how many parts it
-has, side by side in as many columns as the window has room for.
+has, side by side in as many columns as the window has room for. The two buttons at the right of
+the filters switch between that grid and a **table**: a line a song, with a column each for the
+title, the artist, the length and the parts. PianoMachine remembers which you chose.
 
 - **Type** to search titles and artists; case and accents do not matter. On a tablet, tap the
   search field first to bring up the keyboard. The **×** in the field, or **Esc**, clears the
@@ -540,6 +548,10 @@ Packages are read from:
   - Linux: `~/.local/share/pianomachine`
 - any folder given with `--packages DIR`;
 - the folders listed in the `PM_PACKAGES` variable.
+
+A package you double-click, drop on the window or open from the Files app is copied into the
+`packages` folder, named after the package. Adding a newer version of a package you already have
+replaces the older one.
 
 ## Making packages
 
@@ -668,13 +680,14 @@ program, recenter a stray pitch bend) and its `default_transpose` are applied wh
 | **Ctrl+L** | Choose the language (on the song list too) |
 | **Ctrl+Shift+L** | Instrument names translated or in their original English |
 | **Ctrl+,** | Settings |
+| **F10** | Open the packages folder (on the song list too) |
 | **1**–**9** | Play a part (with **Shift**: mute; **Ctrl**: solo; **Alt**: next roll; **Alt+Shift**: a new roll) |
 | **0** | Play only the part under the cursor (with **Shift**: unmute all; **Ctrl**: unsolo all; **Alt**: all on roll 1) |
 | **Page Up** / **Page Down**, **Enter** | Move the parts cursor, play the part under it |
 | **R** | Reset every part (press twice to confirm) |
 | **C** | Curated parts or parts by channel (packaged songs) |
 | **V** | The song's views: save, rename, delete, export to or import from a folder; **1**–**9** in the list apply one |
-| **Tab** | The Parts panel open, slim or closed |
+| **Tab** | Open or close the Parts panel |
 | **N** | Activity lights on or off |
 | **G** | The parts' timelines in place of their roles, or the roles |
 | **D** | Always show the drum lanes |

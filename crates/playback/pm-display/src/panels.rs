@@ -19,6 +19,55 @@ use crate::roll_chords::RollChords;
 use crate::text::Text;
 use crate::ui::{self, Align, Glyph, Layer, Scale, SidePanel, Size, Style, theme};
 
+/// When the app keeps the screen from sleeping.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum ScreenOn {
+    /// Never: the device sleeps as it is set to.
+    Never,
+    /// While a song plays.
+    #[default]
+    Playing,
+    /// The whole time the app is open.
+    Always,
+}
+
+impl ScreenOn {
+    /// Every choice, in the order Settings shows them.
+    pub const ALL: [ScreenOn; 3] = [ScreenOn::Never, ScreenOn::Playing, ScreenOn::Always];
+
+    /// The choice's name in `settings.json`.
+    pub fn name(self) -> &'static str {
+        match self {
+            ScreenOn::Never => "never",
+            ScreenOn::Playing => "playing",
+            ScreenOn::Always => "always",
+        }
+    }
+
+    /// The choice named `name`, as [`ScreenOn::name`] gives it.
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|c| c.name() == name)
+    }
+
+    /// Whether the screen is kept on, with a song `playing` or not.
+    pub fn keeps_on(self, playing: bool) -> bool {
+        match self {
+            ScreenOn::Never => false,
+            ScreenOn::Playing => playing,
+            ScreenOn::Always => true,
+        }
+    }
+
+    /// The key of the words for the choice.
+    fn key(self) -> &'static str {
+        match self {
+            ScreenOn::Never => "panel-screen-on-never",
+            ScreenOn::Playing => "panel-screen-on-playing",
+            ScreenOn::Always => "panel-screen-on-always",
+        }
+    }
+}
+
 /// What a click on a panel hit.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SideHit {
@@ -32,6 +81,8 @@ pub enum SideHit {
     LastChord,
     /// The parts' lights on or off, as N.
     PartLights,
+    /// When the screen is kept from sleeping.
+    ScreenOn(ScreenOn),
     /// The chords the rolls show.
     RollChords(RollChords),
     /// Name the roll, from 0, as a click on its label.
@@ -98,8 +149,8 @@ pub struct PanelState {
     pub click_volume: u16,
     /// Whether the chord that last reached the keys is named.
     pub last_chord: bool,
-    /// Whether the parts have lights.
-    pub part_lights: bool,
+    /// Whether the parts have lights; `None` where they are always on, with no switch.
+    pub part_lights: Option<bool>,
     /// The rolls' names, by roll from 0; empty for one with none.
     pub roll_names: Vec<String>,
     /// The bank playing, by name.
@@ -116,6 +167,8 @@ pub struct PanelState {
     pub translate_instruments: bool,
     /// The views folder, shortened; `None` when this run keeps no views.
     pub views_folder: Option<String>,
+    /// When the screen is kept from sleeping; `None` where there is no choice of it (a computer).
+    pub screen_on: Option<ScreenOn>,
 }
 
 /// A side panel laid out.
@@ -588,11 +641,9 @@ fn view(rows: &mut Rows, state: &PanelState) {
         Some(&drums_hint),
         Control::Switch(c.drums_always, SideHit::Control(ControlHit::DrumLanes)),
     );
-    rows.row(
-        &lights,
-        None,
-        Control::Switch(state.part_lights, SideHit::PartLights),
-    );
+    if let Some(on) = state.part_lights {
+        rows.row(&lights, None, Control::Switch(on, SideHit::PartLights));
+    }
     rows.end();
     // The rolls: each one's name, and with several, Rotate. How many is set in the Parts panel.
     rows.begin();
@@ -780,6 +831,24 @@ fn settings(rows: &mut Rows, state: &PanelState) {
         ),
     );
     rows.end();
+    if let Some(chosen) = state.screen_on {
+        let screen = w("panel-screen-on");
+        let choices: Vec<String> = ScreenOn::ALL.iter().map(|&c| w(c.key())).collect();
+        rows.begin();
+        rows.row(
+            &screen,
+            None,
+            Control::Choice(
+                choices,
+                ScreenOn::ALL.iter().position(|&c| c == chosen),
+                ScreenOn::ALL
+                    .iter()
+                    .map(|&c| SideHit::ScreenOn(c))
+                    .collect(),
+            ),
+        );
+        rows.end();
+    }
     let folder = w("panel-views-folder");
     let where_ = state
         .views_folder
@@ -828,6 +897,7 @@ mod tests {
             language: "English".into(),
             translate_instruments: true,
             views_folder: Some("~/Dropbox/PianoMachine".into()),
+            screen_on: Some(ScreenOn::Playing),
             ..PanelState::default()
         }
     }
@@ -978,5 +1048,41 @@ mod tests {
         let kept = lay_out(PanelId::Practice, false, 4000.0, 500.0);
         let speed = SideHit::Control(ControlHit::Slower);
         assert_eq!(find(&kept, speed), find(&card, speed));
+    }
+
+    #[test]
+    fn the_screen_choice_shows_only_where_it_is_offered() {
+        let has_choice = |screen_on| {
+            SidePanelLayout::new(
+                &Text::debug(),
+                (Scale::new(2.0, true), pm_locale::Locale::English),
+                FRect::new(0.0, 100.0, 2560.0, 4000.0),
+                (PanelId::Settings, true),
+                &PanelState {
+                    screen_on,
+                    ..state()
+                },
+                0.0,
+            )
+            .rows
+            .widgets
+            .iter()
+            .any(|w| w.hit == Some(SideHit::ScreenOn(ScreenOn::Always)))
+        };
+        assert!(has_choice(Some(ScreenOn::Playing)), "on a tablet");
+        assert!(!has_choice(None), "not on a computer");
+    }
+
+    #[test]
+    fn the_screen_is_kept_on_as_chosen() {
+        for (choice, paused, playing) in [
+            (ScreenOn::Never, false, false),
+            (ScreenOn::Playing, false, true),
+            (ScreenOn::Always, true, true),
+        ] {
+            assert_eq!(choice.keeps_on(false), paused, "{choice:?} paused");
+            assert_eq!(choice.keeps_on(true), playing, "{choice:?} playing");
+            assert_eq!(ScreenOn::from_name(choice.name()), Some(choice));
+        }
     }
 }
