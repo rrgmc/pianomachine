@@ -1,0 +1,1 @@
+- The roll of the part picked in the parts list is framed only while that part is played, and only where its notes fall, not over its keys.
