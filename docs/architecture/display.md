@@ -219,8 +219,9 @@ the list is hidden), and `pad_hit` lays the pads out in the same room. A heading
 part: its key, a Play box, a Mute box, a Solo box (`pictures::check_box`, rounded, checked in
 the switch's color when on), a Roll box (the same box with the
 part's roll's number in it, from 1: with several rolls filled with that roll's
-`Screen::ROLL_COLORS` color, as `draw_roll_number`'s chip over the roll is; with one, unfilled and
-the number dim on the first roll), its light and its
+`Screen::ROLL_COLORS` color, as `draw_roll_number`'s chip over the roll is, darkened
+(`Screen::OFF_SCREEN_ROLL`) for a part whose notes are not drawn (`Screen::drawn`); with one,
+unfilled and the number dim on the first roll), its light and its
 name.
 With `Overlay::parts_names_only` the box columns are left out, so the list is narrower and the
 rolls get the rest. Each box column is `Screen::box_side` or `Screen::heading_side`, whichever is

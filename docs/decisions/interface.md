@@ -78,6 +78,10 @@ a color is matched at a glance. The colors go by the roll's number, never by how
 are, so roll 2 keeps its color as rolls come and go. A single roll has nothing to be told from, so
 it keeps the quiet unfilled box; the filled box is not a lit switch, as only several rolls fill it.
 
+**A part whose notes are not on the screen has its Roll box's color darkened** (2026-12-02): not
+played while others are, or out of focus while none is. The bright boxes then pick out the parts
+falling now, and the dark ones still say which roll the rest would fall on.
+
 **With more than one roll, the kind pictures of the melodic parts played on a roll follow its
 number at its top** (2026-12-01). Which parts a roll holds could only be read from the parts list,
 one Roll box at a time; over the roll it is read where the notes fall. Drum parts are left out,
