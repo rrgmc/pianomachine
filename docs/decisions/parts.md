@@ -88,8 +88,8 @@ file can be picked. It also shows what the curation changed.
 ## A song's parts can be saved as views, kept by the player
 
 **A view is a named setting of a song's parts that one click puts back: the grouping (curated or by
-channel), each part's play, mute, solo and hide switches, how many rolls there are and the roll each
-part falls on. The player saves as many as they like for a song, and they are the player's, kept
+channel), each part's play, mute and solo switches, how many rolls there are and the roll each
+part falls on, and the drum lanes muted or soloed. The player saves as many as they like for a song, and they are the player's, kept
 on their device by the song's hash, never in the package** (2026-12-02). Setting up the same parts
 by hand every time a song is opened, such as "right hand, bass muted, drums on their own roll", is
 the chore a view removes. A view stored in the package could be changed only by whoever builds it,
@@ -109,6 +109,15 @@ and the player is the one who knows how they practice a song.
   channel, a curated part by its name and its channels. If the song's parts have changed since the
   view was saved, the parts it no longer finds are left as they are and the view says it applied
   only in part, rather than failing.
+- **The views are a list over the song, opened with V or the Views button that starts the control
+  strip** (2026-12-02), as the MIDI port list is: a view is put back with a click or its number
+  (1–9) in the list. Shift, Ctrl and Alt with a number are already the parts' mute, solo and roll,
+  so a view's number works inside the list, and the button comes first in the strip so a narrow
+  window keeps it. The list ends with saving a new view, exporting and importing.
+- **A view saved is named "View N" and renamed by typing** (F2 in the list), rather than asking
+  for a name before saving: saving stays one step, and most views never need another name.
+- **Deleting a view asks for a second press** (Delete, or a right-click on it, twice within a
+  moment), as Reset does: a view is the player's own work and there is no undo.
 - **Speed, transpose and the loop are not part of a view**: they are set for a passage and a sitting,
   [as before](interface.md#the-players-switches-are-remembered-a-songs-are-not).
 
@@ -128,5 +137,11 @@ between devices too: no account, no service of ours, nothing leaving unasked.
   this device's views and adds the imported ones (a name already used gets " 2"), overwrite
   replaces this device's views of that song with the imported ones. The player decides every
   difference, so there is no automatic merge, no clock to trust and no record of deletions to keep.
+  **The question is asked once for the import**, with how many songs differ (2026-12-02): a folder
+  from another device usually differs for many songs at once, and the answer is the same for all.
+- **The folder is picked with the system's folder dialog** (2026-12-02), the one dialog the app
+  shows: drawing a folder browser in the window would be much more work for a step taken rarely,
+  and on a phone the system's picker is the only way to reach a cloud drive's folders. It opens
+  where the last export or import was, remembered in `settings.json`.
 - `PM_VIEWS` names another views folder for the run; set and empty, the run reads and writes none
   (see [trial runs](repository.md#trial-runs-keep-off-the-persons-own-ports-and-data)).
