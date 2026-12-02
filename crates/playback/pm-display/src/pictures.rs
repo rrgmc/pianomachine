@@ -173,19 +173,17 @@ pub(crate) fn kind(
 /// word, so the columns are as narrow as their boxes in every language.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Heading {
-    /// The parts played: the play triangle.
+    /// The parts played, and the roll each falls on: the play triangle.
     Play,
     /// The parts silenced: a speaker, crossed out.
     Mute,
     /// The parts heard alone: headphones.
     Solo,
-    /// The roll a part falls on: notes falling onto a line.
-    Roll,
 }
 
 impl Heading {
     /// The headings, left to right.
-    pub(crate) const ALL: [Self; 4] = [Self::Play, Self::Mute, Self::Solo, Self::Roll];
+    pub(crate) const ALL: [Self; 3] = [Self::Play, Self::Mute, Self::Solo];
 }
 
 /// The picture of a column's `heading` in `rect`'s largest centered square, in `ink`.
@@ -488,14 +486,6 @@ impl Pen {
                 for (l, r) in [(0.06, 0.3), (0.7, 0.94)] {
                     self.polygon(&[(l, 0.5), (r, 0.5), (r, 0.92), (l, 0.92)], fill);
                 }
-            }
-            Heading::Roll => {
-                // Three notes falling, at different heights, onto the line they are played at.
-                for (x, top, bottom) in [(0.2, 0.06, 0.4), (0.5, 0.3, 0.68), (0.8, 0.12, 0.5)] {
-                    let (l, r) = (x - 0.09, x + 0.09);
-                    self.solid(&[(l, top), (r, top), (r, bottom), (l, bottom)], fill);
-                }
-                self.line(&[(0.04, 0.86), (0.96, 0.86)]);
             }
         }
     }

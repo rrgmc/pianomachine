@@ -61,9 +61,33 @@ Each button had meant something different on each box, so a click could not be g
 one beside it; now each button means one thing across the row. On the only part played, which
 cannot be unchecked, the middle-click toggles the other switch alone.
 
+**The Play box is also the roll box: it shows the piano roll a part falls on, and there is no
+Roll column** (2026-12-02; until then a Roll box of its own sat after Solo). Since only played
+parts fall, a part's roll matters only once it is played, and the Roll box, darkened for parts not
+on the screen, had come to say the same as the Play box beside it. One box now says both:
+
+- **Played, it is filled**: with its roll's color and number when there are several rolls, as the
+  Roll box was; with one roll, checked as the other switches are (in the Play all mode's color
+  while that is on). This replaces the single roll's quiet unfilled box below: the box is now a
+  switch, so looking lit is right.
+- **Not played, it is empty**, its roll's number still written in the roll's color with several
+  rolls, so a part set up on a roll keeps it while it is off; the part in focus while none is
+  played, whose notes fall all the same, is filled darkly.
+- **The three mouse buttons keep their meaning across the row**: a click toggles play and keeps the
+  roll, a right-click plays only this part on its roll, a middle-click plays and mutes. **Shift+click
+  moves the part to the next roll, Shift+right-click puts it alone on a new roll and plays it, and
+  the wheel over the box steps the roll**; the Alt keys are unchanged. Left-click does not cycle
+  through "off, roll 1, roll 2…": turning a part on roll 3 off and on again would take a lap of
+  every roll, longer at each roll added, and would lose the roll it was set up on.
+- The column keeps the play triangle as its heading and stays first; its word says Shift+click
+  moves the roll.
+
+The entries below on the Roll box, its colors, its darkening and its middle- and right-clicks are
+kept for their reasoning; where they name the Roll box, read the Play box with the clicks above.
+
 **A part's Roll box shows the number of the piano roll it falls on; a click on it, the mouse wheel
 over it, Alt with the part's number or Alt+Enter on the cursor moves it to the next roll there is,
-from the last back to the first** (2026-12-01; see [the rolls](display.md#busy-parts-can-fall-on-piano-rolls-of-their-own)).
+from the last back to the first** (2026-12-01, replaced 2026-12-02 by the Play box above; see [the rolls](display.md#busy-parts-can-fall-on-piano-rolls-of-their-own)).
 One box that cycles keeps the list as narrow with any number of rolls as it was with two; a column
 per roll would have widened it at every roll. The wheel goes up to the next roll and down to the
 one before. The first roll's number is dim, so the usual case stays quiet. **Moving a part does not
@@ -94,13 +118,15 @@ dozen parts spread over the rolls, the dimmed pictures of parts not played crowd
 whose notes are falling, which are the ones the label is read for. With nothing played the screen
 watches the part in focus, and the dimmed pictures still say where each part would fall.
 
-**A middle-click on a part's Roll box moves it to the next roll and plays it** (2026-12-01). With
+**A middle-click on a part's Roll box moves it to the next roll and plays it** (2026-12-01; gone
+2026-12-02 with the Roll box, Shift+click on a played part's Play box doing it in one click). With
 only parts played falling, moving a part aside to see it is two clicks, Roll then Play; this is
 one. A middle-click, since the right-click on the box was taken by the new roll; it has no key of
 its own, Alt with the number and then the number alone doing the same.
 
 **A right-click on a part's Roll box, Alt+Shift with its number, or Alt+Shift+Enter puts it alone
-on a new roll at the right, and plays it** (2026-12-01). Moving one part clear of the rest is the
+on a new roll at the right, and plays it** (2026-12-01; Shift+right-click on the Play box since
+2026-12-02). Moving one part clear of the rest is the
 common case; this replaced a right-click that moved every other part to the second roll, which had
 no meaning once there could be more than two. A new roll is asked for to see the part on it, and
 only parts played fall, so it plays the part too, as the right-clicks on Play and Solo set a second

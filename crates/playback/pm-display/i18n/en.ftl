@@ -13,10 +13,9 @@ screen-keys-hint = H: keys
 screen-part = Part
 # The heading when the list scrolls: which parts are in view.
 screen-part-range = Part  ({ $first }-{ $last } of { $count })
-screen-box-play = Play
+screen-box-play = Play (Shift+click: next roll)
 screen-box-mute = Mute
 screen-box-solo = Solo
-screen-box-roll = Roll
 screen-reset = Reset
 # Reset, waiting for a second click to confirm it.
 screen-reset-armed = Sure?
