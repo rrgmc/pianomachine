@@ -115,8 +115,14 @@ it, and with several played on the first roll the click only selects.
 parts were played and on which roll, so the same click sometimes played and sometimes did not.
 Now the left click never changes what is played: it moves the selection, as Page Up and Page Down
 do. A right-click on the name selects the line and plays that part and no other, however many
-were played, the Play boxes showing the change; a part played on another roll is unchecked too, and
-the part keeps its roll. Stepping through the parts is one right-click each.
+were played, the Play boxes showing the change; the part keeps its roll. Stepping through the parts
+is one right-click each.
+
+**A right-click on a part's name stops only the other parts on the first roll** (2026-12-01;
+amends the entry above). The first roll is where the part learned is; the parts played on other rolls
+are accompaniment set up on purpose, and stopping them with every right-click meant setting them up
+again after each. Now the right-click plays the part picked and stops the others on the first roll;
+parts on other rolls keep their Play boxes, and the part picked keeps its roll, wherever it is.
 
 **R, or the Reset button in the control strip, puts every part back as the
 song opened: only the busiest played, none muted or soloed, one piano roll, every drum lane sounding**
