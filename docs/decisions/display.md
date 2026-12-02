@@ -319,7 +319,7 @@ Selectable schemes come with the practice aids: pitch class (the default) and a 
 
 - **Part**: a color per part from a ranked palette of sixteen; notes in no part gray.
   - **The palette is ranked by perceived difference** (2026-12-02): each color is the one
-    farthest (CIEDE2000) from every color before it and from their black-key shades, so the first
+    farthest (CIEDE2000) from every color before it and from their darker shades, so the first
     parts get the most distinct colors. No sixteen colors can all be told apart at a glance as
     thin falling notes; about eight can, so the ranking makes sure the parts a song usually has
     get those. The hand-picked sixteen it replaced had near-twins (orange and yellow, red and
@@ -328,10 +328,12 @@ Selectable schemes come with the practice aids: pitch class (the default) and a 
     drum part's notes fall in the drum lanes' own colors, so it would only waste a distinct
     color on its name. The colors stay put for a song, whatever is played or watched: a color
     that changed at a click read as another part.
-  - **A part's black-key notes are a darker shade of its color** (2026-12-02), the same hue. From
-    2026-12-01 they were also turned about 22° round the color wheel, which carried them toward
-    the next part's color (orange toward yellow, red toward pink). Before that, both fell in one
-    color, where pitch class already darkens a sharp.
+  - **Every note of a part falls in its one color, black keys too** (2026-12-02). The color says
+    whose note it is; a darker sharp read as another part, and a black-key note already stands
+    apart by its narrower width. Darkening sharps belongs to the pitch-class scheme, where the
+    color names the key. From 2026-12-01 a part's black-key notes were turned about 22° round the
+    color wheel and darkened, which carried them toward the next part's color (orange toward
+    yellow, red toward pink); for a few hours on 2026-12-02 they were only darkened.
 
 **Only these two schemes are offered** (2026-12-01; pitch class shaded by octave, and a color per
 hand, blue left and green right, were built 2026-11-30 and removed). Pitch class names the key to
