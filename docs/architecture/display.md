@@ -23,7 +23,9 @@ widget there that takes clicks, so hits come from the layout that draws them, as
 the crate. Helpers lay out the widgets made of pieces: `Layer::choice` (one of several on a
 track, each as wide as its words, the rest shared out; one option can take the accent),
 `Layer::stepper` (minus, value, plus), `Layer::switch`, and `ui::SidePanel` (a panel at the
-right of an area, beside it or `over` it with a shadow, with a header and a body). Button
+right of an area, beside it or `over` it with a shadow, with a header and a body;
+`SidePanel::fit` ends one `over` the area under what it holds, a `card` with its bottom-left
+corner rounded, so a panel lays out its rows first and its frame after). Button
 `Style`s are the title row's plain buttons, chips, minis, the bottom bar's round buttons, the
 accent's primary button and the choice's segments.
 

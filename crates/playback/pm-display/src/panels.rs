@@ -143,6 +143,9 @@ struct Rows<'a> {
     y: f32,
     /// The group being laid out: its fill's index in the layer and its top.
     group: Option<(usize, f32)>,
+    /// The room left under the last group, to go before what comes next: not part of what the
+    /// panel holds when nothing does.
+    trail: f32,
 }
 
 /// A row's control at the right.
@@ -171,7 +174,8 @@ impl Rows<'_> {
     fn end(&mut self) {
         if let Some((index, top)) = self.group.take() {
             self.layer.widgets[index].rect.h = self.y - top;
-            self.y += self.s().pt(12.0);
+            self.trail = self.s().pt(12.0);
+            self.y += self.trail;
         }
     }
 
@@ -185,6 +189,7 @@ impl Rows<'_> {
             Align::Left,
         );
         self.y += h;
+        self.trail = 0.0;
     }
 
     /// A row: `label` and, under it, `hint`, with `control` at the right.
@@ -294,6 +299,7 @@ impl Rows<'_> {
             h += t;
         }
         self.y += h;
+        self.trail = 0.0;
         // A rule under every row of a group but the last is drawn by the next row.
         if self.group.is_some_and(|(_, top)| self.y - h > top) {
             self.layer.fill(
@@ -343,6 +349,7 @@ impl SidePanelLayout {
             w: panel.body.w,
             y: top,
             group: None,
+            trail: 0.0,
         };
         match id {
             PanelId::Practice => practice(&mut rows, state),
@@ -350,7 +357,8 @@ impl SidePanelLayout {
             PanelId::Settings => settings(&mut rows, state),
             PanelId::Parts => {}
         }
-        let content_h = rows.y - top;
+        // What the rows hold: the room after the last group left out.
+        let content_h = rows.y - rows.trail - top;
         // Over the notes, a panel ends under its rows; a scroll kept from when they were longer
         // is let go.
         let panel = panel.fit(content_h, scale);
