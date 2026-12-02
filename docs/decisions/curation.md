@@ -254,8 +254,10 @@ naming that part or finding the backing tracks it is missing from.
 filters and sorts by it** (2026-12-02): how many chord marks the file carries, how much of the song
 the suggested part naming chords longest names them (detected as the rolls detect them), and, where
 the file carries a chart, how far that part's chords agree with it on root and major or minor. The
-Songs page filters by *Chords* (shown over half the song, the file has a chart, detection agrees
-with the chart 70% or more, few or none) and sorts by *Chords shown*; the song page says all three.
+Songs page filters by *Chords* (shown over 90% of the song, the file has a chart, detection agrees
+with the chart 70% or more, shown under half of it) and sorts by *Chords shown*; the song page says
+all three. The bar for *shown* is high because most karaoke arrangements hold a part that comps:
+half of a sample of 200 files named chords over 93% of the song, and nine in ten over 66%.
 It is for picking songs whose chords will show well, such as a songbook for comping.
 
 - **Shown, never scored**: as the sung line, it moves no suitability and changes no package.

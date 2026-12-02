@@ -524,8 +524,9 @@ the part that plays it.
 
 **Chords.** The scan also measures how a song's chords would show on PianoMachine's piano rolls:
 how much of the song its chords are named over, and, when the file carries a chord chart, how often
-the detected chords agree with it. Filter the Songs list by **Chords** (shown over half the song,
-the file has a chart, detection agrees with the chart, few or none) or sort by **Chords shown** to
+the detected chords agree with it. Filter the Songs list by **Chords** (shown over 90% of the
+song, the file has a chart, detection agrees with the chart, shown under half of it) or sort by
+**Chords shown** to
 find songs to play chords along with. It is only shown, and changes no score.
 
 **Editing a song's parts.** The parts are what a package plays of the song, and what a player picks

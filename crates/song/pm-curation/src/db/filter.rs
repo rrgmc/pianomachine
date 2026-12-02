@@ -11,12 +11,14 @@ use super::sql;
 /// How many rows a page of the browse list holds.
 pub const PAGE_SIZE: usize = 100;
 
-/// The share of a song, in percent, its piano rolls must name chords over for `chords=shown`.
-pub const CHORDS_SHOWN: u8 = 50;
+/// The share of a song, in percent, its piano rolls must name chords over for `chords=shown`:
+/// most karaoke arrangements hold a part that comps, and half of a sample of 200 named chords over
+/// 93% of the song, so less picks out little.
+pub const CHORDS_SHOWN: u8 = 90;
 /// The agreement with the chart, in percent, `chords=agrees` asks for.
 pub const CHORDS_AGREE: u8 = 70;
 /// Under this share of a song, in percent, `chords=few` takes it.
-pub const CHORDS_FEW: u8 = 10;
+pub const CHORDS_FEW: u8 = 50;
 
 /// What the filter bar asked for. Every field is the form's own text.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
