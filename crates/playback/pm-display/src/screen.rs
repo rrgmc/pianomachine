@@ -1055,7 +1055,15 @@ impl Screen {
                 .iter()
                 .map(|keyboard| Frame { keyboard, ..frame })
                 .collect();
-            let boxes = self.draw_notes(canvas, &frames, shown, &mut lits)?;
+            let mut boxes = self.draw_notes(canvas, &frames, shown, &mut lits)?;
+            // Auto-fit's arrows too: a chord's name keeps clear of them as of the notes.
+            if let Some(fit) = &fit {
+                for ((frame, change), boxes) in frames.iter().zip(&fit.coming).zip(&mut boxes) {
+                    if let Some(change) = change {
+                        boxes.extend(fit_arrows(frame, *change));
+                    }
+                }
+            }
             if !drums_only {
                 self.draw_roll_chords(canvas, text, &frames, &boxes, shown)?;
             }
@@ -2460,27 +2468,46 @@ fn draw_fit_change(
 
     canvas.set_draw_color(mark);
     canvas.fill_rect(FRect::new(left, y - 1.0, right - left, 2.0))?;
-    const ARROW: f32 = 9.0;
     let arrow_y = y - ARROW - 5.0;
-    // -1 points left, 1 right, 0 leaves the end as it is.
-    let left_way = f32::from(i8::from(to.first > from.first) - i8::from(to.first < from.first));
-    let right_way = f32::from(i8::from(to.last > from.last) - i8::from(to.last < from.last));
-    for (way, inner_x) in [(left_way, left + 6.0), (right_way, right - 6.0)] {
-        if way == 0.0 {
-            continue;
-        }
+    for (way, inner_x, inward) in fit_arrow_ends(frame, change) {
         // Two chevrons from the end inward, their points the way the end moves.
-        let inward = if inner_x < (left + right) / 2.0 {
-            1.0
-        } else {
-            -1.0
-        };
         for n in 0..2u8 {
             let base = inner_x + inward * (f32::from(n) * (ARROW + 3.0) + ARROW / 2.0);
             draw_chevron(canvas, (base, arrow_y), way, ARROW)?;
         }
     }
     Ok(())
+}
+
+/// The size of [`draw_fit_change`]'s chevrons, from point to arms.
+const ARROW: f32 = 9.0;
+
+/// The ends of `frame`'s roll that `change` moves, as [`draw_fit_change`] marks them: the way each
+/// goes (-1 left, 1 right), where its arrows start, and which way is inward from it.
+fn fit_arrow_ends(frame: &Frame, change: Change) -> impl Iterator<Item = (f32, f32, f32)> {
+    let (left, right) = frame.keyboard.edges();
+    let (from, to) = (change.from, change.to);
+    // -1 points left, 1 right, 0 leaves the end as it is.
+    let left_way = f32::from(i8::from(to.first > from.first) - i8::from(to.first < from.first));
+    let right_way = f32::from(i8::from(to.last > from.last) - i8::from(to.last < from.last));
+    [(left_way, left + 6.0, 1.0), (right_way, right - 6.0, -1.0)]
+        .into_iter()
+        .filter(|(way, _, _)| *way != 0.0)
+}
+
+/// The box around each pair of arrows [`draw_fit_change`] draws for `change` on `frame`'s roll.
+fn fit_arrows(frame: &Frame, change: Change) -> impl Iterator<Item = FRect> {
+    let y = frame.y_of(change.at_us);
+    // From a pixel outside the first chevron's arm to one past the second's, each three wide.
+    let w = 2.0 * ARROW + 5.0;
+    fit_arrow_ends(frame, change).map(move |(_, inner_x, inward)| {
+        let x = if inward > 0.0 {
+            inner_x - 1.0
+        } else {
+            inner_x + 1.0 - w
+        };
+        FRect::new(x, y - 2.0 * ARROW - 5.0, w, 2.0 * ARROW)
+    })
 }
 
 /// A chevron centered on `center`, `size` pixels from its point to its arms, its point toward
@@ -2549,6 +2576,63 @@ impl Falling {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_fit_arrows_are_boxed_at_the_ends_that_move() {
+        let keyboard = Keyboard::within(
+            KeyRange {
+                first: 48,
+                last: 72,
+            },
+            0.0,
+            300.0,
+        );
+        let (left, right) = keyboard.edges();
+        let frame = Frame {
+            keyboard: &keyboard,
+            top: 0.0,
+            hit_y: 500.0,
+            now_us: 0,
+            lookahead_us: 1_000,
+            drums: None,
+            muted_lanes: [false; DrumLane::ALL.len()],
+            names: true,
+            repeated_names: true,
+        };
+        // Keys come in at the left only, at 500 us: halfway down, y 250.
+        let change = Change {
+            at_us: 500,
+            from: KeyRange {
+                first: 52,
+                last: 72,
+            },
+            to: KeyRange {
+                first: 48,
+                last: 72,
+            },
+        };
+        let boxes: Vec<FRect> = fit_arrows(&frame, change).collect();
+        assert_eq!(boxes.len(), 1, "the right end stays");
+        let b = boxes[0];
+        // The chevrons: centers left + 6 + 4.5 and + 16.5, arms and points 4.5 and a pixel out.
+        assert_eq!((b.x, b.x + b.w), (left + 5.0, left + 28.0));
+        // Each chevron's arms reach `ARROW` above and below its middle, 5 + `ARROW` over the line.
+        assert_eq!((b.y, b.y + b.h), (250.0 - 23.0, 250.0 - 5.0));
+        // Both ends moving: a box at each, the right one mirrored.
+        let both = Change {
+            to: KeyRange {
+                first: 48,
+                last: 70,
+            },
+            ..change
+        };
+        let boxes: Vec<FRect> = fit_arrows(&frame, both).collect();
+        assert_eq!(boxes.len(), 2);
+        assert_eq!(
+            (boxes[1].x, boxes[1].x + boxes[1].w),
+            (right - 28.0, right - 5.0)
+        );
+    }
     use pm_song::DRUM_CHANNEL;
 
     /// The English catalog, which the layouts in these tests are measured in.

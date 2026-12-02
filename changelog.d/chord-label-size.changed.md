@@ -1,1 +1,1 @@
-- The chord names on the piano rolls are as large as the note names in the falling boxes, drawn over the notes rather than behind them, and moved right of any note in their way so they never cover a note's name.
+- The chord names on the piano rolls are as large as the note names in the falling boxes, drawn over the notes rather than behind them, and moved right of any note or auto-fit arrow in their way so they never cover a note's name.

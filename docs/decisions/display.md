@@ -445,7 +445,8 @@ chart and chords detected per part** (2026-12-02).
 - **The name slides right, clear of the notes** (2026-12-02): a name sits where the notes that
   start with its chord have their own names, at the bottom of their boxes, so at the roll's left it
   covered the name of a low note. It goes at the roll's left, or at the first place to its right
-  that no note box crosses; with no such place it is left out, its line kept. Rather than a dark
+  that no note box, and none of auto-fit's arrows where the keys change, crosses; with no such
+  place it is left out, its line kept. Rather than a dark
   plate behind it, which would hide the note's name instead, or the name below the line, which
   reached the keys after its chord had started.
 - **The song's chart** is the `%` chord marks the lyrics show (see the decision above), as written
