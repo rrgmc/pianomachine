@@ -1,8 +1,9 @@
 //! Chords on the piano rolls, an experimental setting: at each change of chord, a faint line
 //! across the roll at the moment the chord starts, falling with the notes so it reaches the
 //! keyboard as the chord sounds, and the chord's name just above it, in the main text size scaled to
-//! [`NAME_SCALE`], a step below the note names in the falling boxes. Both are drawn after the notes,
-//! over them, so a long note never hides a chord; the name goes at the roll's left, or slides right
+//! [`NAME_SCALE`], a step below the note names in the falling boxes. The line is drawn before the
+//! notes, under them ([`Layer::Lines`]), so it never crosses a note's box; the name after them,
+//! over them ([`Layer::Names`]), so a long note never hides it, at the roll's left, or slid right
 //! to the first place no note box crosses, so it never covers a note's name either.
 //!
 //! The chords come from one of two sources ([`RollChords`]): the song's own chart
@@ -103,6 +104,15 @@ const PAD: f32 = 3.0;
 /// A chord name's size against the main text size: a step below the note names in the boxes, so
 /// it reads without standing out over them.
 const NAME_SCALE: f32 = 0.8;
+
+/// Which part of the chords [`draw`] draws: the lines go under the notes, the names over them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Layer {
+    /// The line at each change of chord, drawn before the notes.
+    Lines,
+    /// The names, and the last chord in the corner, drawn after the notes, clear of their boxes.
+    Names,
+}
 
 /// The marks of each part, by part number: each change of chord's time, when the chord ends, and
 /// the chord's name.
@@ -321,13 +331,14 @@ pub(crate) fn draw_beats_across(
     Ok(())
 }
 
-/// Draws `marks` (by time, as `(start, end, name)`) over `frame`'s roll, the names in `text`
-/// scaled to [`NAME_SCALE`], clear of the note `boxes` drawn on it; a chord held for more than half
-/// the roll named again at the bars of `map` ([`with_repeats`]); with `last`, the chord that last
-/// reached the keyboard named in the roll's top-right corner too ([`draw_last`]).
+/// Draws `layer` of `marks` (by time, as `(start, end, name)`) on `frame`'s roll: the lines, or
+/// the names in `text` scaled to [`NAME_SCALE`], clear of the note `boxes` drawn on it; a chord
+/// held for more than half the roll named again at the bars of `map` ([`with_repeats`]); with
+/// `last`, the chord that last reached the keyboard named in the roll's top-right corner too
+/// ([`draw_last`]).
 pub(crate) fn draw<S: AsRef<str>>(
     canvas: &mut WindowCanvas,
-    text: &Text,
+    (text, layer): (&Text, Layer),
     frame: &Frame,
     boxes: &[FRect],
     marks: &[(u64, u64, S)],
@@ -341,6 +352,16 @@ pub(crate) fn draw<S: AsRef<str>>(
         frame.lookahead_us / 2,
         (frame.now_us, until),
     );
+    if layer == Layer::Lines {
+        canvas.set_blend_mode(BlendMode::Blend);
+        canvas.set_draw_color(LINE);
+        for &(t, _, _) in shown.iter().filter(|m| m.2) {
+            let y = frame.y_of(t);
+            canvas.fill_rect(FRect::new(left, y - 1.0, right - left, 1.0))?;
+        }
+        canvas.set_blend_mode(BlendMode::None);
+        return Ok(());
+    }
     let placed = placed(
         shown.iter().map(|&(t, name, _)| (t, name)),
         |t| frame.y_of(t),
@@ -350,12 +371,6 @@ pub(crate) fn draw<S: AsRef<str>>(
         |name| text.width(name) * NAME_SCALE,
         boxes,
     );
-    canvas.set_blend_mode(BlendMode::Blend);
-    canvas.set_draw_color(LINE);
-    for ((y, _), _) in placed.iter().zip(&shown).filter(|(_, m)| m.2) {
-        canvas.fill_rect(FRect::new(left, y - 1.0, right - left, 1.0))?;
-    }
-    canvas.set_blend_mode(BlendMode::None);
     for (y, name) in placed {
         if let Some((x, name)) = name {
             let h = text.line_height() * NAME_SCALE;

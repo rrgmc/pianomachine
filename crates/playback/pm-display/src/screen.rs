@@ -41,7 +41,7 @@ use crate::help::{HelpLayout, HelpSheet};
 use crate::keyboard::{KeyRange, Keyboard, note_name};
 use crate::lyrics::{self, LyricsView, draw_lyrics};
 use crate::pictures;
-use crate::roll_chords::{self, RollChords};
+use crate::roll_chords::{self, Layer, RollChords};
 use crate::sections::{Change, Glide, Sections, widest_together};
 use crate::text::Text;
 use crate::view::{
@@ -1188,6 +1188,11 @@ impl Screen {
                     roll_chords::draw_beats_across(canvas, &frame, &shown.song.tempo_map, span)?;
                 }
             }
+            // The chords' lines under the notes, their names over them.
+            if !drums_only {
+                let none = vec![Vec::new(); frames.len()];
+                self.draw_roll_chords(canvas, (text, Layer::Lines), &frames, &none, shown)?;
+            }
             let mut boxes = self.draw_notes(canvas, &frames, shown, &mut lits)?;
             if drums_only {
                 // No keys, so no notes on them to click.
@@ -1202,7 +1207,7 @@ impl Screen {
                 }
             }
             if !drums_only {
-                self.draw_roll_chords(canvas, text, &frames, &boxes, shown)?;
+                self.draw_roll_chords(canvas, (text, Layer::Names), &frames, &boxes, shown)?;
             }
             if let Some(fit) = &fit {
                 for (frame, change) in frames.iter().zip(&fit.coming) {
@@ -1683,13 +1688,13 @@ impl Screen {
         Ok(boxes)
     }
 
-    /// The chords [`Shown::roll_chords`] asks for, across each roll of `frames`, over its notes:
+    /// The `layer` of the chords [`Shown::roll_chords`] asks for, across each roll of `frames`:
     /// the song's chart on every roll, or on each the chords of the part drawn on it that names
     /// chords longest. Each name keeps clear of its roll's `boxes`, by frame.
     fn draw_roll_chords(
         &self,
         canvas: &mut WindowCanvas,
-        text: &Text,
+        (text, layer): (&Text, Layer),
         frames: &[Frame],
         boxes: &[Vec<FRect>],
         shown: Shown,
@@ -1722,7 +1727,7 @@ impl Screen {
                 for (frame, boxes) in frames.iter().zip(boxes) {
                     roll_chords::draw(
                         canvas,
-                        text,
+                        (text, layer),
                         frame,
                         boxes,
                         &in_view,
@@ -1746,7 +1751,7 @@ impl Screen {
                     };
                     roll_chords::draw(
                         canvas,
-                        text,
+                        (text, layer),
                         frame,
                         boxes,
                         &marks[part],
