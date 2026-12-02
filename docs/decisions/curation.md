@@ -23,6 +23,16 @@ the same program on several channels, or over several stretches, is one part (20
 channel is always a part of its own. The Builder suggests them for every song it is given, and its
 "re-suggest" puts them back after edits; `pm-pack spec` writes them too.
 
+## A channel the file keeps at volume 0 is muted, not suggested as a part
+
+**A channel whose volume (controller 7) the file holds at 0 under every note it plays is given the
+automatic fix that mutes it, so the Builder suggests no part for it and its page says "Channel N is
+silent"** (2026-12-02). Such a channel is heard on no bank: often a guide copy of the tune that the
+arranger turned down, as in a KAR whose piano doubled every note of the sung line at volume 0 and
+showed as a part that played nothing. A channel turned up for any one of its notes is left alone,
+and a curator who wants it can remove the fix on the song's page. The player itself still plays a
+file's volume as written.
+
 ## Suitability also rates how well the parts separate
 
 **A song's suitability is KaraokeMachine's file-quality rubric plus a part-separation component**
