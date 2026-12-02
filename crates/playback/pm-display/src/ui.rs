@@ -719,6 +719,61 @@ pub fn fit(font: &Text, words: &str, width: f32) -> String {
     chars[..lo].iter().collect::<String>().trim_end().to_owned() + ellipsis
 }
 
+/// Draws `text` in SDL's debug font `scale` times its size, its top left at `(x, y)` in the
+/// current viewport's pixels, in the draw color already set.
+///
+/// SDL3 multiplies the viewport's origin and the clip rectangle by the render scale, so a plain
+/// `set_scale` inside a viewport that does not start at the window's corner draws the text
+/// `origin × (scale − 1)` pixels away from where it was meant. This draws with no viewport, in
+/// the window's pixels, and keeps the clip where it was.
+pub(crate) fn draw_debug_text_scaled(
+    canvas: &mut WindowCanvas,
+    text: &str,
+    x: f32,
+    y: f32,
+    scale: f32,
+) -> Result<(), sdl3::Error> {
+    use sdl3::rect::Rect;
+    use sdl3::render::ClippingRect;
+
+    let viewport = canvas.viewport();
+    let clip = canvas.clip_rect();
+    let (ox, oy) = (viewport.x() as f32, viewport.y() as f32);
+    let moved = ox != 0.0 || oy != 0.0;
+    // A clip in the viewport's pixels, as one in the scaled window's.
+    let scaled = |r: Rect| {
+        let left = ((ox + r.x() as f32) / scale).floor();
+        let top = ((oy + r.y() as f32) / scale).floor();
+        let right = ((ox + r.x() as f32 + r.width() as f32) / scale).ceil();
+        let bottom = ((oy + r.y() as f32 + r.height() as f32) / scale).ceil();
+        Rect::new(
+            left as i32,
+            top as i32,
+            (right - left).max(1.0) as u32,
+            (bottom - top).max(1.0) as u32,
+        )
+    };
+    if moved {
+        canvas.set_viewport(None);
+    }
+    match clip {
+        ClippingRect::Some(r) => canvas.set_clip_rect(scaled(r)),
+        // The viewport clipped what was drawn in it; the clip stands in for it.
+        ClippingRect::None if moved => {
+            canvas.set_clip_rect(scaled(Rect::new(0, 0, viewport.width(), viewport.height())))
+        }
+        _ => {}
+    }
+    canvas.set_scale(scale, scale)?;
+    let drawn = canvas.draw_debug_text(text, FPoint::new((ox + x) / scale, (oy + y) / scale));
+    canvas.set_scale(1.0, 1.0)?;
+    if moved {
+        canvas.set_viewport(viewport);
+    }
+    canvas.set_clip_rect(clip);
+    drawn
+}
+
 /// Triangles to draw in one call, in pixels.
 #[derive(Debug, Default)]
 pub(crate) struct Shapes {

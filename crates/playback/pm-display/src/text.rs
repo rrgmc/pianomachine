@@ -24,7 +24,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use sdl3::pixels::Color;
-use sdl3::render::{FPoint, FRect, Texture, WindowCanvas};
+use sdl3::render::{FRect, Texture, WindowCanvas};
 use sdl3::ttf::Font;
 
 use pm_song::SYLLABLE_DIVIDER;
@@ -473,10 +473,7 @@ impl Text {
         }
         let s = self.debug_scale * scale;
         canvas.set_draw_color(color);
-        canvas.set_scale(s, s)?;
-        let drawn = canvas.draw_debug_text(text, FPoint::new(x / s, y / s));
-        canvas.set_scale(1.0, 1.0)?;
-        drawn
+        crate::ui::draw_debug_text_scaled(canvas, text, x, y, s)
     }
 
     /// Whether [`Text::draw_sideways`] can turn text: only a real font can, not the debug one.
