@@ -137,6 +137,20 @@ Spec Editor is retired.
 | `pm-display/src/icon.rs`, `examples/icons.rs`, `icon/`, the app's and `pm-pack`'s `build.rs` (2026-12-01) | `km-display`'s icon example, `set_window_icon`, `icon/` | One crate draws the icons and renders them into a root `icon/`; `set_window_icon`, warning rather than failing | Temporary drawings of rounded rectangles, as the tools' icons; drawn at run time, so no PNG and no `image` |
 | Root `Cargo.toml` | KaraokeMachine's workspace | Dependency versions, the `rustysynth` fork, `sdl3-ttf-sys` without HarfBuzz and plutosvg | Versions and choices only, no code |
 
+### The iPad app (`pm-machine-ios`, `ports/machine/ios`, the app)
+
+Copied 2026-12-02 from KaraokeMachine at `5cb550c`. See [`ios.md`](ios.md).
+
+| PianoMachine | KaraokeMachine | Copied | Changed |
+|---|---|---|---|
+| `crates/machine/pm-machine-ios` (`src/ffi.rs`, `src/lib.rs`, `include/pm_machine.h`, `tests/header_matches.rs`) | `crates/machine/km-machine-ios` | The `staticlib` shim: the C surface, `guard`, `read`, `SDL_main` calling `run_on_phone`, the header test | Two exports, not three: no `open_package`, since there is no file picker over the screen. A `midi` feature in place of `video` |
+| `pianomachine/src/ioscfg.rs` | `karaokemachine/src/ioscfg.rs` | `publish` and `dirs`, a `OnceLock` of the two folders | No `attach_shell` and no shell to attach; the panic logger is in `lib.rs`, shared with Android, rather than here |
+| `pianomachine/src/lib.rs` `run_on_phone`, `install_logging`, `install_panic_logger` | `karaokemachine/src/lib.rs`, its Android and iOS section | One mobile entry point for both platforms, a logging `Once` | No log tap, no Android steps yet; the settings stand in for the command line and the API is off |
+| `pianomachine/src/opened.rs` `dropped_path` | `karaokemachine/src/display.rs` `dropped_path` | A `file://` URL from SDL's UIKit drop into a path, decoded as bytes | The escape is read with `from_str_radix` after a hex-digit check rather than by hand |
+| `ports/machine/ios/project.yml`, `PianoMachine/main.m`, the asset catalog | `ports/machine/ios` | The XcodeGen spec, the folders, the audio session, `SDL_RunApp` | iPad only; no ffmpeg include, web view, local network or `KMPhoneShell`; `CoreMIDI` linked and a Bluetooth usage line; MIDI files opened as an alternative |
+| `tools/port/machine/ios/{build,assets}.sh` | `tools/port/machine/ios/{build,assets}.sh`, the font pin in `tools/setup/fetch-assets.sh` | The checks, the two slices, the xcframework, the unsigned compile; DejaVu Sans 2.37 with its digests | No ffmpeg or `--ipa`; `--sim-only` compiles the app for the simulator; the font is fetched by `assets.sh` itself, and no bank is staged |
+| `tools/port/machine/ios/install.sh` | the deploy notes in KaraokeMachine's `ports/machine/ios` | The signed `xcodebuild` and `devicectl` install and launch | A script rather than notes |
+
 ## Layout and names only
 
 These follow KaraokeMachine without copying code: the crate folders (`crates/song`, `playback`,

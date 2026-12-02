@@ -138,6 +138,7 @@
 mod audio;
 mod browser;
 mod fetch;
+pub mod ioscfg;
 mod language;
 mod machine;
 #[cfg(feature = "midi")]
@@ -200,6 +201,10 @@ const DRAG_SEEK_US: u64 = 50_000;
 
 /// The text size, in points; multiplied by the display's scale.
 const TEXT_PT: f32 = 20.0;
+
+/// Whether text input brings up an on-screen keyboard, as it does on a tablet or a phone, so the
+/// app turns it on only while something waits for typing (see `App::wants_text`).
+const ON_SCREEN_KEYBOARD: bool = cfg!(any(target_os = "android", target_os = "ios"));
 
 /// The keys sheet, open on page `page`: every key of the song screen, by what it is for.
 fn keys_sheet(page: usize) -> HelpSheet {
@@ -509,8 +514,12 @@ fn part_numbers(option: &str, list: Option<std::ffi::OsString>) -> Result<Vec<us
         .collect()
 }
 
-/// The command line, its switches starting from `settings`.
-fn parse_args(settings: &Settings) -> Result<Args> {
+/// The command line `arguments` (without the program's name), its switches starting from
+/// `settings`.
+fn parse_args(
+    settings: &Settings,
+    arguments: impl IntoIterator<Item = std::ffi::OsString>,
+) -> Result<Args> {
     let mut args = Args {
         soundfont: std::env::var_os("PM_SOUNDFONT")
             .filter(|v| !v.is_empty())
@@ -569,7 +578,7 @@ fn parse_args(settings: &Settings) -> Result<Args> {
         settings_list: false,
         keys_page: None,
     };
-    let mut it = std::env::args_os().skip(1);
+    let mut it = arguments.into_iter();
     while let Some(arg) = it.next() {
         match arg.to_str() {
             Some("--soundfont") => {
@@ -826,8 +835,12 @@ fn parse_args(settings: &Settings) -> Result<Args> {
 }
 
 /// The data folder: `%APPDATA%\PianoMachine` on Windows,
-/// `~/Library/Application Support/PianoMachine` on macOS, `~/.local/share/pianomachine` on Linux.
+/// `~/Library/Application Support/PianoMachine` on macOS, `~/.local/share/pianomachine` on Linux,
+/// and the container's Application Support folder on iOS ([`ioscfg`]).
 fn data_dir() -> Option<PathBuf> {
+    if let Some(dirs) = ioscfg::dirs() {
+        return Some(dirs.support.clone());
+    }
     let name = if cfg!(any(windows, target_os = "macos")) {
         "PianoMachine"
     } else {
@@ -836,8 +849,12 @@ fn data_dir() -> Option<PathBuf> {
     directories::BaseDirs::new().map(|dirs| dirs.data_dir().join(name))
 }
 
-/// The data folder's `packages` folder.
+/// The data folder's `packages` folder; on iOS the one in `Documents`, which the Files app shows,
+/// so a package can be copied in by hand.
 fn default_packages_dir() -> Option<PathBuf> {
+    if let Some(dirs) = ioscfg::dirs() {
+        return Some(dirs.documents.join("packages"));
+    }
     data_dir().map(|dir| dir.join("packages"))
 }
 
@@ -1698,6 +1715,9 @@ struct App {
     /// The piano roll whose name is being typed, from 0, and the text so far: a click on its label
     /// or Alt+N. It takes every key until Enter keeps it or Esc drops it.
     roll_naming: Option<(u8, String)>,
+    /// On a touch screen, whether the browser's search box was tapped, which shows the on-screen
+    /// keyboard ([`ON_SCREEN_KEYBOARD`]).
+    search_typing: bool,
     /// The Settings list (Ctrl+`,`), while it is open: under the language list it opens.
     settings_menu: Option<settings_menu::Menu>,
     /// A folder to ask for, which the main loop does with the system's dialog.
@@ -2834,6 +2854,16 @@ impl App {
             .first
             .saturating_add_signed(delta)
             .min(count.saturating_sub(rows));
+    }
+
+    /// Whether typed text is wanted now. Always on a desktop, where typing searches the browser
+    /// at once. On a tablet, turning text input on shows the on-screen keyboard over half the
+    /// screen, so only while the search box has been tapped or a name is being typed.
+    fn wants_text(&self) -> bool {
+        !ON_SCREEN_KEYBOARD
+            || self.roll_naming.is_some()
+            || self.views_menu.as_ref().is_some_and(Menu::renaming)
+            || (self.browsing && self.search_typing && self.language_list.is_none())
     }
 
     /// The browser's layout in a frame of `canvas`.
@@ -4465,21 +4495,90 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
     Ok(())
 }
 
+/// Sends the log to standard error, once: the desktop's [`main`] and a device's `run_on_phone`
+/// call it, and so may the iOS shell before either (`pm_machine_configure`), and a second
+/// subscriber would be a panic. Xcode's console shows an iOS app's standard error; Android, which
+/// points it at nothing, will need a logcat writer here.
+pub fn install_logging() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        tracing_subscriber::fmt()
+            .with_env_filter(
+                tracing_subscriber::EnvFilter::try_from_default_env()
+                    .unwrap_or_else(|_| "info".into()),
+            )
+            .with_writer(std::io::stderr)
+            .init();
+    });
+}
+
 /// Runs the app on the process's command line: what both executables do.
 pub fn main() -> Result<()> {
-    tracing_subscriber::fmt()
-        .with_env_filter(
-            tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()),
-        )
-        .with_writer(std::io::stderr)
-        .init();
+    install_logging();
     // A screenshot draws what a new install would, whatever this person has chosen.
     let settings = if std::env::args_os().any(|a| a == "--screenshot") {
         Settings::default()
     } else {
         Settings::load()
     };
-    let args = parse_args(&settings)?;
+    let args = parse_args(&settings, std::env::args_os().skip(1))?;
+    run(settings, args)
+}
+
+// -- Android and iOS ----------------------------------------------------------------------------
+
+/// Runs the app on a tablet or a phone, and returns its exit code (which nothing reads: on a device
+/// any return ends the app). KaraokeMachine's `run_on_phone`.
+///
+/// **One body for both mobile platforms**, since SDL asks the same of each: on iOS `main.m` hands
+/// `SDL_RunApp` the `SDL_main` that `pm-machine-ios` exports, and on Android `SDLActivity` will call
+/// one this crate exports. Each platform's own steps (the folders on iOS, a JavaVM and assets on
+/// Android) happen before this, in its shell.
+///
+/// **There is no command line**, as SDL calls the entry point with an argument vector it made up,
+/// so every switch starts from the settings. **The API is off**: it serves a Package Builder on the
+/// same computer, and a tablet has none (`docs/research/mobile-port.md`, "How songs reach the
+/// tablet"). A panic is written to the log with a backtrace, since nothing else on a device would
+/// say it.
+#[cfg(any(target_os = "android", target_os = "ios"))]
+pub fn run_on_phone() -> std::ffi::c_int {
+    install_logging();
+    install_panic_logger();
+    let settings = Settings::load();
+    let result = parse_args(&settings, std::iter::empty()).and_then(|mut args| {
+        args.api_port = None;
+        run(settings, args)
+    });
+    match result {
+        Ok(()) => {
+            // Said, because on a device a clean return looks like a crash: the window vanishes.
+            tracing::info!("the app stopped normally");
+            0
+        }
+        Err(e) => {
+            tracing::error!("the app stopped with an error: {e:#}");
+            1
+        }
+    }
+}
+
+/// Logs a panic through `tracing`, with a backtrace, then hands it to the hook that was there.
+/// `RUST_BACKTRACE` is set by nothing on a device, so the backtrace is forced.
+#[cfg(any(target_os = "android", target_os = "ios"))]
+fn install_panic_logger() {
+    let previous = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        tracing::error!(
+            panic = %info,
+            backtrace = %std::backtrace::Backtrace::force_capture(),
+            "the app panicked"
+        );
+        previous(info);
+    }));
+}
+
+/// Runs the app with `settings` and the switches in `args`, until it is closed.
+fn run(settings: Settings, args: Args) -> Result<()> {
     words::set_translate_instruments(args.translate_instruments);
     words::set_locale(words::chosen_or_system(
         args.locale.as_deref().or(settings.locale.as_deref()),
@@ -4488,12 +4587,20 @@ pub fn main() -> Result<()> {
     let sdl = sdl3::init().context("starting SDL")?;
     let video = sdl.video().context("starting SDL video")?;
     sdl3::hint::set("SDL_RENDER_VSYNC", "1");
-    let mut window = video
-        .window("PianoMachine", 1280, 720)
-        .resizable()
-        .high_pixel_density()
-        .build()
-        .context("opening the window")?;
+    // Landscape only on a device, to begin with: the screen is laid out for a wide window. SDL
+    // chooses the orientations itself when it makes the window, over the `Info.plist`'s list (and
+    // on Android over the manifest's).
+    if cfg!(any(target_os = "android", target_os = "ios")) {
+        sdl3::hint::set("SDL_ORIENTATIONS", "LandscapeLeft LandscapeRight");
+    }
+    let mut builder = video.window("PianoMachine", 1280, 720);
+    builder.resizable().high_pixel_density();
+    // On a device the window fills the screen anyway; borderless also hides the status bar, which
+    // SDL's UIKit view controller shows over a window with a border, on top of the title.
+    if cfg!(any(target_os = "android", target_os = "ios")) {
+        builder.borderless();
+    }
+    let mut window = builder.build().context("opening the window")?;
     pm_display::set_window_icon(&mut window);
     let scale = window.display_scale().max(1.0);
     let (text, font_problem) = Text::system(TEXT_PT * scale);
@@ -4579,6 +4686,7 @@ pub fn main() -> Result<()> {
         applied_view: None,
         views_menu: None,
         roll_naming: None,
+        search_typing: false,
         settings_menu: None,
         folder_wanted: None,
         folder_pick: None,
@@ -4677,10 +4785,23 @@ pub fn main() -> Result<()> {
         }
     }
 
-    // Typed text reaches the browser's search as text events, whatever the keyboard layout.
-    video.text_input().start(canvas.window());
+    // Typed text reaches the browser's search as text events, whatever the keyboard layout. On a
+    // touch screen text input is on only while it is wanted, as it shows the on-screen keyboard.
+    let text_input = video.text_input();
 
     'running: loop {
+        if !app.browsing {
+            app.search_typing = false;
+        }
+        let wants_text = app.wants_text();
+        if wants_text != text_input.is_active(canvas.window()) {
+            tracing::debug!(wants_text, "text input");
+            if wants_text {
+                text_input.start(canvas.window());
+            } else {
+                text_input.stop(canvas.window());
+            }
+        }
         for event in events.poll_iter() {
             let rows = app.browser_layout(&canvas).rows;
             let (pixels_w, pixels_h) = canvas.output_size().unwrap_or((1280, 720));
@@ -4740,6 +4861,7 @@ pub fn main() -> Result<()> {
                         // The language list took it.
                     } else if app.browsing {
                         let layout = app.browser_layout(&canvas);
+                        app.search_typing = layout.on_search(y * scale);
                         if let Some(row) = layout.row_at(y * scale)
                             && app.browser.select_in_view(row)
                         {
@@ -4786,8 +4908,11 @@ pub fn main() -> Result<()> {
                     ..
                 } => app.dragging = None,
                 // A file dropped on the window, and on macOS a double-clicked one: SDL's Cocoa
-                // backend delivers LaunchServices' open-document event as a drop.
-                Event::DropFile { filename, .. } => app.open(Path::new(&filename)),
+                // backend delivers LaunchServices' open-document event as a drop. On iOS a file
+                // opened in the app arrives the same way, as a URL.
+                Event::DropFile { filename, .. } => {
+                    app.open(&opened::dropped_path(&filename));
+                }
                 _ => {}
             }
         }

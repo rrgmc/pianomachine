@@ -119,6 +119,11 @@ How each platform records it, as KaraokeMachine's programs do:
   a shared-mime-info definition of the type. `--register` writes the same files under
   `~/.local/share` for the tarball and the portable copy.
 
+**On the iPad, MIDI files are opened too, as an alternative** (2026-12-02): the app declares
+`.pmpkg` as its own type and MIDI files (`public.midi-audio`) with the lowest rank, so it is offered
+in Open in without taking them from another program. On a desktop a loose file reaches the app by
+the command line or a drop; on an iPad Open in is the only way to play one.
+
 ## Opening a package adds it
 
 **A `.pmpkg` given to the app (on its command line, dropped on its window, or double-clicked) is

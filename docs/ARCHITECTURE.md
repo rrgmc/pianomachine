@@ -23,6 +23,7 @@ Two neighbors worth knowing before you start:
 | [`app.md`](architecture/app.md) | `pianomachine`: the window, the two screens, the data folder, the command line |
 | [`api.md`](architecture/api.md) | `pm-api`: the app's loopback HTTP API, KaraokeMachine's `km-api` in shape; how the app and the Builder use it |
 | [`package-builder.md`](architecture/package-builder.md) | `pm-package-builder`, `pm-curation`, `pm-locale`: the curation tool over a folder, its database, scan, pages, song editing and translations |
+| [`ios.md`](architecture/ios.md) | The iPad app: `pm-machine-ios`, the Xcode shell, the container's folders, the bundled font, the build and what the screen needed |
 | [`from-karaokemachine.md`](architecture/from-karaokemachine.md) | What was copied from KaraokeMachine, what changed since, and what could be shared |
 | [`releases.md`](architecture/releases.md) | The release carriers (setup programs, `.pkg`, `.deb`, tarball, portable copies), their scripts and `release.yml`; `pm-register`, the file associations |
 
@@ -42,6 +43,7 @@ crates/playback/pm-bank         the bundled GM bank, GeneralUser GS
 crates/machine/pm-api           the app's HTTP API (axum)                 -> pm-pkg
 crates/machine/pianomachine     the app                                  -> all of the above
 crates/machine/pm-pack          the command line over specs              -> pm-pkg
+crates/machine/pm-machine-ios   the iOS app's static library            -> pianomachine
 tools/cmd/pm-package-builder    the Package Builder                      -> pm-curation, pm-audio, pm-bank, pm-api
 ```
 

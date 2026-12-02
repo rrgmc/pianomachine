@@ -243,10 +243,14 @@ pub fn folder(chosen: Option<&str>) -> Option<PathBuf> {
 }
 
 /// The views folder when the person has not chosen one: `PianoMachine/Views` in their documents,
-/// which a cloud drive often syncs already; none where there is no documents folder.
+/// which a cloud drive often syncs already; on iOS `Views` in the app's own documents, which the
+/// Files app shows; none where there is no documents folder.
 pub fn default_folder() -> Option<PathBuf> {
     if cfg!(test) {
         return None;
+    }
+    if let Some(dirs) = crate::ioscfg::dirs() {
+        return Some(dirs.documents.join("Views"));
     }
     directories::UserDirs::new()
         .and_then(|dirs| dirs.document_dir().map(Path::to_path_buf))

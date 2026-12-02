@@ -20,6 +20,8 @@ members = [
     "crates/playback/pm-midi",
     # The application.
     "crates/machine/pianomachine",
+    # The app as an iOS application's static library, as KaraokeMachine's `km-machine-ios`.
+    "crates/machine/pm-machine-ios",
     # Its HTTP control API, laid out as KaraokeMachine's `km-api`.
     "crates/machine/pm-api",
     # The first, spec-based builder, and the command line over its specs for scripts.
@@ -49,6 +51,7 @@ pm-curation = { path = "crates/song/pm-curation" }
 pm-locale = { path = "crates/platform/pm-locale" }
 pm-register = { path = "crates/platform/pm-register" }
 pm-api = { path = "crates/machine/pm-api" }
+pianomachine = { path = "crates/machine/pianomachine" }
 
 midly = "0.5.3"
 # Taken from a git branch rather than crates.io, as KaraokeMachine does: the fork keeps SF2

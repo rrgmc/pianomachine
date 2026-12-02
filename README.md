@@ -52,6 +52,11 @@ The portable copies and the Linux tarball set up no file types on their own. Run
 `pianomachine --register` and `pm-package-builder --register` to add them (`./install.sh` does
 both), and `--unregister` to remove them.
 
+**An iPad version is being built.** It runs the whole app, but it is not released yet and touch is
+not finished: it is built from source and installed from a Mac
+([`BUILDING.md`](BUILDING.md#the-ipad-app)). On the iPad, songs go in PianoMachine's folder in the
+Files app, under `packages`, or open a `.pmpkg` or MIDI file in PianoMachine from the Files app.
+
 To build PianoMachine from source, see [`BUILDING.md`](BUILDING.md).
 
 ## Getting started
@@ -699,5 +704,6 @@ silicon), including MIDI out and in through a Bluetooth MIDI adapter.
 The bundled SoundFont is [GeneralUser GS](https://github.com/mrbumpy409/GeneralUser-GS) 2.0.3 by
 S. Christian Collins, under its own license, which allows bundling it:
 [`crates/playback/pm-bank/assets/LICENSE-GeneralUser-GS.txt`](crates/playback/pm-bank/assets/LICENSE-GeneralUser-GS.txt).
-The Colombo GM GS2 SoundFont it downloads is not part of PianoMachine; its file claims
+The iPad app carries the [DejaVu Sans](https://dejavu-fonts.github.io/) font, under its own
+license, which travels beside it. The Colombo GM GS2 SoundFont it downloads is not part of PianoMachine; its file claims
 CC-BY-SA 4.0. PianoMachine itself is MIT-licensed.

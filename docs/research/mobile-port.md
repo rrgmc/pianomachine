@@ -12,7 +12,8 @@ TickTapDrum's notes, **measured** there on a device (by those projects, not by P
 note (2026-12-02). It was first written that morning and brought up to date the same afternoon, after
 the Settings list, song views, the two-row control strip and the new right- and middle-clicks landed.
 [The iPad comes first](../decisions/foundations.md#the-ipad-is-the-first-device-android-after-it)
-is now a decision.
+is now a decision, and so is [the port of the whole app](../decisions/foundations.md#the-ipad-port-runs-the-whole-app-and-starts-now),
+which started with the shell ([the plan](../plans/ipad.md)); this note was not rewritten for it.
 
 ## The answer, short
 

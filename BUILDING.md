@@ -71,6 +71,27 @@ task run-midi SONG=song.kar -- --midi-out "Roland" --midi-in "Keystation"
 Never try a change on the default ports (7370–7379) or with your own songs and settings: see
 [the decision](docs/decisions/repository.md#trial-runs-keep-off-the-persons-own-ports-and-data).
 
+## The iPad app
+
+On a Mac with Xcode (not only the Command Line Tools), once:
+
+```sh
+rustup target add aarch64-apple-ios aarch64-apple-ios-sim
+brew install xcodegen
+```
+
+| Task | Does |
+|---|---|
+| `task build:ios SIM=1` | builds the app for the iPad simulator; the app is in `ports/machine/ios/build/dd/Build/Products/Debug-iphonesimulator` |
+| `task build:ios` | the static library for the device and the simulator, the Xcode project and an unsigned device build (`RELEASE=1`, `NOAPP=1`) |
+| `task install:ios IPAD=<id>` | builds it signed and installs and starts it on an iPad; the id is in `xcrun devicectl list devices` |
+
+`xcode-select` may stay on the Command Line Tools: the scripts set `DEVELOPER_DIR` themselves (`XCODE=`
+for an Xcode elsewhere). The iPad must be paired, in developer mode and unlocked. The project is
+generated from `ports/machine/ios/project.yml` on every build; edit that file, never the project in
+Xcode. Songs go into the app's folder in the Files app, under `packages`. How it is built is in
+[`docs/architecture/ios.md`](docs/architecture/ios.md).
+
 ## Every program in one folder
 
 ```sh

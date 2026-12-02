@@ -84,6 +84,22 @@ impl BrowserLayout {
         (row < self.rows).then_some(row)
     }
 
+    /// Whether height `y` is on the search box, which a tap on a touch screen opens the on-screen
+    /// keyboard for.
+    pub fn on_search(&self, y: f32) -> bool {
+        let search = self.search_rect();
+        y >= search.y && y < search.y + search.h
+    }
+
+    fn search_rect(&self) -> FRect {
+        FRect::new(
+            Self::MARGIN - 8.0,
+            self.search_y - 8.0,
+            self.width - 2.0 * Self::MARGIN + 16.0,
+            self.line_h + 16.0,
+        )
+    }
+
     fn row_rect(&self, row: usize) -> FRect {
         FRect::new(
             Self::MARGIN - 8.0,
@@ -111,13 +127,7 @@ pub fn draw_browser(
 
     // The search line, with a caret after what has been typed.
     canvas.set_draw_color(Color::RGB(34, 34, 44));
-    let search = FRect::new(
-        m - 8.0,
-        layout.search_y - 8.0,
-        layout.width - 2.0 * m + 16.0,
-        layout.line_h + 16.0,
-    );
-    canvas.fill_rect(search)?;
+    canvas.fill_rect(layout.search_rect())?;
     if view.query.is_empty() {
         text.draw(
             canvas,
@@ -231,5 +241,7 @@ mod tests {
         assert_eq!(layout.row_at(row.y + row.h - 1.0), Some(3));
         assert_eq!(layout.row_at(layout.search_y), None);
         assert_eq!(layout.row_at(layout.footer_y + 5.0), None);
+        assert!(layout.on_search(layout.search_y));
+        assert!(!layout.on_search(row.y + 1.0));
     }
 }
