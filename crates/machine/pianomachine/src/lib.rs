@@ -49,9 +49,10 @@
 //! one, as many as the window has room for; taking one away takes the rightmost empty roll, or
 //! puts the last roll's parts on the one before it. The Roll box in the parts list shows each
 //! part's roll: a click on it, the mouse wheel over it, Alt with its number, or Alt+Enter on the
-//! cursor, moves the part to the next roll; a right-click, Alt+Shift with its number, or
-//! Alt+Shift+Enter puts it alone on a new roll. Each roll's keys run over only the notes of its
-//! own parts: the parts played, unless none of them is; a roll with none shows an octave, dimmed.
+//! cursor, moves the part to the next roll, and a middle-click moves it and plays it; a
+//! right-click, Alt+Shift with its number, or Alt+Shift+Enter puts it alone on a new roll and
+//! plays it. Only the parts played fall, on whichever roll: each roll's keys run over only the
+//! notes of its own parts played, and a roll with none played shows an octave, dimmed.
 //! Alt+`0` moves every part back to the first roll; `--rolls N` and `--roll R:N,N` (parts on
 //! roll R, from 1) set them at the start.
 //! **R**, or the Reset button in the control strip, puts every part back as the song opened.
@@ -881,9 +882,10 @@ impl Loaded {
         }
     }
 
-    /// Puts `part` alone on a new piano roll, right of the others: a right-click on the Roll box,
-    /// or Alt+Shift with the part's number. Refused, saying why, with as many rolls as there can
-    /// be, or when the part is alone on the last roll already.
+    /// Puts `part` alone on a new piano roll, right of the others, and plays it, as only a part
+    /// played falls: a right-click on the Roll box, or Alt+Shift with the part's number. Refused,
+    /// saying why, with as many rolls as there can be, or when the part is alone on the last roll
+    /// and played already; alone there and not played, it is only played.
     fn new_roll(&mut self, part: usize) -> Result<(), String> {
         let Some(&roll) = self.roll.get(part) else {
             return Err(format!("There is no part {}", part + 1));
@@ -891,10 +893,15 @@ impl Loaded {
         let last = self.rolls - 1;
         let alone = self.roll.iter().filter(|&&r| r == last).count() == 1;
         if roll == last && alone && last > 0 {
-            return Err(format!("Part {} is alone on its roll already", part + 1));
+            if self.played[part] {
+                return Err(format!("Part {} is alone on its roll already", part + 1));
+            }
+            self.set_played(part, true);
+            return Ok(());
         }
         self.add_roll()?;
         self.roll[part] = self.rolls - 1;
+        self.set_played(part, true);
         Ok(())
     }
 
@@ -1582,6 +1589,13 @@ impl App {
         }
     }
 
+    /// Moves `part` to the next piano roll and plays it, as only a part played falls on a roll:
+    /// a middle-click on the Roll box.
+    fn step_roll_and_play(&mut self, part: usize) {
+        self.step_roll(part, false);
+        self.set_played(part, true);
+    }
+
     /// Changes the piano rolls with `change`, which says why when it refuses. With more rolls
     /// than before, the change stands only when the window has room for them; otherwise it is
     /// undone, with a notice.
@@ -1589,7 +1603,14 @@ impl App {
         let Some(loaded) = &mut self.loaded else {
             return;
         };
-        let before = (loaded.roll.clone(), loaded.rolls);
+        // A change may play the part it moves, which the room for the rolls then counts.
+        let before = (
+            loaded.roll.clone(),
+            loaded.rolls,
+            loaded.played.clone(),
+            loaded.cursor,
+            loaded.last,
+        );
         if let Err(why) = change(loaded) {
             return self.notify(why);
         }
@@ -1602,7 +1623,13 @@ impl App {
             });
             if !fits {
                 if let Some(loaded) = &mut self.loaded {
-                    (loaded.roll, loaded.rolls) = before;
+                    (
+                        loaded.roll,
+                        loaded.rolls,
+                        loaded.played,
+                        loaded.cursor,
+                        loaded.last,
+                    ) = before;
                 }
                 return self.notify("No room for another roll: make the window wider");
             }
@@ -2459,8 +2486,8 @@ impl App {
 
     /// A right-click on the song screen at `x`, `y`: on a part's Solo box, toggles solo and play
     /// together; on its Play box, play and mute together; on its Mute box, mute and hidden
-    /// together; on its Roll box, puts it alone on a new roll; on a drum pad, toggles that drum's
-    /// solo.
+    /// together; on its Roll box, puts it alone on a new roll and plays it; on a drum pad, toggles
+    /// that drum's solo.
     fn song_right_click(&mut self, size: (f32, f32), x: f32, y: f32) {
         if self.keys_page.is_some() {
             return;
@@ -2539,6 +2566,16 @@ impl App {
                 }
             }
             None => {}
+        }
+    }
+
+    /// A middle-click on the song screen at `x`, `y`: on a part's Roll box, moves it to the next
+    /// roll and plays it.
+    fn song_middle_click(&mut self, size: (f32, f32), x: f32, y: f32) {
+        let overlay = self.overlay();
+        if let Some(PanelHit::Roll(part)) = self.screen.panel_hit(&self.text, size, &overlay, x, y)
+        {
+            self.step_roll_and_play(part);
         }
     }
 
@@ -3096,6 +3133,16 @@ pub fn main() -> Result<()> {
                     let scale = pixels.0 / points_w.max(1) as f32;
                     app.song_right_click(pixels, x * scale, y * scale);
                 }
+                Event::MouseButtonDown {
+                    mouse_btn: MouseButton::Middle,
+                    x,
+                    y,
+                    ..
+                } if !app.browsing => {
+                    let (points_w, _) = canvas.window().size();
+                    let scale = pixels.0 / points_w.max(1) as f32;
+                    app.song_middle_click(pixels, x * scale, y * scale);
+                }
                 Event::MouseMotion { x, .. } if app.dragging.is_some() && !app.browsing => {
                     let (points_w, _) = canvas.window().size();
                     let scale = pixels.0 / points_w.max(1) as f32;
@@ -3481,10 +3528,19 @@ mod tests {
     }
 
     #[test]
-    fn a_right_click_puts_a_part_alone_on_a_new_roll() {
+    fn a_right_click_puts_a_part_alone_on_a_new_roll_and_plays_it() {
         let mut loaded = two_parts();
+        loaded.play_only(0);
         assert_eq!(loaded.new_roll(1), Ok(()));
         assert_eq!((loaded.roll.as_slice(), loaded.rolls), (&[0, 1][..], 2));
+        assert_eq!(loaded.played, [true, true], "only a part played falls");
+        loaded.set_played(1, false);
+        assert_eq!(
+            loaded.new_roll(1),
+            Ok(()),
+            "alone on the last roll, not played: played"
+        );
+        assert_eq!((loaded.played[1], loaded.rolls), (true, 2), "no roll made");
         assert!(
             loaded.new_roll(1).is_err(),
             "alone on the last roll already"

@@ -102,12 +102,13 @@ disk again.
 it with `muted`, and unmuting clears it) and `solo`; and the piano rolls, `rolls` (how many, 1 to
 `Screen::MAX_ROLLS`) and `roll` (each part's, from 0, always below `rolls`), given to `Shown`.
 `step_roll` cycles a part through the rolls there are (a click on the Roll box, the wheel over it,
-Alt with a number, Alt+Enter); `new_roll` puts it alone on a new one (a right-click, Alt+Shift);
+Alt with a number, Alt+Enter; `App::step_roll_and_play`, a middle-click, plays it too); `new_roll`
+puts it alone on a new one and plays it (a right-click, Alt+Shift);
 `add_roll` and `remove_roll` (Alt+`=`/`-`, the strip's Rolls stepper) change the count, the
 latter taking the rightmost empty roll or merging the last into the one before; `place_rolls`
 applies `--rolls` and `--roll`. Each refuses with a reason the app shows. `App::change_rolls`
 runs one, and when it added a roll asks `Screen::rolls_fit` with the window's size as last seen
-(`App::frame_size`), undoing it when there is no room.
+(`App::frame_size`), undoing it, and any part it played, when there is no room.
 `muted` and `solo` are the UI's copy; `set_muted` and `set_solo` call `sync_mutes`, which sets every
 part's bit in `Shared::mutes` from `Loaded::audible` (not muted, and soloed if any part is), and
 `NO_PART`'s bit while a part is soloed, so the audio thread knows nothing of solo. The same runs when

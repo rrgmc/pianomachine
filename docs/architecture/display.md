@@ -48,11 +48,11 @@ keyboard, the parts list and the text.
   such as the notes in no part, on the first): `for_song` records each part's
   lowest and highest melodic key, transposed, within `Song::shown_key_range` so stray keys
   stretch no roll (`part_keys`, the notes in no part last), so the
-  layout costs nothing per frame. `roll_parts` lists the parts drawn on each roll (those played
-  on it; when it watches, `roll_watches`, those not hidden; failing both, all of its melodic
+  layout costs nothing per frame. `roll_parts` lists the parts drawn on each roll (its melodic
+  parts played; in watch mode, `watches`, those not hidden, failing that all of its melodic
   parts), and `roll_ranges` unites their keys: with one roll, `KeyRange::around` them; with more,
   each `KeyRange::fitting` (C to C, at least an octave), and `Screen::EMPTY_ROLL` (middle C's
-  octave) for a roll with no melodic part, which `draw` shades and `draw_roll_number` labels with
+  octave) for a roll with no melodic part played, which `draw` shades and `draw_roll_number` labels with
   the rest. How many rolls there are is the app's to say; the screen never drops an empty one. A
   frame without `Shown` keeps the whole song's range. `Screen::rolls_fit` says whether every
   white key of the rolls would be at least `COMFORT_WHITE` wide in a given window, beside the drum
@@ -77,10 +77,10 @@ keyboard, the parts list and the text.
   `ROLL_GAP` apart, centered together when capped. Each roll has its own `Frame` and its own
   `Lit`, since the keyboards share key numbers; `draw_notes` sends a part's notes to its roll's
   frame (drum guides to the first, as every frame shares the strip), and the drum pads take lit
-  lanes from all of them. A roll with no part played on it watches (`roll_watches`):
-  `draw_notes` draws its parts' notes dimmed in their own views (the `watched` lists, under the
-  played notes), and `shows_drums` shows the strip when a watching roll holds a drum part not
-  hidden.
+  lanes from all of them. Only parts played fall, on any roll: a part's roll only says where it
+  falls once played. Until 2026-12-01 a roll with no part played on it watched, drawing its
+  parts' notes dimmed (a `watched` list in `sort_notes`); that went with the rule, and only watch
+  mode (`watches`: no part played anywhere) still draws a part not played.
 - **Lyrics** (`Shown::lyrics`, a `LyricsView`: the font) are drawn by the `lyrics` module in a row
   of their own between the control strip's row and the falling area. `Screen::with_lyrics` (and
   `set_lyrics`, when `L` toggles them) keeps the row, `lyrics::row_height` high, when the song has

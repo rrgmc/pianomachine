@@ -46,8 +46,11 @@ the Play heading could show every part, the option was removed.
   so playing two hands at once is still two parts played.
 - **A click on the Play heading plays every part**, and so draws them all, as the earlier screen
   did; see [the keys for parts](interface.md#the-keys-for-parts).
-- **Parts on any roll but the first still fall there**, as a reference beside the part in focus;
-  the rest are not drawn. Moving a part to another roll is the way to keep it in view.
+- **Only parts played fall, on any roll** (2026-12-01; until then parts on any roll but the
+  first fell there unplayed, as a reference beside the part in focus). A part's roll says where it
+  falls, not whether: putting a part on a roll and finding it drawn without its Play box checked
+  was one more way for the screen to change without a switch showing it. To keep a part in view
+  beside the one learned, play it on another roll; playing changes nothing that is heard.
 - **The parts list gets a timeline column: where in the song each part plays, with a line at the
   current moment.** The rest of the arrangement is still seen (where the strings come in, where
   the guitar drops out) without its notes on the keys.
@@ -112,16 +115,16 @@ only where its notes are drawn, never what sounds or which parts are played.
 - **Each roll runs C to C over only the keys its own parts play** (of those, the parts played; see
   below), over the whole song, so it does not move while the song plays: a roll takes only the
   width its parts need. With one roll, the keyboard is those keys in whole octaves, at least three.
-- **A roll with no melodic part on it shows the octave from middle C, dimmed, with its number**:
-  it was asked for, so it stays in its place rather than vanishing, and a roll that moved when it
-  emptied would lose the player's sense of where each roll is. With more than one roll each is
-  numbered at its top left, matching the digits in the parts list.
+- **A roll with no melodic part played on it shows the octave from middle C, dimmed, with its
+  number**: it was asked for, so it stays in its place rather than vanishing, and a roll that moved
+  when it emptied would lose the player's sense of where each roll is. With more than one roll each
+  is numbered at its top left, matching the digits in the parts list.
 - **Every roll has the same key width**, so the room between them is shared by how many keys each
   shows, and a note looks the same on any.
-- **A roll with no part played on it shows its own parts' notes dimmed**, as the one roll does
-  when nothing is played (2026-12-01): an empty roll beside the part being learned showed nothing
-  of the rest of the song. The drum strip follows the same rule, for drum parts that are not
-  hidden.
+- **A roll with no part played on it shows no notes** (2026-12-01, the same day it was made to
+  show its parts' notes dimmed): only parts played fall, on any roll (above). The drum strip
+  follows the same rule: a drum part not played falls in it only as a guide, with the lanes always
+  shown.
 - Stray keys (below) are left out of every roll, as they are out of the one.
 
 ## The keyboard fits the parts played
@@ -131,10 +134,9 @@ in watch mode it spans every part's not hidden** (2026-12-01). Only the parts pl
 of the rest only made every key narrower: over 8,000 songs, one part played gets keys about 1.8
 times as wide. The range follows the choice of parts, never the song's progress, so the keyboard
 does not move while the player plays; following the song is a switch of its own, off by default
-(below). A roll with none of the parts played on it, which shows its parts dimmed,
-spans the keys of those not hidden. A roll whose parts would leave it no keys (only drums played
-on it, or every part on it hidden) keeps all of its parts' keys. Keys the player presses outside
-the range are not marked.
+(below). Beside other rolls, a roll with no melodic part played on it is the empty roll's octave;
+alone, it keeps the song's keys. In watch mode a roll whose parts are all hidden keeps all of its
+parts' keys. Keys the player presses outside the range are not marked.
 
 ## Auto-fit: the keys can follow the song, in sections of fifteen seconds
 
