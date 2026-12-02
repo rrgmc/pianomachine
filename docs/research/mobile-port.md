@@ -140,6 +140,18 @@ the parts column takes a large share; landscape-only is the simple start, and th
 [narrow-roll warning](../decisions/display.md#busy-parts-can-fall-on-piano-rolls-of-their-own)
 already exists for the rest.
 
+**The parts list may belong at the top on a tablet, as a setting** (an idea, 2026-12-02). A column at
+the right takes width the rolls need, and on a tablet the list's boxes have to grow to touch size, so
+the column only gets wider: on a 916-pixel desktop window two rolls were already too narrow beside
+it. Laid out across the top instead, the parts could be a row or two of chips (number, kind picture,
+name, lit when played), a tap opening that part's switches, so the rolls keep the whole width and
+pay in height. Height is cheap in portrait and dear in landscape, which is why it would be a setting
+(side or top), perhaps defaulting by orientation, rather than one place. Which layout fits better
+is to be tried with `--screenshot` at tablet sizes before deciding. The columns of boxes already
+take pictures for headings and are as wide as a box
+([the decision](../decisions/interface.md#the-keys-for-parts)); making the boxes and the font smaller
+too was left, as it works against the touch sizes above.
+
 **It can be developed on the desktop.** SDL3's `SDL_HINT_MOUSE_TOUCH_EVENTS` makes the mouse send
 touch events (**inferred** from SDL's documentation), and a window sized to a tablet's points, with
 `--screenshot` for checking layouts, covers most of the work before a device is needed.

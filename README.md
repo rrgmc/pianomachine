@@ -190,7 +190,9 @@ The parts list is in a column at the right, beside the falling notes. **Tab** st
 views, each narrower, so the notes get more of the width: everything (with the timelines, unless
 **G** hid them); only the names and lights; and hidden, with the control strip. **Shift+Tab** steps
 back. **Ctrl+Tab** hides the list, and pressed again brings back the view it had. Each part
-has three switches, check boxes, and a box with the number of its piano roll:
+has three switches, check boxes, and a box with the number of its piano roll. The columns are headed
+by pictures (a play triangle, a crossed-out speaker, headphones, falling notes); point at a column to
+see its name:
 
 | Switch | Key | What it does |
 |---|---|---|

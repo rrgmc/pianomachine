@@ -99,6 +99,9 @@ pub struct Overlay {
     /// The roll whose name is being typed: its name in [`Overlay::roll_names`] is the text so far,
     /// drawn with a caret.
     pub roll_naming: Option<u8>,
+    /// Where the mouse is, in pixels: over a column of the parts list's boxes, the column's word
+    /// is shown under it. `None` with no mouse in the window.
+    pub pointer: Option<(f32, f32)>,
 }
 
 impl Overlay {
@@ -425,7 +428,8 @@ impl Screen {
     const TIMELINE_SHARE: f32 = 0.06;
     /// The narrowest and the widest the timeline column gets, in pixels.
     const TIMELINE_W: (f32, f32) = (60.0, 120.0);
-    /// The labels over the parts list's boxes, left to right, as message ids.
+    /// The words for the parts list's columns of boxes, left to right, as message ids: their
+    /// headings are pictures, and these are shown while the mouse is over a column.
     const BOXES: [&str; 4] = [
         "screen-box-play",
         "screen-box-mute",
@@ -806,14 +810,11 @@ impl Screen {
             .fold(0.0, f32::max)
             + pad;
         let names_only = overlay.parts_names_only;
+        // A column is as wide as its box or its heading's picture, whatever the language.
         let box_w = if names_only {
             0.0
         } else {
-            Self::BOXES
-                .map(|label| small.width(&words.msg(label)))
-                .into_iter()
-                .fold(0.0, f32::max)
-                + pad * 0.5
+            Self::box_side(text).max(Self::heading_side(text)) + pad
         };
         let lights = overlay.parts.iter().any(|p| p.sounding.is_some());
         let light_w = if lights {
@@ -897,6 +898,37 @@ impl Screen {
     /// The side of a check box in the parts list.
     fn box_side(text: &Text) -> f32 {
         (text.small().line_height() * 0.85).max(8.0)
+    }
+
+    /// The side of the picture heading a column of boxes.
+    fn heading_side(text: &Text) -> f32 {
+        (text.small().line_height() * 0.9).max(8.0)
+    }
+
+    /// The words for the column of boxes the mouse is over, from its heading down to the last
+    /// part in view, as a message id, with the column's left edge and width; `None` elsewhere,
+    /// with only the names shown, or with no mouse.
+    fn column_hint(
+        &self,
+        text: &Text,
+        size: (f32, f32),
+        overlay: &Overlay,
+    ) -> Option<(&'static str, f32, f32)> {
+        let (x, y) = overlay.pointer?;
+        if overlay.parts_names_only {
+            return None;
+        }
+        let panel = self.panel(text, size, overlay)?;
+        if y < panel.line_y(0) || y >= panel.line_y(panel.rows + 1) {
+            return None;
+        }
+        let box_w = panel.mute_x - panel.play_x;
+        let columns = [panel.play_x, panel.mute_x, panel.solo_x, panel.roll_x];
+        Self::BOXES
+            .into_iter()
+            .zip(columns)
+            .find(|(_, left)| (*left..left + box_w).contains(&x))
+            .map(|(id, left)| (id, left, box_w))
     }
 
     /// The room the sung line's note takes after a part's name: a gap, and the note's side.
@@ -1723,7 +1755,6 @@ impl Screen {
         canvas.fill_rect(FRect::new(panel.x, panel.y, panel.w, panel.h))?;
 
         let box_w = panel.mute_x - panel.play_x;
-        let centered = |label: &str, column: f32| column + (box_w - small.width(label)) / 2.0;
         let text_y = |line: usize| panel.line_y(line) + 3.0;
         let heading = Color::RGB(140, 140, 150);
         let columns = [panel.play_x, panel.mute_x, panel.solo_x, panel.roll_x];
@@ -1737,14 +1768,28 @@ impl Screen {
             canvas.fill_rect(FRect::new(panel.play_x, top, box_w, bottom - top))?;
         }
         let words = overlay.words();
-        for (id, column) in Self::BOXES.into_iter().zip(columns).filter(|_| switches) {
+        let hint = self.column_hint(text, size, overlay);
+        let picture = Self::heading_side(text);
+        let picture_y = panel.line_y(0) + (panel.line_h - picture) / 2.0;
+        for (kind, column) in pictures::Heading::ALL
+            .into_iter()
+            .zip(columns)
+            .filter(|_| switches)
+        {
             let ink = if overlay.play_all && column == panel.play_x {
-                rgb(Self::PLAY_ALL_INK)
+                Self::PLAY_ALL_INK
+            } else if hint.is_some_and(|(_, left, _)| left == column) {
+                (220, 220, 230)
             } else {
-                heading
+                (140, 140, 150)
             };
-            let label = words.msg(id);
-            small.draw(canvas, &label, centered(&label, column), text_y(0), ink)?;
+            let rect = FRect::new(
+                column + (box_w - picture) / 2.0,
+                picture_y,
+                picture,
+                picture,
+            );
+            pictures::heading(canvas, rect, kind, ink)?;
         }
         let count = overlay.parts.len();
         let names = Self::parts_heading(words, panel.first, panel.rows, count);
@@ -1938,6 +1983,21 @@ impl Screen {
             }
         }
         canvas.set_clip_rect(previous);
+        // The column's word under the mouse, as a tooltip: the headings are pictures.
+        if let (Some((id, left, column_w)), Some((_, y))) = (hint, overlay.pointer) {
+            let label = words.msg(id);
+            let w = small.width(&label) + Panel::PAD;
+            let h = small.line_height() + 4.0;
+            let x = (left + (column_w - w) / 2.0).clamp(0.0, (size.0 - w).max(0.0));
+            let y = (y + panel.line_h).min(size.1 - h);
+            let rect = FRect::new(x, y, w, h);
+            canvas.set_draw_color(Color::RGB(52, 52, 70));
+            canvas.fill_rect(rect)?;
+            canvas.set_draw_color(Color::RGB(110, 110, 130));
+            canvas.draw_rect(rect)?;
+            let ink = Color::RGB(220, 220, 230);
+            small.draw(canvas, &label, x + Panel::PAD / 2.0, y + 2.0, ink)?;
+        }
         Ok(())
     }
 
@@ -2817,7 +2877,7 @@ mod tests {
         Overlay {
             parts: (0..parts)
                 .map(|i| PartLine {
-                    name: format!("Part {i}"),
+                    name: format!("Electric Grand Piano {i}"),
                     key: None,
                     played: false,
                     muted: false,
@@ -2920,7 +2980,7 @@ mod tests {
             "the longest name sings"
         );
         list.parts[2].sings = false;
-        list.parts[0].name = "A much longer name".to_owned();
+        list.parts[0].name = "A much, much longer part name".to_owned();
         list.parts[1].sings = true;
         let longer = screen.panel(&text, size, &list).expect("panel");
         list.parts[1].sings = false;
@@ -2938,7 +2998,7 @@ mod tests {
         let size = (1280.0, 720.0);
         let list = overlay(3);
         let panel = screen.panel(&text, size, &list).expect("panel");
-        let longest = text.small().width("Part 2");
+        let longest = text.small().width("Electric Grand Piano 2");
         assert_eq!(panel.x + panel.w, panel.name_x + longest + Panel::PAD);
         let y = panel.line_y(0) + panel.line_h / 2.0;
         let end = panel.x + panel.w - 2.0;
@@ -3149,6 +3209,53 @@ mod tests {
         assert_eq!(
             screen.panel_hit(&text, size, &Overlay::default(), panel.play_x, line(1)),
             None
+        );
+    }
+
+    #[test]
+    fn the_mouse_over_a_column_of_boxes_names_it() {
+        let screen = Screen::default();
+        let text = Text::debug();
+        let mut overlay = overlay(3);
+        let size = (1280.0, 720.0);
+        let panel = screen.panel(&text, size, &overlay).expect("panel");
+        let line = |l: usize| panel.line_y(l) + panel.line_h / 2.0;
+        let mut hint = |at: (f32, f32)| {
+            overlay.pointer = Some(at);
+            screen.column_hint(&text, size, &overlay).map(|(id, ..)| id)
+        };
+        assert_eq!(hint((panel.play_x + 2.0, line(0))), Some("screen-box-play"));
+        assert_eq!(hint((panel.mute_x + 2.0, line(2))), Some("screen-box-mute"));
+        assert_eq!(hint((panel.solo_x + 2.0, line(3))), Some("screen-box-solo"));
+        assert_eq!(hint((panel.roll_x + 2.0, line(1))), Some("screen-box-roll"));
+        assert_eq!(hint((panel.name_x + 2.0, line(1))), None, "the names");
+        assert_eq!(
+            hint((panel.play_x + 2.0, line(4))),
+            None,
+            "the buttons' line"
+        );
+        overlay.pointer = None;
+        assert_eq!(screen.column_hint(&text, size, &overlay), None, "no mouse");
+    }
+
+    #[test]
+    fn the_columns_of_boxes_are_as_narrow_in_every_language() {
+        let screen = Screen::default();
+        let text = Text::debug();
+        let mut overlay = overlay(2);
+        let size = (1280.0, 720.0);
+        let width = |o: &Overlay| {
+            let panel = screen.panel(&text, size, o).expect("panel");
+            panel.mute_x - panel.play_x
+        };
+        let english = width(&overlay);
+        overlay.locale = pm_locale::Locale::BrazilianPortuguese;
+        assert_eq!(width(&overlay), english);
+        let widest = Screen::box_side(&text).max(Screen::heading_side(&text));
+        assert_eq!(
+            english,
+            widest + Panel::PAD,
+            "a box or a picture, and a gap"
         );
     }
 

@@ -169,7 +169,7 @@ use pm_display::{ChoiceHit, RollChords};
 use pm_pkg::{Catalog, Grouping, Playable, SongEntry};
 use pm_song::{NO_PART, Parts, Song};
 use rustysynth::SoundFont;
-use sdl3::event::Event;
+use sdl3::event::{Event, WindowEvent};
 use sdl3::keyboard::{Keycode, Mod, Scancode};
 use sdl3::mouse::MouseButton;
 use sdl3::render::WindowCanvas;
@@ -1635,6 +1635,9 @@ struct App {
     notice: Option<(String, Instant)>,
     /// While the seek bar is dragged, the last position sought.
     dragging: Option<u64>,
+    /// Where the mouse is in the window, in pixels, for the words shown over what it points at;
+    /// `None` once it leaves the window.
+    pointer: Option<(f32, f32)>,
     /// MIDI out and in, once the audio output is open.
     #[cfg(feature = "midi")]
     midi: Option<midi::MidiState>,
@@ -2649,6 +2652,7 @@ impl App {
             locale: words::locale(),
             roll_names: self.roll_names_shown(),
             roll_naming: self.roll_naming.as_ref().map(|(roll, _)| *roll),
+            pointer: self.pointer,
         }
     }
 
@@ -4291,6 +4295,7 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
                 locale: words::locale(),
                 roll_names: loaded.current_roll_names(),
                 roll_naming: None,
+                pointer: None,
                 #[cfg(feature = "midi")]
                 choices: app.choices().or_else(|| {
                     args.port_list.map(|direction| {
@@ -4432,6 +4437,7 @@ pub fn main() -> Result<()> {
         practice: args.practice.clone(),
         notice: None,
         dragging: None,
+        pointer: None,
         lyric_text,
         lyrics_shown: args.lyrics,
         chords_shown: args.chords,
@@ -4652,11 +4658,18 @@ pub fn main() -> Result<()> {
                     let scale = pixels.0 / points_w.max(1) as f32;
                     app.song_middle_click(pixels, x * scale, y * scale);
                 }
-                Event::MouseMotion { x, .. } if app.dragging.is_some() && !app.browsing => {
+                Event::MouseMotion { x, y, .. } => {
                     let (points_w, _) = canvas.window().size();
                     let scale = pixels.0 / points_w.max(1) as f32;
-                    app.drag_seek(pixels, x * scale);
+                    app.pointer = Some((x * scale, y * scale));
+                    if app.dragging.is_some() && !app.browsing {
+                        app.drag_seek(pixels, x * scale);
+                    }
                 }
+                Event::Window {
+                    win_event: WindowEvent::MouseLeave,
+                    ..
+                } => app.pointer = None,
                 Event::MouseButtonUp {
                     mouse_btn: MouseButton::Left,
                     ..

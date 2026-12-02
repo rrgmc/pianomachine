@@ -223,7 +223,12 @@ part's roll's number in it, from 1: with several rolls filled with that roll's
 the number dim on the first roll), its light and its
 name.
 With `Overlay::parts_names_only` the box columns are left out, so the list is narrower and the
-rolls get the rest. The heading line holds only the boxes' labels and "Part", so the name column is only as wide
+rolls get the rest. Each box column is `Screen::box_side` or `Screen::heading_side`, whichever is
+wider, and `Panel::PAD`, whatever the language: its heading is a `pictures::heading`
+(`pictures::Heading`), and `Screen::column_hint` gives the column under `Overlay::pointer` (the
+app's last `MouseMotion`, `None` once the mouse leaves the window), whose word, from
+`Screen::BOXES`, `draw_parts` draws under the pointer as a tooltip. The heading line holds only the
+pictures and "Part", so the name column is only as wide
 as the longest name; By channel is in the control strip, and Reset on a line of its own under the
 parts, at the right end (`Panel::reset`), in every view. The timeline
 column is 6% of the window, from 60 to 120 px (`Screen::timeline_w`). The light's column is there
