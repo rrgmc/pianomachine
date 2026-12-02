@@ -191,6 +191,12 @@ player gets in the way, so it is a switch, and it changes seldom:
 - **The drum lanes keep the width the whole song's keys give them**, so only the keys change.
 - Sections are made again when the parts played or hidden, their rolls or the number of rolls
   change; with several rolls, each has its own, C to C.
+- **Beside other rolls, a roll with no note in view for a while shrinks to the empty roll's
+  octave** (2026-12-02): a stretch with no notes took the roll's whole-song keys, so a roll whose
+  part had ended, or rested for a minute, kept its full width and squeezed the rolls still
+  playing. Such a stretch is now a section of one octave, by the same costs, so a rest is worth it
+  once it outlasts a section and the change costs, and the time after a roll's last note almost
+  always. A roll alone keeps its keys over a rest, as it has no one to give the room to.
 
 ## The keyboard leaves out stray notes
 

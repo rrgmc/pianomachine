@@ -30,18 +30,25 @@ pub struct Sections {
 impl Sections {
     /// The sections of a song `duration_us` long whose notes, `(start_us, end_us, key)`, fall
     /// `lookahead_us` into view before they start, with `fit` making a section's keys from its
-    /// lowest and highest. With no notes, one section of `fit` over nothing: `whole`.
+    /// lowest and highest, and `idle` the keys of a section with no note in view, such as a long
+    /// rest or the time after the roll's last note. With no notes at all, one section of `whole`.
     pub fn new(
         notes: impl IntoIterator<Item = (u64, u64, u8)>,
         duration_us: u64,
         lookahead_us: u64,
         fit: impl Fn(u8, u8) -> KeyRange,
-        whole: KeyRange,
+        (whole, idle): (KeyRange, KeyRange),
     ) -> Self {
         let need = needs(notes, duration_us, lookahead_us);
+        if need.iter().all(Option::is_none) {
+            return Self {
+                starts: vec![0],
+                ranges: vec![whole],
+            };
+        }
         let min_steps = (MIN_SECTION_US / STEP_US) as usize;
         let penalty = (CHANGE_COST_US / STEP_US) as f64;
-        let range_of = |keys: Option<(u8, u8)>| keys.map_or(whole, |(lo, hi)| fit(lo, hi));
+        let range_of = |keys: Option<(u8, u8)>| keys.map_or(idle, |(lo, hi)| fit(lo, hi));
         let all = need.iter().fold(None, |acc, n| union(acc, *n));
         let full = f64::from(range_of(all).white_keys());
         let n = need.len();
@@ -65,8 +72,9 @@ impl Sections {
                         (best[j], from[j]) = (cost, i);
                     }
                 }
-                if w >= full {
+                if keys.is_some() && w >= full {
                     // Every longer section shows every key too: the best start among them at once.
+                    // (Not so for one with no notes yet, whose `idle` keys may be wider.)
                     let last = if j < n {
                         i.min(j.saturating_sub(min_steps))
                     } else {
@@ -296,8 +304,33 @@ mod tests {
             duration_s * S,
             AHEAD,
             KeyRange::around,
-            KeyRange::around(60, 60),
+            (KeyRange::around(60, 60), KeyRange::around(60, 60)),
         )
+    }
+
+    #[test]
+    fn a_long_rest_and_the_time_after_the_last_note_get_the_idle_keys() {
+        // Four octaves for a minute, a minute's rest, four octaves again, then a minute of nothing.
+        let idle = KeyRange::fitting(60, 72);
+        let notes: Vec<_> = run(0, 60, 36)
+            .chain(run(0, 60, 83))
+            .chain(run(120, 180, 36))
+            .chain(run(120, 180, 83))
+            .collect();
+        let whole = KeyRange::fitting(36, 83);
+        let sections = Sections::new(notes, 240 * S, AHEAD, KeyRange::fitting, (whole, idle));
+        assert_eq!(sections.at(30 * S), whole);
+        assert_eq!(sections.at(90 * S), idle, "{sections:?}");
+        assert_eq!(sections.at(150 * S), whole);
+        assert_eq!(sections.at(210 * S), idle, "{sections:?}");
+        // A short rest is not worth two changes.
+        let notes: Vec<_> = run(0, 60, 36)
+            .chain(run(0, 60, 83))
+            .chain(run(65, 120, 36))
+            .chain(run(65, 120, 83))
+            .collect();
+        let sections = Sections::new(notes, 120 * S, AHEAD, KeyRange::fitting, (whole, idle));
+        assert_eq!(sections.len(), 1, "{sections:?}");
     }
 
     #[test]

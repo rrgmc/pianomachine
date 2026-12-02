@@ -74,7 +74,8 @@ keyboard, the parts list and the text.
   in view during it (`part_notes`, kept by `for_song` beside `part_keys`), that splits the song into
   sections of at least `MIN_SECTION_US` minimizing white keys shown over time plus a fixed cost per
   change; once a stretch needs the roll's whole range, every longer one does too, so a running
-  minimum ends the inner loop. `roll_parts` names the parts each roll covers for both this and
+  minimum ends the inner loop (only once the stretch has a note, as a step with none takes the
+  `idle` keys: `EMPTY_ROLL` beside other rolls, the roll's whole range alone). `roll_parts` names the parts each roll covers for both this and
   `roll_ranges`; `fitted_at` keeps the sections in a `RefCell` keyed by the parts played and
   hidden, their rolls and the number of rolls, so they are made once per choice. Between sections the keys
   glide: `Sections::glide_at` gives the two ranges and an eased progress over `GLIDE_US`, `draw`
