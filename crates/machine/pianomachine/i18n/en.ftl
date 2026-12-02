@@ -1,0 +1,217 @@
+# What the PianoMachine app says, in US English. See `src/words.rs`.
+#
+# Plain application language, as KaraokeMachine's catalogs: a sentence or two, consequence first.
+# The key caps (Space, Shift+O, Ctrl+L) stay in the messages and in the keys sheet's code, since
+# they are what is printed on the keys. Song titles, artists, part names, port names and errors
+# from the system are data and arrive as values.
+#
+# The screen's own labels (the control strip, the parts list, the drum lanes) are in
+# `pm-display/i18n/`.
+
+## The keys sheet: its title, its sections, and what each key does
+
+keys-title = Keys
+keys-section-playing = Playing
+keys-section-parts = Parts
+keys-section-rolls = Rolls
+keys-section-practice = Practice
+keys-section-view = View
+keys-section-midi = MIDI
+keys-play-pause = play / pause
+keys-seek = back / ahead 5 s
+keys-home = to the start, or to A
+keys-back = back to the songs
+keys-sheet = this sheet
+keys-language = language
+keys-play-part = play a part
+keys-mute-part = mute it
+keys-solo-part = solo it
+keys-pick-part = pick a part
+keys-play-picked = play the part picked
+keys-mute-solo-picked = mute / solo it
+keys-only-focus = play only the focus part
+keys-unmute-all = unmute all
+keys-unsolo-all = unsolo all
+keys-reset-parts = reset the parts
+keys-grouping = curated / by channel
+keys-next-roll = part to the next roll
+keys-new-roll = part to a new roll
+keys-picked-next-roll = picked part, next roll
+keys-picked-new-roll = picked part, new roll
+keys-fewer-more-rolls = fewer / more rolls
+keys-rotate-rolls = rotate the rolls
+keys-all-first-roll = every part on roll 1
+keys-speed = slower / faster
+keys-transpose = transpose
+keys-loop = loop start / end
+keys-clear-loop = clear the loop
+keys-metronome = metronome
+keys-count-in = count-in
+keys-click-volume = click quieter / louder
+keys-parts-view = parts list view
+keys-lyrics = lyrics
+keys-note-names = note names
+keys-repeated-names = repeated note names
+keys-auto-fit = keys fit the section
+keys-colors = colors by pitch / part
+keys-part-lights = part lights
+keys-drums-always = drum lanes always
+keys-next-port = next MIDI out / in
+keys-list-ports = list the outs / ins
+keys-thru = thru
+keys-thin = thin for a slow link
+
+## The song list
+
+songs-keys = Type to search  Up/Down choose  Enter play  Esc quit  Ctrl+L language
+songs-count = { $shown } of { $total ->
+    [one] { $total } song
+   *[other] { $total } songs
+ }
+songs-unplayable = ({ $count } unplayable)
+songs-back = Tab back to the song
+songs-none-in = No songs yet: put .pmpkg packages in { $folder }, or drop a MIDI or KAR file here
+songs-none = No songs yet: drop a MIDI or KAR file here
+songs-added = { $package }: { $count ->
+    [one] { $count } song
+   *[other] { $count } songs
+ } in the list
+folder-cannot-create = Cannot create { $folder }: { $error }
+folder-none = No data folder for packages on this system
+
+## Opening a file dropped on the window
+
+open-cannot-open = Cannot open { $name }: { $error }
+open-no-folder = Cannot add { $name }: there is no packages folder on this system
+open-no-name = Cannot add { $name }: it has no file name
+open-name-taken = Cannot add { $name }: a different package of that name is already in { $folder }; rename one
+open-cannot-copy = Cannot add { $name } to { $folder }: { $error }
+songs-cannot-play = Cannot play { $name }: { $error }
+
+## The status line
+
+status-press-space = Press Space to play
+status-paused = Paused
+status-count-in = Count-in { $beat }
+tag-speed = Speed { $percent }%
+# `signed` carries its sign: +2, -1.
+tag-transpose = Transpose { $signed }
+tag-loop = Loop { $from }-{ $to }
+tag-loop-a = A { $at }
+tag-metronome = Metronome
+tag-no-count-in = No count-in
+tag-click = Click { $percent }%
+
+## The parts and the rolls
+
+parts-one-always = One part is always played
+parts-reset-confirm = Click Reset again (or press R) to reset every part
+parts-reset = Parts reset
+parts-curated = Curated parts
+parts-by-channel = Parts by channel
+parts-cannot-switch = Cannot switch the parts: { $error }
+parts-loose-by-channel = A loose file's parts are already by channel
+rolls-count = { $count ->
+    [one] One roll
+   *[other] { $count } rolls
+ }
+rolls-no-part = There is no part { $part }
+rolls-alone = Part { $part } is alone on its roll already
+rolls-nothing-to-rotate = One roll: nothing to rotate
+rolls-at-most = { $count } rolls at most
+rolls-at-least = One roll at least
+rolls-rotated-left = Rolls rotated left
+rolls-rotated-right = Rolls rotated right
+rolls-all-first = Every part on roll 1
+
+## What a key or a button just did
+
+notice-click-volume = Click volume { $percent }%
+notice-part-lights-on = Part lights on
+notice-part-lights-off = Part lights off
+notice-drums-always = Drum lanes always shown
+notice-drums-with-part = Drum lanes only with a drum part played
+notice-loop-a = A at { $at }: press B to close the loop
+notice-loop-a-first = Set A first (A), then B
+notice-loop-b-after-a = B must come after A
+notice-metronome-on = Metronome on
+notice-metronome-off = Metronome off
+notice-count-in-on = Count-in on
+notice-count-in-off = Count-in off
+notice-no-lyrics = This song has no lyrics
+notice-lyrics-on = Lyrics on
+notice-lyrics-off = Lyrics off
+notice-note-names-on = Note names on
+notice-note-names-off = Note names off
+notice-repeated-named = Repeated notes named
+notice-first-named = Only the first of repeated notes named
+notice-fit-section = Keys fit the section being played
+notice-fit-song = Keys fit the whole song
+notice-colors = Colors { $scheme }
+notice-api-port-busy = Remote play is off: port { $port } is in use
+
+## The language
+
+language-title = Show PianoMachine in
+# The first line of the list: follow the system's language, named after the colon.
+language-system = System language: { $language }
+# Said in the language just chosen, so whoever picked the wrong one can tell at once.
+language-chosen = PianoMachine is now in English
+list-hint = Up/Down choose   Enter or click pick   Esc close
+
+## Sound and the SoundFont bank
+
+audio-stopped = The audio device stopped ({ $reason }); press Space to try again
+audio-still-lost = Still no sound: { $reason }
+audio-back = Sound is back
+audio-lost = No sound: { $reason }; Space tries again
+bank-none = No SoundFont set
+bank-cannot-load = Cannot load SoundFont { $path }: { $error }
+bank-bundled-failed = The bundled { $bank } did not load: { $error }
+bank-refused = SoundFont refused: { $error }
+bank-download-refused = { $bank } refused: { $error }
+bank-now-playing = Now playing with { $bank }
+bank-bundled-for-now = Playing the bundled { $bank } for now
+bank-bundled-advice = Playing the bundled { $bank }; Colombo is recommended: pass --soundfont BANK.sf2 or set PM_SOUNDFONT
+bank-next-start = { $bank } is downloaded at the next start; or pass --soundfont BANK.sf2 or set PM_SOUNDFONT
+fetch-downloading = Downloading { $bank }, the recommended bank: { $percent }% of { $total } MB
+fetch-loading = Loading { $bank }
+fetch-failed = Could not download { $bank }: { $reason }
+
+## MIDI out and in
+
+midi-starts-with-audio = MIDI starts with the audio output
+midi-no-devices = No MIDI devices: playing on the built-in synthesizer (Shift+O lists every port)
+midi-builtin = Playing on the built-in synthesizer
+midi-no-inputs = No MIDI input devices (Shift+I lists every port)
+midi-in-off = MIDI in off
+midi-thru-no-input = Thru on: choose a MIDI input with I
+midi-thru-held = Thru on, held back: the input is also the output, which sounds its own keys
+midi-thru-on = Thru on: what you play sounds with the song
+midi-thru-off = Thru off
+midi-thin-no-output = Thin on: choose a MIDI output with O
+midi-thin-on = Thin on: fewer messages for a slow link such as Bluetooth
+midi-thin-off = Thin off
+midi-list-out = Play the song on
+midi-list-out-none = Built-in synthesizer
+midi-list-in = Light the keys played on
+midi-list-in-none = No MIDI input
+midi-out-back = MIDI out { $port } is back
+midi-in-back = MIDI in { $port } is back
+midi-out-connected = MIDI out: { $port }
+midi-in-connected = MIDI in: { $port }
+midi-out-lost = MIDI out { $port } lost: playing on the built-in synthesizer until it returns
+midi-in-lost = MIDI in { $port } lost: keys are not lit until it returns
+midi-out-not-found = MIDI out { $port } not found: playing on the built-in synthesizer until it appears
+midi-in-not-found = MIDI in { $port } not found: keys are not lit until it appears
+midi-out-failed = MIDI out { $port } cannot be opened ({ $reason }): playing on the built-in synthesizer
+midi-in-failed = MIDI in { $port } cannot be opened ({ $reason }): keys are not lit
+tag-out-builtin = Out: built-in
+tag-out = Out: { $port }
+tag-out-missing = Out: built-in ({ $port } missing)
+tag-in = In: { $port }
+tag-in-missing = In: { $port } missing
+tag-channels = { $tag } ch { $channels }
+tag-thin = Thin
+tag-thru = Thru
+tag-thru-same = Thru (same device)

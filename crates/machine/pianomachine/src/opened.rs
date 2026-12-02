@@ -8,7 +8,10 @@
 
 use std::path::{Path, PathBuf};
 
+use pm_locale::FluentValue;
 use pm_pkg::Package;
+
+use crate::words::say_with;
 
 /// Whether `path` names a package rather than a song.
 pub fn is_package(path: &Path) -> bool {
@@ -40,7 +43,18 @@ pub fn place_package(
         || path.display().to_string(),
         |n| n.to_string_lossy().into(),
     );
-    let package = Package::open(path).map_err(|e| format!("Cannot open {name}: {e}"))?;
+    let said = |id: &str, folder: Option<&Path>, error: Option<String>| {
+        let mut args: Vec<(&str, FluentValue<'_>)> = vec![("name", name.as_str().into())];
+        if let Some(folder) = folder {
+            args.push(("folder", folder.display().to_string().into()));
+        }
+        if let Some(error) = error {
+            args.push(("error", error.into()));
+        }
+        say_with(id, &args)
+    };
+    let package =
+        Package::open(path).map_err(|e| said("open-cannot-open", None, Some(e.to_string())))?;
 
     let parent = path.parent().and_then(|p| p.canonicalize().ok());
     let read_already = dirs
@@ -52,12 +66,10 @@ pub fn place_package(
     }
 
     let Some(dir) = packages_dir else {
-        return Err(format!(
-            "Cannot add {name}: there is no packages folder on this system"
-        ));
+        return Err(said("open-no-folder", None, None));
     };
     let Some(file_name) = path.file_name() else {
-        return Err(format!("Cannot add {name}: it has no file name"));
+        return Err(said("open-no-name", None, None));
     };
     let destination = dir.join(file_name);
     if destination.exists() {
@@ -68,14 +80,11 @@ pub fn place_package(
         if same {
             return Ok((package, Placed::AlreadyThere));
         }
-        return Err(format!(
-            "Cannot add {name}: a different package of that name is already in {}; rename one",
-            dir.display()
-        ));
+        return Err(said("open-name-taken", Some(dir), None));
     }
     std::fs::create_dir_all(dir)
         .and_then(|()| std::fs::copy(path, &destination))
-        .map_err(|e| format!("Cannot add {name} to {}: {e}", dir.display()))?;
+        .map_err(|e| said("open-cannot-copy", Some(dir), Some(e.to_string())))?;
     Ok((package, Placed::Copied(destination)))
 }
 

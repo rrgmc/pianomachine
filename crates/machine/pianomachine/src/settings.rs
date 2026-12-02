@@ -38,6 +38,10 @@ pub struct Settings {
     pub practice: PracticeSettings,
     /// What the screen shows.
     pub display: DisplaySettings,
+    /// The language the app speaks, as a tag (`en`, `pt-BR`), chosen with Ctrl+L. Unset follows
+    /// the system's; a tag this build has no catalog for reads as unset.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub locale: Option<String>,
 }
 
 impl Default for Settings {
@@ -46,6 +50,7 @@ impl Default for Settings {
             settings_version: CURRENT_SETTINGS_VERSION,
             practice: PracticeSettings::default(),
             display: DisplaySettings::default(),
+            locale: None,
         }
     }
 }
