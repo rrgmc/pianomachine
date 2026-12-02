@@ -68,6 +68,13 @@ a color is matched at a glance. The colors go by the roll's number, never by how
 are, so roll 2 keeps its color as rolls come and go. A single roll has nothing to be told from, so
 it keeps the quiet unfilled box; the filled box is not a lit switch, as only several rolls fill it.
 
+**With more than one roll, the kind pictures of the melodic parts on a roll follow its number at
+its top, dimmed for a part not played** (2026-12-01). Which parts a roll holds could only be read
+from the parts list, one Roll box at a time; over the roll it is read where the notes fall. Every
+part on the roll is shown, played or not, as the roll is where it will fall once played; drum
+parts are left out, their notes falling in the drum strip whatever their roll. Pictures that do
+not fit in a narrow roll's width are left out rather than spilling onto the next roll.
+
 **A middle-click on a part's Roll box moves it to the next roll and plays it** (2026-12-01). With
 only parts played falling, moving a part aside to see it is two clicks, Roll then Play; this is
 one. A middle-click, since the right-click on the box was taken by the new roll; it has no key of

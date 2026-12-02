@@ -53,7 +53,10 @@ keyboard, the parts list and the text.
   parts), and `roll_ranges` unites their keys: with one roll, `KeyRange::around` them; with more,
   each `KeyRange::fitting` (C to C, at least an octave), and `Screen::EMPTY_ROLL` (middle C's
   octave) for a roll with no melodic part played, which `draw` shades and `draw_roll_number` labels with
-  the rest. How many rolls there are is the app's to say; the screen never drops an empty one. A
+  the rest. With several rolls, `draw_roll_number` draws a `RollLabel`: the roll's number on a chip
+  in its `ROLL_COLORS` color, then `roll_icons`' kind pictures of the melodic parts on it (by
+  `PartLine::roll`, the overlay's lines being the parts by number), on a dark band, as many as the
+  roll's width holds. How many rolls there are is the app's to say; the screen never drops an empty one. A
   frame without `Shown` keeps the whole song's range. `Screen::rolls_fit` says whether every
   white key of the rolls would be at least `COMFORT_WHITE` wide in a given window, beside the drum
   strip as `drum_strip` sizes it; the app asks it before adding a roll. With auto-fit it counts

@@ -247,7 +247,8 @@ with its own keyboard, and put each part on the one you want.
   parts you play on it, so its keys are as wide as possible. Each is numbered at its top left; a
   roll with no part you play shows one octave, dimmed.
 - With more than one roll, each roll has its own color, always the same for the same roll: its
-  number at the top is in that color, and so is the **Roll** box of every part on it.
+  number at the top is in that color, and so is the **Roll** box of every part on it. Beside the
+  number are the pictures of the parts on that roll, dimmed for those you do not play.
 - Start with `--rolls 3`, or `--roll 2:3,4` to put parts 3 and 4 on roll 2.
 
 ## Drums
