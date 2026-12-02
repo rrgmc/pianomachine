@@ -1,2 +1,2 @@
-- The Parts panel shows the roles and Solo as pictures (play, an eye, a loudspeaker, a struck-through circle; headphones for Solo), and Shown is lit in yellow like I play. The roll chip shows just the roll's number.
-- The piano rolls (how many, Rotate and their names) moved from the View panel to the top of the Parts panel, and By channel moved to the foot of the Parts panel.
+- The Parts panel shows the roles and Solo as pictures (play, an eye, a loudspeaker, a struck-through circle; headphones for Solo), and the role chosen is lit in its own color: I play yellow, Shown blue, Off red. The roll chip shows just the roll's number.
+- How many piano rolls there are is set at the top of the Parts panel instead of in the View panel, and By channel moved to the foot of the Parts panel.

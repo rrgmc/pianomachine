@@ -108,6 +108,10 @@ pub mod theme {
     pub const PROBLEM: Rgb = (240, 140, 90);
     /// The MIDI port's light while connected.
     pub const CONNECTED: Rgb = (62, 207, 110);
+    /// A part shown: its notes fall as a guide. Apart from the accent, which is the part played.
+    pub const SHOWN: Rgb = (74, 144, 240);
+    /// A part off: neither falling nor heard.
+    pub const OFF: Rgb = (214, 84, 84);
 }
 
 /// A picture drawn on a button, from lines and shapes so it is sharp at any size.
@@ -168,8 +172,9 @@ pub enum Style {
     Primary,
     /// One choice of several, side by side on a shared track: filled while chosen.
     Segment,
-    /// As [`Style::Segment`], in the accent while chosen: the role the player plays.
-    SegmentAccent,
+    /// As [`Style::Segment`], filled in this color while chosen, its words and picture in the ink
+    /// that reads on it: a part's role.
+    SegmentTint(Rgb),
 }
 
 /// Where text sits in its rectangle.
@@ -465,16 +470,18 @@ impl<H: Copy> Layer<H> {
     ) {
         let items: Vec<(&str, Option<Glyph>)> =
             options.iter().map(|o| (o.as_str(), None)).collect();
-        self.segments(text, rect, (&items, chosen), accent, hit);
+        let tint = |i| accent(i).then_some(theme::ACCENT);
+        self.segments(text, rect, (&items, chosen), tint, hit);
     }
 
-    /// As [`Layer::choice`], each option its words, a picture, or both.
+    /// As [`Layer::choice`], each option its words, a picture, or both; `tint` gives an option
+    /// the color it is filled with while chosen.
     pub fn segments(
         &mut self,
         text: &Text,
         rect: FRect,
         (items, chosen): (&[(&str, Option<Glyph>)], Option<usize>),
-        accent: impl Fn(usize) -> bool,
+        tint: impl Fn(usize) -> Option<Rgb>,
         hit: impl Fn(usize) -> H,
     ) {
         let s = self.scale;
@@ -493,11 +500,7 @@ impl<H: Copy> Layer<H> {
         let mut x = rect.x + inset;
         for (i, (&item, need)) in items.iter().zip(&needs).enumerate() {
             let w = need * squeeze + extra;
-            let style = if accent(i) {
-                Style::SegmentAccent
-            } else {
-                Style::Segment
-            };
+            let style = tint(i).map_or(Style::Segment, Style::SegmentTint);
             self.button(
                 FRect::new(x, rect.y + inset, w, rect.h - 2.0 * inset),
                 item,
@@ -637,7 +640,7 @@ fn draw_button(
     let radius = match style {
         Style::Round | Style::Primary => r.h.min(r.w) / 2.0,
         Style::Chip => r.h / 2.0,
-        Style::Mini | Style::Segment | Style::SegmentAccent => scale.pt(7.0),
+        Style::Mini | Style::Segment | Style::SegmentTint(_) => scale.pt(7.0),
         Style::Plain => scale.pt(8.0),
     };
     let lift = |c: Rgb| {
@@ -669,8 +672,8 @@ fn draw_button(
         (Style::Round, _) => (Some(lift(theme::RAISED)), theme::INK, None),
         (Style::Primary, _) => (Some(lift(theme::ACCENT)), theme::ON_ACCENT, None),
         (Style::Segment, true) => (Some(theme::CHOSEN), theme::INK, None),
-        (Style::SegmentAccent, true) => (Some(theme::ACCENT), theme::ON_ACCENT, None),
-        (Style::Segment | Style::SegmentAccent, false) => (
+        (Style::SegmentTint(color), true) => (Some(color), crate::color::text_on(color), None),
+        (Style::Segment | Style::SegmentTint(_), false) => (
             hover.then_some(theme::CHOSEN),
             if hover { theme::INK } else { theme::DIM },
             None,
@@ -1296,7 +1299,7 @@ mod tests {
             buttons[0].kind,
             Kind::Button {
                 on: false,
-                style: Style::SegmentAccent,
+                style: Style::SegmentTint(theme::ACCENT),
                 ..
             }
         ));

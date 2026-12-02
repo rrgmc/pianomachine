@@ -58,6 +58,20 @@ pub struct Settings {
     pub favorites: Vec<String>,
 }
 
+/// A window's place on the desktop.
+///
+/// Window coordinates rather than pixels, which is what SDL both reports and takes, so a rect read
+/// on a high-density display goes back onto it at the same size.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WindowRect {
+    /// The top-left corner, or `None` for centered on the primary display.
+    pub position: Option<(i32, i32)>,
+    /// Width.
+    pub width: u32,
+    /// Height.
+    pub height: u32,
+}
+
 /// How many songs the song list's Recent keeps.
 pub const RECENT_MOST: usize = 50;
 
@@ -115,6 +129,23 @@ pub struct DisplaySettings {
     pub drums_always: bool,
     /// Whether the parts list lights a part while its note sounds (N).
     pub part_lights: bool,
+    /// Whether the Parts panel shows each part's timeline in place of its roles (G).
+    pub part_timelines: bool,
+    /// The window's width, in window coordinates.
+    ///
+    /// **Written back when the app closes in a plain window**, with [`Self::height`], [`Self::x`]
+    /// and [`Self::y`], so the window opens where it was left; only where the rect changed. A device
+    /// never writes it. See `The window opens where it was left` in `docs/decisions/interface.md`.
+    pub width: u32,
+    /// The window's height. See [`Self::width`].
+    pub height: u32,
+    /// The left edge of the window, in desktop coordinates. `None` centers it.
+    ///
+    /// Only a pair with [`Self::y`] places the window, and a pair that lands on no connected
+    /// display is ignored, so a monitor that has been unplugged cannot hold the window off screen.
+    pub x: Option<i32>,
+    /// The top edge of the window. See [`Self::x`].
+    pub y: Option<i32>,
     /// How notes are colored (F1, F2), as `--colors` names it: `pitch` or `part`.
     pub colors: String,
     /// Whether the General MIDI instrument names that name a part are said in the app's language
@@ -142,6 +173,13 @@ impl Default for DisplaySettings {
             auto_fit: true,
             drums_always: false,
             part_lights: true,
+            part_timelines: false,
+            width: 1280,
+            height: 720,
+            // Centered until a window has been closed somewhere. New keys, so `#[serde(default)]`
+            // fills them on every file ever written.
+            x: None,
+            y: None,
             colors: scheme_name(Scheme::default()).to_owned(),
             translate_instruments: true,
             chords: false,
@@ -153,6 +191,26 @@ impl Default for DisplaySettings {
 }
 
 impl DisplaySettings {
+    /// Where the window goes.
+    ///
+    /// A position is a pair or nothing: a file holding only `x` centers the window rather than
+    /// guessing the other half.
+    pub fn window_rect(&self) -> WindowRect {
+        WindowRect {
+            position: self.x.zip(self.y),
+            width: self.width,
+            height: self.height,
+        }
+    }
+
+    /// Takes a window rect back into the four keys it is stored as.
+    pub fn set_window_rect(&mut self, rect: WindowRect) {
+        self.x = rect.position.map(|(x, _)| x);
+        self.y = rect.position.map(|(_, y)| y);
+        self.width = rect.width;
+        self.height = rect.height;
+    }
+
     /// The color scheme named; the default for a name this build does not know.
     pub fn scheme(&self) -> Scheme {
         Scheme::from_name(&self.colors).unwrap_or_default()
@@ -279,6 +337,7 @@ mod tests {
         settings.practice.metronome = true;
         settings.display.drums_always = true;
         settings.display.part_lights = false;
+        settings.display.part_timelines = true;
         settings.display.set_scheme(Scheme::Part);
         settings.write(&file).unwrap();
         assert_eq!(Settings::read(&file), settings);
@@ -305,5 +364,25 @@ mod tests {
         assert!(!file.exists());
         assert!(dir.join("settings.json.bad").exists());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_window_position_is_a_pair_or_nothing() {
+        // Half a position centers the window rather than inventing the other half.
+        let display = DisplaySettings {
+            x: Some(40),
+            ..DisplaySettings::default()
+        };
+        assert_eq!(display.window_rect().position, None);
+
+        let mut display = DisplaySettings::default();
+        let rect = WindowRect {
+            position: Some((-1600, 120)),
+            width: 900,
+            height: 500,
+        };
+        display.set_window_rect(rect);
+        assert_eq!((display.x, display.y), (Some(-1600), Some(120)));
+        assert_eq!(display.window_rect(), rect);
     }
 }

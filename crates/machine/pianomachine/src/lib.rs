@@ -2,7 +2,7 @@
 //!
 //! ```text
 //! pianomachine [--soundfont BANK.sf2] [--packages DIR]... [--play] [--part N,N] [--mute N,N]
-//!              [--solo N,N] [--rolls N] [--roll R:N,N]... [--roll-name R:NAME]... [--no-lights]
+//!              [--solo N,N] [--rolls N] [--roll R:N,N]... [--roll-name R:NAME]... [--no-lights] [--timelines]
 //!              [--drums] [SONG.mid]
 //! pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT]
 //!              [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--rolls N]
@@ -49,7 +49,7 @@
 //! Alt+Enter on the cursor, moves the part to the next roll; Alt+Shift with its number, or
 //! Alt+Shift+Enter, puts it alone on a new roll and plays it. Only the parts played fall, on whichever roll: each roll's keys run over only the
 //! notes of its own parts played, and a roll with none played shows an octave, dimmed.
-//! Alt+`]`, or the Parts panel's Rotate, rotates the rolls: every part moves to
+//! Alt+`]`, or the View panel's Rotate, rotates the rolls: every part moves to
 //! the next roll and the last roll's to the first, so the rolls trade places (1 to 2, 2 to 3, 3 to
 //! 1); Alt+`[` rotates them the other way.
 //! Alt+`0` moves every part back to the first roll; `--rolls N` and `--roll R:N,N` (parts on
@@ -119,9 +119,9 @@
 //! parts in that language or in their original English, remembered too;
 //! `--instrument-names translated|original` for a run. See [`words`].
 //!
-//! The title row's Practice, View and Settings open a panel at the side of the song: docked
-//! beside the notes with a mouse, over them on a touch screen; each panel's Pin button moves it
-//! between the two, Parts starting pinned beside the notes everywhere. **Ctrl+,** opens and closes
+//! The title row's Practice, View and Settings open a panel at the side of the song, over the
+//! notes. The Parts panel starts pinned beside them, and its Pin button moves it over them.
+//! **G** shows each part's timeline in the Parts panel in place of its roles, remembered. **Ctrl+,** opens and closes
 //! Settings, and Escape closes the panel open. `--panel practice|view|settings` draws one in a
 //! screenshot. See `pm_display::panels`.
 
@@ -174,7 +174,7 @@ use sdl3::render::WindowCanvas;
 use crate::audio::{Device, SongPlace, carry_on_commands, restore_commands};
 use crate::browser::{Browser, Grid};
 use crate::practice::{LoopSet, Practice, clock_time};
-use crate::settings::Settings;
+use crate::settings::{Settings, WindowRect};
 use crate::views_menu::{Answer, FolderFor, Line, Menu};
 
 /// How far the arrow keys move.
@@ -280,6 +280,7 @@ fn keys_sheet(page: usize) -> HelpSheet {
                 ("Z", "keys-auto-fit"),
                 ("F1 / F2", "keys-colors"),
                 ("N", "keys-part-lights"),
+                ("G", "keys-part-timelines"),
                 ("D", "keys-drums-always"),
                 ("Ctrl+Shift+L", "keys-instrument-names"),
             ],
@@ -317,7 +318,7 @@ const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] 
                      [--roll-name R:NAME]... [--speed PERCENT] \
                      [--transpose N] \
                      [--loop A,B] [--metronome] [--no-count-in] [--click-volume PERCENT] \
-                     [--lyrics on|off] [--chords on|off] [--roll-chords off|chart|detected|struck] [--beat-lines on|off] [--last-chord on|off] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--no-lights] [--drums] \
+                     [--lyrics on|off] [--chords on|off] [--roll-chords off|chart|detected|struck] [--beat-lines on|off] [--last-chord on|off] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--no-lights] [--timelines] [--drums] \
                      [--colors pitch|part] [--api-port N | --no-api] [SONG.mid | PACKAGE.pmpkg]\n       \
                      pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT] \
                      [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--rolls N] \
@@ -352,6 +353,8 @@ struct Args {
     roll_names: Vec<(u8, String)>,
     /// Whether the parts list has its lights, lit while a part's note sounds.
     lights: bool,
+    /// Whether the Parts panel shows the parts' timelines in place of their roles (`--timelines`).
+    timelines: bool,
     /// Whether the General MIDI instrument names are said in the app's language at the start,
     /// rather than in their original English.
     translate_instruments: bool,
@@ -528,6 +531,7 @@ fn parse_args(
         roll: Vec::new(),
         roll_names: Vec::new(),
         lights: settings.display.part_lights,
+        timelines: settings.display.part_timelines,
         translate_instruments: settings.display.translate_instruments,
         drums: settings.display.drums_always,
         by_channel: false,
@@ -609,6 +613,7 @@ fn parse_args(
             Some("--roll") => args.roll.extend(roll_parts(it.next())?),
             Some("--roll-name") => args.roll_names.push(roll_name(it.next())?),
             Some("--no-lights") => args.lights = false,
+            Some("--timelines") => args.timelines = true,
             Some("--drums") => args.drums = true,
             Some("--by-channel") => args.by_channel = true,
             Some("--no-api") => args.api_port = None,
@@ -1076,9 +1081,11 @@ struct Loaded {
     /// Whether the player plays each part, by part number: its notes are drawn. At least one part
     /// is always played; [`Loaded::set_played`] refuses to take away the last.
     played: Vec<bool>,
-    /// The Play boxes as they were when the Play all mode began, put back when it ends; `None`
-    /// outside the mode.
-    play_all: Option<Vec<bool>>,
+    /// Whether every part falls for now (Show every part), whatever its role: the roles keep
+    /// their values, and can be changed, while it lasts.
+    play_all: bool,
+    /// Every part, played: what falls while [`Loaded::play_all`] is on.
+    every: Vec<bool>,
     /// Whether each part is silent, by part number. The UI's copy; the audio thread reads
     /// [`pm_audio::Shared::mutes`].
     muted: Vec<bool>,
@@ -1132,7 +1139,8 @@ impl Loaded {
             parts: Arc::new(parts),
             curation: None,
             played: (0..count).map(|part| part == busiest).collect(),
-            play_all: None,
+            play_all: false,
+            every: vec![true; count],
             muted: vec![false; count],
             solo: vec![false; count],
             roll: vec![0; count],
@@ -1151,7 +1159,7 @@ impl Loaded {
     /// one piano roll, every drum lane sounding, and the Play all mode off. The cursor and the
     /// scroll stay.
     fn reset(&mut self) {
-        self.play_all = None;
+        self.play_all = false;
         self.play_only(self.busiest);
         for switches in [&mut self.muted, &mut self.solo] {
             switches.fill(false);
@@ -1177,8 +1185,7 @@ impl Loaded {
     /// Puts `part` alone on a new piano roll, right of the others, and plays it, as only a part
     /// played falls: Alt+Shift with the part's number. Refused,
     /// saying why, with as many rolls as there can be, or when the part is alone on the last roll
-    /// and played already; alone there and not played, it is only played. In the Play all mode it
-    /// stays played when the mode ends, too.
+    /// and played already; alone there and not played, it is only played.
     fn new_roll(&mut self, part: usize) -> Result<(), String> {
         let Some(&roll) = self.roll.get(part) else {
             return Err(say_with("rolls-no-part", &[("part", (part + 1).into())]));
@@ -1186,29 +1193,16 @@ impl Loaded {
         let last = self.rolls - 1;
         let alone = self.roll.iter().filter(|&&r| r == last).count() == 1;
         if roll == last && alone && last > 0 {
-            let kept = self.play_all.as_ref().is_none_or(|before| before[part]);
-            if self.played[part] && kept {
+            if self.played[part] {
                 return Err(say_with("rolls-alone", &[("part", (part + 1).into())]));
             }
-            self.play_on_new_roll(part);
+            self.set_played(part, true);
             return Ok(());
         }
         self.add_roll()?;
         self.roll[part] = self.rolls - 1;
-        self.play_on_new_roll(part);
-        Ok(())
-    }
-
-    /// Plays `part`, put alone on a new roll, and in the Play all mode also where the mode ends.
-    fn play_on_new_roll(&mut self, part: usize) {
         self.set_played(part, true);
-        if let Some(slot) = self
-            .play_all
-            .as_mut()
-            .and_then(|before| before.get_mut(part))
-        {
-            *slot = true;
-        }
+        Ok(())
     }
 
     /// Moves every part to the next piano roll, the last roll's parts to the first, so each roll
@@ -1329,17 +1323,10 @@ impl Loaded {
         self.cursor.unwrap_or(self.busiest)
     }
 
-    /// Starts the Play all mode, playing every part so every part falls, or ends it, putting every
-    /// Play box back as it was when it began, whatever was switched meanwhile: the Play all
-    /// button.
+    /// Starts or ends Show every part, in which every part falls whatever its role: the Show
+    /// every part button. The roles are left as they are, and change as usual meanwhile.
     fn toggle_play_all(&mut self) {
-        match self.play_all.take() {
-            Some(before) => self.played = before,
-            None => {
-                self.play_all = Some(self.played.clone());
-                self.played.fill(true);
-            }
-        }
+        self.play_all = !self.play_all;
     }
 
     /// Plays `part` and no other.
@@ -1440,7 +1427,11 @@ impl Loaded {
             last_chord: false,
             song: &self.song,
             parts: &self.parts,
-            played: &self.played,
+            played: if self.play_all {
+                &self.every
+            } else {
+                &self.played
+            },
             roll: &self.roll,
             rolls: self.rolls,
             note_names,
@@ -1609,7 +1600,7 @@ impl Loaded {
     /// Says how many of the view's parts the song no longer has. The grouping is the caller's.
     fn apply(&mut self, view: &views::View) -> usize {
         let (switches, missing) = self.switches_of(view);
-        self.play_all = None;
+        self.play_all = false;
         Switches {
             played: self.played,
             muted: self.muted,
@@ -1678,9 +1669,11 @@ struct App {
     shown_position: (u64, bool),
     screen: Screen,
     clock: Clock,
-    /// Whether each panel, in [`PanelId::ALL`]'s order, is pinned beside the notes rather than
-    /// over them; `None` until its pin is clicked, for [`App::pinned`]'s default.
-    pins: [Option<bool>; 4],
+    /// Whether the Parts panel is pinned beside the notes, rather than over them as the other
+    /// panels always are.
+    parts_pinned: bool,
+    /// Whether the Parts panel shows each part's timeline in place of its roles (G), remembered.
+    timelines: bool,
     /// Whether each part in the parts list has a light that is lit while a note of it sounds.
     lights: bool,
     /// Whether the drum lanes are shown whenever the song has drums, the drums of the parts not
@@ -2101,7 +2094,7 @@ impl App {
             return;
         };
         loaded.toggle_play_all();
-        if loaded.play_all.is_none() {
+        if !loaded.play_all {
             self.restore_scheme();
         } else if part_colors {
             self.scheme_before_play_all = Some(self.scheme);
@@ -2683,6 +2676,16 @@ impl App {
         self.settings.save();
     }
 
+    /// Remembers where the window was left, so it opens there next time. Nothing is written when
+    /// the rect has not changed.
+    fn remember_window_rect(&mut self, rect: WindowRect) {
+        if self.settings.display.window_rect() == rect {
+            return;
+        }
+        tracing::info!(?rect, "remembering where the window was left");
+        self.remember(|s| s.display.set_window_rect(rect));
+    }
+
     /// Every problem to show: sound, packages, the last song that did not open.
     fn messages(&self) -> Vec<String> {
         let mut messages = self.problems.clone();
@@ -2894,23 +2897,19 @@ impl App {
     /// the notes.
     fn side_width(&self) -> Option<(f32, bool)> {
         if self.side_open() {
-            return Some((
-                SidePanelLayout::width(self.scale, self.frame_size.0),
-                self.panel.is_some_and(|id| self.panel_over(id)),
-            ));
+            return Some((SidePanelLayout::width(self.scale, self.frame_size.0), true));
         }
         if self.panel != Some(PanelId::Parts) || self.loaded.is_none() {
             return None;
         }
         let lines = self.parts_lines();
         let named = self.view_shown();
-        let roll_names = self.roll_names_shown();
         let body_h =
             self.frame_size.1 - SongFrame::title_h(self.scale) - SongFrame::bar_h(self.scale);
         let width = PartsLayout::width_for(
             self.scale,
             (self.frame_size.0, body_h),
-            &self.parts_view(&lines, named.as_deref(), &roll_names),
+            &self.parts_view(&lines, named.as_deref()),
         );
         Some((width, self.parts_over()))
     }
@@ -2963,6 +2962,7 @@ impl App {
             click_volume: self.practice.click_volume,
             last_chord: self.last_chord,
             part_lights: self.lights,
+            roll_names: self.roll_names_shown(),
             bank: self.bank_name.clone(),
             bank_status: self
                 .fetch
@@ -2983,7 +2983,7 @@ impl App {
             &self.text,
             (self.scale, words::locale()),
             frame.body,
-            (id, self.panel_over(id)),
+            id,
             &self.panel_state(),
             self.panel_scroll,
         ))
@@ -3014,49 +3014,29 @@ impl App {
         })
     }
 
-    /// The Parts panel's view of `lines`, with the view put back and the rolls' names.
-    fn parts_view<'a>(
-        &'a self,
-        lines: &'a [PartLine],
-        view: Option<&'a str>,
-        roll_names: &'a [String],
-    ) -> PartsView<'a> {
+    /// The Parts panel's view of `lines`, with the view put back.
+    fn parts_view<'a>(&'a self, lines: &'a [PartLine], view: Option<&'a str>) -> PartsView<'a> {
         let loaded = self.loaded.as_ref();
         PartsView {
             parts: lines,
             cursor: loaded.map(Loaded::focus),
-            play_all: loaded.is_some_and(|l| l.play_all.is_some()),
+            play_all: loaded.is_some_and(|l| l.play_all),
             reset_armed: self.reset_armed(),
             view,
             by_channel: loaded
                 .and_then(Loaded::grouping)
                 .map(|g| g == Grouping::ByChannel),
             rolls: loaded.map_or(1, |l| l.rolls),
-            roll_names,
+            timelines: self.timelines.then(|| {
+                let (now, _) = self.shown_position;
+                (self.screen.timelines(), self.screen.progress(now))
+            }),
         }
     }
 
     /// Whether the Parts panel lies over the notes rather than beside them.
     fn parts_over(&self) -> bool {
-        self.panel_over(PanelId::Parts)
-    }
-
-    /// Whether panel `id` is pinned beside the notes. Until its pin is clicked, every panel is
-    /// with a mouse; on a touch screen only Parts is, the others sliding over the notes.
-    fn pinned(&self, id: PanelId) -> bool {
-        let at = PanelId::ALL.iter().position(|&p| p == id).unwrap_or(0);
-        self.pins[at].unwrap_or(id == PanelId::Parts || !self.scale.touch)
-    }
-
-    /// Whether panel `id` lies over the notes rather than beside them.
-    fn panel_over(&self, id: PanelId) -> bool {
-        !self.pinned(id)
-    }
-
-    /// Pins panel `id` beside the notes, or unpins it to lie over them.
-    fn toggle_pin(&mut self, id: PanelId) {
-        let at = PanelId::ALL.iter().position(|&p| p == id).unwrap_or(0);
-        self.pins[at] = Some(!self.pinned(id));
+        !self.parts_pinned
     }
 
     /// The Parts panel laid out in `frame`, when it is open.
@@ -3066,12 +3046,11 @@ impl App {
         }
         let lines = self.parts_lines();
         let named = self.view_shown();
-        let roll_names = self.roll_names_shown();
         Some(PartsLayout::new(
             &self.text,
             (self.scale, words::locale()),
             frame.body,
-            &self.parts_view(&lines, named.as_deref(), &roll_names),
+            &self.parts_view(&lines, named.as_deref()),
             self.parts_over(),
             self.panel_scroll,
         ))
@@ -3081,7 +3060,7 @@ impl App {
     fn parts_click(&mut self, hit: PartsHit) {
         match hit {
             PartsHit::Close => self.panel = None,
-            PartsHit::Pin => self.toggle_pin(PanelId::Parts),
+            PartsHit::Pin => self.parts_pinned = !self.parts_pinned,
             PartsHit::Role(part, role) => self.set_role(part, role),
             PartsHit::NextRole(part) => {
                 if let Some(loaded) = &self.loaded
@@ -3107,8 +3086,6 @@ impl App {
             } else {
                 ControlHit::FewerRolls
             }),
-            PartsHit::RotateRolls => self.control(ControlHit::RotateRolls),
-            PartsHit::NameRoll(roll) => self.start_roll_naming(roll),
         }
     }
 
@@ -3127,15 +3104,11 @@ impl App {
     fn side_click(&mut self, hit: SideHit) {
         match hit {
             SideHit::Close => self.panel = None,
-            SideHit::Pin => {
-                if let Some(id) = self.panel {
-                    self.toggle_pin(id);
-                }
-            }
             SideHit::Control(control) => self.control(control),
             SideHit::ClickVolume(up) => self.step_click_volume(up),
             SideHit::LastChord => self.toggle_last_chord(),
             SideHit::PartLights => self.toggle_part_lights(),
+            SideHit::NameRoll(roll) => self.start_roll_naming(roll),
             SideHit::RollChords(choice) => {
                 if choice != self.roll_chords {
                     // Stepped to from the one before, so it is remembered and said.
@@ -3690,6 +3663,7 @@ impl App {
                 }
             }
             Keycode::N => self.toggle_part_lights(),
+            Keycode::G => self.toggle_timelines(),
             Keycode::D => self.toggle_drums_always(),
             Keycode::Minus | Keycode::KpMinus if alt => self.control(ControlHit::FewerRolls),
             Keycode::Equals | Keycode::Plus | Keycode::KpPlus if alt => {
@@ -4182,6 +4156,19 @@ impl App {
             "notice-part-lights-on"
         } else {
             "notice-part-lights-off"
+        }));
+    }
+
+    /// Each part's timeline in the Parts panel in place of its roles, or the roles (G),
+    /// remembered.
+    fn toggle_timelines(&mut self) {
+        self.timelines = !self.timelines;
+        let on = self.timelines;
+        self.remember(|s| s.display.part_timelines = on);
+        self.notify(say(if on {
+            "notice-part-timelines-on"
+        } else {
+            "notice-part-timelines-off"
         }));
     }
 
@@ -4998,6 +4985,58 @@ fn left_press(app: &mut App, canvas: &WindowCanvas, size: (f32, f32), (x, y): (f
     }
 }
 
+/// Whether the window fills a device's screen, with no place or size of its own to remember.
+const WINDOW_IS_FIXED: bool = cfg!(any(target_os = "android", target_os = "ios"));
+
+/// The window's rect right now, or `None` where it is not an ordinary window.
+///
+/// **Fullscreen, maximized and minimized are all skipped**, because none of them is a rect somebody
+/// chose: a maximized window closed and reopened at the size of the screen can no longer be
+/// un-maximized to anything, and a minimized one reports a place off the desktop on Windows.
+fn plain_window_rect(canvas: &WindowCanvas) -> Option<WindowRect> {
+    let window = canvas.window();
+    let fullscreen = window.fullscreen_state() != sdl3::video::FullscreenType::Off;
+    if fullscreen || window.is_maximized() || window.is_minimized() {
+        return None;
+    }
+    let (width, height) = window.size();
+    Some(WindowRect {
+        position: Some(window.position()),
+        width,
+        height,
+    })
+}
+
+/// How much of a saved window's top edge must land on a display for the position to be used.
+///
+/// The title bar is what a window is dragged by, so a window whose title bar is off every screen
+/// cannot be brought back without a keyboard trick most people do not know.
+const REACHABLE_STRIP: (u32, u32) = (100, 32);
+
+/// The saved position, if it would put the window's title bar on a display that is still there.
+///
+/// **A monitor unplugged since the last close is the case this exists for.** The position was
+/// real when it was written; opened on a desk with one screen fewer, it is a window nobody can
+/// see. Centered is the answer there, and so is a position with no displays to test it against.
+fn reachable_position(rect: WindowRect, displays: &[sdl3::rect::Rect]) -> Option<(i32, i32)> {
+    let (x, y) = rect.position?;
+    let strip = sdl3::rect::Rect::new(
+        x,
+        y,
+        rect.width.max(1),
+        REACHABLE_STRIP.1.min(rect.height.max(1)),
+    );
+    let wanted = REACHABLE_STRIP.0.min(strip.width());
+    displays
+        .iter()
+        .any(|display| {
+            display
+                .intersection(strip)
+                .is_some_and(|shared| shared.width() >= wanted)
+        })
+        .then_some((x, y))
+}
+
 /// Runs the app with `settings` and the switches in `args`, until it is closed.
 fn run(settings: Settings, args: Args) -> Result<()> {
     words::set_translate_instruments(args.translate_instruments);
@@ -5022,8 +5061,34 @@ fn run(settings: Settings, args: Args) -> Result<()> {
     if cfg!(target_os = "ios") {
         sdl3::hint::set("SDL_RENDER_DRIVER", "opengles2");
     }
-    let mut builder = video.window("PianoMachine", 1280, 720);
+    // The rect the window opens at, and the one written down at close: the saved one, its position
+    // tested against the displays connected now. Kept up to date as the window is moved and
+    // resized.
+    let mut windowed = {
+        let saved = settings.display.window_rect();
+        let displays: Vec<sdl3::rect::Rect> = video
+            .displays()
+            .map(|all| all.iter().filter_map(|d| d.get_bounds().ok()).collect())
+            .unwrap_or_default();
+        let position = reachable_position(saved, &displays);
+        if saved.position.is_some() && position.is_none() {
+            tracing::info!(
+                rect = ?saved,
+                "the saved window position is on no connected display; centering it"
+            );
+        }
+        WindowRect { position, ..saved }
+    };
+    let mut builder = video.window(
+        "PianoMachine",
+        windowed.width.max(320),
+        windowed.height.max(240),
+    );
     builder.resizable().high_pixel_density();
+    match windowed.position {
+        Some((x, y)) if !WINDOW_IS_FIXED => builder.position(x, y),
+        _ => builder.position_centered(),
+    };
     // On a device the window fills the screen anyway; borderless also hides the status bar, which
     // SDL's UIKit view controller shows over a window with a border, on top of the title.
     if cfg!(any(target_os = "android", target_os = "ios")) {
@@ -5060,7 +5125,8 @@ fn run(settings: Settings, args: Args) -> Result<()> {
         shown_position: (0, false),
         screen: Screen::default(),
         clock: Clock::default(),
-        pins: [None; 4],
+        parts_pinned: true,
+        timelines: args.timelines,
         lights: args.lights,
         drums_always: args.drums,
         problems,
@@ -5362,6 +5428,16 @@ fn run(settings: Settings, args: Args) -> Result<()> {
                     win_event: WindowEvent::MouseLeave,
                     ..
                 } => app.pointer = None,
+                // Where the window is, read from the window rather than taken from the event,
+                // as the event may describe a maximize that has already landed.
+                Event::Window {
+                    win_event: WindowEvent::Moved(..) | WindowEvent::Resized(..),
+                    ..
+                } => {
+                    if let Some(rect) = plain_window_rect(&canvas) {
+                        windowed = rect;
+                    }
+                }
                 Event::MouseButtonUp {
                     mouse_btn: MouseButton::Left,
                     ..
@@ -5458,6 +5534,14 @@ fn run(settings: Settings, args: Args) -> Result<()> {
         }
         meter.frame(frame_start, events_done, drawn, song_at);
     }
+    // Where the window was, read once more for a drag whose last move never reached the loop, and
+    // written down so it opens there next time. A device's window fills the screen: nothing to keep.
+    if !WINDOW_IS_FIXED {
+        if let Some(rect) = plain_window_rect(&canvas) {
+            windowed = rect;
+        }
+        app.remember_window_rect(windowed);
+    }
     #[cfg(feature = "midi")]
     if let (Some(midi), Some(audio)) = (&app.midi, &app.audio) {
         midi.log_lateness(audio.shared().midi_dropped.load(Ordering::Relaxed));
@@ -5468,6 +5552,42 @@ fn run(settings: Settings, args: Args) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_window_saved_on_a_missing_monitor_is_centered() {
+        use sdl3::rect::Rect;
+        let rect = |x, y| WindowRect {
+            position: Some((x, y)),
+            width: 1000,
+            height: 600,
+        };
+        // Two screens, the left one at a negative x, which is how a desk with the primary on the
+        // right reports itself.
+        let primary = Rect::new(0, 0, 1920, 1080);
+        let left = Rect::new(-1920, 0, 1920, 1080);
+
+        assert_eq!(
+            reachable_position(rect(200, 100), &[primary]),
+            Some((200, 100))
+        );
+        assert_eq!(
+            reachable_position(rect(-1500, 100), &[primary, left]),
+            Some((-1500, 100))
+        );
+        // The left monitor has gone.
+        assert_eq!(reachable_position(rect(-1500, 100), &[primary]), None);
+        // A title bar with only a sliver on screen cannot be grabbed.
+        assert_eq!(reachable_position(rect(1900, 100), &[primary]), None);
+        // Above the top edge, where the bar is off screen and the body is not.
+        assert_eq!(reachable_position(rect(200, -200), &[primary]), None);
+        // Nothing to test against, and nothing saved.
+        assert_eq!(reachable_position(rect(200, 100), &[]), None);
+        let centered = WindowRect {
+            position: None,
+            ..rect(0, 0)
+        };
+        assert_eq!(reachable_position(centered, &[primary]), None);
+    }
 
     #[test]
     fn the_clock_runs_smoothly_through_uneven_reports() {
@@ -5718,7 +5838,7 @@ mod tests {
         loaded.reset();
         loaded.toggle_play_all();
         assert_eq!(loaded.apply(&view), 0);
-        assert_eq!(loaded.play_all, None);
+        assert!(!loaded.play_all);
         assert_eq!(
             (
                 loaded.played,
@@ -5761,7 +5881,7 @@ mod tests {
         loaded.muted[1] = false;
         assert!(loaded.shows(&view), "and changed back");
         loaded.toggle_play_all();
-        assert!(!loaded.shows(&view), "Play all changes what is played");
+        assert!(loaded.shows(&view), "Show every part changes no role");
         loaded.toggle_play_all();
         view.parts.clear();
         loaded.apply(&view);
@@ -5791,7 +5911,7 @@ mod tests {
         loaded.cursor = Some(1);
         loaded.toggle_play_all();
         loaded.reset();
-        assert_eq!(loaded.play_all, None, "the Play all mode ends");
+        assert!(!loaded.play_all, "Show every part ends");
         assert_eq!(
             (
                 loaded.played,
@@ -5829,22 +5949,31 @@ mod tests {
     }
 
     #[test]
-    fn the_play_all_mode_plays_every_part_then_puts_the_boxes_back() {
+    fn show_every_part_lets_every_part_fall_and_keeps_the_roles() {
         let mut loaded = two_parts();
+        let practice = Practice::default();
+        let shown = |l: &Loaded| {
+            l.shown(
+                &practice,
+                None,
+                Scheme::default(),
+                (0, 0),
+                (false, false, false, false),
+            )
+            .played
+            .to_vec()
+        };
+        assert_eq!(shown(&loaded), [true, false]);
         loaded.toggle_play_all();
-        assert_eq!(loaded.played, [true, true], "every part played");
-        // The boxes switch as usual in the mode.
+        assert_eq!(shown(&loaded), [true, true], "every part falls");
+        assert_eq!(loaded.played, [true, false], "the roles are kept");
+        // The roles change as usual meanwhile, and stay when it ends.
         assert!(loaded.set_played(0, false));
+        assert!(loaded.set_played(1, true));
+        assert_eq!(shown(&loaded), [true, true]);
+        loaded.toggle_play_all();
+        assert_eq!(shown(&loaded), [false, true]);
         assert_eq!(loaded.played, [false, true]);
-        loaded.toggle_play_all();
-        assert_eq!(loaded.played, [true, false], "back as before the mode");
-        assert_eq!(loaded.play_all, None);
-        // Every part played before: the mode ends as it began, whatever was switched in it.
-        loaded.played.fill(true);
-        loaded.toggle_play_all();
-        loaded.set_played(0, false);
-        loaded.toggle_play_all();
-        assert_eq!(loaded.played, [true, true]);
     }
 
     #[test]
@@ -5935,17 +6064,13 @@ mod tests {
     }
 
     #[test]
-    fn a_part_put_on_a_new_roll_in_the_play_all_mode_stays_played_when_it_ends() {
+    fn a_part_put_on_a_new_roll_in_show_every_part_is_played() {
         let mut loaded = two_parts();
         loaded.toggle_play_all();
         assert_eq!(loaded.new_roll(1), Ok(()));
         loaded.toggle_play_all();
-        assert_eq!(loaded.played, [true, true], "played after the mode too");
-        loaded.toggle_play_all();
-        loaded.set_played(0, false);
-        loaded.toggle_play_all();
-        assert_eq!(loaded.played, [true, true]);
-        // Alone on the last roll and played only by the mode: played for good, not refused.
+        assert_eq!(loaded.played, [true, true], "played after it ends too");
+        // Alone on the last roll and falling only because every part does: played, not refused.
         let mut loaded = two_parts();
         loaded.rolls = 2;
         loaded.roll = vec![0, 1];

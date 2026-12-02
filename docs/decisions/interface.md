@@ -67,27 +67,40 @@ roles and rolls and watches the notes change, which a panel over the notes would
 pinned, the notes narrowing beside it, and a **Pinned** button in its header lets it slide over
 again once the song is set up.
 
-**Every panel has a pin, on a desktop too: pinned it sits beside the notes, unpinned it lies over
-them** (2026-12-02; amends the entry above). A desktop window is not always wide, and a panel
-glanced at, such as Settings, need not narrow the notes. So Parts, Practice, View and Settings each
-have a **Pin** button in their header. Each panel starts where the entry above puts it (all pinned
-with a mouse; only Parts on a tablet), and a click moves it for the rest of the run.
+**Only the Parts panel has a pin; Practice, View and Settings always lie over the notes**
+(2026-12-02; amends the entry above). The Parts panel starts pinned beside the notes, on a desktop
+too, and its **Pin** button moves it over them for the rest of the run. The other panels are
+glanced at and closed, so they never need to share the window with the notes: a desktop window is
+not always wide, and pinning them only narrowed the notes for nothing. A pin was tried on every
+panel the same day, and dropped.
 
-**The piano rolls are set at the top of the Parts panel; By channel is at its foot** (2026-12-02;
-the rolls were in the View panel). Which roll a part falls on is set in the Parts panel, so how
-many rolls there are, Rotate and the rolls' names belong beside it: a group above the parts, a
-stepper and Rotate on one line and a chip a roll, in its color and with its name, which a click
-renames. By channel is seldom changed once a song is set up, so it moves under Show every part,
-Reset and Views, out of the way of the parts. The group costs the full layout some room: about
-four parts fit in it on a laptop's window rather than six.
+**How many piano rolls there are is set at the top of the Parts panel; By channel is at its foot**
+(2026-12-02; the stepper was in the View panel). Which roll a part falls on is set in the Parts
+panel, so how many rolls there are belongs beside it, on one line above the parts. Rotate and the
+rolls' names stay in the View panel: they are set once a song's rolls are, not while trying parts
+out, and a line of them a roll would push the parts down. By channel is seldom changed once a song
+is set up, so it moves under Show every part, Reset and Views, out of the way of the parts.
 
-**The roles and Solo are pictures, and both roles whose notes fall are lit in the accent**
+**The Parts panel's header has only its title, Pin and close** (2026-12-02; it also said how
+many parts the person plays and on how many rolls). The rolls' count is on the line under it, and
+the parts played are lit in their rows, so the sum said nothing the panel did not show.
+
+**G shows each part's timeline in the Parts panel in place of its roles, and is remembered**
+(2026-12-02; brings back the timelines, which went with the parts list). Where in the song a part plays is what is looked for while
+choosing what to play, and the roles are set once that is chosen; a row has room for one or the
+other. The timeline takes the roles' place: as wide as the compact layout's roles, across the full
+layout's line of them, in the part's color, with a line where the song is now. Off at first.
+
+**The roles and Solo are pictures, and the role chosen is lit in its own color**
 (2026-12-02; replaces the shortened role names *Me*, *Shown*, *Heard* and *Off*, and *S*). A row
 of four words beside every part was most of the panel's width and read as a wall of text. The
 pictures are a play triangle (*I play*), an eye (*Shown*), a loudspeaker (*Heard*) and a circle
-struck through (*Off*); Solo is headphones. The full layout keeps the words beside the pictures;
-the compact and dense layouts show the pictures alone. *Shown* is lit in the accent as *I play*
-is, since in both the notes fall; the picture tells them apart. The roll chip shows only the
+struck through (*Off*); Solo is headphones. The full layout keeps words beside the pictures, one
+short verb each so the four fit a row: **Play**, **View**, **Hear** and **Off**;
+the compact and dense layouts show the pictures alone. The role chosen is lit so it reads across
+the panel at a glance: *I play* in the accent, *Shown* in blue, *Off* in red, and *Heard*, the
+usual role of accompaniment, in the gray any choice has; a color each tells apart at a glance the
+parts to play, those that guide and those left out. The roll chip shows only the
 roll's number, in its color, so it takes the room of one character.
 
 **The song list shows each song as a row large enough to tap, with a search field and filters**
@@ -327,6 +340,14 @@ still switch in the mode, and the right-click leaves them alone. The end of the 
 click, Reset or another song) puts back the colors from before the left-click, whatever was chosen
 meanwhile, as the Play boxes go back. The switch to part colors is not remembered between runs;
 only the person's own choice is.
+
+**Show every part only lets every part fall: the roles keep their values and can be set while
+it is on** (2026-12-02; replaces the mode below, which played every part). With the roles in a row
+of pictures, the mode lit every part's eye, so the roles said nothing while it lasted and a role
+set meanwhile was forgotten at its end. Now the roles are the person's own throughout: a part falls
+because the mode is on or because its role says so, and the mode only adds the first. The button
+stays lit and says *Showing every part* while it lasts. A view saved meanwhile keeps the roles, not
+the mode.
 
 **The Play all button, left of Reset under the parts list, is a mode: on, every part is
 played; off, every Play box goes back exactly as it was when the mode began** (2026-12-02;
@@ -640,6 +661,20 @@ hard passage would be wrong for the next song.
 - **A song's parts can still be saved on purpose**, as a
   [view](parts.md#a-songs-parts-can-be-saved-as-views-kept-by-the-player) the player picks; nothing
   of a song comes back on its own.
+
+## The window opens where it was left
+
+**On a desktop the window opens at the place and size it had when the app was last closed, as
+KaraokeMachine's does** (2026-12-02). A player who puts the window beside a score or on a second
+screen means it to be there every time; moving it back at each start is the chore.
+
+- **Written when the app closes, and only when the place or size changed**, into `settings.json`'s
+  `display` section (`x`, `y`, `width`, `height`); a run with `PM_SETTINGS` empty keeps none.
+- **A fullscreen, maximized or minimized window is not written**: none of them is a rect somebody
+  chose, so the last ordinary rect is kept and the window opens at it.
+- **A place that would put the title bar on no connected display is ignored and the window is
+  centered**, so a monitor unplugged since cannot hold the window off screen.
+- A tablet or a phone fills the screen and keeps nothing.
 
 ## The keys for MIDI
 

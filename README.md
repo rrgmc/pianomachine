@@ -118,9 +118,9 @@ device opens, the song waits where it was; press **Space** to try again.
 The song fills the window between two bars. The **title row** at the top has **‹ Songs** (back to
 the song list), the song's title and artist, the MIDI instruments in use, and four tabs: **Parts**,
 **Practice**, **View** and **Settings**. Each tab opens a panel at the right and closes it again;
-one is open at a time. With a mouse the panel sits beside the notes, which narrow to make room; on
-a touch screen it lies over them. **Pin** in a panel's header moves it between the two: pinned, it
-sits beside the notes; unpinned, it lies over them. A panel taller than the window scrolls. The **bottom bar** has
+one is open at a time. The Parts panel sits beside the notes, which narrow to make room; **Pin** in
+its header moves it over them and back. Practice, View and Settings always lie over the notes. A
+panel taller than the window scrolls. The **bottom bar** has
 **Restart** (back to the start, or to the loop's start), **Play**/**Pause**, the time, a seek bar
 you click or drag along, **Loop**, and the speed, which opens Practice. Messages, such as a sound
 problem, show at the top of the notes, with a button when there is something to do about it.
@@ -158,9 +158,10 @@ A small pink note after a part's name marks the part that plays the tune of the 
 song has lyrics and the tune can be told apart from the rest (the same detection as
 KaraokeMachine's). Songs where it cannot tell show no note.
 
-To see every part fall at once, click **Show every part** at the foot of the Parts panel: every
-part is played while the mode is on. The roles still change as usual, so you can leave a few parts
-out. Click it again and every part goes back exactly as it was before. It also colors the notes by
+To see every part fall at once, click **Show every part** under the parts: while it is on, every
+part falls, whatever its role, and the button stays lit and says **Showing every part**. The roles
+keep their own values and change as usual meanwhile, so you can set up the song while you watch
+all of it; click the button again and only the parts your roles say fall. It also colors the notes by
 part, so you can tell the parts apart, and puts your colors back when it ends; **Pitch** still
 switches to colors by pitch in the meantime.
 
@@ -177,7 +178,7 @@ have it off for one run.
 ### Your switches are remembered
 
 The metronome, the count-in and its click volume, the lyrics, the note names, the repeated names,
-auto-fit, always showing the drum lanes, the activity lights, the colors, the language and the instrument names stay as you last set them, the next time you start PianoMachine. The
+auto-fit, always showing the drum lanes, the activity lights, the colors, the language and the instrument names stay as you last set them, the next time you start PianoMachine. On a computer the window also opens where you left it, at the size you left it; if that place is on a monitor that is no longer there, it opens in the middle of the screen. The
 speed, the transpose, the loop and the parts belong to the song, and start afresh with each one;
 to keep a setup of the parts, save it as a [view](#views).
 They are kept in `settings.json`, in `%APPDATA%\PianoMachine` on Windows,
@@ -208,24 +209,27 @@ number in the part's color, a light, its name, and its **role**:
 
 | Role | Picture | What it does |
 |---|---|---|
-| **I play** | ▶ play | Its notes fall on the screen and it is silent, so you carry it yourself. |
-| **Shown** | an eye | Its notes fall and it sounds: play along with a guide. |
-| **Heard** | a loudspeaker | It sounds, but its notes do not fall. |
+| **Play** | ▶ play | Its notes fall on the screen and it is silent, so you carry it yourself. |
+| **View** | an eye | Its notes fall and it sounds: play along with a guide. |
+| **Hear** | a loudspeaker | It sounds, but its notes do not fall. |
 | **Off** | a circle struck through | It neither falls nor sounds. |
 
-Click a role to give it to the part; I play and Shown, whose notes fall, light up in yellow. The
+Click a role to give it to the part. The role chosen lights up in its own color: Play in yellow,
+View in blue and Off in red; Hear in gray. The
 headphones after the roles are **Solo**: they make only the soloed parts heard. With more than one
 [piano roll](#more-piano-rolls), a small chip before them shows the number of the roll the part
 falls on, in the roll's color; click it to move the part to the next roll.
 
 The panel fits the window. With many parts it changes to a denser layout: a single row per part
 with the roles as pictures only, and then a row with just the role's picture, which you click to
-step it through the four. When even that does not fit, the list scrolls with the mouse wheel or by dragging it. On a
-tablet the panel starts pinned beside the notes, like every panel with a mouse; unpinned with
-**Pin**, it lies over the notes.
+step it through the four. When even that does not fit, the list scrolls with the mouse wheel or by dragging it.
 
-Above the parts are the [piano rolls](#more-piano-rolls): how many, **Rotate**, and with more than
-one a chip for each roll with its name, which you click to rename it. Under the parts are **Show
+**G** shows each part's **timeline** in place of its roles: a bar over every stretch of the song
+where the part plays, as high as how busy it is there, with a line where the song is now. Press
+**G** again for the roles. PianoMachine remembers which you chose.
+
+Above the parts is how many [piano rolls](#more-piano-rolls) there are, with **−** and **+**. Under
+the parts are **Show
 every part**, **Reset** and **Views**, and at the foot **By channel**, which switches to the parts
 by channel (see below).
 
@@ -295,7 +299,7 @@ with its own keyboard, and put each part on the one you want.
   Click it, or press **Alt** + number, to move the part to the next roll (after the last it goes
   back to the first). This does not change its role.
 - **Alt+Shift** + number puts that part alone on a new roll at the right, and plays it.
-- **Alt+]**, or **Rotate** at the top of the Parts panel, rotates the rolls: every part
+- **Alt+]**, or **Rotate** in the View panel, rotates the rolls: every part
   moves to the next roll, and the last roll's parts to the first (roll 1 to 2, 2 to 3, 3 to 1), so
   the rightmost roll comes to the left. **Alt+[** rotates them the other way.
 - Only the parts you play fall, on whichever roll they are. Each roll shows only the keys of the
@@ -308,8 +312,8 @@ with its own keyboard, and put each part on the one you want.
 - With more than one roll shown, the roll of the part picked in the Parts panel is framed where its
   notes fall, so you see which roll it falls on, while that part is played. The drums fall on no
   roll, so picking them frames none.
-- **Name a roll**, such as "Right hand": click its number at the top of the roll or its chip at the
-  top of the Parts panel, or press
+- **Name a roll**, such as "Right hand": click its number at the top of the roll or its
+  **Rename** in the View panel, or press
   **Alt+N** for the roll of the part picked in the Parts panel (even with just one roll), type the
   name and press **Enter**; **Esc** leaves it as it was, and an empty name takes it away. The name
   shows at the top of the roll, after its number. It moves with the roll's parts when you rotate
@@ -401,7 +405,7 @@ The bottom bar's **Loop** button does the same three steps.
 
 The **View** panel has what the screen shows: lyrics, chords over the lyrics, note names, repeated
 note names, how the keys fit, the colors, the drum lanes, the part lights, and the piano rolls:
-how many, **Rotate**, and a **Rename** for each. Under **Experimental** is what is still being
+**Rotate**, and a **Rename** for each (how many is set in the Parts panel). Under **Experimental** is what is still being
 tried: beat lines on the rolls, which chords the rolls show, and the last chord played.
 
 The **Settings** panel has what you change least: the sound bank playing (**Choose…** another, and
@@ -669,6 +673,7 @@ program, recenter a stray pitch bend) and its `default_transpose` are applied wh
 | **V** | The song's views: save, rename, delete, export to or import from a folder; **1**–**9** in the list apply one |
 | **Tab** | Open or close the Parts panel |
 | **N** | Activity lights on or off |
+| **G** | The parts' timelines in place of their roles, or the roles |
 | **D** | Always show the drum lanes |
 | **-** / **=** | Slower, faster (with **Alt**: one piano roll fewer, more) |
 | **A** / **B** / **Backspace** | Loop start, loop end, clear the loop |

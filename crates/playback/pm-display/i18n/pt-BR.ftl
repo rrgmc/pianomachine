@@ -100,7 +100,10 @@ panel-drum-lanes-hint = Sempre, não só para uma parte com bateria
 panel-part-lights = Luzes das partes
 panel-rolls = Rolos de piano
 panel-rotate = Girar
+panel-rotate-hint = Passar cada parte para o próximo rolo
 panel-roll = Rolo { $roll }
+panel-roll-unnamed = Sem nome
+panel-rename = Renomear
 panel-experimental = Experimental
 panel-beat-lines = Linhas de tempo
 panel-roll-chords = Acordes nos rolos
@@ -135,17 +138,14 @@ panel-views-folder = Pasta das vistas
 panel-views-folder-none = As vistas não são guardadas nesta execução
 
 ## The Parts panel.
-parts-summary = { $mine } para você · { $rolls ->
-    [one] 1 rolo
-   *[other] { $rolls } rolos
-}
-parts-role-play = Eu toco
-parts-role-shown = Mostrar
+parts-role-play = Tocar
+parts-role-shown = Ver
 parts-role-heard = Ouvir
 parts-role-off = Nada
 parts-by-channel = Por canal
 parts-by-channel-hint = Uma parte por canal MIDI
 parts-show-every = Mostrar todas
+parts-show-every-on = Mostrando todas
 parts-reset = Recomeçar
 parts-reset-sure = Certeza?
 parts-views = Vistas

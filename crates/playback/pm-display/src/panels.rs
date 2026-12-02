@@ -24,8 +24,6 @@ use crate::ui::{self, Align, Glyph, Layer, Scale, SidePanel, Size, Style, theme}
 pub enum SideHit {
     /// The header's close button.
     Close,
-    /// The header's pin button: the panel beside the notes or over them.
-    Pin,
     /// A practice aid or a display switch, as its key does it.
     Control(ControlHit),
     /// The click louder (`true`) or quieter, as `]` and `[`.
@@ -36,6 +34,8 @@ pub enum SideHit {
     PartLights,
     /// The chords the rolls show.
     RollChords(RollChords),
+    /// Name the roll, from 0, as a click on its label.
+    NameRoll(u8),
     /// The list of MIDI outputs.
     MidiOut,
     /// The list of MIDI inputs.
@@ -100,6 +100,8 @@ pub struct PanelState {
     pub last_chord: bool,
     /// Whether the parts have lights.
     pub part_lights: bool,
+    /// The rolls' names, by roll from 0; empty for one with none.
+    pub roll_names: Vec<String>,
     /// The bank playing, by name.
     pub bank: String,
     /// How the recommended bank's download is going, while it downloads.
@@ -317,29 +319,23 @@ impl SidePanelLayout {
             .min(width * 0.6)
     }
 
-    /// Lays out panel `id` at the right of `area` (between the frame's bars), `over` the stage or
-    /// beside it, scrolled down by `scroll` pixels, its text in `text`.
+    /// Lays out panel `id` at the right of `area` (between the frame's bars), over the stage,
+    /// scrolled down by `scroll` pixels, its text in `text`.
     #[must_use]
     pub fn new(
         text: &Text,
         (scale, locale): (Scale, pm_locale::Locale),
         area: FRect,
-        (id, over): (PanelId, bool),
+        id: PanelId,
         state: &PanelState,
         scroll: f32,
     ) -> Self {
         let words = crate::words::messages(locale);
         let width = Self::width(scale, area.w);
-        let panel = SidePanel::at_right(area, width, scale, over);
+        let panel = SidePanel::at_right(area, width, scale, true);
         let mut chrome = Layer::new(scale);
         let t = scale.target();
-        let pin = words.msg(if over { "panel-pin" } else { "panel-pinned" });
-        let pin_w = ui::button_width(text, scale, &pin, Some(Glyph::Pin));
-        panel.lay_out(
-            &mut chrome,
-            &id.name(words),
-            panel.header.w - t - scale.gap() - pin_w,
-        );
+        panel.lay_out(&mut chrome, &id.name(words), panel.header.w - t);
         let close = panel.header.x + panel.header.w - t;
         chrome.button(
             FRect::new(close, panel.header.y, t, t),
@@ -348,7 +344,6 @@ impl SidePanelLayout {
             false,
             SideHit::Close,
         );
-        panel.pin(&mut chrome, text, &pin, close, SideHit::Pin);
         let mut layer = Layer::new(scale);
         let top = panel.body.y - scroll;
         let mut rows = Rows {
@@ -586,6 +581,34 @@ fn view(rows: &mut Rows, state: &PanelState) {
         Control::Switch(state.part_lights, SideHit::PartLights),
     );
     rows.end();
+    // The rolls: each one's name, and with several, Rotate. How many is set in the Parts panel.
+    rows.begin();
+    if c.rolls > 1 {
+        rows.row(
+            &w("panel-rotate-hint"),
+            None,
+            Control::Button(w("panel-rotate"), SideHit::Control(ControlHit::RotateRolls)),
+        );
+    }
+    let rename = w("panel-rename");
+    for roll in 0..c.rolls {
+        let label = rows
+            .words
+            .msg_with("panel-roll", &[("roll", (u32::from(roll) + 1).into())])
+            .into_owned();
+        let name = state
+            .roll_names
+            .get(usize::from(roll))
+            .filter(|n| !n.is_empty())
+            .cloned()
+            .unwrap_or_else(|| w("panel-roll-unnamed"));
+        rows.row(
+            &label,
+            Some(&name),
+            Control::Button(rename.clone(), SideHit::NameRoll(roll)),
+        );
+    }
+    rows.end();
     // What is still being tried out.
     rows.heading(&w("panel-experimental"));
     let (beats, roll_chords, last) = (
@@ -788,6 +811,7 @@ mod tests {
                 bluetooth: true,
                 ..MidiSettings::default()
             }),
+            roll_names: vec!["Left hand".into()],
             language: "English".into(),
             translate_instruments: true,
             views_folder: Some("~/Dropbox/PianoMachine".into()),
@@ -800,7 +824,7 @@ mod tests {
             &Text::debug(),
             (Scale::new(2.0, touch), pm_locale::Locale::English),
             FRect::new(0.0, 100.0, 2560.0, height),
-            (id, touch),
+            id,
             &state(),
             scroll,
         )
@@ -867,7 +891,7 @@ mod tests {
                 &Text::debug(),
                 (Scale::new(2.0, false), pm_locale::Locale::English),
                 FRect::new(0.0, 100.0, 2560.0, 3000.0),
-                (PanelId::Practice, false),
+                PanelId::Practice,
                 state,
                 0.0,
             )
@@ -893,7 +917,7 @@ mod tests {
             &Text::debug(),
             (Scale::new(1.0, false), pm_locale::Locale::English),
             FRect::new(0.0, 0.0, 1280.0, 2000.0),
-            (PanelId::Settings, false),
+            PanelId::Settings,
             &PanelState {
                 midi: None,
                 ..state()
