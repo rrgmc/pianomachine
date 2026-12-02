@@ -43,25 +43,16 @@ Still to check:
 
 ## 3. Touch for the whole screen
 
-The research's list (`The screen on a tablet`), each item in the shared crate:
-
-- **A second action on a box**: a long press opens a small menu with what the right and middle
-  buttons do (the parts boxes, the Roll box, Play all, a part's name).
-- **Stepping back through a choice** (a right-click today on Settings lines and Roll chords): a long
-  press, or the choice as a short list.
-- **Drag to scroll** in the song list, the parts list and every open list: done, a line for every
-  line the finger moves (`touch.rs`). A fling, which keeps scrolling after the finger lifts, is
-  still to do.
-- **A back button in the title row** for Esc (song to list): a tap on the title, behind a ‹,
-  done; Android's BACK mapped to it later.
-- **A layout scale with touch-sized targets** (44 points): the paddings in `pm-display` are pixels
-  today; then the control strip's fit at iPad width, and what moves into Settings or behind "More".
-- **The words**: no keys hints or "H: keys" on a touch screen, no "drop a file"; the empty song list
-  says to copy packages into PianoMachine's folder in the Files app rather than naming a path.
+Moved to [the layout redesign](layout.md) (2026-12-02), which replaces the screen this section was
+fitting to touch: one layout for the mouse and for touch, with roles in place of the parts boxes'
+mouse buttons, panels in place of the control strip, and a layout scale with 44-point targets.
+Already done here, and kept by it: drag to scroll in every list (`touch.rs`) and the back button
+behind a ‹ on the title (Android's BACK to be mapped to it later).
 
 ## 4. Settings and device behavior
 
-- Settings lines for what is still only a flag: the bank, MIDI thru, MIDI thin, MIDI in's channels.
+- What is still only a flag (the bank, MIDI thru, MIDI thin, MIDI in's channels) goes in the
+  Settings panel of [the layout redesign](layout.md).
 - **Ask before the Colombo download** on a device (237 MB), rather than starting it on the first run.
 - **Keep the screen on while a song plays**, and pause when the app leaves the screen.
 - **Song views' folders**: SDL's folder dialog may do nothing on iOS (to check); a fixed
