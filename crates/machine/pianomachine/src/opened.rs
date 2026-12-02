@@ -62,11 +62,16 @@ pub enum Placed {
 }
 
 /// Puts the package at `path` where the catalog will find it: left alone when it already sits in
-/// one of `dirs`, else copied into `packages_dir`. Opened first, so a file that is not a package
-/// is refused before anything is written. The error is the sentence to show.
+/// one of `dirs`, else copied into `packages_dir`, as KaraokeMachine's `dropped::place`. Opened
+/// first, so a file that is not a package is refused before anything is written. The error is the
+/// sentence to show.
 ///
-/// A different file of the same name already in `packages_dir` is never written over: the person
-/// renames one. The same file again is not an error.
+/// **The copy is named by the package, not by the file given**: [`pm_pkg::PackageMeta::file_stem`],
+/// its name and its id. A file of the same package already at that name is replaced, which is what
+/// makes adding a newer version of a package do the obvious thing; any other file of that package
+/// in `packages_dir` is removed once the new one is in place, so the catalog never keeps reading
+/// the older one. A file of another package, or one that will not open, at that name is stepped
+/// over to `-2`, `-3`… and never written over.
 pub fn place_package(
     path: &Path,
     dirs: &[PathBuf],
@@ -101,24 +106,95 @@ pub fn place_package(
     let Some(dir) = packages_dir else {
         return Err(said("open-no-folder", None, None));
     };
-    let Some(file_name) = path.file_name() else {
-        return Err(said("open-no-name", None, None));
+    let id = package.manifest.package.id.clone();
+    // The name is settled before the folder is made, so a refusal leaves nothing behind.
+    let Some(destination) = free_name(dir, &package.manifest.package.file_stem(), &id) else {
+        return Err(said("open-name-taken", Some(dir), None));
     };
-    let destination = dir.join(file_name);
-    if destination.exists() {
-        let same = matches!(
+    let same = destination.exists()
+        && matches!(
             (std::fs::read(&destination), std::fs::read(path)),
             (Ok(a), Ok(b)) if a == b
         );
-        if same {
-            return Ok((package, Placed::AlreadyThere));
-        }
-        return Err(said("open-name-taken", Some(dir), None));
+    if !same {
+        // Copied under a name the catalog ignores and then renamed, so a copy cut short cannot
+        // leave something that looks like a package; the rename replaces an older version.
+        let partial = destination.with_extension("part");
+        std::fs::create_dir_all(dir)
+            .and_then(|()| std::fs::copy(path, &partial))
+            .and_then(|_| std::fs::rename(&partial, &destination))
+            .map_err(|e| {
+                let _ = std::fs::remove_file(&partial);
+                said("open-cannot-copy", Some(dir), Some(e.to_string()))
+            })?;
     }
-    std::fs::create_dir_all(dir)
-        .and_then(|()| std::fs::copy(path, &destination))
-        .map_err(|e| said("open-cannot-copy", Some(dir), Some(e.to_string())))?;
-    Ok((package, Placed::Copied(destination)))
+    // After the new file is in place, never before, so a failed copy keeps the old one.
+    sweep_superseded(dir, &destination, &id);
+    let placed = if same {
+        Placed::AlreadyThere
+    } else {
+        Placed::Copied(destination)
+    };
+    Ok((package, placed))
+}
+
+/// How far the `-2`, `-3` suffixes go before a package is refused for want of a name. The id is in
+/// the name, so what is stepped over is a file of another package whose name and id fold alike,
+/// or a file that will not open.
+const MAX_NAME_ATTEMPTS: u32 = 32;
+
+/// A name in `dir` for the package `id` that takes no other package's file: `stem.pmpkg` when it
+/// is free or holds the same package, else the first such of `stem-2.pmpkg`, `stem-3.pmpkg`…
+fn free_name(dir: &Path, stem: &str, id: &str) -> Option<PathBuf> {
+    (1..=MAX_NAME_ATTEMPTS)
+        .map(|attempt| {
+            if attempt == 1 {
+                dir.join(format!("{stem}.{}", pm_pkg::EXTENSION))
+            } else {
+                dir.join(format!("{stem}-{attempt}.{}", pm_pkg::EXTENSION))
+            }
+        })
+        .find(|candidate| {
+            !candidate.exists()
+                || Package::open(candidate).is_ok_and(|held| held.manifest.package.id == id)
+        })
+}
+
+/// Removes every other file in `dir` holding the package `id`, now that `keep` holds it: a file
+/// added before names came from the package, or under another name, would otherwise go on being
+/// the one the catalog reads (it sorts by file name and keeps the first of an id). Only `dir`, the
+/// app's own folder, never one the person keeps files in; never a file that will not open.
+fn sweep_superseded(dir: &Path, keep: &Path, id: &str) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    let keep = keep.canonicalize().unwrap_or_else(|_| keep.to_owned());
+    for path in entries
+        .filter_map(Result::ok)
+        .map(|entry| entry.path())
+        .filter(|path| path.is_file() && is_package(path))
+    {
+        if path.canonicalize().unwrap_or_else(|_| path.clone()) == keep {
+            continue;
+        }
+        if !Package::open(&path).is_ok_and(|held| held.manifest.package.id == id) {
+            continue;
+        }
+        match std::fs::remove_file(&path) {
+            Ok(()) => tracing::warn!(
+                package = %id,
+                superseded = %path.display(),
+                kept = %keep.display(),
+                "deleted an older file of a package just added again"
+            ),
+            Err(error) => tracing::warn!(
+                package = %id,
+                superseded = %path.display(),
+                %error,
+                "cannot delete an older file of a package just added again"
+            ),
+        }
+    }
 }
 
 #[cfg(test)]
@@ -156,10 +232,15 @@ mod tests {
 
     /// Writes a one-song package with the id `id` to `path`.
     fn write_package(path: &Path, id: &str) {
+        write_version(path, id, "1");
+    }
+
+    /// Writes version `version` of a one-song package with the id `id` to `path`.
+    fn write_version(path: &Path, id: &str, version: &str) {
         let mut builder = PackageBuilder::new(PackageMeta {
             id: id.into(),
             name: format!("Package {id}"),
-            version: "1".into(),
+            version: version.into(),
             publisher: None,
             created: None,
         });
@@ -192,8 +273,10 @@ mod tests {
         let (package, placed) =
             place_package(&given, std::slice::from_ref(&packages), Some(&packages)).unwrap();
         assert_eq!(package.manifest.package.id, "songs");
-        assert_eq!(placed, Placed::Copied(packages.join("songs.pmpkg")));
-        assert!(packages.join("songs.pmpkg").is_file());
+        // Named by the package: its name folded, and its id.
+        let named = packages.join("package-songs-songs.pmpkg");
+        assert_eq!(placed, Placed::Copied(named.clone()));
+        assert!(named.is_file());
 
         // The same file again is not an error, and copies nothing.
         let (_, placed) =
@@ -213,21 +296,85 @@ mod tests {
         assert!(!elsewhere.exists());
     }
 
+    /// The ids of the packages in `dir`, with their versions, by file name.
+    fn held(dir: &Path) -> Vec<(String, String, String)> {
+        let mut held: Vec<_> = std::fs::read_dir(dir)
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .map(|p| {
+                let m = Package::open(&p).unwrap().manifest.package;
+                (
+                    p.file_name().unwrap().to_string_lossy().into(),
+                    m.id,
+                    m.version,
+                )
+            })
+            .collect();
+        held.sort();
+        held
+    }
+
     #[test]
-    fn never_writes_over_a_different_package_of_the_same_name() {
+    fn a_newer_version_replaces_the_older_whatever_either_is_called() {
+        let scratch = Scratch::new("newer");
+        let downloads = scratch.0.join("downloads");
+        let packages = scratch.0.join("packages");
+        std::fs::create_dir_all(&downloads).unwrap();
+        std::fs::create_dir_all(&packages).unwrap();
+        // One added under the derived name, one from before names came from the package.
+        write_version(&packages.join("package-songs-songs.pmpkg"), "songs", "1");
+        write_version(&packages.join("songs-1.pmpkg"), "songs", "1");
+        write_package(&packages.join("other.pmpkg"), "other");
+        let given = downloads.join("songs-2.pmpkg");
+        write_version(&given, "songs", "2");
+
+        let (_, placed) = place_package(&given, &[], Some(&packages)).unwrap();
+        let named = packages.join("package-songs-songs.pmpkg");
+        assert_eq!(placed, Placed::Copied(named));
+        assert_eq!(
+            held(&packages),
+            [
+                ("other.pmpkg".into(), "other".into(), "1".into()),
+                (
+                    "package-songs-songs.pmpkg".into(),
+                    "songs".into(),
+                    "2".into()
+                ),
+            ]
+        );
+    }
+
+    #[test]
+    fn never_writes_over_a_different_package_or_an_unreadable_file() {
         let scratch = Scratch::new("clash");
         let downloads = scratch.0.join("downloads");
         let packages = scratch.0.join("packages");
         std::fs::create_dir_all(&downloads).unwrap();
         std::fs::create_dir_all(&packages).unwrap();
-        write_package(&packages.join("songs.pmpkg"), "first");
-        let given = downloads.join("songs.pmpkg");
-        write_package(&given, "second");
+        std::fs::write(packages.join("package-songs-songs.pmpkg"), b"broken").unwrap();
+        let given = downloads.join("package-songs-songs.pmpkg");
+        write_package(&given, "songs");
 
-        let why = place_package(&given, &[], Some(&packages)).unwrap_err();
-        assert!(why.contains("rename one"), "{why}");
-        let kept = Package::open(&packages.join("songs.pmpkg")).unwrap();
-        assert_eq!(kept.manifest.package.id, "first");
+        let (_, placed) = place_package(&given, &[], Some(&packages)).unwrap();
+        assert_eq!(
+            placed,
+            Placed::Copied(packages.join("package-songs-songs-2.pmpkg"))
+        );
+        assert_eq!(
+            std::fs::read(packages.join("package-songs-songs.pmpkg")).unwrap(),
+            b"broken"
+        );
+
+        // Every name taken by files that are not this package: refused, nothing written.
+        let full = scratch.0.join("full");
+        std::fs::create_dir_all(&full).unwrap();
+        std::fs::write(full.join("package-songs-songs.pmpkg"), b"broken").unwrap();
+        for n in 2..=MAX_NAME_ATTEMPTS {
+            write_package(&full.join(format!("package-songs-songs-{n}.pmpkg")), "x");
+        }
+        let why = place_package(&given, &[], Some(&full)).unwrap_err();
+        assert!(why.contains("already holds"), "{why}");
+        assert!(!full.join("package-songs-songs.part").exists());
     }
 
     #[test]

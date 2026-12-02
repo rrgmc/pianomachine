@@ -16,6 +16,7 @@ keys-back = voltar às músicas
 keys-sheet = esta folha
 keys-language = idioma
 keys-settings = configurações
+keys-packages-folder = a pasta de pacotes
 keys-play-part = tocar uma parte
 keys-mute-part = silenciá-la
 keys-solo-part = solo nela
@@ -94,9 +95,9 @@ folder-none = Este sistema não tem pasta de dados para os pacotes
 
 open-cannot-open = Não foi possível abrir { $name }: { $error }
 open-no-folder = Não foi possível adicionar { $name }: este sistema não tem pasta de pacotes
-open-no-name = Não foi possível adicionar { $name }: ele não tem nome de arquivo
-open-name-taken = Não foi possível adicionar { $name }: já há outro pacote com esse nome em { $folder }; renomeie um deles
+open-name-taken = Não foi possível adicionar { $name }: { $folder } já tem 32 arquivos de outros pacotes com o nome dele
 open-cannot-copy = Não foi possível adicionar { $name } a { $folder }: { $error }
+folder-cannot-open = Não foi possível abrir { $folder }: { $error }
 songs-cannot-play = Não foi possível tocar { $name }: { $error }
 
 ## A linha de estado

@@ -23,7 +23,7 @@ pub use container::ContainerError;
 use container::{Container, Method, Writer};
 pub use manifest::{
     FORMAT_VERSION, FORMAT_VERSIONS_READ, Manifest, PackageMeta, PartRecord, SelectorRecord,
-    SongEntry,
+    SongEntry, is_safe_name, name_slug,
 };
 /// A fix, as [`SongEntry::fixes`] holds it.
 pub use pm_song::Fix;

@@ -44,6 +44,7 @@ desktop = ["dep:wry", "dep:tao"]
 # crate, as `km-curation` and `km-package-builder` split.
 pm-curation = { workspace = true }
 # The language the pages speak, and the `|t` filter they say it with: `km-locale`'s seam.
+pm-osopen = { workspace = true }
 pm-locale = { workspace = true, features = ["askama"] }
 pm-song = { workspace = true }
 pm-pkg = { workspace = true }

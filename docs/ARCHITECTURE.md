@@ -36,6 +36,7 @@ crates/song/pm-pkg              .pmpkg packages, the catalog, specs      -> pm-s
 crates/song/pm-curation         the Builder's database, scan, words      -> pm-pkg, pm-locale
 crates/platform/pm-locale       locales, Fluent catalogs, askama |t
 crates/platform/pm-register     per-user file associations (--register)
+crates/platform/pm-osopen       a file or URL handed to the system's opener (km-osopen)
 crates/playback/pm-audio        sequencer, player, cpal output           -> pm-song
 crates/playback/pm-display      the screen and the browser, with SDL3    -> pm-song
 crates/playback/pm-midi         MIDI out and in, with midir (`midi`)     -> pm-audio

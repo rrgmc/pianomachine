@@ -1,0 +1,1 @@
+- Adding a newer version of a package replaces the older one instead of asking to rename a file; the copy is named after the package, as in KaraokeMachine.

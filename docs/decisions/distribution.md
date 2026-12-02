@@ -130,5 +130,13 @@ the command line or a drop; on an iPad Open in is the only way to play one.
 copied into the data folder's `packages` folder and its songs listed** (2026-12-01), as
 KaraokeMachine installs a double-clicked `.kmpkg`. Packages are found in that folder
 ([Where packages are found](packaging.md#where-packages-are-found)), so a package opened once is
-there at every later start. A package already in a folder the app reads is not copied, and a
-different file of the same name already there is never written over.
+there at every later start. A package already in a folder the app reads is not copied.
+
+**Adding a newer version of a package replaces the older one** (2026-12-02), as in
+KaraokeMachine. The copy is named by the package (its name folded and its id), not by the file
+given, so a new version lands on the old one's name and replaces it; any other file of the same
+package in the `packages` folder is then removed, since the catalog would otherwise keep reading
+whichever sorts first. A file of another package, or one that will not open, is never written
+over: the copy steps to `-2`, `-3`. This replaces the earlier rule that refused a different file
+of the same name and asked the person to rename one, which made upgrading a package impossible
+without deleting the old one by hand.

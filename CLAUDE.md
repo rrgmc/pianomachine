@@ -47,7 +47,8 @@ A Rust + SDL3 app for learning to play songs from MIDI/KAR files, on any instrum
   library; the shell is `ports/machine/ios`), `crates/machine/pm-api` (the app's
   loopback HTTP API, `km-api`'s shape), `crates/machine/pm-pack` (the
   command line over specs), `crates/song/pm-curation` (the Package Builder's database, scan and words),
-  `crates/platform/pm-locale` (catalogs and the `|t` filter), `tools/cmd/pm-package-builder` (the
+  `crates/platform/pm-locale` (catalogs and the `|t` filter), `crates/platform/pm-osopen` (the
+  system's opener), `tools/cmd/pm-package-builder` (the
   Package Builder).
 - **Every word the Package Builder shows is a catalog key** (`pm-curation/i18n/*.ftl`, every
   locale in step with `en.ftl`); its tests fail on a key said but not in the catalog.

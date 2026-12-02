@@ -24,6 +24,7 @@ keys-back = back to the songs
 keys-sheet = this sheet
 keys-language = language
 keys-settings = settings
+keys-packages-folder = the packages folder
 keys-play-part = play a part
 keys-mute-part = mute it
 keys-solo-part = solo it
@@ -99,9 +100,9 @@ folder-none = No data folder for packages on this system
 
 open-cannot-open = Cannot open { $name }: { $error }
 open-no-folder = Cannot add { $name }: there is no packages folder on this system
-open-no-name = Cannot add { $name }: it has no file name
-open-name-taken = Cannot add { $name }: a different package of that name is already in { $folder }; rename one
+open-name-taken = Cannot add { $name }: { $folder } already holds 32 files of other packages under its name
 open-cannot-copy = Cannot add { $name } to { $folder }: { $error }
+folder-cannot-open = Cannot open { $folder }: { $error }
 songs-cannot-play = Cannot play { $name }: { $error }
 
 ## The status line

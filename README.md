@@ -543,6 +543,10 @@ Packages are read from:
 - any folder given with `--packages DIR`;
 - the folders listed in the `PM_PACKAGES` variable.
 
+A package you double-click, drop on the window or open from the Files app is copied into the
+`packages` folder, named after the package. Adding a newer version of a package you already have
+replaces the older one.
+
 ## Making packages
 
 A package holds songs together with their parts, as its curator defined them. There are two ways to
@@ -670,6 +674,7 @@ program, recenter a stray pitch bend) and its `default_transpose` are applied wh
 | **Ctrl+L** | Choose the language (on the song list too) |
 | **Ctrl+Shift+L** | Instrument names translated or in their original English |
 | **Ctrl+,** | Settings |
+| **F10** | Open the packages folder (on the song list too) |
 | **1**–**9** | Play a part (with **Shift**: mute; **Ctrl**: solo; **Alt**: next roll; **Alt+Shift**: a new roll) |
 | **0** | Play only the part under the cursor (with **Shift**: unmute all; **Ctrl**: unsolo all; **Alt**: all on roll 1) |
 | **Page Up** / **Page Down**, **Enter** | Move the parts cursor, play the part under it |

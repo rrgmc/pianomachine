@@ -32,7 +32,7 @@ Windows, and `pm-package-builder-console` for a terminal, both a line on `pm_pac
   executable. `wry` and `tao` are optional **and** target-gated to Windows and macOS, as in
   KaraokeMachine's `km-webshell`, so `--workspace --all-features` still builds on Linux. Without the
   window (no feature, Linux, `--browser`, or the window failing to open) it opens the default
-  browser (`browser.rs`, KaraokeMachine's `km-osopen`) and serves until Ctrl+C.
+  browser (`pm-osopen`, KaraokeMachine's `km-osopen`) and serves until Ctrl+C.
 - **The icon** is drawn in code (`src/icon.rs`: note bars falling onto keys on a dark rounded
   square, sampled 4×4 a pixel); `examples/builder-icon.rs` (`task builder-icon`) writes the `.ico`
   and a 256-pixel PNG to `icon/`, both committed, and `build.rs` puts the `.ico` and version
