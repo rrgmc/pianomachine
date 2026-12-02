@@ -15,9 +15,10 @@
 //!
 //! **There can be several piano rolls side by side** ([`Shown::rolls`]), and each part falls on
 //! one of them ([`Shown::roll`]), so a part with many notes does not bury the rest. With more than
-//! one, each roll's keys run only over the notes of its own parts, C to C, and a roll with no
-//! melodic part shows an octave, dimmed. They share a white key's width, so each takes the share
-//! of the width its keys need.
+//! one, each roll's keys run only over the notes of its own parts played, C to C, and a roll with
+//! no melodic part played on it shows an octave, dimmed, and no notes: a part's roll only says
+//! where it falls once played. They share a white key's width, so each takes the share of the
+//! width its keys need.
 //!
 //! **One part is on the screen at a time ([`Shown::focus`])**: with no part played, only the part
 //! in focus falls, and the parts on the rolls after the first beside it; the rest is not drawn. Every part
@@ -174,7 +175,8 @@ pub enum PanelHit {
     Mute(usize),
     /// A part's Solo box: toggle whether it is soloed.
     Solo(usize),
-    /// A part's Roll box: move it to the next roll; a right-click puts it alone on a new roll.
+    /// A part's Roll box: move it to the next roll; a middle-click plays it there too, and a
+    /// right-click puts it alone on a new roll and plays it.
     Roll(usize),
     /// The Play heading over the Play boxes: play every part, or none when all are played.
     PlayAll,
@@ -1030,12 +1032,7 @@ impl Screen {
     /// shown [`view::WHITE_FOR_NAMES`]; the pads' pictures shrink to fit, and their labels too,
     /// or turn sideways where shrinking would cramp them.
     fn drum_strip(&self, text: &Text, shown: Shown, width: f32) -> Option<DrumStrip> {
-        if !self.shows_drums(
-            shown.played,
-            Place::of(&shown),
-            shown.hidden,
-            shown.drums_always,
-        ) {
+        if !self.shows_drums(shown.played, shown.hidden, shown.drums_always) {
             return None;
         }
         if !self.draws_melody(shown) {
@@ -1069,41 +1066,34 @@ impl Screen {
         })
     }
 
-    /// Whether the drum strip is shown with `played` the parts played and `place` their rolls: a
-    /// part with drums is played, or `drums_always` is on and the song has drums, or a roll
-    /// [watches](roll_watches) with a part with drums on it that is not `hidden`. With `hidden`
-    /// the parts [drawn as hidden](Screen::focus_hidden), the first roll watching shows it only
-    /// when a part with drums on it is drawn: the part in focus.
-    fn shows_drums(
-        &self,
-        played: &[bool],
-        place: Place,
-        hidden: &[bool],
-        drums_always: bool,
-    ) -> bool {
+    /// Whether the drum strip is shown with `played` the parts played: a part with drums is
+    /// played, or `drums_always` is on and the song has drums, or the screen
+    /// [watches](watches) and a part with drums is not `hidden`. With `hidden` the parts
+    /// [drawn as hidden](Screen::focus_hidden), watching shows it only when a part with drums is
+    /// drawn: the part in focus.
+    fn shows_drums(&self, played: &[bool], hidden: &[bool], drums_always: bool) -> bool {
         let drums_played = played
             .iter()
             .zip(&self.drum_parts)
             .any(|(played, drums)| *played && *drums);
-        let watched_drums = self.drum_parts.iter().enumerate().any(|(part, drums)| {
-            *drums
-                && !hidden.get(part).copied().unwrap_or(false)
-                && roll_watches(played, place, place.roll(part))
-        });
+        let watched_drums = watches(played)
+            && self
+                .drum_parts
+                .iter()
+                .enumerate()
+                .any(|(part, drums)| *drums && !hidden.get(part).copied().unwrap_or(false));
         drums_played || watched_drums || drums_always && self.has_drums
     }
 
     /// Whether a melodic note falls on any roll for `shown`: a part with melodic notes is drawn,
-    /// played or on a roll that [watches](roll_watches), and not hidden. Without one the drums are
-    /// alone on the screen.
+    /// played, or any while the screen [watches](watches), and not hidden. Without one the drums
+    /// are alone on the screen.
     fn draws_melody(&self, shown: Shown) -> bool {
-        let place = Place::of(&shown);
         let on = |of: &[bool], part: usize| of.get(part).copied().unwrap_or(false);
+        let watching = watches(shown.played);
         (0..self.part_keys.len())
             .filter(|&part| self.part_keys[part].is_some() && !hidden(part, shown))
-            .any(|part| {
-                on(shown.played, part) || roll_watches(shown.played, place, place.roll(part))
-            })
+            .any(|part| watching || on(shown.played, part))
     }
 
     /// The parts drawn as hidden, by slot of `part_keys` (the parts, then the notes in no part):
@@ -1123,12 +1113,13 @@ impl Screen {
 
     /// The parts whose keys each piano roll covers with `played` the parts played, `hidden` the
     /// parts hidden and `place` their rolls, as slots of `part_keys`, one list per roll: on each,
-    /// the parts played on it or, when it [watches](roll_watches), its parts not hidden; failing
-    /// both, all of its parts with melodic notes. A roll with no melodic part has none.
+    /// its melodic parts played; while the screen [watches](watches), its parts not hidden,
+    /// failing that all of its melodic parts. A roll with no melodic part played on it has none.
     fn roll_parts(&self, played: &[bool], hidden: &[bool], place: Place) -> Vec<Vec<usize>> {
         let on = |part: usize, flags: &[bool]| flags.get(part).copied().unwrap_or(false);
         let melodic = |part: &usize| self.part_keys[*part].is_some();
         let slots = 0..self.part_keys.len();
+        let watching = watches(played);
         (0..place.count)
             .map(|roll| {
                 let mine: Vec<usize> = slots
@@ -1136,17 +1127,13 @@ impl Screen {
                     .filter(melodic)
                     .filter(|&part| place.roll(part) == roll)
                     .collect();
-                let watching = roll_watches(played, place, roll);
+                if !watching {
+                    return mine.into_iter().filter(|&part| on(part, played)).collect();
+                }
                 let drawn: Vec<usize> = mine
                     .iter()
                     .copied()
-                    .filter(|&part| {
-                        if watching {
-                            !on(part, hidden)
-                        } else {
-                            on(part, played)
-                        }
-                    })
+                    .filter(|&part| !on(part, hidden))
                     .collect();
                 if drawn.is_empty() { mine } else { drawn }
             })
@@ -1276,11 +1263,11 @@ impl Screen {
         }
     }
 
-    /// Draws the notes of the parts the player plays, or every note dimmed when they play none,
-    /// each part on its roll, lighting the keys of that roll. A roll with no part played on it
-    /// [watches](roll_watches): its parts' notes are drawn dimmed, so it is not left empty. With [`Shown::drums_always`], the drum notes of the parts not drawn
-    /// so, hidden or out of focus included, are drawn dimmed too, under the rest, as a guide.
-    /// Otherwise a part hidden and not played is drawn in none of these ways.
+    /// Draws the notes of the parts the player plays, or the part in focus when they play none
+    /// ([watching](watches)), each part on its roll, lighting the keys of that roll: a roll with
+    /// no part played on it shows no notes. With [`Shown::drums_always`], the drum notes of the
+    /// parts not drawn so, hidden or out of focus included, are drawn dimmed too, under the rest,
+    /// as a guide. Otherwise a part hidden and not played is drawn in none of these ways.
     fn draw_notes(
         &self,
         canvas: &mut WindowCanvas,
@@ -1296,13 +1283,9 @@ impl Screen {
         // A part's notes fall in one color, played or not, as its name's chip is drawn: a color
         // that changed at every click read as another part.
         let look = Look::Dim;
-        let [guide, watched, by_part] = self.sort_notes(shown, place, frames[0].now_us);
+        let [guide, by_part] = self.sort_notes(shown, frames[0].now_us);
         // Each list with its look, and whether it holds guides.
-        let layers = [
-            (&guide, Look::Dim, true),
-            (&watched, Look::Dim, false),
-            (&by_part, look, false),
-        ];
+        let layers = [(&guide, Look::Dim, true), (&by_part, look, false)];
         for (layer, keys, part) in draw_order(layers.len(), self.views.len() + 1) {
             let (lists, look, is_guide) = layers[layer];
             let (notes, starts) = (&lists.notes[part], &lists.starts[part]);
@@ -1333,17 +1316,11 @@ impl Screen {
         Ok(())
     }
 
-    /// The notes falling at `now_us`, sorted for [`Screen::draw_notes`] into the guide drums, the
-    /// notes of a watching roll's parts while a part on another is played, and the rest drawn,
-    /// each as one list per part and then one for notes in no part. `place` is the parts' rolls.
-    fn sort_notes(&self, shown: Shown, place: Place, now_us: u64) -> [Falling; 3] {
-        let watching = !shown.played.iter().any(|p| *p);
-        // Whether each roll watches.
-        let roll_watching: Vec<bool> = (0..place.count)
-            .map(|roll| roll_watches(shown.played, place, roll))
-            .collect();
-        let [mut guide, mut watched, mut by_part] =
-            std::array::from_fn(|_| Falling::new(self.views.len() + 1));
+    /// The notes falling at `now_us`, sorted for [`Screen::draw_notes`] into the guide drums and
+    /// the notes drawn, each as one list per part and then one for notes in no part.
+    fn sort_notes(&self, shown: Shown, now_us: u64) -> [Falling; 2] {
+        let watching = watches(shown.played);
+        let [mut guide, mut by_part] = std::array::from_fn(|_| Falling::new(self.views.len() + 1));
         let until = now_us + self.lookahead_us;
         // From a moment back, so a drum hit shorter than a frame still lights its pad.
         let from = now_us.saturating_sub(DrumLanes::FLASH_US);
@@ -1356,9 +1333,8 @@ impl Screen {
                 .unwrap_or(false);
             let list = usize::from(part).min(self.views.len());
             let starts = self.run_starts.get(i).copied().unwrap_or(true);
-            let roll_watched = roll_watching[place.roll(list)];
             // A part out of focus counts as hidden: its drums still fall as a guide.
-            if hidden(list, shown) || !(watching || played || roll_watched) {
+            if hidden(list, shown) || !(watching || played) {
                 if shown.drums_always && note.drums {
                     guide.push(list, *note, starts);
                 }
@@ -1368,13 +1344,9 @@ impl Screen {
             if !note.drums {
                 note.key = (i16::from(note.key) + i16::from(shown.transpose)).clamp(0, 127) as u8;
             }
-            if watching || played {
-                by_part.push(list, note, starts);
-            } else {
-                watched.push(list, note, starts);
-            }
+            by_part.push(list, note, starts);
         }
-        [guide, watched, by_part]
+        [guide, by_part]
     }
 
     fn draw_keyboard(
@@ -1505,14 +1477,15 @@ impl Screen {
                 pictures::check_box(canvas, rect, colors, mark)?;
             }
             if switches {
-                // The Roll box: the roll's number, dim on the first, on green past it.
+                // The Roll box: only says which roll the part falls on, so it is never lit, as a
+                // switch is; the first roll's number is dim, the usual case kept quiet.
                 let rect = FRect::new(panel.roll_x + (box_w - check) / 2.0, check_y, check, check);
-                let fill = (150, 220, 150);
-                let (colors, ink) = if part.roll == 0 {
-                    (((38, 38, 50), (88, 88, 104), fill), (110, 110, 124))
+                let ink = if part.roll == 0 {
+                    (110, 110, 124)
                 } else {
-                    ((fill, fill, (24, 22, 28)), (24, 22, 28))
+                    (200, 200, 212)
                 };
+                let colors = ((38, 38, 50), (88, 88, 104), (24, 22, 28));
                 pictures::check_box(canvas, rect, colors, pictures::Mark::None)?;
                 let number = (u32::from(part.roll) + 1).to_string();
                 let x = rect.x + (rect.w - small.width(&number)) / 2.0;
@@ -1724,14 +1697,10 @@ fn draw_order(layers: usize, parts: usize) -> impl Iterator<Item = (usize, Keys,
     })
 }
 
-/// Whether piano roll `roll` watches, with `played` the parts played and `place` their rolls: no
-/// part played is on it, so it shows its parts' notes dimmed rather than nothing. True when no
-/// part is played at all.
-fn roll_watches(played: &[bool], place: Place, roll: usize) -> bool {
-    !played
-        .iter()
-        .enumerate()
-        .any(|(part, played)| *played && place.roll(part) == roll)
+/// Whether the screen watches, with `played` the parts played: no part is played at all, so the
+/// part in focus is drawn rather than nothing. Otherwise only the parts played fall, on any roll.
+fn watches(played: &[bool]) -> bool {
+    !played.iter().any(|p| *p)
 }
 
 /// Which piano roll each part falls on, and how many there are.
@@ -2203,88 +2172,36 @@ mod tests {
             has_drums: true,
             ..Screen::default()
         };
-        let one = Place {
-            rolls: &[],
-            count: 1,
-        };
+        assert!(screen.shows_drums(&[false, false], &[], false), "watching");
         assert!(
-            screen.shows_drums(&[false, false], one, &[], false),
-            "watching"
+            !screen.shows_drums(&[false, false], &[false, true], false),
+            "watching, the drums hidden"
         );
         assert!(
-            screen.shows_drums(&[false, true], one, &[], false),
+            screen.shows_drums(&[false, true], &[], false),
             "the drums played"
         );
         assert!(
-            !screen.shows_drums(&[true, false], one, &[], false),
-            "the melody alone"
-        );
-        let two = |rolls| Place { rolls, count: 2 };
-        assert!(
-            screen.shows_drums(&[true, false], two(&[1, 0]), &[], false),
-            "the melody on the second roll: the first, with the drums, watches"
+            !screen.shows_drums(&[true, false], &[], false),
+            "the melody alone, wherever the drums' roll"
         );
         assert!(
-            !screen.shows_drums(&[true, false], two(&[1, 0]), &[false, true], false),
-            "unless the drums are hidden"
-        );
-        assert!(
-            screen.shows_drums(&[true, false], two(&[0, 1]), &[], false),
-            "the drums on the second roll, not played: the second watches"
-        );
-        assert!(
-            !screen.shows_drums(&[true, false], two(&[0, 0]), &[], false),
-            "the drums beside the melody played: nothing watches them"
-        );
-        assert!(
-            screen.shows_drums(&[true, false], one, &[], true),
+            screen.shows_drums(&[true, false], &[], true),
             "the melody, drums always"
         );
         screen.drum_parts = vec![false, false];
         screen.has_drums = false;
         assert!(
-            !screen.shows_drums(&[true, false], one, &[], true),
+            !screen.shows_drums(&[true, false], &[], true),
             "a song without drums"
         );
     }
 
     #[test]
-    fn a_roll_watches_when_no_part_played_is_on_it() {
-        let place = |rolls| Place { rolls, count: 3 };
-        assert!(
-            roll_watches(&[false, false], place(&[]), 0),
-            "nothing played"
-        );
-        assert!(
-            roll_watches(&[false, false], place(&[0, 1]), 1),
-            "nothing played"
-        );
-        assert!(
-            !roll_watches(&[true, false], place(&[]), 0),
-            "one roll, played"
-        );
-        let on = place(&[0, 1, 2]);
-        assert!(
-            roll_watches(&[false, true, false], on, 0),
-            "the one played on the second"
-        );
-        assert!(
-            !roll_watches(&[false, true, false], on, 1),
-            "the one played on the second"
-        );
-        assert!(
-            roll_watches(&[false, true, false], on, 2),
-            "the one played on the second"
-        );
-        assert!(
-            (0..3).all(|roll| !roll_watches(&[true, true, true], on, roll)),
-            "one played on each roll"
-        );
-        let past = place(&[7]);
-        assert!(
-            !roll_watches(&[true], past, 2),
-            "a roll past the last falls on the last"
-        );
+    fn the_screen_watches_only_with_no_part_played() {
+        assert!(watches(&[false, false]), "nothing played");
+        assert!(watches(&[]), "no parts");
+        assert!(!watches(&[false, true]), "one played");
     }
 
     #[test]
@@ -2779,9 +2696,13 @@ mod tests {
             [KeyRange::around(28, 76)],
             "both parts' keys"
         );
-        // With two rolls, each fits the parts played on it, or all of its parts when none is.
+        // With two rolls, each fits the parts played on it; one with none played on it is empty.
         assert_eq!(
             screen.roll_ranges(&[false, true], &[], two),
+            [Screen::EMPTY_ROLL, KeyRange::fitting(64, 76)],
+        );
+        assert_eq!(
+            screen.roll_ranges(&[true, true], &[], two),
             [KeyRange::fitting(28, 40), KeyRange::fitting(64, 76)],
         );
         // A hidden part is drawn nowhere while not played, so it widens no roll.
@@ -2795,11 +2716,10 @@ mod tests {
             [KeyRange::around(28, 40)],
             "hidden but played"
         );
-        // A roll with no part played on it watches: its parts not hidden, or all of them.
         assert_eq!(
             screen.roll_ranges(&[true, false], &[false, true], two),
-            [KeyRange::fitting(28, 40), KeyRange::fitting(64, 76)],
-            "every part on the second hidden"
+            [KeyRange::fitting(28, 40), Screen::EMPTY_ROLL],
+            "the part on the second neither played nor shown"
         );
         // A part played with no melodic notes leaves the roll as in watch mode.
         let drums = Song {
@@ -2875,11 +2795,11 @@ mod tests {
             "the keys fit the part in focus"
         );
         assert!(
-            !screen.shows_drums(&off, one, &melody, false),
+            !screen.shows_drums(&off, &melody, false),
             "no drum strip for a melody"
         );
         let drums = screen.focus_hidden(&shown(3, &[]));
-        assert!(screen.shows_drums(&off, one, &drums, false));
+        assert!(screen.shows_drums(&off, &drums, false));
         // The drums in focus alone take the width, a lane per sound; beside a melody they do not.
         let text = Text::debug();
         let strip = |focus, roll| {
@@ -2919,7 +2839,7 @@ mod tests {
                 hidden: &hidden,
                 ..shown
             };
-            let [guide, _, by_part] = screen.sort_notes(shown, Place::of(&shown), 0);
+            let [guide, by_part] = screen.sort_notes(shown, 0);
             assert!(
                 by_part.notes[drums].is_empty(),
                 "the drums are not in focus"

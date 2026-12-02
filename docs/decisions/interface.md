@@ -56,12 +56,23 @@ over it, Alt with the part's number or Alt+Enter on the cursor moves it to the n
 from the last back to the first** (2026-12-01; see [the rolls](display.md#busy-parts-can-fall-on-piano-rolls-of-their-own)).
 One box that cycles keeps the list as narrow with any number of rolls as it was with two; a column
 per roll would have widened it at every roll. The wheel goes up to the next roll and down to the
-one before. The first roll's number is dim, so the usual case stays quiet.
+one before. The first roll's number is dim, so the usual case stays quiet. **Moving a part does not
+play it, and the box is never lit** (2026-12-01): it says where the part falls once played and is
+not a switch, so it is drawn as an unchecked box with the number, where past the first roll it had
+been filled green like a checked box.
+
+**A middle-click on a part's Roll box moves it to the next roll and plays it** (2026-12-01). With
+only parts played falling, moving a part aside to see it is two clicks, Roll then Play; this is
+one. A middle-click, since the right-click on the box was taken by the new roll; it has no key of
+its own, Alt with the number and then the number alone doing the same.
 
 **A right-click on a part's Roll box, Alt+Shift with its number, or Alt+Shift+Enter puts it alone
-on a new roll at the right** (2026-12-01). Moving one part clear of the rest is the common case;
-this replaced a right-click that moved every other part to the second roll, which had no meaning
-once there could be more than two. A part already alone on the last roll stays.
+on a new roll at the right, and plays it** (2026-12-01). Moving one part clear of the rest is the
+common case; this replaced a right-click that moved every other part to the second roll, which had
+no meaning once there could be more than two. A new roll is asked for to see the part on it, and
+only parts played fall, so it plays the part too, as the right-clicks on Play and Solo set a second
+switch. A part already alone on the last roll stays there, and is played if it was not. Unlike
+those right-clicks it is not a toggle: a second one does not stop playing the part.
 
 **Alt+`-` and Alt+`=`, or the Rolls stepper at the end of the control strip, take a roll away and
 add one; Alt+`0` puts every part on the first roll and keeps the rolls** (2026-12-01). Alt is
@@ -89,6 +100,15 @@ as Page Up and Page Down do. With a single part played, the click also plays the
 instead, so stepping through the parts one at a time is one click each rather than check one,
 uncheck the other; the Play box moves with it, so nothing changes without a box showing it. With
 several parts played the click only selects, leaving the Play boxes alone.
+
+**The Play check a name click moves is the one on the first roll** (2026-12-01; amends the entry
+above). Once only parts played fall, keeping a part in view on another roll means playing it, so
+two parts are played and the click would only select: stepping through the parts stopped as soon
+as one was kept beside them. Now, when one part is played on the first roll, a click on another
+part's name plays that part instead and brings it to the first roll, where the part learned is;
+the parts played on other rolls stay. With none played on the first roll and one in all, the click
+moves it as before, the part picked staying on its own roll. A click on a part played only selects
+it, and with several played on the first roll the click only selects.
 
 **R, or the Reset button in the control strip, puts every part back as the
 song opened: only the busiest played, none muted or soloed, one piano roll, every drum lane sounding**

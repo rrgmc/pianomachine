@@ -109,9 +109,10 @@ of a solo, lights no keys.
 
 The screen shows the parts you play, and one part is always played: a song opens with the part
 that has the most notes, and the last part checked cannot be unchecked (check another first).
-Clicking a part's name selects its line; when only one part is played, it also moves the **Play**
-check to the part you clicked, so you can step through the parts one click at a time. Parts you put on
-[another piano roll](#more-piano-rolls) fall there beside them, so other parts can stay in view.
+Clicking a part's name selects its line; when only one part is played on the first piano roll, it
+also moves the **Play** check to the part you clicked and puts it on that roll, so you can step
+through the parts one click at a time while parts you play on other rolls stay. To keep
+another part in view, play it on [another piano roll](#more-piano-rolls), beside the one you learn.
 
 The parts list shows a timeline beside each name, marking where in the song that part plays, with a
 line at the current moment. Each bar stands as high as how busy the part is there: the more notes
@@ -173,7 +174,7 @@ has three switches, check boxes, and a box with the number of its piano roll:
 | **Play** | the part's number, or click its name | Its notes fall on the screen. Only the parts you play are drawn. |
 | **Mute** | **Shift** + number, or click Mute | The part goes silent. |
 | **Solo** | **Ctrl** + number, or click Solo | Only soloed parts are heard. |
-| **Roll** | **Alt** + number, or click Roll | Its notes move to the next [piano roll](#more-piano-rolls). |
+| **Roll** | **Alt** + number, or click Roll | It moves to the next [piano roll](#more-piano-rolls), where its notes fall when played. |
 
 Play and Mute are separate switches, so you can choose:
 
@@ -237,14 +238,14 @@ with its own keyboard, and put each part on the one you want.
   add a roll and take one away. You can add as many as the window has room for, up to nine.
   Taking one away removes an empty roll if there is one; otherwise the last roll's parts move to
   the one before it.
-- The **Roll** box beside each part shows which roll it is on. Click it, or turn the mouse wheel
-  over it, to move the part to the next roll (after the last it goes back to the first).
+- The **Roll** box beside each part shows which roll it falls on when played. Click it, or turn
+  the mouse wheel over it, to move the part to the next roll (after the last it goes back to the
+  first). This does not play it; **middle-click Roll** to move it and play it.
 - **Right-click Roll** (or **Alt+Shift** + number) to put that part alone on a new roll at the
-  right.
-- Each roll shows only the keys its own parts use (of those, only the parts you play), so its keys
-  are as wide as possible. Each is numbered at its top left; a roll with no part on it shows one
-  octave, dimmed.
-- A roll with none of the parts you play still shows its parts' notes.
+  right, and play it.
+- Only the parts you play fall, on whichever roll they are. Each roll shows only the keys of the
+  parts you play on it, so its keys are as wide as possible. Each is numbered at its top left; a
+  roll with no part you play shows one octave, dimmed.
 - Start with `--rolls 3`, or `--roll 2:3,4` to put parts 3 and 4 on roll 2.
 
 ## Drums
