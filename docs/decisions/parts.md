@@ -158,6 +158,9 @@ same file, and only when the same song's views change on both.
   any for songs the new one lacks or has otherwise: bring them, keeping the new folder's views and
   adding the old ones; bring them, replacing the new folder's where they differ; or leave them.
   Choosing a folder another computer already uses should not lose either side's views.
+- **A tablet or a phone offers no choice of views folder** (2026-12-02). Its app keeps its files in
+  a folder of its own, which is not really configurable, so the Settings line only showed a path
+  that could not usefully change.
 - **Import views from and export all views to ask for a folder each time** (2026-12-02), for a one-off
   copy, such as a USB stick, or a device whose storage cannot be synced, without changing the
   views folder. On iOS a provider's files are only reached through the Files app and downloaded

@@ -167,6 +167,9 @@ pub struct PanelState {
     pub translate_instruments: bool,
     /// The views folder, shortened; `None` when this run keeps no views.
     pub views_folder: Option<String>,
+    /// Whether the views folder can be changed; not on a tablet or a phone, whose app keeps its
+    /// files in its own folder.
+    pub views_folder_choice: bool,
     /// When the screen is kept from sleeping; `None` where there is no choice of it (a computer).
     pub screen_on: Option<ScreenOn>,
 }
@@ -849,6 +852,9 @@ fn settings(rows: &mut Rows, state: &PanelState) {
         );
         rows.end();
     }
+    if !state.views_folder_choice {
+        return;
+    }
     let folder = w("panel-views-folder");
     let where_ = state
         .views_folder
@@ -897,6 +903,7 @@ mod tests {
             language: "English".into(),
             translate_instruments: true,
             views_folder: Some("~/Dropbox/PianoMachine".into()),
+            views_folder_choice: true,
             screen_on: Some(ScreenOn::Playing),
             ..PanelState::default()
         }
@@ -1071,6 +1078,29 @@ mod tests {
         };
         assert!(has_choice(Some(ScreenOn::Playing)), "on a tablet");
         assert!(!has_choice(None), "not on a computer");
+    }
+
+    #[test]
+    fn the_views_folder_shows_only_where_it_can_be_changed() {
+        let has_folder = |views_folder_choice| {
+            SidePanelLayout::new(
+                &Text::debug(),
+                (Scale::new(2.0, true), pm_locale::Locale::English),
+                FRect::new(0.0, 100.0, 2560.0, 4000.0),
+                (PanelId::Settings, true),
+                &PanelState {
+                    views_folder_choice,
+                    ..state()
+                },
+                0.0,
+            )
+            .rows
+            .widgets
+            .iter()
+            .any(|w| w.hit == Some(SideHit::ViewsFolder))
+        };
+        assert!(has_folder(true), "on a computer");
+        assert!(!has_folder(false), "not on a tablet");
     }
 
     #[test]
