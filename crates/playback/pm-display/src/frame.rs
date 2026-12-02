@@ -1,0 +1,678 @@
+//! The song screen's frame: a title row at the top, a bar along the bottom, and between them the
+//! stage, where the notes fall, with a panel beside it or over it.
+//!
+//! - **The title row**: ‹ Songs, the song's title and artist, the MIDI ports' state, and the four
+//!   panel buttons (Parts, Practice, View, Settings), pictures only on a touch screen.
+//! - **The bottom bar**: back to the start, play and pause, the time, the seek bar with the loop
+//!   on it, the loop button and the speed, which opens Practice.
+//! - **Notices** lie at the top of the stage, each in the person's words with buttons to act on
+//!   it.
+//!
+//! [`SongFrame::new`] lays it all out with no drawing, so a click is found from the same layout
+//! that draws it ([`SongFrame::hit`]). The stage it leaves is where [`crate::Screen`] draws.
+
+use pm_locale::Catalog;
+use sdl3::render::{FRect, WindowCanvas};
+
+use crate::color::Rgb;
+use crate::text::Text;
+use crate::ui::{self, Align, Glyph, Kind, Layer, Scale, Size, Style, theme};
+
+/// The panels that open at the side.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PanelId {
+    /// The parts: what each part is for the player.
+    Parts,
+    /// The practice aids: speed, transpose, metronome, count-in, the loop.
+    Practice,
+    /// What the screen shows.
+    View,
+    /// The app's settings.
+    Settings,
+}
+
+impl PanelId {
+    /// Every panel, in the order of their buttons.
+    pub const ALL: [Self; 4] = [Self::Parts, Self::Practice, Self::View, Self::Settings];
+
+    /// The panel's name, its button's label and its header's title.
+    #[must_use]
+    pub fn name(self, words: &Catalog) -> String {
+        words
+            .msg(match self {
+                Self::Parts => "frame-parts",
+                Self::Practice => "frame-practice",
+                Self::View => "frame-view",
+                Self::Settings => "frame-settings",
+            })
+            .into_owned()
+    }
+
+    /// The picture on its button.
+    #[must_use]
+    pub fn glyph(self) -> Glyph {
+        match self {
+            Self::Parts => Glyph::Parts,
+            Self::Practice => Glyph::Practice,
+            Self::View => Glyph::View,
+            Self::Settings => Glyph::Settings,
+        }
+    }
+}
+
+/// What a click on the frame hit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FrameHit {
+    /// ‹ Songs: back to the song list, as Esc.
+    Back,
+    /// A panel's button: open it, or close it when open.
+    Panel(PanelId),
+    /// One of the MIDI ports' tags in the title row, by its index.
+    Midi(usize),
+    /// Back to the start (the loop's start, if set), as Home.
+    Restart,
+    /// Play, or pause while playing, as Space.
+    PlayPause,
+    /// The seek bar: [`SongFrame::seek_at`] gives the place.
+    Seek,
+    /// The loop button: start the loop here, end it here, or take it away.
+    Loop,
+    /// The speed: opens Practice.
+    Speed,
+    /// A notice's button: the notice, and the button, by their indexes.
+    Notice(usize, usize),
+}
+
+/// Where the song is and how it plays, as the bottom bar shows it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Transport {
+    /// Whether it is playing: the main button shows Pause, else Play.
+    pub playing: bool,
+    /// The position, in microseconds.
+    pub now_us: u64,
+    /// The song's length, in microseconds.
+    pub duration_us: u64,
+    /// The loop's start, in microseconds.
+    pub loop_a: Option<u64>,
+    /// The loop's end, in microseconds.
+    pub loop_b: Option<u64>,
+    /// The speed, in percent.
+    pub speed: u16,
+}
+
+/// A notice over the top of the stage: what happened, in the person's words, and what can be done
+/// about it.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Notice {
+    /// What it says.
+    pub text: String,
+    /// Its buttons' labels; a click on one is [`FrameHit::Notice`].
+    pub actions: Vec<String>,
+    /// Whether it tells of a problem: drawn in the problem's color.
+    pub problem: bool,
+}
+
+/// What the frame shows.
+#[derive(Debug, Clone, Default)]
+pub struct FrameView<'a> {
+    /// The song's title.
+    pub title: &'a str,
+    /// Its artist, under the title.
+    pub artist: Option<&'a str>,
+    /// The MIDI ports' tags, each with whether a click on it lists ports: empty without MIDI.
+    pub midi: &'a [(String, bool)],
+    /// Whether a MIDI port is open: its light is green.
+    pub midi_connected: bool,
+    /// The panel open, its button lit.
+    pub panel: Option<PanelId>,
+    /// Where the song is.
+    pub transport: Transport,
+    /// The notices, top first.
+    pub notices: &'a [Notice],
+    /// The language of the frame's own words.
+    pub locale: pm_locale::Locale,
+    /// Points to pixels, and whether the screen is touched.
+    pub scale: Scale,
+    /// The panel at the side, when one is open: its width in pixels, and whether it lies over the
+    /// stage rather than beside it.
+    pub side: Option<(f32, bool)>,
+}
+
+/// The frame laid out.
+#[derive(Debug, Clone)]
+pub struct SongFrame {
+    /// The title row, the bottom bar and their widgets.
+    pub layer: Layer<FrameHit>,
+    /// The notices, drawn over the stage.
+    pub notices: Layer<FrameHit>,
+    /// Where the notes fall: between the bars, less a panel beside it.
+    pub stage: FRect,
+    /// Between the bars, the whole width: a panel lies at its right.
+    pub body: FRect,
+    /// The seek bar's track, for [`SongFrame::seek_at`].
+    seek: FRect,
+    /// The song's length, in microseconds.
+    duration_us: u64,
+}
+
+/// `us` as m:ss.
+#[must_use]
+pub fn clock(us: u64) -> String {
+    let s = us / 1_000_000;
+    format!("{}:{:02}", s / 60, s % 60)
+}
+
+/// `color` laid over `under` at `alpha`, from 0 to 1.
+fn over(color: Rgb, under: Rgb, alpha: f32) -> Rgb {
+    let mix = |a: u8, b: u8| (f32::from(a) * alpha + f32::from(b) * (1.0 - alpha)).round() as u8;
+    (
+        mix(color.0, under.0),
+        mix(color.1, under.1),
+        mix(color.2, under.2),
+    )
+}
+
+impl SongFrame {
+    /// The title row's height, in pixels.
+    #[must_use]
+    pub fn title_h(scale: Scale) -> f32 {
+        scale.target() + scale.pt(16.0)
+    }
+
+    /// The bottom bar's height, in pixels.
+    #[must_use]
+    pub fn bar_h(scale: Scale) -> f32 {
+        Self::play_side(scale) + scale.pt(16.0)
+    }
+
+    /// The side of the play button, in pixels.
+    fn play_side(scale: Scale) -> f32 {
+        scale.pt(if scale.touch { 56.0 } else { 48.0 })
+    }
+
+    /// Lays out the frame of a window `size` (width, height) in pixels, its text in `text`.
+    #[must_use]
+    pub fn new(text: &Text, view: &FrameView, size: (f32, f32)) -> Self {
+        let s = view.scale;
+        let words = crate::words::messages(view.locale);
+        let (width, height) = size;
+        let mut layer = Layer::new(s);
+        let title_h = Self::title_h(s);
+        let bar_h = Self::bar_h(s);
+        let pad = s.pt(12.0);
+        let gap = s.gap();
+        let t = s.target();
+
+        // The title row.
+        layer.fill(FRect::new(0.0, 0.0, width, title_h), theme::PANEL, 0.0);
+        layer.fill(
+            FRect::new(0.0, title_h - s.pt(1.0), width, s.pt(1.0)),
+            theme::LINE,
+            0.0,
+        );
+        let y = (title_h - t) / 2.0;
+        let songs = words.msg("frame-songs");
+        let back_w = ui::button_width(text, s, &songs, Some(Glyph::Back));
+        layer.button(
+            FRect::new(pad, y, back_w, t),
+            (&songs, Some(Glyph::Back)),
+            Style::Plain,
+            false,
+            FrameHit::Back,
+        );
+        // The panel buttons from the right.
+        let mut right = width - pad;
+        for id in PanelId::ALL.iter().rev() {
+            let name = id.name(words);
+            let label = if s.touch { "" } else { name.as_str() };
+            let w = ui::button_width(text, s, label, Some(id.glyph()));
+            right -= w;
+            layer.button(
+                FRect::new(right, y, w, t),
+                (label, Some(id.glyph())),
+                Style::Plain,
+                view.panel == Some(*id),
+                FrameHit::Panel(*id),
+            );
+            right -= s.pt(4.0);
+        }
+        // The MIDI ports' tags, left of the panel buttons, as long as the title keeps some room.
+        let small = text.small();
+        let title_x = pad + back_w + gap * 2.0;
+        let min_title = s.pt(160.0);
+        if !view.midi.is_empty() {
+            right -= gap;
+            let dot = s.pt(8.0);
+            let tags: Vec<(f32, &(String, bool))> = view
+                .midi
+                .iter()
+                .map(|tag| (small.width(&tag.0) + s.pt(16.0), tag))
+                .collect();
+            let total: f32 = tags.iter().map(|(w, _)| w).sum::<f32>() + dot + gap;
+            if right - total > title_x + min_title {
+                let mut x = right - total;
+                let light = if view.midi_connected {
+                    theme::CONNECTED
+                } else {
+                    theme::DIM
+                };
+                layer.push(
+                    FRect::new(x, title_h / 2.0 - dot / 2.0, dot, dot),
+                    Kind::Dot { color: light },
+                    None,
+                );
+                x += dot + gap / 2.0;
+                for (i, (w, (tag, clickable))) in tags.into_iter().enumerate() {
+                    let rect = FRect::new(x, y, w, t);
+                    if *clickable {
+                        layer.button(rect, (tag, None), Style::Plain, false, FrameHit::Midi(i));
+                    } else {
+                        layer.label(rect, tag, Size::Small, theme::DIM, Align::Center);
+                    }
+                    x += w;
+                }
+                right -= total;
+            }
+        }
+        // The title and the artist, in what is left.
+        let title_w = (right - gap - title_x).max(0.0);
+        let large_h = text.line_height();
+        let lines_h = large_h + view.artist.map_or(0.0, |_| small.line_height());
+        let top = (title_h - lines_h) / 2.0;
+        layer.label(
+            FRect::new(title_x, top, title_w, large_h),
+            view.title,
+            Size::Large,
+            theme::INK,
+            Align::Left,
+        );
+        if let Some(artist) = view.artist {
+            layer.label(
+                FRect::new(title_x, top + large_h, title_w, small.line_height()),
+                artist,
+                Size::Small,
+                theme::DIM,
+                Align::Left,
+            );
+        }
+
+        // The bottom bar.
+        let bar_y = height - bar_h;
+        layer.fill(FRect::new(0.0, bar_y, width, bar_h), theme::PANEL, 0.0);
+        layer.fill(FRect::new(0.0, bar_y, width, s.pt(1.0)), theme::LINE, 0.0);
+        let play = Self::play_side(s);
+        let round = s.pt(if s.touch { 46.0 } else { 40.0 });
+        let mid = bar_y + bar_h / 2.0;
+        let mut x = pad + s.pt(4.0);
+        layer.button(
+            FRect::new(x, mid - round / 2.0, round, round),
+            ("", Some(Glyph::Restart)),
+            Style::Round,
+            false,
+            FrameHit::Restart,
+        );
+        x += round + gap * 1.5;
+        let tr = view.transport;
+        layer.button(
+            FRect::new(x, mid - play / 2.0, play, play),
+            (
+                "",
+                Some(if tr.playing {
+                    Glyph::Pause
+                } else {
+                    Glyph::Play
+                }),
+            ),
+            Style::Primary,
+            false,
+            FrameHit::PlayPause,
+        );
+        x += play + gap * 2.0;
+        // The time, as wide as the longest it can be, so the bar does not jump as it plays.
+        let time = format!("{} / {}", clock(tr.now_us), clock(tr.duration_us));
+        let time_w = small.width(&format!(
+            "{} / {}",
+            clock(tr.duration_us),
+            clock(tr.duration_us)
+        ));
+        layer.label(
+            FRect::new(x, mid - t / 2.0, time_w, t),
+            &time,
+            Size::Small,
+            theme::DIM,
+            Align::Left,
+        );
+        x += time_w + gap * 2.0;
+        // The speed and the loop from the right.
+        let mut right = width - pad;
+        let speed = words.msg_with("frame-speed", &[("percent", tr.speed.into())]);
+        let speed_w = ui::button_width(text, s, &speed, None);
+        right -= speed_w;
+        layer.button(
+            FRect::new(right, mid - t / 2.0, speed_w, t),
+            (&speed, None),
+            Style::Chip,
+            tr.speed != 100,
+            FrameHit::Speed,
+        );
+        right -= gap;
+        let looped = match (tr.loop_a, tr.loop_b) {
+            (Some(a), Some(b)) => words
+                .msg_with(
+                    "frame-loop-span",
+                    &[("from", clock(a).into()), ("to", clock(b).into())],
+                )
+                .into_owned(),
+            (Some(a), None) => words
+                .msg_with("frame-loop-from", &[("from", clock(a).into())])
+                .into_owned(),
+            _ => words.msg("frame-loop").into_owned(),
+        };
+        let loop_w = ui::button_width(text, s, &looped, Some(Glyph::Loop));
+        right -= loop_w;
+        layer.button(
+            FRect::new(right, mid - t / 2.0, loop_w, t),
+            (&looped, Some(Glyph::Loop)),
+            Style::Chip,
+            tr.loop_a.is_some(),
+            FrameHit::Loop,
+        );
+        right -= gap * 2.0;
+        // The seek bar takes the rest: a track, the loop on it, how far the song has gone, and a
+        // knob where it is.
+        let seek = FRect::new(x, mid - t / 2.0, (right - x).max(0.0), t);
+        let duration = tr.duration_us.max(1);
+        let at = |us: u64| seek.x + seek.w * (us.min(duration) as f32 / duration as f32);
+        let track_h = s.pt(4.0);
+        let track = FRect::new(seek.x, mid - track_h / 2.0, seek.w, track_h);
+        layer.push(
+            seek,
+            Kind::Fill {
+                color: theme::PANEL,
+                radius: 0.0,
+            },
+            Some(FrameHit::Seek),
+        );
+        layer.fill(track, theme::LINE, track_h / 2.0);
+        if let Some(a) = tr.loop_a {
+            let b = tr.loop_b.unwrap_or(a);
+            let loop_h = s.pt(12.0);
+            let (from, to) = (at(a), at(b).max(at(a) + s.pt(2.0)));
+            let band = FRect::new(from, mid - loop_h / 2.0, to - from, loop_h);
+            layer.fill(band, over(theme::ACCENT, theme::PANEL, 0.25), s.pt(3.0));
+            layer.push(
+                band,
+                Kind::Outline {
+                    color: over(theme::ACCENT, theme::PANEL, 0.6),
+                    radius: s.pt(3.0),
+                },
+                None,
+            );
+        }
+        let now_x = at(tr.now_us);
+        layer.fill(
+            FRect::new(track.x, track.y, now_x - track.x, track.h),
+            theme::INK,
+            track_h / 2.0,
+        );
+        let knob = s.pt(16.0);
+        layer.push(
+            FRect::new(now_x - knob / 2.0, mid - knob / 2.0, knob, knob),
+            Kind::Dot { color: theme::INK },
+            None,
+        );
+
+        let body = FRect::new(0.0, title_h, width, (bar_y - title_h).max(1.0));
+        let stage = match view.side {
+            Some((w, false)) => FRect::new(body.x, body.y, (body.w - w).max(1.0), body.h),
+            _ => body,
+        };
+
+        // The notices, at the top of the stage, centered on it.
+        let mut notices = Layer::new(s);
+        let mut y = stage.y + s.pt(12.0);
+        let line_h = small.line_height();
+        for (n, notice) in view.notices.iter().enumerate() {
+            let buttons: Vec<f32> = notice
+                .actions
+                .iter()
+                .map(|a| ui::button_width(text, s, a, None))
+                .collect();
+            let buttons_w: f32 = buttons.iter().map(|w| w + gap).sum();
+            let card_pad = s.pt(14.0);
+            let room = stage.w - 2.0 * s.pt(16.0);
+            let text_w = small
+                .width(&notice.text)
+                .min(room - buttons_w - 2.0 * card_pad);
+            let card_h = if notice.actions.is_empty() {
+                line_h + 2.0 * s.pt(10.0)
+            } else {
+                t + 2.0 * s.pt(6.0)
+            };
+            let card_w = text_w + buttons_w + 2.0 * card_pad;
+            let card = FRect::new(stage.x + (stage.w - card_w) / 2.0, y, card_w, card_h);
+            notices.fill(card, theme::NOTICE, s.pt(10.0));
+            notices.push(
+                card,
+                Kind::Outline {
+                    color: if notice.problem {
+                        theme::PROBLEM
+                    } else {
+                        theme::NOTICE_LINE
+                    },
+                    radius: s.pt(10.0),
+                },
+                None,
+            );
+            notices.label(
+                FRect::new(card.x + card_pad, card.y, text_w, card_h),
+                &notice.text,
+                Size::Small,
+                theme::INK,
+                Align::Left,
+            );
+            let mut bx = card.x + card_pad + text_w + gap;
+            for (i, (action, w)) in notice.actions.iter().zip(&buttons).enumerate() {
+                notices.button(
+                    FRect::new(bx, card.y + (card_h - t) / 2.0, *w, t),
+                    (action, None),
+                    Style::Chip,
+                    false,
+                    FrameHit::Notice(n, i),
+                );
+                bx += w + gap;
+            }
+            y += card_h + gap;
+        }
+
+        Self {
+            layer,
+            notices,
+            stage,
+            body,
+            seek: track,
+            duration_us: tr.duration_us,
+        }
+    }
+
+    /// What a click at `(x, y)` hit: a notice's button over the bars' widgets.
+    #[must_use]
+    pub fn hit(&self, x: f32, y: f32) -> Option<FrameHit> {
+        self.notices.hit(x, y).or_else(|| self.layer.hit(x, y))
+    }
+
+    /// Whether `(x, y)` is on the title row, the bottom bar or a notice, rather than the stage.
+    #[must_use]
+    pub fn covers(&self, x: f32, y: f32) -> bool {
+        !ui::inside(self.body, x, y) || self.notices.covers(x, y)
+    }
+
+    /// The place in the song the seek bar gives at `x`, clamped to its ends: for a click on it and
+    /// for dragging along it.
+    #[must_use]
+    pub fn seek_at(&self, x: f32) -> u64 {
+        let share = ((x - self.seek.x) / self.seek.w.max(1.0)).clamp(0.0, 1.0);
+        (self.duration_us as f64 * f64::from(share)) as u64
+    }
+
+    /// Draws the title row and the bottom bar; `pointer`, where the mouse is, lights the button
+    /// under it.
+    pub fn draw(
+        &self,
+        canvas: &mut WindowCanvas,
+        text: &Text,
+        pointer: Option<(f32, f32)>,
+    ) -> Result<(), sdl3::Error> {
+        self.layer.draw(canvas, text, pointer)
+    }
+
+    /// Draws the notices, over the stage.
+    pub fn draw_notices(
+        &self,
+        canvas: &mut WindowCanvas,
+        text: &Text,
+        pointer: Option<(f32, f32)>,
+    ) -> Result<(), sdl3::Error> {
+        self.notices.draw(canvas, text, pointer)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn view(touch: bool) -> FrameView<'static> {
+        FrameView {
+            title: "(I Can't Get no) Satisfaction",
+            artist: Some("Rolling Stones"),
+            midi: &[],
+            midi_connected: false,
+            panel: Some(PanelId::Parts),
+            transport: Transport {
+                playing: false,
+                now_us: 30_000_000,
+                duration_us: 214_000_000,
+                loop_a: None,
+                loop_b: None,
+                speed: 100,
+            },
+            notices: &[],
+            locale: pm_locale::Locale::English,
+            scale: Scale::new(2.0, touch),
+            side: None,
+        }
+    }
+
+    fn center(frame: &SongFrame, hit: FrameHit) -> (f32, f32) {
+        let w = frame
+            .layer
+            .widgets
+            .iter()
+            .chain(&frame.notices.widgets)
+            .find(|w| w.hit == Some(hit))
+            .unwrap_or_else(|| panic!("no {hit:?}"));
+        (w.rect.x + w.rect.w / 2.0, w.rect.y + w.rect.h / 2.0)
+    }
+
+    #[test]
+    fn every_button_of_the_frame_finds_its_click() {
+        let text = Text::debug();
+        let frame = SongFrame::new(&text, &view(false), (2560.0, 1600.0));
+        for hit in [
+            FrameHit::Back,
+            FrameHit::Panel(PanelId::Parts),
+            FrameHit::Panel(PanelId::Settings),
+            FrameHit::Restart,
+            FrameHit::PlayPause,
+            FrameHit::Loop,
+            FrameHit::Speed,
+        ] {
+            let (x, y) = center(&frame, hit);
+            assert_eq!(frame.hit(x, y), Some(hit));
+        }
+    }
+
+    #[test]
+    fn the_stage_lies_between_the_bars_and_beside_a_docked_panel() {
+        let text = Text::debug();
+        let size = (2560.0, 1600.0);
+        let alone = SongFrame::new(&text, &view(false), size);
+        let s = Scale::new(2.0, false);
+        assert!((alone.stage.y - SongFrame::title_h(s)).abs() < 0.01);
+        assert!((alone.stage.y + alone.stage.h - (1600.0 - SongFrame::bar_h(s))).abs() < 0.01);
+        assert!((alone.stage.w - 2560.0).abs() < 0.01);
+        let docked = SongFrame::new(
+            &text,
+            &FrameView {
+                side: Some((720.0, false)),
+                ..view(false)
+            },
+            size,
+        );
+        assert!((docked.stage.w - 1840.0).abs() < 0.01);
+        let over = SongFrame::new(
+            &text,
+            &FrameView {
+                side: Some((720.0, true)),
+                ..view(true)
+            },
+            size,
+        );
+        assert!((over.stage.w - 2560.0).abs() < 0.01);
+        assert!(over.covers(10.0, 10.0));
+        assert!(!over.covers(100.0, 800.0));
+    }
+
+    #[test]
+    fn the_seek_bar_gives_the_place_under_the_pointer_clamped_to_its_ends() {
+        let text = Text::debug();
+        let frame = SongFrame::new(&text, &view(false), (2560.0, 1600.0));
+        let (x, y) = center(&frame, FrameHit::Seek);
+        assert_eq!(frame.hit(x, y), Some(FrameHit::Seek));
+        let middle = frame.seek_at(x);
+        assert!(middle.abs_diff(107_000_000) < 2_000_000, "{middle}");
+        assert_eq!(frame.seek_at(0.0), 0);
+        assert_eq!(frame.seek_at(10_000.0), 214_000_000);
+    }
+
+    #[test]
+    fn a_touch_screen_shows_the_panel_buttons_as_pictures_as_big_as_a_fingertip() {
+        let text = Text::debug();
+        let touch = SongFrame::new(&text, &view(true), (2360.0, 1640.0));
+        let s = Scale::new(2.0, true);
+        for w in touch.layer.widgets.iter().filter(|w| w.hit.is_some()) {
+            assert!(w.rect.h >= s.pt(Scale::TOUCH_TARGET) - 0.01, "{w:?}");
+            if let (Some(FrameHit::Panel(_)), Kind::Button { label, .. }) = (w.hit, &w.kind) {
+                assert!(label.is_empty());
+            }
+        }
+    }
+
+    #[test]
+    fn a_notice_button_is_found_over_the_stage() {
+        let text = Text::debug();
+        let notices = [Notice {
+            text: "The sound stopped".into(),
+            actions: vec!["Try again".into()],
+            problem: true,
+        }];
+        let frame = SongFrame::new(
+            &text,
+            &FrameView {
+                notices: &notices,
+                ..view(false)
+            },
+            (2560.0, 1600.0),
+        );
+        let (x, y) = center(&frame, FrameHit::Notice(0, 0));
+        assert_eq!(frame.hit(x, y), Some(FrameHit::Notice(0, 0)));
+        assert!(frame.covers(x, y));
+    }
+
+    #[test]
+    fn the_clock_reads_minutes_and_seconds() {
+        assert_eq!(clock(0), "0:00");
+        assert_eq!(clock(214_500_000), "3:34");
+        assert_eq!(clock(3_725_000_000), "62:05");
+    }
+}

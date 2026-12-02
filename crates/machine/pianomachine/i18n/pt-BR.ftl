@@ -91,16 +91,8 @@ songs-cannot-play = Não foi possível tocar { $name }: { $error }
 
 ## A linha de estado
 
-status-press-space = Aperte Espaço para tocar
-status-paused = Pausado
 status-count-in = Contagem { $beat }
-tag-speed = Velocidade { $percent }%
-tag-transpose = Transpor { $signed }
-tag-loop = Repetição { $from }-{ $to }
-tag-loop-a = A { $at }
-tag-metronome = Metrônomo
-tag-no-count-in = Sem contagem
-tag-click = Clique { $percent }%
+notice-try-again = Tentar de novo
 
 ## As partes e os rolos
 
@@ -209,7 +201,7 @@ settings-beat-lines = Linhas dos tempos nos rolos
 audio-stopped = O dispositivo de áudio parou ({ $reason }); aperte Espaço para tentar de novo
 audio-still-lost = Ainda sem som: { $reason }
 audio-back = O som voltou
-audio-lost = Sem som: { $reason }; Espaço tenta de novo
+audio-lost = Sem som: { $reason }
 bank-none = Nenhum SoundFont definido
 bank-cannot-load = Não foi possível carregar o SoundFont { $path }: { $error }
 bank-bundled-failed = O { $bank } que vem junto não carregou: { $error }

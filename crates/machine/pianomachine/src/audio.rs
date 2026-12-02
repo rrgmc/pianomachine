@@ -170,7 +170,7 @@ mod tests {
         assert_eq!(notice, "Still no sound: no audio output device");
         assert_eq!(
             device.problem().as_deref(),
-            Some("No sound: no audio output device; Space tries again")
+            Some("No sound: no audio output device")
         );
         assert_eq!(
             device.paused_at_us(),

@@ -20,6 +20,7 @@ pub mod browser;
 pub mod choices;
 pub mod color;
 pub mod controls;
+pub mod frame;
 pub mod help;
 pub mod icon;
 pub mod keyboard;
@@ -39,6 +40,7 @@ pub use crate::browser::{
 pub use crate::choices::{ChoiceHit, ChoiceList};
 pub use crate::color::Scheme;
 pub use crate::controls::{ControlHit, Controls};
+pub use crate::frame::{FrameHit, FrameView, Notice, PanelId, SongFrame, Transport};
 pub use crate::help::{HelpSection, HelpSheet};
 pub use crate::icon::set_window_icon;
 pub use crate::keyboard::{KeyRange, Keyboard};

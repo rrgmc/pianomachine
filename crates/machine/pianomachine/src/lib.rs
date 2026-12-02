@@ -166,13 +166,16 @@ use pm_display::{
     BrowserLayout, BrowserView, ControlHit, Controls, DrumLane, DrumLanes, HelpSection, HelpSheet,
     LyricsView, Overlay, PanelHit, PartLine, Scheme, Screen, Shown, Text, draw_browser,
 };
-use pm_display::{ChoiceHit, RollChords};
+use pm_display::{
+    ChoiceHit, FrameHit, FrameView, Notice, PanelId, RollChords, SongFrame, Transport,
+};
 use pm_pkg::{Catalog, Grouping, Playable, SongEntry};
 use pm_song::{NO_PART, Parts, Song};
 use rustysynth::SoundFont;
 use sdl3::event::{Event, WindowEvent};
 use sdl3::keyboard::{Keycode, Mod, Scancode};
 use sdl3::mouse::MouseButton;
+use sdl3::render::FRect;
 use sdl3::render::WindowCanvas;
 
 use crate::audio::{Device, SongPlace, carry_on_commands, restore_commands};
@@ -1778,7 +1781,15 @@ struct App {
     soundfont: Option<Arc<SoundFont>>,
     loaded: Option<Loaded>,
     song_number: u64,
+    /// The song's title, in the title row.
     title: String,
+    /// Its artist, under the title, when it is known.
+    artist: Option<String>,
+    /// The panel open at the side, if any.
+    panel: Option<PanelId>,
+    /// Where the song was and whether it played, as [`App::position`] last read it: what the
+    /// bottom bar shows.
+    shown_position: (u64, bool),
     screen: Screen,
     clock: Clock,
     /// How much of the parts list shows, and whether the control strip does: Tab steps through.
@@ -1871,6 +1882,9 @@ struct App {
     /// The list of MIDI ports open to pick from, if one is.
     #[cfg(feature = "midi")]
     port_list: Option<midi::PortList>,
+    /// The keys a screenshot draws as held, given on the command line.
+    #[cfg(feature = "midi")]
+    screenshot_held: (u128, u128),
     /// The page of the keys sheet shown, from 0, while it is open.
     keys_page: Option<usize>,
     /// The list of languages open to pick from (Ctrl+L), if it is: over either screen, and over
@@ -1950,8 +1964,9 @@ impl App {
         self.bank_notice = notice;
     }
 
-    /// Shows `loaded`, titled `title`, and hands it to the audio thread, paused at the start.
-    fn show(&mut self, loaded: Loaded, title: String) {
+    /// Shows `loaded`, titled `title` by `artist`, and hands it to the audio thread, paused at the
+    /// start.
+    fn show(&mut self, loaded: Loaded, title: String, artist: Option<String>) {
         tracing::info!(
             title,
             notes = loaded.song.notes.len(),
@@ -1963,7 +1978,6 @@ impl App {
         self.song_number += 1;
         self.practice.for_new_song();
         self.screen = Screen::for_song(&loaded.song, &loaded.parts, 0)
-            .with_text(&self.text)
             .with_lyrics(self.lyrics_font(), self.chords_shown);
         self.device.seek(0);
         if let Some(audio) = &mut self.audio {
@@ -1992,6 +2006,7 @@ impl App {
         self.restore_scheme();
         self.reset_asked = None;
         self.title = title;
+        self.artist = artist;
         self.clock = Clock::default();
         self.song_problem = None;
         self.added = None;
@@ -2042,6 +2057,10 @@ impl App {
             || path.display().to_string(),
             |n| n.to_string_lossy().into(),
         );
+        // A loose file has no title but its name, shown without its extension.
+        let title = path
+            .file_stem()
+            .map_or_else(|| name.clone(), |n| n.to_string_lossy().into_owned());
         let read = std::fs::read(path)
             .map_err(pm_song::SongError::from)
             .and_then(|bytes| Song::from_bytes(&bytes).map(|song| (song, bytes)));
@@ -2049,7 +2068,7 @@ impl App {
             Ok((song, bytes)) => {
                 let mut loaded = Loaded::loose(song);
                 loaded.hash = Some(views::song_hash(&bytes).into());
-                self.show(loaded, name);
+                self.show(loaded, title, None);
             }
             Err(e) => {
                 tracing::warn!(file = %path.display(), "cannot play: {e}");
@@ -2068,15 +2087,12 @@ impl App {
         };
         let song = &self.catalog.songs[index];
         let package = &self.catalog.packages[song.package];
-        let title = match &song.artist {
-            Some(artist) => format!("{}  ·  {artist}", song.title),
-            None => song.title.clone(),
-        };
+        let (title, artist) = (song.title.clone(), song.artist.clone());
         let loaded = package.read(song.number).and_then(|(midi, entry)| {
             Loaded::curated(midi.into(), Arc::new(entry), Grouping::Curated)
         });
         match loaded {
-            Ok(loaded) => self.show(loaded, title),
+            Ok(loaded) => self.show(loaded, title, artist),
             Err(e) => {
                 tracing::warn!(package = %package.path.display(), song = song.number, "cannot play: {e}");
                 self.song_problem = Some(say_with(
@@ -2104,7 +2120,7 @@ impl App {
                 } => {
                     tracing::info!(title, "playing a song sent to the API");
                     let loaded = Loaded::prepared(loaded, midi, entry, Grouping::Curated);
-                    self.show(loaded, title);
+                    self.show(loaded, title, None);
                     self.send(Command::Play);
                     shown = true;
                 }
@@ -2425,7 +2441,7 @@ impl App {
                     self.practice.loop_b,
                     self.practice.transpose,
                 );
-                self.show(loaded, self.title.clone());
+                self.show(loaded, self.title.clone(), self.artist.clone());
                 self.carry_on(kept, now, playing);
                 self.notify(say(match grouping {
                     Grouping::Curated => "parts-curated",
@@ -2488,11 +2504,11 @@ impl App {
         let reported = shared.position_us.load(Ordering::Acquire);
         // During a count-in the song waits: nothing to carry forward.
         let moving = playing && shared.counting_in.load(Ordering::Acquire) == 0;
-        (
-            self.clock
-                .now_at(reported, moving, self.practice.speed, self.frame_at),
-            playing,
-        )
+        let now = self
+            .clock
+            .now_at(reported, moving, self.practice.speed, self.frame_at);
+        self.shown_position = (now, playing);
+        (now, playing)
     }
 
     /// Sends an order to the player. While the output is gone, a seek moves where the song waits
@@ -2625,7 +2641,6 @@ impl App {
     fn refit_screen(&mut self) {
         if let Some(loaded) = &self.loaded {
             self.screen = Screen::for_song(&loaded.song, &loaded.parts, self.practice.transpose)
-                .with_text(&self.text)
                 .with_lyrics(self.lyrics_font(), self.chords_shown);
         }
     }
@@ -2636,6 +2651,9 @@ impl App {
         if let Some(midi) = &self.midi {
             return midi.held();
         }
+        #[cfg(feature = "midi")]
+        return self.screenshot_held;
+        #[cfg(not(feature = "midi"))]
         (0, 0)
     }
 
@@ -2768,8 +2786,15 @@ impl App {
             pm_display::browser_choice_hit(&self.text, (size, self.scale), &view, x, y)
         } else {
             let overlay = self.overlay();
+            let stage = self.stage();
             self.screen
-                .choice_hit(&self.text, size, &overlay, x, y)
+                .choice_hit(
+                    &self.text,
+                    (stage.w, stage.h),
+                    &overlay,
+                    x - stage.x,
+                    y - stage.y,
+                )
                 .unwrap_or(ChoiceHit::Outside)
         };
         match hit {
@@ -2808,60 +2833,8 @@ impl App {
         messages
     }
 
-    fn overlay(&mut self) -> Overlay {
-        let (now, playing) = self.position();
-        let mut message = self.problems.clone();
-        message.extend(self.device.problem());
-        if let Some((notice, at)) = &self.notice
-            && at.elapsed() < NOTICE_FOR
-        {
-            message.push(notice.clone());
-        }
-        #[cfg_attr(
-            not(feature = "midi"),
-            allow(unused_mut, reason = "the MIDI tags are clicked only with `midi`")
-        )]
-        let mut status_spots = Vec::new();
-        let status = match &self.loaded {
-            Some(loaded) => {
-                if !playing && now == 0 && message.is_empty() {
-                    message.push(say("status-press-space"));
-                }
-                let counting_in = self
-                    .audio
-                    .as_ref()
-                    .map_or(0, |a| a.shared().counting_in.load(Ordering::Acquire));
-                let state = match (playing, counting_in) {
-                    (false, _) => format!("{}  ", say("status-paused")),
-                    (true, 0) => String::new(),
-                    (true, n) => {
-                        format!("{}  ", say_with("status-count-in", &[("beat", n.into())]))
-                    }
-                };
-                #[cfg_attr(
-                    not(feature = "midi"),
-                    allow(unused_mut, reason = "the MIDI tags are added only with `midi`")
-                )]
-                let mut status = status(&self.practice, &state, now, loaded.song.duration_us);
-                #[cfg(feature = "midi")]
-                if let Some(midi) = &self.midi {
-                    let tags = midi.tags();
-                    let mut start = 0;
-                    for (tag, direction) in &tags {
-                        if direction.is_some() {
-                            status_spots.push(start..start + tag.len());
-                        }
-                        start += tag.len() + 4;
-                    }
-                    let tags: Vec<String> = tags.into_iter().map(|(tag, _)| tag).collect();
-                    let mut tags = tags.join("    ");
-                    tags.push_str("    ");
-                    status.insert_str(0, &tags);
-                }
-                status
-            }
-            None => String::new(),
-        };
+    fn overlay(&self) -> Overlay {
+        let (now, _) = self.shown_position;
         let (parts, parts_first, parts_cursor) = match &self.loaded {
             Some(loaded) if self.parts_view != PartsView::Hidden => (
                 loaded.part_lines(now, self.scheme, self.lights),
@@ -2870,37 +2843,13 @@ impl App {
             ),
             _ => (Vec::new(), 0, None),
         };
-        let controls = match &self.loaded {
-            Some(loaded) if self.parts_view != PartsView::Hidden => Some(controls(
-                &self.practice,
-                (
-                    self.lyrics_shown,
-                    self.note_names,
-                    self.repeated_names,
-                    self.auto_fit,
-                ),
-                (
-                    self.chords_shown,
-                    self.roll_chords,
-                    self.beat_lines,
-                    self.drums_always,
-                ),
-                self.scheme,
-                (now, playing),
-                loaded,
-            )),
-            _ => None,
-        };
+        // The pointer in the stage's pixels, as the screen lays out.
+        let stage = self.stage();
         Overlay {
-            title: self.title.clone(),
-            status,
-            message,
             help: self.keys_page.map(keys_sheet),
             parts,
             parts_first,
             parts_cursor,
-            controls,
-            status_spots,
             timeline: (self.parts_view == PartsView::Full && self.part_timelines).then_some(now),
             parts_names_only: self.parts_view == PartsView::Names,
             play_all: self.loaded.as_ref().is_some_and(|l| l.play_all.is_some()),
@@ -2910,9 +2859,221 @@ impl App {
             locale: words::locale(),
             roll_names: self.roll_names_shown(),
             roll_naming: self.roll_naming.as_ref().map(|(roll, _)| *roll),
-            pointer: self.pointer,
+            pointer: self.pointer.map(|(x, y)| (x - stage.x, y - stage.y)),
             scale: self.scale,
         }
+    }
+
+    /// The notices over the song, top first, each with what its buttons do.
+    fn notices(&self) -> Vec<(Notice, Vec<NoticeAction>)> {
+        let mut notices: Vec<(Notice, Vec<NoticeAction>)> = self
+            .problems
+            .iter()
+            .map(|problem| {
+                (
+                    Notice {
+                        text: problem.clone(),
+                        actions: Vec::new(),
+                        problem: true,
+                    },
+                    Vec::new(),
+                )
+            })
+            .collect();
+        if let Some(problem) = self.device.problem() {
+            notices.push((
+                Notice {
+                    text: problem,
+                    actions: vec![say("notice-try-again")],
+                    problem: true,
+                },
+                vec![NoticeAction::ReopenAudio],
+            ));
+        }
+        let counting_in = self
+            .audio
+            .as_ref()
+            .map_or(0, |a| a.shared().counting_in.load(Ordering::Acquire));
+        if counting_in > 0 {
+            notices.push((
+                Notice {
+                    text: say_with("status-count-in", &[("beat", counting_in.into())]),
+                    ..Notice::default()
+                },
+                Vec::new(),
+            ));
+        }
+        if let Some((notice, at)) = &self.notice
+            && at.elapsed() < NOTICE_FOR
+        {
+            notices.push((
+                Notice {
+                    text: notice.clone(),
+                    ..Notice::default()
+                },
+                Vec::new(),
+            ));
+        }
+        notices
+    }
+
+    /// The MIDI ports' tags for the title row, each with whether a click on it lists ports, and
+    /// whether a port is open.
+    fn midi_tags(&self) -> (Vec<(String, bool)>, bool) {
+        #[cfg(feature = "midi")]
+        if let Some(midi) = &self.midi {
+            let tags = midi
+                .tags()
+                .into_iter()
+                .map(|(tag, direction)| (tag, direction.is_some()))
+                .collect();
+            return (tags, midi.to_port());
+        }
+        (Vec::new(), false)
+    }
+
+    /// The song screen's frame in the window as last seen: the title row, the bottom bar, the
+    /// notices, and the stage between them.
+    fn song_frame(&self) -> SongFrame {
+        let (tags, connected) = self.midi_tags();
+        let notices: Vec<Notice> = self.notices().into_iter().map(|(n, _)| n).collect();
+        let (now_us, playing) = self.shown_position;
+        let view = FrameView {
+            title: &self.title,
+            artist: self.artist.as_deref(),
+            midi: &tags,
+            midi_connected: connected,
+            panel: self.panel,
+            transport: Transport {
+                playing,
+                now_us,
+                duration_us: self.loaded.as_ref().map_or(0, |l| l.song.duration_us),
+                loop_a: self.practice.loop_a,
+                loop_b: self.practice.loop_b,
+                speed: self.practice.speed,
+            },
+            notices: &notices,
+            locale: words::locale(),
+            scale: self.scale,
+            side: None,
+        };
+        SongFrame::new(&self.text, &view, self.frame_size)
+    }
+
+    /// Where the notes fall in the window, in pixels: the stage of [`App::song_frame`].
+    fn stage(&self) -> FRect {
+        self.song_frame().stage
+    }
+
+    /// The stage's size, the size every hit test of the screen takes.
+    fn stage_size(&self) -> (f32, f32) {
+        let stage = self.stage();
+        (stage.w, stage.h)
+    }
+
+    /// A click on the frame: the title row, the bottom bar or a notice's button, at `x` in the
+    /// window's pixels.
+    fn frame_click(&mut self, hit: FrameHit, frame: &SongFrame, x: f32) {
+        match hit {
+            FrameHit::Back => self.back_to_browser(),
+            FrameHit::Panel(id) => self.toggle_panel(id),
+            FrameHit::Midi(index) => self.midi_tag_click(index),
+            FrameHit::Restart => self.control(ControlHit::Stop),
+            FrameHit::PlayPause => self.control(ControlHit::PlayPause),
+            FrameHit::Seek => self.control(ControlHit::Seek(frame.seek_at(x))),
+            FrameHit::Loop => self.loop_button(),
+            FrameHit::Speed => self.panel = Some(PanelId::Practice),
+            FrameHit::Notice(notice, action) => {
+                let actions = self.notices().into_iter().nth(notice).map(|(_, a)| a);
+                if let Some(action) = actions.and_then(|a| a.into_iter().nth(action)) {
+                    match action {
+                        NoticeAction::ReopenAudio => {
+                            self.reopen_audio();
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// The loop button: with no loop, it starts one here; with its start set, it ends it here;
+    /// with a loop, it takes it away.
+    fn loop_button(&mut self) {
+        match (self.practice.loop_a, self.practice.loop_b) {
+            (None, _) => self.control(ControlHit::LoopA),
+            (Some(_), None) => self.control(ControlHit::LoopB),
+            (Some(_), Some(_)) => self.control(ControlHit::ClearLoop),
+        }
+    }
+
+    /// Opens panel `id` at the side, or closes it when it is open. The parts list, until the
+    /// Parts panel replaces it, is shown and hidden with Parts.
+    fn toggle_panel(&mut self, id: PanelId) {
+        self.panel = if self.panel == Some(id) {
+            None
+        } else {
+            Some(id)
+        };
+        if id == PanelId::Parts {
+            let view = if self.panel == Some(PanelId::Parts) {
+                self.parts_view_shown
+            } else {
+                PartsView::Hidden
+            };
+            self.set_parts_view(view);
+        } else if id == PanelId::Settings && self.panel == Some(id) {
+            self.open_settings();
+        }
+    }
+
+    /// A click on the MIDI ports' tag `index` in the title row: lists the ports of its direction.
+    #[cfg_attr(not(feature = "midi"), allow(clippy::unused_self))]
+    fn midi_tag_click(&mut self, index: usize) {
+        #[cfg(feature = "midi")]
+        if let Some(direction) = self
+            .midi
+            .as_ref()
+            .and_then(|midi| midi.tags().into_iter().nth(index))
+            .and_then(|(_, direction)| direction)
+        {
+            self.open_port_list(direction);
+        }
+        #[cfg(not(feature = "midi"))]
+        let _ = index;
+    }
+
+    /// Draws the song's screen at `now_us` into `canvas`: the stage, the frame around it, the
+    /// notices, and any list or the keys sheet over all of it.
+    fn draw_song(&mut self, canvas: &mut WindowCanvas, now_us: u64) -> Result<(), sdl3::Error> {
+        let overlay = self.overlay();
+        let frame = self.song_frame();
+        let held = self.held();
+        let (r, g, b) = pm_display::ui::theme::STAGE;
+        canvas.set_draw_color(sdl3::pixels::Color::RGB(r, g, b));
+        canvas.clear();
+        let shown = self.loaded.as_ref().map(|l| Shown {
+            roll_chords: self.roll_chords,
+            beat_lines: self.beat_lines,
+            last_chord: self.last_chord,
+            ..l.shown(
+                &self.practice,
+                self.lyrics_view(),
+                self.scheme,
+                held,
+                (
+                    self.drums_always,
+                    self.note_names,
+                    self.repeated_names,
+                    self.auto_fit,
+                ),
+            )
+        });
+        self.screen
+            .draw(canvas, &self.text, shown, now_us, &overlay, frame.stage)?;
+        frame.draw(canvas, &self.text, self.pointer)?;
+        frame.draw_notices(canvas, &self.text, self.pointer)?;
+        self.screen
+            .draw_over(canvas, &self.text, &overlay, frame.stage)
     }
 
     /// The rolls' names as the screen draws them: the one being typed as typed so far.
@@ -3178,8 +3339,9 @@ impl App {
         key: Keycode,
         scancode: Option<Scancode>,
         keymod: Mod,
-        size: (f32, f32),
+        _window: (f32, f32),
     ) {
+        let size = self.stage_size();
         let height = size.1;
         let shift = keymod.intersects(Mod::LSHIFTMOD | Mod::RSHIFTMOD);
         let ctrl = keymod.intersects(Mod::LCTRLMOD | Mod::RCTRLMOD);
@@ -3532,8 +3694,14 @@ impl App {
     /// box, mutes it and unmutes every other; on its Solo box, solos it and unsolos every other;
     /// on its name, selects it and plays it and no other on the first roll; on a drum pad, toggles
     /// that drum's solo; on the strip's roll chords button, steps back.
-    fn song_right_click(&mut self, size: (f32, f32), x: f32, y: f32, shift: bool) {
+    fn song_right_click(&mut self, _window: (f32, f32), x: f32, y: f32, shift: bool) {
         self.finish_roll_naming(true);
+        let frame = self.song_frame();
+        if frame.covers(x, y) {
+            return;
+        }
+        let stage = frame.stage;
+        let (size, x, y) = ((stage.w, stage.h), x - stage.x, y - stage.y);
         if self.keys_page.is_some() {
             return;
         }
@@ -3561,10 +3729,6 @@ impl App {
             return;
         }
         let overlay = self.overlay();
-        if self.screen.control_hit(&self.text, size, &overlay, x, y) == Some(ControlHit::RollChords)
-        {
-            return self.step_roll_chords(false);
-        }
         match self.screen.panel_hit(&self.text, size, &overlay, x, y) {
             Some(PanelHit::Play(part)) if shift => {
                 self.change_rolls(|loaded| loaded.new_roll(part))
@@ -3588,9 +3752,13 @@ impl App {
 
     /// A click on the song's screen at `(x, y)`, in pixels of a frame `size`; with `shift`, a click
     /// on a part's Play box moves it to the next roll instead of toggling play.
-    fn song_click(&mut self, size: (f32, f32), x: f32, y: f32, shift: bool) {
+    fn song_click(&mut self, _window: (f32, f32), x: f32, y: f32, shift: bool) {
         // A click anywhere keeps a roll's name being typed; on a roll's label it names that roll.
         self.finish_roll_naming(true);
+        let frame = self.song_frame();
+        let (wx, wy) = (x, y);
+        let stage = frame.stage;
+        let (size, x, y) = ((stage.w, stage.h), x - stage.x, y - stage.y);
         let overlay = self.overlay();
         // The keys sheet: a click on it turns the page, anywhere else closes it.
         if let Some(inside) = self.screen.help_hit(&self.text, size, &overlay, x, y) {
@@ -3622,26 +3790,10 @@ impl App {
             Some(_) => return,
             None => {}
         }
-        if self.screen.keys_hint_hit(&self.text, size, &overlay, x, y) {
-            self.keys_page = Some(0);
-            return;
+        if let Some(hit) = frame.hit(wx, wy) {
+            return self.frame_click(hit, &frame, wx);
         }
-        if self.screen.title_hit(&self.text, size, &overlay, x, y) {
-            return self.back_to_browser();
-        }
-        #[cfg(feature = "midi")]
-        if let Some(spot) = self.screen.status_hit(&self.text, size, &overlay, x, y)
-            && let Some(direction) = self.midi.as_ref().and_then(|midi| {
-                midi.tags()
-                    .into_iter()
-                    .filter_map(|(_, direction)| direction)
-                    .nth(spot)
-            })
-        {
-            return self.open_port_list(direction);
-        }
-        if let Some(hit) = self.screen.control_hit(&self.text, size, &overlay, x, y) {
-            self.control(hit);
+        if frame.covers(wx, wy) {
             return;
         }
         if let Some(roll) = self.screen.roll_label_hit(x, y) {
@@ -3674,7 +3826,13 @@ impl App {
 
     /// A middle-click on the song screen at `x`, `y`: on a part's Play box, toggles play and mute
     /// together; on its Mute box, mute and play together; on its Solo box, solo and play together.
-    fn song_middle_click(&mut self, size: (f32, f32), x: f32, y: f32) {
+    fn song_middle_click(&mut self, _window: (f32, f32), x: f32, y: f32) {
+        let frame = self.song_frame();
+        if frame.covers(x, y) {
+            return;
+        }
+        let stage = frame.stage;
+        let (size, x, y) = ((stage.w, stage.h), x - stage.x, y - stage.y);
         if self.keys_page.is_some() || self.views_menu.is_some() || self.settings_menu.is_some() {
             return;
         }
@@ -3694,7 +3852,9 @@ impl App {
     /// The mouse wheel turned `steps` (up is positive) at `(x, y)` on the song's screen, in pixels
     /// of a frame `size`: over a part's Play box it moves the part between the rolls, up to the
     /// next; elsewhere it scrolls the parts list.
-    fn song_wheel(&mut self, size: (f32, f32), (x, y): (f32, f32), steps: isize) {
+    fn song_wheel(&mut self, _window: (f32, f32), (x, y): (f32, f32), steps: isize) {
+        let stage = self.stage();
+        let (size, x, y) = ((stage.w, stage.h), x - stage.x, y - stage.y);
         let overlay = self.overlay();
         match self.screen.panel_hit(&self.text, size, &overlay, x, y) {
             Some(PanelHit::Play(part)) if steps != 0 => {
@@ -3709,15 +3869,11 @@ impl App {
     /// Whether a touch press at `at` (pixels of a frame `size`) waits to be a drag or a tap: over
     /// the song list, an open list, and the song screen, but not the seek bar, which a finger drags
     /// as it is.
-    fn touch_waits(&mut self, size: (f32, f32), (x, y): (f32, f32)) -> bool {
+    fn touch_waits(&mut self, _window: (f32, f32), (x, y): (f32, f32)) -> bool {
         if self.browsing || self.list_open() {
             return true;
         }
-        let overlay = self.overlay();
-        !matches!(
-            self.screen.control_hit(&self.text, size, &overlay, x, y),
-            Some(ControlHit::Seek(_))
-        )
+        self.song_frame().hit(x, y) != Some(FrameHit::Seek)
     }
 
     /// Whether a list is open over the screen: the language, views, Settings or port list.
@@ -3741,7 +3897,8 @@ impl App {
 
     /// A finger dragged `lines` lines, down when positive: scrolls the open list, the song list
     /// (`rows` in view) or the parts list of a frame `size`.
-    fn drag_scroll(&mut self, size: (f32, f32), rows: usize, lines: isize) {
+    fn drag_scroll(&mut self, _window: (f32, f32), rows: usize, lines: isize) {
+        let size = self.stage_size();
         if self.choices_wheel(lines) {
             // An open list took it.
         } else if self.browsing {
@@ -3753,18 +3910,23 @@ impl App {
 
     /// The seek bar dragged to `x` (pixels of a frame `size`): seeks there once it has moved far
     /// enough from the last place sought.
-    fn drag_seek(&mut self, size: (f32, f32), x: f32) {
+    fn drag_seek(&mut self, _window: (f32, f32), x: f32) {
         let Some(last) = self.dragging else {
             return;
         };
-        let overlay = self.overlay();
-        if let Some(at) = self.screen.seek_at(&self.text, size, &overlay, x)
-            && at.abs_diff(last) >= DRAG_SEEK_US
-        {
+        let at = self.song_frame().seek_at(x);
+        if at.abs_diff(last) >= DRAG_SEEK_US {
             self.send(Command::Seek(at));
             self.dragging = Some(at);
         }
     }
+}
+
+/// What a notice's button does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum NoticeAction {
+    /// Opens the audio output again.
+    ReopenAudio,
 }
 
 /// The Settings list: see [`settings_menu`].
@@ -4426,6 +4588,10 @@ impl App {
     }
 }
 
+#[expect(
+    dead_code,
+    reason = "the panels show the practice aids and the switches, next"
+)]
 /// The control strip's view of the practice aids, the lyrics and the note names shown or not, the
 /// chords, beat lines and drum lanes, at `now_us` of `loaded`, playing or not, and how its parts
 /// are grouped.
@@ -4487,21 +4653,6 @@ fn part_key(key: Keycode) -> Option<usize> {
         _ => return None,
     };
     Some(n - 1)
-}
-
-/// The status line: the practice aids set, then `state` (such as "Paused  ") and the position.
-fn status(practice: &Practice, state: &str, now_us: u64, duration_us: u64) -> String {
-    let mut status = String::new();
-    for tag in practice.tags() {
-        status.push_str(&tag);
-        status.push_str("    ");
-    }
-    status.push_str(&format!(
-        "{state}{} / {}",
-        clock_time(now_us),
-        clock_time(duration_us)
-    ));
-    status
 }
 
 /// Which of `parts` play the sung line, by part number: those with notes on the channel
@@ -4628,93 +4779,45 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
             for (roll, name) in &args.roll_names {
                 loaded.name_roll(*roll, name);
             }
-            let screen = Screen::for_song(&loaded.song, &loaded.parts, args.practice.transpose)
-                .with_text(&app.text)
+            app.screen = Screen::for_song(&loaded.song, &loaded.parts, args.practice.transpose)
                 .with_lyrics(app.lyrics_font(), app.chords_shown);
-            let overlay = Overlay {
-                title: path
-                    .file_name()
-                    .map(|n| n.to_string_lossy().into_owned())
-                    .unwrap_or_default(),
-                status: status(&args.practice, "", args.at_us, loaded.song.duration_us),
-                message: Vec::new(),
-                help: args.keys_page.map(keys_sheet),
-                parts: if args.parts_view == PartsView::Hidden {
-                    Vec::new()
-                } else {
-                    loaded.part_lines(args.at_us, args.scheme, args.lights)
-                },
-                parts_first: 0,
-                parts_cursor: Some(loaded.focus()),
-                controls: (args.parts_view != PartsView::Hidden).then(|| {
-                    controls(
-                        &args.practice,
-                        (
-                            app.lyrics_shown,
-                            args.note_names,
-                            args.repeated_names,
-                            args.auto_fit,
-                        ),
-                        (args.chords, args.roll_chords, args.beat_lines, args.drums),
-                        args.scheme,
-                        (args.at_us, false),
-                        &loaded,
-                    )
-                }),
-                status_spots: Vec::new(),
-                timeline: (args.parts_view == PartsView::Full && args.part_timelines)
-                    .then_some(args.at_us),
-                parts_names_only: args.parts_view == PartsView::Names,
-                play_all: false,
-                reset_armed: false,
-                view: None,
-                locale: words::locale(),
-                roll_names: loaded.current_roll_names(),
-                roll_naming: None,
-                pointer: None,
-                scale: app.scale,
-                #[cfg(feature = "midi")]
-                choices: app.choices().or_else(|| {
-                    args.port_list.map(|direction| {
-                        let ports = match direction {
-                            pm_midi::Direction::Out => pm_midi::Midi::outputs(),
-                            pm_midi::Direction::In => pm_midi::Midi::inputs(),
-                        };
-                        midi::PortList::new(direction, ports, None).view()
-                    })
-                }),
-                #[cfg(not(feature = "midi"))]
-                choices: app.choices(),
+            // A package's first song by its title and artist, a loose file by its name.
+            let first = opened::is_package(path)
+                .then(|| pm_pkg::Package::open(path).ok())
+                .flatten()
+                .and_then(|p| p.manifest.songs.first().cloned());
+            (app.title, app.artist) = match first {
+                Some(song) => (song.title, song.artist),
+                None => (
+                    path.file_stem()
+                        .map(|n| n.to_string_lossy().into_owned())
+                        .unwrap_or_default(),
+                    None,
+                ),
             };
+            app.loaded = Some(loaded);
+            app.browsing = false;
+            app.practice = args.practice.clone();
+            app.shown_position = (args.at_us, false);
+            if args.parts_view != PartsView::Hidden {
+                app.panel = Some(PanelId::Parts);
+            }
             #[cfg(feature = "midi")]
-            let held = args.held;
-            #[cfg(not(feature = "midi"))]
-            let held = (0, 0);
-            screen
-                .draw(
-                    canvas,
-                    &app.text,
-                    Some(Shown {
-                        roll_chords: app.roll_chords,
-                        beat_lines: app.beat_lines,
-                        last_chord: app.last_chord,
-                        ..loaded.shown(
-                            &args.practice,
-                            app.lyrics_view(),
-                            args.scheme,
-                            held,
-                            (
-                                app.drums_always,
-                                args.note_names,
-                                args.repeated_names,
-                                args.auto_fit,
-                            ),
-                        )
-                    }),
-                    args.at_us,
-                    &overlay,
-                )
-                .context("drawing")?;
+            {
+                app.screenshot_held = args.held;
+                if app.port_list.is_none()
+                    && let Some(direction) = args.port_list
+                {
+                    let ports = match direction {
+                        pm_midi::Direction::Out => pm_midi::Midi::outputs(),
+                        pm_midi::Direction::In => pm_midi::Midi::inputs(),
+                    };
+                    app.port_list = Some(midi::PortList::new(direction, ports, None));
+                }
+            }
+            let (w, h) = canvas.output_size().context("the window's size")?;
+            app.frame_size = (w as f32, h as f32);
+            app.draw_song(canvas, args.at_us).context("drawing")?;
         }
         None => {
             // Every song checked first, so the screenshot shows those that do not play.
@@ -4902,6 +5005,9 @@ fn run(settings: Settings, args: Args) -> Result<()> {
         loaded: None,
         song_number: 0,
         title: String::new(),
+        artist: None,
+        panel: None,
+        shown_position: (0, false),
         screen: Screen::default(),
         clock: Clock::default(),
         parts_view: args.parts_view,
@@ -4955,6 +5061,8 @@ fn run(settings: Settings, args: Args) -> Result<()> {
         },
         #[cfg(feature = "midi")]
         port_list: None,
+        #[cfg(feature = "midi")]
+        screenshot_held: (0, 0),
         keys_page: None,
         language_list: None,
         orders: None,
@@ -5246,35 +5354,12 @@ fn run(settings: Settings, args: Args) -> Result<()> {
         if app.browsing || app.loaded.is_none() {
             app.draw_browser(&mut canvas).context("drawing")?;
         } else {
-            let overlay = app.overlay();
+            if let Ok((w, h)) = canvas.output_size() {
+                app.frame_size = (w as f32, h as f32);
+            }
             let (now, playing) = app.position();
             song_at = playing.then_some((now, app.practice.speed));
-            let held = app.held();
-            app.screen
-                .draw(
-                    &mut canvas,
-                    &app.text,
-                    app.loaded.as_ref().map(|l| Shown {
-                        roll_chords: app.roll_chords,
-                        beat_lines: app.beat_lines,
-                        last_chord: app.last_chord,
-                        ..l.shown(
-                            &app.practice,
-                            app.lyrics_view(),
-                            app.scheme,
-                            held,
-                            (
-                                app.drums_always,
-                                app.note_names,
-                                app.repeated_names,
-                                app.auto_fit,
-                            ),
-                        )
-                    }),
-                    now,
-                    &overlay,
-                )
-                .context("drawing")?;
+            app.draw_song(&mut canvas, now).context("drawing")?;
         }
         let drawn = Instant::now();
         if !canvas.present() {

@@ -4,9 +4,19 @@
 # explanation of it. The key caps (H, Esc, Left/Right) stay in the messages, since they are what is
 # printed on the keys. Song titles, artists and part names are data, never translated.
 
-## The title line
+## The frame: the title row and the bottom bar
 
-screen-keys-hint = H: keys
+# Back to the song list.
+frame-songs = Songs
+frame-parts = Parts
+frame-practice = Practice
+frame-view = View
+frame-settings = Settings
+frame-speed = { $percent }%
+frame-loop = Loop
+# The loop's start set, its end not yet.
+frame-loop-from = Loop { $from }-
+frame-loop-span = Loop { $from }-{ $to }
 
 ## The parts list
 
@@ -26,34 +36,6 @@ screen-view = View: { $name }
 
 screen-too-narrow-long = Too narrow: widen the window
 screen-too-narrow-short = Too narrow
-
-## The control strip
-
-controls-speed = Speed { $percent }%
-# `signed` carries its sign: +2, -1, +0.
-controls-transpose = Transpose { $signed }
-controls-no-loop = No loop
-controls-metronome = Metronome
-controls-count-in = Count-in
-controls-lyrics = Lyrics
-controls-names = Names
-controls-repeats = Repeats
-controls-auto-fit = Auto-fit
-controls-by-channel = By channel
-controls-rolls = Rolls { $count }
-controls-rotate = Rotate
-controls-views = Views
-controls-settings = Settings
-controls-chords = Chords
-# The roll chords button says which chords the rolls show.
-controls-roll-chords-off = Roll chords
-controls-roll-chords-chart = Chart chords
-controls-roll-chords-detected = Detected chords
-controls-roll-chords-struck = Struck chords
-controls-beat-lines = Beats
-controls-drum-lanes = Drum lanes
-controls-midi-in = MIDI in
-controls-midi-out = MIDI out
 
 ## The color schemes: a button's label, and the name a notice says
 

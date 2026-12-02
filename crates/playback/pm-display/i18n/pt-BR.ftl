@@ -1,8 +1,16 @@
 # O que a tela do PianoMachine diz, em português do Brasil. Veja `src/words.rs` e `en.ftl`.
 
-## A linha do título
+## A moldura: a linha do título e a barra de baixo
 
-screen-keys-hint = H: teclas
+frame-songs = Músicas
+frame-parts = Partes
+frame-practice = Prática
+frame-view = Exibição
+frame-settings = Configurações
+frame-speed = { $percent }%
+frame-loop = Repetir
+frame-loop-from = Repetir { $from }-
+frame-loop-span = Repetir { $from }-{ $to }
 
 ## A lista de partes
 
@@ -20,32 +28,6 @@ screen-view = Visão: { $name }
 
 screen-too-narrow-long = Estreito demais: alargue a janela
 screen-too-narrow-short = Estreito demais
-
-## A faixa de controles
-
-controls-speed = Velocidade { $percent }%
-controls-transpose = Transpor { $signed }
-controls-no-loop = Sem repetição
-controls-metronome = Metrônomo
-controls-count-in = Contagem
-controls-lyrics = Letra
-controls-names = Nomes
-controls-repeats = Repetidas
-controls-auto-fit = Ajuste
-controls-by-channel = Por canal
-controls-rolls = Rolos { $count }
-controls-rotate = Girar
-controls-views = Visões
-controls-settings = Configurações
-controls-chords = Acordes
-controls-roll-chords-off = Acordes nos rolos
-controls-roll-chords-chart = Acordes da cifra
-controls-roll-chords-detected = Acordes detectados
-controls-roll-chords-struck = Acordes tocados
-controls-beat-lines = Batidas
-controls-drum-lanes = Bateria
-controls-midi-in = Entrada MIDI
-controls-midi-out = Saída MIDI
 
 ## Os esquemas de cores
 

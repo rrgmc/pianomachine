@@ -96,17 +96,8 @@ songs-cannot-play = Cannot play { $name }: { $error }
 
 ## The status line
 
-status-press-space = Press Space to play
-status-paused = Paused
 status-count-in = Count-in { $beat }
-tag-speed = Speed { $percent }%
-# `signed` carries its sign: +2, -1.
-tag-transpose = Transpose { $signed }
-tag-loop = Loop { $from }-{ $to }
-tag-loop-a = A { $at }
-tag-metronome = Metronome
-tag-no-count-in = No count-in
-tag-click = Click { $percent }%
+notice-try-again = Try again
 
 ## The parts and the rolls
 
@@ -217,7 +208,7 @@ settings-beat-lines = Beat lines on the rolls
 audio-stopped = The audio device stopped ({ $reason }); press Space to try again
 audio-still-lost = Still no sound: { $reason }
 audio-back = Sound is back
-audio-lost = No sound: { $reason }; Space tries again
+audio-lost = No sound: { $reason }
 bank-none = No SoundFont set
 bank-cannot-load = Cannot load SoundFont { $path }: { $error }
 bank-bundled-failed = The bundled { $bank } did not load: { $error }
