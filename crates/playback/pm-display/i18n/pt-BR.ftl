@@ -71,6 +71,8 @@ font-ttf-failed = Sem fontes: o SDL_ttf falhou: { $error }
 font-none = Nenhuma fonte do sistema encontrada; o texto é desenhado numa fonte simples
 
 ## The side panels: Practice, View and Settings.
+panel-pin = Fixar
+panel-pinned = Fixado
 panel-speed = Velocidade
 panel-speed-hint = Mais lento para aprender
 panel-transpose = Transpor
@@ -97,12 +99,8 @@ panel-drum-lanes = Faixas de bateria
 panel-drum-lanes-hint = Sempre, não só para uma parte com bateria
 panel-part-lights = Luzes das partes
 panel-rolls = Rolos de piano
-panel-rolls-hint = Partes lado a lado
 panel-rotate = Girar
-panel-rotate-hint = Passar cada parte para o próximo rolo
 panel-roll = Rolo { $roll }
-panel-roll-unnamed = Sem nome
-panel-rename = Renomear
 panel-experimental = Experimental
 panel-beat-lines = Linhas de tempo
 panel-roll-chords = Acordes nos rolos
@@ -141,17 +139,10 @@ parts-summary = { $mine } para você · { $rolls ->
     [one] 1 rolo
    *[other] { $rolls } rolos
 }
-parts-pin = Fixar
-parts-pinned = Fixado
 parts-role-play = Eu toco
-parts-role-play-short = Eu
 parts-role-shown = Mostrar
 parts-role-heard = Ouvir
 parts-role-off = Nada
-parts-solo = Solo
-parts-solo-short = S
-parts-roll = Rolo { $roll }
-parts-roll-short = R{ $roll }
 parts-by-channel = Por canal
 parts-by-channel-hint = Uma parte por canal MIDI
 parts-show-every = Mostrar todas

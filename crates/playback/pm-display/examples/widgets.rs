@@ -123,6 +123,9 @@ fn main() -> Result<()> {
         Glyph::Star,
         Glyph::StarFilled,
         Glyph::Pin,
+        Glyph::Heard,
+        Glyph::Off,
+        Glyph::Solo,
     ] {
         layer.push(
             FRect::new(x, y, scale.pt(24.0), scale.pt(24.0)),

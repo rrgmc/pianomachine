@@ -24,7 +24,7 @@ use crate::ui::{self, Align, Glyph, Layer, Scale, SidePanel, Size, Style, theme}
 pub enum SideHit {
     /// The header's close button.
     Close,
-    /// The header's pin button (the Parts panel, on a tablet).
+    /// The header's pin button: the panel beside the notes or over them.
     Pin,
     /// A practice aid or a display switch, as its key does it.
     Control(ControlHit),
@@ -36,8 +36,6 @@ pub enum SideHit {
     PartLights,
     /// The chords the rolls show.
     RollChords(RollChords),
-    /// Name the roll, from 0, as a click on its label.
-    NameRoll(u8),
     /// The list of MIDI outputs.
     MidiOut,
     /// The list of MIDI inputs.
@@ -102,8 +100,6 @@ pub struct PanelState {
     pub last_chord: bool,
     /// Whether the parts have lights.
     pub part_lights: bool,
-    /// The rolls' names, by roll from 0; empty for one with none.
-    pub roll_names: Vec<String>,
     /// The bank playing, by name.
     pub bank: String,
     /// How the recommended bank's download is going, while it downloads.
@@ -337,14 +333,22 @@ impl SidePanelLayout {
         let panel = SidePanel::at_right(area, width, scale, over);
         let mut chrome = Layer::new(scale);
         let t = scale.target();
-        panel.lay_out(&mut chrome, &id.name(words), panel.header.w - t);
+        let pin = words.msg(if over { "panel-pin" } else { "panel-pinned" });
+        let pin_w = ui::button_width(text, scale, &pin, Some(Glyph::Pin));
+        panel.lay_out(
+            &mut chrome,
+            &id.name(words),
+            panel.header.w - t - scale.gap() - pin_w,
+        );
+        let close = panel.header.x + panel.header.w - t;
         chrome.button(
-            FRect::new(panel.header.x + panel.header.w - t, panel.header.y, t, t),
+            FRect::new(close, panel.header.y, t, t),
             ("", Some(Glyph::Close)),
             Style::Plain,
             false,
             SideHit::Close,
         );
+        panel.pin(&mut chrome, text, &pin, close, SideHit::Pin);
         let mut layer = Layer::new(scale);
         let top = panel.body.y - scroll;
         let mut rows = Rows {
@@ -582,48 +586,6 @@ fn view(rows: &mut Rows, state: &PanelState) {
         Control::Switch(state.part_lights, SideHit::PartLights),
     );
     rows.end();
-    // The rolls: how many, and each one's name.
-    let (rolls, rolls_hint, rotate, rename) = (
-        w("panel-rolls"),
-        w("panel-rolls-hint"),
-        w("panel-rotate"),
-        w("panel-rename"),
-    );
-    rows.begin();
-    rows.row(
-        &rolls,
-        Some(&rolls_hint),
-        Control::Stepper(
-            c.rolls.to_string(),
-            SideHit::Control(ControlHit::FewerRolls),
-            SideHit::Control(ControlHit::MoreRolls),
-        ),
-    );
-    if c.rolls > 1 {
-        rows.row(
-            &w("panel-rotate-hint"),
-            None,
-            Control::Button(rotate, SideHit::Control(ControlHit::RotateRolls)),
-        );
-    }
-    for roll in 0..c.rolls {
-        let label = rows
-            .words
-            .msg_with("panel-roll", &[("roll", (u32::from(roll) + 1).into())])
-            .into_owned();
-        let name = state
-            .roll_names
-            .get(usize::from(roll))
-            .filter(|n| !n.is_empty())
-            .cloned()
-            .unwrap_or_else(|| w("panel-roll-unnamed"));
-        rows.row(
-            &label,
-            Some(&name),
-            Control::Button(rename.clone(), SideHit::NameRoll(roll)),
-        );
-    }
-    rows.end();
     // What is still being tried out.
     rows.heading(&w("panel-experimental"));
     let (beats, roll_chords, last) = (
@@ -815,7 +777,6 @@ mod tests {
                 ..Controls::default()
             },
             click_volume: 100,
-            roll_names: vec!["Left hand".into()],
             bank: "GeneralUser GS".into(),
             bank_status: Some("Downloading Colombo: 40%".into()),
             bank_choices: BankChoices {

@@ -42,14 +42,14 @@
 //! and closes the Parts panel.
 //!
 //! There can be **several piano rolls** side by side, so a part with many notes does not bury the
-//! others. Alt+`-` and Alt+`=`, or the View panel's Piano rolls stepper, take one away and
+//! others. Alt+`-` and Alt+`=`, or the Parts panel's Piano rolls stepper, take one away and
 //! add one, as many as the window has room for; taking one away takes the rightmost empty roll, or
 //! puts the last roll's parts on the one before it. A part played has a roll chip in the
 //! Parts panel, in its roll's color with several rolls: a click on it, Alt with its number, or
 //! Alt+Enter on the cursor, moves the part to the next roll; Alt+Shift with its number, or
 //! Alt+Shift+Enter, puts it alone on a new roll and plays it. Only the parts played fall, on whichever roll: each roll's keys run over only the
 //! notes of its own parts played, and a roll with none played shows an octave, dimmed.
-//! Alt+`]`, or the View panel's Rotate, rotates the rolls: every part moves to
+//! Alt+`]`, or the Parts panel's Rotate, rotates the rolls: every part moves to
 //! the next roll and the last roll's to the first, so the rolls trade places (1 to 2, 2 to 3, 3 to
 //! 1); Alt+`[` rotates them the other way.
 //! Alt+`0` moves every part back to the first roll; `--rolls N` and `--roll R:N,N` (parts on
@@ -120,7 +120,8 @@
 //! `--instrument-names translated|original` for a run. See [`words`].
 //!
 //! The title row's Practice, View and Settings open a panel at the side of the song: docked
-//! beside the notes with a mouse, over them on a touch screen. **Ctrl+,** opens and closes
+//! beside the notes with a mouse, over them on a touch screen; each panel's Pin button moves it
+//! between the two, Parts starting pinned beside the notes everywhere. **Ctrl+,** opens and closes
 //! Settings, and Escape closes the panel open. `--panel practice|view|settings` draws one in a
 //! screenshot. See `pm_display::panels`.
 
@@ -1677,9 +1678,9 @@ struct App {
     shown_position: (u64, bool),
     screen: Screen,
     clock: Clock,
-    /// Whether the Parts panel is pinned beside the notes on a touch screen, rather than over
-    /// them; with a mouse it always is.
-    parts_pinned: bool,
+    /// Whether each panel, in [`PanelId::ALL`]'s order, is pinned beside the notes rather than
+    /// over them; `None` until its pin is clicked, for [`App::pinned`]'s default.
+    pins: [Option<bool>; 4],
     /// Whether each part in the parts list has a light that is lit while a note of it sounds.
     lights: bool,
     /// Whether the drum lanes are shown whenever the song has drums, the drums of the parts not
@@ -2895,7 +2896,7 @@ impl App {
         if self.side_open() {
             return Some((
                 SidePanelLayout::width(self.scale, self.frame_size.0),
-                self.scale.touch,
+                self.panel.is_some_and(|id| self.panel_over(id)),
             ));
         }
         if self.panel != Some(PanelId::Parts) || self.loaded.is_none() {
@@ -2903,12 +2904,13 @@ impl App {
         }
         let lines = self.parts_lines();
         let named = self.view_shown();
+        let roll_names = self.roll_names_shown();
         let body_h =
             self.frame_size.1 - SongFrame::title_h(self.scale) - SongFrame::bar_h(self.scale);
         let width = PartsLayout::width_for(
             self.scale,
             (self.frame_size.0, body_h),
-            &self.parts_view(&lines, named.as_deref()),
+            &self.parts_view(&lines, named.as_deref(), &roll_names),
         );
         Some((width, self.parts_over()))
     }
@@ -2961,7 +2963,6 @@ impl App {
             click_volume: self.practice.click_volume,
             last_chord: self.last_chord,
             part_lights: self.lights,
-            roll_names: self.roll_names_shown(),
             bank: self.bank_name.clone(),
             bank_status: self
                 .fetch
@@ -2982,7 +2983,7 @@ impl App {
             &self.text,
             (self.scale, words::locale()),
             frame.body,
-            (id, self.scale.touch),
+            (id, self.panel_over(id)),
             &self.panel_state(),
             self.panel_scroll,
         ))
@@ -3013,8 +3014,13 @@ impl App {
         })
     }
 
-    /// The Parts panel's view of `lines`.
-    fn parts_view<'a>(&'a self, lines: &'a [PartLine], view: Option<&'a str>) -> PartsView<'a> {
+    /// The Parts panel's view of `lines`, with the view put back and the rolls' names.
+    fn parts_view<'a>(
+        &'a self,
+        lines: &'a [PartLine],
+        view: Option<&'a str>,
+        roll_names: &'a [String],
+    ) -> PartsView<'a> {
         let loaded = self.loaded.as_ref();
         PartsView {
             parts: lines,
@@ -3026,13 +3032,31 @@ impl App {
                 .and_then(Loaded::grouping)
                 .map(|g| g == Grouping::ByChannel),
             rolls: loaded.map_or(1, |l| l.rolls),
-            pinned: self.scale.touch.then_some(self.parts_pinned),
+            roll_names,
         }
     }
 
     /// Whether the Parts panel lies over the notes rather than beside them.
     fn parts_over(&self) -> bool {
-        self.scale.touch && !self.parts_pinned
+        self.panel_over(PanelId::Parts)
+    }
+
+    /// Whether panel `id` is pinned beside the notes. Until its pin is clicked, every panel is
+    /// with a mouse; on a touch screen only Parts is, the others sliding over the notes.
+    fn pinned(&self, id: PanelId) -> bool {
+        let at = PanelId::ALL.iter().position(|&p| p == id).unwrap_or(0);
+        self.pins[at].unwrap_or(id == PanelId::Parts || !self.scale.touch)
+    }
+
+    /// Whether panel `id` lies over the notes rather than beside them.
+    fn panel_over(&self, id: PanelId) -> bool {
+        !self.pinned(id)
+    }
+
+    /// Pins panel `id` beside the notes, or unpins it to lie over them.
+    fn toggle_pin(&mut self, id: PanelId) {
+        let at = PanelId::ALL.iter().position(|&p| p == id).unwrap_or(0);
+        self.pins[at] = Some(!self.pinned(id));
     }
 
     /// The Parts panel laid out in `frame`, when it is open.
@@ -3042,11 +3066,12 @@ impl App {
         }
         let lines = self.parts_lines();
         let named = self.view_shown();
+        let roll_names = self.roll_names_shown();
         Some(PartsLayout::new(
             &self.text,
             (self.scale, words::locale()),
             frame.body,
-            &self.parts_view(&lines, named.as_deref()),
+            &self.parts_view(&lines, named.as_deref(), &roll_names),
             self.parts_over(),
             self.panel_scroll,
         ))
@@ -3056,7 +3081,7 @@ impl App {
     fn parts_click(&mut self, hit: PartsHit) {
         match hit {
             PartsHit::Close => self.panel = None,
-            PartsHit::Pin => self.parts_pinned = !self.parts_pinned,
+            PartsHit::Pin => self.toggle_pin(PanelId::Parts),
             PartsHit::Role(part, role) => self.set_role(part, role),
             PartsHit::NextRole(part) => {
                 if let Some(loaded) = &self.loaded
@@ -3077,6 +3102,13 @@ impl App {
             PartsHit::ShowEvery => self.toggle_play_all(true),
             PartsHit::Reset => self.reset_parts(),
             PartsHit::Views => self.open_views(),
+            PartsHit::Rolls(more) => self.control(if more {
+                ControlHit::MoreRolls
+            } else {
+                ControlHit::FewerRolls
+            }),
+            PartsHit::RotateRolls => self.control(ControlHit::RotateRolls),
+            PartsHit::NameRoll(roll) => self.start_roll_naming(roll),
         }
     }
 
@@ -3095,7 +3127,11 @@ impl App {
     fn side_click(&mut self, hit: SideHit) {
         match hit {
             SideHit::Close => self.panel = None,
-            SideHit::Pin => {}
+            SideHit::Pin => {
+                if let Some(id) = self.panel {
+                    self.toggle_pin(id);
+                }
+            }
             SideHit::Control(control) => self.control(control),
             SideHit::ClickVolume(up) => self.step_click_volume(up),
             SideHit::LastChord => self.toggle_last_chord(),
@@ -3107,7 +3143,6 @@ impl App {
                     self.step_roll_chords(true);
                 }
             }
-            SideHit::NameRoll(roll) => self.start_roll_naming(roll),
             #[cfg(feature = "midi")]
             SideHit::MidiOut => self.open_port_list(pm_midi::Direction::Out),
             #[cfg(feature = "midi")]
@@ -5025,7 +5060,7 @@ fn run(settings: Settings, args: Args) -> Result<()> {
         shown_position: (0, false),
         screen: Screen::default(),
         clock: Clock::default(),
-        parts_pinned: true,
+        pins: [None; 4],
         lights: args.lights,
         drums_always: args.drums,
         problems,
