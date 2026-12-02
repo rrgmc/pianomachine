@@ -150,6 +150,56 @@ parts list's cursor and its first part in view, so a new song starts with neithe
 call `move_part_cursor`, which scrolls by `Screen::part_rows` to keep the cursor in view; Enter and
 Shift+Enter toggle the part under it; the mouse wheel on the song's screen calls `scroll_parts`.
 
+## Song views
+
+`views.rs` keeps the views; `views_menu.rs` is the list drawn over the song. A song's id is
+`views::song_hash`, the hex SHA-256 of its file's bytes, the Package Builder's song id:
+`Loaded::prepared` takes it from the curation's MIDI and `App::load` from a loose file's bytes, so
+the same file has the same views in every package and loose. `views::Store` holds one
+`<hash>.json` a song (`SongViews`, `serde` with every field defaulted, a file that does not parse
+moved aside as `.json.bad`, written through a temporary file) in the views folder:
+`views::folder`, which is `PM_VIEWS` when set, else `Settings::views_folder`, else
+`views::default_folder` (`PianoMachine/Views` in the documents folder); `PM_VIEWS` set and empty
+makes `Store::keeps` false and nothing is read or written. `App::show` loads the song's views into
+`App::song_views`, and `App::open_views` loads them again (finding the view put back by its name),
+for a folder a cloud drive changes; they are written at once on every change, and a song left
+with none has no file.
+
+`Loaded::capture` gives the switches as a `views::View`: the grouping, each part's play, mute,
+solo and roll with its name and channels (`views::channels`), the roll count and the drum lanes.
+`Loaded::apply` finds each saved part with `views::match_parts` (name and channels, else channels,
+else name, each only when one part answers), turns the parts it does not find off, plays the
+busiest when the view plays none, and says how many saved parts were not found.
+`App::apply_view` switches the grouping first through `set_grouping` when it differs, which shows
+the song again where it was, then applies and `sync_mutes`.
+
+`Loaded::switches_of` works out the switches a view gives the song without setting them;
+`Loaded::apply` sets them, and `Loaded::shows` compares them, with the grouping, against the
+switches now. `App::changed_view` is the view put back when `shows` says the parts have changed:
+the overlay's `view` (drawn under the parts left of Play all) and its list line then carry ` *`,
+and the list has `Line::Update`, which `App::update_view` saves into it. A song shown again with
+the same hash, grouped the other way, keeps `App::applied_view`.
+
+The list's lines, its questions and the views' notices are the app catalog's `views-` keys; the
+Views button and the name under the parts are `pm-display`'s `controls-views` and `screen-view`.
+A new view's name, "View N", is said in the language spoken when it is saved.
+
+`App::views_menu` (`Menu`) is the list or the import question; while open it takes every key
+(`views_key`), text typed while a view is renamed (`type_view_name`), and the first look at a
+click (`views_click`, a right-click on a view deleting it). Its `ChoiceList` is the overlay's
+`choices`, before the MIDI port list. Delete is armed by the first press and done by a second within
+`DELETE_CONFIRM_FOR`. Export, Import and choosing the views folder set `App::folder_wanted`;
+the main loop, which holds the window, opens SDL's folder dialog
+(`sdl3::dialog::show_open_folder_dialog`) at the views folder, whose callback sends the folder
+down a channel that `App::poll_folder` reads once a frame and hands to `App::use_folder`. Paths
+shown are shortened by `views::short_path`. Export is `Store::export`. Import is
+`Store::plan_import`, which sorts the folder's songs into new, the same and differing; with none
+differing `Store::import` writes at once, otherwise the question is shown and its answer appends
+(a view already there is skipped, a name used gets a number through `views::unused_name`) or
+overwrites. `App::change_views_folder` puts a `Store` on the folder chosen, remembers it, and when
+the old folder has views the new one lacks or has otherwise, plans an import from the old folder
+and asks (`Menu::moving`) whether to bring them.
+
 ## The practice aids
 
 `Practice` (`practice.rs`) is the UI's copy of the practice aids' settings: each key changes it and

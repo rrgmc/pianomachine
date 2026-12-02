@@ -161,7 +161,8 @@ have it off for one run.
 
 The metronome, the count-in and its click volume, the lyrics, the note names, the repeated names,
 auto-fit, always showing the drum lanes, the activity lights, the colors, the language and the instrument names stay as you last set them, the next time you start PianoMachine. The
-speed, the transpose, the loop and the parts belong to the song, and start afresh with each one.
+speed, the transpose, the loop and the parts belong to the song, and start afresh with each one;
+to keep a setup of the parts, save it as a [view](#views).
 They are kept in `settings.json`, in `%APPDATA%\PianoMachine` on Windows,
 `~/Library/Application Support/PianoMachine` on macOS and `~/.config/pianomachine` on Linux;
 delete it to go back to the defaults. A switch given on the command line is for that run only.
@@ -279,6 +280,41 @@ with its own keyboard, and put each part on the one you want.
   number at the top is in that color, and so is the **Roll** box of every part on it. Beside the
   number are the pictures of the parts on that roll, dimmed for those you do not play.
 - Start with `--rolls 3`, or `--roll 2:3,4` to put parts 3 and 4 on roll 2.
+
+### Views
+
+A **view** puts the parts back as you set them, in one pick: which parts you play, which are muted
+or soloed, curated or by channel, how many rolls and which roll each part is on, and the drum lanes
+muted or soloed. Save as many as you like for a song, such as "Right hand" or "Bass and drums".
+
+- **V**, or the **Views** button at the start of the control strip, opens the song's views.
+  Click one, or press its number, to put it back. **Save as new view** saves the parts as they
+  are now, as "View 1", "View 2" and so on.
+- The view you put back is named under the parts list, left of **Play all**. Once you change a
+  part, an asterisk follows its name there and in the list, and the list offers **Save changes
+  to** that view. Nothing asks you to save: pick another view or carry on as you like.
+- **F2** renames the view picked: type the name and press **Enter** (**Esc** keeps the old one).
+- **Delete**, or a right-click on a view, deletes it; press or click it again to confirm.
+- A view belongs to the song's file, wherever it is: the same file in another package, or opened
+  on its own, has the same views. If the song's parts have changed since, the view puts back the
+  parts it still finds and says how many it did not.
+- A song still opens as it always has; nothing changes until you pick a view. The speed, the
+  transpose and the loop are not part of a view.
+- Views are yours, never in the package: a file per song in your **views folder**,
+  `PianoMachine\Views` in your Documents. The last line of the list shows it; pick that line to
+  choose another. If the old folder has views, you are asked whether to bring them along.
+
+**To share your views between computers**, keep the views folder in a folder your cloud drive
+syncs (OneDrive often syncs Documents already), and choose the same folder on each computer. A
+song's views are read when you open it and when you open its views, so a view saved on one
+computer shows up on the other once the drive has copied it. Avoid changing the same song's views
+on two computers at the same moment.
+
+For a one-off copy, such as onto a USB stick, **Export all views to…** and **Import views
+from…** ask for a folder each time and leave the views folder as it is. When importing, songs with
+no views here take the imported ones; where a song has other views here, you are asked once
+whether to **append** the imported views (a name already used gets a number) or **overwrite**
+them.
 
 ## Drums
 
@@ -535,6 +571,7 @@ program, recenter a stray pitch bend) and its `default_transpose` are applied wh
 | **Page Up** / **Page Down**, **Enter** | Move the parts cursor, play the part under it |
 | **R** | Reset every part (press twice to confirm) |
 | **C** | Curated parts or parts by channel (packaged songs) |
+| **V** | The song's views: save, rename, delete, save to or load from a folder; **1**–**9** in the list apply one |
 | **Tab** / **Shift+Tab** | Step the parts list through full, no timeline, names only and hidden |
 | **N** | Activity lights on or off |
 | **D** | Always show the drum lanes |

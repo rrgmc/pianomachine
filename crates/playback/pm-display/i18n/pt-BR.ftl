@@ -15,6 +15,7 @@ screen-box-roll = Rolo
 screen-reset = Zerar
 screen-reset-armed = Certeza?
 screen-play-all = Tocar tudo
+screen-view = Visão: { $name }
 
 ## Um rolo estreito demais
 
@@ -35,6 +36,7 @@ controls-auto-fit = Ajuste
 controls-by-channel = Por canal
 controls-rolls = Rolos { $count }
 controls-rotate = Girar
+controls-views = Visões
 
 ## Os esquemas de cores
 

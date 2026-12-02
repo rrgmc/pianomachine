@@ -139,6 +139,8 @@ mod opened;
 mod practice;
 mod register;
 mod settings;
+mod views;
+mod views_menu;
 mod words;
 
 use std::path::{Path, PathBuf};
@@ -146,7 +148,7 @@ use std::path::{Path, PathBuf};
 use crate::words::{say, say_with};
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
-use std::sync::mpsc::Receiver;
+use std::sync::mpsc::{Receiver, TryRecvError};
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail};
@@ -168,6 +170,7 @@ use crate::audio::{Device, SongPlace, carry_on_commands, restore_commands};
 use crate::browser::Browser;
 use crate::practice::{LoopSet, Practice, clock_time};
 use crate::settings::Settings;
+use crate::views_menu::{Answer, FolderFor, Line, Menu};
 
 /// How far the arrow keys move.
 const SEEK_STEP_US: u64 = 5_000_000;
@@ -226,6 +229,7 @@ fn keys_sheet(page: usize) -> HelpSheet {
                 ("Ctrl+0", "keys-unsolo-all"),
                 ("R R", "keys-reset-parts"),
                 ("C", "keys-grouping"),
+                ("V", "keys-views"),
             ],
         ),
         section(
@@ -869,6 +873,9 @@ struct Loaded {
     drum_muted: [bool; DrumLane::ALL.len()],
     /// Whether each drum lane is soloed: while any is, the other lanes are silent.
     drum_solo: [bool; DrumLane::ALL.len()],
+    /// The song's id, the hash of its file's bytes, which its views are kept by; `None` when the
+    /// bytes are not known.
+    hash: Option<Arc<str>>,
 }
 
 impl Loaded {
@@ -904,6 +911,7 @@ impl Loaded {
             sings,
             drum_muted: [false; DrumLane::ALL.len()],
             drum_solo: [false; DrumLane::ALL.len()],
+            hash: None,
         }
     }
 
@@ -1154,6 +1162,7 @@ impl Loaded {
         grouping: Grouping,
     ) -> Self {
         let mut loaded = Self::new(prepared.song, prepared.parts);
+        loaded.hash = Some(views::song_hash(&midi).into());
         loaded.curation = Some(Curation {
             midi,
             entry,
@@ -1254,6 +1263,121 @@ impl Loaded {
         !self.muted.get(part).copied().unwrap_or(false)
             && (!soloing || self.solo.get(part).copied().unwrap_or(false))
     }
+
+    /// The parts as they are set now, as a view called `name`.
+    fn capture(&self, name: String) -> views::View {
+        views::View {
+            name,
+            // A loose file's parts are by channel.
+            by_channel: self.grouping().is_none_or(|g| g == Grouping::ByChannel),
+            rolls: self.rolls,
+            parts: self
+                .parts
+                .parts
+                .iter()
+                .enumerate()
+                .map(|(i, part)| views::PartSetting {
+                    name: part.name.clone(),
+                    channels: views::channels(part),
+                    played: self.played[i],
+                    muted: self.muted[i],
+                    solo: self.solo[i],
+                    roll: self.roll[i],
+                })
+                .collect(),
+            drum_muted: self.drum_muted.to_vec(),
+            drum_solo: self.drum_solo.to_vec(),
+        }
+    }
+
+    /// The switches as they are: what a view keeps of them.
+    fn switches(&self) -> Switches {
+        Switches {
+            played: self.played.clone(),
+            muted: self.muted.clone(),
+            solo: self.solo.clone(),
+            roll: self.roll.clone(),
+            rolls: self.rolls,
+            drum_muted: self.drum_muted,
+            drum_solo: self.drum_solo,
+        }
+    }
+
+    /// The switches `view` gives this song, finding each part by what it is (see
+    /// [`views::match_parts`]): a part of the song the view does not find is neither played,
+    /// muted nor soloed, on the first roll, and the busiest is played when the view plays none.
+    /// Also how many of the view's parts the song no longer has.
+    fn switches_of(&self, view: &views::View) -> (Switches, usize) {
+        let found = views::match_parts(&view.parts, &self.parts.parts);
+        let count = self.parts.parts.len();
+        let rolls = view.rolls.clamp(1, Screen::MAX_ROLLS);
+        let mut switches = Switches {
+            played: vec![false; count],
+            muted: vec![false; count],
+            solo: vec![false; count],
+            roll: vec![0; count],
+            rolls,
+            drum_muted: [false; DrumLane::ALL.len()],
+            drum_solo: [false; DrumLane::ALL.len()],
+        };
+        for (setting, part) in view.parts.iter().zip(&found) {
+            if let Some(part) = *part {
+                switches.played[part] = setting.played;
+                switches.muted[part] = setting.muted;
+                switches.solo[part] = setting.solo;
+                switches.roll[part] = setting.roll.min(rolls - 1);
+            }
+        }
+        if !switches.played.contains(&true)
+            && let Some(slot) = switches.played.get_mut(self.busiest)
+        {
+            *slot = true;
+        }
+        for (lanes, saved) in [
+            (&mut switches.drum_muted, &view.drum_muted),
+            (&mut switches.drum_solo, &view.drum_solo),
+        ] {
+            if saved.len() == lanes.len() {
+                lanes.copy_from_slice(saved);
+            }
+        }
+        (switches, found.iter().filter(|f| f.is_none()).count())
+    }
+
+    /// Sets the parts as `view` has them (see [`Loaded::switches_of`]), ending the Play all mode.
+    /// Says how many of the view's parts the song no longer has. The grouping is the caller's.
+    fn apply(&mut self, view: &views::View) -> usize {
+        let (switches, missing) = self.switches_of(view);
+        self.play_all = None;
+        Switches {
+            played: self.played,
+            muted: self.muted,
+            solo: self.solo,
+            roll: self.roll,
+            rolls: self.rolls,
+            drum_muted: self.drum_muted,
+            drum_solo: self.drum_solo,
+        } = switches;
+        missing
+    }
+
+    /// Whether the parts are still as `view` put them: the same grouping and the same switches.
+    fn shows(&self, view: &views::View) -> bool {
+        let by_channel = self.grouping().is_none_or(|g| g == Grouping::ByChannel);
+        by_channel == view.by_channel && self.switches() == self.switches_of(view).0
+    }
+}
+
+/// The switches of a song's parts that a view keeps.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Switches {
+    played: Vec<bool>,
+    muted: Vec<bool>,
+    solo: Vec<bool>,
+    roll: Vec<u8>,
+    rolls: u8,
+    drum_muted: [bool; DrumLane::ALL.len()],
+    drum_solo: [bool; DrumLane::ALL.len()],
 }
 
 /// Sets `mutes` to the parts of `loaded` that are silent as switched, and the notes in no part.
@@ -1355,6 +1479,18 @@ struct App {
     fetch: Option<fetch::Downloader>,
     /// The window's size in pixels as last seen, to tell whether another piano roll has room.
     frame_size: (f32, f32),
+    /// Where the song views are kept.
+    views: views::Store,
+    /// The views of the song open.
+    song_views: views::SongViews,
+    /// The view last put back on the song open, marked in the list.
+    applied_view: Option<usize>,
+    /// The Views list, or the question an import asks, while it is open.
+    views_menu: Option<Menu>,
+    /// A folder to ask for, which the main loop does with the system's dialog.
+    folder_wanted: Option<FolderFor>,
+    /// The folder dialog open, and what its answer is for.
+    folder_pick: Option<(FolderFor, Receiver<Option<PathBuf>>)>,
 }
 
 impl App {
@@ -1427,6 +1563,20 @@ impl App {
                 self.song_number,
             ));
         }
+        // The same song shown again, grouped the other way, keeps the view it was put back from.
+        let same_song = self
+            .loaded
+            .as_ref()
+            .is_some_and(|before| before.hash.is_some() && before.hash == loaded.hash);
+        self.song_views = loaded
+            .hash
+            .as_deref()
+            .map(|hash| self.views.load(hash))
+            .unwrap_or_default();
+        if !same_song {
+            self.applied_view = None;
+        }
+        self.views_menu = None;
         self.loaded = Some(loaded);
         self.restore_scheme();
         self.reset_asked = None;
@@ -1481,8 +1631,15 @@ impl App {
             || path.display().to_string(),
             |n| n.to_string_lossy().into(),
         );
-        match Song::load(path) {
-            Ok(song) => self.show(Loaded::loose(song), name),
+        let read = std::fs::read(path)
+            .map_err(pm_song::SongError::from)
+            .and_then(|bytes| Song::from_bytes(&bytes).map(|song| (song, bytes)));
+        match read {
+            Ok((song, bytes)) => {
+                let mut loaded = Loaded::loose(song);
+                loaded.hash = Some(views::song_hash(&bytes).into());
+                self.show(loaded, name);
+            }
             Err(e) => {
                 tracing::warn!(file = %path.display(), "cannot play: {e}");
                 self.song_problem = Some(say_with(
@@ -2100,6 +2257,16 @@ impl App {
         if let Some(list) = &self.language_list {
             return Some(list.view());
         }
+        if let Some(menu) = &self.views_menu {
+            let folder = self.views_folder().map(|f| views::short_path(&f));
+            let changed = self.changed_view().is_some();
+            return Some(menu.view(
+                &self.song_views,
+                self.applied_view,
+                changed,
+                folder.as_deref(),
+            ));
+        }
         #[cfg(feature = "midi")]
         if let Some(list) = &self.port_list {
             return Some(list.view());
@@ -2297,6 +2464,7 @@ impl App {
             parts_names_only: self.parts_view == PartsView::Names,
             play_all: self.loaded.as_ref().is_some_and(|l| l.play_all.is_some()),
             reset_armed: self.reset_armed(),
+            view: self.view_shown(),
             choices: self.choices(),
             locale: words::locale(),
         }
@@ -2476,6 +2644,10 @@ impl App {
             self.keys_sheet_key(key, size);
             return;
         }
+        if self.views_menu.is_some() {
+            self.views_key(key);
+            return;
+        }
         if let Some(up) = click_volume_key(key, scancode) {
             if alt {
                 return self.rotate_rolls(!up);
@@ -2544,6 +2716,7 @@ impl App {
             Keycode::F2 => self.control(ControlHit::Scheme(Scheme::Part)),
             Keycode::R => self.reset_parts(),
             Keycode::C => self.toggle_grouping(),
+            Keycode::V => self.control(ControlHit::Views),
             Keycode::L => self.control(ControlHit::Lyrics),
             Keycode::K if shift => self.control(ControlHit::Repeats),
             Keycode::K => self.control(ControlHit::Names),
@@ -2617,6 +2790,7 @@ impl App {
         let (now, _) = self.position();
         match hit {
             ControlHit::ByChannel => self.toggle_grouping(),
+            ControlHit::Views => self.open_views(),
             ControlHit::FewerRolls => self.change_rolls(Loaded::remove_roll),
             ControlHit::MoreRolls => self.change_rolls(Loaded::add_roll),
             ControlHit::RotateRolls => self.rotate_rolls(false),
@@ -2803,6 +2977,16 @@ impl App {
         if self.keys_page.is_some() {
             return;
         }
+        if self.views_menu.is_some() {
+            let overlay = self.overlay();
+            if let Some(ChoiceHit::Item(line)) =
+                self.screen.choice_hit(&self.text, size, &overlay, x, y)
+                && line < self.song_views.views.len()
+            {
+                self.delete_view(line);
+            }
+            return;
+        }
         #[cfg(feature = "midi")]
         if self.port_list.is_some() {
             return;
@@ -2839,14 +3023,21 @@ impl App {
             };
             return;
         }
-        #[cfg(feature = "midi")]
         match self.screen.choice_hit(&self.text, size, &overlay, x, y) {
+            Some(ChoiceHit::Item(line)) if self.views_menu.is_some() => {
+                return self.views_click(line);
+            }
+            #[cfg(feature = "midi")]
             Some(ChoiceHit::Item(line)) => return self.pick_port(line),
             Some(ChoiceHit::Outside) => {
-                self.port_list = None;
+                self.close_views();
+                #[cfg(feature = "midi")]
+                {
+                    self.port_list = None;
+                }
                 return;
             }
-            Some(ChoiceHit::Inside) => return,
+            Some(_) => return,
             None => {}
         }
         if self.screen.keys_hint_hit(&self.text, size, &overlay, x, y) {
@@ -2892,7 +3083,7 @@ impl App {
     /// together; on its Mute box, mute and play together; on its Solo box, solo and play together;
     /// on its Roll box, moves it to the next roll and plays it.
     fn song_middle_click(&mut self, size: (f32, f32), x: f32, y: f32) {
-        if self.keys_page.is_some() {
+        if self.keys_page.is_some() || self.views_menu.is_some() {
             return;
         }
         #[cfg(feature = "midi")]
@@ -2936,6 +3127,444 @@ impl App {
         {
             self.send(Command::Seek(at));
             self.dragging = Some(at);
+        }
+    }
+}
+
+/// The song views: see [`views`] and [`views_menu`].
+impl App {
+    /// Opens the Views list over the song: V, or the strip's Views button.
+    fn open_views(&mut self) {
+        let Some(loaded) = &self.loaded else {
+            return;
+        };
+        if !self.views.keeps() {
+            return self.notify(say("views-none-kept"));
+        }
+        let Some(hash) = loaded.hash.clone() else {
+            return self.notify(say("views-no-hash"));
+        };
+        // Read again: another computer may have changed them through a synced views folder. The
+        // view put back is found again by its name.
+        let applied = self
+            .applied_view
+            .and_then(|i| self.song_views.views.get(i))
+            .map(|v| v.name.clone());
+        self.song_views = self.views.load(&hash);
+        self.applied_view =
+            applied.and_then(|name| self.song_views.views.iter().position(|v| v.name == name));
+        #[cfg(feature = "midi")]
+        {
+            self.port_list = None;
+        }
+        self.views_menu = Some(Menu::list());
+    }
+
+    /// Closes the Views list, keeping a name being typed.
+    fn close_views(&mut self) {
+        if self.views_menu.as_ref().is_some_and(Menu::renaming) {
+            self.finish_rename(true);
+        }
+        self.views_menu = None;
+    }
+
+    /// A key pressed while the Views list or the import question is open: it takes every key.
+    fn views_key(&mut self, key: Keycode) {
+        let list = self.view_lines().len();
+        let count = self.song_views.views.len();
+        let Some(menu) = &mut self.views_menu else {
+            return;
+        };
+        if menu.renaming() {
+            match key {
+                Keycode::Return | Keycode::KpEnter => self.finish_rename(true),
+                Keycode::Escape => self.finish_rename(false),
+                Keycode::Backspace => menu.backspace(),
+                _ => {}
+            }
+            return;
+        }
+        match key {
+            Keycode::Up => menu.move_by(-1, list),
+            Keycode::Down => menu.move_by(1, list),
+            Keycode::PageUp | Keycode::Home => menu.move_by(isize::MIN / 2, list),
+            Keycode::PageDown | Keycode::End => menu.move_by(isize::MAX / 2, list),
+            Keycode::Return | Keycode::KpEnter => {
+                let line = menu.selected();
+                self.views_click(line);
+            }
+            Keycode::Escape | Keycode::V if matches!(menu, Menu::Import { .. }) => {
+                self.answer_import(Answer::Cancel);
+            }
+            Keycode::Escape | Keycode::V => self.views_menu = None,
+            Keycode::F2 if menu.selected() < count => {
+                let name = self.song_views.views[menu.selected()].name.clone();
+                menu.start_rename(name);
+            }
+            Keycode::Delete if menu.selected() < count => {
+                let line = menu.selected();
+                self.delete_view(line);
+            }
+            key => {
+                if let Some(view) = part_key(key).filter(|&v| v < count)
+                    && matches!(menu, Menu::List { .. })
+                {
+                    self.apply_view(view);
+                }
+            }
+        }
+    }
+
+    /// Line `line` of the open list chosen, by Enter or a click.
+    fn views_click(&mut self, line: usize) {
+        match &self.views_menu {
+            Some(Menu::Import { .. }) => self.answer_import(views_menu::answer(line)),
+            Some(Menu::List { .. }) => {
+                if self.views_menu.as_ref().is_some_and(Menu::renaming) {
+                    self.finish_rename(true);
+                }
+                match self.view_lines().get(line) {
+                    Some(&Line::View(view)) => self.apply_view(view),
+                    Some(&Line::Update(view)) => self.update_view(view),
+                    Some(Line::Save) => self.save_new_view(),
+                    Some(Line::SaveTo) => self.want_folder(FolderFor::Export),
+                    Some(Line::LoadFrom) => self.want_folder(FolderFor::Import),
+                    Some(Line::Folder) => self.want_folder(FolderFor::Choose),
+                    None => {}
+                }
+            }
+            None => {}
+        }
+    }
+
+    /// Text typed while a view is renamed.
+    fn type_view_name(&mut self, text: &str) {
+        if let Some(menu) = &mut self.views_menu {
+            menu.type_text(text);
+        }
+    }
+
+    /// Writes the song's views; false, with a notice, when they cannot be.
+    fn save_views(&mut self) -> bool {
+        let Some(hash) = self.loaded.as_ref().and_then(|l| l.hash.clone()) else {
+            return false;
+        };
+        self.song_views.title.clone_from(&self.title);
+        match self.views.save(&hash, &self.song_views) {
+            Ok(()) => true,
+            Err(e) => {
+                tracing::warn!(song = &*hash, "cannot save the views: {e}");
+                self.notify(say_with(
+                    "views-cannot-save",
+                    &[("error", e.to_string().into())],
+                ));
+                false
+            }
+        }
+    }
+
+    /// The view put back, if the parts have changed since: its index.
+    fn changed_view(&self) -> Option<usize> {
+        let index = self.applied_view?;
+        let view = self.song_views.views.get(index)?;
+        let loaded = self.loaded.as_ref()?;
+        (!loaded.shows(view)).then_some(index)
+    }
+
+    /// The view put back, as the parts list names it: with ` *` once the parts have changed.
+    fn view_shown(&self) -> Option<String> {
+        let view = self.song_views.views.get(self.applied_view?)?;
+        Some(match self.changed_view() {
+            Some(_) => format!("{} *", view.name),
+            None => view.name.clone(),
+        })
+    }
+
+    /// The Views list's lines as they are now.
+    fn view_lines(&self) -> Vec<Line> {
+        views_menu::lines(self.song_views.views.len(), self.changed_view())
+    }
+
+    /// Saves the parts as they are now into view `index`, keeping its name and place.
+    fn update_view(&mut self, index: usize) {
+        let Some(loaded) = &self.loaded else {
+            return;
+        };
+        let Some(old) = self.song_views.views.get(index).cloned() else {
+            return;
+        };
+        self.song_views.views[index] = loaded.capture(old.name.clone());
+        if self.save_views() {
+            self.applied_view = Some(index);
+            self.views_menu = None;
+            self.notify(say_with(
+                "views-saved-changes",
+                &[("name", old.name.as_str().into())],
+            ));
+        } else {
+            self.song_views.views[index] = old;
+        }
+    }
+
+    /// Saves the parts as they are as a new view, named "View N", and selects it in the list.
+    fn save_new_view(&mut self) {
+        let Some(loaded) = &self.loaded else {
+            return;
+        };
+        let name = views::next_name(&self.song_views, &say("views-default-name"));
+        self.song_views.views.push(loaded.capture(name.clone()));
+        let index = self.song_views.views.len() - 1;
+        if self.save_views() {
+            self.applied_view = Some(index);
+            self.views_menu = Some(Menu::list_at(index));
+            self.notify(say_with(
+                "views-saved-new",
+                &[("name", name.as_str().into())],
+            ));
+        } else {
+            self.song_views.views.pop();
+        }
+    }
+
+    /// Puts view `index` back: the grouping first, which opens the song again where it was, then
+    /// every part's switches and roll. Closes the list.
+    fn apply_view(&mut self, index: usize) {
+        let Some(view) = self.song_views.views.get(index).cloned() else {
+            return;
+        };
+        let wanted = if view.by_channel {
+            Grouping::ByChannel
+        } else {
+            Grouping::Curated
+        };
+        if self
+            .loaded
+            .as_ref()
+            .and_then(Loaded::grouping)
+            .is_some_and(|grouping| grouping != wanted)
+        {
+            self.set_grouping(wanted);
+        }
+        let Some(loaded) = &mut self.loaded else {
+            return;
+        };
+        let missing = loaded.apply(&view);
+        self.restore_scheme();
+        self.sync_mutes();
+        self.applied_view = Some(index);
+        self.views_menu = None;
+        let name = view.name.as_str().into();
+        self.notify(match missing {
+            0 => say_with("views-applied", &[("name", name)]),
+            n => say_with(
+                "views-applied-missing",
+                &[("name", name), ("count", n.into())],
+            ),
+        });
+    }
+
+    /// Ends the renaming: with `keep`, the name typed is the view's (" 2" after it when another
+    /// view has it; an empty one keeps the old name), and it is saved.
+    fn finish_rename(&mut self, keep: bool) {
+        let Some(menu) = &mut self.views_menu else {
+            return;
+        };
+        let (view, typed) = (menu.selected(), menu.end_rename());
+        let Some(typed) = typed.filter(|_| keep) else {
+            return;
+        };
+        let typed = typed.trim();
+        if typed.is_empty() || view >= self.song_views.views.len() {
+            return;
+        }
+        let others: Vec<&str> = self
+            .song_views
+            .views
+            .iter()
+            .enumerate()
+            .filter(|&(i, _)| i != view)
+            .map(|(_, v)| v.name.as_str())
+            .collect();
+        let name = views::unused_name(typed, &others);
+        let old = std::mem::replace(&mut self.song_views.views[view].name, name.clone());
+        if old != name && !self.save_views() {
+            self.song_views.views[view].name = old;
+        }
+    }
+
+    /// Deletes view `index` on the second ask within [`views_menu::DELETE_CONFIRM_FOR`]; the
+    /// first only asks for it, selecting it and saying how to confirm.
+    fn delete_view(&mut self, index: usize) {
+        let Some(menu) = &mut self.views_menu else {
+            return;
+        };
+        let Some(name) = self.song_views.views.get(index).map(|v| v.name.clone()) else {
+            return;
+        };
+        if menu.delete_armed() != Some(index) {
+            menu.ask_delete(index);
+            return self.notify(say_with(
+                "views-delete-confirm",
+                &[("name", name.as_str().into())],
+            ));
+        }
+        let removed = self.song_views.views.remove(index);
+        if !self.save_views() {
+            self.song_views.views.insert(index, removed);
+            return;
+        }
+        self.applied_view = match self.applied_view {
+            Some(applied) if applied == index => None,
+            Some(applied) if applied > index => Some(applied - 1),
+            other => other,
+        };
+        let last = self.view_lines().len() - 1;
+        self.views_menu = Some(Menu::list_at(index.min(last)));
+        self.notify(say_with("views-deleted", &[("name", name.as_str().into())]));
+    }
+
+    /// The views folder, where the views live, if this run keeps any.
+    fn views_folder(&self) -> Option<PathBuf> {
+        self.views.dir().map(Path::to_path_buf)
+    }
+
+    /// Asks the system for a folder, closing the list.
+    fn want_folder(&mut self, purpose: FolderFor) {
+        self.views_menu = None;
+        if self.folder_pick.is_none() {
+            self.folder_wanted = Some(purpose);
+        }
+    }
+
+    /// Keeps the views in `folder` from now on, remembered in the settings; when the old views
+    /// folder has views, asks whether to bring them along.
+    fn change_views_folder(&mut self, folder: PathBuf) {
+        let shown = views::short_path(&folder);
+        let old = std::mem::replace(&mut self.views, views::Store::at(folder.clone()));
+        let chosen = folder.to_string_lossy().into_owned();
+        self.remember(|s| s.views_folder = Some(chosen));
+        if let Some(hash) = self.loaded.as_ref().and_then(|l| l.hash.as_deref()) {
+            self.song_views = self.views.load(hash);
+        }
+        self.applied_view = None;
+        let moving = old
+            .dir()
+            .filter(|dir| *dir != folder.as_path() && old.has_views())
+            .and_then(|dir| self.views.plan_import(dir).ok())
+            .filter(|plan| !plan.new.is_empty() || !plan.differ.is_empty());
+        match moving {
+            Some(plan) => self.views_menu = Some(Menu::moving(plan)),
+            None => self.notify(say_with("views-folder-now", &[("folder", shown.into())])),
+        }
+    }
+
+    /// Does what the folder dialog's answer was for, once it has one; a cancelled dialog does
+    /// nothing.
+    fn poll_folder(&mut self) {
+        let Some((purpose, answered)) = &self.folder_pick else {
+            return;
+        };
+        let picked = match answered.try_recv() {
+            Ok(picked) => picked,
+            Err(TryRecvError::Empty) => return,
+            Err(TryRecvError::Disconnected) => None,
+        };
+        let purpose = *purpose;
+        self.folder_pick = None;
+        let Some(folder) = picked else {
+            return;
+        };
+        self.use_folder(purpose, folder);
+    }
+
+    /// Saves every song's views to `folder`, loads its views, or keeps the views in it from now
+    /// on.
+    fn use_folder(&mut self, purpose: FolderFor, folder: PathBuf) {
+        let shown = views::short_path(&folder);
+        match purpose {
+            FolderFor::Choose => self.change_views_folder(folder),
+            FolderFor::Export => match self.views.export(&folder) {
+                Ok(songs) => self.notify(say_with(
+                    "views-exported",
+                    &[("count", songs.into()), ("folder", shown.into())],
+                )),
+                Err(e) => {
+                    tracing::warn!(folder = %folder.display(), "cannot export the views: {e}");
+                    self.notify(say_with(
+                        "views-cannot-export",
+                        &[("error", e.to_string().into())],
+                    ));
+                }
+            },
+            FolderFor::Import => match self.views.plan_import(&folder) {
+                Ok(plan) if plan.differ.is_empty() => self.finish_import(&plan, false),
+                Ok(plan) => self.views_menu = Some(Menu::import(plan)),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                    self.notify(say_with(
+                        "views-nothing-to-import",
+                        &[("folder", shown.into())],
+                    ));
+                }
+                Err(e) => {
+                    tracing::warn!(folder = %folder.display(), "cannot import the views: {e}");
+                    self.notify(say_with(
+                        "views-cannot-read",
+                        &[("folder", shown.into()), ("error", e.to_string().into())],
+                    ));
+                }
+            },
+        }
+    }
+
+    /// The player's answer to the import question.
+    fn answer_import(&mut self, answer: Answer) {
+        let Some(Menu::Import { plan, moving, .. }) = self.views_menu.take() else {
+            return;
+        };
+        match answer {
+            Answer::Append => self.finish_import(&plan, false),
+            Answer::Overwrite => self.finish_import(&plan, true),
+            Answer::Cancel if moving => self.notify(say("views-left-in-old")),
+            Answer::Cancel => self.notify(say("views-nothing-imported")),
+        }
+    }
+
+    /// Writes what `plan` brought, appending to or with `overwrite` replacing the views that
+    /// differ, and reads the open song's views again.
+    fn finish_import(&mut self, plan: &views::ImportPlan, overwrite: bool) {
+        match self.views.import(plan, overwrite) {
+            Ok(done) => {
+                if let Some(hash) = self.loaded.as_ref().and_then(|l| l.hash.as_deref()) {
+                    self.song_views = self.views.load(hash);
+                    self.applied_view = None;
+                }
+                let mut said = say_with(
+                    if overwrite {
+                        "views-imported-overwritten"
+                    } else {
+                        "views-imported-appended"
+                    },
+                    &[
+                        ("new", done.new.into()),
+                        ("changed", done.changed.into()),
+                        ("same", plan.same.into()),
+                    ],
+                );
+                if plan.unreadable > 0 {
+                    said.push_str(&say_with(
+                        "views-not-views",
+                        &[("count", plan.unreadable.into())],
+                    ));
+                }
+                self.notify(said);
+            }
+            Err(e) => {
+                tracing::warn!("cannot bring in the views: {e}");
+                self.notify(say_with(
+                    "views-cannot-bring",
+                    &[("error", e.to_string().into())],
+                ));
+            }
         }
     }
 }
@@ -3165,6 +3794,7 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
                 parts_names_only: args.parts_view == PartsView::Names,
                 play_all: false,
                 reset_armed: false,
+                view: None,
                 locale: words::locale(),
                 #[cfg(feature = "midi")]
                 choices: app.choices().or_else(|| {
@@ -3271,6 +3901,7 @@ pub fn main() -> Result<()> {
         songs = catalog.songs.len(),
         "catalog read"
     );
+    let views = views::Store::open(settings.views_folder.as_deref());
     let mut app = App {
         audio: None,
         device: Device::Open,
@@ -3323,6 +3954,12 @@ pub fn main() -> Result<()> {
         orders: None,
         fetch: None,
         frame_size: (1280.0, 720.0),
+        views,
+        song_views: views::SongViews::default(),
+        applied_view: None,
+        views_menu: None,
+        folder_wanted: None,
+        folder_pick: None,
     };
 
     // A bank set that did not load is a problem, shown on both screens; with none set, the notice
@@ -3445,6 +4082,7 @@ pub fn main() -> Result<()> {
                 Event::TextInput { text, .. } if app.browsing && app.language_list.is_none() => {
                     app.browser.type_text(&app.catalog, &text);
                 }
+                Event::TextInput { text, .. } => app.type_view_name(&text),
                 Event::MouseWheel { y, .. } if app.browsing => {
                     app.browser.move_by(-(y.round() as isize) * 3, rows);
                 }
@@ -3518,6 +4156,20 @@ pub fn main() -> Result<()> {
             }
         }
 
+        if let Some(purpose) = app.folder_wanted.take() {
+            let (answer, answered) = std::sync::mpsc::channel();
+            let start = app.views_folder().filter(|f| f.is_dir());
+            sdl3::dialog::show_open_folder_dialog(
+                start,
+                false,
+                canvas.window(),
+                Box::new(move |picked, _| {
+                    let _ = answer.send(picked.ok().and_then(|folders| folders.into_iter().next()));
+                }),
+            );
+            app.folder_pick = Some((purpose, answered));
+        }
+        app.poll_folder();
         #[cfg(feature = "midi")]
         app.poll_midi();
         app.collect_checks();
@@ -3743,6 +4395,81 @@ mod tests {
         assert!(!loaded.audible(1), "muted, though soloed");
         loaded.solo[1] = false;
         assert!(loaded.audible(0) && loaded.audible(no_part));
+    }
+
+    #[test]
+    fn a_view_saved_puts_every_switch_back() {
+        let mut loaded = two_parts();
+        loaded.played = vec![true, true];
+        loaded.muted[1] = true;
+        loaded.solo[0] = true;
+        loaded.rolls = 2;
+        loaded.roll[1] = 1;
+        loaded.drum_muted[DrumLane::Kick as usize] = true;
+        let view = loaded.capture("Hands".into());
+        assert!(view.by_channel, "a loose file's parts are by channel");
+        let saved = (
+            loaded.played.clone(),
+            loaded.muted.clone(),
+            loaded.solo.clone(),
+            (loaded.roll.clone(), loaded.rolls),
+            loaded.drum_muted,
+        );
+        loaded.reset();
+        loaded.toggle_play_all();
+        assert_eq!(loaded.apply(&view), 0);
+        assert_eq!(loaded.play_all, None);
+        assert_eq!(
+            (
+                loaded.played,
+                loaded.muted,
+                loaded.solo,
+                (loaded.roll, loaded.rolls),
+                loaded.drum_muted
+            ),
+            saved
+        );
+    }
+
+    #[test]
+    fn a_view_finds_its_parts_and_leaves_the_others_off() {
+        let mut loaded = two_parts();
+        loaded.played = vec![false, true];
+        loaded.muted[0] = true;
+        let mut view = loaded.capture("Second".into());
+        // Saved when the song listed its parts the other way round, and with a part since gone.
+        view.parts.reverse();
+        view.parts.push(views::PartSetting {
+            name: "Flute".into(),
+            channels: vec![5],
+            played: true,
+            muted: false,
+            solo: false,
+            roll: 0,
+        });
+        loaded.reset();
+        assert!(!loaded.shows(&view));
+        assert_eq!(loaded.apply(&view), 1, "one part is not in the song");
+        assert_eq!(loaded.played, [false, true]);
+        assert_eq!(loaded.muted, [true, false]);
+        assert!(
+            loaded.shows(&view),
+            "a view put back is shown unchanged, whatever it did not find"
+        );
+        loaded.muted[1] = true;
+        assert!(!loaded.shows(&view), "a switch changed since");
+        loaded.muted[1] = false;
+        assert!(loaded.shows(&view), "and changed back");
+        loaded.toggle_play_all();
+        assert!(!loaded.shows(&view), "Play all changes what is played");
+        loaded.toggle_play_all();
+        view.parts.clear();
+        loaded.apply(&view);
+        assert_eq!(
+            loaded.played.iter().filter(|&&p| p).count(),
+            1,
+            "a part is always played"
+        );
     }
 
     #[test]

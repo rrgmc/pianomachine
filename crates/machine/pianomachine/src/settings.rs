@@ -42,6 +42,9 @@ pub struct Settings {
     /// the system's; a tag this build has no catalog for reads as unset.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub locale: Option<String>,
+    /// The views folder, where the song views live, chosen in the Views list; when none,
+    /// `views::default_folder`'s.
+    pub views_folder: Option<String>,
 }
 
 impl Default for Settings {
@@ -51,6 +54,7 @@ impl Default for Settings {
             practice: PracticeSettings::default(),
             display: DisplaySettings::default(),
             locale: None,
+            views_folder: None,
         }
     }
 }

@@ -85,6 +85,9 @@ pub struct Overlay {
     pub play_all: bool,
     /// Whether Reset waits for a second click to confirm it: its button is lit and asks.
     pub reset_armed: bool,
+    /// The song view last put back, as the parts list names it left of Play all: its name, with
+    /// ` *` once the parts have changed since; `None` when no view was put back.
+    pub view: Option<String>,
     /// The language the screen's own words are drawn in. What the app words for itself (the
     /// title, the status, the message, the parts' names) arrives already in it.
     pub locale: pm_locale::Locale,
@@ -377,6 +380,8 @@ impl Screen {
     const PANEL_SHARE: f32 = 0.45;
     /// The color of Reset while it waits for a second click.
     const RESET_ARMED_INK: Rgb = (240, 140, 90);
+    /// The color of the name of the view put back, under the parts.
+    const VIEW_INK: Rgb = (255, 220, 120);
     /// The color of the Play all mode: its button, lit, and the Play boxes while it is on.
     const PLAY_ALL_INK: Rgb = (110, 220, 170);
     /// The drum strip's widest share of the window.
@@ -1617,6 +1622,26 @@ impl Screen {
         } else {
             (words.msg("screen-reset"), plain)
         };
+        // The view put back, left of Play all, cut where the button starts.
+        if let Some(view) = &overlay.view {
+            let previous = canvas.clip_rect();
+            let room = (panel.play_all.x - panel.x - Panel::PAD).max(1.0);
+            canvas.set_clip_rect(sdl3::rect::Rect::new(
+                panel.x as i32,
+                panel.play_all.y as i32,
+                room as u32,
+                panel.play_all.h.max(1.0) as u32,
+            ));
+            let y = panel.play_all.y + (panel.play_all.h - small.line_height()) / 2.0;
+            small.draw(
+                canvas,
+                &words.msg_with("screen-view", &[("name", view.as_str().into())]),
+                panel.x + Panel::PAD,
+                y,
+                rgb(Self::VIEW_INK),
+            )?;
+            canvas.set_clip_rect(previous);
+        }
         for (rect, label, (fill, edge, ink)) in [
             (panel.play_all, words.msg("screen-play-all"), play_all),
             (panel.reset, reset.0, reset.1),

@@ -89,6 +89,8 @@ pub enum ControlHit {
     MoreRolls,
     /// Every part to the next piano roll, the last roll's to the first, as Alt+`]`.
     RotateRolls,
+    /// The song's views, as `V`.
+    Views,
 }
 
 /// One thing in the strip: a button, or a value shown between two.
@@ -125,6 +127,8 @@ fn groups(words: &Catalog, controls: &Controls) -> Vec<Vec<(String, Option<Contr
     let word = |id: &str| words.msg(id).into_owned();
     let value = |label: String| (label, None, false);
     vec![
+        // First, so a narrow window keeps it: one click puts a view back.
+        vec![button(&word("controls-views"), ControlHit::Views, false)],
         vec![
             button("\u{2212}", ControlHit::Slower, false),
             value(
@@ -385,11 +389,11 @@ mod tests {
         let strip = layout(
             &text,
             english(),
-            FRect::new(8.0, 50.0, 1264.0, 20.0),
+            FRect::new(8.0, 50.0, 1344.0, 20.0),
             &controls,
         );
         let hits: Vec<ControlHit> = strip.items.iter().filter_map(|i| i.hit).collect();
-        assert_eq!(hits.len(), 15, "every button fits a wide window");
+        assert_eq!(hits.len(), 16, "every button fits a wide window");
         assert!(
             !hits.contains(&ControlHit::ByChannel),
             "a loose file has none"
@@ -505,7 +509,16 @@ mod tests {
         let seek = strip.seek.expect("seek bar");
         assert!(seek.w >= SEEK_MIN, "{seek:?}");
         assert!(strip.items.len() < 13, "{}", strip.items.len());
-        assert_eq!(strip.items[0].hit, Some(ControlHit::Slower), "speed first");
+        assert_eq!(
+            strip.items[0].hit,
+            Some(ControlHit::Views),
+            "the views first"
+        );
+        assert_eq!(
+            strip.items[1].hit,
+            Some(ControlHit::Slower),
+            "then the speed"
+        );
         let last = strip.items.last().expect("items");
         assert!(last.rect.x + last.rect.w <= seek.x);
     }
