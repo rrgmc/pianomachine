@@ -130,7 +130,9 @@ being about the passage practiced rather than whose notes are heard. R was free 
 on** (2026-12-01). In a song of many parts it tells at a glance which are playing now, so the part
 heard can be found by ear and eye. A short hit lights it for 150 ms, as it does a drum pad, so a
 drum part blinks with its beat. A light still shows for a silent part, dimmed: what the song does,
-not only what is heard. The lights are on unless `--no-lights`; they take a narrow column and help
+not only what is heard. The lights are on by default, N's choice is
+[remembered](#the-players-switches-are-remembered-a-songs-are-not), and `--no-lights` turns them
+off for one run; they take a narrow column and help
 most to someone choosing parts.
 
 **With the colors by part, each part's name sits on a chip drawn as its falling notes are**
@@ -264,8 +266,9 @@ groups off from the right (the lyrics and colors first), keeping the seek bar.
 
 **The control strip's switches that are the player's are kept in `settings.json` and come back at
 the next start: the metronome, the count-in and its click volume, the lyrics, the note names, the
-repeated names, auto-fit, the drum lanes always shown (D) and the color scheme** (2026-12-01;
-the drum lanes added the same day, being how the player likes to see every song with drums). Those that belong to the song open
+repeated names, auto-fit, the drum lanes always shown (D), the part lights (N) and the color
+scheme** (2026-12-01; the drum lanes and the part lights added the same day, being how the player
+likes to see every song). Those that belong to the song open
 are not: the speed, the transpose, the loop, the parts and grouping by channel, and the number of
 rolls, which follow the song's parts. A player who turns the lyrics off, or auto-fit on, means it
 for every song, and setting them again at every start is the chore; a speed or a loop set for one
