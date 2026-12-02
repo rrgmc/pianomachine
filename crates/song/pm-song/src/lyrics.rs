@@ -167,7 +167,7 @@ pub(crate) fn read(smf: &Smf, micros: impl Fn(u64) -> u64, hints: LyricsHints) -
         .map(|&(track, tick, kind, bytes)| (track, tick, kind, decoder.decode(bytes)))
         .collect();
 
-    let raws = pick(&decoded, &micros);
+    let raws = pick(&decoded);
     let mut read = build(raws, &micros);
     read.track_names = vec![None; smf.tracks.len()];
     for (track, _, kind, name) in &decoded {
@@ -211,7 +211,7 @@ fn text_events<'a>(smf: &Smf<'a>) -> Vec<(usize, u64, Kind, &'a [u8])> {
 }
 
 /// The syllables of whichever convention the file follows.
-fn pick(decoded: &[(usize, u64, Kind, String)], micros: &impl Fn(u64) -> u64) -> Vec<Raw> {
+fn pick(decoded: &[(usize, u64, Kind, String)]) -> Vec<Raw> {
     let named = |track: usize, names: &[&str]| {
         decoded.iter().any(|(t, _, kind, name)| {
             *t == track
@@ -258,20 +258,9 @@ fn pick(decoded: &[(usize, u64, Kind, String)], micros: &impl Fn(u64) -> u64) ->
 
     // Lyric events, without a track of harmonica tabs beside the words.
     let tab_tracks = annotations::harmonica_tab_tracks(decoded);
-    let mut lyric_tracks: Vec<usize> = decoded
-        .iter()
-        .filter(|(track, _, kind, _)| *kind == Kind::Lyric && !tab_tracks.contains(track))
-        .map(|(track, ..)| *track)
-        .collect();
-    lyric_tracks.sort_unstable();
-    lyric_tracks.dedup();
-    let raws = if lyric_tracks.len() > 1 {
-        one_singer_at_a_time(decoded, &lyric_tracks, micros)
-    } else {
-        collect(decoded, |track, kind, _| {
-            kind == Kind::Lyric && !tab_tracks.contains(&track)
-        })
-    };
+    let raws = collect(decoded, |track, kind, _| {
+        kind == Kind::Lyric && !tab_tracks.contains(&track)
+    });
     if !raws.is_empty() {
         return raws;
     }
@@ -298,13 +287,149 @@ fn collect(
     // **Accepted once, into a list**, so the dialect is measured over the events this convention
     // reads rather than over every text event in the file: a Soft Karaoke header is not evidence
     // about how the words are written.
-    let taken: Vec<(u64, &str)> = decoded
+    let taken: Vec<(usize, u64, &str)> = decoded
         .iter()
         .filter(|(track, _, kind, text)| accept(*track, *kind, text))
-        .map(|(_, tick, _, text)| (*tick, text.as_str()))
+        .map(|(track, tick, _, text)| (*track, *tick, text.as_str()))
         .collect();
-    let dialect = Dialect::of(taken.iter().map(|(_, text)| *text));
+    let dialect = Dialect::of(taken.iter().map(|(_, _, text)| *text));
+    if let Some(raws) = once_per_singer(&taken, dialect) {
+        return raws;
+    }
+    raws_of(taken.iter().map(|(_, tick, text)| (*tick, *text)), dialect)
+}
 
+/// How much of what the later tracks sing must repeat an earlier track, tick for tick and letter
+/// for letter, before a file is read as written once for each singer.
+const DOUBLED_SHARE_PERCENT: usize = 25;
+
+/// The syllables of a file that writes its words once for each singer, a track apiece, with what
+/// they sing together drawn once; `None` for any other file, which is read as one stream.
+/// KaraokeMachine's `once_per_singer`, taken whole.
+///
+/// **Which files: a quarter of what the later tracks sing repeats an earlier track exactly**, the
+/// same letters starting on the same tick. A part copied from one singer to the next does that
+/// wherever they sing together. A duet answering itself, an echo sung between the lead's words, or
+/// a second verse on a track of its own does not, and is read as before.
+///
+/// **One singer's words, and the others' only where that singer is silent.** The track with the
+/// most letters is kept whole. Each other track, fullest first, adds the lines it sings while every
+/// line kept so far is silent, and nothing else. The copies do not split their words alike (one
+/// writes `why ` where three write `wh`, a bare break and `y `) and drift apart by up to a beat in
+/// places, so matching syllables or choosing line by line leaves fragments (`whwhy`, a line ending
+/// in another singer's `te`); whole tracks leave none. A backing line sung under the lead's is the
+/// price.
+fn once_per_singer(taken: &[(usize, u64, &str)], dialect: Dialect) -> Option<Vec<Raw>> {
+    let mut tracks: Vec<usize> = taken.iter().map(|(track, ..)| *track).collect();
+    tracks.sort_unstable();
+    tracks.dedup();
+    if tracks.len() < 2 {
+        return None;
+    }
+    let mut parts: Vec<Vec<Raw>> = tracks
+        .iter()
+        .map(|&track| {
+            raws_of(
+                taken
+                    .iter()
+                    .filter(|(t, ..)| *t == track)
+                    .map(|(_, tick, text)| (*tick, *text)),
+                dialect,
+            )
+        })
+        .filter(|part| part.iter().any(|raw| !letters_of(&raw.text).is_empty()))
+        .collect();
+    if parts.len() < 2 || !sung_twice(&parts) {
+        return None;
+    }
+
+    // Fullest first; the sort is stable, so the earlier track wins a tie.
+    parts.sort_by_key(|part| {
+        std::cmp::Reverse(
+            part.iter()
+                .map(|raw| letters_of(&raw.text).len())
+                .sum::<usize>(),
+        )
+    });
+    // A track's first line opens with no break, and in a file that marks its lines it needs one,
+    // or it runs on from whatever line was kept before it. A file that marks none is left to the
+    // pauses.
+    let marked = parts
+        .iter()
+        .flatten()
+        .any(|raw| raw.break_before != Break::None);
+    let mut spans: Vec<(u64, u64)> = Vec::new();
+    let mut kept: Vec<Raw> = Vec::new();
+    for part in parts {
+        let mut added = Vec::new();
+        for mut line in lines_of(part) {
+            if marked {
+                line[0].break_before = line[0].break_before.max(Break::Line);
+            }
+            let start = line[0].tick;
+            let end = line
+                .iter()
+                .map(|raw| raw.end_tick.unwrap_or(raw.tick).max(raw.tick))
+                .max()
+                .unwrap_or(start);
+            if spans.iter().any(|&(from, to)| start <= to && from <= end) {
+                continue;
+            }
+            added.push((start, end));
+            kept.extend(line);
+        }
+        spans.extend(added);
+    }
+    kept.sort_by_key(|raw| raw.tick);
+    Some(kept)
+}
+
+/// One track's syllables cut into its lines, at the breaks it wrote.
+fn lines_of(part: Vec<Raw>) -> Vec<Vec<Raw>> {
+    let mut lines: Vec<Vec<Raw>> = Vec::new();
+    for raw in part {
+        match lines.last_mut() {
+            Some(line) if raw.break_before == Break::None => line.push(raw),
+            _ => lines.push(vec![raw]),
+        }
+    }
+    lines
+}
+
+/// Whether [`DOUBLED_SHARE_PERCENT`] of the syllables after the first track repeat an earlier
+/// track exactly: the same letters, from the same tick.
+fn sung_twice(parts: &[Vec<Raw>]) -> bool {
+    let mut later = 0usize;
+    let mut repeated = 0usize;
+    for (n, part) in parts.iter().enumerate().skip(1) {
+        for raw in part {
+            let letters = letters_of(&raw.text);
+            if letters.is_empty() {
+                continue;
+            }
+            later += 1;
+            if parts[..n].iter().any(|earlier| {
+                earlier
+                    .iter()
+                    .any(|other| other.tick == raw.tick && letters_of(&other.text) == letters)
+            }) {
+                repeated += 1;
+            }
+        }
+    }
+    later > 0 && repeated * 100 >= later * DOUBLED_SHARE_PERCENT
+}
+
+/// Lower case, letters and digits only, so `re.` and `re,` are one word.
+fn letters_of(text: &str) -> String {
+    text.chars()
+        .filter(|c| c.is_alphanumeric())
+        .flat_map(char::to_lowercase)
+        .collect()
+}
+
+/// One stream of accepted events read into syllables, under the habits measured for the file.
+fn raws_of<'a>(taken: impl IntoIterator<Item = (u64, &'a str)>, dialect: Dialect) -> Vec<Raw> {
     let mut raws: Vec<Raw> = Vec::new();
     let mut pending = Break::None;
     let mut after_key_annotation = false;
@@ -376,115 +501,6 @@ fn collect(
         });
     }
     raws.sort_by_key(|r| r.tick);
-    raws
-}
-
-/// The syllables of lyric events spread over several `tracks`, each sung line once.
-///
-/// **A file can give each singer a track of their own**, and then a line they sing together is in
-/// every one of those tracks, mostly at the same ticks: merged as one stream it reads "Ain't Ain't
-/// Ain't nonononothing". The tracks do not always cut the words alike (`wh` `y` on one, `why` on
-/// another) nor sing quite the same words (one adds a backing echo), so repeats are not dropped a
-/// syllable at a time, which would leave fragments; whole phrases are. Each track is read on its
-/// own and cut into phrases, at its line marks or, in a file without any, at pauses. Where phrases
-/// of different tracks overlap for at least half the shorter one, the one with the most letters is
-/// kept (on a tie, the earlier track's), so a solo stays whoever sings it and a line sung together
-/// is drawn once. A track that never overlaps another, as words split over tracks by verse, loses
-/// nothing.
-fn one_singer_at_a_time(
-    decoded: &[(usize, u64, Kind, String)],
-    tracks: &[usize],
-    micros: &impl Fn(u64) -> u64,
-) -> Vec<Raw> {
-    let per_track: Vec<(usize, Vec<Raw>)> = tracks
-        .iter()
-        .map(|&t| {
-            (
-                t,
-                collect(decoded, |track, kind, _| kind == Kind::Lyric && track == t),
-            )
-        })
-        .collect();
-    let marked = per_track
-        .iter()
-        .flat_map(|(_, raws)| raws)
-        .any(|r| r.break_before != Break::None);
-
-    /// A track's run of syllables between two line marks or pauses.
-    struct Phrase {
-        track: usize,
-        start: u64,
-        end: u64,
-        letters: usize,
-        raws: Vec<Raw>,
-    }
-    let mut phrases: Vec<Phrase> = Vec::new();
-    for (track, raws) in per_track {
-        let mut current: Vec<Raw> = Vec::new();
-        let mut flush = |current: &mut Vec<Raw>| {
-            if let (Some(first), Some(last)) = (current.first(), current.last()) {
-                phrases.push(Phrase {
-                    track,
-                    start: first.tick,
-                    end: last.end_tick.unwrap_or(last.tick).max(last.tick),
-                    letters: current
-                        .iter()
-                        .flat_map(|r| r.text.chars())
-                        .filter(|c| c.is_alphanumeric())
-                        .count(),
-                    raws: std::mem::take(current),
-                });
-            }
-        };
-        for raw in raws {
-            let new_phrase = current.last().is_some_and(|last| {
-                if marked {
-                    raw.break_before != Break::None
-                } else {
-                    micros(raw.tick).saturating_sub(micros(last.tick)) >= MAX_GAP_US
-                }
-            });
-            if new_phrase {
-                flush(&mut current);
-            }
-            current.push(raw);
-        }
-        flush(&mut current);
-    }
-
-    let overlap = |a: &Phrase, b: &Phrase| {
-        let shared = a.end.min(b.end) as i128 - a.start.max(b.start) as i128;
-        let shorter = (a.end - a.start).min(b.end - b.start) as i128;
-        shared >= 0 && shared * 2 >= shorter
-    };
-    let mut order: Vec<usize> = (0..phrases.len()).collect();
-    order.sort_by_key(|&i| {
-        let p = &phrases[i];
-        (std::cmp::Reverse(p.letters), p.track, p.start)
-    });
-    let mut kept: Vec<usize> = Vec::new();
-    for i in order {
-        let p = &phrases[i];
-        if !kept
-            .iter()
-            .any(|&k| phrases[k].track != p.track && overlap(&phrases[k], p))
-        {
-            kept.push(i);
-        }
-    }
-    kept.sort_by_key(|&i| (phrases[i].start, phrases[i].track));
-
-    let mut raws: Vec<Raw> = Vec::new();
-    for i in kept {
-        let mut phrase = std::mem::take(&mut phrases[i].raws);
-        // A phrase starts a line wherever it came from, as it did in its own track.
-        if marked && let Some(first) = phrase.first_mut() {
-            first.break_before = first.break_before.max(Break::Line);
-        }
-        // Whole phrases in the order they start, never sorted together syllable by syllable: two
-        // that overlap a little would otherwise be woven into each other.
-        raws.append(&mut phrase);
-    }
     raws
 }
 
@@ -1146,18 +1162,57 @@ mod tests {
     }
 
     #[test]
-    fn a_backing_echo_with_more_words_is_the_line_kept() {
+    fn the_track_with_more_words_is_the_one_kept() {
         let lines = lyrics(vec![
-            singer(&[(144, b"/your "), (48, b"fi"), (48, b"re")]),
+            singer(&[(0, b"Am "), (240, b"I "), (240, b"your "), (240, b"fire.")]),
             singer(&[
-                (0, b"/Am "),
-                (48, b"I "),
-                (48, b"(am I) "),
-                (48, b"your "),
-                (48, b"fire"),
+                (0, b"Am "),
+                (240, b"I "),
+                (120, b"(am I) "),
+                (120, b"your "),
+                (240, b"fire,"),
             ]),
         ]);
-        assert_eq!(texts(&lines), vec!["Am I (am I) your fire"]);
+        assert_eq!(texts(&lines), vec!["Am I (am I) your fire,"]);
+    }
+
+    #[test]
+    fn a_line_one_singer_splits_in_two_is_still_a_repeat() {
+        let lines = lyrics(vec![
+            singer(&[
+                (0, b"Ain't "),
+                (480, b"nothing "),
+                (480, b"but "),
+                (480, b"a "),
+                (480, b"heartache/"),
+            ]),
+            singer(&[
+                (0, b"Ain't "),
+                (480, b"nothing/"),
+                (480, b"but "),
+                (480, b"a "),
+                (480, b"heartache/"),
+            ]),
+        ]);
+        assert_eq!(texts(&lines), vec!["Ain't nothing but a heartache"]);
+    }
+
+    #[test]
+    fn a_duet_answering_itself_keeps_both_singers() {
+        // Two singers overlap, sharing `I` and `you`, the second answering between the first's
+        // words: not a part copied to each singer, so read as one stream, as before.
+        let lines = lyrics(vec![
+            singer(&[(0, b"I "), (240, b"love "), (240, b"you/")]),
+            singer(&[
+                (120, b"and "),
+                (240, b"I "),
+                (240, b"need "),
+                (240, b"you/"),
+            ]),
+        ]);
+        let all = joined(&lines);
+        assert!(all.contains("love") && all.contains("need"), "{all:?}");
+        assert_eq!(all.matches("you").count(), 2, "{all:?}");
     }
 
     #[test]
