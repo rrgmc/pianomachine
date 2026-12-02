@@ -1,0 +1,51 @@
+{# The favorites a package draws its songs from. Its own template, as KaraokeMachine's
+   `package_sourcing.html`, because adding or removing a source redraws it out of band: reloading the
+   page would put somebody back on the Songs tab after every list. #}
+<div id="package-sourcing" class="panel"{% if oob %} hx-swap-oob="true"{% endif %}>
+  <h3 style="margin-top:0">{{ "package-tab-sources"|t }}</h3>
+  {% if sources.is_empty() %}
+  <p class="dim">{{ "package-no-sources"|t }}</p>
+  {% else %}
+  <table>
+    <thead><tr><th>{{ "favorites-name"|t }}</th><th class="num">{{ "favorites-songs"|t }}</th><th></th><th></th></tr></thead>
+    <tbody>
+    {% for f in sources %}
+      <tr>
+        <td><a href="/songs?favorite={{ f.id }}">{{ f.name }}</a></td>
+        <td class="num">{{ f.song_count }}</td>
+        <td>{% if f.temporary %}<span class="tag warn">{{ "package-working-list"|t }}</span>{% endif %}</td>
+        <td>
+          <button class="danger" hx-post="/packages/{{ package_id }}/sources/remove"
+                  hx-vals='{"favorite": "{{ f.id }}"}'
+                  hx-target="#action-result" hx-swap="innerHTML">{{ "action-remove"|t }}</button>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+  {% if !any_favorites %}
+  <p class="dim"><a href="/favorites">{{ "package-no-favorites"|t }}</a></p>
+  {% else if choices.is_empty() %}
+  <p class="dim">{{ "package-every-list-is-a-source"|t }}</p>
+  {% else %}
+  <form class="row" hx-post="/packages/{{ package_id }}/sources/add"
+        hx-target="#action-result" hx-swap="innerHTML">
+    <label>{{ "package-also-source-from"|t }}
+      <select name="favorite">
+        {% for f in choices %}
+        <option value="{{ f.id }}">{{ f.name }} ({{ f.song_count }})</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button class="primary">{{ "curate-add"|t }}</button>
+  </form>
+  {% endif %}
+  <div class="row">
+    {% if !sources.is_empty() %}
+    <button hx-post="/packages/{{ package_id }}/sync"
+            hx-target="#action-result" hx-swap="innerHTML">{{ "package-add-new"|t }}</button>
+    <span class="dim">{{ "package-add-new-note"|t }}</span>
+    {% endif %}
+  </div>
+</div>
