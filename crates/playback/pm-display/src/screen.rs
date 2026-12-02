@@ -1972,9 +1972,7 @@ fn draw_loop_marks(
         let y = frame.y_of(at);
         canvas.set_draw_color(Color::RGB(255, 220, 120));
         canvas.fill_rect(FRect::new(0.0, y - 1.0, width, 2.0))?;
-        canvas.set_scale(2.0, 2.0)?;
-        canvas.draw_debug_text(label, FPoint::new(4.0, (y - 20.0) / 2.0))?;
-        canvas.set_scale(1.0, 1.0)?;
+        crate::ui::draw_debug_text_scaled(canvas, label, 8.0, y - 20.0, 2.0)?;
     }
     Ok(())
 }

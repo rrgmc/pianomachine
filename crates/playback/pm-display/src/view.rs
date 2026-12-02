@@ -9,6 +9,7 @@ use sdl3::render::{FPoint, FRect, WindowCanvas};
 
 use crate::color::{Coloring, Rgb, shade, text_on, tint};
 use crate::keyboard::{Keyboard, note_name};
+use crate::ui::draw_debug_text_scaled;
 
 /// How strongly a part's notes are drawn.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -747,21 +748,19 @@ pub(crate) fn draw_label(
     let chars = text.chars().count() as f32;
     let bottom = rect.y + rect.h - LABEL_MARGIN_Y / 2.0;
     canvas.set_draw_color(color);
-    canvas.set_scale(s, s)?;
     if stacked {
         let x = rect.x + (rect.w - GLYPH * s) / 2.0;
         let mut y = bottom - chars * GLYPH * s;
         let mut buf = [0; 4];
         for c in text.chars() {
-            canvas.draw_debug_text(c.encode_utf8(&mut buf), FPoint::new(x / s, y / s))?;
+            draw_debug_text_scaled(canvas, c.encode_utf8(&mut buf), x, y, s)?;
             y += GLYPH * s;
         }
     } else {
         let x = rect.x + (rect.w - chars * GLYPH * s) / 2.0;
         let y = bottom - GLYPH * s;
-        canvas.draw_debug_text(text, FPoint::new(x / s, y / s))?;
+        draw_debug_text_scaled(canvas, text, x, y, s)?;
     }
-    canvas.set_scale(1.0, 1.0)?;
     Ok(())
 }
 
