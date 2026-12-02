@@ -125,8 +125,10 @@ A small pink note after a part's name marks the part that plays the tune of the 
 song has lyrics and the tune can be told apart from the rest (the same detection as
 KaraokeMachine's). Songs where it cannot tell show no note.
 
-To see every part fall at once, click the **Play** heading over the boxes: it plays every part, and
-a second click goes back to the part you played last before.
+To see every part fall at once, click **Play all**, left of **Reset** under the parts list: every
+part is played, and the Play boxes turn green while the mode is on. They still switch as usual, so
+you can leave a few parts out. Click **Play all** again and every Play box goes back exactly as it
+was before.
 
 ### Auto-fit
 

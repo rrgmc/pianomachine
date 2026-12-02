@@ -35,7 +35,7 @@ in the parts list** (2026-12-01). In practice, every part falling on one roll st
 that are never played together onto the same keys: ten parts' notes over each other say nothing
 about any of them. Learning is one part at a time, and the screen should say so. For a few hours
 the earlier screen stayed behind a `--view all` option, to try the two in turn; once a click on
-the Play heading could show every part, the option was removed.
+the Play heading could show every part, the option was removed (the Play all button does it now).
 
 - **One part is in focus: the parts list's cursor, or, before it has moved, the busiest melodic
   part**, the one with the most notes, so a song just opened shows one clear part rather than
@@ -44,8 +44,8 @@ the Play heading could show every part, the option was removed.
 - **With no part played, only the part in focus falls**, and the keyboard fits it; the
   drum strip shows when the part in focus has drums, or with D. Played parts are drawn as before,
   so playing two hands at once is still two parts played.
-- **A click on the Play heading plays every part**, and so draws them all, as the earlier screen
-  did; see [the keys for parts](interface.md#the-keys-for-parts).
+- **The Play all button plays every part**, and so draws them all, as the earlier screen did,
+  until it is clicked again; see [the keys for parts](interface.md#the-keys-for-parts).
 - **Only parts played fall, on any roll** (2026-12-01; until then parts on any roll but the
   first fell there unplayed, as a reference beside the part in focus). A part's roll says where it
   falls, not whether: putting a part on a roll and finding it drawn without its Play box checked
