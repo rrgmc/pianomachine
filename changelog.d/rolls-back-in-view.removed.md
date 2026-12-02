@@ -1,1 +1,1 @@
-- The Parts panel's header no longer says how many parts you play and on how many rolls.
+- The Parts panel's header no longer says how many parts you play and on how many columns.

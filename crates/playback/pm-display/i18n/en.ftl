@@ -23,7 +23,7 @@ frame-loop-span = Loop { $from }-{ $to }
 # The heading when the list scrolls: which parts are in view.
 # Reset, waiting for a second click to confirm it.
 
-## A roll too narrow, longest first: the first that fits is drawn
+## A column too narrow, longest first: the first that fits is drawn
 
 screen-too-narrow-long = Too narrow: widen the window
 screen-too-narrow-short = Too narrow
@@ -110,16 +110,16 @@ panel-colors = Colors
 panel-drum-lanes = Drum lanes
 panel-drum-lanes-hint = Always, not only for a part with drums
 panel-part-lights = Part lights
-panel-rolls = Piano rolls
-panel-rolls-short = Rolls
+panel-columns = Columns
+panel-columns-short = Columns
 panel-rotate = Rotate
-panel-rotate-hint = Move every part to the next roll
-panel-roll = Roll { $roll }
-panel-roll-unnamed = No name
+panel-rotate-hint = Move every part to the next column
+panel-column = Column { $column }
+panel-column-unnamed = No name
 panel-rename = Rename
 panel-experimental = Experimental
 panel-beat-lines = Beat lines
-panel-roll-chords = Chords on the rolls
+panel-roll-chords = Chords on the columns
 panel-roll-chords-off = Off
 panel-roll-chords-chart = Chart
 panel-roll-chords-detected = Detected

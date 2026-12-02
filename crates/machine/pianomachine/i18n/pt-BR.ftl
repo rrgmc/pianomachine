@@ -5,7 +5,7 @@
 keys-title = Teclas
 keys-section-playing = Tocando
 keys-section-parts = Partes
-keys-section-rolls = Rolos
+keys-section-columns = Colunas
 keys-section-practice = Estudo
 keys-section-view = Visual
 keys-section-midi = MIDI
@@ -29,14 +29,14 @@ keys-unsolo-all = tirar todo solo
 keys-reset-parts = zerar as partes
 keys-grouping = curadas / por canal
 keys-views = as visões da música
-keys-next-roll = parte para o próximo rolo
-keys-new-roll = parte para um rolo novo
-keys-picked-next-roll = parte escolhida, próximo rolo
-keys-picked-new-roll = parte escolhida, rolo novo
-keys-fewer-more-rolls = menos / mais rolos
-keys-rotate-rolls = girar os rolos
-keys-all-first-roll = toda parte no rolo 1
-keys-name-roll = dar nome ao rolo da parte escolhida
+keys-next-column = parte para a próxima coluna
+keys-new-column = parte para uma coluna nova
+keys-picked-next-column = parte escolhida, próxima coluna
+keys-picked-new-column = parte escolhida, coluna nova
+keys-fewer-more-columns = menos / mais colunas
+keys-rotate-columns = girar as colunas
+keys-all-first-column = toda parte na coluna 1
+keys-name-column = dar nome à coluna da parte escolhida
 keys-speed = mais lento / mais rápido
 keys-transpose = transpor
 keys-loop = início / fim da repetição
@@ -107,7 +107,7 @@ notice-try-again = Tentar de novo
 notice-download = Baixar
 notice-not-now = Agora não
 
-## As partes e os rolos
+## As partes e as colunas
 
 parts-reset-confirm = Clique em Zerar de novo (ou aperte R) para zerar todas as partes
 parts-reset = Partes zeradas
@@ -115,19 +115,19 @@ parts-curated = Partes curadas
 parts-by-channel = Partes por canal
 parts-cannot-switch = Não foi possível trocar as partes: { $error }
 parts-loose-by-channel = As partes de um arquivo solto já são por canal
-rolls-count = { $count ->
-    [one] Um rolo
-   *[other] { $count } rolos
+columns-count = { $count ->
+    [one] Uma coluna
+   *[other] { $count } colunas
  }
-rolls-no-part = Não há parte { $part }
-rolls-alone = A parte { $part } já está sozinha no rolo
-rolls-nothing-to-rotate = Um rolo: nada para girar
-rolls-at-most = No máximo { $count } rolos
-rolls-at-least = Pelo menos um rolo
-rolls-rotated-left = Rolos girados para a esquerda
-rolls-rotated-right = Rolos girados para a direita
-rolls-all-first = Toda parte no rolo 1
-rolls-naming = Nome do rolo { $roll }: Enter guarda, Esc desiste
+columns-no-part = Não há parte { $part }
+columns-alone = A parte { $part } já está sozinha na coluna
+columns-nothing-to-rotate = Uma coluna: nada para girar
+columns-at-most = No máximo { $count } colunas
+columns-at-least = Pelo menos uma coluna
+columns-rotated-left = Colunas giradas para a esquerda
+columns-rotated-right = Colunas giradas para a direita
+columns-all-first = Toda parte na coluna 1
+columns-naming = Nome da coluna { $column }: Enter guarda, Esc desiste
 
 ## O que uma tecla ou um botão acabou de fazer
 
@@ -154,11 +154,11 @@ notice-lyrics-on = Letra ligada
 notice-chords-on = Cifras sobre a letra ligadas
 notice-chords-off = Cifras sobre a letra desligadas
 notice-no-chords = Esta música não marca acordes
-notice-roll-chords = Acordes nos rolos: { $value }
+notice-roll-chords = Acordes nas colunas: { $value }
 notice-beat-lines-on = Linhas dos tempos ligadas
 notice-beat-lines-off = Linhas dos tempos desligadas
-notice-last-chord-on = Último acorde no canto dos rolos ligado
-notice-last-chord-off = Último acorde no canto dos rolos desligado
+notice-last-chord-on = Último acorde no canto das colunas ligado
+notice-last-chord-off = Último acorde no canto das colunas desligado
 notice-lyrics-off = Letra desligada
 notice-note-names-on = Nomes das notas ligados
 notice-note-names-off = Nomes das notas desligados

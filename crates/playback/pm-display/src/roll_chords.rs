@@ -1,28 +1,28 @@
-//! Chords on the piano rolls, an experimental setting: at each change of chord, a faint line
-//! across the roll at the moment the chord starts, falling with the notes so it reaches the
-//! keyboard as the chord sounds, and the chord's name just above it, in the main text size scaled to
-//! [`NAME_SCALE`], a step below the note names in the falling boxes. The line is drawn before the
-//! notes, under them ([`Layer::Lines`]), so it never crosses a note's box; the name after them,
-//! over them ([`Layer::Names`]), so a long note never hides it, at the roll's left, or slid right
+//! Chords on the columns, an experimental setting: at each change of chord, a faint line
+//! across the column at the moment the chord starts, falling with the notes so it reaches the
+//! keyboard as the chord sounds, and the chord's name just above it, in the main text size scaled
+//! to [`NAME_SCALE`], a step below the note names in the falling boxes. The line is drawn before
+//! the notes, under them ([`Layer::Lines`]), so it never crosses a note's box; the name after them,
+//! over them ([`Layer::Names`]), so a long note never hides it, at the column's left, or slid right
 //! to the first place no note box crosses, so it never covers a note's name either.
 //!
 //! The chords come from one of two sources ([`RollChords`]): the song's own chart
-//! ([`Song::chord_marks`], as written, the same on every roll), or chords detected from each part's
-//! own notes ([`pm_song::detect_parts`]), a roll showing those of the part on it that names chords
-//! longest; a detected chord's line at the beat it is named from, or where its notes are struck
-//! ([`pm_song::struck_parts`]). [`placed`] decides, with no SDL, which lines are in view and which of them have room
-//! for their name.
+//! ([`Song::chord_marks`], as written, the same on every column), or chords detected from each
+//! part's own notes ([`pm_song::detect_parts`]), a column showing those of the part on it that
+//! names chords longest; a detected chord's line at the beat it is named from, or where its notes
+//! are struck ([`pm_song::struck_parts`]). [`placed`] decides, with no SDL, which lines are in view
+//! and which of them have room for their name.
 //!
 //! A chord held long is named again ([`with_repeats`]): at the first bar line at least half the
-//! roll's height after its name, and so on while it lasts, the name alone with no line, since the
+//! column's height after its name, and so on while it lasts, the name alone with no line, since the
 //! chord does not change there. The repeats count from the chord's start, so they keep their bars
-//! as the roll falls, and the chord sounding at the keyboard is named on the roll above it too.
+//! as the column falls, and the chord sounding at the keyboard is named on the column above it too.
 //!
-//! The last chord to reach the keyboard can be named in the roll's top-right corner too
+//! The last chord to reach the keyboard can be named in the column's top-right corner too
 //! ([`last_passed`], [`draw_last`]), another experimental setting: in the main text size, on a dark
 //! plate so it reads over the notes falling under it, and kept until the next chord reaches the
-//! keyboard, so it says what is sounding, or what sounded last, without looking down the roll; but
-//! gone [`LINGER_US`] after its chord ends with none after it, as in a break with no notes.
+//! keyboard, so it says what is sounding, or what sounded last, without looking down the column;
+//! but gone [`LINGER_US`] after its chord ends with none after it, as in a break with no notes.
 //!
 //! Beat lines ([`draw_beats`]), another experimental setting, are drawn the same way, before the
 //! chords: a fainter line at every beat of the tempo map, the bar's first in a color of its own.
@@ -34,13 +34,13 @@ use sdl3::render::{BlendMode, FRect, WindowCanvas};
 use crate::text::Text;
 use crate::view::Frame;
 
-/// Which chords the piano rolls show.
+/// Which chords the columns show.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum RollChords {
     /// None.
     #[default]
     Off,
-    /// The song's own chart, its chord marks as written, on every roll.
+    /// The song's own chart, its chord marks as written, on every column.
     Chart,
     /// Chords detected from each part's own notes, each line at the beat the chord is named from.
     Detected,
@@ -99,7 +99,7 @@ const PLATE: Color = Color::RGBA(12, 14, 22, 200);
 /// How long the last chord stays named in the corner after it ends, with no chord after it: long
 /// enough to bridge a chord played short, short enough that a break clears it.
 const LINGER_US: u64 = 2_000_000;
-/// Room between a name and the line under it, and the roll's left edge, in pixels.
+/// Room between a name and the line under it, and the column's left edge, in pixels.
 const PAD: f32 = 3.0;
 /// A chord name's size against the main text size: a step below the note names in the boxes, so
 /// it reads without standing out over them.
@@ -118,9 +118,9 @@ pub(crate) enum Layer {
 /// the chord's name.
 pub(crate) type PartMarks = Vec<Vec<(u64, u64, String)>>;
 
-/// The chords detected for each part of `parts`, transposed by `transpose`, as the rolls label
+/// The chords detected for each part of `parts`, transposed by `transpose`, as the columns label
 /// them, by part number: at each change's start, and where each change is struck; and how long
-/// each part names a chord, in microseconds, to choose between the parts on one roll.
+/// each part names a chord, in microseconds, to choose between the parts on one column.
 pub(crate) fn part_marks(
     song: &Song,
     parts: &Parts,
@@ -224,8 +224,8 @@ pub(crate) fn last_passed<S: AsRef<str>>(
         .filter(|name| !name.is_empty())
 }
 
-/// Draws `name` in the top-right corner of `frame`'s roll, in `text`'s size, on a [`PLATE`]; not
-/// on a roll too narrow for it.
+/// Draws `name` in the top-right corner of `frame`'s column, in `text`'s size, on a [`PLATE`]; not
+/// on a column too narrow for it.
 pub(crate) fn draw_last(
     canvas: &mut WindowCanvas,
     text: &Text,
@@ -301,7 +301,7 @@ pub(crate) fn beats_in_view(beats: &[Beat], from_us: u64, until_us: u64) -> &[Be
     &beats[first..last.max(first)]
 }
 
-/// Draws a line across `frame`'s roll at each beat of `map` in view that a player counts
+/// Draws a line across `frame`'s column at each beat of `map` in view that a player counts
 /// ([`TempoMap::is_counted`]: a dotted beat in 6/8, 9/8 or 12/8), the bar's first in [`DOWNBEAT`],
 /// the others in [`BEAT`].
 pub(crate) fn draw_beats(
@@ -313,7 +313,7 @@ pub(crate) fn draw_beats(
 }
 
 /// Draws the beat lines of `map` falling in `frame` from `left` to `right`, as [`draw_beats`]
-/// does over a roll: the drum strip has them too.
+/// does over a column: the drum strip has them too.
 pub(crate) fn draw_beats_across(
     canvas: &mut WindowCanvas,
     frame: &Frame,
@@ -331,10 +331,10 @@ pub(crate) fn draw_beats_across(
     Ok(())
 }
 
-/// Draws `layer` of `marks` (by time, as `(start, end, name)`) on `frame`'s roll: the lines, or
+/// Draws `layer` of `marks` (by time, as `(start, end, name)`) on `frame`'s column: the lines, or
 /// the names in `text` scaled to [`NAME_SCALE`], clear of the note `boxes` drawn on it; a chord
-/// held for more than half the roll named again at the bars of `map` ([`with_repeats`]); with
-/// `last`, the chord that last reached the keyboard named in the roll's top-right corner too
+/// held for more than half the column named again at the bars of `map` ([`with_repeats`]); with
+/// `last`, the chord that last reached the keyboard named in the column's top-right corner too
 /// ([`draw_last`]).
 pub(crate) fn draw<S: AsRef<str>>(
     canvas: &mut WindowCanvas,
@@ -516,7 +516,7 @@ mod tests {
 
     #[test]
     fn a_name_slides_right_past_the_boxes_across_it() {
-        // A name 20 wide, its band 80 to 97, on a roll from 0 to 200.
+        // A name 20 wide, its band 80 to 97, on a column from 0 to 200.
         let band = |boxes: &[FRect]| clear_x(0.0, 200.0, 80.0, 97.0, 20.0, boxes);
         assert_eq!(band(&[]), Some(PAD), "nothing in the way: the left edge");
         // A box above the band and one below it are not in the way.
@@ -532,7 +532,7 @@ mod tests {
             FRect::new(55.0, 85.0, 10.0, 5.0),
         ];
         assert_eq!(band(&crossing), Some(65.0 + PAD));
-        // A roll full across the band has no room.
+        // A column full across the band has no room.
         assert_eq!(band(&[FRect::new(0.0, 0.0, 200.0, 200.0)]), None);
     }
 }

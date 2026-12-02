@@ -145,7 +145,7 @@ of a solo, lights no keys.
 
 The screen shows the parts you play. A song opens with the part that has the most notes played.
 Clicking a part's row in the Parts panel, or one of its falling notes, selects it. To keep another
-part in view, play it on [another piano roll](#more-piano-rolls), beside the one you learn. The
+part in view, play it on [another column](#more-columns), beside the one you learn. The
 drums are always the last part of a song opened as a file, wherever they start.
 
 If no part is left for you to play, the screen just shows the song falling, which is handy for
@@ -171,7 +171,7 @@ switches to colors by pitch in the meantime.
 The keyboard fits the passage being played, so the keys get wider where the notes stay close
 together. **Z** (or **Fit the keyboard** in the View panel) turns this off, and the keyboard covers the range of
 the whole song. To keep the keyboard from changing all the time, it is fitted in sections of at least
-fifteen seconds. With several rolls, a roll whose parts have finished, or rest for a long while,
+fifteen seconds. With several columns, a column whose parts have finished, or rest for a long while,
 shrinks to one octave, giving its room to the others. Each change falls toward the keyboard as a blue line, with arrows showing which way
 each end will move, and then the keys slide smoothly to the new range. Start with `--auto-fit off` to
 have it off for one run.
@@ -206,9 +206,9 @@ package; a loose MIDI or KAR file gets one part per MIDI channel, named after it
 
 The **Parts** panel opens at the right of the falling notes, beside them. **Tab**, or the
 **Parts** button, opens and closes it. A song opens with it open. The double arrow beside its
-close button makes it **slim**, and back: a narrower panel with the piano rolls, each part's
+close button makes it **slim**, and back: a narrower panel with the columns, each part's
 picture and name, and Show every part, Reset and Views as pictures. The **⋯** button at the end of
-a part's row opens a line under it with its roles, roll and Solo; click it again to close it. Open
+a part's row opens a line under it with its roles, column and Solo; click it again to close it. Open
 as many as you like.
 Each part has a row with its
 number in the part's color, a light, its name, and its **role**:
@@ -224,8 +224,8 @@ Click a role to give it to the part. One part always falls: the last part with P
 keeps it until you give another part one. The role chosen lights up in its own color: Play in yellow,
 View in blue and Off in red; Hear in gray. The
 headphones after the roles are **Solo**: they make only the soloed parts heard. With more than one
-[piano roll](#more-piano-rolls), a small chip before them shows the number of the roll the part
-falls on, in the roll's color; click it to move the part to the next roll.
+[column](#more-columns), a small chip before them shows the number of the column the part
+falls on, in the column's color; click it to move the part to the next column.
 
 The panel fits the window. With many parts it changes to a denser layout: a single row per part
 with the roles as pictures only, and then a row with just the role's picture, which you click to
@@ -235,7 +235,7 @@ step it through the four. When even that does not fit, the list scrolls with the
 bar over every stretch of the song where the part plays, as high as how busy it is there, with a
 line where the song is now. Press it again for the roles. PianoMachine remembers which you chose.
 
-Above the parts is how many [piano rolls](#more-piano-rolls) there are, with **−** and **+**. Under
+Above the parts is how many [columns](#more-columns) there are, with **−** and **+**. Under
 the parts are **Show
 every part**, **Reset** and **Views**, and at the foot **By channel**, which switches to the parts
 by channel (see below).
@@ -255,11 +255,11 @@ For every part at once:
 | **0** | Play only the part under the cursor |
 | **Shift+0** | Unmute all |
 | **Ctrl+0** | Unsolo all |
-| **Alt+0** | Put every part back on the first piano roll |
-| **Alt+N** | [Name the piano roll](#more-piano-rolls) of the part picked: type, then **Enter** |
-| **Alt+-** / **Alt+=** | One piano roll fewer / more |
-| **Alt+]** / **Alt+[** | [Rotate the piano rolls](#more-piano-rolls) right / left |
-| **R**, or **Reset** in the Parts panel | Put everything back as the song opened: nothing played, muted or soloed, one roll, every drum sounding. Press or click it twice: the first asks "Sure?" |
+| **Alt+0** | Put every part back on the first column |
+| **Alt+N** | [Name the column](#more-columns) of the part picked: type, then **Enter** |
+| **Alt+-** / **Alt+=** | One column fewer / more |
+| **Alt+]** / **Alt+[** | [Rotate the columns](#more-columns) right / left |
+| **R**, or **Reset** in the Parts panel | Put everything back as the song opened: nothing played, muted or soloed, one column, every drum sounding. Press or click it twice: the first asks "Sure?" |
 | **Tab** | Open or close the Parts panel |
 
 ### Curated parts or parts by channel
@@ -280,8 +280,8 @@ Every part, including those past 9, can be reached with the panel's cursor:
 | **Enter** | Play the part under the cursor |
 | **Shift+Enter** | Mute it |
 | **Ctrl+Enter** | Solo it |
-| **Alt+Enter** | Move it to the next piano roll |
-| **Alt+Shift+Enter** | Put it alone on a new piano roll |
+| **Alt+Enter** | Move it to the next column |
+| **Alt+Shift+Enter** | Put it alone on a new column |
 
 The panel scrolls to keep the cursor in view.
 
@@ -292,48 +292,48 @@ parts are playing, in the full Parts panel and the slim one. **N** turns the lig
 the iPad they are always on. When notes are colored by part, each name is
 drawn in its part's color.
 
-### More piano rolls
+### More columns
 
-A part with many notes can crowd the others. You can have several piano rolls side by side, each
+A part with many notes can crowd the others. You can have several columns side by side, each
 with its own keyboard, and put each part on the one you want.
 
-- **Alt+=** and **Alt+-**, or **Piano rolls** **+** and **−** at the top of the Parts panel,
-  add a roll and take one away, up to nine. The keys narrow to share the window; a roll whose
+- **Alt+=** and **Alt+-**, or **Columns** **+** and **−** at the top of the Parts panel,
+  add a column and take one away, up to nine. The keys narrow to share the window; a column whose
   keys get too narrow to read says **Too narrow** across its top, until you widen the window or
-  take a roll away.
-  Taking one away removes an empty roll if there is one; otherwise the last roll's parts move to
+  take a column away.
+  Taking one away removes an empty column if there is one; otherwise the last column's parts move to
   the one before it.
-- Each part's roll chip in the Parts panel shows which roll it falls on, in the roll's color.
-  Click it, or press **Alt** + number, to move the part to the next roll (after the last it goes
+- Each part's column chip in the Parts panel shows which column it falls on, in the column's color.
+  Click it, or press **Alt** + number, to move the part to the next column (after the last it goes
   back to the first). This does not change its role.
-- **Alt+Shift** + number puts that part alone on a new roll at the right, and plays it.
-- **Alt+]**, or **Rotate** in the View panel, rotates the rolls: every part
-  moves to the next roll, and the last roll's parts to the first (roll 1 to 2, 2 to 3, 3 to 1), so
-  the rightmost roll comes to the left. **Alt+[** rotates them the other way.
-- Only the parts you play fall, on whichever roll they are. Each roll shows only the keys of the
+- **Alt+Shift** + number puts that part alone on a new column at the right, and plays it.
+- **Alt+]**, or **Rotate** in the View panel, rotates the columns: every part
+  moves to the next column, and the last column's parts to the first (column 1 to 2, 2 to 3, 3 to 1), so
+  the rightmost column comes to the left. **Alt+[** rotates them the other way.
+- Only the parts you play fall, on whichever column they are. Each column shows only the keys of the
   parts you play on it, so its keys are as wide as possible. Each is numbered at its top left; a
-  roll with no part you play shows one octave, dimmed. A roll with no part on it at all is not
-  shown until you move a part onto it; the other rolls keep their numbers.
-- With more than one roll, each roll has its own color, always the same for the same roll: its
-  number at the top is in that color, and so is the roll chip of every part on it. Beside the
-  number are the pictures of the parts on that roll, dimmed for those you do not play.
-- With more than one roll shown, the roll of the part picked in the Parts panel is framed where its
-  notes fall, so you see which roll it falls on, while that part is played. The drums fall on no
-  roll, so picking them frames none.
-- **Name a roll**, such as "Right hand": click its number at the top of the roll or its
+  column with no part you play shows one octave, dimmed. A column with no part on it at all is not
+  shown until you move a part onto it; the other columns keep their numbers.
+- With more than one column, each column has its own color, always the same for the same column: its
+  number at the top is in that color, and so is the column chip of every part on it. Beside the
+  number are the pictures of the parts on that column, dimmed for those you do not play.
+- With more than one column shown, the column of the part picked in the Parts panel is framed where its
+  notes fall, so you see which column it falls on, while that part is played. The drums fall on no
+  column, so picking them frames none.
+- **Name a column**, such as "Right hand": click its number at the top of the column or its
   **Rename** in the View panel, or press
-  **Alt+N** for the roll of the part picked in the Parts panel (even with just one roll), type the
+  **Alt+N** for the column of the part picked in the Parts panel (even with just one column), type the
   name and press **Enter**; **Esc** leaves it as it was, and an empty name takes it away. The name
-  shows at the top of the roll, after its number. It moves with the roll's parts when you rotate
-  the rolls, and a view keeps it. If you take a roll away by mistake, the next roll you add gets
+  shows at the top of the column, after its number. It moves with the column's parts when you rotate
+  the columns, and a view keeps it. If you take a column away by mistake, the next column you add gets
   its name back (until you reset the parts or close the song).
-- Start with `--rolls 3`, or `--roll 2:3,4` to put parts 3 and 4 on roll 2; `--roll-name
-  "2:Left hand"` names roll 2.
+- Start with `--columns 3`, or `--column 2:3,4` to put parts 3 and 4 on column 2; `--column-name
+  "2:Left hand"` names column 2.
 
 ### Views
 
 A **view** puts the parts back as you set them, in one pick: which parts you play, which are muted
-or soloed, curated or by channel, how many rolls, their names and which roll each part is on, and
+or soloed, curated or by channel, how many columns, their names and which column each part is on, and
 the drum lanes muted or soloed. Save as many as you like for a song, such as "Right hand" or "Bass and drums".
 
 - **V** opens the song's views.
@@ -414,9 +414,9 @@ The bottom bar's **Loop** button does the same three steps.
 
 The **View** panel has what the screen shows: lyrics, chords over the lyrics, note names, repeated
 note names, how the keys fit, the colors, the drum lanes, the part lights (not on the iPad, where
-they are always on), and the piano rolls:
+they are always on), and the columns:
 **Rotate**, and a **Rename** for each (how many is set in the Parts panel). Under **Experimental** is what is still being
-tried: beat lines on the rolls, which chords the rolls show, and the last chord played.
+tried: beat lines on the columns, which chords the columns show, and the last chord played.
 
 The **Settings** panel has what you change least: the sound bank playing (**Choose…** another, and
 how its download is going), the MIDI instruments out and in (**Change** opens their lists), the channels heard, MIDI
@@ -438,27 +438,27 @@ words, each over the syllable where it starts, and the chord already sounding at
 line. They are shown as the file writes them: a file in solfège shows `LA-` for A minor, and a
 transposed song still shows the chords of the original key.
 
-**Chords on the rolls** (Settings, under Experimental; off at first, or `--roll-chords
-off|chart|detected|struck`) draws a faint line across a piano roll where each chord starts, falling
-with the notes, with the chord's name above it, as large as the notes' names, at the roll's left or,
+**Chords on the columns** (Settings, under Experimental; off at first, or `--roll-chords
+off|chart|detected|struck`) draws a faint line across a column where each chord starts, falling
+with the notes, with the chord's name above it, as large as the notes' names, at the column's left or,
 past the notes there, the first free place to the right. **The song's chart** shows the chords the
-file marks, as written, on every roll. **Detected per part** names the chords each part plays
-from its own notes (`Am7`, `F#`, `C/E`, following a transposition), on the roll of the part that
+file marks, as written, on every column. **Detected per part** names the chords each part plays
+from its own notes (`Am7`, `F#`, `C/E`, following a transposition), on the column of the part that
 holds the most chords: a part that plays one note at a time, such as the tune or the bass,
 gets none. A detected chord's line falls at the beat it is named from, or, with **detected per
 part, where struck**, where the chord's notes are played, so a chord played a little early or late
 lines up with its notes. A chord held for a long time is named again, with no line, at a bar line
-about half a roll further up, so its name stays in sight while it lasts. Detected chords agree with
+about half a column further up, so its name stays in sight while it lasts. Detected chords agree with
 a human chart about three beats in four.
 
-**Last chord in the rolls' corner** (Settings, under Experimental; off at first, or
-`--last-chord on`) names, in the top-right corner of each roll, the last chord to reach the
+**Last chord in the columns' corner** (Settings, under Experimental; off at first, or
+`--last-chord on`) names, in the top-right corner of each column, the last chord to reach the
 keyboard, in larger letters on a dark plate, until the next one does: what is sounding, without
-looking down the roll. After a chord ends with none after it, as in a break, it goes away two
-seconds later. It shows the chords the rolls show, so it needs **Chords on the rolls** on.
+looking down the column. After a chord ends with none after it, as in a break, it goes away two
+seconds later. It shows the chords the columns show, so it needs **Chords on the columns** on.
 
-**Beat lines on the rolls** (Settings, under Experimental; off at first, or `--beat-lines on`)
-draws a faint gray line across the piano rolls and the drum lanes at every beat, falling with the notes, and an amber
+**Beat lines on the columns** (Settings, under Experimental; off at first, or `--beat-lines on`)
+draws a faint gray line across the columns and the drum lanes at every beat, falling with the notes, and an amber
 one at the first beat of each bar. The beats are the ones the file's time signature counts, and in
 6/8, 9/8 and 12/8 the dotted beats a player counts: two, three and four to a bar.
 
@@ -606,7 +606,7 @@ rates them. It never counts toward the main score. A backing track, whose words 
 flagged and can be filtered. A song's page also says which channel plays the sung melody and marks
 the part that plays it.
 
-**Chords.** The scan also measures how a song's chords would show on PianoMachine's piano rolls:
+**Chords.** The scan also measures how a song's chords would show on PianoMachine's columns:
 how much of the song its chords are named over, and, when the file carries a chord chart, how often
 the detected chords agree with it. Filter the Songs list by **Chords** (shown over 90% of the
 song, the file has a chart, detection agrees with the chart, shown under half of it) or sort by
@@ -682,8 +682,8 @@ program, recenter a stray pitch bend) and its `default_transpose` are applied wh
 | **Ctrl+Shift+L** | Instrument names translated or in their original English |
 | **Ctrl+,** | Settings |
 | **F10** | Open the packages folder (on the song list too) |
-| **1**–**9** | Play a part (with **Shift**: mute; **Ctrl**: solo; **Alt**: next roll; **Alt+Shift**: a new roll) |
-| **0** | Play only the part under the cursor (with **Shift**: unmute all; **Ctrl**: unsolo all; **Alt**: all on roll 1) |
+| **1**–**9** | Play a part (with **Shift**: mute; **Ctrl**: solo; **Alt**: next column; **Alt+Shift**: a new column) |
+| **0** | Play only the part under the cursor (with **Shift**: unmute all; **Ctrl**: unsolo all; **Alt**: all on column 1) |
 | **Page Up** / **Page Down**, **Enter** | Move the parts cursor, play the part under it |
 | **R** | Reset every part (press twice to confirm) |
 | **C** | Curated parts or parts by channel (packaged songs) |
@@ -692,7 +692,7 @@ program, recenter a stray pitch bend) and its `default_transpose` are applied wh
 | **N** | Activity lights on or off |
 | **G** | The parts' timelines in place of their roles, or the roles |
 | **D** | Always show the drum lanes |
-| **-** / **=** | Slower, faster (with **Alt**: one piano roll fewer, more) |
+| **-** / **=** | Slower, faster (with **Alt**: one column fewer, more) |
 | **A** / **B** / **Backspace** | Loop start, loop end, clear the loop |
 | **Up** / **Down** | Transpose |
 | **M** / **Shift+M** | Metronome, count-in |

@@ -367,8 +367,8 @@ mod tests {
                 .map(|&name| View {
                     name: name.into(),
                     by_channel: false,
-                    rolls: 1,
-                    roll_names: Vec::new(),
+                    columns: 1,
+                    column_names: Vec::new(),
                     parts: Vec::new(),
                     drum_muted: Vec::new(),
                     drum_solo: Vec::new(),

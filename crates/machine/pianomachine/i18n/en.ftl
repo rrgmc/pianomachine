@@ -13,7 +13,7 @@
 keys-title = Keys
 keys-section-playing = Playing
 keys-section-parts = Parts
-keys-section-rolls = Rolls
+keys-section-columns = Columns
 keys-section-practice = Practice
 keys-section-view = View
 keys-section-midi = MIDI
@@ -37,14 +37,14 @@ keys-unsolo-all = unsolo all
 keys-reset-parts = reset the parts
 keys-grouping = curated / by channel
 keys-views = the song's views
-keys-next-roll = part to the next roll
-keys-new-roll = part to a new roll
-keys-picked-next-roll = picked part, next roll
-keys-picked-new-roll = picked part, new roll
-keys-fewer-more-rolls = fewer / more rolls
-keys-rotate-rolls = rotate the rolls
-keys-all-first-roll = every part on roll 1
-keys-name-roll = name the picked part's roll
+keys-next-column = part to the next column
+keys-new-column = part to a new column
+keys-picked-next-column = picked part, next column
+keys-picked-new-column = picked part, new column
+keys-fewer-more-columns = fewer / more columns
+keys-rotate-columns = rotate the columns
+keys-all-first-column = every part on column 1
+keys-name-column = name the picked part's column
 keys-speed = slower / faster
 keys-transpose = transpose
 keys-loop = loop start / end
@@ -112,7 +112,7 @@ notice-try-again = Try again
 notice-download = Download
 notice-not-now = Not now
 
-## The parts and the rolls
+## The parts and the columns
 
 parts-reset-confirm = Click Reset again (or press R) to reset every part
 parts-reset = Parts reset
@@ -120,19 +120,19 @@ parts-curated = Curated parts
 parts-by-channel = Parts by channel
 parts-cannot-switch = Cannot switch the parts: { $error }
 parts-loose-by-channel = A loose file's parts are already by channel
-rolls-count = { $count ->
-    [one] One roll
-   *[other] { $count } rolls
+columns-count = { $count ->
+    [one] One column
+   *[other] { $count } columns
  }
-rolls-no-part = There is no part { $part }
-rolls-alone = Part { $part } is alone on its roll already
-rolls-nothing-to-rotate = One roll: nothing to rotate
-rolls-at-most = { $count } rolls at most
-rolls-at-least = One roll at least
-rolls-rotated-left = Rolls rotated left
-rolls-rotated-right = Rolls rotated right
-rolls-all-first = Every part on roll 1
-rolls-naming = Naming roll { $roll }: Enter keeps, Esc drops
+columns-no-part = There is no part { $part }
+columns-alone = Part { $part } is alone on its column already
+columns-nothing-to-rotate = One column: nothing to rotate
+columns-at-most = { $count } columns at most
+columns-at-least = One column at least
+columns-rotated-left = Columns rotated left
+columns-rotated-right = Columns rotated right
+columns-all-first = Every part on column 1
+columns-naming = Naming column { $column }: Enter keeps, Esc drops
 
 ## What a key or a button just did
 
@@ -159,11 +159,11 @@ notice-lyrics-on = Lyrics on
 notice-chords-on = Chords over the lyrics on
 notice-chords-off = Chords over the lyrics off
 notice-no-chords = This song marks no chords
-notice-roll-chords = Chords on the rolls: { $value }
+notice-roll-chords = Chords on the columns: { $value }
 notice-beat-lines-on = Beat lines on
 notice-beat-lines-off = Beat lines off
-notice-last-chord-on = Last chord in the rolls' corner on
-notice-last-chord-off = Last chord in the rolls' corner off
+notice-last-chord-on = Last chord in the columns' corner on
+notice-last-chord-off = Last chord in the columns' corner off
 notice-lyrics-off = Lyrics off
 notice-note-names-on = Note names on
 notice-note-names-off = Note names off
@@ -185,7 +185,7 @@ language-system = System language: { $language }
 language-chosen = PianoMachine is now in English
 list-hint = Up/Down choose   Enter or click pick   Esc close
 
-## What the chords on the rolls are, in the notice that says it
+## What the chords on the columns are, in the notice that says it
 
 settings-off = off
 settings-roll-chords-chart = the song's chart

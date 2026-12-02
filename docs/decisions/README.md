@@ -47,7 +47,8 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [The part playing the sung line is marked in the parts list](display.md#the-part-playing-the-sung-line-is-marked-in-the-parts-list)
 - [A part's notes fall in one color, played or not](display.md#a-parts-notes-fall-in-one-color-played-or-not)
 - [A piano roll for every melodic part, behind a view per part](display.md#a-piano-roll-for-every-melodic-part-behind-a-view-per-part)
-- [Busy parts can fall on piano rolls of their own](display.md#busy-parts-can-fall-on-piano-rolls-of-their-own)
+- [The places parts fall on are columns; a piano roll is what one shows](display.md#the-places-parts-fall-on-are-columns-a-piano-roll-is-what-one-shows)
+- [Busy parts can fall on columns of their own](display.md#busy-parts-can-fall-on-columns-of-their-own)
 - [The keyboard fits the parts played](display.md#the-keyboard-fits-the-parts-played)
 - [Auto-fit: the keys can follow the song, in sections of fifteen seconds](display.md#auto-fit-the-keys-can-follow-the-song-in-sections-of-fifteen-seconds)
 - [The keyboard leaves out stray notes](display.md#the-keyboard-leaves-out-stray-notes)
@@ -57,7 +58,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [A file's own chord marks are kept, and can be shown over the lyrics](display.md#a-files-own-chord-marks-are-kept-and-can-be-shown-over-the-lyrics)
 - [Chords can be shown on the piano rolls, from the chart or detected per part](display.md#chords-can-be-shown-on-the-piano-rolls-from-the-chart-or-detected-per-part)
 - [Beat lines can be drawn on the piano rolls](display.md#beat-lines-can-be-drawn-on-the-piano-rolls)
-- [The last chord can be named in the rolls' corner](display.md#the-last-chord-can-be-named-in-the-rolls-corner)
+- [The last chord can be named in the columns' corner](display.md#the-last-chord-can-be-named-in-the-columns-corner)
 
 ## [Playback](playback.md)
 

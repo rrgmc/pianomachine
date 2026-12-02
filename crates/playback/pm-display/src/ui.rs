@@ -8,8 +8,8 @@
 //! Widgets are laid out into a [`Layer`] with no drawing: each is a rectangle, what it shows, and
 //! what a click on it means (`H`, the screen's own hit type). The same layer draws and answers
 //! [`Layer::hit`], so a click is found from the layout that draws it and is tested without a
-//! window. The helpers ([`Layer::stepper`], [`Layer::choice`] and the rest) lay out a widget made of
-//! several pieces, each piece a widget of its own.
+//! window. The helpers ([`Layer::stepper`], [`Layer::choice`] and the rest) lay out a widget made
+//! of several pieces, each piece a widget of its own.
 //!
 //! Nothing here holds words: every label arrives worded.
 
@@ -178,7 +178,7 @@ pub enum Style {
     Plain,
     /// A rounded pill with a border, lit in the accent while on.
     Chip,
-    /// A small rounded box, filled in ink while on: the parts' Solo and roll buttons.
+    /// A small rounded box, filled in ink while on: the parts' Solo and column buttons.
     Mini,
     /// A round button on a raised fill: the bottom bar's.
     Round,

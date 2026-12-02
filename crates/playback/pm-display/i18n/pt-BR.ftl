@@ -15,10 +15,10 @@ frame-loop-span = Repetir { $from }-{ $to }
 ## A lista de partes
 
 
-## Um rolo estreito demais
+## Uma coluna estreita demais
 
-screen-too-narrow-long = Estreito demais: alargue a janela
-screen-too-narrow-short = Estreito demais
+screen-too-narrow-long = Estreita demais: alargue a janela
+screen-too-narrow-short = Estreita demais
 
 ## Os esquemas de cores
 
@@ -102,16 +102,16 @@ panel-colors = Cores
 panel-drum-lanes = Faixas de bateria
 panel-drum-lanes-hint = Sempre, não só para uma parte com bateria
 panel-part-lights = Luzes das partes
-panel-rolls = Rolos de piano
-panel-rolls-short = Rolos
+panel-columns = Colunas
+panel-columns-short = Colunas
 panel-rotate = Girar
-panel-rotate-hint = Passar cada parte para o próximo rolo
-panel-roll = Rolo { $roll }
-panel-roll-unnamed = Sem nome
+panel-rotate-hint = Passar cada parte para a próxima coluna
+panel-column = Coluna { $column }
+panel-column-unnamed = Sem nome
 panel-rename = Renomear
 panel-experimental = Experimental
 panel-beat-lines = Linhas de tempo
-panel-roll-chords = Acordes nos rolos
+panel-roll-chords = Acordes nas colunas
 panel-roll-chords-off = Nenhum
 panel-roll-chords-chart = Cifra
 panel-roll-chords-detected = Detectados

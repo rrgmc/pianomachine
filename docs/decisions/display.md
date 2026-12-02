@@ -35,7 +35,7 @@ with no part played.
 ## One part on the screen, the rest on a timeline
 
 **The screen shows one part at a time, the part in focus, and the rest of the song as a timeline
-in the parts list** (2026-12-01). In practice, every part falling on one roll stacked instruments
+in the parts list** (2026-12-01). In practice, every part falling on one column stacked instruments
 that are never played together onto the same keys: ten parts' notes over each other say nothing
 about any of them. Learning is one part at a time, and the screen should say so. For a few hours
 the earlier screen stayed behind a `--view all` option, to try the two in turn; once a click on
@@ -50,11 +50,11 @@ the Play heading could show every part, the option was removed (the Play all but
   so playing two hands at once is still two parts played.
 - **The Play all button plays every part**, and so draws them all, as the earlier screen did,
   until it is clicked again; see [the keys for parts](interface.md#the-keys-for-parts).
-- **Only parts played fall, on any roll** (2026-12-01; until then parts on any roll but the
-  first fell there unplayed, as a reference beside the part in focus). A part's roll says where it
-  falls, not whether: putting a part on a roll and finding it drawn without its Play box checked
+- **Only parts played fall, on any column** (2026-12-01; until then parts on any column but the
+  first fell there unplayed, as a reference beside the part in focus). A part's column says where it
+  falls, not whether: putting a part on a column and finding it drawn without its Play box checked
   was one more way for the screen to change without a switch showing it. To keep a part in view
-  beside the one learned, play it on another roll; playing changes nothing that is heard.
+  beside the one learned, play it on another column; playing changes nothing that is heard.
 - **The parts list gets a timeline column: where in the song each part plays, with a line at the
   current moment** (gone 2026-12-02 with
   [the layout](interface.md#one-layout-for-the-mouse-and-for-touch), which keeps the Parts panel
@@ -115,66 +115,81 @@ list by its name's brighter writing.
 instrument (2026-11-30). The renderer draws each part through a per-part view, so instrument views
 (a fretboard) can plug in later without changing the screen.
 
-## Busy parts can fall on piano rolls of their own
+## The places parts fall on are columns; a piano roll is what one shows
 
-**There can be several piano rolls side by side, each with its own keyboard, and each part falls on
-one of them** (2026-12-01; a single second roll until then). Some parts have so many notes that,
+**The side-by-side places a part falls on are called columns** (2026-12-02; "piano rolls", or
+"rolls", until then), everywhere: the screen, the Parts panel, the keys' help, the command line,
+the code and the docs. A column says where a part is drawn; the piano roll is how it is drawn, the
+melodic part's view, and other views may come (a fretboard, a staff), which would make "Roll 2"
+wrong for a column showing one. "Panel" was turned down because it already names the Parts,
+Practice, View and Settings panels; "view", "lane", "section" and "frame" were already taken too.
+
+- **What still names the piano roll is about the drawing**: the `PianoRoll` view, and the chords
+  and beat lines drawn on it (`--roll-chords`, `roll_chords` in `settings.json`), keep their names.
+- **The old names are still read**: `--rolls`, `--roll` and `--roll-name` work as `--columns`,
+  `--column` and `--column-name`, and a view saved with `rolls`, `roll_names` and a part's `roll`
+  loads as before; views are written with the new names.
+
+## Busy parts can fall on columns of their own
+
+**There can be several columns side by side, each with its own keyboard, and each part falls on
+one of them** (2026-12-01; a single second column until then). Some parts have so many notes that,
 sharing the keys with the rest, they get in the way of the part being learned; moved aside, they can
-still be followed without burying it. Several parts can share a roll. Where a part falls changes
+still be followed without burying it. Several parts can share a column. Where a part falls changes
 only where its notes are drawn, never what sounds or which parts are played.
 
-- **How many rolls there are is set on its own, never as a side effect of moving a part**
-  (2026-12-01). A click that moves a part on past the last roll and so makes a new one was found
-  too easy to set off by accident; so a part's left-click only cycles the rolls there are, and the
+- **How many columns there are is set on its own, never as a side effect of moving a part**
+  (2026-12-01). A click that moves a part on past the last column and so makes a new one was found
+  too easy to set off by accident; so a part's left-click only cycles the columns there are, and the
   count is a stepper of its own (see [the keys](interface.md#the-keys-for-parts)). The one way a
-  roll is made with a part on it is the right-click that asks for exactly that.
-- **Up to nine rolls, whatever the window's width** (2026-12-02): the keys narrow to share the
-  room. Until then a roll was added only while every white key stayed at least 22 pixels wide,
-  but the check refused a right-click's new roll that was then drawn with keys well wider than
-  that, while adding an empty roll and moving the part onto it went unchecked; the player can
-  judge narrow keys on the screen and take the roll away. Nine keeps a roll's number one digit,
+  column is made with a part on it is the right-click that asks for exactly that.
+- **Up to nine columns, whatever the window's width** (2026-12-02): the keys narrow to share the
+  room. Until then a column was added only while every white key stayed at least 22 pixels wide,
+  but the check refused a right-click's new column that was then drawn with keys well wider than
+  that, while adding an empty column and moving the part onto it went unchecked; the player can
+  judge narrow keys on the screen and take the column away. Nine keeps a column's number one digit,
   which the parts list's column is sized for.
-- **A roll whose white keys are under 12 pixels says it is too narrow** (2026-12-02): an amber
+- **A column whose white keys are under 12 pixels says it is too narrow** (2026-12-02): an amber
   band under its number reads "Too narrow: widen the window" (shortened to fit). With nothing
-  refusing a roll, the screen has to say when one has become too cramped to read, rather than
+  refusing a column, the screen has to say when one has become too cramped to read, rather than
   leave the player to puzzle over tiny keys; 12 pixels is about where the keys' names and the
-  notes over them stop reading. It only warns: the roll is drawn as usual.
-- **Taking a roll away takes the rightmost empty one**; with none empty, the last roll's parts
+  notes over them stop reading. It only warns: the column is drawn as usual.
+- **Taking a column away takes the rightmost empty one**; with none empty, the last column's parts
   join the one before it. Nothing is lost from the screen without a place to go.
-- **The rolls can be rotated as a whole** (2026-12-02): every part moves to the next roll and the
-  last roll's parts to the first (1 to 2, 2 to 3, 3 to 1), or the other way, so the roll on the
-  right comes to the left without moving its parts one by one. Empty rolls rotate too, so the
-  rolls keep their order round the circle; each part takes its new roll's color, as the color
-  belongs to the roll's number. It never adds or removes a roll.
-- **A roll can be named, and the name is drawn at its top after its number** (2026-12-02): a
-  number says nothing of what a roll is for ("Right hand", "Bass"). The name is typed after a
-  click on the roll's label, or Alt+N for the roll of the part in focus, which also names a roll
+- **The columns can be rotated as a whole** (2026-12-02): every part moves to the next column and the
+  last column's parts to the first (1 to 2, 2 to 3, 3 to 1), or the other way, so the column on the
+  right comes to the left without moving its parts one by one. Empty columns rotate too, so the
+  columns keep their order round the circle; each part takes its new column's color, as the color
+  belongs to the column's number. It never adds or removes a column.
+- **A column can be named, and the name is drawn at its top after its number** (2026-12-02): a
+  number says nothing of what a column is for ("Right hand", "Bass"). The name is typed after a
+  click on the column's label, or Alt+N for the column of the part in focus, which also names a column
   alone, whose label is otherwise not drawn; Enter keeps it, Esc drops it, empty takes it away.
-  A roll with a name is labeled even alone. The name belongs to the roll's place, as its color
-  does, but moves with the parts when the rolls rotate, as it names what is on it. **A view keeps
-  the names**; nothing else saves them. **A roll taken away keeps its name for the next roll
+  A column with a name is labeled even alone. The name belongs to the column's place, as its color
+  does, but moves with the parts when the columns rotate, as it names what is on it. **A view keeps
+  the names**; nothing else saves them. **A column taken away keeps its name for the next column
   added**, the most recent first, so Alt+- by mistake is undone by Alt+= with nothing retyped;
   that memory lasts only while the song is open, and Reset or a view put back clears it.
-- **Each roll runs C to C over only the keys its own parts play** (of those, the parts played; see
-  below), over the whole song, so it does not move while the song plays: a roll takes only the
-  width its parts need. With one roll, the keyboard is those keys in whole octaves, at least three.
-- **A roll with no melodic part played on it shows the octave from middle C, dimmed, with its
-  number**: it was asked for, so it stays in its place rather than vanishing, and a roll that moved
-  when it emptied would lose the player's sense of where each roll is. With more than one roll each
+- **Each column runs C to C over only the keys its own parts play** (of those, the parts played; see
+  below), over the whole song, so it does not move while the song plays: a column takes only the
+  width its parts need. With one column, the keyboard is those keys in whole octaves, at least three.
+- **A column with no melodic part played on it shows the octave from middle C, dimmed, with its
+  number**: it was asked for, so it stays in its place rather than vanishing, and a column that moved
+  when it emptied would lose the player's sense of where each column is. With more than one column each
   is numbered at its top left, matching the digits in the parts list.
-- **A roll with no melodic part on it at all, played or not, is not drawn** (2026-12-01): an empty
-  octave with nothing that could ever fall there only took room from the rolls in use. The rolls
-  left keep their own numbers and colors, so roll 3 stays roll 3 with roll 2 gone, and the roll is
+- **A column with no melodic part on it at all, played or not, is not drawn** (2026-12-01): an empty
+  octave with nothing that could ever fall there only took room from the columns in use. The columns
+  left keep their own numbers and colors, so column 3 stays column 3 with column 2 gone, and the column is
   still counted: moving a part onto it brings it back in its place. The rule above stands for a
-  roll whose parts are all unplayed, as it is where they fall once played. A drum part does not
-  keep a roll, its notes falling in the drum strip. With every roll empty, the first is drawn.
-- **Every roll has the same key width**, so the room between them is shared by how many keys each
+  column whose parts are all unplayed, as it is where they fall once played. A drum part does not
+  keep a column, its notes falling in the drum strip. With every column empty, the first is drawn.
+- **Every column has the same key width**, so the room between them is shared by how many keys each
   shows, and a note looks the same on any.
-- **A roll with no part played on it shows no notes** (2026-12-01, the same day it was made to
-  show its parts' notes dimmed): only parts played fall, on any roll (above). The drum strip
+- **A column with no part played on it shows no notes** (2026-12-01, the same day it was made to
+  show its parts' notes dimmed): only parts played fall, on any column (above). The drum strip
   follows the same rule: a drum part not played falls in it only as a guide, with the lanes always
   shown.
-- Stray keys (below) are left out of every roll, as they are out of the one.
+- Stray keys (below) are left out of every column, as they are out of the one.
 
 ## The keyboard fits the parts played
 
@@ -183,13 +198,13 @@ in watch mode it spans every part's not hidden** (2026-12-01). Only the parts pl
 of the rest only made every key narrower: over 8,000 songs, one part played gets keys about 1.8
 times as wide. The range follows the choice of parts, never the song's progress, so the keyboard
 does not move while the player plays; following the song is a switch of its own, off by default
-(below). Beside other rolls, a roll with no melodic part played on it is the empty roll's octave;
-alone, it keeps the song's keys. In watch mode a roll whose parts are all hidden keeps all of its
+(below). Beside other columns, a column with no melodic part played on it is the empty column's octave;
+alone, it keeps the song's keys. In watch mode a column whose parts are all hidden keeps all of its
 parts' keys. Keys the player presses outside the range are not marked.
 
 ## Auto-fit: the keys can follow the song, in sections of fifteen seconds
 
-**Z, or the Auto-fit button, fits each roll's keys to the section of the song being played rather
+**Z, or the Auto-fit button, fits each column's keys to the section of the song being played rather
 than to the whole song; on by default, remembered when changed, and `--auto-fit off` at the
 start** (2026-12-01; off by default until the same day, when it proved the better view for most
 songs, and was made one of the [switches remembered](interface.md#the-players-switches-are-remembered-a-songs-are-not)). In many
@@ -207,20 +222,20 @@ player gets in the way, so it is a switch, and it changes seldom:
   with a change every forty seconds or so; with one part played, about 1.9 times against 1.8 for
   the part's own range, a change every three or four minutes.
 - **A change is announced and glides** (2026-12-01): a change swapped every key in one frame,
-  too sudden to follow. Now it falls with the notes as a blue line across the roll, the keys it
+  too sudden to follow. Now it falls with the notes as a blue line across the column, the keys it
   drops shaded above it and arrows at each end that moves, pointing out where keys come in and in
   where they go; then the keys slide and zoom to the new range over 0.7 seconds of the song. A
   change that only adds keys glides just before its section starts, so the keys are there as its
   notes arrive; any other glides just after, once the notes needing the dropped keys are past.
 - **The drum lanes keep the width the whole song's keys give them**, so only the keys change.
-- Sections are made again when the parts played or hidden, their rolls or the number of rolls
-  change; with several rolls, each has its own, C to C.
-- **Beside other rolls, a roll with no note in view for a while shrinks to the empty roll's
-  octave** (2026-12-02): a stretch with no notes took the roll's whole-song keys, so a roll whose
-  part had ended, or rested for a minute, kept its full width and squeezed the rolls still
+- Sections are made again when the parts played or hidden, their columns or the number of columns
+  change; with several columns, each has its own, C to C.
+- **Beside other columns, a column with no note in view for a while shrinks to the empty column's
+  octave** (2026-12-02): a stretch with no notes took the column's whole-song keys, so a column whose
+  part had ended, or rested for a minute, kept its full width and squeezed the columns still
   playing. Such a stretch is now a section of one octave, by the same costs, so a rest is worth it
-  once it outlasts a section and the change costs, and the time after a roll's last note almost
-  always. A roll alone keeps its keys over a rest, as it has no one to give the room to.
+  once it outlasts a section and the change costs, and the time after a column's last note almost
+  always. A column alone keeps its keys over a rest, as it has no one to give the room to.
 
 ## The keyboard leaves out stray notes
 
@@ -244,7 +259,7 @@ a kit is laid out from the drummer's seat.
   mode when the part in focus has drums. Otherwise the keyboard has the whole width.
 - **When the drums are alone on the screen, they take the whole width, in thirteen lanes, and the
   keyboard goes** (2026-12-01): no melodic note falls (the drums are the part in focus or the only
-  parts played, and no part on another roll is drawn), so the keys would only take room. With the
+  parts played, and no part on another column is drawn), so the keys would only take room. With the
   width to spare, each drum is split into the sounds a drummer tells apart: closed, pedal and open
   hi-hat; side stick, snare and clap; kick; high, mid and floor toms; crash and ride; other. Six
   lanes were chosen to keep a strip beside the keyboard narrow, not because six read best. The
@@ -261,7 +276,7 @@ a kit is laid out from the drummer's seat.
   parts, and one part color over every lane hid which drum is which, the colors also tying each
   hit to its pad's picture and stripe.
 - A hit stays lit on its pad for at least 150 ms, so a drum note shorter than a frame is still seen.
-- **The lanes narrow when the keys need the room** (2026-12-01): when the keys shown, on one roll
+- **The lanes narrow when the keys need the room** (2026-12-01): when the keys shown, on one column
   or two, would get less than a white key's comfortable width, the lanes give up their width down
   to 20 pixels each, their names and pictures shrinking with them. The keys are what is played; a
   narrow lane still reads by its color. With note names shown, the comfortable width is the one at
@@ -287,7 +302,7 @@ a kit is laid out from the drummer's seat.
   A soft hit has no line (2026-12-01): its darker shade already reads as lighter playing, and a
   second line at the bottom only added clutter; the one line marks what most needs it, a strong
   hit.
-- It is the one instrument view in v1, drawn through the same per-part view as the piano roll.
+- It is the one instrument view in v1, drawn through the same per-part view as the column.
 
 ## A note's color is its pitch class
 
@@ -366,7 +381,7 @@ the falling notes** (2026-11-30; the row 2026-12-01).
   each syllable is sung. A line more than six seconds away is not shown, so an instrumental shows
   no words.
 - **Never over the notes** (2026-12-01; over the falling notes, at the top or a key away in the
-  middle, before). Words over the roll hid the notes they sat on, and a dark band behind them hid
+  middle, before). Words over the column hid the notes they sat on, and a dark band behind them hid
   more. The row is between the control strip and the falling notes, across the whole window, in
   a font 1.6 times the size of the rest of the text; it is kept only while a song with lyrics
   shows them, so a song without, or with **L** off, gives the room to the notes.
@@ -426,7 +441,7 @@ thrown away. **They can be drawn over the lyrics, an experimental setting, off b
   the notes agree with a chart only about three beats in four, and charts are aligned with the
   music (see [the research note](../research/chord-detection.md)); detection is the fallback, not
   the replacement. Keeping them is the step every later use needs: chord symbols
-  over the roll or the words, a chord-complexity score.
+  over the column or the words, a chord-complexity score.
 - **From any stream of lyric or text events, not only the words'**: most charts are elsewhere. A
   Soft Karaoke file reads its words from its text track while a converter wrote the chords into
   lyric events beside it, or a track of its own holds only the chords: of 73 `%` charts in one
@@ -456,9 +471,9 @@ thrown away. **They can be drawn over the lyrics, an experimental setting, off b
 
 ## Chords can be shown on the piano rolls, from the chart or detected per part
 
-**A roll can show the song's chords as it plays: at each change, a faint line across the roll at
+**A column can show the song's chords as it plays: at each change, a faint line across the column at
 the moment the chord starts, falling with the notes, and the chord's name just above it, at the
-roll's left or as near it as the notes allow. An experimental setting, off by default, that cycles through off, the song's
+column's left or as near it as the notes allow. An experimental setting, off by default, that cycles through off, the song's
 chart and chords detected per part** (2026-12-02).
 
 - **Why**: a chord player (a pianist's left hand, a guitarist reading along) reads the harmony,
@@ -476,17 +491,17 @@ chart and chords detected per part** (2026-12-02).
   name and the line where it crossed them, just where a chord player looks; the line is faint
   enough to leave the notes readable through it.
 - **The name slides right, clear of the notes** (2026-12-02): a name sits where the notes that
-  start with its chord have their own names, at the bottom of their boxes, so at the roll's left it
-  covered the name of a low note. It goes at the roll's left, or at the first place to its right
+  start with its chord have their own names, at the bottom of their boxes, so at the column's left it
+  covered the name of a low note. It goes at the column's left, or at the first place to its right
   that no note box, and none of auto-fit's arrows where the keys change, crosses; with no such
   place it is left out, its line kept. Rather than a dark
   plate behind it, which would hide the note's name instead, or the name below the line, which
   reached the keys after its chord had started.
 - **The song's chart** is the `%` chord marks the lyrics show (see the decision above), as written
-  and untransposed, on every roll: they are song-wide.
+  and untransposed, on every column: they are song-wide.
 - **Detected per part** names the chords of each part from its own notes, in English (`Am7`, `F#`,
-  `C/E`), transposed with the song. A roll shows those of the part on it that names chords longest:
-  a roll is played as one hand. **A part that plays one note at a time is left unnamed** rather
+  `C/E`), transposed with the song. A column shows those of the part on it that names chords longest:
+  a column is played as one hand. **A part that plays one note at a time is left unnamed** rather
   than guessed: a beat is named only where three distinct pitch classes sound at one moment, and
   between such beats the chord holds while the part's notes are its tones, or through a rest of up
   to a bar. **Measured** on the charted files of one corpus folder (see
@@ -512,17 +527,17 @@ chart and chords detected per part** (2026-12-02).
   Package Builder measures against charts, are the beat's.
 
 - **A chord held long is named again at a bar** (2026-12-02): at the first bar line at least half
-  the roll's height after the chord's name, and again half a roll on, while it lasts; the name
+  the column's height after the chord's name, and again half a column on, while it lasts; the name
   alone, with no line, since nothing changes there. **Why**: a name is drawn only where the chord
   changes, so a chord held over several bars had its name far below, or already past the
   keyboard, while its notes still fell. **At a bar** so the repeat reads as a lead sheet's, and
-  stays put as the roll falls; **half a roll** so a roll shows the chord's name at least once
+  stays put as the column falls; **half a column** so a column shows the chord's name at least once
   without repeating a short one.
 
 ## Beat lines can be drawn on the piano rolls
 
-**A faint line can fall across the piano rolls at every beat, the bar's first beat in a color of
-its own. An experimental setting, off by default, under the chords on the rolls; `--beat-lines
+**A faint line can fall across the columns at every beat, the bar's first beat in a color of
+its own. An experimental setting, off by default, under the chords on the columns; `--beat-lines
 on|off` at the start** (2026-12-02).
 
 - **Why**: reading along, a grid of beats shows where in the bar each note falls, and a bar's start
@@ -537,25 +552,25 @@ on|off` at the start** (2026-12-02).
   and with the drums alone on the screen.
 - **Experimental**: whether it helps or clutters while playing is still being tried.
 
-## The last chord can be named in the rolls' corner
+## The last chord can be named in the columns' corner
 
-**With chords on the rolls, the last chord to reach the keyboard can be named in each roll's
+**With chords on the columns, the last chord to reach the keyboard can be named in each column's
 top-right corner, in the main text size on a dark plate, until the next one reaches it, or for
 two seconds past its end when none follows. An
-experimental setting, off by default, under the chords on the rolls; `--last-chord on|off` at the
+experimental setting, off by default, under the chords on the columns; `--last-chord on|off` at the
 start** (2026-12-02).
 
 - **Why**: a chord's name falls with its line and is gone once it passes the keyboard, so while
-  playing the chord sounding is named only low on the roll, among the notes, or not at all once
+  playing the chord sounding is named only low on the column, among the notes, or not at all once
   its name has passed. A fixed place answers "what am I playing" at a glance.
-- **The chords the rolls show**: the same source as the setting above (the chart, or the part's
+- **The chords the columns show**: the same source as the setting above (the chart, or the part's
   detected chords, at the beat or where struck), so the corner never disagrees with the lines; with
-  chords on the rolls off it shows nothing.
+  chords on the columns off it shows nothing.
 - **Kept past its end, for a while**: a detected chord ends with its notes, but the name stays
   until the next chord reaches the keyboard, as a lead sheet's chord holds until the next symbol;
   "last chord that passed" is what was asked. **Two seconds** past the end with no chord after it,
   it goes (asked the same day): a break with no notes names no chord. Two seconds bridges a chord
   played short and the gap before the next; a chart's chord lasts until the next, so its last
   chord stays until the song ends.
-- **Top-right**: the roll's number and its icons hold the top-left corner.
-- **Experimental**: like the chords on the rolls it builds on.
+- **Top-right**: the column's number and its icons hold the top-left corner.
+- **Experimental**: like the chords on the columns it builds on.
