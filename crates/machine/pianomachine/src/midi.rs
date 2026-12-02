@@ -331,6 +331,7 @@ impl PortList {
             Direction::In => ("midi-list-in", "midi-list-in-none"),
         };
         ChoiceList {
+            headings: Vec::new(),
             title: say(title),
             items: std::iter::once(say(first))
                 .chain(self.ports.iter().cloned())

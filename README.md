@@ -368,7 +368,8 @@ click or drag along it to move. **Tab** hides the strip when it steps the parts 
 **Ctrl+,** or the **Settings** button beside **Views** opens a list of the settings you change less
 often, each with its value: the language, the instrument names, note names, repeated note names,
 how the keys fit, the colors, the drum lanes, the part lights, the count-in, the click volume and
-the views folder. **Enter**, **Right** or a click changes the setting picked, **Left** or a
+the views folder, and under **Experimental**, what is still being tried: **Chords over the
+lyrics**. **Enter**, **Right** or a click changes the setting picked, **Left** or a
 right-click steps it back, and **Esc** closes the list. The keys for each still work as before.
 
 ## Lyrics
@@ -378,6 +379,12 @@ them. The line being sung and the next one alternate between the left and right 
 screen (a line too long for half the screen is shown alone), and the words turn amber as they are
 sung. **L** hides and shows the lyrics, giving their space back to the notes; `--lyrics off` starts
 with them hidden.
+
+Some files mark the song's chords among their lyrics. With **Chords over the lyrics** on
+(Settings, under Experimental; off at first, or `--chords on`), the chords are written above the
+words, each over the syllable where it starts, and the chord already sounding at the start of each
+line. They are shown as the file writes them: a file in solfège shows `LA-` for A minor, and a
+transposed song still shows the chords of the original key.
 
 Text in the file that is not sung is left out: sequencer credits and contact details, publishers'
 notices, and chord or key names. Words written all in capitals are shown in sentence case.

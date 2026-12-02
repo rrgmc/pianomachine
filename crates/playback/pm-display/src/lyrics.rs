@@ -3,11 +3,15 @@
 //! left and right as KaraokeMachine alternates its two rows, and a wipe crossing each syllable as
 //! it is sung. A line too long for half the row is drawn alone, centered.
 //!
-//! [`visible`] decides which lines are due and how far the wipe has gone, and [`arrange`] where
-//! each goes in the row, with no SDL, so both are tested on their own; [`draw_lyrics`] turns that
-//! into pixels, measuring each syllable so the wipe stays on the words.
+//! With chords on (experimental), the chord symbols the song marks are drawn in a smaller line
+//! above the words, each over the syllable sung when it starts, as a lead sheet writes them.
+//!
+//! [`visible`] decides which lines are due and how far the wipe has gone, [`arrange`] where
+//! each goes in the row, and [`chords_over`] where a line's chords go over it, with no SDL, so
+//! each is tested on its own; [`draw_lyrics`] turns that into pixels, measuring each syllable so
+//! the wipe stays on the words.
 
-use pm_song::{LyricLine, Song};
+use pm_song::{ChordMark, LyricLine, Song};
 use sdl3::pixels::Color;
 use sdl3::render::{BlendMode, FRect, WindowCanvas};
 
@@ -18,6 +22,8 @@ use crate::text::Text;
 pub struct LyricsView<'a> {
     /// The font, larger than the rest of the text.
     pub font: &'a Text,
+    /// Whether the chord symbols the song marks are drawn over the words.
+    pub chords: bool,
 }
 
 /// Room above and below the line in the lyrics row, in pixels.
@@ -38,6 +44,10 @@ const PENDING: Color = Color::RGB(240, 240, 245);
 const SUNG: Color = Color::RGB(255, 193, 7);
 /// The line waiting on the other side, dimmer so the eye knows which is being sung.
 const WAITING: Color = Color::RGB(150, 150, 160);
+/// Chord symbols over the line being sung: apart from the words' white and amber.
+const CHORD: Color = Color::RGB(110, 200, 255);
+/// Chord symbols over the line waiting.
+const CHORD_WAITING: Color = Color::RGB(70, 125, 160);
 
 /// A half of the lyrics row.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -153,9 +163,66 @@ pub fn arrange(lines: &[VisibleLine], widths: &[f32], row_w: f32) -> Vec<Option<
         .collect()
 }
 
-/// The height of the lyrics row for lyrics drawn in `font`.
-pub fn row_height(font: &Text) -> f32 {
-    font.line_height() + 2.0 * ROW_PAD
+/// Where the chords of line `index` of `song` go over it: each symbol, and how far into the
+/// line's text it starts, as `width` measures text.
+///
+/// **A chord goes over the syllable sung when it starts**, a lead sheet's way; one that starts
+/// before the line, and still sounds when it does, goes at its start, unless another starts on
+/// the first syllable, so the line always says what to play. **None overlaps the one before**:
+/// a quick change is pushed right, a space after it.
+pub fn chords_over(song: &Song, index: usize, width: impl Fn(&str) -> f32) -> Vec<(f32, &str)> {
+    let Some(line) = song.lyrics.get(index) else {
+        return Vec::new();
+    };
+    let marks = &song.chord_marks;
+    let syllable_at = |time_us: u64| {
+        line.syllables
+            .iter()
+            .take_while(|s| s.start_us <= time_us)
+            .count()
+            .saturating_sub(1)
+    };
+    let inside: Vec<&ChordMark> = marks
+        .iter()
+        .filter(|m| m.time_us >= line.start_us && m.time_us < line.end_us)
+        .collect();
+    let mut placed: Vec<(usize, &str)> = Vec::new();
+    let first_on_start = inside.first().is_some_and(|m| syllable_at(m.time_us) == 0);
+    if !first_on_start
+        && let Some(sounding) = marks.iter().rev().find(|m| m.time_us < line.start_us)
+    {
+        placed.push((0, sounding.symbol.as_str()));
+    }
+    placed.extend(
+        inside
+            .iter()
+            .map(|m| (syllable_at(m.time_us), m.symbol.as_str())),
+    );
+
+    let gap = width(" ");
+    let mut end = f32::NEG_INFINITY;
+    placed
+        .into_iter()
+        .map(|(syllable, symbol)| {
+            let before: String = line.syllables[..syllable]
+                .iter()
+                .map(|s| s.text.as_str())
+                .collect();
+            let x = width(&before).max(end);
+            end = x + width(symbol) + gap;
+            (x, symbol)
+        })
+        .collect()
+}
+
+/// The height of the lyrics row for lyrics drawn in `font`, with a line for chords over them.
+pub fn row_height(font: &Text, chords: bool) -> f32 {
+    font.line_height() + 2.0 * ROW_PAD + if chords { chord_height(font) } else { 0.0 }
+}
+
+/// The height of the line of chords over lyrics drawn in `font`.
+fn chord_height(font: &Text) -> f32 {
+    font.small().line_height()
 }
 
 /// Draws the lyrics of `song` at `now_us` in `row`, the row kept for them above the notes.
@@ -178,7 +245,10 @@ pub fn draw_lyrics(
     let line_h = font.line_height();
     let texts: Vec<String> = lines.iter().map(|l| song.lyrics[l.index].text()).collect();
     let widths: Vec<f32> = texts.iter().map(|t| font.width(t)).collect();
-    let y = row.y + (row.h - line_h) / 2.0;
+    let chords = view.chords && !song.chord_marks.is_empty();
+    let chord_h = if chords { chord_height(font) } else { 0.0 };
+    let chord_y = row.y + ROW_PAD;
+    let y = chord_y + chord_h;
 
     for ((visible, text), x) in lines
         .iter()
@@ -188,6 +258,17 @@ pub fn draw_lyrics(
         let Some(x) = x.map(|x| row.x + x) else {
             continue;
         };
+        if chords {
+            let small = font.small();
+            let ink = if visible.current {
+                CHORD
+            } else {
+                CHORD_WAITING
+            };
+            for (at, symbol) in chords_over(song, visible.index, |t| font.width(t)) {
+                small.draw(canvas, symbol, x + at, chord_y, ink)?;
+            }
+        }
         if !visible.current {
             font.draw(canvas, text, x, y, WAITING)?;
             continue;
@@ -308,6 +389,66 @@ mod tests {
             arrange(&lines, &[200.0, 100.0], 1000.0),
             vec![Some(650.0), Some(200.0)],
             "the line sung keeps the side it waited on"
+        );
+    }
+
+    /// One unit of width per character.
+    fn chars(text: &str) -> f32 {
+        text.chars().count() as f32
+    }
+
+    fn mark(time_us: u64, symbol: &str) -> ChordMark {
+        ChordMark {
+            time_us,
+            symbol: symbol.to_owned(),
+        }
+    }
+
+    #[test]
+    fn a_chord_goes_over_the_syllable_sung_when_it_starts() {
+        let song = Song {
+            lyrics: vec![line(&[
+                ("Hel", 1_000, 2_000),
+                ("lo ", 2_000, 3_000),
+                ("world", 3_000, 5_000),
+            ])],
+            chord_marks: vec![mark(500, "C"), mark(3_200, "G7")],
+            ..Song::default()
+        };
+        assert_eq!(
+            chords_over(&song, 0, chars),
+            vec![(0.0, "C"), (6.0, "G7")],
+            "C still sounds at the start; G7 over \"world\", six characters in"
+        );
+
+        let on_the_first = Song {
+            chord_marks: vec![mark(500, "C"), mark(1_000, "Am"), mark(3_200, "G7")],
+            ..song.clone()
+        };
+        assert_eq!(
+            chords_over(&on_the_first, 0, chars),
+            vec![(0.0, "Am"), (6.0, "G7")],
+            "a chord on the first syllable replaces the one sounding before"
+        );
+
+        let quick = Song {
+            chord_marks: vec![mark(1_000, "Cmaj7"), mark(2_000, "G")],
+            ..song.clone()
+        };
+        assert_eq!(
+            chords_over(&quick, 0, chars),
+            vec![(0.0, "Cmaj7"), (6.0, "G")],
+            "pushed past the one before it, a space after"
+        );
+
+        assert!(chords_over(&Song::default(), 0, chars).is_empty());
+        let after = Song {
+            chord_marks: vec![mark(9_000, "F")],
+            ..song
+        };
+        assert!(
+            chords_over(&after, 0, chars).is_empty(),
+            "nothing sounds yet"
         );
     }
 

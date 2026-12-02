@@ -309,7 +309,7 @@ const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] 
                      [--speed PERCENT] \
                      [--transpose N] \
                      [--loop A,B] [--metronome] [--no-count-in] [--click-volume PERCENT] \
-                     [--lyrics on|off] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--no-lights] [--drums] [--parts-view full|switches|names|hidden] \
+                     [--lyrics on|off] [--chords on|off] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--no-lights] [--drums] [--parts-view full|switches|names|hidden] \
                      [--colors pitch|part] [--api-port N | --no-api] [SONG.mid | PACKAGE.pmpkg]\n       \
                      pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT] \
                      [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--rolls N] \
@@ -357,6 +357,8 @@ struct Args {
     practice: Practice,
     /// Whether lyrics are shown at the start.
     lyrics: bool,
+    /// Whether the chords a song marks are drawn over its lyrics at the start (`--chords`).
+    chords: bool,
     /// Whether falling notes carry their names at the start.
     note_names: bool,
     /// Whether every note of a run of one key is named at the start, not only the first.
@@ -496,6 +498,7 @@ fn parse_args(settings: &Settings) -> Result<Args> {
             ..Practice::default()
         },
         lyrics: settings.display.lyrics,
+        chords: settings.display.chords,
         note_names: settings.display.note_names,
         repeated_names: settings.display.repeated_names,
         auto_fit: settings.display.auto_fit,
@@ -601,6 +604,13 @@ fn parse_args(settings: &Settings) -> Result<Args> {
                     Some("on") => true,
                     Some("off") => false,
                     _ => bail!("--lyrics needs on or off"),
+                };
+            }
+            Some("--chords") => {
+                args.chords = match it.next().as_ref().and_then(|s| s.to_str()) {
+                    Some("on") => true,
+                    Some("off") => false,
+                    _ => bail!("--chords needs on or off"),
                 };
             }
             Some("--note-names") => {
@@ -1447,6 +1457,8 @@ struct App {
     lyric_text: Text,
     /// Whether lyrics are drawn.
     lyrics_shown: bool,
+    /// Whether the chords a song marks are drawn over its lyrics (Settings, experimental).
+    chords_shown: bool,
     /// Whether falling notes carry their note's name.
     note_names: bool,
     /// Whether every note of a run of one key is named, not only the first.
@@ -1565,7 +1577,7 @@ impl App {
         self.practice.for_new_song();
         self.screen = Screen::for_song(&loaded.song, &loaded.parts, 0)
             .with_text(&self.text)
-            .with_lyrics(self.lyrics_font());
+            .with_lyrics(self.lyrics_font(), self.chords_shown);
         self.device.seek(0);
         if let Some(audio) = &mut self.audio {
             audio.shared().mutes.clear();
@@ -2224,6 +2236,7 @@ impl App {
     fn lyrics_view(&self) -> Option<LyricsView<'_>> {
         self.lyrics_shown.then_some(LyricsView {
             font: &self.lyric_text,
+            chords: self.chords_shown,
         })
     }
 
@@ -2232,7 +2245,7 @@ impl App {
         if let Some(loaded) = &self.loaded {
             self.screen = Screen::for_song(&loaded.song, &loaded.parts, self.practice.transpose)
                 .with_text(&self.text)
-                .with_lyrics(self.lyrics_font());
+                .with_lyrics(self.lyrics_font(), self.chords_shown);
         }
     }
 
@@ -2839,7 +2852,7 @@ impl App {
                 let on = self.lyrics_shown;
                 self.remember(|s| s.display.lyrics = on);
                 let font = self.lyrics_shown.then_some(&self.lyric_text);
-                self.screen.set_lyrics(font);
+                self.screen.set_lyrics(font, self.chords_shown);
                 let has_lyrics = self
                     .loaded
                     .as_ref()
@@ -3161,6 +3174,7 @@ impl App {
             count_in: self.practice.count_in,
             click_volume: self.practice.click_volume,
             views_folder: self.views_folder().map(|f| views::short_path(&f)),
+            chords: self.chords_shown,
         }
     }
 
@@ -3225,7 +3239,28 @@ impl App {
             Line::CountIn => self.control(ControlHit::CountIn),
             Line::ClickVolume => self.step_click_volume(forward),
             Line::ViewsFolder => self.want_folder(FolderFor::Choose),
+            Line::Chords => self.toggle_chords(),
+            Line::Experimental => {}
         }
+    }
+
+    /// The chords a song marks drawn over its lyrics, or not (Settings, experimental),
+    /// remembered.
+    fn toggle_chords(&mut self) {
+        self.chords_shown = !self.chords_shown;
+        let on = self.chords_shown;
+        self.remember(|s| s.display.chords = on);
+        let font = self.lyrics_shown.then_some(&self.lyric_text);
+        self.screen.set_lyrics(font, on);
+        let has_chords = self
+            .loaded
+            .as_ref()
+            .is_some_and(|l| !l.song.chord_marks.is_empty());
+        self.notify(say(match (on, has_chords || self.loaded.is_none()) {
+            (true, true) => "notice-chords-on",
+            (true, false) => "notice-no-chords",
+            (false, _) => "notice-chords-off",
+        }));
     }
 
     /// The parts list's lights on or off (N), remembered.
@@ -3897,7 +3932,7 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
             loaded.place_rolls(args.rolls, &args.roll);
             let screen = Screen::for_song(&loaded.song, &loaded.parts, args.practice.transpose)
                 .with_text(&app.text)
-                .with_lyrics(app.lyrics_font());
+                .with_lyrics(app.lyrics_font(), app.chords_shown);
             let overlay = Overlay {
                 title: path
                     .file_name()
@@ -4068,6 +4103,7 @@ pub fn main() -> Result<()> {
         dragging: None,
         lyric_text,
         lyrics_shown: args.lyrics,
+        chords_shown: args.chords,
         note_names: args.note_names,
         repeated_names: args.repeated_names,
         auto_fit: args.auto_fit,

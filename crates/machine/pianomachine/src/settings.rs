@@ -103,6 +103,8 @@ pub struct DisplaySettings {
     /// Whether the General MIDI instrument names that name a part are said in the app's language
     /// (Ctrl+Shift+L), rather than in their original English.
     pub translate_instruments: bool,
+    /// Whether the chord symbols a song marks are drawn over its lyrics (Settings, experimental).
+    pub chords: bool,
 }
 
 impl Default for DisplaySettings {
@@ -116,6 +118,7 @@ impl Default for DisplaySettings {
             part_lights: true,
             colors: scheme_name(Scheme::default()).to_owned(),
             translate_instruments: true,
+            chords: false,
         }
     }
 }

@@ -1,5 +1,6 @@
 //! The Settings list: the player's switches used less often than the control strip's, each
-//! otherwise only a key, and the views folder; each a line with its value now.
+//! otherwise only a key, the views folder, and what is still experimental; each a line with its
+//! value now, under a heading for the experimental ones.
 //!
 //! Only what is shown and which line is chosen: the app changes what a line names (see
 //! `App::settings_change`). Drawn as the screen's `ChoiceList`, as the Views list is.
@@ -33,11 +34,15 @@ pub enum Line {
     ClickVolume,
     /// The views folder: asks the system for another.
     ViewsFolder,
+    /// The heading of what is still experimental: no setting, never selected.
+    Experimental,
+    /// The chord symbols a song marks, drawn over its lyrics.
+    Chords,
 }
 
 /// The lines, in the order the list shows them: the language, the screen, the practice aids, the
-/// views folder.
-pub const LINES: [Line; 11] = [
+/// views folder, what is experimental.
+pub const LINES: [Line; 13] = [
     Line::Language,
     Line::InstrumentNames,
     Line::NoteNames,
@@ -49,10 +54,25 @@ pub const LINES: [Line; 11] = [
     Line::CountIn,
     Line::ClickVolume,
     Line::ViewsFolder,
+    Line::Experimental,
+    Line::Chords,
 ];
 
 /// The lines a rule is drawn above, starting a group.
-const GROUPS: [Line; 3] = [Line::NoteNames, Line::CountIn, Line::ViewsFolder];
+const GROUPS: [Line; 4] = [
+    Line::NoteNames,
+    Line::CountIn,
+    Line::ViewsFolder,
+    Line::Experimental,
+];
+
+/// The lines that title a group rather than change anything.
+const HEADINGS: [Line; 1] = [Line::Experimental];
+
+/// Whether line `i` is a heading.
+fn is_heading(i: usize) -> bool {
+    LINES.get(i).is_some_and(|line| HEADINGS.contains(line))
+}
 
 /// Each setting's value now, as the list says it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -79,6 +99,8 @@ pub struct Values {
     pub click_volume: u16,
     /// The views folder, shortened, if this run keeps one.
     pub views_folder: Option<String>,
+    /// Whether chord symbols are drawn over the lyrics.
+    pub chords: bool,
 }
 
 /// The Settings list, while it is open.
@@ -89,12 +111,21 @@ pub struct Menu {
 }
 
 impl Menu {
-    /// Moves the arrows' line by `delta`, held to the lines there are.
+    /// Moves the arrows' line by `delta`, held to the lines there are, past a heading in the
+    /// direction moved (or back, at an end).
     pub fn move_by(&mut self, delta: isize) {
-        self.selected = self
-            .selected
-            .saturating_add_signed(delta)
-            .min(LINES.len() - 1);
+        let last = LINES.len() - 1;
+        let mut at = self.selected.saturating_add_signed(delta).min(last);
+        let step: isize = if delta < 0 { -1 } else { 1 };
+        while is_heading(at) {
+            let next = at.saturating_add_signed(step).min(last);
+            at = if next == at {
+                at.saturating_add_signed(-step).min(last)
+            } else {
+                next
+            };
+        }
+        self.selected = at;
     }
 
     /// The line the arrows are on.
@@ -102,9 +133,11 @@ impl Menu {
         self.selected
     }
 
-    /// Puts the arrows on line `line`, as a click does.
+    /// Puts the arrows on line `line`, as a click does; a heading leaves them where they are.
     pub fn select(&mut self, line: usize) {
-        self.selected = line.min(LINES.len() - 1);
+        if !is_heading(line) {
+            self.selected = line.min(LINES.len() - 1);
+        }
     }
 
     /// The list as the screen draws it, with the values in `values`.
@@ -153,6 +186,8 @@ impl Menu {
                             &[("percent", values.click_volume.into())],
                         ),
                     ),
+                    Line::Experimental => return say("settings-experimental"),
+                    Line::Chords => ("settings-chords", on_off(values.chords)),
                     Line::ViewsFolder => {
                         return match &values.views_folder {
                             Some(folder) => {
@@ -178,13 +213,14 @@ impl Menu {
                 .iter()
                 .filter_map(|group| LINES.iter().position(|line| line == group))
                 .collect(),
+            headings: (0..LINES.len()).filter(|&i| is_heading(i)).collect(),
         }
     }
 }
 
-/// What line `line` of the list changes.
+/// What line `line` of the list changes; `None` past the end and for a heading.
 pub fn line(line: usize) -> Option<Line> {
-    LINES.get(line).copied()
+    LINES.get(line).copied().filter(|l| !HEADINGS.contains(l))
 }
 
 #[cfg(test)]
@@ -204,6 +240,7 @@ mod tests {
             count_in: true,
             click_volume: 80,
             views_folder: Some("Documents/PianoMachine/Views".into()),
+            chords: false,
         }
     }
 
@@ -216,7 +253,10 @@ mod tests {
         assert_eq!(list.items[5], "Colors: by pitch");
         assert_eq!(list.items[9], "Click volume: 80%");
         assert_eq!(list.items[10], "Views folder: Documents/PianoMachine/Views");
-        assert_eq!(list.separators, [2, 8, 10], "rules above each group");
+        assert_eq!(list.items[11], "Experimental");
+        assert_eq!(list.items[12], "Chords over the lyrics: off");
+        assert_eq!(list.separators, [2, 8, 10, 11], "rules above each group");
+        assert_eq!(list.headings, [11]);
         let none = Menu::default().view(&Values {
             views_folder: None,
             ..values()
@@ -234,5 +274,22 @@ mod tests {
         menu.select(2);
         assert_eq!(line(menu.selected()), Some(Line::NoteNames));
         assert_eq!(line(LINES.len()), None);
+    }
+
+    #[test]
+    fn the_arrows_and_a_click_pass_over_a_heading() {
+        let mut menu = Menu::default();
+        menu.select(10);
+        menu.move_by(1);
+        assert_eq!(line(menu.selected()), Some(Line::Chords), "down, over it");
+        menu.move_by(-1);
+        assert_eq!(
+            line(menu.selected()),
+            Some(Line::ViewsFolder),
+            "up, over it"
+        );
+        menu.select(11);
+        assert_eq!(menu.selected(), 10, "a click on it moves nothing");
+        assert_eq!(line(11), None, "it changes nothing");
     }
 }

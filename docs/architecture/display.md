@@ -91,10 +91,11 @@ keyboard, the parts list and the text.
   falls once played. Until 2026-12-01 a roll with no part played on it watched, drawing its
   parts' notes dimmed (a `watched` list in `sort_notes`); that went with the rule, and only watch
   mode (`watches`: no part played anywhere) still draws a part not played.
-- **Lyrics** (`Shown::lyrics`, a `LyricsView`: the font) are drawn by the `lyrics` module in a row
-  of their own between the control strip's row and the falling area. `Screen::with_lyrics` (and
-  `set_lyrics`, when `L` toggles them) keeps the row, `lyrics::row_height` high, when the song has
-  lyrics and a font is given; `Screen::top` counts it, so the notes, the parts list and every hit
+- **Lyrics** (`Shown::lyrics`, a `LyricsView`: the font, and whether chords are drawn) are drawn
+  by the `lyrics` module in a row of their own between the control strip's row and the falling
+  area. `Screen::with_lyrics(font, chords)` (and `set_lyrics`, when `L` or the chords setting
+  toggles them) keeps the row, `lyrics::row_height` high, when the song has lyrics and a font is
+  given, with a line for chords on top when `chords` is asked and the song has `chord_marks`; `Screen::top` counts it, so the notes, the parts list and every hit
   test move down with it.
 
 ## Lyrics
@@ -108,6 +109,13 @@ waiting is left out. `draw_lyrics` fills the row, draws the waiting line dim, an
 twice: in the pending color, then in amber clipped (`set_clip_rect`) to the width of what is sung,
 measured in the font syllable by syllable so the wipe stays on the words. The font is a second
 `Text` the app loads at 1.6 times the size.
+
+With chords, `lyrics::chords_over(song, line, width)` places a line's `Song::chord_marks`, with no
+SDL: each mark from the line's start to its end over the syllable whose start it falls at or
+after, at the measured width of the syllables before it; the mark still sounding at the line's
+start at 0, unless a mark falls on the first syllable; and each pushed past the one before, a
+space after. `draw_lyrics` draws them in the lyrics font's `small()` above the words, blue, dimmer
+over the line waiting.
 
 ## Part views
 

@@ -143,6 +143,9 @@ notice-count-in-on = Count-in on
 notice-count-in-off = Count-in off
 notice-no-lyrics = This song has no lyrics
 notice-lyrics-on = Lyrics on
+notice-chords-on = Chords over the lyrics on
+notice-chords-off = Chords over the lyrics off
+notice-no-chords = This song marks no chords
 notice-lyrics-off = Lyrics off
 notice-note-names-on = Note names on
 notice-note-names-off = Note names off
@@ -188,6 +191,8 @@ settings-part-lights = Part lights
 settings-count-in = Count-in
 settings-click-volume = Click volume
 settings-percent = { $percent }%
+settings-experimental = Experimental
+settings-chords = Chords over the lyrics
 
 ## Sound and the SoundFont bank
 

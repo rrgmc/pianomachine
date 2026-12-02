@@ -203,12 +203,14 @@ and asks (`Menu::moving`) whether to bring them.
 ## The Settings list
 
 `settings_menu.rs` holds the Settings list's lines (`Line`, in `LINES`, with rules above
-`GROUPS`) and draws it from `Values`, which `App::settings_values` fills from the app's state each
+`GROUPS`; the `HEADINGS`, `Experimental` so far, title a group: drawn dim through
+`ChoiceList::headings`, passed over by `move_by` and `select`, and no `line`) and draws it from `Values`, which `App::settings_values` fills from the app's state each
 frame, so a value changed by a key while the list is open shows at once. `App::settings_menu` is
 open while the list is; like `views_menu` it takes every key (`settings_key`) and the first look at
 a click, left (`settings_click(line, true)`) or right (`false`). `App::settings_change` does what a
 line names through the same methods as the keys (`control` with a `ControlHit`,
-`toggle_instrument_names`, `toggle_part_lights`, `toggle_drums_always`, `step_click_volume`), so a
+`toggle_instrument_names`, `toggle_part_lights`, `toggle_drums_always`, `step_click_volume`;
+`toggle_chords` has no key, only the line and `--chords`), so a
 setting changed either way cannot differ. The language line opens `language_list` over the
 Settings list, which the main loop asks first; the views folder line is `want_folder(Choose)`,
 which closes the list. Its words are the app catalog's `settings-` keys, the views folder line

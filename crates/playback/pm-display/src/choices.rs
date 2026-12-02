@@ -24,6 +24,9 @@ pub struct ChoiceList {
     pub hint: String,
     /// The lines a thin rule is drawn above, setting groups of lines apart.
     pub separators: Vec<usize>,
+    /// The lines that title the group under them: drawn dim, never marked as selected. Whoever
+    /// keeps the selection keeps it off them.
+    pub headings: Vec<usize>,
 }
 
 /// What a click hit while a list is open.
@@ -104,8 +107,9 @@ impl ChoiceLayout {
             return ChoiceHit::Inside;
         }
         let row = ((y - top) / self.line_h) as usize;
-        match row < self.rows && self.first + row < list.items.len() {
-            true => ChoiceHit::Item(self.first + row),
+        let i = self.first + row;
+        match row < self.rows && i < list.items.len() && !list.headings.contains(&i) {
+            true => ChoiceHit::Item(i),
             false => ChoiceHit::Inside,
         }
     }
@@ -149,6 +153,10 @@ impl ChoiceLayout {
                 canvas.set_draw_color(Color::RGB(72, 72, 88));
                 canvas.draw_line(FPoint::new(r.x + PAD, y), FPoint::new(r.x + r.w - PAD, y))?;
             }
+            if list.headings.contains(&i) {
+                text.draw(canvas, item, r.x + PAD, y + 3.0, Color::RGB(140, 140, 150))?;
+                continue;
+            }
             if i == list.selected {
                 canvas.set_draw_color(Color::RGB(52, 52, 70));
                 canvas.fill_rect(FRect::new(r.x + 2.0, y, r.w - 4.0, self.line_h))?;
@@ -183,6 +191,7 @@ mod tests {
 
     fn list(items: usize, selected: usize) -> ChoiceList {
         ChoiceList {
+            headings: Vec::new(),
             title: "MIDI output".into(),
             items: (0..items).map(|i| format!("Port {i}")).collect(),
             selected,
@@ -206,6 +215,16 @@ mod tests {
         assert_eq!(layout.hit(&list, x, layout.rect.y + 4.0), ChoiceHit::Inside);
         assert_eq!(layout.hit(&list, x, mid(3)), ChoiceHit::Inside, "the hint");
         assert_eq!(layout.hit(&list, 2.0, mid(0)), ChoiceHit::Outside);
+
+        let titled = ChoiceList {
+            headings: vec![1],
+            ..list
+        };
+        assert_eq!(
+            layout.hit(&titled, x, mid(1)),
+            ChoiceHit::Inside,
+            "a heading is no line to pick"
+        );
     }
 
     #[test]
