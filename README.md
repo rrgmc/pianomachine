@@ -125,7 +125,8 @@ that has the most notes, and the last part checked cannot be unchecked (check an
 Clicking a part's name selects its line. Right-clicking it plays that part and no other on the first
 roll, however many were checked, so you can step through the parts one right-click at a time. To
 keep another part in view, play it on [another piano roll](#more-piano-rolls), beside the one you
-learn: a right-click leaves the parts on the other rolls as they are.
+learn: a right-click leaves the parts on the other rolls as they are. The drums are always the last part
+of a song opened as a file, wherever they start.
 
 The parts list shows a timeline beside each name, marking where in the song that part plays, with a
 line at the current moment. Each bar stands as high as how busy the part is there: the more notes
