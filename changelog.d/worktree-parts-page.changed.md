@@ -1,1 +1,0 @@
-- The Package Builder edits a song's parts on a page of its own, opened with ♫ in the song list or *Edit the parts* on the song's page, which now only shows the parts, fixes and transpose. The parts page has **Play on the app**, sending the song to PianoMachine with what the page shows.

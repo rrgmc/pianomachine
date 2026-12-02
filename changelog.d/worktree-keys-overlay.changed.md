@@ -1,1 +1,0 @@
-- The two small lines of keys under the title are gone: **H** (or **?**), or a click on "H: keys" on the title line, opens a sheet of every key over the song, in the full text size and grouped by what they are for, with pages when the window is too small for all of it.

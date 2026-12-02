@@ -1,1 +1,0 @@
-- A right-click on a part's Roll box no longer refuses the new roll with "no room": the keys narrow to share the window, up to nine rolls.

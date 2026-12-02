@@ -1,1 +1,0 @@
-- The parts list's timeline shows how busy each part is, not only where it plays: a bar stands taller the more of the part's notes start there, compared across all the parts, and a stretch where the part only holds notes is a low bar.
