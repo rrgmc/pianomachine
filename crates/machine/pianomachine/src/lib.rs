@@ -2,10 +2,11 @@
 //!
 //! ```text
 //! pianomachine [--soundfont BANK.sf2] [--packages DIR]... [--play] [--part N,N] [--mute N,N]
-//!              [--solo N,N] [--rolls N] [--roll R:N,N]... [--no-lights] [--drums] [SONG.mid]
+//!              [--solo N,N] [--rolls N] [--roll R:N,N]... [--roll-name R:NAME]... [--no-lights]
+//!              [--drums] [SONG.mid]
 //! pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT]
 //!              [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--rolls N]
-//!              [--roll R:N,N]... [SONG.mid]
+//!              [--roll R:N,N]... [--roll-name R:NAME]... [SONG.mid]
 //! ```
 //!
 //! The app opens on the **song browser**: every song of every `.pmpkg` package in the data
@@ -185,6 +186,9 @@ const SEEK_STEP_US: u64 = 5_000_000;
 /// How much larger lyrics are than the rest of the text.
 const LYRICS_SCALE: f32 = 1.6;
 
+/// The most characters a roll's name takes.
+const ROLL_NAME_MAX: usize = 40;
+
 /// How long a notice stays on the screen.
 const NOTICE_FOR: Duration = Duration::from_millis(2_500);
 
@@ -250,6 +254,7 @@ fn keys_sheet(page: usize) -> HelpSheet {
                 ("Alt+- / Alt+=", "keys-fewer-more-rolls"),
                 ("Alt+[ / Alt+]", "keys-rotate-rolls"),
                 ("Alt+0", "keys-all-first-roll"),
+                ("Alt+N", "keys-name-roll"),
             ],
         ),
         section(
@@ -310,14 +315,14 @@ const MIDI_USAGE: &str = "";
 
 const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] [--packages DIR]...                      [--play] \
                      [--part N,N] [--mute N,N] [--solo N,N] [--rolls N] [--roll R:N,N]... \
-                     [--speed PERCENT] \
+                     [--roll-name R:NAME]... [--speed PERCENT] \
                      [--transpose N] \
                      [--loop A,B] [--metronome] [--no-count-in] [--click-volume PERCENT] \
                      [--lyrics on|off] [--chords on|off] [--roll-chords off|chart|detected] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--no-lights] [--drums] [--parts-view full|names|hidden] [--part-timelines on|off] \
                      [--colors pitch|part] [--api-port N | --no-api] [SONG.mid | PACKAGE.pmpkg]\n       \
                      pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT] \
                      [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--rolls N] \
-                     [--roll R:N,N]... \
+                     [--roll R:N,N]... [--roll-name R:NAME]... \
                      [--speed PERCENT] [--parts-view full|names|hidden] [--part-timelines on|off] \
                      [--transpose N] [--loop A,B] [--keys PAGE] [--language-list] [--settings-list] \
                      [SONG.mid | PACKAGE.pmpkg [--by-channel]]\n       \
@@ -344,6 +349,8 @@ struct Args {
     /// Parts on a piano roll other than the first at the start (`--roll`), as (part, roll),
     /// both numbered from 0.
     roll: Vec<(usize, u8)>,
+    /// Piano rolls named at the start (`--roll-name`), as (roll, name), the roll numbered from 0.
+    roll_names: Vec<(u8, String)>,
     /// Whether the parts list has its lights, lit while a part's note sounds.
     lights: bool,
     /// Whether the General MIDI instrument names are said in the app's language at the start,
@@ -459,6 +466,27 @@ fn roll_parts(given: Option<std::ffi::OsString>) -> Result<Vec<(usize, u8)>> {
     Ok(parts.into_iter().map(|part| (part, roll - 1)).collect())
 }
 
+/// A roll and its name from `--roll-name`, such as `2:Left hand`, the roll numbered from 0.
+fn roll_name(given: Option<std::ffi::OsString>) -> Result<(u8, String)> {
+    let given = given.context("--roll-name needs a roll and a name, such as 2:Left hand")?;
+    let given = given.to_string_lossy();
+    let (roll, name) = given
+        .split_once(':')
+        .context("--roll-name needs a roll and a name, such as 2:Left hand")?;
+    let roll: u8 = roll
+        .trim()
+        .parse()
+        .ok()
+        .filter(|r| (1..=Screen::MAX_ROLLS).contains(r))
+        .with_context(|| {
+            format!(
+                "--roll-name: {roll} is not a roll from 1 to {}",
+                Screen::MAX_ROLLS
+            )
+        })?;
+    Ok((roll - 1, name.trim().to_owned()))
+}
+
 /// Part numbers from a `--part` or `--mute` list such as `1,3`, numbered from 0.
 fn part_numbers(option: &str, list: Option<std::ffi::OsString>) -> Result<Vec<usize>> {
     let list = list.with_context(|| format!("{option} needs part numbers"))?;
@@ -494,6 +522,7 @@ fn parse_args(settings: &Settings) -> Result<Args> {
         solo: Vec::new(),
         rolls: 1,
         roll: Vec::new(),
+        roll_names: Vec::new(),
         lights: settings.display.part_lights,
         translate_instruments: settings.display.translate_instruments,
         parts_view: PartsView::Full,
@@ -574,6 +603,7 @@ fn parse_args(settings: &Settings) -> Result<Args> {
                     })?;
             }
             Some("--roll") => args.roll.extend(roll_parts(it.next())?),
+            Some("--roll-name") => args.roll_names.push(roll_name(it.next())?),
             Some("--no-lights") => args.lights = false,
             Some("--drums") => args.drums = true,
             Some("--by-channel") => args.by_channel = true,
@@ -911,6 +941,11 @@ struct Loaded {
     roll: Vec<u8>,
     /// How many piano rolls there are: from 1 to [`Screen::MAX_ROLLS`].
     rolls: u8,
+    /// Each piano roll's name, by roll from 0; empty for none. At least `rolls` long: past them,
+    /// the names of the rolls taken away, most recent first, which a roll added takes back, so a
+    /// roll taken away by mistake comes back named. Never saved but in a view, and then only the
+    /// rolls there are.
+    roll_names: Vec<String>,
     /// The part the parts list's cursor is on, once it has been moved.
     cursor: Option<usize>,
     /// The part with the most melodic notes, or the first: in focus mode, the part in focus until
@@ -956,6 +991,7 @@ impl Loaded {
             solo: vec![false; count],
             roll: vec![0; count],
             rolls: 1,
+            roll_names: vec![String::new()],
             cursor: None,
             busiest,
             first: 0,
@@ -977,6 +1013,7 @@ impl Loaded {
         }
         self.roll.fill(0);
         self.rolls = 1;
+        self.roll_names = vec![String::new()];
         self.drum_muted = [false; DrumLane::ALL.len()];
         self.drum_solo = [false; DrumLane::ALL.len()];
     }
@@ -1026,6 +1063,14 @@ impl Loaded {
         for roll in &mut self.roll {
             *roll = (*roll + step) % rolls;
         }
+        // A name stays with its roll's parts.
+        self.pad_roll_names();
+        let names = &mut self.roll_names[..usize::from(rolls)];
+        if back {
+            names.rotate_left(1);
+        } else {
+            names.rotate_right(1);
+        }
         Ok(())
     }
 
@@ -1039,7 +1084,44 @@ impl Loaded {
             ));
         }
         self.rolls += 1;
+        // The name of the roll last taken away, if any, is the new roll's.
+        if self.roll_names.len() < usize::from(self.rolls) {
+            self.roll_names.push(String::new());
+        }
         Ok(())
+    }
+
+    /// The name of piano roll `roll`, from 0; empty for none.
+    fn roll_name(&self, roll: u8) -> &str {
+        self.roll_names
+            .get(usize::from(roll))
+            .filter(|_| roll < self.rolls)
+            .map_or("", String::as_str)
+    }
+
+    /// Names piano roll `roll`, from 0; an empty `name` takes its name away. A roll past the
+    /// rolls there are is left alone.
+    fn name_roll(&mut self, roll: u8, name: &str) {
+        if roll < self.rolls {
+            self.pad_roll_names();
+            self.roll_names[usize::from(roll)] = name.trim().to_owned();
+        }
+    }
+
+    /// The rolls' names, one a roll.
+    fn current_roll_names(&self) -> Vec<String> {
+        (0..self.rolls)
+            .map(|roll| self.roll_name(roll).to_owned())
+            .collect()
+    }
+
+    /// Makes [`Loaded::roll_names`] at least as long as the rolls, with no name for those it
+    /// lacked.
+    fn pad_roll_names(&mut self) {
+        let rolls = usize::from(self.rolls);
+        if self.roll_names.len() < rolls {
+            self.roll_names.resize(rolls, String::new());
+        }
     }
 
     /// One piano roll fewer: the rightmost with no part on it, or else the last, whose parts go to
@@ -1059,6 +1141,13 @@ impl Loaded {
             }
         }
         self.rolls -= 1;
+        // Its name waits past the rolls for the next roll added.
+        self.roll_names.resize(
+            self.roll_names.len().max(usize::from(gone) + 1),
+            String::new(),
+        );
+        let name = self.roll_names.remove(usize::from(gone));
+        self.roll_names.insert(usize::from(self.rolls), name);
         Ok(())
     }
 
@@ -1067,6 +1156,7 @@ impl Loaded {
     fn place_rolls(&mut self, rolls: u8, roll: &[(usize, u8)]) {
         let needed = roll.iter().map(|&(_, r)| r + 1).max().unwrap_or(1);
         self.rolls = rolls.max(needed).clamp(1, Screen::MAX_ROLLS);
+        self.roll_names = vec![String::new(); usize::from(self.rolls)];
         for &(part, r) in roll {
             if let Some(slot) = self.roll.get_mut(part) {
                 *slot = r.min(self.rolls - 1);
@@ -1323,6 +1413,11 @@ impl Loaded {
             // A loose file's parts are by channel.
             by_channel: self.grouping().is_none_or(|g| g == Grouping::ByChannel),
             rolls: self.rolls,
+            roll_names: if self.current_roll_names().iter().all(String::is_empty) {
+                Vec::new()
+            } else {
+                self.current_roll_names()
+            },
             parts: self
                 .parts
                 .parts
@@ -1350,6 +1445,7 @@ impl Loaded {
             solo: self.solo.clone(),
             roll: self.roll.clone(),
             rolls: self.rolls,
+            roll_names: self.current_roll_names(),
             drum_muted: self.drum_muted,
             drum_solo: self.drum_solo,
         }
@@ -1369,6 +1465,9 @@ impl Loaded {
             solo: vec![false; count],
             roll: vec![0; count],
             rolls,
+            roll_names: (0..usize::from(rolls))
+                .map(|r| view.roll_names.get(r).cloned().unwrap_or_default())
+                .collect(),
             drum_muted: [false; DrumLane::ALL.len()],
             drum_solo: [false; DrumLane::ALL.len()],
         };
@@ -1407,6 +1506,7 @@ impl Loaded {
             solo: self.solo,
             roll: self.roll,
             rolls: self.rolls,
+            roll_names: self.roll_names,
             drum_muted: self.drum_muted,
             drum_solo: self.drum_solo,
         } = switches;
@@ -1428,6 +1528,8 @@ struct Switches {
     solo: Vec<bool>,
     roll: Vec<u8>,
     rolls: u8,
+    /// One a roll.
+    roll_names: Vec<String>,
     drum_muted: [bool; DrumLane::ALL.len()],
     drum_solo: [bool; DrumLane::ALL.len()],
 }
@@ -1548,6 +1650,9 @@ struct App {
     applied_view: Option<usize>,
     /// The Views list, or the question an import asks, while it is open.
     views_menu: Option<Menu>,
+    /// The piano roll whose name is being typed, from 0, and the text so far: a click on its label
+    /// or Alt+N. It takes every key until Enter keeps it or Esc drops it.
+    roll_naming: Option<(u8, String)>,
     /// The Settings list (Ctrl+`,`), while it is open: under the language list it opens.
     settings_menu: Option<settings_menu::Menu>,
     /// A folder to ask for, which the main loop does with the system's dialog.
@@ -2529,6 +2634,74 @@ impl App {
             view: self.view_shown(),
             choices: self.choices(),
             locale: words::locale(),
+            roll_names: self.roll_names_shown(),
+            roll_naming: self.roll_naming.as_ref().map(|(roll, _)| *roll),
+        }
+    }
+
+    /// The rolls' names as the screen draws them: the one being typed as typed so far.
+    fn roll_names_shown(&self) -> Vec<String> {
+        let mut names = self
+            .loaded
+            .as_ref()
+            .map_or_else(Vec::new, Loaded::current_roll_names);
+        if let Some((roll, typed)) = &self.roll_naming
+            && let Some(name) = names.get_mut(usize::from(*roll))
+        {
+            name.clone_from(typed);
+        }
+        names
+    }
+
+    /// Starts typing the name of piano roll `roll`, from 0, from the name it has.
+    fn start_roll_naming(&mut self, roll: u8) {
+        let Some(loaded) = &self.loaded else {
+            return;
+        };
+        if roll >= loaded.rolls {
+            return;
+        }
+        self.roll_naming = Some((roll, loaded.roll_name(roll).to_owned()));
+        self.notify(say_with(
+            "rolls-naming",
+            &[("roll", (u32::from(roll) + 1).into())],
+        ));
+    }
+
+    /// Ends typing a roll's name: with `keep`, the text typed is its name, and empty takes its
+    /// name away.
+    fn finish_roll_naming(&mut self, keep: bool) {
+        let Some((roll, typed)) = self.roll_naming.take() else {
+            return;
+        };
+        if keep && let Some(loaded) = &mut self.loaded {
+            loaded.name_roll(roll, &typed);
+        }
+    }
+
+    /// A key pressed while a roll's name is typed: it takes every key.
+    fn roll_naming_key(&mut self, key: Keycode) {
+        match key {
+            Keycode::Return | Keycode::KpEnter => self.finish_roll_naming(true),
+            Keycode::Escape => self.finish_roll_naming(false),
+            Keycode::Backspace => {
+                if let Some((_, typed)) = &mut self.roll_naming {
+                    typed.pop();
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// Text typed on the song's screen: into a roll's name being typed, else a view's.
+    fn type_text(&mut self, text: &str) {
+        if let Some((_, typed)) = &mut self.roll_naming {
+            // Long enough for a name, short enough that it never runs on.
+            if typed.chars().count() < ROLL_NAME_MAX {
+                typed.extend(text.chars().take(ROLL_NAME_MAX - typed.chars().count()));
+            }
+        } else {
+            self.type_view_name(text);
         }
     }
 
@@ -2710,6 +2883,10 @@ impl App {
         let shift = keymod.intersects(Mod::LSHIFTMOD | Mod::RSHIFTMOD);
         let ctrl = keymod.intersects(Mod::LCTRLMOD | Mod::RCTRLMOD);
         let alt = keymod.intersects(Mod::LALTMOD | Mod::RALTMOD);
+        if self.roll_naming.is_some() {
+            self.roll_naming_key(key);
+            return;
+        }
         if self.keys_page.is_some() {
             self.keys_sheet_key(key, size);
             return;
@@ -2816,6 +2993,15 @@ impl App {
                     } else {
                         self.toggle_played(part);
                     }
+                }
+            }
+            Keycode::N if alt => {
+                let roll = self
+                    .loaded
+                    .as_ref()
+                    .map(|l| l.roll.get(l.focus()).copied().unwrap_or(0));
+                if let Some(roll) = roll {
+                    self.start_roll_naming(roll);
                 }
             }
             Keycode::N => self.toggle_part_lights(),
@@ -3027,6 +3213,7 @@ impl App {
     /// Roll box, puts it alone on a new roll and plays it; on its name, selects it and plays it and
     /// no other on the first roll; on a drum pad, toggles that drum's solo.
     fn song_right_click(&mut self, size: (f32, f32), x: f32, y: f32) {
+        self.finish_roll_naming(true);
         if self.keys_page.is_some() {
             return;
         }
@@ -3075,6 +3262,8 @@ impl App {
 
     /// A click on the song's screen at `(x, y)`, in pixels of a frame `size`.
     fn song_click(&mut self, size: (f32, f32), x: f32, y: f32) {
+        // A click anywhere keeps a roll's name being typed; on a roll's label it names that roll.
+        self.finish_roll_naming(true);
         let overlay = self.overlay();
         // The keys sheet: a click on it turns the page, anywhere else closes it.
         if let Some(inside) = self.screen.help_hit(&self.text, size, &overlay, x, y) {
@@ -3123,6 +3312,10 @@ impl App {
         }
         if let Some(hit) = self.screen.control_hit(&self.text, size, &overlay, x, y) {
             self.control(hit);
+            return;
+        }
+        if let Some(roll) = self.screen.roll_label_hit(x, y) {
+            self.start_roll_naming(roll);
             return;
         }
         if let Some(lane) = self.pad_hit(size, &overlay, x, y) {
@@ -4018,6 +4211,9 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
                 }
             }
             loaded.place_rolls(args.rolls, &args.roll);
+            for (roll, name) in &args.roll_names {
+                loaded.name_roll(*roll, name);
+            }
             let screen = Screen::for_song(&loaded.song, &loaded.parts, args.practice.transpose)
                 .with_text(&app.text)
                 .with_lyrics(app.lyrics_font(), app.chords_shown);
@@ -4058,6 +4254,8 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
                 reset_armed: false,
                 view: None,
                 locale: words::locale(),
+                roll_names: loaded.current_roll_names(),
+                roll_naming: None,
                 #[cfg(feature = "midi")]
                 choices: app.choices().or_else(|| {
                     args.port_list.map(|direction| {
@@ -4230,6 +4428,7 @@ pub fn main() -> Result<()> {
         song_views: views::SongViews::default(),
         applied_view: None,
         views_menu: None,
+        roll_naming: None,
         settings_menu: None,
         folder_wanted: None,
         folder_pick: None,
@@ -4302,6 +4501,9 @@ pub fn main() -> Result<()> {
         }
         if let Some(loaded) = &mut app.loaded {
             loaded.place_rolls(args.rolls, &args.roll);
+            for (roll, name) in &args.roll_names {
+                loaded.name_roll(*roll, name);
+            }
         }
         if args.practice.transpose != 0 && app.loaded.is_some() {
             app.practice.transpose = args.practice.transpose;
@@ -4355,7 +4557,7 @@ pub fn main() -> Result<()> {
                 Event::TextInput { text, .. } if app.browsing && app.language_list.is_none() => {
                     app.browser.type_text(&app.catalog, &text);
                 }
-                Event::TextInput { text, .. } => app.type_view_name(&text),
+                Event::TextInput { text, .. } => app.type_text(&text),
                 Event::MouseWheel { y, .. } if app.browsing => {
                     app.browser.move_by(-(y.round() as isize) * 3, rows);
                 }
@@ -5015,6 +5217,62 @@ mod tests {
         assert_eq!((loaded.roll.as_slice(), loaded.rolls), (&[0, 1][..], 2));
         assert_eq!(loaded.add_roll(), Ok(()));
         assert_eq!(loaded.rolls, 3, "more rolls: an empty one at the right");
+    }
+
+    #[test]
+    fn a_roll_taken_away_gives_its_name_to_the_next_roll_added() {
+        let mut loaded = two_parts();
+        loaded.name_roll(0, " Melody ");
+        assert_eq!(loaded.roll_name(0), "Melody", "trimmed");
+        assert_eq!(loaded.add_roll(), Ok(()));
+        assert_eq!(loaded.add_roll(), Ok(()));
+        loaded.name_roll(1, "Left hand");
+        loaded.name_roll(2, "Bass");
+        loaded.roll = vec![0, 1];
+        // The third is empty and goes, then the second, whose part joins the first.
+        assert_eq!(loaded.remove_roll(), Ok(()));
+        assert_eq!(loaded.remove_roll(), Ok(()));
+        assert_eq!(loaded.current_roll_names(), ["Melody"]);
+        assert_eq!(loaded.add_roll(), Ok(()));
+        assert_eq!(
+            loaded.roll_name(1),
+            "Left hand",
+            "the last taken away comes back first"
+        );
+        assert_eq!(loaded.add_roll(), Ok(()));
+        assert_eq!(loaded.roll_name(2), "Bass");
+        assert_eq!(loaded.add_roll(), Ok(()));
+        assert_eq!(loaded.roll_name(3), "", "none left to give back");
+        loaded.name_roll(9, "Nowhere");
+        assert_eq!(loaded.current_roll_names().len(), 4, "no roll 10 to name");
+        loaded.reset();
+        assert_eq!(loaded.current_roll_names(), [""], "reset forgets them");
+        assert_eq!(loaded.add_roll(), Ok(()));
+        assert_eq!(loaded.roll_name(1), "");
+    }
+
+    #[test]
+    fn a_name_moves_with_its_roll_and_a_view_keeps_it() {
+        let mut loaded = two_parts();
+        loaded.rolls = 3;
+        loaded.roll = vec![0, 2];
+        loaded.name_roll(0, "Right");
+        loaded.name_roll(2, "Left");
+        assert_eq!(loaded.rotate_rolls(false), Ok(()));
+        assert_eq!(loaded.current_roll_names(), ["Left", "Right", ""]);
+        let view = loaded.capture("Hands".into());
+        assert_eq!(view.roll_names, ["Left", "Right", ""]);
+        loaded.name_roll(0, "Other");
+        assert!(!loaded.shows(&view), "a name changed since");
+        loaded.reset();
+        loaded.apply(&view);
+        assert_eq!(loaded.current_roll_names(), ["Left", "Right", ""]);
+        assert!(loaded.shows(&view));
+        loaded.reset();
+        assert!(
+            loaded.capture("Plain".into()).roll_names.is_empty(),
+            "no names: none saved"
+        );
     }
 
     #[test]

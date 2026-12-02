@@ -81,6 +81,10 @@ pub struct View {
     /// How many piano rolls there are.
     #[serde(default = "one")]
     pub rolls: u8,
+    /// Each piano roll's name, by roll from the first; empty for a roll with none, and left out
+    /// when no roll has one.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub roll_names: Vec<String>,
     /// Each part's switches, found again by its name and channels.
     #[serde(default)]
     pub parts: Vec<PartSetting>,
@@ -484,6 +488,7 @@ mod tests {
             name: name.to_owned(),
             by_channel: false,
             rolls: 1,
+            roll_names: Vec::new(),
             parts: vec![setting("Piano", &[0])],
             drum_muted: Vec::new(),
             drum_solo: Vec::new(),

@@ -35,6 +35,7 @@ keys-picked-new-roll = parte escolhida, rolo novo
 keys-fewer-more-rolls = menos / mais rolos
 keys-rotate-rolls = girar os rolos
 keys-all-first-roll = toda parte no rolo 1
+keys-name-roll = dar nome ao rolo da parte escolhida
 keys-speed = mais lento / mais rápido
 keys-transpose = transpor
 keys-loop = início / fim da repetição
@@ -122,6 +123,7 @@ rolls-at-least = Pelo menos um rolo
 rolls-rotated-left = Rolos girados para a esquerda
 rolls-rotated-right = Rolos girados para a direita
 rolls-all-first = Toda parte no rolo 1
+rolls-naming = Nome do rolo { $roll }: Enter guarda, Esc desiste
 
 ## O que uma tecla ou um botão acabou de fazer
 

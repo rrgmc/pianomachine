@@ -140,6 +140,13 @@ puts it alone on a new one and plays it (a right-click, Alt+Shift);
 latter taking the rightmost empty roll or merging the last into the one before; `place_rolls`
 applies `--rolls` and `--roll`. Each refuses with a reason the app shows. `App::change_rolls`
 runs one and names the new count; the window's width never refuses a roll.
+`roll_names` holds each roll's name (`name_roll`, `roll_name`, `current_roll_names` for the rolls
+there are); past `rolls` it keeps the names of the rolls `remove_roll` took away, most recent
+first, which `add_roll` takes back. `rotate_rolls` rotates the names with the parts; `reset`,
+`place_rolls` and a view applied set them afresh. `App::roll_naming` is the roll whose name is
+being typed and the text so far (a click on `Screen::roll_label_hit`, or Alt+N): it takes every
+key and the text events until Enter or Esc, and a click elsewhere keeps it. The overlay carries
+`roll_names` and `roll_naming`; `--roll-name R:NAME` names a roll at the start.
 `muted` and `solo` are the UI's copy; `set_muted` and `set_solo` call `sync_mutes`, which sets every
 part's bit in `Shared::mutes` from `Loaded::audible` (not muted, and soloed if any part is), and
 `NO_PART`'s bit while a part is soloed, so the audio thread knows nothing of solo. The same runs when

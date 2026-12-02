@@ -222,6 +222,7 @@ For every part at once:
 | **Shift+0** | Unmute all |
 | **Ctrl+0** | Unsolo all |
 | **Alt+0** | Put every part back on the first piano roll |
+| **Alt+N** | [Name the piano roll](#more-piano-rolls) of the part picked: type, then **Enter** |
 | **Alt+-** / **Alt+=** | One piano roll fewer / more |
 | **Alt+]** / **Alt+[** | [Rotate the piano rolls](#more-piano-rolls) right / left |
 | **R**, or the **Reset** button under the parts list | Put everything back as the song opened: nothing played, muted or soloed, one roll, every drum sounding. Press or click it twice: the first asks "Sure?" |
@@ -283,13 +284,20 @@ with its own keyboard, and put each part on the one you want.
 - With more than one roll, each roll has its own color, always the same for the same roll: its
   number at the top is in that color, and so is the **Roll** box of every part on it. Beside the
   number are the pictures of the parts on that roll, dimmed for those you do not play.
-- Start with `--rolls 3`, or `--roll 2:3,4` to put parts 3 and 4 on roll 2.
+- **Name a roll**, such as "Right hand": click its number at the top of the roll, or press
+  **Alt+N** for the roll of the part picked in the parts list (even with just one roll), type the
+  name and press **Enter**; **Esc** leaves it as it was, and an empty name takes it away. The name
+  shows at the top of the roll, after its number. It moves with the roll's parts when you rotate
+  the rolls, and a view keeps it. If you take a roll away by mistake, the next roll you add gets
+  its name back (until you reset the parts or close the song).
+- Start with `--rolls 3`, or `--roll 2:3,4` to put parts 3 and 4 on roll 2; `--roll-name
+  "2:Left hand"` names roll 2.
 
 ### Views
 
 A **view** puts the parts back as you set them, in one pick: which parts you play, which are muted
-or soloed, curated or by channel, how many rolls and which roll each part is on, and the drum lanes
-muted or soloed. Save as many as you like for a song, such as "Right hand" or "Bass and drums".
+or soloed, curated or by channel, how many rolls, their names and which roll each part is on, and
+the drum lanes muted or soloed. Save as many as you like for a song, such as "Right hand" or "Bass and drums".
 
 - **V**, or the **Views** button at the start of the control strip, opens the song's views.
   Click one, or press its number, to put it back. **Save as new view** saves the parts as they
