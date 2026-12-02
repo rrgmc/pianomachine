@@ -56,7 +56,8 @@
 //! notes of its own parts played, and a roll with none played shows an octave, dimmed.
 //! Alt+`0` moves every part back to the first roll; `--rolls N` and `--roll R:N,N` (parts on
 //! roll R, from 1) set them at the start.
-//! **R**, or the Reset button under the parts list, puts every part back as the song opened.
+//! **R**, or the Reset button under the parts list, puts every part back as the song opened; the
+//! first press only asks ("Sure?"), and a second within a few seconds confirms it.
 //!
 //! A song from a package, or sent by the Package Builder, opens with its curated parts; **C**, or
 //! the By channel button in the control strip, opens it again with one part per channel instead,
@@ -164,6 +165,9 @@ const LYRICS_SCALE: f32 = 1.6;
 /// How long a notice stays on the screen.
 const NOTICE_FOR: Duration = Duration::from_millis(2_500);
 
+/// How long Reset waits for the second click that confirms it: as long as its notice shows.
+const RESET_CONFIRM_FOR: Duration = NOTICE_FOR;
+
 /// How far the position must move while the seek bar is dragged before it is sought again.
 const DRAG_SEEK_US: u64 = 50_000;
 
@@ -206,7 +210,7 @@ fn keys_sheet(page: usize) -> HelpSheet {
                 ("0", "play only the focus part"),
                 ("Shift+0", "unmute all"),
                 ("Ctrl+0", "unsolo all"),
-                ("R", "reset the parts"),
+                ("R R", "reset the parts"),
                 ("C", "curated / by channel"),
             ],
         ),
@@ -1259,6 +1263,9 @@ struct App {
     /// button began it and turned the colors to by part; `None` if it is off or a right-click
     /// began it.
     scheme_before_play_all: Option<Scheme>,
+    /// When Reset (its button, or **R**) was asked for once, waiting [`RESET_CONFIRM_FOR`] for the
+    /// second that confirms it.
+    reset_asked: Option<Instant>,
     /// The switches as the person last set them in the app, which [`App::remember`] writes. Not
     /// this run's: a command line switch changes the run and not these.
     settings: Settings,
@@ -1345,6 +1352,7 @@ impl App {
         }
         self.loaded = Some(loaded);
         self.restore_scheme();
+        self.reset_asked = None;
         self.title = title;
         self.clock = Clock::default();
         self.song_problem = None;
@@ -1709,8 +1717,24 @@ impl App {
         self.notify("Every part on roll 1");
     }
 
-    /// Puts every part back as the song opened: see [`Loaded::reset`].
+    /// Whether Reset waits for the second click that confirms it.
+    fn reset_armed(&self) -> bool {
+        self.reset_asked
+            .is_some_and(|at| at.elapsed() < RESET_CONFIRM_FOR)
+    }
+
+    /// Puts every part back as the song opened (see [`Loaded::reset`]), on the second ask within
+    /// [`RESET_CONFIRM_FOR`]; the first only asks for it, lighting the button.
     fn reset_parts(&mut self) {
+        if self.loaded.is_none() {
+            return;
+        }
+        if !self.reset_armed() {
+            self.reset_asked = Some(Instant::now());
+            self.notify("Click Reset again (or press R) to reset every part");
+            return;
+        }
+        self.reset_asked = None;
         let Some(loaded) = &mut self.loaded else {
             return;
         };
@@ -2071,6 +2095,7 @@ impl App {
             timeline: (self.parts_view == PartsView::Full).then_some(now),
             parts_names_only: self.parts_view == PartsView::Names,
             play_all: self.loaded.as_ref().is_some_and(|l| l.play_all.is_some()),
+            reset_armed: self.reset_armed(),
             #[cfg(feature = "midi")]
             choices: self.port_list.as_ref().map(midi::PortList::view),
             #[cfg(not(feature = "midi"))]
@@ -2905,6 +2930,7 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
                 timeline: (args.parts_view == PartsView::Full).then_some(args.at_us),
                 parts_names_only: args.parts_view == PartsView::Names,
                 play_all: false,
+                reset_armed: false,
                 #[cfg(feature = "midi")]
                 choices: args.port_list.map(|direction| {
                     let ports = match direction {
@@ -3035,6 +3061,7 @@ pub fn main() -> Result<()> {
         auto_fit: args.auto_fit,
         scheme: args.scheme,
         scheme_before_play_all: None,
+        reset_asked: None,
         settings,
         #[cfg(feature = "midi")]
         midi: None,

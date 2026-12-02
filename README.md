@@ -207,7 +207,7 @@ For every part at once:
 | **Ctrl+0** | Unsolo all |
 | **Alt+0** | Put every part back on the first piano roll |
 | **Alt+-** / **Alt+=** | One piano roll fewer / more |
-| **R**, or the **Reset** button under the parts list | Put everything back as the song opened: nothing played, muted or soloed, one roll, every drum sounding |
+| **R**, or the **Reset** button under the parts list | Put everything back as the song opened: nothing played, muted or soloed, one roll, every drum sounding. Press or click it twice: the first asks "Sure?" |
 | **Tab** / **Shift+Tab** | Step the parts list through full, no timeline, names only and hidden (hiding the control strip too) |
 
 ### Curated parts or parts by channel
@@ -514,7 +514,7 @@ program, recenter a stray pitch bend) and its `default_transpose` are applied wh
 | **1**–**9** | Play a part (with **Shift**: mute; **Ctrl**: solo; **Alt**: next roll; **Alt+Shift**: a new roll) |
 | **0** | Play only the part under the cursor (with **Shift**: unmute all; **Ctrl**: unsolo all; **Alt**: all on roll 1) |
 | **Page Up** / **Page Down**, **Enter** | Move the parts cursor, play the part under it |
-| **R** | Reset every part |
+| **R** | Reset every part (press twice to confirm) |
 | **C** | Curated parts or parts by channel (packaged songs) |
 | **Tab** / **Shift+Tab** | Step the parts list through full, no timeline, names only and hidden |
 | **N** | Activity lights on or off |

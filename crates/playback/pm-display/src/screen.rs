@@ -84,6 +84,8 @@ pub struct Overlay {
     /// Whether the Play all mode is on: every part was played when it began, and the parts played
     /// before come back when it ends. Its button is lit, and the Play boxes take its color.
     pub play_all: bool,
+    /// Whether Reset waits for a second click to confirm it: its button is lit and asks.
+    pub reset_armed: bool,
 }
 
 /// One line of the parts list.
@@ -365,6 +367,10 @@ impl Screen {
     const PANEL_SHARE: f32 = 0.45;
     /// The label of the parts list's Reset button.
     const RESET: &str = "Reset";
+    /// The label of Reset while it waits for a second click to confirm it.
+    const RESET_ARMED: &str = "Sure?";
+    /// The color of Reset while it waits for a second click.
+    const RESET_ARMED_INK: Rgb = (240, 140, 90);
     /// The label of the parts list's Play all button.
     const PLAY_ALL: &str = "Play all";
     /// The color of the Play all mode: its button, lit, and the Play boxes while it is on.
@@ -755,7 +761,7 @@ impl Screen {
         let name_w = name_w.max(heading_w);
         let kind_w = Self::kind_w(text);
         let boxes = Self::BOXES.len() as f32;
-        let reset_w = small.width(Self::RESET) + 2.0 * pad;
+        let reset_w = small.width(Self::RESET).max(small.width(Self::RESET_ARMED)) + 2.0 * pad;
         let play_all_w = small.width(Self::PLAY_ALL) + 2.0 * pad;
         let w = (key_w + boxes * box_w + light_w + timeline_w + kind_w + name_w + 2.0 * pad)
             .max(play_all_w + reset_w + 3.0 * pad)
@@ -1558,13 +1564,22 @@ impl Screen {
         let names = Self::parts_heading(panel.first, panel.rows, count);
         small.draw(canvas, &names, panel.name_x, text_y(0), heading)?;
         // Play all and Reset, under the parts: buttons as the control strip's are, Play all lit
-        // while its mode is on.
+        // while its mode is on, Reset lit and asking while it waits for a second click.
         let plain: (Rgb, Rgb, Rgb) = ((40, 40, 52), (72, 72, 88), (190, 190, 200));
-        let lit = (Self::PLAY_ALL_INK, Self::PLAY_ALL_INK, (24, 22, 28));
-        let play_all = if overlay.play_all { lit } else { plain };
+        let lit = |color: Rgb| (color, color, (24, 22, 28));
+        let play_all = if overlay.play_all {
+            lit(Self::PLAY_ALL_INK)
+        } else {
+            plain
+        };
+        let reset = if overlay.reset_armed {
+            (Self::RESET_ARMED, lit(Self::RESET_ARMED_INK))
+        } else {
+            (Self::RESET, plain)
+        };
         for (rect, label, (fill, edge, ink)) in [
             (panel.play_all, Self::PLAY_ALL, play_all),
-            (panel.reset, Self::RESET, plain),
+            (panel.reset, reset.0, reset.1),
         ] {
             canvas.set_draw_color(rgb(fill));
             canvas.fill_rect(rect)?;
