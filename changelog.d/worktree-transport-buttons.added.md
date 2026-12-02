@@ -1,0 +1,1 @@
+- The song's control strip starts with play/pause and stop buttons, drawn as icons: stop pauses and goes back to the start, or to the loop's A.

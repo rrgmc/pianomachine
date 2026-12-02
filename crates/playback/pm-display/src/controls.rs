@@ -46,11 +46,17 @@ pub struct Controls {
     pub by_channel: Option<bool>,
     /// How many piano rolls there are.
     pub rolls: u8,
+    /// Whether the song is playing: the transport button shows Pause, else Play.
+    pub playing: bool,
 }
 
 /// What a click on the control strip hit.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ControlHit {
+    /// Play, or pause while playing, as Space.
+    PlayPause,
+    /// Pause and go back to the start (the loop's A, if set), as Home while paused.
+    Stop,
     /// Slower, as `-`.
     Slower,
     /// Faster, as `=`.
@@ -104,6 +110,19 @@ pub(crate) struct Item {
     pub hit: Option<ControlHit>,
     /// Whether a switch is on, drawn lit.
     pub on: bool,
+    /// A picture drawn in place of the label, which is then empty.
+    pub icon: Option<Icon>,
+}
+
+/// A picture on a transport button.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Icon {
+    /// A triangle pointing right.
+    Play,
+    /// Two bars.
+    Pause,
+    /// A square.
+    Stop,
 }
 
 /// The strip as laid out in a row.
@@ -123,12 +142,29 @@ const GAP: f32 = 3.0;
 /// Room between groups.
 const GROUP_GAP: f32 = 14.0;
 
-/// The groups of the strip, in order: each a list of (label, hit, on).
-fn groups(words: &Catalog, controls: &Controls) -> Vec<Vec<(String, Option<ControlHit>, bool)>> {
-    let button = |label: &str, hit, on| (label.to_owned(), Some(hit), on);
+/// One entry of a group: (label, hit, on, icon).
+type Entry = (String, Option<ControlHit>, bool, Option<Icon>);
+
+/// The groups of the strip, in order.
+fn groups(words: &Catalog, controls: &Controls) -> Vec<Vec<Entry>> {
+    let button = |label: &str, hit, on| (label.to_owned(), Some(hit), on, None);
+    let pictured = |icon, hit| (String::new(), Some(hit), false, Some(icon));
     let word = |id: &str| words.msg(id).into_owned();
-    let value = |label: String| (label, None, false);
+    let value = |label: String| (label, None, false, None);
     vec![
+        // The transport first of all: the strip is the mouse's way to what the keys do, and
+        // playing is what everything else waits on.
+        vec![
+            pictured(
+                if controls.playing {
+                    Icon::Pause
+                } else {
+                    Icon::Play
+                },
+                ControlHit::PlayPause,
+            ),
+            pictured(Icon::Stop, ControlHit::Stop),
+        ],
         // First, so a narrow window keeps them: one click puts a view back, and the settings
         // hold what the strip has no room for.
         vec![
@@ -234,18 +270,23 @@ pub(crate) fn layout(text: &Text, words: &Catalog, row: FRect, controls: &Contro
     {
         let widths: Vec<f32> = group
             .iter()
-            .map(|(label, hit, _)| small.width(label) + if hit.is_some() { 2.0 * PAD } else { PAD })
+            .map(|(label, hit, _, icon)| match (icon, hit) {
+                (Some(_), _) => icon_button_width(row.h),
+                (None, Some(_)) => small.width(label) + 2.0 * PAD,
+                (None, None) => small.width(label) + PAD,
+            })
             .collect();
         let group_w = widths.iter().sum::<f32>() + GAP * (widths.len() - 1) as f32;
         if x + group_w + GROUP_GAP + SEEK_MIN > right {
             break;
         }
-        for ((label, hit, on), w) in group.into_iter().zip(widths) {
+        for ((label, hit, on, icon), w) in group.into_iter().zip(widths) {
             items.push(Item {
                 rect: FRect::new(x, row.y, w, row.h),
                 label,
                 hit,
                 on,
+                icon,
             });
             x += w + GAP;
         }
@@ -253,6 +294,11 @@ pub(crate) fn layout(text: &Text, words: &Catalog, row: FRect, controls: &Contro
     }
     let seek = (right - x >= SEEK_MIN).then(|| FRect::new(x, row.y, right - x, row.h));
     Strip { items, seek }
+}
+
+/// A transport button's width in a row `h` pixels high: a little wider than square.
+fn icon_button_width(h: f32) -> f32 {
+    (h * 1.3).round()
 }
 
 impl Strip {
@@ -318,6 +364,10 @@ pub(crate) fn draw(
             canvas.set_draw_color(edge);
             canvas.draw_rect(item.rect)?;
         }
+        if let Some(icon) = item.icon {
+            draw_icon(canvas, icon, item.rect, ink)?;
+            continue;
+        }
         let x = item.rect.x + (item.rect.w - small.width(&item.label)) / 2.0;
         let y = item.rect.y + (item.rect.h - small.line_height()) / 2.0;
         small.draw(canvas, &item.label, x, y, ink)?;
@@ -326,6 +376,43 @@ pub(crate) fn draw(
         draw_seek(canvas, seek, controls)?;
     }
     canvas.set_blend_mode(BlendMode::None);
+    Ok(())
+}
+
+/// Draws `icon` centered in `rect`, in `ink`: filled shapes, a triangle as a stack of rows.
+fn draw_icon(
+    canvas: &mut WindowCanvas,
+    icon: Icon,
+    rect: FRect,
+    ink: Color,
+) -> Result<(), sdl3::Error> {
+    let side = (rect.h * 0.55).round().max(4.0);
+    let x0 = (rect.x + (rect.w - side) / 2.0).round();
+    let y0 = (rect.y + (rect.h - side) / 2.0).round();
+    canvas.set_draw_color(ink);
+    match icon {
+        Icon::Stop => {
+            let s = (side * 0.85).round();
+            let inset = ((side - s) / 2.0).round();
+            canvas.fill_rect(FRect::new(x0 + inset, y0 + inset, s, s))?;
+        }
+        Icon::Pause => {
+            let bar = (side * 0.34).round().max(1.0);
+            canvas.fill_rect(FRect::new(x0, y0, bar, side))?;
+            canvas.fill_rect(FRect::new(x0 + side - bar, y0, bar, side))?;
+        }
+        Icon::Play => {
+            // Rows a pixel high, each as long as the triangle is wide there; nudged right so it
+            // looks centered rather than measures it.
+            let x = x0 + (side * 0.1).round();
+            let rows = side as u32;
+            for i in 0..rows {
+                let mid = (i as f32 + 0.5) / side;
+                let w = (1.0 - (2.0 * mid - 1.0).abs()) * side * 0.9;
+                canvas.fill_rect(FRect::new(x, y0 + i as f32, w.round().max(1.0), 1.0))?;
+            }
+        }
+    }
     Ok(())
 }
 
@@ -395,11 +482,11 @@ mod tests {
         let strip = layout(
             &text,
             english(),
-            FRect::new(8.0, 50.0, 1344.0, 20.0),
+            FRect::new(8.0, 50.0, 1424.0, 20.0),
             &controls,
         );
         let hits: Vec<ControlHit> = strip.items.iter().filter_map(|i| i.hit).collect();
-        assert_eq!(hits.len(), 17, "every button fits a wide window");
+        assert_eq!(hits.len(), 19, "every button fits a wide window");
         assert!(
             !hits.contains(&ControlHit::ByChannel),
             "a loose file has none"
@@ -432,16 +519,41 @@ mod tests {
         let strip = layout(
             &text,
             english(),
-            FRect::new(8.0, 50.0, 1424.0, 20.0),
+            FRect::new(8.0, 50.0, 1504.0, 20.0),
             &controls,
         );
         let switch = strip
             .items
             .iter()
             .find(|i| i.hit == Some(ControlHit::ByChannel))
-            .expect("by channel, in a 1440 window");
+            .expect("by channel, in a 1520 window");
         assert!(switch.on, "lit while by channel");
         assert!(strip.seek.is_some());
+    }
+
+    #[test]
+    fn the_transport_shows_pause_while_playing_and_play_while_not() {
+        let text = Text::debug();
+        let row = FRect::new(8.0, 50.0, 1344.0, 20.0);
+        let icons = |playing| {
+            let controls = Controls {
+                playing,
+                ..controls()
+            };
+            let strip = layout(&text, english(), row, &controls);
+            strip.items[..2]
+                .iter()
+                .map(|i| (i.icon, i.label.clone()))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            icons(false),
+            [
+                (Some(Icon::Play), String::new()),
+                (Some(Icon::Stop), String::new())
+            ]
+        );
+        assert_eq!(icons(true)[0].0, Some(Icon::Pause));
     }
 
     #[test]
@@ -515,20 +627,17 @@ mod tests {
         let seek = strip.seek.expect("seek bar");
         assert!(seek.w >= SEEK_MIN, "{seek:?}");
         assert!(strip.items.len() < 13, "{}", strip.items.len());
+        let hits: Vec<_> = strip.items.iter().map(|i| i.hit).collect();
         assert_eq!(
-            strip.items[0].hit,
-            Some(ControlHit::Views),
-            "the views first"
-        );
-        assert_eq!(
-            strip.items[1].hit,
-            Some(ControlHit::Settings),
-            "then the settings"
-        );
-        assert_eq!(
-            strip.items[2].hit,
-            Some(ControlHit::Slower),
-            "then the speed"
+            hits[..5],
+            [
+                Some(ControlHit::PlayPause),
+                Some(ControlHit::Stop),
+                Some(ControlHit::Views),
+                Some(ControlHit::Settings),
+                Some(ControlHit::Slower),
+            ],
+            "the transport, the views, the settings, then the speed"
         );
         let last = strip.items.last().expect("items");
         assert!(last.rect.x + last.rect.w <= seek.x);

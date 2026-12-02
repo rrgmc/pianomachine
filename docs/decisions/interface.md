@@ -109,6 +109,13 @@ already the rolls' modifier, and `-` and `=` already step the speed: the same ke
 the rolls. The stepper is the strip's last group, so a narrow window leaves it off before By
 channel. `--rolls N` and `--roll R:N,N` (parts on roll R) set them at the start.
 
+**The control strip starts with Play/Pause and Stop, drawn as icons** (2026-12-02). Playing is
+what every other control waits on, so a mouse user should not need Space for it, and the first
+group is the one a narrow window keeps. One button toggles play and pause, showing what a click
+will do (▶, or ❚❚ while playing); Stop pauses and goes back to where Home goes, the start or the
+loop's A. Icons rather than words: they are understood in every language and narrower than any
+word, and are drawn as shapes so no font has to carry the glyphs.
+
 **A left-click that starts the Play all mode also colors the notes by part, and its end puts
 back the colors it changed; a right-click starts the mode with the colors as they are**
 (2026-12-02). With every part falling, pitch colors cannot tell one part from another, so the mode

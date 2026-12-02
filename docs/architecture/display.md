@@ -245,7 +245,8 @@ A row under the title, in the font's small size, given by `Overlay::controls` (`
 the speed, transpose, loop, metronome, count-in, lyrics, color scheme, position and length); `None`
 hides it but keeps its row (`Screen::controls_row`), so `top`, the falling area's top, never moves.
 The `controls` module lays it out with no drawing (`controls::layout`): groups of buttons from the
-left (speed − value +, transpose − value +, A B "No loop", Metronome Count-in, Lyrics, then Pitch
+left (the transport: Play/Pause, drawn as a ▶ or, while `Controls::playing`, ❚❚, and Stop, a ■,
+each an `Icon` drawn from filled rectangles rather than a glyph the font may lack; then speed − value +, transpose − value +, A B "No loop", Metronome Count-in, Lyrics, then Pitch
 Part, one per `Scheme::ALL`, then, for a packaged song (`Controls::by_channel`), By
 channel), as many as leave 120 px for the seek bar, which takes the rest. Switches that are on, and the scheme in use, are drawn lit.
 **Hits come from the same layout** (`Screen::control_hit`, a `ControlHit` per button, or
