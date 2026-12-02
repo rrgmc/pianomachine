@@ -27,6 +27,13 @@ commands are the installed programs' (`pianomachine`, `pm-package-builder`, `pm-
 build has been checked are in `BUILDING.md`. A user reading the front page should not have to skip
 past instructions written for someone else.
 
+**The README is short; the [user guide](../GUIDE.md) has the detail** (2026-12-02). The README says
+what PianoMachine is, shows it in screenshots, installs it and gets a song playing, in a page; every
+feature, key and option is in `docs/GUIDE.md`. A change a user would notice updates the guide, and
+the README too when it changes the summary. The screenshots show only public-domain songs, written
+for them, and are drawn with `--screenshot` with `PM_DATA` pointed at a trial folder, so no one's
+own packages show.
+
 ## The order things are built in
 
 **Something playable first, packages once parts are proven** (2026-11-30). The milestones are in
@@ -131,7 +138,8 @@ keeps the builder's recent list untouched, and the builder curates a folder made
 copy, or one under `local/`), never one the person curates: its database is in the folder, so a
 trial there changes their work. Its Play goes to the trial app by its address on that folder's
 Settings. `PM_SETTINGS` set and empty keeps the app's `settings.json` untouched (2026-12-01; the
-app kept no settings until then).
+app kept no settings until then). `PM_DATA` names another data folder, so a trial reads none of the
+person's packages and downloads into none of their folders (2026-12-02).
 
 A person runs both apps, and their own copies of these tools, while sessions try changes in
 several worktrees at once; a trial on a default port either fails to start beside their run, or

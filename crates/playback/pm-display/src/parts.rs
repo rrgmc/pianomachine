@@ -902,7 +902,7 @@ impl RowLayout<'_> {
             layer.push(dot, Kind::Dot { color }, None);
             left += side + s.pt(6.0);
         }
-        if d == Density::Full || self.slim {
+        if d == Density::Full && !self.slim {
             let side = (small_line * 0.9).max(s.pt(12.0));
             kinds.push((
                 FRect::new(left, line.y + (line.h - side) / 2.0, side, side),
@@ -1138,6 +1138,7 @@ mod tests {
         ] {
             assert!(!has(hit), "{hit:?} gone");
         }
+        assert!(layout.kinds.is_empty(), "no kind pictures");
         let lights = layout
             .rows
             .widgets

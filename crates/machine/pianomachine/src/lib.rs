@@ -11,11 +11,11 @@
 //!
 //! The app opens on the **song browser**: every song of every `.pmpkg` package in the data
 //! folder's `packages` folder, in folders given with `--packages`, and in `PM_PACKAGES` (a path
-//! list). Typing searches titles and artists, and filters show the songs opened last, the songs
-//! starred or one package's; Enter or a click opens the song, Esc goes back to the browser. A MIDI
-//! or KAR file given on the command line or dropped on the window plays on its own, with one
-//! automatic part per channel. A `.pmpkg` given or dropped is added: copied into the packages
-//! folder and listed (see [`opened`]).
+//! list); `PM_DATA` names another data folder. Typing searches titles and artists, and filters
+//! show the songs opened last, the songs starred or one package's; Enter or a click opens the song,
+//! Esc goes back to the browser. A MIDI or KAR file given on the command line or dropped on the
+//! window plays on its own, with one automatic part per channel. A `.pmpkg` given or dropped is
+//! added: copied into the packages folder and listed (see [`opened`]).
 //!
 //! The SoundFont comes from `--soundfont`, else from `PM_SOUNDFONT`. With neither, the app plays
 //! the recommended Colombo GM GS2 from the data folder's `soundfonts` folder; until it is there,
@@ -122,7 +122,8 @@
 //! `--instrument-names translated|original` for a run. See [`words`].
 //!
 //! The title row's Practice, View and Settings open a panel at the side of the song, over the
-//! notes. The Parts panel starts pinned beside them, and its Pin button moves it over them.
+//! notes. The Parts panel starts pinned beside them, and its Pin button moves it over them; the
+//! pin and the slim panel are remembered.
 //! **G** shows each part's timeline in the Parts panel in place of its roles, remembered.
 //! **Ctrl+,** opens and closes Settings, and Escape closes the panel open. `--panel
 //! practice|view|settings` draws one in a screenshot. See `pm_display::panels`.
@@ -852,10 +853,14 @@ fn parse_args(
 
 /// The data folder: `%APPDATA%\PianoMachine` on Windows,
 /// `~/Library/Application Support/PianoMachine` on macOS, `~/.local/share/pianomachine` on Linux,
-/// and the container's Application Support folder on iOS ([`ioscfg`]).
+/// and the container's Application Support folder on iOS ([`ioscfg`]). `PM_DATA` names another for
+/// the run, so a trial run or a screenshot reads none of the person's packages.
 fn data_dir() -> Option<PathBuf> {
     if let Some(dirs) = ioscfg::dirs() {
         return Some(dirs.support.clone());
+    }
+    if let Some(named) = std::env::var_os("PM_DATA").filter(|v| !v.is_empty()) {
+        return Some(PathBuf::from(named));
     }
     let name = if cfg!(any(windows, target_os = "macos")) {
         "PianoMachine"
@@ -3145,9 +3150,17 @@ impl App {
     fn parts_click(&mut self, hit: PartsHit) {
         match hit {
             PartsHit::Close => self.panel = None,
-            PartsHit::Pin => self.panels_pinned = !self.panels_pinned,
+            PartsHit::Pin => {
+                self.panels_pinned = !self.panels_pinned;
+                let pinned = self.panels_pinned;
+                self.remember(|s| s.display.panels_pinned = pinned);
+            }
             PartsHit::Timelines => self.toggle_timelines(),
-            PartsHit::Slim => self.parts_slim = !self.parts_slim,
+            PartsHit::Slim => {
+                self.parts_slim = !self.parts_slim;
+                let slim = self.parts_slim;
+                self.remember(|s| s.display.parts_slim = slim);
+            }
             PartsHit::Role(part, role) => self.set_role(part, role),
             PartsHit::NextRole(part) => {
                 if let Some(loaded) = &self.loaded
@@ -5263,8 +5276,8 @@ fn run(settings: Settings, args: Args) -> Result<()> {
         shown_position: (0, false),
         screen: Screen::default(),
         clock: Clock::default(),
-        panels_pinned: true,
-        parts_slim: false,
+        panels_pinned: settings.display.panels_pinned,
+        parts_slim: settings.display.parts_slim,
         parts_opened: Vec::new(),
         timelines: args.timelines,
         lights: args.lights,

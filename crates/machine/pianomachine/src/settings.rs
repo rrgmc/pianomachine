@@ -131,6 +131,12 @@ pub struct DisplaySettings {
     pub part_lights: bool,
     /// Whether the Parts panel shows each part's timeline in place of its roles (G).
     pub part_timelines: bool,
+    /// Whether the Parts panel is slim (its header's width button): names only, each part's
+    /// controls opened on a line under it.
+    pub parts_slim: bool,
+    /// Whether the panels are pinned beside the notes (the Parts panel's Pin button), rather than
+    /// laid over them.
+    pub panels_pinned: bool,
     /// The window's width, in window coordinates.
     ///
     /// **Written back when the app closes in a plain window**, with [`Self::height`], [`Self::x`]
@@ -180,6 +186,8 @@ impl Default for DisplaySettings {
             drums_always: false,
             part_lights: true,
             part_timelines: false,
+            parts_slim: false,
+            panels_pinned: true,
             width: 1280,
             height: 720,
             // Centered until a window has been closed somewhere. New keys, so `#[serde(default)]`
@@ -352,6 +360,8 @@ mod tests {
         settings.display.part_lights = false;
         settings.display.screen_on = ScreenOn::Always.name().to_owned();
         settings.display.part_timelines = true;
+        settings.display.parts_slim = true;
+        settings.display.panels_pinned = false;
         settings.display.set_scheme(Scheme::Part);
         settings.write(&file).unwrap();
         assert_eq!(Settings::read(&file), settings);

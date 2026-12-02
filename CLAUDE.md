@@ -13,7 +13,8 @@ A Rust + SDL3 app for learning to play songs from MIDI/KAR files, on any instrum
 | [`docs/plans/`](docs/plans/) | what is being built, in which milestones |
 | [`docs/research/`](docs/research/) | investigations: findings, never commitments |
 | [`docs/PLAN.md`](docs/PLAN.md) | the original brief |
-| [`README.md`](README.md) | the front page, for end users: what it is, installing and using it |
+| [`README.md`](README.md) | the front page, for end users: what it is, screenshots, installing it |
+| [`docs/GUIDE.md`](docs/GUIDE.md) | the user guide: every feature, key and option |
 | [`BUILDING.md`](BUILDING.md) | building, running from source, testing and packaging |
 
 1. **A new product decision gets an entry in [`docs/decisions/`](docs/decisions/)**, in the file for
@@ -64,8 +65,11 @@ A Rust + SDL3 app for learning to play songs from MIDI/KAR files, on any instrum
 
 ## README
 
-- **Keep [`README.md`](README.md) current.** Any change a user would notice (a feature, a platform, a
-  status change such as the first code landing) updates the README in the same commit.
+- **Keep [`docs/GUIDE.md`](docs/GUIDE.md) current, and the README short.** Any change a user would
+  notice updates the guide in the same commit; the README only when its summary, install table or
+  screenshots change.
+- **Screenshots show public-domain songs only**, drawn with `--screenshot`, `PM_DATA` and
+  `PM_PACKAGES` set to a trial folder, and `--locale en`.
 - **The README is for end users only**: installed programs' commands, never `task` or `cargo`.
   Anything about building, running from source or packaging goes in [`BUILDING.md`](BUILDING.md).
 
