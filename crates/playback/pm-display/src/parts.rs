@@ -309,46 +309,13 @@ impl PartsLayout {
         let density = Self::density(s, area.h, view);
         let width = Self::width(s, (density, view.slim), area.w);
         let panel = SidePanel::at_right(area, width, s, over);
-        let mut chrome = Layer::new(s);
-        let title = words.msg("frame-parts");
-        let title_w = text.width(&title) + s.gap();
-        panel.lay_out(&mut chrome, &title, title_w);
         let t = s.target();
-        let header = panel.header;
-        let right = header.x + header.w - t;
-        chrome.button(
-            FRect::new(right, header.y, t, t),
-            ("", Some(Glyph::Close)),
-            Style::Plain,
-            false,
-            PartsHit::Close,
-        );
-        if view.slim {
-            // Too narrow for the pin's words: its picture, lit while pinned.
-            chrome.button(
-                FRect::new(right - s.gap() - t, header.y, t, t),
-                ("", Some(Glyph::Pin)),
-                Style::Plain,
-                !over,
-                PartsHit::Pin,
-            );
-        } else {
-            let pin = if over { "panel-pin" } else { "panel-pinned" };
-            let pin_x = panel.pin(&mut chrome, text, &words.msg(pin), right, PartsHit::Pin);
-            // The timelines, for a touch screen with no G key; lit while they are shown.
-            chrome.button(
-                FRect::new(pin_x - s.gap() - t, header.y, t, t),
-                ("", Some(Glyph::Timelines)),
-                Style::Plain,
-                view.timelines.is_some(),
-                PartsHit::Timelines,
-            );
-        }
-
         let mut rows = Layer::new(s);
         let mut kinds = Vec::new();
         let mut notes = Vec::new();
         let mut timelines = Vec::new();
+        // A scroll kept from when the rows were longer is let go.
+        let scroll = scroll.min((Self::content_height(s, density, view) - panel.body.h).max(0.0));
         let top = panel.body.y - scroll;
         let (x, w) = (panel.body.x, panel.body.w);
         let mut y = top;
@@ -444,6 +411,42 @@ impl PartsLayout {
                 Align::Left,
             );
             y += h;
+        }
+        // Over the notes, the panel ends under its rows.
+        let panel = panel.fit(y - top, s);
+        let mut chrome = Layer::new(s);
+        let title = words.msg("frame-parts");
+        let title_w = text.width(&title) + s.gap();
+        panel.lay_out(&mut chrome, &title, title_w);
+        let header = panel.header;
+        let right = header.x + header.w - t;
+        chrome.button(
+            FRect::new(right, header.y, t, t),
+            ("", Some(Glyph::Close)),
+            Style::Plain,
+            false,
+            PartsHit::Close,
+        );
+        if view.slim {
+            // Too narrow for the pin's words: its picture, lit while pinned.
+            chrome.button(
+                FRect::new(right - s.gap() - t, header.y, t, t),
+                ("", Some(Glyph::Pin)),
+                Style::Plain,
+                !over,
+                PartsHit::Pin,
+            );
+        } else {
+            let pin = if over { "panel-pin" } else { "panel-pinned" };
+            let pin_x = panel.pin(&mut chrome, text, &words.msg(pin), right, PartsHit::Pin);
+            // The timelines, for a touch screen with no G key; lit while they are shown.
+            chrome.button(
+                FRect::new(pin_x - s.gap() - t, header.y, t, t),
+                ("", Some(Glyph::Timelines)),
+                Style::Plain,
+                view.timelines.is_some(),
+                PartsHit::Timelines,
+            );
         }
         Self {
             chrome,
@@ -1184,5 +1187,38 @@ mod tests {
         let to_last = top.scroll_to(39, 0.0);
         assert!((to_last - top.max_scroll()).abs() < top.body.h);
         assert!(to_last > 0.0);
+    }
+
+    #[test]
+    fn over_the_notes_a_short_panel_ends_under_its_rows() {
+        let few = parts(3);
+        let at = |over: bool, scroll: f32| {
+            PartsLayout::new(
+                &Text::debug(),
+                (Scale::new(1.0, false), Locale::English),
+                FRect::new(0.0, 0.0, 1280.0, 2000.0),
+                &view(&few),
+                over,
+                scroll,
+            )
+        };
+        let over = at(true, 0.0);
+        assert!(over.panel.card);
+        assert!(over.panel.rect.h < 2000.0);
+        assert!((over.body.h - over.content_h).abs() < 0.01);
+        // Under the card, a click is the notes'.
+        let r = over.panel.rect;
+        assert!(over.covers(r.x + 10.0, r.y + r.h - 1.0));
+        assert!(!over.covers(r.x + 10.0, r.y + r.h + 10.0));
+        let pinned = at(false, 0.0);
+        assert!(!pinned.panel.card);
+        assert!((pinned.panel.rect.h - 2000.0).abs() < 0.01);
+        // A scroll kept from when the rows were longer is let go.
+        let scrolled = at(true, 300.0);
+        assert_eq!(click(&scrolled, PartsHit::Reset), Some(PartsHit::Reset));
+        assert_eq!(
+            rect_of(&scrolled, PartsHit::Reset),
+            rect_of(&over, PartsHit::Reset)
+        );
     }
 }

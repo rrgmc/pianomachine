@@ -335,6 +335,13 @@ impl<H: Copy> Layer<H> {
         }
     }
 
+    /// Moves every widget down by `dy` pixels (up, for a negative one).
+    pub fn shift(&mut self, dy: f32) {
+        for widget in &mut self.widgets {
+            widget.rect.y += dy;
+        }
+    }
+
     /// Adds a widget.
     pub fn push(&mut self, rect: FRect, kind: Kind, hit: Option<H>) {
         self.widgets.push(Widget { rect, kind, hit });
@@ -1152,6 +1159,9 @@ pub struct SidePanel {
     pub body: FRect,
     /// Whether it lies over what is beside it, rather than taking its room: drawn with a shadow.
     pub over: bool,
+    /// Whether it ends above the foot of the room it was given, as a card with its bottom
+    /// corner rounded, so what it lies over shows under it.
+    pub card: bool,
 }
 
 impl SidePanel {
@@ -1181,30 +1191,75 @@ impl SidePanel {
             header,
             body,
             over,
+            card: false,
         }
+    }
+
+    /// The panel ended under what it holds, `content_h` pixels of it, when it lies over what is
+    /// beside it and that is shorter than its body: a card, under which the notes show. A panel
+    /// beside the notes, or one whose rows fill it, is kept as it is.
+    #[must_use]
+    pub fn fit(self, content_h: f32, scale: Scale) -> Self {
+        if !self.over || content_h >= self.body.h {
+            return self;
+        }
+        let content_h = content_h.max(0.0);
+        let bottom = self.body.y + content_h + scale.pt(14.0);
+        Self {
+            rect: FRect::new(self.rect.x, self.rect.y, self.rect.w, bottom - self.rect.y),
+            body: FRect::new(self.body.x, self.body.y, self.body.w, content_h),
+            card: true,
+            ..self
+        }
+    }
+
+    /// Fills `rect` in `color`, its bottom-left corner rounded by `radius` when the panel is a
+    /// card: a rounded fill, its other corners squared by two more.
+    fn card_fill<H: Copy>(&self, layer: &mut Layer<H>, rect: FRect, color: Rgb, radius: f32) {
+        if !self.card {
+            layer.fill(rect, color, 0.0);
+            return;
+        }
+        let r = radius.min(rect.h / 2.0).min(rect.w / 2.0);
+        layer.fill(rect, color, r);
+        layer.fill(FRect::new(rect.x, rect.y, rect.w, rect.h - r), color, 0.0);
+        layer.fill(
+            FRect::new(rect.x + r, rect.y, rect.w - r, rect.h),
+            color,
+            0.0,
+        );
     }
 
     /// Lays out the panel's background and its title into `layer`.
     pub fn lay_out<H: Copy>(&self, layer: &mut Layer<H>, title: &str, title_w: f32) {
         let s = layer.scale;
+        let radius = s.pt(12.0);
+        let rect = self.rect;
         if self.over {
-            // A shadow to the left, so the panel reads as lying over the notes.
-            for i in 1..=4 {
+            // A shadow to the left, and under a card, so the panel reads as lying over the notes:
+            // the widest first, each narrower one darker, so it deepens toward the panel.
+            for i in (1..=4).rev() {
                 let step = s.pt(5.0) * i as f32;
-                let shade = 16 - i * 3;
-                layer.fill(
-                    FRect::new(self.rect.x - step, self.rect.y, step, self.rect.h),
+                let shade = 1 + i * 3;
+                let below = if self.card { step } else { 0.0 };
+                self.card_fill(
+                    layer,
+                    FRect::new(rect.x - step, rect.y, rect.w + step, rect.h + below),
                     (shade as u8, shade as u8, (shade + 4) as u8),
-                    0.0,
+                    radius + step,
                 );
             }
         }
-        layer.fill(self.rect, theme::PANEL, 0.0);
-        layer.fill(
-            FRect::new(self.rect.x, self.rect.y, s.pt(1.0), self.rect.h),
+        // The line along its edge: at the left, and round the foot of a card.
+        let line = s.pt(1.0);
+        let below = if self.card { line } else { 0.0 };
+        self.card_fill(
+            layer,
+            FRect::new(rect.x - line, rect.y, rect.w + line, rect.h + below),
             theme::LINE,
-            0.0,
+            radius + line,
         );
+        self.card_fill(layer, rect, theme::PANEL, radius);
         layer.label(
             FRect::new(self.header.x, self.header.y, title_w, self.header.h),
             title,
@@ -1371,5 +1426,20 @@ mod tests {
         assert!(panel.body.y >= panel.header.y + panel.header.h);
         assert!(panel.body.x + panel.body.w <= panel.rect.x + panel.rect.w);
         assert!((panel.header.h - scale.target()).abs() < 0.01);
+    }
+
+    #[test]
+    fn only_a_panel_over_the_notes_ends_under_what_it_holds() {
+        let scale = Scale::new(1.0, false);
+        let area = FRect::new(0.0, 50.0, 1000.0, 800.0);
+        let over = SidePanel::at_right(area, 300.0, scale, true);
+        let card = over.fit(200.0, scale);
+        assert!(card.card);
+        assert!((card.body.h - 200.0).abs() < 0.01);
+        assert!(card.rect.y + card.rect.h < area.y + area.h);
+        assert!(card.body.y + card.body.h < card.rect.y + card.rect.h);
+        assert_eq!(over.fit(5000.0, scale), over);
+        let beside = SidePanel::at_right(area, 300.0, scale, false);
+        assert_eq!(beside.fit(200.0, scale), beside);
     }
 }

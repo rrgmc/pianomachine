@@ -333,17 +333,6 @@ impl SidePanelLayout {
         let words = crate::words::messages(locale);
         let width = Self::width(scale, area.w);
         let panel = SidePanel::at_right(area, width, scale, over);
-        let mut chrome = Layer::new(scale);
-        let t = scale.target();
-        panel.lay_out(&mut chrome, &id.name(words), panel.header.w - t);
-        let close = panel.header.x + panel.header.w - t;
-        chrome.button(
-            FRect::new(close, panel.header.y, t, t),
-            ("", Some(Glyph::Close)),
-            Style::Plain,
-            false,
-            SideHit::Close,
-        );
         let mut layer = Layer::new(scale);
         let top = panel.body.y - scroll;
         let mut rows = Rows {
@@ -362,6 +351,22 @@ impl SidePanelLayout {
             PanelId::Parts => {}
         }
         let content_h = rows.y - top;
+        // Over the notes, a panel ends under its rows; a scroll kept from when they were longer
+        // is let go.
+        let panel = panel.fit(content_h, scale);
+        let held = scroll.min((content_h - panel.body.h).max(0.0));
+        layer.shift(scroll - held);
+        let mut chrome = Layer::new(scale);
+        let t = scale.target();
+        panel.lay_out(&mut chrome, &id.name(words), panel.header.w - t);
+        let close = panel.header.x + panel.header.w - t;
+        chrome.button(
+            FRect::new(close, panel.header.y, t, t),
+            ("", Some(Glyph::Close)),
+            Style::Plain,
+            false,
+            SideHit::Close,
+        );
         Self {
             chrome,
             rows: layer,
@@ -938,5 +943,32 @@ mod tests {
                 .iter()
                 .any(|w| w.hit == Some(SideHit::Language))
         );
+    }
+
+    #[test]
+    fn over_the_notes_a_short_panel_ends_under_its_rows() {
+        let card = lay_out(PanelId::Practice, false, 4000.0, 0.0);
+        assert!(card.panel.card);
+        assert!(card.panel.rect.h < 4000.0);
+        assert_eq!(card.max_scroll(), 0.0);
+        let r = card.panel.rect;
+        assert!(!card.covers(r.x + 10.0, r.y + r.h + 10.0));
+        let pinned = SidePanelLayout::new(
+            &Text::debug(),
+            (Scale::new(2.0, false), pm_locale::Locale::English),
+            FRect::new(0.0, 100.0, 2560.0, 4000.0),
+            (PanelId::Practice, false),
+            &state(),
+            0.0,
+        );
+        assert!(!pinned.panel.card);
+        assert!((pinned.panel.rect.h - 4000.0).abs() < 0.01);
+        // A taller panel than the room keeps it all, and scrolls.
+        let full = lay_out(PanelId::View, true, 1000.0, 0.0);
+        assert!(!full.panel.card);
+        // A scroll kept from when the rows were longer is let go.
+        let kept = lay_out(PanelId::Practice, false, 4000.0, 500.0);
+        let speed = SideHit::Control(ControlHit::Slower);
+        assert_eq!(find(&kept, speed), find(&card, speed));
     }
 }
