@@ -4,10 +4,11 @@
 //! draws it. A list longer than the room scrolls to keep the selected line in view; the app only
 //! keeps which line is selected.
 
-use sdl3::pixels::Color;
-use sdl3::render::{BlendMode, FPoint, FRect, WindowCanvas};
+use sdl3::render::{FPoint, FRect, WindowCanvas};
 
 use crate::text::Text;
+use crate::ui::{Scale, Shapes, theme};
+use crate::view::rgb;
 
 /// A list to pick from.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -57,9 +58,14 @@ const PAD: f32 = 12.0;
 const SHARE: f32 = 0.8;
 
 impl ChoiceLayout {
-    /// Lays `list` out over `area` (the falling area), its text in `text`.
-    pub fn new(text: &Text, area: FRect, list: &ChoiceList) -> Self {
-        let line_h = text.line_height() + 6.0;
+    /// Lays `list` out over `area` (the falling area), its text in `text`, at `scale`: on a touch
+    /// screen each line is at least the touch target high.
+    pub fn new(text: &Text, area: FRect, list: &ChoiceList, scale: Scale) -> Self {
+        let line_h = if scale.touch {
+            (text.line_height() + 6.0).max(scale.target())
+        } else {
+            text.line_height() + 6.0
+        };
         let small = text.small();
         let widest = list
             .items
@@ -122,12 +128,10 @@ impl ChoiceLayout {
         list: &ChoiceList,
     ) -> Result<(), sdl3::Error> {
         let r = self.rect;
-        canvas.set_blend_mode(BlendMode::Blend);
-        canvas.set_draw_color(Color::RGBA(14, 14, 20, 235));
-        canvas.fill_rect(r)?;
-        canvas.set_blend_mode(BlendMode::None);
-        canvas.set_draw_color(Color::RGB(255, 220, 120));
-        canvas.draw_rect(r)?;
+        let mut pen = Shapes::default();
+        pen.rounded(r, 12.0, theme::PANEL);
+        pen.rounded_outline(r, 12.0, 1.0, theme::LINE);
+        pen.draw(canvas)?;
         let previous = canvas.clip_rect();
         canvas.set_clip_rect(sdl3::rect::Rect::new(
             r.x as i32,
@@ -135,14 +139,10 @@ impl ChoiceLayout {
             (r.w - PAD / 2.0).max(1.0) as u32,
             r.h as u32,
         ));
-        text.draw(
-            canvas,
-            &list.title,
-            r.x + PAD,
-            r.y + PAD,
-            Color::RGB(230, 230, 235),
-        )?;
+        text.draw(canvas, &list.title, r.x + PAD, r.y + PAD, rgb(theme::INK))?;
         let bullet = text.width("\u{2022} ");
+        // Each line's words centered in its height.
+        let text_y = (self.line_h - text.line_height()) / 2.0;
         for row in 0..self.rows {
             let i = self.first + row;
             let Some(item) = list.items.get(i) else {
@@ -150,36 +150,34 @@ impl ChoiceLayout {
             };
             let y = self.row_y(row);
             if row > 0 && list.separators.contains(&i) {
-                canvas.set_draw_color(Color::RGB(72, 72, 88));
+                canvas.set_draw_color(rgb(theme::LINE));
                 canvas.draw_line(FPoint::new(r.x + PAD, y), FPoint::new(r.x + r.w - PAD, y))?;
             }
             if list.headings.contains(&i) {
-                text.draw(canvas, item, r.x + PAD, y + 3.0, Color::RGB(140, 140, 150))?;
+                text.draw(canvas, item, r.x + PAD, y + text_y, rgb(theme::DIM))?;
                 continue;
             }
             if i == list.selected {
-                canvas.set_draw_color(Color::RGB(52, 52, 70));
-                canvas.fill_rect(FRect::new(r.x + 2.0, y, r.w - 4.0, self.line_h))?;
+                pen.rounded(
+                    FRect::new(r.x + 4.0, y, r.w - 8.0, self.line_h),
+                    8.0,
+                    theme::RAISED,
+                );
+                pen.draw(canvas)?;
             }
             let ink = if list.current == Some(i) {
-                Color::RGB(255, 220, 120)
+                rgb(theme::ACCENT)
             } else {
-                Color::RGB(200, 200, 210)
+                rgb(theme::INK)
             };
             if list.current == Some(i) {
-                text.draw(canvas, "\u{2022}", r.x + PAD, y + 3.0, ink)?;
+                text.draw(canvas, "\u{2022}", r.x + PAD, y + text_y, ink)?;
             }
-            text.draw(canvas, item, r.x + PAD + bullet, y + 3.0, ink)?;
+            text.draw(canvas, item, r.x + PAD + bullet, y + text_y, ink)?;
         }
         let small = text.small();
         let hint_y = r.y + r.h - PAD - small.line_height();
-        small.draw(
-            canvas,
-            &list.hint,
-            r.x + PAD,
-            hint_y,
-            Color::RGB(140, 140, 150),
-        )?;
+        small.draw(canvas, &list.hint, r.x + PAD, hint_y, rgb(theme::DIM))?;
         canvas.set_clip_rect(previous);
         Ok(())
     }
@@ -206,7 +204,7 @@ mod tests {
         let text = Text::debug();
         let list = list(3, 0);
         let area = FRect::new(0.0, 80.0, 1280.0, 500.0);
-        let layout = ChoiceLayout::new(&text, area, &list);
+        let layout = ChoiceLayout::new(&text, area, &list, Scale::default());
         assert_eq!((layout.first, layout.rows), (0, 3));
         let x = layout.rect.x + 20.0;
         let mid = |row: usize| layout.row_y(row) + layout.line_h / 2.0;
@@ -232,7 +230,7 @@ mod tests {
         let text = Text::debug();
         let area = FRect::new(0.0, 80.0, 1280.0, 200.0);
         let long = list(40, 30);
-        let layout = ChoiceLayout::new(&text, area, &long);
+        let layout = ChoiceLayout::new(&text, area, &long, Scale::default());
         assert!(layout.rows < 40, "{}", layout.rows);
         assert!(layout.rect.h <= area.h, "{:?}", layout.rect);
         assert!((layout.first..layout.first + layout.rows).contains(&30));

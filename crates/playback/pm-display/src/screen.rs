@@ -102,6 +102,8 @@ pub struct Overlay {
     /// Where the mouse is, in pixels: over a column of the parts list's boxes, the column's word
     /// is shown under it. `None` with no mouse in the window.
     pub pointer: Option<(f32, f32)>,
+    /// Points to pixels, and whether the screen is touched.
+    pub scale: crate::ui::Scale,
 }
 
 impl Overlay {
@@ -721,7 +723,7 @@ impl Screen {
         y: f32,
     ) -> Option<ChoiceHit> {
         let list = overlay.choices.as_ref()?;
-        Some(ChoiceLayout::new(text, self.falling_area(size), list).hit(list, x, y))
+        Some(ChoiceLayout::new(text, self.falling_area(size), list, overlay.scale).hit(list, x, y))
     }
 
     /// The area the keys sheet is laid out over in a frame `size`: all of it under the title.
@@ -1325,8 +1327,13 @@ impl Screen {
         }
         self.draw_text(canvas, text, overlay, width, height, keys_h)?;
         if let Some(list) = &overlay.choices {
-            ChoiceLayout::new(text, self.falling_area((width, height)), list)
-                .draw(canvas, text, list)?;
+            ChoiceLayout::new(
+                text,
+                self.falling_area((width, height)),
+                list,
+                overlay.scale,
+            )
+            .draw(canvas, text, list)?;
         }
         if let Some(sheet) = &overlay.help {
             HelpLayout::new(text, self.help_area((width, height)), sheet)

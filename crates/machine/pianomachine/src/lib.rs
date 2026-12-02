@@ -1814,6 +1814,8 @@ struct App {
     /// Whether the browser is shown rather than the song.
     browsing: bool,
     text: Text,
+    /// Points to pixels, and whether the screen is touched: the widgets' sizes.
+    scale: pm_display::ui::Scale,
     /// The practice aids as set.
     practice: Practice,
     /// The lyrics' font, larger than [`App::text`].
@@ -2763,7 +2765,7 @@ impl App {
         };
         let view = list.view();
         let hit = if self.browsing {
-            pm_display::browser_choice_hit(&self.text, size, &view, x, y)
+            pm_display::browser_choice_hit(&self.text, (size, self.scale), &view, x, y)
         } else {
             let overlay = self.overlay();
             self.screen
@@ -2909,6 +2911,7 @@ impl App {
             roll_names: self.roll_names_shown(),
             roll_naming: self.roll_naming.as_ref().map(|(roll, _)| *roll),
             pointer: self.pointer,
+            scale: self.scale,
         }
     }
 
@@ -3101,6 +3104,7 @@ impl App {
                 messages: &messages,
                 locale: words::locale(),
                 choices: choices.as_ref(),
+                scale: self.scale,
             },
         )
     }
@@ -4668,6 +4672,7 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
                 roll_names: loaded.current_roll_names(),
                 roll_naming: None,
                 pointer: None,
+                scale: app.scale,
                 #[cfg(feature = "midi")]
                 choices: app.choices().or_else(|| {
                     args.port_list.map(|direction| {
@@ -4918,6 +4923,7 @@ fn run(settings: Settings, args: Args) -> Result<()> {
         added: None,
         browsing: true,
         text,
+        scale: pm_display::ui::Scale::new(scale, ON_SCREEN_KEYBOARD),
         practice: args.practice.clone(),
         notice: None,
         dragging: None,
