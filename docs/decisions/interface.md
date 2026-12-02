@@ -79,6 +79,18 @@ View and Settings open beside the notes too; unpinned, all of them lie over the 
 the Parts panel's header, sets it for every panel: a person who wants the notes uncovered wants it
 for every panel, and the panel that matters most while setting up a song is where it is set.
 
+**A button beside the Parts panel's close makes it slim and back; Tab and the Parts tab only open
+and close it** (2026-12-02; replaces Tab stepping through whole, slim and closed, below). One key
+doing two things was found confusing in use, and a tablet needs a button anyway. The slim panel
+is remembered while the panel is closed.
+
+**The slim panel keeps the piano rolls, and each part's controls open in place of its name**
+(2026-12-02; amends the entry below). A part's row ends in a **⋯** button that shows its roles as
+pictures, Solo and roll chip where its name was, its number kept where they leave room; one part
+is open at a time. Trying a part's role is the commonest change once a song is set up, and the
+rolls are set alongside it. The slim panel is 280 points wide (360 on a touch screen), what an open
+row needs. The part's kind picture shows before its name, as in the full layout.
+
 **Tab steps the Parts panel through three: whole, slim and closed**, as does the Parts tab
 (2026-12-02). The slim panel keeps each part's name and Solo, and Show every part, Reset and Views
 as pictures; the roles, the rolls, the timelines and By channel go. Once a song is set up the roles

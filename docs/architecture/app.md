@@ -223,7 +223,7 @@ what a row names through the same methods as the keys (`control` with a `Control
 `toggle_last_chord`, `start_roll_naming`, `open_port_list`, `MidiState::toggle_thru` and
 `toggle_thin`), so a setting changed either way cannot differ. The language row opens
 `language_list` over the song; the views folder row is `want_folder(Choose)`. `--panel` opens one
-in a screenshot (`--panel slim` the slim Parts panel).
+in a screenshot (`--panel slim` the slim Parts panel, the part in focus opened).
 
 ## The practice aids
 
@@ -252,8 +252,9 @@ through `SongFrame::seek_at` once the position has moved 50 ms, so a drag does n
 with seeks, and the button's release ends it.
 
 The Parts panel (`App::parts_panel`, a `PartsLayout`) is the open panel when `App::panel` is
-`PanelId::Parts`, as it is when the app starts; Tab and the Parts tab step it through whole,
-slim (`App::parts_slim`) and closed (`App::toggle_panel`). Its clicks go to
+`PanelId::Parts`, as it is when the app starts; Tab and the Parts tab open and close it
+(`App::toggle_panel`), and its width button makes it slim (`App::parts_slim`, kept while closed),
+with `App::parts_opened` the part whose controls show in place of its name. Its clicks go to
 `App::parts_click`, and its scroll shares `App::panel_scroll` with the side panels. Every panel is
 docked beside the stage while `App::panels_pinned` is on (the default) and lies over it otherwise
 (`App::parts_over`), closing at a tap outside it. `Loaded::set_played` refuses to stop the last
