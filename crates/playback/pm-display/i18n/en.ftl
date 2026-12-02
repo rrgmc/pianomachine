@@ -144,6 +144,10 @@ panel-names-translated = Translated
 panel-names-original = Original
 panel-views-folder = Views folder
 panel-views-folder-none = Views are not kept this run
+panel-screen-on = Keep the screen on
+panel-screen-on-never = Never
+panel-screen-on-playing = While a song plays
+panel-screen-on-always = Always
 
 ## The Parts panel.
 parts-role-play = Play

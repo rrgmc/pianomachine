@@ -136,6 +136,10 @@ panel-names-translated = Traduzidos
 panel-names-original = Originais
 panel-views-folder = Pasta das vistas
 panel-views-folder-none = As vistas não são guardadas nesta execução
+panel-screen-on = Manter a tela ligada
+panel-screen-on-never = Nunca
+panel-screen-on-playing = Enquanto uma música toca
+panel-screen-on-always = Sempre
 
 ## The Parts panel.
 parts-role-play = Tocar

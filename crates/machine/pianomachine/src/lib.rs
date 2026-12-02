@@ -160,7 +160,7 @@ use pm_display::{
 };
 use pm_display::{
     ChoiceHit, FrameHit, FrameView, Notice, PanelId, PanelState, PartsHit, PartsLayout, PartsView,
-    Role, RollChords, SideHit, SidePanelLayout, SongFrame, Transport,
+    Role, RollChords, ScreenOn, SideHit, SidePanelLayout, SongFrame, Transport,
 };
 use pm_pkg::{Catalog, Grouping, Playable, SongEntry};
 use pm_song::{NO_PART, Parts, Song};
@@ -1690,6 +1690,8 @@ struct App {
     timelines: bool,
     /// Whether each part in the parts list has a light that is lit while a note of it sounds.
     lights: bool,
+    /// When the screen is kept from sleeping (Settings, on a tablet or a phone), remembered.
+    screen_on: ScreenOn,
     /// Whether the drum lanes are shown whenever the song has drums, the drums of the parts not
     /// played falling dimmed; otherwise only while a part with drums is played.
     drums_always: bool,
@@ -2985,6 +2987,7 @@ impl App {
             click_volume: self.practice.click_volume,
             last_chord: self.last_chord,
             part_lights: (!LIGHTS_ALWAYS).then_some(self.lights),
+            screen_on: SCREEN_ON_CHOICE.then_some(self.screen_on),
             roll_names: self.roll_names_shown(),
             bank: self.bank_name.clone(),
             bank_status: self
@@ -3138,6 +3141,7 @@ impl App {
             SideHit::ClickVolume(up) => self.step_click_volume(up),
             SideHit::LastChord => self.toggle_last_chord(),
             SideHit::PartLights => self.toggle_part_lights(),
+            SideHit::ScreenOn(choice) => self.choose_screen_on(choice),
             SideHit::NameRoll(roll) => self.start_roll_naming(roll),
             SideHit::RollChords(choice) => {
                 if choice != self.roll_chords {
@@ -4177,6 +4181,20 @@ impl App {
         }));
     }
 
+    /// When the screen is kept from sleeping (Settings), remembered.
+    fn choose_screen_on(&mut self, choice: ScreenOn) {
+        if !SCREEN_ON_CHOICE || choice == self.screen_on {
+            return;
+        }
+        self.screen_on = choice;
+        self.remember(|s| choice.name().clone_into(&mut s.display.screen_on));
+        self.notify(say(match choice {
+            ScreenOn::Never => "notice-screen-on-never",
+            ScreenOn::Playing => "notice-screen-on-playing",
+            ScreenOn::Always => "notice-screen-on-always",
+        }));
+    }
+
     /// The parts list's lights on or off (N), remembered.
     fn toggle_part_lights(&mut self) {
         if LIGHTS_ALWAYS {
@@ -5026,6 +5044,10 @@ const WINDOW_IS_FIXED: bool = cfg!(any(target_os = "android", target_os = "ios")
 /// in the side panel turns them off unnoticed and nothing on screen says how they went.
 const LIGHTS_ALWAYS: bool = cfg!(any(target_os = "android", target_os = "ios"));
 
+/// Whether Settings offers a choice of when the screen is kept on: on a tablet or a phone, which
+/// sleeps after a minute or two untouched. A computer keeps it on while a song plays.
+const SCREEN_ON_CHOICE: bool = cfg!(any(target_os = "android", target_os = "ios"));
+
 /// The window's rect right now, or `None` where it is not an ordinary window.
 ///
 /// **Fullscreen, maximized and minimized are all skipped**, because none of them is a rect somebody
@@ -5167,6 +5189,11 @@ fn run(settings: Settings, args: Args) -> Result<()> {
         parts_slim: false,
         timelines: args.timelines,
         lights: args.lights,
+        screen_on: if SCREEN_ON_CHOICE {
+            settings.display.screen_on()
+        } else {
+            ScreenOn::default()
+        },
         drums_always: args.drums,
         problems,
         bank_notice: Vec::new(),
@@ -5352,7 +5379,8 @@ fn run(settings: Settings, args: Args) -> Result<()> {
     let text_input = video.text_input();
 
     let mut meter = FrameMeter::default();
-    // SDL keeps the screen on from the start; the app keeps it on only while a song plays.
+    // SDL keeps the screen on from the start; the app keeps it on as Settings chooses, by default
+    // only while a song plays.
     let mut screen_kept_on = !video.is_screen_saver_enabled();
     'running: loop {
         let frame_start = Instant::now();
@@ -5516,13 +5544,14 @@ fn run(settings: Settings, args: Args) -> Result<()> {
             app.folder_pick = Some((purpose, answered));
         }
         let playing = app.position().1;
-        if playing != screen_kept_on {
-            if playing {
+        let keep_on = app.screen_on.keeps_on(playing);
+        if keep_on != screen_kept_on {
+            if keep_on {
                 video.disable_screen_saver();
             } else {
                 video.enable_screen_saver();
             }
-            screen_kept_on = playing;
+            screen_kept_on = keep_on;
         }
         app.poll_folder();
         app.ask_bank_file(canvas.window());

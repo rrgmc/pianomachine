@@ -66,7 +66,8 @@ offers it (`App::download_offered`, set on a device), and so does Settings. Sett
 Choose… for a bank file on a device, as SDL has no file dialog there.
 
 **The app pauses on `SDL_EVENT_WILL_ENTER_BACKGROUND`**, and the main loop turns SDL's screen saver
-off only while a song plays, which on iOS is `idleTimerDisabled`.
+off as Settings' **Keep the screen on** chooses (`App::screen_on`: never, while a song plays, or
+always); on iOS that is `idleTimerDisabled`.
 
 ## The build
 
