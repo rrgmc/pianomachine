@@ -80,11 +80,27 @@ runs as on the desktop, into Application Support, on the first start.
 
 - **A tap is a left click already**: SDL makes a mouse event from each touch, so the song list, the
   control strip, the parts boxes and the seek bar work by touch unchanged.
+- **A drag scrolls** (`touch.rs`, in the shared crate): a press SDL made from a touch (`which` is
+  `SDL_TOUCH_MOUSEID`) waits, except on the seek bar. Moved ten points it scrolls the song list,
+  an open list or the parts list a line per line moved; lifted before that it is the click it
+  would have been. A mouse press still clicks at once.
+- **A tap on the title goes back to the song list**, behind a ‹, as Esc does.
 - **Text input is on only while typing is wanted** (`App::wants_text`, `ON_SCREEN_KEYBOARD`), since
   on a device it raises the on-screen keyboard: the search box once tapped
   (`BrowserLayout::on_search`), a roll's name, a view's name.
 - **The window is borderless on a device**, which is what makes SDL's UIKit view controller hide
   the status bar over the title.
+- **The renderer is OpenGL ES, not Metal** (`SDL_RENDER_DRIVER`, set in `run` on iOS). Profiled
+  on the iPad with Instruments, about 70% of the main thread was in SDL's Metal renderer, which
+  makes a new buffer (a call into the kernel) each time a frame goes from shapes to text or back:
+  hundreds of times a frame, a note and its name, a key and its name. It dropped about two frames
+  a second and the falling notes jumped; on OpenGL ES the frame rate holds at sixty. Apple
+  deprecates OpenGL ES but still ships it. Drawing the text after the shapes would let Metal back.
+- **The song's time on screen** waits for the audio's first report after Play (half a second on
+  the iPad) and is read once per frame, at its start; see the app's `Clock` in
+  [the audio notes](audio.md). `RUST_LOG=info,pianomachine::frames=debug` logs how evenly frames
+  come every five seconds, and `pianomachine::clock=trace` the clock for two seconds after Play.
+  `devicectl device process launch --console -e '{"RUST_LOG": ...}'` streams the log to the Mac.
 - **Landscape only**: `SDL_ORIENTATIONS` in the app and the `Info.plist`'s list, since SDL overrules
   the list when it makes the window.
 - **A file opened in the app arrives as a drop event carrying a `file://` URL**, percent-encoded;
@@ -98,3 +114,8 @@ about two seconds, finds the container's folders, loads the bundled font, opens 
 lists a package copied into `Documents/packages`, opens a song by a tap, and plays it by a tap on the
 play button, the notes falling. The search box raises the keyboard on a tap, and typing filters the
 list.
+
+**On an iPad (6th generation, A10), release build (2026-12-02)**: a song plays with clean sound.
+A USB MIDI piano works for MIDI in and out. Scrolling has small, regular slowdowns
+([the plan](../plans/ipad.md#2-on-the-ipad-itself) has what was found). After the text cache, the
+clock and OpenGL ES (2026-12-02): sixty frames a second while a song plays, Colombo loaded.

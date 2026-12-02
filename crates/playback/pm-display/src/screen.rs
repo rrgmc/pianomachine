@@ -743,6 +743,32 @@ impl Screen {
         })
     }
 
+    /// The title line's left part as drawn in a frame `width` wide: a back arrow, then the title,
+    /// cut short with an ellipsis rather than drawn under the status. On a narrow screen, an
+    /// iPad's, a port's long name fills most of the line.
+    fn title_shown(text: &Text, width: f32, overlay: &Overlay) -> String {
+        // The debug font draws ASCII only.
+        let back = if text.turns() { "\u{2039} " } else { "< " };
+        let room = Self::status_x(text, width, &overlay.status) - 8.0 - KEYS_HINT_GAP;
+        let title = fit_name(text, &overlay.title, room - text.width(back));
+        format!("{back}{title}")
+    }
+
+    /// Whether `(x, y)` is on the title, in pixels of a frame `size` whose text is drawn with
+    /// `text`: a tap there goes back to the song list, as Esc does, which a touch screen has not.
+    pub fn title_hit(
+        &self,
+        text: &Text,
+        size: (f32, f32),
+        overlay: &Overlay,
+        x: f32,
+        y: f32,
+    ) -> bool {
+        let shown = Self::title_shown(text, size.0, overlay);
+        let bottom = Self::TITLE_Y + text.line_height();
+        (0.0..=8.0 + text.width(&shown) + 8.0).contains(&x) && (0.0..=bottom).contains(&y)
+    }
+
     /// Where the status starts, right-aligned in a frame `width` wide.
     fn status_x(text: &Text, width: f32, status: &str) -> f32 {
         width - text.width(status) - 8.0
@@ -758,7 +784,7 @@ impl Screen {
         let w = small.width(&overlay.words().msg("screen-keys-hint")) + 14.0;
         let h = small.line_height() + 6.0;
         let x = Self::status_x(text, width, &overlay.status) - KEYS_HINT_GAP - w;
-        let title_end = 8.0 + text.width(&overlay.title) + KEYS_HINT_GAP;
+        let title_end = 8.0 + text.width(&Self::title_shown(text, width, overlay)) + KEYS_HINT_GAP;
         let y = Self::TITLE_Y + (text.line_height() - h) / 2.0;
         (x >= title_end).then(|| FRect::new(x, y, w, h))
     }
@@ -2104,7 +2130,8 @@ impl Screen {
         let line_h = text.line_height();
         let y = Self::TITLE_Y;
         let white = Color::RGB(230, 230, 235);
-        text.draw(canvas, &overlay.title, 8.0, y, white)?;
+        let title = Self::title_shown(text, width, overlay);
+        text.draw(canvas, &title, 8.0, y, white)?;
         let status_x = Self::status_x(text, width, &overlay.status);
         text.draw(canvas, &overlay.status, status_x, y, white)?;
 

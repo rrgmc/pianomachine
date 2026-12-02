@@ -55,6 +55,19 @@ impl Browser {
         self.keep_in_view(rows);
     }
 
+    /// Moves the view by `delta` rows, as a finger drags the list, keeping it among the results;
+    /// the selection follows where it would leave the view of `rows`.
+    pub fn scroll_by(&mut self, delta: isize, rows: usize) {
+        let Some(last) = self.results.len().checked_sub(1) else {
+            return;
+        };
+        let rows = rows.max(1);
+        let last_first = self.results.len().saturating_sub(rows);
+        self.first = self.first.saturating_add_signed(delta).min(last_first);
+        let last_in_view = (self.first + rows - 1).min(last);
+        self.selected = self.selected.clamp(self.first, last_in_view);
+    }
+
     /// Selects row `row` of those in view, if there is a song there.
     pub fn select_in_view(&mut self, row: usize) -> bool {
         let index = self.first + row;
@@ -136,6 +149,32 @@ mod tests {
         assert!(b.select_in_view(4));
         assert_eq!(b.selected_song(), Some(6));
         assert!(!browser(3).select_in_view(3));
+    }
+
+    #[test]
+    fn a_drag_moves_the_view_and_the_selection_stays_in_it() {
+        let mut b = browser(20);
+        b.scroll_by(3, 5);
+        assert_eq!(
+            (b.first, b.selected),
+            (3, 3),
+            "the selection follows the top"
+        );
+        b.selected = 5;
+        b.scroll_by(1, 5);
+        assert_eq!((b.first, b.selected), (4, 5), "in view, it stays");
+        b.scroll_by(100, 5);
+        assert_eq!((b.first, b.selected), (15, 15));
+        b.scroll_by(-100, 5);
+        assert_eq!((b.first, b.selected), (0, 4), "the bottom row of the view");
+        let mut short = browser(3);
+        short.scroll_by(2, 5);
+        assert_eq!(
+            (short.first, short.selected),
+            (0, 0),
+            "a list shorter than the view"
+        );
+        browser(0).scroll_by(1, 5);
     }
 
     #[test]

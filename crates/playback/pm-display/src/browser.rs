@@ -75,6 +75,11 @@ impl BrowserLayout {
         }
     }
 
+    /// The height of a row, in pixels.
+    pub fn row_height(&self) -> f32 {
+        self.row_h
+    }
+
     /// The row in view at height `y`, counted from the first in view.
     pub fn row_at(&self, y: f32) -> Option<usize> {
         if y < self.list_y {

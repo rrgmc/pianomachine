@@ -14,10 +14,31 @@ when typing is wanted; no status bar; landscape. Checked in the simulator.
 
 ## 2. On the iPad itself
 
-- Install on the iPad (6th generation, iPadOS 17) with `task install:ios`, and play a song.
-- A piano over USB MIDI: the keys light the screen, and the song plays through the piano.
-- Audio latency and the synthesizer's load with Colombo on an A10 chip; whether Colombo's 237 MB is
-  too much memory for a 2 GB iPad.
+Installed on the iPad (6th generation) with `task install:ios` on 2026-12-02. Found:
+
+- **Sound**: clean, with no crackles or lag.
+- **A piano over USB MIDI**: MIDI in and out both work.
+- **The screen stutters a little**: scrolling has small, regular slowdowns. The likely cause was
+  that `Text::draw` rendered and uploaded a new texture for every string on every frame, which
+  KaraokeMachine measured as the larger cost on its appliance. `Text` now keeps the textures, as
+  KaraokeMachine's `TextCache` does; to check again on the iPad.
+- **The title ran under the MIDI status**, which is long on a narrow screen with a port missing.
+  The title is now cut short with an ellipsis.
+- **No way back to the song list without Esc**: a tap on the title now goes back, behind a ‹.
+- **Lists did not scroll by dragging**: a drag now scrolls them.
+- **The falling notes jumped a little, constantly**, still with the text cache. Measured with a
+  frame log: the song's time wandered up to 7 ms a frame, since it was read after the events and
+  steered hard toward the audio's uneven reports; and about two frames a second were dropped,
+  which a profile put in SDL's Metal renderer. Fixed by reading the time at each frame's start,
+  steering at most 1 ms a frame, and OpenGL ES on iOS. Smoother on the iPad.
+- **The notes jumped up and down for the first half second**: the audio sent no report for half a
+  second after Play, and the clock ran ahead and snapped back. It now waits for the first report.
+- **Too small to touch, and no right or middle click**: both as expected, and both are section 3.
+
+Still to check:
+
+- Colombo's 237 MB loads and plays on the iPad; its memory use over a long session is not
+  measured.
 - Which fonts draw CJK and Thai words on a device, where the Mac's fonts are not there.
 
 ## 3. Touch for the whole screen
@@ -28,9 +49,11 @@ The research's list (`The screen on a tablet`), each item in the shared crate:
   buttons do (the parts boxes, the Roll box, Play all, a part's name).
 - **Stepping back through a choice** (a right-click today on Settings lines and Roll chords): a long
   press, or the choice as a short list.
-- **Drag to scroll with a fling** in the song list, the parts list and every open list, where the
-  mouse wheel scrolls today.
-- **A back button in the title row** for Esc (song to list), and Android's BACK mapped to it later.
+- **Drag to scroll** in the song list, the parts list and every open list: done, a line for every
+  line the finger moves (`touch.rs`). A fling, which keeps scrolling after the finger lifts, is
+  still to do.
+- **A back button in the title row** for Esc (song to list): a tap on the title, behind a ‹,
+  done; Android's BACK mapped to it later.
 - **A layout scale with touch-sized targets** (44 points): the paddings in `pm-display` are pixels
   today; then the control strip's fit at iPad width, and what moves into Settings or behind "More".
 - **The words**: no keys hints or "H: keys" on a touch screen, no "drop a file"; the empty song list

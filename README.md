@@ -73,7 +73,7 @@ pianomachine song.kar
 | **Space** | Play or pause |
 | **Left** / **Right** | Move five seconds back or forward |
 | **Home** | Go back to the start (or to the loop's start) |
-| **Esc** | Go back to the song list |
+| **Esc** | Go back to the song list (or click or tap the song's name, behind the **‹**) |
 
 **H** (or **?**), or a click on **H: keys** on the title line, left of the time, opens a sheet of
 every key over the song, grouped by what they are for; **H** or **Esc** closes it. When the window

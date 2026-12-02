@@ -62,7 +62,9 @@ cpal = "0.18.2"
 rtrb = "0.4.1"
 # MIDI ports, for the optional `midi` feature only, at TickTapDrum's version.
 midir = "0.11.1"
-sdl3 = { version = "0.18.4", features = ["build-from-source-static", "ttf"] }
+# `unsafe_textures` lets a texture outlive the creator's borrow, which is what lets `pm-display`'s
+# `Text` keep rendered strings from frame to frame, as KaraokeMachine's `TextCache` does.
+sdl3 = { version = "0.18.4", features = ["build-from-source-static", "ttf", "unsafe_textures"] }
 # Named only to turn features off on the dependency `ttf` brings, as KaraokeMachine does: SDL3_ttf's
 # vendored HarfBuzz and plutosvg compile against the debug CRT on MSVC and break the link. Complex
 # script shaping and SVG glyphs are not needed.
