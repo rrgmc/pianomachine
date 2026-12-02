@@ -120,7 +120,8 @@
 //! `--instrument-names translated|original` for a run. See [`words`].
 //!
 //! The title row's Practice, View and Settings open a panel at the side of the song, over the
-//! notes. The Parts panel starts pinned beside them, and its Pin button moves it over them.
+//! notes. The Parts panel starts pinned beside them, and its Pin button moves it over them; the
+//! pin and the slim panel are remembered.
 //! **G** shows each part's timeline in the Parts panel in place of its roles, remembered. **Ctrl+,** opens and closes
 //! Settings, and Escape closes the panel open. `--panel practice|view|settings` draws one in a
 //! screenshot. See `pm_display::panels`.
@@ -3143,9 +3144,17 @@ impl App {
     fn parts_click(&mut self, hit: PartsHit) {
         match hit {
             PartsHit::Close => self.panel = None,
-            PartsHit::Pin => self.panels_pinned = !self.panels_pinned,
+            PartsHit::Pin => {
+                self.panels_pinned = !self.panels_pinned;
+                let pinned = self.panels_pinned;
+                self.remember(|s| s.display.panels_pinned = pinned);
+            }
             PartsHit::Timelines => self.toggle_timelines(),
-            PartsHit::Slim => self.parts_slim = !self.parts_slim,
+            PartsHit::Slim => {
+                self.parts_slim = !self.parts_slim;
+                let slim = self.parts_slim;
+                self.remember(|s| s.display.parts_slim = slim);
+            }
             PartsHit::Role(part, role) => self.set_role(part, role),
             PartsHit::NextRole(part) => {
                 if let Some(loaded) = &self.loaded
@@ -5260,8 +5269,8 @@ fn run(settings: Settings, args: Args) -> Result<()> {
         shown_position: (0, false),
         screen: Screen::default(),
         clock: Clock::default(),
-        panels_pinned: true,
-        parts_slim: false,
+        panels_pinned: settings.display.panels_pinned,
+        parts_slim: settings.display.parts_slim,
         parts_opened: Vec::new(),
         timelines: args.timelines,
         lights: args.lights,
