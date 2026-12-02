@@ -197,7 +197,8 @@ the timeline `PanelHit::Name` (a click selects the line, a right-click also play
 Mute box `PanelHit::Mute`, one on the Solo box `PanelHit::Solo`, one on the Roll box
 `PanelHit::Roll`, one on the Play all button `PanelHit::PlayAll`, and one on Reset `PanelHit::Reset`;
 the two buttons share the line under the parts, Play all left of Reset. `Overlay::play_all` lights
-the button and draws the Play column, its heading and its checked boxes in the mode's color. Mouse positions come in window points and the screen lays out in pixels; the app
+the button and draws the Play column, its heading and its checked boxes in the mode's color;
+`Overlay::reset_armed` lights Reset and labels it "Sure?" (the button is as wide as the wider label). Mouse positions come in window points and the screen lays out in pixels; the app
 converts.
 
 The list ends above the keyboard: `Screen::part_rows(text, height, parts)` says how many parts fit,
