@@ -122,7 +122,7 @@ of a solo, lights no keys.
 
 The screen shows the parts you play, and one part is always played: a song opens with the part
 that has the most notes, and the last part checked cannot be unchecked (check another first).
-Clicking a part's name selects its line. Right-clicking it plays that part and no other on the first
+Clicking a part's name, or one of its falling notes, selects its line. Right-clicking it plays that part and no other on the first
 roll, however many were checked, so you can step through the parts one right-click at a time. To
 keep another part in view, play it on [another piano roll](#more-piano-rolls), beside the one you
 learn: a right-click leaves the parts on the other rolls as they are. The drums are always the last part

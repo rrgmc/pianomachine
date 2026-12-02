@@ -200,6 +200,15 @@ are accompaniment set up on purpose, and stopping them with every right-click me
 again after each. Now the right-click plays the part picked and stops the others on the first roll;
 parts on other rolls keep their Play boxes, and the part picked keeps its roll, wherever it is.
 
+**A click on a falling note selects its part's line** (2026-12-02). With several parts on a roll,
+or several rolls, the parts are told apart by color, and finding a note's part meant matching it
+to the chips in the list. A left click on a note's box now selects that part's line, as a click on
+its name does: it changes nothing that is played, shows the parts list if it was hidden, and
+scrolls it to the line, as the arrow keys do. Where notes overlap, the note drawn on top is the
+one picked; a black key's note is over a white key's. The note boxes move while the song plays, so
+it is easiest when paused. Drum hits are not picked this way: a click on the drum strip mutes a lane,
+as before.
+
 **Reset asks to be confirmed: its first click, or R, lights the button and labels it "Sure?", and
 only a second within 2.5 seconds resets** (2026-12-02). Reset throws away every switch at once, with
 no undo, and its button sits beside Play all, so a slip cost a whole setup. A second click on the

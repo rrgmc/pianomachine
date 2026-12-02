@@ -46,7 +46,7 @@ use crate::sections::{Change, Glide, Sections, widest_together};
 use crate::text::Text;
 use crate::view::{
     self, DrumLane, DrumLanes, DrumStrip, Frame, Keys, Lit, Look, Paint, PartView, PianoRoll,
-    draw_label, draw_octave, note_boxes, rgb, run_starts,
+    draw_label, draw_octave, note_boxes, pass_boxes, rgb, run_starts,
 };
 
 /// Room between the keys hint and the status, and the title.
@@ -313,6 +313,9 @@ pub struct Screen {
     /// Where the last frame drew each roll's label, with the roll's number from 0, for
     /// [`Screen::roll_label_hit`]: a roll's place depends on auto-fit's glide at that moment.
     roll_labels: RefCell<Vec<(FRect, u8)>>,
+    /// Where the last frame drew each part's notes on the rolls, with the part's number, in the
+    /// order they were drawn, for [`Screen::note_hit`]: the notes move with every frame.
+    note_spots: RefCell<Vec<(FRect, usize)>>,
     /// How notes in no part are drawn, in watch mode.
     unassigned: DrumLanes,
     /// Height of a line of [`Text`], which sets the height of the title line.
@@ -503,6 +506,7 @@ impl Screen {
             activity: Vec::new(),
             fitted: RefCell::new(None),
             roll_labels: RefCell::new(Vec::new()),
+            note_spots: RefCell::new(Vec::new()),
             unassigned: DrumLanes,
             run_starts: Vec::new(),
             line_h: Self::GLYPH * Self::TEXT_SCALE,
@@ -666,6 +670,38 @@ impl Screen {
                 x >= spot.x && x < spot.x + spot.w && y >= spot.y && y < spot.y + spot.h
             })
             .map(|&(_, roll)| roll)
+    }
+
+    /// The part whose note the last frame drew at `(x, y)` on a roll, in pixels of a frame `size`
+    /// whose text is drawn with `text`: the one drawn on top where notes overlap, and none under
+    /// the parts list, which covers them. A click there picks the part in the parts list.
+    pub fn roll_note_hit(
+        &self,
+        text: &Text,
+        size: (f32, f32),
+        overlay: &Overlay,
+        x: f32,
+        y: f32,
+    ) -> Option<usize> {
+        if let Some(panel) = self.panel(text, size, overlay)
+            && (panel.x..=panel.x + panel.w).contains(&x)
+            && (panel.y..=panel.y + panel.h).contains(&y)
+        {
+            return None;
+        }
+        self.note_hit(x, y)
+    }
+
+    /// As [`Screen::roll_note_hit`], wherever the parts list is.
+    fn note_hit(&self, x: f32, y: f32) -> Option<usize> {
+        self.note_spots
+            .borrow()
+            .iter()
+            .rev()
+            .find(|(spot, _)| {
+                x >= spot.x && x < spot.x + spot.w && y >= spot.y && y < spot.y + spot.h
+            })
+            .map(|&(_, part)| part)
     }
 
     /// The area the falling notes take in a frame `size` (width, height).
@@ -1106,6 +1142,7 @@ impl Screen {
         let held_drums = shown.map_or(0, |s| s.held_drums);
         let muted_lanes = shown.map_or([false; DrumLane::ALL.len()], |s| s.muted_lanes);
         let solo_lanes = shown.map_or([false; DrumLane::ALL.len()], |s| s.solo_lanes);
+        self.note_spots.borrow_mut().clear();
 
         if let Some(shown) = shown {
             if let Some(strip) = drums {
@@ -1152,6 +1189,10 @@ impl Screen {
                 }
             }
             let mut boxes = self.draw_notes(canvas, &frames, shown, &mut lits)?;
+            if drums_only {
+                // No keys, so no notes on them to click.
+                self.note_spots.borrow_mut().clear();
+            }
             // Auto-fit's arrows too: a chord's name keeps clear of them as of the notes.
             if let Some(fit) = &fit {
                 for ((frame, change), boxes) in frames.iter().zip(&fit.coming).zip(&mut boxes) {
@@ -1631,6 +1672,12 @@ impl Screen {
             // Once a part, in its first pass, which finds both passes' boxes.
             if !is_guide && keys == Keys::White {
                 boxes[roll].extend(note_boxes(&frames[roll], notes));
+            }
+            // In the order drawn, so the last spot holding a point is the note on top there.
+            if !is_guide && part < self.views.len() {
+                self.note_spots
+                    .borrow_mut()
+                    .extend(pass_boxes(&frames[roll], notes, keys).map(|spot| (spot, part)));
             }
         }
         Ok(boxes)
@@ -2851,6 +2898,55 @@ mod tests {
             (boxes[1].x, boxes[1].x + boxes[1].w),
             (right - 28.0, right - 5.0)
         );
+    }
+
+    #[test]
+    fn a_click_on_a_note_finds_the_part_drawn_on_top() {
+        let keyboard = Keyboard::within(
+            KeyRange {
+                first: 48,
+                last: 72,
+            },
+            0.0,
+            300.0,
+        );
+        let frame = Frame {
+            keyboard: &keyboard,
+            top: 0.0,
+            hit_y: 500.0,
+            now_us: 0,
+            lookahead_us: 1_000,
+            drums: None,
+            muted_lanes: [false; DrumLane::ALL.len()],
+            names: true,
+            repeated_names: true,
+        };
+        let note = |key, start_us, end_us| Note {
+            start_us,
+            end_us,
+            key,
+            velocity: 100,
+            channel: 0,
+            track: 0,
+            drums: false,
+        };
+        // C and C# from 200 to 600 us: from y 400 to y 0 (cut at the top). An ended note is gone.
+        let notes = [note(60, 200, 600), note(61, 200, 600), note(62, 0, 0)];
+        let white: Vec<FRect> = pass_boxes(&frame, &notes, Keys::White).collect();
+        let black: Vec<FRect> = pass_boxes(&frame, &notes, Keys::Black).collect();
+        assert_eq!((white.len(), black.len()), (1, 1));
+        let (c, c_sharp) = (white[0], black[0]);
+        // The spots in the order drawn: part 1's C, then part 0's C#, black over white.
+        let screen = Screen::default();
+        *screen.note_spots.borrow_mut() = vec![(c, 1), (c_sharp, 0)];
+        let middle = |r: FRect| (r.x + r.w / 2.0, r.y + r.h / 2.0);
+        let (x, y) = middle(c);
+        assert_eq!(screen.note_hit(x, y), Some(1), "the C");
+        // Where the C# covers the C, it is on top.
+        let (x, y) = (c_sharp.x + 1.0, middle(c_sharp).1);
+        assert!(x >= c.x && x < c.x + c.w, "the keys overlap there");
+        assert_eq!(screen.note_hit(x, y), Some(0), "the C#");
+        assert_eq!(screen.note_hit(x, 450.0), None, "under the notes");
     }
     use pm_song::DRUM_CHANNEL;
 
