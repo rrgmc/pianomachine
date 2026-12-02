@@ -98,10 +98,15 @@ many keyboards list their sounds, and again to translated; your choice is rememb
 PianoMachine plays out of the box with the General MIDI bank that comes with it, GeneralUser GS, and
 says so on the screen. When no other bank is set, it also downloads the recommended Colombo
 SoundFont (262 MB) into its data folder and switches to it once it is ready; later starts use it at
-once. `--no-download` turns the download off.
+once. `--no-download` turns the download off. On an iPad it asks first: tap **Download** on the
+notice over the song, or in the Settings panel.
 
-To use another General MIDI bank, give its `.sf2` file with `--soundfont bank.sf2`, or set the
-`PM_SOUNDFONT` variable to it.
+To use another General MIDI bank, pick its `.sf2` file with **Choose…** in the Settings panel;
+**Default** goes back to Colombo. For one run, give it with `--soundfont bank.sf2` or the
+`PM_SOUNDFONT` variable instead.
+
+The screen stays on while a song plays, and may sleep while it is paused. On an iPad, the song
+pauses when you leave the app.
 
 If the audio device changes (headphones plugged in or out), the sound moves to the new one. If no
 device opens, the song waits where it was; press **Space** to try again.
@@ -392,8 +397,8 @@ note names, how the keys fit, the colors, the drum lanes, the part lights, and t
 how many, **Rotate**, and a **Rename** for each. Under **Experimental** is what is still being
 tried: beat lines on the rolls, which chords the rolls show, and the last chord played.
 
-The **Settings** panel has what you change least: the sound bank playing (and how its download is
-going), the MIDI instruments out and in (**Change** opens their lists), the channels heard, MIDI
+The **Settings** panel has what you change least: the sound bank playing (**Choose…** another, and
+how its download is going), the MIDI instruments out and in (**Change** opens their lists), the channels heard, MIDI
 thru and thinning, the language, the instrument names translated or in their original English,
 and the views folder. **Ctrl+,** opens and closes it, and **Esc** closes any panel. The keys for
 each setting still work as before, and every change is remembered.

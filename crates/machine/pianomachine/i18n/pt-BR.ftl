@@ -102,6 +102,8 @@ songs-cannot-play = Não foi possível tocar { $name }: { $error }
 
 status-count-in = Contagem { $beat }
 notice-try-again = Tentar de novo
+notice-download = Baixar
+notice-not-now = Agora não
 
 ## As partes e os rolos
 
@@ -190,6 +192,9 @@ bank-now-playing = Agora tocando com o { $bank }
 bank-bundled-for-now = Tocando com o { $bank } que vem junto, por enquanto
 bank-bundled-advice = Tocando com o { $bank } que vem junto; o Colombo soa melhor
 bank-next-start = O { $bank } será baixado na próxima vez que o app abrir
+bank-offer = Tocando com o { $bank } que vem junto. O { $better } soa melhor ({ $size } MB para baixar).
+bank-offer-line = { $bank }, { $size } MB
+bank-loading = Carregando o { $bank }…
 fetch-downloading = Baixando o { $bank }, o banco recomendado: { $percent }% de { $total } MB
 fetch-loading = Carregando o { $bank }
 fetch-failed = Não foi possível baixar o { $bank }: { $reason }

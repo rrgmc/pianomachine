@@ -1,0 +1,3 @@
+- The Settings panel chooses the sound bank: **Choose…** picks a `.sf2` file, which is remembered, and **Default** goes back to Colombo.
+- On an iPad the Colombo download waits until you tap **Download**, in a notice over the song or in Settings.
+- The screen stays on only while a song plays, and on an iPad the song pauses when you leave the app.

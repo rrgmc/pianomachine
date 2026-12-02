@@ -94,6 +94,15 @@ up, not in View with the display's switches. The views folder, chosen once, is i
 the words would cover the notes arriving and be hard to read across their colors; the row costs a
 little of the notes' height only when the song has lyrics and they are on.
 
+## The screen stays on while a song plays
+
+**The app keeps the screen from sleeping only while a song plays, and pauses the song when a
+tablet or a phone leaves the app** (2026-12-02). A player's hands are on the instrument, not the
+screen, so a screen that dims mid-song is in the way; a paused song or the song list is left alone
+as any other app, so a forgotten tablet still sleeps. Until then SDL kept the screen on the whole
+time the app ran. A song playing on unseen, with the app behind another or the device locked,
+is never what was meant: the player comes back to it paused where it was.
+
 ## Songs are picked in the app's own window
 
 **The song list and the parts list are in the app window, used with the keyboard and the mouse**

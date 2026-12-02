@@ -48,7 +48,7 @@ pub use crate::help::{HelpSection, HelpSheet};
 pub use crate::icon::set_window_icon;
 pub use crate::keyboard::{KeyRange, Keyboard};
 pub use crate::lyrics::LyricsView;
-pub use crate::panels::{MidiSettings, PanelState, SideHit, SidePanelLayout};
+pub use crate::panels::{BankChoices, MidiSettings, PanelState, SideHit, SidePanelLayout};
 pub use crate::parts::{Density, PartsHit, PartsLayout, PartsView, Role};
 pub use crate::roll_chords::RollChords;
 pub use crate::screen::{Overlay, PartKind, PartLine, Screen, Shown};
