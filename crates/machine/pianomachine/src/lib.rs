@@ -1246,41 +1246,94 @@ impl Loaded {
         }
     }
 
-    /// Sets the parts as `view` has them, finding each part by what it is (see
-    /// [`views::match_parts`]); a part of the song the view does not find is neither played,
-    /// muted nor soloed, on the first roll, and the busiest is played when the view plays none.
-    /// Says how many of the view's parts the song no longer has. The grouping is the caller's.
-    fn apply(&mut self, view: &views::View) -> usize {
-        let found = views::match_parts(&view.parts, &self.parts.parts);
-        self.play_all = None;
-        self.rolls = view.rolls.clamp(1, Screen::MAX_ROLLS);
-        for switches in [&mut self.played, &mut self.muted, &mut self.solo] {
-            switches.fill(false);
+    /// The switches as they are: what a view keeps of them.
+    fn switches(&self) -> Switches {
+        Switches {
+            played: self.played.clone(),
+            muted: self.muted.clone(),
+            solo: self.solo.clone(),
+            roll: self.roll.clone(),
+            rolls: self.rolls,
+            drum_muted: self.drum_muted,
+            drum_solo: self.drum_solo,
         }
-        self.roll.fill(0);
+    }
+
+    /// The switches `view` gives this song, finding each part by what it is (see
+    /// [`views::match_parts`]): a part of the song the view does not find is neither played,
+    /// muted nor soloed, on the first roll, and the busiest is played when the view plays none.
+    /// Also how many of the view's parts the song no longer has.
+    fn switches_of(&self, view: &views::View) -> (Switches, usize) {
+        let found = views::match_parts(&view.parts, &self.parts.parts);
+        let count = self.parts.parts.len();
+        let rolls = view.rolls.clamp(1, Screen::MAX_ROLLS);
+        let mut switches = Switches {
+            played: vec![false; count],
+            muted: vec![false; count],
+            solo: vec![false; count],
+            roll: vec![0; count],
+            rolls,
+            drum_muted: [false; DrumLane::ALL.len()],
+            drum_solo: [false; DrumLane::ALL.len()],
+        };
         for (setting, part) in view.parts.iter().zip(&found) {
             if let Some(part) = *part {
-                self.played[part] = setting.played;
-                self.muted[part] = setting.muted;
-                self.solo[part] = setting.solo;
-                self.roll[part] = setting.roll.min(self.rolls - 1);
+                switches.played[part] = setting.played;
+                switches.muted[part] = setting.muted;
+                switches.solo[part] = setting.solo;
+                switches.roll[part] = setting.roll.min(rolls - 1);
             }
         }
-        if !self.played.contains(&true) {
-            self.play_only(self.busiest);
+        if !switches.played.contains(&true)
+            && let Some(slot) = switches.played.get_mut(self.busiest)
+        {
+            *slot = true;
         }
         for (lanes, saved) in [
-            (&mut self.drum_muted, &view.drum_muted),
-            (&mut self.drum_solo, &view.drum_solo),
+            (&mut switches.drum_muted, &view.drum_muted),
+            (&mut switches.drum_solo, &view.drum_solo),
         ] {
             if saved.len() == lanes.len() {
                 lanes.copy_from_slice(saved);
-            } else {
-                lanes.fill(false);
             }
         }
-        found.iter().filter(|f| f.is_none()).count()
+        (switches, found.iter().filter(|f| f.is_none()).count())
     }
+
+    /// Sets the parts as `view` has them (see [`Loaded::switches_of`]), ending the Play all mode.
+    /// Says how many of the view's parts the song no longer has. The grouping is the caller's.
+    fn apply(&mut self, view: &views::View) -> usize {
+        let (switches, missing) = self.switches_of(view);
+        self.play_all = None;
+        Switches {
+            played: self.played,
+            muted: self.muted,
+            solo: self.solo,
+            roll: self.roll,
+            rolls: self.rolls,
+            drum_muted: self.drum_muted,
+            drum_solo: self.drum_solo,
+        } = switches;
+        missing
+    }
+
+    /// Whether the parts are still as `view` put them: the same grouping and the same switches.
+    fn shows(&self, view: &views::View) -> bool {
+        let by_channel = self.grouping().is_none_or(|g| g == Grouping::ByChannel);
+        by_channel == view.by_channel && self.switches() == self.switches_of(view).0
+    }
+}
+
+/// The switches of a song's parts that a view keeps.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Switches {
+    played: Vec<bool>,
+    muted: Vec<bool>,
+    solo: Vec<bool>,
+    roll: Vec<u8>,
+    rolls: u8,
+    drum_muted: [bool; DrumLane::ALL.len()],
+    drum_solo: [bool; DrumLane::ALL.len()],
 }
 
 /// Sets `mutes` to the parts of `loaded` that are silent as switched, and the notes in no part.
@@ -1452,12 +1505,19 @@ impl App {
                 self.song_number,
             ));
         }
+        // The same song shown again, grouped the other way, keeps the view it was put back from.
+        let same_song = self
+            .loaded
+            .as_ref()
+            .is_some_and(|before| before.hash.is_some() && before.hash == loaded.hash);
         self.song_views = loaded
             .hash
             .as_deref()
             .map(|hash| self.views.load(hash))
             .unwrap_or_default();
-        self.applied_view = None;
+        if !same_song {
+            self.applied_view = None;
+        }
         self.views_menu = None;
         self.loaded = Some(loaded);
         self.restore_scheme();
@@ -2214,7 +2274,13 @@ impl App {
         };
         let views_list = self.views_menu.as_ref().map(|menu| {
             let folder = self.views_folder().map(|f| views::short_path(&f));
-            menu.view(&self.song_views, self.applied_view, folder.as_deref())
+            let changed = self.changed_view().is_some();
+            menu.view(
+                &self.song_views,
+                self.applied_view,
+                changed,
+                folder.as_deref(),
+            )
         });
         #[cfg(feature = "midi")]
         let choices = views_list.or_else(|| self.port_list.as_ref().map(midi::PortList::view));
@@ -2234,6 +2300,7 @@ impl App {
             parts_names_only: self.parts_view == PartsView::Names,
             play_all: self.loaded.as_ref().is_some_and(|l| l.play_all.is_some()),
             reset_armed: self.reset_armed(),
+            view: self.view_shown(),
             choices,
         }
     }
@@ -2909,10 +2976,11 @@ impl App {
 
     /// A key pressed while the Views list or the import question is open: it takes every key.
     fn views_key(&mut self, key: Keycode) {
+        let list = self.view_lines().len();
+        let count = self.song_views.views.len();
         let Some(menu) = &mut self.views_menu else {
             return;
         };
-        let count = self.song_views.views.len();
         if menu.renaming() {
             match key {
                 Keycode::Return | Keycode::KpEnter => self.finish_rename(true),
@@ -2923,10 +2991,10 @@ impl App {
             return;
         }
         match key {
-            Keycode::Up => menu.move_by(-1, count),
-            Keycode::Down => menu.move_by(1, count),
-            Keycode::PageUp | Keycode::Home => menu.move_by(isize::MIN / 2, count),
-            Keycode::PageDown | Keycode::End => menu.move_by(isize::MAX / 2, count),
+            Keycode::Up => menu.move_by(-1, list),
+            Keycode::Down => menu.move_by(1, list),
+            Keycode::PageUp | Keycode::Home => menu.move_by(isize::MIN / 2, list),
+            Keycode::PageDown | Keycode::End => menu.move_by(isize::MAX / 2, list),
             Keycode::Return | Keycode::KpEnter => {
                 let line = menu.selected();
                 self.views_click(line);
@@ -2961,8 +3029,9 @@ impl App {
                 if self.views_menu.as_ref().is_some_and(Menu::renaming) {
                     self.finish_rename(true);
                 }
-                match views_menu::lines(self.song_views.views.len()).get(line) {
+                match self.view_lines().get(line) {
                     Some(&Line::View(view)) => self.apply_view(view),
+                    Some(&Line::Update(view)) => self.update_view(view),
                     Some(Line::Save) => self.save_new_view(),
                     Some(Line::Export) => self.with_views_folder(FolderFor::Export),
                     Some(Line::Import) => self.with_views_folder(FolderFor::Import),
@@ -2996,6 +3065,46 @@ impl App {
                 self.notify(format!("Cannot save the views: {e}"));
                 false
             }
+        }
+    }
+
+    /// The view put back, if the parts have changed since: its index.
+    fn changed_view(&self) -> Option<usize> {
+        let index = self.applied_view?;
+        let view = self.song_views.views.get(index)?;
+        let loaded = self.loaded.as_ref()?;
+        (!loaded.shows(view)).then_some(index)
+    }
+
+    /// The view put back, as the parts list names it: with ` *` once the parts have changed.
+    fn view_shown(&self) -> Option<String> {
+        let view = self.song_views.views.get(self.applied_view?)?;
+        Some(match self.changed_view() {
+            Some(_) => format!("{} *", view.name),
+            None => view.name.clone(),
+        })
+    }
+
+    /// The Views list's lines as they are now.
+    fn view_lines(&self) -> Vec<Line> {
+        views_menu::lines(self.song_views.views.len(), self.changed_view())
+    }
+
+    /// Saves the parts as they are now into view `index`, keeping its name and place.
+    fn update_view(&mut self, index: usize) {
+        let Some(loaded) = &self.loaded else {
+            return;
+        };
+        let Some(old) = self.song_views.views.get(index).cloned() else {
+            return;
+        };
+        self.song_views.views[index] = loaded.capture(old.name.clone());
+        if self.save_views() {
+            self.applied_view = Some(index);
+            self.views_menu = None;
+            self.notify(format!("Saved the changes to \u{201c}{}\u{201d}", old.name));
+        } else {
+            self.song_views.views[index] = old;
         }
     }
 
@@ -3110,7 +3219,7 @@ impl App {
             Some(applied) if applied > index => Some(applied - 1),
             other => other,
         };
-        let last = views_menu::lines(self.song_views.views.len()).len() - 1;
+        let last = self.view_lines().len() - 1;
         self.views_menu = Some(Menu::list_at(index.min(last)));
         self.notify(format!("Deleted \u{201c}{name}\u{201d}"));
     }
@@ -3459,6 +3568,7 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
                 parts_names_only: args.parts_view == PartsView::Names,
                 play_all: false,
                 reset_armed: false,
+                view: None,
                 #[cfg(feature = "midi")]
                 choices: args.port_list.map(|direction| {
                     let ports = match direction {
@@ -4097,9 +4207,21 @@ mod tests {
             roll: 0,
         });
         loaded.reset();
+        assert!(!loaded.shows(&view));
         assert_eq!(loaded.apply(&view), 1, "one part is not in the song");
         assert_eq!(loaded.played, [false, true]);
         assert_eq!(loaded.muted, [true, false]);
+        assert!(
+            loaded.shows(&view),
+            "a view put back is shown unchanged, whatever it did not find"
+        );
+        loaded.muted[1] = true;
+        assert!(!loaded.shows(&view), "a switch changed since");
+        loaded.muted[1] = false;
+        assert!(loaded.shows(&view), "and changed back");
+        loaded.toggle_play_all();
+        assert!(!loaded.shows(&view), "Play all changes what is played");
+        loaded.toggle_play_all();
         view.parts.clear();
         loaded.apply(&view);
         assert_eq!(

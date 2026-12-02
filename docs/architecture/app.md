@@ -140,6 +140,13 @@ busiest when the view plays none, and says how many saved parts were not found.
 `App::apply_view` switches the grouping first through `set_grouping` when it differs, which shows
 the song again where it was, then applies and `sync_mutes`.
 
+`Loaded::switches_of` works out the switches a view gives the song without setting them;
+`Loaded::apply` sets them, and `Loaded::shows` compares them, with the grouping, against the
+switches now. `App::changed_view` is the view put back when `shows` says the parts have changed:
+the overlay's `view` (drawn under the parts left of Play all) and its list line then carry ` *`,
+and the list has `Line::Update`, which `App::update_view` saves into it. A song shown again with
+the same hash, grouped the other way, keeps `App::applied_view`.
+
 `App::views_menu` (`Menu`) is the list or the import question; while open it takes every key
 (`views_key`), text typed while a view is renamed (`type_view_name`), and the first look at a
 click (`views_click`, a right-click on a view deleting it). Its `ChoiceList` is the overlay's

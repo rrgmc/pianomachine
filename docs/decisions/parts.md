@@ -116,6 +116,13 @@ and the player is the one who knows how they practice a song.
   window keeps it. The list ends with saving a new view, exporting and importing.
 - **A view saved is named "View N" and renamed by typing** (F2 in the list), rather than asking
   for a name before saving: saving stays one step, and most views never need another name.
+- **The view put back is named under the parts, with an asterisk once the parts have changed
+  since, there and in the list; nothing warns when another view is picked or the changes are not
+  saved** (2026-12-02). The player sees which setup they are in and whether they have strayed from
+  it, without being stopped: trying a part muted for a moment is ordinary practice, not something to
+  confirm. A changed view has a line in the list that saves the changes into it. The asterisk
+  compares with what putting the view back gives now, so a view whose parts were found by name or
+  channel is not marked changed only for that.
 - **Deleting a view asks for a second press** (Delete, or a right-click on it, twice within a
   moment), as Reset does: a view is the player's own work and there is no undo.
 - **Speed, transpose and the loop are not part of a view**: they are set for a passage and a sitting,

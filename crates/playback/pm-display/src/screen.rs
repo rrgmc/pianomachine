@@ -86,6 +86,9 @@ pub struct Overlay {
     pub play_all: bool,
     /// Whether Reset waits for a second click to confirm it: its button is lit and asks.
     pub reset_armed: bool,
+    /// The song view last put back, as the parts list names it left of Play all: its name, with
+    /// ` *` once the parts have changed since; `None` when no view was put back.
+    pub view: Option<String>,
 }
 
 /// One line of the parts list.
@@ -371,6 +374,8 @@ impl Screen {
     const RESET_ARMED: &str = "Sure?";
     /// The color of Reset while it waits for a second click.
     const RESET_ARMED_INK: Rgb = (240, 140, 90);
+    /// The color of the name of the view put back, under the parts.
+    const VIEW_INK: Rgb = (255, 220, 120);
     /// The label of the parts list's Play all button.
     const PLAY_ALL: &str = "Play all";
     /// The color of the Play all mode: its button, lit, and the Play boxes while it is on.
@@ -1577,6 +1582,26 @@ impl Screen {
         } else {
             (Self::RESET, plain)
         };
+        // The view put back, left of Play all, cut where the button starts.
+        if let Some(view) = &overlay.view {
+            let previous = canvas.clip_rect();
+            let room = (panel.play_all.x - panel.x - Panel::PAD).max(1.0);
+            canvas.set_clip_rect(sdl3::rect::Rect::new(
+                panel.x as i32,
+                panel.play_all.y as i32,
+                room as u32,
+                panel.play_all.h.max(1.0) as u32,
+            ));
+            let y = panel.play_all.y + (panel.play_all.h - small.line_height()) / 2.0;
+            small.draw(
+                canvas,
+                &format!("View: {view}"),
+                panel.x + Panel::PAD,
+                y,
+                rgb(Self::VIEW_INK),
+            )?;
+            canvas.set_clip_rect(previous);
+        }
         for (rect, label, (fill, edge, ink)) in [
             (panel.play_all, Self::PLAY_ALL, play_all),
             (panel.reset, reset.0, reset.1),

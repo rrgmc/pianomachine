@@ -18,6 +18,9 @@ pub const DELETE_CONFIRM_FOR: Duration = Duration::from_millis(2500);
 pub enum Line {
     /// Puts back the view, by its index.
     View(usize),
+    /// Saves the parts as they are now into the view put back, by its index: only while they
+    /// have changed since.
+    Update(usize),
     /// Saves the parts as they are as a new view.
     Save,
     /// Writes every song's views into the views folder.
@@ -102,17 +105,18 @@ impl Menu {
         Self::Import { plan, selected: 0 }
     }
 
-    /// How many lines there are, with `views` saved for the song.
-    fn len(&self, views: usize) -> usize {
+    /// How many lines there are, the Views list having `list` lines.
+    fn len(&self, list: usize) -> usize {
         match self {
-            Self::List { .. } => lines(views).len(),
+            Self::List { .. } => list,
             Self::Import { .. } => ANSWERS.len(),
         }
     }
 
-    /// Moves the arrows' line by `delta`, held to the lines there are.
-    pub fn move_by(&mut self, delta: isize, views: usize) {
-        let last = self.len(views).saturating_sub(1);
+    /// Moves the arrows' line by `delta`, held to the lines there are, the Views list having
+    /// `list` lines.
+    pub fn move_by(&mut self, delta: isize, list: usize) {
+        let last = self.len(list).saturating_sub(1);
         match self {
             Self::List {
                 selected,
@@ -221,13 +225,15 @@ impl Menu {
         &self,
         views: &SongViews,
         applied: Option<usize>,
+        changed: bool,
         folder: Option<&str>,
     ) -> ChoiceList {
         match self {
             Self::List {
                 selected, renaming, ..
             } => {
-                let items = lines(views.views.len())
+                let changed_view = applied.filter(|_| changed);
+                let items = lines(views.views.len(), changed_view)
                     .into_iter()
                     .map(|line| match line {
                         Line::View(i) => {
@@ -238,9 +244,16 @@ impl Menu {
                             };
                             match renaming {
                                 Some(name) if *selected == i => format!("{number}{name}\u{258f}"),
+                                _ if changed_view == Some(i) => {
+                                    format!("{number}{} *", views.views[i].name)
+                                }
                                 _ => format!("{number}{}", views.views[i].name),
                             }
                         }
+                        Line::Update(i) => format!(
+                            "\u{2713}  Save the changes to \u{201c}{}\u{201d}",
+                            views.views[i].name
+                        ),
                         Line::Save => "+  Save the parts as a new view".to_owned(),
                         Line::Export => "Export every song's views to the views folder".to_owned(),
                         Line::Import => "Import views from the views folder".to_owned(),
@@ -302,11 +315,12 @@ impl Menu {
     }
 }
 
-/// The Views list's lines, with `views` saved for the song: the views, then saving, exporting
-/// and importing.
-pub fn lines(views: usize) -> Vec<Line> {
+/// The Views list's lines, with `views` saved for the song: the views, saving the changes to the
+/// view put back when `changed` names it, then saving a new one, exporting and importing.
+pub fn lines(views: usize, changed: Option<usize>) -> Vec<Line> {
     (0..views)
         .map(Line::View)
+        .chain(changed.map(Line::Update))
         .chain([
             Line::Save,
             Line::Export,
@@ -347,16 +361,16 @@ mod tests {
 
     #[test]
     fn the_list_numbers_the_views_and_ends_with_save_export_import() {
-        let list = Menu::list().view(&song(&["Hands", "Bass"]), Some(1), Some("F"));
+        let list = Menu::list().view(&song(&["Hands", "Bass"]), Some(1), false, Some("F"));
         assert_eq!(list.items.len(), 8);
         assert_eq!(list.items[0], "1  Hands");
         assert!(list.items[2].contains("Save"));
         assert!(list.items[7].starts_with("Views folder: F"));
         assert_eq!(list.current, Some(1));
-        let none = Menu::list().view(&song(&[]), None, None);
+        let none = Menu::list().view(&song(&[]), None, false, None);
         assert!(none.items.last().is_some_and(|l| l.contains("none yet")));
         assert_eq!(
-            lines(2),
+            lines(2, None),
             [
                 Line::View(0),
                 Line::View(1),
@@ -371,6 +385,15 @@ mod tests {
     }
 
     #[test]
+    fn a_view_changed_since_it_was_put_back_has_a_star_and_a_line_to_save_it() {
+        let list = Menu::list().view(&song(&["Hands", "Bass"]), Some(1), true, None);
+        assert_eq!(list.items[1], "2  Bass *");
+        assert_eq!(list.items[0], "1  Hands");
+        assert!(list.items[2].contains("Save the changes to \u{201c}Bass\u{201d}"));
+        assert_eq!(lines(2, Some(1))[2], Line::Update(1));
+    }
+
+    #[test]
     fn the_arrows_stay_in_the_list_and_forget_a_delete_asked() {
         let mut menu = Menu::List {
             selected: 0,
@@ -378,10 +401,10 @@ mod tests {
             delete_asked: Some((0, Instant::now())),
         };
         assert_eq!(menu.delete_armed(), Some(0));
-        menu.move_by(10, 1);
+        menu.move_by(10, 7);
         assert_eq!(menu.selected(), 6, "the last line");
         assert_eq!(menu.delete_armed(), None);
-        menu.move_by(-10, 1);
+        menu.move_by(-10, 7);
         assert_eq!(menu.selected(), 0);
     }
 
@@ -393,7 +416,7 @@ mod tests {
             delete_asked: None,
         };
         assert!(menu.renaming());
-        let list = menu.view(&song(&["Hands"]), None, None);
+        let list = menu.view(&song(&["Hands"]), None, false, None);
         assert!(list.items[0].starts_with("1  Left ha"));
         assert!(list.hint.contains("Enter keeps"));
     }
@@ -404,7 +427,7 @@ mod tests {
             differ: vec![("a".into(), song(&["X"])), ("b".into(), song(&["Y"]))],
             ..ImportPlan::default()
         };
-        let list = Menu::import(plan).view(&SongViews::default(), None, None);
+        let list = Menu::import(plan).view(&SongViews::default(), None, false, None);
         assert!(list.title.starts_with("2 songs have"));
         assert_eq!(answer(0), Answer::Append);
         assert_eq!(answer(1), Answer::Overwrite);

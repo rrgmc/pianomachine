@@ -277,6 +277,9 @@ muted or soloed. Save as many as you like for a song, such as "Right hand" or "B
 - **V**, or the **Views** button at the start of the control strip, opens the song's views.
   Click one, or press its number, to put it back. **Save the parts as a new view** saves them as
   they are now, as "View 1", "View 2" and so on.
+- The view you put back is named under the parts list, left of **Play all**. Once you change a
+  part, an asterisk follows its name there and in the list, and the list offers **Save the changes
+  to** that view. Nothing asks you to save: pick another view or carry on as you like.
 - **F2** renames the view picked: type the name and press **Enter** (**Esc** keeps the old one).
 - **Delete**, or a right-click on a view, deletes it; press or click it again to confirm.
 - A view belongs to the song's file, wherever it is: the same file in another package, or opened
