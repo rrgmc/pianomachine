@@ -98,8 +98,8 @@ keyboard, the parts list and the text.
   given, with a line for chords on top when `chords` is asked and the song has `chord_marks`; `Screen::top` counts it, so the notes, the parts list and every hit
   test move down with it.
 - **Chords on the rolls** (`Shown::roll_chords`, a `RollChords`: off, the chart, detected) are
-  drawn by `Screen::draw_roll_chords` once the frames are laid out and before `draw_notes`, so the
-  notes cover them; never with the drums alone. See [Chords on the rolls](#chords-on-the-rolls).
+  drawn by `Screen::draw_roll_chords` once the frames are laid out and after `draw_notes`, so they
+  lie over the notes; never with the drums alone. See [Chords on the rolls](#chords-on-the-rolls).
 
 ## Lyrics
 
@@ -123,10 +123,15 @@ over the line waiting.
 ## Chords on the rolls
 
 `roll_chords::draw` draws, over one roll's `Frame`, a line one pixel high across the keyboard's
-`edges` at `Frame::y_of` each mark's start, blended faint, and the mark's name in `Text::small`
-above it at the roll's left. `roll_chords::placed` decides with no SDL which marks between now and
-the lookahead are drawn and which keep their name: one whose name would rise past the falling
-area's top, or overlap the name of the mark below it, keeps only its line.
+`edges` at `Frame::y_of` each mark's start, blended faint, and the mark's name in the main `Text`
+above it. `roll_chords::placed` decides with no SDL which marks between now and the lookahead are
+drawn, which keep their name and where it goes: at the roll's left, or slid right by `clear_x` to
+the first place no note box crosses the name's band, so it covers no note's name. The boxes are
+what `Screen::draw_notes` returns, per roll, from `view::note_boxes`, the rectangles `PianoRoll`
+draws, and from `fit_arrows` the boxes around auto-fit's arrows on that roll (`draw_fit_change`'s
+chevrons, from `fit_arrow_ends`, which both share). A mark whose name would rise past the falling
+area's top, overlap the name of the mark below it, or find no gap between the boxes keeps only its
+line.
 
 The marks come from `RollChords`. **The chart**: `Song::chord_marks` in view, as written, the same
 on every roll. **Detected**: `Screen::for_song` runs `pm_song::detect_parts` (the `Detector::PART`
