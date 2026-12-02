@@ -32,8 +32,8 @@
 //! (it is silent) and **solo** (while any part is soloed, only the soloed parts sound). A number
 //! key, or a click on the part's Play box, toggles play, but one part is always played: the song
 //! opens with its busiest part played, and the last part played cannot be stopped. A click on a
-//! part's name puts the parts list's cursor on it and, while a single part is played, plays that
-//! part instead. Shift with the number, or a click
+//! part's name puts the parts list's cursor on it; a right-click also plays that part and stops
+//! the other parts on the first roll, leaving the other rolls' parts as they are. Shift with the number, or a click
 //! on the Mute box, toggles mute; Ctrl with the number, or a click on the Solo box, toggles solo.
 //! A right-click on the Solo box toggles solo and sets play to match; a right-click on the Play
 //! box toggles play and sets mute to match, or, on the only part played, toggles mute alone; a right-click on the Mute box toggles mute and hides
@@ -992,12 +992,19 @@ impl Loaded {
         }
     }
 
-    /// Puts the cursor on `part` and plays it and no other, however many were played: a
-    /// right-click on a part's name.
+    /// Puts the cursor on `part` and plays it, stopping every other part on the first roll,
+    /// however many were played there: a right-click on a part's name. The parts on other rolls
+    /// stay as they were, and `part` keeps its roll.
     fn pick_and_play(&mut self, part: usize) {
         if part < self.played.len() {
             self.cursor = Some(part);
-            self.play_only(part);
+            for (i, played) in self.played.iter_mut().enumerate() {
+                if self.roll[i] == 0 {
+                    *played = i == part;
+                }
+            }
+            self.played[part] = true;
+            self.last = part;
         }
     }
 
@@ -3511,6 +3518,21 @@ mod tests {
             (Some(1), &[false, true][..]),
             "a part past the song is ignored"
         );
+    }
+
+    #[test]
+    fn a_right_click_on_a_name_leaves_the_other_rolls_alone() {
+        let mut loaded = two_parts();
+        loaded.played.fill(true);
+        loaded.rolls = 2;
+        loaded.roll[1] = 1;
+        loaded.pick_and_play(0);
+        assert_eq!(loaded.played, [true, true], "the second roll's part stays");
+        // A part on another roll: it plays and keeps its roll; the first roll's parts stop.
+        loaded.played[1] = false;
+        loaded.pick_and_play(1);
+        assert_eq!(loaded.played, [false, true]);
+        assert_eq!((loaded.roll[1], loaded.last), (1, 1));
     }
 
     #[test]
