@@ -70,6 +70,14 @@ task run-midi SONG=song.kar -- --midi-out "Roland" --midi-in "Keystation"
 
 Never try a change on the default ports (7370–7379) or with your own songs and settings: see
 [the decision](docs/decisions/repository.md#trial-runs-keep-off-the-persons-own-ports-and-data).
+`PM_DATA=local/trial` keeps the app off your data folder (its packages and downloads), as
+`PM_SETTINGS=` and `PM_VIEWS=` keep it off your settings and views.
+
+The README's screenshots are drawn the same way, with `--screenshot` and public-domain songs only:
+
+```sh
+PM_DATA=local/trial PM_PACKAGES= pianomachine --screenshot song.bmp --locale en --at 15 song.pmpkg
+```
 
 ## The iPad app
 

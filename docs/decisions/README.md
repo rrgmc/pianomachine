@@ -135,7 +135,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 ## [The repository itself](repository.md)
 
 - [How the documents are organized](repository.md#how-the-documents-are-organized)
-- [The README is for the people who use it](repository.md#the-readme-is-for-the-people-who-use-it)
+- [The README is for the people who use it](repository.md#the-readme-is-for-the-people-who-use-it), and short; the user guide has the detail
 - [The order things are built in](repository.md#the-order-things-are-built-in)
 - [The song corpus is used, never copied](repository.md#the-song-corpus-is-used-never-copied)
 - [The code mirrors KaraokeMachine's](repository.md#the-code-mirrors-karaokemachines)
