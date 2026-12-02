@@ -13,6 +13,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   MIDI in and out. Packages go in its folder in the Files app, and a package or MIDI file can be
   opened in it from there. A tap works as a click; the on-screen keyboard shows when the search box
   is tapped.
+- A **‹** before the song's name on the title line: a click or a tap on the name goes back to the
+  song list, as Esc does.
+- On a touch screen, dragging a finger scrolls the song list, the parts list and the open lists.
+
+### Changed
+
+- A long song name is cut short with an ellipsis rather than drawn under the MIDI ports and the
+  time.
+- Text drawn once is kept for the next frames, which makes the screen smoother on slower machines
+  such as an iPad.
+- The falling notes move smoothly between the audio's timing reports rather than jumping to each,
+  and no longer jump up and down when a song starts.
+- On the iPad the screen draws with OpenGL ES, which keeps the falling notes smooth.
 
 ## [0.6.0] - 2026-12-02
 

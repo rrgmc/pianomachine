@@ -148,6 +148,7 @@ mod practice;
 mod register;
 mod settings;
 mod settings_menu;
+mod touch;
 mod views;
 mod views_menu;
 mod words;
@@ -924,25 +925,188 @@ impl PartsView {
     }
 }
 
+/// The song's time for the screen, moving smoothly between the audio thread's reports.
+///
+/// **The reports are uneven**: the audio thread reports once per buffer, when it fills one, and a
+/// device fills them in bursts. An iPad's are longer than a desktop's, and it may fill two close
+/// together and then none for a while. Snapping to each report made the falling notes jump a little
+/// on every buffer, constantly. So what is shown runs on the wall clock at the song's speed, and is
+/// steered a fraction of the way toward the reports each frame ([`STEER`], at most
+/// [`STEER_MAX_US`]): a report early or late moves it a little over many frames, never back,
+/// rather than at once.
 #[derive(Default)]
 struct Clock {
     reported_us: u64,
     at: Option<Instant>,
+    /// What was shown last, and when.
+    shown: Option<(u64, Instant)>,
+    /// When the song last started moving, and how many frames since: for the start's trace.
+    started: Option<(Instant, u32)>,
+    /// Whether the song has started moving and no report has come since: then nothing is carried
+    /// forward. An iPad's audio took half a second to send its first report after Play, and
+    /// carrying the time on through that ran the notes ahead and snapped them back, up and down.
+    waiting: bool,
+    /// Whether the last report went back from the one before: a seek or a loop, which is the
+    /// only thing that moves what is shown back.
+    went_back: bool,
 }
 
+/// How much of the gap between what is shown and the reports is closed each frame.
+const STEER: i64 = 32;
+
+/// The most a frame's step is changed by steering, in microseconds: about six percent of a 60 Hz
+/// frame. Steering harder showed: on an iPad an eighth of the gap moved the song's time up to
+/// 7 ms off the wall clock in one frame, which is a visible jump. The two clocks run at the same
+/// rate, so a small, steady correction keeps up.
+const STEER_MAX_US: i64 = 1_000;
+
+/// A gap past which what is shown jumps to the reports at once: a seek or a loop, back only when
+/// the reports went back.
+const SNAP_US: i64 = 150_000;
+
+/// The most time carried forward past the last report, should the reports stop.
+const CARRY_US: u64 = 250_000;
+
 impl Clock {
-    /// The audio thread reports once per buffer; between reports, time is carried forward from
-    /// the last one at `speed` percent, never more than a buffer's worth.
-    fn now(&mut self, reported_us: u64, playing: bool, speed: u16) -> u64 {
+    /// The time to show at `now`, from the last report: `reported_us`, while `playing` at `speed`
+    /// percent.
+    fn now_at(&mut self, reported_us: u64, playing: bool, speed: u16, now: Instant) -> u64 {
         if reported_us != self.reported_us || self.at.is_none() {
+            self.went_back = reported_us < self.reported_us;
+            self.waiting = false;
             self.reported_us = reported_us;
-            self.at = Some(Instant::now());
+            self.at = Some(now);
         }
         if !playing {
+            self.shown = None;
+            self.started = None;
             return reported_us;
         }
-        let since = self.at.map_or(0, |at| at.elapsed().as_micros() as u64);
-        reported_us + (since * u64::from(speed) / 100).min(50_000)
+        if self.shown.is_none() {
+            self.waiting = true;
+        }
+        let at_speed = |from: Instant| {
+            now.saturating_duration_since(from).as_micros() as u64 * u64::from(speed) / 100
+        };
+        let carried = if self.waiting {
+            0
+        } else {
+            self.at.map_or(0, at_speed).min(CARRY_US)
+        };
+        let target = reported_us + carried;
+        let shown = match self.shown {
+            // Waiting for the music to move: so is what is shown.
+            Some(_) if self.waiting => target,
+            Some((shown, then)) => {
+                let ran = shown + at_speed(then);
+                let gap = target as i64 - ran as i64;
+                if gap > SNAP_US || (gap < -SNAP_US && self.went_back) {
+                    target
+                } else if gap < -SNAP_US {
+                    // Ahead of the reports with no seek: wait for them rather than go back.
+                    shown
+                } else {
+                    let steer = (gap / STEER).clamp(-STEER_MAX_US, STEER_MAX_US);
+                    ran.saturating_add_signed(steer).max(shown)
+                }
+            }
+            None => target,
+        };
+        self.shown = Some((shown, now));
+        // The first two seconds, frame by frame, at trace level: what jumps when a song starts.
+        let (since, frames) = self.started.get_or_insert((now, 0));
+        *frames += 1;
+        if *frames <= 120 {
+            tracing::trace!(
+                target: "pianomachine::clock",
+                ms = now.saturating_duration_since(*since).as_millis() as u64,
+                reported_ms = reported_us / 1000,
+                target_ms = target / 1000,
+                shown_ms = shown / 1000,
+                "clock"
+            );
+        }
+        shown
+    }
+}
+
+/// How evenly frames come, logged every [`FrameMeter::EVERY`] at debug level under
+/// `pianomachine::frames`: for finding why the falling notes are not smooth on a device
+/// (`RUST_LOG=info,pianomachine::frames=debug`).
+///
+/// Per frame: the time from one present to the next, the time spent on events and on drawing, and,
+/// while a song plays, how far the song's time moved against the wall clock at the song's speed,
+/// which is what a jump on screen is.
+#[derive(Default)]
+struct FrameMeter {
+    since: Option<Instant>,
+    last_present: Option<Instant>,
+    last_song: Option<(u64, Instant)>,
+    frames: u32,
+    longest_us: u64,
+    /// Frames more than 1.2 of a 60 Hz frame apart: a refresh likely missed.
+    late: u32,
+    events_us: u64,
+    draw_us: u64,
+    /// The largest gap between how far the song moved in a frame and how far it should have.
+    step_off_us: u64,
+}
+
+impl FrameMeter {
+    const EVERY: Duration = Duration::from_secs(5);
+
+    fn frame(
+        &mut self,
+        start: Instant,
+        events_done: Instant,
+        drawn: Instant,
+        song: Option<(u64, u16)>,
+    ) {
+        if !tracing::enabled!(target: "pianomachine::frames", tracing::Level::DEBUG) {
+            return;
+        }
+        let now = Instant::now();
+        let us = |d: Duration| d.as_micros() as u64;
+        self.frames += 1;
+        self.events_us = self.events_us.max(us(events_done - start));
+        self.draw_us = self.draw_us.max(us(drawn - events_done));
+        if let Some(last) = self.last_present {
+            let gap = us(now - last);
+            self.longest_us = self.longest_us.max(gap);
+            if gap > 20_000 {
+                self.late += 1;
+            }
+        }
+        self.last_present = Some(now);
+        match (song, self.last_song) {
+            (Some((at, speed)), Some((was, then))) => {
+                let moved = at.saturating_sub(was);
+                let should = us(start - then) * u64::from(speed) / 100;
+                self.step_off_us = self.step_off_us.max(moved.abs_diff(should));
+                self.last_song = Some((at, start));
+            }
+            (Some((at, _)), None) => self.last_song = Some((at, start)),
+            (None, _) => self.last_song = None,
+        }
+        let since = *self.since.get_or_insert(now);
+        if now - since >= Self::EVERY {
+            let secs = (now - since).as_secs_f32();
+            tracing::debug!(
+                target: "pianomachine::frames",
+                fps = format_args!("{:.1}", self.frames as f32 / secs),
+                longest_ms = format_args!("{:.1}", self.longest_us as f32 / 1000.0),
+                late = self.late,
+                events_ms = format_args!("{:.1}", self.events_us as f32 / 1000.0),
+                draw_ms = format_args!("{:.1}", self.draw_us as f32 / 1000.0),
+                song_step_off_ms = format_args!("{:.1}", self.step_off_us as f32 / 1000.0),
+                "frames"
+            );
+            *self = Self {
+                last_present: self.last_present,
+                last_song: self.last_song,
+                ..Self::default()
+            };
+        }
     }
 }
 
@@ -1681,6 +1845,12 @@ struct App {
     notice: Option<(String, Instant)>,
     /// While the seek bar is dragged, the last position sought.
     dragging: Option<u64>,
+    /// A finger down over something that scrolls, until it is lifted: see [`touch`].
+    touch: Option<touch::Press>,
+    /// When this frame started, right after the last one was presented: the instant the song's
+    /// time is read at, so a frame's time does not wander with how long its events took. Read
+    /// when the events were done, it moved up to 7 ms from frame to frame on an iPad.
+    frame_at: Instant,
     /// Where the mouse is in the window, in pixels, for the words shown over what it points at;
     /// `None` once it leaves the window.
     pointer: Option<(f32, f32)>,
@@ -2318,7 +2488,8 @@ impl App {
         // During a count-in the song waits: nothing to carry forward.
         let moving = playing && shared.counting_in.load(Ordering::Acquire) == 0;
         (
-            self.clock.now(reported, moving, self.practice.speed),
+            self.clock
+                .now_at(reported, moving, self.practice.speed, self.frame_at),
             playing,
         )
     }
@@ -3435,6 +3606,9 @@ impl App {
             self.keys_page = Some(0);
             return;
         }
+        if self.screen.title_hit(&self.text, size, &overlay, x, y) {
+            return self.back_to_browser();
+        }
         #[cfg(feature = "midi")]
         if let Some(spot) = self.screen.status_hit(&self.text, size, &overlay, x, y)
             && let Some(direction) = self.midi.as_ref().and_then(|midi| {
@@ -3507,6 +3681,51 @@ impl App {
                 }
             }
             _ => self.scroll_parts(-steps, size.1),
+        }
+    }
+
+    /// Whether a touch press at `at` (pixels of a frame `size`) waits to be a drag or a tap: over
+    /// the song list, an open list, and the song screen, but not the seek bar, which a finger drags
+    /// as it is.
+    fn touch_waits(&mut self, size: (f32, f32), (x, y): (f32, f32)) -> bool {
+        if self.browsing || self.list_open() {
+            return true;
+        }
+        let overlay = self.overlay();
+        !matches!(
+            self.screen.control_hit(&self.text, size, &overlay, x, y),
+            Some(ControlHit::Seek(_))
+        )
+    }
+
+    /// Whether a list is open over the screen: the language, views, Settings or port list.
+    fn list_open(&self) -> bool {
+        #[cfg(feature = "midi")]
+        if self.port_list.is_some() {
+            return true;
+        }
+        self.language_list.is_some() || self.views_menu.is_some() || self.settings_menu.is_some()
+    }
+
+    /// The pixels a dragging finger moves for one line of what it scrolls, with `layout` the song
+    /// list's.
+    fn drag_line(&self, layout: &BrowserLayout) -> f32 {
+        if self.browsing && !self.list_open() {
+            layout.row_height()
+        } else {
+            self.text.line_height() + 8.0
+        }
+    }
+
+    /// A finger dragged `lines` lines, down when positive: scrolls the open list, the song list
+    /// (`rows` in view) or the parts list of a frame `size`.
+    fn drag_scroll(&mut self, size: (f32, f32), rows: usize, lines: isize) {
+        if self.choices_wheel(lines) {
+            // An open list took it.
+        } else if self.browsing {
+            self.browser.scroll_by(-lines, rows);
+        } else {
+            self.scroll_parts(-lines, size.1);
         }
     }
 
@@ -4577,6 +4796,26 @@ fn install_panic_logger() {
     }));
 }
 
+/// The `which` of a mouse event SDL made from a touch.
+const TOUCH_MOUSE: u32 = u32::MAX;
+
+/// A left click, or a tap, at `at` in pixels of a frame `size`.
+fn left_press(app: &mut App, canvas: &WindowCanvas, size: (f32, f32), (x, y): (f32, f32)) {
+    if app.language_click(size, x, y) {
+        // The language list took it.
+    } else if app.browsing {
+        let layout = app.browser_layout(canvas);
+        app.search_typing = layout.on_search(y);
+        if let Some(row) = layout.row_at(y)
+            && app.browser.select_in_view(row)
+        {
+            app.open_selected();
+        }
+    } else {
+        app.song_click(size, x, y);
+    }
+}
+
 /// Runs the app with `settings` and the switches in `args`, until it is closed.
 fn run(settings: Settings, args: Args) -> Result<()> {
     words::set_translate_instruments(args.translate_instruments);
@@ -4592,6 +4831,14 @@ fn run(settings: Settings, args: Args) -> Result<()> {
     // on Android over the manifest's).
     if cfg!(any(target_os = "android", target_os = "ios")) {
         sdl3::hint::set("SDL_ORIENTATIONS", "LandscapeLeft LandscapeRight");
+    }
+    // OpenGL ES on iOS, not Metal. SDL's Metal renderer makes a new buffer each time a frame goes
+    // from shapes to text or back, and the screen does that hundreds of times a frame (a note and
+    // its name, a key and its name). On an iPad's A10 that dropped about two frames a second, and
+    // the notes jumped; with OpenGL ES it holds sixty (2026-12-02). An environment variable of
+    // the same name still overrides it.
+    if cfg!(target_os = "ios") {
+        sdl3::hint::set("SDL_RENDER_DRIVER", "opengles2");
     }
     let mut builder = video.window("PianoMachine", 1280, 720);
     builder.resizable().high_pixel_density();
@@ -4650,6 +4897,8 @@ fn run(settings: Settings, args: Args) -> Result<()> {
         practice: args.practice.clone(),
         notice: None,
         dragging: None,
+        touch: None,
+        frame_at: Instant::now(),
         pointer: None,
         lyric_text,
         lyrics_shown: args.lyrics,
@@ -4789,7 +5038,10 @@ fn run(settings: Settings, args: Args) -> Result<()> {
     // touch screen text input is on only while it is wanted, as it shows the on-screen keyboard.
     let text_input = video.text_input();
 
+    let mut meter = FrameMeter::default();
     'running: loop {
+        let frame_start = Instant::now();
+        app.frame_at = frame_start;
         if !app.browsing {
             app.search_typing = false;
         }
@@ -4850,6 +5102,7 @@ fn run(settings: Settings, args: Args) -> Result<()> {
                 }
                 Event::MouseButtonDown {
                     mouse_btn: MouseButton::Left,
+                    which,
                     x,
                     y,
                     ..
@@ -4857,18 +5110,11 @@ fn run(settings: Settings, args: Args) -> Result<()> {
                     // Mouse positions are in window points; the screens lay out in pixels.
                     let (points_w, _) = canvas.window().size();
                     let scale = pixels.0 / points_w.max(1) as f32;
-                    if app.language_click(pixels, x * scale, y * scale) {
-                        // The language list took it.
-                    } else if app.browsing {
-                        let layout = app.browser_layout(&canvas);
-                        app.search_typing = layout.on_search(y * scale);
-                        if let Some(row) = layout.row_at(y * scale)
-                            && app.browser.select_in_view(row)
-                        {
-                            app.open_selected();
-                        }
+                    let at = (x * scale, y * scale);
+                    if which == TOUCH_MOUSE && app.touch_waits(pixels, at) {
+                        app.touch = Some(touch::Press::new(at));
                     } else {
-                        app.song_click(pixels, x * scale, y * scale);
+                        left_press(&mut app, &canvas, pixels, at);
                     }
                 }
                 Event::MouseButtonDown {
@@ -4895,6 +5141,15 @@ fn run(settings: Settings, args: Args) -> Result<()> {
                     let (points_w, _) = canvas.window().size();
                     let scale = pixels.0 / points_w.max(1) as f32;
                     app.pointer = Some((x * scale, y * scale));
+                    let line = app.drag_line(&app.browser_layout(&canvas));
+                    let slop = touch::SLOP_POINTS * scale;
+                    let lines = app
+                        .touch
+                        .as_mut()
+                        .map_or(0, |p| p.moved(y * scale, line, slop));
+                    if lines != 0 {
+                        app.drag_scroll(pixels, rows, lines);
+                    }
                     if app.dragging.is_some() && !app.browsing {
                         app.drag_seek(pixels, x * scale);
                     }
@@ -4906,7 +5161,15 @@ fn run(settings: Settings, args: Args) -> Result<()> {
                 Event::MouseButtonUp {
                     mouse_btn: MouseButton::Left,
                     ..
-                } => app.dragging = None,
+                } => {
+                    // A touch that did not become a drag is the click it waited to be.
+                    if let Some(press) = app.touch.take()
+                        && !press.dragged
+                    {
+                        left_press(&mut app, &canvas, pixels, press.start);
+                    }
+                    app.dragging = None;
+                }
                 // A file dropped on the window, and on macOS a double-clicked one: SDL's Cocoa
                 // backend delivers LaunchServices' open-document event as a drop. On iOS a file
                 // opened in the app arrives the same way, as a URL.
@@ -4946,11 +5209,14 @@ fn run(settings: Settings, args: Args) -> Result<()> {
             }
         }
 
+        let events_done = Instant::now();
+        let mut song_at = None;
         if app.browsing || app.loaded.is_none() {
             app.draw_browser(&mut canvas).context("drawing")?;
         } else {
             let overlay = app.overlay();
-            let (now, _) = app.position();
+            let (now, playing) = app.position();
+            song_at = playing.then_some((now, app.practice.speed));
             let held = app.held();
             app.screen
                 .draw(
@@ -4978,10 +5244,12 @@ fn run(settings: Settings, args: Args) -> Result<()> {
                 )
                 .context("drawing")?;
         }
+        let drawn = Instant::now();
         if !canvas.present() {
             // Without vsync, keep the loop from spinning.
             std::thread::sleep(Duration::from_millis(8));
         }
+        meter.frame(frame_start, events_done, drawn, song_at);
     }
     #[cfg(feature = "midi")]
     if let (Some(midi), Some(audio)) = (&app.midi, &app.audio) {
@@ -4993,6 +5261,81 @@ fn run(settings: Settings, args: Args) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_clock_runs_smoothly_through_uneven_reports() {
+        let start = Instant::now();
+        let at = |ms: u64| start + Duration::from_millis(ms);
+        let mut clock = Clock::default();
+        assert_eq!(clock.now_at(1_000_000, true, 100, at(0)), 1_000_000);
+        // Frames every 16 ms; the audio reports every 40 ms but 10 ms late every other time.
+        let mut last = 1_000_000;
+        let mut worst_step = 0;
+        for frame in 1..=60u64 {
+            let ms = frame * 16;
+            let buffer = ms / 40;
+            let late = if buffer % 2 == 1 && ms % 40 < 10 {
+                1
+            } else {
+                0
+            };
+            let reported = 1_000_000 + (buffer - late) * 40_000;
+            let shown = clock.now_at(reported, true, 100, at(ms));
+            assert!(shown >= last, "never back, frame {frame}");
+            // From the second frame after the music first moves: until then it waits.
+            if frame > 4 {
+                worst_step = worst_step.max((shown - last).abs_diff(16_000));
+            }
+            last = shown;
+        }
+        assert!(
+            worst_step <= 1_000,
+            "steps stay near a frame: worst off by {worst_step} us"
+        );
+        assert!(
+            last.abs_diff(1_000_000 + 960_000) < 40_000,
+            "and keep up: {last}"
+        );
+    }
+
+    #[test]
+    fn the_clock_waits_for_the_first_report_after_play() {
+        let start = Instant::now();
+        let at = |ms: u64| start + Duration::from_millis(ms);
+        let mut clock = Clock::default();
+        // Paused long enough at 0 that carrying on would run to the limit.
+        assert_eq!(clock.now_at(0, false, 100, at(0)), 0);
+        let mut last = 0;
+        for frame in 1..=30u64 {
+            let ms = 1_000 + frame * 16;
+            // The audio reports nothing for the first 300 ms, then moves.
+            let reported = if ms < 1_300 { 0 } else { (ms - 1_300) * 1_000 };
+            let shown = clock.now_at(reported, true, 100, at(ms));
+            assert!(
+                shown >= last,
+                "never back, frame {frame}: {shown} after {last}"
+            );
+            assert!(
+                shown <= reported + 20_000,
+                "never ahead of the music, frame {frame}"
+            );
+            last = shown;
+        }
+    }
+
+    #[test]
+    fn the_clock_jumps_on_a_seek_and_stops_with_the_song() {
+        let start = Instant::now();
+        let at = |ms: u64| start + Duration::from_millis(ms);
+        let mut clock = Clock::default();
+        clock.now_at(1_000_000, true, 100, at(0));
+        assert_eq!(clock.now_at(5_000_000, true, 100, at(16)), 5_000_000);
+        assert_eq!(clock.now_at(5_000_000, false, 100, at(32)), 5_000_000);
+        // At half speed, time moves half as fast, once the music moves.
+        clock.now_at(0, true, 50, at(100));
+        assert_eq!(clock.now_at(10_000, true, 50, at(120)), 10_000);
+        assert_eq!(clock.now_at(10_000, true, 50, at(160)), 30_000);
+    }
 
     /// A sung line on channel 3, a note a beat under a syllable each, from a track named
     /// "Melody", and three-note chords on channel 1: a song whose melody channel is found.

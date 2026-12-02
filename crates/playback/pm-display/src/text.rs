@@ -13,12 +13,18 @@
 //! SDL3_ttf's `TTF_AddFallbackFont`, which draws each character in the first face that has it. So a
 //! line mixing Hangul, kanji and Latin letters is one string, measured and drawn at once. Where no
 //! face has a character it is drawn as the font's missing-glyph box.
+//!
+//! **A string drawn once is kept as a texture** ([`Rendered`]), so the next frame copies it rather
+//! than rendering and uploading it again: KaraokeMachine's `TextCache`, which measured the upload as
+//! the larger cost. On an iPad's A10 the screen stuttered without it.
 
 use std::borrow::Cow;
+use std::cell::RefCell;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use sdl3::pixels::Color;
-use sdl3::render::{FPoint, FRect, WindowCanvas};
+use sdl3::render::{FPoint, FRect, Texture, WindowCanvas};
 use sdl3::ttf::Font;
 
 use pm_song::SYLLABLE_DIVIDER;
@@ -269,6 +275,9 @@ pub struct Text {
     small: Option<Box<Text>>,
     /// Whether the font draws [`SYLLABLE_DIVIDER`]; a space stands in for it where not.
     has_divider: bool,
+    /// The strings this size has drawn, as textures. In a `RefCell` because drawing takes `&self`:
+    /// a `Text` is lent to every part of the screen at once.
+    rendered: RefCell<Rendered<Texture>>,
     /// The faces standing behind `font` for other scripts. Nothing reads it: it owns them for as
     /// long as `font` points at them, and is last so it is dropped last.
     fallbacks: Vec<Font<'static>>,
@@ -281,6 +290,7 @@ impl std::fmt::Debug for Text {
             .field("debug_scale", &self.debug_scale)
             .field("small", &self.small)
             .field("fallbacks", &self.fallbacks.len())
+            .field("rendered", &self.rendered.borrow().len())
             .finish()
     }
 }
@@ -371,6 +381,7 @@ impl Text {
             debug_scale,
             small: small.map(Box::new),
             has_divider,
+            rendered: RefCell::new(Rendered::default()),
             fallbacks,
         }
     }
@@ -438,21 +449,10 @@ impl Text {
         }
         let text = &*self.drawable(text);
         if let Some(font) = &self.font {
-            let creator = canvas.texture_creator();
-            let rendered = font
-                .render(text)
-                .blended(color)
-                .map_err(|e| e.to_string())
-                .and_then(|surface| {
-                    let (w, h) = (surface.width() as f32, surface.height() as f32);
-                    creator
-                        .create_texture_from_surface(&surface)
-                        .map(|texture| (texture, w, h))
-                        .map_err(|e| e.to_string())
-                });
-            match rendered {
+            let mut rendered = self.rendered.borrow_mut();
+            match rendered.get(canvas, font, text, color) {
                 Ok((texture, w, h)) => {
-                    return canvas.copy(&texture, None, FRect::new(x, y, w * scale, h * scale));
+                    return canvas.copy(texture, None, FRect::new(x, y, w * scale, h * scale));
                 }
                 Err(e) => tracing::warn!("text {text:?} not rendered: {e}"),
             }
@@ -487,31 +487,173 @@ impl Text {
             return self.draw_scaled(canvas, text, x, y, color, scale);
         };
         let text = &*self.drawable(text);
-        let creator = canvas.texture_creator();
-        let rendered = font
-            .render(text)
-            .blended(color)
-            .map_err(|e| e.to_string())
-            .and_then(|surface| {
-                let (w, h) = (surface.width() as f32, surface.height() as f32);
-                creator
-                    .create_texture_from_surface(&surface)
-                    .map(|texture| (texture, w, h))
-                    .map_err(|e| e.to_string())
-            });
-        match rendered {
+        let mut rendered = self.rendered.borrow_mut();
+        match rendered.get(canvas, font, text, color) {
             Ok((texture, w, h)) => {
                 let (w, h) = (w * scale, h * scale);
                 // Turned about its center, the unturned rectangle's center is the box's.
                 let (cx, cy) = (x + h / 2.0, y + w / 2.0);
                 let unturned = FRect::new(cx - w / 2.0, cy - h / 2.0, w, h);
-                canvas.copy_ex(&texture, None, unturned, -90.0, None, false, false)
+                canvas.copy_ex(texture, None, unturned, -90.0, None, false, false)
             }
             Err(e) => {
+                drop(rendered);
                 tracing::warn!("text {text:?} not rendered: {e}");
                 self.draw_scaled(canvas, text, x, y, color, scale)
             }
         }
+    }
+}
+
+/// What one kept string is told apart by within one size: its words and its color.
+type Key = (String, (u8, u8, u8, u8));
+
+/// A string kept, with its size in pixels and when it was last wanted.
+struct Kept<T> {
+    texture: T,
+    w: f32,
+    h: f32,
+    used: u64,
+}
+
+/// The pixels a `w` by `h` string holds.
+fn area(w: f32, h: f32) -> usize {
+    (w.max(0.0) as usize) * (h.max(0.0) as usize)
+}
+
+/// The strings one [`Text`] has drawn, so a frame copies a texture rather than rendering and
+/// uploading the same words again.
+///
+/// Copied from KaraokeMachine's `TextCache` (`km-display`'s `text.rs`), cut down. Its profile on
+/// the appliance: making the textures was about 38% of the app's processor time, the upload to the
+/// graphics chip (`SDL_CreateTextureFromSurface`) two thirds of that and the rendering one third. So
+/// the texture is kept, not the rendered surface.
+///
+/// **One per size, so the font is not in the key**: KaraokeMachine keys on the font's address
+/// because one cache serves every face, and it must be cleared when the faces are rebuilt. A `Text`
+/// owns its face for its whole life.
+///
+/// **Bounded by area**, as KaraokeMachine's: an unbounded cache is a leak with a slow fuse, and
+/// KaraokeMachine's per-frame textures once ran an Android box out of memory. The least recently
+/// wanted strings go first, never the one just made, which the caller is about to draw.
+///
+/// **No `Drop` frees the textures**: with `unsafe_textures` a `Texture` frees nothing itself, and
+/// freeing one needs its renderer alive, which nothing here can promise when the app ends. Eviction
+/// frees them, while drawing; what is left at the end goes with the renderer, which frees its own
+/// textures. There is one renderer, so every texture here is that renderer's.
+///
+/// Generic over the texture only so the bookkeeping can be tested without a renderer.
+struct Rendered<T> {
+    kept: HashMap<Key, Kept<T>>,
+    /// Pixels held, against [`Rendered::BUDGET_PX`].
+    held_px: usize,
+    /// Counts lookups, so `used` orders the strings by when they were last wanted.
+    clock: u64,
+    /// One key written into for each lookup, so a hit allocates nothing: a lookup is made per
+    /// string per frame.
+    lookup: Key,
+}
+
+impl<T> Default for Rendered<T> {
+    fn default() -> Self {
+        Self {
+            kept: HashMap::new(),
+            held_px: 0,
+            clock: 0,
+            lookup: (String::new(), (0, 0, 0, 0)),
+        }
+    }
+}
+
+impl<T> Rendered<T> {
+    /// How many pixels of text to keep: four megapixels, 16 MB at 32 bits. An iPad's whole screen
+    /// is three; the text on it is a few hundred thousand.
+    const BUDGET_PX: usize = 4 * 1024 * 1024;
+
+    /// How many strings are kept.
+    fn len(&self) -> usize {
+        self.kept.len()
+    }
+
+    /// The texture for `text` in `color`, and its size: the one kept, or one `make` makes. `free`
+    /// is handed each texture dropped to stay in the budget.
+    fn get_or_make<E>(
+        &mut self,
+        text: &str,
+        color: Color,
+        make: impl FnOnce() -> Result<(T, f32, f32), E>,
+        mut free: impl FnMut(T),
+    ) -> Result<(&T, f32, f32), E> {
+        self.clock += 1;
+        self.lookup.0.clear();
+        self.lookup.0.push_str(text);
+        self.lookup.1 = (color.r, color.g, color.b, color.a);
+        if !self.kept.contains_key(&self.lookup) {
+            let (texture, w, h) = make()?;
+            let px = area(w, h);
+            // Room is made before the new string goes in, so it cannot be the one dropped.
+            while self.held_px + px > Self::BUDGET_PX {
+                let Some(oldest) = self
+                    .kept
+                    .iter()
+                    .min_by_key(|(_, kept)| kept.used)
+                    .map(|(key, _)| key.clone())
+                else {
+                    break;
+                };
+                if let Some(kept) = self.kept.remove(&oldest) {
+                    self.held_px -= area(kept.w, kept.h);
+                    free(kept.texture);
+                }
+            }
+            self.held_px += px;
+            let kept = Kept {
+                texture,
+                w,
+                h,
+                used: 0,
+            };
+            self.kept.insert(self.lookup.clone(), kept);
+        }
+        let Some(kept) = self.kept.get_mut(&self.lookup) else {
+            unreachable!("the string was found or just put in");
+        };
+        kept.used = self.clock;
+        Ok((&kept.texture, kept.w, kept.h))
+    }
+}
+
+impl Rendered<Texture> {
+    /// The texture for `text` in `color` drawn in `font`, and its size, made on `canvas`'s
+    /// renderer when not kept.
+    #[expect(
+        unsafe_code,
+        reason = "with `unsafe_textures` a texture is freed by hand; every texture here was made \
+                  on the one renderer, which is alive while it draws"
+    )]
+    fn get(
+        &mut self,
+        canvas: &WindowCanvas,
+        font: &Font<'static>,
+        text: &str,
+        color: Color,
+    ) -> Result<(&Texture, f32, f32), String> {
+        let make = || {
+            let surface = font
+                .render(text)
+                .blended(color)
+                .map_err(|e| e.to_string())?;
+            let (w, h) = (surface.width() as f32, surface.height() as f32);
+            canvas
+                .texture_creator()
+                .create_texture_from_surface(&surface)
+                .map(|texture| (texture, w, h))
+                .map_err(|e| e.to_string())
+        };
+        // SAFETY: the texture was made on `canvas`'s renderer, the only one, which is alive: it is
+        // drawing this frame.
+        let free = |texture: Texture| unsafe { texture.destroy() };
+        self.get_or_make(text, color, make, free)
     }
 }
 
@@ -527,6 +669,78 @@ mod tests {
         (TH, "leelawui"),
         (TC, "msjh"),
     ];
+
+    /// A stand-in renderer: makes numbered "textures" `w` by `h`, and records what is freed.
+    fn keep(
+        rendered: &mut Rendered<u32>,
+        text: &str,
+        w: f32,
+        made: &mut u32,
+        freed: &mut Vec<u32>,
+    ) -> u32 {
+        let next = *made;
+        let (texture, _, _) = rendered
+            .get_or_make::<()>(
+                text,
+                Color::RGB(1, 2, 3),
+                || Ok((next, w, 1024.0)),
+                |t| freed.push(t),
+            )
+            .unwrap();
+        let texture = *texture;
+        if texture == next {
+            *made += 1;
+        }
+        texture
+    }
+
+    #[test]
+    fn a_string_drawn_again_is_not_made_again() {
+        let mut rendered = Rendered::default();
+        let (mut made, mut freed) = (0, Vec::new());
+        assert_eq!(keep(&mut rendered, "Play", 10.0, &mut made, &mut freed), 0);
+        assert_eq!(keep(&mut rendered, "Play", 10.0, &mut made, &mut freed), 0);
+        assert_eq!(keep(&mut rendered, "Stop", 10.0, &mut made, &mut freed), 1);
+        assert_eq!(made, 2);
+        // The same words in another color are another texture.
+        let other = rendered
+            .get_or_make::<()>("Play", Color::RGB(9, 9, 9), || Ok((7, 1.0, 1.0)), |_| {})
+            .unwrap()
+            .0;
+        assert_eq!(*other, 7);
+        assert_eq!(rendered.len(), 3);
+        assert!(freed.is_empty());
+    }
+
+    #[test]
+    fn the_least_recently_wanted_string_goes_when_the_budget_is_full() {
+        let mut rendered = Rendered::default();
+        let (mut made, mut freed) = (0, Vec::new());
+        // Each string is 1024 by 1024 pixels, a quarter of the budget.
+        for text in ["a", "b", "c", "d"] {
+            keep(&mut rendered, text, 1024.0, &mut made, &mut freed);
+        }
+        assert!(freed.is_empty());
+        // "a" is wanted again, so "b" is now the oldest.
+        keep(&mut rendered, "a", 1024.0, &mut made, &mut freed);
+        keep(&mut rendered, "e", 1024.0, &mut made, &mut freed);
+        assert_eq!(freed, [1]);
+        assert_eq!(rendered.len(), 4);
+        assert_eq!(rendered.held_px, Rendered::<u32>::BUDGET_PX);
+    }
+
+    #[test]
+    fn a_string_larger_than_the_budget_is_still_drawn() {
+        let mut rendered = Rendered::default();
+        let (mut made, mut freed) = (0, Vec::new());
+        keep(&mut rendered, "a", 10.0, &mut made, &mut freed);
+        assert_eq!(
+            keep(&mut rendered, "huge", 8192.0, &mut made, &mut freed),
+            1
+        );
+        assert_eq!(freed, [0]);
+        assert_eq!(rendered.len(), 1);
+    }
 
     #[test]
     fn each_fallback_earns_its_slot_with_a_script_not_yet_drawn() {

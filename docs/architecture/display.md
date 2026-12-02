@@ -341,9 +341,15 @@ the MIDI section only with the `midi` feature, and `--keys PAGE` draws it in a s
 `Text` draws in a real font with SDL3_ttf, found by `Text::system`: `PM_FONT`, then Segoe UI, Arial
 or Tahoma on Windows, Helvetica or Arial on macOS, DejaVu Sans or Noto Sans on Linux. The font is
 loaded twice, at the size asked and at 0.7 of it as `Text::small`, which the control strip and
-the parts list use; with no font, the small size is the debug font at scale 1. Each string is
-rendered to a texture when drawn; nothing is cached yet. A string the font cannot render is drawn in
-the debug font instead, and with no font at all every string is.
+the parts list use; with no font, the small size is the debug font at scale 1. A string the font
+cannot render is drawn in the debug font instead, and with no font at all every string is.
+
+**Each size keeps the strings it has drawn as textures** (`Rendered`, KaraokeMachine's `TextCache`
+cut down), keyed by the words and the color, up to four megapixels, the least recently wanted
+dropped first. Rendering and uploading every string again on every frame made an iPad's screen
+stutter, and KaraokeMachine measured the upload as two thirds of that cost. The textures outlive a
+borrow of the renderer through sdl3's `unsafe_textures` feature, so they are freed by hand: on
+eviction, while drawing, and by the renderer itself when the app ends.
 
 Behind each face stand up to four system fonts for other scripts (`FALLBACK_CANDIDATES`, from
 KaraokeMachine's `km-display`): MS Gothic or Yu Gothic, Malgun Gothic, Microsoft YaHei and

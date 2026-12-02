@@ -67,8 +67,13 @@ song loaded; the loop and the transpose belong to the song.
 `counting_in` (the clicks a count-in has still to give), `mutes`, `midi_dropped` (messages the
 MIDI queue had no room for). The
 UI reads the position only when `song` matches the song it shows, so a position from the previous
-song is never drawn. It smooths the position between buffer reports with its own clock, never by
-more than a buffer's worth.
+song is never drawn. Its own clock (`Clock` in the app) runs on the wall clock at the song's
+speed and is steered a thirty-second of the way toward the reports each frame, at most 1 ms (an eighth moved
+the song 7 ms off the wall clock in one frame on an iPad, which showed), never back; a gap over
+150 ms, a seek or a loop, jumps at once. **Snapping to each report made the notes jump**: a device
+fills buffers in uneven bursts, an iPad's more than a desktop's. After Play it waits for the
+first report rather than running ahead of the music, and it is read once per frame, at the
+frame's start, so how long the events took does not move it.
 
 ## Muting
 
