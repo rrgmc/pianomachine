@@ -400,8 +400,8 @@ lines up with its notes. Detected chords agree with a human chart about three be
 
 **Beat lines on the rolls** (Settings, under Experimental; off at first, or `--beat-lines on`)
 draws a faint gray line across the piano rolls at every beat, falling with the notes, and an amber
-one at the first beat of each bar. The beats are the ones the file's time signature counts: a song
-written in 12/8 shows twelve to a bar.
+one at the first beat of each bar. The beats are the ones the file's time signature counts, and in
+6/8, 9/8 and 12/8 the dotted beats a player counts: two, three and four to a bar.
 
 Text in the file that is not sung is left out: sequencer credits and contact details, publishers'
 notices, and chord or key names. Words written all in capitals are shown in sentence case.

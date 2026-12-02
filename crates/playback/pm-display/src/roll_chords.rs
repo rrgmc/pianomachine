@@ -13,7 +13,7 @@
 //! Beat lines ([`draw_beats`]), another experimental setting, are drawn the same way, before the
 //! chords: a fainter line at every beat of the tempo map, the bar's first in a color of its own.
 
-use pm_song::{Beat, Parts, Song, detect_parts, struck_parts};
+use pm_song::{Beat, Parts, Song, TempoMap, detect_parts, struck_parts};
 use sdl3::pixels::Color;
 use sdl3::render::{BlendMode, FRect, WindowCanvas};
 
@@ -164,16 +164,18 @@ pub(crate) fn beats_in_view(beats: &[Beat], from_us: u64, until_us: u64) -> &[Be
     &beats[first..last.max(first)]
 }
 
-/// Draws a line across `frame`'s roll at each of `beats` in view, the bar's first in
-/// [`DOWNBEAT`], the others in [`BEAT`].
+/// Draws a line across `frame`'s roll at each beat of `map` in view that a player counts
+/// ([`TempoMap::is_counted`]: a dotted beat in 6/8, 9/8 or 12/8), the bar's first in [`DOWNBEAT`],
+/// the others in [`BEAT`].
 pub(crate) fn draw_beats(
     canvas: &mut WindowCanvas,
     frame: &Frame,
-    beats: &[Beat],
+    map: &TempoMap,
 ) -> Result<(), sdl3::Error> {
     let (left, right) = frame.keyboard.edges();
     canvas.set_blend_mode(BlendMode::Blend);
-    for beat in beats_in_view(beats, frame.now_us, frame.now_us + frame.lookahead_us) {
+    let in_view = beats_in_view(&map.beats, frame.now_us, frame.now_us + frame.lookahead_us);
+    for beat in in_view.iter().filter(|b| map.is_counted(b)) {
         canvas.set_draw_color(if beat.is_downbeat() { DOWNBEAT } else { BEAT });
         let y = frame.y_of(beat.time_us);
         canvas.fill_rect(FRect::new(left, y - 1.0, right - left, 1.0))?;

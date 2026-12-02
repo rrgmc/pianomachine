@@ -124,9 +124,9 @@ over the line waiting.
 ## Chords on the rolls
 
 `roll_chords::draw_beats` draws, over one roll's `Frame`, a line one pixel high at each of the
-`TempoMap::beats` between now and the lookahead (`beats_in_view`, with no SDL): faint gray, amber at
-a `Beat::is_downbeat`. They are the tempo map's beats, the time signature's denominator, as the
-metronome clicks them. Drawn first, so the chords' lines and the notes cover them.
+`TempoMap::beats` between now and the lookahead (`beats_in_view`, with no SDL) that
+`TempoMap::is_counted`: every beat, but in a compound meter (`TimeSignature::is_compound`: 6/8,
+9/8, 12/8) only every third, the dotted beats. Faint gray, amber at a `Beat::is_downbeat`. Drawn first, so the chords' lines and the notes cover them.
 
 `roll_chords::draw` draws, over one roll's `Frame`, a line one pixel high across the keyboard's
 `edges` at `Frame::y_of` each mark's start, blended faint, and the mark's name in `Text::small`

@@ -1067,7 +1067,7 @@ impl Screen {
             if !drums_only {
                 if shown.beat_lines {
                     for frame in &frames {
-                        roll_chords::draw_beats(canvas, frame, &shown.song.tempo_map.beats)?;
+                        roll_chords::draw_beats(canvas, frame, &shown.song.tempo_map)?;
                     }
                 }
                 self.draw_roll_chords(canvas, text, &frames, shown)?;
