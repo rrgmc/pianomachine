@@ -317,6 +317,8 @@ impl Screen {
     const COMFORT_WHITE: f32 = 22.0;
     /// The narrowest a drum lane gets to leave the keys room, in pixels.
     const MIN_LANE: f32 = 20.0;
+    /// A drum lane's share of its names' width while no drum part is played.
+    const NARROW_LANE: f32 = 0.6;
     /// The room between two piano rolls, in pixels.
     const ROLL_GAP: f32 = 16.0;
     /// The most piano rolls there can be: a roll's number is one digit.
@@ -867,7 +869,8 @@ impl Screen {
 
     /// The drum strip, when the frame shows drums: a part with drums is played, or the song has
     /// drums and no part is played or [`Shown::drums_always`] is on. Its lanes are as wide as the
-    /// widest label in `text`'s small size needs, narrower when the keys shown, on one roll or
+    /// widest label in `text`'s small size needs while a drum part is played, and
+    /// [`Screen::NARROW_LANE`] of that otherwise; narrower still when the keys shown, on one roll or
     /// two, would otherwise get less than [`Screen::COMFORT_WHITE`] a white key, or with note names
     /// shown [`view::WHITE_FOR_NAMES`]; the pads' pictures shrink to fit, and their labels too,
     /// or turn sideways where shrinking would cramp them.
@@ -901,10 +904,15 @@ impl Screen {
         let (whites, gaps) = self.keys_shown(shown);
         let keys_need = whites * Self::comfort(shown) + gaps;
         let room = ((width - keys_need) / lanes).max(Self::MIN_LANE);
-        let lane_w = (label_w + 12.0)
-            .max(36.0)
-            .min(width * Self::DRUM_SHARE / lanes)
-            .min(room);
+        // Lanes as wide as their names only while a drum part is played: watching, or beside a
+        // melody played, they are narrower, their names shrunk or turned sideways.
+        let named = (label_w + 12.0).max(36.0);
+        let wanted = if self.drums_played(shown.played) {
+            named
+        } else {
+            (named * Self::NARROW_LANE).max(Self::MIN_LANE)
+        };
+        let lane_w = wanted.min(width * Self::DRUM_SHARE / lanes).min(room);
         Some(DrumStrip {
             x: 0.0,
             lane_w,
@@ -918,10 +926,7 @@ impl Screen {
     /// [drawn as hidden](Screen::focus_hidden), watching shows it only when a part with drums is
     /// drawn: the part in focus.
     fn shows_drums(&self, played: &[bool], hidden: &[bool], drums_always: bool) -> bool {
-        let drums_played = played
-            .iter()
-            .zip(&self.drum_parts)
-            .any(|(played, drums)| *played && *drums);
+        let drums_played = self.drums_played(played);
         let watched_drums = watches(played)
             && self
                 .drum_parts
@@ -929,6 +934,14 @@ impl Screen {
                 .enumerate()
                 .any(|(part, drums)| *drums && !hidden.get(part).copied().unwrap_or(false));
         drums_played || watched_drums || drums_always && self.has_drums
+    }
+
+    /// Whether a part with drums is among `played`.
+    fn drums_played(&self, played: &[bool]) -> bool {
+        played
+            .iter()
+            .zip(&self.drum_parts)
+            .any(|(played, drums)| *played && *drums)
     }
 
     /// Whether a melodic note falls on any roll for `shown`: a part with melodic notes is drawn,
@@ -2743,7 +2756,11 @@ mod tests {
 
     #[test]
     fn the_drum_lanes_narrow_when_the_keys_need_the_room() {
-        let lane_w = |notes: Vec<pm_song::Note>, roll: &[u8], width: f32, note_names: bool| {
+        let lane_with = |notes: Vec<pm_song::Note>,
+                         roll: &[u8],
+                         width: f32,
+                         note_names: bool,
+                         play_all: bool| {
             let song = Song {
                 notes,
                 duration_us: 100_000,
@@ -2751,7 +2768,8 @@ mod tests {
             };
             let parts = Parts::automatic(&song);
             let screen = Screen::for_song(&song, &parts, 0);
-            let played = vec![false; parts.parts.len()];
+            let played = vec![play_all; parts.parts.len()];
+            let off = vec![false; parts.parts.len()];
             let shown = Shown {
                 song: &song,
                 parts: &parts,
@@ -2760,9 +2778,9 @@ mod tests {
                 rolls: if roll.is_empty() { 1 } else { 2 },
                 note_names,
                 repeated_names: true,
-                muted: &played,
-                hidden: &played,
-                solo: &played,
+                muted: &off,
+                hidden: &off,
+                solo: &off,
                 loop_marks: [None; 2],
                 transpose: 0,
                 lyrics: None,
@@ -2780,6 +2798,9 @@ mod tests {
             };
             let strip = screen.drum_strip(&Text::debug(), english(), shown, width);
             strip.expect("drum strip").lane_w
+        };
+        let lane_w = |notes: Vec<pm_song::Note>, roll: &[u8], width: f32, note_names: bool| {
+            lane_with(notes, roll, width, note_names, false)
         };
         let narrow = vec![note(60, 0), note(64, 0), note(36, DRUM_CHANNEL)];
         let wide = vec![note(21, 0), note(108, 0), note(36, DRUM_CHANNEL)];
@@ -2808,6 +2829,12 @@ mod tests {
         let named = lane_w(five.clone(), &[], 1280.0, true);
         let plain = lane_w(five, &[], 1280.0, false);
         assert!(named < plain, "{named} < {plain}");
+        // While a drum part is played the lanes take their names' width; otherwise less, though
+        // the window has room for more.
+        let watched = lane_w(narrow.clone(), &[], 4000.0, false);
+        let drummed = lane_with(narrow, &[], 4000.0, false, true);
+        assert!(watched < drummed, "{watched} < {drummed}");
+        assert!((watched - drummed * Screen::NARROW_LANE).abs() < 0.01);
     }
 
     #[test]
