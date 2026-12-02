@@ -985,14 +985,30 @@ impl Loaded {
         }
     }
 
-    /// Puts the cursor on `part`, and when a single part is played, plays `part` instead: a click
-    /// on a part's name.
+    /// Puts the cursor on `part`, a click on a part's name, and moves a single play to it: when
+    /// one part is played on the first roll, `part` is played there instead, brought to that roll,
+    /// and the parts played on other rolls stay; failing that, when one part is played in all, it
+    /// is played instead, on its own roll. A part played already is only selected.
     fn pick(&mut self, part: usize) {
         if part >= self.played.len() {
             return;
         }
         self.cursor = Some(part);
-        if self.played.iter().filter(|p| **p).count() == 1 {
+        if self.played[part] {
+            return;
+        }
+        let rolls = self.rolls;
+        let first: Vec<usize> = (0..self.played.len())
+            .filter(|&p| self.played[p] && self.roll.get(p).is_none_or(|&r| r.min(rolls - 1) == 0))
+            .collect();
+        if let [main] = first[..] {
+            self.played[main] = false;
+            self.played[part] = true;
+            self.last = part;
+            if let Some(roll) = self.roll.get_mut(part) {
+                *roll = 0;
+            }
+        } else if self.played.iter().filter(|p| **p).count() == 1 {
             self.play_only(part);
         }
     }
@@ -3489,6 +3505,64 @@ mod tests {
         );
         loaded.pick(5);
         assert_eq!(loaded.cursor, Some(0), "a part past the song is ignored");
+    }
+
+    #[test]
+    fn a_click_on_a_name_moves_the_play_on_the_first_roll_past_a_part_played_on_another() {
+        // Three parts, one per channel.
+        #[rustfmt::skip]
+        let bytes = [
+            b'M', b'T', b'h', b'd', 0, 0, 0, 6, 0, 0, 0, 1, 0x01, 0xE0,
+            b'M', b'T', b'r', b'k', 0, 0, 0, 29,
+            0x00, 0x90, 60, 100,
+            0x83, 0x60, 0x80, 60, 0,
+            0x00, 0x91, 62, 100,
+            0x0A, 0x81, 62, 0,
+            0x00, 0x92, 64, 100,
+            0x0A, 0x82, 64, 0,
+            0x00, 0xFF, 0x2F, 0x00,
+        ];
+        let mut loaded = Loaded::loose(Song::from_bytes(&bytes).expect("song"));
+        assert_eq!(loaded.played.len(), 3);
+        // Part 1 learned on the first roll, part 2 kept in view on the second.
+        loaded.play_only(0);
+        assert_eq!(loaded.new_roll(1), Ok(()));
+        assert_eq!(loaded.played, [true, true, false]);
+        loaded.step_roll(2, false);
+        assert_eq!(loaded.roll, [0, 1, 1]);
+        loaded.pick(2);
+        assert_eq!(loaded.cursor, Some(2));
+        assert_eq!(
+            loaded.played,
+            [false, true, true],
+            "the first roll's play moves; the second's stays"
+        );
+        assert_eq!(
+            loaded.roll,
+            [0, 1, 0],
+            "the part picked comes to the first roll"
+        );
+        assert_eq!(loaded.last, 2);
+        loaded.pick(1);
+        assert_eq!(
+            (loaded.played.as_slice(), loaded.roll.as_slice()),
+            (&[false, true, true][..], &[0, 1, 0][..]),
+            "a part played only selects"
+        );
+        loaded.played = vec![true, false, true];
+        loaded.roll = vec![0, 0, 0];
+        loaded.pick(1);
+        assert_eq!(
+            loaded.played,
+            [true, false, true],
+            "two played on the first roll: only selects"
+        );
+        // The one part played, on another roll: it moves, and the part picked stays on its roll.
+        loaded.played = vec![false, true, false];
+        loaded.roll = vec![0, 1, 0];
+        loaded.pick(2);
+        assert_eq!(loaded.played, [false, false, true]);
+        assert_eq!(loaded.roll, [0, 1, 0]);
     }
 
     #[test]

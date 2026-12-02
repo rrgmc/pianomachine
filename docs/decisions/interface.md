@@ -101,6 +101,15 @@ instead, so stepping through the parts one at a time is one click each rather th
 uncheck the other; the Play box moves with it, so nothing changes without a box showing it. With
 several parts played the click only selects, leaving the Play boxes alone.
 
+**The Play check a name click moves is the one on the first roll** (2026-12-01; amends the entry
+above). Once only parts played fall, keeping a part in view on another roll means playing it, so
+two parts are played and the click would only select: stepping through the parts stopped as soon
+as one was kept beside them. Now, when one part is played on the first roll, a click on another
+part's name plays that part instead and brings it to the first roll, where the part learned is;
+the parts played on other rolls stay. With none played on the first roll and one in all, the click
+moves it as before, the part picked staying on its own roll. A click on a part played only selects
+it, and with several played on the first roll the click only selects.
+
 **R, or the Reset button in the control strip, puts every part back as the
 song opened: only the busiest played, none muted or soloed, one piano roll, every drum lane sounding**
 (2026-12-01). After trying parts out the switches are scattered over several columns and the drum
