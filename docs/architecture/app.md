@@ -78,6 +78,13 @@ take every key and left click while it is open, before the screen's own); a pick
 writes the setting (`None` for the system's line) and says so in the new language. The next frame
 is drawn in it; strings already kept (a notice, the start's problems) stay as they were said.
 
+The General MIDI instrument names have a catalog of their own (`i18n/instruments/`, `gm-0` to
+`gm-127` and `gm-drums`, the English one held equal to `pm_song::GM_PROGRAMS` by a test).
+`words::instrument_name` says a part's name in the app's language, or in English while
+`display.translate_instruments` is off (Ctrl+Shift+L, `--instrument-names`), when the name is a
+General MIDI one, with or without the number `pm-song` adds to a repeated one; any other name is
+left as it is. `Loaded::part_lines` passes every part's name through it.
+
 Each catalog's tests check that both locales hold the same keys, that every key the source quotes
 (by its prefix: `keys-`, `songs-`, `midi-`, …) is in the catalog, and that none is left unused.
 

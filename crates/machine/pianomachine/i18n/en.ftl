@@ -56,6 +56,7 @@ keys-auto-fit = keys fit the section
 keys-colors = colors by pitch / part
 keys-part-lights = part lights
 keys-drums-always = drum lanes always
+keys-instrument-names = instrument names translated / original
 keys-next-port = next MIDI out / in
 keys-list-ports = list the outs / ins
 keys-thru = thru
@@ -148,6 +149,8 @@ notice-first-named = Only the first of repeated notes named
 notice-fit-section = Keys fit the section being played
 notice-fit-song = Keys fit the whole song
 notice-colors = Colors { $scheme }
+notice-instruments-translated = Instrument names in English
+notice-instruments-original = Instrument names in their original English
 notice-api-port-busy = Remote play is off: port { $port } is in use
 
 ## The language

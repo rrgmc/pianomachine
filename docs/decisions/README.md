@@ -97,6 +97,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [The keys for MIDI](interface.md#the-keys-for-midi)
 - [The app has a control API, on the loopback address only](interface.md#the-app-has-a-control-api-on-the-loopback-address-only)
 - [The app speaks a language chosen in it](interface.md#the-app-speaks-a-language-chosen-in-it)
+- [The instrument names can stay in English](interface.md#the-instrument-names-can-stay-in-english)
 
 ## [Failures](failures.md)
 

@@ -48,6 +48,7 @@ keys-auto-fit = teclas se ajustam ao trecho
 keys-colors = cores por nota / parte
 keys-part-lights = luzes das partes
 keys-drums-always = pistas de bateria sempre
+keys-instrument-names = nomes dos instrumentos traduzidos / originais
 keys-next-port = próxima saída / entrada MIDI
 keys-list-ports = listar as saídas / entradas
 keys-thru = thru
@@ -142,6 +143,8 @@ notice-first-named = Só a primeira das notas repetidas com nome
 notice-fit-section = Teclas se ajustam ao trecho tocado
 notice-fit-song = Teclas se ajustam à música toda
 notice-colors = Cores { $scheme }
+notice-instruments-translated = Nomes dos instrumentos em português
+notice-instruments-original = Nomes dos instrumentos no original, em inglês
 notice-api-port-busy = Tocar de fora está desligado: a porta { $port } está em uso
 
 ## O idioma

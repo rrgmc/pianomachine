@@ -9,8 +9,13 @@
 //! **Which language** is the one chosen in the app (`locale` in `settings.json`), else the
 //! system's first preferred one that has a catalog, else English. Choosing takes effect on the
 //! next frame; a sentence already said, such as a notice on screen, stays as it was said.
+//!
+//! **The General MIDI instrument names are said in the app's language, or kept in their original
+//! English** (`display.translate_instruments` in `settings.json`, switched with Ctrl+Shift+L):
+//! many players know the instruments by their English names whatever language they read.
+//! [`instrument_name`] says a part's name so, when the name is one `pm-song` gave.
 
-use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 
 use pm_locale::{Catalog, Catalogs, FluentValue, Locale};
 
@@ -26,8 +31,23 @@ static CATALOGS: Catalogs = Catalogs::new(
     ],
 );
 
+/// The General MIDI instrument names, as `pm-song` gives them and translated.
+static INSTRUMENTS: Catalogs = Catalogs::new(
+    "pianomachine instruments",
+    &[
+        (Locale::English, include_str!("../i18n/instruments/en.ftl")),
+        (
+            Locale::BrazilianPortuguese,
+            include_str!("../i18n/instruments/pt-BR.ftl"),
+        ),
+    ],
+);
+
 /// The language spoken now, as its index in [`Locale::ALL`].
 static NOW: AtomicU8 = AtomicU8::new(0);
+
+/// Whether the instrument names are said in the app's language rather than in English.
+static TRANSLATE_INSTRUMENTS: AtomicBool = AtomicBool::new(true);
 
 /// The app's messages for one locale, parsed once.
 #[must_use]
@@ -48,6 +68,60 @@ pub fn locale() -> Locale {
         .get(usize::from(NOW.load(Ordering::Relaxed)))
         .copied()
         .unwrap_or_default()
+}
+
+/// Says the instrument names in the app's language from now on (`true`), or in their original
+/// English.
+pub fn set_translate_instruments(translate: bool) {
+    TRANSLATE_INSTRUMENTS.store(translate, Ordering::Relaxed);
+}
+
+/// The language the instrument names are said in now.
+#[must_use]
+pub fn instrument_locale() -> Locale {
+    if TRANSLATE_INSTRUMENTS.load(Ordering::Relaxed) {
+        locale()
+    } else {
+        Locale::English
+    }
+}
+
+/// The instrument names of one locale, parsed once.
+#[must_use]
+pub fn instruments(locale: Locale) -> &'static Catalog {
+    INSTRUMENTS.get(locale)
+}
+
+/// A part's name as the screen shows it: a General MIDI name `pm-song` gave (`Electric Bass
+/// (pick)`, `Drums`, with the ` 2` that tells a second one apart) in the instrument names'
+/// language; any other name, such as one a curator wrote, as it is.
+#[must_use]
+pub fn instrument_name(name: &str) -> String {
+    instrument_name_in(name, instruments(instrument_locale()))
+}
+
+/// [`instrument_name`], in `catalog`.
+fn instrument_name_in(name: &str, catalog: &Catalog) -> String {
+    let id_of = |base: &str| -> Option<String> {
+        if base == "Drums" {
+            return Some("gm-drums".to_owned());
+        }
+        pm_song::GM_PROGRAMS
+            .iter()
+            .position(|n| *n == base)
+            .map(|program| format!("gm-{program}"))
+    };
+    if let Some(id) = id_of(name) {
+        return catalog.msg(&id).into_owned();
+    }
+    // A repeated name, numbered from its second: the number is not part of the instrument.
+    if let Some((base, number)) = name.rsplit_once(' ')
+        && number.parse::<u8>().is_ok_and(|n| n >= 2)
+        && let Some(id) = id_of(base)
+    {
+        return format!("{} {number}", catalog.msg(&id));
+    }
+    name.to_owned()
 }
 
 /// The message `id`, in the language spoken now.
@@ -171,6 +245,49 @@ mod tests {
         if let Err(fault) = pm_locale::check_catalogs(messages) {
             panic!("{fault}");
         }
+        if let Err(fault) = pm_locale::check_catalogs(instruments) {
+            panic!("{fault}");
+        }
+    }
+
+    #[test]
+    fn the_english_instrument_names_are_pm_songs() {
+        let english = instruments(Locale::English);
+        assert_eq!(english.keys().len(), 129, "128 programs and the drums");
+        for (program, name) in pm_song::GM_PROGRAMS.iter().enumerate() {
+            assert_eq!(english.msg(&format!("gm-{program}")), *name);
+        }
+        assert_eq!(english.msg("gm-drums"), "Drums");
+    }
+
+    #[test]
+    fn only_a_general_midi_name_is_translated_and_its_number_kept() {
+        let pt = instruments(Locale::BrazilianPortuguese);
+        assert_eq!(
+            instrument_name_in("Electric Bass (pick)", pt),
+            "Baixo elétrico (palheta)"
+        );
+        assert_eq!(
+            instrument_name_in("Electric Bass (pick) 2", pt),
+            "Baixo elétrico (palheta) 2"
+        );
+        assert_eq!(instrument_name_in("Drums", pt), "Bateria");
+        assert_eq!(instrument_name_in("Drums 3", pt), "Bateria 3");
+        assert_eq!(
+            instrument_name_in("Electric Piano 1", pt),
+            "Piano elétrico 1"
+        );
+        assert_eq!(
+            instrument_name_in("Melody", pt),
+            "Melody",
+            "a curator's name"
+        );
+        assert_eq!(
+            instrument_name_in("Trumpet 1", pt),
+            "Trumpet 1",
+            "no first number"
+        );
+        assert_eq!(instrument_name_in("", pt), "");
     }
 
     #[test]

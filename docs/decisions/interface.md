@@ -437,6 +437,19 @@ chosen, and is remembered (`locale` in `settings.json`).
   port names, and errors the system words. The key caps (Space, Shift+O) stay as printed on keys.
 - **A sentence already said stays as it was said**: a notice on screen, or a problem found at the
   start, keeps its language until it is said again.
-- **Not yet translated**: the General MIDI instrument names that name a loose file's parts
-  ("Electric Bass (pick)"), which come from `pm-song`; and the command line's usage and errors,
-  which are for a terminal.
+- **Not yet translated**: the command line's usage and errors, which are for a terminal.
+
+## The instrument names can stay in English
+
+**The General MIDI instrument names that name a part ("Electric Bass (pick)", "Drums") are said
+in the app's language, or kept in their original English, as a setting of their own**
+(2026-12-02): `display.translate_instruments` in `settings.json`, translated by default, switched
+in the app with **Ctrl+Shift+L**, which says which in a notice.
+
+- **Apart from the app's language** because many players know the instruments by their English
+  names, the ones printed on their keyboard's sound list, whatever language they read the rest in.
+  So it is a switch, original or translated, and not a third language to choose.
+- **What is translated is a name that is a General MIDI name**: the names `pm-song` gives a loose
+  file's parts or a song played by channel, and a curated part left with the name the Builder
+  suggested, which is the same name. The ` 2` that tells a second one apart is kept. A name a
+  curator wrote ("Melody", "Piano") is data and stays as written.
