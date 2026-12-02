@@ -1041,7 +1041,8 @@ impl Loaded {
     /// Puts `part` alone on a new piano roll, right of the others, and plays it, as only a part
     /// played falls: a right-click on the Roll box, or Alt+Shift with the part's number. Refused,
     /// saying why, with as many rolls as there can be, or when the part is alone on the last roll
-    /// and played already; alone there and not played, it is only played.
+    /// and played already; alone there and not played, it is only played. In the Play all mode it
+    /// stays played when the mode ends, too.
     fn new_roll(&mut self, part: usize) -> Result<(), String> {
         let Some(&roll) = self.roll.get(part) else {
             return Err(say_with("rolls-no-part", &[("part", (part + 1).into())]));
@@ -1049,16 +1050,29 @@ impl Loaded {
         let last = self.rolls - 1;
         let alone = self.roll.iter().filter(|&&r| r == last).count() == 1;
         if roll == last && alone && last > 0 {
-            if self.played[part] {
+            let kept = self.play_all.as_ref().is_none_or(|before| before[part]);
+            if self.played[part] && kept {
                 return Err(say_with("rolls-alone", &[("part", (part + 1).into())]));
             }
-            self.set_played(part, true);
+            self.play_on_new_roll(part);
             return Ok(());
         }
         self.add_roll()?;
         self.roll[part] = self.rolls - 1;
-        self.set_played(part, true);
+        self.play_on_new_roll(part);
         Ok(())
+    }
+
+    /// Plays `part`, put alone on a new roll, and in the Play all mode also where the mode ends.
+    fn play_on_new_roll(&mut self, part: usize) {
+        self.set_played(part, true);
+        if let Some(slot) = self
+            .play_all
+            .as_mut()
+            .and_then(|before| before.get_mut(part))
+        {
+            *slot = true;
+        }
     }
 
     /// Moves every part to the next piano roll, the last roll's parts to the first, so each roll
@@ -5303,6 +5317,28 @@ mod tests {
         loaded.roll = vec![0, 0];
         assert!(loaded.new_roll(0).is_err(), "as many rolls as there can be");
         assert_eq!(loaded.roll, [0, 0], "and nothing moves");
+    }
+
+    #[test]
+    fn a_part_put_on_a_new_roll_in_the_play_all_mode_stays_played_when_it_ends() {
+        let mut loaded = two_parts();
+        loaded.toggle_play_all();
+        assert_eq!(loaded.new_roll(1), Ok(()));
+        loaded.toggle_play_all();
+        assert_eq!(loaded.played, [true, true], "played after the mode too");
+        loaded.toggle_play_all();
+        loaded.set_played(0, false);
+        loaded.toggle_play_all();
+        assert_eq!(loaded.played, [true, true]);
+        // Alone on the last roll and played only by the mode: played for good, not refused.
+        let mut loaded = two_parts();
+        loaded.rolls = 2;
+        loaded.roll = vec![0, 1];
+        loaded.toggle_play_all();
+        assert_eq!(loaded.new_roll(1), Ok(()));
+        assert_eq!(loaded.rolls, 2, "no roll made");
+        loaded.toggle_play_all();
+        assert_eq!(loaded.played, [true, true]);
     }
 
     #[test]
