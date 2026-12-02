@@ -10,6 +10,7 @@ use sdl3::pixels::Color;
 use sdl3::render::{BlendMode, FRect, WindowCanvas};
 
 use crate::color::Scheme;
+use crate::roll_chords::RollChords;
 use crate::text::Text;
 
 /// The practice aids as the strip shows them, and where the song is.
@@ -48,6 +49,17 @@ pub struct Controls {
     pub rolls: u8,
     /// Whether the song is playing: the transport button shows Pause, else Play.
     pub playing: bool,
+    /// Whether the chords a song marks are drawn over its lyrics.
+    pub chords: bool,
+    /// Which chords the piano rolls show, the button saying which and lit unless none.
+    pub roll_chords: RollChords,
+    /// Whether a line falls across the rolls at every beat.
+    pub beat_lines: bool,
+    /// Whether the drum lanes are shown whenever the song has drums.
+    pub drums_always: bool,
+    /// Whether the app plays and hears MIDI instruments, so the strip has the MIDI port lists'
+    /// buttons.
+    pub midi: bool,
 }
 
 /// What a click on the control strip hit.
@@ -99,6 +111,19 @@ pub enum ControlHit {
     Views,
     /// The Settings list, as Ctrl+`,`.
     Settings,
+    /// The chords a song marks drawn over its lyrics or not, as the Settings list's line.
+    Chords,
+    /// The next source of the chords on the piano rolls, as the Settings list's line; a
+    /// right-click steps back.
+    RollChords,
+    /// A line across the rolls at every beat or not, as the Settings list's line.
+    BeatLines,
+    /// The drum lanes always shown or only with a part with drums, as `D`.
+    DrumLanes,
+    /// The list of MIDI inputs, as Shift+I.
+    MidiIn,
+    /// The list of MIDI outputs, as Shift+O.
+    MidiOut,
 }
 
 /// One thing in the strip: a button, or a value shown between two.
@@ -147,8 +172,8 @@ type Entry = (String, Option<ControlHit>, bool, Option<Icon>);
 
 /// The strip's two rows of groups, in order: the first what is heard and where (the transport,
 /// speed, transpose, metronome and loop, then the seek bar); the second what the screen shows (the
-/// views and settings, the note aids, the colors, the parts' grouping and the rolls), which has
-/// room for more.
+/// views and settings, the lyrics and note aids, the colors, the parts' grouping, the rolls,
+/// the drum lanes, the MIDI port lists, and what the rolls show beyond the notes).
 fn groups(words: &Catalog, controls: &Controls) -> [Vec<Vec<Entry>>; 2] {
     let button = |label: &str, hit, on| (label.to_owned(), Some(hit), on, None);
     let pictured = |icon, hit| (String::new(), Some(hit), false, Some(icon));
@@ -221,6 +246,11 @@ fn groups(words: &Catalog, controls: &Controls) -> [Vec<Vec<Entry>>; 2] {
                 ControlHit::Lyrics,
                 controls.lyrics,
             ),
+            button(
+                &word("controls-chords"),
+                ControlHit::Chords,
+                controls.chords,
+            ),
             button(&word("controls-names"), ControlHit::Names, controls.names),
             button(
                 &word("controls-repeats"),
@@ -248,7 +278,8 @@ fn groups(words: &Catalog, controls: &Controls) -> [Vec<Vec<Entry>>; 2] {
             .map(|on| button(&word("controls-by-channel"), ControlHit::ByChannel, on))
             .into_iter()
             .collect(),
-        // Last, so a narrow window leaves it off before the parts' switches: Alt+-/= still work.
+        // After the parts' switches, so a narrow window leaves these off first: Alt+-/= still
+        // work, and the rest are in the Settings list.
         vec![
             button("\u{2212}", ControlHit::FewerRolls, false),
             value(
@@ -259,8 +290,45 @@ fn groups(words: &Catalog, controls: &Controls) -> [Vec<Vec<Entry>>; 2] {
             button("+", ControlHit::MoreRolls, false),
             button(&word("controls-rotate"), ControlHit::RotateRolls, false),
         ],
+        vec![button(
+            &word("controls-drum-lanes"),
+            ControlHit::DrumLanes,
+            controls.drums_always,
+        )],
+        // Shift+I and Shift+O open them too, as do the status line's tags.
+        if controls.midi {
+            vec![
+                button(&word("controls-midi-in"), ControlHit::MidiIn, false),
+                button(&word("controls-midi-out"), ControlHit::MidiOut, false),
+            ]
+        } else {
+            Vec::new()
+        },
+        // Last, still experimental: the Settings list has them too.
+        vec![
+            button(
+                &word(roll_chords_key(controls.roll_chords)),
+                ControlHit::RollChords,
+                controls.roll_chords != RollChords::Off,
+            ),
+            button(
+                &word("controls-beat-lines"),
+                ControlHit::BeatLines,
+                controls.beat_lines,
+            ),
+        ],
     ];
     [sound, sight]
+}
+
+/// The catalog key of the roll chords button's label, which says the choice.
+fn roll_chords_key(choice: RollChords) -> &'static str {
+    match choice {
+        RollChords::Off => "controls-roll-chords-off",
+        RollChords::Chart => "controls-roll-chords-chart",
+        RollChords::Detected => "controls-roll-chords-detected",
+        RollChords::Struck => "controls-roll-chords-struck",
+    }
 }
 
 /// Room between the strip's two rows.
@@ -299,7 +367,7 @@ fn lay_row(
     let small = text.small();
     let mut x = row.x;
     let right = row.x + row.w;
-    // A loose file's By channel group is empty.
+    // A loose file's By channel group is empty, as is the MIDI group of an app without it.
     for group in groups.into_iter().filter(|g| !g.is_empty()) {
         let widths: Vec<f32> = group
             .iter()
@@ -528,10 +596,14 @@ mod tests {
         let controls = controls();
         let strip = layout(&text, english(), area(1280.0), &controls);
         let hits: Vec<ControlHit> = strip.items.iter().filter_map(|i| i.hit).collect();
-        assert_eq!(hits.len(), 22, "every button fits a common window");
+        assert_eq!(hits.len(), 26, "every button fits a common window");
         assert!(
             !hits.contains(&ControlHit::ByChannel),
             "a loose file has none"
+        );
+        assert!(
+            !hits.contains(&ControlHit::MidiIn),
+            "an app without MIDI has no port lists"
         );
         for item in &strip.items {
             let (x, y) = center(item.rect);
@@ -554,6 +626,7 @@ mod tests {
         let text = Text::debug();
         let controls = Controls {
             by_channel: Some(false),
+            midi: true,
             ..controls()
         };
         let strip = layout(&text, english(), area(1280.0), &controls);
@@ -584,6 +657,7 @@ mod tests {
                 hit(ControlHit::Views),
                 hit(ControlHit::Settings),
                 hit(ControlHit::Lyrics),
+                hit(ControlHit::Chords),
                 hit(ControlHit::Names),
                 hit(ControlHit::Repeats),
                 hit(ControlHit::AutoFit),
@@ -594,13 +668,17 @@ mod tests {
                 None,
                 hit(ControlHit::MoreRolls),
                 hit(ControlHit::RotateRolls),
+                hit(ControlHit::DrumLanes),
+                hit(ControlHit::MidiIn),
+                hit(ControlHit::MidiOut),
             ],
-            "a packaged song's By channel fits a common window"
+            "a packaged song's By channel and the MIDI lists fit a common window, before              what is experimental"
         );
-        let last = strip.items.last().expect("items");
-        assert!(
-            last.rect.x + last.rect.w < 1280.0 - 200.0,
-            "the second row has room for more: {last:?}"
+        let wide = layout(&text, english(), area(1600.0), &controls);
+        assert_eq!(
+            row_hits(&wide, 74.0)[17..],
+            [hit(ControlHit::RollChords), hit(ControlHit::BeatLines)],
+            "and then what is experimental"
         );
     }
 
@@ -629,6 +707,27 @@ mod tests {
     }
 
     #[test]
+    fn the_roll_chords_button_says_the_choice_and_is_lit_unless_none() {
+        let text = Text::debug();
+        let button = |roll_chords| {
+            let controls = Controls {
+                roll_chords,
+                ..controls()
+            };
+            let strip = layout(&text, english(), area(1280.0), &controls);
+            let item = strip
+                .items
+                .into_iter()
+                .find(|i| i.hit == Some(ControlHit::RollChords))
+                .expect("the roll chords button");
+            (item.label, item.on)
+        };
+        assert_eq!(button(RollChords::Off), ("Roll chords".into(), false));
+        assert_eq!(button(RollChords::Chart), ("Chart chords".into(), true));
+        assert_eq!(button(RollChords::Struck), ("Struck chords".into(), true));
+    }
+
+    #[test]
     fn the_seek_bar_maps_its_width_onto_the_song() {
         let text = Text::debug();
         let controls = controls();
@@ -639,9 +738,11 @@ mod tests {
             strip.hit(&controls, track.x + track.w / 2.0, 60.0),
             Some(ControlHit::Seek(50_000_000))
         );
-        assert_eq!(
-            strip.hit(&controls, track.x + track.w / 2.0, 84.0),
-            None,
+        assert!(
+            !matches!(
+                strip.hit(&controls, track.x + track.w / 2.0, 84.0),
+                Some(ControlHit::Seek(_))
+            ),
             "not under it, on the second row"
         );
         assert_eq!(

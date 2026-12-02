@@ -128,6 +128,14 @@ that shows it; the second holds Views and Settings, the note aids, the colors, B
 rolls. The second row ends with room to spare, and is where a new display setting goes; a new
 sound setting takes from the seek bar. The falling notes give up one row's height for it.
 
+**The strip's second row also holds the chords over the lyrics, the chords and beat lines on the
+rolls, the drum lanes, and the MIDI port lists** (2026-12-02). Each was only a key or a line of
+the Settings list (they stay there too), and they change what is seen or heard as a song is
+learned. Chords sit beside Lyrics, which they are drawn over; the roll chords button names its
+choice and steps through them, a right-click back, as the Settings line does. The two still
+experimental, roll chords and beat lines, come last, so a narrow window, or a packaged song's By
+channel, leaves them off before the rest; MIDI in and out are there only in an app built with MIDI.
+
 **A left-click that starts the Play all mode also colors the notes by part, and its end puts
 back the colors it changed; a right-click starts the mode with the colors as they are**
 (2026-12-02). With every part falling, pitch colors cannot tell one part from another, so the mode

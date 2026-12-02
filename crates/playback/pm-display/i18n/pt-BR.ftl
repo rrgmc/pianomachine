@@ -38,6 +38,15 @@ controls-rolls = Rolos { $count }
 controls-rotate = Girar
 controls-views = Visões
 controls-settings = Configurações
+controls-chords = Acordes
+controls-roll-chords-off = Acordes nos rolos
+controls-roll-chords-chart = Acordes da cifra
+controls-roll-chords-detected = Acordes detectados
+controls-roll-chords-struck = Acordes tocados
+controls-beat-lines = Batidas
+controls-drum-lanes = Bateria
+controls-midi-in = Entrada MIDI
+controls-midi-out = Saída MIDI
 
 ## Os esquemas de cores
 

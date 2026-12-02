@@ -241,7 +241,11 @@ A and B, which it draws as lines across the falling notes as they come.
 
 **Keys and the control strip go the same way**: each aid's key calls `App::control` with the
 `ControlHit` its button gives, so a click and a key cannot differ; Space is `ControlHit::PlayPause`.
-`ControlHit::Stop` (a button only) pauses and seeks to `Practice::home`, as Home does. A click on the song's screen
+`ControlHit::Stop` (a button only) pauses and seeks to `Practice::home`, as Home does. The strip's
+display switches (`ControlHit::Chords`, `RollChords`, `BeatLines`, `DrumLanes`) call the same
+toggles as the Settings list's lines, and `MidiIn`/`MidiOut` open the port lists as Shift+I/O do;
+a right-click on the roll chords button (checked in `song_right_click`, before the parts list)
+steps back. A click on the song's screen
 tries the strip (`Screen::control_hit`) before the parts list. A click on the seek bar seeks and
 starts a drag (`App::dragging`, the last position sought); mouse motion while it lasts seeks again
 through `Screen::seek_at` once the position has moved 50 ms, so a drag does not flood the player
