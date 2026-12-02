@@ -169,39 +169,12 @@ language-system = System language: { $language }
 language-chosen = PianoMachine is now in English
 list-hint = Up/Down choose   Enter or click pick   Esc close
 
-## The Settings list: the switches used less often, and the views folder
+## What the chords on the rolls are, in the notice that says it
 
-settings-title = Settings
-settings-line = { $setting }: { $value }
-settings-hint = Enter, Right or click changes   Left or right-click goes back   Esc closes
-settings-on = on
 settings-off = off
-settings-language = Language
-settings-instrument-names = Instrument names
-settings-instruments-translated = translated
-settings-instruments-original = in English
-settings-note-names = Note names
-settings-repeated-names = Name repeated notes
-settings-auto-fit = Keys fit
-settings-fit-section = the section played
-settings-fit-song = the whole song
-settings-colors = Colors
-settings-drum-lanes = Drum lanes
-settings-drums-always = always
-settings-drums-with-part = while a drum part plays
-settings-part-lights = Part lights
-settings-part-timelines = Part timelines
-settings-count-in = Count-in
-settings-click-volume = Click volume
-settings-percent = { $percent }%
-settings-experimental = Experimental
-settings-chords = Chords over the lyrics
-settings-roll-chords = Chords on the rolls
 settings-roll-chords-chart = the song's chart
 settings-roll-chords-detected = detected per part
 settings-roll-chords-struck = detected per part, where struck
-settings-last-chord = Last chord in the rolls' corner
-settings-beat-lines = Beat lines on the rolls
 
 ## Sound and the SoundFont bank
 
@@ -268,8 +241,6 @@ views-update = Save changes to “{ $name }”
 views-save = Save as new view
 views-import = Import views from…
 views-export = Export all views to…
-views-folder = Views folder: { $folder }
-views-folder-none = Views folder: none yet
 views-hint-rename = Type the name   Enter keeps it   Esc cancels
 views-hint-delete = Press Delete again (or right-click it) to delete “{ $name }”
 views-hint-empty = Enter or click picks   Esc closes

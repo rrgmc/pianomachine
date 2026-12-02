@@ -75,7 +75,7 @@ pianomachine song.kar
 | **Home** | Go back to the start (or to the loop's start) |
 | **Esc** | Go back to the song list (or click or tap the song's name, behind the **‹**) |
 
-**H** (or **?**), or a click on **H: keys** on the title line, left of the time, opens a sheet of
+**H** (or **?**) opens a sheet of
 every key over the song, grouped by what they are for; **H** or **Esc** closes it. When the window
 is too small for all of it, the sheet has pages: **Left** and **Right**, or a click on the sheet, turn them. `pianomachine --help`
 lists every command-line option.
@@ -108,6 +108,15 @@ device opens, the song waits where it was; press **Space** to try again.
 
 ## The screen
 
+The song fills the window between two bars. The **title row** at the top has **‹ Songs** (back to
+the song list), the song's title and artist, the MIDI instruments in use, and four tabs: **Parts**,
+**Practice**, **View** and **Settings**. Each tab opens a panel at the right and closes it again;
+one is open at a time. With a mouse the panel sits beside the notes, which narrow to make room; on
+a touch screen it lies over them. A panel taller than the window scrolls. The **bottom bar** has
+**Restart** (back to the start, or to the loop's start), **Play**/**Pause**, the time, a seek bar
+you click or drag along, **Loop**, and the speed, which opens Practice. Messages, such as a sound
+problem, show at the top of the notes, with a button when there is something to do about it.
+
 Each key and each falling note is labeled with its note name (C, D, E…). Where the name is too wide,
 it is stacked (C over #). Every C on the keyboard also shows its octave number in small digits, so
 middle C reads C4.
@@ -115,12 +124,12 @@ middle C reads C4.
 A note keeps its color while it sounds, edged in a lighter shade. A part that is muted, or left out
 of a solo, lights no keys.
 
-- **K** (or the **Names** button) hides the names on the falling notes. Start with
+- **K** (or **Note names** in the View panel) hides the names on the falling notes. Start with
   `--note-names off` to have them hidden from the start.
-- **Shift+K** (or the **Repeats** button) names only the first note of a run of the same note in a
+- **Shift+K** (or **Name repeated notes** in the View panel) names only the first note of a run of the same note in a
   part; after a rest of a second or more, the note is named again. Start with
   `--repeated-names off` for this.
-- **F1** and **F2** (or the **Pitch** and **Part** buttons) color the notes by pitch (every C one
+- **F1** and **F2** (or **Colors** in the View panel) color the notes by pitch (every C one
   color, every F another) or by part. Start with `--colors part` to color by part.
 
 ### One part at a time
@@ -157,7 +166,7 @@ to start it without changing the colors.
 ### Auto-fit
 
 The keyboard fits the passage being played, so the keys get wider where the notes stay close
-together. **Z** (or the **Auto-fit** button) turns this off, and the keyboard covers the range of
+together. **Z** (or **Fit the keyboard** in the View panel) turns this off, and the keyboard covers the range of
 the whole song. To keep the keyboard from changing all the time, it is fitted in sections of at least
 fifteen seconds. With several rolls, a roll whose parts have finished, or rest for a long while,
 shrinks to one octave, giving its room to the others. Each change falls toward the keyboard as a blue line, with arrows showing which way
@@ -194,7 +203,7 @@ package; a loose MIDI or KAR file gets one part per MIDI channel, named after it
 
 The parts list is in a column at the right, beside the falling notes. **Tab** steps it through three
 views, each narrower, so the notes get more of the width: everything (with the timelines, unless
-**G** hid them); only the names and lights; and hidden, with the control strip. **Shift+Tab** steps
+**G** hid them); only the names and lights; and hidden. The **Parts** tab shows and hides it too. **Shift+Tab** steps
 back. **Ctrl+Tab** hides the list, and pressed again brings back the view it had. Each part
 has three switches, check boxes. The columns are headed by pictures (a play triangle, a crossed-out
 speaker, headphones); point at a column to see its name. With more than one
@@ -233,14 +242,13 @@ For every part at once:
 | **Alt+-** / **Alt+=** | One piano roll fewer / more |
 | **Alt+]** / **Alt+[** | [Rotate the piano rolls](#more-piano-rolls) right / left |
 | **R**, or the **Reset** button under the parts list | Put everything back as the song opened: nothing played, muted or soloed, one roll, every drum sounding. Press or click it twice: the first asks "Sure?" |
-| **Tab** / **Shift+Tab** | Step the parts list through full, names only and hidden (hiding the control strip too) |
+| **Tab** / **Shift+Tab** | Step the parts list through full, names only and hidden |
 | **Ctrl+Tab** | Hide the parts list, or bring back the view it had |
 | **G** | Show or hide the timelines in the full parts list, remembered |
 
 ### Curated parts or parts by channel
 
-A song from a package has a **By channel** button in the control strip (or press
-**C**); it is lit while the parts are by channel. By channel, the song has one part per MIDI channel, as a loose file
+A song from a package can have its parts by channel: press **C**, and again to switch back. By channel, the song has one part per MIDI channel, as a loose file
 has, and carries on from where it was, so you can pick out a line the curator merged into another part. The song's fixes and transpose
 still apply. Switch back to get the curated parts again.
 
@@ -270,7 +278,7 @@ drawn in its part's color.
 A part with many notes can crowd the others. You can have several piano rolls side by side, each
 with its own keyboard, and put each part on the one you want.
 
-- **Alt+=** and **Alt+-**, or the **Rolls** **+** and **−** buttons at the end of the control strip,
+- **Alt+=** and **Alt+-**, or **Piano rolls** **+** and **−** in the View panel,
   add a roll and take one away, up to nine. The keys narrow to share the window; a roll whose
   keys get too narrow to read says **Too narrow** across its top, until you widen the window or
   take a roll away.
@@ -282,7 +290,7 @@ with its own keyboard, and put each part on the one you want.
   it goes back to the first). This does not play or stop it.
 - **Shift+right-click Play** (or **Alt+Shift** + number) to put that part alone on a new roll at
   the right, and play it.
-- **Alt+]**, or the **Rotate** button beside the Rolls buttons, rotates the rolls: every part
+- **Alt+]**, or **Rotate** in the View panel, rotates the rolls: every part
   moves to the next roll, and the last roll's parts to the first (roll 1 to 2, 2 to 3, 3 to 1), so
   the rightmost roll comes to the left. **Alt+[** rotates them the other way.
 - Only the parts you play fall, on whichever roll they are. Each roll shows only the keys of the
@@ -310,7 +318,7 @@ A **view** puts the parts back as you set them, in one pick: which parts you pla
 or soloed, curated or by channel, how many rolls, their names and which roll each part is on, and
 the drum lanes muted or soloed. Save as many as you like for a song, such as "Right hand" or "Bass and drums".
 
-- **V**, or the **Views** button at the start of the control strip, opens the song's views.
+- **V** opens the song's views.
   Click one, or press its number, to put it back. **Save as new view** saves the parts as they
   are now, as "View 1", "View 2" and so on.
 - The view you put back is named under the parts list, left of **Play all**. Once you change a
@@ -379,29 +387,22 @@ Roland GS's "Use for Rhythm Part" message), those drums play as a drum kit and f
 - **Metronome**: clicks every beat, the first of each bar higher. The metronome and count-in follow
   the song's own tempo and time signature, at the speed you set.
 
-### Buttons
+### The panels
 
-The same controls are on buttons in two rows under the title. The first is what you hear and
-where: **play/pause** (▶, or ❚❚ while playing; the same as **Space**) and **stop** (■: pause and go
-back to the start, or to the loop's A); speed and transpose − and +; the metronome and count-in
-(lit when on); the loop's A, B and No loop; and a seek bar that shows where the song is and where
-the loop is: click or drag along it to move. The second is what the screen shows: Views and
-Settings; lyrics, chords over the lyrics, note names, repeated names and auto-fit; the color
-schemes (the one in use lit); By channel for a song from a package; the number of piano rolls; Drum
-lanes (lit when they are always shown); MIDI in and MIDI out, which open the lists of MIDI
-instruments; and, last, the experimental chords on the rolls (the button says which; a right-click
-steps back) and beat lines on the rolls. **Tab** hides the strip when it steps the parts list to hidden.
+The **Practice** panel has the same aids: speed and transpose − and +, the metronome, the
+count-in, the click volume, and the loop, with **Start here**, then **End here**, then **Clear**.
+The bottom bar's **Loop** button does the same three steps.
 
-### Settings
+The **View** panel has what the screen shows: lyrics, chords over the lyrics, note names, repeated
+note names, how the keys fit, the colors, the drum lanes, the part lights, and the piano rolls:
+how many, **Rotate**, and a **Rename** for each. Under **Experimental** is what is still being
+tried: beat lines on the rolls, which chords the rolls show, and the last chord played.
 
-**Ctrl+,** or the **Settings** button beside **Views** opens a list of the settings you change less
-often, each with its value: the language, the instrument names, note names, repeated note names,
-how the keys fit, the colors, the drum lanes, the part lights, the count-in, the click volume and
-the views folder, and under **Experimental**, what is still being tried: **Chords over the
-lyrics**, **Chords on the rolls** and **Beat lines on the rolls**. **Enter**, **Right** or a click changes the setting picked, **Left** or a
-right-click steps it back, and **Esc** closes the list. The arrows or the mouse wheel move through
-it, as they do in every list that opens over the song (Views, the language and the MIDI ports). The
-keys for each still work as before.
+The **Settings** panel has what you change least: the sound bank playing (and how its download is
+going), the MIDI instruments out and in (**Change** opens their lists), the channels heard, MIDI
+thru and thinning, the language, the instrument names translated or in their original English,
+and the views folder. **Ctrl+,** opens and closes it, and **Esc** closes any panel. The keys for
+each setting still work as before, and every change is remembered.
 
 ## Lyrics
 

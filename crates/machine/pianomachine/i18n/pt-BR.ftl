@@ -164,37 +164,10 @@ list-hint = Cima/Baixo escolher   Enter ou clique para pegar   Esc fechar
 
 ## A lista de configurações: o que se muda menos, e a pasta das visões
 
-settings-title = Configurações
-settings-line = { $setting }: { $value }
-settings-hint = Enter, Direita ou clique muda   Esquerda ou clique direito volta   Esc fecha
-settings-on = ligado
 settings-off = desligado
-settings-language = Idioma
-settings-instrument-names = Nomes dos instrumentos
-settings-instruments-translated = traduzidos
-settings-instruments-original = em inglês
-settings-note-names = Nomes das notas
-settings-repeated-names = Nomear notas repetidas
-settings-auto-fit = Teclas ajustadas
-settings-fit-section = ao trecho tocado
-settings-fit-song = à música inteira
-settings-colors = Cores
-settings-drum-lanes = Pistas de bateria
-settings-drums-always = sempre
-settings-drums-with-part = quando uma parte de bateria toca
-settings-part-lights = Luzes das partes
-settings-part-timelines = Linhas do tempo das partes
-settings-count-in = Contagem
-settings-click-volume = Volume do clique
-settings-percent = { $percent }%
-settings-experimental = Experimental
-settings-chords = Cifras sobre a letra
-settings-roll-chords = Acordes nos rolos
 settings-roll-chords-chart = a cifra da música
 settings-roll-chords-detected = detectados por parte
 settings-roll-chords-struck = detectados por parte, onde são tocados
-settings-last-chord = Último acorde no canto dos rolos
-settings-beat-lines = Linhas dos tempos nos rolos
 
 ## O som e o banco SoundFont
 
@@ -261,8 +234,6 @@ views-update = Salvar as mudanças em “{ $name }”
 views-save = Salvar como nova visão
 views-import = Importar visões de…
 views-export = Exportar todas as visões para…
-views-folder = Pasta das visões: { $folder }
-views-folder-none = Pasta das visões: nenhuma ainda
 views-hint-rename = Digite o nome   Enter confirma   Esc cancela
 views-hint-delete = Pressione Delete de novo (ou clique com o botão direito) para apagar “{ $name }”
 views-hint-empty = Enter ou clique escolhe   Esc fecha

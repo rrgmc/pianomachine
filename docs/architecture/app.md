@@ -114,10 +114,9 @@ A song with curated parts (from a package, or sent by the Builder) keeps what it
 in `Loaded::curation`: the MIDI bytes and the entry, behind `Arc`s, and its `pm_pkg::Grouping`.
 `open_selected` gets them with `Package::read` and prepares them with `Loaded::curated`; an
 `Order::Play` carries them beside the song the API already prepared. A loose file has no curation,
-so `Loaded::grouping` is `None` and the control strip draws no By channel button
-(`Controls::by_channel`).
+so `Loaded::grouping` is `None` and C does nothing (`Controls::by_channel`).
 
-`App::set_grouping` (C, or `ControlHit::ByChannel` from the control strip's button) prepares the same
+`App::set_grouping` (C, or `ControlHit::ByChannel`) prepares the same
 bytes again with `prepare_as` and the other grouping, and shows it through `App::show` with the same
 title, with fresh switches, screen and keyboard fit, as any song opens. `App::carry_on` then puts
 back the loop and transpose `show` cleared and sends `audio::carry_on_commands` (loop, transpose,
@@ -196,7 +195,7 @@ A new view's name, "View N", is said in the language spoken when it is saved.
 (`views_key`), text typed while a view is renamed (`type_view_name`), and the first look at a
 click (`views_click`, a right-click on a view deleting it). Its `ChoiceList` is the overlay's
 `choices`, before the MIDI port list. Delete is armed by the first press and done by a second within
-`DELETE_CONFIRM_FOR`. Export, Import and choosing the views folder (from the Settings list) set `App::folder_wanted`;
+`DELETE_CONFIRM_FOR`. Export, Import and choosing the views folder (from the Settings panel) set `App::folder_wanted`;
 the main loop, which holds the window, opens SDL's folder dialog
 (`sdl3::dialog::show_open_folder_dialog`) at the views folder, whose callback sends the folder
 down a channel that `App::poll_folder` reads once a frame and hands to `App::use_folder`. Paths
@@ -208,49 +207,45 @@ overwrites. `App::change_views_folder` puts a `Store` on the folder chosen, reme
 the old folder has views the new one lacks or has otherwise, plans an import from the old folder
 and asks (`Menu::moving`) whether to bring them.
 
-## The Settings list
+## The panels' state
 
-`settings_menu.rs` holds the Settings list's lines (`Line`, in `LINES`, with rules above
-`GROUPS`; the `HEADINGS`, `Experimental` so far, title a group: drawn dim through
-`ChoiceList::headings`, passed over by `move_by` and `select`, and no `line`) and draws it from `Values`, which `App::settings_values` fills from the app's state each
-frame, so a value changed by a key while the list is open shows at once. `App::settings_menu` is
-open while the list is; like `views_menu` it takes every key (`settings_key`) and the first look at
-a click, left (`settings_click(line, true)`) or right (`false`). `App::settings_change` does what a
-line names through the same methods as the keys (`control` with a `ControlHit`,
-`toggle_instrument_names`, `toggle_part_lights`, `toggle_part_timelines`, `toggle_drums_always`, `step_click_volume`;
-`toggle_chords`, `step_roll_chords`, `toggle_last_chord` and `toggle_beat_lines` have no key, only
-their lines and `--chords`, `--roll-chords`, `--last-chord` and `--beat-lines`), so a
-setting changed either way cannot differ. The language line opens `language_list` over the
-Settings list, which the main loop asks first; the views folder line is `want_folder(Choose)`,
-which closes the list. Its words are the app catalog's `settings-` keys, the views folder line
-reusing `views-folder`; the strip's button is `pm-display`'s `ControlHit::Settings`
-(`controls-settings`).
+`App::panel_state` fills `pm_display::PanelState` from the app's state each frame (the practice
+aids and switches through `controls`, the click volume, the rolls' names, the bank in
+`App::bank_name` and the download's line, `MidiState::panel_settings`, the language and the views
+folder), so a value changed by a key while a panel is open shows at once. `App::side_click` does
+what a row names through the same methods as the keys (`control` with a `ControlHit`,
+`toggle_instrument_names`, `toggle_part_lights`, `step_click_volume`, `step_roll_chords`,
+`toggle_last_chord`, `start_roll_naming`, `open_port_list`, `MidiState::toggle_thru` and
+`toggle_thin`), so a setting changed either way cannot differ. The language row opens
+`language_list` over the song; the views folder row is `want_folder(Choose)`. `--panel` opens one
+in a screenshot.
 
 ## The practice aids
 
 `Practice` (`practice.rs`) is the UI's copy of the practice aids' settings: each key changes it and
-returns the `Command` that tells the audio thread, and `tags` gives what is set as short tags that
-lead the status line ("Speed 75%", "Loop 0:10-0:20", "Metronome", "No count-in", "Click 60%"); during a
-count-in the status says "Count-in 3". `lasting` gives the commands for the settings that carry
+returns the `Command` that tells the audio thread; the bottom bar shows the speed and the loop,
+and during a count-in a notice says "Count-in 3". `lasting` gives the commands for the settings that carry
 from song to song, sent once the audio output is open. The speed carries over from song to song;
-`--speed` sets it at the start, and a screenshot's status line shows it. The loop and the transpose
+`--speed` sets it at the start, and a screenshot's bottom bar shows it. The loop and the transpose
 belong to the song: `for_new_song` clears them, and a changed transpose makes the screen again. B is refused, with a notice, without an A at least a quarter of a
 second before it; setting it sends the loop and a seek to A. `--loop A,B` (seconds,
 `practice::parse_loop`, held to the same quarter second) sets both for the song given, through
 the same `set_a` and `set_b`, and a screenshot draws them. `Shown::loop_marks` gives the screen
 A and B, which it draws as lines across the falling notes as they come.
 
-**Keys and the control strip go the same way**: each aid's key calls `App::control` with the
-`ControlHit` its button gives, so a click and a key cannot differ; Space is `ControlHit::PlayPause`.
-`ControlHit::Stop` (a button only) pauses and seeks to `Practice::home`, as Home does. The strip's
-display switches (`ControlHit::Chords`, `RollChords`, `BeatLines`, `DrumLanes`) call the same
-toggles as the Settings list's lines, and `MidiIn`/`MidiOut` open the port lists as Shift+I/O do;
-a right-click on the roll chords button (checked in `song_right_click`, before the parts list)
-steps back. A click on the song's screen
-tries the strip (`Screen::control_hit`) before the parts list. A click on the seek bar seeks and
+**Keys, the frame and the panels go the same way**: each aid's key calls `App::control` with the
+`ControlHit` its row in a panel gives, so a click and a key cannot differ; Space is
+`ControlHit::PlayPause`. The bottom bar's Restart is `ControlHit::Stop`, which pauses and seeks to
+`Practice::home`, as Home does; its Loop button sets A, then B, then clears (`App::loop_button`).
+A click on the song's screen tries a list open over it, then the frame (`SongFrame::hit`, handled
+by `App::frame_click`), then the side panel (`SidePanelLayout::hit`, handled by
+`App::side_click`), and only then the stage, in the stage's own pixels. One panel is open at a
+time (`App::panel`); the side panel's scroll is `App::panel_scroll`, moved by the wheel over it
+and by a finger that pressed on it (`App::drag_on_panel`). A click on the seek bar seeks and
 starts a drag (`App::dragging`, the last position sought); mouse motion while it lasts seeks again
-through `Screen::seek_at` once the position has moved 50 ms, so a drag does not flood the player
-with seeks, and the button's release ends it. The strip shows while the parts list does: `App::parts_view` (`PartsView`, stepped by Tab and
+through `SongFrame::seek_at` once the position has moved 50 ms, so a drag does not flood the player
+with seeks, and the button's release ends it. The parts list shows while the Parts tab is open:
+`App::parts_view` (`PartsView`, stepped by Tab and
 Shift+Tab, set through `App::set_parts_view`, which keeps the last shown view in
 `App::parts_view_shown` for Ctrl+Tab and the parts cursor to bring back) is `Hidden`, or else gives
 the overlay its timeline (`Full`, while `App::part_timelines`, G, is on) or names only (`Names`).
@@ -282,13 +277,13 @@ Everything MIDI in the app is behind `#[cfg(feature = "midi")]`, most of it in `
 `Follow` for each. Every frame `App::poll_midi` asks it what changed: a `Command::MidiOut` to send
 when the output comes or goes (the fallback to the built-in synthesizer and back), and notices. `O`
 and `I` call `next_output` and `next_input`, which read the port lists afresh and pick the next
-with `next_choice`; `T` calls `toggle_thru`. Shift+O and Shift+I, or a click on a status tag
-(`Overlay::status_spots`, marked by `tag_direction`), open a `PortList` (`MidiState::port_list`:
+with `next_choice`; `T` calls `toggle_thru`. Shift+O and Shift+I, a click on a port's tag in the title
+row (`FrameHit::Midi`, by `tag_direction`), or Change in the Settings panel open a `PortList` (`MidiState::port_list`:
 the first line the built-in synthesizer or no input, then the ports read afresh, on the one
 chosen), kept in `App::port_list` and drawn as the screen's `ChoiceList`. While it is open it
 takes every key (`port_list_key`) and the first look at a click (`song_click`); a line picked goes
 through `MidiState::pick`, the same `choose` the cycling keys use, so the notices are the same.
-`--port-list out|in` draws one open in a screenshot. `tags` leads the status line; `held` gives the keys
+`--port-list out|in` draws one open in a screenshot. `tags` gives the title row's tags; `held` gives the keys
 the screen marks (`Shown::held`). On quitting, the output's lateness is logged. `--held KEYS`
 draws keys as held in a screenshot, to check the marks without an instrument.
 

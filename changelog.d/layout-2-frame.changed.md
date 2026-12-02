@@ -1,0 +1,2 @@
+- The song screen has a title row and a bottom bar in place of the two rows of buttons and the status line. The title row has the way back to the songs, the song's title and artist, the MIDI instruments, and the Parts, Practice, View and Settings tabs. The bottom bar has Restart, Play, the time, the seek bar, Loop and the speed.
+- Practice, View and Settings open as panels at the right: beside the notes with a mouse, over them on a touch screen. The Settings panel replaces the Settings list, and `--panel practice|view|settings` replaces `--settings-list`.
