@@ -4,9 +4,19 @@
 # explanation of it. The key caps (H, Esc, Left/Right) stay in the messages, since they are what is
 # printed on the keys. Song titles, artists and part names are data, never translated.
 
-## The title line
+## The frame: the title row and the bottom bar
 
-screen-keys-hint = H: keys
+# Back to the song list.
+frame-songs = Songs
+frame-parts = Parts
+frame-practice = Practice
+frame-view = View
+frame-settings = Settings
+frame-speed = { $percent }%
+frame-loop = Loop
+# The loop's start set, its end not yet.
+frame-loop-from = Loop { $from }-
+frame-loop-span = Loop { $from }-{ $to }
 
 ## The parts list
 
@@ -26,34 +36,6 @@ screen-view = View: { $name }
 
 screen-too-narrow-long = Too narrow: widen the window
 screen-too-narrow-short = Too narrow
-
-## The control strip
-
-controls-speed = Speed { $percent }%
-# `signed` carries its sign: +2, -1, +0.
-controls-transpose = Transpose { $signed }
-controls-no-loop = No loop
-controls-metronome = Metronome
-controls-count-in = Count-in
-controls-lyrics = Lyrics
-controls-names = Names
-controls-repeats = Repeats
-controls-auto-fit = Auto-fit
-controls-by-channel = By channel
-controls-rolls = Rolls { $count }
-controls-rotate = Rotate
-controls-views = Views
-controls-settings = Settings
-controls-chords = Chords
-# The roll chords button says which chords the rolls show.
-controls-roll-chords-off = Roll chords
-controls-roll-chords-chart = Chart chords
-controls-roll-chords-detected = Detected chords
-controls-roll-chords-struck = Struck chords
-controls-beat-lines = Beats
-controls-drum-lanes = Drum lanes
-controls-midi-in = MIDI in
-controls-midi-out = MIDI out
 
 ## The color schemes: a button's label, and the name a notice says
 
@@ -96,3 +78,63 @@ browser-unplayable-why = Unplayable: { $problem }
 
 font-ttf-failed = No fonts: SDL_ttf failed: { $error }
 font-none = No system font found; set PM_FONT to a .ttf file
+
+## The side panels: Practice, View and Settings.
+panel-speed = Speed
+panel-speed-hint = Slower to learn it
+panel-transpose = Transpose
+panel-transpose-hint = In semitones
+panel-metronome = Metronome
+panel-count-in = Count-in
+panel-count-in-hint = A bar of clicks before playing
+panel-click-volume = Click volume
+panel-loop = Loop
+panel-loop-none = Repeat part of the song
+panel-loop-from = From { $from }, waiting for the end
+panel-loop-span = { $from } to { $to }
+panel-loop-start = Start here
+panel-loop-end = End here
+panel-loop-clear = Clear
+panel-lyrics = Lyrics
+panel-chords = Chords over the lyrics
+panel-note-names = Note names
+panel-repeated-names = Name repeated notes
+panel-auto-fit = Fit the keyboard
+panel-auto-fit-hint = To the section being played
+panel-colors = Colors
+panel-drum-lanes = Drum lanes
+panel-drum-lanes-hint = Always, not only for a part with drums
+panel-part-lights = Part lights
+panel-rolls = Piano rolls
+panel-rolls-hint = Parts side by side
+panel-rotate = Rotate
+panel-rotate-hint = Move every part to the next roll
+panel-roll = Roll { $roll }
+panel-roll-unnamed = No name
+panel-rename = Rename
+panel-experimental = Experimental
+panel-beat-lines = Beat lines
+panel-roll-chords = Chords on the rolls
+panel-roll-chords-off = Off
+panel-roll-chords-chart = Chart
+panel-roll-chords-detected = Detected
+panel-roll-chords-struck = Struck
+panel-last-chord = Name the last chord played
+panel-bank = Sound bank
+panel-midi-out = MIDI out
+panel-midi-in = MIDI in
+panel-midi-builtin = The built-in sound
+panel-midi-none = None
+panel-change = Change
+panel-channels = Channels heard
+panel-channels-all = All
+panel-thru = MIDI thru
+panel-thru-hint = Play what comes in
+panel-thin = Thin
+panel-thin-hint = Fewer messages, for a slow link
+panel-language = Language
+panel-instrument-names = Instrument names
+panel-names-translated = Translated
+panel-names-original = Original
+panel-views-folder = Views folder
+panel-views-folder-none = Views are not kept this run

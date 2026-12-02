@@ -36,7 +36,6 @@ use sdl3::render::{BlendMode, FPoint, FRect, WindowCanvas};
 use crate::choices::{ChoiceHit, ChoiceLayout, ChoiceList};
 use crate::color::{Coloring, Scheme};
 use crate::color::{Rgb, shade, text_on, tint};
-use crate::controls::{self, ControlHit, Controls, Strip};
 use crate::help::{HelpLayout, HelpSheet};
 use crate::keyboard::{KeyRange, Keyboard, note_name};
 use crate::lyrics::{self, LyricsView, draw_lyrics};
@@ -49,21 +48,9 @@ use crate::view::{
     draw_label, draw_octave, note_boxes, pass_boxes, rgb, run_starts,
 };
 
-/// Room between the keys hint and the status, and the title.
-const KEYS_HINT_GAP: f32 = 24.0;
-
 /// The text drawn over the screen.
 #[derive(Debug, Clone, Default)]
 pub struct Overlay {
-    /// Top line, left: what is playing.
-    pub title: String,
-    /// Top line, right: position and state.
-    pub status: String,
-    /// Parts of the status a click picks out, as byte ranges of it: [`Screen::status_hit`] says
-    /// which was clicked.
-    pub status_spots: Vec<std::ops::Range<usize>>,
-    /// A message in the middle of the screen, such as an error or how to start.
-    pub message: Vec<String>,
     /// The keys sheet, over the whole screen below the title, if it is open.
     pub help: Option<HelpSheet>,
     /// The parts list, in a column at the right; empty to hide it.
@@ -72,8 +59,6 @@ pub struct Overlay {
     pub parts_first: usize,
     /// The part the cursor is on, highlighted, if the cursor has been moved.
     pub parts_cursor: Option<usize>,
-    /// The control strip under the title; `None` hides it, leaving its row empty.
-    pub controls: Option<Controls>,
     /// A list to pick from, over the middle of the screen, if one is open.
     pub choices: Option<ChoiceList>,
     /// The moment the parts list's timeline column marks, in microseconds; `None` leaves the column
@@ -90,7 +75,7 @@ pub struct Overlay {
     /// ` *` once the parts have changed since; `None` when no view was put back.
     pub view: Option<String>,
     /// The language the screen's own words are drawn in. What the app words for itself (the
-    /// title, the status, the message, the parts' names) arrives already in it.
+    /// the parts' names, the lists' lines) arrives already in it.
     pub locale: pm_locale::Locale,
     /// Each piano roll's name, by roll number from 0, drawn at its top after its number; empty,
     /// or past the list, for a roll with none. A roll is labeled whenever one is named, even
@@ -321,10 +306,6 @@ pub struct Screen {
     note_spots: RefCell<Vec<(FRect, usize)>>,
     /// How notes in no part are drawn, in watch mode.
     unassigned: DrumLanes,
-    /// Height of a line of [`Text`], which sets the height of the title line.
-    line_h: f32,
-    /// Height of a line of [`Text::small`], which sets the height of the control strip.
-    small_line_h: f32,
     /// Whether the song has lyrics, so the screen keeps a row for them.
     has_lyrics: bool,
     /// Whether the song marks chords, so the lyrics row can keep a line for them.
@@ -411,10 +392,6 @@ impl Panel {
 }
 
 impl Screen {
-    /// Height of the debug font, in pixels at scale 1.
-    const GLYPH: f32 = 8.0;
-    /// Text scale.
-    const TEXT_SCALE: f32 = 2.0;
     /// The parts list's widest share of the window; longer names are cut.
     const PANEL_SHARE: f32 = 0.45;
     /// The color of Reset while it waits for a second click.
@@ -487,8 +464,6 @@ impl Screen {
     /// A white key's widest, against the keyboard's height, so a few octaves on a wide window
     /// do not make fat notes; the keyboard is centered in the room left over.
     const MAX_WHITE_SHARE: f32 = 0.35;
-    /// Top of the title line.
-    const TITLE_Y: f32 = 4.0;
 
     /// A screen showing `range`.
     pub fn new(range: KeyRange) -> Self {
@@ -508,8 +483,6 @@ impl Screen {
             note_spots: RefCell::new(Vec::new()),
             unassigned: DrumLanes,
             run_starts: Vec::new(),
-            line_h: Self::GLYPH * Self::TEXT_SCALE,
-            small_line_h: Self::GLYPH + 4.0,
             has_lyrics: false,
             has_chords: false,
             lyrics_h: 0.0,
@@ -534,14 +507,6 @@ impl Screen {
             Some(font) if self.has_lyrics => lyrics::row_height(font, chords && self.has_chords),
             _ => 0.0,
         };
-    }
-
-    /// Lays the title and the control strip out for `text`: the title in its size, the strip in
-    /// [`Text::small`].
-    pub fn with_text(mut self, text: &Text) -> Self {
-        self.line_h = text.line_height();
-        self.small_line_h = text.small().line_height();
-        self
     }
 
     /// A screen fitted to the keys `song` plays transposed by `transpose` (leaving out stray
@@ -611,54 +576,14 @@ impl Screen {
         screen
     }
 
-    /// The control strip's two rows, under the title line, in a frame `width` wide.
-    fn controls_row(&self, width: f32) -> FRect {
-        let y = Self::TITLE_Y + self.line_h + 6.0;
-        FRect::new(
-            8.0,
-            y,
-            (width - 16.0).max(1.0),
-            controls::strip_height(self.small_line_h + 8.0),
-        )
-    }
-
-    /// The lyrics row, under the control strip's row, in a frame `width` wide; `None` when no row
-    /// is kept.
+    /// The lyrics row, at the top of a stage `width` wide; `None` when no row is kept.
     fn lyrics_row(&self, width: f32) -> Option<FRect> {
-        let row = self.controls_row(0.0);
-        (self.lyrics_h > 0.0).then(|| FRect::new(0.0, row.y + row.h + 6.0, width, self.lyrics_h))
+        (self.lyrics_h > 0.0).then(|| FRect::new(0.0, 0.0, width, self.lyrics_h))
     }
 
-    /// Top of the falling area, under the title, the control strip's row, which
-    /// is kept while the strip is hidden so the notes do not move, and the lyrics row, if any.
+    /// Top of the falling area: under the lyrics row, if any.
     fn top(&self) -> f32 {
-        let row = self.controls_row(0.0);
-        row.y + row.h + 6.0 + self.lyrics_h
-    }
-
-    /// The control strip as laid out in a frame `width` wide, when the overlay shows it.
-    fn strip(&self, text: &Text, width: f32, overlay: &Overlay) -> Option<Strip> {
-        let controls = overlay.controls.as_ref()?;
-        Some(controls::layout(
-            text,
-            overlay.words(),
-            self.controls_row(width),
-            controls,
-        ))
-    }
-
-    /// What is at `(x, y)` in the control strip, in pixels of a frame `size` (width, height)
-    /// whose text is drawn with `text`.
-    pub fn control_hit(
-        &self,
-        text: &Text,
-        size: (f32, f32),
-        overlay: &Overlay,
-        x: f32,
-        y: f32,
-    ) -> Option<ControlHit> {
-        let controls = overlay.controls.as_ref()?;
-        self.strip(text, size.0, overlay)?.hit(controls, x, y)
+        self.lyrics_h
     }
 
     /// The roll whose label the last frame drew at `(x, y)`, numbered from 0: a click there names
@@ -726,10 +651,9 @@ impl Screen {
         Some(ChoiceLayout::new(text, self.falling_area(size), list, overlay.scale).hit(list, x, y))
     }
 
-    /// The area the keys sheet is laid out over in a frame `size`: all of it under the title.
+    /// The area the keys sheet is laid out over in a stage `size`: all of it, less a margin.
     fn help_area(&self, size: (f32, f32)) -> FRect {
-        let top = Self::TITLE_Y + self.line_h + 4.0;
-        FRect::new(0.0, top, size.0, (size.1 - top).max(1.0))
+        FRect::new(8.0, 8.0, (size.0 - 16.0).max(1.0), (size.1 - 16.0).max(1.0))
     }
 
     /// Whether a click at `(x, y)` is on the keys sheet, in pixels of a frame `size`; `None`
@@ -753,99 +677,6 @@ impl Screen {
                 .pages
                 .len()
         })
-    }
-
-    /// Which of [`Overlay::status_spots`] is at `(x, y)`, by its index, in pixels of a frame
-    /// `size` whose text is drawn with `text`.
-    pub fn status_hit(
-        &self,
-        text: &Text,
-        size: (f32, f32),
-        overlay: &Overlay,
-        x: f32,
-        y: f32,
-    ) -> Option<usize> {
-        let (top, bottom) = (Self::TITLE_Y, Self::TITLE_Y + text.line_height());
-        if !(top..=bottom).contains(&y) {
-            return None;
-        }
-        let status = &overlay.status;
-        let left = Self::status_x(text, size.0, status);
-        overlay.status_spots.iter().position(|spot| {
-            let (Some(before), Some(through)) = (status.get(..spot.start), status.get(..spot.end))
-            else {
-                return false;
-            };
-            (left + text.width(before)..=left + text.width(through)).contains(&x)
-        })
-    }
-
-    /// The title line's left part as drawn in a frame `width` wide: a back arrow, then the title,
-    /// cut short with an ellipsis rather than drawn under the status. On a narrow screen, an
-    /// iPad's, a port's long name fills most of the line.
-    fn title_shown(text: &Text, width: f32, overlay: &Overlay) -> String {
-        // The debug font draws ASCII only.
-        let back = if text.turns() { "\u{2039} " } else { "< " };
-        let room = Self::status_x(text, width, &overlay.status) - 8.0 - KEYS_HINT_GAP;
-        let title = fit_name(text, &overlay.title, room - text.width(back));
-        format!("{back}{title}")
-    }
-
-    /// Whether `(x, y)` is on the title, in pixels of a frame `size` whose text is drawn with
-    /// `text`: a tap there goes back to the song list, as Esc does, which a touch screen has not.
-    pub fn title_hit(
-        &self,
-        text: &Text,
-        size: (f32, f32),
-        overlay: &Overlay,
-        x: f32,
-        y: f32,
-    ) -> bool {
-        let shown = Self::title_shown(text, size.0, overlay);
-        let bottom = Self::TITLE_Y + text.line_height();
-        (0.0..=8.0 + text.width(&shown) + 8.0).contains(&x) && (0.0..=bottom).contains(&y)
-    }
-
-    /// Where the status starts, right-aligned in a frame `width` wide.
-    fn status_x(text: &Text, width: f32, status: &str) -> f32 {
-        width - text.width(status) - 8.0
-    }
-
-    /// Where the keys hint is on the title line of a frame `width` wide: left of the status, in a
-    /// small button; `None` when the title leaves no room for it, or the sheet is open.
-    fn keys_hint_rect(&self, text: &Text, width: f32, overlay: &Overlay) -> Option<FRect> {
-        if overlay.help.is_some() {
-            return None;
-        }
-        let small = text.small();
-        let w = small.width(&overlay.words().msg("screen-keys-hint")) + 14.0;
-        let h = small.line_height() + 6.0;
-        let x = Self::status_x(text, width, &overlay.status) - KEYS_HINT_GAP - w;
-        let title_end = 8.0 + text.width(&Self::title_shown(text, width, overlay)) + KEYS_HINT_GAP;
-        let y = Self::TITLE_Y + (text.line_height() - h) / 2.0;
-        (x >= title_end).then(|| FRect::new(x, y, w, h))
-    }
-
-    /// Whether `(x, y)` is on the keys hint, in pixels of a frame `size` whose text is drawn with
-    /// `text`.
-    pub fn keys_hint_hit(
-        &self,
-        text: &Text,
-        size: (f32, f32),
-        overlay: &Overlay,
-        x: f32,
-        y: f32,
-    ) -> bool {
-        self.keys_hint_rect(text, size.0, overlay)
-            .is_some_and(|r| (r.x..=r.x + r.w).contains(&x) && (r.y..=r.y + r.h).contains(&y))
-    }
-
-    /// The position the seek bar gives at `x`, wherever the pointer is up or down and clamped to
-    /// the bar's ends: for dragging along it. `None` with no seek bar.
-    pub fn seek_at(&self, text: &Text, size: (f32, f32), overlay: &Overlay, x: f32) -> Option<u64> {
-        let controls = overlay.controls.as_ref()?;
-        let seek = self.strip(text, size.0, overlay)?.seek?;
-        Some(controls::seek_position(seek, controls, x))
     }
 
     fn keys_h(height: f32) -> f32 {
@@ -1081,8 +912,9 @@ impl Screen {
         })
     }
 
-    /// Draws one frame at `now_us` into `canvas`, which is cleared first. The title, status and
-    /// messages are drawn with `text`.
+    /// Draws one frame at `now_us` into `stage`, a rectangle of `canvas` in pixels, which is
+    /// filled first: the notes, the keys, the rolls' labels and the parts list. Everything is laid
+    /// out in the stage's own pixels, from its top left, as every hit test takes them.
     pub fn draw(
         &self,
         canvas: &mut WindowCanvas,
@@ -1090,9 +922,46 @@ impl Screen {
         shown: Option<Shown>,
         now_us: u64,
         overlay: &Overlay,
+        stage: FRect,
     ) -> Result<(), sdl3::Error> {
-        let (width, height) = canvas.output_size()?;
-        let (width, height) = (width as f32, height as f32);
+        canvas.set_viewport(Some(stage_rect(stage)));
+        let drawn = self.draw_stage(canvas, text, shown, now_us, overlay, (stage.w, stage.h));
+        canvas.set_viewport(None);
+        drawn
+    }
+
+    /// Draws what lies over everything in `stage`, after the frame: the list to pick from, and the
+    /// keys sheet.
+    pub fn draw_over(
+        &self,
+        canvas: &mut WindowCanvas,
+        text: &Text,
+        overlay: &Overlay,
+        stage: FRect,
+    ) -> Result<(), sdl3::Error> {
+        canvas.set_viewport(Some(stage_rect(stage)));
+        let size = (stage.w, stage.h);
+        let mut drawn = Ok(());
+        if let Some(list) = &overlay.choices {
+            drawn = ChoiceLayout::new(text, self.falling_area(size), list, overlay.scale)
+                .draw(canvas, text, list);
+        }
+        if let (Ok(()), Some(sheet)) = (&drawn, &overlay.help) {
+            drawn = HelpLayout::new(text, self.help_area(size), sheet).draw(canvas, text, sheet);
+        }
+        canvas.set_viewport(None);
+        drawn
+    }
+
+    fn draw_stage(
+        &self,
+        canvas: &mut WindowCanvas,
+        text: &Text,
+        shown: Option<Shown>,
+        now_us: u64,
+        overlay: &Overlay,
+        (width, height): (f32, f32),
+    ) -> Result<(), sdl3::Error> {
         let focus_hidden = shown.map(|s| self.focus_hidden(&s));
         // Only the rolls with a part on them are drawn, numbered from 0 in their order; `numbers`
         // keeps each one's own number, from 0, for its label and color.
@@ -1111,8 +980,8 @@ impl Screen {
         let keys_h = Self::keys_h(height);
         let hit_y = height - keys_h;
 
-        canvas.set_draw_color(Color::RGB(18, 18, 24));
-        canvas.clear();
+        canvas.set_draw_color(rgb(crate::ui::theme::STAGE));
+        canvas.fill_rect(FRect::new(0.0, 0.0, width, height))?;
 
         // The notes and keys take the width left of the parts list.
         let room = self.roll_room(text, (width, height), overlay);
@@ -1316,29 +1185,6 @@ impl Screen {
                 .collect()
         });
         self.draw_parts(canvas, text, overlay, (width, height), rolls_set, &drawn)?;
-        if let (Some(strip), Some(controls)) = (self.strip(text, width, overlay), &overlay.controls)
-        {
-            controls::draw(canvas, text, &strip, controls)?;
-        }
-        if shown.is_some()
-            && let Some(hint) = self.keys_hint_rect(text, width, overlay)
-        {
-            draw_keys_hint(canvas, text, overlay.words(), hint)?;
-        }
-        self.draw_text(canvas, text, overlay, width, height, keys_h)?;
-        if let Some(list) = &overlay.choices {
-            ChoiceLayout::new(
-                text,
-                self.falling_area((width, height)),
-                list,
-                overlay.scale,
-            )
-            .draw(canvas, text, list)?;
-        }
-        if let Some(sheet) = &overlay.help {
-            HelpLayout::new(text, self.help_area((width, height)), sheet)
-                .draw(canvas, text, sheet)?;
-        }
         Ok(())
     }
 
@@ -2217,33 +2063,6 @@ impl Screen {
         canvas.fill_rect(FRect::new(x, row.y - 2.0, 1.5, row.h + 4.0))?;
         Ok(())
     }
-
-    fn draw_text(
-        &self,
-        canvas: &mut WindowCanvas,
-        text: &Text,
-        overlay: &Overlay,
-        width: f32,
-        height: f32,
-        keys_h: f32,
-    ) -> Result<(), sdl3::Error> {
-        let line_h = text.line_height();
-        let y = Self::TITLE_Y;
-        let white = Color::RGB(230, 230, 235);
-        let title = Self::title_shown(text, width, overlay);
-        text.draw(canvas, &title, 8.0, y, white)?;
-        let status_x = Self::status_x(text, width, &overlay.status);
-        text.draw(canvas, &overlay.status, status_x, y, white)?;
-
-        let lines = overlay.message.len() as f32;
-        let mut y = (height - keys_h) / 2.0 - lines * (line_h + 8.0) / 2.0;
-        for line in &overlay.message {
-            let x = (width - text.width(line)) / 2.0;
-            text.draw(canvas, line, x, y, Color::RGB(255, 220, 120))?;
-            y += line_h + 8.0;
-        }
-        Ok(())
-    }
 }
 
 /// The order the note lists are drawn in, as (layer, keys, part), for `layers` layers of
@@ -2260,22 +2079,14 @@ fn chip_ink(ink: Rgb, played: bool) -> Rgb {
     }
 }
 
-/// Draws the keys hint in `rect`, a dim button, so it reads as something to press or click.
-fn draw_keys_hint(
-    canvas: &mut WindowCanvas,
-    text: &Text,
-    words: &Catalog,
-    rect: FRect,
-) -> Result<(), sdl3::Error> {
-    let hint = words.msg("screen-keys-hint");
-    canvas.set_draw_color(Color::RGB(36, 36, 46));
-    canvas.fill_rect(rect)?;
-    canvas.set_draw_color(Color::RGB(72, 72, 88));
-    canvas.draw_rect(rect)?;
-    let small = text.small();
-    let x = rect.x + (rect.w - small.width(&hint)) / 2.0;
-    let y = rect.y + (rect.h - small.line_height()) / 2.0;
-    small.draw(canvas, &hint, x, y, Color::RGB(190, 190, 200))
+/// `stage` as SDL's whole-pixel rectangle, for the viewport.
+fn stage_rect(stage: FRect) -> sdl3::rect::Rect {
+    sdl3::rect::Rect::new(
+        stage.x.round() as i32,
+        stage.y.round() as i32,
+        stage.w.round().max(1.0) as u32,
+        stage.h.round().max(1.0) as u32,
+    )
 }
 
 /// How many stretches of the song the parts list's timeline marks.
@@ -3566,26 +3377,6 @@ mod tests {
         overlay.parts_first = 1000;
         let panel = screen.panel(&text, size, &overlay).expect("panel");
         assert_eq!(panel.first, 40 - rows, "scrolled no further than the end");
-    }
-
-    #[test]
-    fn a_click_on_the_status_finds_its_spot() {
-        let screen = Screen::default();
-        let text = Text::debug();
-        let size = (1280.0, 720.0);
-        let overlay = Overlay {
-            status: "Out: built-in    In: Keys    0:10 / 3:00".into(),
-            status_spots: vec![0..13, 17..25],
-            ..Overlay::default()
-        };
-        let left = Screen::status_x(&text, size.0, &overlay.status);
-        let at = |byte: usize| left + text.width(&overlay.status[..byte]) + 1.0;
-        let hit = |x, y| screen.status_hit(&text, size, &overlay, x, y);
-        assert_eq!(hit(at(0), 10.0), Some(0));
-        assert_eq!(hit(at(12), 10.0), Some(0));
-        assert_eq!(hit(at(18), 10.0), Some(1));
-        assert_eq!(hit(at(30), 10.0), None, "the position");
-        assert_eq!(hit(at(0), 200.0), None, "below the line");
     }
 
     fn note(key: u8, channel: u8) -> pm_song::Note {

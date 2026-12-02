@@ -201,6 +201,20 @@ impl MidiState {
         }
     }
 
+    /// The MIDI settings as the Settings panel shows them.
+    pub fn panel_settings(&self) -> pm_display::MidiSettings {
+        pm_display::MidiSettings {
+            output: self.output.clone(),
+            input: self.input.clone(),
+            thru: self.midi.thru(),
+            thin: self.thin,
+            channels: match self.midi.input_channels() {
+                ALL_CHANNELS => None,
+                channels => Some(format_channels(channels)),
+            },
+        }
+    }
+
     /// The keys held on the input, one bit per key: outside the drum channel, and on it.
     pub fn held(&self) -> (u128, u128) {
         (self.midi.held(), self.midi.held_drums())

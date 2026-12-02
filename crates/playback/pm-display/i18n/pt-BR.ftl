@@ -1,8 +1,16 @@
 # O que a tela do PianoMachine diz, em português do Brasil. Veja `src/words.rs` e `en.ftl`.
 
-## A linha do título
+## A moldura: a linha do título e a barra de baixo
 
-screen-keys-hint = H: teclas
+frame-songs = Músicas
+frame-parts = Partes
+frame-practice = Prática
+frame-view = Exibição
+frame-settings = Configurações
+frame-speed = { $percent }%
+frame-loop = Repetir
+frame-loop-from = Repetir { $from }-
+frame-loop-span = Repetir { $from }-{ $to }
 
 ## A lista de partes
 
@@ -20,32 +28,6 @@ screen-view = Visão: { $name }
 
 screen-too-narrow-long = Estreito demais: alargue a janela
 screen-too-narrow-short = Estreito demais
-
-## A faixa de controles
-
-controls-speed = Velocidade { $percent }%
-controls-transpose = Transpor { $signed }
-controls-no-loop = Sem repetição
-controls-metronome = Metrônomo
-controls-count-in = Contagem
-controls-lyrics = Letra
-controls-names = Nomes
-controls-repeats = Repetidas
-controls-auto-fit = Ajuste
-controls-by-channel = Por canal
-controls-rolls = Rolos { $count }
-controls-rotate = Girar
-controls-views = Visões
-controls-settings = Configurações
-controls-chords = Acordes
-controls-roll-chords-off = Acordes nos rolos
-controls-roll-chords-chart = Acordes da cifra
-controls-roll-chords-detected = Acordes detectados
-controls-roll-chords-struck = Acordes tocados
-controls-beat-lines = Batidas
-controls-drum-lanes = Bateria
-controls-midi-in = Entrada MIDI
-controls-midi-out = Saída MIDI
 
 ## Os esquemas de cores
 
@@ -88,3 +70,63 @@ browser-unplayable-why = Não toca: { $problem }
 
 font-ttf-failed = Sem fontes: o SDL_ttf falhou: { $error }
 font-none = Nenhuma fonte do sistema encontrada; defina PM_FONT com um arquivo .ttf
+
+## The side panels: Practice, View and Settings.
+panel-speed = Velocidade
+panel-speed-hint = Mais lento para aprender
+panel-transpose = Transpor
+panel-transpose-hint = Em semitons
+panel-metronome = Metrônomo
+panel-count-in = Contagem
+panel-count-in-hint = Um compasso de cliques antes de tocar
+panel-click-volume = Volume do clique
+panel-loop = Repetição
+panel-loop-none = Repetir parte da música
+panel-loop-from = De { $from }, esperando o fim
+panel-loop-span = { $from } a { $to }
+panel-loop-start = Começar aqui
+panel-loop-end = Terminar aqui
+panel-loop-clear = Limpar
+panel-lyrics = Letra
+panel-chords = Acordes sobre a letra
+panel-note-names = Nomes das notas
+panel-repeated-names = Nomear notas repetidas
+panel-auto-fit = Ajustar o teclado
+panel-auto-fit-hint = À seção sendo tocada
+panel-colors = Cores
+panel-drum-lanes = Faixas de bateria
+panel-drum-lanes-hint = Sempre, não só para uma parte com bateria
+panel-part-lights = Luzes das partes
+panel-rolls = Rolos de piano
+panel-rolls-hint = Partes lado a lado
+panel-rotate = Girar
+panel-rotate-hint = Passar cada parte para o próximo rolo
+panel-roll = Rolo { $roll }
+panel-roll-unnamed = Sem nome
+panel-rename = Renomear
+panel-experimental = Experimental
+panel-beat-lines = Linhas de tempo
+panel-roll-chords = Acordes nos rolos
+panel-roll-chords-off = Nenhum
+panel-roll-chords-chart = Cifra
+panel-roll-chords-detected = Detectados
+panel-roll-chords-struck = Tocados
+panel-last-chord = Nomear o último acorde tocado
+panel-bank = Banco de sons
+panel-midi-out = Saída MIDI
+panel-midi-in = Entrada MIDI
+panel-midi-builtin = O som embutido
+panel-midi-none = Nenhuma
+panel-change = Mudar
+panel-channels = Canais ouvidos
+panel-channels-all = Todos
+panel-thru = MIDI thru
+panel-thru-hint = Tocar o que chega
+panel-thin = Reduzir
+panel-thin-hint = Menos mensagens, para uma conexão lenta
+panel-language = Idioma
+panel-instrument-names = Nomes dos instrumentos
+panel-names-translated = Traduzidos
+panel-names-original = Originais
+panel-views-folder = Pasta das vistas
+panel-views-folder-none = As vistas não são guardadas nesta execução

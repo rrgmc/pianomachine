@@ -3,8 +3,6 @@
 
 use pm_audio::Command;
 
-use crate::words::{say, say_with};
-
 /// The speed's step, and its slowest and fastest, in percent.
 pub const SPEED_STEP: u16 = 5;
 /// The slowest speed the keys reach, in percent.
@@ -167,40 +165,6 @@ impl Practice {
             Command::Speed(speed)
         })
     }
-
-    /// What is set, as short tags for the status line: nothing when everything is as the song
-    /// is.
-    pub fn tags(&self) -> Vec<String> {
-        let mut tags = Vec::new();
-        if self.speed != 100 {
-            tags.push(say_with("tag-speed", &[("percent", self.speed.into())]));
-        }
-        if self.transpose != 0 {
-            let signed = format!("{:+}", self.transpose);
-            tags.push(say_with("tag-transpose", &[("signed", signed.into())]));
-        }
-        match (self.loop_a, self.loop_b) {
-            (Some(a), Some(b)) => tags.push(say_with(
-                "tag-loop",
-                &[("from", clock_time(a).into()), ("to", clock_time(b).into())],
-            )),
-            (Some(a), None) => tags.push(say_with("tag-loop-a", &[("at", clock_time(a).into())])),
-            _ => {}
-        }
-        if self.metronome {
-            tags.push(say("tag-metronome"));
-        }
-        if !self.count_in {
-            tags.push(say("tag-no-count-in"));
-        }
-        if self.click_volume != 100 {
-            tags.push(say_with(
-                "tag-click",
-                &[("percent", self.click_volume.into())],
-            ));
-        }
-        tags
-    }
 }
 
 /// A loop given as `A,B` in seconds (`--loop 10,20.5`), in microseconds; `None` unless B is at
@@ -231,12 +195,10 @@ mod tests {
     #[test]
     fn speed_steps_stop_at_the_ends() {
         let mut practice = Practice::default();
-        assert!(practice.tags().is_empty());
         assert!(matches!(
             practice.step_speed(false),
             Some(Command::Speed(95))
         ));
-        assert_eq!(practice.tags(), vec!["Speed 95%"]);
         for _ in 0..30 {
             practice.step_speed(false);
         }
@@ -253,7 +215,6 @@ mod tests {
         let mut practice = Practice::default();
         assert!(matches!(practice.set_b(5_000_000), LoopSet::Refused(_)));
         practice.set_a(10_000_000);
-        assert_eq!(practice.tags(), vec!["A 0:10"]);
         assert!(matches!(practice.set_b(10_100_000), LoopSet::Refused(_)));
         let LoopSet::Set(commands) = practice.set_b(20_000_000) else {
             panic!("B refused");
@@ -265,7 +226,6 @@ mod tests {
                 Command::Seek(10_000_000)
             ]
         ));
-        assert_eq!(practice.tags(), vec!["Loop 0:10-0:20"]);
         assert_eq!(practice.home(), 10_000_000);
         assert!(
             matches!(practice.set_a(12_000_000), Command::Loop(None)),
@@ -273,7 +233,6 @@ mod tests {
         );
         practice.clear_loop();
         assert_eq!(practice.home(), 0);
-        assert!(practice.tags().is_empty());
     }
 
     #[test]
@@ -283,7 +242,6 @@ mod tests {
             practice.step_click_volume(false),
             Some(Command::ClickVolume(90))
         ));
-        assert_eq!(practice.tags(), vec!["Click 90%"]);
         for _ in 0..30 {
             practice.step_click_volume(false);
         }
@@ -316,7 +274,6 @@ mod tests {
             practice.step_transpose(true),
             Some(Command::Transpose(1))
         ));
-        assert_eq!(practice.tags(), vec!["Transpose +1"]);
         for _ in 0..30 {
             practice.step_transpose(false);
         }

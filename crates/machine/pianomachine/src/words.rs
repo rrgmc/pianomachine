@@ -232,7 +232,6 @@ mod tests {
             include_str!("opened.rs"),
             include_str!("practice.rs"),
             include_str!("views_menu.rs"),
-            include_str!("settings_menu.rs"),
         ];
         sources
             .iter()

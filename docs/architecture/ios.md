@@ -79,7 +79,7 @@ runs as on the desktop, into Application Support, on the first start.
 ## What the screen needed
 
 - **A tap is a left click already**: SDL makes a mouse event from each touch, so the song list, the
-  control strip, the parts boxes and the seek bar work by touch unchanged.
+  song frame, the side panels, the parts boxes and the seek bar work by touch unchanged.
 - **A drag scrolls** (`touch.rs`, in the shared crate): a press SDL made from a touch (`which` is
   `SDL_TOUCH_MOUSEID`) waits, except on the seek bar. Moved ten points it scrolls the song list,
   an open list or the parts list a line per line moved; lifted before that it is the click it

@@ -44,10 +44,13 @@ keyboard, the parts list and the text.
 
 - `Screen::for_song(song, parts)` fits the keyboard to `Song::shown_key_range` (the melodic key range
   without stray keys; a key outside the range has no `span` and is not drawn) and makes a view
-  per part. `with_text` sizes the title line to the font and the control strip to its small
-  size.
-- `Screen::draw(canvas, text, shown, now_us, overlay)` takes the song (`Shown`: song, parts, which
-  are played) and the text (`Overlay`: title, status, messages, keys sheet, parts list).
+  per part.
+- `Screen::draw(canvas, text, shown, now_us, overlay, stage)` takes the song (`Shown`: song,
+  parts, which are played) and what is drawn over it (`Overlay`: the keys sheet, the parts list,
+  the lists to pick from), and draws into `stage`, the song frame's room between its bars,
+  through an SDL viewport: everything the screen lays out, and every hit test it answers, is in
+  the stage's own pixels, and the app subtracts the stage's origin first. `Screen::draw_over`
+  draws the lists and the keys sheet after the frame, so they lie over it.
 - Notes from `now` to `now + lookahead` (3 s) are drawn. They are grouped by part and each group is
   drawn by its part's view. **With no part played, the part in focus is drawn** (below); notes
   in no part are drawn through the view for unassigned notes when they are drawn at all.
@@ -128,8 +131,7 @@ keyboard, the parts list and the text.
   parts' notes dimmed (a `watched` list in `sort_notes`); that went with the rule, and only watch
   mode (`watches`: no part played anywhere) still draws a part not played.
 - **Lyrics** (`Shown::lyrics`, a `LyricsView`: the font, and whether chords are drawn) are drawn
-  by the `lyrics` module in a row of their own between the control strip's row and the falling
-  area. `Screen::with_lyrics(font, chords)` (and `set_lyrics`, when `L` or the chords setting
+  by the `lyrics` module in a row of their own at the top of the stage, over the falling area. `Screen::with_lyrics(font, chords)` (and `set_lyrics`, when `L` or the chords setting
   toggles them) keeps the row, `lyrics::row_height` high, when the song has lyrics and a font is
   given, with a line for chords on top when `chords` is asked and the song has `chord_marks`; `Screen::top` counts it, so the notes, the parts list and every hit
   test move down with it.
@@ -256,7 +258,7 @@ piano roll skips notes that have ended.
 
 ## The parts list
 
-A column of its own at the right, under the control strip and the lyrics, in the font's small
+A column of its own at the right, under the lyrics, in the font's small
 size: `Screen::roll_room` gives the rolls and the drum strip the width left of it (all of it when
 the list is hidden), and `pad_hit` lays the pads out in the same room. A heading, then a line per
 part: its key, a Play box, a Mute box, a Solo box (`pictures::check_box`, rounded, checked in
@@ -273,7 +275,7 @@ wider, and `Panel::PAD`, whatever the language: its heading is a `pictures::head
 app's last `MouseMotion`, `None` once the mouse leaves the window), whose word, from
 `Screen::BOXES`, `draw_parts` draws under the pointer as a tooltip. The heading line holds only the
 pictures and "Part", so the name column is only as wide
-as the longest name; By channel is in the control strip, and Reset on a line of its own under the
+as the longest name; By channel is the C key, and Reset on a line of its own under the
 parts, at the right end (`Panel::reset`), in every view. The timeline
 column is 6% of the window, from 60 to 120 px (`Screen::timeline_w`). The light's column is there
 only while `PartLine::sounding` is `Some` (the lights on); the light is a `pictures::disc`, lit in
@@ -302,36 +304,34 @@ and a longer list shows that many from `Overlay::parts_first` (clamped so the la
 (`Overlay::parts_cursor`, drawn as a highlighted line) and uses `part_rows` to keep the cursor in
 view; `panel_hit` counts lines from the first part in view.
 
-## The control strip
+## The song frame and the side panels
 
-Two rows under the title, in the font's small size, given by `Overlay::controls` (`Controls`:
-the speed, transpose, loop, metronome, count-in, lyrics, color scheme, playing or not, position and
-length, the chords, beat lines and drum lanes, and whether the app has MIDI); `None` hides it but keeps its rows (`Screen::controls_row`, as tall as
-`controls::strip_height` gives), so `top`, the falling area's top, never moves. The `controls`
-module lays it out with no drawing (`controls::layout`), each row's groups of buttons from the left,
-as many as fit:
+`frame::SongFrame` lays out what is around the stage, with no drawing, from a `FrameView`: the
+title row (Songs, the title and artist, the MIDI ports' tags, and the Parts, Practice, View and
+Settings tabs, the open one lit) and the bottom bar (Restart, Play or Pause, the time, the seek
+bar, Loop with its span, and the speed). The notices (`Notice`: words, buttons, and whether it is
+a problem) are laid out at the top of the stage, centered on it, each with its buttons. A click is
+a `FrameHit`; `SongFrame::seek_at(x)` gives the bar's position at any `x`, clamped to its ends,
+for a drag that leaves it. The stage is the room between the bars, less a panel docked beside it
+(`FrameView::side`: its width, and whether it lies over the stage instead).
 
-- **The first row is what is heard and where**: the transport (Play/Pause, drawn as a ▶ or, while
-  `Controls::playing`, ❚❚, and Stop, a ■, each an `Icon` drawn from filled rectangles rather than
-  a glyph the font may lack), speed − value +, transpose − value +, Metronome Count-in, A B
-  "No loop", as many as leave 120 px for the seek bar, which takes the rest of the row.
-- **The second is what the screen shows**: Views Settings, Lyrics Chords Names Repeats Auto-fit,
-  Pitch Part (one per `Scheme::ALL`), By channel for a packaged song (`Controls::by_channel`), the
-  Rolls stepper, Drum lanes, MIDI in MIDI out (only with `Controls::midi`), and last the
-  experimental roll chords (its label the choice, lit unless off) and Beats. With Segoe UI it all
-  fits a 1280-pixel window for a loose file even in Portuguese, with little to spare: a packaged
-  song's By channel pushes the experimental pair off first.
-
-Switches that are on, and the scheme in use, are drawn lit.
-**Hits come from the same layout** (`Screen::control_hit`, a `ControlHit` per button, or
-`ControlHit::Seek(us)` on the bar); `Screen::seek_at(x)` gives the bar's position at any `x`,
-clamped to its ends, for a drag that leaves it.
+`panels::SidePanelLayout` lays out Practice, View and Settings at the right of that room: 360
+points wide docked beside the stage with a mouse, 400 over it on a touch screen, never more than
+60% of the window. Each is a header (its name and Close) over groups of rows on a darker fill: a
+row's words, a smaller line under them when they need explaining, and its control at the right
+(a switch, a stepper, a choice of several, or buttons). A choice too wide to share the line goes
+under the words. A panel taller than the window scrolls (`max_scroll`); its rows are drawn
+clipped to the room under the header, and a click outside that room never reaches a row scrolled
+away. What the panels show arrives as `PanelState`: the practice aids and switches (`Controls`),
+the click volume, the rolls' names, the bank, the MIDI settings (`None` without the `midi`
+feature), the language and the views folder, each already worded by the app. A click is a
+`SideHit`; a practice aid or switch is `SideHit::Control(ControlHit)`, what its key does.
 
 ## Words
 
-`words.rs` holds the screen's own Fluent catalogs (`i18n/en.ftl`, `i18n/pt-BR.ftl`): the control
-strip's labels, the parts list's headings and buttons, the drum lanes, the color schemes, the keys
-hint, the keys sheet's footer, the browser's search hint and unplayable mark, and why no font
+`words.rs` holds the screen's own Fluent catalogs (`i18n/en.ftl`, `i18n/pt-BR.ftl`): the song
+frame's and the side panels' words, the parts list's headings and buttons, the drum lanes, the
+color schemes, the keys sheet's footer, the browser's search hint and unplayable mark, and why no font
 loaded (`FontProblem::said`). The crate holds no locale: `Overlay::locale`, `BrowserView::locale`
 and `HelpSheet::locale` say which catalog a frame is drawn in, and everything else arrives already
 worded by the app. A width measured for a layout is measured on the words drawn, so a longer
@@ -348,10 +348,6 @@ window), each line at least the touch target high on a touch screen, as many lin
 which line is selected. `Screen::choice_hit` gives `ChoiceHit::Item(line)`, `Inside` (the heading
 or the hint) or `Outside`.
 
-**Spots in the status line**: `Overlay::status_spots` are byte ranges of the status a click picks
-out; `Screen::status_hit` measures them in the font where the right-aligned status is drawn and
-says which was clicked.
-
 ## The keys sheet
 
 `Overlay::help` (`HelpSheet`: a title, `HelpSection`s of `(keys, words)`, and the page shown) is
@@ -363,9 +359,7 @@ column unless its heading and three of its keys fit, one carried on into the nex
 its heading repeated there, marked "(more)" in the sheet's language, and never carries one key on alone. What does not fit goes on further pages. The panel
 takes the most columns and rows of any page, so it keeps its size as the pages turn.
 `Screen::help_pages` says how many pages a frame size gives, for the app to turn them round, and
-`Screen::help_hit` whether a click is on the sheet. A song's screen draws `screen-keys-hint`
-("H: keys") as a small button on the title line, left of the status, whether the strip is shown or
-not, unless the title reaches it; `Screen::keys_hint_hit` finds a click on it. The app fills the
+`Screen::help_hit` whether a click is on the sheet. The app fills the
 sheet (`keys_sheet`), with
 the MIDI section only with the `midi` feature, and `--keys PAGE` draws it in a screenshot.
 
@@ -373,7 +367,7 @@ the MIDI section only with the `midi` feature, and `--keys PAGE` draws it in a s
 
 `Text` draws in a real font with SDL3_ttf, found by `Text::system`: `PM_FONT`, then Segoe UI, Arial
 or Tahoma on Windows, Helvetica or Arial on macOS, DejaVu Sans or Noto Sans on Linux. The font is
-loaded twice, at the size asked and at 0.7 of it as `Text::small`, which the control strip and
+loaded twice, at the size asked and at 0.7 of it as `Text::small`, which the frame, the panels and
 the parts list use; with no font, the small size is the debug font at scale 1. A string the font
 cannot render is drawn in the debug font instead, and with no font at all every string is.
 
