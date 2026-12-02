@@ -1,0 +1,634 @@
+//! Song views: a song's parts as the player set them, saved by name and put back with one pick.
+//!
+//! A view belongs to the song, the SHA-256 of its file's bytes (the Package Builder's song id), so
+//! it follows the song into every package holding the same file and works for a loose file. The
+//! views are the player's: one file a song, `<hash>.json`, in the `views` folder beside
+//! `settings.json`, never in a package. `PM_VIEWS` names another folder for the run, and set but
+//! empty keeps none, as `PM_SETTINGS` does.
+//!
+//! Views move between devices as a folder: [`Store::export`] writes every song's file into one,
+//! and [`Store::plan_import`] reads one only when Import is pressed. Where this device's views of a
+//! song differ from the imported ones, the player chooses to append or to overwrite
+//! ([`Store::import`]); there is no automatic merge.
+
+use std::path::{Path, PathBuf};
+
+use pm_song::Part;
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+
+/// The environment variable naming the folder this run's views live in.
+pub const ENV: &str = "PM_VIEWS";
+
+/// The views shape this build writes.
+pub const CURRENT_VIEWS_VERSION: u32 = 1;
+
+fn current_views_version() -> u32 {
+    CURRENT_VIEWS_VERSION
+}
+
+fn one() -> u8 {
+    1
+}
+
+/// The song id of a MIDI file's bytes: the hex SHA-256, as the Package Builder's.
+pub fn song_hash(bytes: &[u8]) -> String {
+    Sha256::digest(bytes)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+/// Whether `name` is a song id: 64 lowercase hex digits.
+fn is_hash(name: &str) -> bool {
+    name.len() == 64 && name.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+}
+
+/// A song's views, as its file holds them.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SongViews {
+    /// Which views shape this file was written in.
+    #[serde(default = "current_views_version")]
+    pub views_version: u32,
+    /// The song's title when last saved, for a person reading the folder; never matched.
+    #[serde(default)]
+    pub title: String,
+    /// The views, in the order the list shows them.
+    #[serde(default)]
+    pub views: Vec<View>,
+}
+
+impl Default for SongViews {
+    fn default() -> Self {
+        Self {
+            views_version: CURRENT_VIEWS_VERSION,
+            title: String::new(),
+            views: Vec::new(),
+        }
+    }
+}
+
+/// One view: how the parts are grouped, each part's switches and roll, and the drum lanes.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct View {
+    /// What the list calls it.
+    pub name: String,
+    /// Whether a packaged song's parts are by channel rather than curated.
+    #[serde(default)]
+    pub by_channel: bool,
+    /// How many piano rolls there are.
+    #[serde(default = "one")]
+    pub rolls: u8,
+    /// Each part's switches, found again by its name and channels.
+    #[serde(default)]
+    pub parts: Vec<PartSetting>,
+    /// Whether each drum lane is muted, in the lanes' order.
+    #[serde(default)]
+    pub drum_muted: Vec<bool>,
+    /// Whether each drum lane is soloed, in the lanes' order.
+    #[serde(default)]
+    pub drum_solo: Vec<bool>,
+}
+
+/// A part's switches in a view, and what finds the part again.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PartSetting {
+    /// The part's name when saved.
+    pub name: String,
+    /// The channels its selectors take notes from, sorted.
+    #[serde(default)]
+    pub channels: Vec<u8>,
+    /// Whether the player plays it.
+    #[serde(default)]
+    pub played: bool,
+    /// Whether it is silent.
+    #[serde(default)]
+    pub muted: bool,
+    /// Whether it is soloed.
+    #[serde(default)]
+    pub solo: bool,
+    /// The piano roll it falls on, from 0.
+    #[serde(default)]
+    pub roll: u8,
+}
+
+/// The channels `part`'s selectors take notes from, sorted and once each.
+pub fn channels(part: &Part) -> Vec<u8> {
+    let mut channels: Vec<u8> = part.selectors.iter().map(|s| s.channel).collect();
+    channels.sort_unstable();
+    channels.dedup();
+    channels
+}
+
+/// A part of the song as a view finds it: its name and its channels.
+type Key<'a> = (&'a str, Vec<u8>);
+
+/// Whether a saved part answers to a song part's key, in one of [`match_parts`]' passes.
+type Same = fn(&PartSetting, &Key<'_>) -> bool;
+
+/// Which of `parts` each of `saved` is, by what it is rather than by its place in the list: its
+/// name and channels both, else its channels alone, else its name alone, each only when one part
+/// left answers. A song part is taken once; `None` is a part the song no longer has.
+pub fn match_parts(saved: &[PartSetting], parts: &[Part]) -> Vec<Option<usize>> {
+    let keys: Vec<Key<'_>> = parts
+        .iter()
+        .map(|p| (p.name.as_str(), channels(p)))
+        .collect();
+    let mut found: Vec<Option<usize>> = vec![None; saved.len()];
+    let mut taken = vec![false; parts.len()];
+    let passes: [Same; 3] = [
+        |s, (name, channels)| s.name == *name && s.channels == *channels,
+        |s, (_, channels)| s.channels == *channels,
+        |s, (name, _)| s.name == *name,
+    ];
+    for same in passes {
+        for (i, setting) in saved.iter().enumerate() {
+            if found[i].is_some() {
+                continue;
+            }
+            let mut candidates = keys
+                .iter()
+                .enumerate()
+                .filter(|(p, key)| !taken[*p] && same(setting, key));
+            if let (Some((p, _)), None) = (candidates.next(), candidates.next()) {
+                found[i] = Some(p);
+                taken[p] = true;
+            }
+        }
+    }
+    found
+}
+
+/// `name`, or with " 2", " 3"… after it, so it is none of `used`.
+pub fn unused_name(name: &str, used: &[&str]) -> String {
+    if !used.contains(&name) {
+        return name.to_owned();
+    }
+    (2..)
+        .map(|n| format!("{name} {n}"))
+        .find(|candidate| !used.contains(&candidate.as_str()))
+        .unwrap_or_else(|| name.to_owned())
+}
+
+/// "View N" for the next view, N one more than the views there are, or past it when that name
+/// is used.
+pub fn next_name(views: &SongViews) -> String {
+    let used: Vec<&str> = views.views.iter().map(|v| v.name.as_str()).collect();
+    (views.views.len() + 1..)
+        .map(|n| format!("View {n}"))
+        .find(|candidate| !used.contains(&candidate.as_str()))
+        .unwrap_or_else(|| "View".to_owned())
+}
+
+/// What a folder brought, read when Import is pressed and written once the player has chosen.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ImportPlan {
+    /// Songs with no views on this device: taken as they are.
+    pub new: Vec<(String, SongViews)>,
+    /// Songs whose views here are the same as the folder's: nothing to do.
+    pub same: usize,
+    /// Songs whose views here differ from the folder's: append or overwrite.
+    pub differ: Vec<(String, SongViews)>,
+    /// Files in the folder that are not views, or do not parse.
+    pub unreadable: usize,
+}
+
+/// What an import wrote.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Imported {
+    /// Songs that had no views here.
+    pub new: usize,
+    /// Songs whose views here were appended to or overwritten.
+    pub changed: usize,
+}
+
+/// The views folder, or none.
+#[derive(Debug, Clone, Default)]
+pub struct Store {
+    dir: Option<PathBuf>,
+}
+
+/// This run's views folder: `PM_VIEWS`, else `views` in the per-user config folder; `None` when
+/// this run keeps none.
+pub fn folder() -> Option<PathBuf> {
+    if let Some(named) = std::env::var_os(ENV) {
+        return (!named.is_empty()).then(|| PathBuf::from(named));
+    }
+    if cfg!(test) {
+        return None;
+    }
+    let name = if cfg!(any(windows, target_os = "macos")) {
+        "PianoMachine"
+    } else {
+        "pianomachine"
+    };
+    directories::BaseDirs::new().map(|dirs| dirs.config_dir().join(name).join("views"))
+}
+
+/// The views in `file`; none when it is missing, and when it does not parse, which moves it aside
+/// as `.json.bad`.
+fn read_file(file: &Path) -> SongViews {
+    match std::fs::read_to_string(file) {
+        Ok(text) => serde_json::from_str(&text).unwrap_or_else(|error| {
+            let broken = file.with_extension("json.bad");
+            tracing::error!(%error, kept = %broken.display(), "a views file could not be read");
+            let _ = std::fs::rename(file, &broken);
+            SongViews::default()
+        }),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => SongViews::default(),
+        Err(error) => {
+            tracing::error!(%error, file = %file.display(), "a views file could not be opened");
+            SongViews::default()
+        }
+    }
+}
+
+/// Writes `views` to `file`, stamped with this build's version: a temporary file and then a
+/// rename, so an interrupted write cannot leave half a file.
+fn write_file(file: &Path, views: &SongViews) -> std::io::Result<()> {
+    if let Some(parent) = file.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    let stamped = SongViews {
+        views_version: CURRENT_VIEWS_VERSION,
+        ..views.clone()
+    };
+    let mut text = serde_json::to_string_pretty(&stamped)
+        .map_err(|error| std::io::Error::new(std::io::ErrorKind::InvalidData, error))?;
+    text.push('\n');
+    let temporary = file.with_extension("json.tmp");
+    std::fs::write(&temporary, text)?;
+    std::fs::rename(&temporary, file)
+}
+
+/// The song ids of the views files in `dir`.
+fn hashes_in(dir: &Path) -> std::io::Result<Vec<String>> {
+    let mut hashes = Vec::new();
+    for entry in std::fs::read_dir(dir)? {
+        let path = entry?.path();
+        if path.extension().is_some_and(|e| e == "json")
+            && let Some(stem) = path.file_stem().and_then(|s| s.to_str())
+            && is_hash(stem)
+        {
+            hashes.push(stem.to_owned());
+        }
+    }
+    hashes.sort();
+    Ok(hashes)
+}
+
+impl Store {
+    /// This run's store: [`folder`]'s.
+    pub fn open() -> Self {
+        Self { dir: folder() }
+    }
+
+    /// A store in `dir`.
+    #[cfg(test)]
+    pub fn at(dir: PathBuf) -> Self {
+        Self { dir: Some(dir) }
+    }
+
+    /// Whether this run keeps views at all.
+    pub fn keeps(&self) -> bool {
+        self.dir.is_some()
+    }
+
+    fn file(&self, hash: &str) -> Option<PathBuf> {
+        self.dir
+            .as_ref()
+            .map(|dir| dir.join(format!("{hash}.json")))
+    }
+
+    /// The views of the song `hash`; none when it has none or the run keeps none.
+    pub fn load(&self, hash: &str) -> SongViews {
+        self.file(hash)
+            .map_or_else(SongViews::default, |file| read_file(&file))
+    }
+
+    /// Keeps `views` as the song `hash`'s; with none left, its file goes.
+    pub fn save(&self, hash: &str, views: &SongViews) -> std::io::Result<()> {
+        let Some(file) = self.file(hash) else {
+            return Ok(());
+        };
+        if views.views.is_empty() {
+            return match std::fs::remove_file(&file) {
+                Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error),
+                _ => Ok(()),
+            };
+        }
+        write_file(&file, views)
+    }
+
+    /// Writes every song's views into `to`, a file a song; says how many songs.
+    pub fn export(&self, to: &Path) -> std::io::Result<usize> {
+        let Some(dir) = &self.dir else {
+            return Ok(0);
+        };
+        let hashes = match hashes_in(dir) {
+            Ok(hashes) => hashes,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Vec::new(),
+            Err(error) => return Err(error),
+        };
+        let mut written = 0;
+        for hash in hashes {
+            let views = self.load(&hash);
+            if !views.views.is_empty() {
+                write_file(&to.join(format!("{hash}.json")), &views)?;
+                written += 1;
+            }
+        }
+        Ok(written)
+    }
+
+    /// Reads the views files in `from` and sorts their songs by what importing them would do.
+    pub fn plan_import(&self, from: &Path) -> std::io::Result<ImportPlan> {
+        let mut plan = ImportPlan::default();
+        for entry in std::fs::read_dir(from)? {
+            let path = entry?.path();
+            if path.extension().is_none_or(|e| e != "json") {
+                continue;
+            }
+            let hash = path.file_stem().and_then(|s| s.to_str()).unwrap_or("");
+            let theirs = std::fs::read_to_string(&path)
+                .ok()
+                .and_then(|text| serde_json::from_str::<SongViews>(&text).ok());
+            let (true, Some(theirs)) = (is_hash(hash), theirs) else {
+                plan.unreadable += 1;
+                continue;
+            };
+            if theirs.views.is_empty() {
+                continue;
+            }
+            let mine = self.load(hash);
+            if mine.views.is_empty() {
+                plan.new.push((hash.to_owned(), theirs));
+            } else if mine.views == theirs.views {
+                plan.same += 1;
+            } else {
+                plan.differ.push((hash.to_owned(), theirs));
+            }
+        }
+        plan.new.sort_by(|a, b| a.0.cmp(&b.0));
+        plan.differ.sort_by(|a, b| a.0.cmp(&b.0));
+        Ok(plan)
+    }
+
+    /// Writes what `plan` brought: the new songs as they are, and the songs that differ appended
+    /// to (a view already here is not added twice, and a name already used gets " 2") or, with
+    /// `overwrite`, replaced.
+    pub fn import(&self, plan: &ImportPlan, overwrite: bool) -> std::io::Result<Imported> {
+        let mut done = Imported::default();
+        for (hash, theirs) in &plan.new {
+            self.save(hash, theirs)?;
+            done.new += 1;
+        }
+        for (hash, theirs) in &plan.differ {
+            let merged = if overwrite {
+                theirs.clone()
+            } else {
+                let mut mine = self.load(hash);
+                for view in &theirs.views {
+                    if mine.views.contains(view) {
+                        continue;
+                    }
+                    let used: Vec<&str> = mine.views.iter().map(|v| v.name.as_str()).collect();
+                    let name = unused_name(&view.name, &used);
+                    mine.views.push(View {
+                        name,
+                        ..view.clone()
+                    });
+                }
+                if mine.title.is_empty() {
+                    mine.title.clone_from(&theirs.title);
+                }
+                mine
+            };
+            self.save(hash, &merged)?;
+            done.changed += 1;
+        }
+        Ok(done)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use pm_song::Selector;
+
+    fn folder(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("pm-views-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        dir
+    }
+
+    fn part(name: &str, channels: &[u8]) -> Part {
+        Part {
+            name: name.to_owned(),
+            program: Some(0),
+            selectors: channels.iter().map(|&c| Selector::channel(c)).collect(),
+        }
+    }
+
+    fn setting(name: &str, channels: &[u8]) -> PartSetting {
+        PartSetting {
+            name: name.to_owned(),
+            channels: channels.to_vec(),
+            played: true,
+            muted: false,
+            solo: false,
+            roll: 0,
+        }
+    }
+
+    fn view(name: &str) -> View {
+        View {
+            name: name.to_owned(),
+            by_channel: false,
+            rolls: 1,
+            parts: vec![setting("Piano", &[0])],
+            drum_muted: Vec::new(),
+            drum_solo: Vec::new(),
+        }
+    }
+
+    fn views(list: &[View]) -> SongViews {
+        SongViews {
+            title: "A song".into(),
+            views: list.to_vec(),
+            ..SongViews::default()
+        }
+    }
+
+    const A: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    const B: &str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+    const C: &str = "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc";
+
+    #[test]
+    fn a_song_hash_is_the_hex_sha256_of_its_bytes() {
+        assert_eq!(
+            song_hash(b""),
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        );
+        assert!(is_hash(&song_hash(b"MThd")));
+        assert!(!is_hash("not a hash"));
+    }
+
+    #[test]
+    fn parts_are_found_by_name_and_channels_wherever_they_moved() {
+        let parts = [
+            part("Bass", &[1]),
+            part("Piano", &[0]),
+            part("Strings", &[2]),
+        ];
+        let saved = [setting("Piano", &[0]), setting("Bass", &[1])];
+        assert_eq!(match_parts(&saved, &parts), [Some(1), Some(0)]);
+    }
+
+    #[test]
+    fn a_renamed_part_is_found_by_its_channels_and_a_moved_one_by_its_name() {
+        let parts = [part("Grand Piano", &[0]), part("Bass", &[3])];
+        let saved = [setting("Piano", &[0]), setting("Bass", &[1])];
+        assert_eq!(match_parts(&saved, &parts), [Some(0), Some(1)]);
+    }
+
+    #[test]
+    fn a_part_the_song_no_longer_has_is_not_found() {
+        let parts = [part("Piano", &[0])];
+        let saved = [setting("Piano", &[0]), setting("Flute", &[5])];
+        assert_eq!(match_parts(&saved, &parts), [Some(0), None]);
+    }
+
+    #[test]
+    fn two_parts_that_answer_alike_are_not_guessed() {
+        let parts = [part("Drums", &[9]), part("Drums", &[9])];
+        let saved = [setting("Kit", &[9])];
+        assert_eq!(match_parts(&saved, &parts), [None]);
+    }
+
+    #[test]
+    fn a_name_already_used_gets_a_number() {
+        assert_eq!(unused_name("Hands", &["Bass"]), "Hands");
+        assert_eq!(unused_name("Hands", &["Hands", "Hands 2"]), "Hands 3");
+        assert_eq!(next_name(&views(&[view("Guitar")])), "View 2");
+        let list = views(&[view("View 1"), view("View 3")]);
+        assert_eq!(next_name(&list), "View 4");
+    }
+
+    #[test]
+    fn views_saved_are_loaded_back_and_none_left_removes_the_file() {
+        let dir = folder("round");
+        let store = Store::at(dir.clone());
+        assert!(store.load(A).views.is_empty());
+        let list = views(&[view("Hands")]);
+        store.save(A, &list).unwrap();
+        assert_eq!(store.load(A), list);
+        store.save(A, &SongViews::default()).unwrap();
+        assert!(!dir.join(format!("{A}.json")).exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_broken_views_file_is_kept_aside() {
+        let dir = folder("broken");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join(format!("{A}.json")), "{ not json").unwrap();
+        let store = Store::at(dir.clone());
+        assert!(store.load(A).views.is_empty());
+        assert!(dir.join(format!("{A}.json.bad")).exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn missing_keys_take_their_defaults() {
+        let dir = folder("partial");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join(format!("{A}.json")),
+            r#"{"views": [{"name": "Hands", "parts": [{"name": "Piano"}]}], "unknown": 1}"#,
+        )
+        .unwrap();
+        let loaded = Store::at(dir.clone()).load(A);
+        assert_eq!(loaded.views[0].rolls, 1);
+        assert!(!loaded.views[0].parts[0].played);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn an_import_sorts_new_same_and_different_songs() {
+        let here = Store::at(folder("plan-here"));
+        let there_dir = folder("plan-there");
+        let there = Store::at(there_dir.clone());
+        here.save(A, &views(&[view("Hands")])).unwrap();
+        here.save(B, &views(&[view("Hands")])).unwrap();
+        there.save(A, &views(&[view("Hands")])).unwrap();
+        there.save(B, &views(&[view("Bass")])).unwrap();
+        there.save(C, &views(&[view("Drums")])).unwrap();
+        std::fs::write(there_dir.join("notes.json"), "{}").unwrap();
+        std::fs::write(there_dir.join("readme.txt"), "hi").unwrap();
+        let plan = here.plan_import(&there_dir).unwrap();
+        assert_eq!(plan.same, 1);
+        assert_eq!(plan.new.len(), 1);
+        assert_eq!(plan.new[0].0, C);
+        assert_eq!(plan.differ.len(), 1);
+        assert_eq!(plan.differ[0].0, B);
+        assert_eq!(plan.unreadable, 1);
+        let _ = std::fs::remove_dir_all(folder("plan-here"));
+        let _ = std::fs::remove_dir_all(&there_dir);
+    }
+
+    #[test]
+    fn append_keeps_this_devices_views_and_numbers_a_name_used() {
+        let here = Store::at(folder("append-here"));
+        let there_dir = folder("append-there");
+        let there = Store::at(there_dir.clone());
+        let mut other = view("Hands");
+        other.rolls = 2;
+        here.save(B, &views(&[view("Hands"), view("Bass")]))
+            .unwrap();
+        there
+            .save(B, &views(&[other.clone(), view("Bass")]))
+            .unwrap();
+        there.save(C, &views(&[view("Drums")])).unwrap();
+        let plan = here.plan_import(&there_dir).unwrap();
+        let done = here.import(&plan, false).unwrap();
+        assert_eq!(done, Imported { new: 1, changed: 1 });
+        let names: Vec<String> = here.load(B).views.into_iter().map(|v| v.name).collect();
+        assert_eq!(names, ["Hands", "Bass", "Hands 2"]);
+        assert_eq!(here.load(C).views[0].name, "Drums");
+        let _ = std::fs::remove_dir_all(folder("append-here"));
+        let _ = std::fs::remove_dir_all(&there_dir);
+    }
+
+    #[test]
+    fn overwrite_replaces_this_devices_views() {
+        let here = Store::at(folder("over-here"));
+        let there_dir = folder("over-there");
+        let there = Store::at(there_dir.clone());
+        here.save(B, &views(&[view("Hands")])).unwrap();
+        there.save(B, &views(&[view("Bass")])).unwrap();
+        let plan = here.plan_import(&there_dir).unwrap();
+        here.import(&plan, true).unwrap();
+        assert_eq!(here.load(B), views(&[view("Bass")]));
+        let _ = std::fs::remove_dir_all(folder("over-here"));
+        let _ = std::fs::remove_dir_all(&there_dir);
+    }
+
+    #[test]
+    fn export_writes_a_file_a_song_that_imports_back() {
+        let here_dir = folder("export-here");
+        let here = Store::at(here_dir.clone());
+        here.save(A, &views(&[view("Hands")])).unwrap();
+        here.save(B, &views(&[view("Bass")])).unwrap();
+        let out = folder("export-out");
+        assert_eq!(here.export(&out).unwrap(), 2);
+        let fresh = Store::at(folder("export-fresh"));
+        let plan = fresh.plan_import(&out).unwrap();
+        assert_eq!(plan.new.len(), 2);
+        fresh.import(&plan, false).unwrap();
+        assert_eq!(fresh.load(A), here.load(A));
+        for dir in [here_dir, out, folder("export-fresh")] {
+            let _ = std::fs::remove_dir_all(dir);
+        }
+    }
+}

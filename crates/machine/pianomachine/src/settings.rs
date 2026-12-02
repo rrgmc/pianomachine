@@ -38,6 +38,8 @@ pub struct Settings {
     pub practice: PracticeSettings,
     /// What the screen shows.
     pub display: DisplaySettings,
+    /// The folder views were last exported to or imported from, where the next dialog opens.
+    pub views_folder: Option<String>,
 }
 
 impl Default for Settings {
@@ -46,6 +48,7 @@ impl Default for Settings {
             settings_version: CURRENT_SETTINGS_VERSION,
             practice: PracticeSettings::default(),
             display: DisplaySettings::default(),
+            views_folder: None,
         }
     }
 }

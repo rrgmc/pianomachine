@@ -1,0 +1,379 @@
+//! The Views list: the song's views to pick from, and saving, renaming, deleting, exporting and
+//! importing them; and the question an import asks when this device's views differ.
+//!
+//! Only what is shown and which line is chosen: the app does what a line asks (see
+//! `App::views_key`). Drawn as the screen's `ChoiceList`, as the MIDI port list is.
+
+use std::time::{Duration, Instant};
+
+use pm_display::ChoiceList;
+
+use crate::views::{ImportPlan, SongViews};
+
+/// How long a first Delete waits for the second that confirms it.
+pub const DELETE_CONFIRM_FOR: Duration = Duration::from_millis(2500);
+
+/// What a line of the Views list does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Line {
+    /// Puts back the view, by its index.
+    View(usize),
+    /// Saves the parts as they are as a new view.
+    Save,
+    /// Writes every song's views into a folder.
+    Export,
+    /// Reads a folder's views.
+    Import,
+}
+
+/// What a folder asked of the system is for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FolderFor {
+    /// Writing every song's views into it.
+    Export,
+    /// Reading its views.
+    Import,
+}
+
+/// What a line of the import question does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Answer {
+    /// Adds the imported views to this device's.
+    Append,
+    /// Replaces this device's views with the imported ones.
+    Overwrite,
+    /// Imports nothing.
+    Cancel,
+}
+
+/// The answers, in the order the question lists them.
+const ANSWERS: [Answer; 3] = [Answer::Append, Answer::Overwrite, Answer::Cancel];
+
+/// The list open over the song.
+#[derive(Debug, Clone)]
+pub enum Menu {
+    /// The song's views and what can be done with them.
+    List {
+        /// The line the arrows are on.
+        selected: usize,
+        /// The name being typed for the view selected, while it is renamed.
+        renaming: Option<String>,
+        /// The view a first Delete asked to delete, and when.
+        delete_asked: Option<(usize, Instant)>,
+    },
+    /// An import whose songs have other views here, waiting for append or overwrite.
+    Import {
+        /// What the folder brought.
+        plan: ImportPlan,
+        /// The line the arrows are on.
+        selected: usize,
+    },
+}
+
+impl Menu {
+    /// The Views list, on its first line.
+    pub fn list() -> Self {
+        Self::List {
+            selected: 0,
+            renaming: None,
+            delete_asked: None,
+        }
+    }
+
+    /// The Views list on `line`.
+    pub fn list_at(line: usize) -> Self {
+        Self::List {
+            selected: line,
+            renaming: None,
+            delete_asked: None,
+        }
+    }
+
+    /// The question for `plan`, on Append.
+    pub fn import(plan: ImportPlan) -> Self {
+        Self::Import { plan, selected: 0 }
+    }
+
+    /// How many lines there are, with `views` saved for the song.
+    fn len(&self, views: usize) -> usize {
+        match self {
+            Self::List { .. } => lines(views).len(),
+            Self::Import { .. } => ANSWERS.len(),
+        }
+    }
+
+    /// Moves the arrows' line by `delta`, held to the lines there are.
+    pub fn move_by(&mut self, delta: isize, views: usize) {
+        let last = self.len(views).saturating_sub(1);
+        match self {
+            Self::List {
+                selected,
+                delete_asked,
+                ..
+            } => {
+                *selected = selected.saturating_add_signed(delta).min(last);
+                *delete_asked = None;
+            }
+            Self::Import { selected, .. } => {
+                *selected = selected.saturating_add_signed(delta).min(last)
+            }
+        }
+    }
+
+    /// The line the arrows are on.
+    pub fn selected(&self) -> usize {
+        match self {
+            Self::List { selected, .. } | Self::Import { selected, .. } => *selected,
+        }
+    }
+
+    /// Whether a name is being typed.
+    pub fn renaming(&self) -> bool {
+        matches!(
+            self,
+            Self::List {
+                renaming: Some(_),
+                ..
+            }
+        )
+    }
+
+    /// Starts typing a new name for the view selected, from `name`.
+    pub fn start_rename(&mut self, name: String) {
+        if let Self::List {
+            renaming,
+            delete_asked,
+            ..
+        } = self
+        {
+            *renaming = Some(name);
+            *delete_asked = None;
+        }
+    }
+
+    /// Ends the typing, giving the name typed.
+    pub fn end_rename(&mut self) -> Option<String> {
+        match self {
+            Self::List { renaming, .. } => renaming.take(),
+            Self::Import { .. } => None,
+        }
+    }
+
+    /// Adds `text` to the name being typed.
+    pub fn type_text(&mut self, text: &str) {
+        if let Self::List {
+            renaming: Some(name),
+            ..
+        } = self
+        {
+            name.push_str(text);
+        }
+    }
+
+    /// Takes the last letter off the name being typed.
+    pub fn backspace(&mut self) {
+        if let Self::List {
+            renaming: Some(name),
+            ..
+        } = self
+        {
+            name.pop();
+        }
+    }
+
+    /// A first Delete for view `view`, selecting it: the second within
+    /// [`DELETE_CONFIRM_FOR`] deletes it.
+    pub fn ask_delete(&mut self, view: usize) {
+        if let Self::List {
+            selected,
+            delete_asked,
+            renaming,
+        } = self
+        {
+            *selected = view;
+            *renaming = None;
+            *delete_asked = Some((view, Instant::now()));
+        }
+    }
+
+    /// The view a first Delete asked for, while it waits for the second.
+    pub fn delete_armed(&self) -> Option<usize> {
+        match self {
+            Self::List {
+                delete_asked: Some((view, at)),
+                ..
+            } if at.elapsed() < DELETE_CONFIRM_FOR => Some(*view),
+            _ => None,
+        }
+    }
+
+    /// The list as the screen draws it, for the song's `views`; `applied` is the view last put
+    /// back, marked.
+    pub fn view(&self, views: &SongViews, applied: Option<usize>) -> ChoiceList {
+        match self {
+            Self::List {
+                selected, renaming, ..
+            } => {
+                let items = lines(views.views.len())
+                    .into_iter()
+                    .map(|line| match line {
+                        Line::View(i) => {
+                            let number = if i < 9 {
+                                format!("{}  ", i + 1)
+                            } else {
+                                "   ".to_owned()
+                            };
+                            match renaming {
+                                Some(name) if *selected == i => format!("{number}{name}\u{258f}"),
+                                _ => format!("{number}{}", views.views[i].name),
+                            }
+                        }
+                        Line::Save => "+  Save the parts as a new view".to_owned(),
+                        Line::Export => "Export every song's views to a folder\u{2026}".to_owned(),
+                        Line::Import => "Import views from a folder\u{2026}".to_owned(),
+                    })
+                    .collect();
+                let hint = if renaming.is_some() {
+                    "Type the name   Enter keeps it   Esc cancels".to_owned()
+                } else if let Some(view) = self.delete_armed() {
+                    format!(
+                        "Press Delete again (or right-click it) to delete \u{201c}{}\u{201d}",
+                        views.views.get(view).map_or("", |v| v.name.as_str())
+                    )
+                } else if views.views.is_empty() {
+                    "Enter or click picks   Esc closes".to_owned()
+                } else {
+                    "Enter or click applies   1\u{2013}9 apply   F2 renames   Delete or right-click deletes   Esc closes"
+                        .to_owned()
+                };
+                ChoiceList {
+                    title: "Views of this song".into(),
+                    items,
+                    selected: *selected,
+                    current: applied,
+                    hint,
+                }
+            }
+            Self::Import { plan, selected } => {
+                let songs = plan.differ.len();
+                ChoiceList {
+                    title: format!(
+                        "{songs} song{} {} other views on this device",
+                        if songs == 1 { "" } else { "s" },
+                        if songs == 1 { "has" } else { "have" }
+                    ),
+                    items: vec![
+                        "Append: keep this device's views and add the imported ones".into(),
+                        "Overwrite: replace this device's views with the imported ones".into(),
+                        "Cancel: import nothing".into(),
+                    ],
+                    selected: *selected,
+                    current: None,
+                    hint: format!(
+                        "{} new song{} and {} the same are imported either way",
+                        plan.new.len(),
+                        if plan.new.len() == 1 { "" } else { "s" },
+                        plan.same
+                    ),
+                }
+            }
+        }
+    }
+}
+
+/// The Views list's lines, with `views` saved for the song: the views, then saving, exporting
+/// and importing.
+pub fn lines(views: usize) -> Vec<Line> {
+    (0..views)
+        .map(Line::View)
+        .chain([Line::Save, Line::Export, Line::Import])
+        .collect()
+}
+
+/// What line `line` of the import question answers.
+pub fn answer(line: usize) -> Answer {
+    ANSWERS.get(line).copied().unwrap_or(Answer::Cancel)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::views::View;
+
+    fn song(names: &[&str]) -> SongViews {
+        SongViews {
+            views: names
+                .iter()
+                .map(|&name| View {
+                    name: name.into(),
+                    by_channel: false,
+                    rolls: 1,
+                    parts: Vec::new(),
+                    drum_muted: Vec::new(),
+                    drum_solo: Vec::new(),
+                })
+                .collect(),
+            ..SongViews::default()
+        }
+    }
+
+    #[test]
+    fn the_list_numbers_the_views_and_ends_with_save_export_import() {
+        let list = Menu::list().view(&song(&["Hands", "Bass"]), Some(1));
+        assert_eq!(list.items.len(), 5);
+        assert_eq!(list.items[0], "1  Hands");
+        assert!(list.items[2].contains("Save"));
+        assert_eq!(list.current, Some(1));
+        assert_eq!(
+            lines(2),
+            [
+                Line::View(0),
+                Line::View(1),
+                Line::Save,
+                Line::Export,
+                Line::Import
+            ]
+        );
+    }
+
+    #[test]
+    fn the_arrows_stay_in_the_list_and_forget_a_delete_asked() {
+        let mut menu = Menu::List {
+            selected: 0,
+            renaming: None,
+            delete_asked: Some((0, Instant::now())),
+        };
+        assert_eq!(menu.delete_armed(), Some(0));
+        menu.move_by(10, 1);
+        assert_eq!(menu.selected(), 3);
+        assert_eq!(menu.delete_armed(), None);
+        menu.move_by(-10, 1);
+        assert_eq!(menu.selected(), 0);
+    }
+
+    #[test]
+    fn a_name_being_typed_shows_in_its_line() {
+        let menu = Menu::List {
+            selected: 0,
+            renaming: Some("Left ha".into()),
+            delete_asked: None,
+        };
+        assert!(menu.renaming());
+        let list = menu.view(&song(&["Hands"]), None);
+        assert!(list.items[0].starts_with("1  Left ha"));
+        assert!(list.hint.contains("Enter keeps"));
+    }
+
+    #[test]
+    fn the_import_question_counts_the_songs_that_differ() {
+        let plan = ImportPlan {
+            differ: vec![("a".into(), song(&["X"])), ("b".into(), song(&["Y"]))],
+            ..ImportPlan::default()
+        };
+        let list = Menu::import(plan).view(&SongViews::default(), None);
+        assert!(list.title.starts_with("2 songs have"));
+        assert_eq!(answer(0), Answer::Append);
+        assert_eq!(answer(1), Answer::Overwrite);
+        assert_eq!(answer(2), Answer::Cancel);
+    }
+}

@@ -1,0 +1,1 @@
+Song views: save a song's parts (played, muted, soloed, grouping, rolls, drum lanes) as named views and put one back with a click or a number (V, or the Views button), rename, delete with confirmation, and export or import them through a folder to take them to another computer.
