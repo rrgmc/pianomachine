@@ -445,9 +445,10 @@ chart and chords detected per part** (2026-12-02).
   color; a name without room (too close to the one below, or past the top)
   is left out, its line kept. Nothing is drawn for the chord already sounding: the notes on the
   keys say it.
-- **The name as large as the note names in the boxes** (changed 2026-12-02; it was the small
-  text size): in the main text size, whose capitals stand as tall as the boxes' letters, so a
-  name reads at the same glance as the notes under it.
+- **The name a step below the note names in the boxes** (changed 2026-12-02; it was the small
+  text size, then the main one): the main text size at 0.8, between the two. The small size was
+  hard to read at a glance; the main size, as tall as the boxes' letters, stood out over the
+  notes.
 - **Over the notes** (changed 2026-12-02; they were drawn behind them): a long held note hid the
   name and the line where it crossed them, just where a chord player looks; the line is faint
   enough to leave the notes readable through it.

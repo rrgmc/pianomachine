@@ -1,7 +1,7 @@
 //! Chords on the piano rolls, an experimental setting: at each change of chord, a faint line
 //! across the roll at the moment the chord starts, falling with the notes so it reaches the
-//! keyboard as the chord sounds, and the chord's name just above it, in the main text size, whose
-//! capitals stand as tall as the note names in the falling boxes. Both are drawn after the notes,
+//! keyboard as the chord sounds, and the chord's name just above it, in the main text size scaled to
+//! [`NAME_SCALE`], a step below the note names in the falling boxes. Both are drawn after the notes,
 //! over them, so a long note never hides a chord; the name goes at the roll's left, or slides right
 //! to the first place no note box crosses, so it never covers a note's name either.
 //!
@@ -82,6 +82,9 @@ const BEAT: Color = Color::RGBA(200, 200, 220, 22);
 const DOWNBEAT: Color = Color::RGBA(255, 190, 110, 60);
 /// Room between a name and the line under it, and the roll's left edge, in pixels.
 const PAD: f32 = 3.0;
+/// A chord name's size against the main text size: a step below the note names in the boxes, so
+/// it reads without standing out over them.
+const NAME_SCALE: f32 = 0.8;
 
 /// The marks of each part, by part number: each change of chord's time and the chord's name.
 pub(crate) type PartMarks = Vec<Vec<(u64, String)>>;
@@ -212,8 +215,8 @@ pub(crate) fn draw_beats(
     Ok(())
 }
 
-/// Draws `marks` (by time, as `(start, name)`) over `frame`'s roll, the names in `text`, clear of
-/// the note `boxes` drawn on it.
+/// Draws `marks` (by time, as `(start, name)`) over `frame`'s roll, the names in `text` scaled to
+/// [`NAME_SCALE`], clear of the note `boxes` drawn on it.
 pub(crate) fn draw<S: AsRef<str>>(
     canvas: &mut WindowCanvas,
     text: &Text,
@@ -227,9 +230,9 @@ pub(crate) fn draw<S: AsRef<str>>(
         in_view(marks, frame.now_us, until),
         |t| frame.y_of(t),
         frame.top,
-        text.line_height(),
+        text.line_height() * NAME_SCALE,
         (left, right),
-        |name| text.width(name),
+        |name| text.width(name) * NAME_SCALE,
         boxes,
     );
     canvas.set_blend_mode(BlendMode::Blend);
@@ -240,8 +243,8 @@ pub(crate) fn draw<S: AsRef<str>>(
     canvas.set_blend_mode(BlendMode::None);
     for (y, name) in placed {
         if let Some((x, name)) = name {
-            let h = text.line_height();
-            text.draw(canvas, name, x, y - PAD - h, LABEL)?;
+            let h = text.line_height() * NAME_SCALE;
+            text.draw_scaled(canvas, name, x, y - PAD - h, LABEL, NAME_SCALE)?;
         }
     }
     Ok(())
