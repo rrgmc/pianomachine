@@ -375,8 +375,11 @@ where: **play/pause** (▶, or ❚❚ while playing; the same as **Space**) and 
 back to the start, or to the loop's A); speed and transpose − and +; the metronome and count-in
 (lit when on); the loop's A, B and No loop; and a seek bar that shows where the song is and where
 the loop is: click or drag along it to move. The second is what the screen shows: Views and
-Settings; lyrics, note names, repeated names and auto-fit; the color schemes (the one in use lit);
-By channel for a song from a package; and the number of piano rolls. **Tab** hides the strip when it steps the parts list to hidden.
+Settings; lyrics, chords over the lyrics, note names, repeated names and auto-fit; the color
+schemes (the one in use lit); By channel for a song from a package; the number of piano rolls; Drum
+lanes (lit when they are always shown); MIDI in and MIDI out, which open the lists of MIDI
+instruments; and, last, the experimental chords on the rolls (the button says which; a right-click
+steps back) and beat lines on the rolls. **Tab** hides the strip when it steps the parts list to hidden.
 
 ### Settings
 

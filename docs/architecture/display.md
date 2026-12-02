@@ -257,7 +257,7 @@ view; `panel_hit` counts lines from the first part in view.
 
 Two rows under the title, in the font's small size, given by `Overlay::controls` (`Controls`:
 the speed, transpose, loop, metronome, count-in, lyrics, color scheme, playing or not, position and
-length); `None` hides it but keeps its rows (`Screen::controls_row`, as tall as
+length, the chords, beat lines and drum lanes, and whether the app has MIDI); `None` hides it but keeps its rows (`Screen::controls_row`, as tall as
 `controls::strip_height` gives), so `top`, the falling area's top, never moves. The `controls`
 module lays it out with no drawing (`controls::layout`), each row's groups of buttons from the left,
 as many as fit:
@@ -266,9 +266,12 @@ as many as fit:
   `Controls::playing`, ❚❚, and Stop, a ■, each an `Icon` drawn from filled rectangles rather than
   a glyph the font may lack), speed − value +, transpose − value +, Metronome Count-in, A B
   "No loop", as many as leave 120 px for the seek bar, which takes the rest of the row.
-- **The second is what the screen shows**: Views Settings, Lyrics Names Repeats Auto-fit, Pitch
-  Part (one per `Scheme::ALL`), By channel for a packaged song (`Controls::by_channel`), and the
-  Rolls stepper. It ends well short of a 1280-pixel window, so a new display setting goes here.
+- **The second is what the screen shows**: Views Settings, Lyrics Chords Names Repeats Auto-fit,
+  Pitch Part (one per `Scheme::ALL`), By channel for a packaged song (`Controls::by_channel`), the
+  Rolls stepper, Drum lanes, MIDI in MIDI out (only with `Controls::midi`), and last the
+  experimental roll chords (its label the choice, lit unless off) and Beats. With Segoe UI it all
+  fits a 1280-pixel window for a loose file even in Portuguese, with little to spare: a packaged
+  song's By channel pushes the experimental pair off first.
 
 Switches that are on, and the scheme in use, are drawn lit.
 **Hits come from the same layout** (`Screen::control_hit`, a `ControlHit` per button, or

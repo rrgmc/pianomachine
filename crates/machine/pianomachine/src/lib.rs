@@ -2624,6 +2624,12 @@ impl App {
                     self.repeated_names,
                     self.auto_fit,
                 ),
+                (
+                    self.chords_shown,
+                    self.roll_chords,
+                    self.beat_lines,
+                    self.drums_always,
+                ),
                 self.scheme,
                 (now, playing),
                 loaded,
@@ -3053,6 +3059,17 @@ impl App {
             ControlHit::FewerRolls => self.change_rolls(Loaded::remove_roll),
             ControlHit::MoreRolls => self.change_rolls(Loaded::add_roll),
             ControlHit::RotateRolls => self.rotate_rolls(false),
+            ControlHit::Chords => self.toggle_chords(),
+            ControlHit::RollChords => self.step_roll_chords(true),
+            ControlHit::BeatLines => self.toggle_beat_lines(),
+            ControlHit::DrumLanes => self.toggle_drums_always(),
+            #[cfg(feature = "midi")]
+            ControlHit::MidiIn => self.open_port_list(pm_midi::Direction::In),
+            #[cfg(feature = "midi")]
+            ControlHit::MidiOut => self.open_port_list(pm_midi::Direction::Out),
+            // Without MIDI the strip has no such buttons.
+            #[cfg(not(feature = "midi"))]
+            ControlHit::MidiIn | ControlHit::MidiOut => {}
             ControlHit::Slower | ControlHit::Faster => {
                 if let Some(command) = self.practice.step_speed(hit == ControlHit::Faster) {
                     self.send(command);
@@ -3231,7 +3248,8 @@ impl App {
     /// A right-click on the song screen at `x`, `y`: on a part's Play box, plays it and stops the
     /// others on its roll; on its Mute box, mutes it and unmutes every other; on its Solo box, solos it and unsolos every other; on its
     /// Roll box, puts it alone on a new roll and plays it; on its name, selects it and plays it and
-    /// no other on the first roll; on a drum pad, toggles that drum's solo.
+    /// no other on the first roll; on a drum pad, toggles that drum's solo; on the strip's roll
+    /// chords button, steps back.
     fn song_right_click(&mut self, size: (f32, f32), x: f32, y: f32) {
         self.finish_roll_naming(true);
         if self.keys_page.is_some() {
@@ -3261,6 +3279,10 @@ impl App {
             return;
         }
         let overlay = self.overlay();
+        if self.screen.control_hit(&self.text, size, &overlay, x, y) == Some(ControlHit::RollChords)
+        {
+            return self.step_roll_chords(false);
+        }
         match self.screen.panel_hit(&self.text, size, &overlay, x, y) {
             Some(PanelHit::Play(part)) => self.play_only_on_roll(part),
             Some(PanelHit::Mute(part)) => self.mute_only(part),
@@ -4054,11 +4076,13 @@ impl App {
     }
 }
 
-/// The control strip's view of the practice aids, the lyrics and the note names shown or not, at
-/// `now_us` of `loaded`, playing or not, and how its parts are grouped.
+/// The control strip's view of the practice aids, the lyrics and the note names shown or not, the
+/// chords, beat lines and drum lanes, at `now_us` of `loaded`, playing or not, and how its parts
+/// are grouped.
 fn controls(
     practice: &Practice,
     (lyrics, names, repeats, auto_fit): (bool, bool, bool, bool),
+    (chords, roll_chords, beat_lines, drums_always): (bool, RollChords, bool, bool),
     scheme: Scheme,
     (now_us, playing): (u64, bool),
     loaded: &Loaded,
@@ -4080,6 +4104,11 @@ fn controls(
         auto_fit,
         now_us,
         playing,
+        chords,
+        roll_chords,
+        beat_lines,
+        drums_always,
+        midi: cfg!(feature = "midi"),
     }
 }
 
@@ -4276,6 +4305,7 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
                             args.repeated_names,
                             args.auto_fit,
                         ),
+                        (args.chords, args.roll_chords, args.beat_lines, args.drums),
                         args.scheme,
                         (args.at_us, false),
                         &loaded,

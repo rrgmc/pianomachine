@@ -45,6 +45,16 @@ controls-rolls = Rolls { $count }
 controls-rotate = Rotate
 controls-views = Views
 controls-settings = Settings
+controls-chords = Chords
+# The roll chords button says which chords the rolls show.
+controls-roll-chords-off = Roll chords
+controls-roll-chords-chart = Chart chords
+controls-roll-chords-detected = Detected chords
+controls-roll-chords-struck = Struck chords
+controls-beat-lines = Beats
+controls-drum-lanes = Drum lanes
+controls-midi-in = MIDI in
+controls-midi-out = MIDI out
 
 ## The color schemes: a button's label, and the name a notice says
 
