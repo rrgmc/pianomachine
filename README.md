@@ -385,7 +385,9 @@ often, each with its value: the language, the instrument names, note names, repe
 how the keys fit, the colors, the drum lanes, the part lights, the count-in, the click volume and
 the views folder, and under **Experimental**, what is still being tried: **Chords over the
 lyrics**, **Chords on the rolls** and **Beat lines on the rolls**. **Enter**, **Right** or a click changes the setting picked, **Left** or a
-right-click steps it back, and **Esc** closes the list. The keys for each still work as before.
+right-click steps it back, and **Esc** closes the list. The arrows or the mouse wheel move through
+it, as they do in every list that opens over the song (Views, the language and the MIDI ports). The
+keys for each still work as before.
 
 ## Lyrics
 

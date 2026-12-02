@@ -2454,6 +2454,37 @@ impl App {
         None
     }
 
+    /// The mouse wheel turned `steps` (up is positive) on either screen: an open list (the
+    /// languages, Views, Settings or the MIDI ports) moves its selection, a line a step, as Up and
+    /// Down do. Returns whether a list was open to take it; a view being renamed takes it and
+    /// stays put.
+    fn choices_wheel(&mut self, steps: isize) -> bool {
+        let by = -steps;
+        if let Some(list) = &mut self.language_list {
+            list.move_by(by);
+            return true;
+        }
+        if self.views_menu.is_some() {
+            let lines = self.view_lines().len();
+            if let Some(menu) = &mut self.views_menu
+                && !menu.renaming()
+            {
+                menu.move_by(by, lines);
+            }
+            return true;
+        }
+        if let Some(menu) = &mut self.settings_menu {
+            menu.move_by(by);
+            return true;
+        }
+        #[cfg(feature = "midi")]
+        if let Some(list) = &mut self.port_list {
+            list.move_by(by);
+            return true;
+        }
+        false
+    }
+
     /// A key pressed on either screen while the language list may be open, or Ctrl+L to open it.
     /// Returns whether the key was taken: the open list takes every key.
     fn language_key(&mut self, key: Keycode, keymod: Mod) -> bool {
@@ -4595,20 +4626,24 @@ pub fn main() -> Result<()> {
                     app.browser.type_text(&app.catalog, &text);
                 }
                 Event::TextInput { text, .. } => app.type_text(&text),
-                Event::MouseWheel { y, .. } if app.browsing => {
-                    app.browser.move_by(-(y.round() as isize) * 3, rows);
-                }
                 Event::MouseWheel {
                     y,
                     mouse_x,
                     mouse_y,
                     ..
                 } => {
-                    // Mouse positions are in window points; the screens lay out in pixels.
-                    let (points_w, _) = canvas.window().size();
-                    let scale = pixels.0 / points_w.max(1) as f32;
-                    let at = (mouse_x * scale, mouse_y * scale);
-                    app.song_wheel(pixels, at, y.round() as isize);
+                    let steps = y.round() as isize;
+                    if app.choices_wheel(steps) {
+                        // An open list took it.
+                    } else if app.browsing {
+                        app.browser.move_by(-steps * 3, rows);
+                    } else {
+                        // Mouse positions are in window points; the screens lay out in pixels.
+                        let (points_w, _) = canvas.window().size();
+                        let scale = pixels.0 / points_w.max(1) as f32;
+                        let at = (mouse_x * scale, mouse_y * scale);
+                        app.song_wheel(pixels, at, steps);
+                    }
                 }
                 Event::MouseButtonDown {
                     mouse_btn: MouseButton::Left,
