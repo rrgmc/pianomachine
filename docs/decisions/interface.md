@@ -109,8 +109,19 @@ already the rolls' modifier, and `-` and `=` already step the speed: the same ke
 the rolls. The stepper is the strip's last group, so a narrow window leaves it off before By
 channel. `--rolls N` and `--roll R:N,N` (parts on roll R) set them at the start.
 
+**The Play all button, left of Reset under the parts list, is a mode: on, every part is
+played; off, every Play box goes back exactly as it was when the mode began** (2026-12-02;
+replaces the click on the Play heading, below). A click on a heading that checked or unchecked a
+whole column was confusing: nothing said it was a switch, and its second click went to the part
+played last rather than to what was there before. A button says what it does, and a mode that
+remembers the boxes makes the round trip exact, however many parts were played. In the mode the
+Play boxes work as usual (one part is still always played), and what is switched there is
+forgotten when it ends. The Play column, its heading and its checks take the mode's green, and the
+button is lit, so the boxes are seen to belong to the mode. Reset ends the mode with the rest.
+
 **A click on the Play heading over the Play boxes plays every part, or, when every part is
-played already, only the part played last before** (2026-12-01, changed the same day). With every
+played already, only the part played last before** (2026-12-01, changed the same day; replaced
+by the Play all button, above). With every
 part played they all fall, so the whole song falls as on the screen before one part was shown at a
 time; a second click goes back to where the player was, rather than to no part played, which is no
 longer allowed (see the next entry).
@@ -275,7 +286,7 @@ row is kept when the strip is hidden, so the falling area does not jump.
 the width left of it** (2026-12-01). Until then the list was drawn over the right of the roll, and
 the notes and keys under it were hidden behind it. Notes must line up with their keys, so the
 keyboard narrows with the falling area. Its switches are rounded check boxes, close together,
-checked when on in the switch's color, the Mute box crossed for a part muted and hidden: the plain
+checked when on in the switch's color: the plain
 outlined squares filled with a flat color read as unfinished.
 
 **Tab steps the parts list through four views: everything, everything but the timeline, only the

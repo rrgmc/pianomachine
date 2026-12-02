@@ -81,6 +81,9 @@ pub struct Overlay {
     pub timeline: Option<u64>,
     /// Whether the parts list shows only each part's key, light and name, without the switches.
     pub parts_names_only: bool,
+    /// Whether the Play all mode is on: every part was played when it began, and the parts played
+    /// before come back when it ends. Its button is lit, and the Play boxes take its color.
+    pub play_all: bool,
 }
 
 /// One line of the parts list.
@@ -175,7 +178,7 @@ pub enum PanelHit {
     /// A part's Roll box: move it to the next roll; a middle-click plays it there too, and a
     /// right-click puts it alone on a new roll and plays it.
     Roll(usize),
-    /// The Play heading over the Play boxes: play every part, or none when all are played.
+    /// The Play all button, left of Reset: start the Play all mode, or end it.
     PlayAll,
     /// The Reset button on the list's last line: every part back as the song opened.
     Reset,
@@ -316,7 +319,7 @@ struct Panel {
     w: f32,
     h: f32,
     /// Height of a line; line 0 is the heading, line `n + 1` is part `first + n`, and line
-    /// `rows + 1` holds the Reset button.
+    /// `rows + 1` holds the Play all and Reset buttons.
     line_h: f32,
     /// The first part in view.
     first: usize,
@@ -339,6 +342,8 @@ struct Panel {
     name_x: f32,
     /// The Reset button, at the right end of the line under the parts.
     reset: FRect,
+    /// The Play all button, left of Reset.
+    play_all: FRect,
 }
 
 impl Panel {
@@ -360,6 +365,10 @@ impl Screen {
     const PANEL_SHARE: f32 = 0.45;
     /// The label of the parts list's Reset button.
     const RESET: &str = "Reset";
+    /// The label of the parts list's Play all button.
+    const PLAY_ALL: &str = "Play all";
+    /// The color of the Play all mode: its button, lit, and the Play boxes while it is on.
+    const PLAY_ALL_INK: Rgb = (110, 220, 170);
     /// The drum strip's widest share of the window.
     const DRUM_SHARE: f32 = 0.35;
     /// A white key's width the drum lanes leave the keys before taking their own, in pixels, with
@@ -683,7 +692,7 @@ impl Screen {
     pub fn part_rows(&self, text: &Text, height: f32, parts: usize) -> usize {
         let line_h = Self::panel_line_h(text);
         let room = height - Self::keys_h(height) - 8.0 - self.panel_y() - Panel::PAD;
-        // Less one line for the heading and one for Reset.
+        // Less one line for the heading and one for the buttons.
         let rows = ((room / line_h).floor() as usize).saturating_sub(2).max(1);
         rows.min(parts)
     }
@@ -747,8 +756,9 @@ impl Screen {
         let kind_w = Self::kind_w(text);
         let boxes = Self::BOXES.len() as f32;
         let reset_w = small.width(Self::RESET) + 2.0 * pad;
+        let play_all_w = small.width(Self::PLAY_ALL) + 2.0 * pad;
         let w = (key_w + boxes * box_w + light_w + timeline_w + kind_w + name_w + 2.0 * pad)
-            .max(reset_w + 2.0 * pad)
+            .max(play_all_w + reset_w + 3.0 * pad)
             .min(width * Self::PANEL_SHARE);
         let h = (rows + 2) as f32 * line_h + pad;
         let x = (width - w - 8.0).max(0.0);
@@ -774,6 +784,12 @@ impl Screen {
             kind_x: light_x + light_w + timeline_w,
             name_x: light_x + light_w + timeline_w + kind_w,
             reset: FRect::new(x + w - pad - reset_w, reset_y + 2.0, reset_w, line_h - 4.0),
+            play_all: FRect::new(
+                x + w - 2.0 * pad - reset_w - play_all_w,
+                reset_y + 2.0,
+                play_all_w,
+                line_h - 4.0,
+            ),
         })
     }
 
@@ -840,15 +856,14 @@ impl Screen {
         if x < panel.x || x > panel.x + panel.w || y < panel.line_y(0) {
             return None;
         }
-        let reset = panel.reset;
-        if (reset.x..=reset.x + reset.w).contains(&x) && (reset.y..=reset.y + reset.h).contains(&y)
-        {
+        let inside = |r: FRect| (r.x..=r.x + r.w).contains(&x) && (r.y..=r.y + r.h).contains(&y);
+        if inside(panel.reset) {
             return Some(PanelHit::Reset);
         }
-        let line = ((y - panel.line_y(0)) / panel.line_h) as usize;
-        if line == 0 && (panel.play_x..panel.mute_x).contains(&x) {
+        if inside(panel.play_all) {
             return Some(PanelHit::PlayAll);
         }
+        let line = ((y - panel.line_y(0)) / panel.line_h) as usize;
         let part = line.checked_sub(1).filter(|p| *p < panel.rows)? + panel.first;
         Some(if (panel.mute_x..panel.solo_x).contains(&x) {
             PanelHit::Mute(part)
@@ -1027,6 +1042,11 @@ impl Screen {
                 };
                 draw_roll_number(canvas, text, board, &label, *empty, (top, height))?;
             }
+        }
+        // A roll whose keys the window squeezes too narrow to read says so, rather than a roll
+        // being refused: the player widens the window or takes a roll away.
+        for board in drawn.iter().filter(|b| too_narrow(b)) {
+            draw_too_narrow(canvas, text, board, top)?;
         }
         if let Some(strip) = drums {
             let pads = Pads {
@@ -1518,26 +1538,42 @@ impl Screen {
         let heading = Color::RGB(140, 140, 150);
         let columns = [panel.play_x, panel.mute_x, panel.solo_x, panel.roll_x];
         let switches = !overlay.parts_names_only;
+        if switches && overlay.play_all {
+            // The Play column, tinted from its heading to the last part in view: every Play box
+            // belongs to the Play all mode while it is on.
+            canvas.set_draw_color(rgb(shade(Self::PLAY_ALL_INK, 0.22)));
+            let top = panel.line_y(0);
+            let bottom = panel.line_y(panel.rows + 1);
+            canvas.fill_rect(FRect::new(panel.play_x, top, box_w, bottom - top))?;
+        }
         for (label, column) in Self::BOXES.into_iter().zip(columns).filter(|_| switches) {
-            small.draw(canvas, label, centered(label, column), text_y(0), heading)?;
+            let ink = if overlay.play_all && column == panel.play_x {
+                rgb(Self::PLAY_ALL_INK)
+            } else {
+                heading
+            };
+            small.draw(canvas, label, centered(label, column), text_y(0), ink)?;
         }
         let count = overlay.parts.len();
         let names = Self::parts_heading(panel.first, panel.rows, count);
         small.draw(canvas, &names, panel.name_x, text_y(0), heading)?;
-        // Reset, under the parts: a button as the control strip's are.
-        canvas.set_draw_color(Color::RGB(40, 40, 52));
-        canvas.fill_rect(panel.reset)?;
-        canvas.set_draw_color(Color::RGB(72, 72, 88));
-        canvas.draw_rect(panel.reset)?;
-        let reset_x = panel.reset.x + (panel.reset.w - small.width(Self::RESET)) / 2.0;
-        let reset_y = panel.reset.y + (panel.reset.h - small.line_height()) / 2.0;
-        small.draw(
-            canvas,
-            Self::RESET,
-            reset_x,
-            reset_y,
-            Color::RGB(190, 190, 200),
-        )?;
+        // Play all and Reset, under the parts: buttons as the control strip's are, Play all lit
+        // while its mode is on.
+        let plain: (Rgb, Rgb, Rgb) = ((40, 40, 52), (72, 72, 88), (190, 190, 200));
+        let lit = (Self::PLAY_ALL_INK, Self::PLAY_ALL_INK, (24, 22, 28));
+        let play_all = if overlay.play_all { lit } else { plain };
+        for (rect, label, (fill, edge, ink)) in [
+            (panel.play_all, Self::PLAY_ALL, play_all),
+            (panel.reset, Self::RESET, plain),
+        ] {
+            canvas.set_draw_color(rgb(fill));
+            canvas.fill_rect(rect)?;
+            canvas.set_draw_color(rgb(edge));
+            canvas.draw_rect(rect)?;
+            let x = rect.x + (rect.w - small.width(label)) / 2.0;
+            let y = rect.y + (rect.h - small.line_height()) / 2.0;
+            small.draw(canvas, label, x, y, rgb(ink))?;
+        }
         // Names longer than the list is wide are cut at its edge.
         let previous = canvas.clip_rect();
         canvas.set_clip_rect(sdl3::rect::Rect::new(
@@ -1569,8 +1605,13 @@ impl Screen {
             let box_y = panel.line_y(line) + (panel.line_h - side) / 2.0;
             let check = Self::box_side(text);
             let check_y = panel.line_y(line) + (panel.line_h - check) / 2.0;
+            let play_fill = if overlay.play_all {
+                Self::PLAY_ALL_INK
+            } else {
+                (255, 220, 120)
+            };
             for (on, column, fill) in [
-                (part.played, panel.play_x, (255, 220, 120)),
+                (part.played, panel.play_x, play_fill),
                 (part.muted, panel.mute_x, (230, 110, 110)),
                 (part.solo, panel.solo_x, (110, 190, 250)),
             ]
@@ -1936,6 +1977,57 @@ fn draw_roll_number(
 
 /// The room between two rolls: darker than the falling area, from its top to the bottom of
 /// the keys, so the rolls read apart.
+/// The narrowest a white key gets before its roll says it is too narrow, in pixels: below it the
+/// keys' names and the notes over them no longer read.
+const NARROW_WHITE: f32 = 12.0;
+
+/// What a roll too narrow says, longest first: the first that fits its width is drawn.
+const TOO_NARROW: [&str; 3] = ["Too narrow: widen the window", "Too narrow", "!"];
+
+/// Whether `board`'s white keys are narrower than [`NARROW_WHITE`].
+fn too_narrow(board: &Keyboard) -> bool {
+    board.white_width() < NARROW_WHITE
+}
+
+/// Warns across the top of a roll too narrow, under its number: an amber band with the longest
+/// of [`TOO_NARROW`] that fits.
+fn draw_too_narrow(
+    canvas: &mut WindowCanvas,
+    text: &Text,
+    board: &Keyboard,
+    top: f32,
+) -> Result<(), sdl3::Error> {
+    let (left, right) = board.edges();
+    let small = text.small();
+    let pad = 4.0;
+    let width = right - left;
+    let Some(message) = TOO_NARROW
+        .into_iter()
+        .find(|m| small.width(m) + 2.0 * pad <= width)
+    else {
+        return Ok(());
+    };
+    // Below the roll's number chip, which is a line and two pads tall from `top + pad`.
+    let band = FRect::new(
+        left,
+        top + small.line_height() + 3.0 * pad,
+        width,
+        small.line_height() + pad,
+    );
+    canvas.set_blend_mode(BlendMode::Blend);
+    canvas.set_draw_color(Color::RGBA(70, 50, 10, 210));
+    canvas.fill_rect(band)?;
+    canvas.set_blend_mode(BlendMode::None);
+    let x = left + (width - small.width(message)) / 2.0;
+    small.draw(
+        canvas,
+        message,
+        x,
+        band.y + pad / 2.0,
+        Color::RGB(250, 205, 100),
+    )
+}
+
 fn draw_roll_gap(
     canvas: &mut WindowCanvas,
     main: &Keyboard,
@@ -2405,6 +2497,21 @@ mod tests {
         let hit = |x, y| screen.panel_hit(&text, size, &names, x, y);
         assert_eq!(hit(panel.name_x + 2.0, line(1)), Some(PanelHit::Name(0)));
         assert_eq!(hit(panel.play_x + 2.0, line(0)), None, "no Play heading");
+        let play_all = panel.play_all;
+        assert_eq!(
+            hit(play_all.x + play_all.w / 2.0, play_all.y + 2.0),
+            Some(PanelHit::PlayAll),
+            "Play all stays without the switches"
+        );
+    }
+
+    #[test]
+    fn a_roll_is_too_narrow_below_its_white_key_floor() {
+        let whites = f32::from(KeyRange::PIANO.white_keys());
+        let roll = |white: f32| Keyboard::new(KeyRange::PIANO, whites * white);
+        assert!(too_narrow(&roll(NARROW_WHITE - 1.0)));
+        assert!(!too_narrow(&roll(NARROW_WHITE)));
+        assert!(!too_narrow(&roll(Screen::COMFORT_WHITE)));
     }
 
     #[test]
@@ -2647,11 +2754,7 @@ mod tests {
             Some(PanelHit::Name(2)),
             "the name"
         );
-        assert_eq!(
-            hit(panel.play_x + 2.0, line(0)),
-            Some(PanelHit::PlayAll),
-            "the Play heading"
-        );
+        assert_eq!(hit(panel.play_x + 2.0, line(0)), None, "the Play heading");
         assert_eq!(hit(panel.mute_x + 2.0, line(0)), None, "the Mute heading");
         let end = panel.x + panel.w - Panel::PAD;
         assert_eq!(hit(end, line(0)), None, "the heading's end");
@@ -2663,7 +2766,19 @@ mod tests {
             "Reset, on the line under the parts"
         );
         assert!(reset.x + reset.w <= panel.x + panel.w, "{panel:?}");
-        assert_eq!(hit(panel.play_x + 2.0, line(4)), None, "left of Reset");
+        let play_all = panel.play_all;
+        assert_eq!(
+            hit(play_all.x + play_all.w / 2.0, line(4)),
+            Some(PanelHit::PlayAll),
+            "Play all, left of Reset"
+        );
+        assert!(play_all.x + play_all.w < reset.x, "{panel:?}");
+        assert!(play_all.x >= panel.x, "{panel:?}");
+        assert_eq!(
+            hit(panel.play_x + 2.0, line(4)),
+            None,
+            "left of the buttons"
+        );
         assert_eq!(hit(panel.play_x + 2.0, line(5)), None, "below");
         assert_eq!(hit(5.0, line(1)), None, "left of the list");
         assert_eq!(

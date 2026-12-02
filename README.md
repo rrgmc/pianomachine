@@ -125,8 +125,10 @@ A small pink note after a part's name marks the part that plays the tune of the 
 song has lyrics and the tune can be told apart from the rest (the same detection as
 KaraokeMachine's). Songs where it cannot tell show no note.
 
-To see every part fall at once, click the **Play** heading over the boxes: it plays every part, and
-a second click goes back to the part you played last before.
+To see every part fall at once, click **Play all**, left of **Reset** under the parts list: every
+part is played, and the Play boxes turn green while the mode is on. They still switch as usual, so
+you can leave a few parts out. Click **Play all** again and every Play box goes back exactly as it
+was before.
 
 ### Auto-fit
 
@@ -238,7 +240,9 @@ A part with many notes can crowd the others. You can have several piano rolls si
 with its own keyboard, and put each part on the one you want.
 
 - **Alt+=** and **Alt+-**, or the **Rolls** **+** and **−** buttons at the end of the control strip,
-  add a roll and take one away. You can add as many as the window has room for, up to nine.
+  add a roll and take one away, up to nine. The keys narrow to share the window; a roll whose
+  keys get too narrow to read says **Too narrow** across its top, until you widen the window or
+  take a roll away.
   Taking one away removes an empty roll if there is one; otherwise the last roll's parts move to
   the one before it.
 - The **Roll** box beside each part shows which roll it falls on when played. Click it, or turn

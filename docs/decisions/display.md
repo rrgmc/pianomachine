@@ -34,7 +34,7 @@ in the parts list** (2026-12-01). In practice, every part falling on one roll st
 that are never played together onto the same keys: ten parts' notes over each other say nothing
 about any of them. Learning is one part at a time, and the screen should say so. For a few hours
 the earlier screen stayed behind a `--view all` option, to try the two in turn; once a click on
-the Play heading could show every part, the option was removed.
+the Play heading could show every part, the option was removed (the Play all button does it now).
 
 - **One part is in focus: the parts list's cursor, or, before it has moved, the busiest melodic
   part**, the one with the most notes, so a song just opened shows one clear part rather than
@@ -43,8 +43,8 @@ the Play heading could show every part, the option was removed.
 - **With no part played, only the part in focus falls**, and the keyboard fits it; the
   drum strip shows when the part in focus has drums, or with D. Played parts are drawn as before,
   so playing two hands at once is still two parts played.
-- **A click on the Play heading plays every part**, and so draws them all, as the earlier screen
-  did; see [the keys for parts](interface.md#the-keys-for-parts).
+- **The Play all button plays every part**, and so draws them all, as the earlier screen did,
+  until it is clicked again; see [the keys for parts](interface.md#the-keys-for-parts).
 - **Only parts played fall, on any roll** (2026-12-01; until then parts on any roll but the
   first fell there unplayed, as a reference beside the part in focus). A part's roll says where it
   falls, not whether: putting a part on a roll and finding it drawn without its Play box checked
@@ -127,6 +127,11 @@ only where its notes are drawn, never what sounds or which parts are played.
   that, while adding an empty roll and moving the part onto it went unchecked; the player can
   judge narrow keys on the screen and take the roll away. Nine keeps a roll's number one digit,
   which the parts list's column is sized for.
+- **A roll whose white keys are under 12 pixels says it is too narrow** (2026-12-02): an amber
+  band under its number reads "Too narrow: widen the window" (shortened to fit). With nothing
+  refusing a roll, the screen has to say when one has become too cramped to read, rather than
+  leave the player to puzzle over tiny keys; 12 pixels is about where the keys' names and the
+  notes over them stop reading. It only warns: the roll is drawn as usual.
 - **Taking a roll away takes the rightmost empty one**; with none empty, the last roll's parts
   join the one before it. Nothing is lost from the screen without a place to go.
 - **Each roll runs C to C over only the keys its own parts play** (of those, the parts played; see
