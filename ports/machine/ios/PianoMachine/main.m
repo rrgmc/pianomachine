@@ -7,14 +7,17 @@
  *
  *   1. Names the two folders the container gives the app, and creates them.
  *   2. Sets the audio session, which cpal's CoreAudio backend does not do.
- *   3. Calls pm_machine_configure, then SDL_RunApp, which does not return.
+ *   3. Calls pm_machine_configure and hands down how to show Bluetooth MIDI pairing, then
+ *      SDL_RunApp, which does not return.
  *
  * SDL's headers are not reachable from this target (SDL is compiled into libpm_machine_ios.a), so
  * the one function needed from it is declared here. It is public SDL 3 API.
  */
 
 #import <UIKit/UIKit.h>
+#import <objc/runtime.h>
 #import <AVFoundation/AVFoundation.h>
+#import <CoreAudioKit/CoreAudioKit.h>
 
 #import "pm_machine.h"
 
@@ -81,6 +84,69 @@ static void pm_configure_audio_session(void) {
     }
 }
 
+/* Dismisses the pairing sheet: the target of its Done button. */
+@interface PMPairingDone : NSObject
+@property(nonatomic, weak) UIViewController *sheet;
+- (void)done;
+@end
+
+@implementation PMPairingDone
+- (void)done {
+    [self.sheet dismissViewControllerAnimated:YES completion:nil];
+}
+@end
+
+/* The view controller on top: SDL's, or whatever it presents. */
+static UIViewController *pm_top_view_controller(void) {
+    UIWindow *window = nil;
+    for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
+        if (![scene isKindOfClass:[UIWindowScene class]]) {
+            continue;
+        }
+        for (UIWindow *candidate in ((UIWindowScene *)scene).windows) {
+            if (candidate.isKeyWindow || window == nil) {
+                window = candidate;
+            }
+        }
+    }
+    UIViewController *top = window.rootViewController;
+    while (top.presentedViewController != nil) {
+        top = top.presentedViewController;
+    }
+    return top;
+}
+
+/*
+ * Shows Apple's Bluetooth MIDI pairing, CABTMIDICentralViewController, in a sheet with a Done
+ * button. A device paired there is a CoreMIDI port, which the app's MIDI lists read afresh.
+ *
+ * Called by the app's Settings panel, on SDL's thread, which on iOS is the main thread; it is
+ * queued on the main queue all the same, so the sheet never appears in the middle of a frame.
+ */
+static void pm_show_bluetooth_pairing(void) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        UIViewController *top = pm_top_view_controller();
+        if (top == nil) {
+            NSLog(@"pianomachine: no view controller to show Bluetooth pairing over");
+            return;
+        }
+        CABTMIDICentralViewController *central = [[CABTMIDICentralViewController alloc] init];
+        UINavigationController *sheet =
+            [[UINavigationController alloc] initWithRootViewController:central];
+        sheet.modalPresentationStyle = UIModalPresentationFormSheet;
+        /* The target is held by the sheet's associated object, as a bar button item keeps only a
+         * weak reference to its target. */
+        PMPairingDone *done = [[PMPairingDone alloc] init];
+        done.sheet = sheet;
+        objc_setAssociatedObject(sheet, @selector(done), done, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        central.navigationItem.rightBarButtonItem =
+            [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemDone
+                                                          target:done
+                                                          action:@selector(done)];
+        [top presentViewController:sheet animated:YES completion:nil];
+    });
+}
+
 int main(int argc, char *argv[]) {
     @autoreleasepool {
         NSString *support = pm_support_dir();
@@ -89,6 +155,7 @@ int main(int argc, char *argv[]) {
         /* fileSystemRepresentation, not UTF8String: the encoding the Rust side opens it with. */
         pm_machine_configure(support.fileSystemRepresentation,
                              documents.fileSystemRepresentation);
+        pm_machine_set_bluetooth_pairing(pm_show_bluetooth_pairing);
     }
     /* Outside the pool: this does not return, so nothing held by it would be drained. */
     return SDL_RunApp(argc, argv, SDL_main, NULL);

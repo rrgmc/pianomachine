@@ -3,6 +3,7 @@
 //! | C | What it does |
 //! |---|---|
 //! | `pm_machine_configure(support, documents)` | records the container's two folders |
+//! | `pm_machine_set_bluetooth_pairing(show)` | records how to show the system's Bluetooth MIDI pairing |
 //! | `SDL_main(argc, argv)` | runs the app, and does not return until it stops |
 //!
 //! Its pair is `include/pm_machine.h`, hand-written; `tests/header_matches.rs` stops the two
@@ -73,6 +74,21 @@ pub unsafe extern "C" fn pm_machine_configure(support: *const c_char, documents:
         };
         tracing::info!(%support, %documents, "the container named its folders");
         pianomachine::ioscfg::publish(&support, &documents);
+    });
+}
+
+/// Records the shell's function that shows the system's Bluetooth MIDI pairing; `NULL` is none.
+/// Call it before `SDL_main`.
+#[expect(
+    unsafe_code,
+    reason = "exporting the C symbol the shell links against; the body touches no raw pointer"
+)]
+#[unsafe(no_mangle)]
+pub extern "C" fn pm_machine_set_bluetooth_pairing(show: Option<extern "C" fn()>) {
+    guard("set_bluetooth_pairing", (), || {
+        if let Some(show) = show {
+            pianomachine::ioscfg::publish_bluetooth_pairing(show);
+        }
     });
 }
 

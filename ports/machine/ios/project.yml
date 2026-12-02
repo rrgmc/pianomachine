@@ -58,7 +58,8 @@ targets:
         HEADER_SEARCH_PATHS: $(inherited) $(SRCROOT)/Frameworks/PmMachine.xcframework/ios-arm64/Headers
         # **Asked of rustc** (`cargo rustc -p pm-machine-ios --target aarch64-apple-ios --features
         # midi -- --print native-static-libs`) rather than guessed: SDL's frameworks, `AVFAudio` from
-        # cpal's CoreAudio backend, `CoreMIDI` from midir, and `CoreFoundation` under them.
+        # cpal's CoreAudio backend, `CoreMIDI` from midir, and `CoreFoundation` under them; and
+        # `CoreAudioKit` for main.m's Bluetooth MIDI pairing.
         # `-lSystem`, `-lc`, `-lm`, `-lobjc` and `-lpthread` are in that answer too and are left out:
         # Xcode links them. A missing one is a wall of undefined `_SDL_*` or `_OBJC_CLASS_$_AV*`.
         OTHER_LDFLAGS: >-
@@ -67,6 +68,7 @@ targets:
           -framework AVFoundation
           -framework AudioToolbox
           -framework CoreAudio
+          -framework CoreAudioKit
           -framework CoreBluetooth
           -framework CoreFoundation
           -framework CoreGraphics

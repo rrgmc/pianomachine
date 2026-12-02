@@ -52,6 +52,8 @@ pub enum SideHit {
     InstrumentNames(bool),
     /// Ask for another views folder.
     ViewsFolder,
+    /// Show the system's Bluetooth MIDI pairing.
+    Bluetooth,
     /// Download the recommended bank.
     DownloadBank,
     /// Ask for a sound bank file.
@@ -85,6 +87,8 @@ pub struct MidiSettings {
     pub thin: bool,
     /// MIDI in's channels, worded; `None` for all of them.
     pub channels: Option<String>,
+    /// Whether Bluetooth MIDI can be paired from here, as on an iPad.
+    pub bluetooth: bool,
 }
 
 /// What the panels show beyond [`Controls`].
@@ -724,6 +728,18 @@ fn settings(rows: &mut Rows, state: &PanelState) {
             .clone()
             .unwrap_or_else(|| w("panel-channels-all"));
         rows.row(&w("panel-channels"), None, Control::Value(&channels));
+        if midi.bluetooth {
+            let (bluetooth, hint, connect) = (
+                w("panel-bluetooth"),
+                w("panel-bluetooth-hint"),
+                w("panel-bluetooth-connect"),
+            );
+            rows.row(
+                &bluetooth,
+                Some(&hint),
+                Control::Button(connect, SideHit::Bluetooth),
+            );
+        }
         let (thru, thru_hint, thin, thin_hint) = (
             w("panel-thru"),
             w("panel-thru-hint"),
@@ -807,7 +823,10 @@ mod tests {
                 choose: true,
                 chosen: true,
             },
-            midi: Some(MidiSettings::default()),
+            midi: Some(MidiSettings {
+                bluetooth: true,
+                ..MidiSettings::default()
+            }),
             language: "English".into(),
             translate_instruments: true,
             views_folder: Some("~/Dropbox/PianoMachine".into()),

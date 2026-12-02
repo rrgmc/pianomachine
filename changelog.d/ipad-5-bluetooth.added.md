@@ -1,0 +1,1 @@
+- On an iPad, the Settings panel pairs a Bluetooth MIDI keyboard: **Pair…** under Bluetooth MIDI shows the system's pairing sheet.

@@ -212,6 +212,7 @@ impl MidiState {
                 ALL_CHANNELS => None,
                 channels => Some(format_channels(channels)),
             },
+            bluetooth: crate::ioscfg::has_bluetooth_pairing(),
         }
     }
 

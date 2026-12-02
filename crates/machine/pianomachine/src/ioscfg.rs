@@ -50,3 +50,28 @@ pub fn publish(support: impl AsRef<Path>, documents: impl AsRef<Path>) {
 pub fn dirs() -> Option<&'static Dirs> {
     DIRS.get()
 }
+
+/// The shell's way to show the system's Bluetooth MIDI pairing, once it has handed one down.
+static BLUETOOTH_PAIRING: OnceLock<extern "C" fn()> = OnceLock::new();
+
+/// Records how the shell shows the system's Bluetooth MIDI pairing: on iOS,
+/// `CABTMIDICentralViewController`. A paired device then shows in the MIDI ports as any other.
+///
+/// Called by `pm_machine_set_bluetooth_pairing` before SDL starts; a second call keeps the first.
+pub fn publish_bluetooth_pairing(show: extern "C" fn()) {
+    if BLUETOOTH_PAIRING.set(show).is_err() {
+        tracing::warn!("the Bluetooth pairing was handed down twice; keeping the first");
+    }
+}
+
+/// Whether this device can show Bluetooth MIDI pairing: the shell handed down a way to.
+pub fn has_bluetooth_pairing() -> bool {
+    BLUETOOTH_PAIRING.get().is_some()
+}
+
+/// Shows the system's Bluetooth MIDI pairing over the app; nothing where there is none.
+pub fn show_bluetooth_pairing() {
+    if let Some(show) = BLUETOOTH_PAIRING.get() {
+        show();
+    }
+}

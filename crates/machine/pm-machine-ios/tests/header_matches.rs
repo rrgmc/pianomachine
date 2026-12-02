@@ -12,6 +12,11 @@ const SURFACE: &[(&str, &str, &str)] = &[
         "void",
         "const char *support, const char *documents",
     ),
+    (
+        "pm_machine_set_bluetooth_pairing",
+        "void",
+        "void (*show)(void)",
+    ),
     ("SDL_main", "int", "int argc, char *argv[]"),
 ];
 
