@@ -1,1 +1,0 @@
-- Always showing the drum lanes (D) is remembered for the next start, like the other switches.

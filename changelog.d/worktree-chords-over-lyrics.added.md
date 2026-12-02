@@ -1,1 +1,0 @@
-Chords over the lyrics, an experimental setting (Settings, under Experimental, or `--chords on`): the chords a file marks among its lyrics are written above the words, each over the syllable where it starts.

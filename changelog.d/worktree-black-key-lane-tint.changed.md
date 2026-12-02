@@ -1,1 +1,0 @@
-- With the colors by part, a part's black-key notes fall in a slightly shifted, slightly darker shade of its color, so they stand apart from its white-key notes.

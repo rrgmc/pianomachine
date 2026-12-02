@@ -1,1 +1,0 @@
-- The activity lights (N) are remembered for the next start, like the other switches.

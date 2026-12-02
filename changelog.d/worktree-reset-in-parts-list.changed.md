@@ -1,1 +1,0 @@
-- The **Reset** button moved from the control strip back to the parts list, on a line of its own under the parts, where it is harder to click by mistake.

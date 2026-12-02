@@ -1,2 +1,0 @@
-- The parts list has a column of its own at the right, so it no longer covers the notes and keys; its switches are rounded check boxes, closer together.
-- **Tab** steps the parts list through four views (everything, no timeline, names only, hidden), **Shift+Tab** back; `--parts-view` picks one at the start.

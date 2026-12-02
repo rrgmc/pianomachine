@@ -5,6 +5,155 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.0] - 2026-12-02
+
+### Added
+
+- The app speaks English and Brazilian Portuguese: it starts in the system's language, and
+  **Ctrl+L** on either screen picks another, at once and remembered. `--locale` picks one for a run.
+- The Package Builder edits a song's parts on its page: rename a part and change its instrument,
+  split it by key, by time or by track, merge two, edit which notes each takes, add a channel or
+  put the suggestion back, with test play, solo and mute beside them. Fixes and the default
+  transpose are edited there too, and a song's parts can be copied from another version of it.
+  Every change is saved at once, packages take the edited parts, and a scan never undoes them.
+- The song list marks songs whose parts were edited, with a filter for edited and still-suggested
+  songs.
+- The General MIDI instrument names that name parts are translated with the app; **Ctrl+Shift+L**
+  keeps them in their original English instead, and the choice is remembered.
+- Chords on the rolls, an experimental setting (Settings, under Experimental, or `--roll-chords off|chart|detected`): a faint line across a piano roll where each chord starts, with its name, from the song's own chart or detected from each part's notes.
+- Chords over the lyrics, an experimental setting (Settings, under Experimental, or `--chords on`): the chords a file marks among its lyrics are written above the words, each over the syllable where it starts.
+- The parts list marks the part that plays the tune of the words with a small note after its name,
+  found as KaraokeMachine finds a song's melody channel.
+- The parts list draws a small picture of each part's kind of instrument (keys, guitar, bass,
+  strings, voice, brass, winds, synth, drums and more) before its name.
+- A song from a package, or sent by the Package Builder, can be played by channel instead of its
+  curated parts: the **Curated / By channel** switch beside Reset, or **C**, starts it again with
+  one part per MIDI channel, its fixes and transpose kept.
+- A piano roll whose keys get too narrow to read says **Too narrow: widen the window** across
+  its top. Rolls are never refused for the window's width.
+- Rotate the piano rolls: Alt+], or the Rotate button beside the Rolls buttons, moves every part
+  to the next roll and the last roll's parts to the first (1 to 2, 2 to 3, 3 to 1), so the
+  rightmost roll comes to the left; Alt+[ rotates them the other way.
+- The Package Builder measures each song's chords at the scan: how much of the song the piano rolls would name chords over and, where the file carries a chord chart, how often detection agrees with it. The Songs list filters by them and sorts by chords shown, and a song's page says them.
+- A Settings list (Ctrl+, or the Settings button) shows the settings changed less often, each with its value, and changes them with a click or a key; the views folder is chosen there now.
+- Song views: save a song's parts (played, muted, soloed, grouping, rolls, drum lanes) as named views and put one back with a click or a number (V, or the Views button); the view put back is named under the parts, with an asterisk once changed. Rename, delete with confirmation, and save changes into a view. Views live in a views folder (Documents\PianoMachine\Views unless you choose another), so a folder your cloud drive syncs shares them between computers; they can also be saved to and loaded from any other folder.
+
+### Changed
+
+- Auto-fit announces each change of keys: a blue line falls with the notes, the keys about to go
+  are shaded and arrows show which way each end moves; the keys then glide to the new range
+  instead of jumping.
+- With MIDI out on, the count-in and the metronome click play on the MIDI device (a wood block on
+  the drum channel) instead of the computer's audio.
+- The suitability score no longer penalizes a channel whose instrument changes when its parts
+  split it there, nor parts cut by track or time; a guitar's strum ringing into the next no longer
+  counts as extra notes, and a part with a handful of notes no longer decides the playable range.
+- Auto-fit is on by default.
+- The metronome, count-in, click volume, lyrics, note names, repeated names, auto-fit and colors
+  are remembered between runs, in `settings.json`; the speed, transpose, loop and parts still start
+  afresh with each song.
+- With the colors by part, a part's black-key notes fall in a slightly shifted, slightly darker shade of its color, so they stand apart from its white-key notes.
+- The Play, Mute and Solo boxes take the mouse alike: a click toggles the box alone; a right-click
+  checks it on that part only (for Play, only among the parts on the same roll); a middle-click on
+  Play or Mute plays and mutes the part at once, and on Solo solos and plays it. Play and mute
+  together, and solo and play together, moved from the right-click to the middle-click.
+- A soft drum hit no longer has a white line along its bottom: its darker shade marks it, and only a
+- strong hit keeps its line along the top.
+- The screen shows one part at a time: until a part is played, only the part in focus falls
+  (at first the busiest; Page Up/Down or a click on a part's name moves it), and the parts list
+  shows a timeline of where each part plays. A click on the Play heading plays every part, so
+  every part falls as before.
+- A part keeps its color when played: its falling notes, its name's chip and its timeline stay
+  as they were, and only its name in the parts list turns white.
+- When the drums are alone on the screen, they take the whole width with no keyboard, in thirteen
+  lanes: closed, pedal and open hi-hat, side stick, snare, clap, kick, three toms, crash, ride and
+  other.
+- The two small lines of keys under the title are gone: **H** (or **?**), or a click on "H: keys" on the title line, opens a sheet of every key over the song, in the full text size and grouped by what they are for, with pages when the window is too small for all of it.
+- One part is always played: a song opens with its busiest part played, and the last part played
+  cannot be unchecked. Clicking a part's name no longer changes what is shown; `0` plays only the
+  part under the cursor; a second click on the Play heading goes back to the part played last.
+- A click on a part's name only selects its line; right-click the name to play that part and no
+  other on the first roll, leaving the parts on the other rolls as they are.
+- Clicking a part's name selects its line in the parts list; right-clicking it also plays that
+  part and no other.
+- Right-clicking the Play box of the only part played toggles its mute and keeps it played,
+  instead of being refused.
+- The parts list has a column of its own at the right, so it no longer covers the notes and keys; its switches are rounded check boxes, closer together.
+- **Tab** steps the parts list through four views (everything, no timeline, names only, hidden), **Shift+Tab** back; `--parts-view` picks one at the start.
+- Reset and the curated / by channel switch moved from the parts list's heading to the control strip, where the switch is one **By channel** button, lit when on; the parts list is narrower for it, and its timeline column takes 6% of the window (60 to 120 pixels) instead of a fixed 120.
+- The Package Builder edits a song's parts on a page of its own, opened with ♫ in the song list or *Edit the parts* on the song's page, which now only shows the parts, fixes and transpose. The parts page has **Play on the app**, sending the song to PianoMachine with what the page shows.
+- A **Play all** button, left of Reset under the parts list, plays every part until it is clicked
+  again, which puts every Play box back exactly as it was. While it is on, the Play boxes are
+  green and still switch as usual. A click on the Play heading no longer does anything.
+- **Reset** (and **R**) now asks to be confirmed: the first click lights the button as "Sure?", and
+  only a second click within a few seconds resets the parts.
+- Clicking **Play all** also colors the notes by part, and ending it puts your colors back; Pitch
+  still switches in the meantime. A right-click on **Play all** starts it without changing the
+  colors.
+- Switching a packaged song between its curated parts and parts by channel carries on where it
+  was, keeping the loop and transpose, instead of starting again from the beginning.
+- Always showing the drum lanes (D) is remembered for the next start, like the other switches.
+- The activity lights (N) are remembered for the next start, like the other switches.
+- The **Reset** button moved from the control strip back to the parts list, on a line of its own under the parts, where it is harder to click by mistake.
+- With more than one piano roll, each roll has its own color, always the same for the same roll:
+  its number at the top and the Roll box of every part on it are filled with it. Beside the
+  number are the pictures of the parts on that roll. A roll with no part on it is no longer
+  shown as an empty octave.
+- The part pictures beside a roll's number show only the parts played on that roll; with no part
+  played, every part's picture shows, dimmed.
+- Only the parts you play fall, on whichever piano roll they are: a part moved to another roll no
+  longer falls there unplayed. A middle-click on a part's Roll box moves it and plays it, and a
+  right-click that puts it on a new roll plays it too. The Roll box is no longer lit green.
+- With auto-fit and several rolls, a roll whose parts have finished, or rest for a long while,
+  shrinks to one octave, so the rolls still playing get its room.
+- The parts list's timeline shows how busy each part is, not only where it plays: a bar stands taller the more of the part's notes start there, compared across all the parts, and a stretch where the part only holds notes is a low bar.
+- Any number of piano rolls, up to nine, instead of one second roll. Alt+- and Alt+=, or the
+  Rolls buttons at the end of the control strip, take one away and add one, while the window has
+  room. The parts list's 2nd box is now a Roll box showing each part's roll: a click, the mouse
+  wheel over it, or Alt with the part's number moves the part to the next roll; a right-click or
+  Alt+Shift with the number puts it alone on a new roll. Each roll is numbered, and an empty one
+  shows an octave, dimmed. `--second` is replaced by `--rolls N` and `--roll R:N,N`.
+
+### Removed
+
+- The PM Spec Editor is gone: a song's parts are edited on its page in the Package Builder. The
+  setup programs take an installed Spec Editor away on upgrade; `pm-pack spec` and `pm-pack build`
+  still make packages from a spec.
+- A part can no longer be hidden (right-click on its Mute box, crossed box): with one part always
+  played it no longer changed what was drawn.
+
+### Fixed
+
+- A falling note on a black key is always drawn over the notes on the white keys beside it,
+  whatever part they belong to, so another part's note no longer hides it or its name.
+- The Package Builder keeps the page of the song list in the address, so reloading it, a bookmark
+  or the Songs tab comes back to the page you were on rather than to the first one.
+- With the drum lanes always shown (**D**), the drum notes fall in them whichever part is in focus,
+- whether a part is played or none is; before, the lanes stayed empty until the drums were picked.
+- With auto-fit on, another piano roll is no longer refused for lack of room when the keys auto-fit
+  shows leave room for it: the room is counted on the keys the rolls show together, section by
+  section, not on each roll's keys over the whole song.
+- On MIDI out, every new song starts with the keyboard put back in General MIDI mode, so it no
+  longer inherits the reverb, chorus, bend range, tuning or drum bank the song before set.
+- A song that makes a channel other than 10 a drum part, with Roland GS's "Use for Rhythm Part"
+- message, plays those drums as a drum kit and shows them in the drum lanes, rather than playing them
+- as a piano and showing them on the keyboard. MIDI out sends the message on, and a keyboard that
+- sends it lights that channel's keys as drum pads.
+- Words written once for each singer are read the way KaraokeMachine reads them: one singer's
+  words in full, and only the lines the others sing alone, so a shared chorus no longer leaves
+  fragments of two singers' lines, and a duet is left as it is.
+- A line that several singers sing together, in a file that gives each singer a track of words,
+  is shown once instead of once per singer ("Ain't Ain't Ain't Ain't").
+- With the colors by part, each name in the parts list sits on a chip drawn like that part's
+  falling notes, dim or bright with them, so a name no longer looks like another part's notes.
+- With **Repeats** off, a run's name stays on its first note instead of appearing on each later
+  note as the one before passes the keys, and a note back on its key after a rest of a second or
+  more is named again.
+- A right-click on a part's Roll box no longer refuses the new roll with "no room": the keys narrow to share the window, up to nine rolls.
+- A song that picks its drum kit with a bank the SoundFont does not have, as XG songs do, now plays
+  that kit (Power, Jazz, TR-808 and so on) on the built-in synthesizer, rather than the Standard kit.
+- Connecting Bluetooth headphones or a phone while the app runs no longer leaves it silent with "Failed to get audio client: cannot change thread mode" until a restart: the sound moves to the new default device.
+
 ## [0.5.0] - 2026-12-01
 
 ### Added
