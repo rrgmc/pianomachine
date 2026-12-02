@@ -96,6 +96,9 @@ pub struct DisplaySettings {
     pub part_lights: bool,
     /// How notes are colored (F1, F2), as `--colors` names it: `pitch` or `part`.
     pub colors: String,
+    /// Whether the General MIDI instrument names that name a part are said in the app's language
+    /// (Ctrl+Shift+L), rather than in their original English.
+    pub translate_instruments: bool,
 }
 
 impl Default for DisplaySettings {
@@ -108,6 +111,7 @@ impl Default for DisplaySettings {
             drums_always: false,
             part_lights: true,
             colors: scheme_name(Scheme::default()).to_owned(),
+            translate_instruments: true,
         }
     }
 }

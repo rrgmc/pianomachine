@@ -124,7 +124,9 @@
 //! **Ctrl+L**, on either screen, opens the list of languages the app speaks (US English and
 //! Brazilian Portuguese, each named in itself, after the system's): the choice takes effect at
 //! once and is remembered. `--locale TAG` chooses one for a run only, and `--language-list` draws
-//! the list in a screenshot. See [`words`].
+//! the list in a screenshot. **Ctrl+Shift+L** says the General MIDI instrument names that name
+//! parts in that language or in their original English, remembered too;
+//! `--instrument-names translated|original` for a run. See [`words`].
 
 mod audio;
 mod browser;
@@ -261,6 +263,7 @@ fn keys_sheet(page: usize) -> HelpSheet {
                 ("F1 / F2", "keys-colors"),
                 ("N", "keys-part-lights"),
                 ("D", "keys-drums-always"),
+                ("Ctrl+Shift+L", "keys-instrument-names"),
             ],
         ),
     ];
@@ -296,7 +299,7 @@ const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] 
                      [--speed PERCENT] \
                      [--transpose N] \
                      [--loop A,B] [--metronome] [--no-count-in] [--click-volume PERCENT] \
-                     [--lyrics on|off] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--no-lights] [--drums] [--parts-view full|switches|names|hidden] \
+                     [--lyrics on|off] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--no-lights] [--drums] [--parts-view full|switches|names|hidden] \
                      [--colors pitch|part] [--api-port N | --no-api] [SONG.mid | PACKAGE.pmpkg]\n       \
                      pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT] \
                      [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--rolls N] \
@@ -329,6 +332,9 @@ struct Args {
     roll: Vec<(usize, u8)>,
     /// Whether the parts list has its lights, lit while a part's note sounds.
     lights: bool,
+    /// Whether the General MIDI instrument names are said in the app's language at the start,
+    /// rather than in their original English.
+    translate_instruments: bool,
     /// How much of the parts list shows at the start (`--parts-view`).
     parts_view: PartsView,
     /// Whether the drum lanes are shown whenever the song has drums (`--drums`).
@@ -467,6 +473,7 @@ fn parse_args(settings: &Settings) -> Result<Args> {
         rolls: 1,
         roll: Vec::new(),
         lights: settings.display.part_lights,
+        translate_instruments: settings.display.translate_instruments,
         parts_view: PartsView::Full,
         drums: settings.display.drums_always,
         by_channel: false,
@@ -567,6 +574,13 @@ fn parse_args(settings: &Settings) -> Result<Args> {
                     .and_then(|s| s.to_str())
                     .and_then(Scheme::from_name)
                     .context("--colors needs pitch or part")?;
+            }
+            Some("--instrument-names") => {
+                args.translate_instruments = match it.next().as_ref().and_then(|s| s.to_str()) {
+                    Some("translated") => true,
+                    Some("original") => false,
+                    _ => bail!("--instrument-names needs translated or original"),
+                };
             }
             Some("--lyrics") => {
                 args.lyrics = match it.next().as_ref().and_then(|s| s.to_str()) {
@@ -1196,7 +1210,7 @@ impl Loaded {
             .iter()
             .enumerate()
             .map(|(i, part)| PartLine {
-                name: part.name.clone(),
+                name: words::instrument_name(&part.name),
                 key: char::from_digit(i as u32 + 1, 10).filter(|_| i < 9),
                 played: self.played[i],
                 muted: self.muted[i],
@@ -2097,6 +2111,11 @@ impl App {
     /// Returns whether the key was taken: the open list takes every key.
     fn language_key(&mut self, key: Keycode, keymod: Mod) -> bool {
         let ctrl = keymod.intersects(Mod::LCTRLMOD | Mod::RCTRLMOD);
+        let shift = keymod.intersects(Mod::LSHIFTMOD | Mod::RSHIFTMOD);
+        if self.language_list.is_none() && key == Keycode::L && ctrl && shift {
+            self.toggle_instrument_names();
+            return true;
+        }
         let Some(list) = &mut self.language_list else {
             if key == Keycode::L && ctrl {
                 // Over everything: the keys sheet closes, and a port list waits beneath.
@@ -2121,6 +2140,19 @@ impl App {
             _ => {}
         }
         true
+    }
+
+    /// Says the General MIDI instrument names in the app's language, or back in their original
+    /// English (Ctrl+Shift+L), and remembers it.
+    fn toggle_instrument_names(&mut self) {
+        let translate = !self.settings.display.translate_instruments;
+        words::set_translate_instruments(translate);
+        self.remember(|s| s.display.translate_instruments = translate);
+        self.notify(say(if translate {
+            "notice-instruments-translated"
+        } else {
+            "notice-instruments-original"
+        }));
     }
 
     /// A left click while the language list is open, at `(x, y)` in a frame `size`: a line
@@ -3208,6 +3240,7 @@ pub fn main() -> Result<()> {
         Settings::load()
     };
     let args = parse_args(&settings)?;
+    words::set_translate_instruments(args.translate_instruments);
     words::set_locale(words::chosen_or_system(
         args.locale.as_deref().or(settings.locale.as_deref()),
     ));
