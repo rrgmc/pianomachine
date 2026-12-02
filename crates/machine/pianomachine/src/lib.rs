@@ -1608,45 +1608,18 @@ impl App {
         self.set_played(part, true);
     }
 
-    /// Changes the piano rolls with `change`, which says why when it refuses. With more rolls
-    /// than before, the change stands only when the window has room for them; otherwise it is
-    /// undone, with a notice.
+    /// Changes the piano rolls with `change`, which says why when it refuses. The window's width
+    /// never refuses a roll: the keys narrow to share it.
     fn change_rolls(&mut self, change: impl FnOnce(&mut Loaded) -> Result<(), String>) {
         let Some(loaded) = &mut self.loaded else {
             return;
         };
-        // A change may play the part it moves, which the room for the rolls then counts.
-        let before = (
-            loaded.roll.clone(),
-            loaded.rolls,
-            loaded.played.clone(),
-            loaded.cursor,
-            loaded.last,
-        );
+        let before = loaded.rolls;
         if let Err(why) = change(loaded) {
             return self.notify(why);
         }
         let rolls = loaded.rolls;
-        if rolls > before.1 {
-            let overlay = self.overlay();
-            let fits = self.layout_shown().is_some_and(|shown| {
-                self.screen
-                    .rolls_fit(&self.text, self.frame_size, &overlay, shown)
-            });
-            if !fits {
-                if let Some(loaded) = &mut self.loaded {
-                    (
-                        loaded.roll,
-                        loaded.rolls,
-                        loaded.played,
-                        loaded.cursor,
-                        loaded.last,
-                    ) = before;
-                }
-                return self.notify("No room for another roll: make the window wider");
-            }
-        }
-        if rolls != before.1 {
+        if rolls != before {
             self.notify(match rolls {
                 1 => "One roll".to_owned(),
                 n => format!("{n} rolls"),
