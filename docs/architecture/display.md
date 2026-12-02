@@ -344,6 +344,11 @@ loaded twice, at the size asked and at 0.7 of it as `Text::small`, which the con
 the parts list use; with no font, the small size is the debug font at scale 1. A string the font
 cannot render is drawn in the debug font instead, and with no font at all every string is.
 
+**Kerning is off on every face.** SDL3_ttf 3.2.2 without HarfBuzz moves the second glyph of a
+kerned pair but not the pen, so the glyph after the pair keeps its unkerned place: DejaVu Sans,
+the iPad's font, drew "Type" as "Ty pe" (2026-12-02). Helvetica, the Mac's, kerns no pair that
+showed it. HarfBuzz, which kerns correctly, stays off for the Windows link.
+
 **Each size keeps the strings it has drawn as textures** (`Rendered`, KaraokeMachine's `TextCache`
 cut down), keyed by the words and the color, up to four megapixels, the least recently wanted
 dropped first. Rendering and uploading every string again on every frame made an iPad's screen
