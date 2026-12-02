@@ -36,7 +36,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 ## [The screen](display.md)
 
 - [Only the parts being played are drawn](display.md#only-the-parts-being-played-are-drawn)
-- [A part can be muted and hidden at once](display.md#a-part-can-be-muted-and-hidden-at-once)
+- [A part is no longer hidden](display.md#a-part-is-no-longer-hidden)
 - [With no part played, the part in focus is drawn](display.md#with-no-part-played-the-part-in-focus-is-drawn)
 - [One part on the screen, the rest on a timeline](display.md#one-part-on-the-screen-the-rest-on-a-timeline)
 - [Each part's kind of instrument is drawn before its name](display.md#each-parts-kind-of-instrument-is-drawn-before-its-name)

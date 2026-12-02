@@ -35,9 +35,10 @@
 //! part's name puts the parts list's cursor on it; a right-click also plays that part and stops
 //! the other parts on the first roll, leaving the other rolls' parts as they are. Shift with the number, or a click
 //! on the Mute box, toggles mute; Ctrl with the number, or a click on the Solo box, toggles solo.
-//! A right-click on the Solo box toggles solo and sets play to match; a right-click on the Play
-//! box toggles play and sets mute to match, or, on the only part played, toggles mute alone; a right-click on the Mute box toggles mute and hides
-//! the part to match, so a part muted that way and not played is not drawn.
+//! The three boxes take the mouse alike: a left-click toggles the box alone; a right-click checks
+//! it and unchecks the others in its column (for Play, only the parts on the same roll); a
+//! middle-click on Play or Mute toggles both play and mute, and on Solo both solo and play (on the
+//! only part played, which stays played, it toggles the other switch alone).
 //! Any part, past 9 too, is reached with the parts list's cursor: Page Up and Page Down move it,
 //! Enter toggles play, Shift+Enter mute and Ctrl+Enter solo; the list scrolls with it, and with
 //! the mouse wheel. `0` plays only the part in focus, Shift+`0` unmutes all and Ctrl+`0` unsolos
@@ -797,9 +798,6 @@ struct Loaded {
     /// Whether each part is silent, by part number. The UI's copy; the audio thread reads
     /// [`pm_audio::Shared::mutes`].
     muted: Vec<bool>,
-    /// Whether each part is hidden as well as muted, by part number: while not played, its notes
-    /// are drawn nowhere. Unmuting a part shows it again.
-    hidden: Vec<bool>,
     /// Whether each part is soloed, by part number: while any is, the others and the notes in no
     /// part are silent too. [`App::sync_mutes`] gives the audio thread what results.
     solo: Vec<bool>,
@@ -846,7 +844,6 @@ impl Loaded {
             played: (0..count).map(|part| part == busiest).collect(),
             last: busiest,
             muted: vec![false; count],
-            hidden: vec![false; count],
             solo: vec![false; count],
             roll: vec![0; count],
             rolls: 1,
@@ -859,11 +856,11 @@ impl Loaded {
         }
     }
 
-    /// Every part back as the song opened: only the busiest played, none muted, hidden or soloed,
+    /// Every part back as the song opened: only the busiest played, none muted or soloed,
     /// one piano roll, and every drum lane sounding. The cursor and the scroll stay.
     fn reset(&mut self) {
         self.play_only(self.busiest);
-        for switches in [&mut self.muted, &mut self.hidden, &mut self.solo] {
+        for switches in [&mut self.muted, &mut self.solo] {
             switches.fill(false);
         }
         self.roll.fill(0);
@@ -1008,6 +1005,39 @@ impl Loaded {
         }
     }
 
+    /// Plays `part` and stops every other part on its roll: a right-click on its Play box. The
+    /// parts on other rolls stay as they were.
+    fn play_only_on_roll(&mut self, part: usize) {
+        let Some(&roll) = self.roll.get(part) else {
+            return;
+        };
+        for (i, played) in self.played.iter_mut().enumerate() {
+            if self.roll[i] == roll {
+                *played = i == part;
+            }
+        }
+        self.cursor = Some(part);
+        self.last = part;
+    }
+
+    /// Mutes `part` and unmutes every other part: a right-click on its Mute box.
+    fn mute_only(&mut self, part: usize) {
+        if part < self.muted.len() {
+            for (i, muted) in self.muted.iter_mut().enumerate() {
+                *muted = i == part;
+            }
+        }
+    }
+
+    /// Solos `part` and unsolos every other part: a right-click on its Solo box.
+    fn solo_only(&mut self, part: usize) {
+        if part < self.solo.len() {
+            for (i, solo) in self.solo.iter_mut().enumerate() {
+                *solo = i == part;
+            }
+        }
+    }
+
     /// Whether `part` is the only part played, which cannot be taken away.
     fn only_played(&self, part: usize) -> bool {
         self.played
@@ -1089,7 +1119,7 @@ impl Loaded {
             note_names,
             repeated_names,
             muted: &self.muted,
-            hidden: &self.hidden,
+            hidden: &[],
             solo: &self.solo,
             loop_marks: [practice.loop_a, practice.loop_b],
             transpose: practice.transpose,
@@ -1115,7 +1145,6 @@ impl Loaded {
                 key: char::from_digit(i as u32 + 1, 10).filter(|_| i < 9),
                 played: self.played[i],
                 muted: self.muted[i],
-                hidden: self.hidden[i],
                 solo: self.solo[i],
                 roll: self.roll[i],
                 color: (scheme == Scheme::Part).then(|| pm_display::color::part_color(i)),
@@ -1445,7 +1474,7 @@ impl App {
         }
     }
 
-    /// Toggles play on `part` and sets mute to match: played and muted, or neither. Right-click on
+    /// Toggles play on `part` and sets mute to match: played and muted, or neither. Middle-click on
     /// the Play box, to take a part over on one's own instrument without hearing it twice. On the
     /// only part played, which stays played, it toggles mute alone.
     fn toggle_played_and_muted(&mut self, part: usize) {
@@ -1462,6 +1491,43 @@ impl App {
         }
     }
 
+    /// Toggles mute on `part` and sets play to match: muted and played, or neither. Middle-click on
+    /// the Mute box, the same pair as on the Play box. On the only part played, which stays
+    /// played, it toggles mute alone.
+    fn toggle_muted_and_played(&mut self, part: usize) {
+        let muted = self
+            .loaded
+            .as_ref()
+            .and_then(|l| l.muted.get(part).copied());
+        if let Some(muted) = muted {
+            self.set_played(part, !muted);
+            self.set_muted(part, !muted);
+        }
+    }
+
+    /// Plays `part` and stops the others on its roll: right-click on the Play box.
+    fn play_only_on_roll(&mut self, part: usize) {
+        if let Some(loaded) = &mut self.loaded {
+            loaded.play_only_on_roll(part);
+        }
+    }
+
+    /// Mutes `part` and unmutes every other: right-click on the Mute box.
+    fn mute_only(&mut self, part: usize) {
+        if let Some(loaded) = &mut self.loaded {
+            loaded.mute_only(part);
+        }
+        self.sync_mutes();
+    }
+
+    /// Solos `part` and unsolos every other: right-click on the Solo box.
+    fn solo_only(&mut self, part: usize) {
+        if let Some(loaded) = &mut self.loaded {
+            loaded.solo_only(part);
+        }
+        self.sync_mutes();
+    }
+
     fn toggle_play_all(&mut self) {
         if let Some(loaded) = &mut self.loaded {
             loaded.toggle_play_all();
@@ -1475,18 +1541,12 @@ impl App {
         }
     }
 
-    /// Mutes or unmutes `part`. Unmuting shows it again if it was hidden.
+    /// Mutes or unmutes `part`.
     fn set_muted(&mut self, part: usize, muted: bool) {
-        let Some(loaded) = &mut self.loaded else {
-            return;
-        };
-        let Some(slot) = loaded.muted.get_mut(part) else {
+        let Some(slot) = self.loaded.as_mut().and_then(|l| l.muted.get_mut(part)) else {
             return;
         };
         *slot = muted;
-        if !muted {
-            loaded.hidden[part] = false;
-        }
         self.sync_mutes();
     }
 
@@ -1506,7 +1566,7 @@ impl App {
         }
     }
 
-    /// Toggles solo on `part` and sets play to match: soloed and played, or neither. Right-click
+    /// Toggles solo on `part` and sets play to match: soloed and played, or neither. Middle-click
     /// on the Solo box, to pick the part to practice and hear it alone in one go.
     fn toggle_solo_and_played(&mut self, part: usize) {
         let solo = self.loaded.as_ref().and_then(|l| l.solo.get(part).copied());
@@ -1539,19 +1599,6 @@ impl App {
         if let Some(muted) = muted {
             self.set_muted(part, !muted);
         }
-    }
-
-    /// Toggles mute on `part` and hides it to match: muted and hidden, or neither. Right-click on
-    /// the Mute box, to take a part out of the song, its notes off the screen too.
-    fn toggle_muted_and_hidden(&mut self, part: usize) {
-        let Some(loaded) = &mut self.loaded else {
-            return;
-        };
-        let Some(muted) = loaded.muted.get(part).copied() else {
-            return;
-        };
-        loaded.hidden[part] = !muted;
-        self.set_muted(part, !muted);
     }
 
     /// Mutes or unmutes the drums of `lane`, in every part. Left-click on its pad.
@@ -2472,10 +2519,10 @@ impl App {
         }
     }
 
-    /// A right-click on the song screen at `x`, `y`: on a part's Solo box, toggles solo and play
-    /// together; on its Play box, play and mute together; on its Mute box, mute and hidden
-    /// together; on its Roll box, puts it alone on a new roll and plays it; on its name, selects it
-    /// and plays it and no other; on a drum pad, toggles that drum's solo.
+    /// A right-click on the song screen at `x`, `y`: on a part's Play box, plays it and stops the
+    /// others on its roll; on its Mute box, mutes it and unmutes every other; on its Solo box, solos it and unsolos every other; on its
+    /// Roll box, puts it alone on a new roll and plays it; on its name, selects it and plays it and
+    /// no other on the first roll; on a drum pad, toggles that drum's solo.
     fn song_right_click(&mut self, size: (f32, f32), x: f32, y: f32) {
         if self.keys_page.is_some() {
             return;
@@ -2486,9 +2533,9 @@ impl App {
         }
         let overlay = self.overlay();
         match self.screen.panel_hit(&self.text, size, &overlay, x, y) {
-            Some(PanelHit::Solo(part)) => self.toggle_solo_and_played(part),
-            Some(PanelHit::Play(part)) => self.toggle_played_and_muted(part),
-            Some(PanelHit::Mute(part)) => self.toggle_muted_and_hidden(part),
+            Some(PanelHit::Play(part)) => self.play_only_on_roll(part),
+            Some(PanelHit::Mute(part)) => self.mute_only(part),
+            Some(PanelHit::Solo(part)) => self.solo_only(part),
             Some(PanelHit::Roll(part)) => self.change_rolls(|loaded| loaded.new_roll(part)),
             Some(PanelHit::Name(part)) => {
                 if let Some(loaded) = &mut self.loaded {
@@ -2563,13 +2610,24 @@ impl App {
         }
     }
 
-    /// A middle-click on the song screen at `x`, `y`: on a part's Roll box, moves it to the next
-    /// roll and plays it.
+    /// A middle-click on the song screen at `x`, `y`: on a part's Play box, toggles play and mute
+    /// together; on its Mute box, mute and play together; on its Solo box, solo and play together;
+    /// on its Roll box, moves it to the next roll and plays it.
     fn song_middle_click(&mut self, size: (f32, f32), x: f32, y: f32) {
+        if self.keys_page.is_some() {
+            return;
+        }
+        #[cfg(feature = "midi")]
+        if self.port_list.is_some() {
+            return;
+        }
         let overlay = self.overlay();
-        if let Some(PanelHit::Roll(part)) = self.screen.panel_hit(&self.text, size, &overlay, x, y)
-        {
-            self.step_roll_and_play(part);
+        match self.screen.panel_hit(&self.text, size, &overlay, x, y) {
+            Some(PanelHit::Play(part)) => self.toggle_played_and_muted(part),
+            Some(PanelHit::Mute(part)) => self.toggle_muted_and_played(part),
+            Some(PanelHit::Solo(part)) => self.toggle_solo_and_played(part),
+            Some(PanelHit::Roll(part)) => self.step_roll_and_play(part),
+            _ => {}
         }
     }
 
@@ -3391,7 +3449,6 @@ mod tests {
         );
         loaded.played[1] = true;
         loaded.muted[1] = true;
-        loaded.hidden[1] = true;
         loaded.solo[0] = true;
         loaded.rolls = 3;
         loaded.roll[1] = 2;
@@ -3399,7 +3456,6 @@ mod tests {
         loaded.drum_solo[DrumLane::Snare as usize] = true;
         loaded.cursor = Some(1);
         loaded.reset();
-        assert!(!loaded.hidden.contains(&true), "every part shown");
         assert_eq!(
             (
                 loaded.played,
@@ -3506,6 +3562,43 @@ mod tests {
         loaded.pick_and_play(1);
         assert_eq!(loaded.played, [false, true]);
         assert_eq!((loaded.roll[1], loaded.last), (1, 1));
+    }
+
+    #[test]
+    fn a_right_click_on_play_stops_only_the_others_on_its_roll() {
+        let mut loaded = two_parts();
+        loaded.played.fill(true);
+        loaded.rolls = 2;
+        loaded.roll[1] = 1;
+        loaded.play_only_on_roll(0);
+        assert_eq!(loaded.played, [true, true], "the other roll's part stays");
+        loaded.roll[1] = 0;
+        loaded.play_only_on_roll(1);
+        assert_eq!(loaded.played, [false, true], "same roll: only that part");
+        assert_eq!((loaded.cursor, loaded.last), (Some(1), 1));
+        loaded.play_only_on_roll(5);
+        assert_eq!(
+            loaded.played,
+            [false, true],
+            "a part past the song is ignored"
+        );
+    }
+
+    #[test]
+    fn a_right_click_on_mute_or_solo_checks_only_that_part() {
+        let mut loaded = two_parts();
+        loaded.muted = vec![false, true];
+        loaded.mute_only(0);
+        assert_eq!(loaded.muted, [true, false]);
+        loaded.solo = vec![true, true];
+        loaded.solo_only(1);
+        assert_eq!(loaded.solo, [false, true]);
+        loaded.mute_only(5);
+        loaded.solo_only(5);
+        assert_eq!(
+            (&loaded.muted[..], &loaded.solo[..]),
+            (&[true, false][..], &[false, true][..])
+        );
     }
 
     #[test]

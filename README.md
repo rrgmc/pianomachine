@@ -182,13 +182,15 @@ Play and Mute are separate switches, so you can choose:
 - **play along with a guide**: play the part and leave it sounding;
 - **play it alone**: play the part and mute it, so you carry it yourself.
 
-Shortcuts:
+The three boxes take the mouse the same way:
 
-- **Right-click Play** to play and mute the part at once. Right-click again to
-  undo both. On the only part played, which stays played, it just mutes or unmutes it.
-- **Right-click Solo** to solo and play the part at once. Right-click again to undo both.
-- **Right-click Mute** to mute the part and hide it as well (the box shows a cross): while you are not
-  playing it, its notes are not drawn at all. A plain click only mutes.
+- **Click** a box to check or uncheck it, and nothing else.
+- **Right-click** a box to check it and uncheck it on every other part: only this part muted, only
+  this part soloed. For Play it is only the parts on the same [piano roll](#more-piano-rolls), so
+  the parts you keep on other rolls stay played.
+- **Middle-click Play or Mute** to play and mute the part at once; middle-click again to undo both.
+  On the only part played, which stays played, it just mutes or unmutes it.
+- **Middle-click Solo** to solo and play the part at once; middle-click again to undo both.
 
 For every part at once:
 
