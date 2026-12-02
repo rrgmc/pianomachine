@@ -23,7 +23,9 @@ pub use fixes::{
     BEND_CENTER, CC_BANK_SELECT_LSB, CC_BANK_SELECT_MSB, CHANNELS, FIRST_KIT_BANK, Fix,
     RECENTER_GAP_US, automatic_fixes,
 };
-pub use lyrics::{LyricLine, LyricsHints, SYLLABLE_DIVIDER, Syllable, is_known_encoding};
+pub use lyrics::{
+    ChordMark, LyricLine, LyricsHints, SYLLABLE_DIVIDER, Syllable, is_known_encoding,
+};
 pub use parts::{GM_PROGRAMS, MAX_PARTS, NO_PART, Part, Parts, Selector, suggest_parts};
 pub use tempo::{Beat, DEFAULT_US_PER_QUARTER, Tempo, TempoMap, TimeSignature};
 
@@ -283,6 +285,9 @@ pub struct Song {
     pub lyrics_divided: bool,
     /// Whether the file marks where its lines of words break, rather than leaving them inferred.
     pub lyrics_marked: bool,
+    /// The chord symbols the file marks among its words, by time, as written; empty for a file
+    /// that marks none. [`Song::transpose`] leaves them as written.
+    pub chord_marks: Vec<ChordMark>,
     /// Each track's name, decoded as the words are; `None` for a track without one.
     pub track_names: Vec<Option<String>>,
 }
@@ -412,6 +417,7 @@ impl Song {
             lyrics: lyrics.lines,
             lyrics_divided: lyrics.divided,
             lyrics_marked: lyrics.marked,
+            chord_marks: lyrics.chord_marks,
             track_names: lyrics.track_names,
         })
     }

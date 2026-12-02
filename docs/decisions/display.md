@@ -382,3 +382,30 @@ the falling notes** (2026-11-30; the row 2026-12-01).
   KaraokeMachine: once read this way their words are right. The Backstreet Boys file that showed
   it reads 49 lines, as KaraokeMachine reads it, where it read 174; over the first 60,000 files of
   the corpus, "God God on on high, high" and the like now read once.
+
+## A file's own chord marks are kept, for showing later
+
+**The chord symbols a file marks with `%` are kept with the song, as written, though nothing
+shows them yet** (2026-12-02). They still go from the words, as KaraokeMachine drops them; what
+changes is that they are no longer thrown away.
+
+- **Why**: a file's own chart is the best chord information a song can have. Chords detected from
+  the notes agree with a chart only about three beats in four, and charts are aligned with the
+  music (see [the research note](../research/chord-detection.md)); detection is the fallback, not
+  the replacement. Keeping them is the step every later use needs: chord symbols
+  over the roll or the words, a chord-complexity score.
+- **From any stream of lyric or text events, not only the words'**: most charts are elsewhere. A
+  Soft Karaoke file reads its words from its text track while a converter wrote the chords into
+  lyric events beside it, or a track of its own holds only the chords: of 73 `%` charts in one
+  folder of the corpus, the words' stream carried 3. One stream is kept, the one with the most
+  marks, so a chart written twice is not doubled.
+- **A chart is a habit, not a percent sign**: at least 8 marks at 8 moments, and mostly no longer
+  than a chord symbol (12 characters), so `%100` in a line of words, or a sequencer's notes listed
+  under the mark, are not a chart.
+- **As written** (`Bm7`, `LA-`, `FA7+`, `no_chord`): reading a symbol into a chord, in either
+  spelling, belongs to whatever shows it, and that reader skips what is no chord (a stray
+  `%Copyright MIDISONG` in one chart). A transposed song's marks still name the written chords
+  until then.
+- Charts in text or marker events without the `%` mark (`E  min_7th`, the French sequencers'
+  habit) are not kept yet: there the whole event is the symbol, and telling a chart from words
+  needs the symbol read.
