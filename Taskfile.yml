@@ -11,7 +11,7 @@
 #   task survey DIR=path/to/songs LIMIT=5000  # read every MIDI/KAR under DIR and count failures
 #   task roll-fit DIR=path/to/songs LIMIT=5000  # compare ways of resizing the roll's keys as a song plays
 #   task score-survey DIR=path/to/songs LIMIT=500  # suggest parts and score every file under DIR
-#   task chords DIR=path/to/songs LIMIT=5000  # score a prototype chord detector against the files' own chord charts
+#   task chords DIR=path/to/songs LIMIT=5000  # score the chord detector against the files' own chord charts (CHORDS_PARTS=1: per part too)
 #   task builder DIR=path/to/songs         # the Package Builder on a folder (or the one opened last)
 #   task builder-icon                      # draw the Package Builder's icon files again after changing it
 #   task icon                              # draw the app's and pm-pack's icons (icon/) again
@@ -297,7 +297,7 @@ tasks:
       - cargo run --release -q -p pm-song --example roll_fit -- "{{.DIR}}" {{.LIMIT}}
 
   chords:
-    desc: 'Score a prototype chord detector against the chord charts some MIDI/KAR files under DIR carry (at most LIMIT)'
+    desc: 'Score the chord detector against the chord charts some MIDI/KAR files under DIR carry (at most LIMIT); CHORDS_PARTS=1 scores it per part too'
     requires:
       vars: [DIR]
     cmds:

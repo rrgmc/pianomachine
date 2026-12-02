@@ -52,6 +52,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [A note's color is its pitch class](display.md#a-notes-color-is-its-pitch-class)
 - [Lyrics are shown as KaraokeMachine shows them](display.md#lyrics-are-shown-as-karaokemachine-shows-them)
 - [A file's own chord marks are kept, and can be shown over the lyrics](display.md#a-files-own-chord-marks-are-kept-and-can-be-shown-over-the-lyrics)
+- [Chords can be shown on the piano rolls, from the chart or detected per part](display.md#chords-can-be-shown-on-the-piano-rolls-from-the-chart-or-detected-per-part)
 
 ## [Playback](playback.md)
 

@@ -1,0 +1,1 @@
+- Chords on the rolls, an experimental setting (Settings, under Experimental, or `--roll-chords off|chart|detected`): a faint line across a piano roll where each chord starts, with its name, from the song's own chart or detected from each part's notes.

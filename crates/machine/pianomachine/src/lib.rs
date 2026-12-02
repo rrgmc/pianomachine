@@ -158,11 +158,11 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail};
 use pm_audio::{AudioOutput, Command};
-use pm_display::ChoiceHit;
 use pm_display::{
     BrowserLayout, BrowserView, ControlHit, Controls, DrumLane, DrumLanes, HelpSection, HelpSheet,
     LyricsView, Overlay, PanelHit, PartLine, Scheme, Screen, Shown, Text, draw_browser,
 };
+use pm_display::{ChoiceHit, RollChords};
 use pm_pkg::{Catalog, Grouping, Playable, SongEntry};
 use pm_song::{NO_PART, Parts, Song};
 use rustysynth::SoundFont;
@@ -309,7 +309,7 @@ const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] 
                      [--speed PERCENT] \
                      [--transpose N] \
                      [--loop A,B] [--metronome] [--no-count-in] [--click-volume PERCENT] \
-                     [--lyrics on|off] [--chords on|off] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--no-lights] [--drums] [--parts-view full|switches|names|hidden] \
+                     [--lyrics on|off] [--chords on|off] [--roll-chords off|chart|detected] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--no-lights] [--drums] [--parts-view full|switches|names|hidden] \
                      [--colors pitch|part] [--api-port N | --no-api] [SONG.mid | PACKAGE.pmpkg]\n       \
                      pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT] \
                      [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--rolls N] \
@@ -359,6 +359,8 @@ struct Args {
     lyrics: bool,
     /// Whether the chords a song marks are drawn over its lyrics at the start (`--chords`).
     chords: bool,
+    /// Which chords the piano rolls show at the start (`--roll-chords`).
+    roll_chords: RollChords,
     /// Whether falling notes carry their names at the start.
     note_names: bool,
     /// Whether every note of a run of one key is named at the start, not only the first.
@@ -499,6 +501,7 @@ fn parse_args(settings: &Settings) -> Result<Args> {
         },
         lyrics: settings.display.lyrics,
         chords: settings.display.chords,
+        roll_chords: settings.display.roll_chords(),
         note_names: settings.display.note_names,
         repeated_names: settings.display.repeated_names,
         auto_fit: settings.display.auto_fit,
@@ -605,6 +608,14 @@ fn parse_args(settings: &Settings) -> Result<Args> {
                     Some("off") => false,
                     _ => bail!("--lyrics needs on or off"),
                 };
+            }
+            Some("--roll-chords") => {
+                args.roll_chords = it
+                    .next()
+                    .as_ref()
+                    .and_then(|s| s.to_str())
+                    .and_then(RollChords::from_name)
+                    .context("--roll-chords needs off, chart or detected")?;
             }
             Some("--chords") => {
                 args.chords = match it.next().as_ref().and_then(|s| s.to_str()) {
@@ -1209,6 +1220,7 @@ impl Loaded {
             focus: self.focus(),
             lyrics,
             scheme,
+            roll_chords: RollChords::Off,
             song: &self.song,
             parts: &self.parts,
             played: &self.played,
@@ -1459,6 +1471,8 @@ struct App {
     lyrics_shown: bool,
     /// Whether the chords a song marks are drawn over its lyrics (Settings, experimental).
     chords_shown: bool,
+    /// Which chords the piano rolls show (Settings, experimental).
+    roll_chords: RollChords,
     /// Whether falling notes carry their note's name.
     note_names: bool,
     /// Whether every note of a run of one key is named, not only the first.
@@ -3175,6 +3189,7 @@ impl App {
             click_volume: self.practice.click_volume,
             views_folder: self.views_folder().map(|f| views::short_path(&f)),
             chords: self.chords_shown,
+            roll_chords: self.roll_chords,
         }
     }
 
@@ -3240,8 +3255,30 @@ impl App {
             Line::ClickVolume => self.step_click_volume(forward),
             Line::ViewsFolder => self.want_folder(FolderFor::Choose),
             Line::Chords => self.toggle_chords(),
+            Line::RollChords => self.step_roll_chords(forward),
             Line::Experimental => {}
         }
+    }
+
+    /// The next source of the chords on the piano rolls, `forward` or back (Settings,
+    /// experimental), remembered.
+    fn step_roll_chords(&mut self, forward: bool) {
+        self.roll_chords = self.roll_chords.step(forward);
+        let choice = self.roll_chords;
+        self.remember(|s| s.display.roll_chords = choice.name().to_owned());
+        let no_chart = choice == RollChords::Chart
+            && self
+                .loaded
+                .as_ref()
+                .is_some_and(|l| l.song.chord_marks.is_empty());
+        self.notify(if no_chart {
+            say("notice-no-chords")
+        } else {
+            say_with(
+                "notice-roll-chords",
+                &[("value", say(settings_menu::roll_chords_key(choice)).into())],
+            )
+        });
     }
 
     /// The chords a song marks drawn over its lyrics, or not (Settings, experimental),
@@ -3990,18 +4027,21 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
                 .draw(
                     canvas,
                     &app.text,
-                    Some(loaded.shown(
-                        &args.practice,
-                        app.lyrics_view(),
-                        args.scheme,
-                        held,
-                        (
-                            app.drums_always,
-                            args.note_names,
-                            args.repeated_names,
-                            args.auto_fit,
-                        ),
-                    )),
+                    Some(Shown {
+                        roll_chords: app.roll_chords,
+                        ..loaded.shown(
+                            &args.practice,
+                            app.lyrics_view(),
+                            args.scheme,
+                            held,
+                            (
+                                app.drums_always,
+                                args.note_names,
+                                args.repeated_names,
+                                args.auto_fit,
+                            ),
+                        )
+                    }),
                     args.at_us,
                     &overlay,
                 )
@@ -4104,6 +4144,7 @@ pub fn main() -> Result<()> {
         lyric_text,
         lyrics_shown: args.lyrics,
         chords_shown: args.chords,
+        roll_chords: args.roll_chords,
         note_names: args.note_names,
         repeated_names: args.repeated_names,
         auto_fit: args.auto_fit,
@@ -4370,8 +4411,9 @@ pub fn main() -> Result<()> {
                 .draw(
                     &mut canvas,
                     &app.text,
-                    app.loaded.as_ref().map(|l| {
-                        l.shown(
+                    app.loaded.as_ref().map(|l| Shown {
+                        roll_chords: app.roll_chords,
+                        ..l.shown(
                             &app.practice,
                             app.lyrics_view(),
                             app.scheme,

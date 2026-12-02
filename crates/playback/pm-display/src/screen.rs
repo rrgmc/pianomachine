@@ -41,6 +41,7 @@ use crate::help::{HelpLayout, HelpSheet};
 use crate::keyboard::{KeyRange, Keyboard, note_name};
 use crate::lyrics::{self, LyricsView, draw_lyrics};
 use crate::pictures;
+use crate::roll_chords::{self, RollChords};
 use crate::sections::{Change, Glide, Sections, widest_together};
 use crate::text::Text;
 use crate::view::{
@@ -237,6 +238,9 @@ pub struct Shown<'a> {
     pub lyrics: Option<LyricsView<'a>>,
     /// How notes are colored.
     pub scheme: Scheme,
+    /// Which chords the piano rolls show (experimental): none, the song's chart, or those
+    /// detected from each part's notes.
+    pub roll_chords: RollChords,
     /// Keys held down on a MIDI instrument, outside its drum channel, one bit per key: drawn with
     /// an outline and a mark, over whatever color the key has. 0 with no MIDI input.
     pub held: u128,
@@ -302,6 +306,13 @@ pub struct Screen {
     has_chords: bool,
     /// Height of the lyrics row over the falling notes; 0 with no row.
     lyrics_h: f32,
+    /// The chords detected from each part's notes, transposed, as the rolls label them: each
+    /// change's start and the chord's name, by part number. Empty for a screen not made for a
+    /// song.
+    part_chords: Vec<Vec<(u64, String)>>,
+    /// How long each part names a chord, in microseconds, by part number: a roll shows the
+    /// chords of the part on it that names them longest.
+    part_chords_us: Vec<u64>,
 }
 
 impl Default for Screen {
@@ -464,6 +475,8 @@ impl Screen {
             has_lyrics: false,
             has_chords: false,
             lyrics_h: 0.0,
+            part_chords: Vec::new(),
+            part_chords_us: Vec::new(),
         }
     }
 
@@ -538,6 +551,8 @@ impl Screen {
             }
         }
         screen.activity = timeline_heights(&sounding, &onsets);
+        (screen.part_chords, screen.part_chords_us) =
+            roll_chords::part_marks(song, parts, transpose);
         screen.views = screen
             .drum_parts
             .iter()
@@ -1040,6 +1055,9 @@ impl Screen {
                 .iter()
                 .map(|keyboard| Frame { keyboard, ..frame })
                 .collect();
+            if !drums_only {
+                self.draw_roll_chords(canvas, text, &frames, shown)?;
+            }
             self.draw_notes(canvas, &frames, shown, &mut lits)?;
             if let Some(fit) = &fit {
                 for (frame, change) in frames.iter().zip(&fit.coming) {
@@ -1488,6 +1506,51 @@ impl Screen {
             // Guides fall in the drum strip, which every frame shares: the first draws them.
             let roll = if is_guide { 0 } else { place.roll(part) };
             view.draw(canvas, &frames[roll], notes, starts, paint, &mut lits[roll])?;
+        }
+        Ok(())
+    }
+
+    /// The chords [`Shown::roll_chords`] asks for, across each roll of `frames`, behind its notes:
+    /// the song's chart on every roll, or on each the chords of the part drawn on it that names
+    /// chords longest.
+    fn draw_roll_chords(
+        &self,
+        canvas: &mut WindowCanvas,
+        text: &Text,
+        frames: &[Frame],
+        shown: Shown,
+    ) -> Result<(), sdl3::Error> {
+        let small = text.small();
+        match shown.roll_chords {
+            RollChords::Off => {}
+            RollChords::Chart => {
+                let Some(frame) = frames.first() else {
+                    return Ok(());
+                };
+                let marks = &shown.song.chord_marks;
+                let first = marks.partition_point(|m| m.time_us < frame.now_us);
+                let until = frame.now_us + frame.lookahead_us;
+                let in_view: Vec<(u64, &str)> = marks[first..]
+                    .iter()
+                    .take_while(|m| m.time_us <= until)
+                    .map(|m| (m.time_us, m.symbol.as_str()))
+                    .collect();
+                for frame in frames {
+                    roll_chords::draw(canvas, small, frame, &in_view)?;
+                }
+            }
+            RollChords::Detected => {
+                let place = Place::of(&shown);
+                let on_rolls = self.roll_parts(shown.played, shown.hidden, place);
+                for (frame, parts) in frames.iter().zip(&on_rolls) {
+                    let named = |p: &&usize| self.part_chords_us.get(**p).copied().unwrap_or(0);
+                    let Some(&part) = parts.iter().filter(|p| named(p) > 0).max_by_key(named)
+                    else {
+                        continue;
+                    };
+                    roll_chords::draw(canvas, small, frame, &self.part_chords[part])?;
+                }
+            }
         }
         Ok(())
     }
@@ -2728,6 +2791,7 @@ mod tests {
             loop_marks: [None; 2],
             transpose: 0,
             lyrics: None,
+            roll_chords: RollChords::Off,
             scheme: Scheme::default(),
             held: 0,
             held_drums: 0,
@@ -2773,6 +2837,7 @@ mod tests {
             loop_marks: [None; 2],
             transpose: 0,
             lyrics: None,
+            roll_chords: RollChords::Off,
             scheme: Scheme::default(),
             held: 0,
             held_drums: 0,
@@ -2816,6 +2881,7 @@ mod tests {
             loop_marks: [None; 2],
             transpose: 0,
             lyrics: None,
+            roll_chords: RollChords::Off,
             scheme: Scheme::default(),
             held: 0,
             held_drums: 0,
@@ -3145,6 +3211,7 @@ mod tests {
             loop_marks: [None; 2],
             transpose: 0,
             lyrics: None,
+            roll_chords: RollChords::Off,
             scheme: Scheme::default(),
             held: 0,
             held_drums: 0,
@@ -3322,6 +3389,7 @@ mod tests {
                 loop_marks: [None; 2],
                 transpose: 0,
                 lyrics: None,
+                roll_chords: RollChords::Off,
                 scheme: Scheme::default(),
                 held: 0,
                 held_drums: 0,
@@ -3429,6 +3497,7 @@ mod tests {
                 loop_marks: [None; 2],
                 transpose: 0,
                 lyrics: None,
+                roll_chords: RollChords::Off,
                 scheme: Scheme::default(),
                 held: 0,
                 held_drums: 0,
