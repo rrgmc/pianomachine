@@ -682,6 +682,8 @@ said-number-whole = A number is a whole number from 1.
 said-numbered = Numbered.
 said-removed = Removed.
 said-renumbered = Renumbered.
+said-source-added = Now sourced from { $name }. Press Add what is new to bring in its songs.
+said-source-removed = No longer sourced from { $name }. The songs it put in stay.
 said-say-where = Say where to write the package.
 said-built = Built { $name } with { $count ->
     [one] 1 song

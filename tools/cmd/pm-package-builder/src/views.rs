@@ -792,18 +792,30 @@ pub struct PackagePage {
     pub package: PackageRow,
     /// Its songs.
     pub members: String,
-    /// The favorites it is sourced from, and those it could be.
-    pub sources: Vec<FavoriteNode>,
-    /// The favorites it is not sourced from.
-    pub choices: Vec<FavoriteNode>,
-    /// Whether any favorite exists.
-    pub any_favorites: bool,
+    /// The favorites it is sourced from, drawn.
+    pub sourcing: String,
     /// The file it builds to by default.
     pub out_file: String,
     /// The renumber button, said with the first number.
     pub renumber: String,
     /// What the renumber button asks first.
     pub renumber_confirm: String,
+}
+
+/// The favorites a package is sourced from, and the picker for one more.
+#[derive(Template)]
+#[template(path = "package_sourcing.html")]
+pub struct PackageSourcing {
+    /// The package.
+    pub package_id: String,
+    /// The favorites it is sourced from.
+    pub sources: Vec<FavoriteNode>,
+    /// The favorites it is not sourced from.
+    pub choices: Vec<FavoriteNode>,
+    /// Whether any favorite exists.
+    pub any_favorites: bool,
+    /// Sent out of band.
+    pub oob: bool,
 }
 
 /// A package's songs.
