@@ -193,7 +193,8 @@ impl PartKind {
 /// What a click on the parts list hit.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PanelHit {
-    /// A part's Play box: toggle whether the player plays it.
+    /// A part's Play box, which also shows the roll it falls on: toggle whether the player plays
+    /// it; with Shift, or the wheel, move it to another roll.
     Play(usize),
     /// A part's name, or its row of the timeline: selects the part's line.
     Name(usize),
@@ -201,9 +202,6 @@ pub enum PanelHit {
     Mute(usize),
     /// A part's Solo box: toggle whether it is soloed.
     Solo(usize),
-    /// A part's Roll box: move it to the next roll; a middle-click plays it there too, and a
-    /// right-click puts it alone on a new roll and plays it.
-    Roll(usize),
     /// The Play all button, left of Reset: start the Play all mode, or end it.
     PlayAll,
     /// The Reset button on the list's last line: every part back as the song opened.
@@ -377,13 +375,12 @@ struct Panel {
     first: usize,
     /// How many parts are in view.
     rows: usize,
-    /// Left edges of the Play box's column, the Mute box's, the Solo box's, the Roll box's, the
-    /// light's, and the name's; the key's column is left of the Play box. The light's column is
-    /// empty with the lights off, and the boxes' with only the names shown.
+    /// Left edges of the Play box's column, the Mute box's, the Solo box's, the light's, and the
+    /// name's; the key's column is left of the Play box. The light's column is empty with the
+    /// lights off, and the boxes' with only the names shown.
     play_x: f32,
     mute_x: f32,
     solo_x: f32,
-    roll_x: f32,
     light_x: f32,
     /// Left edge of the timeline column, between the light's and the name's, and its width:
     /// [`Screen::timeline_w`] with the timeline shown, none otherwise.
@@ -436,12 +433,7 @@ impl Screen {
     const TIMELINE_W: (f32, f32) = (60.0, 120.0);
     /// The words for the parts list's columns of boxes, left to right, as message ids: their
     /// headings are pictures, and these are shown while the mouse is over a column.
-    const BOXES: [&str; 4] = [
-        "screen-box-play",
-        "screen-box-mute",
-        "screen-box-solo",
-        "screen-box-roll",
-    ];
+    const BOXES: [&str; 3] = ["screen-box-play", "screen-box-mute", "screen-box-solo"];
     /// The room between a part's name, or its chip, and the note marking the sung line.
     const NOTE_GAP: f32 = 6.0;
     /// The color of the note marking the part that plays the sung line.
@@ -449,8 +441,8 @@ impl Screen {
     /// The most piano rolls there can be: a roll's number is one digit.
     pub const MAX_ROLLS: u8 = 9;
     /// Each roll's own color, by its number from 0, the same whichever song is shown: its number
-    /// chip over the roll and the Roll box of every part on it are filled with it, so a part's
-    /// roll is told at a glance. One for each of the [`Self::MAX_ROLLS`].
+    /// chip over the roll and the Play box of every part played on it are filled with it, so a
+    /// part's roll is told at a glance. One for each of the [`Self::MAX_ROLLS`].
     const ROLL_COLORS: [Rgb; Self::MAX_ROLLS as usize] = [
         (130, 210, 140),
         (110, 170, 240),
@@ -469,8 +461,9 @@ impl Screen {
         let rolls = rolls.min(Self::MAX_ROLLS);
         (rolls > 1).then(|| Self::ROLL_COLORS[usize::from(roll.min(rolls - 1))])
     }
-    /// How bright a Roll box's color is for a part whose notes are not on the screen.
-    const OFF_SCREEN_ROLL: f32 = 0.35;
+    /// How bright a Play box's fill is for a part not played whose notes are on the screen all
+    /// the same: the part in focus, while no part is played.
+    const WATCHED_PLAY: f32 = 0.35;
 
     /// Whether `part`'s notes fall on the screen for `shown`: played, or not hidden while the
     /// screen [watches](watches).
@@ -916,7 +909,6 @@ impl Screen {
             play_x,
             mute_x: play_x + box_w,
             solo_x: play_x + 2.0 * box_w,
-            roll_x: play_x + 3.0 * box_w,
             light_x,
             timeline_x: light_x + light_w,
             timeline_w: overlay.timeline.map_or(0.0, |_| Self::timeline_w(width)),
@@ -974,7 +966,7 @@ impl Screen {
             return None;
         }
         let box_w = panel.mute_x - panel.play_x;
-        let columns = [panel.play_x, panel.mute_x, panel.solo_x, panel.roll_x];
+        let columns = [panel.play_x, panel.mute_x, panel.solo_x];
         Self::BOXES
             .into_iter()
             .zip(columns)
@@ -1046,10 +1038,8 @@ impl Screen {
         let part = line.checked_sub(1).filter(|p| *p < panel.rows)? + panel.first;
         Some(if (panel.mute_x..panel.solo_x).contains(&x) {
             PanelHit::Mute(part)
-        } else if (panel.solo_x..panel.roll_x).contains(&x) {
+        } else if (panel.solo_x..panel.light_x).contains(&x) {
             PanelHit::Solo(part)
-        } else if (panel.roll_x..panel.light_x).contains(&x) {
-            PanelHit::Roll(part)
         } else if x >= panel.light_x {
             PanelHit::Name(part)
         } else {
@@ -1236,7 +1226,7 @@ impl Screen {
         for (board, lit) in drawn.iter().zip(&lits) {
             self.draw_keyboard(canvas, board, hit_y, keys_h, lit, held)?;
         }
-        // Labeled whenever there are several rolls, as the Roll boxes are colored then, even
+        // Labeled whenever there are several rolls, as the Play boxes are colored then, even
         // with one drawn; and whenever a roll is named, or being named.
         let named = overlay.roll_names.iter().any(|n| !n.is_empty());
         let mut labels = self.roll_labels.borrow_mut();
@@ -1862,7 +1852,7 @@ impl Screen {
         let box_w = panel.mute_x - panel.play_x;
         let text_y = |line: usize| panel.line_y(line) + 3.0;
         let heading = Color::RGB(140, 140, 150);
-        let columns = [panel.play_x, panel.mute_x, panel.solo_x, panel.roll_x];
+        let columns = [panel.play_x, panel.mute_x, panel.solo_x];
         let switches = !overlay.parts_names_only;
         if switches && overlay.play_all {
             // The Play column, tinted from its heading to the last part in view: every Play box
@@ -1977,13 +1967,7 @@ impl Screen {
             let box_y = panel.line_y(line) + (panel.line_h - side) / 2.0;
             let check = Self::box_side(text);
             let check_y = panel.line_y(line) + (panel.line_h - check) / 2.0;
-            let play_fill = if overlay.play_all {
-                Self::PLAY_ALL_INK
-            } else {
-                (255, 220, 120)
-            };
             for (on, column, fill) in [
-                (part.played, panel.play_x, play_fill),
                 (part.muted, panel.mute_x, (230, 110, 110)),
                 (part.solo, panel.solo_x, (110, 190, 250)),
             ]
@@ -1999,32 +1983,9 @@ impl Screen {
                 pictures::check_box(canvas, rect, colors, mark)?;
             }
             if switches {
-                // The Roll box: says which roll the part falls on. With several rolls it is
-                // filled with that roll's color, as its number over the roll is; with one, it is
-                // never lit, as a switch is, and its number is dim, the usual case kept quiet. A
-                // part whose notes are not on the screen has its roll's color darkened.
-                let rect = FRect::new(panel.roll_x + (box_w - check) / 2.0, check_y, check, check);
-                let on_screen = drawn.get(i).copied().unwrap_or(true);
-                let (colors, ink) = match Self::roll_color(part.roll, rolls) {
-                    Some(fill) if on_screen => ((fill, fill, (24, 22, 28)), (24, 22, 28)),
-                    Some(fill) => {
-                        let dark = shade(fill, Self::OFF_SCREEN_ROLL);
-                        ((dark, dark, (24, 22, 28)), shade(fill, 0.9))
-                    }
-                    None => {
-                        let ink = if part.roll == 0 {
-                            (110, 110, 124)
-                        } else {
-                            (200, 200, 212)
-                        };
-                        (((38, 38, 50), (88, 88, 104), (24, 22, 28)), ink)
-                    }
-                };
-                pictures::check_box(canvas, rect, colors, pictures::Mark::None)?;
-                let number = (u32::from(part.roll) + 1).to_string();
-                let x = rect.x + (rect.w - small.width(&number)) / 2.0;
-                let y = rect.y + (rect.h - small.line_height()) / 2.0;
-                small.draw(canvas, &number, x, y, rgb(ink))?;
+                let rect = FRect::new(panel.play_x + (box_w - check) / 2.0, check_y, check, check);
+                let on_screen = drawn.get(i).copied().unwrap_or(part.played);
+                Self::draw_play_box(canvas, text, rect, part, rolls, overlay.play_all, on_screen)?;
             }
             // With notes in the part's own color, the name sits on a chip in the color of its
             // notes, the same whether it is played or not, so the two are matched at a glance; a
@@ -2110,6 +2071,52 @@ impl Screen {
             small.draw(canvas, &label, x + Panel::PAD / 2.0, y + 2.0, ink)?;
         }
         Ok(())
+    }
+
+    /// Draws `part`'s Play box in `rect`, which also says which of the `rolls` it falls on. Played,
+    /// it is filled: with its roll's color and number when there are several rolls, otherwise
+    /// checked, in the Play all mode's color while that is on. Not played, it is empty, its roll's
+    /// number still written in the roll's color with several rolls; and darkly filled when its
+    /// notes fall all the same (`on_screen`), the part in focus while none is played.
+    fn draw_play_box(
+        canvas: &mut WindowCanvas,
+        text: &Text,
+        rect: FRect,
+        part: &PartLine,
+        rolls: u8,
+        play_all: bool,
+        on_screen: bool,
+    ) -> Result<(), sdl3::Error> {
+        let dark: Rgb = (24, 22, 28);
+        let roll = Self::roll_color(part.roll, rolls);
+        let fill = roll.unwrap_or(if play_all {
+            Self::PLAY_ALL_INK
+        } else {
+            (255, 220, 120)
+        });
+        let (colors, ink) = if part.played {
+            ((fill, fill, dark), dark)
+        } else if on_screen {
+            let dim = shade(fill, Self::WATCHED_PLAY);
+            ((dim, dim, dark), shade(fill, 0.9))
+        } else {
+            let edge = roll.map_or((88, 88, 104), |c| shade(c, 0.6));
+            (((38, 38, 50), edge, dark), shade(fill, 0.9))
+        };
+        if roll.is_none() {
+            let mark = if part.played {
+                pictures::Mark::Check
+            } else {
+                pictures::Mark::None
+            };
+            return pictures::check_box(canvas, rect, colors, mark);
+        }
+        pictures::check_box(canvas, rect, colors, pictures::Mark::None)?;
+        let small = text.small();
+        let number = (u32::from(part.roll) + 1).to_string();
+        let x = rect.x + (rect.w - small.width(&number)) / 2.0;
+        let y = rect.y + (rect.h - small.line_height()) / 2.0;
+        small.draw(canvas, &number, x, y, rgb(ink))
     }
 
     /// Draws one part's row of the timeline in `row`: a bar over each stretch of the song where
@@ -3332,7 +3339,6 @@ mod tests {
         assert_eq!(hit(panel.play_x + 2.0, line(1)), Some(PanelHit::Play(0)));
         assert_eq!(hit(panel.mute_x + 2.0, line(1)), Some(PanelHit::Mute(0)));
         assert_eq!(hit(panel.solo_x + 2.0, line(2)), Some(PanelHit::Solo(1)));
-        assert_eq!(hit(panel.roll_x + 2.0, line(2)), Some(PanelHit::Roll(1)));
         assert_eq!(
             panel.light_x, panel.kind_x,
             "no light column with the lights off"
@@ -3390,7 +3396,6 @@ mod tests {
         assert_eq!(hint((panel.play_x + 2.0, line(0))), Some("screen-box-play"));
         assert_eq!(hint((panel.mute_x + 2.0, line(2))), Some("screen-box-mute"));
         assert_eq!(hint((panel.solo_x + 2.0, line(3))), Some("screen-box-solo"));
-        assert_eq!(hint((panel.roll_x + 2.0, line(1))), Some("screen-box-roll"));
         assert_eq!(hint((panel.name_x + 2.0, line(1))), None, "the names");
         assert_eq!(
             hint((panel.play_x + 2.0, line(4))),

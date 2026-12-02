@@ -230,12 +230,12 @@ A column of its own at the right, under the control strip and the lyrics, in the
 size: `Screen::roll_room` gives the rolls and the drum strip the width left of it (all of it when
 the list is hidden), and `pad_hit` lays the pads out in the same room. A heading, then a line per
 part: its key, a Play box, a Mute box, a Solo box (`pictures::check_box`, rounded, checked in
-the switch's color when on), a Roll box (the same box with the
-part's roll's number in it, from 1: with several rolls filled with that roll's
-`Screen::ROLL_COLORS` color, as `draw_roll_number`'s chip over the roll is, darkened
-(`Screen::OFF_SCREEN_ROLL`) for a part whose notes are not drawn (`Screen::drawn`); with one,
-unfilled and the number dim on the first roll), its light and its
-name.
+the switch's color when on), its light and its name. The Play box also shows the part's roll
+(`Screen::draw_play_box`): with several rolls it holds the roll's number, from 1, and played it is
+filled with that roll's `Screen::ROLL_COLORS` color, as `draw_roll_number`'s chip over the roll is;
+not played it is empty with the number in the roll's color, darkly filled
+(`Screen::WATCHED_PLAY`) when its notes are drawn all the same (`Screen::drawn`, the part in focus
+in watch mode). With one roll it is a plain check box.
 With `Overlay::parts_names_only` the box columns are left out, so the list is narrower and the
 rolls get the rest. Each box column is `Screen::box_side` or `Screen::heading_side`, whichever is
 wider, and `Panel::PAD`, whatever the language: its heading is a `pictures::heading`
@@ -259,8 +259,7 @@ layout needs the `Text`; the list is at most 45% of the window wide, and longer 
 edge. **Hits are worked out from the same layout that draws it** (`Screen::panel_hit`, given the
 `Text`), so a click on the key, the light or the Play box is `PanelHit::Play`, one on the name or
 the timeline `PanelHit::Name` (a click selects the line, a right-click also plays the part alone on the first roll), one on the
-Mute box `PanelHit::Mute`, one on the Solo box `PanelHit::Solo`, one on the Roll box
-`PanelHit::Roll`, one on the Play all button `PanelHit::PlayAll`, and one on Reset `PanelHit::Reset`;
+Mute box `PanelHit::Mute`, one on the Solo box `PanelHit::Solo`, one on the Play all button `PanelHit::PlayAll`, and one on Reset `PanelHit::Reset`;
 the two buttons share the line under the parts, Play all left of Reset. `Overlay::play_all` lights
 the button and draws the Play column, its heading and its checked boxes in the mode's color;
 `Overlay::reset_armed` lights Reset and labels it "Sure?" (the button is as wide as the wider label). Mouse positions come in window points and the screen lays out in pixels; the app

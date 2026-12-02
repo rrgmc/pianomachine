@@ -191,16 +191,15 @@ The parts list is in a column at the right, beside the falling notes. **Tab** st
 views, each narrower, so the notes get more of the width: everything (with the timelines, unless
 **G** hid them); only the names and lights; and hidden, with the control strip. **Shift+Tab** steps
 back. **Ctrl+Tab** hides the list, and pressed again brings back the view it had. Each part
-has three switches, check boxes, and a box with the number of its piano roll. The columns are headed
-by pictures (a play triangle, a crossed-out speaker, headphones, falling notes); point at a column to
-see its name:
+has three switches, check boxes. The columns are headed by pictures (a play triangle, a crossed-out
+speaker, headphones); point at a column to see its name. With more than one
+[piano roll](#more-piano-rolls), the Play box also shows the number of the roll the part falls on:
 
 | Switch | Key | What it does |
 |---|---|---|
 | **Play** | the part's number, or click Play; right-click the name to play only that part | Its notes fall on the screen. Only the parts you play are drawn. |
 | **Mute** | **Shift** + number, or click Mute | The part goes silent. |
 | **Solo** | **Ctrl** + number, or click Solo | Only soloed parts are heard. |
-| **Roll** | **Alt** + number, or click Roll | It moves to the next [piano roll](#more-piano-rolls), where its notes fall when played. |
 
 Play and Mute are separate switches, so you can choose:
 
@@ -272,11 +271,12 @@ with its own keyboard, and put each part on the one you want.
   take a roll away.
   Taking one away removes an empty roll if there is one; otherwise the last roll's parts move to
   the one before it.
-- The **Roll** box beside each part shows which roll it falls on when played. Click it, or turn
-  the mouse wheel over it, to move the part to the next roll (after the last it goes back to the
-  first). This does not play it; **middle-click Roll** to move it and play it.
-- **Right-click Roll** (or **Alt+Shift** + number) to put that part alone on a new roll at the
-  right, and play it.
+- Each part's **Play** box shows which roll it falls on: its number, filled with the roll's color
+  while the part is played, and written in that color while it is not. **Shift+click** it, turn the
+  mouse wheel over it, or press **Alt** + number, to move the part to the next roll (after the last
+  it goes back to the first). This does not play or stop it.
+- **Shift+right-click Play** (or **Alt+Shift** + number) to put that part alone on a new roll at
+  the right, and play it.
 - **Alt+]**, or the **Rotate** button beside the Rolls buttons, rotates the rolls: every part
   moves to the next roll, and the last roll's parts to the first (roll 1 to 2, 2 to 3, 3 to 1), so
   the rightmost roll comes to the left. **Alt+[** rotates them the other way.
@@ -285,8 +285,7 @@ with its own keyboard, and put each part on the one you want.
   roll with no part you play shows one octave, dimmed. A roll with no part on it at all is not
   shown until you move a part onto it; the other rolls keep their numbers.
 - With more than one roll, each roll has its own color, always the same for the same roll: its
-  number at the top is in that color, and so is the **Roll** box of every part on it, darker for a part
-  whose notes are not on the screen. Beside the
+  number at the top is in that color, and so is the **Play** box of every part on it. Beside the
   number are the pictures of the parts on that roll, dimmed for those you do not play.
 - **Name a roll**, such as "Right hand": click its number at the top of the roll, or press
   **Alt+N** for the roll of the part picked in the parts list (even with just one roll), type the
