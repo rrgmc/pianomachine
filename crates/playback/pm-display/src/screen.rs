@@ -1184,16 +1184,23 @@ impl Screen {
     }
 
     /// The kind pictures over each of `rolls` piano rolls, beside its number: every melodic part
-    /// of `parts` on it, in the list's order, in the part's color when notes are colored by part,
-    /// and dimmed while it is not played. A drum part falls in the drum strip, on no roll, and a
-    /// part on a roll past the last is on the last, where its notes fall.
+    /// of `parts` played on it, in the list's order, in the part's color when notes are colored by
+    /// part. While no part is played at all, the screen [watches](watches) and every melodic part
+    /// shows, dimmed. A drum part falls in the drum strip, on no roll, and a part on a roll past
+    /// the last is on the last, where its notes fall.
     fn roll_icons(&self, parts: &[PartLine], rolls: usize) -> Vec<Vec<(PartKind, Rgb)>> {
         let mut icons = vec![Vec::new(); rolls];
         let Some(last) = rolls.checked_sub(1) else {
             return icons;
         };
         let melodic = |i: usize| self.part_keys.get(i).is_some_and(Option::is_some);
-        for (_, part) in parts.iter().enumerate().filter(|&(i, _)| melodic(i)) {
+        let watching = !parts.iter().any(|part| part.played);
+        let shown = |part: &PartLine| watching || part.played;
+        for (_, part) in parts
+            .iter()
+            .enumerate()
+            .filter(|&(i, part)| melodic(i) && shown(part))
+        {
             let ink = part.color.unwrap_or((200, 200, 212));
             let ink = if part.played { ink } else { shade(ink, 0.4) };
             icons[usize::from(part.roll).min(last)].push((part.kind, ink));
@@ -3215,7 +3222,7 @@ mod tests {
     }
 
     #[test]
-    fn each_roll_shows_the_pictures_of_its_melodic_parts() {
+    fn each_roll_shows_the_pictures_of_its_played_parts() {
         // Two melodic parts and the drums.
         let song = Song {
             notes: vec![note(36, 0), note(64, 1), note(38, 9)],
@@ -3241,20 +3248,23 @@ mod tests {
         let icons = screen.roll_icons(&lines, 2);
         assert!(icons[0].is_empty(), "{icons:?}");
         let expected: Vec<(PartKind, Rgb)> = (0..count)
-            .filter(|&i| i != drums)
-            .map(|i| {
-                let ink = if i == 1 {
-                    shade((200, 100, 50), 0.4)
-                } else {
-                    (200, 100, 50)
-                };
-                (kinds[i], ink)
-            })
+            .filter(|&i| i != drums && i != 1)
+            .map(|i| (kinds[i], (200, 100, 50)))
             .collect();
         assert_eq!(
             icons[1], expected,
-            "the drums fall on no roll; unplayed is dim"
+            "the drums fall on no roll; an unplayed part shows none"
         );
+        // Nothing played: the screen watches, and every melodic part shows, dimmed.
+        for line in &mut lines {
+            line.played = false;
+        }
+        let icons = screen.roll_icons(&lines, 2);
+        let expected: Vec<(PartKind, Rgb)> = (0..count)
+            .filter(|&i| i != drums)
+            .map(|i| (kinds[i], shade((200, 100, 50), 0.4)))
+            .collect();
+        assert_eq!(icons[1], expected, "watching shows every part, dim");
     }
 
     #[test]
