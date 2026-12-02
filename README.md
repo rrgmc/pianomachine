@@ -522,6 +522,12 @@ rates them. It never counts toward the main score. A backing track, whose words 
 flagged and can be filtered. A song's page also says which channel plays the sung melody and marks
 the part that plays it.
 
+**Chords.** The scan also measures how a song's chords would show on PianoMachine's piano rolls:
+how much of the song its chords are named over, and, when the file carries a chord chart, how often
+the detected chords agree with it. Filter the Songs list by **Chords** (shown over half the song,
+the file has a chart, detection agrees with the chart, few or none) or sort by **Chords shown** to
+find songs to play chords along with. It is only shown, and changes no score.
+
 **Editing a song's parts.** The parts are what a package plays of the song, and what a player picks
 from. A song's page shows its parts, fixes and transpose as they stand; **Edit the parts** there, or
 ♫ in the song list, opens its parts page, where you can:

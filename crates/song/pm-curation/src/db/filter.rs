@@ -11,6 +11,13 @@ use super::sql;
 /// How many rows a page of the browse list holds.
 pub const PAGE_SIZE: usize = 100;
 
+/// The share of a song, in percent, its piano rolls must name chords over for `chords=shown`.
+pub const CHORDS_SHOWN: u8 = 50;
+/// The agreement with the chart, in percent, `chords=agrees` asks for.
+pub const CHORDS_AGREE: u8 = 70;
+/// Under this share of a song, in percent, `chords=few` takes it.
+pub const CHORDS_FEW: u8 = 10;
+
 /// What the filter bar asked for. Every field is the form's own text.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Filter {
@@ -19,7 +26,7 @@ pub struct Filter {
     /// Only this artist, exactly (accents and case folded).
     pub artist: String,
     /// `title` (default), `artist`, `suitability`, `lyrics_suitability`, `user_score`, `duration`,
-    /// `copies`, `parts`, `language`, `updated`, `added`.
+    /// `copies`, `parts`, `language`, `updated`, `added`, `chords`.
     pub sort: String,
     /// `A`–`Z`, or `#` for everything else; empty for all.
     pub initial: String,
@@ -56,6 +63,11 @@ pub struct Filter {
     /// `yes` with words, `no` without, `backing` with words no part plays (the `no_melody`
     /// warning).
     pub words: String,
+    /// `shown` for songs whose piano rolls would name chords over at least [`CHORDS_SHOWN`]% of
+    /// the song, `chart` for songs whose file carries chord marks, `agrees` for those whose
+    /// detected chords agree with the chart [`CHORDS_AGREE`]% or more, `few` for songs the rolls
+    /// would name chords over under [`CHORDS_FEW`]% of.
+    pub chords: String,
     /// Show each row's file name.
     pub filename: bool,
     /// Show each row's first words.
@@ -107,6 +119,7 @@ impl Filter {
                 "parts" => f.parts = v,
                 "curated" => f.curated = v,
                 "words" => f.words = v,
+                "chords" => f.chords = v,
                 "filename" => f.filename = !v.is_empty(),
                 "firstwords" => f.firstwords = !v.is_empty(),
                 "warnings" => f.warnings = !v.is_empty(),
@@ -162,6 +175,7 @@ impl Filter {
         text("parts", &self.parts);
         text("curated", &self.curated);
         text("words", &self.words);
+        text("chords", &self.chords);
         for (key, on) in [
             ("unpackaged", self.unpackaged),
             ("deleted", self.deleted),
@@ -329,6 +343,13 @@ impl Filter {
             "backing" => clauses.push("s.lyrics_warnings LIKE '%\"no_melody\"%'".to_owned()),
             _ => {}
         }
+        match self.chords.as_str() {
+            "shown" => clauses.push(format!("s.chord_coverage >= {CHORDS_SHOWN}")),
+            "chart" => clauses.push("s.chord_marks > 0".to_owned()),
+            "agrees" => clauses.push(format!("s.chord_agreement >= {CHORDS_AGREE}")),
+            "few" => clauses.push(format!("s.chord_coverage < {CHORDS_FEW}")),
+            _ => {}
+        }
         (clauses.join(" AND "), values)
     }
 
@@ -347,6 +368,7 @@ impl Filter {
             "language" => "nullif(s.language, '') IS NULL, s.language, s.sort_title, s.id",
             "updated" => "s.updated_at IS NULL, s.updated_at DESC, s.sort_title, s.id",
             "added" => "s.first_seen DESC, s.sort_title, s.id",
+            "chords" => "s.chord_coverage IS NULL, s.chord_coverage DESC, s.sort_title, s.id",
             _ => "s.sort_title, s.sort_artist, s.id",
         }
     }

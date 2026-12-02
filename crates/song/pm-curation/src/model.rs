@@ -123,6 +123,12 @@ pub struct SongDetail {
     pub melody_abstained: Option<String>,
     /// The signals that found it: a JSON array of `track_name`, `lyric_alignment`, and so on.
     pub melody_signals: String,
+    /// How many chord marks its file carries; `None` when scanned before the scan counted them.
+    pub chord_marks: Option<u32>,
+    /// How much of it, in percent, the suggested part naming chords longest names them.
+    pub chord_coverage: Option<u8>,
+    /// How far that part's chords agree with the file's chart, in percent; `None` without one.
+    pub chord_agreement: Option<u8>,
     /// The default transpose.
     pub default_transpose: i8,
     /// A person's notes about it.

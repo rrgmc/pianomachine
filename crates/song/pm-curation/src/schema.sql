@@ -78,6 +78,13 @@ CREATE TABLE IF NOT EXISTS songs (
     melody_abstained    TEXT,
     -- The signals that found it, a JSON array.
     melody_signals      TEXT    NOT NULL DEFAULT '[]',
+    -- Chords, for picking songs whose chords show well on the piano rolls; shown, never scored.
+    -- How many chord marks the file carries; how much of the song, in percent, the suggested part
+    -- naming chords longest names them; and, with a chart, how far that part's chords agree with
+    -- it, in percent (NULL without one, or with too little to compare).
+    chord_marks         INTEGER,
+    chord_coverage      INTEGER,
+    chord_agreement     INTEGER,
     analysis_revision   INTEGER,
     -- The curator's rating, 0-10: the suitability's fifth component.
     user_score          INTEGER,
@@ -100,6 +107,7 @@ CREATE INDEX IF NOT EXISTS songs_suitability ON songs(suitability);
 CREATE INDEX IF NOT EXISTS songs_lyrics_suitability ON songs(lyrics_suitability);
 CREATE INDEX IF NOT EXISTS songs_user_score ON songs(user_score);
 CREATE INDEX IF NOT EXISTS songs_duration   ON songs(duration_ms);
+CREATE INDEX IF NOT EXISTS songs_chord_coverage ON songs(chord_coverage);
 CREATE INDEX IF NOT EXISTS songs_fingerprint ON songs(fingerprint);
 CREATE INDEX IF NOT EXISTS songs_duplicate_of ON songs(duplicate_of);
 CREATE INDEX IF NOT EXISTS songs_file_count ON songs(file_count);

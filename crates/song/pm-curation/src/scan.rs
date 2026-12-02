@@ -31,8 +31,12 @@ use crate::workspace;
 ///
 /// 2: the lyrics suitability. 3: the lyrics rubric's `no_melody` warning. 4: the melody channel.
 /// 5: the suitability rubric's revision 2. 6: words on several singers' tracks read once.
-/// 7: that, by KaraokeMachine's rule.
-pub const ANALYSIS_REVISION: u32 = 7;
+/// 7: that, by KaraokeMachine's rule. 8: the chord stats.
+pub const ANALYSIS_REVISION: u32 = 8;
+
+/// The least time a detection must be compared with a song's chart over for their agreement to
+/// be kept: less says little.
+pub const MIN_CHORD_COMPARED_US: u64 = 20_000_000;
 
 /// The extensions a song file has.
 pub const SONG_EXTENSIONS: &[&str] = &["mid", "midi", "kar"];
@@ -93,6 +97,14 @@ pub struct Analysis {
     pub melody_signals: String,
     /// Near-identical songs share it.
     pub fingerprint: Option<String>,
+    /// How many chord marks its file carries ([`Song::chord_marks`]).
+    pub chord_marks: u32,
+    /// How much of the song, in percent, the suggested part naming chords longest names them
+    /// (as its piano roll would show them, detected).
+    pub chord_coverage: u8,
+    /// Where the file carries a chart: how far that part's chords agree with it, in percent
+    /// (root and major or minor); `None` without a chart, or with too little to compare.
+    pub chord_agreement: Option<u8>,
 }
 
 impl Analysis {
@@ -166,6 +178,7 @@ pub fn analyze(bytes: &[u8], file_name: &str) -> Result<Analysis, Unreadable> {
     let sung = pm_suitability::assess_lyrics(&song);
     let melody = pm_suitability::detect_melody(&song);
     let found = melody.channel();
+    let (chord_coverage, chord_agreement) = chord_stats(&song, &parts);
     Ok(Analysis {
         id,
         det_title,
@@ -199,8 +212,37 @@ pub fn analyze(bytes: &[u8], file_name: &str) -> Result<Analysis, Unreadable> {
         )
         .expect("json serializes"),
         fingerprint: crate::dupes::fingerprint(&song),
+        chord_marks: u32::try_from(song.chord_marks.len()).unwrap_or(u32::MAX),
+        chord_coverage,
+        chord_agreement,
         stem,
     })
+}
+
+/// How much of `song` the part of `parts` naming chords longest names, in percent, and how far
+/// its chords agree with the song's chart, when it carries one and there is enough to compare.
+/// The parts are the suggested ones: a curator's own may name more or less.
+pub fn chord_stats(song: &Song, parts: &[Part]) -> (u8, Option<u8>) {
+    if song.duration_us == 0 {
+        return (0, None);
+    }
+    let parts = pm_song::Parts::new(song, parts.to_vec());
+    let named = |spans: &[pm_song::ChordSpan]| -> u64 {
+        spans
+            .iter()
+            .map(|s| s.end_us.saturating_sub(s.start_us))
+            .sum()
+    };
+    let detected = pm_song::detect_parts(song, &parts);
+    let Some(best) = detected.iter().max_by_key(|spans| named(spans)) else {
+        return (0, None);
+    };
+    let coverage = u8::try_from((named(best) * 100 / song.duration_us).min(100)).unwrap_or(100);
+    let agreement = pm_song::read_chart(&song.chord_marks)
+        .map(|chart| pm_song::agreement(&chart, best, song.duration_us))
+        .filter(|a| a.compared_us >= MIN_CHORD_COMPARED_US)
+        .and_then(pm_song::Agreement::percent);
+    (coverage, agreement)
 }
 
 /// The artist and title a file name gives: `Artist - Title` is split, anything else is a title.

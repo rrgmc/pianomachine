@@ -674,6 +674,7 @@ pub async fn song(AxumState(state): Shared, UrlPath(id): UrlPath<String>) -> Res
             lyrics,
             favorites,
             melody_said: melody_said(&song),
+            chords_said: chords_said(&song),
             notes_said: sentence(
                 &Said::new("song-notes-on-channels")
                     .with("notes", song.note_count)
@@ -699,6 +700,26 @@ pub async fn song_parts_page(AxumState(state): Shared, UrlPath(id): UrlPath<Stri
         })
     })();
     page(&state, "songs", drawn)
+}
+
+/// How much of the song its piano rolls would name chords over, and, with a chart in the file, how
+/// far those chords agree with it.
+fn chords_said(song: &pm_curation::model::SongDetail) -> String {
+    let Some(coverage) = song.chord_coverage else {
+        return say("song-chords-not-looked");
+    };
+    let named = sentence(&Said::new("song-chords-named").with("coverage", coverage));
+    let marks = song.chord_marks.unwrap_or(0);
+    if marks == 0 {
+        return named;
+    }
+    let chart = match song.chord_agreement {
+        Some(agreement) => Said::new("song-chords-chart-agrees")
+            .with("marks", marks)
+            .with("agreement", agreement),
+        None => Said::new("song-chords-chart").with("marks", marks),
+    };
+    format!("{named} {}", sentence(&chart))
 }
 
 /// Which channel plays the sung line, and how it was found, or why none was claimed.
