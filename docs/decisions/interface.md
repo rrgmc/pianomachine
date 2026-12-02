@@ -116,6 +116,14 @@ will do (▶, or ❚❚ while playing); Stop pauses and goes back to where Home 
 loop's A. Icons rather than words: they are understood in every language and narrower than any
 word, and are drawn as shapes so no font has to carry the glyphs.
 
+**The control strip is two rows: what is heard and where, then what the screen shows**
+(2026-12-02). One row had grown past a 1280-pixel window: the transport pushed the rolls off it,
+and in Portuguese the note aids too. The first row holds the transport, speed, transpose,
+metronome and count-in, and the loop, then the seek bar, so the loop's buttons sit beside the bar
+that shows it; the second holds Views and Settings, the note aids, the colors, By channel and the
+rolls. The second row ends with room to spare, and is where a new display setting goes; a new
+sound setting takes from the seek bar. The falling notes give up one row's height for it.
+
 **A left-click that starts the Play all mode also colors the notes by part, and its end puts
 back the colors it changed; a right-click starts the mode with the colors as they are**
 (2026-12-02). With every part falling, pitch colors cannot tell one part from another, so the mode

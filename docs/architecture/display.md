@@ -241,14 +241,22 @@ view; `panel_hit` counts lines from the first part in view.
 
 ## The control strip
 
-A row under the title, in the font's small size, given by `Overlay::controls` (`Controls`:
-the speed, transpose, loop, metronome, count-in, lyrics, color scheme, position and length); `None`
-hides it but keeps its row (`Screen::controls_row`), so `top`, the falling area's top, never moves.
-The `controls` module lays it out with no drawing (`controls::layout`): groups of buttons from the
-left (the transport: Play/Pause, drawn as a ▶ or, while `Controls::playing`, ❚❚, and Stop, a ■,
-each an `Icon` drawn from filled rectangles rather than a glyph the font may lack; then speed − value +, transpose − value +, A B "No loop", Metronome Count-in, Lyrics, then Pitch
-Part, one per `Scheme::ALL`, then, for a packaged song (`Controls::by_channel`), By
-channel), as many as leave 120 px for the seek bar, which takes the rest. Switches that are on, and the scheme in use, are drawn lit.
+Two rows under the title, in the font's small size, given by `Overlay::controls` (`Controls`:
+the speed, transpose, loop, metronome, count-in, lyrics, color scheme, playing or not, position and
+length); `None` hides it but keeps its rows (`Screen::controls_row`, as tall as
+`controls::strip_height` gives), so `top`, the falling area's top, never moves. The `controls`
+module lays it out with no drawing (`controls::layout`), each row's groups of buttons from the left,
+as many as fit:
+
+- **The first row is what is heard and where**: the transport (Play/Pause, drawn as a ▶ or, while
+  `Controls::playing`, ❚❚, and Stop, a ■, each an `Icon` drawn from filled rectangles rather than
+  a glyph the font may lack), speed − value +, transpose − value +, Metronome Count-in, A B
+  "No loop", as many as leave 120 px for the seek bar, which takes the rest of the row.
+- **The second is what the screen shows**: Views Settings, Lyrics Names Repeats Auto-fit, Pitch
+  Part (one per `Scheme::ALL`), By channel for a packaged song (`Controls::by_channel`), and the
+  Rolls stepper. It ends well short of a 1280-pixel window, so a new display setting goes here.
+
+Switches that are on, and the scheme in use, are drawn lit.
 **Hits come from the same layout** (`Screen::control_hit`, a `ControlHit` per button, or
 `ControlHit::Seek(us)` on the bar); `Screen::seek_at(x)` gives the bar's position at any `x`,
 clamped to its ends, for a drag that leaves it.

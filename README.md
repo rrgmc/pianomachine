@@ -362,12 +362,13 @@ Roland GS's "Use for Rhythm Part" message), those drums play as a drum kit and f
 
 ### Buttons
 
-The same controls are on buttons in a strip under the title. It starts with **play/pause** (▶, or
-❚❚ while playing; the same as **Space**) and **stop** (■: pause and go back to the start, or to the
-loop's A); then speed and transpose − and +; the
-loop's A, B and No loop; the metronome and count-in (lit when on); lyrics; note names; and the color
-schemes (the one in use lit); and By channel for a song from a package. Beside them, a seek bar shows where the song is and where the loop is;
-click or drag along it to move. **Tab** hides the strip when it steps the parts list to hidden.
+The same controls are on buttons in two rows under the title. The first is what you hear and
+where: **play/pause** (▶, or ❚❚ while playing; the same as **Space**) and **stop** (■: pause and go
+back to the start, or to the loop's A); speed and transpose − and +; the metronome and count-in
+(lit when on); the loop's A, B and No loop; and a seek bar that shows where the song is and where
+the loop is: click or drag along it to move. The second is what the screen shows: Views and
+Settings; lyrics, note names, repeated names and auto-fit; the color schemes (the one in use lit);
+By channel for a song from a package; and the number of piano rolls. **Tab** hides the strip when it steps the parts list to hidden.
 
 ### Settings
 

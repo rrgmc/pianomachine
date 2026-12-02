@@ -145,15 +145,18 @@ const GROUP_GAP: f32 = 14.0;
 /// One entry of a group: (label, hit, on, icon).
 type Entry = (String, Option<ControlHit>, bool, Option<Icon>);
 
-/// The groups of the strip, in order.
-fn groups(words: &Catalog, controls: &Controls) -> Vec<Vec<Entry>> {
+/// The strip's two rows of groups, in order: the first what is heard and where (the transport,
+/// speed, transpose, metronome and loop, then the seek bar); the second what the screen shows (the
+/// views and settings, the note aids, the colors, the parts' grouping and the rolls), which has
+/// room for more.
+fn groups(words: &Catalog, controls: &Controls) -> [Vec<Vec<Entry>>; 2] {
     let button = |label: &str, hit, on| (label.to_owned(), Some(hit), on, None);
     let pictured = |icon, hit| (String::new(), Some(hit), false, Some(icon));
     let word = |id: &str| words.msg(id).into_owned();
     let value = |label: String| (label, None, false, None);
-    vec![
-        // The transport first of all: the strip is the mouse's way to what the keys do, and
-        // playing is what everything else waits on.
+    let sound = vec![
+        // The transport first: playing is what everything else waits on, and a narrow window
+        // keeps the first groups.
         vec![
             pictured(
                 if controls.playing {
@@ -164,12 +167,6 @@ fn groups(words: &Catalog, controls: &Controls) -> Vec<Vec<Entry>> {
                 ControlHit::PlayPause,
             ),
             pictured(Icon::Stop, ControlHit::Stop),
-        ],
-        // First, so a narrow window keeps them: one click puts a view back, and the settings
-        // hold what the strip has no room for.
-        vec![
-            button(&word("controls-views"), ControlHit::Views, false),
-            button(&word("controls-settings"), ControlHit::Settings, false),
         ],
         vec![
             button("\u{2212}", ControlHit::Slower, false),
@@ -193,11 +190,6 @@ fn groups(words: &Catalog, controls: &Controls) -> Vec<Vec<Entry>> {
             button("+", ControlHit::TransposeUp, false),
         ],
         vec![
-            button("A", ControlHit::LoopA, controls.loop_a.is_some()),
-            button("B", ControlHit::LoopB, controls.loop_b.is_some()),
-            button(&word("controls-no-loop"), ControlHit::ClearLoop, false),
-        ],
-        vec![
             button(
                 &word("controls-metronome"),
                 ControlHit::Metronome,
@@ -208,6 +200,20 @@ fn groups(words: &Catalog, controls: &Controls) -> Vec<Vec<Entry>> {
                 ControlHit::CountIn,
                 controls.count_in,
             ),
+        ],
+        // Last, beside the seek bar that shows it.
+        vec![
+            button("A", ControlHit::LoopA, controls.loop_a.is_some()),
+            button("B", ControlHit::LoopB, controls.loop_b.is_some()),
+            button(&word("controls-no-loop"), ControlHit::ClearLoop, false),
+        ],
+    ];
+    let sight = vec![
+        // First, so a narrow window keeps them: one click puts a view back, and the settings
+        // hold what the strip has no room for.
+        vec![
+            button(&word("controls-views"), ControlHit::Views, false),
+            button(&word("controls-settings"), ControlHit::Settings, false),
         ],
         vec![
             button(
@@ -253,21 +259,48 @@ fn groups(words: &Catalog, controls: &Controls) -> Vec<Vec<Entry>> {
             button("+", ControlHit::MoreRolls, false),
             button(&word("controls-rotate"), ControlHit::RotateRolls, false),
         ],
-    ]
+    ];
+    [sound, sight]
 }
 
-/// Lays the strip out in `row` (pixels), its labels in `text`'s small size: the groups from the
-/// left, as many as leave room for the seek bar, which takes the rest of the row.
-pub(crate) fn layout(text: &Text, words: &Catalog, row: FRect, controls: &Controls) -> Strip {
-    let small = text.small();
+/// Room between the strip's two rows.
+const ROW_GAP: f32 = 4.0;
+
+/// The height of the strip's area for rows `row_h` high: both rows and the gap between.
+pub(crate) fn strip_height(row_h: f32) -> f32 {
+    2.0 * row_h + ROW_GAP
+}
+
+/// Lays the strip out in `area` (pixels, as tall as [`strip_height`] gives), its labels in
+/// `text`'s small size: two rows, each with its groups from the left, as many as fit; the first
+/// keeps room for the seek bar, which takes the rest of it.
+pub(crate) fn layout(text: &Text, words: &Catalog, area: FRect, controls: &Controls) -> Strip {
+    let row_h = (area.h - ROW_GAP) / 2.0;
+    let [sound, sight] = groups(words, controls);
     let mut items = Vec::new();
+    let first = FRect::new(area.x, area.y, area.w, row_h);
+    let x = lay_row(text, sound, first, SEEK_MIN, &mut items);
+    let right = area.x + area.w;
+    let seek = (right - x >= SEEK_MIN).then(|| FRect::new(x, area.y, right - x, row_h));
+    let second = FRect::new(area.x, area.y + row_h + ROW_GAP, area.w, row_h);
+    lay_row(text, sight, second, 0.0, &mut items);
+    Strip { items, seek }
+}
+
+/// Lays `groups` out from the left of `row` into `items`, as many as leave `keep` pixels at its
+/// right; gives the x where the next would start.
+fn lay_row(
+    text: &Text,
+    groups: Vec<Vec<Entry>>,
+    row: FRect,
+    keep: f32,
+    items: &mut Vec<Item>,
+) -> f32 {
+    let small = text.small();
     let mut x = row.x;
     let right = row.x + row.w;
     // A loose file's By channel group is empty.
-    for group in groups(words, controls)
-        .into_iter()
-        .filter(|g| !g.is_empty())
-    {
+    for group in groups.into_iter().filter(|g| !g.is_empty()) {
         let widths: Vec<f32> = group
             .iter()
             .map(|(label, hit, _, icon)| match (icon, hit) {
@@ -277,7 +310,7 @@ pub(crate) fn layout(text: &Text, words: &Catalog, row: FRect, controls: &Contro
             })
             .collect();
         let group_w = widths.iter().sum::<f32>() + GAP * (widths.len() - 1) as f32;
-        if x + group_w + GROUP_GAP + SEEK_MIN > right {
+        if x + group_w + GROUP_GAP + keep > right {
             break;
         }
         for ((label, hit, on, icon), w) in group.into_iter().zip(widths) {
@@ -292,8 +325,7 @@ pub(crate) fn layout(text: &Text, words: &Catalog, row: FRect, controls: &Contro
         }
         x += GROUP_GAP - GAP;
     }
-    let seek = (right - x >= SEEK_MIN).then(|| FRect::new(x, row.y, right - x, row.h));
-    Strip { items, seek }
+    x
 }
 
 /// A transport button's width in a row `h` pixels high: a little wider than square.
@@ -475,30 +507,39 @@ mod tests {
         (r.x + r.w / 2.0, r.y + r.h / 2.0)
     }
 
+    /// The strip's area, from y 50, for rows 20 pixels high in a window `width` wide.
+    fn area(width: f32) -> FRect {
+        FRect::new(8.0, 50.0, width - 16.0, strip_height(20.0))
+    }
+
+    /// The hits of the items in the row starting at `y`.
+    fn row_hits(strip: &Strip, y: f32) -> Vec<Option<ControlHit>> {
+        strip
+            .items
+            .iter()
+            .filter(|i| i.rect.y == y)
+            .map(|i| i.hit)
+            .collect()
+    }
+
     #[test]
     fn a_click_finds_the_button_under_it() {
         let text = Text::debug();
         let controls = controls();
-        let strip = layout(
-            &text,
-            english(),
-            FRect::new(8.0, 50.0, 1424.0, 20.0),
-            &controls,
-        );
+        let strip = layout(&text, english(), area(1280.0), &controls);
         let hits: Vec<ControlHit> = strip.items.iter().filter_map(|i| i.hit).collect();
-        assert_eq!(hits.len(), 19, "every button fits a wide window");
+        assert_eq!(hits.len(), 22, "every button fits a common window");
         assert!(
             !hits.contains(&ControlHit::ByChannel),
             "a loose file has none"
         );
-        assert!(hits.contains(&ControlHit::AutoFit));
-        assert!(hits.contains(&ControlHit::Scheme(Scheme::Part)));
         for item in &strip.items {
             let (x, y) = center(item.rect);
             assert_eq!(strip.hit(&controls, x, y), item.hit, "{}", item.label);
         }
         assert_eq!(strip.hit(&controls, 4.0, 60.0), None, "left of the strip");
-        assert_eq!(strip.hit(&controls, 20.0, 80.0), None, "below it");
+        assert_eq!(strip.hit(&controls, 20.0, 72.0), None, "between the rows");
+        assert_eq!(strip.hit(&controls, 20.0, 100.0), None, "below them");
         let on: Vec<&str> = strip
             .items
             .iter()
@@ -509,38 +550,69 @@ mod tests {
     }
 
     #[test]
-    fn a_packaged_song_has_a_by_channel_switch_that_fits_a_common_window() {
+    fn the_first_row_is_the_sound_and_the_second_the_screen() {
         let text = Text::debug();
         let controls = Controls {
-            by_channel: Some(true),
+            by_channel: Some(false),
             ..controls()
         };
-        // The debug font is wider than a system font, which fits it in 1280 pixels.
-        let strip = layout(
-            &text,
-            english(),
-            FRect::new(8.0, 50.0, 1504.0, 20.0),
-            &controls,
+        let strip = layout(&text, english(), area(1280.0), &controls);
+        let hit = Some;
+        assert_eq!(
+            row_hits(&strip, 50.0),
+            [
+                hit(ControlHit::PlayPause),
+                hit(ControlHit::Stop),
+                hit(ControlHit::Slower),
+                None,
+                hit(ControlHit::Faster),
+                hit(ControlHit::TransposeDown),
+                None,
+                hit(ControlHit::TransposeUp),
+                hit(ControlHit::Metronome),
+                hit(ControlHit::CountIn),
+                hit(ControlHit::LoopA),
+                hit(ControlHit::LoopB),
+                hit(ControlHit::ClearLoop),
+            ]
         );
-        let switch = strip
-            .items
-            .iter()
-            .find(|i| i.hit == Some(ControlHit::ByChannel))
-            .expect("by channel, in a 1520 window");
-        assert!(switch.on, "lit while by channel");
-        assert!(strip.seek.is_some());
+        let seek = strip.seek.expect("the seek bar ends the first row");
+        assert_eq!(seek.y, 50.0);
+        assert_eq!(
+            row_hits(&strip, 74.0),
+            [
+                hit(ControlHit::Views),
+                hit(ControlHit::Settings),
+                hit(ControlHit::Lyrics),
+                hit(ControlHit::Names),
+                hit(ControlHit::Repeats),
+                hit(ControlHit::AutoFit),
+                hit(ControlHit::Scheme(Scheme::PitchClass)),
+                hit(ControlHit::Scheme(Scheme::Part)),
+                hit(ControlHit::ByChannel),
+                hit(ControlHit::FewerRolls),
+                None,
+                hit(ControlHit::MoreRolls),
+                hit(ControlHit::RotateRolls),
+            ],
+            "a packaged song's By channel fits a common window"
+        );
+        let last = strip.items.last().expect("items");
+        assert!(
+            last.rect.x + last.rect.w < 1280.0 - 200.0,
+            "the second row has room for more: {last:?}"
+        );
     }
 
     #[test]
     fn the_transport_shows_pause_while_playing_and_play_while_not() {
         let text = Text::debug();
-        let row = FRect::new(8.0, 50.0, 1344.0, 20.0);
         let icons = |playing| {
             let controls = Controls {
                 playing,
                 ..controls()
             };
-            let strip = layout(&text, english(), row, &controls);
+            let strip = layout(&text, english(), area(1280.0), &controls);
             strip.items[..2]
                 .iter()
                 .map(|i| (i.icon, i.label.clone()))
@@ -557,50 +629,20 @@ mod tests {
     }
 
     #[test]
-    fn the_rolls_stepper_comes_last_and_shows_how_many() {
-        let text = Text::debug();
-        let controls = Controls {
-            by_channel: Some(false),
-            rolls: 3,
-            ..controls()
-        };
-        let strip = layout(
-            &text,
-            english(),
-            FRect::new(8.0, 50.0, 1800.0, 20.0),
-            &controls,
-        );
-        let labels: Vec<&str> = strip.items.iter().map(|i| i.label.as_str()).collect();
-        assert_eq!(
-            labels[labels.len() - 4..],
-            ["\u{2212}", "Rolls 3", "+", "Rotate"]
-        );
-        let hits: Vec<_> = strip.items.iter().filter_map(|i| i.hit).collect();
-        assert_eq!(
-            hits[hits.len() - 3..],
-            [
-                ControlHit::FewerRolls,
-                ControlHit::MoreRolls,
-                ControlHit::RotateRolls
-            ]
-        );
-    }
-
-    #[test]
     fn the_seek_bar_maps_its_width_onto_the_song() {
         let text = Text::debug();
         let controls = controls();
-        let strip = layout(
-            &text,
-            english(),
-            FRect::new(8.0, 50.0, 1264.0, 20.0),
-            &controls,
-        );
+        let strip = layout(&text, english(), area(1280.0), &controls);
         let seek = strip.seek.expect("seek bar");
         let track = seek_track(seek);
         assert_eq!(
             strip.hit(&controls, track.x + track.w / 2.0, 60.0),
             Some(ControlHit::Seek(50_000_000))
+        );
+        assert_eq!(
+            strip.hit(&controls, track.x + track.w / 2.0, 84.0),
+            None,
+            "not under it, on the second row"
         );
         assert_eq!(
             seek_position(seek, &controls, -100.0),
@@ -618,28 +660,31 @@ mod tests {
     fn a_narrow_window_leaves_groups_off_but_keeps_the_seek_bar() {
         let text = Text::debug();
         let controls = controls();
-        let strip = layout(
-            &text,
-            english(),
-            FRect::new(8.0, 50.0, 500.0, 20.0),
-            &controls,
-        );
+        let strip = layout(&text, english(), area(500.0), &controls);
         let seek = strip.seek.expect("seek bar");
         assert!(seek.w >= SEEK_MIN, "{seek:?}");
-        assert!(strip.items.len() < 13, "{}", strip.items.len());
-        let hits: Vec<_> = strip.items.iter().map(|i| i.hit).collect();
+        let first = row_hits(&strip, 50.0);
+        assert!(first.len() < 13, "{first:?}");
         assert_eq!(
-            hits[..5],
-            [
-                Some(ControlHit::PlayPause),
-                Some(ControlHit::Stop),
-                Some(ControlHit::Views),
-                Some(ControlHit::Settings),
-                Some(ControlHit::Slower),
-            ],
-            "the transport, the views, the settings, then the speed"
+            first[..2],
+            [Some(ControlHit::PlayPause), Some(ControlHit::Stop)],
+            "the transport first"
         );
-        let last = strip.items.last().expect("items");
-        assert!(last.rect.x + last.rect.w <= seek.x);
+        let second = row_hits(&strip, 74.0);
+        assert_eq!(
+            second[..2],
+            [Some(ControlHit::Views), Some(ControlHit::Settings)],
+            "the views and the settings first"
+        );
+        assert!(
+            !second.contains(&Some(ControlHit::RotateRolls)),
+            "the rolls left off"
+        );
+        for item in &strip.items {
+            assert!(item.rect.x + item.rect.w <= 492.0, "{item:?}");
+            if item.rect.y == 50.0 {
+                assert!(item.rect.x + item.rect.w <= seek.x, "{item:?}");
+            }
+        }
     }
 }
