@@ -1,0 +1,1 @@
+- The chord names on the piano rolls are as large as the note names in the falling boxes.

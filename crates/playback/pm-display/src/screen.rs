@@ -1520,7 +1520,6 @@ impl Screen {
         frames: &[Frame],
         shown: Shown,
     ) -> Result<(), sdl3::Error> {
-        let small = text.small();
         match shown.roll_chords {
             RollChords::Off => {}
             RollChords::Chart => {
@@ -1536,7 +1535,7 @@ impl Screen {
                     .map(|m| (m.time_us, m.symbol.as_str()))
                     .collect();
                 for frame in frames {
-                    roll_chords::draw(canvas, small, frame, &in_view)?;
+                    roll_chords::draw(canvas, text, frame, &in_view)?;
                 }
             }
             RollChords::Detected => {
@@ -1548,7 +1547,7 @@ impl Screen {
                     else {
                         continue;
                     };
-                    roll_chords::draw(canvas, small, frame, &self.part_chords[part])?;
+                    roll_chords::draw(canvas, text, frame, &self.part_chords[part])?;
                 }
             }
         }
