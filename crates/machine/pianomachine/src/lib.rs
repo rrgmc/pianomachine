@@ -1396,6 +1396,9 @@ impl Loaded {
     /// and, with `lights`, whether a note of it sounds.
     fn part_lines(&self, now_us: u64, scheme: Scheme, lights: bool) -> Vec<PartLine> {
         let sounding = lights.then(|| self.sounding(now_us));
+        let colors = pm_display::color::part_colors(
+            self.parts.parts.iter().map(|part| part.program.is_none()),
+        );
         self.parts
             .parts
             .iter()
@@ -1407,7 +1410,7 @@ impl Loaded {
                 muted: self.muted[i],
                 solo: self.solo[i],
                 roll: self.roll[i],
-                color: (scheme == Scheme::Part).then(|| pm_display::color::part_color(i)),
+                color: (scheme == Scheme::Part).then(|| colors[i]),
                 sounding: sounding.as_ref().map(|s| s[i]),
                 sings: self.sings[i],
                 kind: pm_display::PartKind::of_program(part.program),

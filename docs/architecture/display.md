@@ -248,7 +248,8 @@ parts, at the right end (`Panel::reset`), in every view. The timeline
 column is 6% of the window, from 60 to 120 px (`Screen::timeline_w`). The light's column is there
 only while `PartLine::sounding` is `Some` (the lights on); the light is a `pictures::disc`, lit in
 `PartLine::color` or green, dimmed while the part is silent (muted, or another part soloed).
-`PartLine::color` is set by the app in the colors by part (`color::part_color`), and the name is
+`PartLine::color` is set by the app in the colors by part (`color::part_colors`, from which parts are drums, as
+`Screen::for_song` colors the rolls), and the name is
 drawn in it. With `PartLine::sings` a `pictures::note` follows the name (or its chip),
 `Screen::note_w` past it, which the name column's width counts; the app sets it from
 `singing_parts`, which runs `pm_suitability::detect_melody` once as the song opens. Before the
