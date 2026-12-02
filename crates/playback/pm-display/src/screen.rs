@@ -40,7 +40,7 @@ use crate::help::{HelpLayout, HelpSheet};
 use crate::keyboard::{KeyRange, Keyboard, note_name};
 use crate::lyrics::{self, LyricsView, draw_lyrics};
 use crate::pictures;
-use crate::sections::{Change, Glide, Sections};
+use crate::sections::{Change, Glide, Sections, widest_together};
 use crate::text::Text;
 use crate::view::{
     self, DrumLane, DrumLanes, DrumStrip, Frame, Keys, Lit, Look, Paint, PartView, PianoRoll,
@@ -1140,11 +1140,16 @@ impl Screen {
             .collect()
     }
 
-    /// How many white keys every roll shows together for `shown`, over the whole song, and the
-    /// room the gaps between the rolls take, in pixels.
+    /// The most white keys every roll shows together for `shown` at any moment of the song,
+    /// over the whole song or, with auto-fit, section by section; and the room the gaps between
+    /// the rolls take, in pixels.
     fn keys_shown(&self, shown: Shown) -> (f32, f32) {
         let ranges = self.roll_ranges(shown.played, shown.hidden, Place::of(&shown));
-        let whites: u16 = ranges.iter().map(KeyRange::white_keys).sum();
+        let whites: u16 = if shown.auto_fit {
+            self.with_fitted(&shown, widest_together)
+        } else {
+            ranges.iter().map(KeyRange::white_keys).sum()
+        };
         let gaps = ranges.len().saturating_sub(1) as f32 * Self::ROLL_GAP;
         (f32::from(whites), gaps)
     }
@@ -1160,7 +1165,7 @@ impl Screen {
     }
 
     /// Whether every roll of `shown` gets a white key at least [`Screen::COMFORT_WHITE`] wide,
-    /// over the whole song, in a frame `size` with `overlay` over it, whose text is drawn with
+    /// at every moment of the song (with auto-fit, the keys of its sections), in a frame `size` with `overlay` over it, whose text is drawn with
     /// `text`: whether there is room for its rolls. One roll always has room.
     pub fn rolls_fit(
         &self,
@@ -1219,6 +1224,19 @@ impl Screen {
     /// the [section](Sections) of the song it is in, made once for each choice of parts, gliding
     /// between sections; with the change of keys each roll has coming into view, if any.
     fn fitted_at(&self, shown: &Shown, now_us: u64) -> FitNow {
+        let until = now_us + self.lookahead_us;
+        self.with_fitted(shown, |rolls| FitNow {
+            rolls: rolls.iter().map(|s| s.glide_at(now_us)).collect(),
+            coming: rolls
+                .iter()
+                .map(|s| s.change_within(now_us, until))
+                .collect(),
+        })
+    }
+
+    /// Calls `f` with each roll's [sections](Sections) for `shown`, made once for each choice of
+    /// parts.
+    fn with_fitted<R>(&self, shown: &Shown, f: impl FnOnce(&[Sections]) -> R) -> R {
         let place = Place::of(shown);
         let key = (
             shown.played.to_vec(),
@@ -1251,16 +1269,7 @@ impl Screen {
                 key,
             });
         }
-        let fitted = fitted.as_ref().expect("made above");
-        let until = now_us + self.lookahead_us;
-        FitNow {
-            rolls: fitted.rolls.iter().map(|s| s.glide_at(now_us)).collect(),
-            coming: fitted
-                .rolls
-                .iter()
-                .map(|s| s.change_within(now_us, until))
-                .collect(),
-        }
+        f(&fitted.as_ref().expect("made above").rolls)
     }
 
     /// Draws the notes of the parts the player plays, or the part in focus when they play none
@@ -3111,6 +3120,73 @@ mod tests {
         // An empty third roll is an octave more, and a gap.
         assert!(!fits((700.0, 720.0), shown(&[0, 1], 3)));
         assert!(fits((900.0, 720.0), shown(&[0, 1], 3)));
+    }
+
+    #[test]
+    fn with_auto_fit_another_roll_fits_on_the_keys_its_sections_show() {
+        // Part 0 over two octaves for a minute, then in one; part 1 in one octave for two
+        // minutes, then over two. Over the whole song both rolls take two octaves, but never at
+        // once.
+        const S: u64 = 1_000_000;
+        let at = |t: u64, key: u8, channel: u8| pm_song::Note {
+            start_us: t * S,
+            end_us: t * S + S / 2,
+            ..note(key, channel)
+        };
+        let mut notes: Vec<pm_song::Note> = (0..180)
+            .flat_map(|t| {
+                let low = match t {
+                    0..60 if t % 2 == 0 => 36,
+                    0..60 => 59,
+                    _ => 48,
+                };
+                let high = match t {
+                    120.. if t % 2 == 0 => 72,
+                    120.. => 95,
+                    _ => 72,
+                };
+                [at(t, low, 0), at(t, high, 1)]
+            })
+            .collect();
+        notes.sort_by_key(|n| n.start_us);
+        let song = Song {
+            notes,
+            duration_us: 179 * S + S / 2,
+            ..Song::default()
+        };
+        let parts = Parts::automatic(&song);
+        let screen = Screen::for_song(&song, &parts, 0);
+        let off = [false; 2];
+        let shown = |auto_fit| Shown {
+            song: &song,
+            parts: &parts,
+            played: &off,
+            roll: &[0, 1],
+            rolls: 2,
+            note_names: false,
+            repeated_names: true,
+            muted: &off,
+            hidden: &off,
+            solo: &off,
+            loop_marks: [None; 2],
+            transpose: 0,
+            lyrics: None,
+            scheme: Scheme::default(),
+            held: 0,
+            held_drums: 0,
+            drums_always: false,
+            auto_fit,
+            muted_lanes: [false; DrumLane::ALL.len()],
+            solo_lanes: [false; DrumLane::ALL.len()],
+            focus: 0,
+        };
+        let text = Text::debug();
+        let fits = |size, shown| screen.rolls_fit(&text, size, &Overlay::default(), shown);
+        // Over the whole song, 15 and 15 white keys and a gap need 676 pixels; section by
+        // section, 15 and 8 at most need 522.
+        assert!(!fits((600.0, 720.0), shown(false)));
+        assert!(fits((600.0, 720.0), shown(true)));
+        assert!(!fits((500.0, 720.0), shown(true)));
     }
 
     #[test]
