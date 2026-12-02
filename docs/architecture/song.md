@@ -131,9 +131,12 @@ in memory**; the MIDI bytes stay as the file has them.
   after the channel's last bend while it is off center. KaraokeMachine's gap is a beat of the file;
   the fix keeps it at half a second, a beat at 120 bpm, rather than reading the tempo map.
 
-Indices change, so fixes are applied before `Parts` are worked out. `automatic_fixes` is KM's one
-detector: a bank select of 126 or above (an XG kit or effects bank) on a melodic channel that plays
-notes, which `IgnoreBankSelect` makes every bank play the same way.
+Indices change, so fixes are applied before `Parts` are worked out. `automatic_fixes` has KM's
+detector, a bank select of 126 or above (an XG kit or effects bank) on a melodic channel that plays
+notes, which `IgnoreBankSelect` makes every bank play the same way; and one of its own,
+`silent_channels`: a channel whose volume (CC 7, 100 until the file sets it, kept through Reset All
+Controllers) is 0 at every note-on it plays, which `MuteChannel` takes out of the parts. A muted
+channel gets no bank fix.
 
 ## Transposing
 

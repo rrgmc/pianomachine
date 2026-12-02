@@ -17,6 +17,12 @@
 //! chord does not change there. The repeats count from the chord's start, so they keep their bars
 //! as the roll falls, and the chord sounding at the keyboard is named on the roll above it too.
 //!
+//! The last chord to reach the keyboard can be named in the roll's top-right corner too
+//! ([`last_passed`], [`draw_last`]), another experimental setting: in the main text size, on a dark
+//! plate so it reads over the notes falling under it, and kept until the next chord reaches the
+//! keyboard, so it says what is sounding, or what sounded last, without looking down the roll; but
+//! gone [`LINGER_US`] after its chord ends with none after it, as in a break with no notes.
+//!
 //! Beat lines ([`draw_beats`]), another experimental setting, are drawn the same way, before the
 //! chords: a fainter line at every beat of the tempo map, the bar's first in a color of its own.
 
@@ -85,6 +91,13 @@ const LABEL: Color = Color::RGB(100, 160, 205);
 const BEAT: Color = Color::RGBA(200, 200, 220, 22);
 /// The bar's first beat's: warm, and less faint, so a bar reads at a glance.
 const DOWNBEAT: Color = Color::RGBA(255, 190, 110, 60);
+/// The last chord's name, in the top-right corner: the lyrics chords' blue, full strength.
+const LAST: Color = Color::RGB(110, 200, 255);
+/// The plate under it: dark, and nearly opaque, so the notes falling under it do not show through.
+const PLATE: Color = Color::RGBA(12, 14, 22, 200);
+/// How long the last chord stays named in the corner after it ends, with no chord after it: long
+/// enough to bridge a chord played short, short enough that a break clears it.
+const LINGER_US: u64 = 2_000_000;
 /// Room between a name and the line under it, and the roll's left edge, in pixels.
 const PAD: f32 = 3.0;
 /// A chord name's size against the main text size: a step below the note names in the boxes, so
@@ -184,6 +197,44 @@ pub(crate) fn with_repeats<'a>(
     out
 }
 
+/// The name of the last of `marks` (by time, as `(start, end, name)`) to start at or before
+/// `now_us`: the chord that last reached the keyboard, sounding or not; `None` before the first,
+/// and once it ended more than `linger_us` ago.
+pub(crate) fn last_passed<S: AsRef<str>>(
+    marks: &[(u64, u64, S)],
+    now_us: u64,
+    linger_us: u64,
+) -> Option<&str> {
+    let passed = marks.partition_point(|m| m.0 <= now_us);
+    passed
+        .checked_sub(1)
+        .map(|i| &marks[i])
+        .filter(|m| now_us <= m.1.saturating_add(linger_us))
+        .map(|m| m.2.as_ref())
+        .filter(|name| !name.is_empty())
+}
+
+/// Draws `name` in the top-right corner of `frame`'s roll, in `text`'s size, on a [`PLATE`]; not
+/// on a roll too narrow for it.
+pub(crate) fn draw_last(
+    canvas: &mut WindowCanvas,
+    text: &Text,
+    frame: &Frame,
+    name: &str,
+) -> Result<(), sdl3::Error> {
+    let (left, right) = frame.keyboard.edges();
+    let (w, h) = (text.width(name), text.line_height());
+    let plate = FRect::new(right - w - 3.0 * PAD, frame.top + PAD, w + 2.0 * PAD, h);
+    if plate.x < left + PAD {
+        return Ok(());
+    }
+    canvas.set_blend_mode(BlendMode::Blend);
+    canvas.set_draw_color(PLATE);
+    canvas.fill_rect(plate)?;
+    canvas.set_blend_mode(BlendMode::None);
+    text.draw_scaled(canvas, name, plate.x + PAD, plate.y, LAST, 1.0)
+}
+
 /// Where a name `w` wide goes between `left` and `right` across the band from `top` to `bottom`:
 /// the leftmost place, [`PAD`] in from the edge and clear of every one of `boxes` that crosses the
 /// band by [`PAD`]; `None` when the boxes leave no such place.
@@ -272,14 +323,15 @@ pub(crate) fn draw_beats_across(
 
 /// Draws `marks` (by time, as `(start, end, name)`) over `frame`'s roll, the names in `text`
 /// scaled to [`NAME_SCALE`], clear of the note `boxes` drawn on it; a chord held for more than half
-/// the roll named again at the bars of `map` ([`with_repeats`]).
+/// the roll named again at the bars of `map` ([`with_repeats`]); with `last`, the chord that last
+/// reached the keyboard named in the roll's top-right corner too ([`draw_last`]).
 pub(crate) fn draw<S: AsRef<str>>(
     canvas: &mut WindowCanvas,
     text: &Text,
     frame: &Frame,
     boxes: &[FRect],
     marks: &[(u64, u64, S)],
-    map: &TempoMap,
+    (map, last): (&TempoMap, bool),
 ) -> Result<(), sdl3::Error> {
     let (left, right) = frame.keyboard.edges();
     let until = frame.now_us + frame.lookahead_us;
@@ -310,7 +362,10 @@ pub(crate) fn draw<S: AsRef<str>>(
             text.draw_scaled(canvas, name, x, y - PAD - h, LABEL, NAME_SCALE)?;
         }
     }
-    Ok(())
+    match last_passed(marks, frame.now_us, LINGER_US) {
+        Some(name) if last => draw_last(canvas, text, frame, name),
+        _ => Ok(()),
+    }
 }
 
 #[cfg(test)]
@@ -376,6 +431,28 @@ mod tests {
         // Further on, the chord's start is below the view: its repeats keep their bars.
         let later = with_repeats(marks.into_iter(), &beats, 500, (700, 1_700));
         assert_eq!(later, [(800, "F", false), (1_600, "F", false)]);
+    }
+
+    #[test]
+    fn the_last_chord_is_the_last_to_reach_the_keyboard() {
+        let marks = [
+            (100u64, 200, "C"),
+            (300, 400, "G"),
+            (400, 500, ""),
+            (900, 950, "F"),
+        ];
+        let last = |now| last_passed(&marks, now, 100);
+        assert_eq!(last(50), None, "before the first");
+        assert_eq!(last(100), Some("C"), "as it reaches the keyboard");
+        assert_eq!(last(250), Some("C"), "kept a while past its end");
+        assert_eq!(last(399), Some("G"));
+        assert_eq!(last(450), None, "a nameless mark names nothing");
+        assert_eq!(last(1_000), Some("F"));
+        assert_eq!(
+            last(1_051),
+            None,
+            "gone a while after its end, with none after it"
+        );
     }
 
     #[test]

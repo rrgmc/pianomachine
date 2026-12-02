@@ -318,7 +318,7 @@ const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] 
                      [--roll-name R:NAME]... [--speed PERCENT] \
                      [--transpose N] \
                      [--loop A,B] [--metronome] [--no-count-in] [--click-volume PERCENT] \
-                     [--lyrics on|off] [--chords on|off] [--roll-chords off|chart|detected|struck] [--beat-lines on|off] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--no-lights] [--drums] [--parts-view full|names|hidden] [--part-timelines on|off] \
+                     [--lyrics on|off] [--chords on|off] [--roll-chords off|chart|detected|struck] [--beat-lines on|off] [--last-chord on|off] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--no-lights] [--drums] [--parts-view full|names|hidden] [--part-timelines on|off] \
                      [--colors pitch|part] [--api-port N | --no-api] [SONG.mid | PACKAGE.pmpkg]\n       \
                      pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT] \
                      [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--rolls N] \
@@ -376,6 +376,9 @@ struct Args {
     roll_chords: RollChords,
     /// Whether a line falls across the rolls at every beat at the start (`--beat-lines`).
     beat_lines: bool,
+    /// Whether the chord that last reached the keyboard is named in each roll's corner at the
+    /// start (`--last-chord`).
+    last_chord: bool,
     /// Whether falling notes carry their names at the start.
     note_names: bool,
     /// Whether every note of a run of one key is named at the start, not only the first.
@@ -541,6 +544,7 @@ fn parse_args(settings: &Settings) -> Result<Args> {
         chords: settings.display.chords,
         roll_chords: settings.display.roll_chords(),
         beat_lines: settings.display.beat_lines,
+        last_chord: settings.display.last_chord,
         note_names: settings.display.note_names,
         repeated_names: settings.display.repeated_names,
         auto_fit: settings.display.auto_fit,
@@ -662,6 +666,13 @@ fn parse_args(settings: &Settings) -> Result<Args> {
                     Some("on") => true,
                     Some("off") => false,
                     _ => bail!("--beat-lines needs on or off"),
+                };
+            }
+            Some("--last-chord") => {
+                args.last_chord = match it.next().as_ref().and_then(|s| s.to_str()) {
+                    Some("on") => true,
+                    Some("off") => false,
+                    _ => bail!("--last-chord needs on or off"),
                 };
             }
             Some("--chords") => {
@@ -1356,6 +1367,7 @@ impl Loaded {
             scheme,
             roll_chords: RollChords::Off,
             beat_lines: false,
+            last_chord: false,
             song: &self.song,
             parts: &self.parts,
             played: &self.played,
@@ -1627,6 +1639,9 @@ struct App {
     roll_chords: RollChords,
     /// Whether a line falls across the rolls at every beat (Settings, experimental).
     beat_lines: bool,
+    /// Whether the chord that last reached the keyboard is named in each roll's corner (Settings,
+    /// experimental).
+    last_chord: bool,
     /// Whether falling notes carry their note's name.
     note_names: bool,
     /// Whether every note of a run of one key is named, not only the first.
@@ -3512,6 +3527,7 @@ impl App {
             views_folder: self.views_folder().map(|f| views::short_path(&f)),
             chords: self.chords_shown,
             roll_chords: self.roll_chords,
+            last_chord: self.last_chord,
             beat_lines: self.beat_lines,
         }
     }
@@ -3580,6 +3596,7 @@ impl App {
             Line::ViewsFolder => self.want_folder(FolderFor::Choose),
             Line::Chords => self.toggle_chords(),
             Line::RollChords => self.step_roll_chords(forward),
+            Line::LastChord => self.toggle_last_chord(),
             Line::BeatLines => self.toggle_beat_lines(),
             Line::Experimental => {}
         }
@@ -3604,6 +3621,19 @@ impl App {
                 &[("value", say(settings_menu::roll_chords_key(choice)).into())],
             )
         });
+    }
+
+    /// The chord that last reached the keyboard named in each roll's corner, or not (Settings,
+    /// experimental), remembered.
+    fn toggle_last_chord(&mut self) {
+        self.last_chord = !self.last_chord;
+        let on = self.last_chord;
+        self.remember(|s| s.display.last_chord = on);
+        self.notify(say(if on {
+            "notice-last-chord-on"
+        } else {
+            "notice-last-chord-off"
+        }));
     }
 
     /// A line across the rolls at every beat, or not (Settings, experimental), remembered.
@@ -4395,6 +4425,7 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
                     Some(Shown {
                         roll_chords: app.roll_chords,
                         beat_lines: app.beat_lines,
+                        last_chord: app.last_chord,
                         ..loaded.shown(
                             &args.practice,
                             app.lyrics_view(),
@@ -4518,6 +4549,7 @@ pub fn main() -> Result<()> {
         chords_shown: args.chords,
         roll_chords: args.roll_chords,
         beat_lines: args.beat_lines,
+        last_chord: args.last_chord,
         note_names: args.note_names,
         repeated_names: args.repeated_names,
         auto_fit: args.auto_fit,
@@ -4802,6 +4834,7 @@ pub fn main() -> Result<()> {
                     app.loaded.as_ref().map(|l| Shown {
                         roll_chords: app.roll_chords,
                         beat_lines: app.beat_lines,
+                        last_chord: app.last_chord,
                         ..l.shown(
                             &app.practice,
                             app.lyrics_view(),

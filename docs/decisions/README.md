@@ -55,6 +55,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [A file's own chord marks are kept, and can be shown over the lyrics](display.md#a-files-own-chord-marks-are-kept-and-can-be-shown-over-the-lyrics)
 - [Chords can be shown on the piano rolls, from the chart or detected per part](display.md#chords-can-be-shown-on-the-piano-rolls-from-the-chart-or-detected-per-part)
 - [Beat lines can be drawn on the piano rolls](display.md#beat-lines-can-be-drawn-on-the-piano-rolls)
+- [The last chord can be named in the rolls' corner](display.md#the-last-chord-can-be-named-in-the-rolls-corner)
 
 ## [Playback](playback.md)
 
@@ -77,6 +78,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 
 - [Parts are required to package a song](curation.md#parts-are-required-to-package-a-song)
 - [The Builder suggests parts, the curator decides](curation.md#the-builder-suggests-parts-the-curator-decides)
+- [A channel the file keeps at volume 0 is muted, not suggested as a part](curation.md#a-channel-the-file-keeps-at-volume-0-is-muted-not-suggested-as-a-part)
 - [Suitability also rates how well the parts separate](curation.md#suitability-also-rates-how-well-the-parts-separate)
 - [The words are scored apart, and never move the suitability](curation.md#the-words-are-scored-apart-and-never-move-the-suitability)
 - [The Package Builder is a local web page](curation.md#the-package-builder-is-a-local-web-page)

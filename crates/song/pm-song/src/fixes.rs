@@ -5,9 +5,10 @@
 //! copied and renamed. **A fix depends only on what the file says, never on how a bank renders
 //! it**, since a package is built once and played on many machines.
 //!
-//! Only one kind is detected ([`automatic_fixes`]): a bank select naming a drum or effects bank on
-//! a melodic channel, which every bank then plays the same way once it is dropped. The others are a
-//! curator's judgment and are only ever written by hand.
+//! Two kinds are detected ([`automatic_fixes`]): a bank select naming a drum or effects bank on a
+//! melodic channel, which every bank then plays the same way once it is dropped; and a channel the
+//! file holds at volume 0 under every note it plays, which is muted so it is no part to play. The
+//! others are a curator's judgment and are only ever written by hand.
 
 use std::fmt;
 
@@ -25,6 +26,9 @@ pub const CC_BANK_SELECT_LSB: u8 = 32;
 /// The lowest bank number that holds kits or effects rather than instruments (XG's 126 and 127).
 /// A bank below this is an ordinary variation and is left alone.
 pub const FIRST_KIT_BANK: u8 = 126;
+
+/// Channel Volume, coarse: a channel holding it at 0 plays its notes unheard.
+pub const CC_VOLUME: u8 = 7;
 
 /// The center of a 14-bit pitch bend, where a note plays at its written pitch.
 pub const BEND_CENTER: u16 = 8192;
@@ -105,7 +109,8 @@ impl fmt::Display for Fix {
 }
 
 /// The fixes a song may be given without anybody being asked: a bank select naming a kit bank
-/// ([`FIRST_KIT_BANK`] or above) on a melodic channel that then plays notes.
+/// ([`FIRST_KIT_BANK`] or above) on a melodic channel that then plays notes, and a channel whose
+/// volume ([`CC_VOLUME`]) is 0 at every note it starts, muted ([`silent_channels`]).
 pub fn automatic_fixes(song: &Song) -> Vec<Fix> {
     let mut flagged = [false; CHANNELS];
     let mut sounds = [false; CHANNELS];
@@ -122,10 +127,40 @@ pub fn automatic_fixes(song: &Song) -> Vec<Fix> {
             sounds[channel] = true;
         }
     }
-    (0..CHANNELS)
-        .filter(|&c| flagged[c] && sounds[c])
+    let silent = silent_channels(song);
+    let mut fixes: Vec<Fix> = (0..CHANNELS)
+        .filter(|&c| flagged[c] && sounds[c] && !silent[c])
         .map(|c| Fix::IgnoreBankSelect { channel: c as u8 })
-        .collect()
+        .collect();
+    fixes.extend(
+        (0..CHANNELS)
+            .filter(|&c| silent[c])
+            .map(|c| Fix::MuteChannel { channel: c as u8 }),
+    );
+    fixes
+}
+
+/// The channels that play notes, every one of them while the file holds the channel's volume
+/// ([`CC_VOLUME`]) at 0: a part nobody hears, such as a guide copy of the tune an arranger turned
+/// down. A channel starts at volume 100, as General MIDI has it; Reset All Controllers leaves the
+/// volume where it was.
+pub fn silent_channels(song: &Song) -> [bool; CHANNELS] {
+    let mut volume = [100u8; CHANNELS];
+    let mut heard = [false; CHANNELS];
+    let mut unheard = [false; CHANNELS];
+    for e in &song.events {
+        let channel = usize::from(e.channel & 0x0F);
+        if e.command == 0xB0 && e.data1 == CC_VOLUME {
+            volume[channel] = e.data2;
+        } else if e.is_note_on() {
+            if volume[channel] == 0 {
+                unheard[channel] = true;
+            } else {
+                heard[channel] = true;
+            }
+        }
+    }
+    std::array::from_fn(|c| unheard[c] && !heard[c])
 }
 
 impl Song {
@@ -305,6 +340,39 @@ mod tests {
             event(10, 9, 0x80, 36, 0),
         ]);
         assert!(automatic_fixes(&s).is_empty());
+    }
+
+    #[test]
+    fn a_channel_held_at_volume_zero_under_every_note_is_muted() {
+        let s = song(vec![
+            event(0, 0, 0xB0, CC_VOLUME, 0),
+            event(0, 0, 0xB0, CC_BANK_SELECT_MSB, 127),
+            event(0, 1, 0xB0, CC_VOLUME, 0),
+            event(0, 2, 0xB0, CC_VOLUME, 0),
+            event(10, 0, 0x90, 60, 100),
+            event(10, 1, 0x90, 60, 100),
+            event(10, 2, 0xB0, CC_VOLUME, 90),
+            event(10, 2, 0x90, 60, 100),
+            event(20, 0, 0x80, 60, 0),
+            event(20, 1, 0x80, 60, 0),
+            event(20, 2, 0x80, 60, 0),
+            event(30, 1, 0xB0, CC_VOLUME, 80),
+            event(30, 1, 0x90, 62, 100),
+            event(40, 1, 0x80, 62, 0),
+            event(40, 3, 0x90, 60, 100),
+            event(50, 3, 0x80, 60, 0),
+        ]);
+        let silent = silent_channels(&s);
+        assert!(silent[0], "silent under its only note");
+        assert!(!silent[1], "turned up for a later note");
+        assert!(!silent[2], "turned up before its note");
+        assert!(!silent[3], "no volume given is full volume");
+        assert!(!silent[4], "plays no note");
+        assert_eq!(
+            automatic_fixes(&s),
+            [Fix::MuteChannel { channel: 0 }],
+            "a muted channel needs no bank fix"
+        );
     }
 
     #[test]

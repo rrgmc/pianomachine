@@ -25,8 +25,8 @@ pub use chords::{
     chord_at, detect_parts, read_chart, read_symbol, struck_parts,
 };
 pub use fixes::{
-    BEND_CENTER, CC_BANK_SELECT_LSB, CC_BANK_SELECT_MSB, CHANNELS, FIRST_KIT_BANK, Fix,
-    RECENTER_GAP_US, automatic_fixes,
+    BEND_CENTER, CC_BANK_SELECT_LSB, CC_BANK_SELECT_MSB, CC_VOLUME, CHANNELS, FIRST_KIT_BANK, Fix,
+    RECENTER_GAP_US, automatic_fixes, silent_channels,
 };
 pub use lyrics::{
     ChordMark, LyricLine, LyricsHints, SYLLABLE_DIVIDER, Syllable, is_known_encoding,

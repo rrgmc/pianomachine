@@ -513,3 +513,26 @@ on|off` at the start** (2026-12-02).
 - **The drum lanes have them too** (2026-12-02): a hit reads against the beat as a note does,
   and with the drums alone on the screen.
 - **Experimental**: whether it helps or clutters while playing is still being tried.
+
+## The last chord can be named in the rolls' corner
+
+**With chords on the rolls, the last chord to reach the keyboard can be named in each roll's
+top-right corner, in the main text size on a dark plate, until the next one reaches it, or for
+two seconds past its end when none follows. An
+experimental setting, off by default, under the chords on the rolls; `--last-chord on|off` at the
+start** (2026-12-02).
+
+- **Why**: a chord's name falls with its line and is gone once it passes the keyboard, so while
+  playing the chord sounding is named only low on the roll, among the notes, or not at all once
+  its name has passed. A fixed place answers "what am I playing" at a glance.
+- **The chords the rolls show**: the same source as the setting above (the chart, or the part's
+  detected chords, at the beat or where struck), so the corner never disagrees with the lines; with
+  chords on the rolls off it shows nothing.
+- **Kept past its end, for a while**: a detected chord ends with its notes, but the name stays
+  until the next chord reaches the keyboard, as a lead sheet's chord holds until the next symbol;
+  "last chord that passed" is what was asked. **Two seconds** past the end with no chord after it,
+  it goes (asked the same day): a break with no notes names no chord. Two seconds bridges a chord
+  played short and the gap before the next; a chart's chord lasts until the next, so its last
+  chord stays until the song ends.
+- **Top-right**: the roll's number and its icons hold the top-left corner.
+- **Experimental**: like the chords on the rolls it builds on.

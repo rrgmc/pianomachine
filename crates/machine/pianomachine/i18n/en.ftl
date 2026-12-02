@@ -155,6 +155,8 @@ notice-no-chords = This song marks no chords
 notice-roll-chords = Chords on the rolls: { $value }
 notice-beat-lines-on = Beat lines on
 notice-beat-lines-off = Beat lines off
+notice-last-chord-on = Last chord in the rolls' corner on
+notice-last-chord-off = Last chord in the rolls' corner off
 notice-lyrics-off = Lyrics off
 notice-note-names-on = Note names on
 notice-note-names-off = Note names off
@@ -207,6 +209,7 @@ settings-roll-chords = Chords on the rolls
 settings-roll-chords-chart = the song's chart
 settings-roll-chords-detected = detected per part
 settings-roll-chords-struck = detected per part, where struck
+settings-last-chord = Last chord in the rolls' corner
 settings-beat-lines = Beat lines on the rolls
 
 ## Sound and the SoundFont bank
