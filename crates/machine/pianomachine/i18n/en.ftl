@@ -182,21 +182,21 @@ settings-roll-chords-chart = the song's chart
 settings-roll-chords-detected = detected per part
 settings-roll-chords-struck = detected per part, where struck
 
-## Sound and the SoundFont bank
+## Sound and the sound bank
 
 audio-stopped = The audio device stopped ({ $reason }); press Space to try again
 audio-still-lost = Still no sound: { $reason }
 audio-back = Sound is back
 audio-lost = No sound: { $reason }
-bank-none = No SoundFont set
-bank-cannot-load = Cannot load SoundFont { $path }: { $error }
+bank-none = No sound bank chosen
+bank-cannot-load = Cannot load the sound bank { $path }: { $error }
 bank-bundled-failed = The bundled { $bank } did not load: { $error }
-bank-refused = SoundFont refused: { $error }
+bank-refused = The sound bank was refused: { $error }
 bank-download-refused = { $bank } refused: { $error }
 bank-now-playing = Now playing with { $bank }
 bank-bundled-for-now = Playing the bundled { $bank } for now
-bank-bundled-advice = Playing the bundled { $bank }; Colombo is recommended: pass --soundfont BANK.sf2 or set PM_SOUNDFONT
-bank-next-start = { $bank } is downloaded at the next start; or pass --soundfont BANK.sf2 or set PM_SOUNDFONT
+bank-bundled-advice = Playing the bundled { $bank }; Colombo sounds better
+bank-next-start = { $bank } will be downloaded the next time the app starts
 fetch-downloading = Downloading { $bank }, the recommended bank: { $percent }% of { $total } MB
 fetch-loading = Loading { $bank }
 fetch-failed = Could not download { $bank }: { $reason }
@@ -273,7 +273,7 @@ views-import-hint = { $new ->
     [one] { $new } new song and { $same } the same are imported either way
    *[other] { $new } new songs and { $same } the same are imported either way
  }
-views-none-kept = This run keeps no views: PM_VIEWS is set and empty
+views-none-kept = Song views are turned off for this run
 views-no-hash = This song's file is not known, so it has no views
 views-cannot-save = Cannot save the views: { $error }
 views-saved-changes = Saved the changes to “{ $name }”

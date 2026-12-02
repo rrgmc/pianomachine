@@ -43,16 +43,16 @@ Still to check:
 
 ## 3. Touch for the whole screen
 
-Moved to [the layout redesign](layout.md) (2026-12-02), which replaces the screen this section was
-fitting to touch: one layout for the mouse and for touch, with roles in place of the parts boxes'
+Done by [the layout redesign](../decisions/interface.md#one-layout-for-the-mouse-and-for-touch)
+(2026-12-02), which replaced the screen this section was fitting to touch: one layout for the mouse and for touch, with roles in place of the parts boxes'
 mouse buttons, panels in place of the control strip, and a layout scale with 44-point targets.
 Already done here, and kept by it: drag to scroll in every list (`touch.rs`) and the back button
 behind a ‹ on the title (Android's BACK to be mapped to it later).
 
 ## 4. Settings and device behavior
 
-- What is still only a flag (the bank, MIDI thru, MIDI thin, MIDI in's channels) goes in the
-  Settings panel of [the layout redesign](layout.md).
+- **Choosing a sound bank file** is still only a flag; the Settings panel shows the bank and the
+  Colombo download, and MIDI thru, thin and MIDI in's channels.
 - **Ask before the Colombo download** on a device (237 MB), rather than starting it on the first run.
 - **Keep the screen on while a song plays**, and pause when the app leaves the screen.
 - **Song views' folders**: SDL's folder dialog may do nothing on iOS (to check); a fixed

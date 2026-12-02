@@ -14,7 +14,7 @@ without saying so.
 
 | Failure | Handling |
 |---|---|
-| No SoundFont configured, or the bank does not load | Play with the bundled GM bank; a notice gives the reason, says Colombo is recommended and how to set it. With none set it is shown in the song list; a bank set that fails is a problem on both screens (2026-12-01). |
+| No SoundFont configured, or the bank does not load | Play with the bundled GM bank; a notice gives the reason and says Colombo sounds better (2026-12-02: no longer how to set it, as a notice names no option or variable; the README says how). With none set it is shown in the song list; a bank set that fails is a problem on both screens (2026-12-01). |
 | Audio device fails to open or disappears | Pause the song, show the error, retry opening on the next play ([below](#a-lost-audio-device-is-opened-again-on-the-next-play)). |
 | MIDI file does not parse | The song is listed but marked unplayable, with the reason when it is selected and when it is opened; the rest of the catalog works. |
 | MIDI file parses but has no notes | As above: unplayable, "no notes". |
@@ -24,11 +24,11 @@ without saying so.
 | A part's selector matches no notes | The Builder refuses to package it; in a package already built, the part is shown but disabled. |
 | A note matches selectors of two parts | The Builder refuses overlapping parts, naming the notes; a package that has them anyway is refused when the song is opened. Automatic parts never overlap. |
 | A selector names a channel or track the file lacks | The Builder refuses; at play time the selector is ignored and logged. |
-| MIDI out port missing or disconnected (`midi` feature) | Fall back to the built-in synthesizer with a notice; switch back when the port returns, with a notice. The port list is looked at every second; a failed send counts at once. The status line says which plays. |
+| MIDI out port missing or disconnected (`midi` feature) | Fall back to the built-in synthesizer with a notice; switch back when the port returns, with a notice. The port list is looked at every second; a failed send counts at once. The title row's port tag says which plays. |
 | MIDI out port listed but will not open (another program holds it) | As missing, with the system's reason in the notice; tried again every second. |
 | MIDI in port missing or disconnected | Stop lighting keys (none stays lit) and end the notes and pedal thru was playing from it (none hangs), show a notice; reconnect when it returns, with a notice. |
 | A loose file has more than 16 channels' worth of parts (several ports) | Automatic parts are per channel, as the synthesizer hears them, so ports sharing a channel share a part; a package's selectors can still split them by track. |
-| No system font found | Draw text in SDL's debug font, with a notice saying to set `PM_FONT`. |
+| No system font found | Draw text in SDL's debug font, with a notice saying so (until 2026-12-02 it said to set `PM_FONT`, which the README now says). |
 | The API's port is in use (another PianoMachine) | Start without the API, with a notice naming the port; everything else works. |
 | A song sent to the API does not read | Refuse it in the reply, with the reason; what is on the screen stays. |
 | The Builder's ▶ is set to the app and the app does not answer | Say so in the toast, with the address and the reason; play nothing here. |

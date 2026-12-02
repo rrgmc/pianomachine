@@ -76,7 +76,7 @@ browser-parts = { $count ->
 ## Fonts
 
 font-ttf-failed = No fonts: SDL_ttf failed: { $error }
-font-none = No system font found; set PM_FONT to a .ttf file
+font-none = No system font found, so the text is drawn in a plain font
 
 ## The side panels: Practice, View and Settings.
 panel-speed = Speed

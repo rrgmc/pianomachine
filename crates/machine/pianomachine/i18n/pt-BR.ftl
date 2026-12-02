@@ -175,21 +175,21 @@ settings-roll-chords-chart = a cifra da música
 settings-roll-chords-detected = detectados por parte
 settings-roll-chords-struck = detectados por parte, onde são tocados
 
-## O som e o banco SoundFont
+## O som e o banco de sons
 
 audio-stopped = O dispositivo de áudio parou ({ $reason }); aperte Espaço para tentar de novo
 audio-still-lost = Ainda sem som: { $reason }
 audio-back = O som voltou
 audio-lost = Sem som: { $reason }
-bank-none = Nenhum SoundFont definido
-bank-cannot-load = Não foi possível carregar o SoundFont { $path }: { $error }
+bank-none = Nenhum banco de sons escolhido
+bank-cannot-load = Não foi possível carregar o banco de sons { $path }: { $error }
 bank-bundled-failed = O { $bank } que vem junto não carregou: { $error }
-bank-refused = SoundFont recusado: { $error }
+bank-refused = O banco de sons foi recusado: { $error }
 bank-download-refused = { $bank } recusado: { $error }
 bank-now-playing = Agora tocando com o { $bank }
 bank-bundled-for-now = Tocando com o { $bank } que vem junto, por enquanto
-bank-bundled-advice = Tocando com o { $bank } que vem junto; o Colombo é o recomendado: passe --soundfont BANCO.sf2 ou defina PM_SOUNDFONT
-bank-next-start = O { $bank } é baixado na próxima vez que abrir; ou passe --soundfont BANCO.sf2 ou defina PM_SOUNDFONT
+bank-bundled-advice = Tocando com o { $bank } que vem junto; o Colombo soa melhor
+bank-next-start = O { $bank } será baixado na próxima vez que o app abrir
 fetch-downloading = Baixando o { $bank }, o banco recomendado: { $percent }% de { $total } MB
 fetch-loading = Carregando o { $bank }
 fetch-failed = Não foi possível baixar o { $bank }: { $reason }
@@ -266,7 +266,7 @@ views-import-hint = { $new ->
     [one] { $new } música nova e { $same } iguais são importadas de qualquer forma
    *[other] { $new } músicas novas e { $same } iguais são importadas de qualquer forma
  }
-views-none-kept = Esta execução não guarda visões: PM_VIEWS está definida e vazia
+views-none-kept = As visões das músicas estão desligadas nesta execução
 views-no-hash = O arquivo desta música não é conhecido, então ela não tem visões
 views-cannot-save = Não foi possível salvar as visões: { $error }
 views-saved-changes = Mudanças salvas em “{ $name }”
