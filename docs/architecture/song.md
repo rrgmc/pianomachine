@@ -71,7 +71,12 @@ KM's clean-ups are copied into submodules of `lyrics`, with KM's reasoning in th
 applied as the words are read. `annotations`: the file's `Dialect` is measured once over the events
 its convention reads (`<` opening lines and `%` chord events, from 16 events; harmonica tabs stacked
 over a word); a key annotation (`B=#####`) before the first word goes, chord events go, tabs come
-off each event, and a track of tabs beside the words is left out. `spacing`: `_` between letters is
+off each event, and a track of tabs beside the words is left out. The chord events are kept
+apart, as `Song::chord_marks` (`ChordMark { time_us, symbol }`, the symbol as written without its
+`%`): `chord_marks` reads every lyric and text stream (track and kind), not the words' alone, and
+keeps the one with the most `%` events, at least `MIN_CHORD_MARKS` (8) at as many ticks and half
+of them no longer than `MAX_CHORD_SYMBOL_CHARS` (12). Space marks are not read in them; nothing
+transposes them. `spacing`: `_` between letters is
 a space and before the end a canceled one; a file that spaces every syllable (95%, short
 fragments) or, unmarked, none, gets `SYLLABLE_DIVIDER` (U+2006) between its syllables, which
 `pm-display` draws as a space where its font lacks it. `redact`: contact details are masked with an

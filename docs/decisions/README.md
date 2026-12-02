@@ -51,6 +51,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [Drums fall in lanes beside the keyboard](display.md#drums-fall-in-lanes-beside-the-keyboard)
 - [A note's color is its pitch class](display.md#a-notes-color-is-its-pitch-class)
 - [Lyrics are shown as KaraokeMachine shows them](display.md#lyrics-are-shown-as-karaokemachine-shows-them)
+- [A file's own chord marks are kept, for showing later](display.md#a-files-own-chord-marks-are-kept-for-showing-later)
 
 ## [Playback](playback.md)
 

@@ -116,8 +116,9 @@ kind. *Slash bass*: the written bass, where the chart writes one.
   - **Key detection** and the spelling of chords in it (`F#` or `Gb`), which the prototype does
     not attempt.
 - **Inferred**: a file's own chart is better than any detection, and it is aligned with the
-  music. The app could keep the `%`-marked symbols the lyrics reader now drops, and read text and
-  marker charts as the prototype does.
+  music. The app could keep the `%`-marked symbols the lyrics reader drops (since
+  [decided](../decisions/display.md#a-files-own-chord-marks-are-kept-for-showing-later) and done),
+  and read text and marker charts as the prototype does.
 - **Inferred**: judging a played chord does not need its name: the keys a part holds at a beat are
   in the song already. A detected name is for showing, not for scoring.
 

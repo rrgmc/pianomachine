@@ -88,11 +88,29 @@ pub struct LyricLine {
     pub contact_redacted: bool,
 }
 
+/// A chord symbol the file marks with `%` in its lyric or text events (`%Bm7`, `%SOL7+`), for
+/// whoever plays along.
+///
+/// Kept as written, without the mark: the files spell their chords in English note names
+/// (`Bb7/Ab`), solfège (`LA-`, `FA7+`) or their own ways (`no_chord`), and reading a symbol is
+/// left to whoever shows it. That reader skips what is no chord: a chart now and then carries a
+/// note under the same mark (`%Copyright MIDISONG`). A chord holds from its time to the next
+/// one's.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ChordMark {
+    /// When the chord starts, in microseconds from the start.
+    pub time_us: u64,
+    /// The symbol as written: `Bm7`, `LA-`, `A7+/D`.
+    pub symbol: String,
+}
+
 /// A song's lyrics as read: its lines, and what the file said about its word ends.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct Read {
     /// The lines, in order.
     pub lines: Vec<LyricLine>,
+    /// The chord symbols marked among the words, by time; empty for a file that marks none.
+    pub chord_marks: Vec<ChordMark>,
     /// Whether the file spaces every syllable or none, so its syllables are drawn apart on a
     /// [`SYLLABLE_DIVIDER`] rather than as written.
     pub divided: bool,
@@ -169,6 +187,13 @@ pub(crate) fn read(smf: &Smf, micros: impl Fn(u64) -> u64, hints: LyricsHints) -
 
     let raws = pick(&decoded);
     let mut read = build(raws, &micros);
+    read.chord_marks = chord_marks(&decoded)
+        .into_iter()
+        .map(|(tick, symbol)| ChordMark {
+            time_us: micros(tick),
+            symbol,
+        })
+        .collect();
     read.track_names = vec![None; smf.tracks.len()];
     for (track, _, kind, name) in &decoded {
         if *kind == Kind::TrackName
@@ -297,6 +322,78 @@ fn collect(
         return raws;
     }
     raws_of(taken.iter().map(|(_, tick, text)| (*tick, *text)), dialect)
+}
+
+/// The fewest `%` events, at as many moments, a stream needs for its chord marks to be kept: one
+/// is a percent sign somebody wrote, a habit is a chart.
+const MIN_CHORD_MARKS: usize = 8;
+
+/// The longest a chord symbol is taken to be, in characters. Half a stream's marks must be no
+/// longer, or they are notes, not a chart.
+const MAX_CHORD_SYMBOL_CHARS: usize = 12;
+
+/// Chord symbols as read, `(tick, symbol)`.
+type Marks = Vec<(u64, String)>;
+
+/// The chord symbols a file marks with `%`, by tick.
+///
+/// **Read from every stream of lyric and text events, not only the one the words come from.**
+/// Over the corpus most charts are not in it: a Soft Karaoke file's words come from its text
+/// track while a converter wrote the chords into lyric events beside it, or a track of its own
+/// holds only the chords. Of 73 marked charts in one folder, the words' stream carried 3.
+///
+/// **One stream, the one with the most marks, at least [`MIN_CHORD_MARKS`]**: a file that writes
+/// its chords once per singer, or in two conventions, would otherwise show each chord twice. A
+/// stream whose marks are mostly longer than [`MAX_CHORD_SYMBOL_CHARS`] is notes, not chords.
+///
+/// **As written, but for the marks around it**: the line breaks either side, a leading `<`, the
+/// `%`, and padding. No space mark is read, because `E4_7` is one symbol, not two words.
+fn chord_marks(decoded: &[(usize, u64, Kind, String)]) -> Marks {
+    let reading = Dialect {
+        angle_starts_lines: true,
+        ..Dialect::default()
+    };
+    let mut streams: Vec<((usize, Kind), Marks)> = Vec::new();
+    for (track, tick, kind, text) in decoded {
+        if *kind == Kind::TrackName {
+            continue;
+        }
+        let (_, body, _) = split_marks(text, reading);
+        let body: String = body.chars().filter(|c| !c.is_control()).collect();
+        let Some(symbol) = body.strip_prefix(ANNOTATION_MARK).map(str::trim) else {
+            continue;
+        };
+        if symbol.is_empty() {
+            continue;
+        }
+        let key = (*track, *kind);
+        let mark = (*tick, symbol.to_owned());
+        match streams.iter_mut().find(|(k, _)| *k == key) {
+            Some((_, marks)) => marks.push(mark),
+            None => streams.push((key, vec![mark])),
+        }
+    }
+    // The fullest; the first of equals, so a tie goes to the earlier track.
+    let mut best: Option<Marks> = None;
+    for (_, marks) in streams {
+        // A few files open notes with `%` too, a list of them at one moment: a chart changes.
+        let mut ticks: Vec<u64> = marks.iter().map(|(tick, _)| *tick).collect();
+        ticks.dedup();
+        // And notes are sentences, where a chord symbol is short: `Dm7(add11)` is ten.
+        let short = marks
+            .iter()
+            .filter(|(_, symbol)| symbol.chars().count() <= MAX_CHORD_SYMBOL_CHARS)
+            .count();
+        if ticks.len() >= MIN_CHORD_MARKS
+            && short * 2 >= marks.len()
+            && best.as_ref().is_none_or(|b| marks.len() > b.len())
+        {
+            best = Some(marks);
+        }
+    }
+    let mut marks = best.unwrap_or_default();
+    marks.sort_by_key(|(tick, _)| *tick);
+    marks
 }
 
 /// How much of what the later tracks sing must repeat an earlier track, tick for tick and letter
@@ -682,6 +779,7 @@ fn build(mut raws: Vec<Raw>, micros: &impl Fn(u64) -> u64) -> Read {
     recase::recase_shouted(&mut lines);
     Read {
         lines,
+        chord_marks: Vec::new(),
         divided,
         marked,
         track_names: Vec::new(),
@@ -975,6 +1073,88 @@ mod tests {
             }
         }
         assert!(joined(&lyric_events(&file)).contains('%'));
+    }
+
+    /// The chord marks of lyric events on each track, 96 ticks (100 ms) apart.
+    fn chord_marks(tracks: &[&[&'static [u8]]]) -> Vec<(u64, String)> {
+        let tracks = tracks
+            .iter()
+            .map(|payloads| {
+                payloads
+                    .iter()
+                    .enumerate()
+                    .map(|(i, p)| meta(if i == 0 { 0 } else { 96 }, MetaMessage::Lyric(p)))
+                    .collect()
+            })
+            .collect();
+        let smf = Smf {
+            header: Header::new(Format::Parallel, Timing::Metrical(u15::new(480))),
+            tracks,
+        };
+        read(&smf, |tick| tick * 1_000_000 / 960, LyricsHints::default())
+            .chord_marks
+            .into_iter()
+            .map(|m| (m.time_us, m.symbol))
+            .collect()
+    }
+
+    #[test]
+    fn the_chords_marked_among_the_words_are_kept_as_written() {
+        let marks = chord_marks(&[&CHORD_FILE]);
+        let symbols: Vec<&str> = marks.iter().map(|(_, s)| s.as_str()).collect();
+        assert_eq!(
+            symbols,
+            ["SOL", "LA-", "FA7+", "MI-7", "DO", "SIb-", "SOL11", "MIb7"]
+        );
+        // Every other event, 200 ms apart, from the start.
+        let times: Vec<u64> = marks.iter().map(|(t, _)| *t).collect();
+        assert_eq!(times, (0..8).map(|i| i * 200_000).collect::<Vec<_>>());
+
+        // A chord that closes the line before it is still the chord; a space mark is not read.
+        let mut file = CHORD_FILE;
+        file[2] = b"/%LA-\0";
+        file[4] = b"%E4_7\0";
+        let marks = chord_marks(&[&file]);
+        assert_eq!(marks[1].1, "LA-");
+        assert_eq!(marks[2].1, "E4_7");
+
+        // Written once for each singer, kept once.
+        assert_eq!(chord_marks(&[&CHORD_FILE, &CHORD_FILE]).len(), 8);
+    }
+
+    #[test]
+    fn chords_on_a_track_of_their_own_are_kept_beside_the_words() {
+        let words: &[&'static [u8]] = &[b"<ONE LINE", b"<AND ANOTHER"];
+        let chords: &[&'static [u8]] = &[
+            b"%Cm", b"%Bb7", b"%Ab7", b"%G7", b"%Cm", b"%Fm", b"%G7", b"%Cm",
+        ];
+        let marks = chord_marks(&[words, chords]);
+        assert_eq!(marks.len(), 8);
+        assert_eq!(marks[1], (100_000, "Bb7".to_owned()));
+    }
+
+    #[test]
+    fn a_few_percent_signs_are_not_a_chart() {
+        let words: &[&'static [u8]] = &[
+            b"%100 ", b"pure ", b"love ", b"%50 ", b"off ", b"%Cm", b"%G7", b"%F", b"%Bb", b"%Eb",
+        ];
+        assert!(chord_marks(&[words]).is_empty(), "seven is not a habit");
+
+        // Notes listed under the mark at one moment, as a sequencer writes its channels down.
+        let notes: Vec<TrackEvent<'static>> = (0..10)
+            .map(|_| meta(0, MetaMessage::Text(b"%CH1: piano")))
+            .collect();
+        let smf = Smf {
+            header: Header::new(Format::Parallel, Timing::Metrical(u15::new(480))),
+            tracks: vec![notes],
+        };
+        let read = read(&smf, |tick| tick, LyricsHints::default());
+        assert!(read.chord_marks.is_empty(), "{:?}", read.chord_marks);
+
+        // And spread over the song: notes are sentences, not symbols.
+        let note: &'static [u8] = b"%CH1: Gs/Word Box Messages";
+        let notes: &[&'static [u8]] = &[note; 10];
+        assert!(chord_marks(&[notes]).is_empty());
     }
 
     /// A tab over every syllable, a second under some, bare tabs for a solo and an event of two

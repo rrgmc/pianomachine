@@ -1,6 +1,7 @@
 //! Reads every MIDI and KAR file under a folder and reports what failed and why, and how many
-//! have lyrics. `SURVEY_LIST` lists every failure; `SURVEY_LYRICS` lists every file with lyrics,
-//! its line count and first line. `SURVEY_ENCODINGS` counts the encodings lyrics are decoded in
+//! have lyrics and chord marks. `SURVEY_LIST` lists every failure; `SURVEY_LYRICS` lists every
+//! file with lyrics, its line count and first line, and every file with chord marks and its first
+//! eight. `SURVEY_ENCODINGS` counts the encodings lyrics are decoded in
 //! and lists every file not in UTF-8 (which plain ASCII also is), with its first line of lyrics
 //! past ASCII, so that two runs can be compared.
 //!
@@ -51,6 +52,7 @@ fn main() {
     let started = Instant::now();
     let (mut ok, mut notes, mut longest) = (0usize, 0usize, (0u64, PathBuf::new()));
     let (mut with_lyrics, mut lyric_lines) = (0usize, 0usize);
+    let (mut with_chords, mut chord_marks) = (0usize, 0usize);
     let list_lyrics = std::env::var_os("SURVEY_LYRICS").is_some();
     let list_encodings = std::env::var_os("SURVEY_ENCODINGS").is_some();
     let mut encodings: BTreeMap<&'static str, usize> = BTreeMap::new();
@@ -87,6 +89,23 @@ fn main() {
                         );
                     }
                 }
+                if !song.chord_marks.is_empty() {
+                    with_chords += 1;
+                    chord_marks += song.chord_marks.len();
+                    if list_lyrics {
+                        let first: Vec<&str> = song
+                            .chord_marks
+                            .iter()
+                            .take(8)
+                            .map(|m| m.symbol.as_str())
+                            .collect();
+                        println!(
+                            "chords: {} marks, {first:?}: {}",
+                            song.chord_marks.len(),
+                            path.display()
+                        );
+                    }
+                }
                 if song.duration_us > longest.0 {
                     longest = (song.duration_us, path.clone());
                 }
@@ -112,6 +131,7 @@ fn main() {
         elapsed.as_secs_f64()
     );
     println!("{with_lyrics} with lyrics ({lyric_lines} lines)");
+    println!("{with_chords} with chord marks ({chord_marks} marks)");
     println!(
         "longest: {}s {}",
         longest.0 / 1_000_000,
