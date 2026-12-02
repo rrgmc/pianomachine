@@ -33,6 +33,7 @@
         <option value="language" {% if query.sort == "language" %}selected{% endif %}>{{ "songs-language"|t }}</option>
         <option value="updated" {% if query.sort == "updated" %}selected{% endif %}>{{ "songs-sort-updated"|t }}</option>
         <option value="added" {% if query.sort == "added" %}selected{% endif %}>{{ "songs-sort-added"|t }}</option>
+        <option value="chords" {% if query.sort == "chords" %}selected{% endif %}>{{ "songs-sort-chords"|t }}</option>
       </select>
     </label>
     <label class="view"><input type="checkbox" name="filename" value="1" {% if query.filename %}checked{% endif %}
@@ -131,6 +132,15 @@
         <option value="no" {% if query.words == "no" %}selected{% endif %}>{{ "songs-without-words"|t }}</option>
         <option value="backing" {% if query.words == "backing" %}selected{% endif %}
                 title="{{ "songs-backing-track-title"|t }}">{{ "songs-backing-track"|t }}</option>
+      </select>
+    </label>
+    <label title="{{ "songs-chords-title"|t }}">{{ "songs-chords"|t }}
+      <select name="chords">
+        <option value="" {% if query.chords == "" %}selected{% endif %}>{{ "any"|t }}</option>
+        <option value="shown" {% if query.chords == "shown" %}selected{% endif %}>{{ "songs-chords-shown"|t }}</option>
+        <option value="chart" {% if query.chords == "chart" %}selected{% endif %}>{{ "songs-chords-chart"|t }}</option>
+        <option value="agrees" {% if query.chords == "agrees" %}selected{% endif %}>{{ "songs-chords-agrees"|t }}</option>
+        <option value="few" {% if query.chords == "few" %}selected{% endif %}>{{ "songs-chords-few"|t }}</option>
       </select>
     </label>
   </div>

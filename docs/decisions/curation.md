@@ -248,6 +248,27 @@ as in KaraokeMachine: it moves neither score, and a package and the app are unch
 so a curator can see which part carries the tune, and for whatever comes to use it next, such as
 naming that part or finding the backing tracks it is missing from.
 
+## The Builder counts a song's chords for picking songs, and stores none
+
+**The scan measures how a song's chords would show on the player's piano rolls, and the Builder
+filters and sorts by it** (2026-12-02): how many chord marks the file carries, how much of the song
+the suggested part naming chords longest names them (detected as the rolls detect them), and, where
+the file carries a chart, how far that part's chords agree with it on root and major or minor. The
+Songs page filters by *Chords* (shown over 90% of the song, the file has a chart, detection agrees
+with the chart 70% or more, shown under half of it) and sorts by *Chords shown*; the song page says
+all three. The bar for *shown* is high because most karaoke arrangements hold a part that comps:
+half of a sample of 200 files named chords over 93% of the song, and nine in ten over 66%.
+It is for picking songs whose chords will show well, such as a songbook for comping.
+
+- **Shown, never scored**: as the sung line, it moves no suitability and changes no package.
+- **No chords are stored, in the database or a package**: the player detects them as a song
+  loads (a few milliseconds a song, every part), so they follow the parts as edited, the song as
+  transposed, and every improvement of the detector, where stored ones would go stale. Should a
+  curator ever correct chords, those would be a manifest field of their own, the curator's, with
+  the file's marks and then detection beneath them.
+- **Measured on the suggested parts**: a curator's own parts may name more or less; the next scan
+  does not see them.
+
 ## The curator's rating is the Builder's "Your score"
 
 **KaraokeMachine's *your score*, 0–10, is the curator's rating that the suitability takes as its

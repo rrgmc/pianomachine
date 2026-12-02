@@ -59,6 +59,64 @@ fn song(notes: u8, base: u8, program: u8) -> Vec<u8> {
     out
 }
 
+/// Sixteen bars of C major, then sixteen of A minor, as whole-note triads on a piano, with the
+/// file's chord marks `%C` and `%Am` on every bar's first beat, written `as` the chart says them.
+fn chordal(chart: [&str; 2]) -> Vec<u8> {
+    use midly::MetaMessage;
+    const BAR: u32 = 4 * 480;
+    let mut piano = Vec::new();
+    for (bars, keys) in [(16, [60u8, 64, 67]), (16, [57, 60, 64])] {
+        for _ in 0..bars {
+            for &key in &keys {
+                let on = MidiMessage::NoteOn {
+                    key: u7::new(key),
+                    vel: u7::new(90),
+                };
+                piano.push(midi(0, 0, on));
+            }
+            for (i, &key) in keys.iter().enumerate() {
+                let off = MidiMessage::NoteOff {
+                    key: u7::new(key),
+                    vel: u7::new(0),
+                };
+                piano.push(midi(0, if i == 0 { BAR } else { 0 }, off));
+            }
+        }
+    }
+    let mut words = Vec::new();
+    for bar in 0..32u32 {
+        let symbol: &'static [u8] = if bar < 16 {
+            chart[0].as_bytes().to_vec().leak()
+        } else {
+            chart[1].as_bytes().to_vec().leak()
+        };
+        words.push(TrackEvent {
+            delta: u28::new(if bar == 0 { 0 } else { BAR }),
+            kind: TrackEventKind::Meta(MetaMessage::Lyric(symbol)),
+        });
+    }
+    let smf = Smf {
+        header: Header::new(Format::Parallel, Timing::Metrical(u15::new(480))),
+        tracks: vec![piano, words],
+    };
+    let mut out = Vec::new();
+    smf.write_std(&mut out).expect("write");
+    out
+}
+
+#[test]
+fn a_scan_counts_a_songs_chords_and_scores_them_against_its_chart() {
+    let right = scan::analyze(&chordal(["%C", "%Am"]), "Chords.kar").unwrap();
+    assert_eq!(right.chord_marks, 32);
+    assert!(right.chord_coverage >= 90, "{}", right.chord_coverage);
+    assert_eq!(right.chord_agreement, Some(100));
+    // A chart in solfège reads as well; a wrong one agrees half the time.
+    let solfege = scan::analyze(&chordal(["%DO", "%LA-"]), "Chords.kar").unwrap();
+    assert_eq!(solfege.chord_agreement, Some(100));
+    let wrong = scan::analyze(&chordal(["%C", "%F"]), "Chords.kar").unwrap();
+    assert_eq!(wrong.chord_agreement, Some(50));
+}
+
 fn corpus(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("pm-curation-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -148,6 +206,24 @@ fn a_corpus_is_scanned_browsed_filed_and_packaged() {
     assert_eq!(only(&[("lyrics_suitability", "8+")]), 0);
     assert_eq!(
         db.song_rows(&Filter::from_pairs([("sort", "lyrics_suitability")]))
+            .unwrap()
+            .total,
+        2
+    );
+    // One note at a time names no chord, and no file carries a chart.
+    assert_eq!(
+        (
+            detail.chord_marks,
+            detail.chord_coverage,
+            detail.chord_agreement
+        ),
+        (Some(0), Some(0), None)
+    );
+    assert_eq!(only(&[("chords", "few")]), 2);
+    assert_eq!(only(&[("chords", "shown")]), 0);
+    assert_eq!(only(&[("chords", "chart")]), 0);
+    assert_eq!(
+        db.song_rows(&Filter::from_pairs([("sort", "chords")]))
             .unwrap()
             .total,
         2
@@ -242,6 +318,10 @@ fn a_database_from_before_the_lyrics_suitability_gains_it_and_is_read_again() {
         let conn = rusqlite::Connection::open(root.join(workspace::DB_FILE)).unwrap();
         conn.execute_batch(
             "DROP TRIGGER songs_stamp_update;
+             DROP INDEX songs_chord_coverage;
+             ALTER TABLE songs DROP COLUMN chord_marks;
+             ALTER TABLE songs DROP COLUMN chord_coverage;
+             ALTER TABLE songs DROP COLUMN chord_agreement;
              ALTER TABLE songs DROP COLUMN parts;
              ALTER TABLE songs DROP COLUMN fixes;
              ALTER TABLE songs RENAME COLUMN det_parts TO parts;
@@ -280,6 +360,9 @@ fn a_database_from_before_the_lyrics_suitability_gains_it_and_is_read_again() {
     // And the scan's parts are kept as the suggestion, none edited.
     let edits = db.edits(&after.rows[0].id).unwrap().unwrap();
     assert!(!edits.parts.is_empty() && !edits.edited());
+    // And the chord stats, filled in by the scan.
+    let detail = db.song(&after.rows[0].id).unwrap().unwrap();
+    assert_eq!(detail.chord_coverage, Some(0));
 }
 
 #[test]

@@ -620,6 +620,319 @@ fn spans(wins: &[(u64, u64)], labels: &[Option<Chord>]) -> Vec<ChordSpan> {
     out
 }
 
+// ---------------------------------------------------------------------------------------------
+// Chord symbols, as a file's chart writes them
+
+/// What one symbol of a chart says.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ChordSymbol {
+    /// A chord.
+    Chord(Chord),
+    /// `N.C.`: no chord until the next symbol.
+    NoChord,
+}
+
+/// A root at the start of `s`, English (`C`, `F#`, `Bb`) or, with `latin`, solfège (`DO`, `SOL#`,
+/// `SIb`), and what follows it.
+fn parse_root(s: &str, latin: bool) -> Option<(u8, &str)> {
+    const LATIN: [(&str, u8); 7] = [
+        ("SOL", 7),
+        ("DO", 0),
+        ("RE", 2),
+        ("MI", 4),
+        ("FA", 5),
+        ("LA", 9),
+        ("SI", 11),
+    ];
+    let latin_root = LATIN.iter().find(|(name, _)| {
+        latin
+            && s.get(..name.len())
+                .is_some_and(|head| head.eq_ignore_ascii_case(name))
+    });
+    let (mut pc, mut rest) = if let Some(&(name, pc)) = latin_root {
+        (pc, &s[name.len()..])
+    } else {
+        let pc = match s.as_bytes().first()? {
+            b'C' => 0,
+            b'D' => 2,
+            b'E' => 4,
+            b'F' => 5,
+            b'G' => 7,
+            b'A' => 9,
+            b'B' => 11,
+            _ => return None,
+        };
+        (pc, &s[1..])
+    };
+    loop {
+        if let Some(r) = rest.strip_prefix('#').or_else(|| rest.strip_prefix('♯')) {
+            pc = (pc + 1) % 12;
+            rest = r;
+        } else if let Some(r) = rest.strip_prefix('♭').or_else(|| {
+            // `b` flats the root, unless it starts `b5`.
+            rest.strip_prefix('b').filter(|r| !r.starts_with('5'))
+        }) {
+            pc = (pc + 11) % 12;
+            rest = r;
+        } else {
+            return Some((pc, rest));
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Third {
+    Major,
+    Minor,
+    Sus2,
+    Sus4,
+    None,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Fifth {
+    Perfect,
+    Flat,
+    Sharp,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Seventh {
+    None,
+    Minor,
+    Major,
+    Diminished,
+    Sixth,
+}
+
+#[derive(Clone, Copy)]
+enum Tok {
+    Minor,
+    Dim,
+    Dim7,
+    HalfDim,
+    Aug,
+    FlatFive,
+    Sus2,
+    Sus4,
+    Power,
+    Seventh,
+    Maj7,
+    Sixth,
+    /// 9, 11, 13: a seventh is implied.
+    Extension,
+    /// add9, M, parentheses: nothing the scoring tells apart.
+    Nothing,
+}
+
+/// The suffixes read after a root, longest first where one starts another.
+const TOKENS: &[(&str, Tok)] = &[
+    ("maj13", Tok::Maj7),
+    ("maj9", Tok::Maj7),
+    ("maj7", Tok::Maj7),
+    ("Maj7", Tok::Maj7),
+    ("MAJ7", Tok::Maj7),
+    ("7M", Tok::Maj7),
+    ("M7", Tok::Maj7),
+    ("M9", Tok::Maj7),
+    // Brazilian and Latin charts write a major seventh `7+`: `FA7+`, `A7+/D`.
+    ("7+", Tok::Maj7),
+    // French charts: `E  min_7th`, `D  Maj_7th    /F#`, `A min_ad9`.
+    ("Maj_7th", Tok::Maj7),
+    ("maj_7th", Tok::Maj7),
+    ("7th", Tok::Seventh),
+    ("ad9", Tok::Nothing),
+    ("maj", Tok::Nothing),
+    ("MAJ", Tok::Nothing),
+    ("Maj", Tok::Nothing),
+    ("m7b5", Tok::HalfDim),
+    ("ø7", Tok::HalfDim),
+    ("ø", Tok::HalfDim),
+    ("(b5)", Tok::FlatFive),
+    ("/b5", Tok::FlatFive),
+    ("-5", Tok::FlatFive),
+    ("b5", Tok::FlatFive),
+    ("dim7", Tok::Dim7),
+    ("°7", Tok::Dim7),
+    ("º7", Tok::Dim7),
+    ("dim", Tok::Dim),
+    ("DIM", Tok::Dim),
+    ("°", Tok::Dim),
+    ("º", Tok::Dim),
+    ("o", Tok::Dim),
+    ("aug", Tok::Aug),
+    ("AUG", Tok::Aug),
+    ("(#5)", Tok::Aug),
+    ("#5", Tok::Aug),
+    ("+5", Tok::Aug),
+    ("+", Tok::Aug),
+    ("sus4", Tok::Sus4),
+    ("sus2", Tok::Sus2),
+    ("sus", Tok::Sus4),
+    ("SUS4", Tok::Sus4),
+    ("SUS", Tok::Sus4),
+    ("min", Tok::Minor),
+    ("MIN", Tok::Minor),
+    ("mi", Tok::Minor),
+    ("m", Tok::Minor),
+    ("-", Tok::Minor),
+    ("(add11)", Tok::Nothing),
+    ("(add9)", Tok::Nothing),
+    ("(add2)", Tok::Nothing),
+    ("(add4)", Tok::Nothing),
+    ("add11", Tok::Nothing),
+    ("add9", Tok::Nothing),
+    ("add2", Tok::Nothing),
+    ("add4", Tok::Nothing),
+    ("(9)", Tok::Nothing),
+    // French charts write a seventh over a suspension `7/4`.
+    ("/4", Tok::Sus4),
+    ("5+", Tok::Aug),
+    ("5#", Tok::Aug),
+    ("_5b", Tok::FlatFive),
+    ("5b", Tok::FlatFive),
+    ("#11", Tok::Extension),
+    ("#9", Tok::Extension),
+    ("b13", Tok::Extension),
+    ("b9", Tok::Extension),
+    ("/7", Tok::Seventh),
+    ("/9", Tok::Extension),
+    ("13", Tok::Extension),
+    ("11", Tok::Extension),
+    ("9", Tok::Extension),
+    ("7", Tok::Seventh),
+    ("6", Tok::Sixth),
+    ("5", Tok::Power),
+    ("4", Tok::Sus4),
+    ("2", Tok::Sus2),
+    ("M", Tok::Nothing),
+    ("_", Tok::Nothing),
+    (" ", Tok::Nothing),
+    ("(", Tok::Nothing),
+    (")", Tok::Nothing),
+    (".", Tok::Nothing),
+];
+
+/// Reads a chord symbol, the whole of `s`, in English (`Bm7`, `F#7/A#`, `Dmaj7`) or, with
+/// `latin`, in solfège as well (`LA-`, `FA7+`, `SIb-7`); `None` if any of it is not understood.
+/// What a chord has beyond [`ChordKind::DETECTED`]'s kinds is read as the nearest of them: a
+/// ninth as a seventh, `add9` as the triad.
+pub fn read_symbol(s: &str, latin: bool) -> Option<ChordSymbol> {
+    let s = s.trim();
+    if matches!(
+        s.to_ascii_lowercase().as_str(),
+        "nc" | "n.c." | "n.c" | "no_chord" | "no chord" | "nochord" | "n/c"
+    ) {
+        return Some(ChordSymbol::NoChord);
+    }
+    let (root, mut rest) = parse_root(s, latin)?;
+    let (mut third, mut fifth, mut seventh) = (Third::Major, Fifth::Perfect, Seventh::None);
+    let mut bass = root;
+    while !rest.is_empty() {
+        if let Some(&(text, tok)) = TOKENS.iter().find(|(t, _)| rest.starts_with(t)) {
+            rest = &rest[text.len()..];
+            match tok {
+                Tok::Minor => third = Third::Minor,
+                Tok::Dim => (third, fifth) = (Third::Minor, Fifth::Flat),
+                Tok::Dim7 => {
+                    (third, fifth, seventh) = (Third::Minor, Fifth::Flat, Seventh::Diminished);
+                }
+                Tok::HalfDim => {
+                    (third, fifth, seventh) = (Third::Minor, Fifth::Flat, Seventh::Minor)
+                }
+                Tok::Aug => fifth = Fifth::Sharp,
+                Tok::FlatFive => fifth = Fifth::Flat,
+                Tok::Sus2 => third = Third::Sus2,
+                Tok::Sus4 => third = Third::Sus4,
+                Tok::Power => third = Third::None,
+                Tok::Seventh if seventh != Seventh::Major => seventh = Seventh::Minor,
+                Tok::Seventh => {}
+                Tok::Maj7 => seventh = Seventh::Major,
+                Tok::Sixth => seventh = Seventh::Sixth,
+                Tok::Extension if seventh == Seventh::None => seventh = Seventh::Minor,
+                Tok::Extension | Tok::Nothing => {}
+            }
+        } else {
+            (bass, rest) = parse_root(rest.strip_prefix('/')?, latin)?;
+        }
+    }
+    let kind = match (third, fifth, seventh) {
+        (Third::Major, Fifth::Perfect, Seventh::None) => ChordKind::Maj,
+        (Third::Minor, Fifth::Perfect, Seventh::None) => ChordKind::Min,
+        (Third::Minor, Fifth::Flat, Seventh::None) => ChordKind::Dim,
+        (Third::Major, Fifth::Sharp, Seventh::None | Seventh::Minor) => ChordKind::Aug,
+        (Third::Sus2, Fifth::Perfect, _) => ChordKind::Sus2,
+        // A seventh over a suspension is scored as the suspension.
+        (Third::Sus4, Fifth::Perfect, _) => ChordKind::Sus4,
+        (Third::None, Fifth::Perfect, Seventh::None) => ChordKind::Power,
+        (Third::Major, Fifth::Perfect, Seventh::Minor) => ChordKind::Dom7,
+        (Third::Major, Fifth::Perfect, Seventh::Major) => ChordKind::Maj7,
+        (Third::Minor, Fifth::Perfect, Seventh::Minor) => ChordKind::Min7,
+        (Third::Minor, Fifth::Flat, Seventh::Minor) => ChordKind::HalfDim7,
+        (Third::Minor, Fifth::Flat, Seventh::Diminished) => ChordKind::Dim7,
+        (Third::Major, Fifth::Perfect, Seventh::Sixth) => ChordKind::Maj6,
+        (Third::Minor, Fifth::Perfect, Seventh::Sixth) => ChordKind::Min6,
+        (Third::Minor, Fifth::Perfect, Seventh::Major) => ChordKind::MinMaj7,
+        _ => return None,
+    };
+    Some(ChordSymbol::Chord(Chord { root, kind, bass }))
+}
+
+/// A song's chord marks ([`crate::Song::chord_marks`]) read as a chart, by time; `None` unless at
+/// least half of them read as chord symbols, English or solfège, so a stream of other notes under
+/// the mark is not taken for one.
+pub fn read_chart(marks: &[crate::ChordMark]) -> Option<Vec<(u64, ChordSymbol)>> {
+    let chart: Vec<_> = marks
+        .iter()
+        .filter_map(|m| read_symbol(&m.symbol, true).map(|s| (m.time_us, s)))
+        .collect();
+    (!chart.is_empty() && chart.len() * 2 >= marks.len()).then_some(chart)
+}
+
+/// How often [`agreement`] compares a chart with a detection, in microseconds.
+pub const AGREEMENT_SAMPLE_US: u64 = 50_000;
+
+/// How far a detection agrees with a chart: of the time both name a major or minor chord, how
+/// much they agree on its root and on major or minor (the research note's "maj-min").
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Agreement {
+    /// The time compared, in microseconds.
+    pub compared_us: u64,
+    /// Of that, the time they agree.
+    pub agreed_us: u64,
+}
+
+impl Agreement {
+    /// The agreement in percent, 0–100; `None` when nothing was compared.
+    pub fn percent(self) -> Option<u8> {
+        (self.compared_us > 0)
+            .then(|| u8::try_from(self.agreed_us * 100 / self.compared_us).unwrap_or(100))
+    }
+}
+
+/// How far `detection` agrees with `chart` up to `end_us`, sampled every
+/// [`AGREEMENT_SAMPLE_US`]. A chart symbol holds until the next; a sample where either names
+/// nothing, or the chart names a chord neither major nor minor (a suspension, a power chord), is
+/// not compared.
+pub fn agreement(chart: &[(u64, ChordSymbol)], detection: &[ChordSpan], end_us: u64) -> Agreement {
+    let mut out = Agreement::default();
+    let mut t = chart.first().map_or(end_us, |c| c.0);
+    while t < end_us {
+        let i = chart.partition_point(|c| c.0 <= t);
+        if let Some(&(_, ChordSymbol::Chord(truth))) = i.checked_sub(1).and_then(|i| chart.get(i))
+            && let Some(major) = truth.kind.major()
+            && let Some(found) = chord_at(detection, t)
+        {
+            out.compared_us += AGREEMENT_SAMPLE_US;
+            if found.root == truth.root && found.kind.major() == Some(major) {
+                out.agreed_us += AGREEMENT_SAMPLE_US;
+            }
+        }
+        t += AGREEMENT_SAMPLE_US;
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -837,5 +1150,82 @@ mod tests {
         assert_eq!(together(&[(0, 10, 60), (0, 10, 64), (0, 10, 72)]), 2);
         assert_eq!(together(&[(0, 10, 60), (5, 10, 64), (8, 12, 67)]), 3);
         assert_eq!(together(&[(0, 5, 60), (5, 10, 64), (10, 15, 67)]), 1);
+    }
+
+    fn chord(s: &str, latin: bool) -> String {
+        match read_symbol(s, latin) {
+            Some(ChordSymbol::Chord(c)) => c.to_string(),
+            Some(ChordSymbol::NoChord) => "N.C.".into(),
+            None => "?".into(),
+        }
+    }
+
+    #[test]
+    fn symbols_are_read_in_both_spellings() {
+        for (s, want) in [
+            ("Bm7", "Bm7"),
+            ("F#m7", "F#m7"),
+            ("Bb7/Ab", "Bb7/Ab"),
+            ("Dm7(add11)", "Dm7"),
+            ("Asus2", "Asus2"),
+            ("Bm7(b5)", "Bm7b5"),
+            ("E4_7", "Esus4"),
+            ("Db7M", "C#maj7"),
+            ("no_chord", "N.C."),
+            ("E  min", "Em"),
+            ("B7/4", "Bsus4"),
+            ("Bbm7_5b", "Bbm7b5"),
+            ("B5+", "Baug"),
+            ("D  Maj_7th    /F#", "Dmaj7/F#"),
+            ("E  min_7th", "Em7"),
+            ("F  7th", "F7"),
+            ("Hello", "?"),
+        ] {
+            assert_eq!(chord(s, false), want, "{s}");
+        }
+        for (s, want) in [
+            ("SOL", "G"),
+            ("LA-", "Am"),
+            ("FA7+", "Fmaj7"),
+            ("SIb-7", "Bbm7"),
+            ("DO#-", "C#m"),
+            ("LA/DO#", "A/C#"),
+        ] {
+            assert_eq!(chord(s, true), want, "{s}");
+        }
+        assert_eq!(chord("LA", false), "?", "solfège only when marked");
+    }
+
+    #[test]
+    fn a_chart_agrees_where_both_name_a_major_or_minor_chord() {
+        let c = |s: &str| read_symbol(s, true).unwrap();
+        let marks = |list: &[(u64, &str)]| -> Vec<crate::ChordMark> {
+            list.iter()
+                .map(|&(t, s)| crate::ChordMark {
+                    time_us: t,
+                    symbol: s.to_owned(),
+                })
+                .collect()
+        };
+        // Half unread is still a chart; more is not.
+        assert!(read_chart(&marks(&[(0, "LA-"), (1, "x y z")])).is_some());
+        assert!(read_chart(&marks(&[(0, "LA-"), (1, "hello"), (2, "world")])).is_none());
+        let chart = vec![(0, c("C")), (1_000_000, c("Am")), (2_000_000, c("Gsus4"))];
+        let span = |from: u64, to: u64, s: &str| ChordSpan {
+            start_us: from,
+            end_us: to,
+            chord: match c(s) {
+                ChordSymbol::Chord(chord) => chord,
+                ChordSymbol::NoChord => unreachable!(),
+            },
+        };
+        // C agrees (a seventh still agrees), A minor is named A major, the suspension is not
+        // compared, and the last half second names nothing.
+        let detection = [span(0, 1_000_000, "C7"), span(1_000_000, 2_500_000, "A")];
+        let a = agreement(&chart, &detection, 3_000_000);
+        assert_eq!(a.compared_us, 2_000_000);
+        assert_eq!(a.agreed_us, 1_000_000);
+        assert_eq!(a.percent(), Some(50));
+        assert_eq!(agreement(&chart, &[], 3_000_000).percent(), None);
     }
 }

@@ -1,0 +1,1 @@
+- The Package Builder measures each song's chords at the scan: how much of the song the piano rolls would name chords over and, where the file carries a chord chart, how often detection agrees with it. The Songs list filters by them and sorts by chords shown, and a song's page says them.

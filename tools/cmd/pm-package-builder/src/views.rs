@@ -498,6 +498,8 @@ pub struct SongPage {
     pub notes_said: String,
     /// Which channel plays the sung line, said.
     pub melody_said: String,
+    /// How its chords would show on the piano rolls, and how far they agree with its chart.
+    pub chords_said: String,
 }
 
 impl SongPage {
@@ -963,13 +965,20 @@ pub fn chips(filter: &Filter, favorites: &[FavoriteNode]) -> Vec<(String, String
         .iter()
         .find(|x| x.id.to_string() == f.favorite)
         .map_or_else(|| f.favorite.clone(), |x| x.name.clone());
+    let chords = match f.chords.as_str() {
+        "shown" => say("songs-chords-shown"),
+        "chart" => say("songs-chords-chart"),
+        "agrees" => say("songs-chords-agrees"),
+        "few" => say("songs-chords-few"),
+        other => other.to_owned(),
+    };
     let curated = match f.curated.as_str() {
         "edited" => say("songs-curated-edited"),
         "suggested" => say("songs-curated-suggested"),
         other => other.to_owned(),
     };
     // Each text field, its chip, and the filter without it.
-    let texts: [Narrowing<'_>; 16] = [
+    let texts: [Narrowing<'_>; 17] = [
         ("chip-words", &f.q, |f| f.q.clear()),
         ("chip-artist", &f.artist, |f| f.artist.clear()),
         ("chip-initial", &f.initial, |f| f.initial.clear()),
@@ -989,6 +998,7 @@ pub fn chips(filter: &Filter, favorites: &[FavoriteNode]) -> Vec<(String, String
         ("chip-parts", &f.parts, |f| f.parts.clear()),
         ("chip-curated", &curated, |f| f.curated.clear()),
         ("chip-lyrics", &f.words, |f| f.words.clear()),
+        ("chip-chords", &chords, |f| f.chords.clear()),
         (
             "chip-every-version",
             if f.versions == "all" { "all" } else { "" },

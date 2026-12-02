@@ -83,6 +83,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [A song's parts are edited on its page in the Builder](curation.md#a-songs-parts-are-edited-on-its-page-in-the-builder)
 - [The Spec Editor is retired](curation.md#the-spec-editor-is-retired)
 - [The Builder shows which channel plays the sung line](curation.md#the-builder-shows-which-channel-plays-the-sung-line)
+- [The Builder counts a song's chords for picking songs, and stores none](curation.md#the-builder-counts-a-songs-chords-for-picking-songs-and-stores-none)
 - [The curator's rating is the Builder's "Your score"](curation.md#the-curators-rating-is-the-builders-your-score)
 - [The Builder's pages are translatable](curation.md#the-builders-pages-are-translatable)
 - [The Builder plays a song on the PianoMachine app, when Settings says so](curation.md#the-builder-plays-a-song-on-the-pianomachine-app-when-settings-says-so)

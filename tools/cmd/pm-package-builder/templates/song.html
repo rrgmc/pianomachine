@@ -51,6 +51,8 @@
     </table>
     <p><strong>{{ "song-melody"|t }}</strong> <span id="melody">{{ melody_said }}</span></p>
     <p class="dim">{{ "song-melody-note"|t }}</p>
+    <p><strong>{{ "song-chords"|t }}</strong> <span id="chords">{{ chords_said }}</span></p>
+    <p class="dim">{{ "song-chords-note"|t }}</p>
     {% if !lyrics_warnings.is_empty() %}
     <ul class="warnings">
       {% for (code, message) in lyrics_warnings %}<li><span class="tag warn">{{ code }}</span> {{ message }}</li>{% endfor %}
