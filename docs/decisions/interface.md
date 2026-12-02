@@ -110,6 +110,14 @@ the parts played on other rolls stay. With none played on the first roll and one
 moves it as before, the part picked staying on its own roll. A click on a part played only selects
 it, and with several played on the first roll the click only selects.
 
+**A click on a part's name only selects its line; a right-click plays that part alone**
+(2026-12-01; replaces the two entries above). Whether a click moved the Play check hung on how many
+parts were played and on which roll, so the same click sometimes played and sometimes did not.
+Now the left click never changes what is played: it moves the selection, as Page Up and Page Down
+do. A right-click on the name selects the line and plays that part and no other, however many
+were played, the Play boxes showing the change; a part played on another roll is unchecked too, and
+the part keeps its roll. Stepping through the parts is one right-click each.
+
 **R, or the Reset button in the control strip, puts every part back as the
 song opened: only the busiest played, none muted or soloed, one piano roll, every drum lane sounding**
 (2026-12-01). After trying parts out the switches are scattered over several columns and the drum

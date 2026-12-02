@@ -985,30 +985,18 @@ impl Loaded {
         }
     }
 
-    /// Puts the cursor on `part`, a click on a part's name, and moves a single play to it: when
-    /// one part is played on the first roll, `part` is played there instead, brought to that roll,
-    /// and the parts played on other rolls stay; failing that, when one part is played in all, it
-    /// is played instead, on its own roll. A part played already is only selected.
+    /// Puts the cursor on `part`, and nothing more: a click on a part's name.
     fn pick(&mut self, part: usize) {
-        if part >= self.played.len() {
-            return;
+        if part < self.played.len() {
+            self.cursor = Some(part);
         }
-        self.cursor = Some(part);
-        if self.played[part] {
-            return;
-        }
-        let rolls = self.rolls;
-        let first: Vec<usize> = (0..self.played.len())
-            .filter(|&p| self.played[p] && self.roll.get(p).is_none_or(|&r| r.min(rolls - 1) == 0))
-            .collect();
-        if let [main] = first[..] {
-            self.played[main] = false;
-            self.played[part] = true;
-            self.last = part;
-            if let Some(roll) = self.roll.get_mut(part) {
-                *roll = 0;
-            }
-        } else if self.played.iter().filter(|p| **p).count() == 1 {
+    }
+
+    /// Puts the cursor on `part` and plays it and no other, however many were played: a
+    /// right-click on a part's name.
+    fn pick_and_play(&mut self, part: usize) {
+        if part < self.played.len() {
+            self.cursor = Some(part);
             self.play_only(part);
         }
     }
@@ -2503,8 +2491,8 @@ impl App {
 
     /// A right-click on the song screen at `x`, `y`: on a part's Solo box, toggles solo and play
     /// together; on its Play box, play and mute together; on its Mute box, mute and hidden
-    /// together; on its Roll box, puts it alone on a new roll and plays it; on a drum pad, toggles
-    /// that drum's solo.
+    /// together; on its Roll box, puts it alone on a new roll and plays it; on its name, selects it
+    /// and plays it and no other; on a drum pad, toggles that drum's solo.
     fn song_right_click(&mut self, size: (f32, f32), x: f32, y: f32) {
         if self.keys_page.is_some() {
             return;
@@ -2519,6 +2507,11 @@ impl App {
             Some(PanelHit::Play(part)) => self.toggle_played_and_muted(part),
             Some(PanelHit::Mute(part)) => self.toggle_muted_and_hidden(part),
             Some(PanelHit::Roll(part)) => self.change_rolls(|loaded| loaded.new_roll(part)),
+            Some(PanelHit::Name(part)) => {
+                if let Some(loaded) = &mut self.loaded {
+                    loaded.pick_and_play(part);
+                }
+            }
             _ => {
                 if let Some(lane) = self.pad_hit(size, &overlay, x, y) {
                     self.toggle_drum_solo(lane);
@@ -3489,81 +3482,31 @@ mod tests {
     }
 
     #[test]
-    fn a_click_on_a_name_moves_the_cursor_and_a_single_play() {
+    fn a_click_on_a_name_only_moves_the_cursor() {
         let mut loaded = two_parts();
         loaded.play_only(0);
         loaded.pick(1);
         assert_eq!(loaded.cursor, Some(1), "the line is selected");
-        assert_eq!(loaded.played, [false, true], "the single play moves");
-        assert_eq!(loaded.last, 1);
-        loaded.played.fill(true);
-        loaded.pick(0);
-        assert_eq!(loaded.cursor, Some(0));
-        assert_eq!(
-            loaded.played,
-            [true, true],
-            "several played stay as they are"
-        );
+        assert_eq!(loaded.played, [true, false], "the play stays");
+        assert_eq!(loaded.last, 0);
         loaded.pick(5);
-        assert_eq!(loaded.cursor, Some(0), "a part past the song is ignored");
+        assert_eq!(loaded.cursor, Some(1), "a part past the song is ignored");
     }
 
     #[test]
-    fn a_click_on_a_name_moves_the_play_on_the_first_roll_past_a_part_played_on_another() {
-        // Three parts, one per channel.
-        #[rustfmt::skip]
-        let bytes = [
-            b'M', b'T', b'h', b'd', 0, 0, 0, 6, 0, 0, 0, 1, 0x01, 0xE0,
-            b'M', b'T', b'r', b'k', 0, 0, 0, 29,
-            0x00, 0x90, 60, 100,
-            0x83, 0x60, 0x80, 60, 0,
-            0x00, 0x91, 62, 100,
-            0x0A, 0x81, 62, 0,
-            0x00, 0x92, 64, 100,
-            0x0A, 0x82, 64, 0,
-            0x00, 0xFF, 0x2F, 0x00,
-        ];
-        let mut loaded = Loaded::loose(Song::from_bytes(&bytes).expect("song"));
-        assert_eq!(loaded.played.len(), 3);
-        // Part 1 learned on the first roll, part 2 kept in view on the second.
-        loaded.play_only(0);
-        assert_eq!(loaded.new_roll(1), Ok(()));
-        assert_eq!(loaded.played, [true, true, false]);
-        loaded.step_roll(2, false);
-        assert_eq!(loaded.roll, [0, 1, 1]);
-        loaded.pick(2);
-        assert_eq!(loaded.cursor, Some(2));
+    fn a_right_click_on_a_name_plays_that_part_alone() {
+        let mut loaded = two_parts();
+        loaded.played.fill(true);
+        loaded.pick_and_play(1);
+        assert_eq!(loaded.cursor, Some(1), "the line is selected");
+        assert_eq!(loaded.played, [false, true], "only that part is played");
+        assert_eq!(loaded.last, 1);
+        loaded.pick_and_play(5);
         assert_eq!(
-            loaded.played,
-            [false, true, true],
-            "the first roll's play moves; the second's stays"
+            (loaded.cursor, loaded.played.as_slice()),
+            (Some(1), &[false, true][..]),
+            "a part past the song is ignored"
         );
-        assert_eq!(
-            loaded.roll,
-            [0, 1, 0],
-            "the part picked comes to the first roll"
-        );
-        assert_eq!(loaded.last, 2);
-        loaded.pick(1);
-        assert_eq!(
-            (loaded.played.as_slice(), loaded.roll.as_slice()),
-            (&[false, true, true][..], &[0, 1, 0][..]),
-            "a part played only selects"
-        );
-        loaded.played = vec![true, false, true];
-        loaded.roll = vec![0, 0, 0];
-        loaded.pick(1);
-        assert_eq!(
-            loaded.played,
-            [true, false, true],
-            "two played on the first roll: only selects"
-        );
-        // The one part played, on another roll: it moves, and the part picked stays on its roll.
-        loaded.played = vec![false, true, false];
-        loaded.roll = vec![0, 1, 0];
-        loaded.pick(2);
-        assert_eq!(loaded.played, [false, false, true]);
-        assert_eq!(loaded.roll, [0, 1, 0]);
     }
 
     #[test]
