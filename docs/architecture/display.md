@@ -100,6 +100,7 @@ keyboard, the parts list and the text.
 - **Chords on the rolls** (`Shown::roll_chords`, a `RollChords`: off, the chart, detected, struck) are
   drawn by `Screen::draw_roll_chords` once the frames are laid out and before `draw_notes`, so the
   notes cover them; never with the drums alone. See [Chords on the rolls](#chords-on-the-rolls).
+  **Beat lines** (`Shown::beat_lines`) are drawn just before them, by `roll_chords::draw_beats`.
 
 ## Lyrics
 
@@ -121,6 +122,11 @@ space after. `draw_lyrics` draws them in the lyrics font's `small()` above the w
 over the line waiting.
 
 ## Chords on the rolls
+
+`roll_chords::draw_beats` draws, over one roll's `Frame`, a line one pixel high at each of the
+`TempoMap::beats` between now and the lookahead (`beats_in_view`, with no SDL): faint gray, amber at
+a `Beat::is_downbeat`. They are the tempo map's beats, the time signature's denominator, as the
+metronome clicks them. Drawn first, so the chords' lines and the notes cover them.
 
 `roll_chords::draw` draws, over one roll's `Frame`, a line one pixel high across the keyboard's
 `edges` at `Frame::y_of` each mark's start, blended faint, and the mark's name in `Text::small`

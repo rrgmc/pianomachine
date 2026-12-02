@@ -108,6 +108,9 @@ pub struct DisplaySettings {
     /// Which chords the piano rolls show (Settings, experimental), as `--roll-chords` names it:
     /// `off`, `chart`, `detected` or `struck`.
     pub roll_chords: String,
+    /// Whether a line falls across the rolls at every beat, the bar's first in a color of its own
+    /// (Settings, experimental).
+    pub beat_lines: bool,
 }
 
 impl Default for DisplaySettings {
@@ -123,6 +126,7 @@ impl Default for DisplaySettings {
             translate_instruments: true,
             chords: false,
             roll_chords: RollChords::Off.name().to_owned(),
+            beat_lines: false,
         }
     }
 }

@@ -464,3 +464,18 @@ chart and chords detected per part** (2026-12-02).
   **Both are kept**: the beat is where the harmony is measured and reads as a bar grid; which
   reads better while playing is still being tried. Only the line moves: the names, and what the
   Package Builder measures against charts, are the beat's.
+
+## Beat lines can be drawn on the piano rolls
+
+**A faint line can fall across the piano rolls at every beat, the bar's first beat in a color of
+its own. An experimental setting, off by default, under the chords on the rolls; `--beat-lines
+on|off` at the start** (2026-12-02).
+
+- **Why**: reading along, a grid of beats shows where in the bar each note falls, and a bar's start
+  at a glance, without counting the notes' lengths.
+- **The tempo map's beats, as the metronome counts them**: the time signature's denominator, so a
+  song written in 12/8 shows twelve to a bar. A file's signature is believed as it is written, as
+  the metronome believes it.
+- **Gray, and amber on the 1**: the gray is barely there, under every note color and under the
+  chords' blue lines; the bar's line is warm and a little brighter, so bars read apart from beats.
+- **Experimental**: whether it helps or clutters while playing is still being tried.

@@ -241,6 +241,9 @@ pub struct Shown<'a> {
     /// Which chords the piano rolls show (experimental): none, the song's chart, or those
     /// detected from each part's notes.
     pub roll_chords: RollChords,
+    /// Whether a faint line falls across the piano rolls at every beat, the bar's first in a
+    /// color of its own (experimental).
+    pub beat_lines: bool,
     /// Keys held down on a MIDI instrument, outside its drum channel, one bit per key: drawn with
     /// an outline and a mark, over whatever color the key has. 0 with no MIDI input.
     pub held: u128,
@@ -1062,6 +1065,11 @@ impl Screen {
                 .map(|keyboard| Frame { keyboard, ..frame })
                 .collect();
             if !drums_only {
+                if shown.beat_lines {
+                    for frame in &frames {
+                        roll_chords::draw_beats(canvas, frame, &shown.song.tempo_map.beats)?;
+                    }
+                }
                 self.draw_roll_chords(canvas, text, &frames, shown)?;
             }
             self.draw_notes(canvas, &frames, shown, &mut lits)?;
@@ -2803,6 +2811,7 @@ mod tests {
             transpose: 0,
             lyrics: None,
             roll_chords: RollChords::Off,
+            beat_lines: false,
             scheme: Scheme::default(),
             held: 0,
             held_drums: 0,
@@ -2849,6 +2858,7 @@ mod tests {
             transpose: 0,
             lyrics: None,
             roll_chords: RollChords::Off,
+            beat_lines: false,
             scheme: Scheme::default(),
             held: 0,
             held_drums: 0,
@@ -2893,6 +2903,7 @@ mod tests {
             transpose: 0,
             lyrics: None,
             roll_chords: RollChords::Off,
+            beat_lines: false,
             scheme: Scheme::default(),
             held: 0,
             held_drums: 0,
@@ -3223,6 +3234,7 @@ mod tests {
             transpose: 0,
             lyrics: None,
             roll_chords: RollChords::Off,
+            beat_lines: false,
             scheme: Scheme::default(),
             held: 0,
             held_drums: 0,
@@ -3401,6 +3413,7 @@ mod tests {
                 transpose: 0,
                 lyrics: None,
                 roll_chords: RollChords::Off,
+                beat_lines: false,
                 scheme: Scheme::default(),
                 held: 0,
                 held_drums: 0,
@@ -3509,6 +3522,7 @@ mod tests {
                 transpose: 0,
                 lyrics: None,
                 roll_chords: RollChords::Off,
+                beat_lines: false,
                 scheme: Scheme::default(),
                 held: 0,
                 held_drums: 0,

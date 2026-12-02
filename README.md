@@ -371,7 +371,7 @@ click or drag along it to move. **Tab** hides the strip when it steps the parts 
 often, each with its value: the language, the instrument names, note names, repeated note names,
 how the keys fit, the colors, the drum lanes, the part lights, the count-in, the click volume and
 the views folder, and under **Experimental**, what is still being tried: **Chords over the
-lyrics** and **Chords on the rolls**. **Enter**, **Right** or a click changes the setting picked, **Left** or a
+lyrics**, **Chords on the rolls** and **Beat lines on the rolls**. **Enter**, **Right** or a click changes the setting picked, **Left** or a
 right-click steps it back, and **Esc** closes the list. The keys for each still work as before.
 
 ## Lyrics
@@ -397,6 +397,11 @@ that holds the most chords: a part that plays one note at a time, such as the tu
 gets none. A detected chord's line falls at the beat it is named from, or, with **detected per
 part, where struck**, where the chord's notes are played, so a chord played a little early or late
 lines up with its notes. Detected chords agree with a human chart about three beats in four.
+
+**Beat lines on the rolls** (Settings, under Experimental; off at first, or `--beat-lines on`)
+draws a faint gray line across the piano rolls at every beat, falling with the notes, and an amber
+one at the first beat of each bar. The beats are the ones the file's time signature counts: a song
+written in 12/8 shows twelve to a bar.
 
 Text in the file that is not sung is left out: sequencer credits and contact details, publishers'
 notices, and chord or key names. Words written all in capitals are shown in sentence case.

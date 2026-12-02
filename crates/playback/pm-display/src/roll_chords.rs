@@ -9,8 +9,11 @@
 //! longest; a detected chord's line at the beat it is named from, or where its notes are struck
 //! ([`pm_song::struck_parts`]). [`placed`] decides, with no SDL, which lines are in view and which of them have room
 //! for their name.
+//!
+//! Beat lines ([`draw_beats`]), another experimental setting, are drawn the same way, before the
+//! chords: a fainter line at every beat of the tempo map, the bar's first in a color of its own.
 
-use pm_song::{Parts, Song, detect_parts, struck_parts};
+use pm_song::{Beat, Parts, Song, detect_parts, struck_parts};
 use sdl3::pixels::Color;
 use sdl3::render::{BlendMode, FRect, WindowCanvas};
 
@@ -71,6 +74,10 @@ impl RollChords {
 const LINE: Color = Color::RGBA(110, 200, 255, 70);
 /// The names' color: dimmer than the lyrics chords, so they do not compete with the notes.
 const LABEL: Color = Color::RGB(100, 160, 205);
+/// A beat line's color: a faint gray, under the chords' lines.
+const BEAT: Color = Color::RGBA(200, 200, 220, 22);
+/// The bar's first beat's: warm, and less faint, so a bar reads at a glance.
+const DOWNBEAT: Color = Color::RGBA(255, 190, 110, 60);
 /// Room between a name and the line under it, and the roll's left edge, in pixels.
 const PAD: f32 = 3.0;
 
@@ -150,6 +157,31 @@ pub(crate) fn placed<'a>(
         .collect()
 }
 
+/// The beats of `beats` in view between `from_us` and `until_us`.
+pub(crate) fn beats_in_view(beats: &[Beat], from_us: u64, until_us: u64) -> &[Beat] {
+    let first = beats.partition_point(|b| b.time_us < from_us);
+    let last = beats.partition_point(|b| b.time_us <= until_us);
+    &beats[first..last.max(first)]
+}
+
+/// Draws a line across `frame`'s roll at each of `beats` in view, the bar's first in
+/// [`DOWNBEAT`], the others in [`BEAT`].
+pub(crate) fn draw_beats(
+    canvas: &mut WindowCanvas,
+    frame: &Frame,
+    beats: &[Beat],
+) -> Result<(), sdl3::Error> {
+    let (left, right) = frame.keyboard.edges();
+    canvas.set_blend_mode(BlendMode::Blend);
+    for beat in beats_in_view(beats, frame.now_us, frame.now_us + frame.lookahead_us) {
+        canvas.set_draw_color(if beat.is_downbeat() { DOWNBEAT } else { BEAT });
+        let y = frame.y_of(beat.time_us);
+        canvas.fill_rect(FRect::new(left, y - 1.0, right - left, 1.0))?;
+    }
+    canvas.set_blend_mode(BlendMode::None);
+    Ok(())
+}
+
 /// Draws `marks` (by time, as `(start, name)`) over `frame`'s roll, the names in `small`.
 pub(crate) fn draw<S: AsRef<str>>(
     canvas: &mut WindowCanvas,
@@ -201,6 +233,24 @@ mod tests {
         let marks = [(0u64, "C"), (1_000, "G"), (2_000, "Am"), (5_000, "F")];
         let seen: Vec<_> = in_view(&marks, 500, 2_000).collect();
         assert_eq!(seen, [(1_000, "G"), (2_000, "Am")]);
+    }
+
+    #[test]
+    fn only_the_beats_in_view_are_drawn() {
+        let beats: Vec<Beat> = (0..8u64)
+            .map(|i| Beat {
+                time_us: i * 100,
+                bar: (i / 4) as u32,
+                beat: (i % 4) as u8,
+                beats_in_bar: 4,
+            })
+            .collect();
+        let seen: Vec<_> = beats_in_view(&beats, 150, 400)
+            .iter()
+            .map(|b| (b.time_us, b.is_downbeat()))
+            .collect();
+        assert_eq!(seen, [(200, false), (300, false), (400, true)]);
+        assert!(beats_in_view(&beats, 900, 1_000).is_empty());
     }
 
     #[test]

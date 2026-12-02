@@ -40,11 +40,13 @@ pub enum Line {
     Chords,
     /// The chords on the piano rolls: none, the song's chart, or detected per part.
     RollChords,
+    /// A line across the rolls at every beat, the bar's first in a color of its own.
+    BeatLines,
 }
 
 /// The lines, in the order the list shows them: the language, the screen, the practice aids, the
 /// views folder, what is experimental.
-pub const LINES: [Line; 14] = [
+pub const LINES: [Line; 15] = [
     Line::Language,
     Line::InstrumentNames,
     Line::NoteNames,
@@ -59,6 +61,7 @@ pub const LINES: [Line; 14] = [
     Line::Experimental,
     Line::Chords,
     Line::RollChords,
+    Line::BeatLines,
 ];
 
 /// The lines a rule is drawn above, starting a group.
@@ -106,6 +109,8 @@ pub struct Values {
     pub chords: bool,
     /// Which chords the piano rolls show.
     pub roll_chords: RollChords,
+    /// Whether a line falls across the rolls at every beat.
+    pub beat_lines: bool,
 }
 
 /// The Settings list, while it is open.
@@ -197,6 +202,7 @@ impl Menu {
                         "settings-roll-chords",
                         say(roll_chords_key(values.roll_chords)),
                     ),
+                    Line::BeatLines => ("settings-beat-lines", on_off(values.beat_lines)),
                     Line::ViewsFolder => {
                         return match &values.views_folder {
                             Some(folder) => {
@@ -261,6 +267,7 @@ mod tests {
             views_folder: Some("Documents/PianoMachine/Views".into()),
             chords: false,
             roll_chords: RollChords::Off,
+            beat_lines: false,
         }
     }
 
@@ -276,6 +283,7 @@ mod tests {
         assert_eq!(list.items[11], "Experimental");
         assert_eq!(list.items[12], "Chords over the lyrics: off");
         assert_eq!(list.items[13], "Chords on the rolls: off");
+        assert_eq!(list.items[14], "Beat lines on the rolls: off");
         let detected = Menu::default().view(&Values {
             roll_chords: RollChords::Detected,
             ..values()
