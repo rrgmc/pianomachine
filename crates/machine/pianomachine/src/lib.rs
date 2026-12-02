@@ -415,6 +415,8 @@ struct Args {
     language_list: bool,
     /// The panel a screenshot shows open (`--panel`): Parts unless another is named, or none.
     panel: Option<PanelId>,
+    /// Whether that panel is the slim Parts panel (`--panel slim`).
+    parts_slim: bool,
     /// The page of the keys sheet a screenshot shows open, from 0 (`--keys PAGE`, from 1).
     keys_page: Option<usize>,
 }
@@ -568,6 +570,7 @@ fn parse_args(
         port_list: None,
         language_list: false,
         panel: Some(PanelId::Parts),
+        parts_slim: false,
         keys_page: None,
     };
     let mut it = arguments.into_iter();
@@ -622,10 +625,14 @@ fn parse_args(
                 args.panel = match it.next().and_then(|s| s.into_string().ok()).as_deref() {
                     Some("none") => None,
                     Some("parts") => Some(PanelId::Parts),
+                    Some("slim") => {
+                        args.parts_slim = true;
+                        Some(PanelId::Parts)
+                    }
                     Some("practice") => Some(PanelId::Practice),
                     Some("view") => Some(PanelId::View),
                     Some("settings") => Some(PanelId::Settings),
-                    _ => bail!("--panel needs parts, practice, view, settings or none"),
+                    _ => bail!("--panel needs parts, slim, practice, view, settings or none"),
                 };
             }
             Some("--locale") => {
@@ -1357,10 +1364,10 @@ impl Loaded {
         }
     }
 
-    /// Plays `part` or stops; false for a part there is not. Playing a part brings it into focus;
-    /// stopping the last part played leaves the screen watching the part in focus.
+    /// Plays `part` or stops; false for a part there is not, and for the last part played, which
+    /// is never taken off the screen. Playing a part brings it into focus.
     fn set_played(&mut self, part: usize, played: bool) -> bool {
-        if part >= self.played.len() {
+        if part >= self.played.len() || (!played && self.is_last_played(part)) {
             return false;
         }
         self.played[part] = played;
@@ -1368,6 +1375,11 @@ impl Loaded {
             self.cursor = Some(part);
         }
         true
+    }
+
+    /// Whether `part` is the only part played, so it cannot stop being played.
+    fn is_last_played(&self, part: usize) -> bool {
+        self.played.get(part) == Some(&true) && self.played.iter().filter(|&&p| p).count() == 1
     }
 
     /// A loose file, with one automatic part per channel.
@@ -1669,9 +1681,11 @@ struct App {
     shown_position: (u64, bool),
     screen: Screen,
     clock: Clock,
-    /// Whether the Parts panel is pinned beside the notes, rather than over them as the other
-    /// panels always are.
-    parts_pinned: bool,
+    /// Whether the panels are pinned beside the notes rather than over them; the Parts panel's
+    /// pin sets it for all of them.
+    panels_pinned: bool,
+    /// Whether the Parts panel is slim (Tab's second press): names and Solo only.
+    parts_slim: bool,
     /// Whether the Parts panel shows each part's timeline in place of its roles (G), remembered.
     timelines: bool,
     /// Whether each part in the parts list has a light that is lit while a note of it sounds.
@@ -2081,8 +2095,10 @@ impl App {
             .loaded
             .as_ref()
             .and_then(|l| l.played.get(part).copied());
-        if let Some(played) = played {
-            self.set_played(part, !played);
+        if let Some(played) = played
+            && !self.set_played(part, !played)
+        {
+            self.notify(say("notice-one-part-shown"));
         }
     }
 
@@ -2878,13 +2894,17 @@ impl App {
     }
 
     /// Opens panel `id` at the side, or closes it when it is open; one panel is open at a time.
-    /// Parts opens scrolled to the part in focus.
+    /// Parts opens scrolled to the part in focus, and steps through three: whole, slim, closed.
     fn toggle_panel(&mut self, id: PanelId) {
-        self.panel = if self.panel == Some(id) {
-            None
-        } else {
-            Some(id)
-        };
+        let open = self.panel == Some(id);
+        if id == PanelId::Parts && open && !self.parts_slim {
+            self.parts_slim = true;
+            return;
+        }
+        if id == PanelId::Parts {
+            self.parts_slim = false;
+        }
+        self.panel = if open { None } else { Some(id) };
         self.panel_scroll = 0.0;
         if self.panel == Some(PanelId::Parts)
             && let Some(part) = self.loaded.as_ref().map(Loaded::focus)
@@ -2897,7 +2917,10 @@ impl App {
     /// the notes.
     fn side_width(&self) -> Option<(f32, bool)> {
         if self.side_open() {
-            return Some((SidePanelLayout::width(self.scale, self.frame_size.0), true));
+            return Some((
+                SidePanelLayout::width(self.scale, self.frame_size.0),
+                self.parts_over(),
+            ));
         }
         if self.panel != Some(PanelId::Parts) || self.loaded.is_none() {
             return None;
@@ -2983,7 +3006,7 @@ impl App {
             &self.text,
             (self.scale, words::locale()),
             frame.body,
-            id,
+            (id, self.parts_over()),
             &self.panel_state(),
             self.panel_scroll,
         ))
@@ -3031,12 +3054,13 @@ impl App {
                 let (now, _) = self.shown_position;
                 (self.screen.timelines(), self.screen.progress(now))
             }),
+            slim: self.parts_slim,
         }
     }
 
-    /// Whether the Parts panel lies over the notes rather than beside them.
+    /// Whether the panel open lies over the notes rather than beside them.
     fn parts_over(&self) -> bool {
-        !self.parts_pinned
+        !self.panels_pinned
     }
 
     /// The Parts panel laid out in `frame`, when it is open.
@@ -3060,7 +3084,8 @@ impl App {
     fn parts_click(&mut self, hit: PartsHit) {
         match hit {
             PartsHit::Close => self.panel = None,
-            PartsHit::Pin => self.parts_pinned = !self.parts_pinned,
+            PartsHit::Pin => self.panels_pinned = !self.panels_pinned,
+            PartsHit::Timelines => self.toggle_timelines(),
             PartsHit::Role(part, role) => self.set_role(part, role),
             PartsHit::NextRole(part) => {
                 if let Some(loaded) = &self.loaded
@@ -3089,10 +3114,15 @@ impl App {
         }
     }
 
-    /// Gives `part` `role`: whether it is played and whether it is muted. Taking the last part
-    /// played away leaves the screen watching the part in focus.
+    /// Gives `part` `role`: whether it is played and whether it is muted. A role that would take the
+    /// last part played off the screen is refused whole, with a notice saying why.
     fn set_role(&mut self, part: usize, role: Role) {
         let (played, muted) = role.switches();
+        let last = self.loaded.as_ref().is_some_and(|l| l.is_last_played(part));
+        if !played && last {
+            self.notify(say("notice-one-part-shown"));
+            return;
+        }
         self.set_played(part, played);
         self.set_muted(part, muted);
         if let Some(loaded) = &mut self.loaded {
@@ -4850,6 +4880,7 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
             app.practice = args.practice.clone();
             app.shown_position = (args.at_us, false);
             app.panel = args.panel;
+            app.parts_slim = args.parts_slim;
             #[cfg(feature = "midi")]
             {
                 app.screenshot_held = args.held;
@@ -5125,7 +5156,8 @@ fn run(settings: Settings, args: Args) -> Result<()> {
         shown_position: (0, false),
         screen: Screen::default(),
         clock: Clock::default(),
-        parts_pinned: true,
+        panels_pinned: true,
+        parts_slim: false,
         timelines: args.timelines,
         lights: args.lights,
         drums_always: args.drums,
@@ -5938,12 +5970,13 @@ mod tests {
     }
 
     #[test]
-    fn the_last_part_played_can_be_taken_away_leaving_the_screen_watching() {
+    fn the_last_part_played_stays_played() {
         let mut loaded = two_parts();
         assert_eq!(loaded.played, [true, false]);
-        assert!(loaded.set_played(0, false), "allowed");
-        assert_eq!(loaded.played, [false, false], "watch mode");
+        assert!(!loaded.set_played(0, false), "refused");
+        assert_eq!(loaded.played, [true, false]);
         assert!(loaded.set_played(1, true));
+        assert!(loaded.set_played(0, false), "another part is played");
         assert_eq!(loaded.played, [false, true]);
         assert!(!loaded.set_played(2, true), "no such part");
     }
@@ -5968,8 +6001,8 @@ mod tests {
         assert_eq!(shown(&loaded), [true, true], "every part falls");
         assert_eq!(loaded.played, [true, false], "the roles are kept");
         // The roles change as usual meanwhile, and stay when it ends.
-        assert!(loaded.set_played(0, false));
         assert!(loaded.set_played(1, true));
+        assert!(loaded.set_played(0, false));
         assert_eq!(shown(&loaded), [true, true]);
         loaded.toggle_play_all();
         assert_eq!(shown(&loaded), [false, true]);

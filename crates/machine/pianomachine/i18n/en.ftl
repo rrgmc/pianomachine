@@ -140,6 +140,7 @@ notice-part-lights-on = Part lights on
 notice-part-lights-off = Part lights off
 notice-part-timelines-on = Part timelines shown
 notice-part-timelines-off = Part roles shown
+notice-one-part-shown = One part always falls: show another first
 notice-drums-always = Drum lanes always shown
 notice-drums-with-part = Drum lanes only with a drum part played
 notice-loop-a = A at { $at }: press B to close the loop

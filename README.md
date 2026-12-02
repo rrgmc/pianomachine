@@ -118,8 +118,8 @@ device opens, the song waits where it was; press **Space** to try again.
 The song fills the window between two bars. The **title row** at the top has **‹ Songs** (back to
 the song list), the song's title and artist, the MIDI instruments in use, and four tabs: **Parts**,
 **Practice**, **View** and **Settings**. Each tab opens a panel at the right and closes it again;
-one is open at a time. The Parts panel sits beside the notes, which narrow to make room; **Pin** in
-its header moves it over them and back. Practice, View and Settings always lie over the notes. A
+one is open at a time. The panels sit beside the notes, which narrow to make room; **Pin** in
+the Parts panel's header moves every panel over them and back. A
 panel taller than the window scrolls. The **bottom bar** has
 **Restart** (back to the start, or to the loop's start), **Play**/**Pause**, the time, a seek bar
 you click or drag along, **Loop**, and the speed, which opens Practice. Messages, such as a sound
@@ -204,7 +204,9 @@ A **part** is one instrument of the song. A package's songs have parts chosen by
 package; a loose MIDI or KAR file gets one part per MIDI channel, named after its instrument.
 
 The **Parts** panel opens at the right of the falling notes, beside them. **Tab**, or the
-**Parts** button, opens and closes it. A song opens with it open. Each part has a row with its
+**Parts** button, steps it through three: open, **slim** and closed. A song opens with it open.
+The slim panel is narrower: each part's name and Solo, and Show every part, Reset and Views as
+pictures. Each part has a row with its
 number in the part's color, a light, its name, and its **role**:
 
 | Role | Picture | What it does |
@@ -214,7 +216,8 @@ number in the part's color, a light, its name, and its **role**:
 | **Hear** | a loudspeaker | It sounds, but its notes do not fall. |
 | **Off** | a circle struck through | It neither falls nor sounds. |
 
-Click a role to give it to the part. The role chosen lights up in its own color: Play in yellow,
+Click a role to give it to the part. One part always falls: the last part with Play or View
+keeps it until you give another part one. The role chosen lights up in its own color: Play in yellow,
 View in blue and Off in red; Hear in gray. The
 headphones after the roles are **Solo**: they make only the soloed parts heard. With more than one
 [piano roll](#more-piano-rolls), a small chip before them shows the number of the roll the part
@@ -224,9 +227,9 @@ The panel fits the window. With many parts it changes to a denser layout: a sing
 with the roles as pictures only, and then a row with just the role's picture, which you click to
 step it through the four. When even that does not fit, the list scrolls with the mouse wheel or by dragging it.
 
-**G** shows each part's **timeline** in place of its roles: a bar over every stretch of the song
-where the part plays, as high as how busy it is there, with a line where the song is now. Press
-**G** again for the roles. PianoMachine remembers which you chose.
+**G**, or the bars button beside **Pin**, shows each part's **timeline** in place of its roles: a
+bar over every stretch of the song where the part plays, as high as how busy it is there, with a
+line where the song is now. Press it again for the roles. PianoMachine remembers which you chose.
 
 Above the parts is how many [piano rolls](#more-piano-rolls) there are, with **−** and **+**. Under
 the parts are **Show
@@ -253,7 +256,7 @@ For every part at once:
 | **Alt+-** / **Alt+=** | One piano roll fewer / more |
 | **Alt+]** / **Alt+[** | [Rotate the piano rolls](#more-piano-rolls) right / left |
 | **R**, or **Reset** in the Parts panel | Put everything back as the song opened: nothing played, muted or soloed, one roll, every drum sounding. Press or click it twice: the first asks "Sure?" |
-| **Tab** | Open or close the Parts panel |
+| **Tab** | The Parts panel open, slim or closed |
 
 ### Curated parts or parts by channel
 
@@ -671,7 +674,7 @@ program, recenter a stray pitch bend) and its `default_transpose` are applied wh
 | **R** | Reset every part (press twice to confirm) |
 | **C** | Curated parts or parts by channel (packaged songs) |
 | **V** | The song's views: save, rename, delete, export to or import from a folder; **1**–**9** in the list apply one |
-| **Tab** | Open or close the Parts panel |
+| **Tab** | The Parts panel open, slim or closed |
 | **N** | Activity lights on or off |
 | **G** | The parts' timelines in place of their roles, or the roles |
 | **D** | Always show the drum lanes |

@@ -155,6 +155,12 @@ pub enum Glyph {
     Off,
     /// Headphones: solo, the part heard alone.
     Solo,
+    /// Three bars staggered along a line: the parts' timelines.
+    Timelines,
+    /// Four squares: every part.
+    Every,
+    /// A bookmark: the saved views.
+    Views,
 }
 
 /// How a button looks.
@@ -1098,6 +1104,35 @@ impl Shapes {
                 );
                 self.convex(
                     &[p(16.5, 13.0), p(21.0, 13.0), p(21.0, 20.0), p(16.5, 20.0)],
+                    color,
+                );
+            }
+            Glyph::Timelines => {
+                // A chart of when each part plays: bars starting and ending at different times.
+                for (x0, x1, y) in [(3.0, 13.0, 4.5), (8.0, 21.0, 10.5), (5.0, 16.0, 16.5)] {
+                    self.convex(&[p(x0, y), p(x1, y), p(x1, y + 3.0), p(x0, y + 3.0)], color);
+                }
+            }
+            Glyph::Every => {
+                for (x, y) in [(4.0, 4.0), (13.0, 4.0), (4.0, 13.0), (13.0, 13.0)] {
+                    self.convex(
+                        &[p(x, y), p(x + 7.0, y), p(x + 7.0, y + 7.0), p(x, y + 7.0)],
+                        color,
+                    );
+                }
+            }
+            Glyph::Views => {
+                // A ribbon with a notch cut up into its foot.
+                self.stroke(
+                    &[
+                        p(6.0, 3.5),
+                        p(18.0, 3.5),
+                        p(18.0, 20.5),
+                        p(12.0, 15.5),
+                        p(6.0, 20.5),
+                    ],
+                    true,
+                    w,
                     color,
                 );
             }

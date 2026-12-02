@@ -74,6 +74,17 @@ glanced at and closed, so they never need to share the window with the notes: a 
 not always wide, and pinning them only narrowed the notes for nothing. A pin was tried on every
 panel the same day, and dropped.
 
+**The Parts panel's pin pins every panel** (2026-12-02; replaces the entry above). Pinned, Practice,
+View and Settings open beside the notes too; unpinned, all of them lie over the notes. One pin, in
+the Parts panel's header, sets it for every panel: a person who wants the notes uncovered wants it
+for every panel, and the panel that matters most while setting up a song is where it is set.
+
+**Tab steps the Parts panel through three: whole, slim and closed**, as does the Parts tab
+(2026-12-02). The slim panel keeps each part's name and Solo, and Show every part, Reset and Views
+as pictures; the roles, the rolls, the timelines and By channel go. Once a song is set up the roles
+are seldom touched, but which part is which and soloing one to hear it are still wanted, in a panel
+narrow enough to leave the notes most of the window. The tab steps too, so a tablet reaches it.
+
 **How many piano rolls there are is set at the top of the Parts panel; By channel is at its foot**
 (2026-12-02; the stepper was in the View panel). Which roll a part falls on is set in the Parts
 panel, so how many rolls there are belongs beside it, on one line above the parts. Rotate and the
@@ -89,7 +100,8 @@ the parts played are lit in their rows, so the sum said nothing the panel did no
 (2026-12-02; brings back the timelines, which went with the parts list). Where in the song a part plays is what is looked for while
 choosing what to play, and the roles are set once that is chosen; a row has room for one or the
 other. The timeline takes the roles' place: as wide as the compact layout's roles, across the full
-layout's line of them, in the part's color, with a line where the song is now. Off at first.
+layout's line of them, in the part's color, with a line where the song is now. Off at first. A
+button with a picture of the bars, beside the pin, does the same for a tablet, which has no G.
 
 **The roles and Solo are pictures, and the role chosen is lit in its own color**
 (2026-12-02; replaces the shortened role names *Me*, *Shown*, *Heard* and *Off*, and *S*). A row
@@ -108,6 +120,11 @@ roll's number, in its color, so it takes the room of one character.
 the title, the artist, the length and the number of parts, in a grid that uses the window's width.
 Filters above it pick **All**, **Recent**, **Favorites** or one package. Typing still searches at
 once on a desktop, and a tap on the field searches on a tablet.
+
+**One part always falls: the last part played cannot be given *Heard* or *Off*, and a notice
+says why** (2026-12-02; replaces the entry below). A screen watching the part in focus, with every
+role saying nothing falls, read as a mistake rather than a mode; the notice explains the refusal.
+Enter and the part keys are refused the same way.
 
 **Any part's role can be changed, the last part played's too; with no part played, the part in
 focus falls** (2026-12-02; replaces one part always played, in [the keys for parts](#the-keys-for-parts)). With

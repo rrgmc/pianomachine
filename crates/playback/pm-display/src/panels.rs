@@ -326,13 +326,13 @@ impl SidePanelLayout {
         text: &Text,
         (scale, locale): (Scale, pm_locale::Locale),
         area: FRect,
-        id: PanelId,
+        (id, over): (PanelId, bool),
         state: &PanelState,
         scroll: f32,
     ) -> Self {
         let words = crate::words::messages(locale);
         let width = Self::width(scale, area.w);
-        let panel = SidePanel::at_right(area, width, scale, true);
+        let panel = SidePanel::at_right(area, width, scale, over);
         let mut chrome = Layer::new(scale);
         let t = scale.target();
         panel.lay_out(&mut chrome, &id.name(words), panel.header.w - t);
@@ -824,7 +824,7 @@ mod tests {
             &Text::debug(),
             (Scale::new(2.0, touch), pm_locale::Locale::English),
             FRect::new(0.0, 100.0, 2560.0, height),
-            id,
+            (id, true),
             &state(),
             scroll,
         )
@@ -891,7 +891,7 @@ mod tests {
                 &Text::debug(),
                 (Scale::new(2.0, false), pm_locale::Locale::English),
                 FRect::new(0.0, 100.0, 2560.0, 3000.0),
-                PanelId::Practice,
+                (PanelId::Practice, true),
                 state,
                 0.0,
             )
@@ -917,7 +917,7 @@ mod tests {
             &Text::debug(),
             (Scale::new(1.0, false), pm_locale::Locale::English),
             FRect::new(0.0, 0.0, 1280.0, 2000.0),
-            PanelId::Settings,
+            (PanelId::Settings, true),
             &PanelState {
                 midi: None,
                 ..state()
