@@ -85,7 +85,8 @@
 //! click quieter and louder in 10% steps (10% to 200%); `--click-volume PERCENT` at the start.
 //! The same aids are buttons in the control strip under the title, beside a seek bar that is
 //! clicked or dragged. Tab steps the parts list through all of it, all but its timeline, only the
-//! names, and none (hiding the strip with it); Shift+Tab steps back. `--parts-view
+//! names, and none (hiding the strip with it); Shift+Tab steps back. Ctrl+Tab hides the list
+//! and, pressed again, brings back the view it had. `--parts-view
 //! full|switches|names|hidden` picks one at the start, and for a screenshot.
 //!
 //! A song's lyrics are drawn in a row of their own above the falling notes; **L** hides and shows
@@ -266,6 +267,7 @@ fn keys_sheet(page: usize) -> HelpSheet {
             "keys-section-view",
             &[
                 ("Tab / Shift+Tab", "keys-parts-view"),
+                ("Ctrl+Tab", "keys-parts-hide"),
                 ("L", "keys-lyrics"),
                 ("K", "keys-note-names"),
                 ("Shift+K", "keys-repeated-names"),
@@ -808,7 +810,8 @@ fn package_dirs(args: &Args) -> (Vec<PathBuf>, Option<PathBuf>, Vec<String>) {
 }
 
 /// The playing position, smoothed between the audio thread's updates.
-/// How much of the parts list shows. Tab steps through them in this order, Shift+Tab back.
+/// How much of the parts list shows. Tab steps through them in this order, Shift+Tab back;
+/// Ctrl+Tab hides the list and brings back the view it had.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum PartsView {
     /// Everything: the switches, the lights, the timeline and the names.
@@ -833,6 +836,14 @@ impl PartsView {
         } else {
             (at + n - 1) % n
         }]
+    }
+
+    /// Ctrl+Tab: hidden when shown, and `shown` (the last view that was not hidden) when hidden.
+    fn toggle_hidden(self, shown: Self) -> Self {
+        match self {
+            Self::Hidden => shown,
+            _ => Self::Hidden,
+        }
     }
 }
 
@@ -1436,7 +1447,10 @@ struct App {
     screen: Screen,
     clock: Clock,
     /// How much of the parts list shows, and whether the control strip does: Tab steps through.
+    /// Change it with `set_parts_view`, which keeps `parts_view_shown`.
     parts_view: PartsView,
+    /// The last view of the parts list that was not hidden, for Ctrl+Tab to bring back.
+    parts_view_shown: PartsView,
     /// Whether each part in the parts list has a light that is lit while a note of it sounds.
     lights: bool,
     /// Whether the drum lanes are shown whenever the song has drums, the drums of the parts not
@@ -2530,7 +2544,15 @@ impl App {
             first
         };
         if self.parts_view == PartsView::Hidden {
-            self.parts_view = PartsView::Full;
+            self.set_parts_view(self.parts_view_shown);
+        }
+    }
+
+    /// Shows the parts list as `view`, remembering it for Ctrl+Tab unless it is hidden.
+    fn set_parts_view(&mut self, view: PartsView) {
+        self.parts_view = view;
+        if view != PartsView::Hidden {
+            self.parts_view_shown = view;
         }
     }
 
@@ -2763,7 +2785,10 @@ impl App {
             Keycode::_0 | Keycode::Kp0 if ctrl => self.unsolo_all(),
             Keycode::_0 | Keycode::Kp0 if shift => self.unmute_all(),
             Keycode::_0 | Keycode::Kp0 => self.play_focus_only(),
-            Keycode::Tab => self.parts_view = self.parts_view.step(!shift),
+            Keycode::Tab if ctrl => {
+                self.set_parts_view(self.parts_view.toggle_hidden(self.parts_view_shown))
+            }
+            Keycode::Tab => self.set_parts_view(self.parts_view.step(!shift)),
             Keycode::PageUp => self.move_part_cursor(-1, height),
             Keycode::PageDown => self.move_part_cursor(1, height),
             Keycode::Return | Keycode::KpEnter => {
@@ -4125,6 +4150,10 @@ pub fn main() -> Result<()> {
         screen: Screen::default(),
         clock: Clock::default(),
         parts_view: args.parts_view,
+        parts_view_shown: match args.parts_view {
+            PartsView::Hidden => PartsView::Full,
+            view => view,
+        },
         lights: args.lights,
         drums_always: args.drums,
         problems,
@@ -4541,6 +4570,14 @@ mod tests {
         assert_eq!(seen, [Switches, Names, Hidden, Full]);
         assert_eq!(Full.step(false), Hidden);
         assert_eq!(Names.step(false), Switches);
+    }
+
+    #[test]
+    fn ctrl_tab_hides_the_parts_list_and_brings_back_its_view() {
+        use PartsView::*;
+        assert_eq!(Names.toggle_hidden(Names), Hidden);
+        assert_eq!(Hidden.toggle_hidden(Names), Names);
+        assert_eq!(Hidden.toggle_hidden(Switches), Switches);
     }
 
     /// A song of two parts, one per channel: a half-second note on channel 1 from the start, then

@@ -311,6 +311,11 @@ that changes with what is being done: picking parts needs the switches, playing 
 names and lights. One key stepping through the views keeps them a press apart without a key each.
 The number keys and the cursor still work the switches in every view. `--parts-view` picks the view at the start.
 
+**Ctrl+Tab hides the parts list and, pressed again, brings back the view it had** (2026-12-02).
+Getting the list out of the way to play, and back to change a switch, took up to three presses of
+Tab and lost the view picked; one key toggles it and keeps that view. Moving the parts cursor while
+the list is hidden also brings back that view, not always the full one.
+
 **Reset is on a line of its own under the parts list, at its right end** (2026-12-02),
 superseding its place in the control strip below. Among the strip's buttons it was easy to hit by
 mistake while reaching for the others, and one click undoes every part's switches. Under the list

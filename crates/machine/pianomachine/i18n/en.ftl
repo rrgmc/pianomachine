@@ -51,6 +51,7 @@ keys-metronome = metronome
 keys-count-in = count-in
 keys-click-volume = click quieter / louder
 keys-parts-view = parts list view
+keys-parts-hide = hide or show the parts list
 keys-lyrics = lyrics
 keys-note-names = note names
 keys-repeated-names = repeated note names

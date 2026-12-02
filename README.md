@@ -187,7 +187,8 @@ package; a loose MIDI or KAR file gets one part per MIDI channel, named after it
 
 The parts list is in a column at the right, beside the falling notes. **Tab** steps it through four
 views, each narrower, so the notes get more of the width: everything; everything but the timeline;
-only the names and lights; and hidden, with the control strip. **Shift+Tab** steps back. Each part
+only the names and lights; and hidden, with the control strip. **Shift+Tab** steps back.
+**Ctrl+Tab** hides the list, and pressed again brings back the view it had. Each part
 has three switches, check boxes, and a box with the number of its piano roll:
 
 | Switch | Key | What it does |
@@ -224,6 +225,7 @@ For every part at once:
 | **Alt+]** / **Alt+[** | [Rotate the piano rolls](#more-piano-rolls) right / left |
 | **R**, or the **Reset** button under the parts list | Put everything back as the song opened: nothing played, muted or soloed, one roll, every drum sounding. Press or click it twice: the first asks "Sure?" |
 | **Tab** / **Shift+Tab** | Step the parts list through full, no timeline, names only and hidden (hiding the control strip too) |
+| **Ctrl+Tab** | Hide the parts list, or bring back the view it had |
 
 ### Curated parts or parts by channel
 
@@ -604,6 +606,7 @@ program, recenter a stray pitch bend) and its `default_transpose` are applied wh
 | **C** | Curated parts or parts by channel (packaged songs) |
 | **V** | The song's views: save, rename, delete, export to or import from a folder; **1**–**9** in the list apply one |
 | **Tab** / **Shift+Tab** | Step the parts list through full, no timeline, names only and hidden |
+| **Ctrl+Tab** | Hide the parts list, or bring back the view it had |
 | **N** | Activity lights on or off |
 | **D** | Always show the drum lanes |
 | **-** / **=** | Slower, faster (with **Alt**: one piano roll fewer, more) |
