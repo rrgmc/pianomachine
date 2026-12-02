@@ -58,6 +58,23 @@ the Play heading could show every part, the option was removed.
   what a player feels as busy, where time sounding would favor long held notes.
 - The focus changes only what is drawn, never what sounds or which parts are played.
 
+## The part playing the sung line is marked in the parts list
+
+**A part that plays the sung line has a small note after its name in the parts list** (2026-12-01).
+The sung line is the channel KaraokeMachine's melody detection names (`pm-suitability`, the same
+detection the Package Builder's scan runs and shows on a song's page); the app runs it on the song
+as it opens, so a loose MIDI or KAR file is marked as a package's song is, and a package carries
+nothing more. A part is marked when any of its notes is on that channel, so a channel split
+between parts marks each of them, as the Builder's parts page does.
+
+- **No part is marked when the detection names no channel.** It declines where its signals do not
+  agree, and many karaoke files leave the tune to the singer; a guess would point a learner at the
+  wrong part.
+- The mark is a picture (`pictures::note`), not a ♪ in the text, as the debug font the text falls
+  back to has none. It is pink, dimmed while the part is silent.
+- It only marks: which part a song opens with is still the busiest
+  ([with no part played, the part in focus is drawn](#with-no-part-played-the-part-in-focus-is-drawn)).
+
 ## A part's notes fall in one color, played or not
 
 **A part's falling notes are drawn in the same color whether it is played, watched or a guide**

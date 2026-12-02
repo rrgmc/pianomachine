@@ -104,15 +104,18 @@ impl Tool {
     }
 
     async fn get(&self, uri: &str) -> (StatusCode, String) {
-        let (status, body, _) = self
-            .send(
-                Request::get(uri)
-                    .header("host", "127.0.0.1:1")
-                    .body(Body::empty())
-                    .unwrap(),
-            )
-            .await;
+        let (status, body, _) = self.get_with_headers(uri).await;
         (status, body)
+    }
+
+    async fn get_with_headers(&self, uri: &str) -> (StatusCode, String, axum::http::HeaderMap) {
+        self.send(
+            Request::get(uri)
+                .header("host", "127.0.0.1:1")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
     }
 
     async fn post(&self, uri: &str, form: &str) -> (StatusCode, String, axum::http::HeaderMap) {
@@ -244,6 +247,13 @@ async fn a_folder_is_curated_through_the_pages() {
         page.contains("Sung line:") && page.contains("none claimed:") && !page.contains('⟦'),
         "{page}"
     );
+    // The pushed URL and the Songs tab carry the page shown: an offset past the end is the last page.
+    let (_, _, headers) = tool
+        .get_with_headers("/songs/rows?q=bohem&offset=500")
+        .await;
+    assert_eq!(headers["hx-push-url"], "/songs?q=bohem");
+    let (_, page) = tool.get("/favorites").await;
+    assert!(page.contains("href=\"/songs?q=bohem\""), "{page}");
     let (_, rows) = tool.get("/songs/rows?lyrics_suitability=0-4").await;
     assert!(rows.contains("lyrics suitability: 0-4"), "{rows}");
 

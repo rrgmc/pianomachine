@@ -813,6 +813,8 @@ struct Loaded {
     busiest: usize,
     /// The first part in view in the parts list.
     first: usize,
+    /// Whether each part plays the sung line, by part number: see [`singing_parts`].
+    sings: Vec<bool>,
     /// Whether each drum lane is muted, in [`DrumLane::ALL`]'s order, in every part.
     drum_muted: [bool; DrumLane::ALL.len()],
     /// Whether each drum lane is soloed: while any is, the other lanes are silent.
@@ -835,6 +837,7 @@ impl Loaded {
             .rev()
             .max_by_key(|(_, n)| **n)
             .map_or(0, |(part, _)| part);
+        let sings = singing_parts(&song, &parts);
         Self {
             song: Arc::new(song),
             parts: Arc::new(parts),
@@ -849,6 +852,7 @@ impl Loaded {
             cursor: None,
             busiest,
             first: 0,
+            sings,
             drum_muted: [false; DrumLane::ALL.len()],
             drum_solo: [false; DrumLane::ALL.len()],
         }
@@ -1098,6 +1102,7 @@ impl Loaded {
                 roll: self.roll[i],
                 color: (scheme == Scheme::Part).then(|| pm_display::color::part_color(i)),
                 sounding: sounding.as_ref().map(|s| s[i]),
+                sings: self.sings[i],
             })
             .collect()
     }
@@ -2638,6 +2643,29 @@ fn status(practice: &Practice, state: &str, now_us: u64, duration_us: u64) -> St
     status
 }
 
+/// Which of `parts` play the sung line, by part number: those with notes on the channel
+/// KaraokeMachine's melody detection names. None when it names no channel, as it declines to
+/// where the signals disagree or the tune was left to the singer. A channel split between parts
+/// marks each part that takes some of it.
+fn singing_parts(song: &Song, parts: &Parts) -> Vec<bool> {
+    let mut sings = vec![false; parts.parts.len()];
+    let Some(channel) = pm_suitability::detect_melody(song)
+        .channel()
+        .map(|m| m.channel)
+    else {
+        return sings;
+    };
+    for (note, &part) in song.notes.iter().zip(&parts.note_part) {
+        if note.channel == channel
+            && !note.drums
+            && let Some(slot) = sings.get_mut(usize::from(part))
+        {
+            *slot = true;
+        }
+    }
+    sings
+}
+
 fn load_soundfont(path: &Path) -> Result<Arc<SoundFont>> {
     let mut file = std::fs::File::open(path)?;
     let soundfont = SoundFont::new(&mut file).map_err(|e| anyhow::anyhow!("{e}"))?;
@@ -3143,6 +3171,88 @@ pub fn main() -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A sung line on channel 3, a note a beat under a syllable each, from a track named
+    /// "Melody", and three-note chords on channel 1: a song whose melody channel is found.
+    fn sung_song() -> Song {
+        let note = |channel: u8, beat: u64, key: u8, track: u16| pm_song::Note {
+            start_us: beat * 500_000,
+            end_us: beat * 500_000 + 450_000,
+            key,
+            velocity: 100,
+            channel,
+            track,
+            drums: false,
+        };
+        let mut notes: Vec<pm_song::Note> = (0..64u64)
+            .map(|b| note(3, b, 62 + (b % 5) as u8 * 2, 0))
+            .chain((0..64u64).flat_map(|b| [48, 52, 55].map(|k| note(1, b, k, 1))))
+            .collect();
+        notes.sort_by_key(|n| n.start_us);
+        let lyrics = (0..8u64)
+            .map(|line| {
+                let syllables: Vec<pm_song::Syllable> = (0..8u64)
+                    .map(|i| pm_song::Syllable {
+                        text: "la ".to_owned(),
+                        start_us: (line * 8 + i) * 500_000,
+                        end_us: (line * 8 + i + 1) * 500_000,
+                    })
+                    .collect();
+                pm_song::LyricLine {
+                    start_us: syllables[0].start_us,
+                    end_us: syllables[7].end_us,
+                    syllables,
+                    contact_redacted: false,
+                }
+            })
+            .collect();
+        Song {
+            notes,
+            duration_us: 64 * 500_000,
+            lyrics,
+            track_names: vec![Some("Melody".to_owned()), Some("Piano".to_owned())],
+            ..Song::default()
+        }
+    }
+
+    #[test]
+    fn the_parts_taking_the_melody_channel_sing() {
+        use pm_song::Selector;
+        let song = sung_song();
+        let part = |name: &str, selectors: Vec<Selector>| pm_song::Part {
+            name: name.to_owned(),
+            program: Some(0),
+            selectors,
+        };
+        let split = |low: u8, high: u8| Selector {
+            keys: Some((low, high)),
+            ..Selector::channel(3)
+        };
+        let parts = Parts::new(
+            &song,
+            vec![
+                part("Chords", vec![Selector::channel(1)]),
+                part("Low", vec![split(0, 65)]),
+                part("High", vec![split(66, 127)]),
+                part("Nothing", vec![Selector::channel(9)]),
+            ],
+        );
+        assert_eq!(
+            singing_parts(&song, &parts),
+            [false, true, true, false],
+            "both halves of the split melody channel, and only they"
+        );
+    }
+
+    #[test]
+    fn no_part_sings_when_no_melody_channel_is_found() {
+        let mut song = sung_song();
+        song.lyrics.clear();
+        song.track_names.clear();
+        song.notes.retain(|n| n.channel == 1);
+        let parts = Parts::automatic(&song);
+        assert!(singing_parts(&song, &parts).iter().all(|s| !s));
+    }
 
     #[test]
     fn tab_steps_through_the_parts_views_and_back() {
