@@ -49,20 +49,24 @@ impl Scheme {
     /// Every scheme, in the order the control strip shows them and F1 and F2 choose them.
     pub const ALL: [Self; 2] = [Self::PitchClass, Self::Part];
 
-    /// Its button's label in the control strip.
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::PitchClass => "Pitch",
-            Self::Part => "Part",
-        }
+    /// Its button's label in the control strip, in `words`' language.
+    pub fn label(self, words: &pm_locale::Catalog) -> String {
+        words
+            .msg(match self {
+                Self::PitchClass => "scheme-pitch-label",
+                Self::Part => "scheme-part-label",
+            })
+            .into_owned()
     }
 
-    /// Its name, as the screen shows it.
-    pub fn name(self) -> &'static str {
-        match self {
-            Self::PitchClass => "by pitch class",
-            Self::Part => "by part",
-        }
+    /// Its name, as the screen shows it, in `words`' language.
+    pub fn name(self, words: &pm_locale::Catalog) -> String {
+        words
+            .msg(match self {
+                Self::PitchClass => "scheme-pitch-name",
+                Self::Part => "scheme-part-name",
+            })
+            .into_owned()
     }
 
     /// The scheme a command line names: `pitch` or `part`.

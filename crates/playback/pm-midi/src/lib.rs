@@ -37,7 +37,7 @@ mod thin;
 mod worker;
 
 pub use crate::channels::{ALL_CHANNELS, YAMAHA_HANDS, format_channels, parse_channels};
-pub use crate::follow::{Direction, Follow, Update, status_tag};
+pub use crate::follow::{Direction, Follow, Notice, Tag, Update, status_tag};
 pub use crate::held::{HeldKeys, ThruFilter};
 pub use crate::ports::{
     device_ports, find_port, is_software_port, next_choice, short_name, unique_names,

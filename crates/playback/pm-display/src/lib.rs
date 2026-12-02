@@ -8,11 +8,12 @@
 //! * [`controls`] lays out and draws the control strip: the practice aids as buttons, and a seek
 //!   bar.
 //! * `pictures` draws a picture of each drum lane's drum on its pad.
-//! * [`choices`] draws a small list to pick from over the screen: the MIDI ports.
+//! * [`choices`] draws a small list to pick from over the screen: the MIDI ports, the languages.
 //! * [`help`] lays out and draws the keys sheet, opened over the screen with H.
 //! * [`lyrics`] draws a song's lyrics in a row above the falling notes.
 //! * [`browser`] draws the song browser.
 //! * [`text`] draws text in a system font, or SDL's debug font when there is none.
+//! * [`words`] holds what the screen says, in each language.
 
 pub mod browser;
 pub mod choices;
@@ -27,8 +28,11 @@ pub mod screen;
 mod sections;
 pub mod text;
 pub mod view;
+pub mod words;
 
-pub use crate::browser::{BrowserLayout, BrowserRow, BrowserView, draw_browser};
+pub use crate::browser::{
+    BrowserLayout, BrowserRow, BrowserView, browser_choice_hit, draw_browser,
+};
 pub use crate::choices::{ChoiceHit, ChoiceList};
 pub use crate::color::Scheme;
 pub use crate::controls::{ControlHit, Controls};
@@ -37,5 +41,6 @@ pub use crate::icon::set_window_icon;
 pub use crate::keyboard::{KeyRange, Keyboard};
 pub use crate::lyrics::LyricsView;
 pub use crate::screen::{Overlay, PanelHit, PartKind, PartLine, Screen, Shown};
-pub use crate::text::Text;
+pub use crate::text::{FontProblem, Text};
 pub use crate::view::{DrumLane, DrumLanes, PartView, PianoRoll};
+pub use pm_locale::Locale;
