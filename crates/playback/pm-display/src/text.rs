@@ -239,13 +239,14 @@ fn attach_fallbacks(
 ) -> Vec<Font<'static>> {
     let mut opened = Vec::new();
     for path in files {
-        let fallback = match ttf.load_font(path, px) {
+        let mut fallback = match ttf.load_font(path, px) {
             Ok(fallback) => fallback,
             Err(e) => {
                 tracing::warn!(font = %path.display(), "fallback font refused: {e}");
                 continue;
             }
         };
+        unkerned(&mut fallback);
         // SAFETY: both pointers are live faces. `fallback` is moved into `opened`, which the
         // caller keeps in the same `Text` as `face`; and SDL3_ttf's `TTF_CloseFont` takes a face
         // out of every fallback list it is in, whichever of the two is closed first.
@@ -258,6 +259,17 @@ fn attach_fallbacks(
         }
     }
     opened
+}
+
+/// Turns `face`'s kerning off.
+///
+/// **SDL3_ttf 3.2.2 kerns wrongly without HarfBuzz**, which is off here (see the workspace's
+/// `sdl3-ttf-sys` line): it moves the second glyph of a kerned pair by the kerning but leaves the
+/// pen where it was, so the glyph after the pair keeps its unkerned place. "Type" drew as "Ty pe",
+/// "PMTest1" as "PMTe st1": a gap after every pair DejaVu Sans kerns (2026-12-02). Unkerned, each
+/// glyph takes its own advance, as most screen text does.
+fn unkerned(face: &mut Font<'static>) {
+    face.set_kerning(false);
 }
 
 /// The file name of `path`, for the log.
@@ -334,12 +346,14 @@ impl Text {
                 continue;
             }
             match ttf.load_font(path, px) {
-                Ok(font) => {
+                Ok(mut font) => {
+                    unkerned(&mut font);
                     let names: Vec<_> = behind.iter().map(|p| file_name(p)).collect();
                     tracing::info!(font = %path.display(), fallbacks = ?names, "font loaded");
                     let fallbacks = attach_fallbacks(&ttf, &font, &behind, px);
                     let small = match ttf.load_font(path, px * SMALL) {
-                        Ok(small) => {
+                        Ok(mut small) => {
+                            unkerned(&mut small);
                             let fallbacks = attach_fallbacks(&ttf, &small, &behind, px * SMALL);
                             Self::sized(Some(small), SMALL_DEBUG_SCALE, None, fallbacks)
                         }

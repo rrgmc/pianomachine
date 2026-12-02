@@ -17,6 +17,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   song list, as Esc does.
 - On a touch screen, dragging a finger scrolls the song list, the parts list and the open lists.
 
+### Fixed
+
+- Letters after some pairs, as in "Ty pe" or "PMTe st1", are no longer drawn with a gap before
+  them, in DejaVu Sans and other fonts that kern.
+
 ### Changed
 
 - A long song name is cut short with an ellipsis rather than drawn under the MIDI ports and the
