@@ -106,7 +106,7 @@ they close when another song opens. Trying a part's role is the commonest change
 set up, and the rolls are set alongside it. Shown in place of the name, the controls hid which part
 they were for and made the panel wider; under it the name stays, and a tablet has room to tap. The
 slim panel is 270 points wide (320 on a touch screen), its rolls line saying only *Rolls*. The
-part's kind picture shows before its name, as in the full layout.
+part's kind picture does not show: tried before the name, it added little and took room from it.
 
 **Tab steps the Parts panel through three: whole, slim and closed**, as does the Parts tab
 (2026-12-02). The slim panel keeps each part's name and Solo, and Show every part, Reset and Views
