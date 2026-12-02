@@ -5,6 +5,48 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.0] - 2026-12-02
+
+### Added
+
+- An iPad app, built from source on a Mac and not released yet: the whole app, landscape, with
+  MIDI in and out. Packages go in its folder in the Files app, and a package or MIDI file can be
+  opened in it from there. A tap works as a click; the on-screen keyboard shows when the search box
+  is tapped.
+- A **‹** before the song's name on the title line: a click or a tap on the name goes back to the
+  song list, as Esc does.
+- On a touch screen, dragging a finger scrolls the song list, the parts list and the open lists.
+- Clicking a falling note on a piano roll selects its part's line in the parts list, showing the list
+  and scrolling it there, so you can tell which part a note belongs to.
+- With more than one piano roll shown, the roll of the part picked in the parts list is framed, so
+  you see which roll it falls on.
+
+### Changed
+
+- A long song name is cut short with an ellipsis rather than drawn under the MIDI ports and the
+  time.
+- Text drawn once is kept for the next frames, which makes the screen smoother on slower machines
+  such as an iPad.
+- The falling notes move smoothly between the audio's timing reports rather than jumping to each,
+  and no longer jump up and down when a song starts.
+- On the iPad the screen draws with OpenGL ES, which keeps the falling notes smooth.
+- The line marking a chord change on a piano roll now passes under the falling notes; only the
+  chord's name is drawn over them.
+- The parts list's Play box now also shows each part's piano roll, and the Roll column is gone. With
+  several rolls the box holds the roll's number, filled with the roll's color while the part is
+  played. Shift+click it (or turn the wheel over it) to move the part to the next roll, and
+  Shift+right-click it to put the part alone on a new roll.
+- Coloring notes by part uses a new palette ranked so the first parts get the most distinct colors;
+  drum parts no longer use up the best ones, and every note of a part, black keys too, falls in its
+  one color rather than a nearby hue that could be mistaken for another part's.
+
+### Fixed
+
+- Letters after some pairs, as in "Ty pe" or "PMTe st1", are no longer drawn with a gap before
+  them, in DejaVu Sans and other fonts that kern.
+- Package Builder: adding or removing a favorite on a package's **Sourced from** tab keeps you on that
+  tab, so you can add one list after another, and says which list changed.
+
 ## [0.7.0] - 2026-12-02
 
 ### Added
