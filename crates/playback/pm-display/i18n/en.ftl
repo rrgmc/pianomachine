@@ -20,17 +20,8 @@ frame-loop-span = Loop { $from }-{ $to }
 
 ## The parts list
 
-screen-part = Part
 # The heading when the list scrolls: which parts are in view.
-screen-part-range = Part  ({ $first }-{ $last } of { $count })
-screen-box-play = Play (Shift+click: next roll)
-screen-box-mute = Mute
-screen-box-solo = Solo
-screen-reset = Reset
 # Reset, waiting for a second click to confirm it.
-screen-reset-armed = Sure?
-screen-play-all = Play all
-screen-view = View: { $name }
 
 ## A roll too narrow, longest first: the first that fits is drawn
 
@@ -138,3 +129,27 @@ panel-names-translated = Translated
 panel-names-original = Original
 panel-views-folder = Views folder
 panel-views-folder-none = Views are not kept this run
+
+## The Parts panel.
+parts-summary = { $mine } for you · { $rolls ->
+    [one] 1 roll
+   *[other] { $rolls } rolls
+}
+parts-pin = Pin
+parts-pinned = Pinned
+parts-role-play = I play
+parts-role-play-short = Me
+parts-role-shown = Shown
+parts-role-heard = Heard
+parts-role-off = Off
+parts-solo = Solo
+parts-solo-short = S
+parts-roll = Roll { $roll }
+parts-roll-short = R{ $roll }
+parts-by-channel = By channel
+parts-by-channel-hint = One part per MIDI channel
+parts-show-every = Show every part
+parts-reset = Reset
+parts-reset-sure = Sure?
+parts-views = Views
+parts-views-named = View: { $view }

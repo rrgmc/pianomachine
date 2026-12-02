@@ -1,0 +1,4 @@
+- The Parts panel replaces the parts list. Each part has a role: I play, Shown, Heard or Off, with Solo and, with several piano rolls, a chip for its roll. The panel gets denser to fit the window and scrolls past that. On a tablet it stays pinned beside the notes until you unpin it.
+- Tab opens and closes the Parts panel; Shift+Tab, Ctrl+Tab and G are gone, and so are the part timelines. `--panel parts|practice|view|settings|none` replaces `--parts-view`, and `--part-timelines` is gone.
+- Right-clicks and middle-clicks on parts no longer play, mute or solo them alone or in pairs.
+- The last part played can be set to Heard or Off: the screen then just shows the song falling.

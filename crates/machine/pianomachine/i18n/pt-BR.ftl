@@ -43,15 +43,13 @@ keys-clear-loop = tirar a repetição
 keys-metronome = metrônomo
 keys-count-in = contagem
 keys-click-volume = clique mais baixo / mais alto
-keys-parts-view = visual da lista de partes
-keys-parts-hide = ocultar ou mostrar a lista de partes
+keys-parts-panel = abrir ou fechar o painel de partes
 keys-lyrics = letra
 keys-note-names = nomes das notas
 keys-repeated-names = nomes das notas repetidas
 keys-auto-fit = teclas se ajustam ao trecho
 keys-colors = cores por nota / parte
 keys-part-lights = luzes das partes
-keys-part-timelines = linhas do tempo das partes (lista completa)
 keys-drums-always = pistas de bateria sempre
 keys-instrument-names = nomes dos instrumentos traduzidos / originais
 keys-next-port = próxima saída / entrada MIDI
@@ -96,7 +94,6 @@ notice-try-again = Tentar de novo
 
 ## As partes e os rolos
 
-parts-one-always = Uma parte sempre toca
 parts-reset-confirm = Clique em Zerar de novo (ou aperte R) para zerar todas as partes
 parts-reset = Partes zeradas
 parts-curated = Partes curadas
@@ -122,8 +119,6 @@ rolls-naming = Nome do rolo { $roll }: Enter guarda, Esc desiste
 notice-click-volume = Volume do clique { $percent }%
 notice-part-lights-on = Luzes das partes ligadas
 notice-part-lights-off = Luzes das partes desligadas
-notice-part-timelines-on = Linhas do tempo das partes à mostra
-notice-part-timelines-off = Linhas do tempo das partes ocultas
 notice-drums-always = Pistas de bateria sempre à vista
 notice-drums-with-part = Pistas de bateria só com uma parte de bateria tocando
 notice-loop-a = A em { $at }: aperte B para fechar a repetição

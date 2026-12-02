@@ -96,7 +96,7 @@ Each catalog's tests check that both locales hold the same keys, that every key 
   catalog), the selected one and the first in view. Text arrives as SDL text-input events, started
   once for the window, so typing follows the keyboard layout; key events drive the rest. Enter or a
   click calls `open_selected`, which loads the song from its package.
-- **The song**: key events and clicks on the parts list toggle the switches, Space and the arrows
+- **The song**: key events and clicks on the Parts panel set the parts' roles, Space and the arrows
   drive the transport, Esc pauses and goes back to the browser (Tab returns).
 
 Once the window is up and the catalog scanned, `App::check_songs` starts a thread running the catalog's `Checker`, which
@@ -127,15 +127,13 @@ disk again.
 ## Parts' switches
 
 `Loaded` holds the song, its parts and three `Vec<bool>`: `played` (drawn), `muted` and `solo`
-(`Shown::hidden` gets an empty slice: the app hides no part, only focus mode uses it). A
-left-click on a box toggles it; a right-click checks it alone (`play_only_on_roll`, `mute_only`,
-`solo_only`); a middle-click pairs it (`App::toggle_played_and_muted`,
-`toggle_muted_and_played`, `toggle_solo_and_played`); and the piano rolls, `rolls` (how many, 1 to
+(`Shown::hidden` gets an empty slice: the app hides no part, only focus mode uses it). The
+Parts panel shows the first two as one role (`pm_display::Role`); `App::set_role` sets both and
+picks the part. `Loaded::set_played` refuses nothing: with no part played the screen is in watch
+mode, drawing the part in focus. Then the piano rolls, `rolls` (how many, 1 to
 `Screen::MAX_ROLLS`) and `roll` (each part's, from 0, always below `rolls`), given to `Shown`.
-`step_roll` cycles a part through the rolls there are (Shift+click on the Play box, the wheel over
-it, Alt with a number, Alt+Enter); `new_roll` puts it alone on a new one and plays it
-(Shift+right-click on the Play box, Alt+Shift). The click handlers take whether Shift is held, from
-`sdl.keyboard().mod_state()` in the event loop;
+`step_roll` cycles a part through the rolls there are (the roll chip in the Parts panel, Alt with
+a number, Alt+Enter); `new_roll` puts it alone on a new one and plays it (Alt+Shift);
 `add_roll` and `remove_roll` (Alt+`=`/`-`, the strip's Rolls stepper) change the count, the
 latter taking the rightmost empty roll or merging the last into the one before; `place_rolls`
 applies `--rolls` and `--roll`. Each refuses with a reason the app shows. `App::change_rolls`
@@ -151,11 +149,11 @@ key and the text events until Enter or Esc, and a click elsewhere keeps it. The 
 part's bit in `Shared::mutes` from `Loaded::audible` (not muted, and soloed if any part is), and
 `NO_PART`'s bit while a part is soloed, so the audio thread knows nothing of solo. The same runs when
 an output opens again. `Loaded::sounding(now)` says which parts have a note sounding, or started
-within `DrumLanes::FLASH_US`, for the parts list's lights (`App::lights`, N). `App::drums_always` (D, `--drums`) goes to
+within `DrumLanes::FLASH_US`, for the Parts panel's lights (`App::lights`, N). `App::drums_always` (D, `--drums`) goes to
 `Shown::drums_always`, keeping the drum strip shown. It also holds the
-parts list's cursor and its first part in view, so a new song starts with neither: Page Up and Down
-call `move_part_cursor`, which scrolls by `Screen::part_rows` to keep the cursor in view; Enter and
-Shift+Enter toggle the part under it; the mouse wheel on the song's screen calls `scroll_parts`.
+Parts panel's cursor, so a new song starts with none: Page Up and Down call `move_part_cursor`,
+which opens the panel and scrolls it to keep the cursor in view (`App::show_part`,
+`PartsLayout::scroll_to`); Enter and Shift+Enter toggle the part under it.
 
 ## Song views
 
@@ -244,11 +242,14 @@ time (`App::panel`); the side panel's scroll is `App::panel_scroll`, moved by th
 and by a finger that pressed on it (`App::drag_on_panel`). A click on the seek bar seeks and
 starts a drag (`App::dragging`, the last position sought); mouse motion while it lasts seeks again
 through `SongFrame::seek_at` once the position has moved 50 ms, so a drag does not flood the player
-with seeks, and the button's release ends it. The parts list shows while the Parts tab is open:
-`App::parts_view` (`PartsView`, stepped by Tab and
-Shift+Tab, set through `App::set_parts_view`, which keeps the last shown view in
-`App::parts_view_shown` for Ctrl+Tab and the parts cursor to bring back) is `Hidden`, or else gives
-the overlay its timeline (`Full`, while `App::part_timelines`, G, is on) or names only (`Names`).
+with seeks, and the button's release ends it.
+
+The Parts panel (`App::parts_panel`, a `PartsLayout`) is the open panel when `App::panel` is
+`PanelId::Parts`, as it is when the app starts; Tab opens and closes it. Its clicks go to
+`App::parts_click`, and its scroll shares `App::panel_scroll` with the side panels. On a touch
+screen it is docked beside the stage while `App::parts_pinned` is on (the default) and lies over it
+otherwise (`App::parts_over`), closing at a tap outside it. `App::side_width` gives the frame the
+panel's width, which depends on its density and so on the body's height.
 
 ## The audio device lost and opened again
 

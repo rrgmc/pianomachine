@@ -1,0 +1,924 @@
+//! The Parts panel: a row per part, with its role, Solo and the roll it falls on.
+//!
+//! **Each part has one of four roles** ([`Role`]), the four combinations of the play and mute
+//! switches named for what the person wants: *I play* (played and muted: the notes fall and the
+//! person plays them), *Shown* (played and heard: the notes fall as a guide), *Heard* (not
+//! played, heard: accompaniment) and *Off* (neither). Solo is a button of its own, as it changes
+//! only what sounds. A part whose notes fall has a roll chip in its roll's color, which a click
+//! moves to the next roll; with one roll there is none.
+//!
+//! **The panel fits its parts on the screen, down to a limit.** It takes the roomiest of three
+//! layouts ([`Density`]) whose rows all fit: full (the name on one line, the roles under it),
+//! compact (one line a part, the roles inline and shortened) and dense (a color strip, the name,
+//! and one role button that steps to the next). It widens a little in the denser two so the names
+//! stay readable; past dense it scrolls. On a touch screen a row is never lower than the touch
+//! target.
+//!
+//! [`PartsLayout::new`] lays it out with no drawing, so a click is found from the layout that
+//! draws it.
+
+use pm_locale::{Catalog, Locale};
+use sdl3::render::{FRect, WindowCanvas};
+
+use crate::color::{Rgb, text_on};
+use crate::pictures;
+use crate::screen::{PartKind, PartLine, Screen};
+use crate::text::Text;
+use crate::ui::{self, Align, Glyph, Kind, Layer, Scale, SidePanel, Size, Style, theme};
+
+/// What a part is for the person: which of the play and mute switches are on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Role {
+    /// Played and muted: the notes fall, and the person plays them.
+    Play,
+    /// Played and heard: the notes fall as a guide.
+    Shown,
+    /// Heard, not played: accompaniment.
+    Heard,
+    /// Neither played nor heard.
+    Off,
+}
+
+impl Role {
+    /// Every role, in the order the panel shows them.
+    pub const ALL: [Self; 4] = [Self::Play, Self::Shown, Self::Heard, Self::Off];
+
+    /// The role of a part `played` and `muted`.
+    #[must_use]
+    pub fn of(played: bool, muted: bool) -> Self {
+        match (played, muted) {
+            (true, true) => Self::Play,
+            (true, false) => Self::Shown,
+            (false, false) => Self::Heard,
+            (false, true) => Self::Off,
+        }
+    }
+
+    /// Whether a part in this role is played, and whether it is muted.
+    #[must_use]
+    pub fn switches(self) -> (bool, bool) {
+        match self {
+            Self::Play => (true, true),
+            Self::Shown => (true, false),
+            Self::Heard => (false, false),
+            Self::Off => (false, true),
+        }
+    }
+
+    /// The role after this one, round from the last to the first: a tap on the dense layout's
+    /// role button.
+    #[must_use]
+    pub fn next(self) -> Self {
+        let at = Self::ALL.iter().position(|&r| r == self).unwrap_or(0);
+        Self::ALL[(at + 1) % Self::ALL.len()]
+    }
+
+    /// The key of its name, in full and short.
+    fn key(self, short: bool) -> &'static str {
+        match (self, short) {
+            (Self::Play, false) => "parts-role-play",
+            (Self::Play, true) => "parts-role-play-short",
+            (Self::Shown, _) => "parts-role-shown",
+            (Self::Heard, _) => "parts-role-heard",
+            (Self::Off, _) => "parts-role-off",
+        }
+    }
+}
+
+/// What a click on the Parts panel hit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PartsHit {
+    /// The header's close button.
+    Close,
+    /// The header's pin button, on a touch screen: the panel beside the notes or over them.
+    Pin,
+    /// A part's role picked.
+    Role(usize, Role),
+    /// A part's role stepped to the next, in the dense layout.
+    NextRole(usize),
+    /// A part's Solo.
+    Solo(usize),
+    /// A part's roll chip: to the next roll.
+    Roll(usize),
+    /// Anywhere else on a part's row: the cursor to it.
+    Select(usize),
+    /// The parts by channel or curated, for a packaged song.
+    ByChannel,
+    /// Every part shown, or back to the parts shown before.
+    ShowEvery,
+    /// Every part back as the song opened.
+    Reset,
+    /// The song's views.
+    Views,
+}
+
+/// How much room a part's row takes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Density {
+    /// The name on a line of its own, the roles under it.
+    Full,
+    /// One line a part, the roles inline and shortened.
+    Compact,
+    /// A color strip, the name, and one role button that steps to the next.
+    Dense,
+}
+
+impl Density {
+    /// Every density, roomiest first.
+    pub const ALL: [Self; 3] = [Self::Full, Self::Compact, Self::Dense];
+}
+
+/// What the Parts panel shows.
+#[derive(Debug, Clone, Copy)]
+pub struct PartsView<'a> {
+    /// The parts, in order.
+    pub parts: &'a [PartLine],
+    /// The part the cursor is on.
+    pub cursor: Option<usize>,
+    /// Whether every part is shown for now, the parts shown before coming back when it ends.
+    pub play_all: bool,
+    /// Whether Reset waits for a second click.
+    pub reset_armed: bool,
+    /// The song view last put back, with ` *` once the parts have changed since.
+    pub view: Option<&'a str>,
+    /// Whether the parts are by channel; `None` for a loose file, which has no curated parts.
+    pub by_channel: Option<bool>,
+    /// How many piano rolls there are.
+    pub rolls: u8,
+    /// Whether the panel is pinned beside the notes; `None` where it cannot be (with a mouse it
+    /// always is).
+    pub pinned: Option<bool>,
+}
+
+/// The Parts panel laid out.
+#[derive(Debug, Clone)]
+pub struct PartsLayout {
+    /// The panel's frame and header, drawn unclipped.
+    pub chrome: Layer<PartsHit>,
+    /// The rows and the buttons under them, drawn clipped to [`PartsLayout::body`].
+    pub rows: Layer<PartsHit>,
+    /// Where the panel lies.
+    pub panel: SidePanel,
+    /// Where the rows show.
+    pub body: FRect,
+    /// How tall the rows are together.
+    pub content_h: f32,
+    /// The layout that fit.
+    pub density: Density,
+    /// Each part's kind picture, where it is drawn.
+    kinds: Vec<(FRect, PartKind)>,
+    /// The note after the name of the part that plays the sung line.
+    notes: Vec<FRect>,
+}
+
+/// The color of the note marking the part that plays the sung line.
+const NOTE_INK: Rgb = (240, 150, 200);
+
+/// A row's height in `density`, in pixels.
+fn row_h(scale: Scale, density: Density) -> f32 {
+    let s = scale;
+    match (density, s.touch) {
+        (Density::Full, false) => s.pt(84.0),
+        (Density::Full, true) => s.pt(106.0),
+        (Density::Compact, false) => s.pt(34.0),
+        (Density::Dense, false) => s.pt(26.0),
+        (Density::Compact | Density::Dense, true) => s.target(),
+    }
+}
+
+/// The room between two rows in `density`, in pixels.
+fn row_gap(scale: Scale, density: Density) -> f32 {
+    scale.pt(match density {
+        Density::Full => 6.0,
+        Density::Compact => 3.0,
+        Density::Dense => 2.0,
+    })
+}
+
+/// A small control's height: the roles, Solo and the roll chip.
+fn control_h(scale: Scale, density: Density) -> f32 {
+    match (density, scale.touch) {
+        (Density::Full, false) => scale.pt(28.0),
+        (Density::Full, true) => scale.pt(40.0),
+        (_, false) => scale.pt(22.0),
+        (_, true) => scale.pt(34.0),
+    }
+}
+
+impl PartsLayout {
+    /// The panel's width in `density`, in a window `width` pixels wide.
+    #[must_use]
+    pub fn width(scale: Scale, density: Density, width: f32) -> f32 {
+        let points = match (density, scale.touch) {
+            (Density::Full, false) => 360.0,
+            (Density::Full, true) => 400.0,
+            (_, false) => 460.0,
+            (_, true) => 480.0,
+        };
+        scale.pt(points).min(width * 0.6)
+    }
+
+    /// The roomiest density whose rows all fit a body `height` pixels high, with `view`'s parts.
+    #[must_use]
+    pub fn density(scale: Scale, height: f32, view: &PartsView) -> Density {
+        let header = SidePanel::at_right(FRect::new(0.0, 0.0, 100.0, height), 100.0, scale, false);
+        let room = header.body.h;
+        Density::ALL
+            .into_iter()
+            .find(|&d| Self::content_height(scale, d, view) <= room)
+            .unwrap_or(Density::Dense)
+    }
+
+    /// The width the panel takes in a window `size`, between bars `height` apart.
+    #[must_use]
+    pub fn width_for(scale: Scale, (width, height): (f32, f32), view: &PartsView) -> f32 {
+        Self::width(scale, Self::density(scale, height, view), width)
+    }
+
+    /// How tall everything under the header is in `density`.
+    fn content_height(scale: Scale, density: Density, view: &PartsView) -> f32 {
+        let count = view.parts.len() as f32;
+        let rows = count * (row_h(scale, density) + row_gap(scale, density));
+        let by_channel = if view.by_channel.is_some() {
+            scale.target() + scale.pt(12.0) + scale.pt(10.0)
+        } else {
+            0.0
+        };
+        by_channel + rows + scale.pt(8.0) + scale.target()
+    }
+
+    /// Lays out the panel at the right of `area`, `over` the stage or beside it, scrolled down by
+    /// `scroll` pixels.
+    #[must_use]
+    pub fn new(
+        text: &Text,
+        (scale, locale): (Scale, Locale),
+        area: FRect,
+        view: &PartsView,
+        over: bool,
+        scroll: f32,
+    ) -> Self {
+        let s = scale;
+        let words = crate::words::messages(locale);
+        let density = Self::density(s, area.h, view);
+        let panel = SidePanel::at_right(area, Self::width(s, density, area.w), s, over);
+        let mut chrome = Layer::new(s);
+        let title = words.msg("frame-parts");
+        let title_w = text.width(&title) + s.gap();
+        panel.lay_out(&mut chrome, &title, title_w);
+        let t = s.target();
+        let header = panel.header;
+        let mut right = header.x + header.w - t;
+        chrome.button(
+            FRect::new(right, header.y, t, t),
+            ("", Some(Glyph::Close)),
+            Style::Plain,
+            false,
+            PartsHit::Close,
+        );
+        if let Some(pinned) = view.pinned {
+            let label = words
+                .msg(if pinned { "parts-pinned" } else { "parts-pin" })
+                .into_owned();
+            let w = ui::button_width(text, s, &label, Some(Glyph::Pin));
+            right -= w + s.gap();
+            chrome.button(
+                FRect::new(right, header.y, w, t),
+                (&label, Some(Glyph::Pin)),
+                Style::Chip,
+                pinned,
+                PartsHit::Pin,
+            );
+        }
+        let summary = summary(words, view);
+        let left = header.x + title_w;
+        chrome.label(
+            FRect::new(left, header.y, (right - s.gap() - left).max(0.0), t),
+            &summary,
+            Size::Small,
+            theme::DIM,
+            Align::Right,
+        );
+
+        let mut rows = Layer::new(s);
+        let mut kinds = Vec::new();
+        let mut notes = Vec::new();
+        let top = panel.body.y - scroll;
+        let (x, w) = (panel.body.x, panel.body.w);
+        let mut y = top;
+        if let Some(on) = view.by_channel {
+            let h = t + s.pt(12.0);
+            let group = FRect::new(x, y, w, h);
+            rows.fill(group, theme::STAGE, s.pt(10.0));
+            let pad = s.pt(12.0);
+            let inner = FRect::new(x + pad, y, w - 2.0 * pad, h);
+            rows.switch(inner, on, PartsHit::ByChannel);
+            let small = text.small();
+            let line = small.line_height();
+            let words_w = inner.w - rows.switch_size().0 - s.gap();
+            rows.label(
+                FRect::new(inner.x, y + h / 2.0 - line, words_w, line),
+                &words.msg("parts-by-channel"),
+                Size::Small,
+                theme::INK,
+                Align::Left,
+            );
+            rows.label(
+                FRect::new(inner.x, y + h / 2.0, words_w, line),
+                &words.msg("parts-by-channel-hint"),
+                Size::Small,
+                theme::DIM,
+                Align::Left,
+            );
+            y += h + s.pt(10.0);
+        }
+        for (index, part) in view.parts.iter().enumerate() {
+            let rect = FRect::new(x, y, w, row_h(s, density));
+            let lay = RowLayout {
+                text,
+                words,
+                scale: s,
+                density,
+                rolls: view.rolls,
+            };
+            lay.row(
+                &mut rows,
+                (&mut kinds, &mut notes),
+                rect,
+                (index, part),
+                view.cursor,
+            );
+            y += rect.h + row_gap(s, density);
+        }
+        // Under the rows: every part shown, Reset and the views.
+        y += s.pt(8.0) - row_gap(s, density);
+        let every = words.msg("parts-show-every").into_owned();
+        let reset = words
+            .msg(if view.reset_armed {
+                "parts-reset-sure"
+            } else {
+                "parts-reset"
+            })
+            .into_owned();
+        let views = view.view.map_or_else(
+            || words.msg("parts-views").into_owned(),
+            |name| {
+                words
+                    .msg_with("parts-views-named", &[("view", name.into())])
+                    .into_owned()
+            },
+        );
+        let buttons = [
+            (every, view.play_all, PartsHit::ShowEvery),
+            (reset, view.reset_armed, PartsHit::Reset),
+            (views, false, PartsHit::Views),
+        ];
+        let each = (w - 2.0 * s.gap()) / buttons.len() as f32;
+        for (i, (label, on, hit)) in buttons.iter().enumerate() {
+            let bx = x + i as f32 * (each + s.gap());
+            rows.button(
+                FRect::new(bx, y, each, t),
+                (label, None),
+                Style::Chip,
+                *on,
+                *hit,
+            );
+        }
+        y += t;
+        Self {
+            chrome,
+            rows,
+            panel,
+            body: panel.body,
+            content_h: y - top,
+            density,
+            kinds,
+            notes,
+        }
+    }
+
+    /// The farthest the rows scroll, in pixels.
+    #[must_use]
+    pub fn max_scroll(&self) -> f32 {
+        (self.content_h - self.body.h).max(0.0)
+    }
+
+    /// The scroll that brings part `part`'s row into view from `scroll`.
+    #[must_use]
+    pub fn scroll_to(&self, part: usize, scroll: f32) -> f32 {
+        let Some(row) = self
+            .rows
+            .widgets
+            .iter()
+            .find(|w| w.hit == Some(PartsHit::Select(part)))
+            .map(|w| w.rect)
+        else {
+            return scroll;
+        };
+        let top = row.y + scroll - self.body.y;
+        let bottom = top + row.h;
+        if top < scroll {
+            top
+        } else if bottom > scroll + self.body.h {
+            (bottom - self.body.h).min(self.max_scroll())
+        } else {
+            scroll
+        }
+    }
+
+    /// What a click at `(x, y)` hit; `None` off the panel's buttons and rows.
+    #[must_use]
+    pub fn hit(&self, x: f32, y: f32) -> Option<PartsHit> {
+        self.chrome.hit(x, y).or_else(|| {
+            ui::inside(self.body, x, y)
+                .then(|| self.rows.hit(x, y))
+                .flatten()
+        })
+    }
+
+    /// Whether `(x, y)` is on the panel.
+    #[must_use]
+    pub fn covers(&self, x: f32, y: f32) -> bool {
+        ui::inside(self.panel.rect, x, y)
+    }
+
+    /// Draws the panel; `pointer`, where the mouse is, lights the button under it.
+    pub fn draw(
+        &self,
+        canvas: &mut WindowCanvas,
+        text: &Text,
+        pointer: Option<(f32, f32)>,
+    ) -> Result<(), sdl3::Error> {
+        self.chrome.draw(canvas, text, pointer)?;
+        let previous = canvas.clip_rect();
+        canvas.set_clip_rect(sdl3::rect::Rect::new(
+            self.body.x as i32,
+            self.body.y as i32,
+            self.body.w.max(1.0) as u32,
+            self.body.h.max(1.0) as u32,
+        ));
+        let drawn = (|| {
+            self.rows.draw(canvas, text, pointer)?;
+            for &(rect, kind) in &self.kinds {
+                pictures::kind(canvas, rect, kind, theme::DIM)?;
+            }
+            for &rect in &self.notes {
+                pictures::note(canvas, rect, NOTE_INK)?;
+            }
+            Ok(())
+        })();
+        canvas.set_clip_rect(previous);
+        drawn
+    }
+}
+
+/// "2 for you · 3 rolls": how many parts the person plays, and on how many rolls.
+fn summary(words: &Catalog, view: &PartsView) -> String {
+    let mine = view
+        .parts
+        .iter()
+        .filter(|p| Role::of(p.played, p.muted) == Role::Play)
+        .count();
+    words
+        .msg_with(
+            "parts-summary",
+            &[("mine", mine.into()), ("rolls", view.rolls.into())],
+        )
+        .into_owned()
+}
+
+/// What a row is laid out with.
+struct RowLayout<'a> {
+    text: &'a Text,
+    words: &'a Catalog,
+    scale: Scale,
+    density: Density,
+    rolls: u8,
+}
+
+impl RowLayout<'_> {
+    /// Lays out part `index`'s row in `rect`; its pictures go in `kinds` and `notes`.
+    fn row(
+        &self,
+        layer: &mut Layer<PartsHit>,
+        (kinds, notes): (&mut Vec<(FRect, PartKind)>, &mut Vec<FRect>),
+        rect: FRect,
+        (index, part): (usize, &PartLine),
+        cursor: Option<usize>,
+    ) {
+        let s = self.scale;
+        let d = self.density;
+        let radius = s.pt(if d == Density::Dense { 6.0 } else { 10.0 });
+        // The whole row selects the part; what is on it is laid over.
+        layer.push(
+            rect,
+            Kind::Fill {
+                color: theme::STAGE,
+                radius,
+            },
+            Some(PartsHit::Select(index)),
+        );
+        if cursor == Some(index) {
+            layer.push(
+                rect,
+                Kind::Outline {
+                    color: theme::CHOSEN,
+                    radius,
+                },
+                None,
+            );
+        }
+        let role = Role::of(part.played, part.muted);
+        let pad = s.pt(if d == Density::Full { 10.0 } else { 8.0 });
+        let ch = control_h(s, d);
+        let line_h = if d == Density::Full {
+            s.pt(28.0).max(ch)
+        } else {
+            rect.h
+        };
+        let line = FRect::new(
+            rect.x + pad,
+            rect.y + if d == Density::Full { pad } else { 0.0 },
+            rect.w - 2.0 * pad,
+            line_h,
+        );
+        let control_y = line.y + (line.h - ch) / 2.0;
+        // From the right: Solo, the roll chip, and in the denser two the roles.
+        let mut right = line.x + line.w;
+        let short = d != Density::Full;
+        let solo = self
+            .words
+            .msg(if short {
+                "parts-solo-short"
+            } else {
+                "parts-solo"
+            })
+            .into_owned();
+        let solo_w = ui::button_width(self.text, s, &solo, None).max(ch);
+        right -= solo_w;
+        layer.button(
+            FRect::new(right, control_y, solo_w, ch),
+            (&solo, None),
+            Style::Mini,
+            part.solo,
+            PartsHit::Solo(index),
+        );
+        // With several rolls, the roll chip's room is kept on every row, so the names line up.
+        let widest = self
+            .words
+            .msg_with(
+                if short {
+                    "parts-roll-short"
+                } else {
+                    "parts-roll"
+                },
+                &[("roll", u32::from(Screen::MAX_ROLLS).into())],
+            )
+            .into_owned();
+        let chip_w = ui::button_width(self.text, s, &widest, None).max(ch);
+        if self.rolls > 1 {
+            right -= chip_w + s.pt(4.0);
+        }
+        if part.played && self.rolls > 1 {
+            let roll = u32::from(part.roll) + 1;
+            let label = self
+                .words
+                .msg_with(
+                    if short {
+                        "parts-roll-short"
+                    } else {
+                        "parts-roll"
+                    },
+                    &[("roll", roll.into())],
+                )
+                .into_owned();
+            let chip = FRect::new(right, control_y, chip_w, ch);
+            match Screen::roll_color(part.roll, self.rolls) {
+                Some(color) => {
+                    layer.push(
+                        chip,
+                        Kind::Fill {
+                            color,
+                            radius: s.pt(7.0),
+                        },
+                        Some(PartsHit::Roll(index)),
+                    );
+                    layer.label(chip, &label, Size::Small, text_on(color), Align::Center);
+                }
+                None => layer.button(
+                    chip,
+                    (&label, None),
+                    Style::Mini,
+                    false,
+                    PartsHit::Roll(index),
+                ),
+            }
+        }
+        match d {
+            Density::Full => {}
+            Density::Compact => {
+                let options: Vec<String> = Role::ALL
+                    .iter()
+                    .map(|r| self.words.msg(r.key(true)).into_owned())
+                    .collect();
+                let w = layer.choice_width(self.text, &options);
+                right -= w + s.pt(6.0);
+                self.roles(
+                    layer,
+                    FRect::new(right, control_y, w, ch),
+                    options,
+                    role,
+                    index,
+                );
+            }
+            Density::Dense => {
+                let w = s.pt(64.0);
+                right -= w + s.pt(6.0);
+                let label = self.words.msg(role.key(true)).into_owned();
+                layer.button(
+                    FRect::new(right, control_y, w, ch),
+                    (&label, None),
+                    if role == Role::Play {
+                        Style::SegmentAccent
+                    } else {
+                        Style::Segment
+                    },
+                    role != Role::Off,
+                    PartsHit::NextRole(index),
+                );
+            }
+        }
+        // From the left: the number on the part's color (a strip in dense), the light, the kind,
+        // the name, and the sung line's note.
+        let swatch = part.color.unwrap_or(theme::RAISED);
+        let mut left = line.x;
+        if d == Density::Dense {
+            let strip = FRect::new(left, rect.y + s.pt(4.0), s.pt(6.0), rect.h - s.pt(8.0));
+            layer.fill(strip, swatch, s.pt(3.0));
+            left += strip.w + s.pt(8.0);
+        } else {
+            let side = s.pt(if d == Density::Full { 28.0 } else { 22.0 });
+            let square = FRect::new(left, line.y + (line.h - side) / 2.0, side, side);
+            layer.fill(square, swatch, s.pt(6.0));
+            layer.label(
+                square,
+                &(index + 1).to_string(),
+                Size::Small,
+                text_on(swatch),
+                Align::Center,
+            );
+            left += side + s.pt(8.0);
+        }
+        let small_line = self.text.small().line_height();
+        if let Some(sounding) = part.sounding {
+            let side = s.pt(8.0);
+            let dot = FRect::new(left, line.y + (line.h - side) / 2.0, side, side);
+            let color = if sounding {
+                theme::CONNECTED
+            } else {
+                theme::LINE
+            };
+            layer.push(dot, Kind::Dot { color }, None);
+            left += side + s.pt(6.0);
+        }
+        if d == Density::Full {
+            let side = (small_line * 0.9).max(s.pt(12.0));
+            kinds.push((
+                FRect::new(left, line.y + (line.h - side) / 2.0, side, side),
+                part.kind,
+            ));
+            left += side + s.pt(6.0);
+        }
+        let note_side = (small_line * 0.8).max(s.pt(10.0));
+        let note_room = if part.sings {
+            note_side + s.pt(4.0)
+        } else {
+            0.0
+        };
+        let name_w = (right - s.pt(6.0) - left - note_room).max(0.0);
+        let ink = if role == Role::Off {
+            theme::DIM
+        } else {
+            theme::INK
+        };
+        let name = ui::fit(self.text.small(), &part.name, name_w);
+        layer.label(
+            FRect::new(left, line.y, name_w, line.h),
+            &name,
+            Size::Small,
+            ink,
+            Align::Left,
+        );
+        if part.sings {
+            let after = left + self.text.small().width(&name) + s.pt(4.0);
+            notes.push(FRect::new(
+                after,
+                line.y + (line.h - note_side) / 2.0,
+                note_side,
+                note_side,
+            ));
+        }
+        if d == Density::Full {
+            let roles_y = rect.y + rect.h - pad - ch;
+            let options: Vec<String> = Role::ALL
+                .iter()
+                .map(|r| self.words.msg(r.key(false)).into_owned())
+                .collect();
+            self.roles(
+                layer,
+                FRect::new(line.x, roles_y, line.w, ch),
+                options,
+                role,
+                index,
+            );
+        }
+    }
+
+    /// The four roles as a choice in `rect`, `role` chosen.
+    fn roles(
+        &self,
+        layer: &mut Layer<PartsHit>,
+        rect: FRect,
+        options: Vec<String>,
+        role: Role,
+        index: usize,
+    ) {
+        let chosen = Role::ALL.iter().position(|&r| r == role);
+        layer.choice(
+            self.text,
+            rect,
+            (&options, chosen),
+            |i| i == 0,
+            |i| PartsHit::Role(index, Role::ALL[i]),
+        );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn part(n: usize, played: bool, muted: bool) -> PartLine {
+        PartLine {
+            name: format!("Part {n}"),
+            key: None,
+            played,
+            muted,
+            solo: false,
+            roll: 0,
+            color: Some((200, 100, 100)),
+            sounding: Some(false),
+            sings: n == 2,
+            kind: PartKind::Keys,
+        }
+    }
+
+    fn parts(count: usize) -> Vec<PartLine> {
+        (0..count).map(|n| part(n, n == 1, n == 1)).collect()
+    }
+
+    fn view(parts: &[PartLine]) -> PartsView<'_> {
+        PartsView {
+            parts,
+            cursor: Some(0),
+            play_all: false,
+            reset_armed: false,
+            view: None,
+            by_channel: Some(false),
+            rolls: 2,
+            pinned: None,
+        }
+    }
+
+    fn lay_out(parts: &[PartLine], touch: bool, height: f32, scroll: f32) -> PartsLayout {
+        PartsLayout::new(
+            &Text::debug(),
+            (Scale::new(1.0, touch), Locale::English),
+            FRect::new(0.0, 0.0, 1280.0, height),
+            &view(parts),
+            touch,
+            scroll,
+        )
+    }
+
+    fn rect_of(layout: &PartsLayout, hit: PartsHit) -> FRect {
+        layout
+            .rows
+            .widgets
+            .iter()
+            .chain(&layout.chrome.widgets)
+            .rev()
+            .find(|w| w.hit == Some(hit))
+            .map(|w| w.rect)
+            .unwrap_or_else(|| panic!("no {hit:?}"))
+    }
+
+    fn click(layout: &PartsLayout, hit: PartsHit) -> Option<PartsHit> {
+        let r = rect_of(layout, hit);
+        layout.hit(r.x + r.w / 2.0, r.y + r.h / 2.0)
+    }
+
+    #[test]
+    fn the_roles_are_the_four_switch_combinations() {
+        for role in Role::ALL {
+            let (played, muted) = role.switches();
+            assert_eq!(Role::of(played, muted), role);
+        }
+        assert_eq!(Role::Off.next(), Role::Play);
+    }
+
+    #[test]
+    fn the_panel_takes_the_roomiest_layout_that_fits() {
+        let few = parts(6);
+        let many = parts(12);
+        let crowd = parts(40);
+        assert_eq!(lay_out(&few, false, 720.0, 0.0).density, Density::Full);
+        assert_eq!(lay_out(&many, false, 720.0, 0.0).density, Density::Compact);
+        let dense = lay_out(&crowd, false, 720.0, 0.0);
+        assert_eq!(dense.density, Density::Dense);
+        assert!(dense.max_scroll() > 0.0, "past dense it scrolls");
+        let full = lay_out(&few, false, 720.0, 0.0);
+        assert!(
+            dense.panel.rect.w > full.panel.rect.w,
+            "the denser layouts are wider"
+        );
+    }
+
+    #[test]
+    fn on_a_touch_screen_a_row_is_never_below_the_touch_target() {
+        let crowd = parts(24);
+        let layout = lay_out(&crowd, true, 760.0, 0.0);
+        let row = rect_of(&layout, PartsHit::Select(3));
+        assert!(row.h >= Scale::new(1.0, true).target());
+    }
+
+    #[test]
+    fn every_control_of_every_density_finds_its_click() {
+        for count in [6, 16, 40] {
+            let list = parts(count);
+            let layout = lay_out(&list, false, 720.0, 0.0);
+            let mut hits = vec![
+                PartsHit::Close,
+                PartsHit::Solo(1),
+                PartsHit::Roll(1),
+                PartsHit::Select(0),
+                PartsHit::ByChannel,
+            ];
+            match layout.density {
+                Density::Dense => hits.push(PartsHit::NextRole(0)),
+                _ => hits.extend([PartsHit::Role(0, Role::Play), PartsHit::Role(1, Role::Off)]),
+            }
+            for hit in hits {
+                assert_eq!(click(&layout, hit), Some(hit), "{count} parts: {hit:?}");
+            }
+            assert!(
+                !layout
+                    .rows
+                    .widgets
+                    .iter()
+                    .any(|w| w.hit == Some(PartsHit::Roll(0))),
+                "a part not played has no roll chip"
+            );
+        }
+    }
+
+    #[test]
+    fn with_one_roll_no_part_has_a_roll_chip() {
+        let list = parts(6);
+        let layout = PartsLayout::new(
+            &Text::debug(),
+            (Scale::new(1.0, false), Locale::English),
+            FRect::new(0.0, 0.0, 1280.0, 720.0),
+            &PartsView {
+                rolls: 1,
+                ..view(&list)
+            },
+            false,
+            0.0,
+        );
+        assert!(
+            !layout
+                .rows
+                .widgets
+                .iter()
+                .any(|w| matches!(w.hit, Some(PartsHit::Roll(_))))
+        );
+    }
+
+    #[test]
+    fn the_buttons_under_the_rows_scroll_into_reach() {
+        let crowd = parts(40);
+        let top = lay_out(&crowd, false, 720.0, 0.0);
+        let r = rect_of(&top, PartsHit::Reset);
+        assert_ne!(
+            top.hit(r.x + 1.0, r.y + 1.0),
+            Some(PartsHit::Reset),
+            "below the panel"
+        );
+        let bottom = lay_out(&crowd, false, 720.0, top.max_scroll());
+        assert_eq!(click(&bottom, PartsHit::Reset), Some(PartsHit::Reset));
+        let to_last = top.scroll_to(39, 0.0);
+        assert!((to_last - top.max_scroll()).abs() < top.body.h);
+        assert!(to_last > 0.0);
+    }
+}

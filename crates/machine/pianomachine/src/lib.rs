@@ -30,40 +30,35 @@
 //! PAGE` draws it in a screenshot.
 //!
 //! Each part has three switches: **play** (the player plays it, so its notes are drawn), **mute**
-//! (it is silent) and **solo** (while any part is soloed, only the soloed parts sound). A number
-//! key, or a click on the part's Play box, toggles play, but one part is always played: the song
-//! opens with its busiest part played, and the last part played cannot be stopped. A click on a
-//! part's name puts the parts list's cursor on it; a right-click also plays that part and stops
-//! the other parts on the first roll, leaving the other rolls' parts as they are. Shift with the number, or a click
-//! on the Mute box, toggles mute; Ctrl with the number, or a click on the Solo box, toggles solo.
-//! The three boxes take the mouse alike: a left-click toggles the box alone; a right-click checks
-//! it and unchecks the others in its column (for Play, only the parts on the same roll); a
-//! middle-click on Play or Mute toggles both play and mute, and on Solo both solo and play (on the
-//! only part played, which stays played, it toggles the other switch alone).
-//! Any part, past 9 too, is reached with the parts list's cursor: Page Up and Page Down move it,
-//! Enter toggles play, Shift+Enter mute and Ctrl+Enter solo; the list scrolls with it, and with
-//! the mouse wheel. `0` plays only the part in focus, Shift+`0` unmutes all and Ctrl+`0` unsolos
-//! all. `--part`,
-//! `--mute` and `--solo` set them by part number, from 1, at the start.
+//! (it is silent) and **solo** (while any part is soloed, only the soloed parts sound). The Parts
+//! panel shows play and mute as one of four roles a click picks (*I play*, *Shown*, *Heard* and
+//! *Off*; see `pm_display::parts`), and Solo beside them. A number key toggles play, Shift with it
+//! mute, Ctrl with it solo. The song opens with its busiest part played; with no part played the
+//! screen watches the part in focus. A click on a part's row, or on one of its falling notes, puts
+//! the cursor on it. Any part, past 9 too, is reached with the cursor: Page Up and Page Down move
+//! it, opening the Parts panel and scrolling it into view, Enter toggles play, Shift+Enter mute and
+//! Ctrl+Enter solo. `0` plays only the part in focus, Shift+`0` unmutes all and Ctrl+`0` unsolos
+//! all. `--part`, `--mute` and `--solo` set them by part number, from 1, at the start. Tab opens
+//! and closes the Parts panel.
 //!
 //! There can be **several piano rolls** side by side, so a part with many notes does not bury the
-//! others. Alt+`-` and Alt+`=`, or the Rolls buttons in the control strip, take one away and add
-//! one, as many as the window has room for; taking one away takes the rightmost empty roll, or
-//! puts the last roll's parts on the one before it. A part's Play box shows its roll, by its
-//! color and number with several rolls: Shift+click on it, the mouse wheel over it, Alt with its
-//! number, or Alt+Enter on the cursor, moves the part to the next roll; Shift+right-click,
-//! Alt+Shift with its number, or Alt+Shift+Enter puts it alone on a new roll and plays it. Only the parts played fall, on whichever roll: each roll's keys run over only the
+//! others. Alt+`-` and Alt+`=`, or the View panel's Piano rolls stepper, take one away and
+//! add one, as many as the window has room for; taking one away takes the rightmost empty roll, or
+//! puts the last roll's parts on the one before it. A part played has a roll chip in the
+//! Parts panel, in its roll's color with several rolls: a click on it, Alt with its number, or
+//! Alt+Enter on the cursor, moves the part to the next roll; Alt+Shift with its number, or
+//! Alt+Shift+Enter, puts it alone on a new roll and plays it. Only the parts played fall, on whichever roll: each roll's keys run over only the
 //! notes of its own parts played, and a roll with none played shows an octave, dimmed.
-//! Alt+`]`, or the Rotate button beside the Rolls buttons, rotates the rolls: every part moves to
+//! Alt+`]`, or the View panel's Rotate, rotates the rolls: every part moves to
 //! the next roll and the last roll's to the first, so the rolls trade places (1 to 2, 2 to 3, 3 to
 //! 1); Alt+`[` rotates them the other way.
 //! Alt+`0` moves every part back to the first roll; `--rolls N` and `--roll R:N,N` (parts on
 //! roll R, from 1) set them at the start.
-//! **R**, or the Reset button under the parts list, puts every part back as the song opened; the
+//! **R**, or Reset in the Parts panel, puts every part back as the song opened; the
 //! first press only asks ("Sure?"), and a second within a few seconds confirms it.
 //!
 //! A song from a package, or sent by the Package Builder, opens with its curated parts; **C**, or
-//! the By channel button in the control strip, opens it again with one part per channel instead,
+//! the Parts panel's By channel switch, opens it again with one part per channel instead,
 //! as a loose file gets, and back, carrying on where it was. Its fixes and default transpose apply
 //! both ways. With `--screenshot`, a `.pmpkg` draws its first song, by channel with `--by-channel`.
 //!
@@ -83,12 +78,8 @@
 //! **M** turns the metronome on and off (`--metronome`); **Shift+M** the bar counted in before
 //! playing from the start or from A, which is on unless `--no-count-in`. **[** and **]** make the
 //! click quieter and louder in 10% steps (10% to 200%); `--click-volume PERCENT` at the start.
-//! The same aids are buttons in the control strip under the title, beside a seek bar that is
-//! clicked or dragged. Tab steps the parts list through all of it, only the names, and none
-//! (hiding the strip with it); Shift+Tab steps back. Ctrl+Tab hides the list and, pressed again,
-//! brings back the view it had. `--parts-view full|names|hidden` picks one at the start, and for a
-//! screenshot. **G** shows and hides the timeline beside each part while the whole list shows,
-//! remembered; `--part-timelines on|off` at the start.
+//! The same aids are in the Practice panel, and the bottom bar has a seek bar that is clicked or
+//! dragged.
 //!
 //! A song's lyrics are drawn in a row of their own above the falling notes; **L** hides and shows
 //! them, giving the row back to the notes. `--lyrics on|off` at the start.
@@ -100,17 +91,15 @@
 //! (fifteen seconds at least) rather than to the whole song, so the keys are wider where the
 //! notes stay close together; `--auto-fit on|off` at the start (on).
 //!
-//! The switches of the control strip that are the player's and not a song's (metronome,
+//! The switches of the panels that are the player's and not a song's (metronome,
 //! count-in, click volume, lyrics, names, repeats, auto-fit, colors) are remembered in
 //! `settings.json` (see [`settings`]) when changed in the app; a command line switch is for its run
 //! only.
-//! The screen shows the parts played, with the parts on the other rolls beside them, and the
-//! parts list has a timeline of where each part plays. The Play all button, left of Reset, starts
-//! a mode in which every part is played, so every part falls; its Play boxes, in the mode's color,
-//! switch as usual, and a second click puts every Play box back as it was before. A left-click
-//! that starts it also colors the notes by part until it ends, then puts the colors back; a
-//! right-click starts it and leaves the colors.
-//! **F1** and **F2**, or the Pitch and Part buttons, choose the color scheme: by pitch class or by
+//! The screen shows the parts played, with the parts on the other rolls beside them. The Parts
+//! panel's Show every part starts a mode in which every part is played, so every part falls; the
+//! roles change as usual, and a second click puts every part back as it was before. Starting it
+//! also colors the notes by part until it ends, then puts the colors back.
+//! **F1** and **F2**, or the View panel's Colors, choose the color scheme: by pitch class or by
 //! part; `--colors pitch|part` at the start.
 //!
 //! Built with the `midi` feature, the song can play through an external synthesizer and the keys
@@ -164,11 +153,11 @@ use anyhow::{Context, Result, bail};
 use pm_audio::{AudioOutput, Command};
 use pm_display::{
     BrowserLayout, BrowserView, ControlHit, Controls, DrumLane, DrumLanes, HelpSection, HelpSheet,
-    LyricsView, Overlay, PanelHit, PartLine, Scheme, Screen, Shown, Text, draw_browser,
+    LyricsView, Overlay, PartLine, Scheme, Screen, Shown, Text, draw_browser,
 };
 use pm_display::{
-    ChoiceHit, FrameHit, FrameView, Notice, PanelId, PanelState, RollChords, SideHit,
-    SidePanelLayout, SongFrame, Transport,
+    ChoiceHit, FrameHit, FrameView, Notice, PanelId, PanelState, PartsHit, PartsLayout, PartsView,
+    Role, RollChords, SideHit, SidePanelLayout, SongFrame, Transport,
 };
 use pm_pkg::{Catalog, Grouping, Playable, SongEntry};
 use pm_song::{NO_PART, Parts, Song};
@@ -202,9 +191,6 @@ const RESET_CONFIRM_FOR: Duration = NOTICE_FOR;
 
 /// How far the position must move while the seek bar is dragged before it is sought again.
 const DRAG_SEEK_US: u64 = 50_000;
-
-/// Either Shift key, held with a click.
-const SHIFT: Mod = Mod::LSHIFTMOD.union(Mod::RSHIFTMOD);
 
 /// The text size, in points; multiplied by the display's scale.
 const TEXT_PT: f32 = 20.0;
@@ -284,9 +270,7 @@ fn keys_sheet(page: usize) -> HelpSheet {
         section(
             "keys-section-view",
             &[
-                ("Tab / Shift+Tab", "keys-parts-view"),
-                ("Ctrl+Tab", "keys-parts-hide"),
-                ("G", "keys-part-timelines"),
+                ("Tab", "keys-parts-panel"),
                 ("L", "keys-lyrics"),
                 ("K", "keys-note-names"),
                 ("Shift+K", "keys-repeated-names"),
@@ -330,13 +314,13 @@ const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] 
                      [--roll-name R:NAME]... [--speed PERCENT] \
                      [--transpose N] \
                      [--loop A,B] [--metronome] [--no-count-in] [--click-volume PERCENT] \
-                     [--lyrics on|off] [--chords on|off] [--roll-chords off|chart|detected|struck] [--beat-lines on|off] [--last-chord on|off] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--no-lights] [--drums] [--parts-view full|names|hidden] [--part-timelines on|off] \
+                     [--lyrics on|off] [--chords on|off] [--roll-chords off|chart|detected|struck] [--beat-lines on|off] [--last-chord on|off] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--no-lights] [--drums] \
                      [--colors pitch|part] [--api-port N | --no-api] [SONG.mid | PACKAGE.pmpkg]\n       \
                      pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT] \
                      [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--rolls N] \
                      [--roll R:N,N]... [--roll-name R:NAME]... \
-                     [--speed PERCENT] [--parts-view full|names|hidden] [--part-timelines on|off] \
-                     [--transpose N] [--loop A,B] [--keys PAGE] [--language-list] [--panel practice|view|settings] \
+                     [--speed PERCENT] \
+                     [--transpose N] [--loop A,B] [--keys PAGE] [--language-list] [--panel parts|practice|view|settings|none] \
                      [SONG.mid | PACKAGE.pmpkg [--by-channel]]\n       \
                      pianomachine --register | --unregister   (.pmpkg packages open with this app)";
 
@@ -368,10 +352,6 @@ struct Args {
     /// Whether the General MIDI instrument names are said in the app's language at the start,
     /// rather than in their original English.
     translate_instruments: bool,
-    /// How much of the parts list shows at the start (`--parts-view`).
-    parts_view: PartsView,
-    /// Whether the whole parts list has a timeline beside each part (`--part-timelines`).
-    part_timelines: bool,
     /// Whether the drum lanes are shown whenever the song has drums (`--drums`).
     drums: bool,
     /// Whether a screenshot of a package's song groups its parts by channel (`--by-channel`).
@@ -427,7 +407,7 @@ struct Args {
     port_list: Option<pm_midi::Direction>,
     /// Whether a screenshot shows the language list open (`--language-list`).
     language_list: bool,
-    /// The panel a screenshot shows open (`--panel`).
+    /// The panel a screenshot shows open (`--panel`): Parts unless another is named, or none.
     panel: Option<PanelId>,
     /// The page of the keys sheet a screenshot shows open, from 0 (`--keys PAGE`, from 1).
     keys_page: Option<usize>,
@@ -546,8 +526,6 @@ fn parse_args(
         roll_names: Vec::new(),
         lights: settings.display.part_lights,
         translate_instruments: settings.display.translate_instruments,
-        parts_view: PartsView::Full,
-        part_timelines: settings.display.part_timelines,
         drums: settings.display.drums_always,
         by_channel: false,
         practice: Practice {
@@ -582,7 +560,7 @@ fn parse_args(
         #[cfg(feature = "midi")]
         port_list: None,
         language_list: false,
-        panel: None,
+        panel: Some(PanelId::Parts),
         keys_page: None,
     };
     let mut it = arguments.into_iter();
@@ -633,14 +611,14 @@ fn parse_args(
             Some("--no-api") => args.api_port = None,
             Some("--language-list") => args.language_list = true,
             Some("--panel") => {
-                args.panel = Some(
-                    match it.next().and_then(|s| s.into_string().ok()).as_deref() {
-                        Some("practice") => PanelId::Practice,
-                        Some("view") => PanelId::View,
-                        Some("settings") => PanelId::Settings,
-                        _ => bail!("--panel needs practice, view or settings"),
-                    },
-                );
+                args.panel = match it.next().and_then(|s| s.into_string().ok()).as_deref() {
+                    Some("none") => None,
+                    Some("parts") => Some(PanelId::Parts),
+                    Some("practice") => Some(PanelId::Practice),
+                    Some("view") => Some(PanelId::View),
+                    Some("settings") => Some(PanelId::Settings),
+                    _ => bail!("--panel needs parts, practice, view, settings or none"),
+                };
             }
             Some("--locale") => {
                 let tag = it.next().and_then(|s| s.into_string().ok());
@@ -719,21 +697,6 @@ fn parse_args(
                     Some("on") => true,
                     Some("off") => false,
                     _ => bail!("--repeated-names needs on or off"),
-                };
-            }
-            Some("--parts-view") => {
-                args.parts_view = match it.next().as_ref().and_then(|s| s.to_str()) {
-                    Some("full") => PartsView::Full,
-                    Some("names") => PartsView::Names,
-                    Some("hidden") => PartsView::Hidden,
-                    _ => bail!("--parts-view needs full, names or hidden"),
-                };
-            }
-            Some("--part-timelines") => {
-                args.part_timelines = match it.next().as_ref().and_then(|s| s.to_str()) {
-                    Some("on") => true,
-                    Some("off") => false,
-                    _ => bail!("--part-timelines needs on or off"),
                 };
             }
             Some("--auto-fit") => {
@@ -905,41 +868,6 @@ fn package_dirs(args: &Args) -> (Vec<PathBuf>, Option<PathBuf>, Vec<String>) {
 }
 
 /// The playing position, smoothed between the audio thread's updates.
-/// How much of the parts list shows. Tab steps through them in this order, Shift+Tab back;
-/// Ctrl+Tab hides the list and brings back the view it had.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum PartsView {
-    /// Everything: the switches, the lights, the names, and the timeline while G has it shown.
-    Full,
-    /// Only each part's key, light and name.
-    Names,
-    /// No list, and no control strip.
-    Hidden,
-}
-
-impl PartsView {
-    const ORDER: [Self; 3] = [Self::Full, Self::Names, Self::Hidden];
-
-    /// The next view, or the one before when not `forward`.
-    fn step(self, forward: bool) -> Self {
-        let at = Self::ORDER.iter().position(|v| *v == self).unwrap_or(0);
-        let n = Self::ORDER.len();
-        Self::ORDER[if forward {
-            (at + 1) % n
-        } else {
-            (at + n - 1) % n
-        }]
-    }
-
-    /// Ctrl+Tab: hidden when shown, and `shown` (the last view that was not hidden) when hidden.
-    fn toggle_hidden(self, shown: Self) -> Self {
-        match self {
-            Self::Hidden => shown,
-            _ => Self::Hidden,
-        }
-    }
-}
-
 /// The song's time for the screen, moving smoothly between the audio thread's reports.
 ///
 /// **The reports are uneven**: the audio thread reports once per buffer, when it fills one, and a
@@ -1168,8 +1096,6 @@ struct Loaded {
     /// The part with the most melodic notes, or the first: in focus mode, the part in focus until
     /// the cursor moves.
     busiest: usize,
-    /// The first part in view in the parts list.
-    first: usize,
     /// Whether each part plays the sung line, by part number: see [`singing_parts`].
     sings: Vec<bool>,
     /// Whether each drum lane is muted, in [`DrumLane::ALL`]'s order, in every part.
@@ -1211,7 +1137,6 @@ impl Loaded {
             roll_names: vec![String::new()],
             cursor: None,
             busiest,
-            first: 0,
             sings,
             drum_muted: [false; DrumLane::ALL.len()],
             drum_solo: [false; DrumLane::ALL.len()],
@@ -1236,8 +1161,8 @@ impl Loaded {
     }
 
     /// Moves `part` to the next piano roll, from the last back to the first; with `back`, to the
-    /// one before. Never makes a roll: Shift+click on the Play box, the wheel over it, or Alt with
-    /// the part's number.
+    /// one before. Never makes a roll: a click on the part's roll chip, or Alt with the part's
+    /// number.
     fn step_roll(&mut self, part: usize, back: bool) {
         let rolls = self.rolls;
         if let Some(roll) = self.roll.get_mut(part) {
@@ -1247,7 +1172,7 @@ impl Loaded {
     }
 
     /// Puts `part` alone on a new piano roll, right of the others, and plays it, as only a part
-    /// played falls: Shift+right-click on the Play box, or Alt+Shift with the part's number. Refused,
+    /// played falls: Alt+Shift with the part's number. Refused,
     /// saying why, with as many rolls as there can be, or when the part is alone on the last roll
     /// and played already; alone there and not played, it is only played. In the Play all mode it
     /// stays played when the mode ends, too.
@@ -1442,65 +1367,10 @@ impl Loaded {
         }
     }
 
-    /// Puts the cursor on `part` and plays it, stopping every other part on the first roll,
-    /// however many were played there: a right-click on a part's name. The parts on other rolls
-    /// stay as they were, and `part` keeps its roll.
-    fn pick_and_play(&mut self, part: usize) {
-        if part < self.played.len() {
-            self.cursor = Some(part);
-            for (i, played) in self.played.iter_mut().enumerate() {
-                if self.roll[i] == 0 {
-                    *played = i == part;
-                }
-            }
-            self.played[part] = true;
-        }
-    }
-
-    /// Plays `part` and stops every other part on its roll: a right-click on its Play box. The
-    /// parts on other rolls stay as they were.
-    fn play_only_on_roll(&mut self, part: usize) {
-        let Some(&roll) = self.roll.get(part) else {
-            return;
-        };
-        for (i, played) in self.played.iter_mut().enumerate() {
-            if self.roll[i] == roll {
-                *played = i == part;
-            }
-        }
-        self.cursor = Some(part);
-    }
-
-    /// Mutes `part` and unmutes every other part: a right-click on its Mute box.
-    fn mute_only(&mut self, part: usize) {
-        if part < self.muted.len() {
-            for (i, muted) in self.muted.iter_mut().enumerate() {
-                *muted = i == part;
-            }
-        }
-    }
-
-    /// Solos `part` and unsolos every other part: a right-click on its Solo box.
-    fn solo_only(&mut self, part: usize) {
-        if part < self.solo.len() {
-            for (i, solo) in self.solo.iter_mut().enumerate() {
-                *solo = i == part;
-            }
-        }
-    }
-
-    /// Whether `part` is the only part played, which cannot be taken away.
-    fn only_played(&self, part: usize) -> bool {
-        self.played
-            .iter()
-            .enumerate()
-            .all(|(i, &played)| played == (i == part))
-    }
-
-    /// Plays `part` or stops; refused, returning false, when it is the only part played. Playing a
-    /// part brings it into focus.
+    /// Plays `part` or stops; false for a part there is not. Playing a part brings it into focus;
+    /// stopping the last part played leaves the screen watching the part in focus.
     fn set_played(&mut self, part: usize, played: bool) -> bool {
-        if part >= self.played.len() || (!played && self.only_played(part)) {
+        if part >= self.played.len() {
             return false;
         }
         self.played[part] = played;
@@ -1802,13 +1672,9 @@ struct App {
     shown_position: (u64, bool),
     screen: Screen,
     clock: Clock,
-    /// How much of the parts list shows, and whether the control strip does: Tab steps through.
-    /// Change it with `set_parts_view`, which keeps `parts_view_shown`.
-    parts_view: PartsView,
-    /// Whether the whole parts list has a timeline beside each part (G), remembered.
-    part_timelines: bool,
-    /// The last view of the parts list that was not hidden, for Ctrl+Tab to bring back.
-    parts_view_shown: PartsView,
+    /// Whether the Parts panel is pinned beside the notes on a touch screen, rather than over
+    /// them; with a mouse it always is.
+    parts_pinned: bool,
     /// Whether each part in the parts list has a light that is lit while a note of it sounds.
     lights: bool,
     /// Whether the drum lanes are shown whenever the song has drums, the drums of the parts not
@@ -2152,8 +2018,7 @@ impl App {
     }
 
     /// Whether the player plays `part`: its notes are drawn. It still sounds unless muted.
-    /// Playing a part brings it into focus; the only part played cannot be taken away, and
-    /// false says so.
+    /// Playing a part brings it into focus.
     fn set_played(&mut self, part: usize, played: bool) -> bool {
         self.loaded
             .as_mut()
@@ -2171,65 +2036,9 @@ impl App {
             .loaded
             .as_ref()
             .and_then(|l| l.played.get(part).copied());
-        if let Some(played) = played
-            && !self.set_played(part, !played)
-        {
-            self.notify(say("parts-one-always"));
-        }
-    }
-
-    /// Toggles play on `part` and sets mute to match: played and muted, or neither. Middle-click on
-    /// the Play box, to take a part over on one's own instrument without hearing it twice. On the
-    /// only part played, which stays played, it toggles mute alone.
-    fn toggle_played_and_muted(&mut self, part: usize) {
-        let played = self
-            .loaded
-            .as_ref()
-            .and_then(|l| l.played.get(part).copied());
         if let Some(played) = played {
-            if self.set_played(part, !played) {
-                self.set_muted(part, !played);
-            } else {
-                self.toggle_muted(part);
-            }
+            self.set_played(part, !played);
         }
-    }
-
-    /// Toggles mute on `part` and sets play to match: muted and played, or neither. Middle-click on
-    /// the Mute box, the same pair as on the Play box. On the only part played, which stays
-    /// played, it toggles mute alone.
-    fn toggle_muted_and_played(&mut self, part: usize) {
-        let muted = self
-            .loaded
-            .as_ref()
-            .and_then(|l| l.muted.get(part).copied());
-        if let Some(muted) = muted {
-            self.set_played(part, !muted);
-            self.set_muted(part, !muted);
-        }
-    }
-
-    /// Plays `part` and stops the others on its roll: right-click on the Play box.
-    fn play_only_on_roll(&mut self, part: usize) {
-        if let Some(loaded) = &mut self.loaded {
-            loaded.play_only_on_roll(part);
-        }
-    }
-
-    /// Mutes `part` and unmutes every other: right-click on the Mute box.
-    fn mute_only(&mut self, part: usize) {
-        if let Some(loaded) = &mut self.loaded {
-            loaded.mute_only(part);
-        }
-        self.sync_mutes();
-    }
-
-    /// Solos `part` and unsolos every other: right-click on the Solo box.
-    fn solo_only(&mut self, part: usize) {
-        if let Some(loaded) = &mut self.loaded {
-            loaded.solo_only(part);
-        }
-        self.sync_mutes();
     }
 
     /// Starts or ends the Play all mode. A start with `part_colors` (a left-click) also colors the
@@ -2286,16 +2095,6 @@ impl App {
         let solo = self.loaded.as_ref().and_then(|l| l.solo.get(part).copied());
         if let Some(solo) = solo {
             self.set_solo(part, !solo);
-        }
-    }
-
-    /// Toggles solo on `part` and sets play to match: soloed and played, or neither. Middle-click
-    /// on the Solo box, to pick the part to practice and hear it alone in one go.
-    fn toggle_solo_and_played(&mut self, part: usize) {
-        let solo = self.loaded.as_ref().and_then(|l| l.solo.get(part).copied());
-        if let Some(solo) = solo {
-            self.set_solo(part, !solo);
-            self.set_played(part, !solo);
         }
     }
 
@@ -2843,31 +2642,23 @@ impl App {
 
     fn overlay(&self) -> Overlay {
         let (now, _) = self.shown_position;
-        let (parts, parts_first, parts_cursor) = match &self.loaded {
-            Some(loaded) if self.parts_view != PartsView::Hidden => (
-                loaded.part_lines(now, self.scheme, self.lights),
-                loaded.first,
-                Some(loaded.focus()),
-            ),
-            _ => (Vec::new(), 0, None),
-        };
-        // The pointer in the stage's pixels, as the screen lays out.
-        let stage = self.stage();
+        let parts = self.loaded.as_ref().map_or_else(Vec::new, |loaded| {
+            loaded.part_lines(now, self.scheme, self.lights)
+        });
+        // The cursor's roll is framed while the Parts panel shows the cursor.
+        let parts_cursor = self
+            .loaded
+            .as_ref()
+            .filter(|_| self.panel == Some(PanelId::Parts))
+            .map(Loaded::focus);
         Overlay {
             help: self.keys_page.map(keys_sheet),
             parts,
-            parts_first,
             parts_cursor,
-            timeline: (self.parts_view == PartsView::Full && self.part_timelines).then_some(now),
-            parts_names_only: self.parts_view == PartsView::Names,
-            play_all: self.loaded.as_ref().is_some_and(|l| l.play_all.is_some()),
-            reset_armed: self.reset_armed(),
-            view: self.view_shown(),
             choices: self.choices(),
             locale: words::locale(),
             roll_names: self.roll_names_shown(),
             roll_naming: self.roll_naming.as_ref().map(|(roll, _)| *roll),
-            pointer: self.pointer.map(|(x, y)| (x - stage.x, y - stage.y)),
             scale: self.scale,
         }
     }
@@ -2963,12 +2754,7 @@ impl App {
             notices: &notices,
             locale: words::locale(),
             scale: self.scale,
-            side: self.side_open().then(|| {
-                (
-                    SidePanelLayout::width(self.scale, self.frame_size.0),
-                    self.scale.touch,
-                )
-            }),
+            side: self.side_width(),
         };
         SongFrame::new(&self.text, &view, self.frame_size)
     }
@@ -3020,7 +2806,7 @@ impl App {
     }
 
     /// Opens panel `id` at the side, or closes it when it is open; one panel is open at a time.
-    /// The parts list, until the Parts panel replaces it, shows while Parts is open.
+    /// Parts opens scrolled to the part in focus.
     fn toggle_panel(&mut self, id: PanelId) {
         self.panel = if self.panel == Some(id) {
             None
@@ -3028,14 +2814,35 @@ impl App {
             Some(id)
         };
         self.panel_scroll = 0.0;
-        let view = if self.panel == Some(PanelId::Parts) {
-            self.parts_view_shown
-        } else {
-            PartsView::Hidden
-        };
-        if view != self.parts_view {
-            self.set_parts_view(view);
+        if self.panel == Some(PanelId::Parts)
+            && let Some(part) = self.loaded.as_ref().map(Loaded::focus)
+        {
+            self.show_part(part);
         }
+    }
+
+    /// The panel open at the side: its width in a window as last seen, and whether it lies over
+    /// the notes.
+    fn side_width(&self) -> Option<(f32, bool)> {
+        if self.side_open() {
+            return Some((
+                SidePanelLayout::width(self.scale, self.frame_size.0),
+                self.scale.touch,
+            ));
+        }
+        if self.panel != Some(PanelId::Parts) || self.loaded.is_none() {
+            return None;
+        }
+        let lines = self.parts_lines();
+        let named = self.view_shown();
+        let body_h =
+            self.frame_size.1 - SongFrame::title_h(self.scale) - SongFrame::bar_h(self.scale);
+        let width = PartsLayout::width_for(
+            self.scale,
+            (self.frame_size.0, body_h),
+            &self.parts_view(&lines, named.as_deref()),
+        );
+        Some((width, self.parts_over()))
     }
 
     /// Whether Practice, View or Settings is open at the side.
@@ -3112,11 +2919,106 @@ impl App {
         ))
     }
 
-    /// Scrolls the side panel down by `pixels`, held to its rows.
+    /// Scrolls the panel open at the side down by `pixels`, held to its rows.
     fn scroll_panel(&mut self, pixels: f32) {
         let frame = self.song_frame();
-        if let Some(side) = self.side_panel(&frame) {
-            self.panel_scroll = (self.panel_scroll + pixels).clamp(0.0, side.max_scroll());
+        let most = match (self.side_panel(&frame), self.parts_panel(&frame)) {
+            (Some(side), _) => side.max_scroll(),
+            (_, Some(parts)) => parts.max_scroll(),
+            _ => 0.0,
+        };
+        self.panel_scroll = (self.panel_scroll + pixels).clamp(0.0, most);
+    }
+
+    /// Whether `(x, y)`, in the window's pixels, is on the panel open at the side.
+    fn on_panel(&self, frame: &SongFrame, x: f32, y: f32) -> bool {
+        self.side_panel(frame).is_some_and(|p| p.covers(x, y))
+            || self.parts_panel(frame).is_some_and(|p| p.covers(x, y))
+    }
+
+    /// The Parts panel's view of the parts as they are at `now_us`.
+    fn parts_lines(&self) -> Vec<PartLine> {
+        let (now, _) = self.shown_position;
+        self.loaded.as_ref().map_or_else(Vec::new, |loaded| {
+            loaded.part_lines(now, self.scheme, self.lights)
+        })
+    }
+
+    /// The Parts panel's view of `lines`.
+    fn parts_view<'a>(&'a self, lines: &'a [PartLine], view: Option<&'a str>) -> PartsView<'a> {
+        let loaded = self.loaded.as_ref();
+        PartsView {
+            parts: lines,
+            cursor: loaded.map(Loaded::focus),
+            play_all: loaded.is_some_and(|l| l.play_all.is_some()),
+            reset_armed: self.reset_armed(),
+            view,
+            by_channel: loaded
+                .and_then(Loaded::grouping)
+                .map(|g| g == Grouping::ByChannel),
+            rolls: loaded.map_or(1, |l| l.rolls),
+            pinned: self.scale.touch.then_some(self.parts_pinned),
+        }
+    }
+
+    /// Whether the Parts panel lies over the notes rather than beside them.
+    fn parts_over(&self) -> bool {
+        self.scale.touch && !self.parts_pinned
+    }
+
+    /// The Parts panel laid out in `frame`, when it is open.
+    fn parts_panel(&self, frame: &SongFrame) -> Option<PartsLayout> {
+        if self.panel != Some(PanelId::Parts) || self.loaded.is_none() {
+            return None;
+        }
+        let lines = self.parts_lines();
+        let named = self.view_shown();
+        Some(PartsLayout::new(
+            &self.text,
+            (self.scale, words::locale()),
+            frame.body,
+            &self.parts_view(&lines, named.as_deref()),
+            self.parts_over(),
+            self.panel_scroll,
+        ))
+    }
+
+    /// A click on the Parts panel's `hit`.
+    fn parts_click(&mut self, hit: PartsHit) {
+        match hit {
+            PartsHit::Close => self.panel = None,
+            PartsHit::Pin => self.parts_pinned = !self.parts_pinned,
+            PartsHit::Role(part, role) => self.set_role(part, role),
+            PartsHit::NextRole(part) => {
+                if let Some(loaded) = &self.loaded
+                    && let (Some(&played), Some(&muted)) =
+                        (loaded.played.get(part), loaded.muted.get(part))
+                {
+                    self.set_role(part, Role::of(played, muted).next());
+                }
+            }
+            PartsHit::Solo(part) => self.toggle_solo(part),
+            PartsHit::Roll(part) => self.step_roll(part, false),
+            PartsHit::Select(part) => {
+                if let Some(loaded) = &mut self.loaded {
+                    loaded.pick(part);
+                }
+            }
+            PartsHit::ByChannel => self.toggle_grouping(),
+            PartsHit::ShowEvery => self.toggle_play_all(true),
+            PartsHit::Reset => self.reset_parts(),
+            PartsHit::Views => self.open_views(),
+        }
+    }
+
+    /// Gives `part` `role`: whether it is played and whether it is muted. Taking the last part
+    /// played away leaves the screen watching the part in focus.
+    fn set_role(&mut self, part: usize, role: Role) {
+        let (played, muted) = role.switches();
+        self.set_played(part, played);
+        self.set_muted(part, muted);
+        if let Some(loaded) = &mut self.loaded {
+            loaded.pick(part);
         }
     }
 
@@ -3217,6 +3119,9 @@ impl App {
         if let Some(side) = self.side_panel(&frame) {
             side.draw(canvas, &self.text, self.pointer)?;
         }
+        if let Some(parts) = self.parts_panel(&frame) {
+            parts.draw(canvas, &self.text, self.pointer)?;
+        }
         self.screen
             .draw_over(canvas, &self.text, &overlay, frame.stage)
     }
@@ -3287,9 +3192,9 @@ impl App {
         }
     }
 
-    /// Moves the parts list's cursor by `delta` parts (onto the first, the first time), showing
-    /// the list and scrolling it to keep the cursor in view of a frame `height` pixels high.
-    fn move_part_cursor(&mut self, delta: isize, height: f32) {
+    /// Moves the cursor by `delta` parts, from the part in focus, opening the Parts panel and
+    /// scrolling it to keep the cursor in view.
+    fn move_part_cursor(&mut self, delta: isize) {
         let Some(loaded) = &mut self.loaded else {
             return;
         };
@@ -3299,54 +3204,27 @@ impl App {
         };
         // The cursor starts from the part in focus, which it shows from the start.
         let cursor = loaded.focus().saturating_add_signed(delta).min(last);
-        self.show_part(cursor, height);
+        self.show_part(cursor);
     }
 
-    /// Puts the parts list's cursor on `part`, showing the list and scrolling it to keep the
-    /// cursor in view of a frame `height` pixels high: the arrow keys, and a click on one of the
-    /// part's notes.
-    fn show_part(&mut self, cursor: usize, height: f32) {
+    /// Puts the cursor on `part`, opening the Parts panel and scrolling it to keep the part in
+    /// view: Page Up and Page Down, and a click on one of the part's notes.
+    fn show_part(&mut self, cursor: usize) {
         let Some(loaded) = &mut self.loaded else {
             return;
         };
-        let count = loaded.played.len();
-        if cursor >= count {
+        if cursor >= loaded.played.len() {
             return;
         }
         loaded.cursor = Some(cursor);
-        let rows = self.screen.part_rows(&self.text, height, count).max(1);
-        let first = loaded.first.min(count - rows);
-        loaded.first = if cursor < first {
-            cursor
-        } else if cursor >= first + rows {
-            cursor + 1 - rows
-        } else {
-            first
-        };
-        if self.parts_view == PartsView::Hidden {
-            self.set_parts_view(self.parts_view_shown);
+        if self.panel != Some(PanelId::Parts) {
+            self.panel = Some(PanelId::Parts);
+            self.panel_scroll = 0.0;
         }
-    }
-
-    /// Shows the parts list as `view`, remembering it for Ctrl+Tab unless it is hidden.
-    fn set_parts_view(&mut self, view: PartsView) {
-        self.parts_view = view;
-        if view != PartsView::Hidden {
-            self.parts_view_shown = view;
+        let frame = self.song_frame();
+        if let Some(parts) = self.parts_panel(&frame) {
+            self.panel_scroll = parts.scroll_to(cursor, self.panel_scroll);
         }
-    }
-
-    /// Scrolls the parts list by `delta` parts in a frame `height` pixels high.
-    fn scroll_parts(&mut self, delta: isize, height: f32) {
-        let Some(loaded) = &mut self.loaded else {
-            return;
-        };
-        let count = loaded.played.len();
-        let rows = self.screen.part_rows(&self.text, height, count);
-        loaded.first = loaded
-            .first
-            .saturating_add_signed(delta)
-            .min(count.saturating_sub(rows));
     }
 
     /// Whether typed text is wanted now. Always on a desktop, where typing searches the browser
@@ -3487,7 +3365,6 @@ impl App {
         _window: (f32, f32),
     ) {
         let size = self.stage_size();
-        let height = size.1;
         let shift = keymod.intersects(Mod::LSHIFTMOD | Mod::RSHIFTMOD);
         let ctrl = keymod.intersects(Mod::LCTRLMOD | Mod::RCTRLMOD);
         let alt = keymod.intersects(Mod::LALTMOD | Mod::RALTMOD);
@@ -3579,13 +3456,9 @@ impl App {
             Keycode::_0 | Keycode::Kp0 if ctrl => self.unsolo_all(),
             Keycode::_0 | Keycode::Kp0 if shift => self.unmute_all(),
             Keycode::_0 | Keycode::Kp0 => self.play_focus_only(),
-            Keycode::Tab if ctrl => {
-                self.set_parts_view(self.parts_view.toggle_hidden(self.parts_view_shown))
-            }
-            Keycode::Tab => self.set_parts_view(self.parts_view.step(!shift)),
-            Keycode::G if self.parts_view == PartsView::Full => self.toggle_part_timelines(),
-            Keycode::PageUp => self.move_part_cursor(-1, height),
-            Keycode::PageDown => self.move_part_cursor(1, height),
+            Keycode::Tab => self.toggle_panel(PanelId::Parts),
+            Keycode::PageUp => self.move_part_cursor(-1),
+            Keycode::PageDown => self.move_part_cursor(1),
             Keycode::Return | Keycode::KpEnter => {
                 if let Some(part) = self.cursor_part() {
                     if alt && shift {
@@ -3629,7 +3502,7 @@ impl App {
         }
     }
 
-    /// A practice aid changed, by its key or by its button in the control strip.
+    /// A practice aid changed, by its key or by its row in a panel.
     fn control(&mut self, hit: ControlHit) {
         let (now, playing) = self.position();
         match hit {
@@ -3838,15 +3711,12 @@ impl App {
         }
     }
 
-    /// A right-click on the song screen at `x`, `y`: on a part's Play box, plays it and stops the
-    /// others on its roll, or with `shift` puts it alone on a new roll and plays it; on its Mute
-    /// box, mutes it and unmutes every other; on its Solo box, solos it and unsolos every other;
-    /// on its name, selects it and plays it and no other on the first roll; on a drum pad, toggles
-    /// that drum's solo; on the strip's roll chords button, steps back.
-    fn song_right_click(&mut self, _window: (f32, f32), x: f32, y: f32, shift: bool) {
+    /// A right-click on the song screen at `x`, `y`: on a drum pad, toggles that drum's solo; on
+    /// a view in the Views list, deletes it.
+    fn song_right_click(&mut self, _window: (f32, f32), x: f32, y: f32) {
         self.finish_roll_naming(true);
         let frame = self.song_frame();
-        if frame.covers(x, y) || self.side_panel(&frame).is_some_and(|p| p.covers(x, y)) {
+        if frame.covers(x, y) || self.on_panel(&frame, x, y) {
             return;
         }
         let stage = frame.stage;
@@ -3869,30 +3739,13 @@ impl App {
             return;
         }
         let overlay = self.overlay();
-        match self.screen.panel_hit(&self.text, size, &overlay, x, y) {
-            Some(PanelHit::Play(part)) if shift => {
-                self.change_rolls(|loaded| loaded.new_roll(part))
-            }
-            Some(PanelHit::Play(part)) => self.play_only_on_roll(part),
-            Some(PanelHit::Mute(part)) => self.mute_only(part),
-            Some(PanelHit::Solo(part)) => self.solo_only(part),
-            Some(PanelHit::PlayAll) => self.toggle_play_all(false),
-            Some(PanelHit::Name(part)) => {
-                if let Some(loaded) = &mut self.loaded {
-                    loaded.pick_and_play(part);
-                }
-            }
-            _ => {
-                if let Some(lane) = self.pad_hit(size, &overlay, x, y) {
-                    self.toggle_drum_solo(lane);
-                }
-            }
+        if let Some(lane) = self.pad_hit(size, &overlay, x, y) {
+            self.toggle_drum_solo(lane);
         }
     }
 
-    /// A click on the song's screen at `(x, y)`, in pixels of a frame `size`; with `shift`, a click
-    /// on a part's Play box moves it to the next roll instead of toggling play.
-    fn song_click(&mut self, _window: (f32, f32), x: f32, y: f32, shift: bool) {
+    /// A click on the song's screen at `(x, y)`, in the window's pixels.
+    fn song_click(&mut self, _window: (f32, f32), x: f32, y: f32) {
         // A click anywhere keeps a roll's name being typed; on a roll's label it names that roll.
         self.finish_roll_naming(true);
         let frame = self.song_frame();
@@ -3937,6 +3790,14 @@ impl App {
             }
             return;
         }
+        if let Some(parts) = self.parts_panel(&frame)
+            && parts.covers(wx, wy)
+        {
+            if let Some(hit) = parts.hit(wx, wy) {
+                self.parts_click(hit);
+            }
+            return;
+        }
         if frame.covers(wx, wy) {
             return;
         }
@@ -3948,70 +3809,18 @@ impl App {
             self.toggle_drum_muted(lane);
             return;
         }
-        match self.screen.panel_hit(&self.text, size, &overlay, x, y) {
-            Some(PanelHit::Play(part)) if shift => self.step_roll(part, false),
-            Some(PanelHit::Play(part)) => self.toggle_played(part),
-            Some(PanelHit::Mute(part)) => self.toggle_muted(part),
-            Some(PanelHit::Solo(part)) => self.toggle_solo(part),
-            Some(PanelHit::PlayAll) => self.toggle_play_all(true),
-            Some(PanelHit::Reset) => self.reset_parts(),
-            Some(PanelHit::Name(part)) => {
-                if let Some(loaded) = &mut self.loaded {
-                    loaded.pick(part);
-                }
-            }
-            None => {
-                if let Some(part) = self.screen.roll_note_hit(&self.text, size, &overlay, x, y) {
-                    self.show_part(part, size.1);
-                }
-            }
+        if let Some(part) = self.screen.roll_note_hit(x, y) {
+            self.show_part(part);
         }
     }
 
-    /// A middle-click on the song screen at `x`, `y`: on a part's Play box, toggles play and mute
-    /// together; on its Mute box, mute and play together; on its Solo box, solo and play together.
-    fn song_middle_click(&mut self, _window: (f32, f32), x: f32, y: f32) {
-        let frame = self.song_frame();
-        if frame.covers(x, y) || self.side_panel(&frame).is_some_and(|p| p.covers(x, y)) {
-            return;
-        }
-        let stage = frame.stage;
-        let (size, x, y) = ((stage.w, stage.h), x - stage.x, y - stage.y);
-        if self.keys_page.is_some() || self.views_menu.is_some() {
-            return;
-        }
-        #[cfg(feature = "midi")]
-        if self.port_list.is_some() {
-            return;
-        }
-        let overlay = self.overlay();
-        match self.screen.panel_hit(&self.text, size, &overlay, x, y) {
-            Some(PanelHit::Play(part)) => self.toggle_played_and_muted(part),
-            Some(PanelHit::Mute(part)) => self.toggle_muted_and_played(part),
-            Some(PanelHit::Solo(part)) => self.toggle_solo_and_played(part),
-            _ => {}
-        }
-    }
-
-    /// The mouse wheel turned `steps` (up is positive) at `(x, y)` on the song's screen, in pixels
-    /// of a frame `size`: over a part's Play box it moves the part between the rolls, up to the
-    /// next; elsewhere it scrolls the parts list.
+    /// The mouse wheel turned `steps` (up is positive) at `(x, y)` on the song's screen, in the
+    /// window's pixels: over the panel open at the side, it scrolls it.
     fn song_wheel(&mut self, _window: (f32, f32), (x, y): (f32, f32), steps: isize) {
         let frame = self.song_frame();
-        if self.side_panel(&frame).is_some_and(|p| p.covers(x, y)) {
+        if self.on_panel(&frame, x, y) {
             let line = self.text.small().line_height() * 3.0;
-            return self.scroll_panel(-(steps as f32) * line);
-        }
-        let stage = frame.stage;
-        let (size, x, y) = ((stage.w, stage.h), x - stage.x, y - stage.y);
-        let overlay = self.overlay();
-        match self.screen.panel_hit(&self.text, size, &overlay, x, y) {
-            Some(PanelHit::Play(part)) if steps != 0 => {
-                for _ in 0..steps.unsigned_abs() {
-                    self.step_roll(part, steps < 0);
-                }
-            }
-            _ => self.scroll_parts(-steps, size.1),
+            self.scroll_panel(-(steps as f32) * line);
         }
     }
 
@@ -4023,7 +3832,7 @@ impl App {
             return true;
         }
         let frame = self.song_frame();
-        self.drag_on_panel = self.side_panel(&frame).is_some_and(|p| p.covers(x, y));
+        self.drag_on_panel = self.on_panel(&frame, x, y);
         frame.hit(x, y) != Some(FrameHit::Seek)
     }
 
@@ -4047,18 +3856,15 @@ impl App {
     }
 
     /// A finger dragged `lines` lines, down when positive: scrolls the open list, the song list
-    /// (`rows` in view) or the parts list of a frame `size`.
+    /// (`rows` in view) or the panel open at the side, when the finger pressed on it.
     fn drag_scroll(&mut self, _window: (f32, f32), rows: usize, lines: isize) {
-        let size = self.stage_size();
         if self.choices_wheel(lines) {
             // An open list took it.
-        } else if self.drag_on_panel && !self.browsing {
-            let line = self.text.line_height() + 8.0;
-            self.scroll_panel(-(lines as f32) * line);
         } else if self.browsing {
             self.browser.scroll_by(-lines, rows);
-        } else {
-            self.scroll_parts(-lines, size.1);
+        } else if self.drag_on_panel {
+            let line = self.text.line_height() + 8.0;
+            self.scroll_panel(-(lines as f32) * line);
         }
     }
 
@@ -4159,18 +3965,6 @@ impl App {
             "notice-part-lights-on"
         } else {
             "notice-part-lights-off"
-        }));
-    }
-
-    /// The timeline beside each part of the whole parts list shown or hidden (G), remembered.
-    fn toggle_part_timelines(&mut self) {
-        self.part_timelines = !self.part_timelines;
-        let on = self.part_timelines;
-        self.remember(|s| s.display.part_timelines = on);
-        self.notify(say(if on {
-            "notice-part-timelines-on"
-        } else {
-            "notice-part-timelines-off"
         }));
     }
 
@@ -4851,13 +4645,7 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
             app.browsing = false;
             app.practice = args.practice.clone();
             app.shown_position = (args.at_us, false);
-            if args.parts_view != PartsView::Hidden {
-                app.panel = Some(PanelId::Parts);
-            }
-            if let Some(panel) = args.panel {
-                app.panel = Some(panel);
-                app.set_parts_view(PartsView::Hidden);
-            }
+            app.panel = args.panel;
             #[cfg(feature = "midi")]
             {
                 app.screenshot_held = args.held;
@@ -4982,13 +4770,7 @@ fn install_panic_logger() {
 const TOUCH_MOUSE: u32 = u32::MAX;
 
 /// A left click, or a tap, at `at` in pixels of a frame `size`.
-fn left_press(
-    app: &mut App,
-    canvas: &WindowCanvas,
-    size: (f32, f32),
-    (x, y): (f32, f32),
-    shift: bool,
-) {
+fn left_press(app: &mut App, canvas: &WindowCanvas, size: (f32, f32), (x, y): (f32, f32)) {
     if app.language_click(size, x, y) {
         // The language list took it.
     } else if app.browsing {
@@ -5000,7 +4782,7 @@ fn left_press(
             app.open_selected();
         }
     } else {
-        app.song_click(size, x, y, shift);
+        app.song_click(size, x, y);
     }
 }
 
@@ -5062,16 +4844,11 @@ fn run(settings: Settings, args: Args) -> Result<()> {
         song_number: 0,
         title: String::new(),
         artist: None,
-        panel: None,
+        panel: Some(PanelId::Parts),
         shown_position: (0, false),
         screen: Screen::default(),
         clock: Clock::default(),
-        parts_view: args.parts_view,
-        part_timelines: args.part_timelines,
-        parts_view_shown: match args.parts_view {
-            PartsView::Hidden => PartsView::Full,
-            view => view,
-        },
+        parts_pinned: true,
         lights: args.lights,
         drums_always: args.drums,
         problems,
@@ -5320,8 +5097,7 @@ fn run(settings: Settings, args: Args) -> Result<()> {
                     if which == TOUCH_MOUSE && app.touch_waits(pixels, at) {
                         app.touch = Some(touch::Press::new(at));
                     } else {
-                        let shift = sdl.keyboard().mod_state().intersects(SHIFT);
-                        left_press(&mut app, &canvas, pixels, at, shift);
+                        left_press(&mut app, &canvas, pixels, at);
                     }
                 }
                 Event::MouseButtonDown {
@@ -5332,18 +5108,7 @@ fn run(settings: Settings, args: Args) -> Result<()> {
                 } if !app.browsing && app.language_list.is_none() => {
                     let (points_w, _) = canvas.window().size();
                     let scale = pixels.0 / points_w.max(1) as f32;
-                    let shift = sdl.keyboard().mod_state().intersects(SHIFT);
-                    app.song_right_click(pixels, x * scale, y * scale, shift);
-                }
-                Event::MouseButtonDown {
-                    mouse_btn: MouseButton::Middle,
-                    x,
-                    y,
-                    ..
-                } if !app.browsing && app.language_list.is_none() => {
-                    let (points_w, _) = canvas.window().size();
-                    let scale = pixels.0 / points_w.max(1) as f32;
-                    app.song_middle_click(pixels, x * scale, y * scale);
+                    app.song_right_click(pixels, x * scale, y * scale);
                 }
                 Event::MouseMotion { x, y, .. } => {
                     let (points_w, _) = canvas.window().size();
@@ -5374,7 +5139,7 @@ fn run(settings: Settings, args: Args) -> Result<()> {
                     if let Some(press) = app.touch.take()
                         && !press.dragged
                     {
-                        left_press(&mut app, &canvas, pixels, press.start, false);
+                        left_press(&mut app, &canvas, pixels, press.start);
                     }
                     app.dragging = None;
                 }
@@ -5604,28 +5369,6 @@ mod tests {
         assert!(singing_parts(&song, &parts).iter().all(|s| !s));
     }
 
-    #[test]
-    fn tab_steps_through_the_parts_views_and_back() {
-        let mut view = PartsView::Full;
-        let mut seen = Vec::new();
-        for _ in 0..3 {
-            view = view.step(true);
-            seen.push(view);
-        }
-        use PartsView::*;
-        assert_eq!(seen, [Names, Hidden, Full]);
-        assert_eq!(Full.step(false), Hidden);
-        assert_eq!(Names.step(false), Full);
-    }
-
-    #[test]
-    fn ctrl_tab_hides_the_parts_list_and_brings_back_its_view() {
-        use PartsView::*;
-        assert_eq!(Names.toggle_hidden(Names), Hidden);
-        assert_eq!(Hidden.toggle_hidden(Names), Names);
-        assert_eq!(Hidden.toggle_hidden(Full), Full);
-    }
-
     /// A song of two parts, one per channel: a half-second note on channel 1 from the start, then
     /// a 10 ms hit on channel 2 at half a second.
     fn two_parts() -> Loaded {
@@ -5818,14 +5561,14 @@ mod tests {
     }
 
     #[test]
-    fn the_only_part_played_cannot_be_taken_away() {
+    fn the_last_part_played_can_be_taken_away_leaving_the_screen_watching() {
         let mut loaded = two_parts();
         assert_eq!(loaded.played, [true, false]);
-        assert!(!loaded.set_played(0, false), "refused");
-        assert_eq!(loaded.played, [true, false]);
+        assert!(loaded.set_played(0, false), "allowed");
+        assert_eq!(loaded.played, [false, false], "watch mode");
         assert!(loaded.set_played(1, true));
-        assert!(loaded.set_played(0, false), "another is played");
         assert_eq!(loaded.played, [false, true]);
+        assert!(!loaded.set_played(2, true), "no such part");
     }
 
     #[test]
@@ -5835,10 +5578,6 @@ mod tests {
         assert_eq!(loaded.played, [true, true], "every part played");
         // The boxes switch as usual in the mode.
         assert!(loaded.set_played(0, false));
-        assert!(
-            !loaded.set_played(1, false),
-            "one part is still always played"
-        );
         assert_eq!(loaded.played, [false, true]);
         loaded.toggle_play_all();
         assert_eq!(loaded.played, [true, false], "back as before the mode");
@@ -5869,73 +5608,6 @@ mod tests {
         assert_eq!(loaded.played, [true, false], "the play stays");
         loaded.pick(5);
         assert_eq!(loaded.cursor, Some(1), "a part past the song is ignored");
-    }
-
-    #[test]
-    fn a_right_click_on_a_name_plays_that_part_alone() {
-        let mut loaded = two_parts();
-        loaded.played.fill(true);
-        loaded.pick_and_play(1);
-        assert_eq!(loaded.cursor, Some(1), "the line is selected");
-        assert_eq!(loaded.played, [false, true], "only that part is played");
-        loaded.pick_and_play(5);
-        assert_eq!(
-            (loaded.cursor, loaded.played.as_slice()),
-            (Some(1), &[false, true][..]),
-            "a part past the song is ignored"
-        );
-    }
-
-    #[test]
-    fn a_right_click_on_a_name_leaves_the_other_rolls_alone() {
-        let mut loaded = two_parts();
-        loaded.played.fill(true);
-        loaded.rolls = 2;
-        loaded.roll[1] = 1;
-        loaded.pick_and_play(0);
-        assert_eq!(loaded.played, [true, true], "the second roll's part stays");
-        // A part on another roll: it plays and keeps its roll; the first roll's parts stop.
-        loaded.played[1] = false;
-        loaded.pick_and_play(1);
-        assert_eq!(loaded.played, [false, true]);
-        assert_eq!(loaded.roll[1], 1);
-    }
-
-    #[test]
-    fn a_right_click_on_play_stops_only_the_others_on_its_roll() {
-        let mut loaded = two_parts();
-        loaded.played.fill(true);
-        loaded.rolls = 2;
-        loaded.roll[1] = 1;
-        loaded.play_only_on_roll(0);
-        assert_eq!(loaded.played, [true, true], "the other roll's part stays");
-        loaded.roll[1] = 0;
-        loaded.play_only_on_roll(1);
-        assert_eq!(loaded.played, [false, true], "same roll: only that part");
-        assert_eq!(loaded.cursor, Some(1));
-        loaded.play_only_on_roll(5);
-        assert_eq!(
-            loaded.played,
-            [false, true],
-            "a part past the song is ignored"
-        );
-    }
-
-    #[test]
-    fn a_right_click_on_mute_or_solo_checks_only_that_part() {
-        let mut loaded = two_parts();
-        loaded.muted = vec![false, true];
-        loaded.mute_only(0);
-        assert_eq!(loaded.muted, [true, false]);
-        loaded.solo = vec![true, true];
-        loaded.solo_only(1);
-        assert_eq!(loaded.solo, [false, true]);
-        loaded.mute_only(5);
-        loaded.solo_only(5);
-        assert_eq!(
-            (&loaded.muted[..], &loaded.solo[..]),
-            (&[true, false][..], &[false, true][..])
-        );
     }
 
     #[test]

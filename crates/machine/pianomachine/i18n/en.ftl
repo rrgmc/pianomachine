@@ -51,15 +51,13 @@ keys-clear-loop = clear the loop
 keys-metronome = metronome
 keys-count-in = count-in
 keys-click-volume = click quieter / louder
-keys-parts-view = parts list view
-keys-parts-hide = hide or show the parts list
+keys-parts-panel = open or close the Parts panel
 keys-lyrics = lyrics
 keys-note-names = note names
 keys-repeated-names = repeated note names
 keys-auto-fit = keys fit the section
 keys-colors = colors by pitch / part
 keys-part-lights = part lights
-keys-part-timelines = part timelines (whole list)
 keys-drums-always = drum lanes always
 keys-instrument-names = instrument names translated / original
 keys-next-port = next MIDI out / in
@@ -101,7 +99,6 @@ notice-try-again = Try again
 
 ## The parts and the rolls
 
-parts-one-always = One part is always played
 parts-reset-confirm = Click Reset again (or press R) to reset every part
 parts-reset = Parts reset
 parts-curated = Curated parts
@@ -127,8 +124,6 @@ rolls-naming = Naming roll { $roll }: Enter keeps, Esc drops
 notice-click-volume = Click volume { $percent }%
 notice-part-lights-on = Part lights on
 notice-part-lights-off = Part lights off
-notice-part-timelines-on = Part timelines shown
-notice-part-timelines-off = Part timelines hidden
 notice-drums-always = Drum lanes always shown
 notice-drums-with-part = Drum lanes only with a drum part played
 notice-loop-a = A at { $at }: press B to close the loop
