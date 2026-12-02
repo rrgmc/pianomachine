@@ -91,6 +91,8 @@ pub enum ControlHit {
     RotateRolls,
     /// The song's views, as `V`.
     Views,
+    /// The Settings list, as Ctrl+`,`.
+    Settings,
 }
 
 /// One thing in the strip: a button, or a value shown between two.
@@ -127,8 +129,12 @@ fn groups(words: &Catalog, controls: &Controls) -> Vec<Vec<(String, Option<Contr
     let word = |id: &str| words.msg(id).into_owned();
     let value = |label: String| (label, None, false);
     vec![
-        // First, so a narrow window keeps it: one click puts a view back.
-        vec![button(&word("controls-views"), ControlHit::Views, false)],
+        // First, so a narrow window keeps them: one click puts a view back, and the settings
+        // hold what the strip has no room for.
+        vec![
+            button(&word("controls-views"), ControlHit::Views, false),
+            button(&word("controls-settings"), ControlHit::Settings, false),
+        ],
         vec![
             button("\u{2212}", ControlHit::Slower, false),
             value(
@@ -393,7 +399,7 @@ mod tests {
             &controls,
         );
         let hits: Vec<ControlHit> = strip.items.iter().filter_map(|i| i.hit).collect();
-        assert_eq!(hits.len(), 16, "every button fits a wide window");
+        assert_eq!(hits.len(), 17, "every button fits a wide window");
         assert!(
             !hits.contains(&ControlHit::ByChannel),
             "a loose file has none"
@@ -516,6 +522,11 @@ mod tests {
         );
         assert_eq!(
             strip.items[1].hit,
+            Some(ControlHit::Settings),
+            "then the settings"
+        );
+        assert_eq!(
+            strip.items[2].hit,
             Some(ControlHit::Slower),
             "then the speed"
         );

@@ -23,6 +23,7 @@ keys-home = to the start, or to A
 keys-back = back to the songs
 keys-sheet = this sheet
 keys-language = language
+keys-settings = settings
 keys-play-part = play a part
 keys-mute-part = mute it
 keys-solo-part = solo it
@@ -162,6 +163,31 @@ language-system = System language: { $language }
 # Said in the language just chosen, so whoever picked the wrong one can tell at once.
 language-chosen = PianoMachine is now in English
 list-hint = Up/Down choose   Enter or click pick   Esc close
+
+## The Settings list: the switches used less often, and the views folder
+
+settings-title = Settings
+settings-line = { $setting }: { $value }
+settings-hint = Enter, Right or click changes   Left or right-click goes back   Esc closes
+settings-on = on
+settings-off = off
+settings-language = Language
+settings-instrument-names = Instrument names
+settings-instruments-translated = translated
+settings-instruments-original = in English
+settings-note-names = Note names
+settings-repeated-names = Name repeated notes
+settings-auto-fit = Keys fit
+settings-fit-section = the section played
+settings-fit-song = the whole song
+settings-colors = Colors
+settings-drum-lanes = Drum lanes
+settings-drums-always = always
+settings-drums-with-part = while a drum part plays
+settings-part-lights = Part lights
+settings-count-in = Count-in
+settings-click-volume = Click volume
+settings-percent = { $percent }%
 
 ## Sound and the SoundFont bank
 

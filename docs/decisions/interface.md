@@ -329,6 +329,30 @@ small window; a share of it keeps the column in step with the notes' room.
 player may want gone, and one key for both keeps them easy to remember. A narrow window leaves
 groups off from the right (the lyrics and colors first), keeping the seek bar.
 
+## The Settings list holds what is changed less often
+
+**A Settings list over the song, opened with Ctrl+`,` or the Settings button beside Views at the
+start of the control strip, shows the player's settings each with its value, and changes one with
+Enter, Right or a click (Left or a right-click steps back)** (2026-12-02). Several settings were
+reachable only by a key combination the person had to remember (Ctrl+L, Ctrl+Shift+L, Shift+K, Z,
+D, N, `[` and `]`), and the views folder sat in the Views list, which is opened while practicing for
+something chosen once. The list is the app's own, drawn as the Views and port lists are, not a
+window of the system's: it is used with the same keys and mouse as the rest of the app.
+
+- **The lines are grouped by rules**: the language and the instrument names; what the screen shows
+  (note names, repeated note names, the keys' fit, the colors, the drum lanes, the part lights); the
+  count-in and the click's volume; the views folder.
+- **Every key keeps working**, and a strip button stays where it is: the list adds a way to each
+  setting, it takes none away. A change made in the list shows the same notice the key does, and is
+  remembered in `settings.json` the same way.
+- **The list stays open after a change**, so its new value is seen and the next setting is a press
+  away; the language line opens the language list over it, and the views folder line closes it for
+  the system's folder dialog.
+- **Only over a song, not the song list**: the display and practice settings act on the song's
+  screen, and the song list keeps Ctrl+L for the language.
+- **Later settings that need no key of their own go here first** rather than into the strip, which
+  is kept for what is used while playing.
+
 ## The player's switches are remembered; a song's are not
 
 **The control strip's switches that are the player's are kept in `settings.json` and come back at

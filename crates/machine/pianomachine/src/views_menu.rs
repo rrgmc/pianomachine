@@ -1,5 +1,6 @@
 //! The Views list: the song's views to pick from, and saving, renaming, deleting, exporting and
-//! importing them; and the question an import asks when this device's views differ.
+//! importing them; and the question an import asks when this device's views differ. The views
+//! folder is chosen in the Settings list (see `settings_menu`).
 //!
 //! Only what is shown and which line is chosen: the app does what a line asks (see
 //! `App::views_key`). Drawn as the screen's `ChoiceList`, as the MIDI port list is.
@@ -28,8 +29,6 @@ pub enum Line {
     SaveTo,
     /// Reads the views of a folder asked for now: Import views from.
     LoadFrom,
-    /// Chooses the views folder.
-    Folder,
 }
 
 /// What a folder asked of the system is for.
@@ -234,14 +233,8 @@ impl Menu {
     }
 
     /// The list as the screen draws it, for the song's `views`; `applied` is the view last put
-    /// back, marked, and `folder` the views folder, if there is one.
-    pub fn view(
-        &self,
-        views: &SongViews,
-        applied: Option<usize>,
-        changed: bool,
-        folder: Option<&str>,
-    ) -> ChoiceList {
+    /// back, marked.
+    pub fn view(&self, views: &SongViews, applied: Option<usize>, changed: bool) -> ChoiceList {
         match self {
             Self::List {
                 selected, renaming, ..
@@ -271,17 +264,13 @@ impl Menu {
                         Line::Save => say("views-save"),
                         Line::LoadFrom => say("views-import"),
                         Line::SaveTo => say("views-export"),
-                        Line::Folder => match folder {
-                            Some(folder) => say_with("views-folder", &[("folder", folder.into())]),
-                            None => say("views-folder-none"),
-                        },
                     })
                     .collect();
-                // Rules above importing and above the views folder.
+                // A rule above importing.
                 let separators = lines(views.views.len(), changed_view)
                     .iter()
                     .enumerate()
-                    .filter(|(_, line)| matches!(line, Line::LoadFrom | Line::Folder))
+                    .filter(|(_, line)| matches!(line, Line::LoadFrom))
                     .map(|(i, _)| i)
                     .collect();
                 let hint = if renaming.is_some() {
@@ -349,13 +338,12 @@ impl Menu {
 }
 
 /// The Views list's lines, with `views` saved for the song: the views, saving the changes to the
-/// view put back when `changed` names it, and saving a new one; importing and exporting; the views
-/// folder.
+/// view put back when `changed` names it, and saving a new one; importing and exporting.
 pub fn lines(views: usize, changed: Option<usize>) -> Vec<Line> {
     (0..views)
         .map(Line::View)
         .chain(changed.map(Line::Update))
-        .chain([Line::Save, Line::LoadFrom, Line::SaveTo, Line::Folder])
+        .chain([Line::Save, Line::LoadFrom, Line::SaveTo])
         .collect()
 }
 
@@ -387,8 +375,8 @@ mod tests {
     }
 
     #[test]
-    fn the_list_has_the_views_then_import_and_export_then_the_folder() {
-        let list = Menu::list().view(&song(&["Hands", "Bass"]), Some(1), false, Some("F"));
+    fn the_list_has_the_views_then_import_and_export() {
+        let list = Menu::list().view(&song(&["Hands", "Bass"]), Some(1), false);
         assert_eq!(
             list.items,
             [
@@ -397,18 +385,12 @@ mod tests {
                 "Save as new view",
                 "Import views from\u{2026}",
                 "Export all views to\u{2026}",
-                "Views folder: F"
             ]
         );
-        assert_eq!(
-            list.separators,
-            [3, 5],
-            "rules above importing and the folder"
-        );
+        assert_eq!(list.separators, [3], "a rule above importing");
         assert_eq!(list.current, Some(1));
-        let none = Menu::list().view(&song(&[]), None, false, None);
-        assert!(none.items.last().is_some_and(|l| l.contains("none yet")));
-        assert_eq!(none.separators, [1, 3]);
+        let none = Menu::list().view(&song(&[]), None, false);
+        assert_eq!(none.separators, [1]);
         assert_eq!(
             lines(2, None),
             [
@@ -417,22 +399,17 @@ mod tests {
                 Line::Save,
                 Line::LoadFrom,
                 Line::SaveTo,
-                Line::Folder
             ]
         );
     }
 
     #[test]
     fn a_view_changed_since_it_was_put_back_has_a_star_and_a_line_to_save_it() {
-        let list = Menu::list().view(&song(&["Hands", "Bass"]), Some(1), true, None);
+        let list = Menu::list().view(&song(&["Hands", "Bass"]), Some(1), true);
         assert_eq!(list.items[1], "2  Bass *");
         assert_eq!(list.items[0], "1  Hands");
         assert_eq!(list.items[2], "Save changes to \u{201c}Bass\u{201d}");
-        assert_eq!(
-            list.separators,
-            [4, 6],
-            "the save lines stay with the views"
-        );
+        assert_eq!(list.separators, [4], "the save lines stay with the views");
         assert_eq!(lines(2, Some(1))[2], Line::Update(1));
     }
 
@@ -459,7 +436,7 @@ mod tests {
             delete_asked: None,
         };
         assert!(menu.renaming());
-        let list = menu.view(&song(&["Hands"]), None, false, None);
+        let list = menu.view(&song(&["Hands"]), None, false);
         assert!(list.items[0].starts_with("1  Left ha"));
         assert!(list.hint.contains("Enter keeps"));
     }
@@ -470,13 +447,13 @@ mod tests {
             differ: vec![("a".into(), song(&["X"])), ("b".into(), song(&["Y"]))],
             ..ImportPlan::default()
         };
-        let list = Menu::import(plan).view(&SongViews::default(), None, false, None);
+        let list = Menu::import(plan).view(&SongViews::default(), None, false);
         assert!(list.title.starts_with("2 songs have"));
         let moving = Menu::moving(ImportPlan {
             new: vec![("c".into(), song(&["Z"]))],
             ..ImportPlan::default()
         })
-        .view(&SongViews::default(), None, false, None);
+        .view(&SongViews::default(), None, false);
         assert!(
             moving
                 .title

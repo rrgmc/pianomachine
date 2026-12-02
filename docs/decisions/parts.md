@@ -113,9 +113,10 @@ and the player is the one who knows how they practice a song.
   strip** (2026-12-02), as the MIDI port list is: a view is put back with a click or its number
   (1–9) in the list. Shift, Ctrl and Alt with a number are already the parts' mute, solo and roll,
   so a view's number works inside the list, and the button comes first in the strip so a narrow
-  window keeps it. The list is the views, then saving a new view; importing and exporting; and
-  the views folder, the three groups set apart by rules (2026-12-02; the person found one run of
-  lines confusing).
+  window keeps it. The list is the views, then saving a new view; then importing and exporting,
+  set apart by a rule (2026-12-02; the person found one run of lines confusing). The views folder
+  was a third group until it moved to the [Settings list](interface.md#the-settings-list-holds-what-is-changed-less-often)
+  (2026-12-02): it is chosen once, not while practicing.
 - **A view saved is named "View N" and renamed by typing** (F2 in the list), rather than asking
   for a name before saving: saving stays one step, and most views never need another name.
 - **The view put back is named under the parts, with an asterisk once the parts have changed
@@ -138,7 +139,7 @@ folder does by itself). One file per song, named by its hash, so two computers r
 same file, and only when the same song's views change on both.
 
 - **The views folder is `PianoMachine/Views` in the person's documents until they choose
-  another**, which the list shows and changes, kept in `settings.json`. Documents is a folder a
+  another**, which the Settings list shows and changes, kept in `settings.json`. Documents is a folder a
   cloud drive often syncs already (OneDrive does on Windows), so the default can be all the setup
   there is. Nothing of ours syncs: no account, no service, nothing leaving the computer that the
   person's own drive does not send.

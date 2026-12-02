@@ -15,6 +15,7 @@ keys-home = ao início, ou ao A
 keys-back = voltar às músicas
 keys-sheet = esta folha
 keys-language = idioma
+keys-settings = configurações
 keys-play-part = tocar uma parte
 keys-mute-part = silenciá-la
 keys-solo-part = solo nela
@@ -154,6 +155,31 @@ language-title = Mostrar o PianoMachine em
 language-system = Idioma do sistema: { $language }
 language-chosen = O PianoMachine agora está em português
 list-hint = Cima/Baixo escolher   Enter ou clique para pegar   Esc fechar
+
+## A lista de configurações: o que se muda menos, e a pasta das visões
+
+settings-title = Configurações
+settings-line = { $setting }: { $value }
+settings-hint = Enter, Direita ou clique muda   Esquerda ou clique direito volta   Esc fecha
+settings-on = ligado
+settings-off = desligado
+settings-language = Idioma
+settings-instrument-names = Nomes dos instrumentos
+settings-instruments-translated = traduzidos
+settings-instruments-original = em inglês
+settings-note-names = Nomes das notas
+settings-repeated-names = Nomear notas repetidas
+settings-auto-fit = Teclas ajustadas
+settings-fit-section = ao trecho tocado
+settings-fit-song = à música inteira
+settings-colors = Cores
+settings-drum-lanes = Pistas de bateria
+settings-drums-always = sempre
+settings-drums-with-part = quando uma parte de bateria toca
+settings-part-lights = Luzes das partes
+settings-count-in = Contagem
+settings-click-volume = Volume do clique
+settings-percent = { $percent }%
 
 ## O som e o banco SoundFont
 

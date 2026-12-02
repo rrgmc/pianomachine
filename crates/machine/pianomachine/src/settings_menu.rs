@@ -1,0 +1,238 @@
+//! The Settings list: the player's switches used less often than the control strip's, each
+//! otherwise only a key, and the views folder; each a line with its value now.
+//!
+//! Only what is shown and which line is chosen: the app changes what a line names (see
+//! `App::settings_change`). Drawn as the screen's `ChoiceList`, as the Views list is.
+
+use pm_display::ChoiceList;
+
+use crate::words::{say, say_with};
+
+/// What a line of the Settings list changes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Line {
+    /// The language the app speaks: opens the language list, as Ctrl+L.
+    Language,
+    /// The General MIDI instrument names translated or in English, as Ctrl+Shift+L.
+    InstrumentNames,
+    /// The falling notes' names, as K.
+    NoteNames,
+    /// Every note of a run of one key named, as Shift+K.
+    RepeatedNames,
+    /// The keys fitted to the section played or the whole song, as Z.
+    AutoFit,
+    /// The color scheme, as F1 and F2.
+    Colors,
+    /// The drum lanes always shown, as D.
+    DrumsAlways,
+    /// The parts list's lights, as N.
+    PartLights,
+    /// The count-in, as Shift+M.
+    CountIn,
+    /// The click's volume, as `[` and `]`.
+    ClickVolume,
+    /// The views folder: asks the system for another.
+    ViewsFolder,
+}
+
+/// The lines, in the order the list shows them: the language, the screen, the practice aids, the
+/// views folder.
+pub const LINES: [Line; 11] = [
+    Line::Language,
+    Line::InstrumentNames,
+    Line::NoteNames,
+    Line::RepeatedNames,
+    Line::AutoFit,
+    Line::Colors,
+    Line::DrumsAlways,
+    Line::PartLights,
+    Line::CountIn,
+    Line::ClickVolume,
+    Line::ViewsFolder,
+];
+
+/// The lines a rule is drawn above, starting a group.
+const GROUPS: [Line; 3] = [Line::NoteNames, Line::CountIn, Line::ViewsFolder];
+
+/// Each setting's value now, as the list says it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Values {
+    /// The language the app speaks, by its own name.
+    pub language: String,
+    /// Whether the instrument names are translated.
+    pub translate_instruments: bool,
+    /// Whether falling notes carry their names.
+    pub note_names: bool,
+    /// Whether every note of a run of one key is named.
+    pub repeated_names: bool,
+    /// Whether the keys fit the section played.
+    pub auto_fit: bool,
+    /// The color scheme, by its name.
+    pub colors: String,
+    /// Whether the drum lanes are always shown.
+    pub drums_always: bool,
+    /// Whether the parts list's lights are on.
+    pub part_lights: bool,
+    /// Whether the count-in is on.
+    pub count_in: bool,
+    /// The click's volume, in percent.
+    pub click_volume: u16,
+    /// The views folder, shortened, if this run keeps one.
+    pub views_folder: Option<String>,
+}
+
+/// The Settings list, while it is open.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Menu {
+    /// The line the arrows are on.
+    selected: usize,
+}
+
+impl Menu {
+    /// Moves the arrows' line by `delta`, held to the lines there are.
+    pub fn move_by(&mut self, delta: isize) {
+        self.selected = self
+            .selected
+            .saturating_add_signed(delta)
+            .min(LINES.len() - 1);
+    }
+
+    /// The line the arrows are on.
+    pub fn selected(&self) -> usize {
+        self.selected
+    }
+
+    /// Puts the arrows on line `line`, as a click does.
+    pub fn select(&mut self, line: usize) {
+        self.selected = line.min(LINES.len() - 1);
+    }
+
+    /// The list as the screen draws it, with the values in `values`.
+    pub fn view(&self, values: &Values) -> ChoiceList {
+        let on_off = |on: bool| say(if on { "settings-on" } else { "settings-off" });
+        let items = LINES
+            .iter()
+            .map(|line| {
+                let (label, value) = match line {
+                    Line::Language => ("settings-language", values.language.clone()),
+                    Line::InstrumentNames => (
+                        "settings-instrument-names",
+                        say(if values.translate_instruments {
+                            "settings-instruments-translated"
+                        } else {
+                            "settings-instruments-original"
+                        }),
+                    ),
+                    Line::NoteNames => ("settings-note-names", on_off(values.note_names)),
+                    Line::RepeatedNames => {
+                        ("settings-repeated-names", on_off(values.repeated_names))
+                    }
+                    Line::AutoFit => (
+                        "settings-auto-fit",
+                        say(if values.auto_fit {
+                            "settings-fit-section"
+                        } else {
+                            "settings-fit-song"
+                        }),
+                    ),
+                    Line::Colors => ("settings-colors", values.colors.clone()),
+                    Line::DrumsAlways => (
+                        "settings-drum-lanes",
+                        say(if values.drums_always {
+                            "settings-drums-always"
+                        } else {
+                            "settings-drums-with-part"
+                        }),
+                    ),
+                    Line::PartLights => ("settings-part-lights", on_off(values.part_lights)),
+                    Line::CountIn => ("settings-count-in", on_off(values.count_in)),
+                    Line::ClickVolume => (
+                        "settings-click-volume",
+                        say_with(
+                            "settings-percent",
+                            &[("percent", values.click_volume.into())],
+                        ),
+                    ),
+                    Line::ViewsFolder => {
+                        return match &values.views_folder {
+                            Some(folder) => {
+                                say_with("views-folder", &[("folder", folder.as_str().into())])
+                            }
+                            None => say("views-folder-none"),
+                        };
+                    }
+                };
+                say_with(
+                    "settings-line",
+                    &[("setting", say(label).into()), ("value", value.into())],
+                )
+            })
+            .collect();
+        ChoiceList {
+            title: say("settings-title"),
+            items,
+            selected: self.selected,
+            current: None,
+            hint: say("settings-hint"),
+            separators: GROUPS
+                .iter()
+                .filter_map(|group| LINES.iter().position(|line| line == group))
+                .collect(),
+        }
+    }
+}
+
+/// What line `line` of the list changes.
+pub fn line(line: usize) -> Option<Line> {
+    LINES.get(line).copied()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn values() -> Values {
+        Values {
+            language: "English".into(),
+            translate_instruments: true,
+            note_names: true,
+            repeated_names: false,
+            auto_fit: true,
+            colors: "by pitch".into(),
+            drums_always: false,
+            part_lights: true,
+            count_in: true,
+            click_volume: 80,
+            views_folder: Some("Documents/PianoMachine/Views".into()),
+        }
+    }
+
+    #[test]
+    fn each_line_says_its_setting_and_its_value() {
+        let list = Menu::default().view(&values());
+        assert_eq!(list.items.len(), LINES.len());
+        assert_eq!(list.items[0], "Language: English");
+        assert_eq!(list.items[3], "Name repeated notes: off");
+        assert_eq!(list.items[5], "Colors: by pitch");
+        assert_eq!(list.items[9], "Click volume: 80%");
+        assert_eq!(list.items[10], "Views folder: Documents/PianoMachine/Views");
+        assert_eq!(list.separators, [2, 8, 10], "rules above each group");
+        let none = Menu::default().view(&Values {
+            views_folder: None,
+            ..values()
+        });
+        assert!(none.items[10].contains("none yet"));
+    }
+
+    #[test]
+    fn the_arrows_stay_in_the_list() {
+        let mut menu = Menu::default();
+        menu.move_by(-1);
+        assert_eq!(menu.selected(), 0);
+        menu.move_by(100);
+        assert_eq!(menu.selected(), LINES.len() - 1);
+        menu.select(2);
+        assert_eq!(line(menu.selected()), Some(Line::NoteNames));
+        assert_eq!(line(LINES.len()), None);
+    }
+}
