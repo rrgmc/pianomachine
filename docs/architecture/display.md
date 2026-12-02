@@ -180,7 +180,7 @@ which folds the GM families into eleven kinds). The columns are measured in the 
 layout needs the `Text`; the list is at most 45% of the window wide, and longer names are cut at its
 edge. **Hits are worked out from the same layout that draws it** (`Screen::panel_hit`, given the
 `Text`), so a click on the key, the light or the Play box is `PanelHit::Play`, one on the name or
-the timeline `PanelHit::Name` (which the app ignores), one on the
+the timeline `PanelHit::Name` (a click selects the line, a right-click also plays the part alone), one on the
 Mute box `PanelHit::Mute`, one on the Solo box `PanelHit::Solo`, one on the Roll box
 `PanelHit::Roll`, and one on the Play heading `PanelHit::PlayAll`. Mouse positions come in window points and the screen lays out in pixels; the app
 converts.
