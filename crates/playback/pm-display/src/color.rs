@@ -80,7 +80,7 @@ impl Scheme {
 }
 
 /// The colors parts take in [`Scheme::Part`], ranked: each the farthest, in perceived
-/// difference (CIEDE2000), from every color before it and from their black-key shades, so the
+/// difference (CIEDE2000), from every color before it and from their darker shades, so the
 /// first few parts get the most distinct colors. Sixteen, one per MIDI channel; past them, they
 /// repeat.
 const PART_COLORS: [Rgb; 16] = [
@@ -141,26 +141,12 @@ impl Coloring {
     pub fn of(&self, key: u8) -> Rgb {
         match self.scheme {
             Scheme::PitchClass => pitch_class(key),
-            Scheme::Part => {
-                let color = self.part_color.unwrap_or(NO_PART_COLOR);
-                if crate::keyboard::is_black(key) {
-                    black_key_variant(color)
-                } else {
-                    color
-                }
-            }
+            // Every note of a part, black keys too, in its one color: the color says whose note
+            // it is, and a black-key note already stands apart by its narrower width.
+            Scheme::Part => self.part_color.unwrap_or(NO_PART_COLOR),
         }
     }
 }
-
-/// A part's color on its black-key notes: a darker shade of it, the same hue, so it reads as the
-/// part's and never drifts toward another part's color.
-fn black_key_variant(color: Rgb) -> Rgb {
-    shade(color, BLACK_KEY_SHADE)
-}
-
-/// How bright a part's black-key notes are against its white-key ones.
-const BLACK_KEY_SHADE: f32 = 0.7;
 
 /// `color` moved toward white by `amount` (0 keeps it, 1 is white).
 pub fn tint((r, g, b): Rgb, amount: f32) -> Rgb {
@@ -210,24 +196,16 @@ mod tests {
             scheme: Scheme::Part,
             part_color: part.map(|p| colors[p]),
         };
-        assert_eq!(
-            coloring(Some(1)).of(60),
-            coloring(Some(1)).of(72),
-            "one color for a part's white keys"
-        );
-        assert_eq!(coloring(Some(1)).of(61), coloring(Some(1)).of(73));
+        for key in [61, 72, 73] {
+            assert_eq!(
+                coloring(Some(1)).of(60),
+                coloring(Some(1)).of(key),
+                "one color for every note of a part, black keys too: {key}"
+            );
+        }
         assert_ne!(coloring(Some(1)).of(60), coloring(Some(2)).of(60));
         assert_eq!(coloring(None).of(60), NO_PART_COLOR);
-    }
-
-    #[test]
-    fn a_parts_black_key_notes_are_a_darker_shade_of_its_color() {
-        let coloring = Coloring {
-            scheme: Scheme::Part,
-            part_color: Some(PART_COLORS[0]),
-        };
-        let (white, black) = (coloring.of(60), coloring.of(61));
-        assert_eq!(black, shade(white, BLACK_KEY_SHADE), "the same hue, darker");
+        assert_eq!(coloring(None).of(61), NO_PART_COLOR);
     }
 
     #[test]
