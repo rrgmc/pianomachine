@@ -59,7 +59,10 @@ keyboard, the parts list and the text.
   ellipsis by `fit_name` when the roll is too narrow, then `roll_icons`' kind pictures of the melodic parts played on it, or of all
   of them, dimmed, while none is played (by `PartLine::roll`, the overlay's lines being the parts by number), on a dark band, as many as the
   roll's width holds. Each label's rectangle is kept in `Screen::roll_labels` as it is drawn, as a
-  roll's place depends on auto-fit's glide at that moment, for `roll_label_hit`. How many rolls there are is the app's to say, but `draw` lays out only those
+  roll's place depends on auto-fit's glide at that moment, for `roll_label_hit`. Likewise
+  `draw_notes` keeps every melodic note box of a part in `Screen::note_spots`, with the part, pass
+  by pass (`view::pass_boxes`) in the order drawn, so `roll_note_hit` takes the last one under the
+  point, the note on top, and none under the parts list. How many rolls there are is the app's to say, but `draw` lays out only those
   with a melodic part on them: `rolls_kept` renumbers the parts' rolls over the kept ones, and
   everything after works on that `Shown`, while the labels and the parts list keep the rolls' own
   numbers. A frame without `Shown` keeps the whole song's range. The window's width never limits

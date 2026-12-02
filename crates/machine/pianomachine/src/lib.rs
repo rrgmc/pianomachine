@@ -2800,6 +2800,20 @@ impl App {
         };
         // The cursor starts from the part in focus, which it shows from the start.
         let cursor = loaded.focus().saturating_add_signed(delta).min(last);
+        self.show_part(cursor, height);
+    }
+
+    /// Puts the parts list's cursor on `part`, showing the list and scrolling it to keep the
+    /// cursor in view of a frame `height` pixels high: the arrow keys, and a click on one of the
+    /// part's notes.
+    fn show_part(&mut self, cursor: usize, height: f32) {
+        let Some(loaded) = &mut self.loaded else {
+            return;
+        };
+        let count = loaded.played.len();
+        if cursor >= count {
+            return;
+        }
         loaded.cursor = Some(cursor);
         let rows = self.screen.part_rows(&self.text, height, count).max(1);
         let first = loaded.first.min(count - rows);
@@ -3440,7 +3454,11 @@ impl App {
                     loaded.pick(part);
                 }
             }
-            None => {}
+            None => {
+                if let Some(part) = self.screen.roll_note_hit(&self.text, size, &overlay, x, y) {
+                    self.show_part(part, size.1);
+                }
+            }
         }
     }
 

@@ -452,6 +452,23 @@ pub(crate) fn note_boxes<'a>(
         .filter_map(|note| Some(note_rect(frame, frame.keyboard.span(note.key)?, note)))
 }
 
+/// As [`note_boxes`], only the boxes of one pass, `keys`: the white keys' notes are drawn first,
+/// so a black key's box is on top where they meet.
+pub(crate) fn pass_boxes<'a>(
+    frame: &'a Frame,
+    notes: &'a [Note],
+    keys: Keys,
+) -> impl Iterator<Item = FRect> + 'a {
+    notes
+        .iter()
+        .filter(|note| !note.drums && note.end_us > frame.now_us)
+        .filter_map(move |note| {
+            let span = frame.keyboard.span(note.key)?;
+            keys.paints(span.black)
+                .then(|| note_rect(frame, span, note))
+        })
+}
+
 fn note_rect(frame: &Frame, span: crate::keyboard::KeySpan, note: &Note) -> FRect {
     let y_top = frame.y_of(note.end_us).max(frame.top);
     let y_bottom = frame.y_of(note.start_us).min(frame.hit_y);
