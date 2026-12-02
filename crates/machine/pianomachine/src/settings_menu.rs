@@ -28,6 +28,8 @@ pub enum Line {
     DrumsAlways,
     /// The parts list's lights, as N.
     PartLights,
+    /// The timeline beside each part of the whole parts list, as G.
+    PartTimelines,
     /// The count-in, as Shift+M.
     CountIn,
     /// The click's volume, as `[` and `]`.
@@ -44,7 +46,7 @@ pub enum Line {
 
 /// The lines, in the order the list shows them: the language, the screen, the practice aids, the
 /// views folder, what is experimental.
-pub const LINES: [Line; 14] = [
+pub const LINES: [Line; 15] = [
     Line::Language,
     Line::InstrumentNames,
     Line::NoteNames,
@@ -53,6 +55,7 @@ pub const LINES: [Line; 14] = [
     Line::Colors,
     Line::DrumsAlways,
     Line::PartLights,
+    Line::PartTimelines,
     Line::CountIn,
     Line::ClickVolume,
     Line::ViewsFolder,
@@ -96,6 +99,8 @@ pub struct Values {
     pub drums_always: bool,
     /// Whether the parts list's lights are on.
     pub part_lights: bool,
+    /// Whether the whole parts list has its timelines.
+    pub part_timelines: bool,
     /// Whether the count-in is on.
     pub count_in: bool,
     /// The click's volume, in percent.
@@ -183,6 +188,9 @@ impl Menu {
                         }),
                     ),
                     Line::PartLights => ("settings-part-lights", on_off(values.part_lights)),
+                    Line::PartTimelines => {
+                        ("settings-part-timelines", on_off(values.part_timelines))
+                    }
                     Line::CountIn => ("settings-count-in", on_off(values.count_in)),
                     Line::ClickVolume => (
                         "settings-click-volume",
@@ -255,6 +263,7 @@ mod tests {
             colors: "by pitch".into(),
             drums_always: false,
             part_lights: true,
+            part_timelines: true,
             count_in: true,
             click_volume: 80,
             views_folder: Some("Documents/PianoMachine/Views".into()),
@@ -270,23 +279,24 @@ mod tests {
         assert_eq!(list.items[0], "Language: English");
         assert_eq!(list.items[3], "Name repeated notes: off");
         assert_eq!(list.items[5], "Colors: by pitch");
-        assert_eq!(list.items[9], "Click volume: 80%");
-        assert_eq!(list.items[10], "Views folder: Documents/PianoMachine/Views");
-        assert_eq!(list.items[11], "Experimental");
-        assert_eq!(list.items[12], "Chords over the lyrics: off");
-        assert_eq!(list.items[13], "Chords on the rolls: off");
+        assert_eq!(list.items[8], "Part timelines: on");
+        assert_eq!(list.items[10], "Click volume: 80%");
+        assert_eq!(list.items[11], "Views folder: Documents/PianoMachine/Views");
+        assert_eq!(list.items[12], "Experimental");
+        assert_eq!(list.items[13], "Chords over the lyrics: off");
+        assert_eq!(list.items[14], "Chords on the rolls: off");
         let detected = Menu::default().view(&Values {
             roll_chords: RollChords::Detected,
             ..values()
         });
-        assert_eq!(detected.items[13], "Chords on the rolls: detected per part");
-        assert_eq!(list.separators, [2, 8, 10, 11], "rules above each group");
-        assert_eq!(list.headings, [11]);
+        assert_eq!(detected.items[14], "Chords on the rolls: detected per part");
+        assert_eq!(list.separators, [2, 9, 11, 12], "rules above each group");
+        assert_eq!(list.headings, [12]);
         let none = Menu::default().view(&Values {
             views_folder: None,
             ..values()
         });
-        assert!(none.items[10].contains("none yet"));
+        assert!(none.items[11].contains("none yet"));
     }
 
     #[test]
@@ -304,7 +314,7 @@ mod tests {
     #[test]
     fn the_arrows_and_a_click_pass_over_a_heading() {
         let mut menu = Menu::default();
-        menu.select(10);
+        menu.select(11);
         menu.move_by(1);
         assert_eq!(line(menu.selected()), Some(Line::Chords), "down, over it");
         menu.move_by(-1);
@@ -313,8 +323,8 @@ mod tests {
             Some(Line::ViewsFolder),
             "up, over it"
         );
-        menu.select(11);
-        assert_eq!(menu.selected(), 10, "a click on it moves nothing");
-        assert_eq!(line(11), None, "it changes nothing");
+        menu.select(12);
+        assert_eq!(menu.selected(), 11, "a click on it moves nothing");
+        assert_eq!(line(12), None, "it changes nothing");
     }
 }

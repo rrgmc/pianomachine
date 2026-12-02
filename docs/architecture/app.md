@@ -209,7 +209,7 @@ frame, so a value changed by a key while the list is open shows at once. `App::s
 open while the list is; like `views_menu` it takes every key (`settings_key`) and the first look at
 a click, left (`settings_click(line, true)`) or right (`false`). `App::settings_change` does what a
 line names through the same methods as the keys (`control` with a `ControlHit`,
-`toggle_instrument_names`, `toggle_part_lights`, `toggle_drums_always`, `step_click_volume`;
+`toggle_instrument_names`, `toggle_part_lights`, `toggle_part_timelines`, `toggle_drums_always`, `step_click_volume`;
 `toggle_chords` and `step_roll_chords` have no key, only their lines and `--chords` and
 `--roll-chords`), so a
 setting changed either way cannot differ. The language line opens `language_list` over the
@@ -238,7 +238,8 @@ tries the strip (`Screen::control_hit`) before the parts list. A click on the se
 starts a drag (`App::dragging`, the last position sought); mouse motion while it lasts seeks again
 through `Screen::seek_at` once the position has moved 50 ms, so a drag does not flood the player
 with seeks, and the button's release ends it. The strip shows while the parts list does: `App::parts_view` (`PartsView`, stepped by Tab and
-Shift+Tab) is `Hidden`, or else gives the overlay its timeline (`Full`) or names only (`Names`).
+Shift+Tab) is `Hidden`, or else gives the overlay its timeline (`Full`, while
+`App::part_timelines`, G, is on) or names only (`Names`).
 
 ## The audio device lost and opened again
 

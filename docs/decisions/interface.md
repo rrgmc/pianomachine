@@ -304,12 +304,19 @@ keyboard narrows with the falling area. Its switches are rounded check boxes, cl
 checked when on in the switch's color: the plain
 outlined squares filled with a flat color read as unfinished.
 
-**Tab steps the parts list through four views: everything, everything but the timeline, only the
-names (key, light and name), and hidden; Shift+Tab steps back** (2026-12-01). With its own column
+**Tab steps the parts list through three views: everything, only the names (key, light and
+name), and hidden; Shift+Tab steps back** (2026-12-01; three since 2026-12-02, see below). With its own column
 the list takes width from the notes, the timeline most of it, and how much of the list is worth
 that changes with what is being done: picking parts needs the switches, playing needs at most the
 names and lights. One key stepping through the views keeps them a press apart without a key each.
 The number keys and the cursor still work the switches in every view. `--parts-view` picks the view at the start.
+
+**The timelines are a switch of their own, G, in the full view only, and remembered** (2026-12-02),
+replacing the view "everything but the timeline" that Tab stepped through. Whether the timelines
+are worth their width is a standing preference, not something changed as the song is played, so it
+is a remembered switch, on in the Settings list too, rather than a view to step past on every
+round of Tab. In the other views there is no timeline to show, so G does nothing there.
+`--part-timelines on|off` sets it for a run.
 
 **Reset is on a line of its own under the parts list, at its right end** (2026-12-02),
 superseding its place in the control strip below. Among the strip's buttons it was easy to hit by
