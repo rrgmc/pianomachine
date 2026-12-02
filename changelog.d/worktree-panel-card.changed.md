@@ -1,0 +1,1 @@
+- A panel over the notes ends under its last row, as a card with a rounded corner, so the notes still fall below it; a click there reaches the notes. A panel taller than the window still fills it and scrolls.

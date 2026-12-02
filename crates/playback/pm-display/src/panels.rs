@@ -196,6 +196,9 @@ struct Rows<'a> {
     y: f32,
     /// The group being laid out: its fill's index in the layer and its top.
     group: Option<(usize, f32)>,
+    /// The room left under the last group, to go before what comes next: not part of what the
+    /// panel holds when nothing does.
+    trail: f32,
 }
 
 /// A row's control at the right.
@@ -224,7 +227,8 @@ impl Rows<'_> {
     fn end(&mut self) {
         if let Some((index, top)) = self.group.take() {
             self.layer.widgets[index].rect.h = self.y - top;
-            self.y += self.s().pt(12.0);
+            self.trail = self.s().pt(12.0);
+            self.y += self.trail;
         }
     }
 
@@ -238,6 +242,7 @@ impl Rows<'_> {
             Align::Left,
         );
         self.y += h;
+        self.trail = 0.0;
     }
 
     /// A row: `label` and, under it, `hint`, with `control` at the right.
@@ -347,6 +352,7 @@ impl Rows<'_> {
             h += t;
         }
         self.y += h;
+        self.trail = 0.0;
         // A rule under every row of a group but the last is drawn by the next row.
         if self.group.is_some_and(|(_, top)| self.y - h > top) {
             self.layer.fill(
@@ -386,6 +392,31 @@ impl SidePanelLayout {
         let words = crate::words::messages(locale);
         let width = Self::width(scale, area.w);
         let panel = SidePanel::at_right(area, width, scale, over);
+        let mut layer = Layer::new(scale);
+        let top = panel.body.y - scroll;
+        let mut rows = Rows {
+            layer: &mut layer,
+            text,
+            words,
+            x: panel.body.x,
+            w: panel.body.w,
+            y: top,
+            group: None,
+            trail: 0.0,
+        };
+        match id {
+            PanelId::Practice => practice(&mut rows, state),
+            PanelId::View => view(&mut rows, state),
+            PanelId::Settings => settings(&mut rows, state),
+            PanelId::Parts => {}
+        }
+        // What the rows hold: the room after the last group left out.
+        let content_h = rows.y - rows.trail - top;
+        // Over the notes, a panel ends under its rows; a scroll kept from when they were longer
+        // is let go.
+        let panel = panel.fit(content_h, scale);
+        let held = scroll.min((content_h - panel.body.h).max(0.0));
+        layer.shift(scroll - held);
         let mut chrome = Layer::new(scale);
         let t = scale.target();
         panel.lay_out(&mut chrome, &id.name(words), panel.header.w - t);
@@ -397,24 +428,6 @@ impl SidePanelLayout {
             false,
             SideHit::Close,
         );
-        let mut layer = Layer::new(scale);
-        let top = panel.body.y - scroll;
-        let mut rows = Rows {
-            layer: &mut layer,
-            text,
-            words,
-            x: panel.body.x,
-            w: panel.body.w,
-            y: top,
-            group: None,
-        };
-        match id {
-            PanelId::Practice => practice(&mut rows, state),
-            PanelId::View => view(&mut rows, state),
-            PanelId::Settings => settings(&mut rows, state),
-            PanelId::Parts => {}
-        }
-        let content_h = rows.y - top;
         Self {
             chrome,
             rows: layer,
@@ -1008,6 +1021,33 @@ mod tests {
                 .iter()
                 .any(|w| w.hit == Some(SideHit::Language))
         );
+    }
+
+    #[test]
+    fn over_the_notes_a_short_panel_ends_under_its_rows() {
+        let card = lay_out(PanelId::Practice, false, 4000.0, 0.0);
+        assert!(card.panel.card);
+        assert!(card.panel.rect.h < 4000.0);
+        assert_eq!(card.max_scroll(), 0.0);
+        let r = card.panel.rect;
+        assert!(!card.covers(r.x + 10.0, r.y + r.h + 10.0));
+        let pinned = SidePanelLayout::new(
+            &Text::debug(),
+            (Scale::new(2.0, false), pm_locale::Locale::English),
+            FRect::new(0.0, 100.0, 2560.0, 4000.0),
+            (PanelId::Practice, false),
+            &state(),
+            0.0,
+        );
+        assert!(!pinned.panel.card);
+        assert!((pinned.panel.rect.h - 4000.0).abs() < 0.01);
+        // A taller panel than the room keeps it all, and scrolls.
+        let full = lay_out(PanelId::View, true, 1000.0, 0.0);
+        assert!(!full.panel.card);
+        // A scroll kept from when the rows were longer is let go.
+        let kept = lay_out(PanelId::Practice, false, 4000.0, 500.0);
+        let speed = SideHit::Control(ControlHit::Slower);
+        assert_eq!(find(&kept, speed), find(&card, speed));
     }
 
     #[test]

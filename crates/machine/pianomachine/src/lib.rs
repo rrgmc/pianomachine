@@ -333,7 +333,7 @@ const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] 
                      [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--rolls N] \
                      [--roll R:N,N]... [--roll-name R:NAME]... \
                      [--speed PERCENT] \
-                     [--transpose N] [--loop A,B] [--keys PAGE] [--language-list] [--panel parts|practice|view|settings|none] \
+                     [--transpose N] [--loop A,B] [--keys PAGE] [--language-list] [--panel parts|practice|view|settings|none] [--panel-over] \
                      [SONG.mid | PACKAGE.pmpkg [--by-channel]]\n       \
                      pianomachine --register | --unregister   (.pmpkg packages open with this app)";
 
@@ -428,6 +428,8 @@ struct Args {
     table: bool,
     /// Whether that panel is the slim Parts panel, the part in focus opened (`--panel slim`).
     parts_slim: bool,
+    /// Whether that panel lies over the notes rather than pinned beside them (`--panel-over`).
+    panel_over: bool,
     /// The page of the keys sheet a screenshot shows open, from 0 (`--keys PAGE`, from 1).
     keys_page: Option<usize>,
 }
@@ -582,6 +584,7 @@ fn parse_args(
         language_list: false,
         panel: Some(PanelId::Parts),
         parts_slim: false,
+        panel_over: false,
         table: false,
         keys_page: None,
     };
@@ -634,6 +637,7 @@ fn parse_args(
             Some("--by-channel") => args.by_channel = true,
             Some("--no-api") => args.api_port = None,
             Some("--language-list") => args.language_list = true,
+            Some("--panel-over") => args.panel_over = true,
             Some("--panel") => {
                 args.panel = match it.next().and_then(|s| s.into_string().ok()).as_deref() {
                     Some("none") => None,
@@ -4960,6 +4964,7 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
             app.shown_position = (args.at_us, false);
             app.panel = args.panel;
             app.parts_slim = args.parts_slim;
+            app.panels_pinned = !args.panel_over;
             // The slim panel with the part in focus opened, so its controls are seen.
             app.parts_opened = args
                 .parts_slim

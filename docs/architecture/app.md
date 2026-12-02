@@ -224,7 +224,8 @@ what a row names through the same methods as the keys (`control` with a `Control
 `toggle_last_chord`, `start_roll_naming`, `open_port_list`, `MidiState::toggle_thru` and
 `toggle_thin`), so a setting changed either way cannot differ. The language row opens
 `language_list` over the song; the views folder row is `want_folder(Choose)`. `--panel` opens one
-in a screenshot (`--panel slim` the slim Parts panel, the part in focus opened).
+in a screenshot (`--panel slim` the slim Parts panel, the part in focus opened; `--panel-over`
+lays it over the notes rather than pinned beside them).
 
 ## The practice aids
 
@@ -259,7 +260,8 @@ with `App::parts_opened` the parts whose controls show on a line under them, cle
 song is loaded. Its clicks go to
 `App::parts_click`, and its scroll shares `App::panel_scroll` with the side panels. Every panel is
 docked beside the stage while `App::panels_pinned` is on (the default) and lies over it otherwise
-(`App::parts_over`), closing at a tap outside it. `Loaded::set_played` refuses to stop the last
+(`App::parts_over`), ending under its rows when they are shorter than the window; a click off it,
+beside or under it, goes to the notes. `Loaded::set_played` refuses to stop the last
 part played (`Loaded::is_last_played`); `App::set_role` refuses the whole role and says
 `notice-one-part-shown`. `App::side_width` gives the frame the
 panel's width, which depends on its density and so on the body's height.

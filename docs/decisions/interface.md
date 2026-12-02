@@ -79,6 +79,16 @@ View and Settings open beside the notes too; unpinned, all of them lie over the 
 the Parts panel's header, sets it for every panel: a person who wants the notes uncovered wants it
 for every panel, and the panel that matters most while setting up a song is where it is set.
 
+**A panel over the notes ends under what it holds, as a card** (2026-12-02). Unpinned, a panel
+shorter than the window stops after its last row, its bottom-left corner rounded and its edge and
+shadow wrapping under it, and the notes fall on below it; one taller than the window fills it and
+scrolls, as before. Its height follows what it holds: the Loop row growing, or a part added, makes
+it taller. A click on the notes under it does what it does beside it (picks a note's part, mutes a
+drum, names a roll) rather than closing it, so the panel behaves the same on both of its sides. A
+full-height panel hid the notes under the empty part of it for nothing: Practice is a third of the
+window's height. A pinned panel takes a column of its own and keeps the full height, as the notes
+never fall there.
+
 **A button beside the Parts panel's close makes it slim and back; Tab and the Parts tab only open
 and close it** (2026-12-02; replaces Tab stepping through whole, slim and closed, below). One key
 doing two things was found confusing in use, and a tablet needs a button anyway. The slim panel
