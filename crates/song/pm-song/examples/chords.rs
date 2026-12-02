@@ -986,6 +986,51 @@ fn score(
     tally
 }
 
+/// The kinds of mistake, at the major-minor level: the root right and the quality wrong; another
+/// root whose triad shares two tones with the chart's (its relative or a mediant: `Am` for `C`);
+/// one a fifth away (`G` or `F` for `C`); anything else.
+const CONFUSIONS: [&str; 4] = [
+    "right root, wrong quality",
+    "relative or mediant (two tones shared)",
+    "a fifth away",
+    "other",
+];
+
+fn confusions(chart: &Chart, detection: &[((u64, u64), Option<Chord>)], end_us: u64) -> [u64; 4] {
+    let mask = |c: Chord| {
+        c.kind
+            .triad()
+            .tones()
+            .iter()
+            .fold(0u16, |m, t| m | 1 << ((c.root + t) % 12))
+    };
+    let mut out = [0u64; 4];
+    let Some(&(mut t, _)) = chart.symbols.first() else {
+        return out;
+    };
+    while t < end_us {
+        if let (Some(Symbol::Chord(truth)), Some(d)) =
+            (symbol_at(&chart.symbols, t), detected_at(detection, t))
+            && let Some(major) = truth.kind.major()
+            && !(d.root == truth.root && d.kind.major() == Some(major))
+        {
+            let interval = (d.root + 12 - truth.root) % 12;
+            let i = if d.root == truth.root {
+                0
+            } else if (mask(d) & mask(truth)).count_ones() >= 2 {
+                1
+            } else if interval == 5 || interval == 7 {
+                2
+            } else {
+                3
+            };
+            out[i] += 1;
+        }
+        t += SAMPLE_US;
+    }
+    out
+}
+
 // ---------------------------------------------------------------------------------------------
 
 fn walk(dir: &Path, out: &mut Vec<PathBuf>, limit: usize) {
@@ -1045,6 +1090,7 @@ fn main() {
     let mut per_file_majmin: Vec<Vec<f64>> = vec![Vec::new(); VARIANTS.len()];
     let mut offsets = [Tally::default(); OFFSETS_US.len()];
     let mut sweep = [Tally::default(); COSTS.len()];
+    let mut mistakes = [0u64; CONFUSIONS.len()];
     let mut transposed = 0usize;
     let mut corrected = Tally::default();
     let mut detect_time = Duration::ZERO;
@@ -1106,6 +1152,12 @@ fn main() {
             }
         }
         let (detection, tally) = main.expect("the main variant ran");
+        for (m, n) in mistakes
+            .iter_mut()
+            .zip(confusions(&chart, &detection, end_us))
+        {
+            *m += n;
+        }
         for (c, &cost) in COSTS.iter().enumerate() {
             let variant = Variant {
                 change_cost: Some(cost),
@@ -1218,6 +1270,11 @@ fn main() {
             pct(sweep[c].majmin),
             pct(sweep[c].full)
         );
+    }
+    let wrong: u64 = mistakes.iter().sum();
+    println!("\nThe maj-min mistakes of {}:", VARIANTS[MAIN_VARIANT].name);
+    for (name, n) in CONFUSIONS.iter().zip(mistakes) {
+        println!("  {name:40} {:5.1}%", n as f64 * 100.0 / wrong as f64);
     }
     println!("\nMaj-min accuracy with the chart moved in time:");
     for (o, &offset) in OFFSETS_US.iter().enumerate() {
