@@ -32,6 +32,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [Parts never overlap](parts.md#parts-never-overlap)
 - [A loose file gets one part per channel](parts.md#a-loose-file-gets-one-part-per-channel)
 - [A packaged song can be played by channel instead of its curated parts](parts.md#a-packaged-song-can-be-played-by-channel-instead-of-its-curated-parts)
+- [A song's parts can be saved as views, kept by the player](parts.md#a-songs-parts-can-be-saved-as-views-kept-by-the-player)
 
 ## [The screen](display.md)
 
