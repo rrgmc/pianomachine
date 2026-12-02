@@ -338,6 +338,7 @@ impl PortList {
             selected: self.selected,
             current: self.current,
             hint: say("list-hint"),
+            separators: Vec::new(),
         }
     }
 }

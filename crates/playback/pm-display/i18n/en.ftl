@@ -21,6 +21,7 @@ screen-reset = Reset
 # Reset, waiting for a second click to confirm it.
 screen-reset-armed = Sure?
 screen-play-all = Play all
+screen-view = View: { $name }
 
 ## A roll too narrow, longest first: the first that fits is drawn
 
@@ -42,6 +43,7 @@ controls-auto-fit = Auto-fit
 controls-by-channel = By channel
 controls-rolls = Rolls { $count }
 controls-rotate = Rotate
+controls-views = Views
 
 ## The color schemes: a button's label, and the name a notice says
 

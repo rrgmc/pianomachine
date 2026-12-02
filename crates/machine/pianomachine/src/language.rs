@@ -70,6 +70,7 @@ impl LanguageList {
             selected: self.selected,
             current: Some(self.current),
             hint: say("list-hint"),
+            separators: Vec::new(),
         }
     }
 }
