@@ -22,7 +22,7 @@ use std::path::Path;
 
 pub use chords::{
     Agreement, Chord, ChordKind, ChordSpan, ChordSymbol, Detector, Gate, Windows, agreement,
-    chord_at, detect_parts, read_chart, read_symbol,
+    chord_at, detect_parts, read_chart, read_symbol, struck_parts,
 };
 pub use fixes::{
     BEND_CENTER, CC_BANK_SELECT_LSB, CC_BANK_SELECT_MSB, CHANNELS, FIRST_KIT_BANK, Fix,
@@ -1025,5 +1025,28 @@ mod tests {
         assert_eq!(beats[1].time_us, 250_000);
         assert_eq!(beats[6].bar, 1);
         assert_eq!(beats[6].time_us, 1_500_000);
+        // Counted in dotted quarters: two a bar.
+        let map = &song.tempo_map;
+        let counted: Vec<u8> = beats
+            .iter()
+            .take(6)
+            .filter(|b| map.is_counted(b))
+            .map(|b| b.beat)
+            .collect();
+        assert_eq!(counted, [0, 3]);
+    }
+
+    #[test]
+    fn only_six_nine_and_twelve_eighths_are_compound() {
+        let sig = |numerator, denominator| TimeSignature {
+            time_us: 0,
+            bar: 0,
+            numerator,
+            denominator,
+        };
+        assert!(sig(6, 8).is_compound() && sig(9, 8).is_compound() && sig(12, 8).is_compound());
+        assert!(sig(12, 16).is_compound());
+        assert!(!sig(3, 8).is_compound() && !sig(7, 8).is_compound());
+        assert!(!sig(6, 4).is_compound() && !sig(4, 4).is_compound());
     }
 }

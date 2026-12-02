@@ -313,7 +313,7 @@ const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] 
                      [--speed PERCENT] \
                      [--transpose N] \
                      [--loop A,B] [--metronome] [--no-count-in] [--click-volume PERCENT] \
-                     [--lyrics on|off] [--chords on|off] [--roll-chords off|chart|detected] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--no-lights] [--drums] [--parts-view full|names|hidden] [--part-timelines on|off] \
+                     [--lyrics on|off] [--chords on|off] [--roll-chords off|chart|detected|struck] [--beat-lines on|off] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--no-lights] [--drums] [--parts-view full|names|hidden] [--part-timelines on|off] \
                      [--colors pitch|part] [--api-port N | --no-api] [SONG.mid | PACKAGE.pmpkg]\n       \
                      pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT] \
                      [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--rolls N] \
@@ -367,6 +367,8 @@ struct Args {
     chords: bool,
     /// Which chords the piano rolls show at the start (`--roll-chords`).
     roll_chords: RollChords,
+    /// Whether a line falls across the rolls at every beat at the start (`--beat-lines`).
+    beat_lines: bool,
     /// Whether falling notes carry their names at the start.
     note_names: bool,
     /// Whether every note of a run of one key is named at the start, not only the first.
@@ -509,6 +511,7 @@ fn parse_args(settings: &Settings) -> Result<Args> {
         lyrics: settings.display.lyrics,
         chords: settings.display.chords,
         roll_chords: settings.display.roll_chords(),
+        beat_lines: settings.display.beat_lines,
         note_names: settings.display.note_names,
         repeated_names: settings.display.repeated_names,
         auto_fit: settings.display.auto_fit,
@@ -622,7 +625,14 @@ fn parse_args(settings: &Settings) -> Result<Args> {
                     .as_ref()
                     .and_then(|s| s.to_str())
                     .and_then(RollChords::from_name)
-                    .context("--roll-chords needs off, chart or detected")?;
+                    .context("--roll-chords needs off, chart, detected or struck")?;
+            }
+            Some("--beat-lines") => {
+                args.beat_lines = match it.next().as_ref().and_then(|s| s.to_str()) {
+                    Some("on") => true,
+                    Some("off") => false,
+                    _ => bail!("--beat-lines needs on or off"),
+                };
             }
             Some("--chords") => {
                 args.chords = match it.next().as_ref().and_then(|s| s.to_str()) {
@@ -1241,6 +1251,7 @@ impl Loaded {
             lyrics,
             scheme,
             roll_chords: RollChords::Off,
+            beat_lines: false,
             song: &self.song,
             parts: &self.parts,
             played: &self.played,
@@ -1498,6 +1509,8 @@ struct App {
     chords_shown: bool,
     /// Which chords the piano rolls show (Settings, experimental).
     roll_chords: RollChords,
+    /// Whether a line falls across the rolls at every beat (Settings, experimental).
+    beat_lines: bool,
     /// Whether falling notes carry their note's name.
     note_names: bool,
     /// Whether every note of a run of one key is named, not only the first.
@@ -3228,6 +3241,7 @@ impl App {
             views_folder: self.views_folder().map(|f| views::short_path(&f)),
             chords: self.chords_shown,
             roll_chords: self.roll_chords,
+            beat_lines: self.beat_lines,
         }
     }
 
@@ -3295,6 +3309,7 @@ impl App {
             Line::ViewsFolder => self.want_folder(FolderFor::Choose),
             Line::Chords => self.toggle_chords(),
             Line::RollChords => self.step_roll_chords(forward),
+            Line::BeatLines => self.toggle_beat_lines(),
             Line::Experimental => {}
         }
     }
@@ -3318,6 +3333,18 @@ impl App {
                 &[("value", say(settings_menu::roll_chords_key(choice)).into())],
             )
         });
+    }
+
+    /// A line across the rolls at every beat, or not (Settings, experimental), remembered.
+    fn toggle_beat_lines(&mut self) {
+        self.beat_lines = !self.beat_lines;
+        let on = self.beat_lines;
+        self.remember(|s| s.display.beat_lines = on);
+        self.notify(say(if on {
+            "notice-beat-lines-on"
+        } else {
+            "notice-beat-lines-off"
+        }));
     }
 
     /// The chords a song marks drawn over its lyrics, or not (Settings, experimental),
@@ -4081,6 +4108,7 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
                     &app.text,
                     Some(Shown {
                         roll_chords: app.roll_chords,
+                        beat_lines: app.beat_lines,
                         ..loaded.shown(
                             &args.practice,
                             app.lyrics_view(),
@@ -4202,6 +4230,7 @@ pub fn main() -> Result<()> {
         lyrics_shown: args.lyrics,
         chords_shown: args.chords,
         roll_chords: args.roll_chords,
+        beat_lines: args.beat_lines,
         note_names: args.note_names,
         repeated_names: args.repeated_names,
         auto_fit: args.auto_fit,
@@ -4470,6 +4499,7 @@ pub fn main() -> Result<()> {
                     &app.text,
                     app.loaded.as_ref().map(|l| Shown {
                         roll_chords: app.roll_chords,
+                        beat_lines: app.beat_lines,
                         ..l.shown(
                             &app.practice,
                             app.lyrics_view(),

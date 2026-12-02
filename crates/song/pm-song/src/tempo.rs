@@ -42,6 +42,14 @@ pub struct TimeSignature {
     pub denominator: u8,
 }
 
+impl TimeSignature {
+    /// Whether the bar is counted in dotted beats, three of the written beats each: 6/8, 9/8 and
+    /// 12/8 (and their sixteenths), as two, three and four.
+    pub fn is_compound(&self) -> bool {
+        self.denominator >= 8 && self.numerator >= 6 && self.numerator.is_multiple_of(3)
+    }
+}
+
 /// One beat of the song.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Beat {
@@ -84,6 +92,19 @@ impl TempoMap {
                 time_us: 0,
                 us_per_quarter: DEFAULT_US_PER_QUARTER,
             })
+    }
+
+    /// Whether `beat` is one a player counts: every beat, but in a compound meter
+    /// ([`TimeSignature::is_compound`]) only every third, the dotted beats.
+    pub fn is_counted(&self, beat: &Beat) -> bool {
+        let i = self
+            .time_signatures
+            .partition_point(|s| s.time_us <= beat.time_us);
+        let compound = i
+            .checked_sub(1)
+            .and_then(|i| self.time_signatures.get(i))
+            .is_some_and(|s| s.is_compound());
+        !compound || beat.beat.is_multiple_of(3)
     }
 
     /// The index of the first beat at or after `time_us`; `beats.len()` if none.

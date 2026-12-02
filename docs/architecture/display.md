@@ -97,9 +97,11 @@ keyboard, the parts list and the text.
   toggles them) keeps the row, `lyrics::row_height` high, when the song has lyrics and a font is
   given, with a line for chords on top when `chords` is asked and the song has `chord_marks`; `Screen::top` counts it, so the notes, the parts list and every hit
   test move down with it.
-- **Chords on the rolls** (`Shown::roll_chords`, a `RollChords`: off, the chart, detected) are
+- **Chords on the rolls** (`Shown::roll_chords`, a `RollChords`: off, the chart, detected, struck) are
   drawn by `Screen::draw_roll_chords` once the frames are laid out and after `draw_notes`, so they
   lie over the notes; never with the drums alone. See [Chords on the rolls](#chords-on-the-rolls).
+  **Beat lines** (`Shown::beat_lines`) are drawn before `draw_notes`, under the notes, by
+  `roll_chords::draw_beats`.
 
 ## Lyrics
 
@@ -122,6 +124,12 @@ over the line waiting.
 
 ## Chords on the rolls
 
+`roll_chords::draw_beats` draws, over one roll's `Frame`, a line one pixel high at each of the
+`TempoMap::beats` between now and the lookahead (`beats_in_view`, with no SDL) that
+`TempoMap::is_counted`: every beat, but in a compound meter (`TimeSignature::is_compound`: 6/8,
+9/8, 12/8) only every third, the dotted beats. Faint gray, amber at a `Beat::is_downbeat`. Drawn
+before the notes, so the notes cover them.
+
 `roll_chords::draw` draws, over one roll's `Frame`, a line one pixel high across the keyboard's
 `edges` at `Frame::y_of` each mark's start, blended faint, and the mark's name in the main `Text`
 above it. `roll_chords::placed` decides with no SDL which marks between now and the lookahead are
@@ -137,8 +145,11 @@ The marks come from `RollChords`. **The chart**: `Song::chord_marks` in view, as
 on every roll. **Detected**: `Screen::for_song` runs `pm_song::detect_parts` (the `Detector::PART`
 gate, a few milliseconds a song) and keeps, per part, each chord's start and its name transposed by
 the screen's transposition (`part_chords`), and how long the part names chords (`part_chords_us`).
-Each roll draws the chords of the part among its `roll_parts` that names them longest, none when no
-part on it names any: a melody's roll shows nothing. As `for_song` runs again when the song is
+`RollChords::Struck` draws the same chords at `pm_song::struck_parts`' times instead
+(`part_chords_struck`, also kept by `for_song`): `Detector::struck` moves each span's start to the
+first note of the part, from half the beat before to the end of the span's first beat, of one of
+the chord's tones the chord before lacks, or keeps it; the times stay in order. Each roll draws the
+chords of the part among its `roll_parts` that names them longest, none when no part on it names any: a melody's roll shows nothing. As `for_song` runs again when the song is
 transposed, the names follow.
 
 ## Part views

@@ -241,6 +241,9 @@ pub struct Shown<'a> {
     /// Which chords the piano rolls show (experimental): none, the song's chart, or those
     /// detected from each part's notes.
     pub roll_chords: RollChords,
+    /// Whether a faint line falls across the piano rolls at every beat, the bar's first in a
+    /// color of its own (experimental).
+    pub beat_lines: bool,
     /// Keys held down on a MIDI instrument, outside its drum channel, one bit per key: drawn with
     /// an outline and a mark, over whatever color the key has. 0 with no MIDI input.
     pub held: u128,
@@ -309,7 +312,9 @@ pub struct Screen {
     /// The chords detected from each part's notes, transposed, as the rolls label them: each
     /// change's start and the chord's name, by part number. Empty for a screen not made for a
     /// song.
-    part_chords: Vec<Vec<(u64, String)>>,
+    part_chords: roll_chords::PartMarks,
+    /// As [`Screen::part_chords`], each change where it is struck.
+    part_chords_struck: roll_chords::PartMarks,
     /// How long each part names a chord, in microseconds, by part number: a roll shows the
     /// chords of the part on it that names them longest.
     part_chords_us: Vec<u64>,
@@ -476,6 +481,7 @@ impl Screen {
             has_chords: false,
             lyrics_h: 0.0,
             part_chords: Vec::new(),
+            part_chords_struck: Vec::new(),
             part_chords_us: Vec::new(),
         }
     }
@@ -551,8 +557,11 @@ impl Screen {
             }
         }
         screen.activity = timeline_heights(&sounding, &onsets);
-        (screen.part_chords, screen.part_chords_us) =
-            roll_chords::part_marks(song, parts, transpose);
+        (
+            screen.part_chords,
+            screen.part_chords_struck,
+            screen.part_chords_us,
+        ) = roll_chords::part_marks(song, parts, transpose);
         screen.views = screen
             .drum_parts
             .iter()
@@ -1055,6 +1064,11 @@ impl Screen {
                 .iter()
                 .map(|keyboard| Frame { keyboard, ..frame })
                 .collect();
+            if shown.beat_lines && !drums_only {
+                for frame in &frames {
+                    roll_chords::draw_beats(canvas, frame, &shown.song.tempo_map)?;
+                }
+            }
             let mut boxes = self.draw_notes(canvas, &frames, shown, &mut lits)?;
             // Auto-fit's arrows too: a chord's name keeps clear of them as of the notes.
             if let Some(fit) = &fit {
@@ -1554,7 +1568,12 @@ impl Screen {
                     roll_chords::draw(canvas, text, frame, boxes, &in_view)?;
                 }
             }
-            RollChords::Detected => {
+            RollChords::Detected | RollChords::Struck => {
+                let marks = if shown.roll_chords == RollChords::Struck {
+                    &self.part_chords_struck
+                } else {
+                    &self.part_chords
+                };
                 let place = Place::of(&shown);
                 let on_rolls = self.roll_parts(shown.played, shown.hidden, place);
                 for ((frame, parts), boxes) in frames.iter().zip(&on_rolls).zip(boxes) {
@@ -1563,7 +1582,7 @@ impl Screen {
                     else {
                         continue;
                     };
-                    roll_chords::draw(canvas, text, frame, boxes, &self.part_chords[part])?;
+                    roll_chords::draw(canvas, text, frame, boxes, &marks[part])?;
                 }
             }
         }
@@ -2883,6 +2902,7 @@ mod tests {
             transpose: 0,
             lyrics: None,
             roll_chords: RollChords::Off,
+            beat_lines: false,
             scheme: Scheme::default(),
             held: 0,
             held_drums: 0,
@@ -2929,6 +2949,7 @@ mod tests {
             transpose: 0,
             lyrics: None,
             roll_chords: RollChords::Off,
+            beat_lines: false,
             scheme: Scheme::default(),
             held: 0,
             held_drums: 0,
@@ -2973,6 +2994,7 @@ mod tests {
             transpose: 0,
             lyrics: None,
             roll_chords: RollChords::Off,
+            beat_lines: false,
             scheme: Scheme::default(),
             held: 0,
             held_drums: 0,
@@ -3303,6 +3325,7 @@ mod tests {
             transpose: 0,
             lyrics: None,
             roll_chords: RollChords::Off,
+            beat_lines: false,
             scheme: Scheme::default(),
             held: 0,
             held_drums: 0,
@@ -3481,6 +3504,7 @@ mod tests {
                 transpose: 0,
                 lyrics: None,
                 roll_chords: RollChords::Off,
+                beat_lines: false,
                 scheme: Scheme::default(),
                 held: 0,
                 held_drums: 0,
@@ -3589,6 +3613,7 @@ mod tests {
                 transpose: 0,
                 lyrics: None,
                 roll_chords: RollChords::Off,
+                beat_lines: false,
                 scheme: Scheme::default(),
                 held: 0,
                 held_drums: 0,

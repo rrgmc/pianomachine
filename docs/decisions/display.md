@@ -466,5 +466,30 @@ chart and chords detected per part** (2026-12-02).
   agree about 3 points more on root and major-minor, but lose the sevenths a chord player wants
   and a quarter of charted chords are.
 - **Experimental**: three beats in four is enough to read along, not to trust beat by beat, and
-  the chart is shown as written (solfège, untransposed). `--roll-chords off|chart|detected` starts
-  with a choice, for screenshots.
+  the chart is shown as written (solfège, untransposed). `--roll-chords off|chart|detected|struck`
+  starts with a choice, for screenshots.
+- **Detected chords can be drawn where they are struck, as a fourth choice beside the beat**
+  (2026-12-02): the chord is still named beat by beat, but its line falls at the earliest start of
+  a note bringing in one of its tones the chord before lacks, from half a beat before the beat to
+  the end of it; at the beat when none is struck there (a chord from a held note, or a rest).
+  **Why**: reading along, the eye follows the attacks; a line between two attacks reads as a cue
+  to play something there, and a chord pushed an eighth early had its line after the hands moved.
+  **Both are kept**: the beat is where the harmony is measured and reads as a bar grid; which
+  reads better while playing is still being tried. Only the line moves: the names, and what the
+  Package Builder measures against charts, are the beat's.
+
+## Beat lines can be drawn on the piano rolls
+
+**A faint line can fall across the piano rolls at every beat, the bar's first beat in a color of
+its own. An experimental setting, off by default, under the chords on the rolls; `--beat-lines
+on|off` at the start** (2026-12-02).
+
+- **Why**: reading along, a grid of beats shows where in the bar each note falls, and a bar's start
+  at a glance, without counting the notes' lengths.
+- **The beats a player counts**: the time signature's, but in a compound meter (6/8, 9/8, 12/8)
+  the dotted beats, two, three and four to a bar, as those meters are counted, not six to twelve
+  eighths (2026-12-02: a 12/8 song showed twelve lines a bar, too close to read). The metronome
+  still clicks the written beats. A file's signature is believed as it is written.
+- **Gray, and amber on the 1**: the gray is barely there, under every note color and under the
+  chords' blue lines; the bar's line is warm and a little brighter, so bars read apart from beats.
+- **Experimental**: whether it helps or clutters while playing is still being tried.

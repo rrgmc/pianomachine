@@ -145,6 +145,8 @@ notice-chords-on = Cifras sobre a letra ligadas
 notice-chords-off = Cifras sobre a letra desligadas
 notice-no-chords = Esta música não marca acordes
 notice-roll-chords = Acordes nos rolos: { $value }
+notice-beat-lines-on = Linhas dos tempos ligadas
+notice-beat-lines-off = Linhas dos tempos desligadas
 notice-lyrics-off = Letra desligada
 notice-note-names-on = Nomes das notas ligados
 notice-note-names-off = Nomes das notas desligados
@@ -194,6 +196,8 @@ settings-chords = Cifras sobre a letra
 settings-roll-chords = Acordes nos rolos
 settings-roll-chords-chart = a cifra da música
 settings-roll-chords-detected = detectados por parte
+settings-roll-chords-struck = detectados por parte, onde são tocados
+settings-beat-lines = Linhas dos tempos nos rolos
 
 ## O som e o banco SoundFont
 
