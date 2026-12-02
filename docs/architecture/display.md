@@ -144,9 +144,16 @@ chevrons, from `fit_arrow_ends`, which both share). A mark whose name would rise
 area's top, overlap the name of the mark below it, or find no gap between the boxes keeps only its
 line.
 
+A chord held long is named again: `roll_chords::with_repeats` adds, to the marks `in_view` gives
+(with the one before the view, the chord sounding now), the first `Beat::is_downbeat` at least half
+the lookahead after the chord's start, then half the lookahead after that, while the chord lasts
+(each mark carries its end: a detected span's, or the chart's next mark). A repeat is placed like a
+mark but draws no line. Counted from the chord's start, the repeats keep their bars as the roll
+falls.
+
 The marks come from `RollChords`. **The chart**: `Song::chord_marks` in view, as written, the same
 on every roll. **Detected**: `Screen::for_song` runs `pm_song::detect_parts` (the `Detector::PART`
-gate, a few milliseconds a song) and keeps, per part, each chord's start and its name transposed by
+gate, a few milliseconds a song) and keeps, per part, each chord's start, end and name transposed by
 the screen's transposition (`part_chords`), and how long the part names chords (`part_chords_us`).
 `RollChords::Struck` draws the same chords at `pm_song::struck_parts`' times instead
 (`part_chords_struck`, also kept by `for_song`): `Detector::struck` moves each span's start to the

@@ -418,7 +418,9 @@ from its own notes (`Am7`, `F#`, `C/E`, following a transposition), on the roll 
 holds the most chords: a part that plays one note at a time, such as the tune or the bass,
 gets none. A detected chord's line falls at the beat it is named from, or, with **detected per
 part, where struck**, where the chord's notes are played, so a chord played a little early or late
-lines up with its notes. Detected chords agree with a human chart about three beats in four.
+lines up with its notes. A chord held for a long time is named again, with no line, at a bar line
+about half a roll further up, so its name stays in sight while it lasts. Detected chords agree with
+a human chart about three beats in four.
 
 **Beat lines on the rolls** (Settings, under Experimental; off at first, or `--beat-lines on`)
 draws a faint gray line across the piano rolls at every beat, falling with the notes, and an amber
