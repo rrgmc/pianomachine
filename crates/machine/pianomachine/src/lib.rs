@@ -2,19 +2,20 @@
 //!
 //! ```text
 //! pianomachine [--soundfont BANK.sf2] [--packages DIR]... [--play] [--part N,N] [--mute N,N]
-//!              [--solo N,N] [--rolls N] [--roll R:N,N]... [--roll-name R:NAME]... [--no-lights] [--timelines]
-//!              [--drums] [SONG.mid]
+//!              [--solo N,N] [--columns N] [--column C:N,N]... [--column-name C:NAME]...
+//!              [--no-lights] [--timelines] [--drums] [SONG.mid]
 //! pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT]
-//!              [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--rolls N]
-//!              [--roll R:N,N]... [--roll-name R:NAME]... [SONG.mid]
+//!              [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--columns N]
+//!              [--column C:N,N]... [--column-name C:NAME]... [SONG.mid]
 //! ```
 //!
 //! The app opens on the **song browser**: every song of every `.pmpkg` package in the data
 //! folder's `packages` folder, in folders given with `--packages`, and in `PM_PACKAGES` (a path
-//! list); `PM_DATA` names another data folder. Typing searches titles and artists, and filters show the songs opened last, the songs
-//! starred or one package's; Enter or a click opens the song, Esc goes back to the browser. A MIDI or KAR file given on the command line or dropped on the window plays on its own,
-//! with one automatic part per channel. A `.pmpkg` given or dropped is added: copied into the
-//! packages folder and listed (see [`opened`]).
+//! list); `PM_DATA` names another data folder. Typing searches titles and artists, and filters
+//! show the songs opened last, the songs starred or one package's; Enter or a click opens the song,
+//! Esc goes back to the browser. A MIDI or KAR file given on the command line or dropped on the
+//! window plays on its own, with one automatic part per channel. A `.pmpkg` given or dropped is
+//! added: copied into the packages folder and listed (see [`opened`]).
 //!
 //! The SoundFont comes from `--soundfont`, else from `PM_SOUNDFONT`. With neither, the app plays
 //! the recommended Colombo GM GS2 from the data folder's `soundfonts` folder; until it is there,
@@ -41,19 +42,19 @@
 //! all. `--part`, `--mute` and `--solo` set them by part number, from 1, at the start. Tab opens
 //! and closes the Parts panel.
 //!
-//! There can be **several piano rolls** side by side, so a part with many notes does not bury the
-//! others. Alt+`-` and Alt+`=`, or the Parts panel's Piano rolls stepper, take one away and
-//! add one, as many as the window has room for; taking one away takes the rightmost empty roll, or
-//! puts the last roll's parts on the one before it. A part played has a roll chip in the
-//! Parts panel, in its roll's color with several rolls: a click on it, Alt with its number, or
-//! Alt+Enter on the cursor, moves the part to the next roll; Alt+Shift with its number, or
-//! Alt+Shift+Enter, puts it alone on a new roll and plays it. Only the parts played fall, on whichever roll: each roll's keys run over only the
-//! notes of its own parts played, and a roll with none played shows an octave, dimmed.
-//! Alt+`]`, or the View panel's Rotate, rotates the rolls: every part moves to
-//! the next roll and the last roll's to the first, so the rolls trade places (1 to 2, 2 to 3, 3 to
-//! 1); Alt+`[` rotates them the other way.
-//! Alt+`0` moves every part back to the first roll; `--rolls N` and `--roll R:N,N` (parts on
-//! roll R, from 1) set them at the start.
+//! There can be **several columns** side by side, so a part with many notes does not bury the
+//! others. Alt+`-` and Alt+`=`, or the Parts panel's Columns stepper, take one away and
+//! add one, as many as the window has room for; taking one away takes the rightmost empty column,
+//! or puts the last column's parts on the one before it. A part played has a column chip in the
+//! Parts panel, in its column's color with several columns: a click on it, Alt with its number, or
+//! Alt+Enter on the cursor, moves the part to the next column; Alt+Shift with its number, or
+//! Alt+Shift+Enter, puts it alone on a new column and plays it. Only the parts played fall, on
+//! whichever column: each column's keys run over only the notes of its own parts played, and a
+//! column with none played shows an octave, dimmed. Alt+`]`, or the View panel's Rotate, rotates
+//! the columns: every part moves to the next column and the last column's to the first, so the
+//! columns trade places (1 to 2, 2 to 3, 3 to 1); Alt+`[` rotates them the other way.
+//! Alt+`0` moves every part back to the first column; `--columns N` and `--column C:N,N` (parts on
+//! column R, from 1) set them at the start.
 //! **R**, or Reset in the Parts panel, puts every part back as the song opened; the
 //! first press only asks ("Sure?"), and a second within a few seconds confirms it.
 //!
@@ -64,7 +65,8 @@
 //!
 //! Beside each part's name a light is lit while a note of the part sounds, so the parts playing
 //! can be told apart by ear and eye; **N** turns the lights off and on (`--no-lights` at the
-//! start), and the choice is remembered for the next start. In the colors by part, each part's name is drawn in its color.
+//! start), and the choice is remembered for the next start. In the colors by part, each part's name
+//! is drawn in its color.
 //!
 //! The drum lanes are shown while a part with drums is played; **D** keeps them shown whenever the
 //! song has drums (`--drums` at the start), with the drums of the parts not played falling dimmed,
@@ -95,7 +97,7 @@
 //! count-in, click volume, lyrics, names, repeats, auto-fit, colors) are remembered in
 //! `settings.json` (see [`settings`]) when changed in the app; a command line switch is for its run
 //! only.
-//! The screen shows the parts played, with the parts on the other rolls beside them. The Parts
+//! The screen shows the parts played, with the parts on the other columns beside them. The Parts
 //! panel's Show every part starts a mode in which every part is played, so every part falls; the
 //! roles change as usual, and a second click puts every part back as it was before. Starting it
 //! also colors the notes by part until it ends, then puts the colors back.
@@ -107,10 +109,10 @@
 //! each MIDI output), **I** the input (none, then each MIDI input), **T** turns thru on and off
 //! (what is played on the input sounds with the song). **Shift+O** and **Shift+I**, or a click on
 //! "Out:" or "In:" in the status line, open a list of the outputs or inputs to pick from with the
-//! arrows and Enter, or a click; `--port-list out|in` draws one in a screenshot. `--midi-out NAME` and `--midi-in NAME`
-//! choose them at the start by name or part of one, `--midi-thru` turns thru on, `--midi-thin`
-//! thins the song's messages for a slow link such as Bluetooth MIDI; `--held KEYS`
-//! and `--held-drums KEYS` draw keys and drum pads as held in a screenshot.
+//! arrows and Enter, or a click; `--port-list out|in` draws one in a screenshot. `--midi-out NAME`
+//! and `--midi-in NAME` choose them at the start by name or part of one, `--midi-thru` turns thru
+//! on, `--midi-thin` thins the song's messages for a slow link such as Bluetooth MIDI; `--held
+//! KEYS` and `--held-drums KEYS` draw keys and drum pads as held in a screenshot.
 //!
 //! **Ctrl+L**, on either screen, opens the list of languages the app speaks (US English and
 //! Brazilian Portuguese, each named in itself, after the system's): the choice takes effect at
@@ -122,9 +124,9 @@
 //! The title row's Practice, View and Settings open a panel at the side of the song, over the
 //! notes. The Parts panel starts pinned beside them, and its Pin button moves it over them; the
 //! pin and the slim panel are remembered.
-//! **G** shows each part's timeline in the Parts panel in place of its roles, remembered. **Ctrl+,** opens and closes
-//! Settings, and Escape closes the panel open. `--panel practice|view|settings` draws one in a
-//! screenshot. See `pm_display::panels`.
+//! **G** shows each part's timeline in the Parts panel in place of its roles, remembered.
+//! **Ctrl+,** opens and closes Settings, and Escape closes the panel open. `--panel
+//! practice|view|settings` draws one in a screenshot. See `pm_display::panels`.
 
 mod audio;
 mod bank;
@@ -184,8 +186,8 @@ const SEEK_STEP_US: u64 = 5_000_000;
 /// How much larger lyrics are than the rest of the text.
 const LYRICS_SCALE: f32 = 1.6;
 
-/// The most characters a roll's name takes.
-const ROLL_NAME_MAX: usize = 40;
+/// The most characters a column's name takes.
+const COLUMN_NAME_MAX: usize = 40;
 
 /// How long a notice stays on the screen.
 const NOTICE_FOR: Duration = Duration::from_millis(2_500);
@@ -251,16 +253,16 @@ fn keys_sheet(page: usize) -> HelpSheet {
             ],
         ),
         section(
-            "keys-section-rolls",
+            "keys-section-columns",
             &[
-                ("Alt+1-9", "keys-next-roll"),
-                ("Alt+Shift+1-9", "keys-new-roll"),
-                ("Alt+Enter", "keys-picked-next-roll"),
-                ("Alt+Shift+Enter", "keys-picked-new-roll"),
-                ("Alt+- / Alt+=", "keys-fewer-more-rolls"),
-                ("Alt+[ / Alt+]", "keys-rotate-rolls"),
-                ("Alt+0", "keys-all-first-roll"),
-                ("Alt+N", "keys-name-roll"),
+                ("Alt+1-9", "keys-next-column"),
+                ("Alt+Shift+1-9", "keys-new-column"),
+                ("Alt+Enter", "keys-picked-next-column"),
+                ("Alt+Shift+Enter", "keys-picked-new-column"),
+                ("Alt+- / Alt+=", "keys-fewer-more-columns"),
+                ("Alt+[ / Alt+]", "keys-rotate-columns"),
+                ("Alt+0", "keys-all-first-column"),
+                ("Alt+N", "keys-name-column"),
             ],
         ),
         section(
@@ -324,15 +326,15 @@ const MIDI_USAGE: &str = "\n       MIDI: [--midi-out NAME] [--midi-in NAME] [--m
 const MIDI_USAGE: &str = "";
 
 const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] [--packages DIR]...                      [--play] \
-                     [--part N,N] [--mute N,N] [--solo N,N] [--rolls N] [--roll R:N,N]... \
-                     [--roll-name R:NAME]... [--speed PERCENT] \
+                     [--part N,N] [--mute N,N] [--solo N,N] [--columns N] [--column C:N,N]... \
+                     [--column-name C:NAME]... [--speed PERCENT] \
                      [--transpose N] \
                      [--loop A,B] [--metronome] [--no-count-in] [--click-volume PERCENT] \
                      [--lyrics on|off] [--chords on|off] [--roll-chords off|chart|detected|struck] [--beat-lines on|off] [--last-chord on|off] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--no-lights] [--timelines] [--drums] \
                      [--colors pitch|part] [--api-port N | --no-api] [SONG.mid | PACKAGE.pmpkg]\n       \
                      pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT] \
-                     [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--rolls N] \
-                     [--roll R:N,N]... [--roll-name R:NAME]... \
+                     [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--columns N] \
+                     [--column C:N,N]... [--column-name C:NAME]... \
                      [--speed PERCENT] \
                      [--transpose N] [--loop A,B] [--keys PAGE] [--language-list] [--panel parts|practice|view|settings|none] [--panel-over] \
                      [SONG.mid | PACKAGE.pmpkg [--by-channel]]\n       \
@@ -354,13 +356,13 @@ struct Args {
     part: Vec<usize>,
     /// Parts soloed at the start, numbered from 0.
     solo: Vec<usize>,
-    /// How many piano rolls there are at the start (`--rolls`), at least as many as `roll` needs.
-    rolls: u8,
-    /// Parts on a piano roll other than the first at the start (`--roll`), as (part, roll),
+    /// How many columns there are at the start (`--columns`), at least as many as `column` needs.
+    columns: u8,
+    /// Parts on a column other than the first at the start (`--column`), as (part, column),
     /// both numbered from 0.
-    roll: Vec<(usize, u8)>,
-    /// Piano rolls named at the start (`--roll-name`), as (roll, name), the roll numbered from 0.
-    roll_names: Vec<(u8, String)>,
+    column: Vec<(usize, u8)>,
+    /// Columns named at the start (`--column-name`), as (column, name), the column numbered from 0.
+    column_names: Vec<(u8, String)>,
     /// Whether the parts list has its lights, lit while a part's note sounds.
     lights: bool,
     /// Whether the Parts panel shows the parts' timelines in place of their roles (`--timelines`).
@@ -380,11 +382,11 @@ struct Args {
     lyrics: bool,
     /// Whether the chords a song marks are drawn over its lyrics at the start (`--chords`).
     chords: bool,
-    /// Which chords the piano rolls show at the start (`--roll-chords`).
+    /// Which chords the columns show at the start (`--roll-chords`).
     roll_chords: RollChords,
-    /// Whether a line falls across the rolls at every beat at the start (`--beat-lines`).
+    /// Whether a line falls across the columns at every beat at the start (`--beat-lines`).
     beat_lines: bool,
-    /// Whether the chord that last reached the keyboard is named in each roll's corner at the
+    /// Whether the chord that last reached the keyboard is named in each column's corner at the
     /// start (`--last-chord`).
     last_chord: bool,
     /// Whether falling notes carry their names at the start.
@@ -462,48 +464,48 @@ fn held_keys(option: &str, list: Option<std::ffi::OsString>) -> Result<u128> {
         })
 }
 
-/// The parts a `--roll` puts on a roll, `R:N,N` such as `2:3,4` (parts 3 and 4 on roll 2), as
-/// (part, roll), both numbered from 0.
-fn roll_parts(given: Option<std::ffi::OsString>) -> Result<Vec<(usize, u8)>> {
-    let given = given.context("--roll needs a roll and part numbers, such as 2:3,4")?;
+/// The parts a `--column` puts on a column, `C:N,N` such as `2:3,4` (parts 3 and 4 on column 2), as
+/// (part, column), both numbered from 0.
+fn column_parts(given: Option<std::ffi::OsString>) -> Result<Vec<(usize, u8)>> {
+    let given = given.context("--column needs a column and part numbers, such as 2:3,4")?;
     let given = given.to_string_lossy();
-    let (roll, parts) = given
+    let (column, parts) = given
         .split_once(':')
-        .context("--roll needs a roll and part numbers, such as 2:3,4")?;
-    let roll: u8 = roll
+        .context("--column needs a column and part numbers, such as 2:3,4")?;
+    let column: u8 = column
         .trim()
         .parse()
         .ok()
-        .filter(|r| (1..=Screen::MAX_ROLLS).contains(r))
+        .filter(|r| (1..=Screen::MAX_COLUMNS).contains(r))
         .with_context(|| {
             format!(
-                "--roll: {roll} is not a roll from 1 to {}",
-                Screen::MAX_ROLLS
+                "--column: {column} is not a column from 1 to {}",
+                Screen::MAX_COLUMNS
             )
         })?;
-    let parts = part_numbers("--roll", Some(parts.into()))?;
-    Ok(parts.into_iter().map(|part| (part, roll - 1)).collect())
+    let parts = part_numbers("--column", Some(parts.into()))?;
+    Ok(parts.into_iter().map(|part| (part, column - 1)).collect())
 }
 
-/// A roll and its name from `--roll-name`, such as `2:Left hand`, the roll numbered from 0.
-fn roll_name(given: Option<std::ffi::OsString>) -> Result<(u8, String)> {
-    let given = given.context("--roll-name needs a roll and a name, such as 2:Left hand")?;
+/// A column and its name from `--column-name`, such as `2:Left hand`, the column numbered from 0.
+fn column_name(given: Option<std::ffi::OsString>) -> Result<(u8, String)> {
+    let given = given.context("--column-name needs a column and a name, such as 2:Left hand")?;
     let given = given.to_string_lossy();
-    let (roll, name) = given
+    let (column, name) = given
         .split_once(':')
-        .context("--roll-name needs a roll and a name, such as 2:Left hand")?;
-    let roll: u8 = roll
+        .context("--column-name needs a column and a name, such as 2:Left hand")?;
+    let column: u8 = column
         .trim()
         .parse()
         .ok()
-        .filter(|r| (1..=Screen::MAX_ROLLS).contains(r))
+        .filter(|r| (1..=Screen::MAX_COLUMNS).contains(r))
         .with_context(|| {
             format!(
-                "--roll-name: {roll} is not a roll from 1 to {}",
-                Screen::MAX_ROLLS
+                "--column-name: {column} is not a column from 1 to {}",
+                Screen::MAX_COLUMNS
             )
         })?;
-    Ok((roll - 1, name.trim().to_owned()))
+    Ok((column - 1, name.trim().to_owned()))
 }
 
 /// Part numbers from a `--part` or `--mute` list such as `1,3`, numbered from 0.
@@ -543,9 +545,9 @@ fn parse_args(
         part: Vec::new(),
         mute: Vec::new(),
         solo: Vec::new(),
-        rolls: 1,
-        roll: Vec::new(),
-        roll_names: Vec::new(),
+        columns: 1,
+        column: Vec::new(),
+        column_names: Vec::new(),
         lights: settings.display.part_lights || LIGHTS_ALWAYS,
         timelines: settings.display.part_timelines,
         translate_instruments: settings.display.translate_instruments,
@@ -621,17 +623,20 @@ fn parse_args(
             Some("--part") => args.part = part_numbers("--part", it.next())?,
             Some("--mute") => args.mute = part_numbers("--mute", it.next())?,
             Some("--solo") => args.solo = part_numbers("--solo", it.next())?,
-            Some("--rolls") => {
-                args.rolls = it
+            // `--rolls`, `--roll` and `--roll-name` are the names before 0.9, kept for scripts.
+            Some("--columns" | "--rolls") => {
+                args.columns = it
                     .next()
                     .and_then(|s| s.to_str()?.parse().ok())
-                    .filter(|n| (1..=Screen::MAX_ROLLS).contains(n))
+                    .filter(|n| (1..=Screen::MAX_COLUMNS).contains(n))
                     .with_context(|| {
-                        format!("--rolls needs a number from 1 to {}", Screen::MAX_ROLLS)
+                        format!("--columns needs a number from 1 to {}", Screen::MAX_COLUMNS)
                     })?;
             }
-            Some("--roll") => args.roll.extend(roll_parts(it.next())?),
-            Some("--roll-name") => args.roll_names.push(roll_name(it.next())?),
+            Some("--column" | "--roll") => args.column.extend(column_parts(it.next())?),
+            Some("--column-name" | "--roll-name") => {
+                args.column_names.push(column_name(it.next())?)
+            }
             Some("--no-lights") => args.lights = false,
             Some("--timelines") => args.timelines = true,
             Some("--drums") => args.drums = true,
@@ -1121,15 +1126,15 @@ struct Loaded {
     /// Whether each part is soloed, by part number: while any is, the others and the notes in no
     /// part are silent too. [`App::sync_mutes`] gives the audio thread what results.
     solo: Vec<bool>,
-    /// The piano roll each part's notes fall on, from 0, by part number: always below `rolls`.
-    roll: Vec<u8>,
-    /// How many piano rolls there are: from 1 to [`Screen::MAX_ROLLS`].
-    rolls: u8,
-    /// Each piano roll's name, by roll from 0; empty for none. At least `rolls` long: past them,
-    /// the names of the rolls taken away, most recent first, which a roll added takes back, so a
-    /// roll taken away by mistake comes back named. Never saved but in a view, and then only the
-    /// rolls there are.
-    roll_names: Vec<String>,
+    /// The column each part's notes fall on, from 0, by part number: always below `columns`.
+    column: Vec<u8>,
+    /// How many columns there are: from 1 to [`Screen::MAX_COLUMNS`].
+    columns: u8,
+    /// Each column's name, by column from 0; empty for none. At least `columns` long: past them,
+    /// the names of the columns taken away, most recent first, which a column added takes back, so
+    /// a column taken away by mistake comes back named. Never saved but in a view, and then only
+    /// the columns there are.
+    column_names: Vec<String>,
     /// The part the parts list's cursor is on, once it has been moved.
     cursor: Option<usize>,
     /// The part with the most melodic notes, or the first: in focus mode, the part in focus until
@@ -1172,9 +1177,9 @@ impl Loaded {
             every: vec![true; count],
             muted: vec![false; count],
             solo: vec![false; count],
-            roll: vec![0; count],
-            rolls: 1,
-            roll_names: vec![String::new()],
+            column: vec![0; count],
+            columns: 1,
+            column_names: vec![String::new()],
             cursor: None,
             busiest,
             sings,
@@ -1185,7 +1190,7 @@ impl Loaded {
     }
 
     /// Every part back as the song opened: only the busiest played, none muted or soloed,
-    /// one piano roll, every drum lane sounding, and the Play all mode off. The cursor and the
+    /// one column, every drum lane sounding, and the Play all mode off. The cursor and the
     /// scroll stay.
     fn reset(&mut self) {
         self.play_all = false;
@@ -1193,62 +1198,62 @@ impl Loaded {
         for switches in [&mut self.muted, &mut self.solo] {
             switches.fill(false);
         }
-        self.roll.fill(0);
-        self.rolls = 1;
-        self.roll_names = vec![String::new()];
+        self.column.fill(0);
+        self.columns = 1;
+        self.column_names = vec![String::new()];
         self.drum_muted = [false; DrumLane::ALL.len()];
         self.drum_solo = [false; DrumLane::ALL.len()];
     }
 
-    /// Moves `part` to the next piano roll, from the last back to the first; with `back`, to the
-    /// one before. Never makes a roll: a click on the part's roll chip, or Alt with the part's
+    /// Moves `part` to the next column, from the last back to the first; with `back`, to the
+    /// one before. Never makes a column: a click on the part's column chip, or Alt with the part's
     /// number.
-    fn step_roll(&mut self, part: usize, back: bool) {
-        let rolls = self.rolls;
-        if let Some(roll) = self.roll.get_mut(part) {
-            let step = if back { rolls - 1 } else { 1 };
-            *roll = (*roll + step) % rolls;
+    fn step_column(&mut self, part: usize, back: bool) {
+        let columns = self.columns;
+        if let Some(column) = self.column.get_mut(part) {
+            let step = if back { columns - 1 } else { 1 };
+            *column = (*column + step) % columns;
         }
     }
 
-    /// Puts `part` alone on a new piano roll, right of the others, and plays it, as only a part
+    /// Puts `part` alone on a new column, right of the others, and plays it, as only a part
     /// played falls: Alt+Shift with the part's number. Refused,
-    /// saying why, with as many rolls as there can be, or when the part is alone on the last roll
-    /// and played already; alone there and not played, it is only played.
-    fn new_roll(&mut self, part: usize) -> Result<(), String> {
-        let Some(&roll) = self.roll.get(part) else {
-            return Err(say_with("rolls-no-part", &[("part", (part + 1).into())]));
+    /// saying why, with as many columns as there can be, or when the part is alone on the last
+    /// column and played already; alone there and not played, it is only played.
+    fn new_column(&mut self, part: usize) -> Result<(), String> {
+        let Some(&column) = self.column.get(part) else {
+            return Err(say_with("columns-no-part", &[("part", (part + 1).into())]));
         };
-        let last = self.rolls - 1;
-        let alone = self.roll.iter().filter(|&&r| r == last).count() == 1;
-        if roll == last && alone && last > 0 {
+        let last = self.columns - 1;
+        let alone = self.column.iter().filter(|&&r| r == last).count() == 1;
+        if column == last && alone && last > 0 {
             if self.played[part] {
-                return Err(say_with("rolls-alone", &[("part", (part + 1).into())]));
+                return Err(say_with("columns-alone", &[("part", (part + 1).into())]));
             }
             self.set_played(part, true);
             return Ok(());
         }
-        self.add_roll()?;
-        self.roll[part] = self.rolls - 1;
+        self.add_column()?;
+        self.column[part] = self.columns - 1;
         self.set_played(part, true);
         Ok(())
     }
 
-    /// Moves every part to the next piano roll, the last roll's parts to the first, so each roll
+    /// Moves every part to the next column, the last column's parts to the first, so each column
     /// takes the place right of it (1 to 2, 2 to 3, 3 to 1) and the rightmost the first place;
-    /// with `back`, the other way. An empty roll moves too. Refused with one roll.
-    fn rotate_rolls(&mut self, back: bool) -> Result<(), String> {
-        let rolls = self.rolls;
-        if rolls <= 1 {
-            return Err(say("rolls-nothing-to-rotate"));
+    /// with `back`, the other way. An empty column moves too. Refused with one column.
+    fn rotate_columns(&mut self, back: bool) -> Result<(), String> {
+        let columns = self.columns;
+        if columns <= 1 {
+            return Err(say("columns-nothing-to-rotate"));
         }
-        let step = if back { rolls - 1 } else { 1 };
-        for roll in &mut self.roll {
-            *roll = (*roll + step) % rolls;
+        let step = if back { columns - 1 } else { 1 };
+        for column in &mut self.column {
+            *column = (*column + step) % columns;
         }
-        // A name stays with its roll's parts.
-        self.pad_roll_names();
-        let names = &mut self.roll_names[..usize::from(rolls)];
+        // A name stays with its column's parts.
+        self.pad_column_names();
+        let names = &mut self.column_names[..usize::from(columns)];
         if back {
             names.rotate_left(1);
         } else {
@@ -1257,92 +1262,92 @@ impl Loaded {
         Ok(())
     }
 
-    /// One piano roll more, with no part on it, right of the others; refused, saying why, with as
+    /// One column more, with no part on it, right of the others; refused, saying why, with as
     /// many as there can be.
-    fn add_roll(&mut self) -> Result<(), String> {
-        if self.rolls >= Screen::MAX_ROLLS {
+    fn add_column(&mut self) -> Result<(), String> {
+        if self.columns >= Screen::MAX_COLUMNS {
             return Err(say_with(
-                "rolls-at-most",
-                &[("count", Screen::MAX_ROLLS.into())],
+                "columns-at-most",
+                &[("count", Screen::MAX_COLUMNS.into())],
             ));
         }
-        self.rolls += 1;
-        // The name of the roll last taken away, if any, is the new roll's.
-        if self.roll_names.len() < usize::from(self.rolls) {
-            self.roll_names.push(String::new());
+        self.columns += 1;
+        // The name of the column last taken away, if any, is the new column's.
+        if self.column_names.len() < usize::from(self.columns) {
+            self.column_names.push(String::new());
         }
         Ok(())
     }
 
-    /// The name of piano roll `roll`, from 0; empty for none.
-    fn roll_name(&self, roll: u8) -> &str {
-        self.roll_names
-            .get(usize::from(roll))
-            .filter(|_| roll < self.rolls)
+    /// The name of column `column`, from 0; empty for none.
+    fn column_name(&self, column: u8) -> &str {
+        self.column_names
+            .get(usize::from(column))
+            .filter(|_| column < self.columns)
             .map_or("", String::as_str)
     }
 
-    /// Names piano roll `roll`, from 0; an empty `name` takes its name away. A roll past the
-    /// rolls there are is left alone.
-    fn name_roll(&mut self, roll: u8, name: &str) {
-        if roll < self.rolls {
-            self.pad_roll_names();
-            self.roll_names[usize::from(roll)] = name.trim().to_owned();
+    /// Names column `column`, from 0; an empty `name` takes its name away. A column past the
+    /// columns there are is left alone.
+    fn name_column(&mut self, column: u8, name: &str) {
+        if column < self.columns {
+            self.pad_column_names();
+            self.column_names[usize::from(column)] = name.trim().to_owned();
         }
     }
 
-    /// The rolls' names, one a roll.
-    fn current_roll_names(&self) -> Vec<String> {
-        (0..self.rolls)
-            .map(|roll| self.roll_name(roll).to_owned())
+    /// The columns' names, one a column.
+    fn current_column_names(&self) -> Vec<String> {
+        (0..self.columns)
+            .map(|column| self.column_name(column).to_owned())
             .collect()
     }
 
-    /// Makes [`Loaded::roll_names`] at least as long as the rolls, with no name for those it
+    /// Makes [`Loaded::column_names`] at least as long as the columns, with no name for those it
     /// lacked.
-    fn pad_roll_names(&mut self) {
-        let rolls = usize::from(self.rolls);
-        if self.roll_names.len() < rolls {
-            self.roll_names.resize(rolls, String::new());
+    fn pad_column_names(&mut self) {
+        let columns = usize::from(self.columns);
+        if self.column_names.len() < columns {
+            self.column_names.resize(columns, String::new());
         }
     }
 
-    /// One piano roll fewer: the rightmost with no part on it, or else the last, whose parts go to
-    /// the one before it. Refused with one roll left.
-    fn remove_roll(&mut self) -> Result<(), String> {
-        if self.rolls <= 1 {
-            return Err(say("rolls-at-least"));
+    /// One column fewer: the rightmost with no part on it, or else the last, whose parts go to
+    /// the one before it. Refused with one column left.
+    fn remove_column(&mut self) -> Result<(), String> {
+        if self.columns <= 1 {
+            return Err(say("columns-at-least"));
         }
-        let gone = (0..self.rolls)
+        let gone = (0..self.columns)
             .rev()
-            .find(|r| !self.roll.contains(r))
-            .unwrap_or(self.rolls - 1);
-        // An empty roll's place closes up; the last roll's parts join the one before it.
-        for roll in &mut self.roll {
-            if *roll >= gone {
-                *roll -= 1;
+            .find(|r| !self.column.contains(r))
+            .unwrap_or(self.columns - 1);
+        // An empty column's place closes up; the last column's parts join the one before it.
+        for column in &mut self.column {
+            if *column >= gone {
+                *column -= 1;
             }
         }
-        self.rolls -= 1;
-        // Its name waits past the rolls for the next roll added.
-        self.roll_names.resize(
-            self.roll_names.len().max(usize::from(gone) + 1),
+        self.columns -= 1;
+        // Its name waits past the columns for the next column added.
+        self.column_names.resize(
+            self.column_names.len().max(usize::from(gone) + 1),
             String::new(),
         );
-        let name = self.roll_names.remove(usize::from(gone));
-        self.roll_names.insert(usize::from(self.rolls), name);
+        let name = self.column_names.remove(usize::from(gone));
+        self.column_names.insert(usize::from(self.columns), name);
         Ok(())
     }
 
-    /// Sets the piano rolls as the command line gives them: `rolls` of them, or as many as the
-    /// highest roll in `roll` needs, and each part of `roll`, (part, roll), on its roll.
-    fn place_rolls(&mut self, rolls: u8, roll: &[(usize, u8)]) {
-        let needed = roll.iter().map(|&(_, r)| r + 1).max().unwrap_or(1);
-        self.rolls = rolls.max(needed).clamp(1, Screen::MAX_ROLLS);
-        self.roll_names = vec![String::new(); usize::from(self.rolls)];
-        for &(part, r) in roll {
-            if let Some(slot) = self.roll.get_mut(part) {
-                *slot = r.min(self.rolls - 1);
+    /// Sets the columns as the command line gives them: `columns` of them, or as many as the
+    /// highest column in `column` needs, and each part of `column`, (part, column), on its column.
+    fn place_columns(&mut self, columns: u8, column: &[(usize, u8)]) {
+        let needed = column.iter().map(|&(_, r)| r + 1).max().unwrap_or(1);
+        self.columns = columns.max(needed).clamp(1, Screen::MAX_COLUMNS);
+        self.column_names = vec![String::new(); usize::from(self.columns)];
+        for &(part, r) in column {
+            if let Some(slot) = self.column.get_mut(part) {
+                *slot = r.min(self.columns - 1);
             }
         }
     }
@@ -1367,7 +1372,8 @@ impl Loaded {
         }
     }
 
-    /// Plays the parts given (`--part`) and no other; none given, or none in the song, leaves the parts as they are.
+    /// Plays the parts given (`--part`) and no other; none given, or none in the song, leaves the
+    /// parts as they are.
     fn play_parts(&mut self, parts: &[usize]) {
         let count = self.played.len();
         let mut given = parts.iter().filter(|&&part| part < count);
@@ -1466,8 +1472,8 @@ impl Loaded {
             } else {
                 &self.played
             },
-            roll: &self.roll,
-            rolls: self.rolls,
+            column: &self.column,
+            columns: self.columns,
             note_names,
             repeated_names,
             muted: &self.muted,
@@ -1501,7 +1507,7 @@ impl Loaded {
                 played: self.played[i],
                 muted: self.muted[i],
                 solo: self.solo[i],
-                roll: self.roll[i],
+                column: self.column[i],
                 color: (scheme == Scheme::Part).then(|| colors[i]),
                 sounding: sounding.as_ref().map(|s| s[i]),
                 sings: self.sings[i],
@@ -1547,11 +1553,11 @@ impl Loaded {
             name,
             // A loose file's parts are by channel.
             by_channel: self.grouping().is_none_or(|g| g == Grouping::ByChannel),
-            rolls: self.rolls,
-            roll_names: if self.current_roll_names().iter().all(String::is_empty) {
+            columns: self.columns,
+            column_names: if self.current_column_names().iter().all(String::is_empty) {
                 Vec::new()
             } else {
-                self.current_roll_names()
+                self.current_column_names()
             },
             parts: self
                 .parts
@@ -1564,7 +1570,7 @@ impl Loaded {
                     played: self.played[i],
                     muted: self.muted[i],
                     solo: self.solo[i],
-                    roll: self.roll[i],
+                    column: self.column[i],
                 })
                 .collect(),
             drum_muted: self.drum_muted.to_vec(),
@@ -1578,9 +1584,9 @@ impl Loaded {
             played: self.played.clone(),
             muted: self.muted.clone(),
             solo: self.solo.clone(),
-            roll: self.roll.clone(),
-            rolls: self.rolls,
-            roll_names: self.current_roll_names(),
+            column: self.column.clone(),
+            columns: self.columns,
+            column_names: self.current_column_names(),
             drum_muted: self.drum_muted,
             drum_solo: self.drum_solo,
         }
@@ -1588,20 +1594,20 @@ impl Loaded {
 
     /// The switches `view` gives this song, finding each part by what it is (see
     /// [`views::match_parts`]): a part of the song the view does not find is neither played,
-    /// muted nor soloed, on the first roll, and the busiest is played when the view plays none.
+    /// muted nor soloed, on the first column, and the busiest is played when the view plays none.
     /// Also how many of the view's parts the song no longer has.
     fn switches_of(&self, view: &views::View) -> (Switches, usize) {
         let found = views::match_parts(&view.parts, &self.parts.parts);
         let count = self.parts.parts.len();
-        let rolls = view.rolls.clamp(1, Screen::MAX_ROLLS);
+        let columns = view.columns.clamp(1, Screen::MAX_COLUMNS);
         let mut switches = Switches {
             played: vec![false; count],
             muted: vec![false; count],
             solo: vec![false; count],
-            roll: vec![0; count],
-            rolls,
-            roll_names: (0..usize::from(rolls))
-                .map(|r| view.roll_names.get(r).cloned().unwrap_or_default())
+            column: vec![0; count],
+            columns,
+            column_names: (0..usize::from(columns))
+                .map(|r| view.column_names.get(r).cloned().unwrap_or_default())
                 .collect(),
             drum_muted: [false; DrumLane::ALL.len()],
             drum_solo: [false; DrumLane::ALL.len()],
@@ -1611,7 +1617,7 @@ impl Loaded {
                 switches.played[part] = setting.played;
                 switches.muted[part] = setting.muted;
                 switches.solo[part] = setting.solo;
-                switches.roll[part] = setting.roll.min(rolls - 1);
+                switches.column[part] = setting.column.min(columns - 1);
             }
         }
         if !switches.played.contains(&true)
@@ -1639,9 +1645,9 @@ impl Loaded {
             played: self.played,
             muted: self.muted,
             solo: self.solo,
-            roll: self.roll,
-            rolls: self.rolls,
-            roll_names: self.roll_names,
+            column: self.column,
+            columns: self.columns,
+            column_names: self.column_names,
             drum_muted: self.drum_muted,
             drum_solo: self.drum_solo,
         } = switches;
@@ -1661,10 +1667,10 @@ struct Switches {
     played: Vec<bool>,
     muted: Vec<bool>,
     solo: Vec<bool>,
-    roll: Vec<u8>,
-    rolls: u8,
-    /// One a roll.
-    roll_names: Vec<String>,
+    column: Vec<u8>,
+    columns: u8,
+    /// One a column.
+    column_names: Vec<String>,
     drum_muted: [bool; DrumLane::ALL.len()],
     drum_solo: [bool; DrumLane::ALL.len()],
 }
@@ -1751,11 +1757,11 @@ struct App {
     lyrics_shown: bool,
     /// Whether the chords a song marks are drawn over its lyrics (Settings, experimental).
     chords_shown: bool,
-    /// Which chords the piano rolls show (Settings, experimental).
+    /// Which chords the columns show (Settings, experimental).
     roll_chords: RollChords,
-    /// Whether a line falls across the rolls at every beat (Settings, experimental).
+    /// Whether a line falls across the columns at every beat (Settings, experimental).
     beat_lines: bool,
-    /// Whether the chord that last reached the keyboard is named in each roll's corner (Settings,
+    /// Whether the chord that last reached the keyboard is named in each column's corner (Settings,
     /// experimental).
     last_chord: bool,
     /// Whether falling notes carry their note's name.
@@ -1812,7 +1818,7 @@ struct App {
     orders: Option<Receiver<machine::Order>>,
     /// Colombo downloading, while the bundled bank plays.
     fetch: Option<fetch::Downloader>,
-    /// The window's size in pixels as last seen, to tell whether another piano roll has room.
+    /// The window's size in pixels as last seen, to tell whether another column has room.
     frame_size: (f32, f32),
     /// Where the song views are kept.
     views: views::Store,
@@ -1822,9 +1828,9 @@ struct App {
     applied_view: Option<usize>,
     /// The Views list, or the question an import asks, while it is open.
     views_menu: Option<Menu>,
-    /// The piano roll whose name is being typed, from 0, and the text so far: a click on its label
+    /// The column whose name is being typed, from 0, and the text so far: a click on its label
     /// or Alt+N. It takes every key until Enter keeps it or Esc drops it.
-    roll_naming: Option<(u8, String)>,
+    column_naming: Option<(u8, String)>,
     /// On a touch screen, whether the browser's search box was tapped, which shows the on-screen
     /// keyboard ([`ON_SCREEN_KEYBOARD`]).
     search_typing: bool,
@@ -2252,49 +2258,49 @@ impl App {
         self.screen.pad_hit(&self.text, size, overlay, shown, x, y)
     }
 
-    /// Moves `part` to the next piano roll, or with `back` the one before.
-    fn step_roll(&mut self, part: usize, back: bool) {
+    /// Moves `part` to the next column, or with `back` the one before.
+    fn step_column(&mut self, part: usize, back: bool) {
         if let Some(loaded) = &mut self.loaded {
-            loaded.step_roll(part, back);
+            loaded.step_column(part, back);
         }
     }
 
-    /// Changes the piano rolls with `change`, which says why when it refuses. The window's width
-    /// never refuses a roll: the keys narrow to share it.
-    fn change_rolls(&mut self, change: impl FnOnce(&mut Loaded) -> Result<(), String>) {
+    /// Changes the columns with `change`, which says why when it refuses. The window's width
+    /// never refuses a column: the keys narrow to share it.
+    fn change_columns(&mut self, change: impl FnOnce(&mut Loaded) -> Result<(), String>) {
         let Some(loaded) = &mut self.loaded else {
             return;
         };
-        let before = loaded.rolls;
+        let before = loaded.columns;
         if let Err(why) = change(loaded) {
             return self.notify(why);
         }
-        let rolls = loaded.rolls;
-        if rolls != before {
-            self.notify(say_with("rolls-count", &[("count", rolls.into())]));
+        let columns = loaded.columns;
+        if columns != before {
+            self.notify(say_with("columns-count", &[("count", columns.into())]));
         }
     }
 
-    /// Moves every part one piano roll to the right, the last roll's parts to the first, so the
-    /// rolls trade places: 1 to 2, 2 to 3, 3 to 1; with `back`, the other way. See
-    /// [`Loaded::rotate_rolls`].
-    fn rotate_rolls(&mut self, back: bool) {
+    /// Moves every part one column to the right, the last column's parts to the first, so the
+    /// columns trade places: 1 to 2, 2 to 3, 3 to 1; with `back`, the other way. See
+    /// [`Loaded::rotate_columns`].
+    fn rotate_columns(&mut self, back: bool) {
         let Some(loaded) = &mut self.loaded else {
             return;
         };
-        match loaded.rotate_rolls(back) {
-            Ok(()) if back => self.notify(say("rolls-rotated-left")),
-            Ok(()) => self.notify(say("rolls-rotated-right")),
+        match loaded.rotate_columns(back) {
+            Ok(()) if back => self.notify(say("columns-rotated-left")),
+            Ok(()) => self.notify(say("columns-rotated-right")),
             Err(why) => self.notify(why),
         }
     }
 
-    /// Moves every part back to the first piano roll, keeping the rolls.
-    fn one_roll(&mut self) {
+    /// Moves every part back to the first column, keeping the columns.
+    fn one_column(&mut self) {
         if let Some(loaded) = &mut self.loaded {
-            loaded.roll.fill(0);
+            loaded.column.fill(0);
         }
-        self.notify(say("rolls-all-first"));
+        self.notify(say("columns-all-first"));
     }
 
     /// Whether Reset waits for the second click that confirms it.
@@ -2781,7 +2787,7 @@ impl App {
         let parts = self.loaded.as_ref().map_or_else(Vec::new, |loaded| {
             loaded.part_lines(now, self.scheme, self.lights)
         });
-        // The cursor's roll is framed while the Parts panel shows the cursor.
+        // The cursor's column is framed while the Parts panel shows the cursor.
         let parts_cursor = self
             .loaded
             .as_ref()
@@ -2793,8 +2799,8 @@ impl App {
             parts_cursor,
             choices: self.choices(),
             locale: words::locale(),
-            roll_names: self.roll_names_shown(),
-            roll_naming: self.roll_naming.as_ref().map(|(roll, _)| *roll),
+            column_names: self.column_names_shown(),
+            column_naming: self.column_naming.as_ref().map(|(column, _)| *column),
             scale: self.scale,
         }
     }
@@ -3044,7 +3050,7 @@ impl App {
             last_chord: self.last_chord,
             part_lights: (!LIGHTS_ALWAYS).then_some(self.lights),
             screen_on: SCREEN_ON_CHOICE.then_some(self.screen_on),
-            roll_names: self.roll_names_shown(),
+            column_names: self.column_names_shown(),
             bank: self.bank_name.clone(),
             bank_status: self
                 .fetch
@@ -3109,7 +3115,7 @@ impl App {
             by_channel: loaded
                 .and_then(Loaded::grouping)
                 .map(|g| g == Grouping::ByChannel),
-            rolls: loaded.map_or(1, |l| l.rolls),
+            columns: loaded.map_or(1, |l| l.columns),
             timelines: self.timelines.then(|| {
                 let (now, _) = self.shown_position;
                 (self.screen.timelines(), self.screen.progress(now))
@@ -3173,7 +3179,7 @@ impl App {
                     self.parts_opened.push(part);
                 }
             }
-            PartsHit::Roll(part) => self.step_roll(part, false),
+            PartsHit::Column(part) => self.step_column(part, false),
             PartsHit::Select(part) => {
                 if let Some(loaded) = &mut self.loaded {
                     loaded.pick(part);
@@ -3183,16 +3189,16 @@ impl App {
             PartsHit::ShowEvery => self.toggle_play_all(true),
             PartsHit::Reset => self.reset_parts(),
             PartsHit::Views => self.open_views(),
-            PartsHit::Rolls(more) => self.control(if more {
-                ControlHit::MoreRolls
+            PartsHit::Columns(more) => self.control(if more {
+                ControlHit::MoreColumns
             } else {
-                ControlHit::FewerRolls
+                ControlHit::FewerColumns
             }),
         }
     }
 
-    /// Gives `part` `role`: whether it is played and whether it is muted. A role that would take the
-    /// last part played off the screen is refused whole, with a notice saying why.
+    /// Gives `part` `role`: whether it is played and whether it is muted. A role that would take
+    /// the last part played off the screen is refused whole, with a notice saying why.
     fn set_role(&mut self, part: usize, role: Role) {
         let (played, muted) = role.switches();
         let last = self.loaded.as_ref().is_some_and(|l| l.is_last_played(part));
@@ -3216,7 +3222,7 @@ impl App {
             SideHit::LastChord => self.toggle_last_chord(),
             SideHit::PartLights => self.toggle_part_lights(),
             SideHit::ScreenOn(choice) => self.choose_screen_on(choice),
-            SideHit::NameRoll(roll) => self.start_roll_naming(roll),
+            SideHit::NameColumn(column) => self.start_column_naming(column),
             SideHit::RollChords(choice) => {
                 if choice != self.roll_chords {
                     // Stepped to from the one before, so it is remembered and said.
@@ -3315,53 +3321,53 @@ impl App {
             .draw_over(canvas, &self.text, &overlay, frame.stage)
     }
 
-    /// The rolls' names as the screen draws them: the one being typed as typed so far.
-    fn roll_names_shown(&self) -> Vec<String> {
+    /// The columns' names as the screen draws them: the one being typed as typed so far.
+    fn column_names_shown(&self) -> Vec<String> {
         let mut names = self
             .loaded
             .as_ref()
-            .map_or_else(Vec::new, Loaded::current_roll_names);
-        if let Some((roll, typed)) = &self.roll_naming
-            && let Some(name) = names.get_mut(usize::from(*roll))
+            .map_or_else(Vec::new, Loaded::current_column_names);
+        if let Some((column, typed)) = &self.column_naming
+            && let Some(name) = names.get_mut(usize::from(*column))
         {
             name.clone_from(typed);
         }
         names
     }
 
-    /// Starts typing the name of piano roll `roll`, from 0, from the name it has.
-    fn start_roll_naming(&mut self, roll: u8) {
+    /// Starts typing the name of column `column`, from 0, from the name it has.
+    fn start_column_naming(&mut self, column: u8) {
         let Some(loaded) = &self.loaded else {
             return;
         };
-        if roll >= loaded.rolls {
+        if column >= loaded.columns {
             return;
         }
-        self.roll_naming = Some((roll, loaded.roll_name(roll).to_owned()));
+        self.column_naming = Some((column, loaded.column_name(column).to_owned()));
         self.notify(say_with(
-            "rolls-naming",
-            &[("roll", (u32::from(roll) + 1).into())],
+            "columns-naming",
+            &[("column", (u32::from(column) + 1).into())],
         ));
     }
 
-    /// Ends typing a roll's name: with `keep`, the text typed is its name, and empty takes its
+    /// Ends typing a column's name: with `keep`, the text typed is its name, and empty takes its
     /// name away.
-    fn finish_roll_naming(&mut self, keep: bool) {
-        let Some((roll, typed)) = self.roll_naming.take() else {
+    fn finish_column_naming(&mut self, keep: bool) {
+        let Some((column, typed)) = self.column_naming.take() else {
             return;
         };
         if keep && let Some(loaded) = &mut self.loaded {
-            loaded.name_roll(roll, &typed);
+            loaded.name_column(column, &typed);
         }
     }
 
-    /// A key pressed while a roll's name is typed: it takes every key.
-    fn roll_naming_key(&mut self, key: Keycode) {
+    /// A key pressed while a column's name is typed: it takes every key.
+    fn column_naming_key(&mut self, key: Keycode) {
         match key {
-            Keycode::Return | Keycode::KpEnter => self.finish_roll_naming(true),
-            Keycode::Escape => self.finish_roll_naming(false),
+            Keycode::Return | Keycode::KpEnter => self.finish_column_naming(true),
+            Keycode::Escape => self.finish_column_naming(false),
             Keycode::Backspace => {
-                if let Some((_, typed)) = &mut self.roll_naming {
+                if let Some((_, typed)) = &mut self.column_naming {
                     typed.pop();
                 }
             }
@@ -3369,12 +3375,12 @@ impl App {
         }
     }
 
-    /// Text typed on the song's screen: into a roll's name being typed, else a view's.
+    /// Text typed on the song's screen: into a column's name being typed, else a view's.
     fn type_text(&mut self, text: &str) {
-        if let Some((_, typed)) = &mut self.roll_naming {
+        if let Some((_, typed)) = &mut self.column_naming {
             // Long enough for a name, short enough that it never runs on.
-            if typed.chars().count() < ROLL_NAME_MAX {
-                typed.extend(text.chars().take(ROLL_NAME_MAX - typed.chars().count()));
+            if typed.chars().count() < COLUMN_NAME_MAX {
+                typed.extend(text.chars().take(COLUMN_NAME_MAX - typed.chars().count()));
             }
         } else {
             self.type_view_name(text);
@@ -3421,7 +3427,7 @@ impl App {
     /// screen, so only while the search box has been tapped or a name is being typed.
     fn wants_text(&self) -> bool {
         !ON_SCREEN_KEYBOARD
-            || self.roll_naming.is_some()
+            || self.column_naming.is_some()
             || self.views_menu.as_ref().is_some_and(Menu::renaming)
             || (self.browsing && self.search_typing && self.language_list.is_none())
     }
@@ -3657,8 +3663,8 @@ impl App {
         let shift = keymod.intersects(Mod::LSHIFTMOD | Mod::RSHIFTMOD);
         let ctrl = keymod.intersects(Mod::LCTRLMOD | Mod::RCTRLMOD);
         let alt = keymod.intersects(Mod::LALTMOD | Mod::RALTMOD);
-        if self.roll_naming.is_some() {
-            self.roll_naming_key(key);
+        if self.column_naming.is_some() {
+            self.column_naming_key(key);
             return;
         }
         if self.keys_page.is_some() {
@@ -3671,7 +3677,7 @@ impl App {
         }
         if let Some(up) = click_volume_key(key, scancode) {
             if alt {
-                return self.rotate_rolls(!up);
+                return self.rotate_columns(!up);
             }
             return self.step_click_volume(up);
         }
@@ -3741,7 +3747,7 @@ impl App {
             Keycode::Up => self.control(ControlHit::TransposeUp),
             Keycode::Down => self.control(ControlHit::TransposeDown),
             Keycode::Backspace => self.control(ControlHit::ClearLoop),
-            Keycode::_0 | Keycode::Kp0 if alt => self.one_roll(),
+            Keycode::_0 | Keycode::Kp0 if alt => self.one_column(),
             Keycode::_0 | Keycode::Kp0 if ctrl => self.unsolo_all(),
             Keycode::_0 | Keycode::Kp0 if shift => self.unmute_all(),
             Keycode::_0 | Keycode::Kp0 => self.play_focus_only(),
@@ -3751,9 +3757,9 @@ impl App {
             Keycode::Return | Keycode::KpEnter => {
                 if let Some(part) = self.cursor_part() {
                     if alt && shift {
-                        self.change_rolls(|loaded| loaded.new_roll(part));
+                        self.change_columns(|loaded| loaded.new_column(part));
                     } else if alt {
-                        self.step_roll(part, false);
+                        self.step_column(part, false);
                     } else if ctrl {
                         self.toggle_solo(part);
                     } else if shift {
@@ -3764,26 +3770,26 @@ impl App {
                 }
             }
             Keycode::N if alt => {
-                let roll = self
+                let column = self
                     .loaded
                     .as_ref()
-                    .map(|l| l.roll.get(l.focus()).copied().unwrap_or(0));
-                if let Some(roll) = roll {
-                    self.start_roll_naming(roll);
+                    .map(|l| l.column.get(l.focus()).copied().unwrap_or(0));
+                if let Some(column) = column {
+                    self.start_column_naming(column);
                 }
             }
             Keycode::N => self.toggle_part_lights(),
             Keycode::G => self.toggle_timelines(),
             Keycode::D => self.toggle_drums_always(),
-            Keycode::Minus | Keycode::KpMinus if alt => self.control(ControlHit::FewerRolls),
+            Keycode::Minus | Keycode::KpMinus if alt => self.control(ControlHit::FewerColumns),
             Keycode::Equals | Keycode::Plus | Keycode::KpPlus if alt => {
-                self.control(ControlHit::MoreRolls);
+                self.control(ControlHit::MoreColumns);
             }
             Keycode::Minus | Keycode::KpMinus => self.control(ControlHit::Slower),
             Keycode::Equals | Keycode::Plus | Keycode::KpPlus => self.control(ControlHit::Faster),
             key => match part_key(key) {
-                Some(part) if alt && shift => self.change_rolls(|loaded| loaded.new_roll(part)),
-                Some(part) if alt => self.step_roll(part, false),
+                Some(part) if alt && shift => self.change_columns(|loaded| loaded.new_column(part)),
+                Some(part) if alt => self.step_column(part, false),
                 Some(part) if ctrl => self.toggle_solo(part),
                 Some(part) if shift => self.toggle_muted(part),
                 Some(part) => self.toggle_played(part),
@@ -3819,9 +3825,9 @@ impl App {
             ControlHit::ByChannel => self.toggle_grouping(),
             ControlHit::Views => self.open_views(),
             ControlHit::Settings => self.toggle_panel(PanelId::Settings),
-            ControlHit::FewerRolls => self.change_rolls(Loaded::remove_roll),
-            ControlHit::MoreRolls => self.change_rolls(Loaded::add_roll),
-            ControlHit::RotateRolls => self.rotate_rolls(false),
+            ControlHit::FewerColumns => self.change_columns(Loaded::remove_column),
+            ControlHit::MoreColumns => self.change_columns(Loaded::add_column),
+            ControlHit::RotateColumns => self.rotate_columns(false),
             ControlHit::Chords => self.toggle_chords(),
             ControlHit::RollChords => self.step_roll_chords(true),
             ControlHit::BeatLines => self.toggle_beat_lines(),
@@ -4011,7 +4017,7 @@ impl App {
     /// A right-click on the song screen at `x`, `y`: on a drum pad, toggles that drum's solo; on
     /// a view in the Views list, deletes it.
     fn song_right_click(&mut self, _window: (f32, f32), x: f32, y: f32) {
-        self.finish_roll_naming(true);
+        self.finish_column_naming(true);
         let frame = self.song_frame();
         if frame.covers(x, y) || self.on_panel(&frame, x, y) {
             return;
@@ -4043,8 +4049,9 @@ impl App {
 
     /// A click on the song's screen at `(x, y)`, in the window's pixels.
     fn song_click(&mut self, _window: (f32, f32), x: f32, y: f32) {
-        // A click anywhere keeps a roll's name being typed; on a roll's label it names that roll.
-        self.finish_roll_naming(true);
+        // A click anywhere keeps a column's name being typed; on a column's label it names that
+        // column.
+        self.finish_column_naming(true);
         let frame = self.song_frame();
         let (wx, wy) = (x, y);
         let stage = frame.stage;
@@ -4098,15 +4105,15 @@ impl App {
         if frame.covers(wx, wy) {
             return;
         }
-        if let Some(roll) = self.screen.roll_label_hit(x, y) {
-            self.start_roll_naming(roll);
+        if let Some(column) = self.screen.column_label_hit(x, y) {
+            self.start_column_naming(column);
             return;
         }
         if let Some(lane) = self.pad_hit(size, &overlay, x, y) {
             self.toggle_drum_muted(lane);
             return;
         }
-        if let Some(part) = self.screen.roll_note_hit(x, y) {
+        if let Some(part) = self.screen.column_note_hit(x, y) {
             self.show_part(part);
         }
     }
@@ -4192,7 +4199,7 @@ enum NoticeAction {
 
 /// The switches the panels show, used less often than the practice aids.
 impl App {
-    /// The next source of the chords on the piano rolls, `forward` or back (Settings,
+    /// The next source of the chords on the columns, `forward` or back (Settings,
     /// experimental), remembered.
     fn step_roll_chords(&mut self, forward: bool) {
         self.roll_chords = self.roll_chords.step(forward);
@@ -4213,7 +4220,7 @@ impl App {
         });
     }
 
-    /// The chord that last reached the keyboard named in each roll's corner, or not (Settings,
+    /// The chord that last reached the keyboard named in each column's corner, or not (Settings,
     /// experimental), remembered.
     fn toggle_last_chord(&mut self) {
         self.last_chord = !self.last_chord;
@@ -4226,7 +4233,7 @@ impl App {
         }));
     }
 
-    /// A line across the rolls at every beat, or not (Settings, experimental), remembered.
+    /// A line across the columns at every beat, or not (Settings, experimental), remembered.
     fn toggle_beat_lines(&mut self) {
         self.beat_lines = !self.beat_lines;
         let on = self.beat_lines;
@@ -4520,7 +4527,7 @@ impl App {
     }
 
     /// Puts view `index` back: the grouping first, which opens the song again where it was, then
-    /// every part's switches and roll. Closes the list.
+    /// every part's switches and column. Closes the list.
     fn apply_view(&mut self, index: usize) {
         let Some(view) = self.song_views.views.get(index).cloned() else {
             return;
@@ -4775,7 +4782,7 @@ fn controls(
 ) -> Controls {
     Controls {
         by_channel: loaded.grouping().map(|g| g == Grouping::ByChannel),
-        rolls: loaded.rolls,
+        columns: loaded.columns,
         duration_us: loaded.song.duration_us,
         scheme,
         speed: practice.speed,
@@ -4952,9 +4959,9 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
                     *slot = true;
                 }
             }
-            loaded.place_rolls(args.rolls, &args.roll);
-            for (roll, name) in &args.roll_names {
-                loaded.name_roll(*roll, name);
+            loaded.place_columns(args.columns, &args.column);
+            for (column, name) in &args.column_names {
+                loaded.name_column(*column, name);
             }
             app.screen = Screen::for_song(&loaded.song, &loaded.parts, args.practice.transpose)
                 .with_lyrics(app.lyrics_font(), app.chords_shown);
@@ -5061,9 +5068,9 @@ pub fn main() -> Result<()> {
 /// any return ends the app). KaraokeMachine's `run_on_phone`.
 ///
 /// **One body for both mobile platforms**, since SDL asks the same of each: on iOS `main.m` hands
-/// `SDL_RunApp` the `SDL_main` that `pm-machine-ios` exports, and on Android `SDLActivity` will call
-/// one this crate exports. Each platform's own steps (the folders on iOS, a JavaVM and assets on
-/// Android) happen before this, in its shell.
+/// `SDL_RunApp` the `SDL_main` that `pm-machine-ios` exports, and on Android `SDLActivity` will
+/// call one this crate exports. Each platform's own steps (the folders on iOS, a JavaVM and assets
+/// on Android) happen before this, in its shell.
 ///
 /// **There is no command line**, as SDL calls the entry point with an argument vector it made up,
 /// so every switch starts from the settings. **The API is off**: it serves a Package Builder on the
@@ -5343,7 +5350,7 @@ fn run(settings: Settings, args: Args) -> Result<()> {
         song_views: views::SongViews::default(),
         applied_view: None,
         views_menu: None,
-        roll_naming: None,
+        column_naming: None,
         search_typing: false,
         panel_scroll: 0.0,
         drag_on_panel: false,
@@ -5359,8 +5366,8 @@ fn run(settings: Settings, args: Args) -> Result<()> {
     };
 
     // A bank set that did not load is a problem, shown on both screens; with none set, the notice
-    // stays on the browser, where it is read before a song opens. Chosen before a screenshot too, so
-    // the browser's shows the notice as the app would.
+    // stays on the browser, where it is read before a song opens. Chosen before a screenshot too,
+    // so the browser's shows the notice as the app would.
     let colombo = soundfonts_dir().map(|dir| dir.join(fetch::COLOMBO.name));
     let chosen = args
         .soundfont
@@ -5437,9 +5444,9 @@ fn run(settings: Settings, args: Args) -> Result<()> {
             app.set_solo(part, true);
         }
         if let Some(loaded) = &mut app.loaded {
-            loaded.place_rolls(args.rolls, &args.roll);
-            for (roll, name) in &args.roll_names {
-                loaded.name_roll(*roll, name);
+            loaded.place_columns(args.columns, &args.column);
+            for (column, name) in &args.column_names {
+                loaded.name_column(*column, name);
             }
         }
         if args.practice.transpose != 0 && app.loaded.is_some() {
@@ -5695,7 +5702,8 @@ fn run(settings: Settings, args: Args) -> Result<()> {
         meter.frame(frame_start, events_done, drawn, song_at);
     }
     // Where the window was, read once more for a drag whose last move never reached the loop, and
-    // written down so it opens there next time. A device's window fills the screen: nothing to keep.
+    // written down so it opens there next time. A device's window fills the screen: nothing to
+    // keep.
     if !WINDOW_IS_FIXED {
         if let Some(rect) = plain_window_rect(&canvas) {
             windowed = rect;
@@ -5983,8 +5991,8 @@ mod tests {
         loaded.played = vec![true, true];
         loaded.muted[1] = true;
         loaded.solo[0] = true;
-        loaded.rolls = 2;
-        loaded.roll[1] = 1;
+        loaded.columns = 2;
+        loaded.column[1] = 1;
         loaded.drum_muted[DrumLane::Kick as usize] = true;
         let view = loaded.capture("Hands".into());
         assert!(view.by_channel, "a loose file's parts are by channel");
@@ -5992,7 +6000,7 @@ mod tests {
             loaded.played.clone(),
             loaded.muted.clone(),
             loaded.solo.clone(),
-            (loaded.roll.clone(), loaded.rolls),
+            (loaded.column.clone(), loaded.columns),
             loaded.drum_muted,
         );
         loaded.reset();
@@ -6004,7 +6012,7 @@ mod tests {
                 loaded.played,
                 loaded.muted,
                 loaded.solo,
-                (loaded.roll, loaded.rolls),
+                (loaded.column, loaded.columns),
                 loaded.drum_muted
             ),
             saved
@@ -6025,7 +6033,7 @@ mod tests {
             played: true,
             muted: false,
             solo: false,
-            roll: 0,
+            column: 0,
         });
         loaded.reset();
         assert!(!loaded.shows(&view));
@@ -6059,13 +6067,13 @@ mod tests {
             loaded.played.clone(),
             loaded.muted.clone(),
             loaded.solo.clone(),
-            (loaded.roll.clone(), loaded.rolls),
+            (loaded.column.clone(), loaded.columns),
         );
         loaded.played[1] = true;
         loaded.muted[1] = true;
         loaded.solo[0] = true;
-        loaded.rolls = 3;
-        loaded.roll[1] = 2;
+        loaded.columns = 3;
+        loaded.column[1] = 2;
         loaded.drum_muted[DrumLane::Kick as usize] = true;
         loaded.drum_solo[DrumLane::Snare as usize] = true;
         loaded.cursor = Some(1);
@@ -6077,7 +6085,7 @@ mod tests {
                 loaded.played,
                 loaded.muted,
                 loaded.solo,
-                (loaded.roll, loaded.rolls)
+                (loaded.column, loaded.columns)
             ),
             opened
         );
@@ -6176,189 +6184,200 @@ mod tests {
     }
 
     #[test]
-    fn shift_click_on_the_play_box_steps_through_the_rolls_there_are() {
+    fn shift_click_on_the_play_box_steps_through_the_columns_there_are() {
         let mut loaded = two_parts();
-        loaded.step_roll(0, false);
-        assert_eq!(loaded.roll, [0, 0], "one roll: nowhere to go");
-        loaded.rolls = 3;
-        loaded.step_roll(0, false);
-        loaded.step_roll(0, false);
-        assert_eq!(loaded.roll, [2, 0]);
-        loaded.step_roll(0, false);
-        assert_eq!(loaded.roll, [0, 0], "from the last back to the first");
-        assert_eq!(loaded.rolls, 3, "a click makes no roll");
-        loaded.step_roll(1, true);
-        assert_eq!(loaded.roll, [0, 2], "the wheel down steps back");
-        loaded.step_roll(5, false);
-        assert_eq!(loaded.roll, [0, 2], "no such part: nothing moves");
+        loaded.step_column(0, false);
+        assert_eq!(loaded.column, [0, 0], "one column: nowhere to go");
+        loaded.columns = 3;
+        loaded.step_column(0, false);
+        loaded.step_column(0, false);
+        assert_eq!(loaded.column, [2, 0]);
+        loaded.step_column(0, false);
+        assert_eq!(loaded.column, [0, 0], "from the last back to the first");
+        assert_eq!(loaded.columns, 3, "a click makes no column");
+        loaded.step_column(1, true);
+        assert_eq!(loaded.column, [0, 2], "the wheel down steps back");
+        loaded.step_column(5, false);
+        assert_eq!(loaded.column, [0, 2], "no such part: nothing moves");
     }
 
     #[test]
-    fn shift_right_click_puts_a_part_alone_on_a_new_roll_and_plays_it() {
+    fn shift_right_click_puts_a_part_alone_on_a_new_column_and_plays_it() {
         let mut loaded = two_parts();
         loaded.play_only(0);
-        assert_eq!(loaded.new_roll(1), Ok(()));
-        assert_eq!((loaded.roll.as_slice(), loaded.rolls), (&[0, 1][..], 2));
+        assert_eq!(loaded.new_column(1), Ok(()));
+        assert_eq!((loaded.column.as_slice(), loaded.columns), (&[0, 1][..], 2));
         assert_eq!(loaded.played, [true, true], "only a part played falls");
         loaded.set_played(1, false);
         assert_eq!(
-            loaded.new_roll(1),
+            loaded.new_column(1),
             Ok(()),
-            "alone on the last roll, not played: played"
+            "alone on the last column, not played: played"
         );
-        assert_eq!((loaded.played[1], loaded.rolls), (true, 2), "no roll made");
-        assert!(
-            loaded.new_roll(1).is_err(),
-            "alone on the last roll already"
-        );
-        assert_eq!(loaded.new_roll(0), Ok(()));
         assert_eq!(
-            (loaded.roll.as_slice(), loaded.rolls),
-            (&[2, 1][..], 3),
-            "the first roll is left empty"
+            (loaded.played[1], loaded.columns),
+            (true, 2),
+            "no column made"
         );
-        assert!(loaded.new_roll(7).is_err(), "no such part");
-        loaded.rolls = Screen::MAX_ROLLS;
-        loaded.roll = vec![0, 0];
-        assert!(loaded.new_roll(0).is_err(), "as many rolls as there can be");
-        assert_eq!(loaded.roll, [0, 0], "and nothing moves");
+        assert!(
+            loaded.new_column(1).is_err(),
+            "alone on the last column already"
+        );
+        assert_eq!(loaded.new_column(0), Ok(()));
+        assert_eq!(
+            (loaded.column.as_slice(), loaded.columns),
+            (&[2, 1][..], 3),
+            "the first column is left empty"
+        );
+        assert!(loaded.new_column(7).is_err(), "no such part");
+        loaded.columns = Screen::MAX_COLUMNS;
+        loaded.column = vec![0, 0];
+        assert!(
+            loaded.new_column(0).is_err(),
+            "as many columns as there can be"
+        );
+        assert_eq!(loaded.column, [0, 0], "and nothing moves");
     }
 
     #[test]
-    fn a_part_put_on_a_new_roll_in_show_every_part_is_played() {
+    fn a_part_put_on_a_new_column_in_show_every_part_is_played() {
         let mut loaded = two_parts();
         loaded.toggle_play_all();
-        assert_eq!(loaded.new_roll(1), Ok(()));
+        assert_eq!(loaded.new_column(1), Ok(()));
         loaded.toggle_play_all();
         assert_eq!(loaded.played, [true, true], "played after it ends too");
-        // Alone on the last roll and falling only because every part does: played, not refused.
+        // Alone on the last column and falling only because every part does: played, not refused.
         let mut loaded = two_parts();
-        loaded.rolls = 2;
-        loaded.roll = vec![0, 1];
+        loaded.columns = 2;
+        loaded.column = vec![0, 1];
         loaded.toggle_play_all();
-        assert_eq!(loaded.new_roll(1), Ok(()));
-        assert_eq!(loaded.rolls, 2, "no roll made");
+        assert_eq!(loaded.new_column(1), Ok(()));
+        assert_eq!(loaded.columns, 2, "no column made");
         loaded.toggle_play_all();
         assert_eq!(loaded.played, [true, true]);
     }
 
     #[test]
-    fn fewer_rolls_takes_the_rightmost_empty_one_or_merges_the_last() {
+    fn fewer_columns_takes_the_rightmost_empty_one_or_merges_the_last() {
         let mut loaded = two_parts();
-        assert!(loaded.remove_roll().is_err(), "one roll at least");
-        // Four rolls, parts on the first and the third: the fourth goes, then the second.
-        loaded.rolls = 4;
-        loaded.roll = vec![0, 2];
-        assert_eq!(loaded.remove_roll(), Ok(()));
-        assert_eq!((loaded.roll.as_slice(), loaded.rolls), (&[0, 2][..], 3));
-        assert_eq!(loaded.remove_roll(), Ok(()));
+        assert!(loaded.remove_column().is_err(), "one column at least");
+        // Four columns, parts on the first and the third: the fourth goes, then the second.
+        loaded.columns = 4;
+        loaded.column = vec![0, 2];
+        assert_eq!(loaded.remove_column(), Ok(()));
+        assert_eq!((loaded.column.as_slice(), loaded.columns), (&[0, 2][..], 3));
+        assert_eq!(loaded.remove_column(), Ok(()));
         assert_eq!(
-            (loaded.roll.as_slice(), loaded.rolls),
+            (loaded.column.as_slice(), loaded.columns),
             (&[0, 1][..], 2),
             "the empty second closes up"
         );
-        assert_eq!(loaded.remove_roll(), Ok(()));
+        assert_eq!(loaded.remove_column(), Ok(()));
         assert_eq!(
-            (loaded.roll.as_slice(), loaded.rolls),
+            (loaded.column.as_slice(), loaded.columns),
             (&[0, 0][..], 1),
             "none empty: the last joins the one before"
         );
-        // An empty first roll goes too, the rest moving left.
-        loaded.rolls = 3;
-        loaded.roll = vec![1, 2];
-        assert_eq!(loaded.remove_roll(), Ok(()));
-        assert_eq!((loaded.roll.as_slice(), loaded.rolls), (&[0, 1][..], 2));
-        assert_eq!(loaded.add_roll(), Ok(()));
-        assert_eq!(loaded.rolls, 3, "more rolls: an empty one at the right");
+        // An empty first column goes too, the rest moving left.
+        loaded.columns = 3;
+        loaded.column = vec![1, 2];
+        assert_eq!(loaded.remove_column(), Ok(()));
+        assert_eq!((loaded.column.as_slice(), loaded.columns), (&[0, 1][..], 2));
+        assert_eq!(loaded.add_column(), Ok(()));
+        assert_eq!(loaded.columns, 3, "more columns: an empty one at the right");
     }
 
     #[test]
-    fn a_roll_taken_away_gives_its_name_to_the_next_roll_added() {
+    fn a_column_taken_away_gives_its_name_to_the_next_column_added() {
         let mut loaded = two_parts();
-        loaded.name_roll(0, " Melody ");
-        assert_eq!(loaded.roll_name(0), "Melody", "trimmed");
-        assert_eq!(loaded.add_roll(), Ok(()));
-        assert_eq!(loaded.add_roll(), Ok(()));
-        loaded.name_roll(1, "Left hand");
-        loaded.name_roll(2, "Bass");
-        loaded.roll = vec![0, 1];
+        loaded.name_column(0, " Melody ");
+        assert_eq!(loaded.column_name(0), "Melody", "trimmed");
+        assert_eq!(loaded.add_column(), Ok(()));
+        assert_eq!(loaded.add_column(), Ok(()));
+        loaded.name_column(1, "Left hand");
+        loaded.name_column(2, "Bass");
+        loaded.column = vec![0, 1];
         // The third is empty and goes, then the second, whose part joins the first.
-        assert_eq!(loaded.remove_roll(), Ok(()));
-        assert_eq!(loaded.remove_roll(), Ok(()));
-        assert_eq!(loaded.current_roll_names(), ["Melody"]);
-        assert_eq!(loaded.add_roll(), Ok(()));
+        assert_eq!(loaded.remove_column(), Ok(()));
+        assert_eq!(loaded.remove_column(), Ok(()));
+        assert_eq!(loaded.current_column_names(), ["Melody"]);
+        assert_eq!(loaded.add_column(), Ok(()));
         assert_eq!(
-            loaded.roll_name(1),
+            loaded.column_name(1),
             "Left hand",
             "the last taken away comes back first"
         );
-        assert_eq!(loaded.add_roll(), Ok(()));
-        assert_eq!(loaded.roll_name(2), "Bass");
-        assert_eq!(loaded.add_roll(), Ok(()));
-        assert_eq!(loaded.roll_name(3), "", "none left to give back");
-        loaded.name_roll(9, "Nowhere");
-        assert_eq!(loaded.current_roll_names().len(), 4, "no roll 10 to name");
+        assert_eq!(loaded.add_column(), Ok(()));
+        assert_eq!(loaded.column_name(2), "Bass");
+        assert_eq!(loaded.add_column(), Ok(()));
+        assert_eq!(loaded.column_name(3), "", "none left to give back");
+        loaded.name_column(9, "Nowhere");
+        assert_eq!(
+            loaded.current_column_names().len(),
+            4,
+            "no column 10 to name"
+        );
         loaded.reset();
-        assert_eq!(loaded.current_roll_names(), [""], "reset forgets them");
-        assert_eq!(loaded.add_roll(), Ok(()));
-        assert_eq!(loaded.roll_name(1), "");
+        assert_eq!(loaded.current_column_names(), [""], "reset forgets them");
+        assert_eq!(loaded.add_column(), Ok(()));
+        assert_eq!(loaded.column_name(1), "");
     }
 
     #[test]
-    fn a_name_moves_with_its_roll_and_a_view_keeps_it() {
+    fn a_name_moves_with_its_column_and_a_view_keeps_it() {
         let mut loaded = two_parts();
-        loaded.rolls = 3;
-        loaded.roll = vec![0, 2];
-        loaded.name_roll(0, "Right");
-        loaded.name_roll(2, "Left");
-        assert_eq!(loaded.rotate_rolls(false), Ok(()));
-        assert_eq!(loaded.current_roll_names(), ["Left", "Right", ""]);
+        loaded.columns = 3;
+        loaded.column = vec![0, 2];
+        loaded.name_column(0, "Right");
+        loaded.name_column(2, "Left");
+        assert_eq!(loaded.rotate_columns(false), Ok(()));
+        assert_eq!(loaded.current_column_names(), ["Left", "Right", ""]);
         let view = loaded.capture("Hands".into());
-        assert_eq!(view.roll_names, ["Left", "Right", ""]);
-        loaded.name_roll(0, "Other");
+        assert_eq!(view.column_names, ["Left", "Right", ""]);
+        loaded.name_column(0, "Other");
         assert!(!loaded.shows(&view), "a name changed since");
         loaded.reset();
         loaded.apply(&view);
-        assert_eq!(loaded.current_roll_names(), ["Left", "Right", ""]);
+        assert_eq!(loaded.current_column_names(), ["Left", "Right", ""]);
         assert!(loaded.shows(&view));
         loaded.reset();
         assert!(
-            loaded.capture("Plain".into()).roll_names.is_empty(),
+            loaded.capture("Plain".into()).column_names.is_empty(),
             "no names: none saved"
         );
     }
 
     #[test]
-    fn rotating_the_rolls_moves_every_part_one_roll_round() {
+    fn rotating_the_columns_moves_every_part_one_column_round() {
         let mut loaded = two_parts();
         assert!(
-            loaded.rotate_rolls(false).is_err(),
-            "one roll: nothing to rotate"
+            loaded.rotate_columns(false).is_err(),
+            "one column: nothing to rotate"
         );
-        // Three rolls, the parts on the first and the third, the second empty.
-        loaded.rolls = 3;
-        loaded.roll = vec![0, 2];
-        assert_eq!(loaded.rotate_rolls(false), Ok(()));
+        // Three columns, the parts on the first and the third, the second empty.
+        loaded.columns = 3;
+        loaded.column = vec![0, 2];
+        assert_eq!(loaded.rotate_columns(false), Ok(()));
         assert_eq!(
-            (loaded.roll.as_slice(), loaded.rolls),
+            (loaded.column.as_slice(), loaded.columns),
             (&[1, 0][..], 3),
-            "1 to 2, 3 to 1, and the empty roll moves to 3"
+            "1 to 2, 3 to 1, and the empty column moves to 3"
         );
-        assert_eq!(loaded.rotate_rolls(true), Ok(()));
-        assert_eq!(loaded.roll, [0, 2], "back undoes it");
-        assert_eq!(loaded.rotate_rolls(true), Ok(()));
-        assert_eq!(loaded.roll, [2, 1], "1 to 3, 3 to 2");
+        assert_eq!(loaded.rotate_columns(true), Ok(()));
+        assert_eq!(loaded.column, [0, 2], "back undoes it");
+        assert_eq!(loaded.rotate_columns(true), Ok(()));
+        assert_eq!(loaded.column, [2, 1], "1 to 3, 3 to 2");
     }
 
     #[test]
-    fn the_command_line_places_parts_on_rolls() {
+    fn the_command_line_places_parts_on_columns() {
         let mut loaded = two_parts();
-        loaded.place_rolls(1, &[(1, 2)]);
-        assert_eq!((loaded.roll.as_slice(), loaded.rolls), (&[0, 2][..], 3));
+        loaded.place_columns(1, &[(1, 2)]);
+        assert_eq!((loaded.column.as_slice(), loaded.columns), (&[0, 2][..], 3));
         let mut loaded = two_parts();
-        loaded.place_rolls(4, &[(0, 1), (9, 3)]);
+        loaded.place_columns(4, &[(0, 1), (9, 3)]);
         assert_eq!(
-            (loaded.roll.as_slice(), loaded.rolls),
+            (loaded.column.as_slice(), loaded.columns),
             (&[1, 0][..], 4),
             "a part past the list is left out"
         );

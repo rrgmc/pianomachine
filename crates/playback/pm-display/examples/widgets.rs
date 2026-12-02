@@ -169,7 +169,7 @@ fn main() -> Result<()> {
     layer.label(row3, "Count-in", Size::Small, theme::INK, Align::Left);
     layer.switch(row3, false, Hit);
     let mut x = x0 + row_w + g * 3.0;
-    for (label, on) in [("Solo", false), ("Solo", true), ("Roll 2", false)] {
+    for (label, on) in [("Solo", false), ("Solo", true), ("Column 2", false)] {
         let bw = pm_display::ui::button_width(&text, scale, label, None);
         layer.button(
             FRect::new(x, y + (t - scale.pt(28.0)) / 2.0, bw, scale.pt(28.0)),

@@ -15,7 +15,7 @@ executable, and the window gets the same drawing at run time from `pm_display::s
 
 ## Starting
 
-1. Parse the command line (`--soundfont`, `--packages`, `--play`, `--part`, `--mute`, `--solo`, `--rolls`, `--roll`,
+1. Parse the command line (`--soundfont`, `--packages`, `--play`, `--part`, `--mute`, `--solo`, `--columns`, `--column`,
    `--no-lights`, `--drums`, `--speed`,
    `--transpose`, `--loop`, `--metronome`, `--no-count-in`, `--click-volume`, `--lyrics`, `--note-names`, `--colors`, `--screenshot`,
    `--search`, `--at`, `--api-port`, `--no-api`, a song; with the `midi` feature also `--midi-out`, `--midi-in`,
@@ -138,21 +138,21 @@ disk again.
 (`Shown::hidden` gets an empty slice: the app hides no part, only focus mode uses it). The
 Parts panel shows the first two as one role (`pm_display::Role`); `App::set_role` sets both and
 picks the part. `Loaded::set_played` refuses to stop the last part played; a view saved with
-none played still puts the screen in watch mode, drawing the part in focus. Then the piano rolls, `rolls` (how many, 1 to
-`Screen::MAX_ROLLS`) and `roll` (each part's, from 0, always below `rolls`), given to `Shown`.
-`step_roll` cycles a part through the rolls there are (the roll chip in the Parts panel, Alt with
-a number, Alt+Enter); `new_roll` puts it alone on a new one and plays it (Alt+Shift);
-`add_roll` and `remove_roll` (Alt+`=`/`-`, the strip's Rolls stepper) change the count, the
-latter taking the rightmost empty roll or merging the last into the one before; `place_rolls`
-applies `--rolls` and `--roll`. Each refuses with a reason the app shows. `App::change_rolls`
-runs one and names the new count; the window's width never refuses a roll.
-`roll_names` holds each roll's name (`name_roll`, `roll_name`, `current_roll_names` for the rolls
-there are); past `rolls` it keeps the names of the rolls `remove_roll` took away, most recent
-first, which `add_roll` takes back. `rotate_rolls` rotates the names with the parts; `reset`,
-`place_rolls` and a view applied set them afresh. `App::roll_naming` is the roll whose name is
-being typed and the text so far (a click on `Screen::roll_label_hit`, or Alt+N): it takes every
+none played still puts the screen in watch mode, drawing the part in focus. Then the columns, `columns` (how many, 1 to
+`Screen::MAX_COLUMNS`) and `column` (each part's, from 0, always below `columns`), given to `Shown`.
+`step_column` cycles a part through the columns there are (the column chip in the Parts panel, Alt with
+a number, Alt+Enter); `new_column` puts it alone on a new one and plays it (Alt+Shift);
+`add_column` and `remove_column` (Alt+`=`/`-`, the strip's Columns stepper) change the count, the
+latter taking the rightmost empty column or merging the last into the one before; `place_columns`
+applies `--columns` and `--column`. Each refuses with a reason the app shows. `App::change_columns`
+runs one and names the new count; the window's width never refuses a column.
+`column_names` holds each column's name (`name_column`, `column_name`, `current_column_names` for the columns
+there are); past `columns` it keeps the names of the columns `remove_column` took away, most recent
+first, which `add_column` takes back. `rotate_columns` rotates the names with the parts; `reset`,
+`place_columns` and a view applied set them afresh. `App::column_naming` is the column whose name is
+being typed and the text so far (a click on `Screen::column_label_hit`, or Alt+N): it takes every
 key and the text events until Enter or Esc, and a click elsewhere keeps it. The overlay carries
-`roll_names` and `roll_naming`; `--roll-name R:NAME` names a roll at the start.
+`column_names` and `column_naming`; `--column-name R:NAME` names a column at the start.
 `muted` and `solo` are the UI's copy; `set_muted` and `set_solo` call `sync_mutes`, which sets every
 part's bit in `Shared::mutes` from `Loaded::audible` (not muted, and soloed if any part is), and
 `NO_PART`'s bit while a part is soloed, so the audio thread knows nothing of solo. The same runs when
@@ -179,7 +179,7 @@ for a folder a cloud drive changes; they are written at once on every change, an
 with none has no file.
 
 `Loaded::capture` gives the switches as a `views::View`: the grouping, each part's play, mute,
-solo and roll with its name and channels (`views::channels`), the roll count and the drum lanes.
+solo and column with its name and channels (`views::channels`), the column count and the drum lanes.
 `Loaded::apply` finds each saved part with `views::match_parts` (name and channels, else channels,
 else name, each only when one part answers), turns the parts it does not find off, plays the
 busiest when the view plays none, and says how many saved parts were not found.
@@ -216,12 +216,12 @@ and asks (`Menu::moving`) whether to bring them.
 ## The panels' state
 
 `App::panel_state` fills `pm_display::PanelState` from the app's state each frame (the practice
-aids and switches through `controls`, the click volume, the rolls' names, the bank in
+aids and switches through `controls`, the click volume, the columns' names, the bank in
 `App::bank_name` and the download's line, `MidiState::panel_settings`, the language and the views
 folder), so a value changed by a key while a panel is open shows at once. `App::side_click` does
 what a row names through the same methods as the keys (`control` with a `ControlHit`,
 `toggle_instrument_names`, `toggle_part_lights`, `step_click_volume`, `step_roll_chords`,
-`toggle_last_chord`, `start_roll_naming`, `open_port_list`, `MidiState::toggle_thru` and
+`toggle_last_chord`, `start_column_naming`, `open_port_list`, `MidiState::toggle_thru` and
 `toggle_thin`), so a setting changed either way cannot differ. The language row opens
 `language_list` over the song; the views folder row is `want_folder(Choose)`. `--panel` opens one
 in a screenshot (`--panel slim` the slim Parts panel, the part in focus opened; `--panel-over`

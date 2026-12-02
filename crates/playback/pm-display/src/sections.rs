@@ -1,4 +1,4 @@
-//! Fitting a piano roll's keys to stretches of a song rather than to the whole of it, for the
+//! Fitting a column's keys to stretches of a song rather than to the whole of it, for the
 //! auto-fit switch: the song is split into sections of at least [`MIN_SECTION_US`], each showing
 //! only the keys its notes need, chosen to show as few keys over the song as can be had without
 //! changing more often than that. A section's keys hold every note that falls into view while it
@@ -31,7 +31,7 @@ impl Sections {
     /// The sections of a song `duration_us` long whose notes, `(start_us, end_us, key)`, fall
     /// `lookahead_us` into view before they start, with `fit` making a section's keys from its
     /// lowest and highest, and `idle` the keys of a section with no note in view, such as a long
-    /// rest or the time after the roll's last note. With no notes at all, one section of `whole`.
+    /// rest or the time after the column's last note. With no notes at all, one section of `whole`.
     pub fn new(
         notes: impl IntoIterator<Item = (u64, u64, u8)>,
         duration_us: u64,
@@ -192,18 +192,18 @@ impl Sections {
     }
 }
 
-/// The most white keys `rolls`, side by side, show together at any moment of the song. As a
-/// roll's keys change, it counts the wider of its sections on either side for a glide's length
-/// around the change, so a glide on one roll while another changes counts both ends.
-pub fn widest_together(rolls: &[Sections]) -> u16 {
-    rolls
+/// The most white keys `columns`, side by side, show together at any moment of the song. As a
+/// column's keys change, it counts the wider of its sections on either side for a glide's length
+/// around the change, so a glide on one column while another changes counts both ends.
+pub fn widest_together(columns: &[Sections]) -> u16 {
+    columns
         .iter()
-        .flat_map(|roll| roll.starts.iter().copied())
+        .flat_map(|column| column.starts.iter().copied())
         .map(|at_us| {
             let (from, until) = (at_us.saturating_sub(GLIDE_US), at_us + GLIDE_US);
-            rolls
+            columns
                 .iter()
-                .map(|roll| roll.widest_within(from, until))
+                .map(|column| column.widest_within(from, until))
                 .sum::<u16>()
         })
         .max()
@@ -334,8 +334,8 @@ mod tests {
     }
 
     #[test]
-    fn rolls_together_count_the_widest_moment_not_each_rolls_widest() {
-        // One roll wide first and narrow after, the other the other way round.
+    fn columns_together_count_the_widest_moment_not_each_columns_widest() {
+        // One column wide first and narrow after, the other the other way round.
         let early: Vec<_> = run(0, 60, 36)
             .chain(run(0, 60, 83))
             .chain(run(60, 180, 60))
@@ -344,16 +344,16 @@ mod tests {
             .chain(run(120, 180, 36))
             .chain(run(120, 180, 83))
             .collect();
-        let rolls = [sections(early, 180), sections(late, 180)];
+        let columns = [sections(early, 180), sections(late, 180)];
         let widest = |s: &Sections| s.ranges.iter().map(KeyRange::white_keys).max().unwrap_or(0);
-        let together = widest_together(&rolls);
+        let together = widest_together(&columns);
         assert!(
-            together < widest(&rolls[0]) + widest(&rolls[1]),
-            "{together} {rolls:?}"
+            together < widest(&columns[0]) + widest(&columns[1]),
+            "{together} {columns:?}"
         );
-        assert!(together >= widest(&rolls[0]).max(widest(&rolls[1])));
-        // A roll alone: its widest section.
-        assert_eq!(widest_together(&rolls[..1]), widest(&rolls[0]));
+        assert!(together >= widest(&columns[0]).max(widest(&columns[1])));
+        // A column alone: its widest section.
+        assert_eq!(widest_together(&columns[..1]), widest(&columns[0]));
     }
 
     #[test]

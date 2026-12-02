@@ -96,10 +96,10 @@ file can be picked. It also shows what the curation changed.
 ## A song's parts can be saved as views, kept by the player
 
 **A view is a named setting of a song's parts that one click puts back: the grouping (curated or by
-channel), each part's play, mute and solo switches, how many rolls there are and the roll each
+channel), each part's play, mute and solo switches, how many columns there are and the column each
 part falls on, and the drum lanes muted or soloed. The player saves as many as they like for a song, and they are the player's, kept
 in their views folder by the song's hash, never in the package** (2026-12-02). Setting up the same parts
-by hand every time a song is opened, such as "right hand, bass muted, drums on their own roll", is
+by hand every time a song is opened, such as "right hand, bass muted, drums on their own column", is
 the chore a view removes. A view stored in the package could be changed only by whoever builds it,
 and the player is the one who knows how they practice a song.
 
@@ -119,7 +119,7 @@ and the player is the one who knows how they practice a song.
   only in part, rather than failing.
 - **The views are a list over the song, opened with V or the Views button that starts the control
   strip** (2026-12-02; the button is under the Parts panel's rows since [the layout](interface.md#one-layout-for-the-mouse-and-for-touch)), as the MIDI port list is: a view is put back with a click or its number
-  (1–9) in the list. Shift, Ctrl and Alt with a number are already the parts' mute, solo and roll,
+  (1–9) in the list. Shift, Ctrl and Alt with a number are already the parts' mute, solo and column,
   so a view's number works inside the list, and the button comes first in the strip so a narrow
   window keeps it. The list is the views, then saving a new view; then importing and exporting,
   set apart by a rule (2026-12-02; the person found one run of lines confusing). The views folder

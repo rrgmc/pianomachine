@@ -441,8 +441,8 @@ impl PartView for PianoRoll {
 const CHORD_US: u64 = 30_000;
 
 /// Where `note`, on the key at `span`, falls in `frame`, in pixels.
-/// The boxes [`PianoRoll`] draws for `notes` on `frame`'s roll, both passes': every pitched note
-/// still falling or sounding on a key the roll shows.
+/// The boxes [`PianoRoll`] draws for `notes` on `frame`'s column, both passes': every pitched note
+/// still falling or sounding on a key the column shows.
 pub(crate) fn note_boxes<'a>(
     frame: &'a Frame,
     notes: &'a [Note],

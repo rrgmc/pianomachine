@@ -70,7 +70,7 @@ impl Default for SongViews {
     }
 }
 
-/// One view: how the parts are grouped, each part's switches and roll, and the drum lanes.
+/// One view: how the parts are grouped, each part's switches and column, and the drum lanes.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct View {
     /// What the list calls it.
@@ -78,13 +78,13 @@ pub struct View {
     /// Whether a packaged song's parts are by channel rather than curated.
     #[serde(default)]
     pub by_channel: bool,
-    /// How many piano rolls there are.
-    #[serde(default = "one")]
-    pub rolls: u8,
-    /// Each piano roll's name, by roll from the first; empty for a roll with none, and left out
-    /// when no roll has one.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub roll_names: Vec<String>,
+    /// How many columns there are.
+    #[serde(default = "one", alias = "rolls")]
+    pub columns: u8,
+    /// Each column's name, by column from the first; empty for a column with none, and left out
+    /// when no column has one.
+    #[serde(default, skip_serializing_if = "Vec::is_empty", alias = "roll_names")]
+    pub column_names: Vec<String>,
     /// Each part's switches, found again by its name and channels.
     #[serde(default)]
     pub parts: Vec<PartSetting>,
@@ -113,9 +113,9 @@ pub struct PartSetting {
     /// Whether it is soloed.
     #[serde(default)]
     pub solo: bool,
-    /// The piano roll it falls on, from 0.
-    #[serde(default)]
-    pub roll: u8,
+    /// The column it falls on, from 0.
+    #[serde(default, alias = "roll")]
+    pub column: u8,
 }
 
 /// The channels `part`'s selectors take notes from, sorted and once each.
@@ -483,7 +483,7 @@ mod tests {
             played: true,
             muted: false,
             solo: false,
-            roll: 0,
+            column: 0,
         }
     }
 
@@ -491,8 +491,8 @@ mod tests {
         View {
             name: name.to_owned(),
             by_channel: false,
-            rolls: 1,
-            roll_names: Vec::new(),
+            columns: 1,
+            column_names: Vec::new(),
             parts: vec![setting("Piano", &[0])],
             drum_muted: Vec::new(),
             drum_solo: Vec::new(),
@@ -622,9 +622,21 @@ mod tests {
         )
         .unwrap();
         let loaded = Store::at(dir.clone()).load(A);
-        assert_eq!(loaded.views[0].rolls, 1);
+        assert_eq!(loaded.views[0].columns, 1);
         assert!(!loaded.views[0].parts[0].played);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_view_saved_before_columns_were_named_so_loads_its_rolls() {
+        let saved: View = serde_json::from_str(
+            r#"{"name": "Hands", "rolls": 2, "roll_names": ["", "Bass"],
+                "parts": [{"name": "Piano", "roll": 1}]}"#,
+        )
+        .unwrap();
+        assert_eq!(saved.columns, 2);
+        assert_eq!(saved.column_names, ["", "Bass"]);
+        assert_eq!(saved.parts[0].column, 1);
     }
 
     #[test]
@@ -656,7 +668,7 @@ mod tests {
         let there_dir = folder("append-there");
         let there = Store::at(there_dir.clone());
         let mut other = view("Hands");
-        other.rolls = 2;
+        other.columns = 2;
         here.save(B, &views(&[view("Hands"), view("Bass")]))
             .unwrap();
         there

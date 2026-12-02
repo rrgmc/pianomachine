@@ -13,16 +13,16 @@
 //! drums; the keyboard takes the rest of the width. With [`Shown::drums_always`] it is there
 //! whenever the song has drums: the drums of parts not played fall in it dimmed, as a guide.
 //!
-//! **There can be several piano rolls side by side** ([`Shown::rolls`]), and each part falls on
-//! one of them ([`Shown::roll`]), so a part with many notes does not bury the rest. With more than
-//! one, each roll's keys run only over the notes of its own parts played, C to C, and a roll with
-//! no melodic part played on it shows an octave, dimmed, and no notes: a part's roll only says
-//! where it falls once played. They share a white key's width, so each takes the share of the
-//! width its keys need.
+//! **There can be several columns side by side** ([`Shown::columns`]), and each part falls on
+//! one of them ([`Shown::column`]), so a part with many notes does not bury the rest. With more
+//! than one, each column's keys run only over the notes of its own parts played, C to C, and a
+//! column with no melodic part played on it shows an octave, dimmed, and no notes: a part's column
+//! only says where it falls once played. They share a white key's width, so each takes the share of
+//! the width its keys need.
 //!
 //! **One part is on the screen at a time ([`Shown::focus`])**: with no part played, only the part
-//! in focus falls, and the parts on the rolls after the first beside it; the rest is not drawn. Every part
-//! played falls, so playing them all shows the whole song.
+//! in focus falls, and the parts on the columns after the first beside it; the rest is not drawn.
+//! Every part played falls, so playing them all shows the whole song.
 
 use std::cell::RefCell;
 
@@ -51,7 +51,7 @@ use crate::view::{
 pub struct Overlay {
     /// The keys sheet, over the whole screen below the title, if it is open.
     pub help: Option<HelpSheet>,
-    /// The parts, for the pictures on each roll's label; the Parts panel lists them.
+    /// The parts, for the pictures on each column's label; the Parts panel lists them.
     pub parts: Vec<PartLine>,
     /// The part the cursor is on, highlighted, if the cursor has been moved.
     pub parts_cursor: Option<usize>,
@@ -60,13 +60,13 @@ pub struct Overlay {
     /// The language the screen's own words are drawn in. What the app words for itself (the
     /// the parts' names, the lists' lines) arrives already in it.
     pub locale: pm_locale::Locale,
-    /// Each piano roll's name, by roll number from 0, drawn at its top after its number; empty,
-    /// or past the list, for a roll with none. A roll is labeled whenever one is named, even
+    /// Each column's name, by column number from 0, drawn at its top after its number; empty,
+    /// or past the list, for a column with none. A column is labeled whenever one is named, even
     /// alone.
-    pub roll_names: Vec<String>,
-    /// The roll whose name is being typed: its name in [`Overlay::roll_names`] is the text so far,
-    /// drawn with a caret.
-    pub roll_naming: Option<u8>,
+    pub column_names: Vec<String>,
+    /// The column whose name is being typed: its name in [`Overlay::column_names`] is the text so
+    /// far, drawn with a caret.
+    pub column_naming: Option<u8>,
     /// Points to pixels, and whether the screen is touched.
     pub scale: crate::ui::Scale,
 }
@@ -92,8 +92,8 @@ pub struct PartLine {
     pub muted: bool,
     /// Whether it is soloed: while any part is, only the soloed parts sound.
     pub solo: bool,
-    /// The piano roll its notes fall on, from 0 for the first.
-    pub roll: u8,
+    /// The column its notes fall on, from 0 for the first.
+    pub column: u8,
     /// Its color, when notes are colored by part: its name is drawn in it.
     pub color: Option<Rgb>,
     /// Whether a note of it sounds now, lighting the light beside its name; `None` with the
@@ -166,11 +166,11 @@ pub struct Shown<'a> {
     pub parts: &'a Parts,
     /// Whether the player plays each part, by part number.
     pub played: &'a [bool],
-    /// The piano roll each part's notes fall on, from 0 for the first, by part number; a part
-    /// past the list, or on a roll past [`Shown::rolls`], falls on the first or the last.
-    pub roll: &'a [u8],
-    /// How many piano rolls there are, side by side: at least one.
-    pub rolls: u8,
+    /// The column each part's notes fall on, from 0 for the first, by part number; a part
+    /// past the list, or on a column past [`Shown::columns`], falls on the first or the last.
+    pub column: &'a [u8],
+    /// How many columns there are, side by side: at least one.
+    pub columns: u8,
     /// Whether falling notes carry their note's name. While they do, the drum lanes narrow sooner,
     /// so the keys are wide enough for a sharp's name on one line.
     pub note_names: bool,
@@ -195,14 +195,14 @@ pub struct Shown<'a> {
     pub lyrics: Option<LyricsView<'a>>,
     /// How notes are colored.
     pub scheme: Scheme,
-    /// Which chords the piano rolls show (experimental): none, the song's chart, or those
+    /// Which chords the columns show (experimental): none, the song's chart, or those
     /// detected from each part's notes.
     pub roll_chords: RollChords,
-    /// Whether a faint line falls across the piano rolls at every beat, the bar's first in a
+    /// Whether a faint line falls across the columns at every beat, the bar's first in a
     /// color of its own (experimental).
     pub beat_lines: bool,
     /// Whether, with [`Shown::roll_chords`], the chord that last reached the keyboard is named in
-    /// each roll's top-right corner (experimental).
+    /// each column's top-right corner (experimental).
     pub last_chord: bool,
     /// Keys held down on a MIDI instrument, outside its drum channel, one bit per key: drawn with
     /// an outline and a mark, over whatever color the key has. 0 with no MIDI input.
@@ -213,7 +213,7 @@ pub struct Shown<'a> {
     /// Whether the drum strip is shown whenever the song has drums, even when the parts played
     /// have none: the drum notes of parts not played, or out of focus, fall in it dimmed.
     pub drums_always: bool,
-    /// Whether each piano roll's keys fit the section of the song it is in, of at least
+    /// Whether each column's keys fit the section of the song it is in, of at least
     /// fifteen seconds, rather than the whole song. The drum lanes keep the width the whole
     /// song's keys give them, so only the keys change.
     pub auto_fit: bool,
@@ -222,7 +222,7 @@ pub struct Shown<'a> {
     pub muted_lanes: [bool; DrumLane::ALL.len()],
     /// The drum lanes soloed, in [`DrumLane::ALL`]'s order: their pads are framed.
     pub solo_lanes: [bool; DrumLane::ALL.len()],
-    /// The part in focus: every other part not played and on the first roll is drawn as if
+    /// The part in focus: every other part not played and on the first column is drawn as if
     /// hidden, and so are the notes in no part.
     pub focus: usize,
 }
@@ -244,7 +244,7 @@ pub struct Screen {
     has_drums: bool,
     /// The lowest and highest melodic key each part plays, transposed, by part number, then the
     /// notes in no part's; `None` for a part with no melodic note. Empty for a screen not made
-    /// for a song, which then has only the first roll.
+    /// for a song, which then has only the first column.
     part_keys: Vec<Option<(u8, u8)>>,
     /// Each part's melodic notes as `part_keys` counts them, `(start_us, end_us, key)`, for the
     /// sections of auto-fit.
@@ -260,10 +260,10 @@ pub struct Screen {
     run_starts: Vec<bool>,
     /// The sections of auto-fit for the last choice of parts it was asked for.
     fitted: RefCell<Option<Fitted>>,
-    /// Where the last frame drew each roll's label, with the roll's number from 0, for
-    /// [`Screen::roll_label_hit`]: a roll's place depends on auto-fit's glide at that moment.
-    roll_labels: RefCell<Vec<(FRect, u8)>>,
-    /// Where the last frame drew each part's notes on the rolls, with the part's number, in the
+    /// Where the last frame drew each column's label, with the column's number from 0, for
+    /// [`Screen::column_label_hit`]: a column's place depends on auto-fit's glide at that moment.
+    column_labels: RefCell<Vec<(FRect, u8)>>,
+    /// Where the last frame drew each part's notes on the columns, with the part's number, in the
     /// order they were drawn, for [`Screen::note_hit`]: the notes move with every frame.
     note_spots: RefCell<Vec<(FRect, usize)>>,
     /// How notes in no part are drawn, in watch mode.
@@ -274,13 +274,13 @@ pub struct Screen {
     has_chords: bool,
     /// Height of the lyrics row over the falling notes; 0 with no row.
     lyrics_h: f32,
-    /// The chords detected from each part's notes, transposed, as the rolls label them: each
+    /// The chords detected from each part's notes, transposed, as the columns label them: each
     /// change's start and the chord's name, by part number. Empty for a screen not made for a
     /// song.
     part_chords: roll_chords::PartMarks,
     /// As [`Screen::part_chords`], each change where it is struck.
     part_chords_struck: roll_chords::PartMarks,
-    /// How long each part names a chord, in microseconds, by part number: a roll shows the
+    /// How long each part names a chord, in microseconds, by part number: a column shows the
     /// chords of the part on it that names them longest.
     part_chords_us: Vec<u64>,
 }
@@ -294,18 +294,19 @@ impl Default for Screen {
 /// The sections of auto-fit for one choice of parts.
 #[derive(Debug)]
 struct Fitted {
-    /// The parts played and hidden, and each part's roll and how many rolls, they were made for.
+    /// The parts played and hidden, and each part's column and how many columns, they were made
+    /// for.
     key: (Vec<bool>, Vec<bool>, Vec<u8>, u8),
-    /// Each roll's sections.
-    rolls: Vec<Sections>,
+    /// Each column's sections.
+    columns: Vec<Sections>,
 }
 
 /// What auto-fit shows at a moment.
 #[derive(Debug, Clone)]
 struct FitNow {
-    /// Each roll's keys.
-    rolls: Vec<Glide>,
-    /// The change of keys coming into view on each roll.
+    /// Each column's keys.
+    columns: Vec<Glide>,
+    /// The change of keys coming into view on each column.
     coming: Vec<Option<Change>>,
 }
 
@@ -319,14 +320,14 @@ impl Screen {
     const MIN_LANE: f32 = 20.0;
     /// A drum lane's share of its names' width while no drum part is played.
     const NARROW_LANE: f32 = 0.6;
-    /// The room between two piano rolls, in pixels.
-    const ROLL_GAP: f32 = 16.0;
-    /// The most piano rolls there can be: a roll's number is one digit.
-    pub const MAX_ROLLS: u8 = 9;
-    /// Each roll's own color, by its number from 0, the same whichever song is shown: its number
-    /// chip over the roll and the Play box of every part played on it are filled with it, so a
-    /// part's roll is told at a glance. One for each of the [`Self::MAX_ROLLS`].
-    const ROLL_COLORS: [Rgb; Self::MAX_ROLLS as usize] = [
+    /// The room between two columns, in pixels.
+    const COLUMN_GAP: f32 = 16.0;
+    /// The most columns there can be: a column's number is one digit.
+    pub const MAX_COLUMNS: u8 = 9;
+    /// Each column's own color, by its number from 0, the same whichever song is shown: its number
+    /// chip over the column and the Play box of every part played on it are filled with it, so a
+    /// part's column is told at a glance. One for each of the [`Self::MAX_COLUMNS`].
+    const COLUMN_COLORS: [Rgb; Self::MAX_COLUMNS as usize] = [
         (130, 210, 140),
         (110, 170, 240),
         (240, 150, 90),
@@ -338,11 +339,11 @@ impl Screen {
         (195, 165, 125),
     ];
 
-    /// The color of roll `roll`, from 0, out of `rolls`: none with a single roll, which needs
-    /// telling from no other. A roll past the last is the last, as its parts fall there.
-    pub(crate) fn roll_color(roll: u8, rolls: u8) -> Option<Rgb> {
-        let rolls = rolls.min(Self::MAX_ROLLS);
-        (rolls > 1).then(|| Self::ROLL_COLORS[usize::from(roll.min(rolls - 1))])
+    /// The color of column `column`, from 0, out of `columns`: none with a single column, which
+    /// needs telling from no other. A column past the last is the last, as its parts fall there.
+    pub(crate) fn column_color(column: u8, columns: u8) -> Option<Rgb> {
+        let columns = columns.min(Self::MAX_COLUMNS);
+        (columns > 1).then(|| Self::COLUMN_COLORS[usize::from(column.min(columns - 1))])
     }
 
     /// Each part's timeline, by part number: how busily it plays in each of [`TIMELINE_BINS`]
@@ -358,8 +359,8 @@ impl Screen {
         (now_us as f32 / self.duration_us.max(1) as f32).clamp(0.0, 1.0)
     }
 
-    /// The keys of a roll with no melodic part on it, beside others: the octave from middle C.
-    const EMPTY_ROLL: KeyRange = KeyRange {
+    /// The keys of a column with no melodic part on it, beside others: the octave from middle C.
+    const EMPTY_COLUMN: KeyRange = KeyRange {
         first: 60,
         last: 72,
     };
@@ -381,7 +382,7 @@ impl Screen {
             duration_us: 0,
             activity: Vec::new(),
             fitted: RefCell::new(None),
-            roll_labels: RefCell::new(Vec::new()),
+            column_labels: RefCell::new(Vec::new()),
             note_spots: RefCell::new(Vec::new()),
             unassigned: DrumLanes,
             run_starts: Vec::new(),
@@ -412,7 +413,7 @@ impl Screen {
     }
 
     /// A screen fitted to the keys `song` plays transposed by `transpose` (leaving out stray
-    /// keys, which are not drawn: see [`Song::shown_key_range`]), with a piano roll for
+    /// keys, which are not drawn: see [`Song::shown_key_range`]), with a column for
     /// each melodic part of `parts` and drum lanes for each part with drum notes.
     pub fn for_song(song: &Song, parts: &Parts, transpose: i8) -> Self {
         let shift = |key: u8| (i16::from(key) + i16::from(transpose)).clamp(0, 127) as u8;
@@ -440,7 +441,7 @@ impl Screen {
                 starts[from] += 1;
             }
             if !note.drums {
-                // A stray key stretches neither roll, as it does not stretch the one.
+                // A stray key stretches neither column, as it does not stretch the one.
                 if !shown.is_some_and(|(lo, hi)| (lo..=hi).contains(&note.key)) {
                     continue;
                 }
@@ -488,21 +489,21 @@ impl Screen {
         self.lyrics_h
     }
 
-    /// The roll whose label the last frame drew at `(x, y)`, numbered from 0: a click there names
+    /// The column whose label the last frame drew at `(x, y)`, numbered from 0: a click there names
     /// it.
-    pub fn roll_label_hit(&self, x: f32, y: f32) -> Option<u8> {
-        self.roll_labels
+    pub fn column_label_hit(&self, x: f32, y: f32) -> Option<u8> {
+        self.column_labels
             .borrow()
             .iter()
             .find(|(spot, _)| {
                 x >= spot.x && x < spot.x + spot.w && y >= spot.y && y < spot.y + spot.h
             })
-            .map(|&(_, roll)| roll)
+            .map(|&(_, column)| column)
     }
 
-    /// The part whose note the last frame drew at `(x, y)` on a roll, in the stage's pixels: the
+    /// The part whose note the last frame drew at `(x, y)` on a column, in the stage's pixels: the
     /// one drawn on top where notes overlap. A click there picks the part.
-    pub fn roll_note_hit(&self, x: f32, y: f32) -> Option<usize> {
+    pub fn column_note_hit(&self, x: f32, y: f32) -> Option<usize> {
         self.note_spots
             .borrow()
             .iter()
@@ -573,8 +574,8 @@ impl Screen {
     }
 
     /// Draws one frame at `now_us` into `stage`, a rectangle of `canvas` in pixels, which is
-    /// filled first: the notes, the keys, the rolls' labels and the parts list. Everything is laid
-    /// out in the stage's own pixels, from its top left, as every hit test takes them.
+    /// filled first: the notes, the keys, the columns' labels and the parts list. Everything is
+    /// laid out in the stage's own pixels, from its top left, as every hit test takes them.
     pub fn draw(
         &self,
         canvas: &mut WindowCanvas,
@@ -623,16 +624,16 @@ impl Screen {
         (width, height): (f32, f32),
     ) -> Result<(), sdl3::Error> {
         let focus_hidden = shown.map(|s| self.focus_hidden(&s));
-        // Only the rolls with a part on them are drawn, numbered from 0 in their order; `numbers`
+        // Only the columns with a part on them are drawn, numbered from 0 in their order; `numbers`
         // keeps each one's own number, from 0, for its label and color.
-        let rolls_set = shown.map_or(1, |s| s.rolls);
-        let kept = shown.map(|s| self.rolls_kept(&s));
+        let columns_set = shown.map_or(1, |s| s.columns);
+        let kept = shown.map(|s| self.columns_kept(&s));
         let shown = shown.map(|s| Shown {
             hidden: focus_hidden.as_deref().unwrap_or(s.hidden),
-            roll: kept.as_ref().map_or(s.roll, |(roll, _)| roll),
-            rolls: kept
+            column: kept.as_ref().map_or(s.column, |(column, _)| column),
+            columns: kept
                 .as_ref()
-                .map_or(s.rolls, |(_, numbers)| numbers.len() as u8),
+                .map_or(s.columns, |(_, numbers)| numbers.len() as u8),
             ..s
         });
         let numbers: Vec<u8> = kept.as_ref().map_or_else(|| vec![0], |(_, n)| n.clone());
@@ -653,7 +654,7 @@ impl Screen {
             .filter(|s| s.auto_fit && !drums_only)
             .map(|s| self.fitted_at(&s, now_us));
         let lay_out = |ranges: &[KeyRange]| {
-            lay_out_rolls(
+            lay_out_columns(
                 ranges,
                 strip_w,
                 room - strip_w,
@@ -662,29 +663,29 @@ impl Screen {
         };
         let boards: Vec<Keyboard> = match &fit {
             _ if drums_only => vec![Keyboard::within(self.range, room, 0.0)],
-            // Each roll glides between its sections' keys; laid out at either end, as a roll's
-            // place depends on the keys of the rolls left of it.
+            // Each column glides between its sections' keys; laid out at either end, as a column's
+            // place depends on the keys of the columns left of it.
             Some(fit) => {
-                let from: Vec<KeyRange> = fit.rolls.iter().map(|g| g.from).collect();
-                let to: Vec<KeyRange> = fit.rolls.iter().map(|g| g.to).collect();
+                let from: Vec<KeyRange> = fit.columns.iter().map(|g| g.from).collect();
+                let to: Vec<KeyRange> = fit.columns.iter().map(|g| g.to).collect();
                 lay_out(&from)
                     .iter()
                     .zip(&lay_out(&to))
-                    .zip(&fit.rolls)
+                    .zip(&fit.columns)
                     .map(|((a, b), glide)| Keyboard::blend(a, b, glide.progress))
                     .collect()
             }
             None => lay_out(&shown.map_or_else(
                 || vec![self.range],
-                |s| self.roll_ranges(s.played, s.hidden, Place::of(&s)),
+                |s| self.column_ranges(s.played, s.hidden, Place::of(&s)),
             )),
         };
         // The keyboards drawn: none when the drums are alone.
         let drawn: &[Keyboard] = if drums_only { &[] } else { &boards };
-        // Which rolls have no melodic part on them, drawn dimmed.
+        // Which columns have no melodic part on them, drawn dimmed.
         let empty: Vec<bool> = match shown {
             Some(s) if drawn.len() > 1 => self
-                .roll_parts(s.played, s.hidden, Place::of(&s))
+                .column_parts(s.played, s.hidden, Place::of(&s))
                 .iter()
                 .map(Vec::is_empty)
                 .collect(),
@@ -702,7 +703,7 @@ impl Screen {
                 draw_lane_guides(canvas, strip, top, hit_y)?;
             }
             for pair in drawn.windows(2) {
-                draw_roll_gap(canvas, &pair[0], &pair[1], top, height)?;
+                draw_column_gap(canvas, &pair[0], &pair[1], top, height)?;
             }
             // Octave guides: a faint line at each C.
             canvas.set_draw_color(Color::RGB(34, 34, 44));
@@ -769,7 +770,7 @@ impl Screen {
                     }
                 }
             }
-            // A drum hit lights its pad whichever roll its part is on.
+            // A drum hit lights its pad whichever column its part is on.
             let (first, rest) = lits.split_at_mut(1);
             for other in rest {
                 for (lane, hit) in first[0].lanes.iter_mut().zip(other.lanes) {
@@ -789,44 +790,45 @@ impl Screen {
         for (board, lit) in drawn.iter().zip(&lits) {
             self.draw_keyboard(canvas, board, hit_y, keys_h, lit, held)?;
         }
-        // Labeled whenever there are several rolls, as the Play boxes are colored then, even
-        // with one drawn; and whenever a roll is named, or being named.
-        let named = overlay.roll_names.iter().any(|n| !n.is_empty());
-        let mut labels = self.roll_labels.borrow_mut();
+        // Labeled whenever there are several columns, as the Play boxes are colored then, even
+        // with one drawn; and whenever a column is named, or being named.
+        let named = overlay.column_names.iter().any(|n| !n.is_empty());
+        let mut labels = self.column_labels.borrow_mut();
         labels.clear();
-        if rolls_set > 1 || named || overlay.roll_naming.is_some() {
-            let icons = self.roll_icons(&overlay.parts, usize::from(rolls_set));
+        if columns_set > 1 || named || overlay.column_naming.is_some() {
+            let icons = self.column_icons(&overlay.parts, usize::from(columns_set));
             let side = Self::note_side(text);
             for ((board, empty), &number) in drawn.iter().zip(&empty).zip(&numbers) {
-                let color = Self::ROLL_COLORS[usize::from(number) % Self::ROLL_COLORS.len()];
+                let color = Self::COLUMN_COLORS[usize::from(number) % Self::COLUMN_COLORS.len()];
                 let icons = icons
                     .get(usize::from(number))
                     .map_or(&[][..], Vec::as_slice);
-                let label = RollLabel {
+                let label = ColumnLabel {
                     number: u32::from(number) + 1,
                     name: overlay
-                        .roll_names
+                        .column_names
                         .get(usize::from(number))
                         .map_or("", String::as_str),
-                    typing: overlay.roll_naming == Some(number),
+                    typing: overlay.column_naming == Some(number),
                     color,
                     icons,
                     side,
                 };
-                let spot = draw_roll_number(canvas, text, board, &label, *empty, (top, height))?;
+                let spot = draw_column_number(canvas, text, board, &label, *empty, (top, height))?;
                 labels.push((spot, number));
             }
         }
         drop(labels);
-        // The roll of the part under the parts list's cursor, framed where its notes fall, down
+        // The column of the part under the parts list's cursor, framed where its notes fall, down
         // to the line they reach: the keys stay unframed.
-        let cursor_roll = shown
-            .and_then(|s| self.cursor_roll(overlay.parts_cursor, s.played, s.roll, drawn.len()));
-        if let Some(board) = cursor_roll.and_then(|r| drawn.get(r)) {
-            draw_roll_frame(canvas, board, top, hit_y - 2.0)?;
+        let cursor_column = shown.and_then(|s| {
+            self.cursor_column(overlay.parts_cursor, s.played, s.column, drawn.len())
+        });
+        if let Some(board) = cursor_column.and_then(|r| drawn.get(r)) {
+            draw_column_frame(canvas, board, top, hit_y - 2.0)?;
         }
-        // A roll whose keys the window squeezes too narrow to read says so, rather than a roll
-        // being refused: the player widens the window or takes a roll away.
+        // A column whose keys the window squeezes too narrow to read says so, rather than a column
+        // being refused: the player widens the window or takes a column away.
         for board in drawn.iter().filter(|b| too_narrow(b)) {
             draw_too_narrow(canvas, text, overlay.words(), board, top)?;
         }
@@ -870,10 +872,10 @@ impl Screen {
     /// The drum strip, when the frame shows drums: a part with drums is played, or the song has
     /// drums and no part is played or [`Shown::drums_always`] is on. Its lanes are as wide as the
     /// widest label in `text`'s small size needs while a drum part is played, and
-    /// [`Screen::NARROW_LANE`] of that otherwise; narrower still when the keys shown, on one roll or
-    /// two, would otherwise get less than [`Screen::COMFORT_WHITE`] a white key, or with note names
-    /// shown [`view::WHITE_FOR_NAMES`]; the pads' pictures shrink to fit, and their labels too,
-    /// or turn sideways where shrinking would cramp them.
+    /// [`Screen::NARROW_LANE`] of that otherwise; narrower still when the keys shown, on one column
+    /// or two, would otherwise get less than [`Screen::COMFORT_WHITE`] a white key, or with note
+    /// names shown [`view::WHITE_FOR_NAMES`]; the pads' pictures shrink to fit, and their labels
+    /// too, or turn sideways where shrinking would cramp them.
     fn drum_strip(
         &self,
         text: &Text,
@@ -899,7 +901,7 @@ impl Screen {
             .map(|lane| small.width(&words.msg(lane.name_id())))
             .fold(0.0, f32::max);
         let lanes = DrumLane::ALL.len() as f32;
-        // The keys shown, on every roll, want a comfortable white key each; the lanes give up
+        // The keys shown, on every column, want a comfortable white key each; the lanes give up
         // their width to them, down to a narrow lane.
         let (whites, gaps) = self.keys_shown(shown);
         let keys_need = whites * Self::comfort(shown) + gaps;
@@ -944,7 +946,7 @@ impl Screen {
             .any(|(played, drums)| *played && *drums)
     }
 
-    /// Whether a melodic note falls on any roll for `shown`: a part with melodic notes is drawn,
+    /// Whether a melodic note falls on any column for `shown`: a part with melodic notes is drawn,
     /// played, or any while the screen [watches](watches), and not hidden. Without one the drums
     /// are alone on the screen.
     fn draws_melody(&self, shown: Shown) -> bool {
@@ -956,7 +958,7 @@ impl Screen {
     }
 
     /// The parts drawn as hidden, by slot of `part_keys` (the parts, then the notes in no part):
-    /// those hidden, every part on the first roll but the one in focus, and the notes in no part.
+    /// those hidden, every part on the first column but the one in focus, and the notes in no part.
     fn focus_hidden(&self, shown: &Shown) -> Vec<bool> {
         let on = |of: &[bool], part: usize| of.get(part).copied().unwrap_or(false);
         let place = Place::of(shown);
@@ -965,20 +967,20 @@ impl Screen {
             .map(|part| {
                 part == parts
                     || on(shown.hidden, part)
-                    || part != shown.focus && place.roll(part) == 0
+                    || part != shown.focus && place.column(part) == 0
             })
             .collect()
     }
 
-    /// The rolls of `shown` drawn: those with a melodic part on them, played or not, and the
-    /// first when none has. As each part's roll among them, from 0 in their order, by part
-    /// number; and each one's own roll, from 0. A roll with no part is left out of the screen
-    /// rather than drawn empty, though it is still counted as a roll.
-    fn rolls_kept(&self, shown: &Shown) -> (Vec<u8>, Vec<u8>) {
+    /// The columns of `shown` drawn: those with a melodic part on them, played or not, and the
+    /// first when none has. As each part's column among them, from 0 in their order, by part
+    /// number; and each one's own column, from 0. A column with no part is left out of the screen
+    /// rather than drawn empty, though it is still counted as a column.
+    fn columns_kept(&self, shown: &Shown) -> (Vec<u8>, Vec<u8>) {
         let place = Place::of(shown);
         let mut used = vec![false; place.count];
         for part in (0..self.views.len()).filter(|&p| self.part_keys[p].is_some()) {
-            used[place.roll(part)] = true;
+            used[place.column(part)] = true;
         }
         if !used.contains(&true) {
             used[0] = true;
@@ -987,44 +989,44 @@ impl Screen {
             .filter(|&r| used[r])
             .map(|r| r as u8)
             .collect();
-        let roll = (0..shown.roll.len())
+        let column = (0..shown.column.len())
             .map(|part| {
-                // Past every kept roll, or on a dropped one: then the part has no melodic notes,
-                // so any roll does; the first kept one at or before it.
-                let own = place.roll(part) as u8;
+                // Past every kept column, or on a dropped one: then the part has no melodic notes,
+                // so any column does; the first kept one at or before it.
+                let own = place.column(part) as u8;
                 numbers.iter().rposition(|&n| n <= own).unwrap_or(0) as u8
             })
             .collect();
-        (roll, numbers)
+        (column, numbers)
     }
 
-    /// The roll drawn, among `drawn` rolls, that the part under the parts list's `cursor` falls
-    /// on, with `roll` each part's roll among those drawn: framed, so the player sees which roll
-    /// is the part's. None with one roll drawn, which needs no telling, none for a part not
-    /// `played`, whose notes do not light its roll, and none for a part with no melodic notes,
-    /// such as the drums, which falls on no roll.
-    fn cursor_roll(
+    /// The column drawn, among `drawn` columns, that the part under the parts list's `cursor` falls
+    /// on, with `column` each part's column among those drawn: framed, so the player sees which
+    /// column is the part's. None with one column drawn, which needs no telling, none for a part
+    /// not `played`, whose notes do not light its column, and none for a part with no melodic
+    /// notes, such as the drums, which falls on no column.
+    fn cursor_column(
         &self,
         cursor: Option<usize>,
         played: &[bool],
-        roll: &[u8],
+        column: &[u8],
         drawn: usize,
     ) -> Option<usize> {
         let part = cursor?;
         let melodic = self.part_keys.get(part).is_some_and(Option::is_some);
         (drawn > 1 && melodic && played.get(part).copied().unwrap_or(false))
-            .then(|| usize::from(roll.get(part).copied().unwrap_or(0)))
+            .then(|| usize::from(column.get(part).copied().unwrap_or(0)))
             .filter(|&r| r < drawn)
     }
 
-    /// The kind pictures over each of `rolls` piano rolls, beside its number: every melodic part
+    /// The kind pictures over each of `columns` columns, beside its number: every melodic part
     /// of `parts` played on it, in the list's order, in the part's color when notes are colored by
     /// part. While no part is played at all, the screen [watches](watches) and every melodic part
-    /// shows, dimmed. A drum part falls in the drum strip, on no roll, and a part on a roll past
-    /// the last is on the last, where its notes fall.
-    fn roll_icons(&self, parts: &[PartLine], rolls: usize) -> Vec<Vec<(PartKind, Rgb)>> {
-        let mut icons = vec![Vec::new(); rolls];
-        let Some(last) = rolls.checked_sub(1) else {
+    /// shows, dimmed. A drum part falls in the drum strip, on no column, and a part on a column
+    /// past the last is on the last, where its notes fall.
+    fn column_icons(&self, parts: &[PartLine], columns: usize) -> Vec<Vec<(PartKind, Rgb)>> {
+        let mut icons = vec![Vec::new(); columns];
+        let Some(last) = columns.checked_sub(1) else {
             return icons;
         };
         let melodic = |i: usize| self.part_keys.get(i).is_some_and(Option::is_some);
@@ -1037,26 +1039,26 @@ impl Screen {
         {
             let ink = part.color.unwrap_or((200, 200, 212));
             let ink = if part.played { ink } else { shade(ink, 0.4) };
-            icons[usize::from(part.roll).min(last)].push((part.kind, ink));
+            icons[usize::from(part.column).min(last)].push((part.kind, ink));
         }
         icons
     }
 
-    /// The parts whose keys each piano roll covers with `played` the parts played, `hidden` the
-    /// parts hidden and `place` their rolls, as slots of `part_keys`, one list per roll: on each,
-    /// its melodic parts played; while the screen [watches](watches), its parts not hidden,
-    /// failing that all of its melodic parts. A roll with no melodic part played on it has none.
-    fn roll_parts(&self, played: &[bool], hidden: &[bool], place: Place) -> Vec<Vec<usize>> {
+    /// The parts whose keys each column covers with `played` the parts played, `hidden` the
+    /// parts hidden and `place` their columns, as slots of `part_keys`, one list per column: on
+    /// each, its melodic parts played; while the screen [watches](watches), its parts not hidden,
+    /// failing that all of its melodic parts. A column with no melodic part played on it has none.
+    fn column_parts(&self, played: &[bool], hidden: &[bool], place: Place) -> Vec<Vec<usize>> {
         let on = |part: usize, flags: &[bool]| flags.get(part).copied().unwrap_or(false);
         let melodic = |part: &usize| self.part_keys[*part].is_some();
         let slots = 0..self.part_keys.len();
         let watching = watches(played);
         (0..place.count)
-            .map(|roll| {
+            .map(|column| {
                 let mine: Vec<usize> = slots
                     .clone()
                     .filter(melodic)
-                    .filter(|&part| place.roll(part) == roll)
+                    .filter(|&part| place.column(part) == column)
                     .collect();
                 if !watching {
                     return mine.into_iter().filter(|&part| on(part, played)).collect();
@@ -1071,17 +1073,17 @@ impl Screen {
             .collect()
     }
 
-    /// The most white keys every roll shows together for `shown` at any moment of the song,
+    /// The most white keys every column shows together for `shown` at any moment of the song,
     /// over the whole song or, with auto-fit, section by section; and the room the gaps between
-    /// the rolls take, in pixels.
+    /// the columns take, in pixels.
     fn keys_shown(&self, shown: Shown) -> (f32, f32) {
-        let ranges = self.roll_ranges(shown.played, shown.hidden, Place::of(&shown));
+        let ranges = self.column_ranges(shown.played, shown.hidden, Place::of(&shown));
         let whites: u16 = if shown.auto_fit {
             self.with_fitted(&shown, widest_together)
         } else {
             ranges.iter().map(KeyRange::white_keys).sum()
         };
-        let gaps = ranges.len().saturating_sub(1) as f32 * Self::ROLL_GAP;
+        let gaps = ranges.len().saturating_sub(1) as f32 * Self::COLUMN_GAP;
         (f32::from(whites), gaps)
     }
 
@@ -1103,12 +1105,12 @@ impl Screen {
             .reduce(|(lo, hi), (l, h)| (lo.min(l), hi.max(h)))
     }
 
-    /// The keys of each piano roll over the whole song, each covering the keys of its
-    /// [parts](Screen::roll_parts): with one roll, in whole octaves of at least three (the
+    /// The keys of each column over the whole song, each covering the keys of its
+    /// [parts](Screen::column_parts): with one column, in whole octaves of at least three (the
     /// screen's range with no melodic note); with more, each C to C over only its own keys, and
-    /// [`Screen::EMPTY_ROLL`] for a roll with no melodic part.
-    fn roll_ranges(&self, played: &[bool], hidden: &[bool], place: Place) -> Vec<KeyRange> {
-        let parts = self.roll_parts(played, hidden, place);
+    /// [`Screen::EMPTY_COLUMN`] for a column with no melodic part.
+    fn column_ranges(&self, played: &[bool], hidden: &[bool], place: Place) -> Vec<KeyRange> {
+        let parts = self.column_parts(played, hidden, place);
         if parts.len() <= 1 {
             let keys = parts.first().and_then(|parts| self.keys_of(parts));
             return vec![keys.map_or(self.range, |(lo, hi)| KeyRange::around(lo, hi))];
@@ -1117,49 +1119,49 @@ impl Screen {
             .iter()
             .map(|parts| {
                 self.keys_of(parts)
-                    .map_or(Self::EMPTY_ROLL, |(lo, hi)| KeyRange::fitting(lo, hi))
+                    .map_or(Self::EMPTY_COLUMN, |(lo, hi)| KeyRange::fitting(lo, hi))
             })
             .collect()
     }
 
-    /// As [`Screen::roll_ranges`], at `now_us` with auto-fit on: each roll's keys are those of
+    /// As [`Screen::column_ranges`], at `now_us` with auto-fit on: each column's keys are those of
     /// the [section](Sections) of the song it is in, made once for each choice of parts, gliding
-    /// between sections; with the change of keys each roll has coming into view, if any.
+    /// between sections; with the change of keys each column has coming into view, if any.
     fn fitted_at(&self, shown: &Shown, now_us: u64) -> FitNow {
         let until = now_us + self.lookahead_us;
-        self.with_fitted(shown, |rolls| FitNow {
-            rolls: rolls.iter().map(|s| s.glide_at(now_us)).collect(),
-            coming: rolls
+        self.with_fitted(shown, |columns| FitNow {
+            columns: columns.iter().map(|s| s.glide_at(now_us)).collect(),
+            coming: columns
                 .iter()
                 .map(|s| s.change_within(now_us, until))
                 .collect(),
         })
     }
 
-    /// Calls `f` with each roll's [sections](Sections) for `shown`, made once for each choice of
+    /// Calls `f` with each column's [sections](Sections) for `shown`, made once for each choice of
     /// parts.
     fn with_fitted<R>(&self, shown: &Shown, f: impl FnOnce(&[Sections]) -> R) -> R {
         let place = Place::of(shown);
         let key = (
             shown.played.to_vec(),
             shown.hidden.to_vec(),
-            shown.roll.to_vec(),
-            shown.rolls,
+            shown.column.to_vec(),
+            shown.columns,
         );
         let mut fitted = self.fitted.borrow_mut();
         if fitted.as_ref().is_none_or(|f| f.key != key) {
-            let ranges = self.roll_ranges(shown.played, shown.hidden, place);
-            let parts = self.roll_parts(shown.played, shown.hidden, place);
+            let ranges = self.column_ranges(shown.played, shown.hidden, place);
+            let parts = self.column_parts(shown.played, shown.hidden, place);
             let several = ranges.len() > 1;
             let sections = |parts: &[usize], whole: KeyRange| {
                 let notes = parts
                     .iter()
                     .flat_map(|&part| self.part_notes[part].iter().copied());
-                // Beside other rolls, one with no note in view for a while (a long rest, or past
-                // its last note) shrinks to the empty roll's octave, leaving the others its room;
+                // Beside other columns, one with no note in view for a while (a long rest, or past
+                // its last note) shrinks to the empty column's octave, leaving the others its room;
                 // alone, it keeps its keys.
                 let (fit, idle): (fn(u8, u8) -> KeyRange, _) = if several {
-                    (KeyRange::fitting, Self::EMPTY_ROLL)
+                    (KeyRange::fitting, Self::EMPTY_COLUMN)
                 } else {
                     (KeyRange::around, whole)
                 };
@@ -1172,7 +1174,7 @@ impl Screen {
                 )
             };
             *fitted = Some(Fitted {
-                rolls: parts
+                columns: parts
                     .iter()
                     .zip(ranges)
                     .map(|(parts, whole)| sections(parts, whole))
@@ -1180,16 +1182,16 @@ impl Screen {
                 key,
             });
         }
-        f(&fitted.as_ref().expect("made above").rolls)
+        f(&fitted.as_ref().expect("made above").columns)
     }
 
     /// Draws the notes of the parts the player plays, or the part in focus when they play none
-    /// ([watching](watches)), each part on its roll, lighting the keys of that roll: a roll with
-    /// no part played on it shows no notes. With [`Shown::drums_always`], the drum notes of the
-    /// parts not drawn so, hidden or out of focus included, are drawn dimmed too, under the rest,
-    /// as a guide. Otherwise a part hidden and not played is drawn in none of these ways.
+    /// ([watching](watches)), each part on its column, lighting the keys of that column: a column
+    /// with no part played on it shows no notes. With [`Shown::drums_always`], the drum notes of
+    /// the parts not drawn so, hidden or out of focus included, are drawn dimmed too, under the
+    /// rest, as a guide. Otherwise a part hidden and not played is drawn in none of these ways.
     ///
-    /// Returns the boxes drawn on each roll, by frame, for the chords' names to keep clear of.
+    /// Returns the boxes drawn on each column, by frame, for the chords' names to keep clear of.
     fn draw_notes(
         &self,
         canvas: &mut WindowCanvas,
@@ -1198,7 +1200,7 @@ impl Screen {
         lits: &mut [Lit],
     ) -> Result<Vec<Vec<FRect>>, sdl3::Error> {
         let mut boxes = vec![Vec::new(); frames.len()];
-        // One roll per frame: a part on a roll past them falls on the last.
+        // One column per frame: a part on a column past them falls on the last.
         let place = Place {
             count: frames.len(),
             ..Place::of(&shown)
@@ -1235,25 +1237,32 @@ impl Screen {
                 keys,
             };
             // Guides fall in the drum strip, which every frame shares: the first draws them.
-            let roll = if is_guide { 0 } else { place.roll(part) };
-            view.draw(canvas, &frames[roll], notes, starts, paint, &mut lits[roll])?;
+            let column = if is_guide { 0 } else { place.column(part) };
+            view.draw(
+                canvas,
+                &frames[column],
+                notes,
+                starts,
+                paint,
+                &mut lits[column],
+            )?;
             // Once a part, in its first pass, which finds both passes' boxes.
             if !is_guide && keys == Keys::White {
-                boxes[roll].extend(note_boxes(&frames[roll], notes));
+                boxes[column].extend(note_boxes(&frames[column], notes));
             }
             // In the order drawn, so the last spot holding a point is the note on top there.
             if !is_guide && part < self.views.len() {
                 self.note_spots
                     .borrow_mut()
-                    .extend(pass_boxes(&frames[roll], notes, keys).map(|spot| (spot, part)));
+                    .extend(pass_boxes(&frames[column], notes, keys).map(|spot| (spot, part)));
             }
         }
         Ok(boxes)
     }
 
-    /// The `layer` of the chords [`Shown::roll_chords`] asks for, across each roll of `frames`:
-    /// the song's chart on every roll, or on each the chords of the part drawn on it that names
-    /// chords longest. Each name keeps clear of its roll's `boxes`, by frame.
+    /// The `layer` of the chords [`Shown::roll_chords`] asks for, across each column of `frames`:
+    /// the song's chart on every column, or on each the chords of the part drawn on it that names
+    /// chords longest. Each name keeps clear of its column's `boxes`, by frame.
     fn draw_roll_chords(
         &self,
         canvas: &mut WindowCanvas,
@@ -1305,8 +1314,8 @@ impl Screen {
                     &self.part_chords
                 };
                 let place = Place::of(&shown);
-                let on_rolls = self.roll_parts(shown.played, shown.hidden, place);
-                for ((frame, parts), boxes) in frames.iter().zip(&on_rolls).zip(boxes) {
+                let on_columns = self.column_parts(shown.played, shown.hidden, place);
+                for ((frame, parts), boxes) in frames.iter().zip(&on_columns).zip(boxes) {
                     let named = |p: &&usize| self.part_chords_us.get(**p).copied().unwrap_or(0);
                     let Some(&part) = parts.iter().filter(|p| named(p) > 0).max_by_key(named)
                     else {
@@ -1466,46 +1475,46 @@ fn draw_order(layers: usize, parts: usize) -> impl Iterator<Item = (usize, Keys,
 }
 
 /// Whether the screen watches, with `played` the parts played: no part is played at all, so the
-/// part in focus is drawn rather than nothing. Otherwise only the parts played fall, on any roll.
+/// part in focus is drawn rather than nothing. Otherwise only the parts played fall, on any column.
 fn watches(played: &[bool]) -> bool {
     !played.iter().any(|p| *p)
 }
 
-/// Which piano roll each part falls on, and how many there are.
+/// Which column each part falls on, and how many there are.
 #[derive(Debug, Clone, Copy)]
 struct Place<'a> {
-    /// Each part's roll, by part number, from 0.
-    rolls: &'a [u8],
-    /// How many rolls there are: at least one.
+    /// Each part's column, by part number, from 0.
+    columns: &'a [u8],
+    /// How many columns there are: at least one.
     count: usize,
 }
 
 impl<'a> Place<'a> {
-    /// The rolls `shown` puts its parts on.
+    /// The columns `shown` puts its parts on.
     fn of(shown: &Shown<'a>) -> Self {
         Self {
-            rolls: shown.roll,
-            count: usize::from(shown.rolls.max(1)),
+            columns: shown.column,
+            count: usize::from(shown.columns.max(1)),
         }
     }
 
-    /// The roll `part` falls on: the first for a part past the list, such as the notes in no
-    /// part, and the last for one past the rolls.
-    fn roll(&self, part: usize) -> usize {
-        self.rolls
+    /// The column `part` falls on: the first for a part past the list, such as the notes in no
+    /// part, and the last for one past the columns.
+    fn column(&self, part: usize) -> usize {
+        self.columns
             .get(part)
-            .map_or(0, |&roll| usize::from(roll).min(self.count - 1))
+            .map_or(0, |&column| usize::from(column).min(self.count - 1))
     }
 }
 
-/// Lays the rolls' keys out in the `width` pixels from `left`, left to right in the order of
-/// `ranges`, [`Screen::ROLL_GAP`] apart, every white key as wide, no wider than `max_white`, and
-/// all centered together when that leaves room. One roll is centered on its own.
-fn lay_out_rolls(ranges: &[KeyRange], left: f32, width: f32, max_white: f32) -> Vec<Keyboard> {
+/// Lays the columns' keys out in the `width` pixels from `left`, left to right in the order of
+/// `ranges`, [`Screen::COLUMN_GAP`] apart, every white key as wide, no wider than `max_white`, and
+/// all centered together when that leaves room. One column is centered on its own.
+fn lay_out_columns(ranges: &[KeyRange], left: f32, width: f32, max_white: f32) -> Vec<Keyboard> {
     if let [range] = ranges {
         return vec![Keyboard::centered(*range, left, width, max_white)];
     }
-    let gaps = ranges.len().saturating_sub(1) as f32 * Screen::ROLL_GAP;
+    let gaps = ranges.len().saturating_sub(1) as f32 * Screen::COLUMN_GAP;
     let whites: f32 = ranges.iter().map(|r| f32::from(r.white_keys())).sum();
     let white = ((width - gaps).max(1.0) / whites.max(1.0)).min(max_white);
     let used = white * whites + gaps;
@@ -1515,15 +1524,15 @@ fn lay_out_rolls(ranges: &[KeyRange], left: f32, width: f32, max_white: f32) -> 
         .map(|&range| {
             let w = white * f32::from(range.white_keys());
             let board = Keyboard::within(range, x, w);
-            x += w + Screen::ROLL_GAP;
+            x += w + Screen::COLUMN_GAP;
             board
         })
         .collect()
 }
 
-/// What labels a roll at its top left: its number, from 1, on a chip in its color, its name, and
+/// What labels a column at its top left: its number, from 1, on a chip in its color, its name, and
 /// the kind pictures of the parts on it, `side` pixels square, after the chip.
-struct RollLabel<'a> {
+struct ColumnLabel<'a> {
     number: u32,
     /// The name the player gave it; empty for none.
     name: &'a str,
@@ -1534,15 +1543,15 @@ struct RollLabel<'a> {
     side: f32,
 }
 
-/// Draws `label` at the top left of a roll's falling area (`top` down to `bottom`) over `board`;
-/// a roll with no melodic part played on it, `empty`, is shaded too. A name too long for the
-/// roll's width is cut short with an ellipsis, and the pictures that do not fit after it are left
+/// Draws `label` at the top left of a column's falling area (`top` down to `bottom`) over `board`;
+/// a column with no melodic part played on it, `empty`, is shaded too. A name too long for the
+/// column's width is cut short with an ellipsis, and the pictures that do not fit after it are left
 /// out. Returns where the label is, chip and band.
-fn draw_roll_number(
+fn draw_column_number(
     canvas: &mut WindowCanvas,
     text: &Text,
     board: &Keyboard,
-    label: &RollLabel,
+    label: &ColumnLabel,
     empty: bool,
     (top, bottom): (f32, f32),
 ) -> Result<FRect, sdl3::Error> {
@@ -1630,13 +1639,13 @@ fn fit_name(font: &Text, name: &str, width: f32) -> String {
     String::new()
 }
 
-/// The room between two rolls: darker than the falling area, from its top to the bottom of
-/// the keys, so the rolls read apart.
-/// The narrowest a white key gets before its roll says it is too narrow, in pixels: below it the
+/// The room between two columns: darker than the falling area, from its top to the bottom of
+/// the keys, so the columns read apart.
+/// The narrowest a white key gets before its column says it is too narrow, in pixels: below it the
 /// keys' names and the notes over them no longer read.
 const NARROW_WHITE: f32 = 12.0;
 
-/// What a roll too narrow says, longest first, as message ids: the first that fits its width is
+/// What a column too narrow says, longest first, as message ids: the first that fits its width is
 /// drawn, and a `!` when none does.
 const TOO_NARROW: [&str; 2] = ["screen-too-narrow-long", "screen-too-narrow-short"];
 
@@ -1645,7 +1654,7 @@ fn too_narrow(board: &Keyboard) -> bool {
     board.white_width() < NARROW_WHITE
 }
 
-/// Warns across the top of a roll too narrow, under its number: an amber band with the longest
+/// Warns across the top of a column too narrow, under its number: an amber band with the longest
 /// of [`TOO_NARROW`] that fits.
 fn draw_too_narrow(
     canvas: &mut WindowCanvas,
@@ -1666,7 +1675,7 @@ fn draw_too_narrow(
     else {
         return Ok(());
     };
-    // Below the roll's number chip, which is a line and two pads tall from `top + pad`.
+    // Below the column's number chip, which is a line and two pads tall from `top + pad`.
     let band = FRect::new(
         left,
         top + small.line_height() + 3.0 * pad,
@@ -1687,13 +1696,13 @@ fn draw_too_narrow(
     )
 }
 
-/// How thick the frame around the cursor part's roll is, in pixels: it sits in the gap beside
-/// the roll, [`Screen::ROLL_GAP`] wide, so it covers no key.
-const ROLL_FRAME: f32 = 3.0;
+/// How thick the frame around the cursor part's column is, in pixels: it sits in the gap beside
+/// the column, [`Screen::COLUMN_GAP`] wide, so it covers no key.
+const COLUMN_FRAME: f32 = 3.0;
 
-/// Frames `board`'s roll, from `top` down to `bottom`, the line its notes reach, just outside its
-/// edges, as the roll of the part under the parts list's cursor.
-fn draw_roll_frame(
+/// Frames `board`'s column, from `top` down to `bottom`, the line its notes reach, just outside its
+/// edges, as the column of the part under the parts list's cursor.
+fn draw_column_frame(
     canvas: &mut WindowCanvas,
     board: &Keyboard,
     top: f32,
@@ -1701,7 +1710,7 @@ fn draw_roll_frame(
 ) -> Result<(), sdl3::Error> {
     let (left, right) = board.edges();
     canvas.set_draw_color(Color::RGB(150, 150, 235));
-    for i in 0..ROLL_FRAME as i32 {
+    for i in 0..COLUMN_FRAME as i32 {
         let i = i as f32 + 1.0;
         canvas.draw_rect(FRect::new(
             left - i,
@@ -1713,7 +1722,7 @@ fn draw_roll_frame(
     Ok(())
 }
 
-fn draw_roll_gap(
+fn draw_column_gap(
     canvas: &mut WindowCanvas,
     main: &Keyboard,
     second: &Keyboard,
@@ -1757,8 +1766,8 @@ fn held_mark(fill: Rgb) -> Rgb {
 const HELD_LABEL_ROOM: f32 = 22.0;
 
 /// Marks a key held on a MIDI instrument: a thick outline just inside the key, and a bar across
-/// it above its name, in [`held_mark`]'s color. The key keeps its fill, so a key lit by a note and held
-/// shows both: the player's key matches the note's.
+/// it above its name, in [`held_mark`]'s color. The key keeps its fill, so a key lit by a note and
+/// held shows both: the player's key matches the note's.
 fn draw_held(canvas: &mut WindowCanvas, key: FRect, fill: Rgb) -> Result<(), sdl3::Error> {
     let mark = rgb(held_mark(fill));
     canvas.set_draw_color(mark);
@@ -1945,8 +1954,8 @@ fn shrink_to_fit(widest: f32, room: f32) -> f32 {
     }
 }
 
-/// Auto-fit's next change of keys on a roll, falling with the notes toward the keyboard: a line
-/// across the roll at the moment it comes, the keys it drops shaded from the top down to it, and
+/// Auto-fit's next change of keys on a column, falling with the notes toward the keyboard: a line
+/// across the column at the moment it comes, the keys it drops shaded from the top down to it, and
 /// at each end that moves, an arrow pointing outward where keys come in, inward where they go.
 fn draw_fit_change(
     canvas: &mut WindowCanvas,
@@ -1992,8 +2001,8 @@ fn draw_fit_change(
 /// The size of [`draw_fit_change`]'s chevrons, from point to arms.
 const ARROW: f32 = 9.0;
 
-/// The ends of `frame`'s roll that `change` moves, as [`draw_fit_change`] marks them: the way each
-/// goes (-1 left, 1 right), where its arrows start, and which way is inward from it.
+/// The ends of `frame`'s column that `change` moves, as [`draw_fit_change`] marks them: the way
+/// each goes (-1 left, 1 right), where its arrows start, and which way is inward from it.
 fn fit_arrow_ends(frame: &Frame, change: Change) -> impl Iterator<Item = (f32, f32, f32)> {
     let (left, right) = frame.keyboard.edges();
     let (from, to) = (change.from, change.to);
@@ -2005,7 +2014,7 @@ fn fit_arrow_ends(frame: &Frame, change: Change) -> impl Iterator<Item = (f32, f
         .filter(|(way, _, _)| *way != 0.0)
 }
 
-/// The box around each pair of arrows [`draw_fit_change`] draws for `change` on `frame`'s roll.
+/// The box around each pair of arrows [`draw_fit_change`] draws for `change` on `frame`'s column.
 fn fit_arrows(frame: &Frame, change: Change) -> impl Iterator<Item = FRect> {
     let y = frame.y_of(change.at_us);
     // From a pixel outside the first chevron's arm to one past the second's, each three wide.
@@ -2183,12 +2192,12 @@ mod tests {
         *screen.note_spots.borrow_mut() = vec![(c, 1), (c_sharp, 0)];
         let middle = |r: FRect| (r.x + r.w / 2.0, r.y + r.h / 2.0);
         let (x, y) = middle(c);
-        assert_eq!(screen.roll_note_hit(x, y), Some(1), "the C");
+        assert_eq!(screen.column_note_hit(x, y), Some(1), "the C");
         // Where the C# covers the C, it is on top.
         let (x, y) = (c_sharp.x + 1.0, middle(c_sharp).1);
         assert!(x >= c.x && x < c.x + c.w, "the keys overlap there");
-        assert_eq!(screen.roll_note_hit(x, y), Some(0), "the C#");
-        assert_eq!(screen.roll_note_hit(x, 450.0), None, "under the notes");
+        assert_eq!(screen.column_note_hit(x, y), Some(0), "the C#");
+        assert_eq!(screen.column_note_hit(x, 450.0), None, "under the notes");
     }
     use pm_song::DRUM_CHANNEL;
 
@@ -2233,7 +2242,7 @@ mod tests {
         );
         assert!(
             !screen.shows_drums(&[true, false], &[], false),
-            "the melody alone, wherever the drums' roll"
+            "the melody alone, wherever the drums' column"
         );
         assert!(
             screen.shows_drums(&[true, false], &[], true),
@@ -2279,7 +2288,7 @@ mod tests {
                     played: false,
                     muted: false,
                     solo: false,
-                    roll: 0,
+                    column: 0,
                     color: None,
                     sounding: None,
                     sings: false,
@@ -2291,12 +2300,12 @@ mod tests {
     }
 
     #[test]
-    fn a_roll_is_too_narrow_below_its_white_key_floor() {
+    fn a_column_is_too_narrow_below_its_white_key_floor() {
         let whites = f32::from(KeyRange::PIANO.white_keys());
-        let roll = |white: f32| Keyboard::new(KeyRange::PIANO, whites * white);
-        assert!(too_narrow(&roll(NARROW_WHITE - 1.0)));
-        assert!(!too_narrow(&roll(NARROW_WHITE)));
-        assert!(!too_narrow(&roll(Screen::COMFORT_WHITE)));
+        let column = |white: f32| Keyboard::new(KeyRange::PIANO, whites * white);
+        assert!(too_narrow(&column(NARROW_WHITE - 1.0)));
+        assert!(!too_narrow(&column(NARROW_WHITE)));
+        assert!(!too_narrow(&column(Screen::COMFORT_WHITE)));
     }
 
     #[test]
@@ -2356,8 +2365,8 @@ mod tests {
             song: &song,
             parts: &parts,
             played: &played,
-            roll: &[],
-            rolls: 1,
+            column: &[],
+            columns: 1,
             note_names: true,
             repeated_names: true,
             muted: &played,
@@ -2404,8 +2413,8 @@ mod tests {
             song: &song,
             parts: &parts,
             played: &off,
-            roll: &[],
-            rolls: 1,
+            column: &[],
+            columns: 1,
             note_names: true,
             repeated_names: true,
             muted,
@@ -2450,8 +2459,8 @@ mod tests {
             song: &song,
             parts: &parts,
             played,
-            roll: &[],
-            rolls: 1,
+            column: &[],
+            columns: 1,
             note_names: true,
             repeated_names: true,
             muted: hidden,
@@ -2497,7 +2506,7 @@ mod tests {
     }
 
     #[test]
-    fn a_part_on_another_roll_takes_only_the_keys_it_plays() {
+    fn a_part_on_another_column_takes_only_the_keys_it_plays() {
         // A bass on channel 0 low down, and a busy part on channel 1 in one octave.
         let song = Song {
             notes: vec![note(36, 0), note(48, 0), note(64, 1), note(69, 1)],
@@ -2507,17 +2516,17 @@ mod tests {
         let parts = Parts::automatic(&song);
         let screen = Screen::for_song(&song, &parts, 0);
         let one = Place {
-            rolls: &[],
+            columns: &[],
             count: 1,
         };
         assert_eq!(
-            screen.roll_ranges(&[], &[], one),
+            screen.column_ranges(&[], &[], one),
             [KeyRange::around(36, 69)],
-            "one roll for the whole song"
+            "one column for the whole song"
         );
-        let two = |rolls| Place { rolls, count: 2 };
+        let two = |columns| Place { columns, count: 2 };
         assert_eq!(
-            screen.roll_ranges(&[], &[], two(&[0, 1])),
+            screen.column_ranges(&[], &[], two(&[0, 1])),
             [
                 KeyRange {
                     first: 36,
@@ -2528,30 +2537,30 @@ mod tests {
                     last: 72
                 }
             ],
-            "each roll only the keys of its own parts"
+            "each column only the keys of its own parts"
         );
         assert_eq!(
-            screen.roll_ranges(&[], &[], two(&[1, 1])),
-            [Screen::EMPTY_ROLL, KeyRange::fitting(36, 69)],
+            screen.column_ranges(&[], &[], two(&[1, 1])),
+            [Screen::EMPTY_COLUMN, KeyRange::fitting(36, 69)],
             "all on the second: the first is empty, an octave"
         );
         let three = Place {
-            rolls: &[2, 0],
+            columns: &[2, 0],
             count: 3,
         };
         assert_eq!(
-            screen.roll_ranges(&[], &[], three),
+            screen.column_ranges(&[], &[], three),
             [
                 KeyRange::fitting(64, 69),
-                Screen::EMPTY_ROLL,
+                Screen::EMPTY_COLUMN,
                 KeyRange::fitting(36, 48)
             ],
-            "three rolls, the middle one empty"
+            "three columns, the middle one empty"
         );
-        // Transposed, a roll follows the keys the notes sound on.
+        // Transposed, a column follows the keys the notes sound on.
         let screen = Screen::for_song(&song, &parts, 5);
         assert_eq!(
-            screen.roll_ranges(&[], &[], two(&[0, 1]))[1],
+            screen.column_ranges(&[], &[], two(&[0, 1]))[1],
             KeyRange {
                 first: 60,
                 last: 84
@@ -2570,54 +2579,54 @@ mod tests {
         let parts = Parts::automatic(&song);
         let screen = Screen::for_song(&song, &parts, 0);
         let one = Place {
-            rolls: &[],
+            columns: &[],
             count: 1,
         };
         let two = Place {
-            rolls: &[0, 1],
+            columns: &[0, 1],
             count: 2,
         };
         assert_eq!(
-            screen.roll_ranges(&[false, false], &[], one),
+            screen.column_ranges(&[false, false], &[], one),
             [KeyRange::around(28, 76)],
             "watching shows every key"
         );
         assert_eq!(
-            screen.roll_ranges(&[false, true], &[], one),
+            screen.column_ranges(&[false, true], &[], one),
             [KeyRange::around(64, 76)],
             "the melody's keys only"
         );
         assert_eq!(
-            screen.roll_ranges(&[true, true], &[], one),
+            screen.column_ranges(&[true, true], &[], one),
             [KeyRange::around(28, 76)],
             "both parts' keys"
         );
-        // With two rolls, each fits the parts played on it; one with none played on it is empty.
+        // With two columns, each fits the parts played on it; one with none played on it is empty.
         assert_eq!(
-            screen.roll_ranges(&[false, true], &[], two),
-            [Screen::EMPTY_ROLL, KeyRange::fitting(64, 76)],
+            screen.column_ranges(&[false, true], &[], two),
+            [Screen::EMPTY_COLUMN, KeyRange::fitting(64, 76)],
         );
         assert_eq!(
-            screen.roll_ranges(&[true, true], &[], two),
+            screen.column_ranges(&[true, true], &[], two),
             [KeyRange::fitting(28, 40), KeyRange::fitting(64, 76)],
         );
-        // A hidden part is drawn nowhere while not played, so it widens no roll.
+        // A hidden part is drawn nowhere while not played, so it widens no column.
         assert_eq!(
-            screen.roll_ranges(&[false, false], &[true, false], one),
+            screen.column_ranges(&[false, false], &[true, false], one),
             [KeyRange::around(64, 76)],
             "watching, the bass hidden"
         );
         assert_eq!(
-            screen.roll_ranges(&[true, false], &[true, false], one),
+            screen.column_ranges(&[true, false], &[true, false], one),
             [KeyRange::around(28, 40)],
             "hidden but played"
         );
         assert_eq!(
-            screen.roll_ranges(&[true, false], &[false, true], two),
-            [KeyRange::fitting(28, 40), Screen::EMPTY_ROLL],
+            screen.column_ranges(&[true, false], &[false, true], two),
+            [KeyRange::fitting(28, 40), Screen::EMPTY_COLUMN],
             "the part on the second neither played nor shown"
         );
-        // A part played with no melodic notes leaves the roll as in watch mode.
+        // A part played with no melodic notes leaves the column as in watch mode.
         let drums = Song {
             notes: vec![note(28, 0), note(76, 0), note(36, DRUM_CHANNEL)],
             duration_us: 100_000,
@@ -2632,13 +2641,13 @@ mod tests {
         );
         played[usize::from(parts.note_part[2])] = true;
         assert_eq!(
-            screen.roll_ranges(&played, &[], one),
+            screen.column_ranges(&played, &[], one),
             [KeyRange::around(28, 76)]
         );
     }
 
     #[test]
-    fn focus_mode_draws_the_part_in_focus_and_those_on_the_other_rolls() {
+    fn focus_mode_draws_the_part_in_focus_and_those_on_the_other_columns() {
         // A bass on channel 0, a melody on channel 1, strings on channel 2, drums.
         let song = Song {
             notes: vec![
@@ -2656,12 +2665,12 @@ mod tests {
         assert_eq!(parts.parts.len(), 4);
         let screen = Screen::for_song(&song, &parts, 0);
         let off = [false; 4];
-        let shown = |focus: usize, roll: &'static [u8]| Shown {
+        let shown = |focus: usize, column: &'static [u8]| Shown {
             song: &song,
             parts: &parts,
             played: &off,
-            roll,
-            rolls: 3,
+            column,
+            columns: 3,
             note_names: true,
             repeated_names: true,
             muted: &off,
@@ -2685,11 +2694,11 @@ mod tests {
         let melody = screen.focus_hidden(&shown(1, &[]));
         assert_eq!(melody, [true, false, true, true, true], "the melody alone");
         let one = Place {
-            rolls: &[],
+            columns: &[],
             count: 1,
         };
         assert_eq!(
-            screen.roll_ranges(&off, &melody, one),
+            screen.column_ranges(&off, &melody, one),
             [KeyRange::around(64, 76)],
             "the keys fit the part in focus"
         );
@@ -2701,8 +2710,8 @@ mod tests {
         assert!(screen.shows_drums(&off, &drums, false));
         // The drums in focus alone take the width, a lane per sound; beside a melody they do not.
         let text = Text::debug();
-        let strip = |focus, roll| {
-            let shown = shown(focus, roll);
+        let strip = |focus, column| {
+            let shown = shown(focus, column);
             let hidden = screen.focus_hidden(&shown);
             let shown = Shown {
                 hidden: &hidden,
@@ -2715,10 +2724,11 @@ mod tests {
         let beside = strip(3, &[0, 1, 0, 0]).expect("drum strip");
         assert!(
             !beside.detailed,
-            "the melody on the second roll: {beside:?}"
+            "the melody on the second column: {beside:?}"
         );
         assert_eq!(strip(1, &[]), None, "the melody alone");
-        // The strings on another roll stay in view beside the melody, on any roll but the first.
+        // The strings on another column stay in view beside the melody, on any column but the
+        // first.
         let second = screen.focus_hidden(&shown(1, &[0, 0, 1, 0]));
         assert_eq!(second, [true, false, false, true, true]);
         let third = screen.focus_hidden(&shown(1, &[2, 0, 1, 0]));
@@ -2757,7 +2767,7 @@ mod tests {
     #[test]
     fn the_drum_lanes_narrow_when_the_keys_need_the_room() {
         let lane_with = |notes: Vec<pm_song::Note>,
-                         roll: &[u8],
+                         column: &[u8],
                          width: f32,
                          note_names: bool,
                          play_all: bool| {
@@ -2774,8 +2784,8 @@ mod tests {
                 song: &song,
                 parts: &parts,
                 played: &played,
-                roll,
-                rolls: if roll.is_empty() { 1 } else { 2 },
+                column,
+                columns: if column.is_empty() { 1 } else { 2 },
                 note_names,
                 repeated_names: true,
                 muted: &off,
@@ -2799,8 +2809,8 @@ mod tests {
             let strip = screen.drum_strip(&Text::debug(), english(), shown, width);
             strip.expect("drum strip").lane_w
         };
-        let lane_w = |notes: Vec<pm_song::Note>, roll: &[u8], width: f32, note_names: bool| {
-            lane_with(notes, roll, width, note_names, false)
+        let lane_w = |notes: Vec<pm_song::Note>, column: &[u8], width: f32, note_names: bool| {
+            lane_with(notes, column, width, note_names, false)
         };
         let narrow = vec![note(60, 0), note(64, 0), note(36, DRUM_CHANNEL)];
         let wide = vec![note(21, 0), note(108, 0), note(36, DRUM_CHANNEL)];
@@ -2813,7 +2823,7 @@ mod tests {
             roomy,
             "a wide window has room"
         );
-        // Two rolls show more keys than one: the lanes give way to them too.
+        // Two columns show more keys than one: the lanes give way to them too.
         let split = vec![
             note(36, 0),
             note(84, 0),
@@ -2838,7 +2848,7 @@ mod tests {
     }
 
     #[test]
-    fn a_stray_note_stretches_neither_roll() {
+    fn a_stray_note_stretches_neither_column() {
         // A bass, and a busy part on channel 1 in one octave with one far note below the rest.
         let mut notes: Vec<_> = (0..100).map(|i| note(36 + 12 * (i % 2), 0)).collect();
         notes.extend((0..200).map(|i| note(64 + i % 6, 1)));
@@ -2851,11 +2861,11 @@ mod tests {
         let parts = Parts::automatic(&song);
         let screen = Screen::for_song(&song, &parts, 0);
         let two = Place {
-            rolls: &[0, 1],
+            columns: &[0, 1],
             count: 2,
         };
         assert_eq!(
-            screen.roll_ranges(&[], &[], two),
+            screen.column_ranges(&[], &[], two),
             [
                 KeyRange {
                     first: 36,
@@ -2871,7 +2881,7 @@ mod tests {
     }
 
     #[test]
-    fn a_roll_with_no_part_on_it_is_not_drawn() {
+    fn a_column_with_no_part_on_it_is_not_drawn() {
         // Two melodic parts and the drums.
         let song = Song {
             notes: vec![note(36, 0), note(64, 1), note(38, 9)],
@@ -2884,17 +2894,17 @@ mod tests {
             .find(|&i| screen.part_keys[i].is_none())
             .expect("a drum part");
         let melodic: Vec<usize> = (0..3).filter(|&i| i != drums).collect();
-        let kept = |rolls: u8, on: [u8; 2], drum_roll: u8| {
-            let mut roll = vec![0; 3];
-            roll[melodic[0]] = on[0];
-            roll[melodic[1]] = on[1];
-            roll[drums] = drum_roll;
+        let kept = |columns: u8, on: [u8; 2], drum_column: u8| {
+            let mut column = vec![0; 3];
+            column[melodic[0]] = on[0];
+            column[melodic[1]] = on[1];
+            column[drums] = drum_column;
             let shown = Shown {
                 song: &song,
                 parts: &parts,
                 played: &[],
-                roll: &roll,
-                rolls,
+                column: &column,
+                columns,
                 note_names: true,
                 repeated_names: true,
                 muted: &[],
@@ -2915,20 +2925,23 @@ mod tests {
                 solo_lanes: [false; DrumLane::ALL.len()],
                 focus: 0,
             };
-            let (roll, numbers) = screen.rolls_kept(&shown);
-            ([roll[melodic[0]], roll[melodic[1]], roll[drums]], numbers)
+            let (column, numbers) = screen.columns_kept(&shown);
+            (
+                [column[melodic[0]], column[melodic[1]], column[drums]],
+                numbers,
+            )
         };
-        // Three rolls, the middle one holding only the drums: it is left out, and the third
+        // Three columns, the middle one holding only the drums: it is left out, and the third
         // is drawn second, keeping its own number.
         assert_eq!(kept(3, [0, 2], 1), ([0, 1, 0], vec![0, 2]));
         // Nothing on the first: the second is drawn alone.
         assert_eq!(kept(3, [1, 1], 0), ([0, 0, 0], vec![1]));
-        // Every roll used: all drawn as they are.
+        // Every column used: all drawn as they are.
         assert_eq!(kept(2, [0, 1], 1), ([0, 1, 1], vec![0, 1]));
     }
 
     #[test]
-    fn the_cursor_parts_roll_is_framed_only_when_played_beside_others() {
+    fn the_cursor_parts_column_is_framed_only_when_played_beside_others() {
         // Two melodic parts and the drums.
         let song = Song {
             notes: vec![note(36, 0), note(64, 1), note(38, 9)],
@@ -2941,38 +2954,41 @@ mod tests {
             .find(|&i| screen.part_keys[i].is_none())
             .expect("a drum part");
         let melodic: Vec<usize> = (0..3).filter(|&i| i != drums).collect();
-        let mut roll = vec![0; 3];
-        roll[melodic[1]] = 1;
+        let mut column = vec![0; 3];
+        column[melodic[1]] = 1;
         let all = [true; 3];
-        // Each melodic part's own roll, with two drawn.
+        // Each melodic part's own column, with two drawn.
         assert_eq!(
-            screen.cursor_roll(Some(melodic[0]), &all, &roll, 2),
+            screen.cursor_column(Some(melodic[0]), &all, &column, 2),
             Some(0)
         );
         assert_eq!(
-            screen.cursor_roll(Some(melodic[1]), &all, &roll, 2),
+            screen.cursor_column(Some(melodic[1]), &all, &column, 2),
             Some(1)
         );
         // A part not played frames nothing.
         let mut played = all;
         played[melodic[1]] = false;
         assert_eq!(
-            screen.cursor_roll(Some(melodic[1]), &played, &roll, 2),
+            screen.cursor_column(Some(melodic[1]), &played, &column, 2),
             None
         );
         assert_eq!(
-            screen.cursor_roll(Some(melodic[0]), &played, &roll, 2),
+            screen.cursor_column(Some(melodic[0]), &played, &column, 2),
             Some(0)
         );
-        // The drums fall on no roll; no cursor, no frame.
-        assert_eq!(screen.cursor_roll(Some(drums), &all, &roll, 2), None);
-        assert_eq!(screen.cursor_roll(None, &all, &roll, 2), None);
-        // One roll drawn needs no telling.
-        assert_eq!(screen.cursor_roll(Some(melodic[1]), &all, &[0; 3], 1), None);
+        // The drums fall on no column; no cursor, no frame.
+        assert_eq!(screen.cursor_column(Some(drums), &all, &column, 2), None);
+        assert_eq!(screen.cursor_column(None, &all, &column, 2), None);
+        // One column drawn needs no telling.
+        assert_eq!(
+            screen.cursor_column(Some(melodic[1]), &all, &[0; 3], 1),
+            None
+        );
     }
 
     #[test]
-    fn each_roll_shows_the_pictures_of_its_played_parts() {
+    fn each_column_shows_the_pictures_of_its_played_parts() {
         // Two melodic parts and the drums.
         let song = Song {
             notes: vec![note(36, 0), note(64, 1), note(38, 9)],
@@ -2992,10 +3008,10 @@ mod tests {
             line.kind = kinds[i];
             line.played = i != 1;
             line.color = Some((200, 100, 50));
-            // Every part on roll 2, the last of two, or past it.
-            line.roll = if i == 0 { 1 } else { 5 };
+            // Every part on column 2, the last of two, or past it.
+            line.column = if i == 0 { 1 } else { 5 };
         }
-        let icons = screen.roll_icons(&lines, 2);
+        let icons = screen.column_icons(&lines, 2);
         assert!(icons[0].is_empty(), "{icons:?}");
         let expected: Vec<(PartKind, Rgb)> = (0..count)
             .filter(|&i| i != drums && i != 1)
@@ -3003,13 +3019,13 @@ mod tests {
             .collect();
         assert_eq!(
             icons[1], expected,
-            "the drums fall on no roll; an unplayed part shows none"
+            "the drums fall on no column; an unplayed part shows none"
         );
         // Nothing played: the screen watches, and every melodic part shows, dimmed.
         for line in &mut lines {
             line.played = false;
         }
-        let icons = screen.roll_icons(&lines, 2);
+        let icons = screen.column_icons(&lines, 2);
         let expected: Vec<(PartKind, Rgb)> = (0..count)
             .filter(|&i| i != drums)
             .map(|i| (kinds[i], shade((200, 100, 50), 0.4)))
@@ -3018,27 +3034,27 @@ mod tests {
     }
 
     #[test]
-    fn each_roll_has_its_own_color_only_beside_others() {
-        // One roll: no color, whatever a part's roll says.
-        assert_eq!(Screen::roll_color(0, 1), None);
-        assert_eq!(Screen::roll_color(2, 1), None);
-        // Several: a roll's color is fixed by its number, not by how many rolls there are.
-        assert_eq!(Screen::roll_color(1, 2), Some(Screen::ROLL_COLORS[1]));
-        assert_eq!(Screen::roll_color(1, 5), Some(Screen::ROLL_COLORS[1]));
-        // A part on a roll past the last falls on the last, and takes its color.
-        assert_eq!(Screen::roll_color(7, 3), Some(Screen::ROLL_COLORS[2]));
-        let colors = Screen::ROLL_COLORS;
+    fn each_column_has_its_own_color_only_beside_others() {
+        // One column: no color, whatever a part's column says.
+        assert_eq!(Screen::column_color(0, 1), None);
+        assert_eq!(Screen::column_color(2, 1), None);
+        // Several: a column's color is fixed by its number, not by how many columns there are.
+        assert_eq!(Screen::column_color(1, 2), Some(Screen::COLUMN_COLORS[1]));
+        assert_eq!(Screen::column_color(1, 5), Some(Screen::COLUMN_COLORS[1]));
+        // A part on a column past the last falls on the last, and takes its color.
+        assert_eq!(Screen::column_color(7, 3), Some(Screen::COLUMN_COLORS[2]));
+        let colors = Screen::COLUMN_COLORS;
         for (i, a) in colors.iter().enumerate() {
             assert!(
                 !colors[i + 1..].contains(a),
-                "roll {} shares its color",
+                "column {} shares its color",
                 i + 1
             );
         }
     }
 
     #[test]
-    fn the_rolls_share_a_key_width_and_split_the_room_by_their_keys() {
+    fn the_columns_share_a_key_width_and_split_the_room_by_their_keys() {
         let main = KeyRange {
             first: 36,
             last: 72,
@@ -3047,24 +3063,24 @@ mod tests {
             first: 60,
             last: 72,
         };
-        let boards = lay_out_rolls(&[main, second], 100.0, 1016.0, 1000.0);
+        let boards = lay_out_columns(&[main, second], 100.0, 1016.0, 1000.0);
         let [a, b] = &boards[..] else {
-            panic!("two rolls: {boards:?}");
+            panic!("two columns: {boards:?}");
         };
         assert_eq!(a.white_width(), b.white_width());
         // 22 white keys and 8: 1000 pixels after the gap.
         assert!((a.white_width() - 1000.0 / 30.0).abs() < 1e-3);
         let end = a.span(72).map(|s| s.x + s.w).expect("C5");
         let start = b.span(60).expect("C4").x;
-        assert!((start - end - Screen::ROLL_GAP).abs() < 1e-3);
+        assert!((start - end - Screen::COLUMN_GAP).abs() < 1e-3);
         assert!((b.span(72).map(|s| s.x + s.w).expect("C5") - 1116.0).abs() < 1e-3);
-        // Capped keys: the rolls are centered together.
-        let boards = lay_out_rolls(&[main, second], 0.0, 1016.0, 20.0);
+        // Capped keys: the columns are centered together.
+        let boards = lay_out_columns(&[main, second], 0.0, 1016.0, 20.0);
         let left = boards[0].span(36).expect("C2").x;
         let right = boards[1].span(72).map(|s| s.x + s.w).expect("C5");
         assert!((left - (1016.0 - right)).abs() < 1e-3, "{left} {right}");
         // Three: two gaps, every key as wide, left to right.
-        let boards = lay_out_rolls(&[main, second, second], 0.0, 1032.0, 1000.0);
+        let boards = lay_out_columns(&[main, second, second], 0.0, 1032.0, 1000.0);
         assert_eq!(boards.len(), 3);
         assert!((boards[0].white_width() - 1000.0 / 38.0).abs() < 1e-3);
         assert!(
@@ -3074,7 +3090,7 @@ mod tests {
         );
         let third = boards[2].span(60).expect("C4").x;
         let second_end = boards[1].span(72).map(|s| s.x + s.w).expect("C5");
-        assert!((third - second_end - Screen::ROLL_GAP).abs() < 1e-3);
+        assert!((third - second_end - Screen::COLUMN_GAP).abs() < 1e-3);
     }
 
     #[test]

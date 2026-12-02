@@ -83,10 +83,10 @@ pub enum SideHit {
     PartLights,
     /// When the screen is kept from sleeping.
     ScreenOn(ScreenOn),
-    /// The chords the rolls show.
+    /// The chords the columns show.
     RollChords(RollChords),
-    /// Name the roll, from 0, as a click on its label.
-    NameRoll(u8),
+    /// Name the column, from 0, as a click on its label.
+    NameColumn(u8),
     /// The list of MIDI outputs.
     MidiOut,
     /// The list of MIDI inputs.
@@ -151,8 +151,8 @@ pub struct PanelState {
     pub last_chord: bool,
     /// Whether the parts have lights; `None` where they are always on, with no switch.
     pub part_lights: Option<bool>,
-    /// The rolls' names, by roll from 0; empty for one with none.
-    pub roll_names: Vec<String>,
+    /// The columns' names, by column from 0; empty for one with none.
+    pub column_names: Vec<String>,
     /// The bank playing, by name.
     pub bank: String,
     /// How the recommended bank's download is going, while it downloads.
@@ -648,31 +648,37 @@ fn view(rows: &mut Rows, state: &PanelState) {
         rows.row(&lights, None, Control::Switch(on, SideHit::PartLights));
     }
     rows.end();
-    // The rolls: each one's name, and with several, Rotate. How many is set in the Parts panel.
+    // The columns: each one's name, and with several, Rotate. How many is set in the Parts panel.
     rows.begin();
-    if c.rolls > 1 {
+    if c.columns > 1 {
         rows.row(
             &w("panel-rotate-hint"),
             None,
-            Control::Button(w("panel-rotate"), SideHit::Control(ControlHit::RotateRolls)),
+            Control::Button(
+                w("panel-rotate"),
+                SideHit::Control(ControlHit::RotateColumns),
+            ),
         );
     }
     let rename = w("panel-rename");
-    for roll in 0..c.rolls {
+    for column in 0..c.columns {
         let label = rows
             .words
-            .msg_with("panel-roll", &[("roll", (u32::from(roll) + 1).into())])
+            .msg_with(
+                "panel-column",
+                &[("column", (u32::from(column) + 1).into())],
+            )
             .into_owned();
         let name = state
-            .roll_names
-            .get(usize::from(roll))
+            .column_names
+            .get(usize::from(column))
             .filter(|n| !n.is_empty())
             .cloned()
-            .unwrap_or_else(|| w("panel-roll-unnamed"));
+            .unwrap_or_else(|| w("panel-column-unnamed"));
         rows.row(
             &label,
             Some(&name),
-            Control::Button(rename.clone(), SideHit::NameRoll(roll)),
+            Control::Button(rename.clone(), SideHit::NameColumn(column)),
         );
     }
     rows.end();
@@ -883,7 +889,7 @@ mod tests {
         PanelState {
             controls: Controls {
                 speed: 100,
-                rolls: 2,
+                columns: 2,
                 count_in: true,
                 ..Controls::default()
             },
@@ -899,7 +905,7 @@ mod tests {
                 bluetooth: true,
                 ..MidiSettings::default()
             }),
-            roll_names: vec!["Left hand".into()],
+            column_names: vec!["Left hand".into()],
             language: "English".into(),
             translate_instruments: true,
             views_folder: Some("~/Dropbox/PianoMachine".into()),
