@@ -209,7 +209,7 @@ The **Parts** panel opens at the right of the falling notes, beside them. **Tab*
 close button makes it **slim**, and back: a narrower panel with the piano rolls, each part's
 picture and name, and Show every part, Reset and Views as pictures. The **⋯** button at the end of
 a part's row opens a line under it with its roles, roll and Solo; click it again to close it. Open
-as many as you like.
+as many as you like. The app remembers slim or whole, and the pin, for the next time it starts.
 Each part has a row with its
 number in the part's color, a light, its name, and its **role**:
 

@@ -79,6 +79,11 @@ View and Settings open beside the notes too; unpinned, all of them lie over the 
 the Parts panel's header, sets it for every panel: a person who wants the notes uncovered wants it
 for every panel, and the panel that matters most while setting up a song is where it is set.
 
+**The Parts panel's width and the pin are remembered between runs** (2026-12-02; amends "for the
+rest of the run" above). Slim or whole, and pinned or over the notes, are written to the settings
+when changed and read when the app starts. A person who prefers one layout, on a tablet above all,
+otherwise set it again on every launch. The first run is whole and pinned, as before.
+
 **A panel over the notes ends under what it holds, as a card** (2026-12-02). Unpinned, a panel
 shorter than the window stops after its last row, its bottom-left corner rounded and its edge and
 shadow wrapping under it, and the notes fall on below it; one taller than the window fills it and
