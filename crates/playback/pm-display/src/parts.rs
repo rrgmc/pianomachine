@@ -125,7 +125,7 @@ pub enum PartsHit {
     NextRole(usize),
     /// A part's Solo.
     Solo(usize),
-    /// A part's controls opened in place of its name in the slim panel, or closed.
+    /// A part's controls opened on a line under it in the slim panel, or closed.
     Open(usize),
     /// A part's roll chip: to the next roll.
     Roll(usize),
@@ -179,11 +179,11 @@ pub struct PartsView<'a> {
     /// Each part's timeline, by part number, and how far into the song the mark across them
     /// is, from 0 to 1: shown in place of the roles (G). `None` shows the roles.
     pub timelines: Option<(&'a [[f32; TIMELINE_BINS]], f32)>,
-    /// The slim panel (the header's width button): the rolls, each part's name with a button that opens
-    /// its controls in place of the name, and the buttons under them as pictures.
+    /// The slim panel (the header's width button): the rolls, each part's name with a button that
+    /// opens its controls on a line under it, and the buttons under them as pictures.
     pub slim: bool,
-    /// The part whose controls the slim panel shows in place of its name.
-    pub opened: Option<usize>,
+    /// The parts whose controls the slim panel shows on a line under them.
+    pub opened: &'a [usize],
 }
 
 /// The Parts panel laid out.
@@ -238,6 +238,11 @@ fn row_gap(scale: Scale, density: Density) -> f32 {
     })
 }
 
+/// How much taller a part opened in the slim panel is: the line its controls take.
+fn opened_h(scale: Scale) -> f32 {
+    control_h(scale, Density::Compact) + scale.pt(8.0)
+}
+
 /// A small control's height: the roles, Solo and the roll chip.
 fn control_h(scale: Scale, density: Density) -> f32 {
     match (density, scale.touch) {
@@ -253,8 +258,8 @@ impl PartsLayout {
     #[must_use]
     pub fn width(scale: Scale, (density, slim): (Density, bool), width: f32) -> f32 {
         let points = match (density, scale.touch) {
-            _ if slim && scale.touch => 360.0,
-            _ if slim => 280.0,
+            _ if slim && scale.touch => 320.0,
+            _ if slim => 270.0,
             (Density::Full, false) => 360.0,
             (Density::Full, true) => 400.0,
             (_, false) => 460.0,
@@ -289,7 +294,11 @@ impl PartsLayout {
     /// How tall everything under the header is in `density`.
     fn content_height(scale: Scale, density: Density, view: &PartsView) -> f32 {
         let count = view.parts.len() as f32;
-        let rows = count * (row_h(scale, density) + row_gap(scale, density));
+        let rows = count * (row_h(scale, density) + row_gap(scale, density))
+            + (0..view.parts.len())
+                .filter(|&i| view.slim && view.opened.contains(&i))
+                .count() as f32
+                * opened_h(scale);
         let by_channel = if view.by_channel.is_some() && !view.slim {
             scale.target() + scale.pt(12.0) + scale.pt(10.0)
         } else {
@@ -375,7 +384,9 @@ impl PartsLayout {
         let mut y = top;
         y = rolls(&mut rows, text, words, (x, y, w), view);
         for (index, part) in view.parts.iter().enumerate() {
-            let rect = FRect::new(x, y, w, row_h(s, density));
+            let open = view.slim && view.opened.contains(&index);
+            let extra = if open { opened_h(s) } else { 0.0 };
+            let rect = FRect::new(x, y, w, row_h(s, density) + extra);
             let lay = RowLayout {
                 text,
                 words,
@@ -614,7 +625,12 @@ fn rolls(
     );
     layer.label(
         FRect::new(inner.x, inner.y, (right - s.gap() - inner.x).max(0.0), t),
-        &words.msg("panel-rolls"),
+        // The slim panel's line is too short for the whole name.
+        &words.msg(if view.slim {
+            "panel-rolls-short"
+        } else {
+            "panel-rolls"
+        }),
         Size::Small,
         theme::INK,
         Align::Left,
@@ -632,10 +648,10 @@ struct RowLayout<'a> {
     rolls: u8,
     /// Each part's timeline, by part number, drawn in place of the roles; `None` for the roles.
     timelines: Option<&'a [[f32; TIMELINE_BINS]]>,
-    /// The slim panel: the roles, the roll chip and Solo only on the part opened.
+    /// The slim panel: the roles, the roll chip and Solo only on the parts opened.
     slim: bool,
-    /// The part whose controls show in place of its name, in the slim panel.
-    opened: Option<usize>,
+    /// The parts whose controls show on a line under them, in the slim panel.
+    opened: &'a [usize],
 }
 
 impl RowLayout<'_> {
@@ -680,7 +696,7 @@ impl RowLayout<'_> {
         let line_h = if d == Density::Full {
             s.pt(28.0).max(ch)
         } else {
-            rect.h
+            row_h(s, d)
         };
         let line = FRect::new(
             rect.x + pad,
@@ -690,9 +706,9 @@ impl RowLayout<'_> {
         );
         let control_y = line.y + (line.h - ch) / 2.0;
         // From the right: Solo, the roll chip, and in the denser two the roles. The slim panel has
-        // a button there that opens them in place of the name.
+        // a button there that opens them on a line under the name.
         let mut right = line.x + line.w;
-        let open = self.slim && self.opened == Some(index);
+        let open = self.slim && self.opened.contains(&index);
         if self.slim {
             layer.button(
                 FRect::new(right - ch, control_y, ch, ch),
@@ -703,7 +719,26 @@ impl RowLayout<'_> {
             );
             right -= ch + s.pt(6.0);
         }
-        if !self.slim || open {
+        if open {
+            // On their own line under the name: the compact layout's roles, as pictures, the roll
+            // chip and Solo, whatever the density.
+            let compact = RowLayout {
+                density: Density::Compact,
+                timelines: None,
+                ..*self
+            };
+            let ch = control_h(s, Density::Compact);
+            let y = line.y + line.h;
+            let end = line.x + line.w;
+            layer.button(
+                FRect::new(end - ch, y, ch, ch),
+                ("", Some(Glyph::Solo)),
+                Style::Mini,
+                part.solo,
+                PartsHit::Solo(index),
+            );
+            compact.controls(layer, lines, (end - ch, y), (index, part));
+        } else if !self.slim {
             layer.button(
                 FRect::new(right - ch, control_y, ch, ch),
                 ("", Some(Glyph::Solo)),
@@ -712,16 +747,6 @@ impl RowLayout<'_> {
                 PartsHit::Solo(index),
             );
             right -= ch;
-        }
-        if open {
-            // The compact layout's roles, as pictures, whatever the density.
-            let compact = RowLayout {
-                density: Density::Compact,
-                timelines: None,
-                ..*self
-            };
-            right = compact.controls(layer, lines, (right, control_y), (index, part));
-        } else if !self.slim {
             right = self.controls(layer, lines, (right, control_y), (index, part));
         }
         self.left_side(
@@ -843,20 +868,15 @@ impl RowLayout<'_> {
         });
         // From the left: the number on the part's color (a strip in dense), the light, the kind,
         // the name, and the sung line's note.
-        // A part opened in the slim panel keeps only its number, where its controls leave room.
-        let opened = self.slim && self.opened == Some(index);
         let swatch = part.color.unwrap_or(theme::RAISED);
         let mut left = line.x;
         if d == Density::Dense {
-            let strip = FRect::new(left, rect.y + s.pt(4.0), s.pt(6.0), rect.h - s.pt(8.0));
+            let strip = FRect::new(left, line.y + s.pt(4.0), s.pt(6.0), line.h - s.pt(8.0));
             layer.fill(strip, swatch, s.pt(3.0));
             left += strip.w + s.pt(8.0);
         } else {
             let side = s.pt(if d == Density::Full { 28.0 } else { 22.0 });
             let square = FRect::new(left, line.y + (line.h - side) / 2.0, side, side);
-            if opened && left + side > right {
-                return;
-            }
             layer.fill(square, swatch, s.pt(6.0));
             layer.label(
                 square,
@@ -866,9 +886,6 @@ impl RowLayout<'_> {
                 Align::Center,
             );
             left += side + s.pt(8.0);
-        }
-        if opened {
-            return;
         }
         let small_line = self.text.small().line_height();
         if let Some(sounding) = part.sounding {
@@ -1002,7 +1019,7 @@ mod tests {
             rolls: 2,
             timelines: None,
             slim: false,
-            opened: None,
+            opened: &[],
         }
     }
 
@@ -1069,11 +1086,11 @@ mod tests {
     }
 
     #[test]
-    fn the_slim_panel_opens_one_parts_controls_in_place_of_its_name() {
+    fn the_slim_panel_opens_parts_controls_on_a_line_under_them() {
         let list = parts(6);
         let slim = PartsView {
             slim: true,
-            opened: Some(2),
+            opened: &[2, 4],
             ..view(&list)
         };
         let layout = PartsLayout::new(
@@ -1096,6 +1113,7 @@ mod tests {
             PartsHit::Open(1),
             PartsHit::Solo(2),
             PartsHit::Role(2, Role::Off),
+            PartsHit::Solo(4),
             PartsHit::Rolls(true),
             PartsHit::Select(0),
             PartsHit::ShowEvery,
@@ -1119,7 +1137,8 @@ mod tests {
         }
         let whole = lay_out(&list, false, 720.0, 0.0);
         assert!(layout.panel.rect.w < whole.panel.rect.w, "narrower");
-        // The opened part's controls fit its row, with a mouse and on a touch screen.
+        // An opened part's controls fit on the line under its name, with a mouse and on a touch
+        // screen, and its row is taller.
         for touch in [false, true] {
             let layout = PartsLayout::new(
                 &Text::debug(),
@@ -1135,6 +1154,9 @@ mod tests {
                 play.x >= row.x,
                 "touch {touch}: {play:?} starts inside {row:?}"
             );
+            let name = rect_of(&layout, PartsHit::Open(2));
+            assert!(play.y >= name.y + name.h, "under the name");
+            assert!(row.h > rect_of(&layout, PartsHit::Select(1)).h, "taller");
         }
     }
 

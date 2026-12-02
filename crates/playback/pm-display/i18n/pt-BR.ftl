@@ -103,6 +103,7 @@ panel-drum-lanes = Faixas de bateria
 panel-drum-lanes-hint = Sempre, não só para uma parte com bateria
 panel-part-lights = Luzes das partes
 panel-rolls = Rolos de piano
+panel-rolls-short = Rolos
 panel-rotate = Girar
 panel-rotate-hint = Passar cada parte para o próximo rolo
 panel-roll = Rolo { $roll }

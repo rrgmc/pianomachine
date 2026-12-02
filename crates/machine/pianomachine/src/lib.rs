@@ -1691,8 +1691,8 @@ struct App {
     /// Whether the Parts panel is slim (its header's width button): names, each with a button
     /// that opens its controls in place of the name. Kept while the panel is closed.
     parts_slim: bool,
-    /// The part whose controls the slim panel shows in place of its name.
-    parts_opened: Option<usize>,
+    /// The parts whose controls the slim panel shows on a line under them.
+    parts_opened: Vec<usize>,
     /// Whether the Parts panel shows each part's timeline in place of its roles (G), remembered.
     timelines: bool,
     /// Whether each part in the parts list has a light that is lit while a note of it sounds.
@@ -1922,6 +1922,7 @@ impl App {
         }
         self.views_menu = None;
         self.loaded = Some(loaded);
+        self.parts_opened.clear();
         self.restore_scheme();
         self.reset_asked = None;
         self.title = title;
@@ -3055,7 +3056,7 @@ impl App {
                 (self.screen.timelines(), self.screen.progress(now))
             }),
             slim: self.parts_slim,
-            opened: self.parts_opened,
+            opened: &self.parts_opened,
         }
     }
 
@@ -3099,7 +3100,11 @@ impl App {
             }
             PartsHit::Solo(part) => self.toggle_solo(part),
             PartsHit::Open(part) => {
-                self.parts_opened = (self.parts_opened != Some(part)).then_some(part);
+                if let Some(at) = self.parts_opened.iter().position(|&p| p == part) {
+                    self.parts_opened.remove(at);
+                } else {
+                    self.parts_opened.push(part);
+                }
             }
             PartsHit::Roll(part) => self.step_roll(part, false),
             PartsHit::Select(part) => {
@@ -4892,7 +4897,9 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
             app.parts_opened = args
                 .parts_slim
                 .then(|| app.loaded.as_ref().map(Loaded::focus))
-                .flatten();
+                .flatten()
+                .into_iter()
+                .collect();
             #[cfg(feature = "midi")]
             {
                 app.screenshot_held = args.held;
@@ -5171,7 +5178,7 @@ fn run(settings: Settings, args: Args) -> Result<()> {
         clock: Clock::default(),
         panels_pinned: true,
         parts_slim: false,
-        parts_opened: None,
+        parts_opened: Vec::new(),
         timelines: args.timelines,
         lights: args.lights,
         drums_always: args.drums,

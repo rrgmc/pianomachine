@@ -84,12 +84,14 @@ and close it** (2026-12-02; replaces Tab stepping through whole, slim and closed
 doing two things was found confusing in use, and a tablet needs a button anyway. The slim panel
 is remembered while the panel is closed.
 
-**The slim panel keeps the piano rolls, and each part's controls open in place of its name**
-(2026-12-02; amends the entry below). A part's row ends in a **⋯** button that shows its roles as
-pictures, Solo and roll chip where its name was, its number kept where they leave room; one part
-is open at a time. Trying a part's role is the commonest change once a song is set up, and the
-rolls are set alongside it. The slim panel is 280 points wide (360 on a touch screen), what an open
-row needs. The part's kind picture shows before its name, as in the full layout.
+**The slim panel keeps the piano rolls, and each part's controls open on a line under it**
+(2026-12-02; amends the entry below). A part's row ends in a **⋯** button that opens a line under
+the row with its roles as pictures, its roll chip and Solo; any number of parts can be open, and
+they close when another song opens. Trying a part's role is the commonest change once a song is
+set up, and the rolls are set alongside it. Shown in place of the name, the controls hid which part
+they were for and made the panel wider; under it the name stays, and a tablet has room to tap. The
+slim panel is 270 points wide (320 on a touch screen), its rolls line saying only *Rolls*. The
+part's kind picture shows before its name, as in the full layout.
 
 **Tab steps the Parts panel through three: whole, slim and closed**, as does the Parts tab
 (2026-12-02). The slim panel keeps each part's name and Solo, and Show every part, Reset and Views

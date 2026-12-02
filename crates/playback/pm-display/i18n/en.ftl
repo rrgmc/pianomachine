@@ -111,6 +111,7 @@ panel-drum-lanes = Drum lanes
 panel-drum-lanes-hint = Always, not only for a part with drums
 panel-part-lights = Part lights
 panel-rolls = Piano rolls
+panel-rolls-short = Rolls
 panel-rotate = Rotate
 panel-rotate-hint = Move every part to the next roll
 panel-roll = Roll { $roll }

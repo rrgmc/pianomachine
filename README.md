@@ -207,7 +207,8 @@ The **Parts** panel opens at the right of the falling notes, beside them. **Tab*
 **Parts** button, opens and closes it. A song opens with it open. The double arrow beside its
 close button makes it **slim**, and back: a narrower panel with the piano rolls, each part's
 picture and name, and Show every part, Reset and Views as pictures. The **⋯** button at the end of
-a part's row shows its roles, Solo and roll in place of its name; click it again to close them.
+a part's row opens a line under it with its roles, roll and Solo; click it again to close it. Open
+as many as you like.
 Each part has a row with its
 number in the part's color, a light, its name, and its **role**:
 
