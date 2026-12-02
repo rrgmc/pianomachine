@@ -1,0 +1,2 @@
+- The README is a short page with screenshots; every feature, key and option is in the new user guide, `docs/GUIDE.md`.
+- `PM_DATA` names another data folder for the run, so a trial run reads none of your packages.
