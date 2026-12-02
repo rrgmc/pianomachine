@@ -11,7 +11,7 @@
 //!
 //! The app opens on the **song browser**: every song of every `.pmpkg` package in the data
 //! folder's `packages` folder, in folders given with `--packages`, and in `PM_PACKAGES` (a path
-//! list). Typing searches titles and artists, and filters show the songs opened last, the songs
+//! list); `PM_DATA` names another data folder. Typing searches titles and artists, and filters show the songs opened last, the songs
 //! starred or one package's; Enter or a click opens the song, Esc goes back to the browser. A MIDI or KAR file given on the command line or dropped on the window plays on its own,
 //! with one automatic part per channel. A `.pmpkg` given or dropped is added: copied into the
 //! packages folder and listed (see [`opened`]).
@@ -847,10 +847,14 @@ fn parse_args(
 
 /// The data folder: `%APPDATA%\PianoMachine` on Windows,
 /// `~/Library/Application Support/PianoMachine` on macOS, `~/.local/share/pianomachine` on Linux,
-/// and the container's Application Support folder on iOS ([`ioscfg`]).
+/// and the container's Application Support folder on iOS ([`ioscfg`]). `PM_DATA` names another for
+/// the run, so a trial run or a screenshot reads none of the person's packages.
 fn data_dir() -> Option<PathBuf> {
     if let Some(dirs) = ioscfg::dirs() {
         return Some(dirs.support.clone());
+    }
+    if let Some(named) = std::env::var_os("PM_DATA").filter(|v| !v.is_empty()) {
+        return Some(PathBuf::from(named));
     }
     let name = if cfg!(any(windows, target_os = "macos")) {
         "PianoMachine"
