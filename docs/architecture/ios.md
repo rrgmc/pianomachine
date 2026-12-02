@@ -14,7 +14,7 @@ the screen.
 | Where | What |
 |---|---|
 | `crates/machine/pianomachine` | the app, with what every mobile platform shares: `run_on_phone`, `install_logging`, the panic log, `ioscfg` (the container's folders), the on-screen keyboard rule, `opened::dropped_path` |
-| `crates/machine/pm-machine-ios` | a `staticlib`: `pm_machine_configure` and `SDL_main`, in C, and nothing that thinks |
+| `crates/machine/pm-machine-ios` | a `staticlib`: `pm_machine_configure`, `pm_machine_set_bluetooth_pairing` and `SDL_main`, in C, and nothing that thinks |
 | `ports/machine/ios` | `project.yml` (XcodeGen), `PianoMachine/main.m`, the asset catalog |
 | `tools/port/machine/ios` | `build.sh` (the library, the xcframework, the project, the app), `assets.sh` (the font), `install.sh` (signed, onto an iPad) |
 
@@ -24,7 +24,13 @@ the screen.
 
 1. **`main.m`** creates `Library/Application Support/PianoMachine` and `Documents/packages`, sets
    the audio session to playback, and calls `pm_machine_configure` with the two folders.
-2. **`pm_machine_configure`** starts the log and publishes the folders (`ioscfg::publish`).
+2. **`pm_machine_configure`** starts the log and publishes the folders (`ioscfg::publish`), and
+   **`pm_machine_set_bluetooth_pairing`** hands down `main.m`'s function that shows Apple's
+   Bluetooth MIDI pairing (`ioscfg::publish_bluetooth_pairing`). With it handed down, the Settings
+   panel has a Bluetooth MIDI row (`MidiSettings::bluetooth`) whose Pair… calls it. It presents
+   `CABTMIDICentralViewController` in a form sheet with a Done button over SDL's view controller,
+   queued on the main queue; `CoreAudioKit` is linked for it. A device paired there is a CoreMIDI
+   port, which midir lists as any other.
 3. **`SDL_RunApp`** starts UIKit with SDL's own delegate and calls `SDL_main` on its thread.
 4. **`SDL_main`**, defined in `pm-machine-ios`, calls `pianomachine::run_on_phone`, which loads the
    settings, takes the switches from them (there is no command line), turns the API off and runs the

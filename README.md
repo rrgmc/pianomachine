@@ -52,10 +52,12 @@ The portable copies and the Linux tarball set up no file types on their own. Run
 `pianomachine --register` and `pm-package-builder --register` to add them (`./install.sh` does
 both), and `--unregister` to remove them.
 
-**An iPad version is being built.** It runs the whole app, but it is not released yet and touch is
-not finished: it is built from source and installed from a Mac
+**An iPad version is being built.** It runs the whole app, but it is not released yet: it is built
+from source and installed from a Mac
 ([`BUILDING.md`](BUILDING.md#the-ipad-app)). On the iPad, songs go in PianoMachine's folder in the
-Files app, under `packages`, or open a `.pmpkg` or MIDI file in PianoMachine from the Files app.
+Files app, under `packages`, or open a `.pmpkg` or MIDI file in PianoMachine from the Files app. A
+keyboard over Bluetooth MIDI is paired with **Pair…** under Bluetooth MIDI in the Settings panel;
+it then shows under MIDI out and in.
 
 To build PianoMachine from source, see [`BUILDING.md`](BUILDING.md).
 
@@ -486,9 +488,9 @@ channel your keyboard sends. It is useful with a keyboard that has no sound of i
 input and output are the same keyboard, it already sounds its own keys, so thru holds back and says
 "Thru (same device)".
 
-**Slow links.** Over Bluetooth MIDI, busy songs can fall behind. **W** leaves out repeated controller
-values and pitch bends that change nothing audible, so the song keeps time; the top right then says
-"Thin".
+**Slow links.** Over Bluetooth MIDI, busy songs can fall behind. **W**, or Thin in the Settings
+panel, leaves out repeated controller values and pitch bends that change nothing audible, so the
+song keeps time.
 
 **Unplugging.** If the output is unplugged, or is a keyboard that sends Active Sensing and is
 switched off, the song carries on with the built-in synthesizer and switches back when the device

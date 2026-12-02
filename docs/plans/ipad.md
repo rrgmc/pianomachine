@@ -64,8 +64,9 @@ plays, and a pause when the app leaves the screen.
 
 ## 5. Bluetooth MIDI
 
-Pairing through Apple's `CABTMIDICentralViewController`, shown by the shell; once paired the port
-appears in CoreMIDI and the MIDI lists as any other.
+Done (2026-12-02), built but not yet tried on the iPad: Settings' Bluetooth MIDI row shows Apple's
+`CABTMIDICentralViewController` from the shell. To check on the iPad: the sheet opens and closes
+with Done, a keyboard pairs, and it then shows in the MIDI lists.
 
 ## 6. Distribution
 

@@ -3136,6 +3136,7 @@ impl App {
                 }
             }
             SideHit::ViewsFolder => self.want_folder(FolderFor::Choose),
+            SideHit::Bluetooth => ioscfg::show_bluetooth_pairing(),
             SideHit::DownloadBank => self.start_download(),
             SideHit::ChooseBank => self.want_bank_file(),
             SideHit::DefaultBank => self.default_bank(),

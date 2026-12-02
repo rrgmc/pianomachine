@@ -37,6 +37,16 @@ extern "C" {
 void pm_machine_configure(const char *support, const char *documents);
 
 /*
+ * Records the shell's function that shows the system's Bluetooth MIDI pairing (on iOS,
+ * CABTMIDICentralViewController). The Settings panel then has a Bluetooth MIDI row, whose button
+ * calls it on the main thread. A device paired there shows in the MIDI ports as any other. NULL is
+ * none: the row is left out.
+ *
+ * Call it before SDL_main. Calling it twice keeps the first.
+ */
+void pm_machine_set_bluetooth_pairing(void (*show)(void));
+
+/*
  * Runs the app. Does not return until it stops.
  *
  * SDL's own entry point, with SDL's signature. The arguments are ignored: there is no command line

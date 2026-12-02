@@ -658,6 +658,13 @@ when one is chosen ("In: NAME", "In: NAME missing"), and "Thru" when it is on (2
 quietly playing on the built-in synthesizer when the player expects their module is the confusion
 to avoid. Each change of port, and each port lost or back, is also a notice.
 
+**On an iPad, the Settings panel pairs a Bluetooth MIDI keyboard: a Bluetooth MIDI row whose
+Pair… shows Apple's own pairing sheet** (2026-12-02). iOS lists a Bluetooth MIDI device as a port
+only once an app has paired it, unlike a computer, which pairs in its own settings. Apple's sheet
+(`CABTMIDICentralViewController`) is what other music apps show, so it is familiar, and it costs
+the app nothing to draw. Once paired the keyboard is a port as any other, chosen under MIDI out and
+in; the row is left out where the system pairs on its own.
+
 **Keys held on the instrument are marked, not filled** (2026-11-30): an outline and a bar over the
 key's own color, dark on light keys and light on dark ones. The key's fill already says which note
 the song plays there; the mark says what the player is pressing, so where the two agree both show.
