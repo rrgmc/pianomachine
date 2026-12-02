@@ -95,6 +95,26 @@ lyrics, and lists them with `SURVEY_LYRICS` set.
 its keyboard to. `notes_between` gives the notes sounding in a window, with their index, so the
 screen can look up each note's part.
 
+## Chords
+
+`pm_song::chords` names chords from a song's notes, with the method of
+[the research note](../research/chord-detection.md): beat windows, duration-weighted pitch
+classes, cosine templates over 14 kinds with priors, a bonus for a bass on the root, and Viterbi
+smoothing at 0.25 a change. A `Detector` holds the choices the research compared (windows, bass,
+cost of a change, major and minor only), a `Gate` for which windows hold a chord, and how many
+silent windows keep the chord before them. `Detector::ARRANGEMENT` is the research's main variant
+over every note; `Detector::PART` names a window of one part only where three distinct pitch
+classes sound at one moment (`Gate::Together(3)`), keeps the chord through windows whose notes are
+all its tones and through a rest of up to four beats, and leaves the rest unnamed.
+
+`Detector::detect_groups` passes over the notes once, putting each note's piece of each window in
+its group (a part, for `detect_parts`), then runs one detection per group; drums are never heard.
+The result is `ChordSpan`s, a run of windows with one root and kind as one chord whose bass is the
+one heard longest through it; `chord_at` finds the chord at a time. A `Chord` names itself in
+English (`Am7`, `F#`, `C/E`, sharps and flats as most often written) and `transposed` moves it.
+The `chords` example scores it against the charts some files carry, per part with
+`CHORDS_PARTS`.
+
 ## Fixes
 
 `pm_song::Fix` is KaraokeMachine's four corrections, copied: `IgnoreBankSelect`, `MuteChannel`,

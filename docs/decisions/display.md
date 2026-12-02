@@ -421,3 +421,37 @@ thrown away. **They can be drawn over the lyrics, an experimental setting, off b
   chords still name the written key. Reading the symbols, in either spelling, would settle all
   three; until then the chords are for whoever wants them as they are. `--chords on` starts with
   them shown. The row grows by the chord line only while they are shown and the song marks any.
+
+## Chords can be shown on the piano rolls, from the chart or detected per part
+
+**A roll can show the song's chords as it plays: at each change, a faint line across the roll at
+the moment the chord starts, falling with the notes, and the chord's name small just above it at
+the roll's left. An experimental setting, off by default, that cycles through off, the song's
+chart and chords detected per part** (2026-12-02).
+
+- **Why**: a chord player (a pianist's left hand, a guitarist reading along) reads the harmony,
+  not every note; a name where the chord starts says what the coming notes make. A line falling
+  with the notes needs no reading of time: the chord sounds as its line reaches the keys.
+- **Behind the notes, faint, and small**: drawn before the notes so they cover it, in a dim blue
+  apart from every note color; a name without room (too close to the one below, or past the top)
+  is left out, its line kept. Nothing is drawn for the chord already sounding: the notes on the
+  keys say it.
+- **The song's chart** is the `%` chord marks the lyrics show (see the decision above), as written
+  and untransposed, on every roll: they are song-wide.
+- **Detected per part** names the chords of each part from its own notes, in English (`Am7`, `F#`,
+  `C/E`), transposed with the song. A roll shows those of the part on it that names chords longest:
+  a roll is played as one hand. **A part that plays one note at a time is left unnamed** rather
+  than guessed: a beat is named only where three distinct pitch classes sound at one moment, and
+  between such beats the chord holds while the part's notes are its tones, or through a rest of up
+  to a bar. **Measured** on the charted files of one corpus folder (see
+  [the research note](../research/chord-detection.md#per-part)): the guessed tune is named 0.1% of
+  the time; guitar parts are named two thirds of the time and agree with the chart on root and
+  major or minor 77% of it, pads 80%, pianos 71%; where it names, the part naming longest agrees
+  78%, against 82% for the whole arrangement on the same moments. Three distinct pitch classes in a
+  beat, whenever they sound, named a sixth of the tune and scored worse on every family.
+- **The whole vocabulary, sevenths and all, not major and minor alone**: major and minor alone
+  agree about 3 points more on root and major-minor, but lose the sevenths a chord player wants
+  and a quarter of charted chords are.
+- **Experimental**: three beats in four is enough to read along, not to trust beat by beat, and
+  the chart is shown as written (solfège, untransposed). `--roll-chords off|chart|detected` starts
+  with a choice, for screenshots.

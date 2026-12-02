@@ -140,6 +140,7 @@ notice-lyrics-on = Letra ligada
 notice-chords-on = Cifras sobre a letra ligadas
 notice-chords-off = Cifras sobre a letra desligadas
 notice-no-chords = Esta música não marca acordes
+notice-roll-chords = Acordes nos rolos: { $value }
 notice-lyrics-off = Letra desligada
 notice-note-names-on = Nomes das notas ligados
 notice-note-names-off = Nomes das notas desligados
@@ -185,6 +186,9 @@ settings-click-volume = Volume do clique
 settings-percent = { $percent }%
 settings-experimental = Experimental
 settings-chords = Cifras sobre a letra
+settings-roll-chords = Acordes nos rolos
+settings-roll-chords-chart = a cifra da música
+settings-roll-chords-detected = detectados por parte
 
 ## O som e o banco SoundFont
 

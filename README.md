@@ -369,7 +369,7 @@ click or drag along it to move. **Tab** hides the strip when it steps the parts 
 often, each with its value: the language, the instrument names, note names, repeated note names,
 how the keys fit, the colors, the drum lanes, the part lights, the count-in, the click volume and
 the views folder, and under **Experimental**, what is still being tried: **Chords over the
-lyrics**. **Enter**, **Right** or a click changes the setting picked, **Left** or a
+lyrics** and **Chords on the rolls**. **Enter**, **Right** or a click changes the setting picked, **Left** or a
 right-click steps it back, and **Esc** closes the list. The keys for each still work as before.
 
 ## Lyrics
@@ -385,6 +385,14 @@ Some files mark the song's chords among their lyrics. With **Chords over the lyr
 words, each over the syllable where it starts, and the chord already sounding at the start of each
 line. They are shown as the file writes them: a file in solfège shows `LA-` for A minor, and a
 transposed song still shows the chords of the original key.
+
+**Chords on the rolls** (Settings, under Experimental; off at first, or `--roll-chords
+off|chart|detected`) draws a faint line across a piano roll where each chord starts, falling with
+the notes, with the chord's name small above it at the roll's left. **The song's chart** shows the
+chords the file marks, as written, on every roll. **Detected per part** names the chords each part
+plays from its own notes (`Am7`, `F#`, `C/E`, following a transposition), on the roll of the part
+that holds the most chords: a part that plays one note at a time, such as the tune or the bass,
+gets none. Detected chords agree with a human chart about three beats in four.
 
 Text in the file that is not sung is left out: sequencer credits and contact details, publishers'
 notices, and chord or key names. Words written all in capitals are shown in sentence case.

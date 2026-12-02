@@ -5,7 +5,7 @@
 //! Only what is shown and which line is chosen: the app changes what a line names (see
 //! `App::settings_change`). Drawn as the screen's `ChoiceList`, as the Views list is.
 
-use pm_display::ChoiceList;
+use pm_display::{ChoiceList, RollChords};
 
 use crate::words::{say, say_with};
 
@@ -38,11 +38,13 @@ pub enum Line {
     Experimental,
     /// The chord symbols a song marks, drawn over its lyrics.
     Chords,
+    /// The chords on the piano rolls: none, the song's chart, or detected per part.
+    RollChords,
 }
 
 /// The lines, in the order the list shows them: the language, the screen, the practice aids, the
 /// views folder, what is experimental.
-pub const LINES: [Line; 13] = [
+pub const LINES: [Line; 14] = [
     Line::Language,
     Line::InstrumentNames,
     Line::NoteNames,
@@ -56,6 +58,7 @@ pub const LINES: [Line; 13] = [
     Line::ViewsFolder,
     Line::Experimental,
     Line::Chords,
+    Line::RollChords,
 ];
 
 /// The lines a rule is drawn above, starting a group.
@@ -101,6 +104,8 @@ pub struct Values {
     pub views_folder: Option<String>,
     /// Whether chord symbols are drawn over the lyrics.
     pub chords: bool,
+    /// Which chords the piano rolls show.
+    pub roll_chords: RollChords,
 }
 
 /// The Settings list, while it is open.
@@ -188,6 +193,10 @@ impl Menu {
                     ),
                     Line::Experimental => return say("settings-experimental"),
                     Line::Chords => ("settings-chords", on_off(values.chords)),
+                    Line::RollChords => (
+                        "settings-roll-chords",
+                        say(roll_chords_key(values.roll_chords)),
+                    ),
                     Line::ViewsFolder => {
                         return match &values.views_folder {
                             Some(folder) => {
@@ -218,6 +227,15 @@ impl Menu {
     }
 }
 
+/// The catalog key that names `choice` in the list and in the notice.
+pub fn roll_chords_key(choice: RollChords) -> &'static str {
+    match choice {
+        RollChords::Off => "settings-off",
+        RollChords::Chart => "settings-roll-chords-chart",
+        RollChords::Detected => "settings-roll-chords-detected",
+    }
+}
+
 /// What line `line` of the list changes; `None` past the end and for a heading.
 pub fn line(line: usize) -> Option<Line> {
     LINES.get(line).copied().filter(|l| !HEADINGS.contains(l))
@@ -241,6 +259,7 @@ mod tests {
             click_volume: 80,
             views_folder: Some("Documents/PianoMachine/Views".into()),
             chords: false,
+            roll_chords: RollChords::Off,
         }
     }
 
@@ -255,6 +274,12 @@ mod tests {
         assert_eq!(list.items[10], "Views folder: Documents/PianoMachine/Views");
         assert_eq!(list.items[11], "Experimental");
         assert_eq!(list.items[12], "Chords over the lyrics: off");
+        assert_eq!(list.items[13], "Chords on the rolls: off");
+        let detected = Menu::default().view(&Values {
+            roll_chords: RollChords::Detected,
+            ..values()
+        });
+        assert_eq!(detected.items[13], "Chords on the rolls: detected per part");
         assert_eq!(list.separators, [2, 8, 10, 11], "rules above each group");
         assert_eq!(list.headings, [11]);
         let none = Menu::default().view(&Values {

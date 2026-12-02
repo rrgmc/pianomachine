@@ -210,7 +210,8 @@ open while the list is; like `views_menu` it takes every key (`settings_key`) an
 a click, left (`settings_click(line, true)`) or right (`false`). `App::settings_change` does what a
 line names through the same methods as the keys (`control` with a `ControlHit`,
 `toggle_instrument_names`, `toggle_part_lights`, `toggle_drums_always`, `step_click_volume`;
-`toggle_chords` has no key, only the line and `--chords`), so a
+`toggle_chords` and `step_roll_chords` have no key, only their lines and `--chords` and
+`--roll-chords`), so a
 setting changed either way cannot differ. The language line opens `language_list` over the
 Settings list, which the main loop asks first; the views folder line is `want_folder(Choose)`,
 which closes the list. Its words are the app catalog's `settings-` keys, the views folder line

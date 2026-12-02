@@ -66,6 +66,11 @@ MIDI and KAR files), **read**, or **inferred**.
 It is one pass over a loaded song, as the parts and the lyrics are, and fast: **measured**,
 0.4 s of detection for 41 hours of music, all 661 charted songs together.
 
+Since 2026-12-02 the detector is library code, `pm_song::chords` (`Detector::ARRANGEMENT` is the
+main variant below), and the example scores the library's. **Measured** after the move, on the
+`packs` folder: the same 78.8% maj-min as before it. The *slash bass* column moved a little,
+because a run of beats with one root and kind is now one chord, its bass the one heard longest.
+
 ## Results
 
 Accuracy is by time: the chart and the detection are compared every 50 ms where anything pitched
@@ -103,6 +108,71 @@ kind. *Slash bass*: the written bass, where the chart writes one.
 - **Measured**: a vocabulary of major and minor alone scores best on the maj-min measure (74.8%,
   82% for the median file), and loses the sevenths.
 
+## Per part
+
+The app shows detected chords over a part's roll (decided:
+[the screen](../decisions/display.md#chords-can-be-shown-on-the-piano-rolls-from-the-chart-or-detected-per-part)),
+so each part is detected from its own notes, the main variant otherwise. `CHORDS_PARTS=1 task
+chords DIR=…` scores every part `Parts::automatic` makes against the chart, at the moments the
+part sounds: how much of that time it names a chord (*named*), and how often that name agrees with
+the chart. A part that plays one note at a time must not be named; five ways of telling the beats
+that hold a chord were compared.
+
+**Measured**, the `packs` folder (328 charts, 3,190 parts, 19 hours), maj-min on the named
+moments:
+
+| Gate | Every part: named / maj-min | Tune (guessed): named | Part naming longest: maj-min |
+|---|---|---|---|
+| **3 pitch classes at one moment** (the app's) | 39.7% / **73.6%** | **0.1%** | 77.7% |
+| the same, major and minor only | 39.4% / 76.8% | 0.1% | 79.6% |
+| 2 pitch classes at one moment | 61.3% / 58.0% | 13.3% | 72.2% |
+| 3 distinct pitch classes in the beat | 51.5% / 62.7% | 17.6% | 75.3% |
+| any note | 100% / 49.0% | 100% | 60.9% |
+
+The app's gate, by the parts' General MIDI family:
+
+| Family | Parts | Naming any | Named | Root | Maj-min | Sevenths |
+|---|---|---|---|---|---|---|
+| guitar | 627 | 76% | 66% | 80.1% | 77.0% | 63.7% |
+| ensemble (strings, choir) | 484 | 74% | 51% | 68.8% | 67.2% | 54.6% |
+| piano | 377 | 64% | 52% | 73.2% | 71.3% | 57.6% |
+| synth pad | 108 | 79% | 72% | 80.4% | 80.4% | 67.4% |
+| organ | 201 | 54% | 43% | 76.7% | 76.9% | 63.6% |
+| brass | 306 | 32% | 15% | 68.9% | 68.0% | 59.3% |
+| strings (solo) | 104 | 40% | 23% | 70.2% | 56.4% | 44.2% |
+| bass | 346 | 5% | 1.4% | 75.0% | 64.3% | 62.8% |
+| reed | 256 | 16% | 2.0% | 57.9% | 56.0% | 49.0% |
+| pipe | 112 | 13% | 4.6% | 59.8% | 59.3% | 49.7% |
+
+- **Measured**: requiring three pitch classes *at one moment* is what keeps a line unnamed. The
+  guessed tune is named 0.1% of the time it sounds, basses 1.4%, reeds 2%. Three distinct in the
+  beat, whenever they sound, names a sixth of the tune (a run of eighths or sixteenths) and is
+  worse on every family; two at one moment names a bass or a tune wherever two notes overlap.
+- **Measured**: the parts that play chords agree about as well as the whole arrangement does:
+  guitars 77%, pads 80%, organs 77%, pianos 71%, ensembles 67%. The part that names chords longest
+  in each file, what a roll holding every part would show, agrees 77.7%; the whole arrangement, on
+  the same moments, 81.6%. A part sees less of the harmony than the arrangement (the bass is often
+  another part), and loses about four points for it.
+- **Measured**: half the moments a part sounds are named (39.7% over every part, 66% for guitars):
+  the rest is a part playing single notes or two at a time, an arpeggio whose notes do not overlap,
+  or a rest. A guitar strummed in a MIDI file overlaps its notes; a picked one often does not.
+- **Measured**: major and minor alone add 3 points of maj-min per part, as over the arrangement,
+  and lose 2 of sevenths.
+- **Measured**: detecting every part with the app's gate took 0.86 s for the 19 hours: under 3 ms
+  a song.
+- **Inferred**: a solo strings part names little and agrees least (56%): a section written as
+  several parts plays its chord across them, and each part alone holds two notes.
+
+**Measured**, the whole corpus (661 charts, 6,251 parts; 47 minutes, almost all of it reading
+files): the same order, a few points lower, as the main variant is outside `packs`. With the app's
+gate, every part 36.2% named and 68.6% maj-min; guitars 59% named, 73.7%; organs 72.0%; pads
+74.7%; pianos 65.9%; ensembles 63.0%; the guessed tune 0.2% named, basses 1.0%. The part naming
+longest agrees 72.6%, the whole arrangement on the same moments 77.9%. The other gates keep their
+places: three distinct in the beat 58.1% maj-min and the tune 15% named; two at one moment 53.2%
+and 13%; any note 45.0%. Major and minor alone: 71.8% over every part. Detecting every part took
+2 s for the 661 songs. The whole arrangement's main variant still scores 73.1% maj-min, as before
+the detector moved.
+
 ## What it could be used for
 
 - **Inferred**: about three beats in four agree with a human chart on root and major or minor,
@@ -110,7 +180,9 @@ kind. *Slash bass*: the written bass, where the chart writes one.
   for anything that judges a player beat by beat:
   - **Showing chord symbols** over the roll or the words, marked as detected, with the
     major-minor vocabulary (it scores best and reads easiest). Chord players (guitar, ukulele,
-    an accompanying pianist) would read along.
+    an accompanying pianist) would read along. Since
+    [decided](../decisions/display.md#chords-can-be-shown-on-the-piano-rolls-from-the-chart-or-detected-per-part)
+    for the rolls, per part and with the whole vocabulary, and done.
   - **A chord-complexity score** for suitability and the catalog: distinct chords, changes per
     minute, sevenths and rarer kinds. Aggregates forgive the mistakes of single beats.
   - **Key detection** and the spelling of chords in it (`F#` or `Gb`), which the prototype does
@@ -127,6 +199,8 @@ kind. *Slash bass*: the written bass, where the chart writes one.
 - A melody channel found the way `pm-suitability` finds it, rather than the prototype's guess.
 - Key-aware smoothing: transitions weighted by the key (a V to I more likely than a change to a
   chord outside the key), which should cut the mistakes a fifth away.
-- Detecting per part, for a guitar or piano part rather than the whole arrangement.
+- Detecting over the parts on one roll together, rather than the part that names chords longest.
+- Counting an arpeggio's notes as sounding together (a picked guitar, an Alberti bass), so a part
+  that breaks its chords is named.
 - Anything beyond 14 kinds: ninths, elevenths and thirteenths are read from charts as their
   seventh chords and never detected.

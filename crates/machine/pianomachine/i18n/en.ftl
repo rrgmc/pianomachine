@@ -146,6 +146,7 @@ notice-lyrics-on = Lyrics on
 notice-chords-on = Chords over the lyrics on
 notice-chords-off = Chords over the lyrics off
 notice-no-chords = This song marks no chords
+notice-roll-chords = Chords on the rolls: { $value }
 notice-lyrics-off = Lyrics off
 notice-note-names-on = Note names on
 notice-note-names-off = Note names off
@@ -193,6 +194,9 @@ settings-click-volume = Click volume
 settings-percent = { $percent }%
 settings-experimental = Experimental
 settings-chords = Chords over the lyrics
+settings-roll-chords = Chords on the rolls
+settings-roll-chords-chart = the song's chart
+settings-roll-chords-detected = detected per part
 
 ## Sound and the SoundFont bank
 

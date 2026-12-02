@@ -11,6 +11,7 @@
 //! * [`choices`] draws a small list to pick from over the screen: the MIDI ports, the languages.
 //! * [`help`] lays out and draws the keys sheet, opened over the screen with H.
 //! * [`lyrics`] draws a song's lyrics in a row above the falling notes.
+//! * [`roll_chords`] draws a song's chords across the piano rolls (experimental).
 //! * [`browser`] draws the song browser.
 //! * [`text`] draws text in a system font, or SDL's debug font when there is none.
 //! * [`words`] holds what the screen says, in each language.
@@ -24,6 +25,7 @@ pub mod icon;
 pub mod keyboard;
 pub mod lyrics;
 mod pictures;
+pub mod roll_chords;
 pub mod screen;
 mod sections;
 pub mod text;
@@ -40,6 +42,7 @@ pub use crate::help::{HelpSection, HelpSheet};
 pub use crate::icon::set_window_icon;
 pub use crate::keyboard::{KeyRange, Keyboard};
 pub use crate::lyrics::LyricsView;
+pub use crate::roll_chords::RollChords;
 pub use crate::screen::{Overlay, PanelHit, PartKind, PartLine, Screen, Shown};
 pub use crate::text::{FontProblem, Text};
 pub use crate::view::{DrumLane, DrumLanes, PartView, PianoRoll};

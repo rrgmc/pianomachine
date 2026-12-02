@@ -97,6 +97,9 @@ keyboard, the parts list and the text.
   toggles them) keeps the row, `lyrics::row_height` high, when the song has lyrics and a font is
   given, with a line for chords on top when `chords` is asked and the song has `chord_marks`; `Screen::top` counts it, so the notes, the parts list and every hit
   test move down with it.
+- **Chords on the rolls** (`Shown::roll_chords`, a `RollChords`: off, the chart, detected) are
+  drawn by `Screen::draw_roll_chords` once the frames are laid out and before `draw_notes`, so the
+  notes cover them; never with the drums alone. See [Chords on the rolls](#chords-on-the-rolls).
 
 ## Lyrics
 
@@ -116,6 +119,22 @@ after, at the measured width of the syllables before it; the mark still sounding
 start at 0, unless a mark falls on the first syllable; and each pushed past the one before, a
 space after. `draw_lyrics` draws them in the lyrics font's `small()` above the words, blue, dimmer
 over the line waiting.
+
+## Chords on the rolls
+
+`roll_chords::draw` draws, over one roll's `Frame`, a line one pixel high across the keyboard's
+`edges` at `Frame::y_of` each mark's start, blended faint, and the mark's name in `Text::small`
+above it at the roll's left. `roll_chords::placed` decides with no SDL which marks between now and
+the lookahead are drawn and which keep their name: one whose name would rise past the falling
+area's top, or overlap the name of the mark below it, keeps only its line.
+
+The marks come from `RollChords`. **The chart**: `Song::chord_marks` in view, as written, the same
+on every roll. **Detected**: `Screen::for_song` runs `pm_song::detect_parts` (the `Detector::PART`
+gate, a few milliseconds a song) and keeps, per part, each chord's start and its name transposed by
+the screen's transposition (`part_chords`), and how long the part names chords (`part_chords_us`).
+Each roll draws the chords of the part among its `roll_parts` that names them longest, none when no
+part on it names any: a melody's roll shows nothing. As `for_song` runs again when the song is
+transposed, the names follow.
 
 ## Part views
 

@@ -12,7 +12,7 @@
 
 use std::path::{Path, PathBuf};
 
-use pm_display::Scheme;
+use pm_display::{RollChords, Scheme};
 use serde::{Deserialize, Serialize};
 
 /// The environment variable naming the file this run's settings live in.
@@ -105,6 +105,9 @@ pub struct DisplaySettings {
     pub translate_instruments: bool,
     /// Whether the chord symbols a song marks are drawn over its lyrics (Settings, experimental).
     pub chords: bool,
+    /// Which chords the piano rolls show (Settings, experimental), as `--roll-chords` names it:
+    /// `off`, `chart` or `detected`.
+    pub roll_chords: String,
 }
 
 impl Default for DisplaySettings {
@@ -119,6 +122,7 @@ impl Default for DisplaySettings {
             colors: scheme_name(Scheme::default()).to_owned(),
             translate_instruments: true,
             chords: false,
+            roll_chords: RollChords::Off.name().to_owned(),
         }
     }
 }
@@ -127,6 +131,11 @@ impl DisplaySettings {
     /// The color scheme named; the default for a name this build does not know.
     pub fn scheme(&self) -> Scheme {
         Scheme::from_name(&self.colors).unwrap_or_default()
+    }
+
+    /// Which chords the piano rolls show; none for a name this build does not know.
+    pub fn roll_chords(&self) -> RollChords {
+        RollChords::from_name(&self.roll_chords).unwrap_or_default()
     }
 
     /// Names `scheme`.
