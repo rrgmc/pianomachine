@@ -415,6 +415,8 @@ struct Args {
     language_list: bool,
     /// The panel a screenshot shows open (`--panel`): Parts unless another is named, or none.
     panel: Option<PanelId>,
+    /// Whether a screenshot of the song list shows it as a table (`--table`).
+    table: bool,
     /// Whether that panel is the slim Parts panel, the part in focus opened (`--panel slim`).
     parts_slim: bool,
     /// The page of the keys sheet a screenshot shows open, from 0 (`--keys PAGE`, from 1).
@@ -571,6 +573,7 @@ fn parse_args(
         language_list: false,
         panel: Some(PanelId::Parts),
         parts_slim: false,
+        table: false,
         keys_page: None,
     };
     let mut it = arguments.into_iter();
@@ -584,6 +587,7 @@ fn parse_args(
                     .push(it.next().context("--packages needs a folder")?.into());
             }
             Some("--play") => args.play = true,
+            Some("--table") => args.table = true,
             Some("--screenshot") => {
                 args.screenshot = Some(it.next().context("--screenshot needs a path")?.into());
             }
@@ -3365,6 +3369,7 @@ impl App {
                 scale: self.scale,
                 packages: &packages,
                 locale: words::locale(),
+                table: self.settings.display.song_table,
             },
             self.loaded.is_some(),
         )
@@ -3489,6 +3494,7 @@ impl App {
                 }
             }
             Some(BrowserHit::Back) => self.browsing = false,
+            Some(BrowserHit::Table(table)) => self.remember(|s| s.display.song_table = table),
         }
     }
 
@@ -4914,6 +4920,7 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
                 app.catalog.set_playable(index, playable);
             }
             app.browser.set_query(&app.catalog, args.search.clone());
+            app.settings.display.song_table = args.table;
             app.draw_browser(canvas).context("drawing")?;
         }
     }

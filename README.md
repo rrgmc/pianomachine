@@ -515,7 +515,9 @@ thru are ended, until it returns.
 
 When started without a song, PianoMachine opens on the song list: every song of every `.pmpkg`
 package it finds. Each song shows its title, its artist, how long it plays and how many parts it
-has, side by side in as many columns as the window has room for.
+has, side by side in as many columns as the window has room for. The two buttons at the right of
+the filters switch between that grid and a **table**: a line a song, with a column each for the
+title, the artist, the length and the parts. PianoMachine remembers which you chose.
 
 - **Type** to search titles and artists; case and accents do not matter. On a tablet, tap the
   search field first to bring up the keyboard. The **×** in the field, or **Esc**, clears the

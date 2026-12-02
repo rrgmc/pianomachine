@@ -157,8 +157,10 @@ pub enum Glyph {
     Solo,
     /// Three bars staggered along a line: the parts' timelines.
     Timelines,
-    /// Four squares: every part.
+    /// Four squares: every part, and the song list as a grid.
     Every,
+    /// Three lines, each after a dot: the song list as a table.
+    Rows,
     /// Three dots in a row: more, opened in place.
     More,
     /// Two chevrons pointing right: narrower, toward the right edge.
@@ -1132,6 +1134,12 @@ impl Shapes {
             Glyph::More => {
                 for x in [6.0, 12.0, 18.0] {
                     self.convex(&ring(x, 12.0, 2.0), color);
+                }
+            }
+            Glyph::Rows => {
+                for y in [6.0, 12.0, 18.0] {
+                    self.convex(&ring(4.5, y, 1.6), color);
+                    self.stroke(&[p(9.0, y), p(20.0, y)], false, w, color);
                 }
             }
             Glyph::Every => {

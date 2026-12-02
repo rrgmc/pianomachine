@@ -133,6 +133,12 @@ the title, the artist, the length and the number of parts, in a grid that uses t
 Filters above it pick **All**, **Recent**, **Favorites** or one package. Typing still searches at
 once on a desktop, and a tap on the field searches on a tablet.
 
+**The song list can also be a table, and remembers which** (2026-12-02). Two buttons at the right of
+the filters switch between the grid and a table: a line a song, under a line naming the columns,
+with a column each for the title, the artist, the length and the parts, and the star. The grid
+suits a few songs looked over at a glance; the table fits more on a screen and lines the
+artists and lengths up, which a long catalog is scanned by.
+
 **One part always falls: the last part played cannot be given *Heard* or *Off*, and a notice
 says why** (2026-12-02; replaces the entry below). A screen watching the part in focus, with every
 role saying nothing falls, read as a mistake rather than a mode; the notice explains the refusal.

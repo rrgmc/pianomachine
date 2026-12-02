@@ -390,7 +390,10 @@ debug C runtime and break the link. Complex-script shaping and SVG glyphs are no
   frame to frame (`BrowserFrame`: the window, the scale, the packages' names): a title row as the
   song screen's is high, with "Back to the song" at the right while one is open, the search field,
   the filters (`SongFilter`: All, Recent, Favorites, and one per package) as chips that wrap onto
-  more lines when they do not fit, and the songs. The songs lie in as many columns as fit 340
+  more lines when they do not fit, the grid and table buttons (`BrowserHit::Table`, with
+  `BrowserFrame::table` saying which shows) at the right of the filters' first line, and the songs.
+  As a table they are one column of lines (`columns` gives the title, artist, length and parts
+  columns), under a line naming the columns. The songs lie in as many columns as fit 340
   points each (`cols`) and as many whole lines as fit (`rows`); each row is at least the touch
   target high. `hit(count, x, y)` gives a `BrowserHit`: the search field, its clear cross, a
   filter, a song or its star by its place in view, or Back.

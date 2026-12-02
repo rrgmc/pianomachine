@@ -1,4 +1,5 @@
-//! The song list: a title row, a search field, the filters, and the songs as a grid of rows.
+//! The song list: a title row, a search field, the filters, and the songs as a grid of rows or
+//! as a table, a column for each thing known of a song.
 //!
 //! This module only lays out and draws; which songs match, which is selected and which are
 //! favorites is the app's. [`BrowserLayout`] lays everything out with no drawing, so a click is
@@ -59,6 +60,8 @@ pub enum BrowserHit {
     Star(usize),
     /// Back to the song open.
     Back,
+    /// The songs as a table (`true`) or as a grid.
+    Table(bool),
 }
 
 /// What the list's layout depends on: the window, the scale, and the filters.
@@ -72,6 +75,9 @@ pub struct BrowserFrame<'a> {
     pub packages: &'a [String],
     /// The language of what this crate words.
     pub locale: pm_locale::Locale,
+    /// Whether the songs are a table, a line each with a column for each thing known, rather
+    /// than a grid.
+    pub table: bool,
 }
 
 /// What the song list shows this frame.
@@ -120,6 +126,8 @@ pub struct BrowserLayout {
     cell: (f32, f32, f32),
     /// The footer's line.
     footer: FRect,
+    /// Whether the songs are a table: one column of lines, under a line naming the columns.
+    table: bool,
     size: (f32, f32),
     scale: Scale,
 }
@@ -184,6 +192,29 @@ impl BrowserLayout {
             None,
         );
 
+        // At the right of the filters' first line, the songs as a grid or as a table.
+        let gap = s.pt(8.0);
+        let modes_w = 2.0 * t + gap;
+        let modes_y = search.y + search.h + s.pt(12.0);
+        for (i, (glyph, table)) in [(Glyph::Every, false), (Glyph::Rows, true)]
+            .into_iter()
+            .enumerate()
+        {
+            chrome.button(
+                FRect::new(
+                    margin + inner - modes_w + i as f32 * (t + gap),
+                    modes_y,
+                    t,
+                    t,
+                ),
+                ("", Some(glyph)),
+                Style::Plain,
+                frame.table == table,
+                BrowserHit::Table(table),
+            );
+        }
+        let inner_filters = (inner - modes_w - gap).max(1.0);
+
         // The filters, wrapping onto more lines when they do not fit on one.
         let mut filters: Vec<(String, SongFilter)> = vec![
             (words.msg("browser-all").into_owned(), SongFilter::All),
@@ -200,12 +231,11 @@ impl BrowserLayout {
                 .enumerate()
                 .map(|(i, name)| (name.clone(), SongFilter::Package(i))),
         );
-        let gap = s.pt(8.0);
         let mut x = margin;
-        let mut y = search.y + search.h + s.pt(12.0);
+        let mut y = modes_y;
         for (label, filter) in &filters {
-            let w = ui::button_width(text, s, label, None).min(inner);
-            if x > margin && x + w > margin + inner {
+            let w = ui::button_width(text, s, label, None).min(inner_filters);
+            if x > margin && x + w > margin + inner_filters {
                 x = margin;
                 y += t + gap;
             }
@@ -221,9 +251,13 @@ impl BrowserLayout {
             );
             x += w + gap;
         }
-        let list_y = y + t + s.pt(14.0);
-
+        let mut list_y = y + t + s.pt(14.0);
         let small = text.small().line_height();
+        if frame.table {
+            // The line naming the columns.
+            list_y += small + s.pt(8.0);
+        }
+
         let footer = FRect::new(margin, height - s.pt(10.0) - small, inner, small);
         let list = FRect::new(
             margin,
@@ -231,11 +265,19 @@ impl BrowserLayout {
             inner,
             (footer.y - s.pt(8.0) - list_y).max(1.0),
         );
-        let cell_gap = s.pt(10.0);
+        let cell_gap = s.pt(if frame.table { 4.0 } else { 10.0 });
         let min_w = s.pt(340.0);
-        let cols = (((inner + cell_gap) / (min_w + cell_gap)).floor() as usize).max(1);
+        let cols = if frame.table {
+            1
+        } else {
+            (((inner + cell_gap) / (min_w + cell_gap)).floor() as usize).max(1)
+        };
         let cell_w = (inner - cell_gap * (cols - 1) as f32) / cols as f32;
-        let cell_h = s.pt(52.0).max(text.line_height() + small) + 2.0 * s.pt(10.0);
+        let cell_h = if frame.table {
+            t.max(text.line_height() + s.pt(12.0))
+        } else {
+            s.pt(52.0).max(text.line_height() + small) + 2.0 * s.pt(10.0)
+        };
         let rows = (((list.h + cell_gap) / (cell_h + cell_gap)).floor() as usize).max(1);
         Self {
             chrome,
@@ -245,6 +287,7 @@ impl BrowserLayout {
             rows,
             cell: (cell_w, cell_h, cell_gap),
             footer,
+            table: frame.table,
             size: frame.size,
             scale: s,
         }
@@ -284,6 +327,27 @@ impl BrowserLayout {
             side,
             side,
         )
+    }
+
+    /// A table line's columns in `cell`: the title, the artist, the length and the parts.
+    fn columns(&self, cell: FRect) -> [FRect; 4] {
+        let s = self.scale;
+        let star = self.star_rect(cell);
+        let gap = s.pt(16.0);
+        let parts_w = s.pt(80.0);
+        let length_w = s.pt(56.0);
+        let parts_x = star.x - s.pt(8.0) - parts_w;
+        let length_x = parts_x - gap - length_w;
+        let left = cell.x + s.pt(14.0);
+        let words_w = (length_x - gap - left - gap).max(2.0);
+        let title_w = words_w * 0.55;
+        let artist_x = left + title_w + gap;
+        [
+            FRect::new(left, cell.y, title_w, cell.h),
+            FRect::new(artist_x, cell.y, words_w - title_w, cell.h),
+            FRect::new(length_x, cell.y, length_w, cell.h),
+            FRect::new(parts_x, cell.y, parts_w, cell.h),
+        ]
     }
 
     /// What a click at `(x, y)` hits, with `count` songs in view.
@@ -358,10 +422,14 @@ impl BrowserLayout {
             );
         }
 
+        if self.table {
+            self.table_lines(&mut layer, text, view, locale);
+        }
         // The songs.
         let (_, h, _) = self.cell;
         let cover = s.pt(52.0).min(h - 2.0 * s.pt(10.0));
-        for (i, row) in view.rows.iter().enumerate().take(self.in_view()) {
+        let grid_rows = if self.table { 0 } else { self.in_view() };
+        for (i, row) in view.rows.iter().enumerate().take(grid_rows) {
             let cell = self.cell_rect(i);
             let selected = view.selected == Some(i);
             let radius = s.pt(12.0);
@@ -545,6 +613,134 @@ impl BrowserLayout {
     }
 }
 
+impl BrowserLayout {
+    /// The songs as a table: the line naming the columns, then a line a song.
+    fn table_lines(
+        &self,
+        layer: &mut Layer<BrowserHit>,
+        text: &Text,
+        view: &BrowserView,
+        locale: pm_locale::Locale,
+    ) {
+        let s = self.scale;
+        let words = crate::words::messages(locale);
+        let small = text.small().line_height();
+        let head_h = small + s.pt(8.0);
+        let first = self.cell_rect(0);
+        let head = FRect::new(first.x, self.list.y - head_h, first.w, small);
+        let names = [
+            "browser-column-title",
+            "browser-column-artist",
+            "browser-column-length",
+            "browser-column-parts",
+        ];
+        for (n, (column, key)) in self.columns(head).into_iter().zip(names).enumerate() {
+            layer.label(
+                column,
+                &words.msg(key),
+                Size::Small,
+                theme::DIM,
+                if n < 2 { Align::Left } else { Align::Right },
+            );
+        }
+        for (i, row) in view.rows.iter().enumerate().take(self.in_view()) {
+            let cell = self.cell_rect(i);
+            let selected = view.selected == Some(i);
+            let radius = s.pt(8.0);
+            layer.fill(
+                cell,
+                if selected {
+                    theme::CHOSEN
+                } else {
+                    theme::PANEL
+                },
+                radius,
+            );
+            if selected {
+                layer.push(
+                    cell,
+                    Kind::Outline {
+                        color: theme::ACCENT,
+                        radius,
+                    },
+                    None,
+                );
+            }
+            let star = self.star_rect(cell);
+            let (glyph, star_color) = if row.favorite {
+                (Glyph::StarFilled, theme::ACCENT)
+            } else {
+                (Glyph::Star, theme::DIM)
+            };
+            layer.push(
+                star,
+                Kind::Button {
+                    label: String::new(),
+                    glyph: Some(glyph),
+                    style: Style::Plain,
+                    on: false,
+                },
+                Some(BrowserHit::Star(i)),
+            );
+            if row.favorite {
+                let side = ui::glyph_side(s);
+                layer.push(
+                    FRect::new(
+                        star.x + (star.w - side) / 2.0,
+                        star.y + (star.h - side) / 2.0,
+                        side,
+                        side,
+                    ),
+                    Kind::Picture {
+                        glyph,
+                        color: star_color,
+                    },
+                    None,
+                );
+            }
+            let [title, artist, length, parts] = self.columns(cell);
+            let title_color = if row.problem.is_some() {
+                theme::DIM
+            } else {
+                theme::INK
+            };
+            let shown = ui::fit(text, &row.title, title.w);
+            layer.label(title, &shown, Size::Large, title_color, Align::Left);
+            let (second, color) = match (&row.problem, selected) {
+                (Some(problem), true) => (
+                    words
+                        .msg_with(
+                            "browser-unplayable-why",
+                            &[("problem", problem.as_str().into())],
+                        )
+                        .into_owned(),
+                    theme::PROBLEM,
+                ),
+                (Some(_), false) => (words.msg("browser-unplayable").into_owned(), theme::PROBLEM),
+                (None, _) => (row.artist.clone().unwrap_or_default(), theme::DIM),
+            };
+            let second = ui::fit(text.small(), &second, artist.w);
+            layer.label(artist, &second, Size::Small, color, Align::Left);
+            if row.duration_ms > 0 {
+                layer.label(
+                    length,
+                    &clock(u64::from(row.duration_ms) * 1000),
+                    Size::Small,
+                    theme::DIM,
+                    Align::Right,
+                );
+            }
+            layer.label(
+                parts,
+                &words.msg_with("browser-parts", &[("count", row.parts.into())]),
+                Size::Small,
+                theme::DIM,
+                Align::Right,
+            );
+        }
+    }
+}
+
 /// The first letter or digit of `title`, for its cover.
 fn initial(title: &str) -> String {
     title
@@ -637,8 +833,36 @@ mod tests {
             scale: Scale::new(1.0, touch),
             packages,
             locale: pm_locale::Locale::English,
+            table: false,
         };
         BrowserLayout::new(&text, &frame, false)
+    }
+
+    #[test]
+    fn a_table_is_one_column_of_lines_under_the_columns_names() {
+        let text = Text::debug();
+        let frame = BrowserFrame {
+            size: (1280.0, 800.0),
+            scale: Scale::new(1.0, false),
+            packages: &[],
+            locale: pm_locale::Locale::English,
+            table: true,
+        };
+        let table = BrowserLayout::new(&text, &frame, false);
+        let grid = layout((1280.0, 800.0), false, &[]);
+        assert_eq!(table.cols, 1);
+        assert!(table.rows > grid.rows, "shorter lines, more of them");
+        let [title, artist, length, parts] = table.columns(table.cell_rect(0));
+        assert!(title.x < artist.x && artist.x < length.x && length.x < parts.x);
+        let star = table.star_rect(table.cell_rect(0));
+        assert!(parts.x + parts.w <= star.x);
+        let modes: Vec<BrowserHit> = table
+            .chrome
+            .widgets
+            .iter()
+            .filter_map(|w| w.hit.filter(|h| matches!(h, BrowserHit::Table(_))))
+            .collect();
+        assert_eq!(modes, [BrowserHit::Table(false), BrowserHit::Table(true)]);
     }
 
     #[test]
