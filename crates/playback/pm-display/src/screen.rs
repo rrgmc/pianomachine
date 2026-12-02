@@ -288,6 +288,9 @@ pub struct Screen {
     views: Vec<Box<dyn PartView>>,
     /// Whether each part, by part number, has drum notes.
     drum_parts: Vec<bool>,
+    /// Each part's color when notes are colored by part, by part number: see
+    /// [`crate::color::part_colors`].
+    part_colors: Vec<Rgb>,
     /// Whether the song has drum notes, in a part or in none.
     has_drums: bool,
     /// The lowest and highest melodic key each part plays, transposed, by part number, then the
@@ -492,6 +495,7 @@ impl Screen {
             lookahead_us: 3_000_000,
             views: Vec::new(),
             drum_parts: Vec::new(),
+            part_colors: Vec::new(),
             has_drums: false,
             part_keys: Vec::new(),
             part_notes: Vec::new(),
@@ -551,6 +555,8 @@ impl Screen {
         screen.has_lyrics = !song.lyrics.is_empty();
         screen.has_chords = !song.chord_marks.is_empty();
         screen.drum_parts = vec![false; parts.parts.len()];
+        screen.part_colors =
+            crate::color::part_colors(parts.parts.iter().map(|part| part.program.is_none()));
         screen.part_keys = vec![None; parts.parts.len() + 1];
         screen.part_notes = vec![Vec::new(); parts.parts.len() + 1];
         screen.duration_us = song.duration_us;
@@ -1683,7 +1689,9 @@ impl Screen {
                 silent,
                 coloring: Coloring {
                     scheme: shown.scheme,
-                    part: (part < self.views.len()).then_some(part),
+                    part_color: (part < self.views.len())
+                        .then(|| self.part_colors.get(part).copied())
+                        .flatten(),
                 },
                 keys,
             };
