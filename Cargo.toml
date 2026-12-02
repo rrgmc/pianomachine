@@ -11,6 +11,8 @@ members = [
     "crates/platform/pm-locale",
     # Associating file types with the programs, per user (`--register`), as KaraokeMachine does.
     "crates/platform/pm-register",
+    # Handing a file or a URL to the system's opener: KaraokeMachine's `km-osopen`.
+    "crates/platform/pm-osopen",
     # Turning one into sound and picture.
     "crates/playback/pm-audio",
     "crates/playback/pm-display",
@@ -50,6 +52,7 @@ pm-bank = { path = "crates/playback/pm-bank" }
 pm-curation = { path = "crates/song/pm-curation" }
 pm-locale = { path = "crates/platform/pm-locale" }
 pm-register = { path = "crates/platform/pm-register" }
+pm-osopen = { path = "crates/platform/pm-osopen" }
 pm-api = { path = "crates/machine/pm-api" }
 pianomachine = { path = "crates/machine/pianomachine" }
 

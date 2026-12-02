@@ -202,6 +202,10 @@ const TEXT_PT: f32 = 20.0;
 /// app turns it on only while something waits for typing (see `App::wants_text`).
 const ON_SCREEN_KEYBOARD: bool = cfg!(any(target_os = "android", target_os = "ios"));
 
+/// Whether F10 opens the packages folder in a file manager, as KaraokeMachine's `FILE_MANAGER`:
+/// nothing on iOS or Android takes a folder and shows it (`pm-osopen` would answer `NotFound`).
+const FILE_MANAGER: bool = !cfg!(any(target_os = "android", target_os = "ios"));
+
 /// The keys sheet, open on page `page`: every key of the song screen, by what it is for.
 fn keys_sheet(page: usize) -> HelpSheet {
     let section = |title: &str, keys: &[(&str, &str)]| HelpSection {
@@ -286,6 +290,11 @@ fn keys_sheet(page: usize) -> HelpSheet {
             ],
         ),
     ];
+    if FILE_MANAGER {
+        sections[0]
+            .keys
+            .push(("F10".into(), say("keys-packages-folder")));
+    }
     #[cfg(feature = "midi")]
     sections.push(section(
         "keys-section-midi",
@@ -2544,6 +2553,43 @@ impl App {
         }
         for notice in changes.notices {
             self.notify(notice);
+        }
+    }
+
+    /// Shows the packages folder in the system's file manager (F10, on either screen), made first
+    /// if it is not there, as KaraokeMachine's F10 does. A failure is said where the person looks:
+    /// the song list's line, or the song screen's notice.
+    ///
+    /// On the event loop rather than KaraokeMachine's thread: the opener (`start`, `open`,
+    /// `xdg-open`) hands the folder over and returns at once, and audio plays on its own thread.
+    fn open_packages_folder(&mut self) {
+        let Some(dir) = self.packages_dir.clone() else {
+            return self.say_failure(say("folder-none"));
+        };
+        let opened = std::fs::create_dir_all(&dir).and_then(|()| pm_osopen::open(&dir));
+        match opened {
+            Ok(()) => tracing::debug!(folder = %dir.display(), "opened the packages folder"),
+            Err(error) => {
+                tracing::warn!(folder = %dir.display(), %error, "cannot open the packages folder");
+                self.say_failure(say_with(
+                    "folder-cannot-open",
+                    &[
+                        ("folder", dir.display().to_string().into()),
+                        ("error", error.to_string().into()),
+                    ],
+                ));
+            }
+        }
+    }
+
+    /// Says `why` something asked for failed: on the song list's line, or as the song screen's
+    /// notice.
+    fn say_failure(&mut self, why: String) {
+        if self.browsing {
+            self.added = None;
+            self.song_problem = Some(why);
+        } else {
+            self.notify(why);
         }
     }
 
@@ -5380,6 +5426,8 @@ fn run(settings: Settings, args: Args) -> Result<()> {
                 } => {
                     if app.language_key(key, keymod) {
                         // The language list took it, or Ctrl+L opened it.
+                    } else if key == Keycode::F10 && FILE_MANAGER {
+                        app.open_packages_folder();
                     } else if app.browsing {
                         if !app.browser_key(key, keymod, grid) {
                             break 'running;

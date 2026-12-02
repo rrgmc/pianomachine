@@ -16,7 +16,6 @@
 
 pub mod app;
 mod browse;
-pub mod browser;
 #[cfg(all(feature = "desktop", any(windows, target_os = "macos")))]
 mod desktop;
 mod handlers;
@@ -190,7 +189,7 @@ pub fn run(cli: Cli) -> Result<()> {
         (serving, runtime)
     };
 
-    if let Err(e) = browser::open(&url) {
+    if let Err(e) = pm_osopen::open_url(&url) {
         println!("Could not open a browser ({e}): open {url} yourself.");
     }
     println!("Press Ctrl+C to stop.");

@@ -99,7 +99,6 @@ Spec Editor is retired.
 |---|---|---|---|
 | `build.rs` | `km-package-builder/build.rs` | The icon and version resource in the Windows executable; a missing `rc.exe` only warns | — |
 | `src/desktop.rs` | `km-package-builder`'s window | The wry/tao window, and the finding that it needs both icon slots | No tray, menu bar or Apple Event documents |
-| `src/browser.rs` | `crates/platform/km-osopen/src/lib.rs` | Opening a URL with the system's opener | Trimmed |
 | `Cargo.toml` features gating wry and tao | `crates/platform/km-webshell` | The pattern | No code |
 
 ### The screen (`pm-display`)
@@ -149,6 +148,8 @@ Copied 2026-12-02 from KaraokeMachine at `5cb550c`. See [`ios.md`](ios.md).
 | `crates/machine/pm-machine-ios` (`src/ffi.rs`, `src/lib.rs`, `include/pm_machine.h`, `tests/header_matches.rs`) | `crates/machine/km-machine-ios` | The `staticlib` shim: the C surface, `guard`, `read`, `SDL_main` calling `run_on_phone`, the header test | Two exports, not three: no `open_package`, since there is no file picker over the screen. A `midi` feature in place of `video` |
 | `pianomachine/src/ioscfg.rs` | `karaokemachine/src/ioscfg.rs` | `publish` and `dirs`, a `OnceLock` of the two folders | No `attach_shell` and no shell to attach; the panic logger is in `lib.rs`, shared with Android, rather than here |
 | `pianomachine/src/lib.rs` `run_on_phone`, `install_logging`, `install_panic_logger` | `karaokemachine/src/lib.rs`, its Android and iOS section | One mobile entry point for both platforms, a logging `Once` | No log tap, no Android steps yet; the settings stand in for the command line and the API is off |
+| `crates/platform/pm-osopen` (2026-12-02, KM `e153cb2`; was the Package Builder's `browser.rs`) | `crates/platform/km-osopen` | Whole: `open`, `open_url`, the Windows quoting and its tests | Module docs name PianoMachine's two callers |
+| `pianomachine/src/lib.rs` `open_packages_folder`, `FILE_MANAGER` (2026-12-02) | `karaokemachine/src/display.rs` `show_packages_folder`, `FILE_MANAGER` | F10 shows the packages folder, made first if missing; not on iOS or Android | On the event loop rather than a thread; a failure goes on the song list's line or the song screen's notice. No Ctrl+F10 rescan: adding a package reads the catalog again |
 | `pianomachine/src/opened.rs` `place_package`, `free_name`, `sweep_superseded` (2026-12-02, KM `e153cb2`) | `karaokemachine/src/dropped.rs` `place`, `free_name`, `sweep_superseded` | The copy named by the package, a same-id file replaced, another stepped over to `-2`…, `.part` then rename, older files of the package swept from the packages folder | No `debug.packages` or linked-package admission; the same bytes again copy nothing; a refusal is a catalog sentence |
 | `pianomachine/src/opened.rs` `dropped_path` | `karaokemachine/src/display.rs` `dropped_path` | A `file://` URL from SDL's UIKit drop into a path, decoded as bytes | The escape is read with `from_str_radix` after a hex-digit check rather than by hand |
 | `ports/machine/ios/project.yml`, `PianoMachine/main.m`, the asset catalog | `ports/machine/ios` | The XcodeGen spec, the folders, the audio session, `SDL_RunApp` | iPad only; no ffmpeg include, web view, local network or `KMPhoneShell`; `CoreMIDI` linked and a Bluetooth usage line; MIDI files opened as an alternative |
@@ -169,7 +170,7 @@ spelling except in data the two products both read (d8b9949). `pm-midi` comes fr
 What the list says about sharing, roughly from easiest to hardest:
 
 - **Could be shared almost as they are**: `pm-locale` (only comments differ), the Package Builder's
-  `style.css`, `ui.js` and htmx, and the window code (`build.rs`, `desktop.rs`, `browser.rs`), once
+  `style.css`, `ui.js` and htmx, `pm-osopen`, and the window code (`build.rs`, `desktop.rs`), once
   the two products agree on tray and menu bar.
 - **Could be shared once the lyric model is shared**: the lyric clean-ups (`redact`, `spacing`,
   `notices`, `recase`, `annotations`), the encoding decoder, and the lyrics suitability. They need

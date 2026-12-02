@@ -185,6 +185,11 @@ most recent first. The songs lie in as many columns as the window has room for, 
 length and how many parts it has, so the list reads at a glance on a tablet as on a desktop. The
 arrows move through them; Ctrl+Left and Ctrl+Right step the filters, as typing takes the letters.
 
+**F10 opens the packages folder in the system's file manager** (2026-12-02), on the song list and
+the song screen, as KaraokeMachine's F10 does: the quickest way to put a package there or take one
+out. It is made first if it is not there yet. Not on iOS or Android, which have nothing that shows
+a folder; the iPad's packages are in the Files app.
+
 ## Recent and Favorites are kept on each device
 
 **The songs opened last and the songs starred are kept in `settings.json`, on each computer or

@@ -308,7 +308,7 @@ pub async fn open_in_browser(Form(pairs): Form<Pairs>) -> Answer {
     if !ours {
         return Err(Refusal::bad(say("said-browser-ours")));
     }
-    crate::browser::open(url)
+    pm_osopen::open_url(url)
         .map_err(|e| Refusal::bad(sentence(&Said::new("said-browser-none").with("reason", e))))?;
     said(say("said-browser"))
 }

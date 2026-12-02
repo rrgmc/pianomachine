@@ -2532,6 +2532,7 @@ dependencies = [
  "pm-display",
  "pm-locale",
  "pm-midi",
+ "pm-osopen",
  "pm-pkg",
  "pm-register",
  "pm-song",
@@ -2659,6 +2660,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "pm-osopen"
+version = "0.8.0"
+
+[[package]]
 name = "pm-pack"
 version = "0.8.0"
 dependencies = [
@@ -2684,6 +2689,7 @@ dependencies = [
  "pm-bank",
  "pm-curation",
  "pm-locale",
+ "pm-osopen",
  "pm-pkg",
  "pm-register",
  "pm-song",
