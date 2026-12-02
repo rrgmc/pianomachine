@@ -3,6 +3,8 @@
 
 use pm_audio::Command;
 
+use crate::words::{say, say_with};
+
 /// The speed's step, and its slowest and fastest, in percent.
 pub const SPEED_STEP: u16 = 5;
 /// The slowest speed the keys reach, in percent.
@@ -56,7 +58,7 @@ impl Default for Practice {
 pub enum LoopSet {
     /// It was set: send these.
     Set(Vec<Command>),
-    /// It was refused, for this reason.
+    /// It was refused, for the reason this message id says.
     Refused(&'static str),
 }
 
@@ -92,10 +94,10 @@ impl Practice {
     /// Sets B at `now_us`, closing the loop and going back to A; refused without an A before it.
     pub fn set_b(&mut self, now_us: u64) -> LoopSet {
         let Some(a) = self.loop_a else {
-            return LoopSet::Refused("Set A first (A), then B");
+            return LoopSet::Refused("notice-loop-a-first");
         };
         if now_us < a + MIN_LOOP_US {
-            return LoopSet::Refused("B must come after A");
+            return LoopSet::Refused("notice-loop-b-after-a");
         }
         self.loop_b = Some(now_us);
         LoopSet::Set(vec![Command::Loop(Some((a, now_us))), Command::Seek(a)])
@@ -171,24 +173,31 @@ impl Practice {
     pub fn tags(&self) -> Vec<String> {
         let mut tags = Vec::new();
         if self.speed != 100 {
-            tags.push(format!("Speed {}%", self.speed));
+            tags.push(say_with("tag-speed", &[("percent", self.speed.into())]));
         }
         if self.transpose != 0 {
-            tags.push(format!("Transpose {:+}", self.transpose));
+            let signed = format!("{:+}", self.transpose);
+            tags.push(say_with("tag-transpose", &[("signed", signed.into())]));
         }
         match (self.loop_a, self.loop_b) {
-            (Some(a), Some(b)) => tags.push(format!("Loop {}-{}", clock_time(a), clock_time(b))),
-            (Some(a), None) => tags.push(format!("A {}", clock_time(a))),
+            (Some(a), Some(b)) => tags.push(say_with(
+                "tag-loop",
+                &[("from", clock_time(a).into()), ("to", clock_time(b).into())],
+            )),
+            (Some(a), None) => tags.push(say_with("tag-loop-a", &[("at", clock_time(a).into())])),
             _ => {}
         }
         if self.metronome {
-            tags.push("Metronome".to_owned());
+            tags.push(say("tag-metronome"));
         }
         if !self.count_in {
-            tags.push("No count-in".to_owned());
+            tags.push(say("tag-no-count-in"));
         }
         if self.click_volume != 100 {
-            tags.push(format!("Click {}%", self.click_volume));
+            tags.push(say_with(
+                "tag-click",
+                &[("percent", self.click_volume.into())],
+            ));
         }
         tags
     }

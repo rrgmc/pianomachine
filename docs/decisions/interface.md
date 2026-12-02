@@ -416,3 +416,40 @@ routes come as PianoMachine needs them.
   elsewhere, such as a phone remote.
 - **A port in use is not fatal**: another PianoMachine may hold it, so the app starts without the
   API and says so in a notice.
+
+## The app speaks a language chosen in it
+
+**Every word the app shows comes from a message catalog, in US English and Brazilian Portuguese,
+as the Package Builder's pages do** (2026-12-02): Fluent catalogs (`pm-locale`), one beside each
+crate whose code says the words. **Ctrl+L, on either screen, opens the list of languages**, each
+named in itself (`Português (Brasil)`, not "Portuguese"), after a first line that follows the
+system's. The choice takes effect on the next frame, with no restart, is said in the language just
+chosen, and is remembered (`locale` in `settings.json`).
+
+- **The app's language belongs to whoever sits at it**, as KaraokeMachine's television language
+  belongs to its room: one setting, not a page's cookie. **Unset, it is the system's** first
+  preferred language that has a catalog, else English, so a Portuguese system speaks Portuguese
+  from the first start with nothing chosen. A tag no catalog answers to reads as unset: a
+  hand-edited file cannot stop the app starting.
+- **A key and not a menu**, because the app has no menu bar; the keys sheet and the song list's
+  footer name Ctrl+L, in the language spoken, so it is found by somebody who cannot read the rest.
+- **What is data is never translated**: song titles, artists, part names written by a curator,
+  port names, and errors the system words. The key caps (Space, Shift+O) stay as printed on keys.
+- **A sentence already said stays as it was said**: a notice on screen, or a problem found at the
+  start, keeps its language until it is said again.
+- **Not yet translated**: the command line's usage and errors, which are for a terminal.
+
+## The instrument names can stay in English
+
+**The General MIDI instrument names that name a part ("Electric Bass (pick)", "Drums") are said
+in the app's language, or kept in their original English, as a setting of their own**
+(2026-12-02): `display.translate_instruments` in `settings.json`, translated by default, switched
+in the app with **Ctrl+Shift+L**, which says which in a notice.
+
+- **Apart from the app's language** because many players know the instruments by their English
+  names, the ones printed on their keyboard's sound list, whatever language they read the rest in.
+  So it is a switch, original or translated, and not a third language to choose.
+- **What is translated is a name that is a General MIDI name**: the names `pm-song` gives a loose
+  file's parts or a song played by channel, and a curated part left with the name the Builder
+  suggested, which is the same name. The ` 2` that tells a second one apart is kept. A name a
+  curator wrote ("Melody", "Piano") is data and stays as written.

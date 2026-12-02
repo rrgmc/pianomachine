@@ -77,14 +77,23 @@ impl Fetching {
             Self::Idle | Self::Done => None,
             Self::Working { done, total } => {
                 let percent = (done * 100).checked_div(*total).unwrap_or(0).min(100);
-                Some(format!(
-                    "Downloading {}, the recommended bank: {percent}% of {} MB",
-                    bank.title,
-                    total / 1_000_000
+                Some(crate::words::say_with(
+                    "fetch-downloading",
+                    &[
+                        ("bank", bank.title.into()),
+                        ("percent", percent.into()),
+                        ("total", (total / 1_000_000).into()),
+                    ],
                 ))
             }
-            Self::Loading => Some(format!("Loading {}", bank.title)),
-            Self::Failed(why) => Some(format!("Could not download {}: {why}", bank.title)),
+            Self::Loading => Some(crate::words::say_with(
+                "fetch-loading",
+                &[("bank", bank.title.into())],
+            )),
+            Self::Failed(why) => Some(crate::words::say_with(
+                "fetch-failed",
+                &[("bank", bank.title.into()), ("reason", why.as_str().into())],
+            )),
         }
     }
 }

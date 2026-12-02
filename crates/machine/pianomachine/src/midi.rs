@@ -5,9 +5,11 @@
 use pm_audio::{Command, MidiQueues};
 use pm_display::ChoiceList;
 use pm_midi::{
-    ALL_CHANNELS, Direction, Follow, Midi, Status, device_ports, find_port, format_channels,
-    next_choice, status_tag,
+    ALL_CHANNELS, Direction, Follow, Midi, Notice, Status, Tag, device_ports, find_port,
+    format_channels, next_choice, status_tag,
 };
+
+use crate::words::{say, say_with};
 
 /// The app's MIDI: the thread, what is chosen, and how each status was last seen.
 pub struct MidiState {
@@ -100,11 +102,15 @@ impl MidiState {
         let status = self.midi.output_status();
         if let Some(update) = self.output_follow.update(self.output.as_deref(), &status) {
             changes.command = update.to_port.map(Command::MidiOut);
-            changes.notices.extend(update.notice);
+            changes
+                .notices
+                .extend(update.notice.map(|n| notice(Direction::Out, n)));
         }
         let status = self.midi.input_status();
         if let Some(update) = self.input_follow.update(self.input.as_deref(), &status) {
-            changes.notices.extend(update.notice);
+            changes
+                .notices
+                .extend(update.notice.map(|n| notice(Direction::In, n)));
         }
         changes
     }
@@ -155,12 +161,8 @@ impl MidiState {
                 self.output = choice;
                 self.midi.select_output(self.output.clone());
                 match (&self.output, no_ports) {
-                    (None, true) => Some(
-                        "No MIDI devices: playing on the built-in synthesizer (Shift+O lists \
-                         every port)"
-                            .into(),
-                    ),
-                    (None, false) => Some("Playing on the built-in synthesizer".into()),
+                    (None, true) => Some(say("midi-no-devices")),
+                    (None, false) => Some(say("midi-builtin")),
                     (Some(_), _) => None,
                 }
             }
@@ -168,8 +170,8 @@ impl MidiState {
                 self.input = choice;
                 self.midi.select_input(self.input.clone());
                 match (&self.input, no_ports) {
-                    (None, true) => Some("No MIDI input devices (Shift+I lists every port)".into()),
-                    (None, false) => Some("MIDI in off".into()),
+                    (None, true) => Some(say("midi-no-inputs")),
+                    (None, false) => Some(say("midi-in-off")),
                     (Some(_), _) => None,
                 }
             }
@@ -181,12 +183,10 @@ impl MidiState {
         let on = !self.midi.thru();
         self.midi.set_thru(on);
         match (on, &self.input) {
-            (true, None) => "Thru on: choose a MIDI input with I".into(),
-            (true, Some(_)) if self.midi.thru_held() => {
-                "Thru on, held back: the input is also the output, which sounds its own keys".into()
-            }
-            (true, Some(_)) => "Thru on: what you play sounds with the song".into(),
-            (false, _) => "Thru off".into(),
+            (true, None) => say("midi-thru-no-input"),
+            (true, Some(_)) if self.midi.thru_held() => say("midi-thru-held"),
+            (true, Some(_)) => say("midi-thru-on"),
+            (false, _) => say("midi-thru-off"),
         }
     }
 
@@ -195,9 +195,9 @@ impl MidiState {
         self.thin = !self.thin;
         self.midi.set_thin(self.thin);
         match (self.thin, &self.output) {
-            (true, None) => "Thin on: choose a MIDI output with O".into(),
-            (true, Some(_)) => "Thin on: fewer messages for a slow link such as Bluetooth".into(),
-            (false, _) => "Thin off".into(),
+            (true, None) => say("midi-thin-no-output"),
+            (true, Some(_)) => say("midi-thin-on"),
+            (false, _) => say("midi-thin-off"),
         }
     }
 
@@ -206,37 +206,46 @@ impl MidiState {
         (self.midi.held(), self.midi.held_drums())
     }
 
-    /// The status line's tags: the output always, the input when one is chosen, thinning while
-    /// a port is chosen, and thru.
-    pub fn tags(&self) -> Vec<String> {
-        let mut tags: Vec<String> = [
-            status_tag(
-                Direction::Out,
-                self.output.as_deref(),
-                &self.midi.output_status(),
+    /// The status line's tags, each with the direction a click on it lists the ports of: the
+    /// output always, the input when one is chosen, thinning while a port is chosen, and thru.
+    pub fn tags(&self) -> Vec<(String, Option<Direction>)> {
+        let output = status_tag(
+            Direction::Out,
+            self.output.as_deref(),
+            &self.midi.output_status(),
+        );
+        let input = status_tag(
+            Direction::In,
+            self.input.as_deref(),
+            &self.midi.input_status(),
+        )
+        .map(|tag| match self.midi.input_channels() {
+            ALL_CHANNELS => tag_words(&tag),
+            channels => say_with(
+                "tag-channels",
+                &[
+                    ("tag", tag_words(&tag).into()),
+                    ("channels", format_channels(channels).into()),
+                ],
             ),
-            status_tag(
-                Direction::In,
-                self.input.as_deref(),
-                &self.midi.input_status(),
-            )
-            .map(|tag| match self.midi.input_channels() {
-                ALL_CHANNELS => tag,
-                channels => format!("{tag} ch {}", format_channels(channels)),
-            }),
+        });
+        let mut tags: Vec<(String, Option<Direction>)> = [
+            output.map(|tag| (tag_words(&tag), Some(Direction::Out))),
+            input.map(|tag| (tag, Some(Direction::In))),
         ]
         .into_iter()
         .flatten()
         .collect();
         if self.thin && self.output.is_some() {
-            tags.push("Thin".into());
+            tags.push((say("tag-thin"), None));
         }
         if self.midi.thru() {
-            tags.push(if self.midi.thru_held() {
-                "Thru (same device)".into()
+            let id = if self.midi.thru_held() {
+                "tag-thru-same"
             } else {
-                "Thru".into()
-            });
+                "tag-thru"
+            };
+            tags.push((say(id), None));
         }
         tags
     }
@@ -318,30 +327,59 @@ impl PortList {
     /// The list as the screen draws it.
     pub fn view(&self) -> ChoiceList {
         let (title, first) = match self.direction {
-            Direction::Out => ("Play the song on", "Built-in synthesizer"),
-            Direction::In => ("Light the keys played on", "No MIDI input"),
+            Direction::Out => ("midi-list-out", "midi-list-out-none"),
+            Direction::In => ("midi-list-in", "midi-list-in-none"),
         };
         ChoiceList {
-            title: title.into(),
-            items: std::iter::once(first.to_owned())
+            title: say(title),
+            items: std::iter::once(say(first))
                 .chain(self.ports.iter().cloned())
                 .collect(),
             selected: self.selected,
             current: self.current,
-            hint: "Up/Down choose   Enter or click pick   Esc close".into(),
+            hint: say("list-hint"),
             separators: Vec::new(),
         }
     }
 }
 
-/// The direction a status line tag is about: "Out: ..." or "In: ...".
-pub fn tag_direction(tag: &str) -> Option<Direction> {
-    if tag.starts_with("Out:") {
-        Some(Direction::Out)
-    } else if tag.starts_with("In:") {
-        Some(Direction::In)
-    } else {
-        None
+/// A status line tag, in the language spoken now.
+fn tag_words(tag: &Tag) -> String {
+    let port = |id: &str, name: &str| say_with(id, &[("port", name.into())]);
+    match tag {
+        Tag::OutBuiltIn => say("tag-out-builtin"),
+        Tag::Out(name) => port("tag-out", name),
+        Tag::OutMissing(name) => port("tag-out-missing", name),
+        Tag::In(name) => port("tag-in", name),
+        Tag::InMissing(name) => port("tag-in-missing", name),
+    }
+}
+
+/// What happened to a port of `direction`, as a notice in the language spoken now.
+fn notice(direction: Direction, notice: Notice) -> String {
+    let out = direction == Direction::Out;
+    let id = |out_id, in_id| if out { out_id } else { in_id };
+    match notice {
+        Notice::Back(port) => say_with(
+            id("midi-out-back", "midi-in-back"),
+            &[("port", port.into())],
+        ),
+        Notice::Connected(port) => say_with(
+            id("midi-out-connected", "midi-in-connected"),
+            &[("port", port.into())],
+        ),
+        Notice::Lost(port) => say_with(
+            id("midi-out-lost", "midi-in-lost"),
+            &[("port", port.into())],
+        ),
+        Notice::NotFound(port) => say_with(
+            id("midi-out-not-found", "midi-in-not-found"),
+            &[("port", port.into())],
+        ),
+        Notice::Failed { port, reason } => say_with(
+            id("midi-out-failed", "midi-in-failed"),
+            &[("port", port.into()), ("reason", reason.into())],
+        ),
     }
 }
 
@@ -388,9 +426,18 @@ mod tests {
     }
 
     #[test]
-    fn status_tags_say_their_direction() {
-        assert_eq!(tag_direction("Out: built-in"), Some(Direction::Out));
-        assert_eq!(tag_direction("In: Keys missing"), Some(Direction::In));
-        assert_eq!(tag_direction("Thru"), None);
+    fn a_notice_is_worded_for_its_direction() {
+        assert_eq!(
+            notice(Direction::Out, Notice::Lost("USB Synth".into())),
+            "MIDI out USB Synth lost: playing on the built-in synthesizer until it returns"
+        );
+        assert_eq!(
+            notice(Direction::In, Notice::Back("Keys 49".into())),
+            "MIDI in Keys 49 is back"
+        );
+        assert_eq!(
+            tag_words(&Tag::OutMissing("Roland".into())),
+            "Out: built-in (Roland missing)"
+        );
     }
 }

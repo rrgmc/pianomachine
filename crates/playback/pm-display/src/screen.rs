@@ -28,6 +28,7 @@
 
 use std::cell::RefCell;
 
+use pm_locale::Catalog;
 use pm_song::{NO_PART, Note, Parts, Song};
 use sdl3::pixels::Color;
 use sdl3::render::{BlendMode, FPoint, FRect, WindowCanvas};
@@ -47,8 +48,6 @@ use crate::view::{
     draw_label, draw_octave, rgb, run_starts,
 };
 
-/// What the title line says, left of the status, of how to open the keys sheet.
-const KEYS_HINT: &str = "H: keys";
 /// Room between the keys hint and the status, and the title.
 const KEYS_HINT_GAP: f32 = 24.0;
 
@@ -89,6 +88,17 @@ pub struct Overlay {
     /// The song view last put back, as the parts list names it left of Play all: its name, with
     /// ` *` once the parts have changed since; `None` when no view was put back.
     pub view: Option<String>,
+    /// The language the screen's own words are drawn in. What the app words for itself (the
+    /// title, the status, the message, the parts' names) arrives already in it.
+    pub locale: pm_locale::Locale,
+}
+
+impl Overlay {
+    /// The screen's words, in [`Overlay::locale`].
+    #[must_use]
+    pub fn words(&self) -> &'static pm_locale::Catalog {
+        crate::words::messages(self.locale)
+    }
 }
 
 /// One line of the parts list.
@@ -368,16 +378,10 @@ impl Screen {
     const TEXT_SCALE: f32 = 2.0;
     /// The parts list's widest share of the window; longer names are cut.
     const PANEL_SHARE: f32 = 0.45;
-    /// The label of the parts list's Reset button.
-    const RESET: &str = "Reset";
-    /// The label of Reset while it waits for a second click to confirm it.
-    const RESET_ARMED: &str = "Sure?";
     /// The color of Reset while it waits for a second click.
     const RESET_ARMED_INK: Rgb = (240, 140, 90);
     /// The color of the name of the view put back, under the parts.
     const VIEW_INK: Rgb = (255, 220, 120);
-    /// The label of the parts list's Play all button.
-    const PLAY_ALL: &str = "Play all";
     /// The color of the Play all mode: its button, lit, and the Play boxes while it is on.
     const PLAY_ALL_INK: Rgb = (110, 220, 170);
     /// The drum strip's widest share of the window.
@@ -393,8 +397,13 @@ impl Screen {
     const TIMELINE_SHARE: f32 = 0.06;
     /// The narrowest and the widest the timeline column gets, in pixels.
     const TIMELINE_W: (f32, f32) = (60.0, 120.0);
-    /// The labels over the parts list's boxes, left to right.
-    const BOXES: [&str; 4] = ["Play", "Mute", "Solo", "Roll"];
+    /// The labels over the parts list's boxes, left to right, as message ids.
+    const BOXES: [&str; 4] = [
+        "screen-box-play",
+        "screen-box-mute",
+        "screen-box-solo",
+        "screen-box-roll",
+    ];
     /// The room between a part's name, or its chip, and the note marking the sung line.
     const NOTE_GAP: f32 = 6.0;
     /// The color of the note marking the part that plays the sung line.
@@ -560,7 +569,12 @@ impl Screen {
     /// The control strip as laid out in a frame `width` wide, when the overlay shows it.
     fn strip(&self, text: &Text, width: f32, overlay: &Overlay) -> Option<Strip> {
         let controls = overlay.controls.as_ref()?;
-        Some(controls::layout(text, self.controls_row(width), controls))
+        Some(controls::layout(
+            text,
+            overlay.words(),
+            self.controls_row(width),
+            controls,
+        ))
     }
 
     /// What is at `(x, y)` in the control strip, in pixels of a frame `size` (width, height)
@@ -664,7 +678,7 @@ impl Screen {
             return None;
         }
         let small = text.small();
-        let w = small.width(KEYS_HINT) + 14.0;
+        let w = small.width(&overlay.words().msg("screen-keys-hint")) + 14.0;
         let h = small.line_height() + 6.0;
         let x = Self::status_x(text, width, &overlay.status) - KEYS_HINT_GAP - w;
         let title_end = 8.0 + text.width(&overlay.title) + KEYS_HINT_GAP;
@@ -725,6 +739,7 @@ impl Screen {
         let (width, height) = size;
         let small = text.small();
         let pad = Panel::PAD;
+        let words = overlay.words();
         let key_w = overlay
             .parts
             .iter()
@@ -737,7 +752,7 @@ impl Screen {
             0.0
         } else {
             Self::BOXES
-                .map(|label| small.width(label))
+                .map(|label| small.width(&words.msg(label)))
                 .into_iter()
                 .fold(0.0, f32::max)
                 + pad * 0.5
@@ -757,17 +772,20 @@ impl Screen {
             .parts
             .iter()
             .map(|p| small.width(&p.name) + if p.sings { Self::note_w(text) } else { 0.0 })
-            .fold(small.width("Part"), f32::max);
+            .fold(small.width(&words.msg("screen-part")), f32::max);
         let line_h = Self::panel_line_h(text);
         let count = overlay.parts.len();
         let rows = self.part_rows(text, height, count);
         let first = overlay.parts_first.min(count - rows);
-        let heading_w = small.width(&Self::parts_heading(first, rows, count));
+        let heading_w = small.width(&Self::parts_heading(words, first, rows, count));
         let name_w = name_w.max(heading_w);
         let kind_w = Self::kind_w(text);
         let boxes = Self::BOXES.len() as f32;
-        let reset_w = small.width(Self::RESET).max(small.width(Self::RESET_ARMED)) + 2.0 * pad;
-        let play_all_w = small.width(Self::PLAY_ALL) + 2.0 * pad;
+        let reset_w = small
+            .width(&words.msg("screen-reset"))
+            .max(small.width(&words.msg("screen-reset-armed")))
+            + 2.0 * pad;
+        let play_all_w = small.width(&words.msg("screen-play-all")) + 2.0 * pad;
         let w = (key_w + boxes * box_w + light_w + timeline_w + kind_w + name_w + 2.0 * pad)
             .max(play_all_w + reset_w + 3.0 * pad)
             .min(width * Self::PANEL_SHARE);
@@ -845,11 +863,20 @@ impl Screen {
     }
 
     /// The list's heading over the names: "Part", or which parts are in view when it scrolls.
-    fn parts_heading(first: usize, rows: usize, count: usize) -> String {
+    fn parts_heading(words: &Catalog, first: usize, rows: usize, count: usize) -> String {
         if rows < count {
-            format!("Part  ({}-{} of {count})", first + 1, first + rows)
+            words
+                .msg_with(
+                    "screen-part-range",
+                    &[
+                        ("first", (first + 1).into()),
+                        ("last", (first + rows).into()),
+                        ("count", count.into()),
+                    ],
+                )
+                .into_owned()
         } else {
-            "Part".to_owned()
+            words.msg("screen-part").into_owned()
         }
     }
 
@@ -924,7 +951,7 @@ impl Screen {
 
         // The notes and keys take the width left of the parts list.
         let room = self.roll_room(text, (width, height), overlay);
-        let drums = shown.and_then(|shown| self.drum_strip(text, shown, room));
+        let drums = shown.and_then(|shown| self.drum_strip(text, overlay.words(), shown, room));
         let strip_w = drums.map_or(0.0, |d| d.width());
         // The drums alone on the screen: their lanes take the width, and there is no keyboard.
         let drums_only = drums.is_some_and(|d| d.detailed);
@@ -1057,7 +1084,7 @@ impl Screen {
         // A roll whose keys the window squeezes too narrow to read says so, rather than a roll
         // being refused: the player widens the window or takes a roll away.
         for board in drawn.iter().filter(|b| too_narrow(b)) {
-            draw_too_narrow(canvas, text, board, top)?;
+            draw_too_narrow(canvas, text, overlay.words(), board, top)?;
         }
         if let Some(strip) = drums {
             let pads = Pads {
@@ -1066,7 +1093,7 @@ impl Screen {
                 muted: muted_lanes,
                 solo: solo_lanes,
             };
-            draw_pads(canvas, text, strip, hit_y, keys_h, pads)?;
+            draw_pads(canvas, text, overlay.words(), strip, hit_y, keys_h, pads)?;
         }
         self.draw_parts(canvas, text, overlay, (width, height), rolls_set)?;
         if let (Some(strip), Some(controls)) = (self.strip(text, width, overlay), &overlay.controls)
@@ -1076,7 +1103,7 @@ impl Screen {
         if shown.is_some()
             && let Some(hint) = self.keys_hint_rect(text, width, overlay)
         {
-            draw_keys_hint(canvas, text, hint)?;
+            draw_keys_hint(canvas, text, overlay.words(), hint)?;
         }
         self.draw_text(canvas, text, overlay, width, height, keys_h)?;
         if let Some(list) = &overlay.choices {
@@ -1106,7 +1133,12 @@ impl Screen {
             hidden: &focus_hidden,
             ..shown
         };
-        let strip = self.drum_strip(text, shown, self.roll_room(text, size, overlay))?;
+        let strip = self.drum_strip(
+            text,
+            overlay.words(),
+            shown,
+            self.roll_room(text, size, overlay),
+        )?;
         let hit_y = size.1 - Self::keys_h(size.1);
         if y < hit_y || y >= size.1 || x < strip.x || x >= strip.x + strip.width() {
             return None;
@@ -1121,7 +1153,13 @@ impl Screen {
     /// two, would otherwise get less than [`Screen::COMFORT_WHITE`] a white key, or with note names
     /// shown [`view::WHITE_FOR_NAMES`]; the pads' pictures shrink to fit, and their labels too,
     /// or turn sideways where shrinking would cramp them.
-    fn drum_strip(&self, text: &Text, shown: Shown, width: f32) -> Option<DrumStrip> {
+    fn drum_strip(
+        &self,
+        text: &Text,
+        words: &Catalog,
+        shown: Shown,
+        width: f32,
+    ) -> Option<DrumStrip> {
         if !self.shows_drums(shown.played, shown.hidden, shown.drums_always) {
             return None;
         }
@@ -1137,7 +1175,7 @@ impl Screen {
         let small = text.small();
         let label_w = DrumLane::ALL
             .iter()
-            .map(|lane| small.width(lane.name()))
+            .map(|lane| small.width(&words.msg(lane.name_id())))
             .fold(0.0, f32::max);
         let lanes = DrumLane::ALL.len() as f32;
         // The keys shown, on every roll, want a comfortable white key each; the lanes give up
@@ -1557,16 +1595,18 @@ impl Screen {
             let bottom = panel.line_y(panel.rows + 1);
             canvas.fill_rect(FRect::new(panel.play_x, top, box_w, bottom - top))?;
         }
-        for (label, column) in Self::BOXES.into_iter().zip(columns).filter(|_| switches) {
+        let words = overlay.words();
+        for (id, column) in Self::BOXES.into_iter().zip(columns).filter(|_| switches) {
             let ink = if overlay.play_all && column == panel.play_x {
                 rgb(Self::PLAY_ALL_INK)
             } else {
                 heading
             };
-            small.draw(canvas, label, centered(label, column), text_y(0), ink)?;
+            let label = words.msg(id);
+            small.draw(canvas, &label, centered(&label, column), text_y(0), ink)?;
         }
         let count = overlay.parts.len();
-        let names = Self::parts_heading(panel.first, panel.rows, count);
+        let names = Self::parts_heading(words, panel.first, panel.rows, count);
         small.draw(canvas, &names, panel.name_x, text_y(0), heading)?;
         // Play all and Reset, under the parts: buttons as the control strip's are, Play all lit
         // while its mode is on, Reset lit and asking while it waits for a second click.
@@ -1578,9 +1618,9 @@ impl Screen {
             plain
         };
         let reset = if overlay.reset_armed {
-            (Self::RESET_ARMED, lit(Self::RESET_ARMED_INK))
+            (words.msg("screen-reset-armed"), lit(Self::RESET_ARMED_INK))
         } else {
-            (Self::RESET, plain)
+            (words.msg("screen-reset"), plain)
         };
         // The view put back, left of Play all, cut where the button starts.
         if let Some(view) = &overlay.view {
@@ -1595,7 +1635,7 @@ impl Screen {
             let y = panel.play_all.y + (panel.play_all.h - small.line_height()) / 2.0;
             small.draw(
                 canvas,
-                &format!("View: {view}"),
+                &words.msg_with("screen-view", &[("name", view.as_str().into())]),
                 panel.x + Panel::PAD,
                 y,
                 rgb(Self::VIEW_INK),
@@ -1603,9 +1643,10 @@ impl Screen {
             canvas.set_clip_rect(previous);
         }
         for (rect, label, (fill, edge, ink)) in [
-            (panel.play_all, Self::PLAY_ALL, play_all),
+            (panel.play_all, words.msg("screen-play-all"), play_all),
             (panel.reset, reset.0, reset.1),
         ] {
+            let label = &*label;
             canvas.set_draw_color(rgb(fill));
             canvas.fill_rect(rect)?;
             canvas.set_draw_color(rgb(edge));
@@ -1833,15 +1874,21 @@ fn chip_ink(ink: Rgb, played: bool) -> Rgb {
 }
 
 /// Draws the keys hint in `rect`, a dim button, so it reads as something to press or click.
-fn draw_keys_hint(canvas: &mut WindowCanvas, text: &Text, rect: FRect) -> Result<(), sdl3::Error> {
+fn draw_keys_hint(
+    canvas: &mut WindowCanvas,
+    text: &Text,
+    words: &Catalog,
+    rect: FRect,
+) -> Result<(), sdl3::Error> {
+    let hint = words.msg("screen-keys-hint");
     canvas.set_draw_color(Color::RGB(36, 36, 46));
     canvas.fill_rect(rect)?;
     canvas.set_draw_color(Color::RGB(72, 72, 88));
     canvas.draw_rect(rect)?;
     let small = text.small();
-    let x = rect.x + (rect.w - small.width(KEYS_HINT)) / 2.0;
+    let x = rect.x + (rect.w - small.width(&hint)) / 2.0;
     let y = rect.y + (rect.h - small.line_height()) / 2.0;
-    small.draw(canvas, KEYS_HINT, x, y, Color::RGB(190, 190, 200))
+    small.draw(canvas, &hint, x, y, Color::RGB(190, 190, 200))
 }
 
 /// How many stretches of the song the parts list's timeline marks.
@@ -2021,8 +2068,9 @@ fn draw_roll_number(
 /// keys' names and the notes over them no longer read.
 const NARROW_WHITE: f32 = 12.0;
 
-/// What a roll too narrow says, longest first: the first that fits its width is drawn.
-const TOO_NARROW: [&str; 3] = ["Too narrow: widen the window", "Too narrow", "!"];
+/// What a roll too narrow says, longest first, as message ids: the first that fits its width is
+/// drawn, and a `!` when none does.
+const TOO_NARROW: [&str; 2] = ["screen-too-narrow-long", "screen-too-narrow-short"];
 
 /// Whether `board`'s white keys are narrower than [`NARROW_WHITE`].
 fn too_narrow(board: &Keyboard) -> bool {
@@ -2034,6 +2082,7 @@ fn too_narrow(board: &Keyboard) -> bool {
 fn draw_too_narrow(
     canvas: &mut WindowCanvas,
     text: &Text,
+    words: &Catalog,
     board: &Keyboard,
     top: f32,
 ) -> Result<(), sdl3::Error> {
@@ -2043,6 +2092,8 @@ fn draw_too_narrow(
     let width = right - left;
     let Some(message) = TOO_NARROW
         .into_iter()
+        .map(|id| words.msg(id).into_owned())
+        .chain(["!".to_owned()])
         .find(|m| small.width(m) + 2.0 * pad <= width)
     else {
         return Ok(());
@@ -2058,10 +2109,10 @@ fn draw_too_narrow(
     canvas.set_draw_color(Color::RGBA(70, 50, 10, 210));
     canvas.fill_rect(band)?;
     canvas.set_blend_mode(BlendMode::None);
-    let x = left + (width - small.width(message)) / 2.0;
+    let x = left + (width - small.width(&message)) / 2.0;
     small.draw(
         canvas,
-        message,
+        &message,
         x,
         band.y + pad / 2.0,
         Color::RGB(250, 205, 100),
@@ -2196,13 +2247,14 @@ struct Pads<'a> {
 fn draw_pads(
     canvas: &mut WindowCanvas,
     text: &Text,
+    words: &Catalog,
     strip: DrumStrip,
     y: f32,
     h: f32,
     pads: Pads,
 ) -> Result<(), sdl3::Error> {
     let small = text.small();
-    let sideways = sideways_labels(small, strip, h);
+    let sideways = sideways_labels(small, words, strip, h);
     // The lanes of the drum keys held on a MIDI instrument's drum channel.
     let mut held_slots = [false; view::DrumSound::ALL.len()];
     for key in (0..128u8).filter(|key| pads.held & (1u128 << key) != 0) {
@@ -2231,7 +2283,7 @@ fn draw_pads(
             (None, true) => (95, 95, 105),
             (None, false) => (190, 190, 200),
         };
-        let name = strip.slot_name(slot);
+        let name = &*strip.slot_name(slot, words);
         let w = small.width(name);
         let label_y = if let Some(scale) = sideways {
             // Turned to read upward, centered across the lane, ending above the pad's foot.
@@ -2273,10 +2325,10 @@ fn draw_pads(
 /// widest of them below [`SIDEWAYS_BELOW`] its size across and the font can turn; `None` draws
 /// them across. Turned, every name takes one scale, so the longest fits in at most half a pad
 /// `pad_h` high and a line fits across the lane.
-fn sideways_labels(small: &Text, strip: DrumStrip, pad_h: f32) -> Option<f32> {
+fn sideways_labels(small: &Text, words: &Catalog, strip: DrumStrip, pad_h: f32) -> Option<f32> {
     let lane_w = strip.lane_w;
     let widest = (0..strip.slots())
-        .map(|slot| small.width(strip.slot_name(slot)))
+        .map(|slot| small.width(&strip.slot_name(slot, words)))
         .fold(0.0, f32::max);
     let across = shrink_to_fit(widest, lane_w - 4.0);
     if across >= SIDEWAYS_BELOW || !small.turns() {
@@ -2422,6 +2474,11 @@ impl Falling {
 mod tests {
     use super::*;
     use pm_song::DRUM_CHANNEL;
+
+    /// The English catalog, which the layouts in these tests are measured in.
+    fn english() -> &'static Catalog {
+        crate::words::messages(pm_locale::Locale::English)
+    }
 
     #[test]
     fn black_key_notes_of_every_part_are_drawn_after_the_white_key_notes_of_their_layer() {
@@ -2675,7 +2732,9 @@ mod tests {
             focus: 0,
         };
         let size = (1280.0, 720.0);
-        let strip = screen.drum_strip(&text, shown, size.0).expect("drum strip");
+        let strip = screen
+            .drum_strip(&text, english(), shown, size.0)
+            .expect("drum strip");
         let pad_y = size.1 - 10.0;
         let hit = |x, y| screen.pad_hit(&text, size, &Overlay::default(), shown, x, y);
         // The drums alone: a lane per sound across the width, and a pad finds its drum.
@@ -3115,7 +3174,7 @@ mod tests {
                 hidden: &hidden,
                 ..shown
             };
-            screen.drum_strip(&text, shown, 1280.0)
+            screen.drum_strip(&text, english(), shown, 1280.0)
         };
         let alone = strip(3, &[]).expect("drum strip");
         assert!(alone.detailed && alone.width() == 1280.0, "{alone:?}");
@@ -3266,7 +3325,7 @@ mod tests {
                 solo_lanes: [false; DrumLane::ALL.len()],
                 focus: 0,
             };
-            let strip = screen.drum_strip(&Text::debug(), shown, width);
+            let strip = screen.drum_strip(&Text::debug(), english(), shown, width);
             strip.expect("drum strip").lane_w
         };
         let narrow = vec![note(60, 0), note(64, 0), note(36, DRUM_CHANNEL)];

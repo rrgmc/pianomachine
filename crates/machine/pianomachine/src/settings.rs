@@ -38,6 +38,10 @@ pub struct Settings {
     pub practice: PracticeSettings,
     /// What the screen shows.
     pub display: DisplaySettings,
+    /// The language the app speaks, as a tag (`en`, `pt-BR`), chosen with Ctrl+L. Unset follows
+    /// the system's; a tag this build has no catalog for reads as unset.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub locale: Option<String>,
     /// The views folder, where the song views live, chosen in the Views list; when none,
     /// `views::default_folder`'s.
     pub views_folder: Option<String>,
@@ -49,6 +53,7 @@ impl Default for Settings {
             settings_version: CURRENT_SETTINGS_VERSION,
             practice: PracticeSettings::default(),
             display: DisplaySettings::default(),
+            locale: None,
             views_folder: None,
         }
     }
@@ -95,6 +100,9 @@ pub struct DisplaySettings {
     pub part_lights: bool,
     /// How notes are colored (F1, F2), as `--colors` names it: `pitch` or `part`.
     pub colors: String,
+    /// Whether the General MIDI instrument names that name a part are said in the app's language
+    /// (Ctrl+Shift+L), rather than in their original English.
+    pub translate_instruments: bool,
 }
 
 impl Default for DisplaySettings {
@@ -107,6 +115,7 @@ impl Default for DisplaySettings {
             drums_always: false,
             part_lights: true,
             colors: scheme_name(Scheme::default()).to_owned(),
+            translate_instruments: true,
         }
     }
 }

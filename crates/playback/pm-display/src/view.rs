@@ -96,13 +96,14 @@ impl DrumStrip {
         }
     }
 
-    /// The label of the lane at `slot`.
-    pub fn slot_name(&self, slot: usize) -> &'static str {
-        if self.detailed {
-            DrumSound::ALL[slot].name()
+    /// The label of the lane at `slot`, in `words`' language.
+    pub fn slot_name(&self, slot: usize, words: &pm_locale::Catalog) -> String {
+        let id = if self.detailed {
+            DrumSound::ALL[slot].name_id()
         } else {
-            DrumLane::ALL[slot].name()
-        }
+            DrumLane::ALL[slot].name_id()
+        };
+        words.msg(id).into_owned()
     }
 }
 
@@ -187,22 +188,22 @@ impl DrumSound {
         }
     }
 
-    /// Its label.
-    pub fn name(self) -> &'static str {
+    /// Its label's message id, in the screen's catalog.
+    pub fn name_id(self) -> &'static str {
         match self {
-            Self::ClosedHat => "Hi-hat",
-            Self::PedalHat => "Pedal hat",
-            Self::OpenHat => "Open hat",
-            Self::SideStick => "Side stick",
-            Self::Snare => "Snare",
-            Self::Clap => "Clap",
-            Self::Kick => "Kick",
-            Self::HighTom => "High tom",
-            Self::MidTom => "Mid tom",
-            Self::LowTom => "Floor tom",
-            Self::Crash => "Crash",
-            Self::Ride => "Ride",
-            Self::Other => "Other",
+            Self::ClosedHat => "drum-hi-hat",
+            Self::PedalHat => "drum-pedal-hat",
+            Self::OpenHat => "drum-open-hat",
+            Self::SideStick => "drum-side-stick",
+            Self::Snare => "drum-snare",
+            Self::Clap => "drum-clap",
+            Self::Kick => "drum-kick",
+            Self::HighTom => "drum-high-tom",
+            Self::MidTom => "drum-mid-tom",
+            Self::LowTom => "drum-floor-tom",
+            Self::Crash => "drum-crash",
+            Self::Ride => "drum-ride",
+            Self::Other => "drum-other",
         }
     }
 }
@@ -247,15 +248,15 @@ impl DrumLane {
         }
     }
 
-    /// Its label.
-    pub fn name(self) -> &'static str {
+    /// Its label's message id, in the screen's catalog.
+    pub fn name_id(self) -> &'static str {
         match self {
-            Self::HiHat => "Hi-hat",
-            Self::Snare => "Snare",
-            Self::Kick => "Kick",
-            Self::Toms => "Toms",
-            Self::Cymbals => "Cymbals",
-            Self::Other => "Other",
+            Self::HiHat => "drum-hi-hat",
+            Self::Snare => "drum-snare",
+            Self::Kick => "drum-kick",
+            Self::Toms => "drum-toms",
+            Self::Cymbals => "drum-cymbals",
+            Self::Other => "drum-other",
         }
     }
 
@@ -906,7 +907,13 @@ mod tests {
             detailed: true,
         };
         assert_eq!(strip.slots(), 13);
-        assert_eq!(strip.slot_name(strip.slot_of_key(46)), "Open hat");
+        assert_eq!(
+            strip.slot_name(
+                strip.slot_of_key(46),
+                crate::words::messages(pm_locale::Locale::English)
+            ),
+            "Open hat"
+        );
         assert_eq!(strip.slot_lane(strip.slot_of_key(41)), DrumLane::Toms);
     }
 

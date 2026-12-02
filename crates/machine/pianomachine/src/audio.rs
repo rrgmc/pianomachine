@@ -44,7 +44,7 @@ impl Device {
             reason: reason.to_owned(),
             paused_at_us: position_us,
         };
-        format!("The audio device stopped ({reason}); press Space to try again")
+        crate::words::say_with("audio-stopped", &[("reason", reason.into())])
     }
 
     /// Opening again failed with `reason`; the song still waits. Returns the notice to show.
@@ -52,13 +52,13 @@ impl Device {
         if let Self::Lost { reason: old, .. } = self {
             *old = reason.to_owned();
         }
-        format!("Still no sound: {reason}")
+        crate::words::say_with("audio-still-lost", &[("reason", reason.into())])
     }
 
     /// The output opened again. Returns the notice to show.
-    pub fn reopened(&mut self) -> &'static str {
+    pub fn reopened(&mut self) -> String {
         *self = Self::Open;
-        "Sound is back"
+        crate::words::say("audio-back")
     }
 
     /// Whether the next Play has to open the output first.
@@ -86,7 +86,10 @@ impl Device {
     pub fn problem(&self) -> Option<String> {
         match self {
             Self::Open => None,
-            Self::Lost { reason, .. } => Some(format!("No sound: {reason}; Space tries again")),
+            Self::Lost { reason, .. } => Some(crate::words::say_with(
+                "audio-lost",
+                &[("reason", reason.as_str().into())],
+            )),
         }
     }
 }

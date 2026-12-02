@@ -120,10 +120,18 @@
 //! choose them at the start by name or part of one, `--midi-thru` turns thru on, `--midi-thin`
 //! thins the song's messages for a slow link such as Bluetooth MIDI; `--held KEYS`
 //! and `--held-drums KEYS` draw keys and drum pads as held in a screenshot.
+//!
+//! **Ctrl+L**, on either screen, opens the list of languages the app speaks (US English and
+//! Brazilian Portuguese, each named in itself, after the system's): the choice takes effect at
+//! once and is remembered. `--locale TAG` chooses one for a run only, and `--language-list` draws
+//! the list in a screenshot. **Ctrl+Shift+L** says the General MIDI instrument names that name
+//! parts in that language or in their original English, remembered too;
+//! `--instrument-names translated|original` for a run. See [`words`].
 
 mod audio;
 mod browser;
 mod fetch;
+mod language;
 mod machine;
 #[cfg(feature = "midi")]
 mod midi;
@@ -133,8 +141,11 @@ mod register;
 mod settings;
 mod views;
 mod views_menu;
+mod words;
 
 use std::path::{Path, PathBuf};
+
+use crate::words::{say, say_with};
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::sync::mpsc::{Receiver, TryRecvError};
@@ -182,10 +193,10 @@ const TEXT_PT: f32 = 20.0;
 /// The keys sheet, open on page `page`: every key of the song screen, by what it is for.
 fn keys_sheet(page: usize) -> HelpSheet {
     let section = |title: &str, keys: &[(&str, &str)]| HelpSection {
-        title: title.into(),
+        title: say(title),
         keys: keys
             .iter()
-            .map(|&(keys, words)| (keys.into(), words.into()))
+            .map(|&(keys, words)| (keys.into(), say(words)))
             .collect(),
     };
     #[cfg_attr(
@@ -194,84 +205,87 @@ fn keys_sheet(page: usize) -> HelpSheet {
     )]
     let mut sections = vec![
         section(
-            "Playing",
+            "keys-section-playing",
             &[
-                ("Space", "play / pause"),
-                ("Left / Right", "back / ahead 5 s"),
-                ("Home", "to the start, or to A"),
-                ("Esc", "back to the songs"),
-                ("H or ?", "this sheet"),
+                ("Space", "keys-play-pause"),
+                ("Left / Right", "keys-seek"),
+                ("Home", "keys-home"),
+                ("Esc", "keys-back"),
+                ("H or ?", "keys-sheet"),
+                ("Ctrl+L", "keys-language"),
             ],
         ),
         section(
-            "Parts",
+            "keys-section-parts",
             &[
-                ("1-9", "play a part"),
-                ("Shift+1-9", "mute it"),
-                ("Ctrl+1-9", "solo it"),
-                ("PgUp / PgDn", "pick a part"),
-                ("Enter", "play the part picked"),
-                ("Shift / Ctrl+Enter", "mute / solo it"),
-                ("0", "play only the focus part"),
-                ("Shift+0", "unmute all"),
-                ("Ctrl+0", "unsolo all"),
-                ("R R", "reset the parts"),
-                ("C", "curated / by channel"),
-                ("V", "the song's views"),
+                ("1-9", "keys-play-part"),
+                ("Shift+1-9", "keys-mute-part"),
+                ("Ctrl+1-9", "keys-solo-part"),
+                ("PgUp / PgDn", "keys-pick-part"),
+                ("Enter", "keys-play-picked"),
+                ("Shift / Ctrl+Enter", "keys-mute-solo-picked"),
+                ("0", "keys-only-focus"),
+                ("Shift+0", "keys-unmute-all"),
+                ("Ctrl+0", "keys-unsolo-all"),
+                ("R R", "keys-reset-parts"),
+                ("C", "keys-grouping"),
+                ("V", "keys-views"),
             ],
         ),
         section(
-            "Rolls",
+            "keys-section-rolls",
             &[
-                ("Alt+1-9", "part to the next roll"),
-                ("Alt+Shift+1-9", "part to a new roll"),
-                ("Alt+Enter", "picked part, next roll"),
-                ("Alt+Shift+Enter", "picked part, new roll"),
-                ("Alt+- / Alt+=", "fewer / more rolls"),
-                ("Alt+[ / Alt+]", "rotate the rolls"),
-                ("Alt+0", "every part on roll 1"),
+                ("Alt+1-9", "keys-next-roll"),
+                ("Alt+Shift+1-9", "keys-new-roll"),
+                ("Alt+Enter", "keys-picked-next-roll"),
+                ("Alt+Shift+Enter", "keys-picked-new-roll"),
+                ("Alt+- / Alt+=", "keys-fewer-more-rolls"),
+                ("Alt+[ / Alt+]", "keys-rotate-rolls"),
+                ("Alt+0", "keys-all-first-roll"),
             ],
         ),
         section(
-            "Practice",
+            "keys-section-practice",
             &[
-                ("- / =", "slower / faster"),
-                ("Up / Down", "transpose"),
-                ("A / B", "loop start / end"),
-                ("Backspace", "clear the loop"),
-                ("M", "metronome"),
-                ("Shift+M", "count-in"),
-                ("[ / ]", "click quieter / louder"),
+                ("- / =", "keys-speed"),
+                ("Up / Down", "keys-transpose"),
+                ("A / B", "keys-loop"),
+                ("Backspace", "keys-clear-loop"),
+                ("M", "keys-metronome"),
+                ("Shift+M", "keys-count-in"),
+                ("[ / ]", "keys-click-volume"),
             ],
         ),
         section(
-            "View",
+            "keys-section-view",
             &[
-                ("Tab / Shift+Tab", "parts list view"),
-                ("L", "lyrics"),
-                ("K", "note names"),
-                ("Shift+K", "repeated note names"),
-                ("Z", "keys fit the section"),
-                ("F1 / F2", "colors by pitch / part"),
-                ("N", "part lights"),
-                ("D", "drum lanes always"),
+                ("Tab / Shift+Tab", "keys-parts-view"),
+                ("L", "keys-lyrics"),
+                ("K", "keys-note-names"),
+                ("Shift+K", "keys-repeated-names"),
+                ("Z", "keys-auto-fit"),
+                ("F1 / F2", "keys-colors"),
+                ("N", "keys-part-lights"),
+                ("D", "keys-drums-always"),
+                ("Ctrl+Shift+L", "keys-instrument-names"),
             ],
         ),
     ];
     #[cfg(feature = "midi")]
     sections.push(section(
-        "MIDI",
+        "keys-section-midi",
         &[
-            ("O / I", "next MIDI out / in"),
-            ("Shift+O / I", "list the outs / ins"),
-            ("T", "thru"),
-            ("W", "thin for a slow link"),
+            ("O / I", "keys-next-port"),
+            ("Shift+O / I", "keys-list-ports"),
+            ("T", "keys-thru"),
+            ("W", "keys-thin"),
         ],
     ));
     HelpSheet {
-        title: "Keys".into(),
+        title: say("keys-title"),
         sections,
         page,
+        locale: words::locale(),
     }
 }
 
@@ -284,20 +298,18 @@ const MIDI_USAGE: &str = "\n       MIDI: [--midi-out NAME] [--midi-in NAME] [--m
 #[cfg(not(feature = "midi"))]
 const MIDI_USAGE: &str = "";
 
-const BROWSER_KEYS: &str = "Type to search  Up/Down choose  Enter play  Esc quit";
-
 const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] [--packages DIR]...                      [--play] \
                      [--part N,N] [--mute N,N] [--solo N,N] [--rolls N] [--roll R:N,N]... \
                      [--speed PERCENT] \
                      [--transpose N] \
                      [--loop A,B] [--metronome] [--no-count-in] [--click-volume PERCENT] \
-                     [--lyrics on|off] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--no-lights] [--drums] [--parts-view full|switches|names|hidden] \
+                     [--lyrics on|off] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--no-lights] [--drums] [--parts-view full|switches|names|hidden] \
                      [--colors pitch|part] [--api-port N | --no-api] [SONG.mid | PACKAGE.pmpkg]\n       \
                      pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT] \
                      [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--rolls N] \
                      [--roll R:N,N]... \
                      [--speed PERCENT] [--parts-view full|switches|names|hidden] \
-                     [--transpose N] [--loop A,B] [--keys PAGE] \
+                     [--transpose N] [--loop A,B] [--keys PAGE] [--language-list] \
                      [SONG.mid | PACKAGE.pmpkg [--by-channel]]\n       \
                      pianomachine --register | --unregister   (.pmpkg packages open with this app)";
 
@@ -324,6 +336,9 @@ struct Args {
     roll: Vec<(usize, u8)>,
     /// Whether the parts list has its lights, lit while a part's note sounds.
     lights: bool,
+    /// Whether the General MIDI instrument names are said in the app's language at the start,
+    /// rather than in their original English.
+    translate_instruments: bool,
     /// How much of the parts list shows at the start (`--parts-view`).
     parts_view: PartsView,
     /// Whether the drum lanes are shown whenever the song has drums (`--drums`).
@@ -346,6 +361,8 @@ struct Args {
     scheme: Scheme,
     /// The port the API listens on, on the loopback address; `None` with `--no-api`.
     api_port: Option<u16>,
+    /// The language for this run (`--locale TAG`), over the one chosen in the app.
+    locale: Option<String>,
     /// The MIDI output (`--midi-out`), by name or part of one.
     #[cfg(feature = "midi")]
     midi_out: Option<String>,
@@ -368,6 +385,8 @@ struct Args {
     /// The port list a screenshot shows open (`--port-list`).
     #[cfg(feature = "midi")]
     port_list: Option<pm_midi::Direction>,
+    /// Whether a screenshot shows the language list open (`--language-list`).
+    language_list: bool,
     /// The page of the keys sheet a screenshot shows open, from 0 (`--keys PAGE`, from 1).
     keys_page: Option<usize>,
 }
@@ -458,6 +477,7 @@ fn parse_args(settings: &Settings) -> Result<Args> {
         rolls: 1,
         roll: Vec::new(),
         lights: settings.display.part_lights,
+        translate_instruments: settings.display.translate_instruments,
         parts_view: PartsView::Full,
         drums: settings.display.drums_always,
         by_channel: false,
@@ -473,6 +493,7 @@ fn parse_args(settings: &Settings) -> Result<Args> {
         auto_fit: settings.display.auto_fit,
         scheme: settings.display.scheme(),
         api_port: Some(pm_api::DEFAULT_PORT),
+        locale: None,
         #[cfg(feature = "midi")]
         midi_out: None,
         #[cfg(feature = "midi")]
@@ -487,6 +508,7 @@ fn parse_args(settings: &Settings) -> Result<Args> {
         held: (0, 0),
         #[cfg(feature = "midi")]
         port_list: None,
+        language_list: false,
         keys_page: None,
     };
     let mut it = std::env::args_os().skip(1);
@@ -534,6 +556,12 @@ fn parse_args(settings: &Settings) -> Result<Args> {
             Some("--drums") => args.drums = true,
             Some("--by-channel") => args.by_channel = true,
             Some("--no-api") => args.api_port = None,
+            Some("--language-list") => args.language_list = true,
+            Some("--locale") => {
+                let tag = it.next().and_then(|s| s.into_string().ok());
+                let tag = tag.filter(|t| pm_locale::Locale::best_match(t).is_some());
+                args.locale = Some(tag.context("--locale needs en or pt-BR")?);
+            }
             Some("--no-download") => args.download = false,
             Some("--api-port") => {
                 let port: u16 = it
@@ -550,6 +578,13 @@ fn parse_args(settings: &Settings) -> Result<Args> {
                     .and_then(|s| s.to_str())
                     .and_then(Scheme::from_name)
                     .context("--colors needs pitch or part")?;
+            }
+            Some("--instrument-names") => {
+                args.translate_instruments = match it.next().as_ref().and_then(|s| s.to_str()) {
+                    Some("translated") => true,
+                    Some("original") => false,
+                    _ => bail!("--instrument-names needs translated or original"),
+                };
             }
             Some("--lyrics") => {
                 args.lyrics = match it.next().as_ref().and_then(|s| s.to_str()) {
@@ -728,9 +763,15 @@ fn package_dirs(args: &Args) -> (Vec<PathBuf>, Option<PathBuf>, Vec<String>) {
     match &default {
         Some(dir) => match std::fs::create_dir_all(dir) {
             Ok(()) => dirs.push(dir.clone()),
-            Err(e) => problems.push(format!("Cannot create {}: {e}", dir.display())),
+            Err(e) => problems.push(say_with(
+                "folder-cannot-create",
+                &[
+                    ("folder", dir.display().to_string().into()),
+                    ("error", e.to_string().into()),
+                ],
+            )),
         },
-        None => problems.push("No data folder for packages on this system".into()),
+        None => problems.push(say("folder-none")),
     }
     (dirs, default, problems)
 }
@@ -905,13 +946,13 @@ impl Loaded {
     /// and played already; alone there and not played, it is only played.
     fn new_roll(&mut self, part: usize) -> Result<(), String> {
         let Some(&roll) = self.roll.get(part) else {
-            return Err(format!("There is no part {}", part + 1));
+            return Err(say_with("rolls-no-part", &[("part", (part + 1).into())]));
         };
         let last = self.rolls - 1;
         let alone = self.roll.iter().filter(|&&r| r == last).count() == 1;
         if roll == last && alone && last > 0 {
             if self.played[part] {
-                return Err(format!("Part {} is alone on its roll already", part + 1));
+                return Err(say_with("rolls-alone", &[("part", (part + 1).into())]));
             }
             self.set_played(part, true);
             return Ok(());
@@ -928,7 +969,7 @@ impl Loaded {
     fn rotate_rolls(&mut self, back: bool) -> Result<(), String> {
         let rolls = self.rolls;
         if rolls <= 1 {
-            return Err("One roll: nothing to rotate".into());
+            return Err(say("rolls-nothing-to-rotate"));
         }
         let step = if back { rolls - 1 } else { 1 };
         for roll in &mut self.roll {
@@ -941,7 +982,10 @@ impl Loaded {
     /// many as there can be.
     fn add_roll(&mut self) -> Result<(), String> {
         if self.rolls >= Screen::MAX_ROLLS {
-            return Err(format!("{} rolls at most", Screen::MAX_ROLLS));
+            return Err(say_with(
+                "rolls-at-most",
+                &[("count", Screen::MAX_ROLLS.into())],
+            ));
         }
         self.rolls += 1;
         Ok(())
@@ -951,7 +995,7 @@ impl Loaded {
     /// the one before it. Refused with one roll left.
     fn remove_roll(&mut self) -> Result<(), String> {
         if self.rolls <= 1 {
-            return Err("One roll at least".into());
+            return Err(say("rolls-at-least"));
         }
         let gone = (0..self.rolls)
             .rev()
@@ -1175,7 +1219,7 @@ impl Loaded {
             .iter()
             .enumerate()
             .map(|(i, part)| PartLine {
-                name: part.name.clone(),
+                name: words::instrument_name(&part.name),
                 key: char::from_digit(i as u32 + 1, 10).filter(|_| i < 9),
                 played: self.played[i],
                 muted: self.muted[i],
@@ -1426,6 +1470,9 @@ struct App {
     port_list: Option<midi::PortList>,
     /// The page of the keys sheet shown, from 0, while it is open.
     keys_page: Option<usize>,
+    /// The list of languages open to pick from (Ctrl+L), if it is: over either screen, and over
+    /// any other list.
+    language_list: Option<language::LanguageList>,
     /// What the API asks of the main loop, while it serves.
     orders: Option<Receiver<machine::Order>>,
     /// Colombo downloading, while the bundled bank plays.
@@ -1458,23 +1505,35 @@ impl App {
                 && let Err(e) = audio.set_soundfont(&soundfont)
             {
                 tracing::error!("Colombo refused: {e}");
-                self.bank_notice = vec![format!("{} refused: {e}", fetch::COLOMBO.title)];
+                self.bank_notice = vec![say_with(
+                    "bank-download-refused",
+                    &[
+                        ("bank", fetch::COLOMBO.title.into()),
+                        ("error", e.to_string().into()),
+                    ],
+                )];
                 return;
             }
             // An output opened later builds its synthesizer from this one.
             self.soundfont = Some(soundfont);
             self.bank_notice.clear();
-            self.notify(format!("Now playing with {}", fetch::COLOMBO.title));
+            self.notify(say_with(
+                "bank-now-playing",
+                &[("bank", fetch::COLOMBO.title.into())],
+            ));
             return;
         }
         let status = downloader.status();
-        let mut notice = vec![format!("Playing the bundled {} for now", pm_bank::NAME)];
+        let mut notice = vec![say_with(
+            "bank-bundled-for-now",
+            &[("bank", pm_bank::NAME.into())],
+        )];
         notice.extend(status.line(&fetch::COLOMBO));
         if matches!(status, fetch::Fetching::Failed(_)) {
-            notice.push(
-                "Colombo is downloaded at the next start; or pass --soundfont BANK.sf2 or set                  PM_SOUNDFONT"
-                    .to_owned(),
-            );
+            notice.push(say_with(
+                "bank-next-start",
+                &[("bank", fetch::COLOMBO.title.into())],
+            ));
             self.fetch = None;
         }
         self.bank_notice = notice;
@@ -1549,10 +1608,12 @@ impl App {
                 self.browser = Browser::new(&self.catalog);
                 self.check_songs();
                 let songs = package.manifest.songs.len();
-                self.added = Some(format!(
-                    "{}: {songs} song{} in the list",
-                    package.manifest.package.name,
-                    if songs == 1 { "" } else { "s" }
+                self.added = Some(say_with(
+                    "songs-added",
+                    &[
+                        ("package", package.manifest.package.name.as_str().into()),
+                        ("count", songs.into()),
+                    ],
                 ));
                 self.song_problem = None;
             }
@@ -1581,7 +1642,10 @@ impl App {
             }
             Err(e) => {
                 tracing::warn!(file = %path.display(), "cannot play: {e}");
-                self.song_problem = Some(format!("Cannot play {name}: {e}"));
+                self.song_problem = Some(say_with(
+                    "songs-cannot-play",
+                    &[("name", name.into()), ("error", e.to_string().into())],
+                ));
             }
         }
     }
@@ -1604,7 +1668,13 @@ impl App {
             Ok(loaded) => self.show(loaded, title),
             Err(e) => {
                 tracing::warn!(package = %package.path.display(), song = song.number, "cannot play: {e}");
-                self.song_problem = Some(format!("Cannot play {}: {e}", song.title));
+                self.song_problem = Some(say_with(
+                    "songs-cannot-play",
+                    &[
+                        ("name", song.title.as_str().into()),
+                        ("error", e.to_string().into()),
+                    ],
+                ));
             }
         }
     }
@@ -1661,7 +1731,7 @@ impl App {
         if let Some(played) = played
             && !self.set_played(part, !played)
         {
-            self.notify("One part is always played");
+            self.notify(say("parts-one-always"));
         }
     }
 
@@ -1877,10 +1947,7 @@ impl App {
         }
         let rolls = loaded.rolls;
         if rolls != before {
-            self.notify(match rolls {
-                1 => "One roll".to_owned(),
-                n => format!("{n} rolls"),
-            });
+            self.notify(say_with("rolls-count", &[("count", rolls.into())]));
         }
     }
 
@@ -1892,8 +1959,8 @@ impl App {
             return;
         };
         match loaded.rotate_rolls(back) {
-            Ok(()) if back => self.notify("Rolls rotated left"),
-            Ok(()) => self.notify("Rolls rotated right"),
+            Ok(()) if back => self.notify(say("rolls-rotated-left")),
+            Ok(()) => self.notify(say("rolls-rotated-right")),
             Err(why) => self.notify(why),
         }
     }
@@ -1903,7 +1970,7 @@ impl App {
         if let Some(loaded) = &mut self.loaded {
             loaded.roll.fill(0);
         }
-        self.notify("Every part on roll 1");
+        self.notify(say("rolls-all-first"));
     }
 
     /// Whether Reset waits for the second click that confirms it.
@@ -1920,7 +1987,7 @@ impl App {
         }
         if !self.reset_armed() {
             self.reset_asked = Some(Instant::now());
-            self.notify("Click Reset again (or press R) to reset every part");
+            self.notify(say("parts-reset-confirm"));
             return;
         }
         self.reset_asked = None;
@@ -1930,7 +1997,7 @@ impl App {
         loaded.reset();
         self.restore_scheme();
         self.sync_mutes();
-        self.notify("Parts reset");
+        self.notify(say("parts-reset"));
     }
 
     /// Opens the song again with its notes grouped as `grouping` says, its curated parts or one
@@ -1955,14 +2022,17 @@ impl App {
                 );
                 self.show(loaded, self.title.clone());
                 self.carry_on(kept, now, playing);
-                self.notify(match grouping {
-                    Grouping::Curated => "Curated parts",
-                    Grouping::ByChannel => "Parts by channel",
-                });
+                self.notify(say(match grouping {
+                    Grouping::Curated => "parts-curated",
+                    Grouping::ByChannel => "parts-by-channel",
+                }));
             }
             Err(e) => {
                 tracing::warn!(title = self.title, "cannot regroup: {e}");
-                self.notify(format!("Cannot switch the parts: {e}"));
+                self.notify(say_with(
+                    "parts-cannot-switch",
+                    &[("error", e.to_string().into())],
+                ));
             }
         }
     }
@@ -1989,7 +2059,7 @@ impl App {
         match self.loaded.as_ref().and_then(Loaded::grouping) {
             Some(Grouping::Curated) => self.set_grouping(Grouping::ByChannel),
             Some(Grouping::ByChannel) => self.set_grouping(Grouping::Curated),
-            None => self.notify("A loose file's parts are already by channel"),
+            None => self.notify(say("parts-loose-by-channel")),
         }
     }
 
@@ -2057,7 +2127,7 @@ impl App {
         if let Some(soundfont) = &self.soundfont
             && let Err(e) = audio.set_soundfont(soundfont)
         {
-            let problem = format!("SoundFont refused: {e}");
+            let problem = say_with("bank-refused", &[("error", e.to_string().into())]);
             if !self.problems.contains(&problem) {
                 self.problems.push(problem);
             }
@@ -2182,6 +2252,112 @@ impl App {
         self.notice = Some((text.into(), Instant::now()));
     }
 
+    /// The list open to pick from, as the screen draws it: the languages over the MIDI ports.
+    fn choices(&self) -> Option<pm_display::ChoiceList> {
+        if let Some(list) = &self.language_list {
+            return Some(list.view());
+        }
+        if let Some(menu) = &self.views_menu {
+            let folder = self.views_folder().map(|f| views::short_path(&f));
+            let changed = self.changed_view().is_some();
+            return Some(menu.view(
+                &self.song_views,
+                self.applied_view,
+                changed,
+                folder.as_deref(),
+            ));
+        }
+        #[cfg(feature = "midi")]
+        if let Some(list) = &self.port_list {
+            return Some(list.view());
+        }
+        None
+    }
+
+    /// A key pressed on either screen while the language list may be open, or Ctrl+L to open it.
+    /// Returns whether the key was taken: the open list takes every key.
+    fn language_key(&mut self, key: Keycode, keymod: Mod) -> bool {
+        let ctrl = keymod.intersects(Mod::LCTRLMOD | Mod::RCTRLMOD);
+        let shift = keymod.intersects(Mod::LSHIFTMOD | Mod::RSHIFTMOD);
+        if self.language_list.is_none() && key == Keycode::L && ctrl && shift {
+            self.toggle_instrument_names();
+            return true;
+        }
+        let Some(list) = &mut self.language_list else {
+            if key == Keycode::L && ctrl {
+                // Over everything: the keys sheet closes, and a port list waits beneath.
+                self.keys_page = None;
+                self.language_list =
+                    Some(language::LanguageList::new(self.settings.locale.as_deref()));
+                return true;
+            }
+            return false;
+        };
+        match key {
+            Keycode::Up => list.move_by(-1),
+            Keycode::Down => list.move_by(1),
+            Keycode::PageUp | Keycode::Home => list.move_by(isize::MIN / 2),
+            Keycode::PageDown | Keycode::End => list.move_by(isize::MAX / 2),
+            Keycode::Return | Keycode::KpEnter => {
+                let line = list.selected();
+                self.pick_language(line);
+            }
+            Keycode::Escape => self.language_list = None,
+            Keycode::L if ctrl => self.language_list = None,
+            _ => {}
+        }
+        true
+    }
+
+    /// Says the General MIDI instrument names in the app's language, or back in their original
+    /// English (Ctrl+Shift+L), and remembers it.
+    fn toggle_instrument_names(&mut self) {
+        let translate = !self.settings.display.translate_instruments;
+        words::set_translate_instruments(translate);
+        self.remember(|s| s.display.translate_instruments = translate);
+        self.notify(say(if translate {
+            "notice-instruments-translated"
+        } else {
+            "notice-instruments-original"
+        }));
+    }
+
+    /// A left click while the language list is open, at `(x, y)` in a frame `size`: a line
+    /// chooses, outside closes it. Returns whether the list was open to take it.
+    fn language_click(&mut self, size: (f32, f32), x: f32, y: f32) -> bool {
+        let Some(list) = &self.language_list else {
+            return false;
+        };
+        let view = list.view();
+        let hit = if self.browsing {
+            pm_display::browser_choice_hit(&self.text, size, &view, x, y)
+        } else {
+            let overlay = self.overlay();
+            self.screen
+                .choice_hit(&self.text, size, &overlay, x, y)
+                .unwrap_or(ChoiceHit::Outside)
+        };
+        match hit {
+            ChoiceHit::Item(line) => self.pick_language(line),
+            ChoiceHit::Outside => self.language_list = None,
+            ChoiceHit::Inside => {}
+        }
+        true
+    }
+
+    /// Chooses line `line` of the language list, remembers it and closes the list. The app speaks
+    /// it from the next frame, and says so in it.
+    fn pick_language(&mut self, line: usize) {
+        self.language_list = None;
+        let Some(choice) = language::LanguageList::choice(line) else {
+            return;
+        };
+        let tag = choice.map(|locale| locale.tag().to_owned());
+        words::set_locale(words::chosen_or_system(tag.as_deref()));
+        self.remember(|s| s.locale = tag);
+        self.notify(say("language-chosen"));
+    }
+
     /// Remembers a switch the person changed: `change` sets it in the settings, which are written.
     fn remember(&mut self, change: impl FnOnce(&mut Settings)) {
         change(&mut self.settings);
@@ -2214,16 +2390,18 @@ impl App {
         let status = match &self.loaded {
             Some(loaded) => {
                 if !playing && now == 0 && message.is_empty() {
-                    message.push("Press Space to play".into());
+                    message.push(say("status-press-space"));
                 }
                 let counting_in = self
                     .audio
                     .as_ref()
                     .map_or(0, |a| a.shared().counting_in.load(Ordering::Acquire));
                 let state = match (playing, counting_in) {
-                    (false, _) => "Paused  ".to_owned(),
+                    (false, _) => format!("{}  ", say("status-paused")),
                     (true, 0) => String::new(),
-                    (true, n) => format!("Count-in {n}  "),
+                    (true, n) => {
+                        format!("{}  ", say_with("status-count-in", &[("beat", n.into())]))
+                    }
                 };
                 #[cfg_attr(
                     not(feature = "midi"),
@@ -2234,12 +2412,13 @@ impl App {
                 if let Some(midi) = &self.midi {
                     let tags = midi.tags();
                     let mut start = 0;
-                    for tag in &tags {
-                        if midi::tag_direction(tag).is_some() {
+                    for (tag, direction) in &tags {
+                        if direction.is_some() {
                             status_spots.push(start..start + tag.len());
                         }
                         start += tag.len() + 4;
                     }
+                    let tags: Vec<String> = tags.into_iter().map(|(tag, _)| tag).collect();
                     let mut tags = tags.join("    ");
                     tags.push_str("    ");
                     status.insert_str(0, &tags);
@@ -2271,20 +2450,6 @@ impl App {
             )),
             _ => None,
         };
-        let views_list = self.views_menu.as_ref().map(|menu| {
-            let folder = self.views_folder().map(|f| views::short_path(&f));
-            let changed = self.changed_view().is_some();
-            menu.view(
-                &self.song_views,
-                self.applied_view,
-                changed,
-                folder.as_deref(),
-            )
-        });
-        #[cfg(feature = "midi")]
-        let choices = views_list.or_else(|| self.port_list.as_ref().map(midi::PortList::view));
-        #[cfg(not(feature = "midi"))]
-        let choices = views_list;
         Overlay {
             title: self.title.clone(),
             status,
@@ -2300,7 +2465,8 @@ impl App {
             play_all: self.loaded.as_ref().is_some_and(|l| l.play_all.is_some()),
             reset_armed: self.reset_armed(),
             view: self.view_shown(),
-            choices,
+            choices: self.choices(),
+            locale: words::locale(),
         }
     }
 
@@ -2358,27 +2524,31 @@ impl App {
         messages.extend(self.catalog.problems.iter().cloned());
         if self.catalog.songs.is_empty() {
             messages.push(match &self.packages_dir {
-                Some(dir) => format!(
-                    "No songs yet: put .pmpkg packages in {}, or drop a MIDI or KAR file here",
-                    dir.display()
+                Some(dir) => say_with(
+                    "songs-none-in",
+                    &[("folder", dir.display().to_string().into())],
                 ),
-                None => "No songs yet: drop a MIDI or KAR file here".into(),
+                None => say("songs-none"),
             });
         }
         let unplayable = match self.catalog.unplayable() {
             0 => String::new(),
-            n => format!(" ({n} unplayable)"),
+            n => format!(" {}", say_with("songs-unplayable", &[("count", n.into())])),
         };
-        let footer = format!(
-            "{} of {} songs{unplayable}    {BROWSER_KEYS}{}",
-            self.browser.results.len(),
-            self.catalog.songs.len(),
-            if self.loaded.is_some() {
-                "  Tab back to the song"
-            } else {
-                ""
-            }
+        let count = say_with(
+            "songs-count",
+            &[
+                ("shown", self.browser.results.len().into()),
+                ("total", self.catalog.songs.len().into()),
+            ],
         );
+        let back = if self.loaded.is_some() {
+            format!("  {}", say("songs-back"))
+        } else {
+            String::new()
+        };
+        let footer = format!("{count}{unplayable}    {}{back}", say("songs-keys"));
+        let choices = self.choices();
         draw_browser(
             canvas,
             &self.text,
@@ -2389,6 +2559,8 @@ impl App {
                 selected,
                 footer: &footer,
                 messages: &messages,
+                locale: words::locale(),
+                choices: choices.as_ref(),
             },
         )
     }
@@ -2485,7 +2657,10 @@ impl App {
                 let volume = self.practice.click_volume;
                 self.remember(|s| s.practice.click_volume = volume);
             }
-            self.notify(format!("Click volume {}%", self.practice.click_volume));
+            self.notify(say_with(
+                "notice-click-volume",
+                &[("percent", self.practice.click_volume.into())],
+            ));
             return;
         }
         #[cfg(feature = "midi")]
@@ -2577,20 +2752,21 @@ impl App {
                 self.lights = !self.lights;
                 let on = self.lights;
                 self.remember(|s| s.display.part_lights = on);
-                self.notify(format!(
-                    "Part lights {}",
-                    if self.lights { "on" } else { "off" }
-                ));
+                self.notify(say(if self.lights {
+                    "notice-part-lights-on"
+                } else {
+                    "notice-part-lights-off"
+                }));
             }
             Keycode::D => {
                 self.drums_always = !self.drums_always;
                 let on = self.drums_always;
                 self.remember(|s| s.display.drums_always = on);
-                self.notify(if self.drums_always {
-                    "Drum lanes always shown"
+                self.notify(say(if self.drums_always {
+                    "notice-drums-always"
                 } else {
-                    "Drum lanes only with a drum part played"
-                });
+                    "notice-drums-with-part"
+                }));
             }
             Keycode::Minus | Keycode::KpMinus if alt => self.control(ControlHit::FewerRolls),
             Keycode::Equals | Keycode::Plus | Keycode::KpPlus if alt => {
@@ -2633,10 +2809,7 @@ impl App {
             ControlHit::LoopA => {
                 let command = self.practice.set_a(now);
                 self.send(command);
-                self.notify(format!(
-                    "A at {}: press B to close the loop",
-                    clock_time(now)
-                ));
+                self.notify(say_with("notice-loop-a", &[("at", clock_time(now).into())]));
             }
             ControlHit::LoopB => match self.practice.set_b(now) {
                 LoopSet::Set(commands) => {
@@ -2644,7 +2817,7 @@ impl App {
                         self.send(command);
                     }
                 }
-                LoopSet::Refused(why) => self.notify(why),
+                LoopSet::Refused(why) => self.notify(say(why)),
             },
             ControlHit::ClearLoop => {
                 let command = self.practice.clear_loop();
@@ -2655,14 +2828,22 @@ impl App {
                 self.send(command);
                 let on = self.practice.metronome;
                 self.remember(|s| s.practice.metronome = on);
-                self.notify(format!("Metronome {}", if on { "on" } else { "off" }));
+                self.notify(say(if on {
+                    "notice-metronome-on"
+                } else {
+                    "notice-metronome-off"
+                }));
             }
             ControlHit::CountIn => {
                 let command = self.practice.toggle_count_in();
                 self.send(command);
                 let on = self.practice.count_in;
                 self.remember(|s| s.practice.count_in = on);
-                self.notify(format!("Count-in {}", if on { "on" } else { "off" }));
+                self.notify(say(if on {
+                    "notice-count-in-on"
+                } else {
+                    "notice-count-in-off"
+                }));
             }
             ControlHit::Lyrics => {
                 self.lyrics_shown = !self.lyrics_shown;
@@ -2675,26 +2856,29 @@ impl App {
                     .as_ref()
                     .is_some_and(|l| !l.song.lyrics.is_empty());
                 match (self.lyrics_shown, has_lyrics) {
-                    (true, false) => self.notify("This song has no lyrics"),
-                    (true, true) => self.notify("Lyrics on"),
-                    (false, _) => self.notify("Lyrics off"),
+                    (true, false) => self.notify(say("notice-no-lyrics")),
+                    (true, true) => self.notify(say("notice-lyrics-on")),
+                    (false, _) => self.notify(say("notice-lyrics-off")),
                 }
             }
             ControlHit::Names => {
                 self.note_names = !self.note_names;
                 let on = self.note_names;
                 self.remember(|s| s.display.note_names = on);
-                let state = if self.note_names { "on" } else { "off" };
-                self.notify(format!("Note names {state}"));
+                self.notify(say(if self.note_names {
+                    "notice-note-names-on"
+                } else {
+                    "notice-note-names-off"
+                }));
             }
             ControlHit::Repeats => {
                 self.repeated_names = !self.repeated_names;
                 let on = self.repeated_names;
                 self.remember(|s| s.display.repeated_names = on);
                 self.notify(if self.repeated_names {
-                    "Repeated notes named"
+                    say("notice-repeated-named")
                 } else {
-                    "Only the first of repeated notes named"
+                    say("notice-first-named")
                 });
             }
             ControlHit::AutoFit => {
@@ -2702,15 +2886,16 @@ impl App {
                 let on = self.auto_fit;
                 self.remember(|s| s.display.auto_fit = on);
                 self.notify(if self.auto_fit {
-                    "Keys fit the section being played"
+                    say("notice-fit-section")
                 } else {
-                    "Keys fit the whole song"
+                    say("notice-fit-song")
                 });
             }
             ControlHit::Scheme(scheme) => {
                 self.scheme = scheme;
                 self.remember(|s| s.display.set_scheme(scheme));
-                self.notify(format!("Colors {}", scheme.name()));
+                let name = scheme.name(pm_display::words::messages(words::locale()));
+                self.notify(say_with("notice-colors", &[("scheme", name.into())]));
             }
             ControlHit::Seek(position_us) => {
                 self.send(Command::Seek(position_us));
@@ -2749,7 +2934,7 @@ impl App {
     fn open_port_list(&mut self, direction: pm_midi::Direction) {
         self.port_list = self.midi.as_ref().map(|midi| midi.port_list(direction));
         if self.port_list.is_none() {
-            self.notify("MIDI starts with the audio output");
+            self.notify(say("midi-starts-with-audio"));
         }
     }
 
@@ -2861,11 +3046,12 @@ impl App {
         }
         #[cfg(feature = "midi")]
         if let Some(spot) = self.screen.status_hit(&self.text, size, &overlay, x, y)
-            && let Some(direction) = overlay
-                .status_spots
-                .get(spot)
-                .and_then(|range| overlay.status.get(range.clone()))
-                .and_then(midi::tag_direction)
+            && let Some(direction) = self.midi.as_ref().and_then(|midi| {
+                midi.tags()
+                    .into_iter()
+                    .filter_map(|(_, direction)| direction)
+                    .nth(spot)
+            })
         {
             return self.open_port_list(direction);
         }
@@ -3465,7 +3651,7 @@ fn load_soundfont(path: &Path) -> Result<Arc<SoundFont>> {
 /// notice is a problem (`true`) when a bank was set and did not load, or none loaded at all.
 fn choose_soundfont(path: Option<&Path>) -> (Option<Arc<SoundFont>>, Vec<String>, bool) {
     let reason = match path {
-        None => "No SoundFont set".to_owned(),
+        None => say("bank-none"),
         Some(path) => match load_soundfont(path) {
             Ok(soundfont) => {
                 tracing::info!(path = %path.display(), "SoundFont loaded");
@@ -3473,23 +3659,31 @@ fn choose_soundfont(path: Option<&Path>) -> (Option<Arc<SoundFont>>, Vec<String>
             }
             Err(e) => {
                 tracing::error!(path = %path.display(), "SoundFont: {e}");
-                format!("Cannot load SoundFont {}: {e}", path.display())
+                say_with(
+                    "bank-cannot-load",
+                    &[
+                        ("path", path.display().to_string().into()),
+                        ("error", e.to_string().into()),
+                    ],
+                )
             }
         },
     };
     match pm_bank::load() {
         Ok(soundfont) => {
-            let advice = format!(
-                "Playing the bundled {}; Colombo is recommended: pass --soundfont BANK.sf2 or set \
-                 PM_SOUNDFONT",
-                pm_bank::NAME
-            );
+            let advice = say_with("bank-bundled-advice", &[("bank", pm_bank::NAME.into())]);
             tracing::warn!("{reason}. {advice}");
             (Some(soundfont), vec![reason, advice], path.is_some())
         }
         Err(e) => {
             tracing::error!("bundled SoundFont: {e}");
-            let problem = format!("The bundled {} did not load: {e}", pm_bank::NAME);
+            let problem = say_with(
+                "bank-bundled-failed",
+                &[
+                    ("bank", pm_bank::NAME.into()),
+                    ("error", e.to_string().into()),
+                ],
+            );
             (None, vec![reason, problem], true)
         }
     }
@@ -3516,6 +3710,9 @@ fn screenshot_song(path: &Path, by_channel: bool) -> Result<Loaded> {
 /// Draws one frame at `--at` into a BMP, with no sound, and returns: the song given (a package's
 /// first song), or the browser.
 fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path) -> Result<()> {
+    if args.language_list {
+        app.language_list = Some(language::LanguageList::new(args.locale.as_deref()));
+    }
     match args.song.as_deref() {
         Some(path) => {
             let mut loaded = if opened::is_package(path) {
@@ -3576,16 +3773,19 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
                 play_all: false,
                 reset_armed: false,
                 view: None,
+                locale: words::locale(),
                 #[cfg(feature = "midi")]
-                choices: args.port_list.map(|direction| {
-                    let ports = match direction {
-                        pm_midi::Direction::Out => pm_midi::Midi::outputs(),
-                        pm_midi::Direction::In => pm_midi::Midi::inputs(),
-                    };
-                    midi::PortList::new(direction, ports, None).view()
+                choices: app.choices().or_else(|| {
+                    args.port_list.map(|direction| {
+                        let ports = match direction {
+                            pm_midi::Direction::Out => pm_midi::Midi::outputs(),
+                            pm_midi::Direction::In => pm_midi::Midi::inputs(),
+                        };
+                        midi::PortList::new(direction, ports, None).view()
+                    })
                 }),
                 #[cfg(not(feature = "midi"))]
-                choices: None,
+                choices: app.choices(),
             };
             #[cfg(feature = "midi")]
             let held = args.held;
@@ -3648,6 +3848,10 @@ pub fn main() -> Result<()> {
         Settings::load()
     };
     let args = parse_args(&settings)?;
+    words::set_translate_instruments(args.translate_instruments);
+    words::set_locale(words::chosen_or_system(
+        args.locale.as_deref().or(settings.locale.as_deref()),
+    ));
 
     let sdl = sdl3::init().context("starting SDL")?;
     let video = sdl.video().context("starting SDL video")?;
@@ -3666,7 +3870,9 @@ pub fn main() -> Result<()> {
     let mut events = sdl.event_pump().context("SDL events")?;
 
     let (dirs, packages_dir, mut problems) = package_dirs(&args);
-    problems.extend(font_problem);
+    problems.extend(
+        font_problem.map(|problem| problem.said(pm_display::words::messages(words::locale()))),
+    );
     let catalog = Catalog::scan(&dirs);
     tracing::info!(
         packages = catalog.packages.len(),
@@ -3722,6 +3928,7 @@ pub fn main() -> Result<()> {
         #[cfg(feature = "midi")]
         port_list: None,
         keys_page: None,
+        language_list: None,
         orders: None,
         fetch: None,
         frame_size: (1280.0, 720.0),
@@ -3778,7 +3985,7 @@ pub fn main() -> Result<()> {
             }
             Err(e) => {
                 tracing::warn!(port, "the API is off: {e}");
-                app.notify(format!("Remote play is off: port {port} is in use"));
+                app.notify(say_with("notice-api-port-busy", &[("port", port.into())]));
                 None
             }
         }
@@ -3840,7 +4047,9 @@ pub fn main() -> Result<()> {
                     keymod,
                     ..
                 } => {
-                    if app.browsing {
+                    if app.language_key(key, keymod) {
+                        // The language list took it, or Ctrl+L opened it.
+                    } else if app.browsing {
                         if !app.browser_key(key, rows) {
                             break 'running;
                         }
@@ -3848,7 +4057,7 @@ pub fn main() -> Result<()> {
                         app.song_key(key, scancode, keymod, pixels);
                     }
                 }
-                Event::TextInput { text, .. } if app.browsing => {
+                Event::TextInput { text, .. } if app.browsing && app.language_list.is_none() => {
                     app.browser.type_text(&app.catalog, &text);
                 }
                 Event::TextInput { text, .. } => app.type_view_name(&text),
@@ -3876,7 +4085,9 @@ pub fn main() -> Result<()> {
                     // Mouse positions are in window points; the screens lay out in pixels.
                     let (points_w, _) = canvas.window().size();
                     let scale = pixels.0 / points_w.max(1) as f32;
-                    if app.browsing {
+                    if app.language_click(pixels, x * scale, y * scale) {
+                        // The language list took it.
+                    } else if app.browsing {
                         let layout = app.browser_layout(&canvas);
                         if let Some(row) = layout.row_at(y * scale)
                             && app.browser.select_in_view(row)
@@ -3892,7 +4103,7 @@ pub fn main() -> Result<()> {
                     x,
                     y,
                     ..
-                } if !app.browsing => {
+                } if !app.browsing && app.language_list.is_none() => {
                     let (points_w, _) = canvas.window().size();
                     let scale = pixels.0 / points_w.max(1) as f32;
                     app.song_right_click(pixels, x * scale, y * scale);
@@ -3902,7 +4113,7 @@ pub fn main() -> Result<()> {
                     x,
                     y,
                     ..
-                } if !app.browsing => {
+                } if !app.browsing && app.language_list.is_none() => {
                     let (points_w, _) = canvas.window().size();
                     let scale = pixels.0 / points_w.max(1) as f32;
                     app.song_middle_click(pixels, x * scale, y * scale);
