@@ -55,7 +55,7 @@
 //! notes of its own parts played, and a roll with none played shows an octave, dimmed.
 //! Alt+`0` moves every part back to the first roll; `--rolls N` and `--roll R:N,N` (parts on
 //! roll R, from 1) set them at the start.
-//! **R**, or the Reset button in the control strip, puts every part back as the song opened.
+//! **R**, or the Reset button under the parts list, puts every part back as the song opened.
 //!
 //! A song from a package, or sent by the Package Builder, opens with its curated parts; **C**, or
 //! the By channel button in the control strip, opens it again with one part per channel instead,
@@ -2330,7 +2330,6 @@ impl App {
     fn control(&mut self, hit: ControlHit) {
         let (now, _) = self.position();
         match hit {
-            ControlHit::Reset => self.reset_parts(),
             ControlHit::ByChannel => self.toggle_grouping(),
             ControlHit::FewerRolls => self.change_rolls(Loaded::remove_roll),
             ControlHit::MoreRolls => self.change_rolls(Loaded::add_roll),
@@ -2581,6 +2580,7 @@ impl App {
             Some(PanelHit::Solo(part)) => self.toggle_solo(part),
             Some(PanelHit::Roll(part)) => self.step_roll(part, false),
             Some(PanelHit::PlayAll) => self.toggle_play_all(),
+            Some(PanelHit::Reset) => self.reset_parts(),
             Some(PanelHit::Name(part)) => {
                 if let Some(loaded) = &mut self.loaded {
                     loaded.pick(part);

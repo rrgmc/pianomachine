@@ -198,12 +198,12 @@ For every part at once:
 | **Ctrl+0** | Unsolo all |
 | **Alt+0** | Put every part back on the first piano roll |
 | **Alt+-** / **Alt+=** | One piano roll fewer / more |
-| **R**, or the **Reset** button | Put everything back as the song opened: nothing played, muted or soloed, one roll, every drum sounding |
+| **R**, or the **Reset** button under the parts list | Put everything back as the song opened: nothing played, muted or soloed, one roll, every drum sounding |
 | **Tab** / **Shift+Tab** | Step the parts list through full, no timeline, names only and hidden (hiding the control strip too) |
 
 ### Curated parts or parts by channel
 
-A song from a package has a **By channel** button in the control strip, beside Reset (or press
+A song from a package has a **By channel** button in the control strip (or press
 **C**); it is lit while the parts are by channel. By channel, the song has one part per MIDI channel, as a loose file
 has, and carries on from where it was, so you can pick out a line the curator merged into another part. The song's fixes and transpose
 still apply. Switch back to get the curated parts again.
@@ -296,7 +296,7 @@ Roland GS's "Use for Rhythm Part" message), those drums play as a drum kit and f
 
 The same controls are on buttons in a strip under the title: speed and transpose − and +; the
 loop's A, B and No loop; the metronome and count-in (lit when on); lyrics; note names; and the color
-schemes (the one in use lit); Reset, and By channel for a song from a package. Beside them, a seek bar shows where the song is and where the loop is;
+schemes (the one in use lit); and By channel for a song from a package. Beside them, a seek bar shows where the song is and where the loop is;
 click or drag along it to move. **Tab** hides the strip when it steps the parts list to hidden.
 
 ## Lyrics
