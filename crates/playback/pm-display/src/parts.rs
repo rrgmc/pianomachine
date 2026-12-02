@@ -115,6 +115,8 @@ pub enum PartsHit {
     Close,
     /// The header's pin button: the panel beside the notes or over them.
     Pin,
+    /// The header's timelines button: each part's timeline in place of its roles, or back (G).
+    Timelines,
     /// A part's role picked.
     Role(usize, Role),
     /// A part's role stepped to the next, in the dense layout.
@@ -173,6 +175,9 @@ pub struct PartsView<'a> {
     /// Each part's timeline, by part number, and how far into the song the mark across them
     /// is, from 0 to 1: shown in place of the roles (G). `None` shows the roles.
     pub timelines: Option<(&'a [[f32; TIMELINE_BINS]], f32)>,
+    /// The slim panel (Tab's second press): each part's name and Solo, the buttons under them as
+    /// pictures, and nothing else.
+    pub slim: bool,
 }
 
 /// The Parts panel laid out.
@@ -238,10 +243,12 @@ fn control_h(scale: Scale, density: Density) -> f32 {
 }
 
 impl PartsLayout {
-    /// The panel's width in `density`, in a window `width` pixels wide.
+    /// The panel's width in `density`, `slim` or not, in a window `width` pixels wide.
     #[must_use]
-    pub fn width(scale: Scale, density: Density, width: f32) -> f32 {
+    pub fn width(scale: Scale, (density, slim): (Density, bool), width: f32) -> f32 {
         let points = match (density, scale.touch) {
+            _ if slim && scale.touch => 300.0,
+            _ if slim => 250.0,
             (Density::Full, false) => 360.0,
             (Density::Full, true) => 400.0,
             (_, false) => 460.0,
@@ -255,8 +262,10 @@ impl PartsLayout {
     pub fn density(scale: Scale, height: f32, view: &PartsView) -> Density {
         let header = SidePanel::at_right(FRect::new(0.0, 0.0, 100.0, height), 100.0, scale, false);
         let room = header.body.h;
+        // The slim panel has no second line for the roles.
         Density::ALL
             .into_iter()
+            .filter(|&d| !(view.slim && d == Density::Full))
             .find(|&d| Self::content_height(scale, d, view) <= room)
             .unwrap_or(Density::Dense)
     }
@@ -264,19 +273,24 @@ impl PartsLayout {
     /// The width the panel takes in a window `size`, between bars `height` apart.
     #[must_use]
     pub fn width_for(scale: Scale, (width, height): (f32, f32), view: &PartsView) -> f32 {
-        Self::width(scale, Self::density(scale, height, view), width)
+        Self::width(
+            scale,
+            (Self::density(scale, height, view), view.slim),
+            width,
+        )
     }
 
     /// How tall everything under the header is in `density`.
     fn content_height(scale: Scale, density: Density, view: &PartsView) -> f32 {
         let count = view.parts.len() as f32;
         let rows = count * (row_h(scale, density) + row_gap(scale, density));
-        let by_channel = if view.by_channel.is_some() {
+        let by_channel = if view.by_channel.is_some() && !view.slim {
             scale.target() + scale.pt(12.0) + scale.pt(10.0)
         } else {
             0.0
         };
-        rolls_h(scale) + rows + scale.pt(8.0) + scale.target() + by_channel
+        let rolls = if view.slim { 0.0 } else { rolls_h(scale) };
+        rolls + rows + scale.pt(8.0) + scale.target() + by_channel
     }
 
     /// Lays out the panel at the right of `area`, `over` the stage or beside it, scrolled down by
@@ -293,7 +307,8 @@ impl PartsLayout {
         let s = scale;
         let words = crate::words::messages(locale);
         let density = Self::density(s, area.h, view);
-        let panel = SidePanel::at_right(area, Self::width(s, density, area.w), s, over);
+        let width = Self::width(s, (density, view.slim), area.w);
+        let panel = SidePanel::at_right(area, width, s, over);
         let mut chrome = Layer::new(s);
         let title = words.msg("frame-parts");
         let title_w = text.width(&title) + s.gap();
@@ -308,8 +323,27 @@ impl PartsLayout {
             false,
             PartsHit::Close,
         );
-        let pin = if over { "panel-pin" } else { "panel-pinned" };
-        panel.pin(&mut chrome, text, &words.msg(pin), right, PartsHit::Pin);
+        if view.slim {
+            // Too narrow for the pin's words: its picture, lit while pinned.
+            chrome.button(
+                FRect::new(right - s.gap() - t, header.y, t, t),
+                ("", Some(Glyph::Pin)),
+                Style::Plain,
+                !over,
+                PartsHit::Pin,
+            );
+        } else {
+            let pin = if over { "panel-pin" } else { "panel-pinned" };
+            let pin_x = panel.pin(&mut chrome, text, &words.msg(pin), right, PartsHit::Pin);
+            // The timelines, for a touch screen with no G key; lit while they are shown.
+            chrome.button(
+                FRect::new(pin_x - s.gap() - t, header.y, t, t),
+                ("", Some(Glyph::Timelines)),
+                Style::Plain,
+                view.timelines.is_some(),
+                PartsHit::Timelines,
+            );
+        }
 
         let mut rows = Layer::new(s);
         let mut kinds = Vec::new();
@@ -318,7 +352,9 @@ impl PartsLayout {
         let top = panel.body.y - scroll;
         let (x, w) = (panel.body.x, panel.body.w);
         let mut y = top;
-        y = rolls(&mut rows, text, words, (x, y, w), view);
+        if !view.slim {
+            y = rolls(&mut rows, text, words, (x, y, w), view);
+        }
         for (index, part) in view.parts.iter().enumerate() {
             let rect = FRect::new(x, y, w, row_h(s, density));
             let lay = RowLayout {
@@ -328,6 +364,7 @@ impl PartsLayout {
                 density,
                 rolls: view.rolls,
                 timelines: view.timelines.map(|(bins, _)| bins),
+                slim: view.slim,
             };
             lay.row(
                 &mut rows,
@@ -363,25 +400,25 @@ impl PartsLayout {
                     .into_owned()
             },
         );
+        // In the slim panel, their pictures alone.
         let buttons = [
-            (every, view.play_all, PartsHit::ShowEvery),
-            (reset, view.reset_armed, PartsHit::Reset),
-            (views, false, PartsHit::Views),
+            (every, Glyph::Every, view.play_all, PartsHit::ShowEvery),
+            (reset, Glyph::Restart, view.reset_armed, PartsHit::Reset),
+            (views, Glyph::Views, false, PartsHit::Views),
         ];
         let each = (w - 2.0 * s.gap()) / buttons.len() as f32;
-        for (i, (label, on, hit)) in buttons.iter().enumerate() {
+        for (i, (label, glyph, on, hit)) in buttons.iter().enumerate() {
             let bx = x + i as f32 * (each + s.gap());
-            rows.button(
-                FRect::new(bx, y, each, t),
-                (label, None),
-                Style::Chip,
-                *on,
-                *hit,
-            );
+            let face = if view.slim {
+                ("", Some(*glyph))
+            } else {
+                (label.as_str(), None)
+            };
+            rows.button(FRect::new(bx, y, each, t), face, Style::Chip, *on, *hit);
         }
         y += t;
         // At the foot, as it is seldom changed: the parts by channel.
-        if let Some(on) = view.by_channel {
+        if let Some(on) = view.by_channel.filter(|_| !view.slim) {
             y += s.pt(10.0);
             let h = t + s.pt(12.0);
             let group = FRect::new(x, y, w, h);
@@ -574,6 +611,8 @@ struct RowLayout<'a> {
     rolls: u8,
     /// Each part's timeline, by part number, drawn in place of the roles; `None` for the roles.
     timelines: Option<&'a [[f32; TIMELINE_BINS]]>,
+    /// The slim panel: no roles, timeline or roll chip.
+    slim: bool,
 }
 
 impl RowLayout<'_> {
@@ -613,7 +652,6 @@ impl RowLayout<'_> {
                 None,
             );
         }
-        let role = Role::of(part.played, part.muted);
         let pad = s.pt(if d == Density::Full { 10.0 } else { 8.0 });
         let ch = control_h(s, d);
         let line_h = if d == Density::Full {
@@ -638,6 +676,30 @@ impl RowLayout<'_> {
             PartsHit::Solo(index),
         );
         right -= ch;
+        if !self.slim {
+            right = self.controls(layer, lines, (right, control_y), (index, part));
+        }
+        self.left_side(
+            layer,
+            (kinds, notes, lines),
+            (rect, line, pad, right),
+            (index, part),
+        );
+    }
+
+    /// Lays out part `index`'s roll chip and, in the denser two layouts, its roles or its
+    /// timeline, leftward from `right`; returns where they end.
+    fn controls(
+        &self,
+        layer: &mut Layer<PartsHit>,
+        lines: &mut Vec<Timeline>,
+        (mut right, control_y): (f32, f32),
+        (index, part): (usize, &PartLine),
+    ) -> f32 {
+        let s = self.scale;
+        let d = self.density;
+        let ch = control_h(s, d);
+        let role = Role::of(part.played, part.muted);
         // With several rolls, the roll chip's room is kept on every row, so the names line up. It
         // shows the roll's number on the roll's color.
         let chip_w = ch * 0.8;
@@ -710,6 +772,30 @@ impl RowLayout<'_> {
                 );
             }
         }
+        right
+    }
+
+    /// Lays out part `index`'s row from the left of `line` up to `right`, and in the full layout
+    /// its roles or timeline on the line under.
+    fn left_side(
+        &self,
+        layer: &mut Layer<PartsHit>,
+        (kinds, notes, lines): (
+            &mut Vec<(FRect, PartKind)>,
+            &mut Vec<FRect>,
+            &mut Vec<Timeline>,
+        ),
+        (rect, line, pad, right): (FRect, FRect, f32, f32),
+        (index, part): (usize, &PartLine),
+    ) {
+        let s = self.scale;
+        let d = self.density;
+        let ch = control_h(s, d);
+        let role = Role::of(part.played, part.muted);
+        let timeline = self.timelines.map(|all| {
+            let bins = all.get(index).copied().unwrap_or([0.0; TIMELINE_BINS]);
+            (bins, part.color.unwrap_or(theme::DIM))
+        });
         // From the left: the number on the part's color (a strip in dense), the light, the kind,
         // the name, and the sung line's note.
         let swatch = part.color.unwrap_or(theme::RAISED);
@@ -779,6 +865,9 @@ impl RowLayout<'_> {
                 note_side,
                 note_side,
             ));
+        }
+        if self.slim {
+            return;
         }
         if d == Density::Full
             && let Some((bins, ink)) = timeline
@@ -859,6 +948,7 @@ mod tests {
             by_channel: Some(false),
             rolls: 2,
             timelines: None,
+            slim: false,
         }
     }
 
@@ -925,6 +1015,54 @@ mod tests {
     }
 
     #[test]
+    fn the_slim_panel_keeps_only_the_names_solo_and_the_buttons_under() {
+        let list = parts(6);
+        let slim = PartsView {
+            slim: true,
+            ..view(&list)
+        };
+        let layout = PartsLayout::new(
+            &Text::debug(),
+            (Scale::new(1.0, false), Locale::English),
+            FRect::new(0.0, 0.0, 1280.0, 720.0),
+            &slim,
+            true,
+            0.0,
+        );
+        let has = |hit| {
+            layout
+                .rows
+                .widgets
+                .iter()
+                .chain(&layout.chrome.widgets)
+                .any(|w| w.hit == Some(hit))
+        };
+        for hit in [
+            PartsHit::Solo(1),
+            PartsHit::Select(0),
+            PartsHit::ShowEvery,
+            PartsHit::Reset,
+            PartsHit::Views,
+            PartsHit::Pin,
+            PartsHit::Close,
+        ] {
+            assert!(has(hit), "{hit:?} kept");
+        }
+        for hit in [
+            PartsHit::Role(0, Role::Play),
+            PartsHit::NextRole(0),
+            PartsHit::Roll(0),
+            PartsHit::Rolls(true),
+            PartsHit::ByChannel,
+            PartsHit::Timelines,
+        ] {
+            assert!(!has(hit), "{hit:?} gone");
+        }
+        let whole = lay_out(&list, false, 720.0, 0.0);
+        assert!(layout.panel.rect.w < whole.panel.rect.w, "narrower");
+    }
+
+    #[test]
     fn every_control_of_every_density_finds_its_click() {
         for count in [6, 16, 40] {
             let list = parts(count);
@@ -935,6 +1073,7 @@ mod tests {
                 PartsHit::Roll(1),
                 PartsHit::Select(0),
                 PartsHit::Pin,
+                PartsHit::Timelines,
                 PartsHit::Rolls(false),
                 PartsHit::Rolls(true),
             ];

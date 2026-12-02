@@ -28,7 +28,9 @@ drew every note of the song; see the next entry for why it no longer does. From 
 always played ([the keys for parts](interface.md#the-keys-for-parts)), so watch mode was reached
 only before a part was chosen. Since [the layout](interface.md#one-layout-for-the-mouse-and-for-touch) (2026-12-02) the last part played can be given
 *Heard* or *Off*, and the screen then watches the part in focus. A song still opens with its
-busiest part played.
+busiest part played. Since a later entry the same day the last part played is kept again
+([one part always falls](interface.md#one-layout-for-the-mouse-and-for-touch)), so watch mode is reached only by a view saved
+with no part played.
 
 ## One part on the screen, the rest on a timeline
 

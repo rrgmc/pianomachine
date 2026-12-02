@@ -136,8 +136,8 @@ disk again.
 `Loaded` holds the song, its parts and three `Vec<bool>`: `played` (drawn), `muted` and `solo`
 (`Shown::hidden` gets an empty slice: the app hides no part, only focus mode uses it). The
 Parts panel shows the first two as one role (`pm_display::Role`); `App::set_role` sets both and
-picks the part. `Loaded::set_played` refuses nothing: with no part played the screen is in watch
-mode, drawing the part in focus. Then the piano rolls, `rolls` (how many, 1 to
+picks the part. `Loaded::set_played` refuses to stop the last part played; a view saved with
+none played still puts the screen in watch mode, drawing the part in focus. Then the piano rolls, `rolls` (how many, 1 to
 `Screen::MAX_ROLLS`) and `roll` (each part's, from 0, always below `rolls`), given to `Shown`.
 `step_roll` cycles a part through the rolls there are (the roll chip in the Parts panel, Alt with
 a number, Alt+Enter); `new_roll` puts it alone on a new one and plays it (Alt+Shift);
@@ -223,7 +223,7 @@ what a row names through the same methods as the keys (`control` with a `Control
 `toggle_last_chord`, `start_roll_naming`, `open_port_list`, `MidiState::toggle_thru` and
 `toggle_thin`), so a setting changed either way cannot differ. The language row opens
 `language_list` over the song; the views folder row is `want_folder(Choose)`. `--panel` opens one
-in a screenshot.
+in a screenshot (`--panel slim` the slim Parts panel).
 
 ## The practice aids
 
@@ -252,10 +252,13 @@ through `SongFrame::seek_at` once the position has moved 50 ms, so a drag does n
 with seeks, and the button's release ends it.
 
 The Parts panel (`App::parts_panel`, a `PartsLayout`) is the open panel when `App::panel` is
-`PanelId::Parts`, as it is when the app starts; Tab opens and closes it. Its clicks go to
-`App::parts_click`, and its scroll shares `App::panel_scroll` with the side panels. On a touch
-screen it is docked beside the stage while `App::parts_pinned` is on (the default) and lies over it
-otherwise (`App::parts_over`), closing at a tap outside it. `App::side_width` gives the frame the
+`PanelId::Parts`, as it is when the app starts; Tab and the Parts tab step it through whole,
+slim (`App::parts_slim`) and closed (`App::toggle_panel`). Its clicks go to
+`App::parts_click`, and its scroll shares `App::panel_scroll` with the side panels. Every panel is
+docked beside the stage while `App::panels_pinned` is on (the default) and lies over it otherwise
+(`App::parts_over`), closing at a tap outside it. `Loaded::set_played` refuses to stop the last
+part played (`Loaded::is_last_played`); `App::set_role` refuses the whole role and says
+`notice-one-part-shown`. `App::side_width` gives the frame the
 panel's width, which depends on its density and so on the body's height.
 
 ## The audio device lost and opened again

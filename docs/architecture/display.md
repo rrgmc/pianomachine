@@ -299,7 +299,11 @@ two are wider (460 or 480 points), never more than 60% of the window, so the nam
 Past `Dense` the rows scroll (`max_scroll`, `scroll_to` to keep a part in view). Over the rows is
 the piano rolls' stepper; under them, Show every part, Reset ("Sure?" while armed) and Views (with
 the view's name once one is put back), and at the foot the By channel switch. The header has the
-title, a Pin chip and Close. Show every part is the app's `Loaded::play_all`: `Loaded::shown`
+title, the timelines button (`PartsHit::Timelines`, `Glyph::Timelines`), a Pin chip and Close.
+`PartsView::slim` lays out the slim panel (250 or 300 points, never `Full`): rows of number, light,
+name and Solo (`RowLayout::controls` skipped), the three buttons as `Glyph::Every`,
+`Glyph::Restart` and `Glyph::Views`, the pin as a picture, and no rolls, timelines or By channel.
+`SidePanelLayout::new` takes `(id, over)`: the app passes the Parts panel's pin for every panel. Show every part is the app's `Loaded::play_all`: `Loaded::shown`
 hands the screen every part as played while it is on, and the roles stay as they are. A click is a `PartsHit`, worked out from the same
 layout that draws it.
 
