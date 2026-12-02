@@ -709,6 +709,8 @@ said-number-whole = Um número é um número inteiro a partir de 1.
 said-numbered = Numerada.
 said-removed = Tirada.
 said-renumbered = Renumerado.
+said-source-added = Agora vem de { $name }. Aperte Pôr o que é novo para trazer as músicas dela.
+said-source-removed = Não vem mais de { $name }. As músicas que ela pôs ficam.
 said-say-where = Diga onde gravar o pacote.
 said-built = { $name } montado com { $count ->
     [0] { $count } músicas

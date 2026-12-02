@@ -298,11 +298,20 @@ async fn a_folder_is_curated_through_the_pages() {
         .and_then(|s| s.split('"').next())
         .unwrap()
         .to_owned();
-    tool.post(
-        "/packages/book/sources/add",
-        &format!("favorite={favorite}"),
-    )
-    .await;
+    // The panel comes back out of band rather than the page reloading, which would land on the
+    // Songs tab and lose the place of somebody adding one list after another.
+    let (_, added, headers) = tool
+        .post(
+            "/packages/book/sources/add",
+            &format!("favorite={favorite}"),
+        )
+        .await;
+    assert!(added.contains("Now sourced from"), "{added}");
+    assert!(
+        added.contains(r#"id="package-sourcing" class="panel" hx-swap-oob="true""#),
+        "{added}"
+    );
+    assert!(!headers.contains_key("hx-redirect") && !headers.contains_key("hx-refresh"));
     let (_, synced, _) = tool.post("/packages/book/sync", "").await;
     assert!(synced.contains("Added 1 song"), "{synced}");
     let out = root.join("_pmout").join("book.pmpkg");

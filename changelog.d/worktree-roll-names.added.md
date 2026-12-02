@@ -1,1 +1,0 @@
-- A piano roll can be named, such as "Right hand": click its number at its top, or press Alt+N, and type. The name shows after the number, is kept in views, and comes back on the next roll added after a roll is taken away by mistake.

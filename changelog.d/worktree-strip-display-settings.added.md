@@ -1,1 +1,0 @@
-- The second row of the song's controls has buttons for the chords over the lyrics, the chords and beat lines on the piano rolls, the drum lanes, and the MIDI in and out lists.

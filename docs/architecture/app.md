@@ -133,9 +133,10 @@ left-click on a box toggles it; a right-click checks it alone (`play_only_on_rol
 `solo_only`); a middle-click pairs it (`App::toggle_played_and_muted`,
 `toggle_muted_and_played`, `toggle_solo_and_played`); and the piano rolls, `rolls` (how many, 1 to
 `Screen::MAX_ROLLS`) and `roll` (each part's, from 0, always below `rolls`), given to `Shown`.
-`step_roll` cycles a part through the rolls there are (a click on the Roll box, the wheel over it,
-Alt with a number, Alt+Enter; `App::step_roll_and_play`, a middle-click, plays it too); `new_roll`
-puts it alone on a new one and plays it (a right-click, Alt+Shift);
+`step_roll` cycles a part through the rolls there are (Shift+click on the Play box, the wheel over
+it, Alt with a number, Alt+Enter); `new_roll` puts it alone on a new one and plays it
+(Shift+right-click on the Play box, Alt+Shift). The click handlers take whether Shift is held, from
+`sdl.keyboard().mod_state()` in the event loop;
 `add_roll` and `remove_roll` (Alt+`=`/`-`, the strip's Rolls stepper) change the count, the
 latter taking the rightmost empty roll or merging the last into the one before; `place_rolls`
 applies `--rolls` and `--roll`. Each refuses with a reason the app shows. `App::change_rolls`

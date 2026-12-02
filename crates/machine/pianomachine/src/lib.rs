@@ -49,11 +49,10 @@
 //! There can be **several piano rolls** side by side, so a part with many notes does not bury the
 //! others. Alt+`-` and Alt+`=`, or the Rolls buttons in the control strip, take one away and add
 //! one, as many as the window has room for; taking one away takes the rightmost empty roll, or
-//! puts the last roll's parts on the one before it. The Roll box in the parts list shows each
-//! part's roll: a click on it, the mouse wheel over it, Alt with its number, or Alt+Enter on the
-//! cursor, moves the part to the next roll, and a middle-click moves it and plays it; a
-//! right-click, Alt+Shift with its number, or Alt+Shift+Enter puts it alone on a new roll and
-//! plays it. Only the parts played fall, on whichever roll: each roll's keys run over only the
+//! puts the last roll's parts on the one before it. A part's Play box shows its roll, by its
+//! color and number with several rolls: Shift+click on it, the mouse wheel over it, Alt with its
+//! number, or Alt+Enter on the cursor, moves the part to the next roll; Shift+right-click,
+//! Alt+Shift with its number, or Alt+Shift+Enter puts it alone on a new roll and plays it. Only the parts played fall, on whichever roll: each roll's keys run over only the
 //! notes of its own parts played, and a roll with none played shows an octave, dimmed.
 //! Alt+`]`, or the Rotate button beside the Rolls buttons, rotates the rolls: every part moves to
 //! the next roll and the last roll's to the first, so the rolls trade places (1 to 2, 2 to 3, 3 to
@@ -199,6 +198,9 @@ const RESET_CONFIRM_FOR: Duration = NOTICE_FOR;
 
 /// How far the position must move while the seek bar is dragged before it is sought again.
 const DRAG_SEEK_US: u64 = 50_000;
+
+/// Either Shift key, held with a click.
+const SHIFT: Mod = Mod::LSHIFTMOD.union(Mod::RSHIFTMOD);
 
 /// The text size, in points; multiplied by the display's scale.
 const TEXT_PT: f32 = 20.0;
@@ -1221,7 +1223,8 @@ impl Loaded {
     }
 
     /// Moves `part` to the next piano roll, from the last back to the first; with `back`, to the
-    /// one before. Never makes a roll: a click on the Roll box, or Alt with the part's number.
+    /// one before. Never makes a roll: Shift+click on the Play box, the wheel over it, or Alt with
+    /// the part's number.
     fn step_roll(&mut self, part: usize, back: bool) {
         let rolls = self.rolls;
         if let Some(roll) = self.roll.get_mut(part) {
@@ -1231,7 +1234,7 @@ impl Loaded {
     }
 
     /// Puts `part` alone on a new piano roll, right of the others, and plays it, as only a part
-    /// played falls: a right-click on the Roll box, or Alt+Shift with the part's number. Refused,
+    /// played falls: Shift+right-click on the Play box, or Alt+Shift with the part's number. Refused,
     /// saying why, with as many rolls as there can be, or when the part is alone on the last roll
     /// and played already; alone there and not played, it is only played. In the Play all mode it
     /// stays played when the mode ends, too.
@@ -2332,13 +2335,6 @@ impl App {
         }
     }
 
-    /// Moves `part` to the next piano roll and plays it, as only a part played falls on a roll:
-    /// a middle-click on the Roll box.
-    fn step_roll_and_play(&mut self, part: usize) {
-        self.step_roll(part, false);
-        self.set_played(part, true);
-    }
-
     /// Changes the piano rolls with `change`, which says why when it refuses. The window's width
     /// never refuses a roll: the keys narrow to share it.
     fn change_rolls(&mut self, change: impl FnOnce(&mut Loaded) -> Result<(), String>) {
@@ -2991,6 +2987,20 @@ impl App {
         };
         // The cursor starts from the part in focus, which it shows from the start.
         let cursor = loaded.focus().saturating_add_signed(delta).min(last);
+        self.show_part(cursor, height);
+    }
+
+    /// Puts the parts list's cursor on `part`, showing the list and scrolling it to keep the
+    /// cursor in view of a frame `height` pixels high: the arrow keys, and a click on one of the
+    /// part's notes.
+    fn show_part(&mut self, cursor: usize, height: f32) {
+        let Some(loaded) = &mut self.loaded else {
+            return;
+        };
+        let count = loaded.played.len();
+        if cursor >= count {
+            return;
+        }
         loaded.cursor = Some(cursor);
         let rows = self.screen.part_rows(&self.text, height, count).max(1);
         let first = loaded.first.min(count - rows);
@@ -3511,11 +3521,11 @@ impl App {
     }
 
     /// A right-click on the song screen at `x`, `y`: on a part's Play box, plays it and stops the
-    /// others on its roll; on its Mute box, mutes it and unmutes every other; on its Solo box, solos it and unsolos every other; on its
-    /// Roll box, puts it alone on a new roll and plays it; on its name, selects it and plays it and
-    /// no other on the first roll; on a drum pad, toggles that drum's solo; on the strip's roll
-    /// chords button, steps back.
-    fn song_right_click(&mut self, size: (f32, f32), x: f32, y: f32) {
+    /// others on its roll, or with `shift` puts it alone on a new roll and plays it; on its Mute
+    /// box, mutes it and unmutes every other; on its Solo box, solos it and unsolos every other;
+    /// on its name, selects it and plays it and no other on the first roll; on a drum pad, toggles
+    /// that drum's solo; on the strip's roll chords button, steps back.
+    fn song_right_click(&mut self, size: (f32, f32), x: f32, y: f32, shift: bool) {
         self.finish_roll_naming(true);
         if self.keys_page.is_some() {
             return;
@@ -3549,10 +3559,12 @@ impl App {
             return self.step_roll_chords(false);
         }
         match self.screen.panel_hit(&self.text, size, &overlay, x, y) {
+            Some(PanelHit::Play(part)) if shift => {
+                self.change_rolls(|loaded| loaded.new_roll(part))
+            }
             Some(PanelHit::Play(part)) => self.play_only_on_roll(part),
             Some(PanelHit::Mute(part)) => self.mute_only(part),
             Some(PanelHit::Solo(part)) => self.solo_only(part),
-            Some(PanelHit::Roll(part)) => self.change_rolls(|loaded| loaded.new_roll(part)),
             Some(PanelHit::PlayAll) => self.toggle_play_all(false),
             Some(PanelHit::Name(part)) => {
                 if let Some(loaded) = &mut self.loaded {
@@ -3567,8 +3579,9 @@ impl App {
         }
     }
 
-    /// A click on the song's screen at `(x, y)`, in pixels of a frame `size`.
-    fn song_click(&mut self, size: (f32, f32), x: f32, y: f32) {
+    /// A click on the song's screen at `(x, y)`, in pixels of a frame `size`; with `shift`, a click
+    /// on a part's Play box moves it to the next roll instead of toggling play.
+    fn song_click(&mut self, size: (f32, f32), x: f32, y: f32, shift: bool) {
         // A click anywhere keeps a roll's name being typed; on a roll's label it names that roll.
         self.finish_roll_naming(true);
         let overlay = self.overlay();
@@ -3633,10 +3646,10 @@ impl App {
             return;
         }
         match self.screen.panel_hit(&self.text, size, &overlay, x, y) {
+            Some(PanelHit::Play(part)) if shift => self.step_roll(part, false),
             Some(PanelHit::Play(part)) => self.toggle_played(part),
             Some(PanelHit::Mute(part)) => self.toggle_muted(part),
             Some(PanelHit::Solo(part)) => self.toggle_solo(part),
-            Some(PanelHit::Roll(part)) => self.step_roll(part, false),
             Some(PanelHit::PlayAll) => self.toggle_play_all(true),
             Some(PanelHit::Reset) => self.reset_parts(),
             Some(PanelHit::Name(part)) => {
@@ -3644,13 +3657,16 @@ impl App {
                     loaded.pick(part);
                 }
             }
-            None => {}
+            None => {
+                if let Some(part) = self.screen.roll_note_hit(&self.text, size, &overlay, x, y) {
+                    self.show_part(part, size.1);
+                }
+            }
         }
     }
 
     /// A middle-click on the song screen at `x`, `y`: on a part's Play box, toggles play and mute
-    /// together; on its Mute box, mute and play together; on its Solo box, solo and play together;
-    /// on its Roll box, moves it to the next roll and plays it.
+    /// together; on its Mute box, mute and play together; on its Solo box, solo and play together.
     fn song_middle_click(&mut self, size: (f32, f32), x: f32, y: f32) {
         if self.keys_page.is_some() || self.views_menu.is_some() || self.settings_menu.is_some() {
             return;
@@ -3664,18 +3680,17 @@ impl App {
             Some(PanelHit::Play(part)) => self.toggle_played_and_muted(part),
             Some(PanelHit::Mute(part)) => self.toggle_muted_and_played(part),
             Some(PanelHit::Solo(part)) => self.toggle_solo_and_played(part),
-            Some(PanelHit::Roll(part)) => self.step_roll_and_play(part),
             _ => {}
         }
     }
 
     /// The mouse wheel turned `steps` (up is positive) at `(x, y)` on the song's screen, in pixels
-    /// of a frame `size`: over a part's Roll box it moves the part between the rolls, up to the
+    /// of a frame `size`: over a part's Play box it moves the part between the rolls, up to the
     /// next; elsewhere it scrolls the parts list.
     fn song_wheel(&mut self, size: (f32, f32), (x, y): (f32, f32), steps: isize) {
         let overlay = self.overlay();
         match self.screen.panel_hit(&self.text, size, &overlay, x, y) {
-            Some(PanelHit::Roll(part)) if steps != 0 => {
+            Some(PanelHit::Play(part)) if steps != 0 => {
                 for _ in 0..steps.unsigned_abs() {
                     self.step_roll(part, steps < 0);
                 }
@@ -4800,7 +4815,13 @@ fn install_panic_logger() {
 const TOUCH_MOUSE: u32 = u32::MAX;
 
 /// A left click, or a tap, at `at` in pixels of a frame `size`.
-fn left_press(app: &mut App, canvas: &WindowCanvas, size: (f32, f32), (x, y): (f32, f32)) {
+fn left_press(
+    app: &mut App,
+    canvas: &WindowCanvas,
+    size: (f32, f32),
+    (x, y): (f32, f32),
+    shift: bool,
+) {
     if app.language_click(size, x, y) {
         // The language list took it.
     } else if app.browsing {
@@ -4812,7 +4833,7 @@ fn left_press(app: &mut App, canvas: &WindowCanvas, size: (f32, f32), (x, y): (f
             app.open_selected();
         }
     } else {
-        app.song_click(size, x, y);
+        app.song_click(size, x, y, shift);
     }
 }
 
@@ -5114,7 +5135,8 @@ fn run(settings: Settings, args: Args) -> Result<()> {
                     if which == TOUCH_MOUSE && app.touch_waits(pixels, at) {
                         app.touch = Some(touch::Press::new(at));
                     } else {
-                        left_press(&mut app, &canvas, pixels, at);
+                        let shift = sdl.keyboard().mod_state().intersects(SHIFT);
+                        left_press(&mut app, &canvas, pixels, at, shift);
                     }
                 }
                 Event::MouseButtonDown {
@@ -5125,7 +5147,8 @@ fn run(settings: Settings, args: Args) -> Result<()> {
                 } if !app.browsing && app.language_list.is_none() => {
                     let (points_w, _) = canvas.window().size();
                     let scale = pixels.0 / points_w.max(1) as f32;
-                    app.song_right_click(pixels, x * scale, y * scale);
+                    let shift = sdl.keyboard().mod_state().intersects(SHIFT);
+                    app.song_right_click(pixels, x * scale, y * scale, shift);
                 }
                 Event::MouseButtonDown {
                     mouse_btn: MouseButton::Middle,
@@ -5166,7 +5189,7 @@ fn run(settings: Settings, args: Args) -> Result<()> {
                     if let Some(press) = app.touch.take()
                         && !press.dragged
                     {
-                        left_press(&mut app, &canvas, pixels, press.start);
+                        left_press(&mut app, &canvas, pixels, press.start, false);
                     }
                     app.dragging = None;
                 }
@@ -5772,7 +5795,7 @@ mod tests {
     }
 
     #[test]
-    fn a_click_on_the_roll_box_steps_through_the_rolls_there_are() {
+    fn shift_click_on_the_play_box_steps_through_the_rolls_there_are() {
         let mut loaded = two_parts();
         loaded.step_roll(0, false);
         assert_eq!(loaded.roll, [0, 0], "one roll: nowhere to go");
@@ -5790,7 +5813,7 @@ mod tests {
     }
 
     #[test]
-    fn a_right_click_puts_a_part_alone_on_a_new_roll_and_plays_it() {
+    fn shift_right_click_puts_a_part_alone_on_a_new_roll_and_plays_it() {
         let mut loaded = two_parts();
         loaded.play_only(0);
         assert_eq!(loaded.new_roll(1), Ok(()));

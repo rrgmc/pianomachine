@@ -5,32 +5,42 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.7.0] - 2026-12-02
 
 ### Added
 
-- An iPad app, built from source on a Mac and not released yet: the whole app, landscape, with
-  MIDI in and out. Packages go in its folder in the Files app, and a package or MIDI file can be
-  opened in it from there. A tap works as a click; the on-screen keyboard shows when the search box
-  is tapped.
-- A **‹** before the song's name on the title line: a click or a tap on the name goes back to the
-  song list, as Esc does.
-- On a touch screen, dragging a finger scrolls the song list, the parts list and the open lists.
-
-### Fixed
-
-- Letters after some pairs, as in "Ty pe" or "PMTe st1", are no longer drawn with a gap before
-  them, in DejaVu Sans and other fonts that kern.
+- **Beat lines on the rolls** (Settings, under Experimental, or `--beat-lines on`): a faint line
+  at every beat, and an amber one at the first beat of each bar; 6/8, 9/8 and 12/8 in dotted beats.
+- Chords on the rolls can be drawn **where struck**: a detected chord's line falls where its notes
+  are played instead of on the beat (Settings, under Experimental, or `--roll-chords struck`).
+- **Ctrl+Tab** hides the parts list and, pressed again, brings back the view it had.
+- A chord held for a long time is named again on the piano rolls, with no line, at a bar line about
+  half a roll further up, so its name stays in sight while it lasts.
+- **Last chord in the rolls' corner** (Settings, under Experimental, or `--last-chord on`): with
+  chords on the rolls, the last chord to reach the keyboard is named in each roll's top-right corner,
+  until two seconds after it ends with no chord after it.
+- A piano roll can be named, such as "Right hand": click its number at its top, or press Alt+N, and type. The name shows after the number, is kept in views, and comes back on the next roll added after a roll is taken away by mistake.
+- The second row of the song's controls has buttons for the chords over the lyrics, the chords and beat lines on the piano rolls, the drum lanes, and the MIDI in and out lists.
+- The song's controls are in two rows: play/pause and stop buttons (drawn as icons), speed, transpose, metronome, loop and the seek bar on the first; what the screen shows on the second. Stop pauses and goes back to the start, or to the loop's A.
 
 ### Changed
 
-- A long song name is cut short with an ellipsis rather than drawn under the MIDI ports and the
-  time.
-- Text drawn once is kept for the next frames, which makes the screen smoother on slower machines
-  such as an iPad.
-- The falling notes move smoothly between the audio's timing reports rather than jumping to each,
-  and no longer jump up and down when a song starts.
-- On the iPad the screen draws with OpenGL ES, which keeps the falling notes smooth.
+- The chord names on the piano rolls are drawn a step smaller than the note names in the falling boxes, drawn over the notes rather than behind them, and moved right of any note or auto-fit arrow in their way so they never cover a note's name.
+- The Package Builder mutes a channel the file keeps at volume 0 under every note, so it is no longer
+  suggested as a part that plays nothing; its page says the channel is silent.
+- Beat lines, when on, fall across the drum lanes too, not only the piano rolls.
+- The drums are always the last part of a loose file, and of the parts the Package Builder suggests, instead of wherever they first play.
+- **G** shows and hides the timelines in the full parts list, and the app remembers which (also in
+  the Settings list, and `--part-timelines on|off` for a run). **Tab** now steps through three views
+  (full, names only, hidden): the "no timeline" view is gone, and `--parts-view switches` with it.
+- The parts list's Play, Mute, Solo and Roll columns are headed by pictures instead of words, so each is only as wide as its boxes, in every language, and the piano rolls get the room; point at a column to see its name.
+- The **Roll** box of a part whose notes are not on the screen shows its roll's color darker.
+
+### Fixed
+
+- A part put alone on a new roll during Play all stays played when Play all is turned off.
+- The mouse wheel moves through the lists that open over the song (Settings, Views, the language
+  and the MIDI ports) instead of scrolling the parts beneath them.
 
 ## [0.6.0] - 2026-12-02
 

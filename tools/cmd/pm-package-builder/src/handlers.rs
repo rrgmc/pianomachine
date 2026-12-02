@@ -21,9 +21,9 @@ use crate::server::{Refusal, State};
 use crate::views::{
     self, Choice, Confirm, Draw, DuplicatesPage, ErrorPage, FailuresPanel, FavoritesPage,
     FavoritesTable, FoldersPage, LyricHits, LyricSearchPage, OpenPage, PackageMembers, PackagePage,
-    PackagesPage, PackagesTable, Pager, PickFavorite, PlayButtons, ProgressPanel, RecentFolder,
-    RowContext, ScanPage, SettingsPage, SongPage, SongPartsPage, SongRowOne, SongRows, SongsPage,
-    count, said as sentence, say,
+    PackageSourcing, PackagesPage, PackagesTable, Pager, PickFavorite, PlayButtons, ProgressPanel,
+    RecentFolder, RowContext, ScanPage, SettingsPage, SongPage, SongPartsPage, SongRowOne,
+    SongRows, SongsPage, count, said as sentence, say,
 };
 
 type Shared = AxumState<Arc<State>>;
@@ -1073,6 +1073,25 @@ fn packages_table(state: &State, oob: bool) -> Result<String, Refusal> {
     .draw()?)
 }
 
+/// The favorites a package is sourced from, and the picker for one more.
+fn sourcing(state: &State, id: &str, oob: bool) -> Result<String, Refusal> {
+    let sources = state.with_db(|db| db.package_sources(id))?;
+    let all = state.with_db(Db::favorites)?;
+    let choices = all
+        .iter()
+        .filter(|f| !sources.iter().any(|s| s.id == f.id))
+        .cloned()
+        .collect();
+    Ok(PackageSourcing {
+        package_id: id.to_owned(),
+        any_favorites: !all.is_empty(),
+        sources,
+        choices,
+        oob,
+    }
+    .draw()?)
+}
+
 fn members(state: &State, id: &str, oob: bool) -> Result<String, Refusal> {
     Ok(PackageMembers {
         package_id: id.to_owned(),
@@ -1167,13 +1186,6 @@ pub async fn package(AxumState(state): Shared, UrlPath(id): UrlPath<String>) -> 
         let package = state.with_db(|db| db.package(&id))?.ok_or_else(|| {
             Refusal::not_found(sentence(&Said::new("refused-no-package").with("id", &*id)))
         })?;
-        let sources = state.with_db(|db| db.package_sources(&id))?;
-        let all = state.with_db(Db::favorites)?;
-        let choices = all
-            .iter()
-            .filter(|f| !sources.iter().any(|s| s.id == f.id))
-            .cloned()
-            .collect();
         let out_dir = state.with_db(|db| Ok(Settings::load(db)?.out_dir(db)))?;
         let out_file = out_dir
             .join(build::file_name(&package.id, &package.version))
@@ -1182,9 +1194,7 @@ pub async fn package(AxumState(state): Shared, UrlPath(id): UrlPath<String>) -> 
         html(&PackagePage {
             chrome: state.chrome("packages"),
             members: members(&state, &id, false)?,
-            any_favorites: !all.is_empty(),
-            sources,
-            choices,
+            sourcing: sourcing(&state, &id, false)?,
             out_file,
             renumber: sentence(&Said::new("package-renumber").with("number", package.start_number)),
             renumber_confirm: sentence(
@@ -1260,9 +1270,7 @@ pub async fn package_source_add(
     UrlPath(id): UrlPath<String>,
     Form(pairs): Form<Pairs>,
 ) -> Answer {
-    let favorite = favorite_of(&pairs)?;
-    state.with_db(|db| db.set_package_source(&id, favorite, true))?;
-    go(&format!("/packages/{id}"))
+    source(&state, &id, &pairs, true)
 }
 
 pub async fn package_source_remove(
@@ -1270,9 +1278,30 @@ pub async fn package_source_remove(
     UrlPath(id): UrlPath<String>,
     Form(pairs): Form<Pairs>,
 ) -> Answer {
-    let favorite = favorite_of(&pairs)?;
-    state.with_db(|db| db.set_package_source(&id, favorite, false))?;
-    go(&format!("/packages/{id}"))
+    source(&state, &id, &pairs, false)
+}
+
+/// Adds or removes one source, and answers with a sentence and the panel redrawn out of band, as
+/// KaraokeMachine's `sourced`: the page stays on the Sourced from tab, so one list after another can
+/// be added.
+fn source(state: &State, id: &str, pairs: &Pairs, member: bool) -> Answer {
+    let favorite = favorite_of(pairs)?;
+    state.with_db(|db| db.set_package_source(id, favorite, member))?;
+    let name = state
+        .with_db(Db::favorites)?
+        .into_iter()
+        .find(|f| f.id == favorite)
+        .map(|f| f.name)
+        .unwrap_or_default();
+    let key = if member {
+        "said-source-added"
+    } else {
+        "said-source-removed"
+    };
+    said_with(
+        &sentence(&Said::new(key).with("name", name)),
+        &sourcing(state, id, true)?,
+    )
 }
 
 pub async fn sync_package(AxumState(state): Shared, UrlPath(id): UrlPath<String>) -> Answer {

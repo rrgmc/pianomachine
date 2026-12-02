@@ -127,8 +127,9 @@ asks for anyway, listed in [`from-karaokemachine.md`](../architecture/from-karao
    Options: a tap is the left button and a long press opens a small menu on the box with the other
    two ("Only this part", "Play and mute"); or a long press is the right button and a two-finger
    tap the middle. **The menu is discoverable and the gestures are not**, so the menu is the safer
-   first answer. **Since the note was first written the other buttons carry more**: the Roll box's
-   right-click puts its part alone on a new roll and its middle-click moves it to the next roll; Play
+   first answer. **Since the note was first written the other buttons carry more**: Shift with a
+   click on the Play box moves its part to the next roll, and with a right-click puts it alone on a
+   new roll (there is no Roll box since 2026-12-02); Play
    all's right-click starts the mode without coloring by part; a part name's right-click plays it
    alone; and a right-click steps back on the Settings list's lines and the roll chords button. They
    are of two kinds: **a second action on a box** (the menu, one per box) and **stepping back

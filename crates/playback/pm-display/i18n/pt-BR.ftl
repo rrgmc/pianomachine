@@ -8,10 +8,9 @@ screen-keys-hint = H: teclas
 
 screen-part = Parte
 screen-part-range = Parte  ({ $first }-{ $last } de { $count })
-screen-box-play = Tocar
+screen-box-play = Tocar (Shift+clique: próximo rolo)
 screen-box-mute = Mudo
 screen-box-solo = Solo
-screen-box-roll = Rolo
 screen-reset = Zerar
 screen-reset-armed = Certeza?
 screen-play-all = Tocar tudo
