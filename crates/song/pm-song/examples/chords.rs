@@ -13,9 +13,12 @@
 //! (Viterbi, a fixed cost per change of chord), and a vocabulary of every chord or only major and
 //! minor.
 //!
+//! A chart is believed as it is written; the list reports the transposition and the offset in
+//! beats that would suit it best, and the totals how many charts would read better so moved.
+//!
 //! Identical files are read once, and files whose path holds `CHORDS_EXCLUDE` not at all: the
 //! change cost was tuned on one folder, and the rest of a corpus scores it unseen. `CHORDS_LIST` lists every file scored with its accuracy and the
-//! transposition and time offset that would suit its chart best; `CHORDS_SHOW=<text>` prints, for
+//! transposition and offset that would suit its chart best; `CHORDS_SHOW=<text>` prints, for
 //! every file whose path holds the text, the chart and the detection bar by bar.
 //!
 //! ```text
@@ -27,7 +30,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use midly::{MetaMessage, Smf, Timing, TrackEventKind};
-use pm_song::Song;
+use pm_song::{Beat, Song};
 
 /// How often the chart and the detection are compared, in microseconds.
 const SAMPLE_US: u64 = 50_000;
@@ -37,13 +40,11 @@ const MIN_SYMBOLS: usize = 8;
 const UNMARKED_SHARE: f64 = 0.8;
 /// The share of `%`-marked events that must read as chord symbols for them to be a chart.
 const MARKED_SHARE: f64 = 0.5;
-/// The time offsets tried between the chart and the music, in microseconds (positive: the chart
-/// is read later than it is written).
-const OFFSETS_US: [i64; 7] = [
-    -1_000_000, -500_000, -250_000, 0, 250_000, 500_000, 1_000_000,
-];
-/// The offset that is no offset, as an index into [`OFFSETS_US`].
-const NO_OFFSET: usize = 3;
+/// The offsets tried between the chart and the music, in beats (positive: the chart is written
+/// that many beats ahead of the music it names).
+const OFFSETS_BEATS: [i32; 9] = [-8, -4, -2, -1, 0, 1, 2, 4, 8];
+/// The offset that is no offset, as an index into [`OFFSETS_BEATS`].
+const NO_OFFSET: usize = 4;
 
 // ---------------------------------------------------------------------------------------------
 // Chords
@@ -492,6 +493,8 @@ struct Chart {
     source: Source,
     /// Symbols by time.
     symbols: Vec<(u64, Symbol)>,
+    /// The symbols as written, in event order.
+    written: Vec<String>,
     /// Events that looked like chord symbols but were not understood.
     unread: Vec<String>,
 }
@@ -525,6 +528,9 @@ fn find_chart(smf: &Smf) -> Option<Chart> {
             }
             let (marked, body) = match text.strip_prefix('%') {
                 Some(body) => (true, body),
+                // In an unmarked lyric stream a trailing `-` joins syllables (`C-`, `G7-`): the
+                // minor sign is read only in marked, solfège charts.
+                None if kind == 5 => (false, text.trim_end_matches('-')),
                 None => (false, text),
             };
             streams.entry(kind).or_default().push((
@@ -546,17 +552,25 @@ fn find_chart(smf: &Smf) -> Option<Chart> {
                 (source, events.iter().collect(), false, UNMARKED_SHARE)
             };
             let mut symbols = Vec::new();
+            let mut written = Vec::new();
             let mut unread = Vec::new();
             for (time, text, _) in &candidates {
                 match parse_symbol(text, latin) {
-                    Some(symbol) => symbols.push((*time, symbol)),
+                    Some(symbol) => {
+                        symbols.push((*time, symbol));
+                        written.push(text.clone());
+                    }
                     None => unread.push(text.clone()),
                 }
             }
             let distinct_times = symbols.iter().map(|s| s.0).collect::<HashSet<_>>().len();
+            // Markers `A`, `B`, `C` name a song's sections, not its chords: an unmarked chart of
+            // single letters is not believed.
+            let letters_only = source != Source::Marked && written.iter().all(|t| t.len() == 1);
             if symbols.len() < MIN_SYMBOLS
                 || (symbols.len() as f64) < candidates.len() as f64 * share
                 || distinct_times < MIN_SYMBOLS
+                || letters_only
             {
                 continue;
             }
@@ -568,6 +582,7 @@ fn find_chart(smf: &Smf) -> Option<Chart> {
                 best = Some(Chart {
                     source,
                     symbols,
+                    written,
                     unread,
                 });
             }
@@ -941,13 +956,31 @@ fn detected_at(detection: &[((u64, u64), Option<Chord>)], t: u64) -> Option<Chor
     detection.get(i.checked_sub(1)?).and_then(|d| d.1)
 }
 
-/// The chart against the detection, the chart moved by `offset_us` and transposed by
-/// `transpose` semitones.
+/// `t` moved by `k` beats, keeping its place within the beat.
+fn shift(beats: &[Beat], t: u64, k: i32) -> u64 {
+    if k == 0 || beats.len() < 2 {
+        return t;
+    }
+    let last = beats.len() - 2;
+    let i = beats
+        .partition_point(|b| b.time_us <= t)
+        .saturating_sub(1)
+        .min(last);
+    let (a, b) = (beats[i].time_us, beats[i + 1].time_us);
+    let within = (t as f64 - a as f64) / (b - a).max(1) as f64;
+    let j = (i as i64 + i64::from(k)).clamp(0, last as i64) as usize;
+    let (a, b) = (beats[j].time_us, beats[j + 1].time_us);
+    (a as f64 + within * (b - a) as f64).max(0.0) as u64
+}
+
+/// The chart against the detection, the chart read `offset_beats` beats ahead of the music and
+/// transposed by `transpose` semitones.
 fn score(
     chart: &Chart,
     detection: &[((u64, u64), Option<Chord>)],
+    beats: &[Beat],
     end_us: u64,
-    offset_us: i64,
+    offset_beats: i32,
     transpose: u8,
 ) -> Tally {
     let mut tally = Tally::default();
@@ -956,7 +989,7 @@ fn score(
     };
     let mut t = first;
     while t < end_us {
-        let chart_t = t.saturating_add_signed(-offset_us);
+        let chart_t = shift(beats, t, -offset_beats);
         let truth = symbol_at(&chart.symbols, chart_t);
         if let (Some(Symbol::Chord(truth)), Some(d)) = (truth, detected_at(detection, t)) {
             let truth = Chord {
@@ -1088,7 +1121,9 @@ fn main() {
     let mut unread: BTreeMap<String, usize> = BTreeMap::new();
     let mut totals = [Tally::default(); VARIANTS.len()];
     let mut per_file_majmin: Vec<Vec<f64>> = vec![Vec::new(); VARIANTS.len()];
-    let mut offsets = [Tally::default(); OFFSETS_US.len()];
+    let mut offsets = [Tally::default(); OFFSETS_BEATS.len()];
+    let mut shifted: BTreeMap<i32, usize> = BTreeMap::new();
+    let mut aligned = Tally::default();
     let mut sweep = [Tally::default(); COSTS.len()];
     let mut mistakes = [0u64; CONFUSIONS.len()];
     let mut transposed = 0usize;
@@ -1128,6 +1163,7 @@ fn main() {
             *unread.entry(text.clone()).or_default() += 1;
         }
         let end_us = song.notes.iter().map(|n| n.end_us).max().unwrap_or(0);
+        let beats = &song.tempo_map.beats;
         for w in chart.symbols.windows(2) {
             if let Symbol::Chord(c) = w[0].1 {
                 *truth_kinds.entry(c.kind).or_default() += (w[1].0 - w[0].0) / SAMPLE_US;
@@ -1142,7 +1178,7 @@ fn main() {
             if v == MAIN_VARIANT {
                 detect_time += t0.elapsed();
             }
-            let tally = score(&chart, &detection, end_us, 0, 0);
+            let tally = score(&chart, &detection, beats, end_us, 0, 0);
             totals[v].add(&tally);
             if tally.majmin.0 > 0 {
                 per_file_majmin[v].push(pct(tally.majmin));
@@ -1163,14 +1199,40 @@ fn main() {
                 change_cost: Some(cost),
                 ..VARIANTS[MAIN_VARIANT]
             };
-            sweep[c].add(&score(&chart, &detect(&song, &variant), end_us, 0, 0));
+            sweep[c].add(&score(
+                &chart,
+                &detect(&song, &variant),
+                beats,
+                end_us,
+                0,
+                0,
+            ));
         }
 
-        for (o, &offset) in OFFSETS_US.iter().enumerate() {
-            offsets[o].add(&score(&chart, &detection, end_us, offset, 0));
+        let by_offset: Vec<Tally> = OFFSETS_BEATS
+            .iter()
+            .map(|&k| score(&chart, &detection, beats, end_us, k, 0))
+            .collect();
+        for (total, t) in offsets.iter_mut().zip(&by_offset) {
+            total.add(t);
         }
+        let best_offset = (0..OFFSETS_BEATS.len())
+            .max_by(|&a, &b| {
+                pct(by_offset[a].majmin)
+                    .partial_cmp(&pct(by_offset[b].majmin))
+                    .unwrap_or(std::cmp::Ordering::Equal)
+            })
+            .unwrap_or(NO_OFFSET);
+        let best_offset =
+            if pct(by_offset[best_offset].majmin) - pct(by_offset[NO_OFFSET].majmin) >= 25.0 {
+                *shifted.entry(OFFSETS_BEATS[best_offset]).or_default() += 1;
+                best_offset
+            } else {
+                NO_OFFSET
+            };
+        aligned.add(&by_offset[best_offset]);
         let by_transposition: Vec<Tally> = (0..12)
-            .map(|k| score(&chart, &detection, end_us, 0, k))
+            .map(|k| score(&chart, &detection, beats, end_us, 0, k))
             .collect();
         let best_k = (0..12)
             .max_by(|&a, &b| {
@@ -1189,23 +1251,14 @@ fn main() {
         corrected.add(&by_transposition[best_k]);
 
         if list {
-            let best_offset = (0..OFFSETS_US.len())
-                .max_by(|&a, &b| {
-                    pct(score(&chart, &detection, end_us, OFFSETS_US[a], 0).majmin)
-                        .partial_cmp(&pct(
-                            score(&chart, &detection, end_us, OFFSETS_US[b], 0).majmin
-                        ))
-                        .unwrap_or(std::cmp::Ordering::Equal)
-                })
-                .unwrap_or(NO_OFFSET);
             println!(
-                "{:5.1}% maj/min {:5.1}% root {:5} samples  {:?}  transpose {:+} offset {:+}ms  {}",
+                "{:5.1}% maj/min {:5.1}% root {:5} samples  {:?}  transpose {:+} ahead {:+} beats  {}",
                 pct(tally.majmin),
                 pct(tally.root),
                 tally.root.0,
                 chart.source,
                 best_k,
-                OFFSETS_US[best_offset] / 1000,
+                OFFSETS_BEATS[best_offset],
                 path.display()
             );
         }
@@ -1276,10 +1329,14 @@ fn main() {
     for (name, n) in CONFUSIONS.iter().zip(mistakes) {
         println!("  {name:40} {:5.1}%", n as f64 * 100.0 / wrong as f64);
     }
-    println!("\nMaj-min accuracy with the chart moved in time:");
-    for (o, &offset) in OFFSETS_US.iter().enumerate() {
-        println!("  {:+6} ms {:5.1}%", offset / 1000, pct(offsets[o].majmin));
+    println!("\nMaj-min accuracy with every chart read ahead of the music by:");
+    for (o, &offset) in OFFSETS_BEATS.iter().enumerate() {
+        println!("  {offset:+3} beats {:5.1}%", pct(offsets[o].majmin));
     }
+    println!(
+        "Charts that read best ahead or behind, by beats: {shifted:?}; with each moved: maj-min {:.1}%",
+        pct(aligned.majmin)
+    );
     println!(
         "\nDetection ({}): {:.0?} for {:.0?} of music",
         VARIANTS[MAIN_VARIANT].name, detect_time, song_time
@@ -1304,6 +1361,11 @@ fn median(values: &mut [f64]) -> f64 {
 /// The chart and the detection, bar by bar: the chart's symbol and the detection on each beat.
 fn show_bars(path: &Path, song: &Song, chart: &Chart, detection: &[((u64, u64), Option<Chord>)]) {
     println!("\n{}", path.display());
+    println!(
+        "{:?}, written: {:?}",
+        chart.source,
+        chart.written.iter().take(16).collect::<Vec<_>>()
+    );
     let mut line = String::new();
     for beat in &song.tempo_map.beats {
         if beat.is_downbeat() && !line.is_empty() {
