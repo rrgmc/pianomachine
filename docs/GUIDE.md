@@ -423,8 +423,10 @@ transposed song still shows the chords of the original key.
 
 **Chords on the columns** (Settings, under Experimental; off at first, or `--roll-chords
 off|chart|detected|struck`) draws a faint line across a column where each chord starts, falling
-with the notes, with the chord's name above it, as large as the notes' names, at the column's left or,
-past the notes there, the first free place to the right. **The song's chart** shows the chords the
+with the notes, with the chord's name above it, always at the far left of the column. While a
+column has chords to show, its keys start a little further right to keep that strip clear, so the
+names stay in one place as the song plays and never sit on a falling note. The strip holds a
+three-letter name (`C`, `Am`, `F#`); a longer one (`Cmaj7`) is drawn smaller to fit it. **The song's chart** shows the chords the
 file marks, as written, on every column. **Detected per part** names the chords each part plays
 from its own notes (`Am7`, `F#`, `C/E`, following a transposition), on the column of the part that
 holds the most chords: a part that plays one note at a time, such as the tune or the bass,

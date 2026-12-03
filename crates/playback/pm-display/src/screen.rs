@@ -43,7 +43,7 @@ use crate::sections::{Change, Glide, Sections, widest_together};
 use crate::text::Text;
 use crate::view::{
     self, DrumLane, DrumLanes, DrumStrip, Frame, Keys, Lit, Paint, PartView, PianoRoll, draw_label,
-    draw_octave, note_boxes, pass_boxes, rgb, run_starts,
+    draw_octave, pass_boxes, rgb, run_starts,
 };
 
 /// The text drawn over the screen.
@@ -670,12 +670,17 @@ impl Screen {
         let fit = shown
             .filter(|s| s.auto_fit && !drums_only)
             .map(|s| self.fitted_at(&s, now_us));
+        // The slot the chords' names take at each column's left, while there are chords to show.
+        let slot = shown
+            .filter(|s| !drums_only && self.has_roll_chords(*s))
+            .map_or(0.0, |_| roll_chords::slot_width(text));
         let lay_out = |ranges: &[KeyRange]| {
             lay_out_columns(
                 ranges,
                 strip_w,
                 room - strip_w,
                 keys_h * Self::MAX_WHITE_SHARE,
+                slot,
             )
         };
         let boards: Vec<Keyboard> = match &fit {
@@ -762,24 +767,15 @@ impl Screen {
             }
             // The chords' lines under the notes, their names over them.
             if !drums_only {
-                let none = vec![Vec::new(); frames.len()];
-                self.draw_roll_chords(canvas, (text, Layer::Lines), &frames, &none, shown)?;
+                self.draw_roll_chords(canvas, (text, Layer::Lines), &frames, shown)?;
             }
-            let mut boxes = self.draw_notes(canvas, &frames, shown, &mut lits)?;
+            self.draw_notes(canvas, &frames, shown, &mut lits)?;
             if drums_only {
                 // No keys, so no notes on them to click.
                 self.note_spots.borrow_mut().clear();
             }
-            // Auto-fit's arrows too: a chord's name keeps clear of them as of the notes.
-            if let Some(fit) = &fit {
-                for ((frame, change), boxes) in frames.iter().zip(&fit.coming).zip(&mut boxes) {
-                    if let Some(change) = change {
-                        boxes.extend(fit_arrows(frame, *change));
-                    }
-                }
-            }
             if !drums_only {
-                self.draw_roll_chords(canvas, (text, Layer::Names), &frames, &boxes, shown)?;
+                self.draw_roll_chords(canvas, (text, Layer::Names), &frames, shown)?;
             }
             if let Some(fit) = &fit {
                 for (frame, change) in frames.iter().zip(&fit.coming) {
@@ -1262,16 +1258,13 @@ impl Screen {
     /// with no part played on it shows no notes. With [`Shown::drums_always`], the drum notes of
     /// the parts not drawn so, hidden or out of focus included, are drawn dimmed too, under the
     /// rest, as a guide. Otherwise a part hidden and not played is drawn in none of these ways.
-    ///
-    /// Returns the boxes drawn on each column, by frame, for the chords' names to keep clear of.
     fn draw_notes(
         &self,
         canvas: &mut WindowCanvas,
         frames: &[Frame],
         shown: Shown,
         lits: &mut [Lit],
-    ) -> Result<Vec<Vec<FRect>>, sdl3::Error> {
-        let mut boxes = vec![Vec::new(); frames.len()];
+    ) -> Result<(), sdl3::Error> {
         // One column per frame: a part on a column past them falls on the last.
         let place = Place {
             count: frames.len().saturating_sub(usize::from(shown.every)).max(1),
@@ -1333,10 +1326,6 @@ impl Screen {
                 paint,
                 &mut lits[column],
             )?;
-            // Once a part, in its first pass, which finds both passes' boxes.
-            if !is_guide && keys == Keys::White {
-                boxes[column].extend(note_boxes(&frames[column], notes));
-            }
             // In the order drawn, so the last spot holding a point is the note on top there.
             if !is_guide && part < self.views.len() {
                 self.note_spots
@@ -1344,18 +1333,30 @@ impl Screen {
                     .extend(pass_boxes(&frames[column], notes, keys).map(|spot| (spot, part)));
             }
         }
-        Ok(boxes)
+        Ok(())
+    }
+
+    /// Whether the columns have chords to show: the setting is on, and the source it names has
+    /// named a chord. Only then do the columns keep [a slot](roll_chords::slot_width) for the
+    /// names, so a song with no chords loses no room to them.
+    fn has_roll_chords(&self, shown: Shown) -> bool {
+        match shown.roll_chords {
+            RollChords::Off => false,
+            RollChords::Chart => !shown.song.chord_marks.is_empty(),
+            RollChords::Detected | RollChords::Struck => {
+                self.part_chords_us.iter().any(|&us| us > 0)
+            }
+        }
     }
 
     /// The `layer` of the chords [`Shown::roll_chords`] asks for, across each column of `frames`:
     /// the song's chart on every column, or on each the chords of the part drawn on it that names
-    /// chords longest. Each name keeps clear of its column's `boxes`, by frame.
+    /// chords longest. Each name goes in the slot kept clear at its column's left.
     fn draw_roll_chords(
         &self,
         canvas: &mut WindowCanvas,
         (text, layer): (&Text, Layer),
         frames: &[Frame],
-        boxes: &[Vec<FRect>],
         shown: Shown,
     ) -> Result<(), sdl3::Error> {
         match shown.roll_chords {
@@ -1383,12 +1384,11 @@ impl Screen {
                     })
                     .collect();
                 let map = &shown.song.tempo_map;
-                for (frame, boxes) in frames.iter().zip(boxes) {
+                for frame in frames {
                     roll_chords::draw(
                         canvas,
                         (text, layer),
                         frame,
-                        boxes,
                         &in_view,
                         (map, shown.last_chord),
                     )?;
@@ -1402,7 +1402,7 @@ impl Screen {
                 };
                 let place = Place::of(&shown);
                 let on_columns = self.column_parts(shown.played, shown.hidden, place);
-                for ((frame, parts), boxes) in frames.iter().zip(&on_columns).zip(boxes) {
+                for (frame, parts) in frames.iter().zip(&on_columns) {
                     let named = |p: &&usize| self.part_chords_us.get(**p).copied().unwrap_or(0);
                     let Some(&part) = parts.iter().filter(|p| named(p) > 0).max_by_key(named)
                     else {
@@ -1412,7 +1412,6 @@ impl Screen {
                         canvas,
                         (text, layer),
                         frame,
-                        boxes,
                         &marks[part],
                         (&shown.song.tempo_map, shown.last_chord),
                     )?;
@@ -1622,11 +1621,27 @@ impl<'a> Place<'a> {
 /// Lays the columns' keys out in the `width` pixels from `left`, left to right in the order of
 /// `ranges`, [`Screen::COLUMN_GAP`] apart, every white key as wide, no wider than `max_white`, and
 /// all centered together when that leaves room. One column is centered on its own.
-fn lay_out_columns(ranges: &[KeyRange], left: f32, width: f32, max_white: f32) -> Vec<Keyboard> {
+///
+/// `reserve` pixels are left clear before each column's keys, for the chords' names
+/// ([`roll_chords::slot_width`]): the keys start that much further right, so a name drawn there
+/// never meets a falling box. It is the same on every column, so the columns keep one key width.
+fn lay_out_columns(
+    ranges: &[KeyRange],
+    left: f32,
+    width: f32,
+    max_white: f32,
+    reserve: f32,
+) -> Vec<Keyboard> {
     if let [range] = ranges {
-        return vec![Keyboard::centered(*range, left, width, max_white)];
+        return vec![Keyboard::centered(
+            *range,
+            left + reserve,
+            (width - reserve).max(1.0),
+            max_white,
+        )];
     }
-    let gaps = ranges.len().saturating_sub(1) as f32 * Screen::COLUMN_GAP;
+    let gaps =
+        ranges.len().saturating_sub(1) as f32 * Screen::COLUMN_GAP + ranges.len() as f32 * reserve;
     let whites: f32 = ranges.iter().map(|r| f32::from(r.white_keys())).sum();
     let white = ((width - gaps).max(1.0) / whites.max(1.0)).min(max_white);
     let used = white * whites + gaps;
@@ -1635,6 +1650,7 @@ fn lay_out_columns(ranges: &[KeyRange], left: f32, width: f32, max_white: f32) -
         .iter()
         .map(|&range| {
             let w = white * f32::from(range.white_keys());
+            x += reserve;
             let board = Keyboard::within(range, x, w);
             x += w + Screen::COLUMN_GAP;
             board
@@ -2125,21 +2141,6 @@ fn fit_arrow_ends(frame: &Frame, change: Change) -> impl Iterator<Item = (f32, f
         .filter(|(way, _, _)| *way != 0.0)
 }
 
-/// The box around each pair of arrows [`draw_fit_change`] draws for `change` on `frame`'s column.
-fn fit_arrows(frame: &Frame, change: Change) -> impl Iterator<Item = FRect> {
-    let y = frame.y_of(change.at_us);
-    // From a pixel outside the first chevron's arm to one past the second's, each three wide.
-    let w = 2.0 * ARROW + 5.0;
-    fit_arrow_ends(frame, change).map(move |(_, inner_x, inward)| {
-        let x = if inward > 0.0 {
-            inner_x - 1.0
-        } else {
-            inner_x + 1.0 - w
-        };
-        FRect::new(x, y - 2.0 * ARROW - 5.0, w, 2.0 * ARROW)
-    })
-}
-
 /// A chevron centered on `center`, `size` pixels from its point to its arms, its point toward
 /// `way`: -1 left, 1 right; three pixels thick.
 fn draw_chevron(
@@ -2204,63 +2205,6 @@ impl Falling {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn the_fit_arrows_are_boxed_at_the_ends_that_move() {
-        let keyboard = Keyboard::within(
-            KeyRange {
-                first: 48,
-                last: 72,
-            },
-            0.0,
-            300.0,
-        );
-        let (left, right) = keyboard.edges();
-        let frame = Frame {
-            keyboard: &keyboard,
-            top: 0.0,
-            hit_y: 500.0,
-            now_us: 0,
-            lookahead_us: 1_000,
-            drums: None,
-            muted_lanes: [false; DrumLane::ALL.len()],
-            names: true,
-            repeated_names: true,
-        };
-        // Keys come in at the left only, at 500 us: halfway down, y 250.
-        let change = Change {
-            at_us: 500,
-            from: KeyRange {
-                first: 52,
-                last: 72,
-            },
-            to: KeyRange {
-                first: 48,
-                last: 72,
-            },
-        };
-        let boxes: Vec<FRect> = fit_arrows(&frame, change).collect();
-        assert_eq!(boxes.len(), 1, "the right end stays");
-        let b = boxes[0];
-        // The chevrons: centers left + 6 + 4.5 and + 16.5, arms and points 4.5 and a pixel out.
-        assert_eq!((b.x, b.x + b.w), (left + 5.0, left + 28.0));
-        // Each chevron's arms reach `ARROW` above and below its middle, 5 + `ARROW` over the line.
-        assert_eq!((b.y, b.y + b.h), (250.0 - 23.0, 250.0 - 5.0));
-        // Both ends moving: a box at each, the right one mirrored.
-        let both = Change {
-            to: KeyRange {
-                first: 48,
-                last: 70,
-            },
-            ..change
-        };
-        let boxes: Vec<FRect> = fit_arrows(&frame, both).collect();
-        assert_eq!(boxes.len(), 2);
-        assert_eq!(
-            (boxes[1].x, boxes[1].x + boxes[1].w),
-            (right - 28.0, right - 5.0)
-        );
-    }
 
     #[test]
     fn a_click_on_a_note_finds_the_part_drawn_on_top() {
@@ -3292,7 +3236,7 @@ mod tests {
             first: 60,
             last: 72,
         };
-        let boards = lay_out_columns(&[main, second], 100.0, 1016.0, 1000.0);
+        let boards = lay_out_columns(&[main, second], 100.0, 1016.0, 1000.0, 0.0);
         let [a, b] = &boards[..] else {
             panic!("two columns: {boards:?}");
         };
@@ -3304,12 +3248,12 @@ mod tests {
         assert!((start - end - Screen::COLUMN_GAP).abs() < 1e-3);
         assert!((b.span(72).map(|s| s.x + s.w).expect("C5") - 1116.0).abs() < 1e-3);
         // Capped keys: the columns are centered together.
-        let boards = lay_out_columns(&[main, second], 0.0, 1016.0, 20.0);
+        let boards = lay_out_columns(&[main, second], 0.0, 1016.0, 20.0, 0.0);
         let left = boards[0].span(36).expect("C2").x;
         let right = boards[1].span(72).map(|s| s.x + s.w).expect("C5");
         assert!((left - (1016.0 - right)).abs() < 1e-3, "{left} {right}");
         // Three: two gaps, every key as wide, left to right.
-        let boards = lay_out_columns(&[main, second, second], 0.0, 1032.0, 1000.0);
+        let boards = lay_out_columns(&[main, second, second], 0.0, 1032.0, 1000.0, 0.0);
         assert_eq!(boards.len(), 3);
         assert!((boards[0].white_width() - 1000.0 / 38.0).abs() < 1e-3);
         assert!(

@@ -2,9 +2,14 @@
 //! across the column at the moment the chord starts, falling with the notes so it reaches the
 //! keyboard as the chord sounds, and the chord's name just above it, in the main text size scaled
 //! to [`NAME_SCALE`], a step below the note names in the falling boxes. The line is drawn before
-//! the notes, under them ([`Layer::Lines`]), so it never crosses a note's box; the name after them,
-//! over them ([`Layer::Names`]), so a long note never hides it, at the column's left, or slid right
-//! to the first place no note box crosses, so it never covers a note's name either.
+//! the notes, under them ([`Layer::Lines`]), so it never crosses a note's box; the name after
+//! them, over them ([`Layer::Names`]), so a long note never hides it.
+//!
+//! **Every name is drawn at the far left of its column**, in a slot kept clear of the keys for
+//! them ([`slot_width`]): while the columns show chords, each column's keys start that much
+//! further right, so no falling box ever reaches the slot and a name never has to move aside. The
+//! slot holds a three-character name at [`NAME_SCALE`]; a longer one is drawn smaller, enough to
+//! fit it ([`name_scale`]), rather than widening the slot or leaving the column.
 //!
 //! The chords come from one of two sources ([`RollChords`]): the song's own chart
 //! ([`Song::chord_marks`], as written, the same on every column), or chords detected from each
@@ -99,11 +104,34 @@ const PLATE: Color = Color::RGBA(12, 14, 22, 200);
 /// How long the last chord stays named in the corner after it ends, with no chord after it: long
 /// enough to bridge a chord played short, short enough that a break clears it.
 const LINGER_US: u64 = 2_000_000;
-/// Room between a name and the line under it, and the column's left edge, in pixels.
+/// Room between a name and the line under it, and either edge of its slot, in pixels.
 const PAD: f32 = 3.0;
-/// A chord name's size against the main text size: a step below the note names in the boxes, so
-/// it reads without standing out over them.
-const NAME_SCALE: f32 = 0.8;
+/// A chord name's size against the main text size: two steps below the note names in the boxes,
+/// so it reads without standing out over them and its slot stays narrow.
+const NAME_SCALE: f32 = 0.7;
+/// The name the slot is measured for: three characters, which holds a triad (`C`, `Am`, `F#m`)
+/// whole at [`NAME_SCALE`]. A longer name is shrunk into the same slot rather than widening it,
+/// since the slot is room taken from the keys on every column.
+const SLOT_SAMPLE: &str = "Cm7";
+
+/// How much room the chords' names take at the left of a column, in pixels: [`SLOT_SAMPLE`] at
+/// [`NAME_SCALE`], with [`PAD`] on either side. The columns leave this much clear of their keys
+/// while they show chords, so a name is always drawn in the same place.
+pub fn slot_width(text: &Text) -> f32 {
+    text.width(SLOT_SAMPLE) * NAME_SCALE + 2.0 * PAD
+}
+
+/// The size `name` is drawn at to fit a slot `slot` wide: [`NAME_SCALE`], or less for a name
+/// longer than [`SLOT_SAMPLE`].
+fn name_scale(width: f32, slot: f32) -> f32 {
+    let room = (slot - 2.0 * PAD).max(1.0);
+    let wanted = width * NAME_SCALE;
+    if wanted > room {
+        NAME_SCALE * room / wanted
+    } else {
+        NAME_SCALE
+    }
+}
 
 /// Which part of the chords [`draw`] draws: the lines go under the notes, the names over them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -245,51 +273,25 @@ pub(crate) fn draw_last(
     text.draw_scaled(canvas, name, plate.x + PAD, plate.y, LAST, 1.0)
 }
 
-/// Where a name `w` wide goes between `left` and `right` across the band from `top` to `bottom`:
-/// the leftmost place, [`PAD`] in from the edge and clear of every one of `boxes` that crosses the
-/// band by [`PAD`]; `None` when the boxes leave no such place.
-fn clear_x(left: f32, right: f32, top: f32, bottom: f32, w: f32, boxes: &[FRect]) -> Option<f32> {
-    let mut across: Vec<(f32, f32)> = boxes
-        .iter()
-        .filter(|b| b.y < bottom && b.y + b.h > top)
-        .map(|b| (b.x, b.x + b.w))
-        .collect();
-    across.sort_by(|a, b| a.0.total_cmp(&b.0));
-    let mut x = left + PAD;
-    for (from, to) in across {
-        if from >= x + w + PAD {
-            break;
-        }
-        x = x.max(to + PAD);
-    }
-    (x + w + PAD <= right).then_some(x)
-}
-
-/// Where each of `marks` (by time) is drawn: the line's height, from `y_of`, and the name over
-/// it, with its left edge, when it has room: it stays below `top` and clear of the name drawn
-/// before it (the chord before, lower down), `label_h` high, and clear of `boxes` between `left`
-/// and `right` (see [`clear_x`]), `width` wide. A name with no room is left out; its line is drawn.
+/// Where each of `marks` (by time) is drawn: the line's height, from `y_of`, and whether its
+/// name is drawn over it, `label_h` high. A name is left out when it would go above `top`, or
+/// over the name drawn before it (the chord before, lower down); its line is drawn all the same.
 pub(crate) fn placed<'a>(
     marks: impl Iterator<Item = (u64, &'a str)>,
     y_of: impl Fn(u64) -> f32,
     top: f32,
     label_h: f32,
-    (left, right): (f32, f32),
-    width: impl Fn(&str) -> f32,
-    boxes: &[FRect],
-) -> Vec<(f32, Option<(f32, &'a str)>)> {
+) -> Vec<(f32, Option<&'a str>)> {
     let mut lowest_free = f32::INFINITY;
     marks
         .map(|(t, name)| {
             let y = y_of(t);
             let label_top = y - PAD - label_h;
-            let x = (label_top >= top && y - PAD <= lowest_free)
-                .then(|| clear_x(left, right, label_top, y - PAD, width(name), boxes))
-                .flatten();
-            if x.is_some() {
+            let named = label_top >= top && y - PAD <= lowest_free;
+            if named {
                 lowest_free = label_top;
             }
-            (y, x.map(|x| (x, name)))
+            (y, named.then_some(name))
         })
         .collect()
 }
@@ -332,15 +334,14 @@ pub(crate) fn draw_beats_across(
 }
 
 /// Draws `layer` of `marks` (by time, as `(start, end, name)`) on `frame`'s column: the lines, or
-/// the names in `text` scaled to [`NAME_SCALE`], clear of the note `boxes` drawn on it; a chord
-/// held for more than half the column named again at the bars of `map` ([`with_repeats`]); with
-/// `last`, the chord that last reached the keyboard named in the column's top-right corner too
-/// ([`draw_last`]).
+/// the names in `text` scaled to [`NAME_SCALE`], in the slot kept clear at the column's left
+/// ([`slot_width`]); a chord held for more than half the column named again at the bars of `map`
+/// ([`with_repeats`]); with `last`, the chord that last reached the keyboard named in the
+/// column's top-right corner too ([`draw_last`]).
 pub(crate) fn draw<S: AsRef<str>>(
     canvas: &mut WindowCanvas,
     (text, layer): (&Text, Layer),
     frame: &Frame,
-    boxes: &[FRect],
     marks: &[(u64, u64, S)],
     (map, last): (&TempoMap, bool),
 ) -> Result<(), sdl3::Error> {
@@ -362,19 +363,19 @@ pub(crate) fn draw<S: AsRef<str>>(
         canvas.set_blend_mode(BlendMode::None);
         return Ok(());
     }
+    let slot = slot_width(text);
     let placed = placed(
         shown.iter().map(|&(t, name, _)| (t, name)),
         |t| frame.y_of(t),
         frame.top,
         text.line_height() * NAME_SCALE,
-        (left, right),
-        |name| text.width(name) * NAME_SCALE,
-        boxes,
     );
     for (y, name) in placed {
-        if let Some((x, name)) = name {
+        if let Some(name) = name {
+            let scale = name_scale(text.width(name), slot);
             let h = text.line_height() * NAME_SCALE;
-            text.draw_scaled(canvas, name, x, y - PAD - h, LABEL, NAME_SCALE)?;
+            let x = left - slot + PAD;
+            text.draw_scaled(canvas, name, x, y - PAD - h, LABEL, scale)?;
         }
     }
     match last_passed(marks, frame.now_us, LINGER_US) {
@@ -493,21 +494,13 @@ mod tests {
         // One pixel a microsecond, falling to 1000 at 0: the hit line.
         let y_of = |t: u64| 1_000.0 - t as f32;
         let marks = [(0u64, "C"), (5, "Cm"), (100, "G"), (990, "F")];
-        let placed = placed(
-            marks.into_iter(),
-            y_of,
-            0.0,
-            12.0,
-            (0.0, 500.0),
-            |_| 20.0,
-            &[],
-        );
+        let placed = placed(marks.into_iter(), y_of, 0.0, 12.0);
         assert_eq!(
             placed,
             [
-                (1_000.0, Some((PAD, "C"))),
+                (1_000.0, Some("C")),
                 (995.0, None),
-                (900.0, Some((PAD, "G"))),
+                (900.0, Some("G")),
                 (10.0, None)
             ],
             "too close to the name below, then above the top"
@@ -515,24 +508,20 @@ mod tests {
     }
 
     #[test]
-    fn a_name_slides_right_past_the_boxes_across_it() {
-        // A name 20 wide, its band 80 to 97, on a column from 0 to 200.
-        let band = |boxes: &[FRect]| clear_x(0.0, 200.0, 80.0, 97.0, 20.0, boxes);
-        assert_eq!(band(&[]), Some(PAD), "nothing in the way: the left edge");
-        // A box above the band and one below it are not in the way.
-        let clear = [
-            FRect::new(0.0, 0.0, 50.0, 80.0),
-            FRect::new(0.0, 97.0, 50.0, 40.0),
-        ];
-        assert_eq!(band(&clear), Some(PAD));
-        // Two boxes in the way, a gap too narrow between them, then room.
-        let crossing = [
-            FRect::new(30.0, 50.0, 10.0, 60.0),
-            FRect::new(2.0, 90.0, 10.0, 40.0),
-            FRect::new(55.0, 85.0, 10.0, 5.0),
-        ];
-        assert_eq!(band(&crossing), Some(65.0 + PAD));
-        // A column full across the band has no room.
-        assert_eq!(band(&[FRect::new(0.0, 0.0, 200.0, 200.0)]), None);
+    fn a_name_longer_than_the_slot_is_shrunk_into_it() {
+        // A slot holding a name 40 wide at `NAME_SCALE`, plus the padding on either side.
+        let slot = 40.0 * NAME_SCALE + 2.0 * PAD;
+        assert_eq!(name_scale(40.0, slot), NAME_SCALE, "a name the slot holds");
+        assert_eq!(
+            name_scale(10.0, slot),
+            NAME_SCALE,
+            "a short one is not grown"
+        );
+        let long = name_scale(80.0, slot);
+        assert!(long < NAME_SCALE, "a longer one is shrunk: {long}");
+        assert!(
+            (80.0 * long - 40.0 * NAME_SCALE).abs() < 1e-3,
+            "shrunk to just fit the slot"
+        );
     }
 }

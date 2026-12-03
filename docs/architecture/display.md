@@ -172,14 +172,14 @@ before the notes, so the notes cover them.
 
 `roll_chords::draw` draws, over one column's `Frame`, a line one pixel high across the keyboard's
 `edges` at `Frame::y_of` each mark's start, blended faint, and the mark's name in the main `Text`
-above it. `roll_chords::placed` decides with no SDL which marks between now and the lookahead are
-drawn, which keep their name and where it goes: at the column's left, or slid right by `clear_x` to
-the first place no note box crosses the name's band, so it covers no note's name. The boxes are
-what `Screen::draw_notes` returns, per column, from `view::note_boxes`, the rectangles `PianoRoll`
-draws, and from `fit_arrows` the boxes around auto-fit's arrows on that column (`draw_fit_change`'s
-chevrons, from `fit_arrow_ends`, which both share). A mark whose name would rise past the falling
-area's top, overlap the name of the mark below it, or find no gap between the boxes keeps only its
-line.
+above it, at the left of the slot `roll_chords::slot_width` reserves outside the keys.
+`Screen::draw_stage` passes that width to `lay_out_columns` as its `reserve`, so every column's
+keys start that much further right, but only while `Screen::has_roll_chords` says the setting has
+chords to show. The slot holds `SLOT_SAMPLE` at `NAME_SCALE`; `name_scale` shrinks a longer name
+into it. `roll_chords::placed` decides with no SDL which marks between now and the lookahead are
+drawn and which keep their name: a mark whose name would rise past the falling area's top, or
+overlap the name of the mark below it, keeps only its line. Nothing has to dodge the notes, so
+there are no note boxes to collect: `Screen::draw_notes` returns none.
 
 A chord held long is named again: `roll_chords::with_repeats` adds, to the marks `in_view` gives
 (with the one before the view, the chord sounding now), the first `Beat::is_downbeat` at least half

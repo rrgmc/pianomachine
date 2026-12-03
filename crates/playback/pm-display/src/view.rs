@@ -472,20 +472,9 @@ impl PartView for PianoRoll {
 const CHORD_US: u64 = 30_000;
 
 /// Where `note`, on the key at `span`, falls in `frame`, in pixels.
-/// The boxes [`PianoRoll`] draws for `notes` on `frame`'s column, both passes': every pitched note
-/// still falling or sounding on a key the column shows.
-pub(crate) fn note_boxes<'a>(
-    frame: &'a Frame,
-    notes: &'a [Note],
-) -> impl Iterator<Item = FRect> + 'a {
-    notes
-        .iter()
-        .filter(|note| !note.drums && note.end_us > frame.now_us)
-        .filter_map(|note| Some(note_rect(frame, frame.keyboard.span(note.key)?, note)))
-}
-
-/// As [`note_boxes`], only the boxes of one pass, `keys`: the white keys' notes are drawn first,
-/// so a black key's box is on top where they meet.
+/// The boxes [`PianoRoll`] draws for `notes` on `frame`'s column in one pass, `keys`: every
+/// pitched note still falling or sounding on a key the column shows. The white keys' notes are
+/// drawn first, so a black key's box is on top where they meet.
 pub(crate) fn pass_boxes<'a>(
     frame: &'a Frame,
     notes: &'a [Note],
