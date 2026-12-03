@@ -103,6 +103,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 
 - [One layout for the mouse and for touch](interface.md#one-layout-for-the-mouse-and-for-touch)
 - [Songs are picked in the app's own window](interface.md#songs-are-picked-in-the-apps-own-window)
+- [There is no phone remote](interface.md#there-is-no-phone-remote)
 - [The song list is one list, searched as you type](interface.md#the-song-list-is-one-list-searched-as-you-type)
 - [Recent and Favorites are kept on each device](interface.md#recent-and-favorites-are-kept-on-each-device)
 - [The screen stays on while a song plays](interface.md#the-screen-stays-on-while-a-song-plays)

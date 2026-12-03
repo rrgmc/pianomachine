@@ -9,9 +9,11 @@ how the app does it is [the architecture note](../architecture/app.md#song-views
 
 1. **The views folder, the song's hash, saving and applying, saving to and loading from another
    folder, the view's name and its change mark** (*done* 2026-12-02).
-2. **Views over the API**: `pm-api` lists the open song's views and applies one, for a phone remote.
-   `km-api` has no counterpart route to mirror, so its paths and shapes are a design of their own,
-   to be settled with the remote that uses them.
+2. ~~**Views over the API**~~: dropped 2026-12-03 with the phone remote that asked for it; see
+   [There is no phone remote](../decisions/interface.md#there-is-no-phone-remote). Nothing else
+   wants to list or apply a view from outside the app.
+
+Every milestone is settled, so this plan holds only the open questions below.
 
 ## Later, not decided
 
@@ -21,6 +23,8 @@ how the app does it is [the architecture note](../architecture/app.md#song-views
   not editable, which the player copies to their own. Needs a decision and a manifest field.
 - **Sync over the home network** between two running PianoMachines through `pm-api`, as
   KaraokeMachine's remotes refresh from the machine; the same append/overwrite question applies.
+  This is the one thing left that would put views on the API, and it is between two full apps, not
+  a remote.
 - **A cloud provider's API** (such as an app folder), the one way to sync in the background on
   iOS; it needs an app registered with the provider and a sign-in, so only if the folder and the
   home network prove not enough.

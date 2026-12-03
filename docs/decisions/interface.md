@@ -244,11 +244,26 @@ choice: its sleep timeout is long and set by the person.
 
 **The song list and the parts list are in the app window, used with the keyboard and the mouse**
 (2026-11-30). KaraokeMachine's screen is a television watched from a sofa, driven by a phone; a
-practice screen sits in front of the player, who has a keyboard and a mouse at hand. A phone remote
-may come later, from KaraokeMachine's remote crate.
+practice screen sits in front of the player, who has a keyboard and a mouse at hand.
 
 The main window also takes more interaction than KaraokeMachine's: play and pause, seeking, and the
 parts' switches.
+
+## There is no phone remote
+
+**PianoMachine is driven in its own window, and a phone remote is not part of the product**
+(2026-12-03). KaraokeMachine's remote earns its place because its screen is across the room: a
+singer picks the next song without getting up. A practice screen is a hand's reach away, and the
+player's hands are already on the instrument in front of it, so a second screen to reach for is a
+detour rather than a shortcut. Using a remote is what settled it: nothing it did was easier than
+doing the same thing in the window.
+
+What follows from it:
+
+- **`pm-api` stays what it is**: the loopback API the Package Builder's ▶ uses, and whatever a
+  later tool of the same kind needs. It is not a first step toward a remote; see
+  [The app has a control API](#the-app-has-a-control-api-on-the-loopback-address-only).
+- **Song views are not exposed over the API**, since the remote was the reason to.
 
 ## The song list is one list, searched as you type
 
@@ -933,7 +948,8 @@ routes come as PianoMachine needs them.
   loopback address and refuses a request whose `Host` is not the loopback (a DNS name rebound to it)
   or that carries an `Origin` (a page posting a form or fetching). Passwords, access rules and
   discovery on the network, as KaraokeMachine has them, come with a reason to reach the app from
-  elsewhere, such as a phone remote.
+  elsewhere, such as one PianoMachine syncing with another over the home network. A phone remote is
+  not that reason; see [There is no phone remote](#there-is-no-phone-remote).
 - **A port in use is not fatal**: another PianoMachine may hold it, so the app starts without the
   API and says so in a notice.
 
