@@ -42,8 +42,8 @@ use crate::roll_chords::{self, Layer, RollChords};
 use crate::sections::{Change, Glide, Sections, widest_together};
 use crate::text::Text;
 use crate::view::{
-    self, DrumLane, DrumLanes, DrumStrip, Frame, Keys, Lit, Look, Paint, PartView, PianoRoll,
-    draw_label, draw_octave, note_boxes, pass_boxes, rgb, run_starts,
+    self, DrumLane, DrumLanes, DrumStrip, Frame, Keys, Lit, Paint, PartView, PianoRoll, draw_label,
+    draw_octave, note_boxes, pass_boxes, rgb, run_starts,
 };
 
 /// The text drawn over the screen.
@@ -1272,14 +1272,14 @@ impl Screen {
             count: frames.len().saturating_sub(usize::from(shown.every)).max(1),
             ..Place::of(&shown)
         };
-        // A part's notes fall in one color, played or not, as its name's chip is drawn: a color
-        // that changed at every click read as another part.
-        let look = Look::Dim;
+        // A part's notes fall in one color, played or not, the part's own, as its number is drawn
+        // in the Parts panel: a color that changed at every click read as another part.
+        let look = crate::view::FALLING;
         let [guide, every, by_part] = self.sort_notes(shown, frames[0].now_us);
         // Each list with its look, whether it holds guides, and whether it falls on the every
         // column.
         let layers = [
-            (&guide, Look::Dim, true, false),
+            (&guide, look, true, false),
             (&every, look, false, true),
             (&by_part, look, false, false),
         ];

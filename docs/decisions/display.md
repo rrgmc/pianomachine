@@ -109,6 +109,14 @@ click, which read as another part, and with one part on the screen there is litt
 apart by brightness. A note still lights its edge as it sounds, and a part played is told in the
 list by its name's brighter writing.
 
+**That color is the part's full color, and the Parts panel's number and timeline are drawn in it**
+(2026-12-03). The notes had been kept at the old dimmed shade, under half, while the panel drew
+the part's number in its full color, so a part's notes and its row did not match. Full color tells
+the parts apart best, which is what coloring by part is for; the letters on a note switch to dark
+on a light color. A note sounding lights its edge white, twice as thick (a dark shade of its color
+on a fill too light for white): the lighter shade of the note's own color it had been lit with
+stood out on a dimmed note, but hardly on a full one.
+
 ## A piano roll for every melodic part, behind a view per part
 
 **Every melodic part is drawn as a piano roll in v1: notes falling over a keyboard**, whatever the
@@ -308,8 +316,9 @@ a kit is laid out from the drummer's seat.
   brighter line between two drums; a pad still mutes or solos its whole drum, as muting is by
   drum.
 - **D keeps the strip shown whenever the song has drums** (2026-12-01), `--drums` at the start:
-  the drums of the parts not played fall in it dimmed, as in watch mode, so a player of another
-  part can keep time by them. Off by default, since the strip takes width from the keyboard;
+  the drums of the parts not played fall in it, so a player of another part can keep time by them;
+  in full color since 2026-12-03, as every note falls (they were dimmed, as watch mode's notes
+  were, and changed brightness when the drums' part was played or not). Off by default, since the strip takes width from the keyboard;
   remembered when changed, as one of the [switches
   remembered](interface.md#the-players-switches-are-remembered-a-songs-are-not) (2026-12-01).
 - Each lane has its own color, in every scheme (2026-12-01; until then drums took their part's

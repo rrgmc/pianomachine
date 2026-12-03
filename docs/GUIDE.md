@@ -85,7 +85,7 @@ Each key and each falling note is labeled with its note name (C, D, E…). Where
 it is stacked (C over #). Every C on the keyboard also shows its octave number in small digits, so
 middle C reads C4.
 
-A note keeps its color while it sounds, edged in a lighter shade. A part that is muted, or left out
+A note keeps its color while it sounds, edged in white. A part that is muted, or left out
 of a solo, lights no keys.
 
 - **K** (or **Note names** in the View panel) hides the names on the falling notes. Start with
@@ -164,7 +164,7 @@ package; a loose MIDI or KAR file gets one part per MIDI channel, named after it
 The **Parts** panel opens at the right of the falling notes, beside them. **Tab**, or the
 **Parts** button, opens and closes it. A song opens with it open. The double arrow beside its
 close button makes it **slim**, and back: a narrower panel with the columns, each part's
-name, and Show every part, Reset and Views as pictures. The **⋯** button at the end of
+name, the timelines button, and Show every part, Reset and Views as pictures. The **⋯** button at the end of
 a part's row opens a line under it with its roles, column and Solo; click it again to close it. Open
 as many as you like. The app remembers slim or whole, and the pin, for the next time it starts.
 Each part has a row with its
@@ -193,9 +193,9 @@ with the roles as pictures only, and then a row with just the role's picture, wh
 step it through the four; on a tablet, where that row is no lower, the panel keeps the four
 pictures instead. When even that does not fit, the list scrolls with the mouse wheel or by dragging it.
 
-**G**, or the bars button beside **Pin**, shows each part's **timeline** faintly under its name: a
-bar over every stretch of the song where the part plays, as high as how busy it is there, with a
-line where the song is now. The roles and the other buttons stay where they are, and every part's
+**G**, or the bars button beside **Pin**, shows each part's **timeline** under its name, in the
+color its notes fall in, as its number is (dimmer for a part off): a bar over every stretch of the song where the part plays, as
+high as how busy it is there, with a line where the song is now. The roles and the other buttons stay where they are, and every part's
 timeline lines up with the others. They are on at first; press it again to hide them.
 PianoMachine remembers which you chose.
 
@@ -247,7 +247,7 @@ Every part, including those past 9, can be reached with the panel's cursor:
 | **Alt+Enter** | Move it to the next column |
 | **Alt+Shift+Enter** | Put it alone on a new column |
 
-The panel scrolls to keep the cursor in view.
+The part under the cursor is lit and outlined. The panel scrolls to keep the cursor in view.
 
 ### Activity lights and colors
 
@@ -271,7 +271,9 @@ with its own keyboard, and put each part on the one you want.
   Click it, or press **Alt** + number, to move the part to the next column (after the last it goes
   back to the first). This does not change its role. Clicking a part's **I play** or **Shown**
   button when the part already has that role does the same.
-- **Alt+Shift** + number puts that part alone on a new column at the right, and plays it.
+- **Alt+Shift** + number, a **right-click** on the part's column chip or a **middle-click** on its
+  View puts that part alone on a new column at the right, and plays it. When no other part is
+  played on the last column, the part goes there instead, and no column is added.
 - **Alt+]**, or **Rotate** in the View panel, rotates the columns: every part
   moves to the next column, and the last column's parts to the first (column 1 to 2, 2 to 3, 3 to 1), so
   the rightmost column comes to the left. **Alt+[** rotates them the other way.

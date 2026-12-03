@@ -27,6 +27,7 @@ use crate::pictures;
 use crate::screen::{PartKind, PartLine, Screen, TIMELINE_BINS};
 use crate::text::Text;
 use crate::ui::{self, Align, Glyph, Kind, Layer, Scale, SidePanel, Size, Style, theme};
+use crate::view::falling_fill;
 
 /// What a part is for the person: which of the play and mute switches are on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -177,7 +178,7 @@ pub struct PartsView<'a> {
     /// How many columns there are.
     pub columns: u8,
     /// Each part's timeline, by part number, and how far into the song the mark across them
-    /// is, from 0 to 1: drawn faintly under each part's name (G). `None` draws none.
+    /// is, from 0 to 1: drawn in each part's color under its name (G). `None` draws none.
     pub timelines: Option<(&'a [[f32; TIMELINE_BINS]], f32)>,
     /// The slim panel (the header's width button): the columns, each part's name with a button that
     /// opens its controls on a line under it, and the buttons under them as pictures.
@@ -472,27 +473,29 @@ impl PartsLayout {
             false,
             PartsHit::Slim,
         );
-        if view.slim {
+        let pin_x = if view.slim {
             // Too narrow for the pin's words: its picture, lit while pinned.
+            let pin = FRect::new(right - s.gap() - t, header.y, t, t);
             chrome.button(
-                FRect::new(right - s.gap() - t, header.y, t, t),
+                pin,
                 ("", Some(Glyph::Pin)),
                 Style::Plain,
                 !over,
                 PartsHit::Pin,
             );
+            pin.x
         } else {
             let pin = if over { "panel-pin" } else { "panel-pinned" };
-            let pin_x = panel.pin(&mut chrome, text, &words.msg(pin), right, PartsHit::Pin);
-            // The timelines, for a touch screen with no G key; lit while they are shown.
-            chrome.button(
-                FRect::new(pin_x - s.gap() - t, header.y, t, t),
-                ("", Some(Glyph::Timelines)),
-                Style::Plain,
-                view.timelines.is_some(),
-                PartsHit::Timelines,
-            );
-        }
+            panel.pin(&mut chrome, text, &words.msg(pin), right, PartsHit::Pin)
+        };
+        // The timelines, for a touch screen with no G key; lit while they are shown.
+        chrome.button(
+            FRect::new(pin_x - s.gap() - t, header.y, t, t),
+            ("", Some(Glyph::Timelines)),
+            Style::Plain,
+            view.timelines.is_some(),
+            PartsHit::Timelines,
+        );
         Self {
             chrome,
             rows,
@@ -655,20 +658,22 @@ impl RowLayout<'_> {
         let s = self.scale;
         let d = self.density;
         let radius = s.pt(if d == Density::Dense { 6.0 } else { 10.0 });
-        // The whole row selects the part; what is on it is laid over.
+        // The whole row selects the part; what is on it is laid over. The cursor's row is lit and
+        // outlined in the accent, as the song browser's chosen row is.
+        let here = cursor == Some(index);
         layer.push(
             rect,
             Kind::Fill {
-                color: theme::STAGE,
+                color: if here { theme::CHOSEN } else { theme::STAGE },
                 radius,
             },
             Some(PartsHit::Select(index)),
         );
-        if cursor == Some(index) {
+        if here {
             layer.push(
                 rect,
                 Kind::Outline {
-                    color: theme::CHOSEN,
+                    color: theme::ACCENT,
                     radius,
                 },
                 None,
@@ -826,7 +831,9 @@ impl RowLayout<'_> {
         let role = Role::of(part.played, part.muted);
         // From the left: the number on the part's color (a strip in dense), the light, the kind,
         // the name, and the sung line's note.
-        let swatch = part.color.unwrap_or(theme::RAISED);
+        // The part's notes' own color, so the panel and the notes match.
+        let color = part.color.map(falling_fill);
+        let swatch = color.unwrap_or(theme::RAISED);
         let mut left = line.x;
         if d == Density::Dense {
             let strip = FRect::new(left, line.y + s.pt(4.0), s.pt(6.0), line.h - s.pt(8.0));
@@ -877,16 +884,21 @@ impl RowLayout<'_> {
         } else {
             theme::INK
         };
-        // The timeline, faint under the name from where it starts to the buttons, so the name
-        // stays readable and the buttons stay. Every row's starts and ends at the same place, so
+        // The timeline, in the color the part's notes fall in, the same as its number's square
+        // (dimmer for a part off), under the name from where it starts to the buttons. Every row's starts and ends at the same place, so
         // the parts' timelines line up.
         if let Some((all, at)) = self.timelines {
             // Low in the line, the tallest bar under the top of the name's letters.
             let inset = s.pt(3.0);
             let h = (line.h - 2.0 * inset) * 0.7;
             let bins = all.get(index).copied().unwrap_or([0.0; TIMELINE_BINS]);
-            let ink = part.color.unwrap_or(theme::DIM);
-            let faint = if role == Role::Off { 0.14 } else { 0.28 };
+            // A part with no color of its own keeps a faint gray, out of the name's way.
+            let color = match (color, role == Role::Off) {
+                (Some(ink), false) => ink,
+                (Some(ink), true) => mix(theme::STAGE, ink, 0.5),
+                (None, false) => mix(theme::STAGE, theme::DIM, 0.28),
+                (None, true) => mix(theme::STAGE, theme::DIM, 0.14),
+            };
             layer.push(
                 FRect::new(
                     left,
@@ -896,7 +908,7 @@ impl RowLayout<'_> {
                 ),
                 Kind::Bars {
                     heights: bins.to_vec(),
-                    color: mix(theme::STAGE, ink, faint),
+                    color,
                     mark: Some((at, mix(theme::STAGE, theme::INK, 0.55))),
                 },
                 None,
@@ -1110,6 +1122,7 @@ mod tests {
             PartsHit::Reset,
             PartsHit::Views,
             PartsHit::Pin,
+            PartsHit::Timelines,
             PartsHit::Slim,
             PartsHit::Close,
         ] {
@@ -1121,7 +1134,6 @@ mod tests {
             PartsHit::NextRole(0),
             PartsHit::Column(0),
             PartsHit::ByChannel,
-            PartsHit::Timelines,
         ] {
             assert!(!has(hit), "{hit:?} gone");
         }

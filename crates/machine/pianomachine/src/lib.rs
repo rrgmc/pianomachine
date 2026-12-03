@@ -53,7 +53,8 @@
 //! or puts the last column's parts on the one before it. A part played has a column chip in the
 //! Parts panel, in its column's color with several columns: a click on it, Alt with its number, or
 //! Alt+Enter on the cursor, moves the part to the next column; Alt+Shift with its number, or
-//! Alt+Shift+Enter, puts it alone on a new column and plays it. Only the parts played fall, on
+//! Alt+Shift+Enter, a right-click on its chip or a middle-click on its View, puts it alone on a
+//! new column and plays it, or on the last column if no other part is played there. Only the parts played fall, on
 //! whichever column: each column's keys run over only the notes of its own parts played, and a
 //! column with none played shows an octave, dimmed. Alt+`]`, or the View panel's Rotate, rotates
 //! the columns: every part moves to the next column and the last column's to the first, so the
@@ -1241,19 +1242,23 @@ impl Loaded {
     }
 
     /// Puts `part` alone on a new column, right of the others, and plays it, as only a part
-    /// played falls: Alt+Shift with the part's number. Refused,
-    /// saying why, with as many columns as there can be, or when the part is alone on the last
-    /// column and played already; alone there and not played, it is only played.
+    /// played falls: Alt+Shift with the part's number, a right-click on its column chip or a
+    /// middle-click on its View. When no other part is played on the last column, the part goes
+    /// there instead, and no column is made. Refused, saying why, with as many columns as there
+    /// can be, or when the part is alone on the last column and played already; alone there and
+    /// not played, it is only played.
     fn new_column(&mut self, part: usize) -> Result<(), String> {
         let Some(&column) = self.column.get(part) else {
             return Err(say_with("columns-no-part", &[("part", (part + 1).into())]));
         };
         let last = self.columns - 1;
-        let alone = self.column.iter().filter(|&&r| r == last).count() == 1;
-        if column == last && alone && last > 0 {
-            if self.played[part] {
+        let empty =
+            !(0..self.column.len()).any(|i| i != part && self.column[i] == last && self.played[i]);
+        if empty && last > 0 {
+            if column == last && self.played[part] {
                 return Err(say_with("columns-alone", &[("part", (part + 1).into())]));
             }
+            self.column[part] = last;
             self.set_played(part, true);
             return Ok(());
         }
@@ -3325,6 +3330,9 @@ impl App {
             return;
         };
         let (part, role) = match hit {
+            PartsHit::Column(part) => {
+                return self.change_columns(|loaded| loaded.new_column(part));
+            }
             PartsHit::Role(part, role @ (Role::Play | Role::Shown)) => (part, role),
             PartsHit::NextRole(part) => {
                 let (Some(&played), Some(&muted)) =
@@ -4255,6 +4263,21 @@ impl App {
     /// A right-click on the song screen at `x`, `y`: on a drum pad, toggles that drum's solo; on
     /// a view in the Views list, deletes it; on a part's Play or Shown button, makes it the only
     /// part played on its column.
+    /// A middle-click on the song's screen at `(x, y)`, in the window's pixels: on a part's View,
+    /// the part alone on a new column, or on the last if no part is played there.
+    fn song_middle_click(&mut self, x: f32, y: f32) {
+        self.finish_column_naming(true);
+        if self.favorites_menu.is_some() || self.keys_page.is_some() || self.views_menu.is_some() {
+            return;
+        }
+        let frame = self.song_frame();
+        if let Some(parts) = self.parts_panel(&frame)
+            && let Some(PartsHit::Role(part, Role::Shown)) = parts.hit(x, y)
+        {
+            self.change_columns(|loaded| loaded.new_column(part));
+        }
+    }
+
     fn song_right_click(&mut self, _window: (f32, f32), x: f32, y: f32) {
         self.finish_column_naming(true);
         if self.favorites_menu.is_some() {
@@ -6180,6 +6203,16 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                     let scale = pixels.0 / points_w.max(1) as f32;
                     app.song_right_click(pixels, x * scale, y * scale);
                 }
+                Event::MouseButtonDown {
+                    mouse_btn: MouseButton::Middle,
+                    x,
+                    y,
+                    ..
+                } if !app.browsing && app.language_list.is_none() => {
+                    let (points_w, _) = canvas.window().size();
+                    let scale = pixels.0 / points_w.max(1) as f32;
+                    app.song_middle_click(x * scale, y * scale);
+                }
                 Event::MouseMotion { x, y, .. } => {
                     let (points_w, _) = canvas.window().size();
                     let scale = pixels.0 / points_w.max(1) as f32;
@@ -6842,12 +6875,14 @@ mod tests {
         );
         assert!(loaded.new_column(7).is_err(), "no such part");
         loaded.columns = Screen::MAX_COLUMNS;
-        loaded.column = vec![0, 0];
+        let last = Screen::MAX_COLUMNS - 1;
+        loaded.column = vec![0, last];
+        loaded.played = vec![true, true];
         assert!(
             loaded.new_column(0).is_err(),
             "as many columns as there can be"
         );
-        assert_eq!(loaded.column, [0, 0], "and nothing moves");
+        assert_eq!(loaded.column, [0, last], "and nothing moves");
     }
 
     #[test]
@@ -6885,6 +6920,26 @@ mod tests {
             [false, true],
             "no such part: nothing changes"
         );
+    }
+
+    #[test]
+    fn a_new_column_is_the_last_one_when_no_part_is_played_there() {
+        let mut loaded = two_parts();
+        loaded.columns = 3;
+        loaded.column = vec![0, 2];
+        loaded.played = vec![true, false];
+        assert_eq!(loaded.new_column(0), Ok(()));
+        assert_eq!(
+            (loaded.column.as_slice(), loaded.columns),
+            (&[2, 2][..], 3),
+            "onto the last column, as its only part is not played"
+        );
+        assert!(loaded.played[0]);
+        // The last column has a part played on it: a column is made.
+        loaded.set_played(1, true);
+        loaded.column = vec![0, 2];
+        assert_eq!(loaded.new_column(0), Ok(()));
+        assert_eq!((loaded.column.as_slice(), loaded.columns), (&[3, 2][..], 4));
     }
 
     #[test]

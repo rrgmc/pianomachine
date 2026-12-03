@@ -16,8 +16,7 @@ use crate::ui::draw_debug_text_scaled;
 pub enum Look {
     /// A part the player plays: full color.
     Bright,
-    /// Watch mode, no part played: every part is shown, dimmed; or the drums of a part not played,
-    /// shown as a guide.
+    /// The drums of a part not played, shown as a guide.
     Dim,
 }
 
@@ -552,17 +551,35 @@ fn first_of_runs(notes: &[Note], starts: &[bool], fits: impl Fn(&Note) -> bool) 
 
 /// A falling note's fill and edge: in the part's look while it falls, and lit once it reaches the
 /// keys and sounds. Lit, the fill stays as it was, so the note reads as easily, and only the edge
-/// changes: a lighter shade of the note's own color, drawn twice as thick.
+/// changes, drawn twice as thick: white, which stands out on any full color; on a fill too light
+/// for white to show, a dark shade of the note's own color.
 pub(crate) fn note_box(color: Rgb, look: Look, sounding: bool) -> (Rgb, Rgb) {
     let fill = match look {
         Look::Bright => color,
         Look::Dim => shade(color, 0.45),
     };
     if sounding {
-        (fill, tint(color, 0.5))
+        let (r, g, b) = fill;
+        // Perceived brightness, 0-255 (ITU-R BT.601 weights).
+        let luma = 0.299 * f32::from(r) + 0.587 * f32::from(g) + 0.114 * f32::from(b);
+        let edge = if luma > 190.0 {
+            shade(color, 0.3)
+        } else {
+            WHITE
+        };
+        (fill, edge)
     } else {
         (fill, shade(fill, 0.55))
     }
+}
+
+/// The look every part's notes fall in, played or not, the drum guides too.
+pub(crate) const FALLING: Look = Look::Bright;
+
+/// The fill a part's notes fall in, from its `color`, in [`FALLING`]. The Parts panel draws the
+/// part's number and timeline in it, so they are the same color as its notes.
+pub(crate) fn falling_fill(color: Rgb) -> Rgb {
+    note_box(color, FALLING, false).0
 }
 
 /// A part with drum notes: they fall in the drum strip's lanes, one lane per kind of drum, and
@@ -889,14 +906,18 @@ mod tests {
         assert_ne!(falling_edge, color);
         let (lit, lit_edge) = note_box(color, Look::Bright, true);
         assert_eq!(lit, color, "the fill does not change");
-        assert!(
-            lit_edge.0 > color.0 && lit_edge.1 > color.1 && lit_edge.2 > color.2,
-            "the edge is a lighter shade of the note's color"
-        );
+        assert_eq!(lit_edge, WHITE, "the edge lights white");
         let (dim_falling, _) = note_box(color, Look::Dim, false);
         let (dim_lit, dim_edge) = note_box(color, Look::Dim, true);
-        assert_eq!(dim_lit, dim_falling, "a watched note keeps its fill too");
-        assert_eq!(dim_edge, lit_edge, "and lights the same edge");
+        assert_eq!(dim_lit, dim_falling, "a guide keeps its fill too");
+        assert_eq!(dim_edge, WHITE, "and lights the same edge");
+        // On a fill too light for white, a dark shade of the note's color.
+        let pale = (250, 245, 160);
+        let (_, pale_edge) = note_box(pale, Look::Bright, true);
+        assert!(
+            pale_edge.0 < 100 && pale_edge.1 < 100,
+            "{pale_edge:?} is dark"
+        );
     }
 
     #[test]
