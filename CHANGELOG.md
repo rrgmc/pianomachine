@@ -5,6 +5,30 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.0] - 2026-12-03
+
+### Added
+
+- The song list has a scroll bar at the right: drag it, or click it, to go far through the songs at once.
+
+### Changed
+
+- A column where the drums are the only part played shows them in thirteen drum lanes, beside the
+  other columns' keys and beside Show every part; with a melody on the same column, the drums stay
+  in the strip beside the keys.
+- The chords on the columns, the last chord in their corner, the beat lines and the chord you play
+  are no longer experimental: the View panel's Experimental heading is gone, and they sit with the
+  other settings for the columns, after the drum lanes. They stay off until you switch them on.
+- **Rotate** moved from the View panel to the Parts panel, between Reset and Views; it is dimmed
+  while there is one column.
+- Show every part moved from the Parts panel to the title row, as **All parts**, left of Parts. Right-click it
+  (or tap it twice on a touch screen) to show only the every column, the whole width.
+
+### Removed
+
+- The Part lights switch in the View panel, the **N** key and `--no-lights`: the lights by each
+  part's name are always on.
+
 ## [0.12.0] - 2026-12-03
 
 ### Added
