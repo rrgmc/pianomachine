@@ -113,7 +113,9 @@ list by its name's brighter writing.
 (2026-12-03). The notes had been kept at the old dimmed shade, under half, while the panel drew
 the part's number in its full color, so a part's notes and its row did not match. Full color tells
 the parts apart best, which is what coloring by part is for; the letters on a note switch to dark
-on a light color, and a note sounding still lights its edge.
+on a light color. A note sounding lights its edge white, twice as thick (a dark shade of its color
+on a fill too light for white): the lighter shade of the note's own color it had been lit with
+stood out on a dimmed note, but hardly on a full one.
 
 ## A piano roll for every melodic part, behind a view per part
 

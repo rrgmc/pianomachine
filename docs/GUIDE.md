@@ -85,7 +85,7 @@ Each key and each falling note is labeled with its note name (C, D, E…). Where
 it is stacked (C over #). Every C on the keyboard also shows its octave number in small digits, so
 middle C reads C4.
 
-A note keeps its color while it sounds, edged in a lighter shade. A part that is muted, or left out
+A note keeps its color while it sounds, edged in white. A part that is muted, or left out
 of a solo, lights no keys.
 
 - **K** (or **Note names** in the View panel) hides the names on the falling notes. Start with
