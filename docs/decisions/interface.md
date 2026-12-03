@@ -59,6 +59,11 @@ shortcut only: everything it does can still be done by clicks, so the mouse and 
 nothing for a finger having one button. *Heard* and *Off* take no right-click, as they put nothing
 on a column.
 
+**A click on a part's *I play* or *Shown* role it already has moves it to the next column**
+(2026-12-03), as a click on its column chip does. Clicking a role already set did nothing, and the
+click now has a use, without moving the hand to the chip. The dense layout's single role button
+still steps the role, since there a click always means the next role.
+
 **The Parts panel always fits its parts on the screen, down to a limit** (2026-12-02). It takes
 the roomiest of three layouts whose rows all fit: **full** (the name on one line, the four roles
 below it), **compact** (one line a part, the roles inline and shortened) and **dense** (a color
