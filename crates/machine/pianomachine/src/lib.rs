@@ -120,7 +120,10 @@
 //! "Out:" or "In:" in the status line, open a list of the outputs or inputs to pick from with the
 //! arrows and Enter, or a click; `--port-list out|in` draws one in a screenshot. `--midi-out NAME`
 //! and `--midi-in NAME` choose them at the start by name or part of one, `--midi-thru` turns thru
-//! on, `--midi-thin` thins the song's messages for a slow link such as Bluetooth MIDI; `--held
+//! on, `--midi-thin` thins the song's messages for a slow link such as Bluetooth MIDI,
+//! `--midi-level PERCENT` (**Shift+[** and **Shift+]**, 10% to 100%) sends the song's parts
+//! quieter to the port, for an instrument that plays them louder than the keys the person
+//! presses on it; `--held
 //! KEYS` and `--held-drums KEYS` draw keys and drum pads as held in a screenshot.
 //!
 //! **Ctrl+L**, on either screen, opens the list of languages the app speaks (US English and
@@ -319,6 +322,7 @@ fn keys_sheet(page: usize) -> HelpSheet {
             ("Shift+O / I", "keys-list-ports"),
             ("T", "keys-thru"),
             ("W", "keys-thin"),
+            ("Shift+[ / ]", "keys-midi-level"),
         ],
     ));
     HelpSheet {
@@ -332,7 +336,7 @@ fn keys_sheet(page: usize) -> HelpSheet {
 /// The MIDI options, added to the usage.
 #[cfg(feature = "midi")]
 const MIDI_USAGE: &str = "\n       MIDI: [--midi-out NAME] [--midi-in NAME] [--midi-in-channels LIST] \
-                          [--midi-thru] [--midi-thin]; \
+                          [--midi-thru] [--midi-thin] [--midi-level PERCENT]; \
                           with --screenshot, [--held KEY,KEY] [--held-drums KEY,KEY] \
                           [--port-list out|in]";
 #[cfg(not(feature = "midi"))]
@@ -429,6 +433,10 @@ struct Args {
     /// Whether the song's messages are thinned for a slow link (`--midi-thin`).
     #[cfg(feature = "midi")]
     midi_thin: bool,
+    /// How loud the song is sent to the MIDI output (`--midi-level`), the level remembered
+    /// unless the switch gives another for the run.
+    #[cfg(feature = "midi")]
+    midi_level: pm_midi::Level,
     /// The input's channels to read (`--midi-in-channels`); `None` for the automatic choice.
     #[cfg(feature = "midi")]
     midi_in_channels: Option<u16>,
@@ -600,6 +608,8 @@ fn parse_args(
         midi_thru: false,
         #[cfg(feature = "midi")]
         midi_thin: false,
+        #[cfg(feature = "midi")]
+        midi_level: pm_midi::Level::new(settings.midi.level),
         #[cfg(feature = "midi")]
         midi_in_channels: None,
         #[cfg(feature = "midi")]
@@ -841,6 +851,21 @@ fn parse_args(
             Some("--midi-thru") => args.midi_thru = true,
             #[cfg(feature = "midi")]
             Some("--midi-thin") => args.midi_thin = true,
+            #[cfg(feature = "midi")]
+            Some("--midi-level") => {
+                let percent: u16 = it
+                    .next()
+                    .and_then(|s| s.to_str()?.trim_end_matches('%').parse().ok())
+                    .filter(|p| (pm_midi::LEVEL_MIN..=pm_midi::LEVEL_FULL).contains(p))
+                    .with_context(|| {
+                        format!(
+                            "--midi-level needs a percent from {} to {}",
+                            pm_midi::LEVEL_MIN,
+                            pm_midi::LEVEL_FULL
+                        )
+                    })?;
+                args.midi_level = pm_midi::Level::new(percent);
+            }
             #[cfg(feature = "midi")]
             Some("--midi-in-channels") => {
                 let list = it
@@ -3427,8 +3452,14 @@ impl App {
                     self.notify(notice);
                 }
             }
+            #[cfg(feature = "midi")]
+            SideHit::MidiLevel(up) => self.step_midi_level(up),
             #[cfg(not(feature = "midi"))]
-            SideHit::MidiOut | SideHit::MidiIn | SideHit::Thru | SideHit::Thin => {}
+            SideHit::MidiOut
+            | SideHit::MidiIn
+            | SideHit::Thru
+            | SideHit::Thin
+            | SideHit::MidiLevel(_) => {}
             SideHit::Language => {
                 self.language_list =
                     Some(language::LanguageList::new(self.settings.locale.as_deref()));
@@ -3971,6 +4002,10 @@ impl App {
         if let Some(up) = click_volume_key(key, scancode) {
             if alt {
                 return self.rotate_columns(!up);
+            }
+            #[cfg(feature = "midi")]
+            if shift {
+                return self.step_midi_level(up);
             }
             return self.step_click_volume(up);
         }
@@ -4670,6 +4705,19 @@ impl App {
             "notice-click-volume",
             &[("percent", self.practice.click_volume.into())],
         ));
+    }
+
+    /// Sends the song one step quieter or louder to the MIDI output, for an instrument that
+    /// plays it louder than the person playing along on it. Remembered, since the instrument at
+    /// the other end is the same from one run to the next.
+    #[cfg(feature = "midi")]
+    fn step_midi_level(&mut self, up: bool) {
+        let Some(midi) = self.midi.as_mut() else {
+            return;
+        };
+        let (notice, percent) = (midi.step_level(up), midi.level());
+        self.remember(|s| s.midi.level = percent);
+        self.notify(notice);
     }
 }
 
@@ -6026,6 +6074,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
             input: args.midi_in.clone(),
             thru: args.midi_thru,
             thin: args.midi_thin,
+            level: args.midi_level,
             in_channels: args.midi_in_channels,
         },
         #[cfg(feature = "midi")]

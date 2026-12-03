@@ -22,6 +22,10 @@ const ALL_SOUND_OFF: u8 = 120;
 const RESET_CONTROLLERS: u8 = 121;
 /// Controller 123, All Notes Off.
 const ALL_NOTES_OFF: u8 = 123;
+/// Controller 7, channel volume.
+const VOLUME: u8 = 7;
+/// The channel volume a General MIDI channel starts at, and a reset puts back.
+const GM_VOLUME: u8 = 100;
 /// The sustain (damper) pedal.
 const SUSTAIN: u8 = 64;
 /// The sostenuto pedal.
@@ -105,6 +109,11 @@ pub(crate) struct Sounding {
     /// up the notes after it by several milliseconds. A port just opened counts every channel,
     /// since another program may have left any of them changed.
     touched: u16,
+    /// The channel volume the song last set on each channel, as the song wrote it, before the
+    /// level scaled it ([`crate::Level`]). A channel starts at General MIDI's 100, which a reset
+    /// puts back. The level is applied again to these when it changes, so the change is heard
+    /// without waiting for the song's next volume message.
+    volumes: [u8; 16],
 }
 
 impl Default for Sounding {
@@ -112,6 +121,7 @@ impl Default for Sounding {
         Self {
             keys: [0; 16],
             touched: ALL_CHANNELS,
+            volumes: [GM_VOLUME; 16],
         }
     }
 }
@@ -133,8 +143,18 @@ impl Sounding {
         match status & 0xF0 {
             0x90 if velocity > 0 => self.keys[channel] |= bit,
             0x80 | 0x90 => self.keys[channel] &= !bit,
+            // A controller message: `key` is the controller and `velocity` its value.
+            0xB0 if key == VOLUME => self.volumes[channel] = velocity & 0x7F,
             _ => {}
         }
+    }
+
+    /// The channel volumes to send again when the level changes: what the song last set on each
+    /// touched channel, as the song wrote it. The caller scales them on their way out.
+    pub(crate) fn volumes(&self) -> Vec<[u8; 3]> {
+        self.channels()
+            .map(|channel| [0xB0 | channel, VOLUME, self.volumes[usize::from(channel)]])
+            .collect()
     }
 
     /// The note-off to send before `bytes` when it is a note-on for a key still sounding on its
@@ -195,12 +215,13 @@ impl Sounding {
             }
             messages.extend([
                 [0xC0 | channel, 0, 0],
-                [control, 7, 100],
+                [control, VOLUME, GM_VOLUME],
                 [control, 10, 64],
                 [0xE0 | channel, 0, 64],
             ]);
         }
         self.touched = 0;
+        self.volumes = [GM_VOLUME; 16];
         messages
     }
 
@@ -355,6 +376,28 @@ mod tests {
             ]
         );
         assert!(sounding.is_empty());
+    }
+
+    #[test]
+    fn the_channel_volumes_to_send_again_are_the_songs_own() {
+        let mut sounding = Sounding::default();
+        sounding.reset();
+        assert!(sounding.volumes().is_empty(), "no channel touched");
+        sounding.track(&[0xB3, 7, 90]);
+        sounding.track(&[0xB5, 11, 40]);
+        sounding.track(&[0x90, 60, 100]);
+        assert_eq!(
+            sounding.volumes(),
+            vec![[0xB0, 7, 100], [0xB3, 7, 90], [0xB5, 7, 100]],
+            "the song's value, General MIDI's 100 where it set none"
+        );
+        sounding.reset();
+        sounding.track(&[0x93, 60, 100]);
+        assert_eq!(
+            sounding.volumes(),
+            vec![[0xB3, 7, 100]],
+            "a reset puts the volumes back"
+        );
     }
 
     #[test]

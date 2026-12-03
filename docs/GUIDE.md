@@ -402,8 +402,8 @@ they are always on), and the columns:
 tried: beat lines on the columns, which chords the columns show, and the last chord played.
 
 The **Settings** panel has what you change least: the sound bank playing (**Choose…** another, and
-how its download is going), the MIDI instruments out and in (**Change** opens their lists), the channels heard, MIDI
-thru and thinning, the language, the instrument names translated or in their original English,
+how its download is going), the MIDI instruments out and in (**Change** opens their lists), how loud
+the song is sent to the device, the channels heard, MIDI thru and thinning, the language, the instrument names translated or in their original English,
 and the views folder (not on an iPad). **Ctrl+,** opens and closes it, and **Esc** closes any panel. The keys for
 each setting still work as before, and every change is remembered.
 
@@ -470,6 +470,7 @@ pianomachine --midi-out "Roland" --midi-in "Keystation" song.kar
 | **Shift+O** / **Shift+I** | Open a list of outputs or inputs (or click "Out:" or "In:" at the top right) | |
 | **T** | Turn thru on or off | `--midi-thru` |
 | **W** | Thin the MIDI stream, for slow links | `--midi-thin` |
+| **Shift+[** / **Shift+]** | Send the song quieter or louder to the device | `--midi-level PERCENT` |
 
 A device name can be given in part and in any case. The top right always says where the song plays.
 In the device list, pick one with the arrows and **Enter**, or click it; **Esc** closes the list.
@@ -479,6 +480,15 @@ The count-in and metronome play as a wood block on the drum channel. **O** skips
 software synthesizers and loopback ports; pick those from the list. The device is put in General
 MIDI mode when it opens and again for every new song, so a Yamaha or Roland keyboard plays channel 10
 as drums and no song inherits the effects, tuning or drum settings of the one before.
+
+**How loud the song plays on the device.** A song file sets each of its parts near the top of its
+range, so on a keyboard the song can drown out the keys you press yourself. **Shift+[** sends it
+quieter, down to 10%, and **Shift+]** back up to 100%; MIDI level in the Settings panel does the
+same, and the top right says the level while it is below 100%. It turns the song's parts down, not
+the dynamics of their playing, and it changes nothing on the built-in synthesizer. If the song is
+too quiet instead, turn the device up: the app only lowers. The level is remembered, so a keyboard
+you play every day is balanced once; `--midi-level 60` sets it for one run without changing what is
+remembered.
 
 **Input.** The keys you press are marked on the on-screen keyboard with an outline and a bar, over
 the color of the note the song plays there. Nothing grades what you play. `--midi-in-channels 1-4`
@@ -706,3 +716,4 @@ program, recenter a stray pitch bend) and its `default_transpose` are applied wh
 | **Shift+O** / **Shift+I** | List of MIDI outputs, inputs |
 | **T** | MIDI thru |
 | **W** | Thin the MIDI stream |
+| **Shift+[** / **Shift+]** | The song quieter, louder on the MIDI device |

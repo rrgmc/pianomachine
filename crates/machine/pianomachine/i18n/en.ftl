@@ -67,6 +67,7 @@ keys-next-port = next MIDI out / in
 keys-list-ports = list the outs / ins
 keys-thru = thru
 keys-thin = thin for a slow link
+keys-midi-level = the song quieter / louder on the device
 
 ## The song list
 
@@ -266,6 +267,8 @@ midi-thru-off = Thru off
 midi-thin-no-output = Thin on: choose a MIDI output with O
 midi-thin-on = Thin on: fewer messages for a slow link such as Bluetooth
 midi-thin-off = Thin off
+midi-level = MIDI level { $percent }%: the song's parts sent that loud to the device
+midi-level-no-output = MIDI level { $percent }%: choose a MIDI output with O
 midi-list-out = Play the song on
 midi-list-out-none = Built-in synthesizer
 midi-list-in = Light the keys played on
@@ -286,6 +289,7 @@ tag-out-missing = Out: built-in ({ $port } missing)
 tag-in = In: { $port }
 tag-in-missing = In: { $port } missing
 tag-channels = { $tag } ch { $channels }
+tag-midi-level = Level { $percent }%
 tag-thin = Thin
 tag-thru = Thru
 tag-thru-same = Thru (same device)

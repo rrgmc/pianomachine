@@ -171,6 +171,30 @@ synthesizer with a notice and switches back when the port returns. Built in mile
   keyboard since the port opened. Its 100 ms pause is nothing at a song's start; a seek or the
   loop's jump keeps the plain reset, whose notes would wait behind it. A port that refuses the
   SysEx gets the plain reset.
+- **MIDI out can be sent quieter, at full level by default** (2026-12-03): `--midi-level PERCENT`,
+  **Shift+[** and **Shift+]**, or MIDI level in the Settings panel, from 10% to 100%, scales the
+  channel volumes (controller 7) the song sends, the reset's 100 included. It is the one way MIDI
+  out does not play the song as the built-in synthesizer does, and it is needed because the app
+  cannot hear the instrument at the other end: on an arranger keyboard the song's parts come out
+  far louder than the keys the person presses on it, because the file sets each part near the top
+  of its range while the keyboard's own part sits wherever its mixer was left. Turning the parts
+  down on the keyboard does not hold, since the song's own volume messages and every seek's reset
+  write over them; the app owns the stream, so it is the side that can balance it.
+  - **Only the channel volume is scaled, never the note velocities**: velocities are the playing's
+    own dynamics, and on most instruments they choose the sound as well as its loudness, so
+    scaling them would make the song play softer rather than quieter. Scaling both would take the
+    cut twice over.
+  - **The level only lowers.** Controller 7 has little room above a song's own values, so an
+    instrument that is too quiet is turned up on the instrument, where there is more range.
+  - **The volumes already sent go out again when the level changes**, so a change is heard at
+    once and not only at the song's next volume message.
+  - **The click follows the song's drum channel down**, as a song that turns its drum channel
+    down already takes it with it.
+  - **It is remembered between runs** (`settings.json`, `midi.level`), unlike the ports, thru and
+    thinning, which are a choice for the run: those follow what is plugged in today, while the
+    level balances the song against an instrument that is the same tomorrow. It matters most on a
+    tablet, which has no command line to set it from. `--midi-level` is for its run only and is
+    not written, as every switch is.
 - **MIDI out can thin the song for a slow link, off by default** (2026-12-01): `--midi-thin`
   leaves out a controller or pitch bend that repeats the value its channel already has, and a
   pitch bend that a newer one on the same channel replaces within 5 ms. Over a Bluetooth MIDI
