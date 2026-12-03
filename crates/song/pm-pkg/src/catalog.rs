@@ -26,6 +26,9 @@ pub struct CatalogSong {
     pub duration_ms: u32,
     /// How many parts it has.
     pub parts: usize,
+    /// The language its lyrics are in, as [`language_of`] reads its entry's tag: `pt` for
+    /// `pt-BR`. `None` when the package does not say.
+    pub language: Option<String>,
     /// What names it wherever it is: its MIDI file's content hash, or else its package's id and
     /// its number. The song list's Recent and Favorites keep it.
     pub key: String,
@@ -50,6 +53,7 @@ impl CatalogSong {
             artist: artist.map(str::to_owned),
             duration_ms: 0,
             parts: 0,
+            language: None,
             key: format!("{package}#{number}"),
             folded,
         }
@@ -170,6 +174,7 @@ impl Catalog {
                 CatalogSong::new(index, song.number, &song.title, song.artist.as_deref());
             entry.duration_ms = song.duration_ms;
             entry.parts = song.parts.len();
+            entry.language = song.language.as_deref().and_then(language_of);
             entry.key = song
                 .content_hash
                 .clone()
@@ -230,6 +235,30 @@ impl Catalog {
             .map(|(i, _)| i)
             .collect()
     }
+
+    /// The languages the songs are in, each with how many songs, the most songs first (then by
+    /// tag). Songs with no language are not counted.
+    pub fn languages(&self) -> Vec<(String, usize)> {
+        let mut counts: std::collections::BTreeMap<&str, usize> = std::collections::BTreeMap::new();
+        for language in self.songs.iter().filter_map(|s| s.language.as_deref()) {
+            *counts.entry(language).or_default() += 1;
+        }
+        let mut languages: Vec<(String, usize)> = counts
+            .into_iter()
+            .map(|(tag, count)| (tag.to_owned(), count))
+            .collect();
+        languages.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+        languages
+    }
+}
+
+/// The language a song's tag names, as the song list filters by it: its primary subtag in lower
+/// case (`pt-BR` and `pt_br` read `pt`), or `None` for a tag with no letters to go by.
+#[must_use]
+pub fn language_of(tag: &str) -> Option<String> {
+    let primary = tag.trim().split(['-', '_']).next()?;
+    (!primary.is_empty() && primary.chars().all(|c| c.is_ascii_alphabetic()))
+        .then(|| primary.to_ascii_lowercase())
 }
 
 fn is_package(path: &Path) -> bool {
@@ -288,6 +317,19 @@ mod tests {
                 .push(CatalogSong::new(0, i as u32 + 1, title, *artist));
         }
         catalog
+    }
+
+    #[test]
+    fn a_song_language_is_its_primary_subtag_and_counted() {
+        assert_eq!(language_of("pt-BR").as_deref(), Some("pt"));
+        assert_eq!(language_of(" EN_us ").as_deref(), Some("en"));
+        assert_eq!(language_of(""), None);
+        assert_eq!(language_of("12"), None);
+        let mut c = catalog(&[("A", None), ("B", None), ("C", None), ("D", None)]);
+        c.songs[0].language = Some("pt".into());
+        c.songs[1].language = Some("en".into());
+        c.songs[2].language = Some("pt".into());
+        assert_eq!(c.languages(), [("pt".to_owned(), 2), ("en".to_owned(), 1)]);
     }
 
     #[test]

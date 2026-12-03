@@ -1,5 +1,5 @@
-//! What the song list has: the search typed, the filter, the songs they match, the one selected,
-//! and the songs opened last and starred.
+//! What the song list has: the search typed, the filter, the language, the songs they match, the
+//! one selected, and the songs opened last and starred.
 
 use std::collections::HashSet;
 
@@ -15,6 +15,9 @@ pub struct Browser {
     pub query: String,
     /// Which songs show.
     pub filter: SongFilter,
+    /// The only language whose songs show, as [`pm_pkg::language_of`] reads it, under any
+    /// filter; `None` shows every song, with a language or not.
+    pub language: Option<String>,
     /// The matching songs, as indices into [`Catalog::songs`].
     pub results: Vec<usize>,
     /// Which of `results` is selected.
@@ -80,6 +83,10 @@ impl Browser {
                 .filter(|&i| catalog.songs[i].package == package)
                 .collect(),
         };
+        if let Some(language) = &self.language {
+            self.results
+                .retain(|&i| catalog.songs[i].language.as_ref() == Some(language));
+        }
         self.selected = 0;
         self.first = 0;
     }
@@ -94,6 +101,34 @@ impl Browser {
     pub fn set_filter(&mut self, catalog: &Catalog, filter: SongFilter) {
         self.filter = filter;
         self.refresh(catalog);
+    }
+
+    /// Shows only the songs in `language`, or every song with `None`, from the first. A language
+    /// no song of `catalog` is in reads as `None`, so a language remembered from packages since
+    /// taken away cannot leave the list empty.
+    pub fn set_language(&mut self, catalog: &Catalog, language: Option<String>) {
+        self.language =
+            language.filter(|l| catalog.songs.iter().any(|s| s.language.as_ref() == Some(l)));
+        self.refresh(catalog);
+    }
+
+    /// Steps to the next language, or the one before when `back`: every language, then each of
+    /// [`Catalog::languages`], most songs first, round again.
+    pub fn step_language(&mut self, catalog: &Catalog, back: bool) {
+        let languages = catalog.languages();
+        let count = languages.len() + 1;
+        let now = self
+            .language
+            .as_ref()
+            .and_then(|l| languages.iter().position(|(tag, _)| tag == l))
+            .map_or(0, |i| i + 1);
+        let next = if back {
+            (now + count - 1) % count
+        } else {
+            (now + 1) % count
+        };
+        let language = next.checked_sub(1).map(|i| languages[i].0.clone());
+        self.set_language(catalog, language);
     }
 
     /// Steps to the next filter, or the one before when `back`: All, Recent, Favorites, then each
@@ -260,13 +295,18 @@ mod tests {
 
     fn catalog() -> Catalog {
         let mut catalog = Catalog::default();
-        for (i, (title, package)) in [("Alpha", 0), ("Bravo", 1), ("Charlie", 0), ("Delta", 1)]
-            .into_iter()
-            .enumerate()
+        for (i, (title, package, language)) in [
+            ("Alpha", 0, Some("pt")),
+            ("Bravo", 1, Some("en")),
+            ("Charlie", 0, None),
+            ("Delta", 1, Some("pt")),
+        ]
+        .into_iter()
+        .enumerate()
         {
-            catalog
-                .songs
-                .push(CatalogSong::new(package, i as u32 + 1, title, None));
+            let mut song = CatalogSong::new(package, i as u32 + 1, title, None);
+            song.language = language.map(str::to_owned);
+            catalog.songs.push(song);
         }
         catalog
     }
@@ -364,6 +404,29 @@ mod tests {
         b.set_query(&catalog, String::new());
         b.set_filter(&catalog, SongFilter::Package(1));
         assert_eq!(b.results, [1, 3]);
+    }
+
+    #[test]
+    fn a_language_narrows_every_filter_and_steps_round() {
+        let catalog = catalog();
+        let mut b = Browser::new(&catalog, Vec::new(), Vec::new());
+        b.set_language(&catalog, Some("pt".into()));
+        assert_eq!(b.results, [0, 3]);
+        b.set_filter(&catalog, SongFilter::Package(1));
+        assert_eq!(b.results, [3], "the package's songs in that language");
+        b.set_filter(&catalog, SongFilter::All);
+        b.set_language(&catalog, Some("fr".into()));
+        assert_eq!(b.language, None, "no song is in French");
+        assert_eq!(b.results, [0, 1, 2, 3]);
+        b.step_language(&catalog, false);
+        assert_eq!(b.language.as_deref(), Some("pt"), "most songs first");
+        b.step_language(&catalog, false);
+        assert_eq!(b.language.as_deref(), Some("en"));
+        assert_eq!(b.results, [1]);
+        b.step_language(&catalog, false);
+        assert_eq!(b.language, None, "round to every language");
+        b.step_language(&catalog, true);
+        assert_eq!(b.language.as_deref(), Some("en"));
     }
 
     #[test]
