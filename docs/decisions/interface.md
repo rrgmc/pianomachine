@@ -151,10 +151,16 @@ narrow enough to leave the notes most of the window. The tab steps too, so a tab
 
 **How many columns there are is set at the top of the Parts panel; By channel is at its foot**
 (2026-12-02; the stepper was in the View panel). Which column a part falls on is set in the Parts
-panel, so how many columns there are belongs beside it, on one line above the parts. Rotate and the
-columns' names stay in the View panel: they are set once a song's columns are, not while trying parts
-out, and a line of them a column would push the parts down. By channel is seldom changed once a song
+panel, so how many columns there are belongs beside it, on one line above the parts. The columns'
+names stay in the View panel: they are set once a song's columns are, not while trying parts out,
+and a line of them a column would push the parts down. By channel is seldom changed once a song
 is set up, so it moves under Reset and Views, out of the way of the parts.
+
+**Rotate is a button under the parts, between Reset and Views, dimmed while there is one column**
+(2026-12-03; it was a row of the View panel). Rotating moves every part, so it is done while
+looking at the parts, beside the other buttons that act on all of them; it takes no line of its
+own, so the parts are not pushed down. With one column it stays, dimmed, rather than going: the
+buttons beside it would otherwise change width as columns come and go.
 
 **The Parts panel's header has only its title, Pin and close** (2026-12-02; it also said how
 many parts the person plays and on how many columns). The columns' count is on the line under it, and

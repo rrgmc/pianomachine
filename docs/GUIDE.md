@@ -295,7 +295,7 @@ with its own keyboard, and put each part on the one you want.
 - **Alt+Shift** + number, a **right-click** on the part's column chip or a **middle-click** on its
   View puts that part alone on a new column at the right, and plays it. When no other part is
   played on the last column, the part goes there instead, and no column is added.
-- **Alt+]**, or **Rotate** in the View panel, rotates the columns: every part
+- **Alt+]**, or **Rotate** under the parts in the Parts panel (dimmed with one column), rotates the columns: every part
   moves to the next column, and the last column's parts to the first (column 1 to 2, 2 to 3, 3 to 1), so
   the rightmost column comes to the left. **Alt+[** rotates them the other way.
 - Only the parts you play fall, on whichever column they are. Each column shows only the keys of the
@@ -414,8 +414,8 @@ The bottom bar's **Loop** button does the same three steps.
 
 The **View** panel has what the screen shows: lyrics, chords over the lyrics, note names, repeated
 note names, how the keys fit, the colors, softer colors, the drum lanes, narrow drum lanes, which chords the columns show, the last chord in their corner, beat lines on
-the columns, the chord you play (with MIDI only) and its split, and the columns:
-**Rotate**, and a **Rename** for each (how many is set in the Parts panel).
+the columns, the chord you play (with MIDI only) and its split, and a **Rename** for each column
+(how many there are, and Rotate, are in the Parts panel).
 
 The **Settings** panel has what you change least: the sound bank playing (**Choose…** another, and
 how its download is going), the MIDI instruments out and in (**Change** opens their lists), how loud

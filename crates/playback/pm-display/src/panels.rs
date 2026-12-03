@@ -726,18 +726,8 @@ fn view(rows: &mut Rows, state: &PanelState) {
         }
     }
     rows.end();
-    // The columns: each one's name, and with several, Rotate. How many is set in the Parts panel.
+    // The columns' names. How many there are, and Rotate, are in the Parts panel.
     rows.begin();
-    if c.columns > 1 {
-        rows.row(
-            &w("panel-rotate-hint"),
-            None,
-            Control::Button(
-                w("panel-rotate"),
-                SideHit::Control(ControlHit::RotateColumns),
-            ),
-        );
-    }
     let rename = w("panel-rename");
     for column in 0..c.columns {
         let label = rows

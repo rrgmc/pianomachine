@@ -56,7 +56,7 @@
 //! Alt+Shift+Enter, a right-click on its chip or a middle-click on its View, puts it alone on a
 //! new column and plays it, or on the last column if no other part is played there. Only the parts played fall, on
 //! whichever column: each column's keys run over only the notes of its own parts played, and a
-//! column with none played shows an octave, dimmed. Alt+`]`, or the View panel's Rotate, rotates
+//! column with none played shows an octave, dimmed. Alt+`]`, or the Parts panel's Rotate, rotates
 //! the columns: every part moves to the next column and the last column's to the first, so the
 //! columns trade places (1 to 2, 2 to 3, 3 to 1); Alt+`[` rotates them the other way.
 //! Alt+`0` moves every part back to the first column; `--columns N` and `--column C:N,N` (parts on
@@ -3522,6 +3522,7 @@ impl App {
             }
             PartsHit::ByChannel => self.toggle_grouping(),
             PartsHit::Reset => self.reset_parts(),
+            PartsHit::Rotate => self.control(ControlHit::RotateColumns),
             PartsHit::Views => self.open_views(),
             PartsHit::Columns(more) => self.control(if more {
                 ControlHit::MoreColumns
