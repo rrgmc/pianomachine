@@ -98,14 +98,10 @@ if [ -z "$XCODEGEN" ]; then
   exit 1
 fi
 
-# The bundle's version is a copy in project.yml; a carrier is where the two disagreeing costs
-# something, so they are checked before a minute of building.
+# **The bundle's version is Cargo.toml's**: project.yml says `${PM_VERSION}`, which xcodegen
+# expands from this export, so there is no copy to bump by hand and fall behind.
 version="$(dist_version)"
-bundled="$(sed -n 's/^ *CFBundleShortVersionString: *"\(.*\)"/\1/p' $PORT/project.yml)"
-if [ "$bundled" != "$version" ]; then
-  echo "$DIST_SCRIPT: $PORT/project.yml says $bundled where Cargo.toml says $version." >&2
-  exit 1
-fi
+export PM_VERSION="$version"
 
 # -- Build ---------------------------------------------------------------------------------------
 
@@ -208,11 +204,17 @@ if [ "$APP" = "1" ]; then
     exit 1
   fi
   APP_BUNDLE="$PORT/build/dd/Build/Products/$products/PianoMachine.app"
+  # The expansion is xcodegen's, so whether it happened is checked on what was built.
+  bundled="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP_BUNDLE/Info.plist" 2>/dev/null || true)"
+  if [ "$bundled" != "$version" ]; then
+    echo "$DIST_SCRIPT: the app says version '$bundled' where Cargo.toml says $version." >&2
+    exit 1
+  fi
 fi
 
 # -- The carrier ---------------------------------------------------------------------------------
 #
-# Named from Cargo.toml's version, which the check above holds project.yml's copy to; release.sh
+# Named from Cargo.toml's version, the one the bundle says it is; release.sh
 # looks for it under that name.
 if [ "$IPA" = "1" ]; then
   IPA_PATH="dist/ipa/ios/pianomachine-$version-ios-unsigned.ipa"
