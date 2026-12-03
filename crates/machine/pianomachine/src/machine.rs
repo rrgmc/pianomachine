@@ -28,20 +28,18 @@ pub enum Order {
     },
 }
 
-/// The app, for the API: what it is called, how many songs it has, and the way to its main loop.
+/// The app, for the API: the way to its main loop.
 pub struct Machine {
     orders: Mutex<Sender<Order>>,
-    song_count: usize,
 }
 
 impl Machine {
     /// The machine, and the end of the channel the main loop reads its orders from.
-    pub fn new(song_count: usize) -> (Self, Receiver<Order>) {
+    pub fn new() -> (Self, Receiver<Order>) {
         let (orders, receive) = std::sync::mpsc::channel();
         (
             Self {
                 orders: Mutex::new(orders),
-                song_count,
             },
             receive,
         )
@@ -57,14 +55,6 @@ pub fn shown_title(title: &str, artist: Option<&str>) -> String {
 }
 
 impl Controller for Machine {
-    fn name(&self) -> String {
-        "PianoMachine".to_owned()
-    }
-
-    fn song_count(&self) -> Option<usize> {
-        Some(self.song_count)
-    }
-
     fn play_upload(&self, midi: Vec<u8>, entry: SongEntry) -> Result<NowPlayingDto, ControlError> {
         if entry.parts.is_empty() {
             return Err(ControlError::Rejected(format!(
@@ -113,8 +103,7 @@ mod tests {
 
     #[test]
     fn a_song_sent_reaches_the_main_loop_with_its_parts_and_title() {
-        let (machine, orders) = Machine::new(5);
-        assert_eq!(machine.song_count(), Some(5));
+        let (machine, orders) = Machine::new();
         let now = machine
             .play_upload(
                 ONE_NOTE.to_vec(),
@@ -143,7 +132,7 @@ mod tests {
 
     #[test]
     fn a_file_that_does_not_read_is_refused_in_the_reply_and_nothing_is_shown() {
-        let (machine, orders) = Machine::new(0);
+        let (machine, orders) = Machine::new();
         let refused = machine.play_upload(
             b"not midi".to_vec(),
             entry(r#"{"number":1,"title":"Junk","parts":[{"name":"All","selectors":[{"channel":0}]}]}"#),
@@ -156,7 +145,7 @@ mod tests {
 
     #[test]
     fn a_closed_main_loop_is_unavailable() {
-        let (machine, orders) = Machine::new(0);
+        let (machine, orders) = Machine::new();
         drop(orders);
         let refused = machine.play_upload(
             ONE_NOTE.to_vec(),
