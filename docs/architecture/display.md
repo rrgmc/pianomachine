@@ -230,8 +230,12 @@ notes of the parts not played into guide lists, drawn first with `Look::Dim` thr
 whatever the part's view. Its lanes are as wide
 as the widest label needs in the small font while a drum part is played (`Screen::drums_played`),
 `NARROW_LANE` (60%) of that otherwise, at most 35% of the window between them, and narrower,
-down to `MIN_LANE`, when the white keys of every column would get less than `COMFORT_WHITE` each;
-`Shown::narrow_lanes` pins them at `MIN_LANE` whatever room there is. The keys start `STRIP_GAP`
+down to `Screen::narrowest_lane`, when the white keys of every column would get less than
+`COMFORT_WHITE` each; `Shown::narrow_lanes` pins them at that narrowest whatever room there is. The
+narrowest is the small size's line height plus `LANE_NAME_ROOM`, so a name turned sideways is drawn
+whole across the lane, with `MIN_LANE` the floor under it: the font is opened against the display's
+scale (`TEXT_PT * scale`), so on a dense screen, a tablet's, the narrow lanes are wider in pixels
+and their names read as they do on a plain one. The keys start `STRIP_GAP`
 right of the strip (`Screen::keys_x`, which `lay_out_columns` is given as its left edge), and
 `draw_strip_divider` draws in that trench the rule between the lanes and the keys, the whole height
 of the window, so no key or pad is covered. Under the hit
