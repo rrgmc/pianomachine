@@ -347,6 +347,20 @@ a kit is laid out from the drummer's seat.
   as guides beside a melody played, each lane is 60% of the width its name needs,
   the names shrinking or turning sideways to fit. Full-width lanes took a third of a tablet's
   screen from the keys the person plays; only someone playing the drums needs the pads that big.
+- **A bright rule divides the lanes from the keys** (2026-12-03): the columns leave a gap as wide
+  as the one between two columns right of the strip, and a two-pixel line in the person's palest
+  gray runs down its middle, the whole height of the window, so it marks where the pads end as well
+  as where the falling lanes do. The strip's edge was a one-pixel line, the same as between two
+  columns, and at a glance the first lane of the piano roll and the last lane of the drums read as
+  one run of columns. The line is thicker and brighter than a column's because the two sides are
+  read differently: a drum lane says which drum, a key says which pitch.
+- **The lanes can be kept at their narrowest** (2026-12-03), the View panel's Narrow drum lanes or
+  `--narrow-lanes on`, remembered: each lane is `MIN_LANE` whatever room there is, its name turned
+  sideways, and the keys take the rest of the width. The widths above are for someone playing the
+  drums or watching them; someone playing the keys wants the drums only as a guide, and even at 60%
+  of their names' width the lanes take a third of the screen when the keys happen to need little
+  room. The narrowest is the width the lanes already fall to when the keys are squeezed, so it is
+  known to read.
 - **Each pad shows a picture of its drum** over its name (2026-12-01), so the lanes read at a glance,
   before the names are learned; the pictures are TickTapDrum's, one per lane.
 - **Each falling hit shows how hard it is struck, as TickTapDrum's three levels: a strong hit is

@@ -16,7 +16,7 @@ executable, and the window gets the same drawing at run time from `pm_display::s
 ## Starting
 
 1. Parse the command line (`--soundfont`, `--packages`, `--play`, `--part`, `--mute`, `--solo`, `--columns`, `--column`,
-   `--no-lights`, `--drums`, `--speed`,
+   `--no-lights`, `--drums`, `--narrow-lanes`, `--speed`,
    `--transpose`, `--loop`, `--metronome`, `--no-count-in`, `--click-volume`, `--lyrics`, `--note-names`, `--colors`, `--screenshot`,
    `--search`, `--at`, `--api-port`, `--no-api`, a song; with the `midi` feature also `--midi-out`, `--midi-in`,
    `--midi-thru`, `--held` and `--port-list`; `--locale` and `--language-list`). `PM_SOUNDFONT` and
@@ -165,7 +165,8 @@ part's bit in `Shared::mutes` from `Loaded::audible` (not muted, and soloed if a
 `NO_PART`'s bit while a part is soloed, so the audio thread knows nothing of solo. The same runs when
 an output opens again. `Loaded::sounding(now)` says which parts have a note sounding, or started
 within `DrumLanes::FLASH_US`, for the Parts panel's lights (`App::lights`, N). `App::drums_always` (D, `--drums`) goes to
-`Shown::drums_always`, keeping the drum strip shown. It also holds the
+`Shown::drums_always`, keeping the drum strip shown, and `App::narrow_lanes` (the View panel,
+`--narrow-lanes`) to `Shown::narrow_lanes`, keeping its lanes at their narrowest. It also holds the
 Parts panel's cursor, so a new song starts with none: Page Up and Down call `move_part_cursor`,
 which opens the panel and scrolls it to keep the cursor in view (`App::show_part`,
 `PartsLayout::scroll_to`); Enter and Shift+Enter toggle the part under it.

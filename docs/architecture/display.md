@@ -230,7 +230,11 @@ notes of the parts not played into guide lists, drawn first with `Look::Dim` thr
 whatever the part's view. Its lanes are as wide
 as the widest label needs in the small font while a drum part is played (`Screen::drums_played`),
 `NARROW_LANE` (60%) of that otherwise, at most 35% of the window between them, and narrower,
-down to `MIN_LANE`, when the white keys of every column would get less than `COMFORT_WHITE` each. Under the hit
+down to `MIN_LANE`, when the white keys of every column would get less than `COMFORT_WHITE` each;
+`Shown::narrow_lanes` pins them at `MIN_LANE` whatever room there is. The keys start `STRIP_GAP`
+right of the strip (`Screen::keys_x`, which `lay_out_columns` is given as its left edge), and
+`draw_strip_divider` draws in that trench the rule between the lanes and the keys, the whole height
+of the window, so no key or pad is covered. Under the hit
 line each lane has a pad with its name, a stripe of its color and a picture of its drum (`pictures`,
 shapes from TickTapDrum's drum pictures drawn as triangles with `render_geometry`, no image files).
 `Lit` holds the lit keys and the

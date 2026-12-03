@@ -149,7 +149,7 @@ have it off for one run.
 ### Your switches are remembered
 
 The metronome, the count-in and its click volume, the lyrics, the note names, the repeated names,
-auto-fit, always showing the drum lanes, the activity lights, the colors and softer colors, the language and the instrument names stay as you last set them, the next time you start PianoMachine. On a computer the window also opens where you left it, at the size you left it; if that place is on a monitor that is no longer there, it opens in the middle of the screen. The
+auto-fit, always showing the drum lanes, keeping them narrow, the activity lights, the colors and softer colors, the language and the instrument names stay as you last set them, the next time you start PianoMachine. On a computer the window also opens where you left it, at the size you left it; if that place is on a monitor that is no longer there, it opens in the middle of the screen. The
 speed, the transpose, the loop and the parts belong to the song, and start afresh with each one;
 to keep a setup of the parts, save it as a [view](#views).
 They are kept in `settings.json`, in `%APPDATA%\PianoMachine` on Windows,
@@ -371,6 +371,11 @@ top; a soft one falls darker.
   soloed, the others are silent. A silent pad is dark; a soloed pad is framed in blue.
 - The lanes are wide enough for their names only while you play a part with drums; otherwise they
   are narrower, leaving the keys more room. When the keyboard needs the room, they get narrower still.
+- **Narrow drum lanes** in the View panel (or `--narrow-lanes on`) keeps them at their narrowest
+  whatever room there is, with their names turned sideways, so the keys keep the width. It is
+  remembered the next time you start.
+- A bright line runs down the gap between the lanes and the keys, from the top of the screen to the
+  bottom of the pads, so a glance lands on the right side of it.
 
 Drums are not only on MIDI channel 10. When a song turns another channel into a drum part (with
 Roland GS's "Use for Rhythm Part" message), those drums play as a drum kit and fall in the lanes too.
@@ -401,7 +406,7 @@ count-in, the click volume, and the loop, with **Start here**, then **End here**
 The bottom bar's **Loop** button does the same three steps.
 
 The **View** panel has what the screen shows: lyrics, chords over the lyrics, note names, repeated
-note names, how the keys fit, the colors, softer colors, the drum lanes, the part lights (not on the iPad, where
+note names, how the keys fit, the colors, softer colors, the drum lanes, narrow drum lanes, the part lights (not on the iPad, where
 they are always on), and the columns:
 **Rotate**, and a **Rename** for each (how many is set in the Parts panel). Under **Experimental** is what is still being
 tried: beat lines on the columns, which chords the columns show, and the last chord played.

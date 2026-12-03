@@ -50,6 +50,8 @@ pub struct Controls {
     pub beat_lines: bool,
     /// Whether the drum lanes are shown whenever the song has drums.
     pub drums_always: bool,
+    /// Whether the drum lanes stay as narrow as they go, leaving the rest of the width to the keys.
+    pub narrow_lanes: bool,
     /// Whether the app plays and hears MIDI instruments, so the strip has the MIDI port lists'
     /// buttons.
     pub midi: bool,
@@ -115,6 +117,8 @@ pub enum ControlHit {
     BeatLines,
     /// The drum lanes always shown or only with a part with drums, as `D`.
     DrumLanes,
+    /// The drum lanes kept at their narrowest or sized to their names, as Shift+D.
+    NarrowLanes,
     /// The list of MIDI inputs, as Shift+I.
     MidiIn,
     /// The list of MIDI outputs, as Shift+O.

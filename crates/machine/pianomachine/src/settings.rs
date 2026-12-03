@@ -185,6 +185,9 @@ pub struct DisplaySettings {
     /// Whether the drum lanes are shown whenever the song has drums (D), rather than only while a
     /// part with drums is played.
     pub drums_always: bool,
+    /// Whether the drum lanes stay at their narrowest (the Controls panel), rather than taking
+    /// the width their names need.
+    pub narrow_lanes: bool,
     /// Whether the parts list lights a part while its note sounds (N).
     pub part_lights: bool,
     /// Whether the Parts panel shows each part's timeline faintly under its name (G). On at first.
@@ -247,6 +250,7 @@ impl Default for DisplaySettings {
             repeated_names: true,
             auto_fit: true,
             drums_always: false,
+            narrow_lanes: false,
             part_lights: true,
             part_timelines_under_names: true,
             parts_slim: false,
