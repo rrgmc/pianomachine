@@ -125,7 +125,6 @@ panel-rotate-hint = Move every part to the next column
 panel-column = Column { $column }
 panel-column-unnamed = No name
 panel-rename = Rename
-panel-experimental = Experimental
 panel-beat-lines = Beat lines
 panel-roll-chords = Chords on the columns
 panel-roll-chords-off = Off

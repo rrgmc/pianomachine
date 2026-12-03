@@ -412,9 +412,9 @@ The bottom bar's **Loop** button does the same three steps.
 
 The **View** panel has what the screen shows: lyrics, chords over the lyrics, note names, repeated
 note names, how the keys fit, the colors, softer colors, the drum lanes, narrow drum lanes, the part lights (not on the iPad, where
-they are always on), and the columns:
-**Rotate**, and a **Rename** for each (how many is set in the Parts panel). Under **Experimental** is what is still being
-tried: beat lines on the columns, which chords the columns show, and the last chord played.
+they are always on), which chords the columns show, the last chord in their corner, beat lines on
+the columns, the chord you play (with MIDI only) and its split, and the columns:
+**Rotate**, and a **Rename** for each (how many is set in the Parts panel).
 
 The **Settings** panel has what you change least: the sound bank playing (**Choose…** another, and
 how its download is going), the MIDI instruments out and in (**Change** opens their lists), how loud
@@ -433,12 +433,12 @@ sung. **L** hides and shows the lyrics, giving their space back to the notes; `-
 with them hidden.
 
 Some files mark the song's chords among their lyrics. With **Chords over the lyrics** on
-(Settings, under Experimental; off at first, or `--chords on`), the chords are written above the
+(the View panel; off at first, or `--chords on`), the chords are written above the
 words, each over the syllable where it starts, and the chord already sounding at the start of each
 line. They are shown as the file writes them: a file in solfège shows `LA-` for A minor, and a
 transposed song still shows the chords of the original key.
 
-**Chords on the columns** (Settings, under Experimental; off at first, or `--roll-chords
+**Chords on the columns** (the View panel; off at first, or `--roll-chords
 off|chart|detected|struck`) draws a faint line across a column where each chord starts, falling
 with the notes, with the chord's name above it, always at the far left of the column and always
 the same size, however long the name is. Each name sits on a faint, half-clear plate, so it reads
@@ -455,13 +455,13 @@ lines up with its notes. A chord held for a long time is named again, with no li
 about half a column further up, so its name stays in sight while it lasts. Detected chords agree with
 a human chart about three beats in four.
 
-**Last chord in the columns' corner** (Settings, under Experimental; off at first, or
+**Last chord in the columns' corner** (the View panel; off at first, or
 `--last-chord on`) names, in the top-right corner of each column, the last chord to reach the
 keyboard, in larger letters on a dark plate, until the next one does: what is sounding, without
 looking down the column. After a chord ends with none after it, as in a break, it goes away two
 seconds later. It shows the chords the columns show, so it needs **Chords on the columns** on.
 
-**The chord you play** (Settings, under Experimental; off at first, or `--played-chord on`) names,
+**The chord you play** (the View panel; off at first, or `--played-chord on`) names,
 just above the left end of the keys, the chord you are holding on the MIDI instrument: the keys
 you hold already show on the keyboard, and this says what they spell. Only the keys under
 **Left hand below** are read (middle C at first, `--chord-split KEY`), so a melody in the right
@@ -469,7 +469,7 @@ hand does not change the name. Keys that spell no chord the app knows are left u
 than guessed at, and the lowest key you hold names the bass, so an inversion reads as one
 (`C/E`). It needs a MIDI instrument chosen under **MIDI in**.
 
-**Beat lines on the columns** (Settings, under Experimental; off at first, or `--beat-lines on`)
+**Beat lines on the columns** (the View panel; off at first, or `--beat-lines on`)
 draws a faint gray line across the columns and the drum lanes at every beat, falling with the notes, and an amber
 one at the first beat of each bar. The beats are the ones the file's time signature counts, and in
 6/8, 9/8 and 12/8 the dotted beats a player counts: two, three and four to a bar.

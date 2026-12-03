@@ -546,8 +546,8 @@ the falling notes** (2026-11-30; the row 2026-12-01).
 
 **The chord symbols a file marks with `%` are kept with the song, as written** (2026-12-02). They
 still go from the words, as KaraokeMachine drops them; what changes is that they are no longer
-thrown away. **They can be drawn over the lyrics, an experimental setting, off by default**
-(2026-12-02): see the last points.
+thrown away. **They can be drawn over the lyrics, a setting off by default**
+(2026-12-02; experimental until 2026-12-03): see the last points.
 
 - **Why**: a file's own chart is the best chord information a song can have. Chords detected from
   the notes agree with a chart only about three beats in four, and charts are aligned with the
@@ -575,7 +575,7 @@ thrown away. **They can be drawn over the lyrics, an experimental setting, off b
   what to play from its first word. A chord never overlaps the one before: a quick change is pushed
   right. Where a file writes a whole line in one event, every chord of the line falls on its start
   and they are spaced along it in order: the file says no more.
-- **Experimental, in Settings, off by default**: the symbols are shown as written, so a solfège
+- **Off by default, in the View panel beside the lyrics** (experimental until 2026-12-03): the symbols are shown as written, so a solfège
   chart reads `LA-` and `FA7+`, a stray note under the mark shows as one, and a transposed song's
   chords still name the written key. Reading the symbols, in either spelling, would settle all
   three; until then the chords are for whoever wants them as they are. `--chords on` starts with
@@ -585,8 +585,8 @@ thrown away. **They can be drawn over the lyrics, an experimental setting, off b
 
 **A column can show the song's chords as it plays: at each change, a faint line across the column at
 the moment the chord starts, falling with the notes, and the chord's name just above it, always at
-the far left of the column. An experimental setting, off by default, that cycles through off, the song's
-chart and chords detected per part** (2026-12-02).
+the far left of the column. A setting, off by default, that cycles through off, the song's
+chart and chords detected per part** (2026-12-02; experimental until 2026-12-03).
 
 - **Why**: a chord player (a pianist's left hand, a guitarist reading along) reads the harmony,
   not every note; a name where the chord starts says what the coming notes make. A line falling
@@ -650,8 +650,8 @@ chart and chords detected per part** (2026-12-02).
 - **The whole vocabulary, sevenths and all, not major and minor alone**: major and minor alone
   agree about 3 points more on root and major-minor, but lose the sevenths a chord player wants
   and a quarter of charted chords are.
-- **Experimental**: three beats in four is enough to read along, not to trust beat by beat, and
-  the chart is shown as written (solfège, untransposed). `--roll-chords off|chart|detected|struck`
+- **Off by default**: three beats in four is enough to read along, not to trust beat by beat, and
+  the chart is shown as written (solfège, untransposed); it was experimental until 2026-12-03 (settled 2026-12-03: [no setting is experimental](interface.md#no-setting-is-experimental-each-is-in-its-panels-own-groups)). `--roll-chords off|chart|detected|struck`
   starts with a choice, for screenshots.
 - **Detected chords can be drawn where they are struck, as a fourth choice beside the beat**
   (2026-12-02): the chord is still named beat by beat, but its line falls at the earliest start of
@@ -659,8 +659,8 @@ chart and chords detected per part** (2026-12-02).
   the end of it; at the beat when none is struck there (a chord from a held note, or a rest).
   **Why**: reading along, the eye follows the attacks; a line between two attacks reads as a cue
   to play something there, and a chord pushed an eighth early had its line after the hands moved.
-  **Both are kept**: the beat is where the harmony is measured and reads as a bar grid; which
-  reads better while playing is still being tried. Only the line moves: the names, and what the
+  **Both are kept**: the beat is where the harmony is measured and reads as a bar grid, the strike
+  where the hands move; each reads better to someone. Only the line moves: the names, and what the
   Package Builder measures against charts, are the beat's.
 
 - **A chord held long is named again at a bar** (2026-12-02): at the first bar line at least half
@@ -674,8 +674,8 @@ chart and chords detected per part** (2026-12-02).
 ## Beat lines can be drawn on the piano rolls
 
 **A faint line can fall across the columns at every beat, the bar's first beat in a color of
-its own. An experimental setting, off by default, under the chords on the columns; `--beat-lines
-on|off` at the start** (2026-12-02).
+its own. A setting, off by default, under the chords on the columns; `--beat-lines
+on|off` at the start** (2026-12-02; experimental until 2026-12-03).
 
 - **Why**: reading along, a grid of beats shows where in the bar each note falls, and a bar's start
   at a glance, without counting the notes' lengths.
@@ -687,15 +687,15 @@ on|off` at the start** (2026-12-02).
   chords' blue lines; the bar's line is warm and a little brighter, so bars read apart from beats.
 - **The drum lanes have them too** (2026-12-02): a hit reads against the beat as a note does,
   and with the drums alone on the screen.
-- **Experimental**: whether it helps or clutters while playing is still being tried.
+- **Off by default**: some find it helps and some that it clutters while playing (settled 2026-12-03: [no setting is experimental](interface.md#no-setting-is-experimental-each-is-in-its-panels-own-groups)).
 
 ## The last chord can be named in the columns' corner
 
 **With chords on the columns, the last chord to reach the keyboard can be named in each column's
 top-right corner, in the main text size on a dark plate, until the next one reaches it, or for
-two seconds past its end when none follows. An
-experimental setting, off by default, under the chords on the columns; `--last-chord on|off` at the
-start** (2026-12-02).
+two seconds past its end when none follows. A
+setting, off by default, under the chords on the columns; `--last-chord on|off` at the
+start** (2026-12-02; experimental until 2026-12-03).
 
 - **Why**: a chord's name falls with its line and is gone once it passes the keyboard, so while
   playing the chord sounding is named only low on the column, among the notes, or not at all once
@@ -710,14 +710,14 @@ start** (2026-12-02).
   played short and the gap before the next; a chart's chord lasts until the next, so its last
   chord stays until the song ends.
 - **Top-right**: the column's number and its icons hold the top-left corner.
-- **Experimental**: like the chords on the columns it builds on.
+- **Off by default**: like the chords on the columns it builds on (settled 2026-12-03: [no setting is experimental](interface.md#no-setting-is-experimental-each-is-in-its-panels-own-groups)).
 
 ## The chord played on a MIDI instrument can be named above the keys
 
 **The keys held on the MIDI input are named as a chord, once, above the left end of the keys:
-only those under a split, the left hand's. An experimental setting, off by default, with a split
+only those under a split, the left hand's. A setting, off by default, with a split
 that can be set, middle C at first; `--played-chord on|off` and `--chord-split KEY` at the start**
-(2026-12-03).
+(2026-12-03; experimental until later that day).
 
 - **Why**: the keys held already show on the keyboard, key by key. What a player learning to comp
   wants to know is what they add up to, and whether it is the chord the song is on. Naming them
@@ -740,6 +740,6 @@ that can be set, middle C at first; `--played-chord on|off` and `--chord-split K
   song's own chords on the columns, which are blue; on a half-clear plate, so a note about to
   land under it still reads. Drawn once, not per column: one pair of hands plays one instrument.
 - **With MIDI only**: a build without the `midi` feature has no instrument to hold a chord on,
-  and no rows for it in Settings.
-- **Experimental**: whether the split is the right way to say which keys are the chord, and
-  whether a name this strict says enough, are still being tried.
+  and no rows for it in the View panel.
+- **Off by default**: the split and the strict name are how it works (settled 2026-12-03: [no setting is experimental](interface.md#no-setting-is-experimental-each-is-in-its-panels-own-groups)); a name
+  for keys that spell no known chord is not guessed.

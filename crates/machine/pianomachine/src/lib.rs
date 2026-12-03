@@ -127,7 +127,7 @@
 //! presses on it; `--held
 //! KEYS` and `--held-drums KEYS` draw keys and drum pads as held in a screenshot.
 //!
-//! **The chord played** (Settings, under Experimental; off at first, or `--played-chord on`)
+//! **The chord played** (the View panel; off at first, or `--played-chord on`)
 //! names, above the left end of the keys, the chord the keys held on the input spell: only those
 //! under the split, the left hand's (`--chord-split KEY`, middle C at first). Keys that spell no
 //! chord are left unnamed. See [`pm_song::name_held`].
@@ -1932,17 +1932,17 @@ struct App {
     lyric_text: Text,
     /// Whether lyrics are drawn.
     lyrics_shown: bool,
-    /// Whether the chords a song marks are drawn over its lyrics (Settings, experimental).
+    /// Whether the chords a song marks are drawn over its lyrics (the View panel).
     chords_shown: bool,
-    /// Which chords the columns show (Settings, experimental).
+    /// Which chords the columns show (the View panel).
     roll_chords: RollChords,
-    /// Whether a line falls across the columns at every beat (Settings, experimental).
+    /// Whether a line falls across the columns at every beat (the View panel).
     beat_lines: bool,
-    /// Whether the chord that last reached the keyboard is named in each column's corner (Settings,
-    /// experimental).
+    /// Whether the chord that last reached the keyboard is named in each column's corner (the View
+    /// panel).
     last_chord: bool,
-    /// Whether the chord held on the MIDI instrument is named above the keys (Settings,
-    /// experimental).
+    /// Whether the chord held on the MIDI instrument is named above the keys (the View
+    /// panel).
     played_chord: bool,
     /// The key the left hand ends below, for that chord: only keys under it are read.
     chord_split: u8,
@@ -4775,8 +4775,8 @@ enum NoticeAction {
 
 /// The switches the panels show, used less often than the practice aids.
 impl App {
-    /// The next source of the chords on the columns, `forward` or back (Settings,
-    /// experimental), remembered.
+    /// The next source of the chords on the columns, `forward` or back (the View
+    /// panel), remembered.
     fn step_roll_chords(&mut self, forward: bool) {
         self.roll_chords = self.roll_chords.step(forward);
         let choice = self.roll_chords;
@@ -4796,8 +4796,8 @@ impl App {
         });
     }
 
-    /// The chord that last reached the keyboard named in each column's corner, or not (Settings,
-    /// experimental), remembered.
+    /// The chord that last reached the keyboard named in each column's corner, or not (the View
+    /// panel), remembered.
     fn toggle_last_chord(&mut self) {
         self.last_chord = !self.last_chord;
         let on = self.last_chord;
@@ -4809,8 +4809,8 @@ impl App {
         }));
     }
 
-    /// The chord held on the MIDI instrument named above the keys, or not (Settings,
-    /// experimental), remembered.
+    /// The chord held on the MIDI instrument named above the keys, or not (the View
+    /// panel), remembered.
     fn toggle_played_chord(&mut self) {
         self.played_chord = !self.played_chord;
         let on = self.played_chord;
@@ -4884,7 +4884,7 @@ impl App {
         }));
     }
 
-    /// A line across the columns at every beat, or not (Settings, experimental), remembered.
+    /// A line across the columns at every beat, or not (the View panel), remembered.
     fn toggle_beat_lines(&mut self) {
         self.beat_lines = !self.beat_lines;
         let on = self.beat_lines;
@@ -4896,7 +4896,7 @@ impl App {
         }));
     }
 
-    /// The chords a song marks drawn over its lyrics, or not (Settings, experimental),
+    /// The chords a song marks drawn over its lyrics, or not (the View panel),
     /// remembered.
     fn toggle_chords(&mut self) {
         self.chords_shown = !self.chords_shown;

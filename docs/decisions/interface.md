@@ -253,6 +253,22 @@ up, not in View with the display's switches. The views folder, chosen once, is i
 the words would cover the notes arriving and be hard to read across their colors; the row costs a
 little of the notes' height only when the song has lyrics and they are on.
 
+## No setting is experimental: each is in its panel's own groups
+
+**The Experimental heading at the foot of the View panel is gone; what it held is in the View
+panel's groups as any other setting is** (2026-12-03; replaces the Experimental group of
+[the Settings list](#the-settings-list-holds-what-is-changed-less-often)). The chords over the
+lyrics sit beside the lyrics, as before; the chords on the columns, the last chord in their
+corner, the beat lines and the chord played on a MIDI instrument (with its split) are a group of
+their own, after the colors and drum lanes and before the columns' names, since they are drawn on
+the columns and the keys. Each keeps its default (off), its key and its command-line option.
+
+- **Why**: they had been used long enough to be kept as they are. A heading that said *still being
+  tried* told the person to distrust settings that are now meant to stay, and put them apart from
+  the settings they belong with.
+- **A setting being tried from now on** goes where it belongs from the start, its decision saying
+  what is not settled, rather than under a heading of its own.
+
 ## The screen stays on while a song plays
 
 **The app keeps the screen from sleeping only while a song plays, and pauses the song when a
@@ -528,8 +544,8 @@ columns, the drum lanes, and the MIDI port lists** (2026-12-02; replaced 2026-12
 panels). Each was only a key or a line of
 the Settings list (they stay there too), and they change what is seen or heard as a song is
 learned. Chords sit beside Lyrics, which they are drawn over; the column chords button names its
-choice and steps through them, a right-click back, as the Settings line does. The two still
-experimental, column chords and beat lines, come last, so a narrow window, or a packaged song's By
+choice and steps through them, a right-click back, as the Settings line does. The two then
+experimental, column chords and beat lines, came last, so a narrow window, or a packaged song's By
 channel, leaves them off before the rest; MIDI in and out are there only in an app built with MIDI.
 
 **A left-click that starts the Play all mode also colors the notes by part, and its end puts
@@ -830,7 +846,7 @@ groups off from the right (the lyrics and colors first), keeping the seek bar.
 ## The Settings list holds what is changed less often
 
 > Replaced 2026-12-02 by [the layout](#one-layout-for-the-mouse-and-for-touch): the Settings panel holds these settings, Ctrl+`,` opens it, and the
-> Experimental group is kept. The entry is kept for its reasoning.
+> Experimental group was kept until 2026-12-03, when [no setting is experimental](#no-setting-is-experimental-each-is-in-its-panels-own-groups). The entry is kept for its reasoning.
 
 **A Settings list over the song, opened with Ctrl+`,` or the Settings button beside Views at the
 start of the control strip, shows the player's settings each with its value, and changes one with

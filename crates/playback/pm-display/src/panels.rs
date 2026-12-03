@@ -270,19 +270,6 @@ impl Rows<'_> {
         }
     }
 
-    fn heading(&mut self, words: &str) {
-        let h = self.text.small().line_height() + self.s().pt(8.0);
-        self.layer.label(
-            FRect::new(self.x + self.s().pt(4.0), self.y, self.w, h),
-            words,
-            Size::Small,
-            theme::DIM,
-            Align::Left,
-        );
-        self.y += h;
-        self.trail = 0.0;
-    }
-
     /// A row: `label` and, under it, `hint`, with `control` at the right.
     fn row(&mut self, label: &str, hint: Option<&str>, control: Control) {
         let s = self.s();
@@ -695,6 +682,61 @@ fn view(rows: &mut Rows, state: &PanelState) {
         rows.row(&lights, None, Control::Switch(on, SideHit::PartLights));
     }
     rows.end();
+    // The chords and beats drawn on the columns, and the chord played on a MIDI instrument.
+    let (beats, roll_chords, last) = (
+        w("panel-beat-lines"),
+        w("panel-roll-chords"),
+        w("panel-last-chord"),
+    );
+    let sources: Vec<String> = RollChords::ALL
+        .iter()
+        .map(|&c| w(roll_chords_key(c)))
+        .collect();
+    rows.begin();
+    rows.row(
+        &roll_chords,
+        None,
+        Control::Choice(
+            sources,
+            RollChords::ALL.iter().position(|&r| r == c.roll_chords),
+            RollChords::ALL
+                .iter()
+                .map(|&r| SideHit::RollChords(r))
+                .collect(),
+        ),
+    );
+    rows.row(
+        &last,
+        None,
+        Control::Switch(state.last_chord, SideHit::LastChord),
+    );
+    rows.row(
+        &beats,
+        None,
+        Control::Switch(c.beat_lines, SideHit::Control(ControlHit::BeatLines)),
+    );
+    // Only where there is a MIDI instrument to play the chord on.
+    if let Some((on, split)) = &state.played_chord {
+        let (played, played_hint) = (w("panel-played-chord"), w("panel-played-chord-hint"));
+        rows.row(
+            &played,
+            Some(&played_hint),
+            Control::Switch(*on, SideHit::PlayedChord),
+        );
+        if *on {
+            let (label, hint) = (w("panel-chord-split"), w("panel-chord-split-hint"));
+            rows.row(
+                &label,
+                Some(&hint),
+                Control::Stepper(
+                    split.clone(),
+                    SideHit::ChordSplit(false),
+                    SideHit::ChordSplit(true),
+                ),
+            );
+        }
+    }
+    rows.end();
     // The columns: each one's name, and with several, Rotate. How many is set in the Parts panel.
     rows.begin();
     if c.columns > 1 {
@@ -727,62 +769,6 @@ fn view(rows: &mut Rows, state: &PanelState) {
             Some(&name),
             Control::Button(rename.clone(), SideHit::NameColumn(column)),
         );
-    }
-    rows.end();
-    // What is still being tried out.
-    rows.heading(&w("panel-experimental"));
-    let (beats, roll_chords, last) = (
-        w("panel-beat-lines"),
-        w("panel-roll-chords"),
-        w("panel-last-chord"),
-    );
-    let sources: Vec<String> = RollChords::ALL
-        .iter()
-        .map(|&c| w(roll_chords_key(c)))
-        .collect();
-    rows.begin();
-    rows.row(
-        &beats,
-        None,
-        Control::Switch(c.beat_lines, SideHit::Control(ControlHit::BeatLines)),
-    );
-    rows.row(
-        &roll_chords,
-        None,
-        Control::Choice(
-            sources,
-            RollChords::ALL.iter().position(|&r| r == c.roll_chords),
-            RollChords::ALL
-                .iter()
-                .map(|&r| SideHit::RollChords(r))
-                .collect(),
-        ),
-    );
-    rows.row(
-        &last,
-        None,
-        Control::Switch(state.last_chord, SideHit::LastChord),
-    );
-    // Only where there is a MIDI instrument to play the chord on.
-    if let Some((on, split)) = &state.played_chord {
-        let (played, played_hint) = (w("panel-played-chord"), w("panel-played-chord-hint"));
-        rows.row(
-            &played,
-            Some(&played_hint),
-            Control::Switch(*on, SideHit::PlayedChord),
-        );
-        if *on {
-            let (label, hint) = (w("panel-chord-split"), w("panel-chord-split-hint"));
-            rows.row(
-                &label,
-                Some(&hint),
-                Control::Stepper(
-                    split.clone(),
-                    SideHit::ChordSplit(false),
-                    SideHit::ChordSplit(true),
-                ),
-            );
-        }
     }
     rows.end();
 }

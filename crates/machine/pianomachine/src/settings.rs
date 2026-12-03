@@ -249,19 +249,19 @@ pub struct DisplaySettings {
     /// Whether the General MIDI instrument names that name a part are said in the app's language
     /// (Ctrl+Shift+L), rather than in their original English.
     pub translate_instruments: bool,
-    /// Whether the chord symbols a song marks are drawn over its lyrics (Settings, experimental).
+    /// Whether the chord symbols a song marks are drawn over its lyrics (the View panel).
     pub chords: bool,
-    /// Which chords the columns show (Settings, experimental), as `--roll-chords` names it:
+    /// Which chords the columns show (the View panel), as `--roll-chords` names it:
     /// `off`, `chart`, `detected` or `struck`.
     pub roll_chords: String,
     /// Whether a line falls across the columns at every beat, the bar's first in a color of its own
-    /// (Settings, experimental).
+    /// (the View panel).
     pub beat_lines: bool,
     /// Whether, with chords on the columns, the chord that last reached the keyboard is named in
-    /// each column's top-right corner (Settings, experimental).
+    /// each column's top-right corner (the View panel).
     pub last_chord: bool,
-    /// Whether the chord held on the MIDI instrument is named above the keys (Settings,
-    /// experimental).
+    /// Whether the chord held on the MIDI instrument is named above the keys (the View
+    /// panel).
     pub played_chord: bool,
     /// The key the left hand ends below, for that chord: only keys under it are read. Middle C
     /// (60) at first.

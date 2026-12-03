@@ -117,7 +117,6 @@ panel-rotate-hint = Passar cada parte para a próxima coluna
 panel-column = Coluna { $column }
 panel-column-unnamed = Sem nome
 panel-rename = Renomear
-panel-experimental = Experimental
 panel-beat-lines = Linhas de tempo
 panel-roll-chords = Acordes nas colunas
 panel-roll-chords-off = Nenhum
