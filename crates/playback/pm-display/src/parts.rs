@@ -132,6 +132,8 @@ pub enum PartsHit {
     Column(usize),
     /// One column fewer (`false`) or one more.
     Columns(bool),
+    /// A part's number: its notes blink on every column, and the cursor goes to it.
+    Number(usize),
     /// Anywhere else on a part's row: the cursor to it.
     Select(usize),
     /// The parts by channel or curated, for a packaged song.
@@ -837,12 +839,26 @@ impl RowLayout<'_> {
         let mut left = line.x;
         if d == Density::Dense {
             let strip = FRect::new(left, line.y + s.pt(4.0), s.pt(6.0), line.h - s.pt(8.0));
-            layer.fill(strip, swatch, s.pt(3.0));
+            layer.push(
+                strip,
+                Kind::Fill {
+                    color: swatch,
+                    radius: s.pt(3.0),
+                },
+                Some(PartsHit::Number(index)),
+            );
             left += strip.w + s.pt(8.0);
         } else {
             let side = s.pt(if d == Density::Full { 28.0 } else { 22.0 });
             let square = FRect::new(left, line.y + (line.h - side) / 2.0, side, side);
-            layer.fill(square, swatch, s.pt(6.0));
+            layer.push(
+                square,
+                Kind::Fill {
+                    color: swatch,
+                    radius: s.pt(6.0),
+                },
+                Some(PartsHit::Number(index)),
+            );
             layer.label(
                 square,
                 &(index + 1).to_string(),
@@ -1285,6 +1301,11 @@ mod tests {
                 );
                 assert_eq!(click(&layout, PartsHit::Solo(0)), Some(PartsHit::Solo(0)));
             }
+            // The number blinks the part's notes rather than only picking its row.
+            assert_eq!(
+                click(&layout, PartsHit::Number(0)),
+                Some(PartsHit::Number(0))
+            );
             // Clear of every button, and drawn before the name over it.
             for &i in &bars {
                 let r = widgets[i].rect;

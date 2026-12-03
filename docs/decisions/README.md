@@ -36,6 +36,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [The drums are the last part](parts.md#the-drums-are-the-last-part)
 - [A packaged song can be played by channel instead of its curated parts](parts.md#a-packaged-song-can-be-played-by-channel-instead-of-its-curated-parts)
 - [A song's parts can be saved as views, kept by the player](parts.md#a-songs-parts-can-be-saved-as-views-kept-by-the-player)
+- [Clicking a part's number makes its notes blink](parts.md#clicking-a-parts-number-makes-its-notes-blink)
 
 ## [The screen](display.md)
 

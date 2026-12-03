@@ -179,3 +179,15 @@ same file, and only when the same song's views change on both.
 - `PM_VIEWS` names another views folder for the run, over the one chosen; set and empty, the run
   reads and writes none (see
   [trial runs](repository.md#trial-runs-keep-off-the-persons-own-ports-and-data)).
+
+## Clicking a part's number makes its notes blink
+
+**A click on a part's number in the Parts panel makes every note of the part blink twice, on every
+column it falls on, the every column included** (2026-12-03), and puts the cursor on the part as a
+click on its row does. With several columns and parts of similar colors, it answers "where is this
+part on the screen?" at a glance.
+
+- **Two smooth pulses over two seconds**: each fades in and out over a second, slow enough to see
+  and over before it gets in the way.
+- **A white wash over the note, not an outline**: a sounding note is already lit with a light double
+  edge, so a blink drawn the same way would read as notes being played.

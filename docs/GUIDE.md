@@ -190,6 +190,9 @@ headphones after the roles are **Solo**: they make only the soloed parts heard. 
 [column](#more-columns), a small chip before them shows the number of the column the part
 falls on, in the column's color; click it to move the part to the next column.
 
+Click a part's **number** to find its notes on the screen: they blink twice, washed in white, on
+every column they fall on.
+
 The panel fits the window. With many parts it changes to a denser layout: a single row per part
 with the roles as pictures only, and then a row with just the role's picture, which you click to
 step it through the four; on a tablet, where that row is no lower, the panel keeps the four
