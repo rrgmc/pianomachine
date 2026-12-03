@@ -166,9 +166,10 @@ package; a loose MIDI or KAR file gets one part per MIDI channel, named after it
 The **Parts** panel opens at the right of the falling notes, beside them. **Tab**, or the
 **Parts** button, opens and closes it. A song opens with it open. The double arrow beside its
 close button makes it **slim**, and back: a narrower panel with the columns, each part's
-name, the timelines button, and Show every part, Reset and Views as pictures. The **⋯** button at the end of
+name, the timelines button, and Open every part, Show every part, Reset and Views as pictures. The **⋯** button at the end of
 a part's row opens a line under it with its roles, column and Solo; click it again to close it. Open
-as many as you like. The app remembers slim or whole, and the pin, for the next time it starts.
+as many as you like. The first picture under the parts, a pair of chevrons, opens every part at once,
+and closes them all once all are open. The app remembers slim or whole, and the pin, for the next time it starts.
 Each part has a row with its
 number in the part's color, a light, its name, and its **role**:
 
@@ -283,7 +284,8 @@ with its own keyboard, and put each part on the one you want.
   moves to the next column, and the last column's parts to the first (column 1 to 2, 2 to 3, 3 to 1), so
   the rightmost column comes to the left. **Alt+[** rotates them the other way.
 - Only the parts you play fall, on whichever column they are. Each column shows only the keys of the
-  parts you play on it, so its keys are as wide as possible. Each is numbered at its top left; a
+  parts you play on it, so its keys are as wide as possible. Each is numbered at its top left, even
+  when there is only one, with the pictures of its parts beside the number; a
   column with no part you play shows one octave, dimmed. A column with no part on it at all is not
   shown until you move a part onto it; the other columns keep their numbers.
 - With more than one column, each column has its own color, always the same for the same column: its
@@ -294,7 +296,7 @@ with its own keyboard, and put each part on the one you want.
   column, so picking them frames none.
 - **Name a column**, such as "Right hand": click its number at the top of the column or its
   **Rename** in the View panel, or press
-  **Alt+N** for the column of the part picked in the Parts panel (even with just one column), type the
+  **Alt+N** for the column of the part picked in the Parts panel, type the
   name and press **Enter**; **Esc** leaves it as it was, and an empty name takes it away. The name
   shows at the top of the column, after its number. It moves with the column's parts when you rotate
   the columns, and a view keeps it. If you take a column away by mistake, the next column you add gets

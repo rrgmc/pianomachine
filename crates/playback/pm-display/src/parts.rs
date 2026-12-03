@@ -128,6 +128,8 @@ pub enum PartsHit {
     Solo(usize),
     /// A part's controls opened on a line under it in the slim panel, or closed.
     Open(usize),
+    /// Every part's controls opened in the slim panel, or every part closed once all are open.
+    OpenEvery,
     /// A part's column chip: to the next column.
     Column(usize),
     /// One column fewer (`false`) or one more.
@@ -394,12 +396,23 @@ impl PartsLayout {
         } else {
             t
         };
-        let buttons = [
+        let mut buttons = vec![
             (every, Glyph::Every, view.play_all, PartsHit::ShowEvery),
             (reset, Glyph::Restart, view.reset_armed, PartsHit::Reset),
             (views, Glyph::Views, false, PartsHit::Views),
         ];
-        let each = (w - 2.0 * s.gap()) / buttons.len() as f32;
+        // The slim panel opens or closes every part's controls at once, first in the line: the
+        // picture says what a click does.
+        if view.slim {
+            let glyph = if all_opened(view) {
+                Glyph::Collapse
+            } else {
+                Glyph::Expand
+            };
+            buttons.insert(0, (String::new(), glyph, false, PartsHit::OpenEvery));
+        }
+        let gaps = (buttons.len() - 1) as f32 * s.gap();
+        let each = (w - gaps) / buttons.len() as f32;
         for (i, (label, glyph, on, hit)) in buttons.iter().enumerate() {
             let bx = x + i as f32 * (each + s.gap());
             let face = if view.slim {
@@ -583,6 +596,12 @@ impl PartsLayout {
         canvas.set_clip_rect(previous);
         drawn
     }
+}
+
+/// Whether every part's controls are open on a line under it in `view`, and there is a part.
+#[must_use]
+pub fn all_opened(view: &PartsView) -> bool {
+    !view.parts.is_empty() && (0..view.parts.len()).all(|i| view.opened.contains(&i))
 }
 
 /// `from` moved toward `to` by `t`, from 0 (`from`) to 1 (`to`).
@@ -1129,6 +1148,7 @@ mod tests {
         };
         for hit in [
             PartsHit::Open(1),
+            PartsHit::OpenEvery,
             PartsHit::Solo(2),
             PartsHit::Role(2, Role::Off),
             PartsHit::Solo(4),
@@ -1189,6 +1209,57 @@ mod tests {
             assert!(play.y >= name.y + name.h, "under the name");
             assert!(row.h > rect_of(&layout, PartsHit::Select(1)).h, "taller");
         }
+    }
+
+    #[test]
+    fn the_slim_panel_opens_every_part_at_once_on_the_buttons_line() {
+        let list = parts(3);
+        let glyph_of = |opened: &[usize], slim: bool| {
+            let shown = PartsView {
+                slim,
+                opened,
+                ..view(&list)
+            };
+            let layout = PartsLayout::new(
+                &Text::debug(),
+                (Scale::new(1.0, false), Locale::English),
+                FRect::new(0.0, 0.0, 1280.0, 720.0),
+                &shown,
+                true,
+                0.0,
+            );
+            let every = layout
+                .rows
+                .widgets
+                .iter()
+                .find(|w| w.hit == Some(PartsHit::OpenEvery))
+                .map(|w| (w.rect, w.kind.clone()));
+            let views = layout
+                .rows
+                .widgets
+                .iter()
+                .find(|w| w.hit == Some(PartsHit::Views))
+                .map(|w| w.rect);
+            (every, views)
+        };
+        let (every, views) = glyph_of(&[0, 2], true);
+        let (rect, kind) = every.expect("the slim panel has the button");
+        assert_eq!(
+            rect.y,
+            views.expect("views").y,
+            "on the line of the other buttons"
+        );
+        assert!(
+            format!("{kind:?}").contains("Expand"),
+            "opens while one is closed"
+        );
+        let (every, _) = glyph_of(&[2, 0, 1], true);
+        let (_, kind) = every.expect("still there");
+        assert!(
+            format!("{kind:?}").contains("Collapse"),
+            "closes once all are open"
+        );
+        assert!(glyph_of(&[], false).0.is_none(), "the whole panel has none");
     }
 
     #[test]

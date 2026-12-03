@@ -129,6 +129,9 @@ slim panel is 270 points wide (320 on a touch screen), its columns line saying o
 part's kind picture does not show: tried before the name, it added little and took room from it. The
 three buttons under the rows (Show every part, Reset, Views) are as low as a row's own buttons, not
 a full touch target: as pictures in a narrow panel, a full target made them look heavy.
+A fourth picture leads them (2026-12-03): it opens every part's controls, or closes them all once
+all are open, so setting up a song needs no click per part; it shares their line, so the panel
+grows no taller.
 
 **Tab steps the Parts panel through three: whole, slim and closed**, as does the Parts tab
 (2026-12-02). The slim panel keeps each part's name and Solo, and Show every part, Reset and Views

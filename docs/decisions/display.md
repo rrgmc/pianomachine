@@ -210,11 +210,13 @@ only where its notes are drawn, never what sounds or which parts are played.
   right comes to the left without moving its parts one by one. Empty columns rotate too, so the
   columns keep their order round the circle; each part takes its new column's color, as the color
   belongs to the column's number. It never adds or removes a column.
+- **Every column is labeled, even alone** (2026-12-03; until then only with several columns or a
+  name): its number and its parts' pictures say what is falling, and the label is where a click
+  names the column.
 - **A column can be named, and the name is drawn at its top after its number** (2026-12-02): a
   number says nothing of what a column is for ("Right hand", "Bass"). The name is typed after a
-  click on the column's label, or Alt+N for the column of the part in focus, which also names a column
-  alone, whose label is otherwise not drawn; Enter keeps it, Esc drops it, empty takes it away.
-  A column with a name is labeled even alone. The name belongs to the column's place, as its color
+  click on the column's label, or Alt+N for the column of the part in focus; Enter keeps it, Esc
+  drops it, empty takes it away. The name belongs to the column's place, as its color
   does, but moves with the parts when the columns rotate, as it names what is on it. **A view keeps
   the names**; nothing else saves them. **A column taken away keeps its name for the next column
   added**, the most recent first, so Alt+- by mistake is undone by Alt+= with nothing retyped;

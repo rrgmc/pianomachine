@@ -3292,6 +3292,15 @@ impl App {
                     self.parts_opened.push(part);
                 }
             }
+            PartsHit::OpenEvery => {
+                let count = self.loaded.as_ref().map_or(0, |l| l.parts.parts.len());
+                let every = (0..count).all(|p| self.parts_opened.contains(&p));
+                self.parts_opened = if every {
+                    Vec::new()
+                } else {
+                    (0..count).collect()
+                };
+            }
             PartsHit::Column(part) => self.step_column(part, false),
             PartsHit::Number(part) => {
                 self.blink = Some((part, Instant::now()));
