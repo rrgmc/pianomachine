@@ -117,6 +117,13 @@ English (`Am7`, `F#`, `C/E`, sharps and flats as most often written) and `transp
 The `chords` example scores it against the charts some files carry, per part with
 `CHORDS_PARTS`.
 
+`name_held(keys)` is the other way round and has nothing statistical about it: the keys held on a
+MIDI instrument, one bit per key, named only where their pitch classes are exactly a chord's
+tones, the lowest key the bass. Three pitch classes at least; where one set is two chords'
+(`Csus2` and `Gsus4`), the one rooted on the bass wins, then the earlier of
+`ChordKind::DETECTED`. The app names the keys under its split with it, each frame
+([the decision](../decisions/display.md#the-chord-played-on-a-midi-instrument-can-be-named-above-the-keys)).
+
 ## Fixes
 
 `pm_song::Fix` is KaraokeMachine's four corrections, copied: `IgnoreBankSelect`, `MuteChannel`,

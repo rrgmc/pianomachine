@@ -208,6 +208,42 @@ fn mask(root: u8, kind: ChordKind) -> u16 {
         .fold(0u16, |m, t| m | 1 << ((root + t) % 12))
 }
 
+/// The chord the keys of `keys` (one bit per key) spell exactly, if any: the pitch classes held
+/// are a chord's tones, no more and no fewer, and the lowest key held is the bass, so an inversion
+/// names itself (`C/E`). Three distinct pitch classes at least, as a window of a part needs; a
+/// handful of keys that spell nothing this knows stays unnamed, rather than guessed at.
+///
+/// Where one set of pitch classes is two chords' (`Csus2` and `Gsus4`, `Cm7` and `Eb6`), the one
+/// rooted on the bass wins, then the earlier of [`ChordKind::DETECTED`]: a player's own lowest
+/// note says which chord they mean.
+pub fn name_held(keys: u128) -> Option<Chord> {
+    let mut held = 0u16;
+    let mut lowest = None;
+    for key in 0..128u8 {
+        if keys & 1 << key != 0 {
+            held |= 1 << (key % 12);
+            lowest.get_or_insert(key);
+        }
+    }
+    let bass = lowest? % 12;
+    if held.count_ones() < 3 {
+        return None;
+    }
+    let found = |root: u8| {
+        ChordKind::DETECTED
+            .into_iter()
+            .find(|&kind| mask(root, kind) == held)
+            .map(|kind| Chord { root, kind, bass })
+    };
+    found(bass).or_else(|| {
+        ChordKind::DETECTED.into_iter().find_map(|kind| {
+            (0..12u8)
+                .find(|&root| mask(root, kind) == held)
+                .map(|root| Chord { root, kind, bass })
+        })
+    })
+}
+
 /// A chord named from `start_us` to `end_us`, in microseconds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ChordSpan {
@@ -1186,6 +1222,33 @@ mod tests {
 
     fn song_of(notes: Vec<(u64, u64, u8, u8)>) -> Song {
         song(&notes)
+    }
+
+    #[test]
+    fn the_keys_held_are_named_only_where_they_spell_a_chord() {
+        let held = |keys: &[u8]| {
+            name_held(keys.iter().fold(0u128, |m, &k| m | 1 << k)).map(|c| c.to_string())
+        };
+        assert_eq!(held(&[60, 64, 67]), Some("C".to_owned()));
+        assert_eq!(held(&[52, 60, 67]), Some("C/E".to_owned()), "an inversion");
+        assert_eq!(
+            held(&[48, 60, 64, 67, 72]),
+            Some("C".to_owned()),
+            "the same key in two octaves is one pitch class"
+        );
+        assert_eq!(held(&[57, 60, 64, 67]), Some("Am7".to_owned()));
+        assert_eq!(held(&[50, 54, 57, 60]), Some("D7".to_owned()));
+        // Two pitch classes name nothing, however many keys are down.
+        assert_eq!(held(&[60, 67]), None);
+        assert_eq!(held(&[48, 60, 67, 72]), None);
+        assert_eq!(held(&[60]), None);
+        assert_eq!(held(&[]), None);
+        // Four notes that are no chord of the vocabulary stay unnamed.
+        assert_eq!(held(&[60, 61, 62, 63]), None);
+        // One set of pitch classes, two names: the bass says which.
+        assert_eq!(held(&[60, 62, 67]), Some("Csus2".to_owned()));
+        assert_eq!(held(&[55, 60, 62]), Some("Gsus4".to_owned()));
+        assert_eq!(held(&[62, 67, 72]), Some("Csus2/D".to_owned()));
     }
 
     #[test]

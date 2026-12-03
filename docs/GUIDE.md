@@ -454,6 +454,14 @@ keyboard, in larger letters on a dark plate, until the next one does: what is so
 looking down the column. After a chord ends with none after it, as in a break, it goes away two
 seconds later. It shows the chords the columns show, so it needs **Chords on the columns** on.
 
+**The chord you play** (Settings, under Experimental; off at first, or `--played-chord on`) names,
+just above the left end of the keys, the chord you are holding on the MIDI instrument: the keys
+you hold already show on the keyboard, and this says what they spell. Only the keys under
+**Left hand below** are read (middle C at first, `--chord-split KEY`), so a melody in the right
+hand does not change the name. Keys that spell no chord the app knows are left unnamed rather
+than guessed at, and the lowest key you hold names the bass, so an inversion reads as one
+(`C/E`). It needs a MIDI instrument chosen under **MIDI in**.
+
 **Beat lines on the columns** (Settings, under Experimental; off at first, or `--beat-lines on`)
 draws a faint gray line across the columns and the drum lanes at every beat, falling with the notes, and an amber
 one at the first beat of each bar. The beats are the ones the file's time signature counts, and in
