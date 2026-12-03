@@ -25,14 +25,20 @@ the box.
   from source plays the same as a release.
 
 **With no bank set, the app downloads Colombo, for now** (2026-12-01). Colombo GM GS2 (Vanilla,
-17.11) is fetched into the data folder's `soundfonts` folder from KaraokeMachine's
+17.11) is fetched into the data folder's `soundfonts` folder from this repository's
 `bank-colombogmgs2-17.11` release, while the bundled bank plays with a notice of the progress; once
 it is checked and loaded the app changes to it, mid-song too, and later starts load it from there.
 
-- **From KaraokeMachine's release, not the publisher's**: SourceForge replaces the zip at one
+- **From a release of this repository, not the publisher's**: SourceForge replaces the zip at one
   address with each version, which would break the pinned digests. KaraokeMachine keeps an
   unchanged copy on a release of its own for that reason, and its bank table's digests (the zip's
   and the `.sf2`'s) are copied here.
+- **This repository hosts its own copy** (2026-12-03), the same archive on a release of the same
+  name, `bank-colombogmgs2-17.11`, never marked latest. Until then the app fetched KaraokeMachine's;
+  a copy here keeps PianoMachine's download from depending on another product's releases, as
+  KaraokeMachine's does not depend on anybody's. A new version is a new release, never a replaced
+  asset, so a shipped app keeps fetching the version it was pinned to. Hosting it makes this
+  repository its redistributor: the release page names the author and the CC-BY-SA 4.0 license.
 - **Fetched, not bundled**: it is 262 MB, and its CC-BY-SA claim and borrowed samples are why
   KaraokeMachine fetches rather than bundles it too.
 - **Interim**: PianoMachine has no settings or installer yet to ask first, as KaraokeMachine's
