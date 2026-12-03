@@ -135,7 +135,7 @@ pub enum PartsHit {
     Column(usize),
     /// One column fewer (`false`) or one more.
     Columns(bool),
-    /// A part's number: its notes blink on every column, and the cursor goes to it.
+    /// A part's number: it is picked out on every column, and the cursor goes to it.
     Number(usize),
     /// Anywhere else on a part's row: the cursor to it.
     Select(usize),
@@ -1387,7 +1387,7 @@ mod tests {
                 );
                 assert_eq!(click(&layout, PartsHit::Solo(0)), Some(PartsHit::Solo(0)));
             }
-            // The number blinks the part's notes rather than only picking its row.
+            // The number picks the part out on the screen rather than only picking its row.
             assert_eq!(
                 click(&layout, PartsHit::Number(0)),
                 Some(PartsHit::Number(0))

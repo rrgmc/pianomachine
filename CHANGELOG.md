@@ -76,8 +76,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   its column.
 - The song list has a Language button that shows only the songs in one language, under any filter;
   Ctrl+Up and Ctrl+Down step through the languages, and the choice is remembered.
-- Click a part's number in the Parts panel to make its notes blink twice on every column they
-  fall on, to find them on the screen.
+- Click a part's number in the Parts panel to pick the part out on the screen: twice over two
+  seconds, every other part's notes fade back while this part's keep their color and are ringed in
+  white, on every column they fall on.
 
 ### Changed
 

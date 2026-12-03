@@ -181,14 +181,21 @@ same file, and only when the same song's views change on both.
   reads and writes none (see
   [trial runs](repository.md#trial-runs-keep-off-the-persons-own-ports-and-data)).
 
-## Clicking a part's number makes its notes blink
+## Clicking a part's number picks it out on the screen
 
-**A click on a part's number in the Parts panel makes every note of the part blink twice, on every
-column it falls on, the every column included** (2026-12-03), and puts the cursor on the part as a
-click on its row does. With several columns and parts of similar colors, it answers "where is this
-part on the screen?" at a glance.
+**A click on a part's number in the Parts panel picks the part out twice, on every column it falls
+on, the every column included** (2026-12-03), and puts the cursor on the part as a click on its row
+does. With several columns and parts of similar colors, it answers "where is this part on the
+screen?" at a glance.
 
+- **Every other part fades back; the part itself keeps its color and is ringed in white**
+  (2026-12-03). The first try washed the part's own notes in white, and the player did not notice
+  it: one more lit thing among many on a busy screen is easy to miss. Taking the rest away is what
+  the eye catches, because the whole screen changes at once and what stays still is the answer.
 - **Two smooth pulses over two seconds**: each fades in and out over a second, slow enough to see
   and over before it gets in the way.
-- **A white wash over the note, not an outline**: a sounding note is already lit with a light double
-  edge, so a blink drawn the same way would read as notes being played.
+- **The others fade most of the way into the stage, not all of it**: the song stays readable while
+  the part is found, and the part is still read against where the rest of the music is.
+- **The ring sits outside the note box, never as a brighter edge inside it**: a sounding note is
+  already lit with a light double edge, so a mark drawn the same way would read as notes being
+  played.

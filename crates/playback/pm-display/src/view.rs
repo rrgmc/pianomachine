@@ -288,35 +288,87 @@ pub struct Paint {
     pub coloring: Coloring,
     /// Which keys' notes this draw paints.
     pub keys: Keys,
-    /// How strongly the notes are washed in white while their part blinks, from 0 (not at all)
-    /// to 1: see [`blink_strength`].
-    pub blink: f32,
+    /// Whether this part is the one the player asked to find on the screen, or another part
+    /// while one is picked out: see [`Spotlight`].
+    pub spotlight: Spotlight,
 }
 
-/// How long a part's notes blink after its number is clicked in the Parts panel.
-pub const BLINK_FOR: std::time::Duration = std::time::Duration::from_secs(2);
+/// What a part's notes do while one part is picked out on the screen, after a click on its
+/// number in the Parts panel. How strongly, from 0 (not at all) to 1, is
+/// [`spotlight_strength`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Spotlight {
+    /// No part is picked out, or this draw is not part of one: the notes are drawn as always.
+    Off,
+    /// The part picked out: its notes keep their own color and are ringed in white.
+    On(f32),
+    /// Any other part while one is picked out: its notes fade back into the stage behind them.
+    Behind(f32),
+}
 
-/// How strongly a part's notes are washed in white `since` its number was clicked: two smooth
-/// pulses over [`BLINK_FOR`], each rising from nothing to full and back; `None` once it is over.
-/// A wash, not the light double edge a sounding note has, so the two never read alike.
-pub fn blink_strength(since: std::time::Duration) -> Option<f32> {
-    if since >= BLINK_FOR {
+/// How long a part stays picked out after its number is clicked in the Parts panel.
+pub const SPOTLIGHT_FOR: std::time::Duration = std::time::Duration::from_secs(2);
+
+/// How strongly a part is picked out `since` its number was clicked: two smooth pulses over
+/// [`SPOTLIGHT_FOR`], each rising from nothing to full and back; `None` once it is over.
+pub fn spotlight_strength(since: std::time::Duration) -> Option<f32> {
+    if since >= SPOTLIGHT_FOR {
         return None;
     }
     let pulses = 2.0;
-    let t = since.as_secs_f32() / BLINK_FOR.as_secs_f32() * pulses;
+    let t = since.as_secs_f32() / SPOTLIGHT_FOR.as_secs_f32() * pulses;
     Some((std::f32::consts::PI * t).sin().powi(2))
 }
 
-/// Washes `rect` in white at `strength`, from 0 to 1, for a blinking part's note.
-fn draw_blink(canvas: &mut WindowCanvas, rect: FRect, strength: f32) -> Result<(), sdl3::Error> {
+/// How far into the stage behind them another part's notes fade at full strength: far enough
+/// that the picked part is what is left to look at, near enough that the song is still readable.
+const SPOTLIGHT_FADE: f32 = 0.82;
+
+/// How thick, in pixels, the ring drawn around a picked note is.
+const SPOTLIGHT_RING: f32 = 3.0;
+
+/// Picks `rect` out, or pushes it back, while a part is being found on the screen. What the eye
+/// catches is every other part fading into the stage at once: the screen empties around the part,
+/// which keeps its color and gains a white ring just outside each note. The ring sits outside the
+/// note box, never as a brighter edge inside it, so a note picked out never reads as one being
+/// played.
+fn draw_spotlight(
+    canvas: &mut WindowCanvas,
+    rect: FRect,
+    spotlight: Spotlight,
+) -> Result<(), sdl3::Error> {
+    let (strength, picked) = match spotlight {
+        Spotlight::Off => return Ok(()),
+        Spotlight::On(strength) => (strength, true),
+        Spotlight::Behind(strength) => (strength, false),
+    };
+    let strength = strength.clamp(0.0, 1.0);
     if strength <= 0.0 {
         return Ok(());
     }
-    let alpha = (strength.min(1.0) * 170.0) as u8;
     canvas.set_blend_mode(BlendMode::Blend);
-    canvas.set_draw_color(Color::RGBA(255, 255, 255, alpha));
-    canvas.fill_rect(rect)?;
+    if picked {
+        canvas.set_draw_color(Color::RGBA(255, 255, 255, (strength * 235.0) as u8));
+        let mut out = 1.0;
+        while out <= SPOTLIGHT_RING {
+            canvas.draw_rect(FRect::new(
+                rect.x - out,
+                rect.y - out,
+                rect.w + 2.0 * out,
+                rect.h + 2.0 * out,
+            ))?;
+            out += 1.0;
+        }
+    } else {
+        let (r, g, b) = crate::ui::theme::STAGE;
+        canvas.set_draw_color(Color::RGBA(
+            r,
+            g,
+            b,
+            (strength * SPOTLIGHT_FADE * 255.0) as u8,
+        ));
+        canvas.fill_rect(rect)?;
+    }
     canvas.set_blend_mode(BlendMode::None);
     Ok(())
 }
@@ -456,7 +508,6 @@ impl PartView for PianoRoll {
             canvas.fill_rect(rect)?;
             canvas.set_draw_color(rgb(edge));
             canvas.draw_rect(rect)?;
-            draw_blink(canvas, rect, paint.blink)?;
             if sounding && rect.w > 4.0 && rect.h > 4.0 {
                 // A second line inside the first, so the light edge reads at a glance.
                 let inner = FRect::new(rect.x + 1.0, rect.y + 1.0, rect.w - 2.0, rect.h - 2.0);
@@ -467,6 +518,8 @@ impl PartView for PianoRoll {
             if frame.names && *named && !under_chord_label(frame, note_name(note.key), rect) {
                 draw_label(canvas, note_name(note.key), rect, rgb(text_on(fill)))?;
             }
+            // Last, over the note's name as well: a part pushed back fades whole.
+            draw_spotlight(canvas, rect, paint.spotlight)?;
         }
         Ok(())
     }
@@ -681,11 +734,11 @@ impl PartView for DrumLanes {
             canvas.fill_rect(rect)?;
             canvas.set_draw_color(rgb(shade(fill, 0.55)));
             canvas.draw_rect(rect)?;
-            draw_blink(canvas, rect, paint.blink)?;
             if let Some(mark) = level_line(rect, level) {
                 canvas.set_draw_color(rgb(line));
                 canvas.fill_rect(mark)?;
             }
+            draw_spotlight(canvas, rect, paint.spotlight)?;
         }
         Ok(())
     }
@@ -881,10 +934,10 @@ mod tests {
     }
 
     #[test]
-    fn a_blink_is_two_smooth_pulses_and_then_over() {
+    fn a_spotlight_is_two_smooth_pulses_and_then_over() {
         use std::time::Duration;
-        let at = |ms: u64| blink_strength(Duration::from_millis(ms));
-        let quarter = BLINK_FOR.as_millis() as u64 / 4;
+        let at = |ms: u64| spotlight_strength(Duration::from_millis(ms));
+        let quarter = SPOTLIGHT_FOR.as_millis() as u64 / 4;
         // Dark at the start, between the pulses and at the end; full at each pulse's middle.
         assert!(at(0).unwrap() < 0.01);
         assert!(at(quarter).unwrap() > 0.99);
