@@ -276,6 +276,15 @@ pub enum Kind {
         /// Its color.
         color: Rgb,
     },
+    /// Bars side by side, standing from the foot: a chart of how busy something is over time.
+    Bars {
+        /// Each bar's height, from 0 (none) to 1 (the widget's height), left to right.
+        heights: Vec<f32>,
+        /// Their color.
+        color: Rgb,
+        /// A line across them at a place from 0 (the left) to 1 (the right), in its color.
+        mark: Option<(f32, Rgb)>,
+    },
 }
 
 /// One widget: where it is, what it shows, and what a click on it means.
@@ -644,7 +653,42 @@ fn draw_widget<H>(
             );
             pen.draw(canvas)
         }
+        Kind::Bars {
+            heights,
+            color,
+            mark,
+        } => draw_bars(canvas, r, heights, *color, *mark),
     }
+}
+
+/// Draws `heights` as bars across `r`, side by side, each standing from its foot as high as its
+/// height (0 to 1) says, in `color`; and the mark, a line at its place from 0 to 1 in its color.
+fn draw_bars(
+    canvas: &mut WindowCanvas,
+    r: FRect,
+    heights: &[f32],
+    color: Rgb,
+    mark: Option<(f32, Rgb)>,
+) -> Result<(), sdl3::Error> {
+    let rgb = |(red, green, blue): Rgb| sdl3::pixels::Color::RGB(red, green, blue);
+    let bin_w = r.w / heights.len().max(1) as f32;
+    canvas.set_draw_color(rgb(color));
+    // Each bar from where the last one ended, so no seams show between them.
+    for (at, height) in heights.iter().copied().enumerate() {
+        if height <= 0.0 {
+            continue;
+        }
+        let x = (r.x + at as f32 * bin_w).round();
+        let w = (r.x + (at + 1) as f32 * bin_w).round() - x;
+        let h = (r.h * height.min(1.0)).round().max(1.0);
+        canvas.fill_rect(FRect::new(x, r.y + r.h - h, w, h))?;
+    }
+    if let Some((at, ink)) = mark {
+        let x = r.x + at.clamp(0.0, 1.0) * (r.w - 1.0);
+        canvas.set_draw_color(rgb(ink));
+        canvas.fill_rect(FRect::new(x, r.y, 1.5, r.h))?;
+    }
+    Ok(())
 }
 
 /// Draws a button in `r`.

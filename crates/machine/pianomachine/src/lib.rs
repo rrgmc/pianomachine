@@ -3,7 +3,7 @@
 //! ```text
 //! pianomachine [--soundfont BANK.sf2] [--packages DIR]... [--play] [--part N,N] [--mute N,N]
 //!              [--solo N,N] [--columns N] [--column C:N,N]... [--column-name C:NAME]...
-//!              [--no-lights] [--timelines] [--drums] [SONG.mid]
+//!              [--no-lights] [--timelines] [--no-timelines] [--drums] [SONG.mid]
 //! pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT]
 //!              [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--columns N]
 //!              [--column C:N,N]... [--column-name C:NAME]... [SONG.mid]
@@ -336,7 +336,7 @@ const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] 
                      [--column-name C:NAME]... [--speed PERCENT] \
                      [--transpose N] \
                      [--loop A,B] [--metronome] [--no-count-in] [--click-volume PERCENT] \
-                     [--lyrics on|off] [--chords on|off] [--roll-chords off|chart|detected|struck] [--beat-lines on|off] [--last-chord on|off] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--no-lights] [--timelines] [--drums] \
+                     [--lyrics on|off] [--chords on|off] [--roll-chords off|chart|detected|struck] [--beat-lines on|off] [--last-chord on|off] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--no-lights] [--timelines] [--no-timelines] [--drums] \
                      [--colors pitch|part] [--api-port N | --no-api] [SONG.mid | PACKAGE.pmpkg]\n       \
                      pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT] [--song-language TAG] [--song-language-list] \
                      [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--columns N] \
@@ -371,7 +371,8 @@ struct Args {
     column_names: Vec<(u8, String)>,
     /// Whether the parts list has its lights, lit while a part's note sounds.
     lights: bool,
-    /// Whether the Parts panel shows the parts' timelines in place of their roles (`--timelines`).
+    /// Whether the Parts panel shows the parts' timelines under their names (`--timelines`,
+    /// `--no-timelines`).
     timelines: bool,
     /// Whether the General MIDI instrument names are said in the app's language at the start,
     /// rather than in their original English.
@@ -560,7 +561,7 @@ fn parse_args(
         column: Vec::new(),
         column_names: Vec::new(),
         lights: settings.display.part_lights || LIGHTS_ALWAYS,
-        timelines: settings.display.part_timelines,
+        timelines: settings.display.part_timelines_under_names,
         translate_instruments: settings.display.translate_instruments,
         drums: settings.display.drums_always,
         by_channel: false,
@@ -660,6 +661,7 @@ fn parse_args(
             }
             Some("--no-lights") => args.lights = false,
             Some("--timelines") => args.timelines = true,
+            Some("--no-timelines") => args.timelines = false,
             Some("--drums") => args.drums = true,
             Some("--by-channel") => args.by_channel = true,
             Some("--no-api") => args.api_port = None,
@@ -4480,7 +4482,7 @@ impl App {
     fn toggle_timelines(&mut self) {
         self.timelines = !self.timelines;
         let on = self.timelines;
-        self.remember(|s| s.display.part_timelines = on);
+        self.remember(|s| s.display.part_timelines_under_names = on);
         self.notify(say(if on {
             "notice-part-timelines-on"
         } else {
