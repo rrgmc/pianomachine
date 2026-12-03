@@ -944,3 +944,11 @@ in the app with **Ctrl+Shift+L**, which says which in a notice.
   file's parts or a song played by channel, and a curated part left with the name the Builder
   suggested, which is the same name. The ` 2` that tells a second one apart is kept. A name a
   curator wrote ("Melody", "Piano") is data and stays as written.
+
+## The click that brings the window to the front also acts
+
+**A click on the window while another one is in front acts on what it lands on, as well as bringing
+the window forward** (2026-12-03). SDL drops that click by default on every desktop it runs on
+(Windows, macOS, X11 and Wayland), so a button or a key had to be clicked twice after switching
+from another program, and the first click looked broken. The app has nothing a stray click could do
+harm with that a second click would not, so the click goes through.
