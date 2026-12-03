@@ -27,6 +27,7 @@ use crate::pictures;
 use crate::screen::{PartKind, PartLine, Screen, TIMELINE_BINS};
 use crate::text::Text;
 use crate::ui::{self, Align, Glyph, Kind, Layer, Scale, SidePanel, Size, Style, theme};
+use crate::view::falling_fill;
 
 /// What a part is for the person: which of the play and mute switches are on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -830,7 +831,9 @@ impl RowLayout<'_> {
         let role = Role::of(part.played, part.muted);
         // From the left: the number on the part's color (a strip in dense), the light, the kind,
         // the name, and the sung line's note.
-        let swatch = part.color.unwrap_or(theme::RAISED);
+        // The part's notes' own color, so the panel and the notes match.
+        let color = part.color.map(falling_fill);
+        let swatch = color.unwrap_or(theme::RAISED);
         let mut left = line.x;
         if d == Density::Dense {
             let strip = FRect::new(left, line.y + s.pt(4.0), s.pt(6.0), line.h - s.pt(8.0));
@@ -881,8 +884,8 @@ impl RowLayout<'_> {
         } else {
             theme::INK
         };
-        // The timeline, in the part's own color, the same as its number's square (dimmed for a
-        // part off), under the name from where it starts to the buttons. Every row's starts and ends at the same place, so
+        // The timeline, in the color the part's notes fall in, the same as its number's square
+        // (dimmer for a part off), under the name from where it starts to the buttons. Every row's starts and ends at the same place, so
         // the parts' timelines line up.
         if let Some((all, at)) = self.timelines {
             // Low in the line, the tallest bar under the top of the name's letters.
@@ -890,9 +893,9 @@ impl RowLayout<'_> {
             let h = (line.h - 2.0 * inset) * 0.7;
             let bins = all.get(index).copied().unwrap_or([0.0; TIMELINE_BINS]);
             // A part with no color of its own keeps a faint gray, out of the name's way.
-            let color = match (part.color, role == Role::Off) {
+            let color = match (color, role == Role::Off) {
                 (Some(ink), false) => ink,
-                (Some(ink), true) => mix(theme::STAGE, ink, 0.4),
+                (Some(ink), true) => mix(theme::STAGE, ink, 0.5),
                 (None, false) => mix(theme::STAGE, theme::DIM, 0.28),
                 (None, true) => mix(theme::STAGE, theme::DIM, 0.14),
             };

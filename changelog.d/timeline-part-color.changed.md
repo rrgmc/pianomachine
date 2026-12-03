@@ -1,1 +1,1 @@
-The parts list draws each part's timeline in the part's own color, the same as its number's square, instead of a faint tint.
+Each part's notes fall in its full color, and the parts list draws the part's number and timeline in that same color.

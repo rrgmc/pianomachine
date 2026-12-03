@@ -16,8 +16,7 @@ use crate::ui::draw_debug_text_scaled;
 pub enum Look {
     /// A part the player plays: full color.
     Bright,
-    /// Watch mode, no part played: every part is shown, dimmed; or the drums of a part not played,
-    /// shown as a guide.
+    /// The drums of a part not played, shown as a guide.
     Dim,
 }
 
@@ -563,6 +562,15 @@ pub(crate) fn note_box(color: Rgb, look: Look, sounding: bool) -> (Rgb, Rgb) {
     } else {
         (fill, shade(fill, 0.55))
     }
+}
+
+/// The look every part's notes fall in, played or not; only the drum guides are dimmed.
+pub(crate) const FALLING: Look = Look::Bright;
+
+/// The fill a part's notes fall in, from its `color`, in [`FALLING`]. The Parts panel draws the
+/// part's number and timeline in it, so they are the same color as its notes.
+pub(crate) fn falling_fill(color: Rgb) -> Rgb {
+    note_box(color, FALLING, false).0
 }
 
 /// A part with drum notes: they fall in the drum strip's lanes, one lane per kind of drum, and
