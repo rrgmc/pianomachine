@@ -269,7 +269,8 @@ with its own keyboard, and put each part on the one you want.
   the one before it.
 - Each part's column chip in the Parts panel shows which column it falls on, in the column's color.
   Click it, or press **Alt** + number, to move the part to the next column (after the last it goes
-  back to the first). This does not change its role.
+  back to the first). This does not change its role. Clicking a part's **I play** or **Shown**
+  button when the part already has that role does the same.
 - **Alt+Shift** + number puts that part alone on a new column at the right, and plays it.
 - **Alt+]**, or **Rotate** in the View panel, rotates the columns: every part
   moves to the next column, and the last column's parts to the first (column 1 to 2, 2 to 3, 3 to 1), so

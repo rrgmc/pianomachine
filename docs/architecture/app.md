@@ -148,8 +148,8 @@ Parts panel shows the first two as one role (`pm_display::Role`); `App::set_role
 picks the part. `Loaded::set_played` refuses to stop the last part played; a view saved with
 none played still puts the screen in watch mode, drawing the part in focus. Then the columns, `columns` (how many, 1 to
 `Screen::MAX_COLUMNS`) and `column` (each part's, from 0, always below `columns`), given to `Shown`.
-`step_column` cycles a part through the columns there are (the column chip in the Parts panel, Alt with
-a number, Alt+Enter); `new_column` puts it alone on a new one and plays it (Alt+Shift);
+`step_column` cycles a part through the columns there are (the column chip in the Parts panel, or a
+click on the *I play* or *Shown* role the part already has; Alt with a number, Alt+Enter); `new_column` puts it alone on a new one and plays it (Alt+Shift);
 `add_column` and `remove_column` (Alt+`=`/`-`, the strip's Columns stepper) change the count, the
 latter taking the rightmost empty column or merging the last into the one before; `place_columns`
 applies `--columns` and `--column`. Each refuses with a reason the app shows. `App::change_columns`
