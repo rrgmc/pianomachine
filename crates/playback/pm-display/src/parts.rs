@@ -947,7 +947,7 @@ impl RowLayout<'_> {
                 (None, true) => mix(theme::STAGE, theme::DIM, 0.14),
             };
             // The name is drawn over the bars, so the color is dimmed toward the panel until the
-            // name reads over it: a pale part color, cream or peach, would swallow the letters.
+            // name reads over it: a pale part color, mint or peach, would swallow the letters.
             let color = behind_text(color, theme::STAGE, ink);
             layer.push(
                 FRect::new(
