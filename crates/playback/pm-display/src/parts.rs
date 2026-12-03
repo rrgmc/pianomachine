@@ -889,7 +889,13 @@ impl RowLayout<'_> {
             let inset = s.pt(3.0);
             let h = (line.h - 2.0 * inset) * 0.7;
             let bins = all.get(index).copied().unwrap_or([0.0; TIMELINE_BINS]);
-            let ink = part.color.unwrap_or(theme::DIM);
+            // A part with no color of its own keeps a faint gray, out of the name's way.
+            let color = match (part.color, role == Role::Off) {
+                (Some(ink), false) => ink,
+                (Some(ink), true) => mix(theme::STAGE, ink, 0.4),
+                (None, false) => mix(theme::STAGE, theme::DIM, 0.28),
+                (None, true) => mix(theme::STAGE, theme::DIM, 0.14),
+            };
             layer.push(
                 FRect::new(
                     left,
@@ -899,11 +905,7 @@ impl RowLayout<'_> {
                 ),
                 Kind::Bars {
                     heights: bins.to_vec(),
-                    color: if role == Role::Off {
-                        mix(theme::STAGE, ink, 0.4)
-                    } else {
-                        ink
-                    },
+                    color,
                     mark: Some((at, mix(theme::STAGE, theme::INK, 0.55))),
                 },
                 None,
