@@ -42,8 +42,8 @@ use crate::roll_chords::{self, Layer, RollChords};
 use crate::sections::{Change, Glide, Sections, widest_together};
 use crate::text::Text;
 use crate::view::{
-    self, DrumLane, DrumLanes, DrumStrip, Frame, Keys, Lit, Paint, PartView, PianoRoll, Spotlight,
-    draw_label, draw_octave, pass_boxes, rgb, run_starts,
+    self, DrumLane, DrumLanes, DrumStrip, Frame, Keys, Lit, Paint, PartView, PianoRoll, draw_label,
+    draw_octave, pass_boxes, rgb, run_starts,
 };
 
 /// The text drawn over the screen.
@@ -232,9 +232,9 @@ pub struct Shown<'a> {
     pub muted_lanes: [bool; DrumLane::ALL.len()],
     /// The drum lanes soloed, in [`DrumLane::ALL`]'s order: their pads are framed.
     pub solo_lanes: [bool; DrumLane::ALL.len()],
-    /// The part picked out on the screen, on every column its notes fall on, and how strongly
-    /// now, from 0 to 1 ([`crate::view::spotlight_strength`]); `None` while none is. Every other
-    /// part's notes fade back while one is picked out.
+    /// The part picked out on the screen, on every column its notes fall on, and how far back
+    /// every other part is now, from 0 to 1 ([`crate::view::spotlight_strength`]); `None` while
+    /// none is. The part picked out is drawn as it always is.
     pub spotlight: Option<(usize, f32)>,
 }
 
@@ -1348,10 +1348,9 @@ impl Screen {
                 },
                 keys,
                 // The last list is the notes in no part, so it is never the part picked out.
-                spotlight: match shown.spotlight {
-                    Some((picked, strength)) if picked == part => Spotlight::On(strength),
-                    Some((_, strength)) => Spotlight::Behind(strength),
-                    None => Spotlight::Off,
+                faded: match shown.spotlight {
+                    Some((picked, strength)) if picked != part => strength,
+                    _ => 0.0,
                 },
             };
             // Guides fall in the drum strip, which every frame shares: the first draws them.
