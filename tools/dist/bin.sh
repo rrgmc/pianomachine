@@ -13,11 +13,13 @@
 #   dist/bin/<platform>/           the windowed form of anything that has one, and pm-pack
 #   dist/bin-console/<platform>/   the console form of anything that has one, and pm-pack
 #
-# **The two folders differ only on Windows**, where the app and the two tools with a window are
-# GUI-subsystem executables (no console flashing up beside them on a double-click) with a `-console`
-# twin that keeps one, for `--help` and the log. `bin/` holds the one you double-click and
-# `bin-console/` the one you type, under the twin's own name. Elsewhere there is no subsystem to
-# choose, so both folders hold the same executables.
+# **A program with a window has two forms on Windows and macOS**, as in KaraokeMachine. `bin/` holds
+# the one you double-click and `bin-console/` the one you type, which prints `--help` and the log.
+# Windows spells the pair as two executables: a GUI-subsystem one, which opens no console beside its
+# window, and a `-console` twin. macOS spells it as an `.app`, made by
+# tools/platform/macos/app-bundle.sh, and the bare executable it wraps. On Linux there is no pair,
+# so both folders hold the same executables. `--no-desktop` gives the Package Builder no window, and
+# so no `.app`.
 #
 # **Much smaller than KaraokeMachine's**, because PianoMachine's programs carry everything they need
 # inside them: the General MIDI bank (`pm-bank`), the pages and SDL (linked
@@ -103,14 +105,19 @@ place() { # <name> <folder> [<as>]
   cp "$from" "$2/${3:-$1}$EXT"
 }
 
-# <program> <has a console twin here: 1 or 0>
+# <program> <has a windowed form here: 1 or 0>
 PROGRAMS=()
+BUNDLED=()
 gather() {
   local program="$1" twin="$2"
   PROGRAMS+=("$program")
   if [ "$PLATFORM" = windows ] && [ "$twin" -eq 1 ]; then
     place "$program" "$BIN"
     place "$program-console" "$CONSOLE"
+  elif [ "$PLATFORM" = macos ] && [ "$twin" -eq 1 ]; then
+    # The `.app` goes into bin/ below, once app-bundle.sh has made it from this one.
+    place "$program" "$CONSOLE"
+    BUNDLED+=("$program")
   else
     place "$program" "$BIN"
     place "$program" "$CONSOLE"
@@ -120,6 +127,20 @@ gather() {
 gather pianomachine 1
 gather pm-package-builder "$DESKTOP"
 gather pm-pack 0
+
+# app-bundle.sh makes every bundle into dist/macos, from the executables in bin-console/, and signs
+# them (with PM_SIGN_IDENTITY when set, else ad hoc). The .pkg is built from the same bundles.
+if [ "${#BUNDLED[@]}" -gt 0 ]; then
+  if [ "$VERBOSE" -eq 1 ]; then
+    bash tools/platform/macos/app-bundle.sh --no-build -v
+  else
+    bash tools/platform/macos/app-bundle.sh --no-build >/dev/null
+  fi
+  . tools/dist/common.sh
+  for program in "${BUNDLED[@]}"; do
+    ditto "dist/macos/$(dist_program_title "$program").app" "$BIN/$(dist_program_title "$program").app"
+  done
+fi
 
 for dir in "$BIN" "$CONSOLE"; do
   cp LICENSE "$dir/LICENSE.txt"
@@ -143,6 +164,8 @@ readme() {
     for exe in "$dir"/*"$EXT"; do
       exe="$(basename "$exe")"
       case "$exe" in
+        PianoMachine.app) line="the app: the song browser, and a song's falling notes over a keyboard" ;;
+        "PM Package Builder.app") line="the Package Builder: curate a folder of MIDI and KAR files into .pmpkg packages" ;;
         pianomachine*) line="the app: the song browser, and a song's falling notes over a keyboard" ;;
         pm-package-builder*) line="the Package Builder: curate a folder of MIDI and KAR files into .pmpkg packages" ;;
         pm-pack*) line="the command line over specs: build, score and describe .pmpkg packages" ;;
@@ -159,6 +182,16 @@ readme() {
       else
         echo "These are the forms to double-click: no console opens beside their window, and so"
         echo "--help prints nowhere. The forms to type, which print, are in the bin-console folder."
+      fi
+      echo
+    elif [ "$PLATFORM" = macos ] && [ "${#BUNDLED[@]}" -gt 0 ]; then
+      if [ "$console" -eq 1 ]; then
+        echo "These are the commands to type: each prints to the terminal that started it, so"
+        echo "--help and the log work. The apps to double-click are in the bin folder."
+      else
+        echo "The .app bundles are the forms to double-click, with a Dock icon; drag them into"
+        echo "Applications if you like. The commands to type, which print --help and the log,"
+        echo "are in the bin-console folder."
       fi
       echo
     fi

@@ -85,6 +85,11 @@ published release is never changed by the scripts.
 The tag must still be `v` and `Cargo.toml`'s version and be on the default branch, or nothing is
 built, and the notes are still the version's section of `CHANGELOG.md`.
 
+**The release notes open with a table of the one file each platform wants, linked, and list every
+file further down** (2026-12-03), as KaraokeMachine's do. A release holds ten files; somebody who
+opens the page wants theirs without reading the changelog first, and the portable copies and the
+arm64 tarball need a word on what they are for.
+
 ## Every carrier is built by CI, and a dry run builds them all
 
 **A pushed tag builds every carrier on GitHub's runners, with the same scripts a person runs by

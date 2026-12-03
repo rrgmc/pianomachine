@@ -109,9 +109,10 @@ task dist:bin ZIP=1    # ...and a versioned archive of each
 ```
 
 builds the release and gathers the app, the Package Builder and `pm-pack` into one folder, with
-nothing to install: the instrument bank and the pages are inside them. On Windows, `dist/bin` holds
-the ones to double-click, which open no console beside their window, and `dist/bin-console` their
-`-console` twins, which print `--help` and the log to the terminal. `NO_MIDI=1` leaves MIDI out.
+nothing to install: the instrument bank and the pages are inside them. `dist/bin` holds the ones to
+double-click and `dist/bin-console` the ones to type, which print `--help` and the log to the
+terminal. On Windows these are GUI-subsystem executables, which open no console beside their window,
+and their `-console` twins. On macOS they are the `.app` bundles and the bare executables. `NO_MIDI=1` leaves MIDI out.
 
 ## The release carriers
 

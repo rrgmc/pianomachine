@@ -101,6 +101,11 @@ nothing beside them: the bank, the pages and SDL are inside. The folders carry n
 archives do. Every release carrier starts from these folders; the carriers themselves are in
 [Distribution](distribution.md) (2026-12-01).
 
+**On macOS, `dist/bin/macos` holds each windowed program as its `.app`, and `dist/bin-console/macos`
+the bare executable** (2026-12-03), as KaraokeMachine's folder does. The folder is for somebody
+trying the programs, who double-clicks: a bare executable opens a Terminal window and has no Dock
+icon of its own. The bare executable stays in `bin-console` for `--help` and the log.
+
 ## Two executables on Windows
 
 **On Windows, every program with a window is two executables: `<program>.exe`, GUI-subsystem, and

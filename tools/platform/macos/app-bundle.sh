@@ -3,11 +3,15 @@
 # Builds an `.app` bundle for each windowed PianoMachine program, as KaraokeMachine's
 # tools/platform/macos/app-bundle.sh does for its own.
 #
-#   tools/platform/macos/app-bundle.sh              # stage with tools/dist/bin.sh, then bundle
-#   tools/platform/macos/app-bundle.sh --no-build   # bundle what dist/bin/macos already holds
+#   tools/platform/macos/app-bundle.sh              # stage with tools/dist/bin.sh, which bundles
+#   tools/platform/macos/app-bundle.sh --no-build   # bundle what dist/bin-console/macos holds
 #   tools/platform/macos/app-bundle.sh -v
 #
-#   -> dist/macos/PianoMachine.app, PM Package Builder.app
+#   -> dist/macos/PianoMachine.app, PM Package Builder.app, pm-pack
+#
+# **tools/dist/bin.sh runs this with --no-build** and copies the bundles into dist/bin/macos, so
+# staging without --no-build only runs bin.sh. The bundles wrap the bare executables in
+# dist/bin-console/macos, since dist/bin/macos holds the bundles instead of them.
 #
 # Each bundle is the executable bin.sh staged, its Info.plist (with the document type it opens) and
 # its icon as an `.icns`, drawn from the program's 256-pixel PNG with sips and iconutil, so no
@@ -50,9 +54,10 @@ if [ "$BUILD" -eq 1 ]; then
   args=()
   if dist_verbose; then args=(-v); fi
   dist_run "bin.sh" bash tools/dist/bin.sh "${args[@]+"${args[@]}"}"
+  exit 0
 fi
 
-BIN="dist/bin/macos"
+BIN="dist/bin-console/macos"
 VERSION="$(dist_version)"
 OUT="dist/macos"
 mkdir -p "$OUT"
