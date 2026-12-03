@@ -172,14 +172,18 @@ before the notes, so the notes cover them.
 
 `roll_chords::draw` draws, over one column's `Frame`, a line one pixel high across the keyboard's
 `edges` at `Frame::y_of` each mark's start, blended faint, and the mark's name in the main `Text`
-above it, at the left of the slot `roll_chords::slot_width` reserves outside the keys.
-`Screen::draw_stage` passes that width to `lay_out_columns` as its `reserve`, so every column's
-keys start that much further right, but only while `Screen::has_roll_chords` says the setting has
-chords to show. The slot holds `SLOT_SAMPLE` at `NAME_SCALE`; `name_scale` shrinks a longer name
-into it. `roll_chords::placed` decides with no SDL which marks between now and the lookahead are
-drawn and which keep their name: a mark whose name would rise past the falling area's top, or
-overlap the name of the mark below it, keeps only its line. Nothing has to dodge the notes, so
-there are no note boxes to collect: `Screen::draw_notes` returns none.
+above it at `NAME_SCALE`, at the column's left on a `NAME_PLATE`, the half-clear plate that lifts
+it off the notes. `roll_chords::name_boxes` places the names, and `roll_chords::placed` decides
+with no SDL which marks between now and the lookahead keep theirs: a mark whose name would rise
+past the falling area's top, or overlap the name of the mark below it, keeps only its line.
+Nothing is reserved for the names, so a name and a note's own letter can meet; the note gives way.
+`Screen::draw_stage` calls `name_boxes` for each column before the notes are drawn and hands the
+plates to that column's `Frame::chord_labels`, and `PianoRoll` leaves a note's letter off where
+`view::label_box` says it would fall under one (`under_chord_label`).
+
+The marks each column shows come from `Screen::roll_chord_marks`, once per frame drawn, narrowed
+to the view; `draw_roll_chords` then draws a layer of them over each column, and a column whose
+parts name no chord draws nothing.
 
 A chord held long is named again: `roll_chords::with_repeats` adds, to the marks `in_view` gives
 (with the one before the view, the chord sounding now), the first `Beat::is_downbeat` at least half

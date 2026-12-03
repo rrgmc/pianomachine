@@ -670,17 +670,12 @@ impl Screen {
         let fit = shown
             .filter(|s| s.auto_fit && !drums_only)
             .map(|s| self.fitted_at(&s, now_us));
-        // The slot the chords' names take at each column's left, while there are chords to show.
-        let slot = shown
-            .filter(|s| !drums_only && self.has_roll_chords(*s))
-            .map_or(0.0, |_| roll_chords::slot_width(text));
         let lay_out = |ranges: &[KeyRange]| {
             lay_out_columns(
                 ranges,
                 strip_w,
                 room - strip_w,
                 keys_h * Self::MAX_WHITE_SHARE,
-                slot,
             )
         };
         let boards: Vec<Keyboard> = match &fit {
@@ -748,10 +743,39 @@ impl Screen {
                 muted_lanes,
                 names: shown.note_names,
                 repeated_names: shown.repeated_names,
+                chord_labels: &[],
             };
-            let frames: Vec<Frame> = boards
+            let plain: Vec<Frame> = boards
                 .iter()
                 .map(|keyboard| Frame { keyboard, ..frame })
+                .collect();
+            // The chords each column shows, and where their names will go. The names are drawn
+            // over the notes, so the notes have to know: one under a name keeps its box and
+            // loses its letter.
+            let until = now_us + self.lookahead_us;
+            let marks = if drums_only {
+                vec![Vec::new(); plain.len()]
+            } else {
+                self.roll_chord_marks(shown, plain.len(), (now_us, until))
+            };
+            let labels: Vec<Vec<FRect>> = plain
+                .iter()
+                .zip(&marks)
+                .map(|(frame, marks)| {
+                    roll_chords::name_boxes(text, frame, marks, &shown.song.tempo_map)
+                        .into_iter()
+                        .map(|(plate, _)| plate)
+                        .collect()
+                })
+                .collect();
+            let frames: Vec<Frame> = boards
+                .iter()
+                .zip(&labels)
+                .map(|(keyboard, chord_labels)| Frame {
+                    keyboard,
+                    chord_labels,
+                    ..frame
+                })
                 .collect();
             if shown.beat_lines {
                 if !drums_only {
@@ -766,17 +790,13 @@ impl Screen {
                 }
             }
             // The chords' lines under the notes, their names over them.
-            if !drums_only {
-                self.draw_roll_chords(canvas, (text, Layer::Lines), &frames, shown)?;
-            }
+            draw_roll_chords(canvas, (text, Layer::Lines), &frames, &marks, shown)?;
             self.draw_notes(canvas, &frames, shown, &mut lits)?;
             if drums_only {
                 // No keys, so no notes on them to click.
                 self.note_spots.borrow_mut().clear();
             }
-            if !drums_only {
-                self.draw_roll_chords(canvas, (text, Layer::Names), &frames, shown)?;
-            }
+            draw_roll_chords(canvas, (text, Layer::Names), &frames, &marks, shown)?;
             if let Some(fit) = &fit {
                 for (frame, change) in frames.iter().zip(&fit.coming) {
                     if let Some(change) = change {
@@ -1336,63 +1356,37 @@ impl Screen {
         Ok(())
     }
 
-    /// Whether the columns have chords to show: the setting is on, and the source it names has
-    /// named a chord. Only then do the columns keep [a slot](roll_chords::slot_width) for the
-    /// names, so a song with no chords loses no room to them.
-    fn has_roll_chords(&self, shown: Shown) -> bool {
-        match shown.roll_chords {
-            RollChords::Off => false,
-            RollChords::Chart => !shown.song.chord_marks.is_empty(),
-            RollChords::Detected | RollChords::Struck => {
-                self.part_chords_us.iter().any(|&us| us > 0)
-            }
-        }
-    }
-
-    /// The `layer` of the chords [`Shown::roll_chords`] asks for, across each column of `frames`:
-    /// the song's chart on every column, or on each the chords of the part drawn on it that names
-    /// chords longest. Each name goes in the slot kept clear at its column's left.
-    fn draw_roll_chords(
+    /// The chords each of `columns` columns shows between `from_us` and `until_us`, as
+    /// `(start, end, name)`: the song's chart, the same on every column, or on each the chords of
+    /// the part drawn on it that names chords longest. A column whose parts name none, and every
+    /// column with the setting off, gets an empty list.
+    fn roll_chord_marks(
         &self,
-        canvas: &mut WindowCanvas,
-        (text, layer): (&Text, Layer),
-        frames: &[Frame],
         shown: Shown,
-    ) -> Result<(), sdl3::Error> {
-        match shown.roll_chords {
-            RollChords::Off => {}
+        columns: usize,
+        (from_us, until_us): (u64, u64),
+    ) -> Vec<Vec<(u64, u64, String)>> {
+        let mut out = match shown.roll_chords {
+            RollChords::Off => Vec::new(),
             RollChords::Chart => {
-                let Some(frame) = frames.first() else {
-                    return Ok(());
-                };
                 let marks = &shown.song.chord_marks;
                 // The chord before the view too: its name may be repeated in it.
                 let first = marks
-                    .partition_point(|m| m.time_us < frame.now_us)
+                    .partition_point(|m| m.time_us < from_us)
                     .saturating_sub(1);
-                let until = frame.now_us + frame.lookahead_us;
-                let in_view: Vec<(u64, u64, &str)> = marks[first..]
+                let in_view: Vec<(u64, u64, String)> = marks[first..]
                     .iter()
                     .enumerate()
-                    .take_while(|(_, m)| m.time_us <= until)
+                    .take_while(|(_, m)| m.time_us <= until_us)
                     .map(|(i, m)| {
                         // A chart's chord lasts until the next, the last until the song ends.
                         let end = marks
                             .get(first + i + 1)
                             .map_or(shown.song.duration_us, |n| n.time_us);
-                        (m.time_us, end, m.symbol.as_str())
+                        (m.time_us, end, m.symbol.clone())
                     })
                     .collect();
-                let map = &shown.song.tempo_map;
-                for frame in frames {
-                    roll_chords::draw(
-                        canvas,
-                        (text, layer),
-                        frame,
-                        &in_view,
-                        (map, shown.last_chord),
-                    )?;
-                }
+                vec![in_view; columns]
             }
             RollChords::Detected | RollChords::Struck => {
                 let marks = if shown.roll_chords == RollChords::Struck {
@@ -1401,24 +1395,26 @@ impl Screen {
                     &self.part_chords
                 };
                 let place = Place::of(&shown);
-                let on_columns = self.column_parts(shown.played, shown.hidden, place);
-                for (frame, parts) in frames.iter().zip(&on_columns) {
-                    let named = |p: &&usize| self.part_chords_us.get(**p).copied().unwrap_or(0);
-                    let Some(&part) = parts.iter().filter(|p| named(p) > 0).max_by_key(named)
-                    else {
-                        continue;
-                    };
-                    roll_chords::draw(
-                        canvas,
-                        (text, layer),
-                        frame,
-                        &marks[part],
-                        (&shown.song.tempo_map, shown.last_chord),
-                    )?;
-                }
+                self.column_parts(shown.played, shown.hidden, place)
+                    .iter()
+                    .map(|parts| {
+                        let named = |p: &&usize| self.part_chords_us.get(**p).copied().unwrap_or(0);
+                        parts
+                            .iter()
+                            .filter(|p| named(p) > 0)
+                            .max_by_key(named)
+                            .map(|&part| {
+                                roll_chords::in_view(&marks[part], from_us, until_us)
+                                    .map(|(start, end, name)| (start, end, name.to_string()))
+                                    .collect()
+                            })
+                            .unwrap_or_default()
+                    })
+                    .collect()
             }
-        }
-        Ok(())
+        };
+        out.resize(columns, Vec::new());
+        out
     }
 
     /// The notes falling at `now_us`, sorted for [`Screen::draw_notes`] into the guide drums, the
@@ -1618,30 +1614,38 @@ impl<'a> Place<'a> {
     }
 }
 
+/// Draws `layer` of the chords of each column of `frames`, its own `marks`: the lines under the
+/// notes, the names over them. A column with no chords to show draws nothing.
+fn draw_roll_chords(
+    canvas: &mut WindowCanvas,
+    (text, layer): (&Text, Layer),
+    frames: &[Frame],
+    marks: &[Vec<(u64, u64, String)>],
+    shown: Shown,
+) -> Result<(), sdl3::Error> {
+    for (frame, marks) in frames.iter().zip(marks) {
+        if marks.is_empty() {
+            continue;
+        }
+        roll_chords::draw(
+            canvas,
+            (text, layer),
+            frame,
+            marks,
+            (&shown.song.tempo_map, shown.last_chord),
+        )?;
+    }
+    Ok(())
+}
+
 /// Lays the columns' keys out in the `width` pixels from `left`, left to right in the order of
 /// `ranges`, [`Screen::COLUMN_GAP`] apart, every white key as wide, no wider than `max_white`, and
 /// all centered together when that leaves room. One column is centered on its own.
-///
-/// `reserve` pixels are left clear before each column's keys, for the chords' names
-/// ([`roll_chords::slot_width`]): the keys start that much further right, so a name drawn there
-/// never meets a falling box. It is the same on every column, so the columns keep one key width.
-fn lay_out_columns(
-    ranges: &[KeyRange],
-    left: f32,
-    width: f32,
-    max_white: f32,
-    reserve: f32,
-) -> Vec<Keyboard> {
+fn lay_out_columns(ranges: &[KeyRange], left: f32, width: f32, max_white: f32) -> Vec<Keyboard> {
     if let [range] = ranges {
-        return vec![Keyboard::centered(
-            *range,
-            left + reserve,
-            (width - reserve).max(1.0),
-            max_white,
-        )];
+        return vec![Keyboard::centered(*range, left, width, max_white)];
     }
-    let gaps =
-        ranges.len().saturating_sub(1) as f32 * Screen::COLUMN_GAP + ranges.len() as f32 * reserve;
+    let gaps = ranges.len().saturating_sub(1) as f32 * Screen::COLUMN_GAP;
     let whites: f32 = ranges.iter().map(|r| f32::from(r.white_keys())).sum();
     let white = ((width - gaps).max(1.0) / whites.max(1.0)).min(max_white);
     let used = white * whites + gaps;
@@ -1650,7 +1654,6 @@ fn lay_out_columns(
         .iter()
         .map(|&range| {
             let w = white * f32::from(range.white_keys());
-            x += reserve;
             let board = Keyboard::within(range, x, w);
             x += w + Screen::COLUMN_GAP;
             board
@@ -2226,6 +2229,7 @@ mod tests {
             muted_lanes: [false; DrumLane::ALL.len()],
             names: true,
             repeated_names: true,
+            chord_labels: &[],
         };
         let note = |key, start_us, end_us| Note {
             start_us,
@@ -3236,7 +3240,7 @@ mod tests {
             first: 60,
             last: 72,
         };
-        let boards = lay_out_columns(&[main, second], 100.0, 1016.0, 1000.0, 0.0);
+        let boards = lay_out_columns(&[main, second], 100.0, 1016.0, 1000.0);
         let [a, b] = &boards[..] else {
             panic!("two columns: {boards:?}");
         };
@@ -3248,12 +3252,12 @@ mod tests {
         assert!((start - end - Screen::COLUMN_GAP).abs() < 1e-3);
         assert!((b.span(72).map(|s| s.x + s.w).expect("C5") - 1116.0).abs() < 1e-3);
         // Capped keys: the columns are centered together.
-        let boards = lay_out_columns(&[main, second], 0.0, 1016.0, 20.0, 0.0);
+        let boards = lay_out_columns(&[main, second], 0.0, 1016.0, 20.0);
         let left = boards[0].span(36).expect("C2").x;
         let right = boards[1].span(72).map(|s| s.x + s.w).expect("C5");
         assert!((left - (1016.0 - right)).abs() < 1e-3, "{left} {right}");
         // Three: two gaps, every key as wide, left to right.
-        let boards = lay_out_columns(&[main, second, second], 0.0, 1032.0, 1000.0, 0.0);
+        let boards = lay_out_columns(&[main, second, second], 0.0, 1032.0, 1000.0);
         assert_eq!(boards.len(), 3);
         assert!((boards[0].white_width() - 1000.0 / 38.0).abs() < 1e-3);
         assert!(

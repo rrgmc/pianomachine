@@ -562,24 +562,26 @@ chart and chords detected per part** (2026-12-02).
 - **The name two steps below the note names in the boxes** (changed 2026-12-03; it was the small
   text size, then the main one, then the main one at 0.8): the main text size at 0.7. The small
   size was hard to read at a glance; the main size, as tall as the boxes' letters, stood out over
-  the notes. 0.7 still reads at arm's length on a tablet, and it keeps the slot the names now take
-  from the keys narrow.
+  the notes. 0.7 still reads at arm's length on a tablet.
 - **Over the notes** (changed 2026-12-02; they were drawn behind them): a long held note hid the
   name and the line where it crossed them, just where a chord player looks; the line is faint
   enough to leave the notes readable through it.
-- **The name is always at the far left, in a slot the keys leave clear** (changed 2026-12-03; it
-  slid right past the notes): a name used to go at the column's left, or at the first place to its
-  right that no note box crossed, so where a chord started over a low note its name jumped to the
-  middle of the column and back again. A name that moves is a name the player has to look for,
-  which is the one thing it exists to save. While a column has chords to show, the keys of every
-  column start a slot's width further right (`lay_out_columns`' `reserve`), and the names are
-  drawn in that slot: nothing falls there, so none of them ever has to move. Rather than a dark
-  plate over the notes at the left, which would hide a note's name instead.
-- **The slot holds three characters, and a longer name shrinks into it** (2026-12-03): three
-  holds a triad (`C`, `Am`, `F#m`) whole, and the slot is room taken from the keys on every
-  column, played or not. `Cmaj7` and `C#m7b5` are drawn smaller rather than widening the slot for
-  every song: a name read at a glance is read by its first letters, and the shrunk ones are still
-  legible beside the full-size ones.
+- **The name is always at the far left, on a half-clear plate, and the note under it loses its
+  letter** (changed 2026-12-03; it slid right past the notes): a name used to go at the column's
+  left, or at the first place to its right that no note box crossed, so where a chord started over
+  a low note its name jumped to the middle of the column and back again. A name that moves is a
+  name the player has to look for, which is the one thing it exists to save. It now stays at the
+  left and is drawn on a faint, half-clear plate, which lifts it off whatever falls under it. Where
+  a note's own letter would fall under a name, **the note loses the letter, not the name**: the
+  letter says what one key is, the name says what the bar is, and the keyboard below says the first
+  anyway.
+- **Nothing is reserved for the names** (changed 2026-12-03; the keys were inset by a slot's
+  width): for a day the columns kept a three-character slot clear of the keys, and a longer name
+  was shrunk into it. Both halves were wrong. The slot took room from the keys of every column,
+  played or not, on every song with chords; and a name shrunk to fit a width (`Cmaj7`, `D/F#`,
+  which detection produces constantly) could not be read at a glance on a tablet, which is the
+  only thing a name on a falling column is for. **Every name is now drawn at one size**, and the
+  plate, not the layout, keeps it readable.
 - **The song's chart** is the `%` chord marks the lyrics show (see the decision above), as written
   and untransposed, on every column: they are song-wide.
 - **Detected per part** names the chords of each part from its own notes, in English (`Am7`, `F#`,

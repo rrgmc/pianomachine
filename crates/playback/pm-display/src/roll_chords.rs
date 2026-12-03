@@ -5,11 +5,12 @@
 //! the notes, under them ([`Layer::Lines`]), so it never crosses a note's box; the name after
 //! them, over them ([`Layer::Names`]), so a long note never hides it.
 //!
-//! **Every name is drawn at the far left of its column**, in a slot kept clear of the keys for
-//! them ([`slot_width`]): while the columns show chords, each column's keys start that much
-//! further right, so no falling box ever reaches the slot and a name never has to move aside. The
-//! slot holds a three-character name at [`NAME_SCALE`]; a longer one is drawn smaller, enough to
-//! fit it ([`name_scale`]), rather than widening the slot or leaving the column.
+//! **Every name is drawn at the far left of its column**, always in the same place and always at
+//! the same size, on a [`NAME_PLATE`]: a faint, half-clear plate that lifts the name off whatever
+//! falls under it. Nothing is taken from the keys for it, so where a note box reaches the name the
+//! two would meet; the note gives way, not the name. [`name_boxes`] says where the names and their
+//! plates go, before the notes are drawn, and `PianoRoll` leaves the name off a note whose own
+//! letter would fall under one of them.
 //!
 //! The chords come from one of two sources ([`RollChords`]): the song's own chart
 //! ([`Song::chord_marks`], as written, the same on every column), or chords detected from each
@@ -104,34 +105,15 @@ const PLATE: Color = Color::RGBA(12, 14, 22, 200);
 /// How long the last chord stays named in the corner after it ends, with no chord after it: long
 /// enough to bridge a chord played short, short enough that a break clears it.
 const LINGER_US: u64 = 2_000_000;
-/// Room between a name and the line under it, and either edge of its slot, in pixels.
+/// Room between a name and the line under it, and either edge of its plate, in pixels.
 const PAD: f32 = 3.0;
 /// A chord name's size against the main text size: two steps below the note names in the boxes,
-/// so it reads without standing out over them and its slot stays narrow.
+/// so it reads without standing out over them. Every name is drawn at this size, however long it
+/// is: a name shrunk to fit a width cannot be read at a glance, which is all a name is for.
 const NAME_SCALE: f32 = 0.7;
-/// The name the slot is measured for: three characters, which holds a triad (`C`, `Am`, `F#m`)
-/// whole at [`NAME_SCALE`]. A longer name is shrunk into the same slot rather than widening it,
-/// since the slot is room taken from the keys on every column.
-const SLOT_SAMPLE: &str = "Cm7";
-
-/// How much room the chords' names take at the left of a column, in pixels: [`SLOT_SAMPLE`] at
-/// [`NAME_SCALE`], with [`PAD`] on either side. The columns leave this much clear of their keys
-/// while they show chords, so a name is always drawn in the same place.
-pub fn slot_width(text: &Text) -> f32 {
-    text.width(SLOT_SAMPLE) * NAME_SCALE + 2.0 * PAD
-}
-
-/// The size `name` is drawn at to fit a slot `slot` wide: [`NAME_SCALE`], or less for a name
-/// longer than [`SLOT_SAMPLE`].
-fn name_scale(width: f32, slot: f32) -> f32 {
-    let room = (slot - 2.0 * PAD).max(1.0);
-    let wanted = width * NAME_SCALE;
-    if wanted > room {
-        NAME_SCALE * room / wanted
-    } else {
-        NAME_SCALE
-    }
-}
+/// The plate under a name on a column: the stage's dark, half-clear, so the notes under it still
+/// read and the name over it stands away from them.
+const NAME_PLATE: Color = Color::RGBA(12, 14, 22, 170);
 
 /// Which part of the chords [`draw`] draws: the lines go under the notes, the names over them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -296,6 +278,49 @@ pub(crate) fn placed<'a>(
         .collect()
 }
 
+/// Where the names of `marks` (by time, as `(start, end, name)`) go on `frame`'s column: each
+/// one's plate, at the column's left, with the name it holds. Drawn over the notes, so
+/// `Screen::draw_notes` asks for them first and leaves off the letter of a note they cover.
+pub(crate) fn name_boxes<'a, S: AsRef<str>>(
+    text: &Text,
+    frame: &Frame,
+    marks: &'a [(u64, u64, S)],
+    map: &TempoMap,
+) -> Vec<(FRect, &'a str)> {
+    let (left, _) = frame.keyboard.edges();
+    let h = text.line_height() * NAME_SCALE;
+    placed(
+        shown_marks(frame, marks, map)
+            .into_iter()
+            .map(|(t, name, _)| (t, name)),
+        |t| frame.y_of(t),
+        frame.top,
+        h,
+    )
+    .into_iter()
+    .filter_map(|(y, name)| {
+        let name = name?;
+        let w = text.width(name) * NAME_SCALE + 2.0 * PAD;
+        Some((FRect::new(left, y - PAD - h, w, h), name))
+    })
+    .collect()
+}
+
+/// The marks of `marks` `frame` shows, with their repeats ([`with_repeats`]).
+fn shown_marks<'a, S: AsRef<str>>(
+    frame: &Frame,
+    marks: &'a [(u64, u64, S)],
+    map: &TempoMap,
+) -> Vec<(u64, &'a str, bool)> {
+    let until = frame.now_us + frame.lookahead_us;
+    with_repeats(
+        in_view(marks, frame.now_us, until),
+        &map.beats,
+        frame.lookahead_us / 2,
+        (frame.now_us, until),
+    )
+}
+
 /// The beats of `beats` in view between `from_us` and `until_us`.
 pub(crate) fn beats_in_view(beats: &[Beat], from_us: u64, until_us: u64) -> &[Beat] {
     let first = beats.partition_point(|b| b.time_us < from_us);
@@ -334,9 +359,9 @@ pub(crate) fn draw_beats_across(
 }
 
 /// Draws `layer` of `marks` (by time, as `(start, end, name)`) on `frame`'s column: the lines, or
-/// the names in `text` scaled to [`NAME_SCALE`], in the slot kept clear at the column's left
-/// ([`slot_width`]); a chord held for more than half the column named again at the bars of `map`
-/// ([`with_repeats`]); with `last`, the chord that last reached the keyboard named in the
+/// the names in `text` at [`NAME_SCALE`], each on its [`NAME_PLATE`] at the column's left, where
+/// [`name_boxes`] puts them; a chord held for more than half the column named again at the bars of
+/// `map` ([`with_repeats`]); with `last`, the chord that last reached the keyboard named in the
 /// column's top-right corner too ([`draw_last`]).
 pub(crate) fn draw<S: AsRef<str>>(
     canvas: &mut WindowCanvas,
@@ -345,38 +370,23 @@ pub(crate) fn draw<S: AsRef<str>>(
     marks: &[(u64, u64, S)],
     (map, last): (&TempoMap, bool),
 ) -> Result<(), sdl3::Error> {
-    let (left, right) = frame.keyboard.edges();
-    let until = frame.now_us + frame.lookahead_us;
-    let shown = with_repeats(
-        in_view(marks, frame.now_us, until),
-        &map.beats,
-        frame.lookahead_us / 2,
-        (frame.now_us, until),
-    );
     if layer == Layer::Lines {
+        let (left, right) = frame.keyboard.edges();
         canvas.set_blend_mode(BlendMode::Blend);
         canvas.set_draw_color(LINE);
-        for &(t, _, _) in shown.iter().filter(|m| m.2) {
-            let y = frame.y_of(t);
+        for (t, _, _) in shown_marks(frame, marks, map).iter().filter(|m| m.2) {
+            let y = frame.y_of(*t);
             canvas.fill_rect(FRect::new(left, y - 1.0, right - left, 1.0))?;
         }
         canvas.set_blend_mode(BlendMode::None);
         return Ok(());
     }
-    let slot = slot_width(text);
-    let placed = placed(
-        shown.iter().map(|&(t, name, _)| (t, name)),
-        |t| frame.y_of(t),
-        frame.top,
-        text.line_height() * NAME_SCALE,
-    );
-    for (y, name) in placed {
-        if let Some(name) = name {
-            let scale = name_scale(text.width(name), slot);
-            let h = text.line_height() * NAME_SCALE;
-            let x = left - slot + PAD;
-            text.draw_scaled(canvas, name, x, y - PAD - h, LABEL, scale)?;
-        }
+    for (plate, name) in name_boxes(text, frame, marks, map) {
+        canvas.set_blend_mode(BlendMode::Blend);
+        canvas.set_draw_color(NAME_PLATE);
+        canvas.fill_rect(plate)?;
+        canvas.set_blend_mode(BlendMode::None);
+        text.draw_scaled(canvas, name, plate.x + PAD, plate.y, LABEL, NAME_SCALE)?;
     }
     match last_passed(marks, frame.now_us, LINGER_US) {
         Some(name) if last => draw_last(canvas, text, frame, name),
@@ -504,24 +514,6 @@ mod tests {
                 (10.0, None)
             ],
             "too close to the name below, then above the top"
-        );
-    }
-
-    #[test]
-    fn a_name_longer_than_the_slot_is_shrunk_into_it() {
-        // A slot holding a name 40 wide at `NAME_SCALE`, plus the padding on either side.
-        let slot = 40.0 * NAME_SCALE + 2.0 * PAD;
-        assert_eq!(name_scale(40.0, slot), NAME_SCALE, "a name the slot holds");
-        assert_eq!(
-            name_scale(10.0, slot),
-            NAME_SCALE,
-            "a short one is not grown"
-        );
-        let long = name_scale(80.0, slot);
-        assert!(long < NAME_SCALE, "a longer one is shrunk: {long}");
-        assert!(
-            (80.0 * long - 40.0 * NAME_SCALE).abs() < 1e-3,
-            "shrunk to just fit the slot"
         );
     }
 }
