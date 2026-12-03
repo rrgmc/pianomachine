@@ -106,13 +106,13 @@ fn looks_like_a_credit(value: &str) -> bool {
         "created by",
         "produced by",
         "www.",
-        // `by:` with a colon is a credit's punctuation and not a sentence's -- `exclusive by: tomson`
+        // `by:` with a colon is a credit's punctuation and not a sentence's -- `exclusive by: someone`
         // opens 88 files in the corpus and matched none of the phrases above, because the verb in
         // front of it is not one anybody could enumerate.
         "by:",
         // The same constructions in the two languages half this corpus is in. Spanish and Portuguese
         // put the credit after `por`, so an English-only list missed them entirely: `Trabajo
-        // realizado por` and `Editado por "GLOMAR"` between them open 223 files.
+        // realizado por` and `Editado por "EXEMPLO"` between them open 223 files.
         "realizado por",
         "editado por",
         "produzido por",
@@ -210,7 +210,7 @@ pub fn is_only_a_legal_notice(line: &str) -> bool {
 
 /// Whether a word is a four-digit year, which is part of a notice and not a word of a song.
 ///
-/// Bounded to `19xx` and `20xx` rather than any four digits, so `TUNE 1000 CORP.` still keeps a
+/// Bounded to `19xx` and `20xx` rather than any four digits, so `ACME 1000 CORP.` still keeps a
 /// number the notice cannot account for.
 fn is_a_year(word: &str) -> bool {
     word.len() == 4
@@ -233,7 +233,7 @@ fn is_a_year(word: &str) -> bool {
 /// here skips a real lyric.
 ///
 /// * A producer credit — [`looks_like_a_credit`]'s phrase list, shared rather than restated, plus
-///   the two shapes it misses because they carry no "by": `SAROBA PRODUCOES`, `Sincronizado por`.
+///   the two shapes it misses because they carry no "by": `EXEMPLO PRODUCOES`, `Sincronizado por`.
 /// * Contact details: an email address, or a web address.
 /// * A copyright or licensing line, including the second half of the wrapped one the commercial
 ///   discs in this corpus carry.
@@ -341,8 +341,8 @@ pub fn looks_like_a_banner(line: &str) -> bool {
     }
 
     // Producer names in the shapes the phrase list above misses because they carry no "by": a
-    // Brazilian studio credit is a noun, `SAROBA PRODUCOES`, and a synchronization credit is
-    // `Sincronizado por KIRA`. Folded, so the accents in `produções` do not need a second entry.
+    // Brazilian studio credit is a noun, `EXEMPLO PRODUCOES`, and a synchronization credit is
+    // `Sincronizado por XYZ`. Folded, so the accents in `produções` do not need a second entry.
     const CREDIT_WORDS: [&str; 2] = ["producoes", "sincroniz"];
     if CREDIT_WORDS.iter().any(|word| folded.contains(word)) {
         return true;
@@ -437,8 +437,8 @@ mod tests {
         // preview, which is the lighter consequence.
         for line in [
             "Copyright 1994 Some Publisher",
-            "All rights reserved, TUNE 1000 CORP.",
-            "Copyright Clubhouse Productions, All Rights Reserved",
+            "All rights reserved, ACME 1000 CORP.",
+            "Copyright Example Productions, All Rights Reserved",
         ] {
             assert!(!is_only_a_legal_notice(line), "{line:?} names somebody");
             assert!(looks_like_a_banner(line), "{line:?} is still a banner");
@@ -449,16 +449,16 @@ mod tests {
     fn a_sequencers_advertisement_is_not_a_line_of_the_song() {
         for banner in [
             // Producer credits, through the shared phrase list.
-            "Karaoke do Brasil - Familia Ribeiro - 2000",
-            "Sequenced by Terry.J",
-            "MIDI by Paul Malcolm",
+            "Karaoke Exemplo - Familia Fulano - 2000",
+            "Sequenced by Pat.Q",
+            "MIDI by Alex Example",
             // Contact details. Both shapes are all over the corpus's own fixtures.
             "http://www.example.com/someone/karaoke.html",
             "someone@example.com.br",
             "Visit us at https://example.test/kar",
             // Copyright, in both the languages this corpus is actually in.
-            "Copyright 1998 Paul Malcolm",
-            "© 2000 Editora Zardo Ltda.",
+            "Copyright 1998 Alex Example",
+            "© 2000 Editora Exemplo Ltda.",
             "(c) 1999 Someone",
             "Todos os direitos reservados",
             // The wrapped commercial-disc notice, both halves. Only the first matched until the
@@ -471,9 +471,9 @@ mod tests {
             // the next token rather than the rest of the line.
             "someone@example.com (0**19) 5550123",
             // Credits with no "by" in them.
-            "SAROBA PRODUCOES 34 3212 9158",
-            "Adriano Produções",
-            "Sincronizado por KIRA",
+            "EXEMPLO PRODUCOES 34 5550 0123",
+            "Fulano Produções",
+            "Sincronizado por XYZ",
             // A track name or a section marker that reached the lyric stream. The brackets need no
             // rule of their own: folding maps them to spaces and trims.
             "Vocals",
@@ -490,8 +490,8 @@ mod tests {
             // whose verb nobody could enumerate, an unfilled placeholder, and a track label with the
             // trailing padding a fixed-width text event leaves behind.
             "Trabajo realizado por",
-            "Editado por \"GLOMAR\"",
-            "exclusive by: tomson",
+            "Editado por \"EXEMPLO\"",
+            "exclusive by: someone",
             // Both lines of the unfilled template, which is the point: catching only the first
             // promoted the second to being the preview of the same 110 files.
             "song title",
@@ -501,8 +501,8 @@ mod tests {
             "****************",
             "- - - - - - - -",
             "================",
-            // A telephone number, which is what "0**17 3463-1150" in the corpus actually is.
-            "0**17 3463-1150",
+            // A telephone number: the shape of a line in the corpus, with invented digits.
+            "0**17 5550-0199",
             "(011) 5555-1234",
             // Blank lines, so a caller skipping banners does not have to check twice.
             "",
