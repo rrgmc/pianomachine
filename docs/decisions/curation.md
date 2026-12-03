@@ -270,6 +270,13 @@ all three. The bar for *shown* is high because most karaoke arrangements hold a 
 half of a sample of 200 files named chords over 93% of the song, and nine in ten over 66%.
 It is for picking songs whose chords will show well, such as a songbook for comping.
 
+Remeasured 2026-12-03, after
+[a part that plays chords is named wherever it sounds](display.md#chords-can-be-shown-on-the-piano-rolls-from-the-chart-or-detected-per-part):
+over 1,196 files, the median song names chords over 95% of its length, against 86% before, and
+three songs in five over 90%, against two in five. The bar for *shown* is left where it is: it
+asks for a part that comps the whole song, and more songs now have one. A scan reads a song again
+when the detector changes, so the stored numbers follow (`ANALYSIS_REVISION`).
+
 - **Shown, never scored**: as the sung line, it moves no suitability and changes no package.
 - **No chords are stored, in the database or a package**: the player detects them as a song
   loads (a few milliseconds a song, every part), so they follow the parts as edited, the song as

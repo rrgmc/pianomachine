@@ -14,8 +14,9 @@
 //!    of chord, so one passing beat does not become a chord.
 //!
 //! Over one part rather than the whole arrangement, a [`Gate`] keeps a part that plays one note at
-//! a time (a melody, a bass line) from being named: a window is named only where it holds a chord
-//! (see [`Detector::PART`]). What is left unnamed stays so, rather than guessed.
+//! a time (a melody, a bass line) from being named: a window is named where it holds a chord, and
+//! every window of a part that holds one in at least half the windows it sounds in (see
+//! [`Detector::PART`]). What is left unnamed stays so, rather than guessed.
 //!
 //! It runs once per song, at load: a few milliseconds a song, never in the audio callback.
 
@@ -244,6 +245,16 @@ pub enum Gate {
     Distinct(u8),
     /// Windows where at least this many distinct pitch classes sound at one moment.
     Together(u8),
+    /// [`Gate::Together`], and every window of a part that has proven it plays chords: where at
+    /// least `percent` of the windows the part sounds in hold `together` distinct pitch classes
+    /// at one moment, every window it sounds in is named, thin ones included. A part that plays
+    /// a line never reaches the share, so it is named exactly as [`Gate::Together`] names it.
+    Chordal {
+        /// How many distinct pitch classes at one moment make a window a chord's.
+        together: u8,
+        /// How many of the windows the part sounds in must be that, in hundredths.
+        percent: u8,
+    },
 }
 
 /// How chords are detected.
@@ -281,10 +292,14 @@ impl Detector {
 
     /// One part, as the piano rolls show it: as [`Detector::ARRANGEMENT`], but a window is named
     /// only where three distinct pitch classes sound at one moment, so a melody or a bass line is
-    /// left unnamed; a window between those whose notes are all the chord's tones keeps it, as
-    /// does a rest of up to a bar.
+    /// left unnamed. A part that does that in at least half the windows it sounds in has proven
+    /// it plays chords, and is then named wherever it sounds, so a bar of double stops in the
+    /// middle of a comped part does not go nameless; a rest of up to a bar keeps the chord too.
     pub const PART: Detector = Detector {
-        gate: Gate::Together(3),
+        gate: Gate::Chordal {
+            together: 3,
+            percent: 50,
+        },
         hold_silence: 4,
         ..Detector::ARRANGEMENT
     };
@@ -343,10 +358,24 @@ impl Detector {
             .zip(notes)
             .map(|(&w, notes)| Heard::of(notes, w))
             .collect();
+        // A whole-part gate is decided once, over every window the part sounds in.
+        let holds_chords = match self.gate {
+            Gate::Chordal { together, percent } => {
+                let sounding = heard.iter().flatten().count();
+                let held = heard
+                    .iter()
+                    .flatten()
+                    .filter(|h| h.together >= together)
+                    .count();
+                sounding > 0 && held as u64 * 100 >= sounding as u64 * u64::from(percent)
+            }
+            _ => false,
+        };
         let chordal = |h: &Heard| match self.gate {
             Gate::Any => true,
             Gate::Distinct(n) => h.distinct >= n,
             Gate::Together(n) => h.together >= n,
+            Gate::Chordal { together, .. } => holds_chords || h.together >= together,
         };
         let scores: Vec<Option<Vec<f32>>> = heard
             .iter()
@@ -1157,6 +1186,60 @@ mod tests {
 
     fn song_of(notes: Vec<(u64, u64, u8, u8)>) -> Song {
         song(&notes)
+    }
+
+    #[test]
+    fn a_part_that_plays_chords_is_named_through_a_bar_of_double_stops() {
+        // A comping part: C for a bar, F for a bar, then a bar of D and F# two at a time, then G.
+        // The thin bar holds no chord of its own and its notes are not the F's, so without the
+        // whole-part gate it would go nameless.
+        let mut notes = block(0, 4, &[48, 64, 67]);
+        notes.extend(block(4, 4, &[53, 60, 65]));
+        for beat in 8..12 {
+            notes.extend(block(beat, 1, &[50, 66]));
+        }
+        notes.extend(block(12, 4, &[43, 59, 62]));
+        let song = song(&notes);
+        let spans = Detector::PART.detect(&song, |_, _| true);
+        assert_eq!(
+            names(&spans),
+            [
+                (0, "C".to_owned()),
+                (4, "F".to_owned()),
+                (8, "D".to_owned()),
+                (12, "G".to_owned())
+            ]
+        );
+        // Three windows in four hold a chord, so the part is named wherever it sounds.
+        assert!(
+            Detector {
+                gate: Gate::Together(3),
+                ..Detector::PART
+            }
+            .detect(&song, |_, _| true)
+            .iter()
+            .all(|s| s.start_us != 8 * 500_000),
+            "the window gate alone leaves the thin bar unnamed"
+        );
+    }
+
+    #[test]
+    fn a_line_with_one_chord_in_it_is_named_only_there() {
+        // A melody over three bars with a single block chord in the first: a quarter of the
+        // windows hold a chord, under the half the whole-part gate asks for.
+        let mut notes = block(0, 4, &[60, 64, 67]);
+        for beat in 4..16u64 {
+            notes.push((beat, 1, 60 + (beat % 8) as u8, 0));
+        }
+        let spans = Detector::PART.detect(&song(&notes), |_, _| true);
+        assert_eq!(
+            spans.len(),
+            1,
+            "only the block chord is named: {:?}",
+            names(&spans)
+        );
+        assert_eq!(spans[0].start_us, 0);
+        assert!(spans[0].end_us <= 8 * 500_000, "and it is not held on");
     }
 
     #[test]

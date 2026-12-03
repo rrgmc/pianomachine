@@ -103,9 +103,11 @@ classes, cosine templates over 14 kinds with priors, a bonus for a bass on the r
 smoothing at 0.25 a change. A `Detector` holds the choices the research compared (windows, bass,
 cost of a change, major and minor only), a `Gate` for which windows hold a chord, and how many
 silent windows keep the chord before them. `Detector::ARRANGEMENT` is the research's main variant
-over every note; `Detector::PART` names a window of one part only where three distinct pitch
-classes sound at one moment (`Gate::Together(3)`), keeps the chord through windows whose notes are
-all its tones and through a rest of up to four beats, and leaves the rest unnamed.
+over every note; `Detector::PART` names a window of one part where three distinct pitch classes
+sound at one moment, and every window of a part that does that in at least half the windows it
+sounds in (`Gate::Chordal { together: 3, percent: 50 }`, decided once per group over all its
+windows, before any window is scored). It keeps the chord through windows whose notes are all its
+tones and through a rest of up to four beats, and leaves the rest unnamed.
 
 `Detector::detect_groups` passes over the notes once, putting each note's piece of each window in
 its group (a part, for `detect_parts`), then runs one detection per group; drums are never heard.

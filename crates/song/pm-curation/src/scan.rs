@@ -32,7 +32,8 @@ use crate::workspace;
 /// 2: the lyrics suitability. 3: the lyrics rubric's `no_melody` warning. 4: the melody channel.
 /// 5: the suitability rubric's revision 2. 6: words on several singers' tracks read once.
 /// 7: that, by KaraokeMachine's rule. 8: the chord stats. 9: a channel held at volume 0 is muted.
-pub const ANALYSIS_REVISION: u32 = 9;
+/// 10: a part that has proven it plays chords is named wherever it sounds.
+pub const ANALYSIS_REVISION: u32 = 10;
 
 /// The least time a detection must be compared with a song's chart over for their agreement to
 /// be kept: less says little.

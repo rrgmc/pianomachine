@@ -173,6 +173,45 @@ and 13%; any note 45.0%. Major and minor alone: 71.8% over every part. Detecting
 2 s for the 661 songs. The whole arrangement's main variant still scores 73.1% maj-min, as before
 the detector moved.
 
+### A whole-part gate, beside the beat-by-beat one
+
+The beat gate asks of each beat alone whether it holds a chord, so a comped part loses its name
+wherever it thins out: a nylon guitar comping "Baby Can I Hold You" through a package of 1,196
+songs went nameless for stretches of one to nine seconds, several times a verse, wherever it
+dropped to two-note double stops. The part is plainly playing chords either side of those bars,
+and a player reading the column loses the name just where the music does not change.
+
+**Tried**: a gate decided once per part, beside the beat's. Where at least a share of the beats a
+part sounds in hold three pitch classes at one moment, every beat it sounds in is named; otherwise
+the part is named exactly as the beat gate names it. The part gate only adds, so no part that
+names a chord today loses one.
+
+**Measured** on the 1,196 files of one package, against the whole arrangement's detection rather
+than a chart (only two of those files carry one), at the moments each part sounds:
+
+| Gate | Part naming longest: named | root | maj-min | Bass parts named | Reed parts named |
+|---|---|---|---|---|---|
+| 3 together a beat (was the app's) | 87.3% | 84.3% | 81.0% | 1.0% | 3.5% |
+| and the part over 20% of its beats | 96.6% | 80.7% | 76.0% | 1.2% | 4.0% |
+| **over 33%** | 95.2% | 81.5% | 77.1% | 1.1% | 3.9% |
+| **over 50%** (the app's) | 93.6% | 82.3% | 78.2% | 1.1% | 3.7% |
+| **over 66%** | 92.0% | 82.9% | 78.9% | 1.0% | 3.7% |
+
+- **Measured**: the beats a part gate adds are thin ones, and they agree with the arrangement much
+  less than the rest: 40% at a half or two thirds, 34% at a third, 29% at a fifth. Half is where
+  the coverage stops being bought with name quality.
+- **Measured**: lines stay lines. Basses go from 1.0% of their sounding time named to 1.1%, reeds
+  3.5% to 3.7%, pipes 3.8% to 4.2%: a part that plays one note at a time never holds three pitch
+  classes in half its beats.
+- **Measured** on the song that prompted it, beat by beat against the arrangement: the four-beat
+  gap in the first verse is named D, which is what the arrangement names there; of the thirteen
+  beats of the long gap in the bridge, ten agree and three do not.
+- **Note**: the arrangement's detection is a weaker truth than a chart, and a part is expected to
+  disagree with it (the bass is usually another part); the research above puts that at about four
+  points. The numbers here compare gates, not detectors.
+- Since [decided](../decisions/display.md#chords-can-be-shown-on-the-piano-rolls-from-the-chart-or-detected-per-part)
+  at half, and done.
+
 ## What it could be used for
 
 - **Inferred**: about three beats in four agree with a human chart on root and major or minor,
