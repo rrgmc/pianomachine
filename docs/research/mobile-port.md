@@ -96,8 +96,9 @@ asks for anyway, listed in [`from-karaokemachine.md`](../architecture/from-karao
   for this; Android's `/system/fonts/Roboto-Regular.ttf` is readable (**inferred**).
 - **The window is 1,280×720, resizable, high pixel density**; on a device SDL makes it full screen.
   Fonts scale with the display (`TEXT_PT * scale`), but the layout's paddings and gaps
-  (`PAD`, `GAP`, `GROUP_GAP`, `ROLL_GAP`, `MIN_LANE` and others) are constants in pixels, so on a
-  density-2 or 3 screen the text grows and the space around it does not.
+  (`PAD`, `GAP`, `GROUP_GAP`, `ROLL_GAP` and others) are constants in pixels, so on a
+  density-2 or 3 screen the text grows and the space around it does not. (The drum lanes' narrowest
+  width was one of these; it now follows the small size's line height.)
 - **Most options now have a place on the screen**: the Settings list (opened from the strip) holds
   the language, names, auto-fit, colors, drums, the parts list's lights and timelines, count-in, the
   click's volume, the views folder and the experimental chords and beat lines, and the strip opens

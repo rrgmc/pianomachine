@@ -355,12 +355,18 @@ a kit is laid out from the drummer's seat.
   one run of columns. The line is thicker and brighter than a column's because the two sides are
   read differently: a drum lane says which drum, a key says which pitch.
 - **The lanes can be kept at their narrowest** (2026-12-03), the View panel's Narrow drum lanes or
-  `--narrow-lanes on`, remembered: each lane is `MIN_LANE` whatever room there is, its name turned
-  sideways, and the keys take the rest of the width. The widths above are for someone playing the
+  `--narrow-lanes on`, remembered: each lane is as narrow as it goes whatever room there is, its
+  name turned sideways, and the keys take the rest of the width. The widths above are for someone playing the
   drums or watching them; someone playing the keys wants the drums only as a guide, and even at 60%
   of their names' width the lanes take a third of the screen when the keys happen to need little
   room. The narrowest is the width the lanes already fall to when the keys are squeezed, so it is
   known to read.
+- **The narrowest lane follows the font, not a fixed count of pixels** (2026-12-03): it is the
+  small size's line height with a little room either side, so a name turned sideways is drawn
+  whole. A fixed 20 pixels was read off a plain screen; on a tablet's dense one the text is drawn
+  at twice the size and the lane stayed the same width, so every name was squeezed to about half
+  its size and barely read. Tying the width to the line height keeps the lane and its name in step
+  on any screen, and makes the lanes a little wider on a plain one too.
 - **Each pad shows a picture of its drum** over its name (2026-12-01), so the lanes read at a glance,
   before the names are learned; the pictures are TickTapDrum's, one per lane.
 - **Each falling hit shows how hard it is struck, as TickTapDrum's three levels: a strong hit is
