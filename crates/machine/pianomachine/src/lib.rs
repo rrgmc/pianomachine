@@ -1372,6 +1372,21 @@ impl Loaded {
         }
     }
 
+    /// Plays `part` and no other part on its column, leaving the other columns as they are: a
+    /// right-click on its Play or Shown button. Brings it into focus.
+    fn play_alone_in_column(&mut self, part: usize) {
+        if part >= self.played.len() {
+            return;
+        }
+        let column_of = |i: usize| self.column.get(i).copied().unwrap_or(0);
+        let column = column_of(part);
+        let alone: Vec<bool> = (0..self.played.len())
+            .map(|i| i == part || (self.played[i] && column_of(i) != column))
+            .collect();
+        self.played = alone;
+        self.cursor = Some(part);
+    }
+
     /// Plays the parts given (`--part`) and no other; none given, or none in the song, leaves the
     /// parts as they are.
     fn play_parts(&mut self, parts: &[usize]) {
@@ -3213,6 +3228,35 @@ impl App {
         }
     }
 
+    /// A right-click on the Parts panel's `hit`: on a part's Play or Shown button (or the dense
+    /// layout's role button), gives the part that role and takes every other part on its column
+    /// off the screen, keeping whether each is heard. Any other button does nothing.
+    fn parts_right_click(&mut self, hit: PartsHit) {
+        let Some(loaded) = &self.loaded else {
+            return;
+        };
+        let (part, role) = match hit {
+            PartsHit::Role(part, role @ (Role::Play | Role::Shown)) => (part, role),
+            PartsHit::NextRole(part) => {
+                let (Some(&played), Some(&muted)) =
+                    (loaded.played.get(part), loaded.muted.get(part))
+                else {
+                    return;
+                };
+                match Role::of(played, muted) {
+                    role @ (Role::Play | Role::Shown) => (part, role),
+                    _ => (part, Role::Shown),
+                }
+            }
+            _ => return,
+        };
+        let (_, muted) = role.switches();
+        if let Some(loaded) = &mut self.loaded {
+            loaded.play_alone_in_column(part);
+        }
+        self.set_muted(part, muted);
+    }
+
     /// A click on the side panel's `hit`.
     fn side_click(&mut self, hit: SideHit) {
         match hit {
@@ -4015,10 +4059,21 @@ impl App {
     }
 
     /// A right-click on the song screen at `x`, `y`: on a drum pad, toggles that drum's solo; on
-    /// a view in the Views list, deletes it.
+    /// a view in the Views list, deletes it; on a part's Play or Shown button, makes it the only
+    /// part played on its column.
     fn song_right_click(&mut self, _window: (f32, f32), x: f32, y: f32) {
         self.finish_column_naming(true);
         let frame = self.song_frame();
+        if self.keys_page.is_none()
+            && self.views_menu.is_none()
+            && let Some(parts) = self.parts_panel(&frame)
+            && parts.covers(x, y)
+        {
+            if let Some(hit) = parts.hit(x, y) {
+                self.parts_right_click(hit);
+            }
+            return;
+        }
         if frame.covers(x, y) || self.on_panel(&frame, x, y) {
             return;
         }
@@ -6237,6 +6292,43 @@ mod tests {
             "as many columns as there can be"
         );
         assert_eq!(loaded.column, [0, 0], "and nothing moves");
+    }
+
+    #[test]
+    fn a_part_played_alone_in_its_column_leaves_the_other_columns() {
+        let mut loaded = two_parts();
+        loaded.set_played(0, true);
+        loaded.set_played(1, true);
+        loaded.play_alone_in_column(1);
+        assert_eq!(
+            loaded.played,
+            [false, true],
+            "one column: the other part goes"
+        );
+        assert_eq!(loaded.cursor, Some(1));
+        loaded.columns = 2;
+        loaded.column = vec![0, 1];
+        loaded.set_played(0, true);
+        loaded.play_alone_in_column(1);
+        assert_eq!(
+            loaded.played,
+            [true, true],
+            "a part on another column stays"
+        );
+        loaded.column = vec![1, 1];
+        loaded.set_played(1, false);
+        loaded.play_alone_in_column(1);
+        assert_eq!(
+            loaded.played,
+            [false, true],
+            "not played: played, the other taken off"
+        );
+        loaded.play_alone_in_column(7);
+        assert_eq!(
+            loaded.played,
+            [false, true],
+            "no such part: nothing changes"
+        );
     }
 
     #[test]

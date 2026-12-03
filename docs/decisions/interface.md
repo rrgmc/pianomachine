@@ -50,6 +50,15 @@ neither. Solo stays a button of its own on each part, as it changes only what so
 notes fall has a **column chip** in its column's color, which a click moves to the next column. *I play*
 notes are drawn bright and *Shown* notes dimmer, so the part to play stands out.
 
+**A right-click on a part's *I play* or *Shown* role makes it the only part falling on its column**
+(2026-12-03). Switching from one part to another on a column took a click on the new part and
+another on the old one; the right-click does both. The other parts on that column stop falling and
+keep whether they are heard (*Shown* becomes *Heard*, *I play* becomes *Off*); the other columns
+are left alone, so a hand set up on one column is not undone by a change on another. It is a
+shortcut only: everything it does can still be done by clicks, so the mouse and touch layout loses
+nothing for a finger having one button. *Heard* and *Off* take no right-click, as they put nothing
+on a column.
+
 **The Parts panel always fits its parts on the screen, down to a limit** (2026-12-02). It takes
 the roomiest of three layouts whose rows all fit: **full** (the name on one line, the four roles
 below it), **compact** (one line a part, the roles inline and shortened) and **dense** (a color

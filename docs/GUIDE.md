@@ -176,7 +176,11 @@ number in the part's color, a light, its name, and its **role**:
 | **Off** | a circle struck through | It neither falls nor sounds. |
 
 Click a role to give it to the part. One part always falls: the last part with Play or View
-keeps it until you give another part one. The role chosen lights up in its own color: Play in yellow,
+keeps it until you give another part one. **Right-click** Play or View to make that part the
+only one falling on its column: it takes the role, and every other part on the same column stops
+falling (a part with View goes to Hear, one with Play to Off), while the other columns stay as they
+are. In the denser layout, right-click the role's picture: the part keeps Play or View, or gets View.
+The role chosen lights up in its own color: Play in yellow,
 View in blue and Off in red; Hear in gray. The
 headphones after the roles are **Solo**: they make only the soloed parts heard. With more than one
 [column](#more-columns), a small chip before them shows the number of the column the part
