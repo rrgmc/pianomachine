@@ -1,0 +1,1 @@
+- The song list has a scroll bar at the right: drag it, or click it, to go far through the songs at once.
