@@ -58,6 +58,7 @@ impl SongLanguageList {
         let any = say("song-language-any");
         ChoiceList {
             headings: Vec::new(),
+            marked: Vec::new(),
             title: say("song-language-title"),
             items: std::iter::once(any)
                 .chain(self.languages.iter().map(|(tag, count)| {

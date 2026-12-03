@@ -21,8 +21,8 @@ pub enum SongFilter {
     All,
     /// The songs opened last, most recent first.
     Recent,
-    /// The songs starred.
-    Favorites,
+    /// The songs in one favorites folder, by its index among the folders.
+    Favorites(usize),
     /// The songs of one package, by its index among the packages.
     Package(usize),
 }
@@ -38,7 +38,7 @@ pub struct BrowserRow {
     pub duration_ms: u32,
     /// How many parts it has.
     pub parts: usize,
-    /// Whether it is starred.
+    /// Whether it is starred: in a favorites folder.
     pub favorite: bool,
     /// Why the song does not play, if it was checked and does not: the row is drawn dimmed,
     /// marked unplayable, with the reason when it is selected.
@@ -73,6 +73,8 @@ pub struct BrowserFrame<'a> {
     pub size: (f32, f32),
     /// Points to pixels, and whether the screen is touched.
     pub scale: Scale,
+    /// The favorites folders' names, a filter each.
+    pub folders: &'a [String],
     /// The packages' names, a filter each.
     pub packages: &'a [String],
     /// What the language chip says, after the filters; `None` leaves it out, as when no song
@@ -222,44 +224,67 @@ impl BrowserLayout {
         }
         let inner_filters = (inner - modes_w - gap).max(1.0);
 
-        // The filters, wrapping onto more lines when they do not fit on one.
-        let mut filters: Vec<(String, SongFilter)> = vec![
-            (words.msg("browser-all").into_owned(), SongFilter::All),
-            (words.msg("browser-recent").into_owned(), SongFilter::Recent),
+        // The chips, wrapping onto more lines when they do not fit on one: All, Recent, the
+        // packages and the language, then a rule and the favorites folders, each with a star.
+        let mut chips: Vec<(String, Option<Glyph>, BrowserHit)> = vec![
             (
-                words.msg("browser-favorites").into_owned(),
-                SongFilter::Favorites,
+                words.msg("browser-all").into_owned(),
+                None,
+                BrowserHit::Filter(SongFilter::All),
+            ),
+            (
+                words.msg("browser-recent").into_owned(),
+                None,
+                BrowserHit::Filter(SongFilter::Recent),
             ),
         ];
-        filters.extend(
-            frame
-                .packages
-                .iter()
-                .enumerate()
-                .map(|(i, name)| (name.clone(), SongFilter::Package(i))),
-        );
-        let mut chips: Vec<(String, BrowserHit)> = filters
-            .into_iter()
-            .map(|(label, filter)| (label, BrowserHit::Filter(filter)))
-            .collect();
+        chips.extend(frame.packages.iter().enumerate().map(|(i, name)| {
+            (
+                name.clone(),
+                None,
+                BrowserHit::Filter(SongFilter::Package(i)),
+            )
+        }));
         chips.extend(
             frame
                 .language
-                .map(|label| (label.to_owned(), BrowserHit::Language)),
+                .map(|label| (label.to_owned(), None, BrowserHit::Language)),
         );
+        chips.extend(frame.folders.iter().enumerate().map(|(i, name)| {
+            (
+                name.clone(),
+                Some(Glyph::StarFilled),
+                BrowserHit::Filter(SongFilter::Favorites(i)),
+            )
+        }));
         let mut x = margin;
         let mut y = modes_y;
-        for (label, hit) in &chips {
-            let w = ui::button_width(text, s, label, None).min(inner_filters);
-            if x > margin && x + w > margin + inner_filters {
+        for (label, glyph, hit) in &chips {
+            let w = ui::button_width(text, s, label, *glyph).min(inner_filters);
+            // The rule before the first folder, kept on the line of the chip after it.
+            let rule = *hit == BrowserHit::Filter(SongFilter::Favorites(0));
+            let rule_w = if rule { gap + s.pt(1.0).max(1.0) } else { 0.0 };
+            if x > margin && x + rule_w + w > margin + inner_filters {
                 x = margin;
                 y += t + gap;
+            }
+            if rule && x > margin {
+                let line_w = s.pt(1.0).max(1.0);
+                chrome.push(
+                    FRect::new(x, y + t * 0.2, line_w, t * 0.6),
+                    Kind::Fill {
+                        color: theme::LINE,
+                        radius: 0.0,
+                    },
+                    None,
+                );
+                x += line_w + gap;
             }
             chrome.push(
                 FRect::new(x, y, w, t),
                 Kind::Button {
                     label: label.clone(),
-                    glyph: None,
+                    glyph: *glyph,
                     style: Style::Chip,
                     on: false,
                 },
@@ -850,11 +875,14 @@ pub fn browser_choice_hit(
 mod tests {
     use super::*;
 
+    const FOLDERS: [String; 1] = [String::new()];
+
     fn layout(size: (f32, f32), touch: bool, packages: &[String]) -> BrowserLayout {
         let text = Text::debug();
         let frame = BrowserFrame {
             size,
             scale: Scale::new(1.0, touch),
+            folders: &FOLDERS,
             packages,
             language: Some("Language: any"),
             locale: pm_locale::Locale::English,
@@ -869,6 +897,7 @@ mod tests {
         let frame = BrowserFrame {
             size: (1280.0, 800.0),
             scale: Scale::new(1.0, false),
+            folders: &[],
             packages: &[],
             language: None,
             locale: pm_locale::Locale::English,
@@ -934,17 +963,26 @@ mod tests {
             [
                 SongFilter::All,
                 SongFilter::Recent,
-                SongFilter::Favorites,
-                SongFilter::Package(0)
+                SongFilter::Package(0),
+                SongFilter::Favorites(0)
             ]
         );
-        let last = l
+        let chips: Vec<BrowserHit> = l
             .chrome
             .widgets
             .iter()
-            .rev()
-            .find_map(|w| w.hit.filter(|h| !matches!(h, BrowserHit::Table(_))));
-        assert_eq!(last, Some(BrowserHit::Language), "after the filters");
+            .filter_map(|w| w.hit.filter(|h| !matches!(h, BrowserHit::Table(_))))
+            .skip_while(|h| *h != BrowserHit::Filter(SongFilter::Package(0)))
+            .collect();
+        assert_eq!(
+            chips,
+            [
+                BrowserHit::Filter(SongFilter::Package(0)),
+                BrowserHit::Language,
+                BrowserHit::Filter(SongFilter::Favorites(0)),
+            ],
+            "the language after the packages, the folders last"
+        );
     }
 
     #[test]

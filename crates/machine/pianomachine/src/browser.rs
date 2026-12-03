@@ -6,7 +6,7 @@ use std::collections::HashSet;
 use pm_display::{BrowserRow, SongFilter};
 use pm_pkg::{Catalog, Playable};
 
-use crate::settings::RECENT_MOST;
+use crate::settings::{FavoriteFolder, RECENT_MOST};
 
 /// The song list's state; [`pm_display::draw_browser`] draws it.
 #[derive(Debug, Default)]
@@ -26,8 +26,8 @@ pub struct Browser {
     pub first: usize,
     /// The songs opened last, most recent first, by [`pm_pkg::CatalogSong::key`].
     pub recent: Vec<String>,
-    /// The songs starred, by [`pm_pkg::CatalogSong::key`].
-    pub favorites: Vec<String>,
+    /// The favorites folders, in the order made; never none.
+    pub folders: Vec<FavoriteFolder>,
 }
 
 /// The songs in view: how many lines of how many songs.
@@ -50,11 +50,12 @@ impl Grid {
 }
 
 impl Browser {
-    /// Every song of `catalog`, the first selected, with the songs opened last and starred.
-    pub fn new(catalog: &Catalog, recent: Vec<String>, favorites: Vec<String>) -> Self {
+    /// Every song of `catalog`, the first selected, with the songs opened last and the favorites
+    /// folders.
+    pub fn new(catalog: &Catalog, recent: Vec<String>, folders: Vec<FavoriteFolder>) -> Self {
         let mut browser = Self {
             recent,
-            favorites,
+            folders,
             ..Self::default()
         };
         browser.refresh(catalog);
@@ -74,10 +75,13 @@ impl Browser {
                     .filter(|i| found.contains(i))
                     .collect()
             }
-            SongFilter::Favorites => found
-                .into_iter()
-                .filter(|&i| self.favorites.contains(&catalog.songs[i].key))
-                .collect(),
+            SongFilter::Favorites(folder) => match self.folders.get(folder) {
+                Some(folder) => found
+                    .into_iter()
+                    .filter(|&i| folder.songs.contains(&catalog.songs[i].key))
+                    .collect(),
+                None => Vec::new(),
+            },
             SongFilter::Package(package) => found
                 .into_iter()
                 .filter(|&i| catalog.songs[i].package == package)
@@ -131,16 +135,17 @@ impl Browser {
         self.set_language(catalog, language);
     }
 
-    /// Steps to the next filter, or the one before when `back`: All, Recent, Favorites, then each
-    /// package, round again.
+    /// Steps to the next filter, or the one before when `back`: All, Recent, each package, then
+    /// each favorites folder, round again, as the chips lie.
     pub fn step_filter(&mut self, catalog: &Catalog, back: bool) {
+        let folders = self.folders.len();
         let packages = catalog.packages.len();
-        let count = 3 + packages;
+        let count = 2 + folders + packages;
         let now = match self.filter {
             SongFilter::All => 0,
             SongFilter::Recent => 1,
-            SongFilter::Favorites => 2,
-            SongFilter::Package(p) => 3 + p.min(packages.saturating_sub(1)),
+            SongFilter::Package(p) => 2 + p.min(packages.saturating_sub(1)),
+            SongFilter::Favorites(f) => 2 + packages + f.min(folders.saturating_sub(1)),
         };
         let next = if back {
             (now + count - 1) % count
@@ -150,8 +155,8 @@ impl Browser {
         let filter = match next {
             0 => SongFilter::All,
             1 => SongFilter::Recent,
-            2 => SongFilter::Favorites,
-            p => SongFilter::Package(p - 3),
+            p if p < 2 + packages => SongFilter::Package(p - 2),
+            f => SongFilter::Favorites(f - 2 - packages),
         };
         self.set_filter(catalog, filter);
     }
@@ -236,17 +241,96 @@ impl Browser {
         true
     }
 
-    /// Stars song `song` of `catalog`, or takes its star away. Under Favorites, a song unstarred
-    /// stays in view until the filter or the search changes, so a slip is undone where it was.
-    pub fn toggle_favorite(&mut self, catalog: &Catalog, song: usize) {
-        let Some(key) = catalog.songs.get(song).map(|s| s.key.clone()) else {
-            return;
-        };
-        if let Some(at) = self.favorites.iter().position(|k| k == &key) {
-            self.favorites.remove(at);
+    /// Puts song `song` of `catalog` in favorites folder `folder`, or takes it out. Returns
+    /// whether it is in it now, or `None` when there is no such song or folder. Under the folder's
+    /// filter, a song taken out stays in view until the filter or the search changes, so a slip
+    /// is undone where it was.
+    pub fn toggle_favorite(
+        &mut self,
+        catalog: &Catalog,
+        song: usize,
+        folder: usize,
+    ) -> Option<bool> {
+        let key = catalog.songs.get(song).map(|s| s.key.clone())?;
+        let songs = &mut self.folders.get_mut(folder)?.songs;
+        if let Some(at) = songs.iter().position(|k| k == &key) {
+            songs.remove(at);
+            Some(false)
         } else {
-            self.favorites.push(key);
+            songs.push(key);
+            Some(true)
         }
+    }
+
+    /// Whether the song keyed `key` is in any favorites folder: it has a star.
+    pub fn is_favorite(&self, key: &str) -> bool {
+        self.folders
+            .iter()
+            .any(|f| f.songs.iter().any(|k| k == key))
+    }
+
+    /// The favorites folder the list is filtered to, if it is.
+    pub fn folder_shown(&self) -> Option<usize> {
+        match self.filter {
+            SongFilter::Favorites(folder) if folder < self.folders.len() => Some(folder),
+            _ => None,
+        }
+    }
+
+    /// Makes a favorites folder called `name` (" 2" after it when another has it), last; returns
+    /// its index.
+    pub fn add_folder(&mut self, name: &str) -> usize {
+        let name = self.unused_folder_name(name, None);
+        self.folders.push(FavoriteFolder {
+            name,
+            songs: Vec::new(),
+        });
+        self.folders.len() - 1
+    }
+
+    /// Renames favorites folder `folder` to `name` (" 2" after it when another has it). Returns
+    /// whether the name changed.
+    pub fn rename_folder(&mut self, folder: usize, name: &str) -> bool {
+        let name = self.unused_folder_name(name, Some(folder));
+        match self.folders.get_mut(folder) {
+            Some(f) if f.name != name => {
+                f.name = name;
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// Deletes favorites folder `folder`, its songs leaving it; never the last. A filter on it
+    /// goes back to All, and one on a later folder follows it. Returns the folder deleted.
+    pub fn delete_folder(&mut self, catalog: &Catalog, folder: usize) -> Option<FavoriteFolder> {
+        if self.folders.len() < 2 || folder >= self.folders.len() {
+            return None;
+        }
+        let gone = self.folders.remove(folder);
+        match self.filter {
+            SongFilter::Favorites(f) if f == folder => self.set_filter(catalog, SongFilter::All),
+            SongFilter::Favorites(f) if f > folder => self.filter = SongFilter::Favorites(f - 1),
+            _ => {}
+        }
+        Some(gone)
+    }
+
+    /// `name`, or `name 2`, `name 3`…: the first no folder but `except` has.
+    fn unused_folder_name(&self, name: &str, except: Option<usize>) -> String {
+        let taken = |n: &str| {
+            self.folders
+                .iter()
+                .enumerate()
+                .any(|(i, f)| Some(i) != except && f.name == n)
+        };
+        let mut candidate = name.to_owned();
+        let mut number = 2;
+        while taken(&candidate) {
+            candidate = format!("{name} {number}");
+            number += 1;
+        }
+        candidate
     }
 
     /// The songs in view of `grid`, and which of them is selected.
@@ -263,7 +347,7 @@ impl Browser {
                     artist: song.artist.clone(),
                     duration_ms: song.duration_ms,
                     parts: song.parts,
-                    favorite: self.favorites.contains(&song.key),
+                    favorite: self.is_favorite(&song.key),
                     problem: match catalog.playable(i) {
                         Playable::No(why) => Some(why.clone()),
                         Playable::Yes | Playable::Unchecked => None,
@@ -382,23 +466,41 @@ mod tests {
         assert_eq!(b.selected_song(), None);
     }
 
+    fn folders(names: &[&str]) -> Vec<FavoriteFolder> {
+        names
+            .iter()
+            .map(|&name| FavoriteFolder {
+                name: name.into(),
+                songs: Vec::new(),
+            })
+            .collect()
+    }
+
     #[test]
-    fn the_filters_pick_recent_favorites_and_a_package() {
+    fn the_filters_pick_recent_a_favorites_folder_and_a_package() {
         let catalog = catalog();
-        let mut b = Browser::new(&catalog, Vec::new(), Vec::new());
+        let mut b = Browser::new(&catalog, Vec::new(), folders(&["Favorites", "Bach"]));
         assert_eq!(b.results, [0, 1, 2, 3]);
         assert!(b.opened(&catalog, 2));
         assert!(b.opened(&catalog, 0));
         assert!(!b.opened(&catalog, 0), "already the most recent");
         b.set_filter(&catalog, SongFilter::Recent);
         assert_eq!(b.results, [0, 2], "most recent first");
-        b.toggle_favorite(&catalog, 3);
-        b.toggle_favorite(&catalog, 1);
-        b.set_filter(&catalog, SongFilter::Favorites);
+        assert_eq!(b.toggle_favorite(&catalog, 3, 0), Some(true));
+        b.toggle_favorite(&catalog, 1, 0);
+        b.toggle_favorite(&catalog, 2, 1);
+        assert_eq!(b.toggle_favorite(&catalog, 2, 2), None, "no such folder");
+        b.set_filter(&catalog, SongFilter::Favorites(0));
         assert_eq!(b.results, [1, 3], "in the list's order");
-        b.toggle_favorite(&catalog, 3);
+        assert_eq!(b.folder_shown(), Some(0));
+        assert_eq!(b.toggle_favorite(&catalog, 3, 0), Some(false));
         assert_eq!(b.results, [1, 3], "it stays until the list changes");
-        assert_eq!(b.favorites, [catalog.songs[1].key.clone()]);
+        assert_eq!(b.folders[0].songs, [catalog.songs[1].key.clone()]);
+        assert!(b.is_favorite(&catalog.songs[2].key), "in the second folder");
+        assert!(!b.is_favorite(&catalog.songs[3].key));
+        b.set_filter(&catalog, SongFilter::Favorites(1));
+        assert_eq!(b.results, [2]);
+        b.set_filter(&catalog, SongFilter::Favorites(0));
         b.set_query(&catalog, "bra".to_owned());
         assert_eq!(b.results, [1]);
         b.set_query(&catalog, String::new());
@@ -430,17 +532,52 @@ mod tests {
     }
 
     #[test]
-    fn the_filters_step_round() {
+    fn the_filters_step_round_the_packages_then_the_folders() {
         let mut catalog = catalog();
-        catalog.packages.clear();
-        let mut b = Browser::new(&catalog, Vec::new(), Vec::new());
+        let manifest = serde_json::from_str(
+            r#"{"format": 1, "package": {"id": "p", "name": "P", "version": "1"}, "songs": []}"#,
+        )
+        .unwrap();
+        catalog.packages = vec![pm_pkg::Package {
+            path: "p.pmpkg".into(),
+            manifest,
+        }];
+        let mut b = Browser::new(&catalog, Vec::new(), folders(&["Favorites", "Bach"]));
         b.step_filter(&catalog, false);
         assert_eq!(b.filter, SongFilter::Recent);
         b.step_filter(&catalog, false);
+        assert_eq!(b.filter, SongFilter::Package(0));
         b.step_filter(&catalog, false);
-        assert_eq!(b.filter, SongFilter::All, "no package, so round to All");
+        assert_eq!(b.filter, SongFilter::Favorites(0));
+        b.step_filter(&catalog, false);
+        assert_eq!(b.filter, SongFilter::Favorites(1));
+        b.step_filter(&catalog, false);
+        assert_eq!(b.filter, SongFilter::All, "round to All");
         b.step_filter(&catalog, true);
-        assert_eq!(b.filter, SongFilter::Favorites);
+        assert_eq!(b.filter, SongFilter::Favorites(1));
+    }
+
+    #[test]
+    fn folders_are_made_renamed_and_deleted_never_the_last() {
+        let catalog = catalog();
+        let mut b = Browser::new(&catalog, Vec::new(), folders(&["Favorites"]));
+        assert_eq!(b.add_folder("Bach"), 1);
+        assert_eq!(b.add_folder("Bach"), 2);
+        assert_eq!(b.folders[2].name, "Bach 2", "a name taken gets a number");
+        assert!(!b.rename_folder(2, "Bach 2"), "the same name");
+        assert!(b.rename_folder(2, "Chopin"));
+        b.set_filter(&catalog, SongFilter::Favorites(2));
+        let gone = b.delete_folder(&catalog, 1).map(|f| f.name);
+        assert_eq!(gone.as_deref(), Some("Bach"));
+        assert_eq!(
+            b.filter,
+            SongFilter::Favorites(1),
+            "the filter follows its folder"
+        );
+        assert!(b.delete_folder(&catalog, 1).is_some());
+        assert_eq!(b.filter, SongFilter::All, "its folder gone");
+        assert!(b.delete_folder(&catalog, 0).is_none(), "never the last");
+        assert_eq!(b.folders.len(), 1);
     }
 
     #[test]

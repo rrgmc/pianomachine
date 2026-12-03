@@ -220,6 +220,7 @@ mod tests {
         "midi-",
         "views-",
         "settings-",
+        "favorites-",
     ];
 
     /// The keys the source asks for: every quoted piece that starts with one of [`PREFIXES`].
@@ -235,6 +236,8 @@ mod tests {
             include_str!("practice.rs"),
             include_str!("song_language.rs"),
             include_str!("views_menu.rs"),
+            include_str!("favorites_menu.rs"),
+            include_str!("backup.rs"),
         ];
         sources
             .iter()

@@ -135,8 +135,10 @@
 //! practice|view|settings` draws one in a screenshot. See `pm_display::panels`.
 
 mod audio;
+mod backup;
 mod bank;
 mod browser;
+mod favorites_menu;
 mod fetch;
 pub mod ioscfg;
 mod language;
@@ -1865,6 +1867,13 @@ struct App {
     applied_view: Option<usize>,
     /// The Views list, or the question an import asks, while it is open.
     views_menu: Option<Menu>,
+    /// The favorites folders' list, opened by a song's star, while it is open.
+    favorites_menu: Option<favorites_menu::Menu>,
+    /// A favorites file to ask for, which the main loop does with the system's dialog: `true` to
+    /// export into, `false` to import from.
+    favorites_file_wanted: Option<bool>,
+    /// The favorites file dialog open, and whether it is for exporting.
+    favorites_file_pick: Option<(bool, Receiver<Option<PathBuf>>)>,
     /// The column whose name is being typed, from 0, and the text so far: a click on its label
     /// or Alt+N. It takes every key until Enter keeps it or Esc drops it.
     column_naming: Option<(u8, String)>,
@@ -2018,7 +2027,7 @@ impl App {
                 self.browser = Browser::new(
                     &self.catalog,
                     std::mem::take(&mut self.browser.recent),
-                    std::mem::take(&mut self.browser.favorites),
+                    std::mem::take(&mut self.browser.folders),
                 );
                 self.browser.set_language(
                     &self.catalog,
@@ -2128,11 +2137,36 @@ impl App {
         shown
     }
 
-    /// Stars song `index` of the catalog, or takes its star away, and remembers it.
+    /// A song's star, or Ctrl+D, for song `index` of the catalog: with the list filtered to a
+    /// favorites folder, puts the song in it or takes it out; else opens the folders' list to
+    /// choose, where folders are also made.
     fn toggle_favorite(&mut self, index: usize) {
-        self.browser.toggle_favorite(&self.catalog, index);
-        let favorites = self.browser.favorites.clone();
-        self.remember(|s| s.favorites = favorites);
+        match self.browser.folder_shown() {
+            Some(folder) => self.file_favorite(index, folder),
+            None => self.open_favorites(index),
+        }
+    }
+
+    /// Puts song `index` of the catalog in favorites folder `folder`, or takes it out; remembers
+    /// it and says so.
+    fn file_favorite(&mut self, index: usize, folder: usize) {
+        let Some(now_in) = self.browser.toggle_favorite(&self.catalog, index, folder) else {
+            return;
+        };
+        let name = self.browser.folders[folder].name.clone();
+        self.remember_folders();
+        let key = if now_in {
+            "favorites-added"
+        } else {
+            "favorites-removed"
+        };
+        self.notify(say_with(key, &[("name", name.into())]));
+    }
+
+    /// Remembers the favorites folders as they are now.
+    fn remember_folders(&mut self) {
+        let folders = self.browser.folders.clone();
+        self.remember(|s| s.favorite_folders = folders);
     }
 
     /// The title row's star: stars the song open, or takes its star away.
@@ -2670,6 +2704,9 @@ impl App {
         if let Some(list) = &self.language_list {
             return Some(list.view());
         }
+        if let Some(menu) = &self.favorites_menu {
+            return Some(menu.view(&self.browser.folders));
+        }
         if let Some(list) = &self.song_language_list {
             return Some(list.view());
         }
@@ -2692,6 +2729,12 @@ impl App {
         let by = -steps;
         if let Some(list) = &mut self.language_list {
             list.move_by(by);
+            return true;
+        }
+        if let Some(menu) = &mut self.favorites_menu {
+            if menu.naming.is_none() {
+                menu.move_by(by, self.browser.folders.len());
+            }
             return true;
         }
         if let Some(list) = &mut self.song_language_list {
@@ -2944,7 +2987,7 @@ impl App {
             favorite: self
                 .song_key
                 .as_ref()
-                .map(|key| self.browser.favorites.contains(key)),
+                .map(|key| self.browser.is_favorite(key)),
             midi: &tags,
             midi_connected: connected,
             panel: self.panel,
@@ -3507,6 +3550,7 @@ impl App {
         !ON_SCREEN_KEYBOARD
             || self.column_naming.is_some()
             || self.views_menu.as_ref().is_some_and(Menu::renaming)
+            || self.naming_folder()
             || (self.browsing
                 && self.search_typing
                 && self.language_list.is_none()
@@ -3522,6 +3566,12 @@ impl App {
             .iter()
             .map(|p| p.manifest.package.name.clone())
             .collect();
+        let folders: Vec<String> = self
+            .browser
+            .folders
+            .iter()
+            .map(|f| f.name.clone())
+            .collect();
         // The chip only once a song has a language to choose by.
         let language = self
             .catalog
@@ -3534,6 +3584,7 @@ impl App {
             &BrowserFrame {
                 size: (w as f32, h as f32),
                 scale: self.scale,
+                folders: &folders,
                 packages: &packages,
                 language: language.as_deref(),
                 locale: words::locale(),
@@ -3570,7 +3621,7 @@ impl App {
         match self.browser.filter {
             _ if !self.browser.query.is_empty() => say("songs-no-match"),
             SongFilter::Recent => say("songs-no-recent"),
-            SongFilter::Favorites => say("songs-no-favorites"),
+            SongFilter::Favorites(_) => say("songs-no-favorites"),
             SongFilter::All | SongFilter::Package(_) => say("songs-no-match"),
         }
     }
@@ -3585,6 +3636,13 @@ impl App {
         let mut messages = self.messages();
         messages.extend(self.added.iter().cloned());
         messages.extend(self.catalog.problems.iter().cloned());
+        // A notice given here, such as what a favorites import added, for as long as the song's
+        // screen shows one.
+        if let Some((notice, at)) = &self.notice
+            && at.elapsed() < NOTICE_FOR
+        {
+            messages.push(notice.clone());
+        }
         let unplayable = match self.catalog.unplayable() {
             0 => String::new(),
             n => format!(" {}", say_with("songs-unplayable", &[("count", n.into())])),
@@ -4187,6 +4245,9 @@ impl App {
     /// part played on its column.
     fn song_right_click(&mut self, _window: (f32, f32), x: f32, y: f32) {
         self.finish_column_naming(true);
+        if self.favorites_menu.is_some() {
+            return;
+        }
         let frame = self.song_frame();
         if self.keys_page.is_none()
             && self.views_menu.is_none()
@@ -4328,6 +4389,7 @@ impl App {
         self.language_list.is_some()
             || self.song_language_list.is_some()
             || self.views_menu.is_some()
+            || self.favorites_menu.is_some()
     }
 
     /// The pixels a dragging finger moves for one line of what it scrolls, with `layout` the song
@@ -4510,6 +4572,334 @@ impl App {
             "notice-click-volume",
             &[("percent", self.practice.click_volume.into())],
         ));
+    }
+}
+
+/// The favorites folders' list: see [`favorites_menu`].
+impl App {
+    /// Opens the favorites folders' list for song `index` of the catalog, on the first folder it
+    /// is in.
+    fn open_favorites(&mut self, index: usize) {
+        let Some(key) = self.catalog.songs.get(index).map(|s| s.key.clone()) else {
+            return;
+        };
+        let mut menu = favorites_menu::Menu::new(key);
+        menu.selected = self
+            .browser
+            .folders
+            .iter()
+            .position(|f| f.songs.contains(&menu.key))
+            .unwrap_or(0);
+        self.favorites_menu = Some(menu);
+    }
+
+    /// Whether a folder's name is being typed in the favorites folders' list.
+    fn naming_folder(&self) -> bool {
+        self.favorites_menu
+            .as_ref()
+            .is_some_and(|menu| menu.naming.is_some())
+    }
+
+    /// Text typed while a folder's name is.
+    fn type_folder_name(&mut self, text: &str) {
+        if let Some(menu) = &mut self.favorites_menu {
+            menu.type_text(text);
+        }
+    }
+
+    /// A key pressed on either screen while the favorites folders' list may be open. Returns
+    /// whether the key was taken: the open list takes every key.
+    fn favorites_key(&mut self, key: Keycode) -> bool {
+        let folders = self.browser.folders.len();
+        let Some(menu) = &mut self.favorites_menu else {
+            return false;
+        };
+        if menu.naming.is_some() {
+            match key {
+                Keycode::Return | Keycode::KpEnter => self.finish_folder_name(true),
+                Keycode::Escape => self.finish_folder_name(false),
+                Keycode::Backspace => menu.backspace(),
+                _ => {}
+            }
+            return true;
+        }
+        match key {
+            Keycode::Up => menu.move_by(-1, folders),
+            Keycode::Down => menu.move_by(1, folders),
+            Keycode::PageUp | Keycode::Home => menu.move_by(isize::MIN / 2, folders),
+            Keycode::PageDown | Keycode::End => menu.move_by(isize::MAX / 2, folders),
+            Keycode::Return | Keycode::KpEnter => {
+                let line = menu.selected;
+                self.favorites_pick(line);
+            }
+            Keycode::Escape => self.favorites_menu = None,
+            Keycode::F2 if menu.selected < folders => {
+                let name = self.browser.folders[menu.selected].name.clone();
+                menu.start_naming(Some(name));
+            }
+            Keycode::Delete if menu.selected < folders => {
+                let line = menu.selected;
+                self.delete_folder(line);
+            }
+            _ => {}
+        }
+        true
+    }
+
+    /// A left click while the favorites folders' list is open, at `(x, y)` in a frame `size`: a
+    /// line picks, outside closes it. Returns whether the list was open to take it.
+    fn favorites_click(&mut self, size: (f32, f32), x: f32, y: f32) -> bool {
+        let Some(menu) = &self.favorites_menu else {
+            return false;
+        };
+        let view = menu.view(&self.browser.folders);
+        let hit = if self.browsing {
+            pm_display::browser_choice_hit(&self.text, (size, self.scale), &view, x, y)
+        } else {
+            let frame = self.song_frame();
+            let stage = frame.stage;
+            let overlay = self.overlay();
+            self.screen
+                .choice_hit(
+                    &self.text,
+                    (stage.w, stage.h),
+                    &overlay,
+                    x - stage.x,
+                    y - stage.y,
+                )
+                .unwrap_or(ChoiceHit::Outside)
+        };
+        match hit {
+            ChoiceHit::Item(line) => {
+                if self.naming_folder() {
+                    self.finish_folder_name(true);
+                }
+                if self.favorites_menu.is_some() {
+                    self.favorites_pick(line);
+                }
+            }
+            ChoiceHit::Outside => {
+                self.finish_folder_name(true);
+                self.favorites_menu = None;
+            }
+            ChoiceHit::Inside => {}
+        }
+        true
+    }
+
+    /// Line `line` of the favorites folders' list chosen, by Enter or a click: a folder puts the
+    /// song in it or takes it out and closes the list; New folder starts typing its name.
+    fn favorites_pick(&mut self, line: usize) {
+        let folders = self.browser.folders.len();
+        let Some(menu) = &mut self.favorites_menu else {
+            return;
+        };
+        match favorites_menu::line(line, folders) {
+            Some(favorites_menu::Line::Folder(folder)) => {
+                let key = menu.key.clone();
+                self.favorites_menu = None;
+                if let Some(index) = self.catalog.songs.iter().position(|s| s.key == key) {
+                    self.file_favorite(index, folder);
+                }
+            }
+            Some(favorites_menu::Line::New) => {
+                menu.selected = folders;
+                menu.start_naming(None);
+            }
+            Some(favorites_menu::Line::Export) => self.want_favorites_file(true),
+            Some(favorites_menu::Line::Import) => self.want_favorites_file(false),
+            None => {}
+        }
+    }
+
+    /// Ends the typing of a folder's name: with `keep`, a new folder is made and the song put in
+    /// it, or the folder renamed (" 2" after the name when another has it). An empty name changes
+    /// nothing.
+    fn finish_folder_name(&mut self, keep: bool) {
+        let Some(menu) = &mut self.favorites_menu else {
+            return;
+        };
+        let Some(naming) = menu.naming.take() else {
+            return;
+        };
+        let (favorites_menu::Naming::New(typed) | favorites_menu::Naming::Rename(typed)) = &naming;
+        let typed = typed.trim().to_owned();
+        if !keep || typed.is_empty() {
+            return;
+        }
+        match naming {
+            favorites_menu::Naming::New(_) => {
+                let key = menu.key.clone();
+                let folder = self.browser.add_folder(&typed);
+                self.favorites_menu = None;
+                match self.catalog.songs.iter().position(|s| s.key == key) {
+                    Some(index) => self.file_favorite(index, folder),
+                    None => self.remember_folders(),
+                }
+            }
+            favorites_menu::Naming::Rename(_) => {
+                let folder = menu.selected;
+                if self.browser.rename_folder(folder, &typed) {
+                    self.remember_folders();
+                }
+            }
+        }
+    }
+
+    /// Asks the system for a favorites file to export into (`export`) or import from, closing the
+    /// list.
+    fn want_favorites_file(&mut self, export: bool) {
+        self.favorites_menu = None;
+        if self.favorites_file_pick.is_none() {
+            self.favorites_file_wanted = Some(export);
+        }
+    }
+
+    /// Shows the system's file dialog for a favorites file, when one was asked for: a save dialog
+    /// to export, named for today, or an open one to import.
+    fn ask_favorites_file(&mut self, window: &sdl3::video::Window) {
+        let Some(export) = self.favorites_file_wanted.take() else {
+            return;
+        };
+        let (answer, answered) = std::sync::mpsc::channel();
+        let filters = [sdl3::dialog::DialogFileFilter {
+            name: "JSON",
+            pattern: "json",
+        }];
+        let callback: sdl3::dialog::DialogCallback = Box::new(move |picked, _| {
+            let _ = answer.send(picked.ok().and_then(|files| files.into_iter().next()));
+        });
+        let documents = directories::UserDirs::new()
+            .and_then(|dirs| dirs.document_dir().map(Path::to_path_buf))
+            .filter(|dir| dir.is_dir());
+        let shown = if export {
+            let name = backup::Document::of(&[], &self.catalog).filename();
+            let start = documents.map_or_else(|| PathBuf::from(&name), |dir| dir.join(&name));
+            sdl3::dialog::show_save_file_dialog(&filters, Some(start), window, callback)
+        } else {
+            sdl3::dialog::show_open_file_dialog(&filters, documents, false, window, callback)
+        };
+        match shown {
+            Ok(()) => self.favorites_file_pick = Some((export, answered)),
+            Err(e) => tracing::warn!("no file dialog: {e:?}"),
+        }
+    }
+
+    /// Exports or imports the favorites with the file the dialog gave, once it has answered; a
+    /// cancelled dialog does nothing.
+    fn poll_favorites_file(&mut self) {
+        let Some((export, answered)) = &self.favorites_file_pick else {
+            return;
+        };
+        let picked = match answered.try_recv() {
+            Ok(picked) => picked,
+            Err(TryRecvError::Empty) => return,
+            Err(TryRecvError::Disconnected) => None,
+        };
+        let export = *export;
+        self.favorites_file_pick = None;
+        let Some(path) = picked else {
+            return;
+        };
+        if export {
+            self.export_favorites(&path);
+        } else {
+            self.import_favorites(&path);
+        }
+    }
+
+    /// Writes every favorites folder into the file at `path` (`.json` added when it has no
+    /// extension), and says so.
+    fn export_favorites(&mut self, path: &Path) {
+        let path = if path.extension().is_none() {
+            path.with_extension("json")
+        } else {
+            path.to_path_buf()
+        };
+        let document = backup::Document::of(&self.browser.folders, &self.catalog);
+        match std::fs::write(&path, document.to_json()) {
+            Ok(()) => self.notify(say_with(
+                "favorites-exported",
+                &[
+                    ("folders", document.folders.len().into()),
+                    ("songs", document.songs().into()),
+                    ("file", views::short_path(&path).into()),
+                ],
+            )),
+            Err(e) => {
+                tracing::warn!(file = %path.display(), "cannot export the favorites: {e}");
+                self.notify(say_with(
+                    "favorites-cannot-export",
+                    &[("error", e.to_string().into())],
+                ));
+            }
+        }
+    }
+
+    /// Adds the favorites folders of the file at `path` to this device's, taking nothing away,
+    /// and says what it added.
+    fn import_favorites(&mut self, path: &Path) {
+        let file = views::short_path(path);
+        let document = match std::fs::read_to_string(path) {
+            Ok(text) => backup::read(&text),
+            Err(e) => {
+                tracing::warn!(file = %path.display(), "cannot read the favorites: {e}");
+                return self.notify(say_with(
+                    "favorites-cannot-read",
+                    &[("file", file.into()), ("error", e.to_string().into())],
+                ));
+            }
+        };
+        let document = match document {
+            Ok(document) => document,
+            Err(backup::ReadError::NotOurs) => {
+                return self.notify(say_with("favorites-not-ours", &[("file", file.into())]));
+            }
+            Err(backup::ReadError::Damaged) => {
+                return self.notify(say_with("favorites-damaged", &[("file", file.into())]));
+            }
+        };
+        let merged = backup::merge(&mut self.browser.folders, &document);
+        if merged == backup::Merged::default() {
+            return self.notify(say("favorites-nothing-imported"));
+        }
+        self.remember_folders();
+        // A folder showing may have gained songs.
+        let filter = self.browser.filter;
+        self.browser.set_filter(&self.catalog, filter);
+        self.notify(say_with(
+            "favorites-imported",
+            &[
+                ("folders", merged.folders.into()),
+                ("songs", merged.songs.into()),
+            ],
+        ));
+    }
+
+    /// Deletes favorites folder `folder` on the second ask within
+    /// [`views_menu::DELETE_CONFIRM_FOR`]; the first only asks for it. The last folder is never
+    /// deleted.
+    fn delete_folder(&mut self, folder: usize) {
+        if self.browser.folders.len() < 2 {
+            return self.notify(say("favorites-last-folder"));
+        }
+        let Some(menu) = &mut self.favorites_menu else {
+            return;
+        };
+        if menu.delete_armed() != Some(folder) {
+            menu.ask_delete(folder);
+            return;
+        }
+        let Some(gone) = self.browser.delete_folder(&self.catalog, folder) else {
+            return;
+        };
+        let last = self.browser.folders.len();
+        if let Some(menu) = &mut self.favorites_menu {
+            *menu = favorites_menu::Menu::new(menu.key.clone());
+            menu.selected = folder.min(last.saturating_sub(1));
+        }
+        self.remember_folders();
+        self.notify(say_with("favorites-deleted", &[("name", gone.name.into())]));
     }
 }
 
@@ -5310,6 +5700,8 @@ const TOUCH_MOUSE: u32 = u32::MAX;
 fn left_press(app: &mut App, canvas: &WindowCanvas, size: (f32, f32), (x, y): (f32, f32)) {
     if app.language_click(size, x, y) {
         // The language list took it.
+    } else if app.favorites_click(size, x, y) {
+        // The favorites folders' list took it.
     } else if app.browsing {
         let layout = app.browser_layout(canvas);
         app.browser_click(&layout, x, y);
@@ -5383,11 +5775,12 @@ fn reachable_position(rect: WindowRect, displays: &[sdl3::rect::Rect]) -> Option
 }
 
 /// Runs the app with `settings` and the switches in `args`, until it is closed.
-fn run(settings: Settings, args: Args) -> Result<()> {
+fn run(mut settings: Settings, args: Args) -> Result<()> {
     words::set_translate_instruments(args.translate_instruments);
     words::set_locale(words::chosen_or_system(
         args.locale.as_deref().or(settings.locale.as_deref()),
     ));
+    let folders = settings.take_favorites(&say("favorites-first-folder"));
 
     let sdl = sdl3::init().context("starting SDL")?;
     let video = sdl.video().context("starting SDL video")?;
@@ -5485,11 +5878,7 @@ fn run(settings: Settings, args: Args) -> Result<()> {
         bank_notice: Vec::new(),
         song_problem: None,
         browser: {
-            let mut browser = Browser::new(
-                &catalog,
-                settings.recent.clone(),
-                settings.favorites.clone(),
-            );
+            let mut browser = Browser::new(&catalog, settings.recent.clone(), folders);
             browser.set_language(&catalog, settings.song_language.clone());
             browser
         },
@@ -5544,6 +5933,9 @@ fn run(settings: Settings, args: Args) -> Result<()> {
         song_views: views::SongViews::default(),
         applied_view: None,
         views_menu: None,
+        favorites_menu: None,
+        favorites_file_wanted: None,
+        favorites_file_pick: None,
         column_naming: None,
         search_typing: false,
         panel_scroll: 0.0,
@@ -5706,6 +6098,8 @@ fn run(settings: Settings, args: Args) -> Result<()> {
                 } => {
                     if app.language_key(key, keymod) {
                         // The language list took it, or Ctrl+L opened it.
+                    } else if app.favorites_key(key) {
+                        // The favorites folders' list took it.
                     } else if key == Keycode::F10 && FILE_MANAGER {
                         app.open_packages_folder();
                     } else if app.browsing {
@@ -5715,6 +6109,9 @@ fn run(settings: Settings, args: Args) -> Result<()> {
                     } else {
                         app.song_key(key, scancode, keymod, pixels);
                     }
+                }
+                Event::TextInput { text, .. } if app.naming_folder() => {
+                    app.type_folder_name(&text);
                 }
                 Event::TextInput { text, .. }
                     if app.browsing
@@ -5851,6 +6248,8 @@ fn run(settings: Settings, args: Args) -> Result<()> {
             screen_kept_on = keep_on;
         }
         app.poll_folder();
+        app.ask_favorites_file(canvas.window());
+        app.poll_favorites_file();
         app.ask_bank_file(canvas.window());
         app.poll_bank_pick();
         app.poll_bank_load();

@@ -287,6 +287,37 @@ content hash, so a song keeps its star when its package is rebuilt or copied els
 - **Recent keeps the last 50 songs opened** from the list; a file opened on its own is not kept,
   as it has no place in the list to go back to.
 
+**Favorites are folders, one level deep: a favorite is a named folder a song is in, and a song
+can be in as many as you like** (2026-12-03; amends the star above). One list of every song
+starred grows past use; dividing it by naming more folders (*Bach*, *To learn*, *Recital*) is
+KaraokeMachine's remote's answer, and the same reasons hold here: a folder inside a folder would
+have to filter its whole subtree, and the grouping is readable in the name at no cost.
+
+- **Each folder is a filter**, a chip with a star in the order the folders were made, replacing
+  the one Favorites chip. **The folders come last, after the packages and a thin rule**, so the
+  fixed filters and the packages keep their places as folders are made, and the person's own
+  lists read as a group of their own. The Language chip, which narrows any filter, stays with
+  the fixed filters, before the rule. Ctrl+Left and Ctrl+Right step through the filter chips in
+  that order.
+- **The star asks which folder**: it opens a list of the folders, each marked when the song is in
+  it, with *New folder* at the bottom; picking one puts the song in it or takes it out, and
+  closes the list. Ctrl+D does the same for the song selected or open. **Under a folder's filter
+  the star toggles that folder at once**, so unstarring where a song is shown takes one click, and
+  the song still stays in view until the list changes.
+- **The same list renames (F2) and deletes (Delete twice) a folder.** Deleting one takes its songs
+  out of it, and nothing else. There is always one folder: the last cannot be deleted, and a
+  device with none starts with *Favorites*, holding the songs starred before folders came.
+- **A song is starred on its row and in the title row while it is in any folder.**
+
+**The favorites are exported to a file and imported from one, from the same list, and importing
+only adds** (2026-12-03). A device's favorites exist nowhere else, so they must be able to leave
+it, as KaraokeMachine's remote's do; a file is enough for now, with no sync and no QR code. The
+file is KaraokeMachine's shape (a JSON document naming its kind and format, each song by its
+content hash with its title and artist for a person reading it). **Importing never replaces**: a
+folder of the same name, case aside, gets the songs it lacks, any other folder is added, and
+nothing here is taken out or renamed, so importing a file twice, or one from another device,
+cannot lose a song. A song whose package is not on the device is kept, and shows once it is.
+
 ## The keys for parts
 
 **A number key, or a click on a part's name or Play box, toggles play; Shift with the number, or a

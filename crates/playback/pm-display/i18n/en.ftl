@@ -71,7 +71,6 @@ browser-unplayable-why = Unplayable: { $problem }
 browser-back = Back to the song
 browser-all = All
 browser-recent = Recent
-browser-favorites = Favorites
 browser-column-title = Title
 browser-column-artist = Artist
 browser-column-length = Length

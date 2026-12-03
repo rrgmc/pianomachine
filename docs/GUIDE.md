@@ -493,16 +493,28 @@ title, the artist, the length and the parts. PianoMachine remembers which you ch
   search field first to bring up the keyboard. The **×** in the field, or **Esc**, clears the
   search; with no search, **Esc** quits.
 - The filters under the search show **All** the songs, the **Recent** ones (the songs you opened
-  last, most recent first), your **Favorites**, or the songs of one package. **Ctrl+Left** and
-  **Ctrl+Right** step through them.
-- The **Language** button after the filters lists the languages the songs are sung in, each with
-  how many songs, and shows only the songs in the one you pick, under whichever filter is on;
+  last, most recent first), the songs of one package, or, last after a thin line, the songs of
+  one **favorites folder** (the chips with a star). **Ctrl+Left** and **Ctrl+Right** step
+  through them.
+- The **Language** button after the packages lists the languages the songs are sung in, each
+  with how many songs, and shows only the songs in the one you pick, under whichever filter is on;
   **Every language** shows them all again. **Ctrl+Up** and **Ctrl+Down** step through the
   languages. PianoMachine remembers your choice. The button shows once a package says the language
   of at least one song; a song whose package does not say it shows only under Every language.
-- Click the **star** on a song, or press **Ctrl+D**, to make it a favorite, and again to undo it.
-  A song opened from the list has the same star after its name in the title row. Recent and
-  Favorites are kept on each computer or tablet, with your other settings.
+- Favorites are kept in **folders**, one level deep, and a song can be in as many as you like.
+  Click the **star** on a song, or press **Ctrl+D**, to open the list of folders: the folders the
+  song is in are marked, and picking one puts the song in it or takes it out. **New folder…** at
+  the bottom makes a folder, named as you type, with the song in it. In the list, **F2** renames
+  the folder selected and **Delete**, pressed twice, deletes it (its songs only leave it; the last
+  folder stays). While the list shows one folder, the star puts a song in that folder or takes it
+  out at once, and a song taken out stays in view until the list changes.
+- A song opened from the list has the same star after its name in the title row, filled while it
+  is in any folder. Recent and the favorites are kept on each computer or tablet, with your other
+  settings; the songs starred before folders came are in the first folder, **Favorites**.
+- **Export favorites to a file…** in the same list writes every folder and its songs into a file
+  you choose, and **Import favorites from a file…** adds a file's folders to yours: a folder of
+  the same name gets the songs it lacks, any other is added, and nothing you have is removed or
+  replaced. A song whose package is not on this device is kept, and shows once you add it.
 - The **arrows**, **Page Up** / **Page Down** or the mouse wheel move through the list. On a
   tablet, drag it; let go while it moves and it keeps scrolling for a moment, as every list does.
 - **Enter**, or a click, opens a song. With a song open, **Back to the song** at the top right
