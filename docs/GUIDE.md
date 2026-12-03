@@ -184,7 +184,8 @@ falls on, in the column's color; click it to move the part to the next column.
 
 The panel fits the window. With many parts it changes to a denser layout: a single row per part
 with the roles as pictures only, and then a row with just the role's picture, which you click to
-step it through the four. When even that does not fit, the list scrolls with the mouse wheel or by dragging it.
+step it through the four; on a tablet, where that row is no lower, the panel keeps the four
+pictures instead. When even that does not fit, the list scrolls with the mouse wheel or by dragging it.
 
 **G**, or the bars button beside **Pin**, shows each part's **timeline** in place of its roles: a
 bar over every stretch of the song where the part plays, as high as how busy it is there, with a

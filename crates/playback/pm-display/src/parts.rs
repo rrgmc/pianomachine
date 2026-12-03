@@ -273,12 +273,23 @@ impl PartsLayout {
     pub fn density(scale: Scale, height: f32, view: &PartsView) -> Density {
         let header = SidePanel::at_right(FRect::new(0.0, 0.0, 100.0, height), 100.0, scale, false);
         let room = header.body.h;
-        // The slim panel has no second line for the roles.
-        Density::ALL
-            .into_iter()
-            .filter(|&d| !(view.slim && d == Density::Full))
-            .find(|&d| Self::content_height(scale, d, view) <= room)
-            .unwrap_or(Density::Dense)
+        // The slim panel has no second line for the roles. A density is tried only if its rows
+        // are lower than the one before: on a touch screen a dense row is as tall as a compact
+        // one, so its single role button would hide the roles and the list would scroll anyway.
+        let mut chosen = None;
+        for d in Density::ALL {
+            if view.slim && d == Density::Full {
+                continue;
+            }
+            if chosen.is_some_and(|c| row_h(scale, d) >= row_h(scale, c)) {
+                break;
+            }
+            chosen = Some(d);
+            if Self::content_height(scale, d, view) <= room {
+                break;
+            }
+        }
+        chosen.unwrap_or(Density::Dense)
     }
 
     /// The width the panel takes in a window `size`, between bars `height` apart.
@@ -1097,6 +1108,18 @@ mod tests {
         let layout = lay_out(&crowd, true, 760.0, 0.0);
         let row = rect_of(&layout, PartsHit::Select(3));
         assert!(row.h >= Scale::new(1.0, true).target());
+    }
+
+    #[test]
+    fn on_a_touch_screen_many_parts_keep_their_roles_and_scroll() {
+        let crowd = parts(24);
+        let layout = lay_out(&crowd, true, 760.0, 0.0);
+        assert_eq!(layout.density, Density::Compact, "a dense row is no lower");
+        assert!(layout.max_scroll() > 0.0, "it scrolls");
+        assert_eq!(
+            click(&layout, PartsHit::Role(0, Role::Play)),
+            Some(PartsHit::Role(0, Role::Play))
+        );
     }
 
     #[test]

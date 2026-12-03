@@ -293,8 +293,9 @@ up.
 The panel always fits the window, within limits. `PartsLayout::density` picks the roomiest
 `Density` whose rows fit the body: `Full` (two lines a part, with the kind picture and the roles
 with their words), `Compact` (one line, the roles as pictures) or `Dense` (a strip for the number
-and one picture that steps the role, `PartsHit::NextRole`), which is never shorter than the touch
-target on a touch screen. Each role has a `Glyph` (`Role::glyph`) and its own color while chosen
+and one picture that steps the role, `PartsHit::NextRole`). A density is tried only if its `row_h` is
+lower than the one before, so on a touch screen, where compact and dense rows are both the touch
+target, the panel stops at `Compact` and scrolls. Each role has a `Glyph` (`Role::glyph`) and its own color while chosen
 (`Style::SegmentTint`); Solo is the headphones glyph. With `PartsView::timelines` (G) each row
 draws its part's timeline (`Screen::timelines`, 96 stretches of how busily it plays) where the
 roles were, drawn straight to the canvas after the layer. The denser
