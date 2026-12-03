@@ -311,17 +311,21 @@ fixes, the transpose), so a curator tries it where it will be played; the app's 
 forward.
 
 - **A choice, never a fallback.** An app that does not answer is said in the toast ("not answering
-  at …: start it, or play here instead"); the Builder does not quietly play the song itself. A
-  song heard from the wrong place looks exactly like a ▶ that worked, which is why KaraokeMachine's
-  header names its machine, and why this one does too: "▶ here" or "▶ PianoMachine", linking to
-  Settings.
+  at …: start it and turn on Playing from outside in its Settings, or play here instead"); the
+  Builder does not quietly play the song itself. A song heard from the wrong place looks exactly
+  like a ▶ that worked, which is why KaraokeMachine's header names its machine, and why this one
+  does too: "▶ here" or "▶ PianoMachine", linking to Settings.
 - **The song is always sent, never named by its path.** KaraokeMachine hands a machine on the same
   computer a path because a video is hundreds of megabytes; a MIDI file is kilobytes, so one route
   serves every address and the app never reads the curated folder.
-- **Where it plays and the app's address are kept in the folder's database**, as KaraokeMachine
-  keeps its machine's; empty is the app on this computer at
-  [its port](repository.md#pianomachine-never-uses-karaokemachines-ports). Settings says whether the
-  app answers when the address is saved and when the page is drawn.
+- **Where it plays and the app's port are kept in the folder's database** (2026-12-03), as
+  KaraokeMachine keeps its machine's address. **A port, not an address**: the app serves the
+  loopback address alone, so the only thing that can differ is the port `--api-port` moved it to;
+  empty is [the default](repository.md#pianomachine-never-uses-karaokemachines-ports).
+- **Settings asks the app nothing** (2026-12-03). It used to say whether the app answered, which
+  needed the `discover` route; with the API off until the player turns it on, a page saying "not
+  answering" would mostly be reporting an app that is not running yet. The ▶ says it at the moment
+  it matters, and the route is gone.
 - **Test play in the Builder stays**, for a curator with no app running.
 
 ## Song names and favorites are imported from KaraokeMachine, and imported favorites are read-only

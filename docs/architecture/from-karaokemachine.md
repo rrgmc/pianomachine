@@ -86,7 +86,7 @@ standing between the two copies and one shared crate.
 
 | PianoMachine | KaraokeMachine | Copied | Changed |
 |---|---|---|---|
-| `crates/machine/pm-api` (752af32, 2026-12-01) | `crates/machine/km-api` | `axum` over `tokio`, JSON in and out; its modules (`routes`, `machine`, `dto`, `discover`, `handlers`, `server`), paths (`/api/v1/discover`, …) and the `Controller` seam with an in-memory `testing` machine | Cut to what PianoMachine needs: loopback only, so no passwords, access list or mDNS discovery. `discover` without an instance id, URLs, password state or features. Its own ports, 7370–7379 |
+| `crates/machine/pm-api` (752af32, 2026-12-01) | `crates/machine/km-api` | `axum` over `tokio`, JSON in and out; its modules (`routes`, `machine`, `dto`, `handlers`, `server`), paths (`/api/v1/debug/play-upload`, …) and the `Controller` seam with an in-memory `testing` machine | Cut to what PianoMachine needs: loopback only, so no passwords, access list or mDNS discovery. No `discover` at all (2026-12-03): the Builder is given a port on this computer, so there is nothing to find. Off until the person turns it on. Its own ports, 7370–7379 |
 | `pianomachine/src/machine.rs` (516d9d1) | KaraokeMachine's machine implementing `km_api::Controller` | The app as the API sees it | — |
 | `pm-package-builder/src/app.rs` (8011e8d) | `km-package-builder::app` | Asking whether the app is there and sending it a song to play | Two calls. A song is always sent, never named by its path: a MIDI file is small, so the app never reads the curated folder |
 

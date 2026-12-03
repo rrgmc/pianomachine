@@ -61,8 +61,8 @@ impl Settings {
 
 /// Where the row's ▶ plays a song: `builder` (the default) or `app`.
 pub const PLAY_ON: &str = "play_on";
-/// The PianoMachine app's address, when the ▶ plays there.
-pub const APP_URL: &str = "app_url";
+/// The port the PianoMachine app listens on, when the ▶ plays there.
+pub const APP_PORT: &str = "app_port";
 /// The song last sent to the app, whose ▶ stays lit: KaraokeMachine's `last_played`. Kept in the
 /// database, as there, because which song was last tried is what somebody wants to see after
 /// closing the window and coming back to the same list.
@@ -70,14 +70,18 @@ pub const LAST_PLAYED: &str = "last_played";
 /// The KaraokeMachine `.kmbuild` imported from last, offered for the next import.
 pub const KMBUILD: &str = "kmbuild";
 
-/// Where a song is played when its ▶ is pressed, as KaraokeMachine's Builder keeps its machine's
-/// address: in the folder's database.
+/// Where a song is played when its ▶ is pressed: in the folder's database, as KaraokeMachine's
+/// Builder keeps its machine's address.
+///
+/// **Only an app on this computer**, so there is a port and no address: the app serves the
+/// loopback address alone, and nothing else would answer. See `The app has a control API` in
+/// `docs/decisions/interface.md`.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Playing {
     /// On the PianoMachine app rather than here, in the Builder.
     pub on_app: bool,
-    /// The app's address; empty for the app on this computer, at its default port.
-    pub app_url: String,
+    /// The port the app listens on; empty for its default, which is what `--api-port` moves.
+    pub app_port: String,
 }
 
 impl Playing {
@@ -85,14 +89,14 @@ impl Playing {
     pub fn load(db: &Db) -> Result<Self, DbError> {
         Ok(Self {
             on_app: db.setting(PLAY_ON)?.as_deref() == Some("app"),
-            app_url: db.setting(APP_URL)?.unwrap_or_default(),
+            app_port: db.setting(APP_PORT)?.unwrap_or_default(),
         })
     }
 
     /// Writes them.
     pub fn save(&self, db: &Db) -> Result<(), DbError> {
         db.set_setting(PLAY_ON, if self.on_app { "app" } else { "builder" })?;
-        db.set_setting(APP_URL, self.app_url.trim())?;
+        db.set_setting(APP_PORT, self.app_port.trim())?;
         Ok(())
     }
 }

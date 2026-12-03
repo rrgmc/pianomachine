@@ -41,6 +41,8 @@ pub struct Settings {
     /// What MIDI out remembers. Kept whether or not this build has the `midi` feature, so a
     /// build without it does not drop what a build with it wrote.
     pub midi: MidiSettings,
+    /// The control API the Package Builder plays through, off until it is turned on.
+    pub api: ApiSettings,
     /// The language the app speaks, as a tag (`en`, `pt-BR`), chosen with Ctrl+L. Unset follows
     /// the system's; a tag this build has no catalog for reads as unset.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -67,6 +69,18 @@ pub struct Settings {
     /// unset shows every song.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub song_language: Option<String>,
+}
+
+/// The control API: whether the app listens for the Package Builder.
+///
+/// **Off unless the person turns it on**, because the only client is the PM Package Builder on this
+/// computer and almost nobody curating is also playing: a listening socket nobody uses is not worth
+/// opening. See `The app has a control API` in `docs/decisions/interface.md`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ApiSettings {
+    /// Whether the app listens, as the Settings panel's switch leaves it.
+    pub on: bool,
 }
 
 /// A favorites folder: a name and the songs in it.
@@ -111,6 +125,7 @@ impl Default for Settings {
             practice: PracticeSettings::default(),
             display: DisplaySettings::default(),
             midi: MidiSettings::default(),
+            api: ApiSettings::default(),
             locale: None,
             views_folder: None,
             soundfont: None,

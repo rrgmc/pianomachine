@@ -8,6 +8,9 @@
 /// KaraokeMachine's ports` in `docs/decisions/repository.md`.
 pub const DEFAULT_PORT: u16 = 7370;
 
+/// Where the API lives, under the base URL.
+pub const API_PATH: &str = "/api/v1";
+
 /// The base URL of an app on this computer at `port`, as a client is given it.
 #[must_use]
 pub fn loopback_url(port: u16) -> String {

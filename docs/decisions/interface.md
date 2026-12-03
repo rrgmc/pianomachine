@@ -939,10 +939,21 @@ strip is shown, that is while a drum part is played (or always, with D); otherwi
 ## The app has a control API, on the loopback address only
 
 **The app serves an HTTP API, KaraokeMachine's `km-api` in shape and paths, at
-`127.0.0.1:7370`** (2026-12-01); `--api-port` moves it and `--no-api` turns it off. So far it says
-what the app is (`GET /api/v1/discover`) and takes a song to play (`POST
-/api/v1/debug/play-upload`), which is what the Package Builder's ▶ needs; KaraokeMachine's other
-routes come as PianoMachine needs them.
+`127.0.0.1:7370`** (2026-12-01); `--api-port` moves it and `--no-api` turns it off. It takes a song
+to play (`POST /api/v1/debug/play-upload`), which is what the Package Builder's ▶ needs;
+KaraokeMachine's other routes come as PianoMachine needs them.
+
+- **Off until the person turns it on** (2026-12-03). The Package Builder is the only client, and
+  almost nobody curating packages is also the player at the keyboard: a socket listening for a
+  program that is not installed is not worth opening by default. **A switch in Settings**,
+  *Playing from outside*, starts and stops it and is remembered; `--api` turns it on for one run,
+  and `--api-port N` turns it on at that port. A tablet has no Settings row at all, since no
+  Package Builder can run beside it.
+- **There is no `discover` route** (2026-12-03). It said what the app was, for a Builder that was
+  given an address to check; the Builder now reaches the loopback address at a port, so there is
+  nothing to discover. What it answered (the app's name, version and song count) had no other
+  reader; see
+  [The Builder plays a song on the PianoMachine app](curation.md#the-builder-plays-a-song-on-the-pianomachine-app-when-settings-says-so).
 
 - **Only this computer, and no web page**, since there is no password yet: it listens on the
   loopback address and refuses a request whose `Host` is not the loopback (a DNS name rebound to it)

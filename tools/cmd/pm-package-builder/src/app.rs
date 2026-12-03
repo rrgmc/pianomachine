@@ -1,7 +1,8 @@
 //! Talking to the running PianoMachine app.
 //!
-//! KaraokeMachine's `km-package-builder::app`, cut to the two calls PianoMachine needs: ask whether
-//! the app is there, and send it a song to play. Plain HTTP to the app's `pm-api`.
+//! KaraokeMachine's `km-package-builder::app`, cut to the one call PianoMachine needs: send the app
+//! a song to play. Plain HTTP to the app's `pm-api`, on this computer; there is no discover route
+//! to ask first, since the app is always at the loopback address and the port is set here.
 //!
 //! **A song is always sent, never named by its path.** KaraokeMachine hands a machine on this
 //! computer a path, because a video song is hundreds of megabytes; a MIDI file is kilobytes, so one
@@ -9,7 +10,6 @@
 
 use std::time::Duration;
 
-use pm_api::Discovery;
 use pm_api::dto::{ErrorDto, StateDto};
 use pm_api::handlers::{ENTRY_FIELD, FILE_FIELD};
 use pm_curation::words::Said;
@@ -18,7 +18,8 @@ use pm_pkg::SongEntry;
 /// What went wrong reaching the app.
 #[derive(Debug, thiserror::Error)]
 pub enum AppError {
-    /// The app could not be reached at all: it is not running, or runs on another port.
+    /// The app could not be reached at all: it is not running, its API is off, or it listens on
+    /// another port.
     #[error("PianoMachine is not answering at {url} ({source})")]
     Unreachable {
         /// The base URL that was tried.
@@ -81,25 +82,6 @@ impl Client {
     /// The base URL this client uses.
     pub fn base(&self) -> &str {
         &self.base
-    }
-
-    /// Whether the app is there, and what it says about itself.
-    pub async fn discover(&self) -> Result<Discovery, AppError> {
-        let url = format!("{}/api/v1/discover", self.base);
-        let response = self
-            .http
-            .get(&url)
-            .send()
-            .await
-            .map_err(|source| self.unreachable(source))?;
-        let discovery: Discovery = self.decode(response).await?;
-        if discovery.app != pm_api::discover::APP {
-            return Err(AppError::Unexpected {
-                status: 200,
-                body: format!("an app called {}", discovery.app),
-            });
-        }
-        Ok(discovery)
     }
 
     /// Sends a song, its MIDI file and its package entry, and asks the app to play it.
@@ -195,14 +177,11 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_song_reaches_the_app_with_its_entry_and_the_app_is_discovered() {
+    async fn a_song_reaches_the_app_with_its_entry() {
         let machine = Arc::new(TestMachine::default());
         let server = pm_api::Server::start(0, Arc::clone(&machine) as Arc<dyn pm_api::Controller>)
             .expect("server");
         let client = Client::new(&pm_api::connect::loopback_url(server.port()));
-
-        let found = client.discover().await.expect("discovered");
-        assert_eq!(found.port, server.port());
 
         let title = client
             .play_upload(b"MThd".to_vec(), &entry())
@@ -238,7 +217,7 @@ mod tests {
             .port();
         let client = Client::new(&pm_api::connect::loopback_url(port));
         assert!(matches!(
-            client.discover().await,
+            client.play_upload(b"MThd".to_vec(), &entry()).await,
             Err(AppError::Unreachable { .. })
         ));
     }

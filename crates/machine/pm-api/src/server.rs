@@ -1,6 +1,5 @@
 //! The shared state, the guard, binding and serving.
 
-use std::borrow::Cow;
 use std::net::{Ipv4Addr, SocketAddr, TcpListener};
 use std::sync::Arc;
 use std::thread::JoinHandle;
@@ -10,42 +9,25 @@ use axum::http::header;
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 
-use crate::discover::{API_PATH, APP, DISCOVERY_VERSION, Discovery};
 use crate::error::ApiError;
 use crate::machine::Controller;
 
-/// What every request shares: the app, and the port it was reached on.
+/// What every request shares: the app.
 #[derive(Clone)]
 pub struct ApiState {
     controller: Arc<dyn Controller>,
-    port: u16,
 }
 
 impl ApiState {
-    /// The state for `controller`, served on `port`.
-    pub fn new(controller: Arc<dyn Controller>, port: u16) -> Self {
-        Self { controller, port }
+    /// The state for `controller`.
+    pub fn new(controller: Arc<dyn Controller>) -> Self {
+        Self { controller }
     }
 
     /// The app.
     #[must_use]
     pub fn controller(&self) -> Arc<dyn Controller> {
         Arc::clone(&self.controller)
-    }
-
-    /// What `GET /discover` answers.
-    #[must_use]
-    pub fn discovery(&self) -> Discovery {
-        Discovery {
-            v: DISCOVERY_VERSION,
-            name: self.controller.name(),
-            app: Cow::Borrowed(APP),
-            version: Cow::Borrowed(env!("CARGO_PKG_VERSION")),
-            api: Cow::Borrowed(API_PATH),
-            port: self.port,
-            song_count: self.controller.song_count(),
-            debug_enabled: true,
-        }
     }
 }
 
@@ -106,7 +88,7 @@ impl Server {
             .enable_all()
             .build()?;
         let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
-        let router = crate::routes::router(ApiState::new(controller, port));
+        let router = crate::routes::router(ApiState::new(controller));
         let thread = std::thread::Builder::new()
             .name("api".to_owned())
             .spawn(move || {

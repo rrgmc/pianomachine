@@ -796,13 +796,9 @@ settings-play-heading = Where songs play
 settings-play-on = The row's ▶ plays a song
 settings-play-builder = here, in the Package Builder
 settings-play-app = on the PianoMachine app, with its suggested parts, fixes and transpose
-settings-app-url = PianoMachine's address
-settings-app-note = Start PianoMachine first; it listens on this computer, at the address shown when this is empty.
-settings-app-found = PianoMachine { $version } answers at { $url }, with { $count ->
-    [one] one song
-   *[other] { $count } songs
-    } in its packages.
-app-error-unreachable = PianoMachine is not answering at { $url }: start it, or play here instead. ({ $why })
+settings-app-port = PianoMachine's port
+settings-app-note = Start PianoMachine on this computer and turn on Playing from outside in its Settings. The port is the one shown when this box is empty, unless --api-port moved it.
+app-error-unreachable = PianoMachine is not answering at { $url }: start it and turn on Playing from outside in its Settings, or play here instead. ({ $why })
 app-error-refused = PianoMachine would not play it: { $reason }
 app-error-unexpected = Something other than PianoMachine answered ({ $status }): { $body }
 settings-locale-heading = Language of these pages

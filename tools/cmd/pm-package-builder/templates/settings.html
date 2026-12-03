@@ -43,13 +43,14 @@
         <label><input type="radio" name="play_on" value="app" {% if on_app %}checked{% endif %}>
           {{ "settings-play-app"|t }}</label>
       </div>
-      <label for="app-url">{{ "settings-app-url"|t }}</label>
-      <input id="app-url" name="app_url" value="{{ app_url }}" class="medium" placeholder="{{ app_default }}">
+      <label for="app-port">{{ "settings-app-port"|t }}</label>
+      <input id="app-port" name="app_port" value="{{ app_port }}" class="narrow" inputmode="numeric"
+             placeholder="{{ app_default }}">
       <span></span>
       <div><button class="primary">{{ "action-save"|t }}</button></div>
     </div>
   </form>
-  <p id="play-result">{{ app_status }}</p>
+  <p id="play-result"></p>
   <p class="dim">{{ "settings-app-note"|t }}</p>
 </div>
 <div class="panel">

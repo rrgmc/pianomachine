@@ -213,6 +213,8 @@ notice-soft-colors-off = Cores mais suaves desligadas
 notice-instruments-translated = Nomes dos instrumentos em português
 notice-instruments-original = Nomes dos instrumentos no original, em inglês
 notice-api-port-busy = Tocar de fora está desligado: a porta { $port } está em uso
+notice-api-on = Tocar de fora está ligado, na porta { $port }
+notice-api-off = Tocar de fora está desligado
 
 ## O idioma
 

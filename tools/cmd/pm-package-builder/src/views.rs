@@ -926,12 +926,10 @@ pub struct SettingsPage {
     pub sound: String,
     /// Whether the row's ▶ plays on the PianoMachine app.
     pub on_app: bool,
-    /// The app's address as set; empty for the default.
-    pub app_url: String,
-    /// The default address, the app on this computer.
+    /// The port the app listens on as set; empty for the default.
+    pub app_port: String,
+    /// The default port, shown in the empty box.
     pub app_default: String,
-    /// Whether the app answers, said; empty while the ▶ plays here.
-    pub app_status: String,
     /// The languages the pages can speak, the one speaking now chosen.
     pub locales: Vec<Choice>,
 }

@@ -353,7 +353,7 @@ const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] 
                      [--transpose N] \
                      [--loop A,B] [--metronome] [--no-count-in] [--click-volume PERCENT] \
                      [--lyrics on|off] [--chords on|off] [--roll-chords off|chart|detected|struck] [--beat-lines on|off] [--last-chord on|off] [--played-chord on|off] [--chord-split KEY] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--no-lights] [--timelines] [--no-timelines] [--drums] [--narrow-lanes on|off] \
-                     [--colors pitch|part] [--soft-colors on|off] [--api-port N | --no-api] [SONG.mid | PACKAGE.pmpkg]\n       \
+                     [--colors pitch|part] [--soft-colors on|off] [--api | --api-port N | --no-api] [SONG.mid | PACKAGE.pmpkg]\n       \
                      pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT] [--song-language TAG] [--song-language-list] \
                      [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--columns N] \
                      [--column C:N,N]... [--column-name C:NAME]... \
@@ -429,8 +429,12 @@ struct Args {
     scheme: Scheme,
     /// Whether the note colors are softened at the start (`--soft-colors`).
     soft_colors: bool,
-    /// The port the API listens on, on the loopback address; `None` with `--no-api`.
+    /// The port the API listens on, on the loopback address (`--api-port`); `None` takes
+    /// [`pm_api::DEFAULT_PORT`].
     api_port: Option<u16>,
+    /// Whether this run serves the API, whatever the settings say: `--api` and `--api-port` turn
+    /// it on, `--no-api` off. `None` follows the setting.
+    api: Option<bool>,
     /// The language for this run (`--locale TAG`), over the one chosen in the app.
     locale: Option<String>,
     /// The MIDI output (`--midi-out`), by name or part of one.
@@ -622,7 +626,8 @@ fn parse_args(
         auto_fit: settings.display.auto_fit,
         scheme: settings.display.scheme(),
         soft_colors: settings.display.soft_colors,
-        api_port: Some(pm_api::DEFAULT_PORT),
+        api_port: None,
+        api: None,
         locale: None,
         #[cfg(feature = "midi")]
         midi_out: None,
@@ -708,7 +713,8 @@ fn parse_args(
             Some("--no-timelines") => args.timelines = false,
             Some("--drums") => args.drums = true,
             Some("--by-channel") => args.by_channel = true,
-            Some("--no-api") => args.api_port = None,
+            Some("--no-api") => args.api = Some(false),
+            Some("--api") => args.api = Some(true),
             Some("--language-list") => args.language_list = true,
             Some("--panel-over") => args.panel_over = true,
             Some("--panel") => {
@@ -737,6 +743,7 @@ fn parse_args(
                     .and_then(|s| s.to_str()?.parse().ok())
                     .context("--api-port needs a port number")?;
                 args.api_port = Some(port);
+                args.api = Some(true);
             }
             Some("--metronome") => args.practice.metronome = true,
             Some("--colors" | "--colours") => {
@@ -1974,6 +1981,10 @@ struct App {
     song_language_list: Option<song_language::SongLanguageList>,
     /// What the API asks of the main loop, while it serves.
     orders: Option<Receiver<machine::Order>>,
+    /// The API serving, while it is on; dropping it stops listening.
+    api: Option<pm_api::Server>,
+    /// The port the API listens on when it is turned on.
+    api_port: u16,
     /// Colombo downloading, while the bundled bank plays.
     fetch: Option<fetch::Downloader>,
     /// The window's size in pixels as last seen, to tell whether another column has room.
@@ -2919,6 +2930,58 @@ impl App {
         }));
     }
 
+    /// Starts the API and says whether it listens.
+    ///
+    /// A port in use is another PianoMachine holding it: the app says so and works without the
+    /// API, as it does when the API was never asked for.
+    fn start_api(&mut self) -> bool {
+        if self.api.is_some() {
+            return true;
+        }
+        let (machine, orders) = machine::Machine::new();
+        match pm_api::Server::start(self.api_port, Arc::new(machine)) {
+            Ok(server) => {
+                self.orders = Some(orders);
+                self.api = Some(server);
+                true
+            }
+            Err(e) => {
+                tracing::warn!(port = self.api_port, "the API is off: {e}");
+                self.notify(say_with(
+                    "notice-api-port-busy",
+                    &[("port", self.api_port.into())],
+                ));
+                false
+            }
+        }
+    }
+
+    /// Stops listening, and forgets what was still to be asked of the main loop.
+    fn stop_api(&mut self) {
+        self.api = None;
+        self.orders = None;
+    }
+
+    /// The Settings switch: starts or stops the API, and remembers how it was left.
+    ///
+    /// A port in use leaves the setting off, so the switch shows what is true rather than what was
+    /// asked for; `start_api` has already said why.
+    fn toggle_api(&mut self) {
+        let was_on = self.api.is_some();
+        let on = if was_on {
+            self.stop_api();
+            false
+        } else {
+            self.start_api()
+        };
+        self.remember(|s| s.api.on = on);
+        if on {
+            self.notify(say_with("notice-api-on", &[("port", self.api_port.into())]));
+        } else if was_on {
+            self.notify(say("notice-api-off"));
+        }
+    }
+
     /// A left click while the language list is open, at `(x, y)` in a frame `size`: a line
     /// chooses, outside closes it. Returns whether the list was open to take it.
     fn language_click(&mut self, size: (f32, f32), x: f32, y: f32) -> bool {
@@ -3264,6 +3327,7 @@ impl App {
             translate_instruments: self.settings.display.translate_instruments,
             views_folder: self.views_folder().map(|f| views::short_path(&f)),
             views_folder_choice: VIEWS_FOLDER_CHOICE,
+            api: API_CHOICE.then(|| self.api.is_some()),
         }
     }
 
@@ -3517,6 +3581,7 @@ impl App {
                 }
             }
             SideHit::ViewsFolder => self.want_folder(FolderFor::Choose),
+            SideHit::Api => self.toggle_api(),
             SideHit::Bluetooth => ioscfg::show_bluetooth_pairing(),
             SideHit::DownloadBank => self.start_download(),
             SideHit::ChooseBank => self.want_bank_file(),
@@ -5948,7 +6013,7 @@ pub fn run_on_phone() -> std::ffi::c_int {
     install_panic_logger();
     let settings = Settings::load();
     let result = parse_args(&settings, std::iter::empty()).and_then(|mut args| {
-        args.api_port = None;
+        args.api = Some(false);
         run(settings, args)
     });
     match result {
@@ -6019,6 +6084,10 @@ const SCREEN_ON_CHOICE: bool = cfg!(any(target_os = "android", target_os = "ios"
 /// Whether Settings offers to change the views folder: not on a tablet or a phone, whose app keeps
 /// its files in a folder of its own that no other place would serve better.
 const VIEWS_FOLDER_CHOICE: bool = !cfg!(any(target_os = "android", target_os = "ios"));
+
+/// Whether Settings offers the control API: not on a tablet or a phone, where the only client, a
+/// Package Builder on the same computer, cannot be.
+const API_CHOICE: bool = !cfg!(any(target_os = "android", target_os = "ios"));
 
 /// The window's rect right now, or `None` where it is not an ordinary window.
 ///
@@ -6233,6 +6302,8 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         language_list: None,
         song_language_list: None,
         orders: None,
+        api: None,
+        api_port: args.api_port.unwrap_or(pm_api::DEFAULT_PORT),
         fetch: None,
         frame_size: (1280.0, 720.0),
         views,
@@ -6305,22 +6376,11 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
     }
 
     app.check_songs();
-    // The API, on the loopback address: a Builder on this computer sends songs to it. A port in
-    // use (another PianoMachine) leaves it off, with a notice, and the app works without it.
-    let _api = args.api_port.and_then(|port| {
-        let (machine, orders) = machine::Machine::new(app.catalog.songs.len());
-        match pm_api::Server::start(port, Arc::new(machine)) {
-            Ok(server) => {
-                app.orders = Some(orders);
-                Some(server)
-            }
-            Err(e) => {
-                tracing::warn!(port, "the API is off: {e}");
-                app.notify(say_with("notice-api-port-busy", &[("port", port.into())]));
-                None
-            }
-        }
-    });
+    // The API, on the loopback address: a Builder on this computer sends songs to it. Off unless
+    // the setting or this run's switches ask for it, since the Builder is its only client.
+    if args.api.unwrap_or(app.settings.api.on) {
+        app.start_api();
+    }
     if let Err(e) = app.open_audio() {
         tracing::error!("no audio: {e}");
         app.device = Device::never_opened(e);
@@ -6634,6 +6694,27 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_api_is_off_unless_the_setting_or_a_switch_asks_for_it() {
+        let args = |settings: &Settings, switches: &[&str]| {
+            parse_args(settings, switches.iter().map(std::ffi::OsString::from)).expect("args")
+        };
+        let off = Settings::default();
+        let mut on = Settings::default();
+        on.api.on = true;
+
+        // Nothing said: the setting decides, and it starts off.
+        assert_eq!(args(&off, &[]).api, None);
+        assert!(!off.api.on);
+        // The switches win over it, either way.
+        assert_eq!(args(&on, &["--no-api"]).api, Some(false));
+        assert_eq!(args(&off, &["--api"]).api, Some(true));
+        // A port names where to listen, and asks for it.
+        let moved = args(&off, &["--api-port", "7570"]);
+        assert_eq!(moved.api, Some(true));
+        assert_eq!(moved.api_port, Some(7570));
+    }
 
     #[test]
     fn a_window_saved_on_a_missing_monitor_is_centered() {

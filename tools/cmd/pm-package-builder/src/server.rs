@@ -289,10 +289,10 @@ impl State {
     }
 }
 
-/// The PianoMachine app on this computer, at its default port: where Play goes when no address is
-/// set. KaraokeMachine's `DEFAULT_APP_URL`.
-pub fn default_app_url() -> String {
-    pm_api::connect::loopback_url(pm_api::DEFAULT_PORT)
+/// The port the app listens on unless `--api-port` moved it: where Play goes when the box is
+/// empty.
+pub fn default_app_port() -> u16 {
+    pm_api::DEFAULT_PORT
 }
 
 impl State {
@@ -316,14 +316,18 @@ impl State {
         let _ = self.with_db(|db| db.set_setting(pm_curation::settings::LAST_PLAYED, id));
     }
 
-    /// The app's address: the one set, or the app on this computer.
+    /// The app's address: the loopback, at the port set or the default.
+    ///
+    /// A port that does not read as a number falls back to the default, so a box typed into badly
+    /// still plays somewhere that can be seen.
     pub fn app_url(&self) -> String {
-        let set = self.playing_on().app_url;
-        if set.trim().is_empty() {
-            default_app_url()
-        } else {
-            set.trim().to_owned()
-        }
+        let port = self
+            .playing_on()
+            .app_port
+            .trim()
+            .parse::<u16>()
+            .unwrap_or_else(|_| default_app_port());
+        pm_api::connect::loopback_url(port)
     }
 
     /// A client for the app.
