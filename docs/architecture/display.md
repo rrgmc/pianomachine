@@ -285,12 +285,15 @@ column skips notes that have ended.
 ## The song frame and the side panels
 
 `frame::SongFrame` lays out what is around the stage, with no drawing, from a `FrameView`: the
-title row (Songs, the title and artist, the MIDI ports' tags, and the Parts, Practice, View and
-Settings tabs, the open one lit) and the bottom bar (Restart, Play or Pause, the time, the seek
+title row (Songs, the title and artist, the MIDI ports' tags, Show every part, and the Parts,
+Practice, View and Settings tabs, the open one lit) and the bottom bar (Restart, Play or Pause, the time, the seek
 bar, Loop with its span, and the speed). The notices (`Notice`: words, buttons, and whether it is
 a problem) are laid out at the top of the stage, centered on it, each with its buttons. A click is
 a `FrameHit`; `SongFrame::seek_at(x)` gives the bar's position at any `x`, clamped to its ends,
-for a drag that leaves it. The stage is the room between the bars, less a panel docked beside it
+for a drag that leaves it. Show every part (`FrameHit::Every`) is `Glyph::Every` left of Parts,
+looking as `Every::style` says for `FrameView::every`: plain while off, lit for `Every::Beside`,
+and `Style::PlainAccent` lit (words, picture and border in the accent) for `Every::Alone`; with its words (*All parts*) while the title keeps 160 points and
+not on a touch screen. The stage is the room between the bars, less a panel docked beside it
 (`FrameView::side`: its width, and whether it lies over the stage instead).
 
 `panels::SidePanelLayout` lays out Practice, View and Settings at the right of that room: 360
@@ -329,7 +332,7 @@ is wider (460 or 480 points), never more than 60% of the window, so the names ke
 Past it the rows scroll (`max_scroll`, `scroll_to` to keep a part in view). Over the rows is
 the columns' stepper; under them, Reset ("Sure?" while armed) and Views (with
 the view's name once one is put back), and at the foot the By channel switch. The header has the
-title, Show every part (`PartsHit::ShowEvery`, `Glyph::Every`, lit while it is on), the timelines
+title, the timelines
 button (`PartsHit::Timelines`, `Glyph::Timelines`), a Pin chip and Close.
 A width button (`PartsHit::Slim`, `Glyph::Narrower` or `Glyph::Wider`) sits beside Close.
 `PartsView::slim` lays out the slim panel (270 or 320 points, never `Full`): the columns' stepper,
@@ -338,8 +341,10 @@ buttons under them as pictures (`PartsHit::OpenEvery` first, `Glyph::Expand`, or
 once `parts::all_opened`, then `Glyph::Restart` and `Glyph::Views`), the pin as a picture, the
 header's own buttons kept, and no By channel. Each part in `PartsView::opened` is taller by `opened_h`, a line under
 its name holding a `Compact` copy of its `RowLayout`'s controls (roles, column chip, Solo).
-`SidePanelLayout::new` takes `(id, over)`: the app passes the Parts panel's pin for every panel. Show every part is the app's `Loaded::play_all`: `Loaded::shown`
-sets `Shown::every` while it is on, and the screen draws a column of its own, first, with every
+`SidePanelLayout::new` takes `(id, over)`: the app passes the Parts panel's pin for every panel. Show every part is the app's `Loaded::play_all`, and `Loaded::every_alone` with it for
+`Every::Alone`; a click on its button turns it on beside the columns or off, a right-click alone
+or off, and a tap on a touch screen steps through `Every::next`. `Loaded::shown`
+sets `Shown::every` while it is on, and passes no part played while it is alone, and the screen draws a column of its own, first, with every
 part on it (labeled 0, *Every part*), the parts' own columns after it as played. `Place` keeps a
 part's own column (`own`) apart from where it falls on the screen (`column`, one more with the
 every column); `sort_notes` gives the every column a list of its own, holding the drums too so

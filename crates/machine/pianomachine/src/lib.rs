@@ -103,10 +103,11 @@
 //! count-in, click volume, lyrics, names, repeats, auto-fit, colors) are remembered in
 //! `settings.json` (see [`settings`]) when changed in the app; a command line switch is for its run
 //! only.
-//! The screen shows the parts played, with the parts on the other columns beside them. The Parts
-//! panel's Show every part adds a column of its own, numbered 0, left of the others, on which
-//! every part falls; the other columns show the roles as usual, which can be changed meanwhile, and
-//! a second click takes the column away. Starting it
+//! The screen shows the parts played, with the parts on the other columns beside them. Show every
+//! part (All parts, in the title row) adds a column of its own, numbered 0, left of the others, on
+//! which every part falls; the other columns show the roles as usual, which can be changed
+//! meanwhile, and a second click takes the column away. A right-click, or a second tap on a touch
+//! screen, shows that column alone, the whole width. Starting it
 //! also colors the notes by part until it ends, then puts the colors back.
 //! **F1** and **F2**, or the View panel's Colors, choose the color scheme: by pitch class or by
 //! part; `--colors pitch|part` at the start. **F3**, or the View panel's Softer colors, draws
@@ -182,8 +183,8 @@ use pm_display::{
     SongFilter, Text, draw_browser,
 };
 use pm_display::{
-    ChoiceHit, FrameHit, FrameView, Notice, PanelId, PanelState, PartsHit, PartsLayout, PartsView,
-    Role, RollChords, ScreenOn, SideHit, SidePanelLayout, SongFrame, Transport,
+    ChoiceHit, Every, FrameHit, FrameView, Notice, PanelId, PanelState, PartsHit, PartsLayout,
+    PartsView, Role, RollChords, ScreenOn, SideHit, SidePanelLayout, SongFrame, Transport,
 };
 use pm_pkg::{Catalog, Grouping, Playable, SongEntry};
 use pm_song::{NO_PART, Parts, Song};
@@ -1240,6 +1241,9 @@ struct Loaded {
     /// own left of the others: the roles keep their values, and can be changed, while it lasts,
     /// and the other columns show them as usual.
     play_all: bool,
+    /// Whether, while [`Loaded::play_all`], the every column is alone on the screen, the parts'
+    /// own columns hidden: a right-click on Show every part, or its second tap on a touch screen.
+    every_alone: bool,
     /// Whether each part is silent, by part number. The UI's copy; the audio thread reads
     /// [`pm_audio::Shared::mutes`].
     muted: Vec<bool>,
@@ -1294,6 +1298,7 @@ impl Loaded {
             curation: None,
             played: (0..count).map(|part| part == busiest).collect(),
             play_all: false,
+            every_alone: false,
             muted: vec![false; count],
             solo: vec![false; count],
             column: vec![0; count],
@@ -1312,7 +1317,7 @@ impl Loaded {
     /// one column, every drum lane sounding, and the Play all mode off. The cursor and the
     /// scroll stay.
     fn reset(&mut self) {
-        self.play_all = false;
+        self.set_every(Every::Off);
         self.play_only(self.busiest);
         for switches in [&mut self.muted, &mut self.solo] {
             switches.fill(false);
@@ -1483,8 +1488,28 @@ impl Loaded {
     /// Starts or ends Show every part, in which every part falls whatever its role, on a column of
     /// its own left of the others: the Show every part button. The roles are left as they are, and
     /// change as usual meanwhile on the other columns.
+    #[cfg(test)]
     fn toggle_play_all(&mut self) {
-        self.play_all = !self.play_all;
+        self.set_every(if self.play_all {
+            Every::Off
+        } else {
+            Every::Beside
+        });
+    }
+
+    /// How Show every part stands.
+    fn every(&self) -> Every {
+        match (self.play_all, self.every_alone) {
+            (false, _) => Every::Off,
+            (true, false) => Every::Beside,
+            (true, true) => Every::Alone,
+        }
+    }
+
+    /// Puts Show every part in `every`.
+    fn set_every(&mut self, every: Every) {
+        self.play_all = every != Every::Off;
+        self.every_alone = every == Every::Alone;
     }
 
     /// Plays `part` and no other.
@@ -1609,7 +1634,12 @@ impl Loaded {
             played_chord: None,
             song: &self.song,
             parts: &self.parts,
-            played: &self.played,
+            // Alone, the every column takes the whole width, as with no part played.
+            played: if self.every() == Every::Alone {
+                &[]
+            } else {
+                &self.played
+            },
             column: &self.column,
             columns: self.columns,
             every: self.play_all,
@@ -1784,7 +1814,7 @@ impl Loaded {
     /// Says how many of the view's parts the song no longer has. The grouping is the caller's.
     fn apply(&mut self, view: &views::View) -> usize {
         let (switches, missing) = self.switches_of(view);
-        self.play_all = false;
+        self.set_every(Every::Off);
         Switches {
             played: self.played,
             muted: self.muted,
@@ -2343,17 +2373,47 @@ impl App {
     /// Starts or ends the Play all mode. A start with `part_colors` (a left-click) also colors the
     /// notes by part, until the mode ends; a right-click leaves the colors. Ending it puts back the
     /// colors a left-click changed, whatever was chosen meanwhile.
-    fn toggle_play_all(&mut self, part_colors: bool) {
+    fn set_every(&mut self, every: Every, part_colors: bool) {
         let Some(loaded) = &mut self.loaded else {
             return;
         };
-        loaded.toggle_play_all();
+        let was = loaded.play_all;
+        loaded.set_every(every);
         if !loaded.play_all {
             self.restore_scheme();
-        } else if part_colors {
+        } else if part_colors && !was {
             self.scheme_before_play_all = Some(self.scheme);
             self.scheme = Scheme::Part;
         }
+    }
+
+    /// A click on Show every part in the title row: on a touch screen the next of off, beside the
+    /// columns and alone; with a mouse, on beside the columns, or off when it is on.
+    fn every_click(&mut self) {
+        let Some(now) = self.loaded.as_ref().map(Loaded::every) else {
+            return;
+        };
+        let next = if self.scale.touch {
+            now.next()
+        } else if now == Every::Off {
+            Every::Beside
+        } else {
+            Every::Off
+        };
+        self.set_every(next, true);
+    }
+
+    /// A right-click on Show every part: the every column alone, or off when it is alone.
+    fn every_right_click(&mut self) {
+        let Some(now) = self.loaded.as_ref().map(Loaded::every) else {
+            return;
+        };
+        let next = if now == Every::Alone {
+            Every::Off
+        } else {
+            Every::Alone
+        };
+        self.set_every(next, true);
     }
 
     /// Puts back the colors a left-click on the Play all button changed, as its mode ends, and
@@ -3167,6 +3227,7 @@ impl App {
             midi: &tags,
             midi_connected: connected,
             panel: self.panel,
+            every: self.loaded.as_ref().map_or(Every::Off, Loaded::every),
             transport: Transport {
                 playing,
                 now_us,
@@ -3200,6 +3261,7 @@ impl App {
         match hit {
             FrameHit::Back => self.back_to_browser(),
             FrameHit::Panel(id) => self.toggle_panel(id),
+            FrameHit::Every => self.every_click(),
             FrameHit::Midi(index) => self.midi_tag_click(index),
             FrameHit::Favorite => self.toggle_song_favorite(),
             FrameHit::Restart => self.control(ControlHit::Stop),
@@ -3375,7 +3437,6 @@ impl App {
         PartsView {
             parts: lines,
             cursor: loaded.map(Loaded::focus),
-            play_all: loaded.is_some_and(|l| l.play_all),
             reset_armed: self.reset_armed(),
             view,
             by_channel: loaded
@@ -3469,7 +3530,6 @@ impl App {
                 }
             }
             PartsHit::ByChannel => self.toggle_grouping(),
-            PartsHit::ShowEvery => self.toggle_play_all(true),
             PartsHit::Reset => self.reset_parts(),
             PartsHit::Views => self.open_views(),
             PartsHit::Columns(more) => self.control(if more {
@@ -4473,7 +4533,13 @@ impl App {
             }
             return;
         }
-        if frame.covers(x, y) || self.on_panel(&frame, x, y) {
+        if frame.covers(x, y) {
+            if frame.hit(x, y) == Some(FrameHit::Every) {
+                self.every_right_click();
+            }
+            return;
+        }
+        if self.on_panel(&frame, x, y) {
             return;
         }
         let stage = frame.stage;
@@ -7036,6 +7102,37 @@ mod tests {
             loaded.played.iter().filter(|&&p| p).count(),
             1,
             "a part is always played"
+        );
+    }
+
+    #[test]
+    fn show_every_part_alone_hides_the_parts_own_columns_and_keeps_the_roles() {
+        let mut loaded = two_parts();
+        let played = loaded.played.clone();
+        let shown = |loaded: &Loaded| {
+            let shown = loaded.shown(
+                &Practice::default(),
+                None,
+                (Scheme::default(), false),
+                (0, 0),
+                (false, false),
+                (true, true, false),
+            );
+            (shown.every, shown.played.to_vec())
+        };
+        assert_eq!(loaded.every(), Every::Off);
+        loaded.set_every(Every::Beside);
+        assert_eq!(shown(&loaded), (true, played.clone()), "beside the columns");
+        loaded.set_every(Every::Alone);
+        assert_eq!(loaded.every(), Every::Alone);
+        assert_eq!(shown(&loaded), (true, Vec::new()), "the every column alone");
+        assert_eq!(loaded.played, played, "the roles are kept");
+        loaded.reset();
+        assert_eq!(loaded.every(), Every::Off, "a reset ends it");
+        assert_eq!(
+            [Every::Off, Every::Beside, Every::Alone].map(Every::next),
+            [Every::Beside, Every::Alone, Every::Off],
+            "a tap steps through the three"
         );
     }
 

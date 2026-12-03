@@ -125,14 +125,20 @@ A small pink note after a part's name marks the part that plays the tune of the 
 song has lyrics and the tune can be told apart from the rest (the same detection as
 KaraokeMachine's). Songs where it cannot tell show no note.
 
-To see every part fall at once, click **Show every part** at the top of the panel, the four
-squares left of the timelines button: while it is on, a
+To see every part fall at once, click **All parts** in the title row, left of **Parts**, with
+four squares (the squares alone when the window is narrow): while it is on, a
 column of its own, numbered **0** and called *Every part*, appears left of the others, and every
 part falls on it, whatever its role; the button stays lit. The
 other columns, from 1, go on showing the parts as your roles say, so you can set up every column,
 the first included, while you watch all of the song beside it; click the button again and column 0
 goes away. With no part played at all, column 0 takes the whole width, since the other columns
-would be empty. It also colors the notes by
+would be empty.
+
+To watch only the whole song, **right-click** **All parts**: column 0 then takes the whole width
+and the other columns are hidden, your roles kept for when they come back; the button is lit in
+yellow, with a yellow border, while it lasts, and plainly lit while column 0 is beside the others. Right-click it again, or click it, to turn it off. On a touch screen
+the button steps through the three with each tap: off, column 0 beside the others, column 0
+alone, and off again. It also colors the notes by
 part, so you can tell the parts apart, and puts your colors back when it ends; **Pitch** still
 switches to colors by pitch in the meantime.
 
@@ -217,8 +223,8 @@ PianoMachine remembers which you chose.
 
 Above the parts is how many [columns](#more-columns) there are, with **−** and **+**. Under
 the parts are **Reset** and **Views**, and at the foot **By channel**, which switches to the parts
-by channel (see below). **Show every part** is at the top of the panel, beside the timelines
-button, so it stays in reach however far the parts are scrolled.
+by channel (see below). **All parts**, which shows every part, is in the title row, left of
+**Parts**, so it is in reach with the panel closed too.
 
 The keys still work with the panel closed:
 

@@ -4,6 +4,7 @@
 
 frame-songs = Músicas
 frame-parts = Partes
+frame-every = Todas as partes
 frame-practice = Prática
 frame-view = Exibição
 frame-settings = Configurações

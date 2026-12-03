@@ -9,6 +9,7 @@
 # Back to the song list.
 frame-songs = Songs
 frame-parts = Parts
+frame-every = All parts
 frame-practice = Practice
 frame-view = View
 frame-settings = Settings

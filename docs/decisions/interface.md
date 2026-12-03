@@ -160,8 +160,23 @@ is set up, so it moves under Reset and Views, out of the way of the parts.
 many parts the person plays and on how many columns). The columns' count is on the line under it, and
 the parts played are lit in their rows, so the sum said nothing the panel did not show.
 
+**Show every part is a picture in the title row, left of Parts; a right-click on it, or its
+second tap on a touch screen, shows the every column alone** (2026-12-03; replaces its place in
+the Parts panel's header, below). It is turned on and off to see the whole song while a song is
+being set up and while it is played, with the panel closed as often as open, so it belongs with
+the buttons that are always there. Alone, the every column takes the whole width and the parts'
+own columns are hidden, the roles kept: the whole song as large as the screen allows, without
+taking every part off the screen to get it. A mouse has a right-click for it, the plain click
+keeping its two states; a touch screen has none, so one tap steps through off, beside and alone.
+The button's look says which of the three it is in: plain while off, lit as an open panel's
+button while beside, and lit in the accent, its border too, while alone; the picture stays the
+four squares. Its words, *All parts*, show
+beside the picture as the panel buttons' do, and give way to the picture alone where the title
+would be squeezed and on a touch screen.
+
 **Show every part is a picture in the Parts panel's header, left of the timelines button**
-(2026-12-03; it was the first of the buttons under the rows, with its words). It is reached far
+(2026-12-03, replaced the same day, above; it was the first of the buttons under the rows, with
+its words). It is reached far
 more often than Reset or Views: it is turned on to see the whole song and off again while a song
 is being set up, many times in a row. Under the rows it sat past every part, so with more parts
 than fit it took a scroll to the foot of the list each way. In the header it is always in the same

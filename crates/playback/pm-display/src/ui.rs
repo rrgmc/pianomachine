@@ -180,6 +180,9 @@ pub enum Glyph {
 pub enum Style {
     /// No background until it is on or the mouse is over it: the title row's buttons and tabs.
     Plain,
+    /// As [`Style::Plain`], but while on its words, picture and border are in the accent: a
+    /// second, stronger on, for a button with three states.
+    PlainAccent,
     /// A rounded pill with a border, lit in the accent while on.
     Chip,
     /// A small rounded box, filled in ink while on: the parts' Solo and column buttons.
@@ -710,7 +713,7 @@ fn draw_button(
         Style::Round | Style::Primary => r.h.min(r.w) / 2.0,
         Style::Chip => r.h / 2.0,
         Style::Mini | Style::Segment | Style::SegmentTint(_) => scale.pt(7.0),
-        Style::Plain => scale.pt(8.0),
+        Style::Plain | Style::PlainAccent => scale.pt(8.0),
     };
     let lift = |c: Rgb| {
         if hover {
@@ -721,7 +724,8 @@ fn draw_button(
     };
     let (fill, ink, edge) = match (style, on) {
         (Style::Plain, true) => (Some(theme::RAISED), theme::INK, None),
-        (Style::Plain, false) => (
+        (Style::PlainAccent, true) => (Some(theme::RAISED), theme::ACCENT, Some(theme::ACCENT)),
+        (Style::Plain | Style::PlainAccent, false) => (
             hover.then_some(theme::RAISED),
             if hover { theme::INK } else { theme::DIM },
             None,
