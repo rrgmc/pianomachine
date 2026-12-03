@@ -582,6 +582,14 @@ one picked; a black key's note is over a white key's. The note boxes move while 
 it is easiest when paused. Drum hits are not picked this way: a click on the drum strip mutes a lane,
 as before.
 
+**A tap picks the note the finger came down on, and one within ten points of it** (2026-12-03;
+amends the entry above). A tap lands when the finger lifts, so on a tablet the part picked was the
+one that had fallen under the finger by then, not the one tapped; a note of a black key, or a short
+note, is besides a box a few points wide or high, which a finger rarely lands on square. Now the
+part is read where the finger came down, against the notes as they stood then, and a finger that
+lands near a note picks the nearest within ten points of it, a note under it winning over one beside
+it. A pointer is exact and keeps the box it always had.
+
 **Reset asks to be confirmed: its first click, or R, lights the button and labels it "Sure?", and
 only a second within 2.5 seconds resets** (2026-12-02). Reset throws away every switch at once, with
 no undo, and its button sits beside Play all, so a slip cost a whole setup. A second click on the

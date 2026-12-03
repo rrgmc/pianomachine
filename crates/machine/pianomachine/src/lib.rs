@@ -1880,6 +1880,10 @@ struct App {
     touch: Option<touch::Press>,
     /// What a finger flung keeps scrolling, until it stops or a press stops it.
     fling: Option<touch::Fling>,
+    /// Where a finger came down on the song screen, in the stage's pixels, and the part whose
+    /// falling note was there then: a tap lands when the finger lifts, by which time the notes
+    /// have fallen on, so the note picked is the one the finger came down on.
+    pressed_note: Option<((f32, f32), usize)>,
     /// When this frame started, right after the last one was presented: the instant the song's
     /// time is read at, so a frame's time does not wander with how long its events took. Read
     /// when the events were done, it moved up to 7 ms from frame to frame on an iPad.
@@ -4394,6 +4398,8 @@ impl App {
 
     /// A click on the song's screen at `(x, y)`, in the window's pixels.
     fn song_click(&mut self, _window: (f32, f32), x: f32, y: f32) {
+        // What a finger came down on, before anything else can leave it behind.
+        let pressed = self.pressed_note.take();
         // A click anywhere keeps a column's name being typed; on a column's label it names that
         // column.
         self.finish_column_naming(true);
@@ -4458,7 +4464,12 @@ impl App {
             self.toggle_drum_muted(lane);
             return;
         }
-        if let Some(part) = self.screen.column_note_hit(x, y) {
+        // A tap lands when the finger lifts: the part it picks is the one whose note the finger
+        // came down on, not whatever has fallen under it since.
+        let pressed = pressed
+            .filter(|&(at, _)| at == (x, y))
+            .map(|(_, part)| part);
+        if let Some(part) = pressed.or_else(|| self.screen.column_note_hit(x, y)) {
             self.show_part(part);
         }
     }
@@ -4477,12 +4488,22 @@ impl App {
     /// the song list, an open list, and the song screen, but not the seek bar, which a finger drags
     /// as it is.
     fn touch_waits(&mut self, _window: (f32, f32), (x, y): (f32, f32)) -> bool {
+        self.pressed_note = None;
         if self.browsing || self.list_open() {
             return true;
         }
         let frame = self.song_frame();
         self.drag_on_panel = self.on_panel(&frame, x, y);
-        frame.hit(x, y) != Some(FrameHit::Seek)
+        let waits = frame.hit(x, y) != Some(FrameHit::Seek);
+        if waits {
+            let stage = frame.stage;
+            let at = (x - stage.x, y - stage.y);
+            self.pressed_note = self
+                .screen
+                .column_note_hit_near(at.0, at.1, self.scale.pt(TOUCH_NOTE_SLOP_POINTS))
+                .map(|part| (at, part));
+        }
+        waits
     }
 
     /// Whether a list is open over the screen: the language, views, Settings or port list.
@@ -5850,6 +5871,11 @@ const WINDOW_IS_FIXED: bool = cfg!(any(target_os = "android", target_os = "ios")
 /// read which build they are running without looking anywhere else.
 const WINDOW_TITLE: &str = concat!("PianoMachine ", env!("CARGO_PKG_VERSION"));
 
+/// How far from a falling note a finger may come down and still pick its part, in points: a note
+/// of a black key is a thin box, and a short one a low box, while a finger is neither narrow nor
+/// steady. A pointer is exact and takes none of this.
+const TOUCH_NOTE_SLOP_POINTS: f32 = 10.0;
+
 /// Whether the parts' lights are always on, with no switch: on a tablet or a phone, where a touch
 /// in the side panel turns them off unnoticed and nothing on screen says how they went.
 const LIGHTS_ALWAYS: bool = cfg!(any(target_os = "android", target_os = "ios"));
@@ -6085,6 +6111,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         panel_scroll: 0.0,
         drag_on_panel: false,
         fling: None,
+        pressed_note: None,
         song_key: None,
         bank_name: String::new(),
         folder_wanted: None,
