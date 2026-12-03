@@ -164,8 +164,12 @@ is remembered** (2026-12-03; replaces the timeline drawn in place of the roles, 
 brought back the timelines that went with the parts list). The timeline spans the row from where
 the name starts to the row's buttons, never under a button, so its bars get about twice the width
 they had in the roles' place and the roles no longer disappear while it shows. Its bars are the
-part's color mixed far toward the row's background, fainter still for a part that is Off, so the
-name over them stays easy to read; the line where the song is now is brighter than the bars. Every
+part's color mixed toward the row's background, fainter still for a part that is Off, so the
+name over them stays easy to read; the line where the song is now is brighter than the bars.
+**How far they are mixed is measured, not chosen** (2026-12-03): each bar is the brightest shade
+of the part's color that still leaves the contrast WCAG asks for between it and the name's ink, at
+the bar for text of an ordinary size. A fixed amount left the pale colors, cream and peach among
+them, bright enough to swallow the letters. Every
 row's starts and ends at the same place, so the parts' timelines line up. It shows in every layout,
 the slim panel's included.
 
