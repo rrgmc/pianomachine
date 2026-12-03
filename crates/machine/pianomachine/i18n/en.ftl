@@ -272,6 +272,7 @@ midi-level = MIDI level { $percent }%: the song's parts sent that loud to the de
 midi-level-no-output = MIDI level { $percent }%: choose a MIDI output with O
 midi-list-out = Play the song on
 midi-list-out-none = Built-in synthesizer
+midi-list-out-also = … and light the keys played on it
 midi-list-in = Light the keys played on
 midi-list-in-none = No MIDI input
 midi-out-back = MIDI out { $port } is back
