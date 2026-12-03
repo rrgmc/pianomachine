@@ -17,14 +17,6 @@ pub struct TestMachine {
 }
 
 impl Controller for TestMachine {
-    fn name(&self) -> String {
-        "Test machine".to_owned()
-    }
-
-    fn song_count(&self) -> Option<usize> {
-        Some(3)
-    }
-
     fn play_upload(&self, midi: Vec<u8>, entry: SongEntry) -> Result<NowPlayingDto, ControlError> {
         if let Some(refusal) = &self.refuse {
             return Err(refusal.clone());

@@ -248,11 +248,26 @@ choice: its sleep timeout is long and set by the person.
 
 **The song list and the parts list are in the app window, used with the keyboard and the mouse**
 (2026-11-30). KaraokeMachine's screen is a television watched from a sofa, driven by a phone; a
-practice screen sits in front of the player, who has a keyboard and a mouse at hand. A phone remote
-may come later, from KaraokeMachine's remote crate.
+practice screen sits in front of the player, who has a keyboard and a mouse at hand.
 
 The main window also takes more interaction than KaraokeMachine's: play and pause, seeking, and the
 parts' switches.
+
+## There is no phone remote
+
+**PianoMachine is driven in its own window, and a phone remote is not part of the product**
+(2026-12-03). KaraokeMachine's remote earns its place because its screen is across the room: a
+singer picks the next song without getting up. A practice screen is a hand's reach away, and the
+player's hands are already on the instrument in front of it, so a second screen to reach for is a
+detour rather than a shortcut. Using a remote is what settled it: nothing it did was easier than
+doing the same thing in the window.
+
+What follows from it:
+
+- **`pm-api` stays what it is**: the loopback API the Package Builder's ▶ uses, and whatever a
+  later tool of the same kind needs. It is not a first step toward a remote; see
+  [The app has a control API](#the-app-has-a-control-api-on-the-loopback-address-only).
+- **Song views are not exposed over the API**, since the remote was the reason to.
 
 ## The song list is one list, searched as you type
 
@@ -928,16 +943,28 @@ strip is shown, that is while a drum part is played (or always, with D); otherwi
 ## The app has a control API, on the loopback address only
 
 **The app serves an HTTP API, KaraokeMachine's `km-api` in shape and paths, at
-`127.0.0.1:7370`** (2026-12-01); `--api-port` moves it and `--no-api` turns it off. So far it says
-what the app is (`GET /api/v1/discover`) and takes a song to play (`POST
-/api/v1/debug/play-upload`), which is what the Package Builder's ▶ needs; KaraokeMachine's other
-routes come as PianoMachine needs them.
+`127.0.0.1:7370`** (2026-12-01); `--api-port` moves it and `--no-api` turns it off. It takes a song
+to play (`POST /api/v1/debug/play-upload`), which is what the Package Builder's ▶ needs;
+KaraokeMachine's other routes come as PianoMachine needs them.
+
+- **Off until the person turns it on** (2026-12-03). The Package Builder is the only client, and
+  almost nobody curating packages is also the player at the keyboard: a socket listening for a
+  program that is not installed is not worth opening by default. **A switch in Settings**,
+  *Playing from outside*, starts and stops it and is remembered; `--api` turns it on for one run,
+  and `--api-port N` turns it on at that port. A tablet has no Settings row at all, since no
+  Package Builder can run beside it.
+- **There is no `discover` route** (2026-12-03). It said what the app was, for a Builder that was
+  given an address to check; the Builder now reaches the loopback address at a port, so there is
+  nothing to discover. What it answered (the app's name, version and song count) had no other
+  reader; see
+  [The Builder plays a song on the PianoMachine app](curation.md#the-builder-plays-a-song-on-the-pianomachine-app-when-settings-says-so).
 
 - **Only this computer, and no web page**, since there is no password yet: it listens on the
   loopback address and refuses a request whose `Host` is not the loopback (a DNS name rebound to it)
   or that carries an `Origin` (a page posting a form or fetching). Passwords, access rules and
   discovery on the network, as KaraokeMachine has them, come with a reason to reach the app from
-  elsewhere, such as a phone remote.
+  elsewhere, such as one PianoMachine syncing with another over the home network. A phone remote is
+  not that reason; see [There is no phone remote](#there-is-no-phone-remote).
 - **A port in use is not fatal**: another PianoMachine may hold it, so the app starts without the
   API and says so in a notice.
 

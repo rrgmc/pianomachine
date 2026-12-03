@@ -5,7 +5,6 @@ use axum::extract::multipart::MultipartRejection;
 use axum::extract::{Multipart, State};
 use pm_pkg::SongEntry;
 
-use crate::discover::Discovery;
 use crate::dto::StateDto;
 use crate::error::{ApiError, ApiResult};
 use crate::server::ApiState;
@@ -23,13 +22,6 @@ pub const FILE_FIELD: &str = "file";
 /// The same [`SongEntry`] a package's manifest holds, so a song sent here plays exactly as it would
 /// from the package being built.
 pub const ENTRY_FIELD: &str = "entry";
-
-/// `GET /api/v1/discover`
-///
-/// Always answers; it says only what the app is.
-pub async fn discover(State(state): State<ApiState>) -> Json<Discovery> {
-    Json(state.discovery())
-}
 
 /// `POST /api/v1/debug/play-upload`
 ///

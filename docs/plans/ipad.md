@@ -71,5 +71,9 @@ there shows in the MIDI lists.
 
 ## 6. Distribution
 
-How the app reaches someone other than its developer: an unsigned `.ipa` as KaraokeMachine's, or
-TestFlight and the App Store. A decision of its own.
+Done (2026-12-02): every release carries `pianomachine-<version>-ios-unsigned.ipa`, which the
+person installing it signs with their own Apple ID; see
+[the decision](../decisions/distribution.md#the-ipad-app-is-released-as-an-unsigned-ipa). The
+release workflow's `ios` job builds it on a macOS runner with no secret, and `task build:ios
+IPA=1 RELEASE=1 DEVICE=1` packages the same file here. TestFlight and the App Store were turned
+down with it.

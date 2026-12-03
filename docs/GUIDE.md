@@ -414,7 +414,9 @@ tried: beat lines on the columns, which chords the columns show, and the last ch
 The **Settings** panel has what you change least: the sound bank playing (**Choose…** another, and
 how its download is going), the MIDI instruments out and in (**Change** opens their lists), how loud
 the song is sent to the device, the channels heard, MIDI thru and thinning, the language, the instrument names translated or in their original English,
-and the views folder (not on an iPad). **Ctrl+,** opens and closes it, and **Esc** closes any panel. The keys for
+the views folder, and **Playing from outside**, which lets the PM Package Builder play songs here
+(off until you switch it on; neither row is on an iPad). **Ctrl+,** opens and closes it, and
+**Esc** closes any panel. The keys for
 each setting still work as before, and every change is remembered.
 
 ## Lyrics
@@ -676,8 +678,10 @@ parts were edited; a scan never undoes an edit.
 **Playing in PianoMachine.** On Settings, "Where songs play" can send a song to a running
 PianoMachine instead of playing it in the page. PianoMachine opens it with its parts, fixes and
 transpose, so you hear it exactly as it will be played. The header shows which is chosen (▶ here,
-or ▶ PianoMachine). PianoMachine listens for this on `127.0.0.1:7370`, from this computer only;
-`--api-port N` moves it and `--no-api` turns it off.
+or ▶ PianoMachine). **PianoMachine does not listen until you turn it on**: in its Settings panel,
+switch on **Playing from outside**, which it remembers. It then listens on `127.0.0.1:7370`, from
+this computer only; `--api-port N` moves it (type that port in Settings' "PianoMachine's port"),
+`--api` turns it on for one run and `--no-api` off.
 
 **Importing from KaraokeMachine.** Settings can import the song names, languages, notes and chosen
 favorites from KaraokeMachine's Package Builder (its `.kmbuild` file). An imported favorite is named

@@ -417,19 +417,16 @@ async fn the_play_button_sends_a_song_to_the_pianomachine_app_when_settings_say_
     let machine = Arc::new(pm_api::testing::TestMachine::default());
     let server =
         pm_api::Server::start(0, Arc::clone(&machine) as Arc<dyn pm_api::Controller>).expect("app");
-    let url = pm_api::connect::loopback_url(server.port());
+    let port = server.port();
     let (status, said, headers) = tool
-        .post(
-            "/settings/play",
-            &format!("play_on=app&app_url={}", enc(Path::new(&url))),
-        )
+        .post("/settings/play", &format!("play_on=app&app_port={port}"))
         .await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(headers["hx-refresh"], "true");
-    assert!(said.contains("answers at"), "{said}");
+    assert!(said.contains("Saved"), "{said}");
     let (_, page) = tool.get("/settings").await;
     assert!(
-        page.contains("▶ PianoMachine") && page.contains(&url),
+        page.contains("▶ PianoMachine") && page.contains(&port.to_string()),
         "{page}"
     );
 
@@ -501,10 +498,9 @@ async fn a_songs_parts_are_edited_on_a_page_of_their_own_that_sends_them_to_the_
     let machine = Arc::new(pm_api::testing::TestMachine::default());
     let server =
         pm_api::Server::start(0, Arc::clone(&machine) as Arc<dyn pm_api::Controller>).expect("app");
-    let url = pm_api::connect::loopback_url(server.port());
     tool.post(
         "/settings/play",
-        &format!("play_on=here&app_url={}", enc(Path::new(&url))),
+        &format!("play_on=here&app_port={}", server.port()),
     )
     .await;
     let (_, said, _) = tool.post(&format!("/songs/{id}/send"), "").await;

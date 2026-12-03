@@ -1004,6 +1004,7 @@ ul.found li { display: flex; align-items: baseline; gap: .5rem; padding: .25rem 
    language picker stretched across a wide window read as one long bar with a word in it. */
 .fields.compact { grid-template-columns: max-content max-content; }
 .fields .medium { width: 22rem; max-width: 100%; }
+.fields .narrow { width: 6rem; max-width: 100%; }
 .panel.fit { width: fit-content; max-width: 100%; }
 .fields > form { margin: 0; }
 .pane.build .panel + .panel { margin-top: 0.8rem; }

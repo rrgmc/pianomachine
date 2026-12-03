@@ -830,13 +830,9 @@ settings-play-heading = Onde as músicas tocam
 settings-play-on = O ▶ da linha toca a música
 settings-play-builder = aqui, no Package Builder
 settings-play-app = no PianoMachine, com as partes sugeridas, correções e transposição
-settings-app-url = Endereço do PianoMachine
-settings-app-note = Abra o PianoMachine antes; ele escuta neste computador, no endereço mostrado quando o campo está vazio.
-settings-app-found = O PianoMachine { $version } responde em { $url }, com { $count ->
-    [one] uma música
-   *[other] { $count } músicas
-    } nos pacotes.
-app-error-unreachable = O PianoMachine não responde em { $url }: abra-o, ou toque aqui. ({ $why })
+settings-app-port = Porta do PianoMachine
+settings-app-note = Abra o PianoMachine neste computador e ligue Tocar de fora nas Configurações dele. A porta é a mostrada quando o campo está vazio, a menos que --api-port a tenha mudado.
+app-error-unreachable = O PianoMachine não responde em { $url }: abra-o e ligue Tocar de fora nas Configurações dele, ou toque aqui. ({ $why })
 app-error-refused = O PianoMachine não tocou: { $reason }
 app-error-unexpected = Algo que não é o PianoMachine respondeu ({ $status }): { $body }
 settings-locale-heading = Idioma destas páginas

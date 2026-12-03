@@ -438,6 +438,13 @@ Selectable schemes come with the practice aids: pitch class (the default) and a 
     thin falling notes; about eight can, so the ranking makes sure the parts a song usually has
     get those. The hand-picked sixteen it replaced had near-twins (orange and yellow, red and
     pink): their closest pair, shades included, was about a quarter as far apart as now.
+  - **No part color may be near-white** (2026-12-03): the seventh color was a cream
+    (255, 255, 180) only 21 CIEDE2000 apart from white, which is what the keys, the note names
+    and the panel's text are drawn in, so a seventh part's notes washed out over the keyboard and
+    its number read as one more light label. Candidates now have to be at least 28 from white, as
+    all the others already were; cream became a yellow (245, 245, 0), 30 from white, and the
+    mustard that yellow would have twinned moved off the list, which brought a tan in at the
+    sixteenth place. The closest pair in the palette is unchanged, 14 apart.
   - **The keyboard's parts take the colors in order, drum parts from the end** (2026-12-02): a
     drum part's notes fall in the drum lanes' own colors, so it would only waste a distinct
     color on its name. The colors stay put for a song, whatever is played or watched: a color

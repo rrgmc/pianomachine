@@ -4,12 +4,12 @@ use std::sync::Arc;
 
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode, header};
+use pm_api::ApiState;
 use pm_api::dto::{ErrorDto, StateDto};
 use pm_api::handlers::{ENTRY_FIELD, FILE_FIELD};
 use pm_api::machine::ControlError;
 use pm_api::routes::router;
 use pm_api::testing::TestMachine;
-use pm_api::{ApiState, Discovery};
 use tower::ServiceExt;
 
 const BOUNDARY: &str = "pm-api-test-boundary";
@@ -20,7 +20,7 @@ const ENTRY: &str = r#"{"number":1,"title":"Für Elise","artist":"Beethoven","de
              {"name":"Piano, left hand","program":0,"selectors":[{"channel":1}]}]}"#;
 
 fn state(machine: &Arc<TestMachine>) -> ApiState {
-    ApiState::new(Arc::clone(machine) as Arc<dyn pm_api::Controller>, 7370)
+    ApiState::new(Arc::clone(machine) as Arc<dyn pm_api::Controller>)
 }
 
 /// A multipart body of `(name, value)` text parts, the file part given as bytes.
@@ -64,27 +64,6 @@ async fn json<T: serde::de::DeserializeOwned>(response: axum::response::Response
         .await
         .expect("body");
     serde_json::from_slice(&bytes).expect("json")
-}
-
-#[tokio::test]
-async fn discover_says_what_the_app_is() {
-    let machine = Arc::new(TestMachine::default());
-    let response = router(state(&machine))
-        .oneshot(
-            Request::get("/api/v1/discover")
-                .header(header::HOST, "localhost:7370")
-                .body(Body::empty())
-                .expect("request"),
-        )
-        .await
-        .expect("response");
-    assert_eq!(response.status(), StatusCode::OK);
-    let said: Discovery = json(response).await;
-    assert_eq!(said.app, "pianomachine");
-    assert_eq!(said.api, "/api/v1");
-    assert_eq!(said.port, 7370);
-    assert_eq!(said.song_count, Some(3));
-    assert!(said.debug_enabled);
 }
 
 #[tokio::test]
@@ -154,12 +133,12 @@ async fn the_apps_refusal_reaches_the_client_in_its_words() {
 #[tokio::test]
 async fn a_page_or_a_rebound_name_is_refused() {
     let machine = Arc::new(TestMachine::default());
-    let from_page = Request::get("/api/v1/discover")
+    let from_page = Request::get("/api/v1/debug/play-upload")
         .header(header::HOST, "127.0.0.1:7370")
         .header(header::ORIGIN, "https://evil.example")
         .body(Body::empty())
         .expect("request");
-    let rebound = Request::get("/api/v1/discover")
+    let rebound = Request::get("/api/v1/debug/play-upload")
         .header(header::HOST, "evil.example:7370")
         .body(Body::empty())
         .expect("request");
@@ -198,11 +177,11 @@ fn the_server_listens_and_answers_on_the_loopback() {
     let server = pm_api::Server::start(0, machine).expect("server");
     let mut stream = std::net::TcpStream::connect(("127.0.0.1", server.port())).expect("connect");
     stream
-        .write_all(b"GET /api/v1/discover HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n")
+        .write_all(b"GET /api/v1/nothing HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n")
         .expect("write");
     let mut answer = String::new();
     stream.read_to_string(&mut answer).expect("read");
-    assert!(answer.starts_with("HTTP/1.1 200"), "{answer}");
-    assert!(answer.contains("\"app\":\"pianomachine\""), "{answer}");
+    assert!(answer.starts_with("HTTP/1.1 404"), "{answer}");
+    assert!(answer.contains("\"error\":\"not_found\""), "{answer}");
     drop(server);
 }

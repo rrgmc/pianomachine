@@ -11,7 +11,6 @@
 //! * [`routes`] — every path. Start here.
 //! * [`machine`] — the seam: what the API can ask the app to do.
 //! * [`dto`] — the wire format, in one place.
-//! * [`discover`] — what `GET /api/v1/discover` says about the app.
 //! * [`handlers`] — one function per route.
 //! * [`server`] — the shared state, the guard, binding and serving.
 //!
@@ -21,7 +20,6 @@
 //! come when the app is meant to be reached from elsewhere.
 
 pub mod connect;
-pub mod discover;
 pub mod dto;
 pub mod error;
 pub mod handlers;
@@ -32,8 +30,7 @@ pub mod server;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
 
-pub use crate::connect::DEFAULT_PORT;
-pub use crate::discover::Discovery;
+pub use crate::connect::{API_PATH, DEFAULT_PORT};
 pub use crate::error::{ApiError, ApiResult};
 pub use crate::machine::{ControlError, Controller};
 pub use crate::server::{ApiState, Server};

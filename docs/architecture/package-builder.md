@@ -141,11 +141,12 @@ form asks for the rows again where the page is (`ui.js`). Test play loads a song
 would (`build::entry_of`, `pm_pkg::prepare`) and lights its row's button.
 
 **Play on the app**: with Settings' "Where songs play" on the app (`pm_curation::settings::Playing`,
-the `play_on` and `app_url` settings), `handlers::play` goes to `play_on_app`, which builds the same
+the `play_on` and `app_port` settings), `handlers::play` goes to `play_on_app`, which builds the same
 entry and sends it with the file through `app::Client::play_upload` (see [`api.md`](api.md)),
 stopping whatever test play was playing; the row is not lit, as the app owns the playing. The
-header's machine tag (`Chrome::app`) says where the ▶ plays; `POST /settings/play` saves the choice,
-asks the app's `discover`, and refreshes the page.
+header's machine tag (`Chrome::app`) says where the ▶ plays; `POST /settings/play` saves the choice
+and the port and refreshes the page, asking the app nothing, since its API is off until the player
+turns it on.
 
 ## Editing a song's parts
 

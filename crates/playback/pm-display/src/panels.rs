@@ -107,6 +107,8 @@ pub enum SideHit {
     InstrumentNames(bool),
     /// Ask for another views folder.
     ViewsFolder,
+    /// The control API on or off.
+    Api,
     /// Show the system's Bluetooth MIDI pairing.
     Bluetooth,
     /// Download the recommended bank.
@@ -202,6 +204,9 @@ pub struct PanelState {
     pub views_folder_choice: bool,
     /// When the screen is kept from sleeping; `None` where there is no choice of it (a computer).
     pub screen_on: Option<ScreenOn>,
+    /// Whether the control API is listening; `None` where there is no choice of it (a tablet or a
+    /// phone, which no Package Builder can reach).
+    pub api: Option<bool>,
 }
 
 /// A side panel laid out.
@@ -931,21 +936,26 @@ fn settings(rows: &mut Rows, state: &PanelState) {
         );
         rows.end();
     }
-    if !state.views_folder_choice {
-        return;
+    if state.views_folder_choice {
+        let folder = w("panel-views-folder");
+        let where_ = state
+            .views_folder
+            .clone()
+            .unwrap_or_else(|| w("panel-views-folder-none"));
+        rows.begin();
+        rows.row(
+            &folder,
+            Some(&where_),
+            Control::Button(change, SideHit::ViewsFolder),
+        );
+        rows.end();
     }
-    let folder = w("panel-views-folder");
-    let where_ = state
-        .views_folder
-        .clone()
-        .unwrap_or_else(|| w("panel-views-folder-none"));
-    rows.begin();
-    rows.row(
-        &folder,
-        Some(&where_),
-        Control::Button(change, SideHit::ViewsFolder),
-    );
-    rows.end();
+    if let Some(on) = state.api {
+        let (api, hint) = (w("panel-api"), w("panel-api-hint"));
+        rows.begin();
+        rows.row(&api, Some(&hint), Control::Switch(on, SideHit::Api));
+        rows.end();
+    }
 }
 
 /// Whether `kind` is a widget a click on does something: for the tests.
@@ -985,6 +995,7 @@ mod tests {
             views_folder: Some("~/Dropbox/PianoMachine".into()),
             views_folder_choice: true,
             screen_on: Some(ScreenOn::Playing),
+            api: Some(false),
             ..PanelState::default()
         }
     }

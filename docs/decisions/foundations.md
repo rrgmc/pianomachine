@@ -25,11 +25,14 @@ Not in v1:
 - **Instrument views** other than the piano roll and the drum lanes: a fretboard, a pitch lane and
   chord boxes come next; see
   [After v1, a fretboard, a pitch lane and chord boxes](display.md#after-v1-a-fretboard-a-pitch-lane-and-chord-boxes).
-- **A phone remote**, and Android, TV and headset ports; the iPad port is under way beside v1
+- **Android, TV and headset ports**; the iPad port is under way beside v1
   ([the entry](#the-ipad-port-runs-the-whole-app-and-starts-now)).
 - **Importing favorites or user ratings** from KaraokeMachine's Package Builder (a later version).
 - **A crate repository shared with KaraokeMachine**; see
   [Code from KaraokeMachine is copied](#code-from-karaokemachine-is-copied-not-shared).
+
+Not in any version: **a phone remote**, which a practice screen does not need; see
+[There is no phone remote](interface.md#there-is-no-phone-remote).
 
 ## Language and toolkit
 

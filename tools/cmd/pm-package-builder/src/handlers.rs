@@ -1514,11 +1514,6 @@ pub async fn restore_failures(AxumState(state): Shared, Form(pairs): Form<Pairs>
 
 pub async fn settings(AxumState(state): Shared) -> Response {
     let playing = state.playing_on();
-    let app_status = if playing.on_app {
-        app_status(&state.app_client()).await
-    } else {
-        String::new()
-    };
     let drawn = (|| {
         let (settings, database, out_default) = state.with_db(|db| {
             let settings = Settings::load(db)?;
@@ -1551,9 +1546,8 @@ pub async fn settings(AxumState(state): Shared) -> Response {
             kmbuild,
             sound,
             on_app: playing.on_app,
-            app_url: playing.app_url.clone(),
-            app_default: crate::server::default_app_url(),
-            app_status,
+            app_port: playing.app_port.clone(),
+            app_default: crate::server::default_app_port().to_string(),
             locales: pm_locale::Locale::ALL
                 .iter()
                 .map(|l| Choice {
@@ -1699,36 +1693,18 @@ pub async fn kmbuild_lists(AxumState(state): Shared, Form(pairs): Form<Pairs>) -
     })
 }
 
-/// Whether the app answers at the client's address, in a sentence.
-async fn app_status(client: &crate::app::Client) -> String {
-    match client.discover().await {
-        Ok(found) => sentence(
-            &Said::new("settings-app-found")
-                .with("url", client.base())
-                .with("version", &found.version)
-                .with("count", found.song_count.unwrap_or_default()),
-        ),
-        Err(why) => sentence(&why.said()),
-    }
-}
-
-/// `POST /settings/play`: where the row's ▶ plays, and the app's address. Answers whether the app
-/// is there, so a wrong address is seen when it is typed rather than at the next ▶.
+/// `POST /settings/play`: where the row's ▶ plays, and the port the app listens on.
+///
+/// Nothing is asked of the app here: it answers only while the person has turned its API on, and a
+/// Settings page that said "not answering" would be saying so about an app that is simply not
+/// running yet. The ▶ says it, at the moment it matters.
 pub async fn save_playing(AxumState(state): Shared, Form(pairs): Form<Pairs>) -> Answer {
     let playing = pm_curation::settings::Playing {
         on_app: value(&pairs, "play_on") == "app",
-        app_url: value(&pairs, "app_url").trim().to_owned(),
+        app_port: value(&pairs, "app_port").trim().to_owned(),
     };
     state.with_db(|db| playing.save(db))?;
-    let answer = if playing.on_app {
-        format!(
-            "{} {}",
-            say("said-saved"),
-            app_status(&state.app_client()).await
-        )
-    } else {
-        say("said-saved")
-    };
+    let answer = say("said-saved");
     // The header names where the ▶ plays, so the page draws it again.
     let mut response = said(answer)?;
     response

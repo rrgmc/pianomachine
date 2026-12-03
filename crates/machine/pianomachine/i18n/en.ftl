@@ -217,7 +217,9 @@ notice-soft-colors-on = Softer colors on
 notice-soft-colors-off = Softer colors off
 notice-instruments-translated = Instrument names in English
 notice-instruments-original = Instrument names in their original English
-notice-api-port-busy = Remote play is off: port { $port } is in use
+notice-api-port-busy = Playing from outside is off: port { $port } is in use
+notice-api-on = Playing from outside is on, at port { $port }
+notice-api-off = Playing from outside is off
 
 ## The language
 

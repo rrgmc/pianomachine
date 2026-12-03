@@ -23,12 +23,6 @@ pub enum ControlError {
 /// Called from the server's threads, never from the app's own: an implementation hands the work
 /// to its main loop and must not block on it for long.
 pub trait Controller: Send + Sync + 'static {
-    /// What to call the app on a list.
-    fn name(&self) -> String;
-
-    /// How many songs its catalog holds, when it can say.
-    fn song_count(&self) -> Option<usize>;
-
     /// Opens `midi` as `entry` describes it (its parts, fixes and transpose, as a package stores
     /// them) and plays it from the start, in place of whatever was shown.
     ///
