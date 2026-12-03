@@ -113,7 +113,8 @@ list by its name's brighter writing.
 
 **Every melodic part is drawn as a piano roll in v1: notes falling over a keyboard**, whatever the
 instrument (2026-11-30). The renderer draws each part through a per-part view, so instrument views
-(a fretboard) can plug in later without changing the screen.
+can plug in later without changing the screen; which come next is
+[the entry below](#after-v1-a-fretboard-a-pitch-lane-and-chord-boxes).
 
 ## The places parts fall on are columns; a piano roll is what one shows
 
@@ -129,6 +130,46 @@ Practice, View and Settings panels; "view", "lane", "section" and "frame" were a
 - **The old names are still read**: `--rolls`, `--roll` and `--roll-name` work as `--columns`,
   `--column` and `--column-name`, and a view saved with `rolls`, `roll_names` and a part's `roll`
   loads as before; views are written with the new names.
+
+## After v1, a fretboard, a pitch lane and chord boxes
+
+**The next views are a fretboard for fretted parts, a pitch lane for the sung line and other
+parts without fixed pitches, and chord boxes beside the columns** (2026-12-02). They come after v1,
+which keeps the piano roll and the drum lanes
+([what v1 does not do](foundations.md#what-the-first-version-does-and-does-not)). Each serves
+a whole family of instruments the keyboard tells nothing, and most of what each needs is already
+there: the parts' instrument families, the sung line's mark and the chords on the columns. Chosen
+from what other apps draw ([the research note](../research/view-modes.md)).
+
+- **A fretboard is a column's view: the strings are its lanes, and notes fall onto a neck at the
+  column's foot, where the keyboard is, each carrying its fret number and lighting its fret as it
+  sounds.** Falling as the piano roll falls, so one column reads like the next; it is the shape
+  Yousician's tab lane and Chordify's player give, turned to fall. Rocksmith's 3D highway was turned
+  down: perspective adds no information the flat lanes lack, and costs the room at the top.
+  - **For guitar, bass and ukulele**, each with its usual tuning; a part in the guitar or bass
+    family opens on its fretboard and can be switched to the piano roll, and back.
+  - **Each note needs a string and a fret**, as one pitch has up to five places on a guitar. Where
+    a file gives each string a channel of its own (as tab software writes them), that settles it;
+    otherwise they are chosen to keep the hand in one place as long as the notes allow. How is
+    open, and is measured on the corpus before it is settled.
+- **A pitch lane is a column's view for the sung line: its notes fall as bars at their pitch, with
+  no keyboard, each with its syllable written on it.** As UltraStar and SingStar draw a song for
+  singers, turned to fall with everything else, so the singer reads one time axis; a thin scale of
+  note names at the foot takes the keyboard's place. It suits a part whose pitch the player makes,
+  such as violin, trombone or fretless bass, as well as voice, and can be picked for any melodic
+  part.
+  - **No microphone, no line of the singer's own pitch**: nothing rates the player
+    ([no grading](foundations.md#no-grading-of-the-player)), so the lane is a guide only.
+  - The lyrics row above the columns is kept: it reads the line ahead, the lane the notes.
+- **Chord boxes are finger diagrams, for guitar, ukulele or bass, of the chord sounding and the
+  next, beside the columns** while chords are shown (the song's chart or detected per part, as
+  [on the columns](#chords-can-be-shown-on-the-piano-rolls-from-the-chart-or-detected-per-part)).
+  A chord name is a voicing from a table, open positions first; a chord the table lacks shows its
+  name alone. The player picks the instrument, whichever view the columns show: a guitarist can
+  read a piano part's chords. Yousician, Chordify, Guitar Pro and Rocksmith+ all show them.
+
+Not decided: which comes first, and whether sheet music, wind fingering charts or a sideways view
+of the whole arrangement follow (see [the research note](../research/view-modes.md)).
 
 ## Busy parts can fall on columns of their own
 

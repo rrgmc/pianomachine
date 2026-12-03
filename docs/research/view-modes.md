@@ -6,7 +6,8 @@ What learning apps and rhythm games draw besides falling notes over a keyboard, 
 could be another view in a column (see
 [the decision](../decisions/display.md#the-places-parts-fall-on-are-columns-a-piano-roll-is-what-one-shows)).
 Studied 2026-12-02 from the apps' help pages, App Store screenshots and Wikipedia; nothing was
-installed or played.
+installed or played. **Decided since**: a fretboard, a pitch lane and chord boxes come after v1
+([the decision](../decisions/display.md#after-v1-a-fretboard-a-pitch-lane-and-chord-boxes)).
 
 **Verified** means seen in a screenshot or stated in the app's own help; **inferred** is my reading
 of what it would take in PianoMachine.
