@@ -169,6 +169,10 @@ pub enum Glyph {
     Wider,
     /// A bookmark: the saved views.
     Views,
+    /// A chevron up over a chevron down, pointing apart: open every part.
+    Expand,
+    /// A chevron down over a chevron up, pointing together: close every part.
+    Collapse,
 }
 
 /// How a button looks.
@@ -1181,6 +1185,24 @@ impl Shapes {
                 for x in [19.0, 12.0] {
                     self.stroke(&[p(x, 6.0), p(x - 6.0, 12.0), p(x, 18.0)], false, w, color);
                 }
+            }
+            Glyph::Expand => {
+                self.stroke(&[p(6.0, 9.0), p(12.0, 3.0), p(18.0, 9.0)], false, w, color);
+                self.stroke(
+                    &[p(6.0, 15.0), p(12.0, 21.0), p(18.0, 15.0)],
+                    false,
+                    w,
+                    color,
+                );
+            }
+            Glyph::Collapse => {
+                self.stroke(&[p(6.0, 3.0), p(12.0, 9.0), p(18.0, 3.0)], false, w, color);
+                self.stroke(
+                    &[p(6.0, 21.0), p(12.0, 15.0), p(18.0, 21.0)],
+                    false,
+                    w,
+                    color,
+                );
             }
             Glyph::More => {
                 for x in [6.0, 12.0, 18.0] {

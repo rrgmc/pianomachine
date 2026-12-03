@@ -308,8 +308,9 @@ the view's name once one is put back), and at the foot the By channel switch. Th
 title, the timelines button (`PartsHit::Timelines`, `Glyph::Timelines`), a Pin chip and Close.
 A width button (`PartsHit::Slim`, `Glyph::Narrower` or `Glyph::Wider`) sits beside Close.
 `PartsView::slim` lays out the slim panel (270 or 320 points, never `Full`): the columns' stepper,
-rows of number, light, kind picture, name and a `Glyph::More` button (`PartsHit::Open`), the three
-buttons as `Glyph::Every`, `Glyph::Restart` and `Glyph::Views`, the pin as a picture, and no
+rows of number, light, kind picture, name and a `Glyph::More` button (`PartsHit::Open`), the
+buttons under them as pictures (`PartsHit::OpenEvery` first, `Glyph::Expand`, or `Glyph::Collapse`
+once `parts::all_opened`, then `Glyph::Every`, `Glyph::Restart` and `Glyph::Views`), the pin as a picture, and no
 timelines button or By channel (G still shows the timelines). Each part in `PartsView::opened` is taller by `opened_h`, a line under
 its name holding a `Compact` copy of its `RowLayout`'s controls (roles, column chip, Solo).
 `SidePanelLayout::new` takes `(id, over)`: the app passes the Parts panel's pin for every panel. Show every part is the app's `Loaded::play_all`: `Loaded::shown`
