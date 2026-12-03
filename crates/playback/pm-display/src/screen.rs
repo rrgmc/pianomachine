@@ -214,6 +214,9 @@ pub struct Shown<'a> {
     /// Whether the drum strip is shown whenever the song has drums, even when the parts played
     /// have none: the drum notes of parts not played, or out of focus, fall in it dimmed.
     pub drums_always: bool,
+    /// Whether the drum lanes stay as narrow as they go, whatever room there is: the keys keep
+    /// the rest of the width, and the pads' names are turned sideways.
+    pub narrow_lanes: bool,
     /// Whether each column's keys fit the section of the song it is in, of at least
     /// fifteen seconds, rather than the whole song. The drum lanes keep the width the whole
     /// song's keys give them, so only the keys change.
@@ -325,6 +328,9 @@ impl Screen {
     const NARROW_LANE: f32 = 0.6;
     /// The room between two columns, in pixels.
     const COLUMN_GAP: f32 = 16.0;
+    /// The room between the drum strip and the keys right of it, in pixels: the trench the
+    /// divider is drawn in, as wide as the room between two columns.
+    const STRIP_GAP: f32 = Self::COLUMN_GAP;
     /// The most columns there can be: a column's number is one digit.
     pub const MAX_COLUMNS: u8 = 9;
     /// Each column's own color, by its number from 0, the same whichever song is shown: its number
@@ -654,17 +660,17 @@ impl Screen {
         // The notes and keys take the width left of the parts list.
         let room = width;
         let drums = shown.and_then(|shown| self.drum_strip(text, overlay.words(), shown, room));
-        let strip_w = drums.map_or(0.0, |d| d.width());
         // The drums alone on the screen: their lanes take the width, and there is no keyboard.
         let drums_only = drums.is_some_and(|d| d.detailed);
+        let keys_x = Self::keys_x(drums);
         let fit = shown
             .filter(|s| s.auto_fit && !drums_only)
             .map(|s| self.fitted_at(&s, now_us));
         let lay_out = |ranges: &[KeyRange]| {
             lay_out_columns(
                 ranges,
-                strip_w,
-                room - strip_w,
+                keys_x,
+                room - keys_x,
                 keys_h * Self::MAX_WHITE_SHARE,
             )
         };
@@ -709,6 +715,9 @@ impl Screen {
         if let Some(shown) = shown {
             if let Some(strip) = drums {
                 draw_lane_guides(canvas, strip, top, hit_y)?;
+                if !drums_only {
+                    draw_strip_divider(canvas, strip, top, height)?;
+                }
             }
             for pair in drawn.windows(2) {
                 draw_column_gap(canvas, &pair[0], &pair[1], top, height)?;
@@ -917,7 +926,8 @@ impl Screen {
     /// [`Screen::NARROW_LANE`] of that otherwise; narrower still when the keys shown, on one column
     /// or two, would otherwise get less than [`Screen::COMFORT_WHITE`] a white key, or with note
     /// names shown [`view::WHITE_FOR_NAMES`]; the pads' pictures shrink to fit, and their labels
-    /// too, or turn sideways where shrinking would cramp them.
+    /// too, or turn sideways where shrinking would cramp them. With [`Shown::narrow_lanes`] a lane
+    /// is [`Screen::MIN_LANE`] whatever room there is.
     fn drum_strip(
         &self,
         text: &Text,
@@ -947,12 +957,15 @@ impl Screen {
         // The keys shown, on every column, want a comfortable white key each; the lanes give up
         // their width to them, down to a narrow lane.
         let (whites, gaps) = self.keys_shown(shown);
-        let keys_need = whites * Self::comfort(shown) + gaps;
+        let keys_need = whites * Self::comfort(shown) + gaps + Self::STRIP_GAP;
         let room = ((width - keys_need) / lanes).max(Self::MIN_LANE);
         // Lanes as wide as their names only while a drum part is played: beside a melody played,
-        // they are narrower, their names shrunk or turned sideways.
+        // they are narrower, their names shrunk or turned sideways. Narrow lanes asked for, they
+        // stay at their narrowest whatever room there is.
         let named = (label_w + 12.0).max(36.0);
-        let wanted = if self.drums_played(falling) {
+        let wanted = if shown.narrow_lanes {
+            Self::MIN_LANE
+        } else if self.drums_played(falling) {
             named
         } else {
             (named * Self::NARROW_LANE).max(Self::MIN_LANE)
@@ -963,6 +976,18 @@ impl Screen {
             lane_w,
             detailed: false,
         })
+    }
+
+    /// Where the keys start with `drums` the strip beside them: right of the strip and of the
+    /// [`Screen::STRIP_GAP`] trench the divider is drawn in, so the divider covers no key and no
+    /// pad. With no strip, or with the drums alone on the screen and no keyboard, they start at
+    /// the left edge.
+    fn keys_x(drums: Option<DrumStrip>) -> f32 {
+        match drums {
+            Some(strip) if !strip.detailed => strip.width() + Self::STRIP_GAP,
+            Some(strip) => strip.width(),
+            None => 0.0,
+        }
     }
 
     /// Whether the drum strip is shown with `played` the parts falling: a part with drums
@@ -1892,11 +1917,32 @@ fn draw_lane_guides(
         let x = strip.slot_x(slot);
         canvas.draw_line(FPoint::new(x, top), FPoint::new(x, hit_y))?;
     }
-    let right = strip.x + strip.width();
-    canvas.set_draw_color(Color::RGB(70, 70, 84));
-    canvas.draw_line(FPoint::new(right, top), FPoint::new(right, hit_y))?;
     Ok(())
 }
+
+/// The divider between the drum lanes and the keys right of them, drawn in the
+/// [`Screen::STRIP_GAP`] trench the columns leave clear: the trench dark, a bright rule two
+/// pixels wide down its middle. It runs the whole height, `top` to `bottom`, so it marks where
+/// the pads end as well as where the falling lanes do. Brighter and thicker than the line between
+/// two columns, since a hit's lane and a key's note are read differently: the eye has to land on
+/// the right side of it at a glance.
+fn draw_strip_divider(
+    canvas: &mut WindowCanvas,
+    strip: DrumStrip,
+    top: f32,
+    bottom: f32,
+) -> Result<(), sdl3::Error> {
+    let right = strip.x + strip.width();
+    canvas.set_draw_color(Color::RGB(8, 8, 12));
+    canvas.fill_rect(FRect::new(right, top, Screen::STRIP_GAP, bottom - top))?;
+    canvas.set_draw_color(Color::RGB(140, 140, 160));
+    let rule = right + (Screen::STRIP_GAP - DIVIDER_W) / 2.0;
+    canvas.fill_rect(FRect::new(rule, top, DIVIDER_W, bottom - top))?;
+    Ok(())
+}
+
+/// How thick the drum strip's divider rule is, in pixels.
+const DIVIDER_W: f32 = 2.0;
 
 /// Whether `part` is silent as switched: muted, or not soloed while another part is. `None`, the
 /// notes in no part, is never muted and is silent during any solo, as the player has it.
@@ -2373,6 +2419,7 @@ mod tests {
             held: 0,
             held_drums: 0,
             drums_always: false,
+            narrow_lanes: false,
             auto_fit: false,
             every: false,
             muted_lanes: [false; DrumLane::ALL.len()],
@@ -2422,6 +2469,7 @@ mod tests {
             held: 0,
             held_drums: 0,
             drums_always: false,
+            narrow_lanes: false,
             auto_fit: false,
             every: false,
             muted_lanes: [false; DrumLane::ALL.len()],
@@ -2568,6 +2616,7 @@ mod tests {
             held: 0,
             held_drums: 0,
             drums_always: false,
+            narrow_lanes: false,
             auto_fit: false,
             muted_lanes: [false; DrumLane::ALL.len()],
             solo_lanes: [false; DrumLane::ALL.len()],
@@ -2721,6 +2770,7 @@ mod tests {
             held: 0,
             held_drums: 0,
             drums_always,
+            narrow_lanes: false,
             auto_fit: false,
             every: false,
             muted_lanes: [false; DrumLane::ALL.len()],
@@ -2807,6 +2857,7 @@ mod tests {
                 // The strip is there whether or not a drum part is played, so the two can be
                 // measured against each other.
                 drums_always: true,
+                narrow_lanes: false,
                 auto_fit: false,
                 every: false,
                 muted_lanes: [false; DrumLane::ALL.len()],
@@ -2852,6 +2903,57 @@ mod tests {
         let drummed = lane_with(narrow, &[], 4000.0, false, true);
         assert!(melody_only < drummed, "{melody_only} < {drummed}");
         assert!((melody_only - drummed * Screen::NARROW_LANE).abs() < 0.01);
+    }
+
+    #[test]
+    fn the_keys_leave_a_trench_right_of_the_drum_lanes() {
+        // No strip: the keys have the whole width.
+        assert_eq!(Screen::keys_x(None), 0.0);
+        // The strip beside the keys: they start past the trench the divider is drawn in, so it
+        // covers no key and no pad.
+        let strip = DrumStrip {
+            x: 0.0,
+            lane_w: 30.0,
+            detailed: false,
+        };
+        assert_eq!(
+            Screen::keys_x(Some(strip)),
+            strip.width() + Screen::STRIP_GAP
+        );
+        // The drums alone: no keys and no divider, so no trench.
+        let alone = DrumStrip {
+            detailed: true,
+            ..strip
+        };
+        assert_eq!(Screen::keys_x(Some(alone)), alone.width());
+    }
+
+    #[test]
+    fn narrow_drum_lanes_stay_at_their_narrowest_however_much_room_there_is() {
+        let song = Song {
+            notes: vec![note(60, 0), note(64, 0), note(36, DRUM_CHANNEL)],
+            duration_us: 100_000,
+            ..Song::default()
+        };
+        let parts = Parts::automatic(&song);
+        let screen = Screen::for_song(&song, &parts, 0);
+        let played = vec![true; parts.parts.len()];
+        let lane_w = |narrow_lanes, width| {
+            let shown = Shown {
+                narrow_lanes,
+                ..kept_shown(&song, &parts, &played, &[], 1, false)
+            };
+            screen
+                .drum_strip(&Text::debug(), english(), shown, width)
+                .expect("drum strip")
+                .lane_w
+        };
+        // A drum part is played, and the window is wide: the lanes would take their names' width.
+        assert!(lane_w(false, 4000.0) > Screen::MIN_LANE);
+        // Asked for narrow lanes, they stay at their narrowest instead, whatever the width.
+        for width in [1280.0, 4000.0] {
+            assert_eq!(lane_w(true, width), Screen::MIN_LANE, "at {width}");
+        }
     }
 
     #[test]
@@ -2955,6 +3057,7 @@ mod tests {
             held: 0,
             held_drums: 0,
             drums_always: false,
+            narrow_lanes: false,
             auto_fit: false,
             muted_lanes: [false; DrumLane::ALL.len()],
             solo_lanes: [false; DrumLane::ALL.len()],

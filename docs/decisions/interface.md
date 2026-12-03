@@ -811,8 +811,8 @@ window of the system's: it is used with the same keys and mouse as the rest of t
 
 **The switches that are the player's are kept in `settings.json` and come back at
 the next start: the metronome, the count-in and its click volume, the lyrics, the note names, the
-repeated names, auto-fit, the drum lanes always shown (D), the part lights (N) and the color
-scheme** (2026-12-01; the drum lanes and the part lights added the same day, being how the player
+repeated names, auto-fit, the drum lanes always shown (D), the drum lanes kept narrow, the part
+lights (N) and the color scheme** (2026-12-01; the drum lanes and the part lights added the same day, being how the player
 likes to see every song). Those that belong to the song open
 are not: the speed, the transpose, the loop, the parts and grouping by channel, and the number of
 columns, which follow the song's parts. A player who turns the lyrics off, or auto-fit on, means it

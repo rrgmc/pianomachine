@@ -649,6 +649,7 @@ fn view(rows: &mut Rows, state: &PanelState) {
         w("panel-drum-lanes-hint"),
         w("panel-part-lights"),
     );
+    let (narrow, narrow_hint) = (w("panel-narrow-lanes"), w("panel-narrow-lanes-hint"));
     rows.begin();
     rows.row(
         &colors,
@@ -671,6 +672,11 @@ fn view(rows: &mut Rows, state: &PanelState) {
         &drums,
         Some(&drums_hint),
         Control::Switch(c.drums_always, SideHit::Control(ControlHit::DrumLanes)),
+    );
+    rows.row(
+        &narrow,
+        Some(&narrow_hint),
+        Control::Switch(c.narrow_lanes, SideHit::Control(ControlHit::NarrowLanes)),
     );
     if let Some(on) = state.part_lights {
         rows.row(&lights, None, Control::Switch(on, SideHit::PartLights));
