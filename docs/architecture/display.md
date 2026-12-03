@@ -392,7 +392,8 @@ debug C runtime and break the link. Complex-script shaping and SVG glyphs are no
 - `BrowserLayout::new(text, frame, back)` lays out, with no drawing, what does not change from
   frame to frame (`BrowserFrame`: the window, the scale, the packages' names): a title row as the
   song screen's is high, with "Back to the song" at the right while one is open, the search field,
-  the filters (`SongFilter`: All, Recent, Favorites, and one per package) as chips that wrap onto
+  the filters (`SongFilter`: All, Recent, one per favorites folder with a star, and one per
+  package; `BrowserFrame::folders` and `packages` name them) as chips that wrap onto
   more lines when they do not fit, the grid and table buttons (`BrowserHit::Table`, with
   `BrowserFrame::table` saying which shows) at the right of the filters' first line, and the songs.
   As a table they are one column of lines (`columns` gives the title, artist, length and parts

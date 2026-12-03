@@ -21,6 +21,8 @@ pub struct ChoiceList {
     pub selected: usize,
     /// The line chosen now, marked.
     pub current: Option<usize>,
+    /// More lines marked as `current` is, where several can be chosen at once.
+    pub marked: Vec<usize>,
     /// How to use it, dim at the bottom.
     pub hint: String,
     /// The lines a thin rule is drawn above, setting groups of lines apart.
@@ -165,12 +167,13 @@ impl ChoiceLayout {
                 );
                 pen.draw(canvas)?;
             }
-            let ink = if list.current == Some(i) {
+            let chosen = list.current == Some(i) || list.marked.contains(&i);
+            let ink = if chosen {
                 rgb(theme::ACCENT)
             } else {
                 rgb(theme::INK)
             };
-            if list.current == Some(i) {
+            if chosen {
                 text.draw(canvas, "\u{2022}", r.x + PAD, y + text_y, ink)?;
             }
             text.draw(canvas, item, r.x + PAD + bullet, y + text_y, ink)?;
@@ -190,6 +193,7 @@ mod tests {
     fn list(items: usize, selected: usize) -> ChoiceList {
         ChoiceList {
             headings: Vec::new(),
+            marked: Vec::new(),
             title: "MIDI output".into(),
             items: (0..items).map(|i| format!("Port {i}")).collect(),
             selected,

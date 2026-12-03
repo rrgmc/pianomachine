@@ -314,3 +314,35 @@ views-not-views = { $count ->
    *[other] , { $count } arquivos que não são de visões
  }
 views-cannot-bring = Não foi possível trazer as visões: { $error }
+
+favorites-first-folder = Favoritas
+favorites-title = Pastas de favoritas
+favorites-new-folder = Nova pasta…
+favorites-hint = Enter ou clique põe a música ou a tira   F2 renomeia   Delete apaga   Esc fecha
+favorites-hint-naming = Digite o nome   Enter confirma   Esc cancela
+favorites-hint-delete = Pressione Delete de novo para apagar “{ $name }”: as músicas só saem dela
+favorites-added = Posta em “{ $name }”
+favorites-removed = Tirada de “{ $name }”
+favorites-deleted = Pasta “{ $name }” apagada
+favorites-last-folder = A última pasta não pode ser apagada
+favorites-export = Exportar favoritas para um arquivo…
+favorites-import = Importar favoritas de um arquivo…
+favorites-exported = { $folders ->
+    [one] 1 pasta
+   *[other] { $folders } pastas
+ } ({ $songs ->
+    [one] 1 música
+   *[other] { $songs } músicas
+ }) exportadas para { $file }
+favorites-cannot-export = Não foi possível exportar as favoritas: { $error }
+favorites-cannot-read = Não foi possível ler { $file }: { $error }
+favorites-not-ours = { $file } não é um arquivo de favoritas do PianoMachine
+favorites-damaged = { $file } está danificado: nada foi importado
+favorites-nothing-imported = Nada novo para importar: todas as pastas e músicas já estão aqui
+favorites-imported = Importadas { $folders ->
+    [one] 1 pasta nova
+   *[other] { $folders } pastas novas
+ } e { $songs ->
+    [one] 1 música
+   *[other] { $songs } músicas
+ }, somadas às suas

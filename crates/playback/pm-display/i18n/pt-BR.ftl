@@ -59,7 +59,6 @@ browser-unplayable-why = Não toca: { $problem }
 browser-back = Voltar à música
 browser-all = Todas
 browser-recent = Recentes
-browser-favorites = Favoritas
 browser-column-title = Título
 browser-column-artist = Artista
 browser-column-length = Duração

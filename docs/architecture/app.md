@@ -96,11 +96,19 @@ Each catalog's tests check that both locales hold the same keys, that every key 
 
 - **The browser** (`browser.rs`, `Browser`): the query, the filter, the matching songs (indices
   into the catalog), the selected one and the first in view, always the first of a line of the
-  `Grid` the layout gives; and the songs opened last and starred, by `pm_pkg::CatalogSong::key`
-  (the MIDI file's content hash, else the package's id and the song's number). Recent and
-  Favorites are kept in `settings.json` (`Settings::recent`, at most `RECENT_MOST`, and
-  `Settings::favorites`), so each device has its own. A song unstarred under Favorites stays in
-  view until the filter or the search changes. Text arrives as SDL text-input events, started
+  `Grid` the layout gives; and the songs opened last and the favorites folders (`folders`,
+  `FavoriteFolder`: a name and its songs), by `pm_pkg::CatalogSong::key` (the MIDI file's content
+  hash, else the package's id and the song's number). Recent and the folders are kept in
+  `settings.json` (`Settings::recent`, at most `RECENT_MOST`, and `Settings::favorite_folders`),
+  so each device has its own. `Settings::take_favorites` turns the flat `favorites` list of
+  earlier builds into the first folder, and keeps at least one folder. A song taken out under its
+  folder's filter stays in view until the filter or the search changes. The star and Ctrl+D call
+  `App::toggle_favorite`: under a folder's filter it toggles that folder, else it opens
+  `favorites_menu::Menu`, the folders' list, drawn as a `ChoiceList` (its `marked` lines are the
+  folders the song is in) on either screen, taking keys, clicks and typed names before them, as
+  the language list does. `backup.rs` writes and reads the favorites file (KaraokeMachine's
+  shape) and `backup::merge` adds an imported one to the folders; the save and open dialogs are
+  SDL's, asked for once a frame (`ask_favorites_file`, `poll_favorites_file`). Text arrives as SDL text-input events, started
   once for the window, so typing follows the keyboard layout; key events drive the rest. Enter or a
   click calls `open_selected`, which loads the song from its package, puts it first in Recent and
   keeps its key in `App::song_key` for the title row's star.

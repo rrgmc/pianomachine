@@ -53,9 +53,23 @@ pub struct Settings {
     /// (`pm_pkg::CatalogSong::key`); at most [`RECENT_MOST`].
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub recent: Vec<String>,
-    /// The songs starred in the song list, by their catalog key, in the order starred.
+    /// The songs starred before favorites had folders, by their catalog key: read only, to
+    /// become the first folder's ([`Settings::take_favorites`]), and never written again.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub favorites: Vec<String>,
+    /// The favorites' folders, in the order made: a folder each a song is in.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub favorite_folders: Vec<FavoriteFolder>,
+}
+
+/// A favorites folder: a name and the songs in it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct FavoriteFolder {
+    /// What the folder is called, as its filter says it.
+    pub name: String,
+    /// The songs in it, by their catalog key (`pm_pkg::CatalogSong::key`), in the order added.
+    pub songs: Vec<String>,
 }
 
 /// A window's place on the desktop.
@@ -86,7 +100,24 @@ impl Default for Settings {
             soundfont: None,
             recent: Vec::new(),
             favorites: Vec::new(),
+            favorite_folders: Vec::new(),
         }
+    }
+}
+
+impl Settings {
+    /// The favorites' folders, never none: with none kept, one named `first` holding the songs
+    /// starred before favorites had folders. The old list is emptied, so that whatever is written
+    /// next keeps the folders and not it.
+    pub fn take_favorites(&mut self, first: &str) -> Vec<FavoriteFolder> {
+        let old = std::mem::take(&mut self.favorites);
+        if self.favorite_folders.is_empty() {
+            self.favorite_folders = vec![FavoriteFolder {
+                name: first.to_owned(),
+                songs: old,
+            }];
+        }
+        self.favorite_folders.clone()
     }
 }
 
@@ -366,6 +397,30 @@ mod tests {
         settings.write(&file).unwrap();
         assert_eq!(Settings::read(&file), settings);
         let _ = std::fs::remove_dir_all(file.parent().unwrap());
+    }
+
+    #[test]
+    fn the_songs_starred_before_folders_become_the_first_folder() {
+        let mut old: Settings = serde_json::from_str(r#"{"favorites": ["a", "b"]}"#).unwrap();
+        let folders = old.take_favorites("Favorites");
+        assert_eq!(
+            folders,
+            [FavoriteFolder {
+                name: "Favorites".into(),
+                songs: vec!["a".into(), "b".into()],
+            }]
+        );
+        assert!(old.favorites.is_empty(), "not written again");
+        assert_eq!(old.favorite_folders, folders, "written next");
+        let written = serde_json::to_string(&old).unwrap();
+        assert!(!written.contains(r#""favorites""#), "{written}");
+        let mut new: Settings = serde_json::from_str(&written).unwrap();
+        assert_eq!(new.take_favorites("Other"), old.favorite_folders);
+        assert_eq!(
+            Settings::default().take_favorites("Favorites")[0].songs,
+            Vec::<String>::new(),
+            "never no folder"
+        );
     }
 
     #[test]

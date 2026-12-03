@@ -21,8 +21,8 @@ pub enum SongFilter {
     All,
     /// The songs opened last, most recent first.
     Recent,
-    /// The songs starred.
-    Favorites,
+    /// The songs in one favorites folder, by its index among the folders.
+    Favorites(usize),
     /// The songs of one package, by its index among the packages.
     Package(usize),
 }
@@ -38,7 +38,7 @@ pub struct BrowserRow {
     pub duration_ms: u32,
     /// How many parts it has.
     pub parts: usize,
-    /// Whether it is starred.
+    /// Whether it is starred: in a favorites folder.
     pub favorite: bool,
     /// Why the song does not play, if it was checked and does not: the row is drawn dimmed,
     /// marked unplayable, with the reason when it is selected.
@@ -71,6 +71,8 @@ pub struct BrowserFrame<'a> {
     pub size: (f32, f32),
     /// Points to pixels, and whether the screen is touched.
     pub scale: Scale,
+    /// The favorites folders' names, a filter each.
+    pub folders: &'a [String],
     /// The packages' names, a filter each.
     pub packages: &'a [String],
     /// The language of what this crate words.
@@ -216,25 +218,33 @@ impl BrowserLayout {
         let inner_filters = (inner - modes_w - gap).max(1.0);
 
         // The filters, wrapping onto more lines when they do not fit on one.
-        let mut filters: Vec<(String, SongFilter)> = vec![
-            (words.msg("browser-all").into_owned(), SongFilter::All),
-            (words.msg("browser-recent").into_owned(), SongFilter::Recent),
+        // A favorites folder's chip has a star.
+        let mut filters: Vec<(String, Option<Glyph>, SongFilter)> = vec![
+            (words.msg("browser-all").into_owned(), None, SongFilter::All),
             (
-                words.msg("browser-favorites").into_owned(),
-                SongFilter::Favorites,
+                words.msg("browser-recent").into_owned(),
+                None,
+                SongFilter::Recent,
             ),
         ];
+        filters.extend(frame.folders.iter().enumerate().map(|(i, name)| {
+            (
+                name.clone(),
+                Some(Glyph::StarFilled),
+                SongFilter::Favorites(i),
+            )
+        }));
         filters.extend(
             frame
                 .packages
                 .iter()
                 .enumerate()
-                .map(|(i, name)| (name.clone(), SongFilter::Package(i))),
+                .map(|(i, name)| (name.clone(), None, SongFilter::Package(i))),
         );
         let mut x = margin;
         let mut y = modes_y;
-        for (label, filter) in &filters {
-            let w = ui::button_width(text, s, label, None).min(inner_filters);
+        for (label, glyph, filter) in &filters {
+            let w = ui::button_width(text, s, label, *glyph).min(inner_filters);
             if x > margin && x + w > margin + inner_filters {
                 x = margin;
                 y += t + gap;
@@ -243,7 +253,7 @@ impl BrowserLayout {
                 FRect::new(x, y, w, t),
                 Kind::Button {
                     label: label.clone(),
-                    glyph: None,
+                    glyph: *glyph,
                     style: Style::Chip,
                     on: false,
                 },
@@ -826,11 +836,14 @@ pub fn browser_choice_hit(
 mod tests {
     use super::*;
 
+    const FOLDERS: [String; 1] = [String::new()];
+
     fn layout(size: (f32, f32), touch: bool, packages: &[String]) -> BrowserLayout {
         let text = Text::debug();
         let frame = BrowserFrame {
             size,
             scale: Scale::new(1.0, touch),
+            folders: &FOLDERS,
             packages,
             locale: pm_locale::Locale::English,
             table: false,
@@ -844,6 +857,7 @@ mod tests {
         let frame = BrowserFrame {
             size: (1280.0, 800.0),
             scale: Scale::new(1.0, false),
+            folders: &[],
             packages: &[],
             locale: pm_locale::Locale::English,
             table: true,
@@ -908,7 +922,7 @@ mod tests {
             [
                 SongFilter::All,
                 SongFilter::Recent,
-                SongFilter::Favorites,
+                SongFilter::Favorites(0),
                 SongFilter::Package(0)
             ]
         );

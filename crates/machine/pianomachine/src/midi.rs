@@ -347,6 +347,7 @@ impl PortList {
         };
         ChoiceList {
             headings: Vec::new(),
+            marked: Vec::new(),
             title: say(title),
             items: std::iter::once(say(first))
                 .chain(self.ports.iter().cloned())

@@ -64,6 +64,7 @@ impl LanguageList {
         );
         ChoiceList {
             headings: Vec::new(),
+            marked: Vec::new(),
             title: say("language-title"),
             items: std::iter::once(system)
                 .chain(Locale::ALL.iter().map(|l| l.endonym().to_owned()))

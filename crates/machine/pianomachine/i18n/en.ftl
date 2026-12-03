@@ -321,3 +321,35 @@ views-not-views = { $count ->
    *[other] , { $count } files not views
  }
 views-cannot-bring = Cannot bring in the views: { $error }
+
+favorites-first-folder = Favorites
+favorites-title = Favorites folders
+favorites-new-folder = New folder…
+favorites-hint = Enter or click puts the song in or takes it out   F2 renames   Delete deletes   Esc closes
+favorites-hint-naming = Type the name   Enter keeps it   Esc cancels
+favorites-hint-delete = Press Delete again to delete “{ $name }”: its songs only leave it
+favorites-added = Put in “{ $name }”
+favorites-removed = Taken out of “{ $name }”
+favorites-deleted = Deleted the folder “{ $name }”
+favorites-last-folder = The last folder cannot be deleted
+favorites-export = Export favorites to a file…
+favorites-import = Import favorites from a file…
+favorites-exported = { $folders ->
+    [one] 1 folder
+   *[other] { $folders } folders
+ } ({ $songs ->
+    [one] 1 song
+   *[other] { $songs } songs
+ }) exported to { $file }
+favorites-cannot-export = Cannot export the favorites: { $error }
+favorites-cannot-read = Cannot read { $file }: { $error }
+favorites-not-ours = { $file } is not a PianoMachine favorites file
+favorites-damaged = { $file } is damaged: nothing imported
+favorites-nothing-imported = Nothing new to import: every folder and song is here already
+favorites-imported = Imported { $folders ->
+    [one] 1 new folder
+   *[other] { $folders } new folders
+ } and { $songs ->
+    [one] 1 song
+   *[other] { $songs } songs
+ }, adding to yours
