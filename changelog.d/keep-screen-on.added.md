@@ -1,1 +1,0 @@
-- On the iPad, Settings has Keep the screen on: Never, While a song plays (as before) or Always.

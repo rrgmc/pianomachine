@@ -1,1 +1,0 @@
-- The Parts panel has a Pin button on a desktop too: pinned it sits beside the notes, unpinned it lies over them. Practice, View and Settings now always open over the notes.

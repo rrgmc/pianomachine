@@ -1,1 +1,0 @@
-- F10 opens the packages folder in the file manager, as in KaraokeMachine.

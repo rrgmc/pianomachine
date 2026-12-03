@@ -1,1 +1,0 @@
-- The lists to pick from (the MIDI ports, the languages, the song's views and Settings) and the keys sheet are drawn in the new colors, with rounded corners; on a tablet each line of a list is as tall as a fingertip.

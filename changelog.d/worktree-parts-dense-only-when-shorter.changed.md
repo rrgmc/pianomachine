@@ -1,1 +1,0 @@
-- On a tablet, a song with many parts keeps all four role buttons on each part in the Parts panel, and the list scrolls, instead of a single button that steps through the roles.

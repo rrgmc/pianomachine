@@ -1,1 +1,0 @@
-- The drum lanes are narrower unless you play a part with drums, leaving the keys more room.

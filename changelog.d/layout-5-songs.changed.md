@@ -1,4 +1,0 @@
-- The song list shows each song as a row with a cover, the title and artist, its length and how many parts it has, in as many columns as fit.
-- Filters under the search show All, Recent, Favorites or one package's songs; Ctrl+Left and Ctrl+Right step through them.
-- A star on each song, or Ctrl+D, makes it a favorite; a song opened from the list has the same star in the title row. Recent and Favorites are kept on each device.
-- On a tablet, a list let go while it moves keeps scrolling for a moment, and the empty song list says to copy packages into PianoMachine's folder in the Files app.

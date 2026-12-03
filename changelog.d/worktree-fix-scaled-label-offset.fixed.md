@@ -1,1 +1,0 @@
-- Note names drawn large on the falling notes, and the loop's A and B marks, sit where they belong again instead of below their notes when the lyrics are shown above the roll.
