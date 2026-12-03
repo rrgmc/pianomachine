@@ -114,6 +114,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [The app has a control API, on the loopback address only](interface.md#the-app-has-a-control-api-on-the-loopback-address-only)
 - [The app speaks a language chosen in it](interface.md#the-app-speaks-a-language-chosen-in-it)
 - [The instrument names can stay in English](interface.md#the-instrument-names-can-stay-in-english)
+- [The click that brings the window to the front also acts](interface.md#the-click-that-brings-the-window-to-the-front-also-acts)
 
 ## [Failures](failures.md)
 

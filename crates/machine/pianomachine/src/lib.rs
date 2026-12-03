@@ -5817,6 +5817,10 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
     ));
     let folders = settings.take_favorites(&say("favorites-first-folder"));
 
+    // The click that brings the window to the front also acts. SDL drops it by default on every
+    // desktop (Windows, macOS, X11 and Wayland), so a button clicked while another window was in
+    // front did nothing the first time.
+    sdl3::hint::set("SDL_MOUSE_FOCUS_CLICKTHROUGH", "1");
     let sdl = sdl3::init().context("starting SDL")?;
     let video = sdl.video().context("starting SDL video")?;
     sdl3::hint::set("SDL_RENDER_VSYNC", "1");
