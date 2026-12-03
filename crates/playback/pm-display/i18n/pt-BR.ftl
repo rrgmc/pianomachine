@@ -20,6 +20,10 @@ frame-loop-span = Repetir { $from }-{ $to }
 screen-too-narrow-long = Estreita demais: alargue a janela
 screen-too-narrow-short = Estreita demais
 
+## A coluna própria que Mostrar todas acrescenta, à esquerda das outras
+
+screen-every-column = Todas as partes
+
 ## Os esquemas de cores
 
 scheme-pitch-label = Nota
