@@ -1450,6 +1450,11 @@ impl Loaded {
         self.played.get(part) == Some(&true) && self.played.iter().filter(|&&p| p).count() == 1
     }
 
+    /// `part`'s role: whether it is played and whether it is muted.
+    fn role(&self, part: usize) -> Option<Role> {
+        Some(Role::of(*self.played.get(part)?, *self.muted.get(part)?))
+    }
+
     /// A loose file, with one automatic part per channel.
     fn loose(song: Song) -> Self {
         let parts = Parts::automatic(&song);
@@ -3254,13 +3259,20 @@ impl App {
                 let slim = self.parts_slim;
                 self.remember(|s| s.display.parts_slim = slim);
             }
+            // A part's Play or Shown button clicked while it already has that role steps its
+            // column, as its column chip does.
+            PartsHit::Role(part, role @ (Role::Play | Role::Shown))
+                if self
+                    .loaded
+                    .as_ref()
+                    .is_some_and(|l| l.role(part) == Some(role)) =>
+            {
+                self.step_column(part, false);
+            }
             PartsHit::Role(part, role) => self.set_role(part, role),
             PartsHit::NextRole(part) => {
-                if let Some(loaded) = &self.loaded
-                    && let (Some(&played), Some(&muted)) =
-                        (loaded.played.get(part), loaded.muted.get(part))
-                {
-                    self.set_role(part, Role::of(played, muted).next());
+                if let Some(role) = self.loaded.as_ref().and_then(|l| l.role(part)) {
+                    self.set_role(part, role.next());
                 }
             }
             PartsHit::Solo(part) => self.toggle_solo(part),
