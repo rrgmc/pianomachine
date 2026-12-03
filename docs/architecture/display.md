@@ -89,7 +89,10 @@ keyboard and the text.
   column's place depends on auto-fit's glide at that moment, for `column_label_hit`. Likewise
   `draw_notes` keeps every melodic note box of a part in `Screen::note_spots`, with the part, pass
   by pass (`view::pass_boxes`) in the order drawn, so `column_note_hit` takes the last one under the
-  point, the note on top. How many columns there are is the app's to say, but `draw` lays out only those
+  point, the note on top. `column_note_hit_near` is the same with a slop in pixels for a finger:
+  a note under the point first, else the nearest box within the slop, the later drawn breaking a
+  tie. The app reads it when the finger comes down (`App::pressed_note`), since a tap lands only
+  when the finger lifts, by which time the notes have fallen on. How many columns there are is the app's to say, but `draw` lays out only those
   with a melodic part on them: `columns_kept` renumbers the parts' columns over the kept ones, and
   everything after works on that `Shown`, while the labels and the Parts panel keep the columns' own
   numbers. A frame without `Shown` keeps the whole song's range. The window's width never limits

@@ -523,6 +523,31 @@ impl Screen {
             .map(|&(_, part)| part)
     }
 
+    /// The part whose note the last frame drew at `(x, y)`, or nearest within `slop` pixels of
+    /// it, in the stage's pixels: a finger is wider and less steady than a pointer, and a note of
+    /// a black key, or one of a short note, is a thin box. A note the point is on wins over one
+    /// only near it, then the nearest, then the one drawn later, which is the one on top.
+    pub fn column_note_hit_near(&self, x: f32, y: f32, slop: f32) -> Option<usize> {
+        if let Some(part) = self.column_note_hit(x, y) {
+            return Some(part);
+        }
+        if slop <= 0.0 {
+            return None;
+        }
+        self.note_spots
+            .borrow()
+            .iter()
+            .enumerate()
+            .filter_map(|(drawn, &(spot, part))| {
+                let dx = (spot.x - x).max(x - (spot.x + spot.w)).max(0.0);
+                let dy = (spot.y - y).max(y - (spot.y + spot.h)).max(0.0);
+                let away = dx.hypot(dy);
+                (away <= slop).then_some((away, drawn, part))
+            })
+            .min_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1)))
+            .map(|(_, _, part)| part)
+    }
+
     /// The area the falling notes take in a frame `size` (width, height).
     fn falling_area(&self, size: (f32, f32)) -> FRect {
         let top = self.top();
@@ -2196,6 +2221,23 @@ mod tests {
         assert!(x >= c.x && x < c.x + c.w, "the keys overlap there");
         assert_eq!(screen.column_note_hit(x, y), Some(0), "the C#");
         assert_eq!(screen.column_note_hit(x, 450.0), None, "under the notes");
+        // A finger near a note picks it; one on it still picks the note it is on.
+        let near = |x, y| screen.column_note_hit_near(x, y, 12.0);
+        let (x, y) = middle(c);
+        assert_eq!(near(x, y), Some(1), "on the C");
+        assert_eq!(near(c.x - 6.0, y), Some(1), "just left of the C");
+        assert_eq!(near(x, c.y + c.h + 6.0), Some(1), "just under the C");
+        assert_eq!(
+            near(c_sharp.x - 2.0, middle(c_sharp).1),
+            Some(1),
+            "a note under the finger wins over the C# beside it",
+        );
+        assert_eq!(near(x, 450.0), None, "well under the notes");
+        assert_eq!(
+            screen.column_note_hit_near(c.x - 6.0, y, 0.0),
+            None,
+            "a pointer takes no slop",
+        );
     }
     use pm_song::DRUM_CHANNEL;
 
