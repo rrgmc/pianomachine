@@ -42,8 +42,8 @@ use crate::roll_chords::{self, Layer, RollChords};
 use crate::sections::{Change, Glide, Sections, widest_together};
 use crate::text::Text;
 use crate::view::{
-    self, DrumLane, DrumLanes, DrumStrip, Frame, Keys, Lit, Look, Paint, PartView, PianoRoll,
-    draw_label, draw_octave, note_boxes, pass_boxes, rgb, run_starts,
+    self, DrumLane, DrumLanes, DrumStrip, Frame, Keys, Lit, Paint, PartView, PianoRoll, draw_label,
+    draw_octave, note_boxes, pass_boxes, rgb, run_starts,
 };
 
 /// The text drawn over the screen.
@@ -1279,7 +1279,7 @@ impl Screen {
         // Each list with its look, whether it holds guides, and whether it falls on the every
         // column.
         let layers = [
-            (&guide, Look::Dim, true, false),
+            (&guide, look, true, false),
             (&every, look, false, true),
             (&by_part, look, false, false),
         ];

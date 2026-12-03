@@ -573,7 +573,7 @@ pub(crate) fn note_box(color: Rgb, look: Look, sounding: bool) -> (Rgb, Rgb) {
     }
 }
 
-/// The look every part's notes fall in, played or not; only the drum guides are dimmed.
+/// The look every part's notes fall in, played or not, the drum guides too.
 pub(crate) const FALLING: Look = Look::Bright;
 
 /// The fill a part's notes fall in, from its `color`, in [`FALLING`]. The Parts panel draws the

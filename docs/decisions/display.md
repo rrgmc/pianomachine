@@ -316,8 +316,9 @@ a kit is laid out from the drummer's seat.
   brighter line between two drums; a pad still mutes or solos its whole drum, as muting is by
   drum.
 - **D keeps the strip shown whenever the song has drums** (2026-12-01), `--drums` at the start:
-  the drums of the parts not played fall in it dimmed, as in watch mode, so a player of another
-  part can keep time by them. Off by default, since the strip takes width from the keyboard;
+  the drums of the parts not played fall in it, so a player of another part can keep time by them;
+  in full color since 2026-12-03, as every note falls (they were dimmed, as watch mode's notes
+  were, and changed brightness when the drums' part was played or not). Off by default, since the strip takes width from the keyboard;
   remembered when changed, as one of the [switches
   remembered](interface.md#the-players-switches-are-remembered-a-songs-are-not) (2026-12-01).
 - Each lane has its own color, in every scheme (2026-12-01; until then drums took their part's
