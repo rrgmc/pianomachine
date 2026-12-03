@@ -618,6 +618,22 @@ chart and chords detected per part** (2026-12-02).
   major or minor 77% of it, pads 80%, pianos 71%; where it names, the part naming longest agrees
   78%, against 82% for the whole arrangement on the same moments. Three distinct pitch classes in a
   beat, whenever they sound, named a sixth of the tune and scored worse on every family.
+- **A part that has proven it plays chords is named wherever it sounds** (2026-12-03): where at
+  least half the beats a part sounds in hold three pitch classes at one moment, every beat it
+  sounds in is named, the thin ones included; the test is the part's, taken once over the whole
+  song. **Why**: a comped guitar drops to two-note double stops for a bar or two at a time, and
+  the beat-by-beat gate took its name off the column there, so the chord a player is reading
+  vanished mid-verse and came back. A part that plays a line never reaches half, so a melody and
+  a bass line stay unnamed as before, and no part that names a chord today loses one. **Measured**
+  on 1,196 files, scored against the whole arrangement's detection (see
+  [the research note](../research/chord-detection.md#per-part)): the part naming chords longest
+  covers 93.6% of the time it sounds, against 87.3%, and agrees with the arrangement on root and
+  major or minor 78.2% of that, against 81.0%; basses go from 1.0% named to 1.1%, reeds 3.5% to
+  3.7%. The beats this adds are thin ones, and about two in five of them agree with the
+  arrangement: a name held through a bar of double stops is worth more to someone reading along
+  than a gap, but it is the weakest thing on the column. **Half** of the beats: a third named 2
+  points more of the song and the beats it added agreed 6 points less, and two thirds named 1.6
+  points less for no better names.
 - **The whole vocabulary, sevenths and all, not major and minor alone**: major and minor alone
   agree about 3 points more on root and major-minor, but lose the sevenths a chord player wants
   and a quarter of charted chords are.

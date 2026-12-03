@@ -517,11 +517,39 @@ fn confusions(chart: &Chart, detection: &[ChordSpan], end_us: u64) -> [u64; 4] {
 // Per part (`CHORDS_PARTS`)
 
 /// The ways of telling a part's windows that hold a chord tried per part; the first is what the
-/// app shows on a part's roll.
-const GATES: [(&str, Detector); 5] = [
-    ("3 together (the app's)", Detector::PART),
+/// app shows on a part's roll: three pitch classes at one moment, and every window of a part that
+/// holds three in at least half the windows it sounds in.
+const GATES: [(&str, Detector); 8] = [
+    ("the app's: and over half", Detector::PART),
     (
-        "3 together, maj/min only",
+        "3 together a beat",
+        Detector {
+            gate: Gate::Together(3),
+            ..Detector::PART
+        },
+    ),
+    (
+        "...and the part over 33%",
+        Detector {
+            gate: Gate::Chordal {
+                together: 3,
+                percent: 33,
+            },
+            ..Detector::PART
+        },
+    ),
+    (
+        "...and the part over 66%",
+        Detector {
+            gate: Gate::Chordal {
+                together: 3,
+                percent: 66,
+            },
+            ..Detector::PART
+        },
+    ),
+    (
+        "the app's, maj/min only",
         Detector {
             major_minor_only: true,
             ..Detector::PART
