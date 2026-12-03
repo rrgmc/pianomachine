@@ -92,6 +92,7 @@ brew install xcodegen
 |---|---|
 | `task build:ios SIM=1` | builds the app for the iPad simulator; the app is in `ports/machine/ios/build/dd/Build/Products/Debug-iphonesimulator` |
 | `task build:ios` | the static library for the device and the simulator, the Xcode project and an unsigned device build (`RELEASE=1`, `NOAPP=1`) |
+| `task build:ios RELEASE=1 DEVICE=1 IPA=1` | the release's unsigned `.ipa`, in `dist/ipa/ios` |
 | `task install:ios IPAD=<id>` | builds it signed and installs and starts it on an iPad; the id is in `xcrun devicectl list devices` |
 
 `xcode-select` may stay on the Command Line Tools: the scripts set `DEVELOPER_DIR` themselves (`XCODE=`
@@ -120,6 +121,7 @@ The release carriers are built from those folders, with the same scripts the rel
   portable copy; needs [Inno Setup 6](https://jrsoftware.org/isinfo.php).
 - `task dist:linux`: the `.deb`, the tarball and the portable copy, built and checked in Docker.
 - `task dist:macos`: the `.pkg`, unsigned, for the Mac that built it.
+- `task build:ios RELEASE=1 DEVICE=1 IPA=1`: the iPad's unsigned `.ipa`.
 
 See [`docs/architecture/releases.md`](docs/architecture/releases.md).
 

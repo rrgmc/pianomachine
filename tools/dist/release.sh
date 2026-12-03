@@ -25,6 +25,9 @@
 #                 pianomachine-portable-<v>-linux-x86_64.tar.gz
 #   linux-arm64   the same three for arm64 / aarch64
 #   macos         pianomachine-setup-<v>-macos-<arch>.pkg, notarized (never an -unsigned one)
+#   ios           pianomachine-<v>-ios-unsigned.ipa, unsigned on purpose: no signature this
+#                 repository can make installs on a stranger's iPad, so the person installing
+#                 signs it with their own Apple ID
 
 set -euo pipefail
 
@@ -84,6 +87,9 @@ carriers() { # <platform>
       ;;
     macos)
       patterns=("dist/setup/macos/pianomachine-setup-$VERSION-macos-*[0-9a-z].pkg")
+      ;;
+    ios)
+      patterns=("dist/ipa/ios/pianomachine-$VERSION-ios-unsigned.ipa")
       ;;
     *)
       echo "release: unknown platform $1" >&2
@@ -148,8 +154,13 @@ notes() {
 | Debian, Ubuntu | \`pianomachine_$VERSION-1_amd64.deb\` (\`_arm64\`) | \`sudo apt install ./pianomachine_*.deb\` |
 | Linux | \`pianomachine-$VERSION-x86_64-unknown-linux-gnu.tar.gz\` (\`aarch64\`) | unpack, then \`./install.sh\` for the menus |
 | Linux | \`pianomachine-portable-$VERSION-linux-x86_64.tar.gz\` (\`aarch64\`) | every program in one folder, nothing installed |
+| iPad | \`pianomachine-$VERSION-ios-unsigned.ipa\` | the app, unsigned: sign it with your own Apple ID to install it |
 
 \`SHA256SUMS.txt\` holds the checksum of each file.
+
+**The iPad \`.ipa\` is unsigned, and you sign it yourself** with your own Apple ID, using a
+sideloading tool on a computer. An app signed with a free Apple ID stops opening after seven days
+and is signed again the same way.
 NOTES
   case ",$ELSEWHERE," in
     *,macos,*)

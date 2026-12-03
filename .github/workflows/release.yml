@@ -12,6 +12,7 @@ name: Release
 # | linux       | ubuntu, Docker          | the .deb, the tarball, the portable copy (x86_64)         |
 # | linux-arm64 | ubuntu on arm64, Docker | the same three for arm64                                  |
 # | macos       | macos                   | the notarized .pkg, or nothing without the secrets        |
+# | ios         | macos                   | the unsigned .ipa                                         |
 #
 # **The macOS package is published notarized or not at all.** Notarizing takes two Developer ID
 # certificates and an Apple account, which reach the `macos` job as secrets. Without them that job
@@ -305,11 +306,34 @@ jobs:
             security delete-keychain "$PM_NOTARY_KEYCHAIN" || true
           fi
 
+  # **Unsigned on purpose**, as KaraokeMachine's: the person installing signs it with their own Apple
+  # ID. See `The iPad app is released as an unsigned .ipa` in docs/decisions/distribution.md. So this
+  # job, unlike the macos one, needs no secret.
+  ios:
+    needs: tag
+    runs-on: macos-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.tag.outputs.ref }}
+      - name: Tools
+        run: |
+          rustup toolchain install --no-self-update
+          rustup target add aarch64-apple-ios
+          brew install xcodegen
+      - run: bash tools/port/machine/ios/build.sh --release --device-only --ipa
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ios
+          path: dist/ipa/ios/*.ipa
+          if-no-files-found: error
+
   # **The one job that writes to the repository**, and never in a dry run. It checks out the tag,
   # puts each artifact back where its staging script left it, and lets release.sh do what it does on a
   # desk: refuse a missing carrier, write the notes and fill the draft.
   release:
-    needs: [tag, windows, linux, linux-arm64, macos]
+    needs: [tag, windows, linux, linux-arm64, macos, ios]
     if: needs.tag.outputs.dry == 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -320,7 +344,7 @@ jobs:
         with:
           ref: ${{ needs.tag.outputs.ref }}
       # An artifact's paths start below the deepest folder its files share: dist/ for the Windows and
-      # Linux jobs, dist/setup/macos for the macOS one.
+      # Linux jobs, dist/setup/macos for the macOS one and dist/ipa/ios for the iOS one.
       - uses: actions/download-artifact@v8
         with:
           name: windows
@@ -338,13 +362,17 @@ jobs:
         with:
           name: macos
           path: dist/setup/macos
+      - uses: actions/download-artifact@v8
+        with:
+          name: ios
+          path: dist/ipa/ios
       - name: Fill the draft
         env:
           GH_TOKEN: ${{ github.token }}
           MACOS: ${{ needs.macos.outputs.enabled }}
         run: |
           if [ "$MACOS" = "true" ]; then
-            bash tools/dist/release.sh --upload --platforms windows,linux,linux-arm64,macos
+            bash tools/dist/release.sh --upload --platforms windows,linux,linux-arm64,macos,ios
           else
-            bash tools/dist/release.sh --upload --platforms windows,linux,linux-arm64 --elsewhere macos
+            bash tools/dist/release.sh --upload --platforms windows,linux,linux-arm64,ios --elsewhere macos
           fi

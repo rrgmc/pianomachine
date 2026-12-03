@@ -21,8 +21,19 @@ one executable could not do. Copying KaraokeMachine's rather than inventing them
 products installing the same way, and lets the scripts be compared and later shared, as
 [The code mirrors KaraokeMachine's](repository.md#the-code-mirrors-karaokemachines) says.
 
-What is left out is what PianoMachine does not have: KaraokeMachine's Android, iOS and television
-carriers, its carol pack, its remote's own installers, and the video libraries.
+What is left out is what PianoMachine does not have: KaraokeMachine's Android and television
+carriers, its carol pack, its remote's own installers, and the video libraries. The iOS carrier was
+added later, below.
+
+## The iPad app is released as an unsigned .ipa
+
+**Every release carries the iPad app as `pianomachine-<version>-ios-unsigned.ipa`, unsigned, and
+the person installing it signs it with their own Apple ID** (2026-12-02), as KaraokeMachine's iOS
+carrier. No signature this repository can make installs on a stranger's iPad: every export Apple
+defines signs for the devices a provisioning profile names, and the App Store is not a goal. An
+unsigned `.ipa` is what sideloading tools take, and they sign it for the person's own iPad. The
+release workflow's `ios` job builds it on a macOS runner with no secret; *unsigned* is in the name
+so nobody mistakes it for an app that installs as it is.
 
 ## One carrier holds every program
 
