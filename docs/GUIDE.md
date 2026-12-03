@@ -124,9 +124,10 @@ A small pink note after a part's name marks the part that plays the tune of the 
 song has lyrics and the tune can be told apart from the rest (the same detection as
 KaraokeMachine's). Songs where it cannot tell show no note.
 
-To see every part fall at once, click **Show every part** under the parts: while it is on, a
+To see every part fall at once, click **Show every part** at the top of the panel, the four
+squares left of the timelines button: while it is on, a
 column of its own, numbered **0** and called *Every part*, appears left of the others, and every
-part falls on it, whatever its role; the button stays lit and says **Showing every part**. The
+part falls on it, whatever its role; the button stays lit. The
 other columns, from 1, go on showing the parts as your roles say, so you can set up every column,
 the first included, while you watch all of the song beside it; click the button again and column 0
 goes away. It also colors the notes by
@@ -174,7 +175,7 @@ package; a loose MIDI or KAR file gets one part per MIDI channel, named after it
 The **Parts** panel opens at the right of the falling notes, beside them. **Tab**, or the
 **Parts** button, opens and closes it. A song opens with it open. The double arrow beside its
 close button makes it **slim**, and back: a narrower panel with the columns, each part's
-name, the timelines button, and Open every part, Show every part, Reset and Views as pictures. The **⋯** button at the end of
+name, the header's buttons, and Open every part, Reset and Views as pictures. The **⋯** button at the end of
 a part's row opens a line under it with its roles, column and Solo; click it again to close it. Open
 as many as you like. The first picture under the parts, a pair of chevrons, opens every part at once,
 and closes them all once all are open. The app remembers slim or whole, and the pin, for the next time it starts.
@@ -214,9 +215,9 @@ timeline lines up with the others. They are on at first; press it again to hide 
 PianoMachine remembers which you chose.
 
 Above the parts is how many [columns](#more-columns) there are, with **−** and **+**. Under
-the parts are **Show
-every part**, **Reset** and **Views**, and at the foot **By channel**, which switches to the parts
-by channel (see below).
+the parts are **Reset** and **Views**, and at the foot **By channel**, which switches to the parts
+by channel (see below). **Show every part** is at the top of the panel, beside the timelines
+button, so it stays in reach however far the parts are scrolled.
 
 The keys still work with the panel closed:
 

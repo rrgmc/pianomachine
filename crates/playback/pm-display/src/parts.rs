@@ -6,8 +6,9 @@
 //! played, heard: accompaniment) and *Off* (neither), each with a picture ([`Role::glyph`]). Solo
 //! is a button of its own, headphones, as it changes only what sounds. A part whose notes fall has
 //! a column chip, the column's number in its color, which a click moves to the next column; with
-//! one column there is none. Above the parts is how many columns there are; under them Show every
-//! part, Reset and Views, and at the foot By channel.
+//! one column there is none. Above the parts is how many columns there are; under them Reset and
+//! Views, and at the foot By channel. The header holds Show every part, the timelines button, Pin
+//! and Close.
 //!
 //! **The panel fits its parts on the screen, down to a limit.** It takes the roomiest of three
 //! layouts ([`Density`]) whose rows all fit: full (the name on one line, the roles under it),
@@ -140,7 +141,7 @@ pub enum PartsHit {
     Select(usize),
     /// The parts by channel or curated, for a packaged song.
     ByChannel,
-    /// Every part shown, or back to the parts shown before.
+    /// The header's Show every part button: every part shown, or back to the parts shown before.
     ShowEvery,
     /// Every part back as the song opened.
     Reset,
@@ -365,16 +366,9 @@ impl PartsLayout {
             );
             y += rect.h + row_gap(s, density);
         }
-        // Under the rows: every part shown, Reset and the views.
+        // Under the rows: Reset and the views. Show every part is in the header, where it is
+        // reached in one click however far the rows are scrolled.
         y += s.pt(8.0) - row_gap(s, density);
-        // While every part falls the button stays lit and says so; the roles keep their own.
-        let every = words
-            .msg(if view.play_all {
-                "parts-show-every-on"
-            } else {
-                "parts-show-every"
-            })
-            .into_owned();
         let reset = words
             .msg(if view.reset_armed {
                 "parts-reset-sure"
@@ -397,7 +391,6 @@ impl PartsLayout {
             t
         };
         let mut buttons = vec![
-            (every, Glyph::Every, view.play_all, PartsHit::ShowEvery),
             (reset, Glyph::Restart, view.reset_armed, PartsHit::Reset),
             (views, Glyph::Views, false, PartsHit::Views),
         ];
@@ -461,9 +454,19 @@ impl PartsLayout {
         let panel = panel.fit(y - top, s);
         let mut chrome = Layer::new(s);
         let title = words.msg("frame-parts");
-        let title_w = text.width(&title) + s.gap();
-        panel.lay_out(&mut chrome, &title, title_w);
         let header = panel.header;
+        // The title takes what the header's five buttons leave, so it is cut short rather than
+        // drawn under them in a narrow panel: Show every part, the timelines, Pin, the width and
+        // Close, of which only Pin carries words, and then only in the whole panel.
+        let pin_words = if over { "panel-pin" } else { "panel-pinned" };
+        let pin_w = if view.slim {
+            t
+        } else {
+            ui::button_width(text, s, &words.msg(pin_words), Some(Glyph::Pin))
+        };
+        let buttons_w = 4.0f32.mul_add(t, pin_w) + 5.0 * s.gap();
+        let title_w = (text.width(&title) + s.gap()).min((header.w - buttons_w).max(0.0));
+        panel.lay_out(&mut chrome, &title, title_w);
         let right = header.x + header.w - t;
         chrome.button(
             FRect::new(right, header.y, t, t),
@@ -500,16 +503,31 @@ impl PartsLayout {
             );
             pin.x
         } else {
-            let pin = if over { "panel-pin" } else { "panel-pinned" };
-            panel.pin(&mut chrome, text, &words.msg(pin), right, PartsHit::Pin)
+            panel.pin(
+                &mut chrome,
+                text,
+                &words.msg(pin_words),
+                right,
+                PartsHit::Pin,
+            )
         };
         // The timelines, for a touch screen with no G key; lit while they are shown.
+        let timelines = FRect::new(pin_x - s.gap() - t, header.y, t, t);
         chrome.button(
-            FRect::new(pin_x - s.gap() - t, header.y, t, t),
+            timelines,
             ("", Some(Glyph::Timelines)),
             Style::Plain,
             view.timelines.is_some(),
             PartsHit::Timelines,
+        );
+        // Left of them, Show every part: it is reached often, so it is a picture at the top
+        // rather than a button under the rows. Lit while every part falls.
+        chrome.button(
+            FRect::new(timelines.x - s.gap() - t, header.y, t, t),
+            ("", Some(Glyph::Every)),
+            Style::Plain,
+            view.play_all,
+            PartsHit::ShowEvery,
         );
         Self {
             chrome,

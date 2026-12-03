@@ -308,15 +308,16 @@ where the name starts to the left of the row's buttons, the part's color mixed t
 `theme::STAGE`. The denser
 two are wider (460 or 480 points), never more than 60% of the window, so the names keep their room.
 Past `Dense` the rows scroll (`max_scroll`, `scroll_to` to keep a part in view). Over the rows is
-the columns' stepper; under them, Show every part, Reset ("Sure?" while armed) and Views (with
+the columns' stepper; under them, Reset ("Sure?" while armed) and Views (with
 the view's name once one is put back), and at the foot the By channel switch. The header has the
-title, the timelines button (`PartsHit::Timelines`, `Glyph::Timelines`), a Pin chip and Close.
+title, Show every part (`PartsHit::ShowEvery`, `Glyph::Every`, lit while it is on), the timelines
+button (`PartsHit::Timelines`, `Glyph::Timelines`), a Pin chip and Close.
 A width button (`PartsHit::Slim`, `Glyph::Narrower` or `Glyph::Wider`) sits beside Close.
 `PartsView::slim` lays out the slim panel (270 or 320 points, never `Full`): the columns' stepper,
 rows of number, light, kind picture, name and a `Glyph::More` button (`PartsHit::Open`), the
 buttons under them as pictures (`PartsHit::OpenEvery` first, `Glyph::Expand`, or `Glyph::Collapse`
-once `parts::all_opened`, then `Glyph::Every`, `Glyph::Restart` and `Glyph::Views`), the pin as a picture, and no
-timelines button or By channel (G still shows the timelines). Each part in `PartsView::opened` is taller by `opened_h`, a line under
+once `parts::all_opened`, then `Glyph::Restart` and `Glyph::Views`), the pin as a picture, the
+header's own buttons kept, and no By channel. Each part in `PartsView::opened` is taller by `opened_h`, a line under
 its name holding a `Compact` copy of its `RowLayout`'s controls (roles, column chip, Solo).
 `SidePanelLayout::new` takes `(id, over)`: the app passes the Parts panel's pin for every panel. Show every part is the app's `Loaded::play_all`: `Loaded::shown`
 sets `Shown::every` while it is on, and the screen draws a column of its own, first, with every
