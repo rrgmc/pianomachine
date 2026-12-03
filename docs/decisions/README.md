@@ -48,6 +48,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [A part's notes fall in one color, played or not](display.md#a-parts-notes-fall-in-one-color-played-or-not)
 - [A piano roll for every melodic part, behind a view per part](display.md#a-piano-roll-for-every-melodic-part-behind-a-view-per-part)
 - [The places parts fall on are columns; a piano roll is what one shows](display.md#the-places-parts-fall-on-are-columns-a-piano-roll-is-what-one-shows)
+- [After v1, a fretboard, a pitch lane and chord boxes](display.md#after-v1-a-fretboard-a-pitch-lane-and-chord-boxes)
 - [Busy parts can fall on columns of their own](display.md#busy-parts-can-fall-on-columns-of-their-own)
 - [The keyboard fits the parts played](display.md#the-keyboard-fits-the-parts-played)
 - [Auto-fit: the keys can follow the song, in sections of fifteen seconds](display.md#auto-fit-the-keys-can-follow-the-song-in-sections-of-fifteen-seconds)

@@ -13,3 +13,6 @@ writing down here before the matching milestone.
   Rust.
 - [piano-practice-app](https://github.com/AlexITC/piano-practice-app): an open-source piano practice
   app.
+
+How these and other apps draw a part (fretboards, tab, chord boxes, pitch lanes, sheet music) is in
+[`view-modes.md`](view-modes.md).
