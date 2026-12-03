@@ -11,7 +11,7 @@
 //! * [`choices`] draws a small list to pick from over the screen: the MIDI ports, the languages.
 //! * [`help`] lays out and draws the keys sheet, opened over the screen with H.
 //! * [`lyrics`] draws a song's lyrics in a row above the falling notes.
-//! * [`roll_chords`] draws a song's chords across the columns (experimental).
+//! * [`roll_chords`] draws a song's chords across the columns.
 //! * [`browser`] draws the song list.
 //! * [`text`] draws text in a system font, or SDL's debug font when there is none.
 //! * [`words`] holds what the screen says, in each language.

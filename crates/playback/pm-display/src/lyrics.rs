@@ -3,7 +3,7 @@
 //! left and right as KaraokeMachine alternates its two rows, and a wipe crossing each syllable as
 //! it is sung. A line too long for half the row is drawn alone, centered.
 //!
-//! With chords on (experimental), the chord symbols the song marks are drawn in a smaller line
+//! With chords on, the chord symbols the song marks are drawn in a smaller line
 //! above the words, each over the syllable sung when it starts, as a lead sheet writes them.
 //!
 //! [`visible`] decides which lines are due and how far the wipe has gone, [`arrange`] where

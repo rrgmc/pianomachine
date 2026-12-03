@@ -1,4 +1,4 @@
-//! Chords on the columns, an experimental setting: at each change of chord, a faint line
+//! Chords on the columns, a setting: at each change of chord, a faint line
 //! across the column at the moment the chord starts, falling with the notes so it reaches the
 //! keyboard as the chord sounds, and the chord's name just above it, in the main text size scaled
 //! to [`NAME_SCALE`], a step below the note names in the falling boxes. The line is drawn before
@@ -25,12 +25,12 @@
 //! as the column falls, and the chord sounding at the keyboard is named on the column above it too.
 //!
 //! The last chord to reach the keyboard can be named in the column's top-right corner too
-//! ([`last_passed`], [`draw_last`]), another experimental setting: in the main text size, on a dark
+//! ([`last_passed`], [`draw_last`]), another setting: in the main text size, on a dark
 //! plate so it reads over the notes falling under it, and kept until the next chord reaches the
 //! keyboard, so it says what is sounding, or what sounded last, without looking down the column;
 //! but gone [`LINGER_US`] after its chord ends with none after it, as in a break with no notes.
 //!
-//! Beat lines ([`draw_beats`]), another experimental setting, are drawn the same way, before the
+//! Beat lines ([`draw_beats`]), another setting, are drawn the same way, before the
 //! chords: a fainter line at every beat of the tempo map, the bar's first in a color of its own.
 
 use pm_song::{Beat, Parts, Song, TempoMap, detect_parts, struck_parts};

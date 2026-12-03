@@ -197,19 +197,19 @@ pub struct Shown<'a> {
     /// Whether the note colors are softened, in every scheme: each note, drum hit and lit key
     /// drawn at [`crate::color::SOFT`] of its color's own brightness.
     pub soft_colors: bool,
-    /// Which chords the columns show (experimental): none, the song's chart, or those
+    /// Which chords the columns show: none, the song's chart, or those
     /// detected from each part's notes.
     pub roll_chords: RollChords,
     /// Whether a faint line falls across the columns at every beat, the bar's first in a
-    /// color of its own (experimental).
+    /// color of its own.
     pub beat_lines: bool,
     /// Whether, with [`Shown::roll_chords`], the chord that last reached the keyboard is named in
-    /// each column's top-right corner (experimental).
+    /// each column's top-right corner.
     pub last_chord: bool,
     /// Keys held down on a MIDI instrument, outside its drum channel, one bit per key: drawn with
     /// an outline and a mark, over whatever color the key has. 0 with no MIDI input.
     pub held: u128,
-    /// The chord those keys spell, named above the left end of the keys (experimental): the app's
+    /// The chord those keys spell, named above the left end of the keys: the app's
     /// to name, since it holds the split that says which of them are the left hand. `None` draws
     /// nothing, as when the setting is off, no MIDI instrument is playing, or the keys held spell
     /// no chord.
