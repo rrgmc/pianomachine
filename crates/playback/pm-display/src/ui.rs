@@ -129,6 +129,8 @@ pub enum Glyph {
     Settings,
     /// An arrow turning back: to the start.
     Restart,
+    /// An arrow turning forward, Restart's mirrored: the columns rotated.
+    Rotate,
     /// Two arrows chasing each other: the loop.
     Loop,
     /// A magnifying glass: search.
@@ -185,6 +187,9 @@ pub enum Style {
     PlainAccent,
     /// A rounded pill with a border, lit in the accent while on.
     Chip,
+    /// As [`Style::Chip`], dimmed: a button that does nothing now, kept in its place so the
+    /// buttons beside it do not move.
+    ChipDisabled,
     /// A small rounded box, filled in ink while on: the parts' Solo and column buttons.
     Mini,
     /// A round button on a raised fill: the bottom bar's.
@@ -711,7 +716,7 @@ fn draw_button(
     let mut pen = Shapes::default();
     let radius = match style {
         Style::Round | Style::Primary => r.h.min(r.w) / 2.0,
-        Style::Chip => r.h / 2.0,
+        Style::Chip | Style::ChipDisabled => r.h / 2.0,
         Style::Mini | Style::Segment | Style::SegmentTint(_) => scale.pt(7.0),
         Style::Plain | Style::PlainAccent => scale.pt(8.0),
     };
@@ -736,6 +741,7 @@ fn draw_button(
             Some(theme::ACCENT),
         ),
         (Style::Chip, false) => (Some(lift(theme::RAISED)), theme::INK, Some(theme::LINE)),
+        (Style::ChipDisabled, _) => (None, theme::LINE, Some(theme::LINE)),
         (Style::Mini, true) => (Some(theme::INK), theme::ON_ACCENT, Some(theme::INK)),
         (Style::Mini, false) => (
             hover.then_some(theme::RAISED),
@@ -1081,6 +1087,16 @@ impl Shapes {
                 // arrowhead where it starts.
                 self.stroke(&arc(12.0, 12.0, 7.5, 180.0, -135.0), false, w, color);
                 self.stroke(&[p(4.5, 5.0), p(4.5, 10.0), p(9.5, 10.0)], false, w, color);
+            }
+            Glyph::Rotate => {
+                // Restart's, mirrored: from the right round under and up to the top right.
+                self.stroke(&arc(12.0, 12.0, 7.5, 0.0, 315.0), false, w, color);
+                self.stroke(
+                    &[p(19.5, 5.0), p(19.5, 10.0), p(14.5, 10.0)],
+                    false,
+                    w,
+                    color,
+                );
             }
             Glyph::Loop => {
                 let mut top = vec![p(4.0, 11.0)];

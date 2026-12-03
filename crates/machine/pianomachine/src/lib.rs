@@ -3,7 +3,7 @@
 //! ```text
 //! pianomachine [--soundfont BANK.sf2] [--packages DIR]... [--play] [--part N,N] [--mute N,N]
 //!              [--solo N,N] [--columns N] [--column C:N,N]... [--column-name C:NAME]...
-//!              [--no-lights] [--timelines] [--no-timelines] [--drums] [SONG.mid]
+//!              [--timelines] [--no-timelines] [--drums] [SONG.mid]
 //! pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT]
 //!              [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--columns N]
 //!              [--column C:N,N]... [--column-name C:NAME]... [SONG.mid]
@@ -56,7 +56,7 @@
 //! Alt+Shift+Enter, a right-click on its chip or a middle-click on its View, puts it alone on a
 //! new column and plays it, or on the last column if no other part is played there. Only the parts played fall, on
 //! whichever column: each column's keys run over only the notes of its own parts played, and a
-//! column with none played shows an octave, dimmed. Alt+`]`, or the View panel's Rotate, rotates
+//! column with none played shows an octave, dimmed. Alt+`]`, or the Parts panel's Rotate, rotates
 //! the columns: every part moves to the next column and the last column's to the first, so the
 //! columns trade places (1 to 2, 2 to 3, 3 to 1); Alt+`[` rotates them the other way.
 //! Alt+`0` moves every part back to the first column; `--columns N` and `--column C:N,N` (parts on
@@ -70,9 +70,8 @@
 //! both ways. With `--screenshot`, a `.pmpkg` draws its first song, by channel with `--by-channel`.
 //!
 //! Beside each part's name a light is lit while a note of the part sounds, so the parts playing
-//! can be told apart by ear and eye; **N** turns the lights off and on (`--no-lights` at the
-//! start), and the choice is remembered for the next start. In the colors by part, each part's name
-//! is drawn in its color.
+//! can be told apart by ear and eye; they are always on. In the colors by part, each part's name is
+//! drawn in its color.
 //!
 //! The drum lanes are shown while a part with drums is played; **D** keeps them shown whenever the
 //! song has drums (`--drums` at the start), with the drums of the parts not played falling dimmed,
@@ -308,7 +307,6 @@ fn keys_sheet(page: usize) -> HelpSheet {
                 ("Z", "keys-auto-fit"),
                 ("F1 / F2", "keys-colors"),
                 ("F3", "keys-soft-colors"),
-                ("N", "keys-part-lights"),
                 ("G", "keys-part-timelines"),
                 ("D", "keys-drums-always"),
                 ("Ctrl+Shift+L", "keys-instrument-names"),
@@ -353,7 +351,7 @@ const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] 
                      [--column-name C:NAME]... [--speed PERCENT] \
                      [--transpose N] \
                      [--loop A,B] [--metronome] [--no-count-in] [--click-volume PERCENT] \
-                     [--lyrics on|off] [--chords on|off] [--roll-chords off|chart|detected|struck] [--beat-lines on|off] [--last-chord on|off] [--played-chord on|off] [--chord-split KEY] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--no-lights] [--timelines] [--no-timelines] [--drums] [--narrow-lanes on|off] \
+                     [--lyrics on|off] [--chords on|off] [--roll-chords off|chart|detected|struck] [--beat-lines on|off] [--last-chord on|off] [--played-chord on|off] [--chord-split KEY] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--timelines] [--no-timelines] [--drums] [--narrow-lanes on|off] \
                      [--colors pitch|part] [--soft-colors on|off] [--api | --api-port N | --no-api] [SONG.mid | PACKAGE.pmpkg]\n       \
                      pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT] [--song-language TAG] [--song-language-list] \
                      [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--columns N] \
@@ -386,8 +384,6 @@ struct Args {
     column: Vec<(usize, u8)>,
     /// Columns named at the start (`--column-name`), as (column, name), the column numbered from 0.
     column_names: Vec<(u8, String)>,
-    /// Whether the parts list has its lights, lit while a part's note sounds.
-    lights: bool,
     /// Whether the Parts panel shows the parts' timelines under their names (`--timelines`,
     /// `--no-timelines`).
     timelines: bool,
@@ -603,7 +599,6 @@ fn parse_args(
         columns: 1,
         column: Vec::new(),
         column_names: Vec::new(),
-        lights: settings.display.part_lights || LIGHTS_ALWAYS,
         timelines: settings.display.part_timelines_under_names,
         translate_instruments: settings.display.translate_instruments,
         drums: settings.display.drums_always,
@@ -709,7 +704,6 @@ fn parse_args(
             Some("--column-name" | "--roll-name") => {
                 args.column_names.push(column_name(it.next())?)
             }
-            Some("--no-lights") => args.lights = false,
             Some("--timelines") => args.timelines = true,
             Some("--no-timelines") => args.timelines = false,
             Some("--drums") => args.drums = true,
@@ -1660,14 +1654,9 @@ impl Loaded {
     }
 
     /// The parts list at `now_us`: each part's switches, its color when `scheme` colors by part,
-    /// softened with `soft`, as its notes are, and, with `lights`, whether a note of it sounds.
-    fn part_lines(
-        &self,
-        now_us: u64,
-        (scheme, soft): (Scheme, bool),
-        lights: bool,
-    ) -> Vec<PartLine> {
-        let sounding = lights.then(|| self.sounding(now_us));
+    /// softened with `soft`, as its notes are, and whether a note of it sounds.
+    fn part_lines(&self, now_us: u64, (scheme, soft): (Scheme, bool)) -> Vec<PartLine> {
+        let sounding = self.sounding(now_us);
         let colors = pm_display::color::part_colors(
             self.parts.parts.iter().map(|part| part.program.is_none()),
         );
@@ -1683,7 +1672,7 @@ impl Loaded {
                 solo: self.solo[i],
                 column: self.column[i],
                 color: (scheme == Scheme::Part).then(|| pm_display::color::soften(colors[i], soft)),
-                sounding: sounding.as_ref().map(|s| s[i]),
+                sounding: Some(sounding[i]),
                 sings: self.sings[i],
                 kind: pm_display::PartKind::of_program(part.program),
             })
@@ -1893,8 +1882,6 @@ struct App {
     parts_opened: Vec<usize>,
     /// Whether the Parts panel shows each part's timeline in place of its roles (G), remembered.
     timelines: bool,
-    /// Whether each part in the parts list has a light that is lit while a note of it sounds.
-    lights: bool,
     /// When the screen is kept from sleeping (Settings, on a tablet or a phone), remembered.
     screen_on: ScreenOn,
     /// Whether the drum lanes are shown whenever the song has drums, the drums of the parts not
@@ -3118,7 +3105,7 @@ impl App {
     fn overlay(&self) -> Overlay {
         let (now, _) = self.shown_position;
         let parts = self.loaded.as_ref().map_or_else(Vec::new, |loaded| {
-            loaded.part_lines(now, (self.scheme, self.soft_colors), self.lights)
+            loaded.part_lines(now, (self.scheme, self.soft_colors))
         });
         // The cursor's column is framed while the Parts panel shows the cursor.
         let parts_cursor = self
@@ -3380,7 +3367,6 @@ impl App {
             click_volume: self.practice.click_volume,
             last_chord: self.last_chord,
             played_chord: self.played_chord_setting(),
-            part_lights: (!LIGHTS_ALWAYS).then_some(self.lights),
             screen_on: SCREEN_ON_CHOICE.then_some(self.screen_on),
             column_names: self.column_names_shown(),
             bank: self.bank_name.clone(),
@@ -3432,7 +3418,7 @@ impl App {
     fn parts_lines(&self) -> Vec<PartLine> {
         let (now, _) = self.shown_position;
         self.loaded.as_ref().map_or_else(Vec::new, |loaded| {
-            loaded.part_lines(now, (self.scheme, self.soft_colors), self.lights)
+            loaded.part_lines(now, (self.scheme, self.soft_colors))
         })
     }
 
@@ -3536,6 +3522,7 @@ impl App {
             }
             PartsHit::ByChannel => self.toggle_grouping(),
             PartsHit::Reset => self.reset_parts(),
+            PartsHit::Rotate => self.control(ControlHit::RotateColumns),
             PartsHit::Views => self.open_views(),
             PartsHit::Columns(more) => self.control(if more {
                 ControlHit::MoreColumns
@@ -3586,7 +3573,6 @@ impl App {
             SideHit::LastChord => self.toggle_last_chord(),
             SideHit::PlayedChord => self.toggle_played_chord(),
             SideHit::ChordSplit(up) => self.step_chord_split(up),
-            SideHit::PartLights => self.toggle_part_lights(),
             SideHit::ScreenOn(choice) => self.choose_screen_on(choice),
             SideHit::NameColumn(column) => self.start_column_naming(column),
             SideHit::RollChords(choice) => {
@@ -4299,7 +4285,6 @@ impl App {
                     self.start_column_naming(column);
                 }
             }
-            Keycode::N => self.toggle_part_lights(),
             Keycode::G => self.toggle_timelines(),
             Keycode::D => self.toggle_drums_always(),
             Keycode::Minus | Keycode::KpMinus if alt => self.control(ControlHit::FewerColumns),
@@ -4928,21 +4913,6 @@ impl App {
             ScreenOn::Never => "notice-screen-on-never",
             ScreenOn::Playing => "notice-screen-on-playing",
             ScreenOn::Always => "notice-screen-on-always",
-        }));
-    }
-
-    /// The parts list's lights on or off (N), remembered.
-    fn toggle_part_lights(&mut self) {
-        if LIGHTS_ALWAYS {
-            return;
-        }
-        self.lights = !self.lights;
-        let on = self.lights;
-        self.remember(|s| s.display.part_lights = on);
-        self.notify(say(if on {
-            "notice-part-lights-on"
-        } else {
-            "notice-part-lights-off"
         }));
     }
 
@@ -6161,10 +6131,6 @@ const WINDOW_TITLE: &str = concat!("PianoMachine ", env!("CARGO_PKG_VERSION"));
 /// steady. A pointer is exact and takes none of this.
 const TOUCH_NOTE_SLOP_POINTS: f32 = 10.0;
 
-/// Whether the parts' lights are always on, with no switch: on a tablet or a phone, where a touch
-/// in the side panel turns them off unnoticed and nothing on screen says how they went.
-const LIGHTS_ALWAYS: bool = cfg!(any(target_os = "android", target_os = "ios"));
-
 /// Whether Settings offers a choice of when the screen is kept on: on a tablet or a phone, which
 /// sleeps after a minute or two untouched. A computer keeps it on while a song plays.
 const SCREEN_ON_CHOICE: bool = cfg!(any(target_os = "android", target_os = "ios"));
@@ -6323,7 +6289,6 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         parts_slim: settings.display.parts_slim,
         parts_opened: Vec::new(),
         timelines: args.timelines,
-        lights: args.lights,
         screen_on: if SCREEN_ON_CHOICE {
             settings.display.screen_on()
         } else {

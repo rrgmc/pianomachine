@@ -16,7 +16,7 @@ executable, and the window gets the same drawing at run time from `pm_display::s
 ## Starting
 
 1. Parse the command line (`--soundfont`, `--packages`, `--play`, `--part`, `--mute`, `--solo`, `--columns`, `--column`,
-   `--no-lights`, `--drums`, `--narrow-lanes`, `--speed`,
+   `--drums`, `--narrow-lanes`, `--speed`,
    `--transpose`, `--loop`, `--metronome`, `--no-count-in`, `--click-volume`, `--lyrics`, `--note-names`, `--colors`, `--screenshot`,
    `--search`, `--at`, `--api-port`, `--no-api`, a song; with the `midi` feature also `--midi-out`, `--midi-in`,
    `--midi-thru`, `--held` and `--port-list`; `--locale` and `--language-list`). `PM_SOUNDFONT` and
@@ -228,7 +228,7 @@ aids and switches through `controls`, the click volume, the columns' names, the 
 `App::bank_name` and the download's line, `MidiState::panel_settings`, the language and the views
 folder), so a value changed by a key while a panel is open shows at once. `App::side_click` does
 what a row names through the same methods as the keys (`control` with a `ControlHit`,
-`toggle_instrument_names`, `toggle_part_lights`, `step_click_volume`, `step_roll_chords`,
+`toggle_instrument_names`, `step_click_volume`, `step_roll_chords`,
 `toggle_last_chord`, `start_column_naming`, `open_port_list`, `MidiState::toggle_thru` and
 `toggle_thin`), so a setting changed either way cannot differ. The language row opens
 `language_list` over the song; the views folder row is `want_folder(Choose)`. `--panel` opens one

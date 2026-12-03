@@ -133,6 +133,8 @@ pub enum PartsHit {
     ByChannel,
     /// Every part back as the song opened.
     Reset,
+    /// Every part to the next column, the last column's to the first, as Alt+`]`.
+    Rotate,
     /// The song's views.
     Views,
 }
@@ -345,7 +347,7 @@ impl PartsLayout {
             );
             y += rect.h + row_gap(s, density);
         }
-        // Under the rows: Reset and the views. Show every part is in the header, where it is
+        // Under the rows: Reset, Rotate (disabled with one column), and the views. Show every part is in the header, where it is
         // reached in one click however far the rows are scrolled.
         y += s.pt(8.0) - row_gap(s, density);
         let reset = words
@@ -369,8 +371,10 @@ impl PartsLayout {
         } else {
             t
         };
+        let rotate = words.msg("parts-rotate").into_owned();
         let mut buttons = vec![
             (reset, Glyph::Restart, view.reset_armed, PartsHit::Reset),
+            (rotate, Glyph::Rotate, false, PartsHit::Rotate),
             (views, Glyph::Views, false, PartsHit::Views),
         ];
         // The slim panel opens or closes every part's controls at once, first in the line: the
@@ -392,13 +396,22 @@ impl PartsLayout {
             } else {
                 (label.as_str(), None)
             };
-            rows.button(
-                FRect::new(bx, y, each, button_h),
-                face,
-                Style::Chip,
-                *on,
-                *hit,
-            );
+            let rect = FRect::new(bx, y, each, button_h);
+            if *hit == PartsHit::Rotate && view.columns < 2 {
+                // Nothing to rotate, but kept, so the line does not change as columns come and go.
+                rows.push(
+                    rect,
+                    Kind::Button {
+                        label: face.0.to_owned(),
+                        glyph: face.1,
+                        style: Style::ChipDisabled,
+                        on: false,
+                    },
+                    None,
+                );
+            } else {
+                rows.button(rect, face, Style::Chip, *on, *hit);
+            }
         }
         y += button_h;
         // At the foot, as it is seldom changed: the parts by channel.
@@ -1116,6 +1129,7 @@ mod tests {
             PartsHit::Columns(true),
             PartsHit::Select(0),
             PartsHit::Reset,
+            PartsHit::Rotate,
             PartsHit::Views,
             PartsHit::Pin,
             PartsHit::Timelines,
@@ -1250,6 +1264,45 @@ mod tests {
                 "a part not played has no column chip"
             );
         }
+    }
+
+    #[test]
+    fn rotate_sits_between_reset_and_views_and_does_nothing_with_one_column() {
+        let list = parts(6);
+        let lay = |columns| {
+            PartsLayout::new(
+                &Text::debug(),
+                (Scale::new(1.0, false), Locale::English),
+                FRect::new(0.0, 0.0, 1280.0, 720.0),
+                &PartsView {
+                    columns,
+                    ..view(&list)
+                },
+                false,
+                0.0,
+            )
+        };
+        let two = lay(2);
+        let (reset, rotate, views) = (
+            rect_of(&two, PartsHit::Reset),
+            rect_of(&two, PartsHit::Rotate),
+            rect_of(&two, PartsHit::Views),
+        );
+        assert!(reset.y == rotate.y && rotate.y == views.y, "on one line");
+        assert!(reset.x < rotate.x && rotate.x < views.x);
+        let one = lay(1);
+        assert!(
+            !one.rows
+                .widgets
+                .iter()
+                .any(|w| w.hit == Some(PartsHit::Rotate)),
+            "nothing to rotate with one column"
+        );
+        assert_eq!(
+            rect_of(&one, PartsHit::Views).x,
+            views.x,
+            "Views stays where it is, Rotate kept disabled"
+        );
     }
 
     #[test]

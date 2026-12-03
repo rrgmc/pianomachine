@@ -113,6 +113,7 @@ fn main() -> Result<()> {
         Glyph::View,
         Glyph::Settings,
         Glyph::Restart,
+        Glyph::Rotate,
         Glyph::Loop,
         Glyph::Search,
         Glyph::Play,
