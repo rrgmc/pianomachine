@@ -220,7 +220,7 @@ mod tests {
 
     #[test]
     fn a_line_that_is_mostly_digits_is_contact_shaped_on_its_own() {
-        assert_eq!(redact("0**17 3463-1150").as_deref(), Some("0**17 —"));
+        assert_eq!(redact("0**17 5550-0199").as_deref(), Some("0**17 —"));
     }
 
     #[test]
