@@ -197,8 +197,10 @@ screen?" at a glance.
 - **It holds still: no pulse** (2026-12-03; it pulsed twice at first). Two fades in and out drew
   attention to the fading rather than to the part, and the part's notes could not be read while
   the screen moved under them. One change, held, gives the eye the answer instead of a flicker.
-- **Two seconds, easing back over the last fifth of a second**: long enough to find the part,
-  short enough to be gone before it is in the way, and the ease keeps the other parts from
-  snapping back.
+- **Two seconds, fading in over about a tenth of a second and back over four tenths**
+  (2026-12-03): long enough to find the part, short enough to be gone before it is in the way.
+  Neither end snaps. Going down is quicker than coming back up because it answers the click, and
+  a slow start would read as the screen dimming by itself rather than as the click doing
+  something; the song coming back is nothing the player is waiting on, so it takes its time.
 - **The others fade most of the way into the stage, not all of it**: the song stays readable while
   the part is found, and the part is still read against where the rest of the music is.

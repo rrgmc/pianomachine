@@ -297,18 +297,26 @@ pub struct Paint {
 /// How long a part stays picked out after its number is clicked in the Parts panel.
 pub const SPOTLIGHT_FOR: std::time::Duration = std::time::Duration::from_secs(2);
 
-/// How long, at the end of [`SPOTLIGHT_FOR`], the other parts take to come back.
-const SPOTLIGHT_EASE: std::time::Duration = std::time::Duration::from_millis(400);
+/// How long the other parts take to fade back at the start. Quick: it answers the click, and a
+/// slow start would read as the screen dimming by itself.
+const SPOTLIGHT_IN: std::time::Duration = std::time::Duration::from_millis(120);
 
-/// How far back the other parts are `since` a part's number was clicked: all the way at once and
-/// held there, easing back over the last [`SPOTLIGHT_EASE`]; `None` once it is over. It holds
-/// still rather than pulsing, so what the eye is given is one change and then the answer.
+/// How long, at the end of [`SPOTLIGHT_FOR`], the other parts take to come back. Slower than
+/// [`SPOTLIGHT_IN`], so the song returns gently once the part has been found.
+const SPOTLIGHT_OUT: std::time::Duration = std::time::Duration::from_millis(400);
+
+/// How far back the other parts are `since` a part's number was clicked: down over
+/// [`SPOTLIGHT_IN`], held there, and back up over the last [`SPOTLIGHT_OUT`]; `None` once it is
+/// over. It holds still in between rather than pulsing, so what the eye is given is one change
+/// and then the answer.
 pub fn spotlight_strength(since: std::time::Duration) -> Option<f32> {
     if since >= SPOTLIGHT_FOR {
         return None;
     }
     let left = (SPOTLIGHT_FOR - since).as_secs_f32();
-    Some((left / SPOTLIGHT_EASE.as_secs_f32()).min(1.0))
+    let down = since.as_secs_f32() / SPOTLIGHT_IN.as_secs_f32();
+    let up = left / SPOTLIGHT_OUT.as_secs_f32();
+    Some(down.min(up).min(1.0))
 }
 
 /// How far into the stage behind them the other parts' notes fade at full strength: far enough
@@ -898,17 +906,24 @@ mod tests {
     }
 
     #[test]
-    fn a_spotlight_holds_still_and_eases_back_at_its_end() {
+    fn a_spotlight_fades_in_quickly_holds_still_and_comes_back_slower() {
         use std::time::Duration;
         let at = |ms: u64| spotlight_strength(Duration::from_millis(ms));
         let whole = SPOTLIGHT_FOR.as_millis() as u64;
-        // Full from the click and held there, with no pulse along the way.
-        for ms in [0, 400, 800, 1200, 1599] {
+        let (into, back) = (
+            SPOTLIGHT_IN.as_millis() as u64,
+            SPOTLIGHT_OUT.as_millis() as u64,
+        );
+        assert!(into < back, "it fades in faster than it comes back");
+        // Nothing at the click itself, half way down half way through the fade in, full at its
+        // end and held there, with no pulse along the way.
+        assert!(at(0).unwrap() < 0.01);
+        assert!((at(into / 2).unwrap() - 0.5).abs() < 0.01);
+        for ms in [into, 400, 800, 1200, whole - back - 1] {
             assert!(at(ms).unwrap() > 0.99, "{ms} ms");
         }
-        // Easing back over the last stretch, and over at the end.
-        let half_way_back = at(whole - SPOTLIGHT_EASE.as_millis() as u64 / 2).unwrap();
-        assert!((half_way_back - 0.5).abs() < 0.01);
+        // Coming back over the last stretch, and over at the end.
+        assert!((at(whole - back / 2).unwrap() - 0.5).abs() < 0.01);
         assert!(at(whole - 1).unwrap() < 0.01);
         assert_eq!(at(whole), None);
     }
