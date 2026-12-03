@@ -217,8 +217,8 @@ impl BrowserLayout {
         }
         let inner_filters = (inner - modes_w - gap).max(1.0);
 
-        // The filters, wrapping onto more lines when they do not fit on one.
-        // A favorites folder's chip has a star.
+        // The filters, wrapping onto more lines when they do not fit on one: All, Recent and the
+        // packages, then a rule and the favorites folders, each chip with a star.
         let mut filters: Vec<(String, Option<Glyph>, SongFilter)> = vec![
             (words.msg("browser-all").into_owned(), None, SongFilter::All),
             (
@@ -227,13 +227,6 @@ impl BrowserLayout {
                 SongFilter::Recent,
             ),
         ];
-        filters.extend(frame.folders.iter().enumerate().map(|(i, name)| {
-            (
-                name.clone(),
-                Some(Glyph::StarFilled),
-                SongFilter::Favorites(i),
-            )
-        }));
         filters.extend(
             frame
                 .packages
@@ -241,13 +234,35 @@ impl BrowserLayout {
                 .enumerate()
                 .map(|(i, name)| (name.clone(), None, SongFilter::Package(i))),
         );
+        filters.extend(frame.folders.iter().enumerate().map(|(i, name)| {
+            (
+                name.clone(),
+                Some(Glyph::StarFilled),
+                SongFilter::Favorites(i),
+            )
+        }));
         let mut x = margin;
         let mut y = modes_y;
         for (label, glyph, filter) in &filters {
             let w = ui::button_width(text, s, label, *glyph).min(inner_filters);
-            if x > margin && x + w > margin + inner_filters {
+            // The rule before the first folder, kept on the line of the chip after it.
+            let rule = *filter == SongFilter::Favorites(0);
+            let rule_w = if rule { gap + s.pt(1.0).max(1.0) } else { 0.0 };
+            if x > margin && x + rule_w + w > margin + inner_filters {
                 x = margin;
                 y += t + gap;
+            }
+            if rule && x > margin {
+                let line_w = s.pt(1.0).max(1.0);
+                chrome.push(
+                    FRect::new(x, y + t * 0.2, line_w, t * 0.6),
+                    Kind::Fill {
+                        color: theme::LINE,
+                        radius: 0.0,
+                    },
+                    None,
+                );
+                x += line_w + gap;
             }
             chrome.push(
                 FRect::new(x, y, w, t),
@@ -922,8 +937,8 @@ mod tests {
             [
                 SongFilter::All,
                 SongFilter::Recent,
-                SongFilter::Favorites(0),
-                SongFilter::Package(0)
+                SongFilter::Package(0),
+                SongFilter::Favorites(0)
             ]
         );
     }

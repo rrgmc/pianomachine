@@ -270,8 +270,11 @@ starred grows past use; dividing it by naming more folders (*Bach*, *To learn*, 
 KaraokeMachine's remote's answer, and the same reasons hold here: a folder inside a folder would
 have to filter its whole subtree, and the grouping is readable in the name at no cost.
 
-- **Each folder is a filter**, a chip after Recent in the order the folders were made, replacing
-  the one Favorites chip. Ctrl+Left and Ctrl+Right step through them as through the others.
+- **Each folder is a filter**, a chip with a star in the order the folders were made, replacing
+  the one Favorites chip. **The folders come last, after the packages and a thin rule**, so the
+  fixed filters and the packages keep their places as folders are made, and the person's own
+  lists read as a group of their own. Ctrl+Left and Ctrl+Right step through the chips in that
+  order.
 - **The star asks which folder**: it opens a list of the folders, each marked when the song is in
   it, with *New folder* at the bottom; picking one puts the song in it or takes it out, and
   closes the list. Ctrl+D does the same for the song selected or open. **Under a folder's filter

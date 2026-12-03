@@ -489,8 +489,9 @@ title, the artist, the length and the parts. PianoMachine remembers which you ch
   search field first to bring up the keyboard. The **×** in the field, or **Esc**, clears the
   search; with no search, **Esc** quits.
 - The filters under the search show **All** the songs, the **Recent** ones (the songs you opened
-  last, most recent first), the songs of one **favorites folder** (the chips with a star), or the
-  songs of one package. **Ctrl+Left** and **Ctrl+Right** step through them.
+  last, most recent first), the songs of one package, or, last after a thin line, the songs of
+  one **favorites folder** (the chips with a star). **Ctrl+Left** and **Ctrl+Right** step
+  through them.
 - Favorites are kept in **folders**, one level deep, and a song can be in as many as you like.
   Click the **star** on a song, or press **Ctrl+D**, to open the list of folders: the folders the
   song is in are marked, and picking one puts the song in it or takes it out. **New folder…** at

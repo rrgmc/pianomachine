@@ -100,8 +100,8 @@ impl Browser {
         self.refresh(catalog);
     }
 
-    /// Steps to the next filter, or the one before when `back`: All, Recent, each favorites
-    /// folder, then each package, round again.
+    /// Steps to the next filter, or the one before when `back`: All, Recent, each package, then
+    /// each favorites folder, round again, as the chips lie.
     pub fn step_filter(&mut self, catalog: &Catalog, back: bool) {
         let folders = self.folders.len();
         let packages = catalog.packages.len();
@@ -109,8 +109,8 @@ impl Browser {
         let now = match self.filter {
             SongFilter::All => 0,
             SongFilter::Recent => 1,
-            SongFilter::Favorites(f) => 2 + f.min(folders.saturating_sub(1)),
-            SongFilter::Package(p) => 2 + folders + p.min(packages.saturating_sub(1)),
+            SongFilter::Package(p) => 2 + p.min(packages.saturating_sub(1)),
+            SongFilter::Favorites(f) => 2 + packages + f.min(folders.saturating_sub(1)),
         };
         let next = if back {
             (now + count - 1) % count
@@ -120,8 +120,8 @@ impl Browser {
         let filter = match next {
             0 => SongFilter::All,
             1 => SongFilter::Recent,
-            f if f < 2 + folders => SongFilter::Favorites(f - 2),
-            p => SongFilter::Package(p - 2 - folders),
+            p if p < 2 + packages => SongFilter::Package(p - 2),
+            f => SongFilter::Favorites(f - 2 - packages),
         };
         self.set_filter(catalog, filter);
     }
@@ -469,18 +469,27 @@ mod tests {
     }
 
     #[test]
-    fn the_filters_step_round() {
+    fn the_filters_step_round_the_packages_then_the_folders() {
         let mut catalog = catalog();
-        catalog.packages.clear();
+        let manifest = serde_json::from_str(
+            r#"{"format": 1, "package": {"id": "p", "name": "P", "version": "1"}, "songs": []}"#,
+        )
+        .unwrap();
+        catalog.packages = vec![pm_pkg::Package {
+            path: "p.pmpkg".into(),
+            manifest,
+        }];
         let mut b = Browser::new(&catalog, Vec::new(), folders(&["Favorites", "Bach"]));
         b.step_filter(&catalog, false);
         assert_eq!(b.filter, SongFilter::Recent);
+        b.step_filter(&catalog, false);
+        assert_eq!(b.filter, SongFilter::Package(0));
         b.step_filter(&catalog, false);
         assert_eq!(b.filter, SongFilter::Favorites(0));
         b.step_filter(&catalog, false);
         assert_eq!(b.filter, SongFilter::Favorites(1));
         b.step_filter(&catalog, false);
-        assert_eq!(b.filter, SongFilter::All, "no package, so round to All");
+        assert_eq!(b.filter, SongFilter::All, "round to All");
         b.step_filter(&catalog, true);
         assert_eq!(b.filter, SongFilter::Favorites(1));
     }
