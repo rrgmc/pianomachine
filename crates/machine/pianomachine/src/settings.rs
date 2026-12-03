@@ -56,6 +56,10 @@ pub struct Settings {
     /// The songs starred in the song list, by their catalog key, in the order starred.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub favorites: Vec<String>,
+    /// The only language whose songs the song list shows (`pt`), chosen with its language chip;
+    /// unset shows every song.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub song_language: Option<String>,
 }
 
 /// A window's place on the desktop.
@@ -86,6 +90,7 @@ impl Default for Settings {
             soundfont: None,
             recent: Vec::new(),
             favorites: Vec::new(),
+            song_language: None,
         }
     }
 }

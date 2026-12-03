@@ -212,6 +212,7 @@ mod tests {
         "columns-",
         "notice-",
         "language-",
+        "song-language-",
         "list-",
         "audio-",
         "bank-",
@@ -232,6 +233,7 @@ mod tests {
             include_str!("midi.rs"),
             include_str!("opened.rs"),
             include_str!("practice.rs"),
+            include_str!("song_language.rs"),
             include_str!("views_menu.rs"),
         ];
         sources

@@ -235,6 +235,17 @@ most recent first. The songs lie in as many columns as the window has room for, 
 length and how many parts it has, so the list reads at a glance on a tablet as on a desktop. The
 arrows move through them; Ctrl+Left and Ctrl+Right step the filters, as typing takes the letters.
 
+**A language chip after the filters shows only the songs in one language, and is remembered**
+(2026-12-03). Its list names each language the songs are in, in the app's language, with how many
+songs, the most songs first, under *Every language*; Ctrl+Up and Ctrl+Down step through it as
+Ctrl+Left and Ctrl+Right step the filters. The language narrows whichever filter is on rather than
+being one more filter beside them, so *Favorites in Portuguese* is one choice away. A tag counts
+by its language alone (`pt-BR` is Portuguese), since a player chooses songs by the words they can
+read, not by the region. It is remembered because a player who reads one language wants that list
+every time the app starts; a language no song is in any more reads as every language, so a
+package taken away cannot leave the list empty. A song with no language set shows only under
+*Every language*, and the chip is left out until some song has one.
+
 **F10 opens the packages folder in the system's file manager** (2026-12-02), on the song list and
 the song screen, as KaraokeMachine's F10 does: the quickest way to put a package there or take one
 out. It is made first if it is not there yet. Not on iOS or Android, which have nothing that shows

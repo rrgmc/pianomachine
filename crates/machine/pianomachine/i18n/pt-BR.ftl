@@ -61,7 +61,7 @@ keys-thin = enxugar para uma ligação lenta
 
 ## A lista de músicas
 
-songs-keys = Digite para buscar  Setas escolher  Enter tocar  Ctrl+D estrela  Ctrl+Esq/Dir filtro  Esc sair  Ctrl+L idioma
+songs-keys = Digite para buscar  Setas escolher  Enter tocar  Ctrl+D estrela  Ctrl+Esq/Dir filtro  Ctrl+Cima/Baixo idioma das músicas  Esc sair  Ctrl+L idioma
 songs-count = { $shown } de { $total ->
     [one] { $total } música
    *[other] { $total } músicas
@@ -84,6 +84,41 @@ songs-none-files = Nenhuma música ainda: copie pacotes .pmpkg para a pasta Pian
 songs-no-match = Nenhuma música encontrada.
 songs-no-recent = As músicas que você abrir aparecem aqui.
 songs-no-favorites = Marque uma música com a estrela para achá-la aqui.
+
+## O botão de idioma da lista de músicas e sua lista
+
+song-language-chip = Idioma: { $language }
+song-language-chip-any = Idioma: todos
+song-language-title = Mostrar as músicas em
+song-language-any = Todos os idiomas
+song-language-count = { $language } ({ $count })
+song-language-en = Inglês
+song-language-pt = Português
+song-language-es = Espanhol
+song-language-fr = Francês
+song-language-de = Alemão
+song-language-it = Italiano
+song-language-nl = Holandês
+song-language-sv = Sueco
+song-language-no = Norueguês
+song-language-da = Dinamarquês
+song-language-fi = Finlandês
+song-language-pl = Polonês
+song-language-cs = Tcheco
+song-language-hu = Húngaro
+song-language-ro = Romeno
+song-language-ru = Russo
+song-language-uk = Ucraniano
+song-language-el = Grego
+song-language-tr = Turco
+song-language-he = Hebraico
+song-language-ar = Árabe
+song-language-hi = Híndi
+song-language-ja = Japonês
+song-language-ko = Coreano
+song-language-zh = Chinês
+song-language-id = Indonésio
+song-language-la = Latim
 songs-added = { $package }: { $count ->
     [one] { $count } música
    *[other] { $count } músicas

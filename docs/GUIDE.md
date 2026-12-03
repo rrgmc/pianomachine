@@ -487,6 +487,11 @@ title, the artist, the length and the parts. PianoMachine remembers which you ch
 - The filters under the search show **All** the songs, the **Recent** ones (the songs you opened
   last, most recent first), your **Favorites**, or the songs of one package. **Ctrl+Left** and
   **Ctrl+Right** step through them.
+- The **Language** button after the filters lists the languages the songs are sung in, each with
+  how many songs, and shows only the songs in the one you pick, under whichever filter is on;
+  **Every language** shows them all again. **Ctrl+Up** and **Ctrl+Down** step through the
+  languages. PianoMachine remembers your choice. The button shows once a package says the language
+  of at least one song; a song whose package does not say it shows only under Every language.
 - Click the **star** on a song, or press **Ctrl+D**, to make it a favorite, and again to undo it.
   A song opened from the list has the same star after its name in the title row. Recent and
   Favorites are kept on each computer or tablet, with your other settings.

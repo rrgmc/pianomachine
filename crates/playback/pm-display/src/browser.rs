@@ -54,6 +54,8 @@ pub enum BrowserHit {
     ClearSearch,
     /// A filter.
     Filter(SongFilter),
+    /// The language chip, which opens the list of the songs' languages.
+    Language,
     /// A song, by its place among those in view.
     Song(usize),
     /// A song's star, by its place among those in view.
@@ -73,6 +75,9 @@ pub struct BrowserFrame<'a> {
     pub scale: Scale,
     /// The packages' names, a filter each.
     pub packages: &'a [String],
+    /// What the language chip says, after the filters; `None` leaves it out, as when no song
+    /// has a language.
+    pub language: Option<&'a str>,
     /// The language of what this crate words.
     pub locale: pm_locale::Locale,
     /// Whether the songs are a table, a line each with a column for each thing known, rather
@@ -89,6 +94,8 @@ pub struct BrowserView<'a> {
     pub typing: bool,
     /// The filter chosen.
     pub filter: SongFilter,
+    /// Whether a language is chosen, so its chip is drawn lit.
+    pub language: bool,
     /// The rows in view, from the list's first.
     pub rows: &'a [BrowserRow],
     /// Which of `rows` is selected, if it is in view.
@@ -231,9 +238,18 @@ impl BrowserLayout {
                 .enumerate()
                 .map(|(i, name)| (name.clone(), SongFilter::Package(i))),
         );
+        let mut chips: Vec<(String, BrowserHit)> = filters
+            .into_iter()
+            .map(|(label, filter)| (label, BrowserHit::Filter(filter)))
+            .collect();
+        chips.extend(
+            frame
+                .language
+                .map(|label| (label.to_owned(), BrowserHit::Language)),
+        );
         let mut x = margin;
         let mut y = modes_y;
-        for (label, filter) in &filters {
+        for (label, hit) in &chips {
             let w = ui::button_width(text, s, label, None).min(inner_filters);
             if x > margin && x + w > margin + inner_filters {
                 x = margin;
@@ -247,7 +263,7 @@ impl BrowserLayout {
                     style: Style::Chip,
                     on: false,
                 },
-                Some(BrowserHit::Filter(*filter)),
+                Some(*hit),
             );
             x += w + gap;
         }
@@ -291,6 +307,12 @@ impl BrowserLayout {
             size: frame.size,
             scale: s,
         }
+    }
+
+    /// The frame's width and height, in pixels, that the list was laid out in.
+    #[must_use]
+    pub fn size(&self) -> (f32, f32) {
+        self.size
     }
 
     /// How many songs are in view at once.
@@ -771,10 +793,12 @@ pub fn draw_browser(
     let s = layout.scale;
     let mut chrome = layout.chrome.clone();
     for widget in &mut chrome.widgets {
-        if let (Kind::Button { on, .. }, Some(BrowserHit::Filter(filter))) =
-            (&mut widget.kind, widget.hit)
-        {
-            *on = filter == view.filter;
+        match (&mut widget.kind, widget.hit) {
+            (Kind::Button { on, .. }, Some(BrowserHit::Filter(filter))) => {
+                *on = filter == view.filter;
+            }
+            (Kind::Button { on, .. }, Some(BrowserHit::Language)) => *on = view.language,
+            _ => {}
         }
     }
     // The product's name, which is not translated, and the subtitle.
@@ -832,6 +856,7 @@ mod tests {
             size,
             scale: Scale::new(1.0, touch),
             packages,
+            language: Some("Language: any"),
             locale: pm_locale::Locale::English,
             table: false,
         };
@@ -845,6 +870,7 @@ mod tests {
             size: (1280.0, 800.0),
             scale: Scale::new(1.0, false),
             packages: &[],
+            language: None,
             locale: pm_locale::Locale::English,
             table: true,
         };
@@ -912,6 +938,13 @@ mod tests {
                 SongFilter::Package(0)
             ]
         );
+        let last = l
+            .chrome
+            .widgets
+            .iter()
+            .rev()
+            .find_map(|w| w.hit.filter(|h| !matches!(h, BrowserHit::Table(_))));
+        assert_eq!(last, Some(BrowserHit::Language), "after the filters");
     }
 
     #[test]
