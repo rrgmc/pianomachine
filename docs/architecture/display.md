@@ -68,6 +68,13 @@ keyboard and the text.
   and held shows the two. Keys outside the keyboard's range are not drawn. `Shown::held_drums`,
   the keys held on the drum channels (10, or as the instrument's own GS SysEx makes them), marks the drum strip's pads the same way, by
   `DrumLane::of_key`; with no strip shown they mark nothing.
+- **The chord played** (`Shown::played_chord`, the name the app made) is drawn by the `played`
+  module after the keyboards, once, on a plate at the left end of the first column's keys and
+  just above the line the notes reach (`played::plate` places it and gives `None` where there is
+  no room). The app names it: `App::name_played_chord` masks `Midi::held` to the keys under
+  `App::chord_split` and gives them to `pm_song::name_held` each frame, keeping the string so a
+  frame makes none. See
+  [the decision](../decisions/display.md#the-chord-played-on-a-midi-instrument-can-be-named-above-the-keys).
 - **The player's transpose** (`Shown::transpose`) moves melodic notes onto the keys they sound
   on before they reach the views, and `Screen::for_song(song, parts, transpose)` fits the keyboard
   to the transposed range; the app makes the screen again when the transpose changes.

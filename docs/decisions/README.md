@@ -62,6 +62,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [Chords can be shown on the piano rolls, from the chart or detected per part](display.md#chords-can-be-shown-on-the-piano-rolls-from-the-chart-or-detected-per-part)
 - [Beat lines can be drawn on the piano rolls](display.md#beat-lines-can-be-drawn-on-the-piano-rolls)
 - [The last chord can be named in the columns' corner](display.md#the-last-chord-can-be-named-in-the-columns-corner)
+- [The chord played on a MIDI instrument can be named above the keys](display.md#the-chord-played-on-a-midi-instrument-can-be-named-above-the-keys)
 
 ## [Playback](playback.md)
 

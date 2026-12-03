@@ -704,3 +704,35 @@ start** (2026-12-02).
   chord stays until the song ends.
 - **Top-right**: the column's number and its icons hold the top-left corner.
 - **Experimental**: like the chords on the columns it builds on.
+
+## The chord played on a MIDI instrument can be named above the keys
+
+**The keys held on the MIDI input are named as a chord, once, above the left end of the keys:
+only those under a split, the left hand's. An experimental setting, off by default, with a split
+that can be set, middle C at first; `--played-chord on|off` and `--chord-split KEY` at the start**
+(2026-12-03).
+
+- **Why**: the keys held already show on the keyboard, key by key. What a player learning to comp
+  wants to know is what they add up to, and whether it is the chord the song is on. Naming them
+  answers that without taking the eyes off the hands.
+- **The left hand only**: a chord player holds the harmony in the left hand and plays the tune or
+  a fill with the right, so reading every key held would rename the chord at every passing melody
+  note. **A split the player sets**, rather than a fixed one: a keyboard is split where its player
+  splits it, and the app is for any instrument, not the piano alone. Middle C to start, where a
+  pianist's hands part; the keys of a piano are the range it can be set to.
+- **Named exactly, or not at all**: the pitch classes held must be a chord's tones, no more and
+  no fewer, and the lowest key held is the bass, so an inversion names itself (`C/E`). Three
+  pitch classes at least, as a window of a part needs on the columns. Keys that spell nothing the
+  app knows are left unnamed, as a part that holds no chord is: a confident wrong name is worse
+  than none to someone still learning the shape. Where one set of pitch classes is two chords'
+  (`Csus2` and `Gsus4`, `Cm7` and `Eb6`), the one rooted on the bass wins: the player's own
+  lowest note says which they mean.
+- **Above the left end of the keys, in the accent**: at the left so it never moves, as the chord
+  names on the columns are, and just over the line the notes reach, so it is where the hands are.
+  In the accent, which is what is played everywhere else in the app, so it reads apart from the
+  song's own chords on the columns, which are blue; on a half-clear plate, so a note about to
+  land under it still reads. Drawn once, not per column: one pair of hands plays one instrument.
+- **With MIDI only**: a build without the `midi` feature has no instrument to hold a chord on,
+  and no rows for it in Settings.
+- **Experimental**: whether the split is the right way to say which keys are the chord, and
+  whether a name this strict says enough, are still being tried.
