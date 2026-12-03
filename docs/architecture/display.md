@@ -104,7 +104,7 @@ keyboard and the text.
   everything after works on that `Shown`, while the labels and the Parts panel keep the columns' own
   numbers. A frame without `Shown` keeps the whole song's range. The window's width never limits
   the columns: their keys narrow to share it, and a column whose white keys fall under `NARROW_WHITE`
-  (12 pixels) draws a warning band under its number (`too_narrow`, `draw_too_narrow`). `keys_shown` counts the white keys the columns show
+  (12 pixels) draws a warning band under its number (`too_narrow`, `draw_too_narrow`). `keys_shown` counts the white keys the columns of keys show
   together, for the drum strip's narrowing; with auto-fit, `sections::widest_together`, the most
   white keys the columns' sections show at once (each column taking its wider section for a glide's
   length around any change), from the same cached `Fitted` sections `draw` uses
@@ -126,11 +126,11 @@ keyboard and the text.
   white-key width over the union of the two ranges, cutting key spans at the interpolated edges
   (the only clip, since every note and key is drawn through `span`). `draw_fit_change` draws
   `Sections::change_within` the lookahead as a falling line. `drum_strip` still sizes the
-  lanes from `column_ranges`. `lay_out_columns` gives every column one white-key width, left to right
-  `COLUMN_GAP` apart, centered together when capped. Each column has its own `Frame` and its own
-  `Lit`, since the keyboards share key numbers; `draw_notes` sends a part's notes to its column's
-  frame (drum guides to the first, as every frame shares the strip), and the drum pads take lit
-  lanes from all of them. Only parts played fall, on any column: a part's column only says where it
+  lanes from `column_ranges`. `lay_out_columns` gives every column of keys one white-key width,
+  left to right `COLUMN_GAP` apart, centered together when capped. Each column has its own `Frame`
+  and its own `Lit`, since the keyboards share key numbers; `draw_notes` sends a part's notes to its
+  column's frame (drum guides to the first column of keys, as those frames share the strip), and
+  each set of drum pads takes lit lanes from the columns whose drums fall in it (`Stage::strips`). Only parts played fall, on any column: a part's column only says where it
   falls once played. Until 2026-12-01 a column with no part played on it watched, drawing its
   parts' notes dimmed (a `watched` list in `sort_notes`); until 2026-12-03 no part played anywhere
   put the whole screen in watch mode (`watches`, with `Shown::focus` and `Screen::focus_hidden`
@@ -145,10 +145,10 @@ keyboard and the text.
   test move down with it.
 - **Chords on the columns** (`Shown::roll_chords`, a `RollChords`: off, the chart, detected, struck) are
   drawn by `Screen::draw_roll_chords` once the frames are laid out and after `draw_notes`, so they
-  lie over the notes; never with the drums alone. See [Chords on the columns](#chords-on-the-columns).
+  lie over the notes; never on a column of drums. See [Chords on the columns](#chords-on-the-columns).
   **Beat lines** (`Shown::beat_lines`) are drawn before `draw_notes`, under the notes, by
   `roll_chords::draw_beats`, and across the drum strip by `roll_chords::draw_beats_across`,
-  with the drums alone too. **The last chord** (`Shown::last_chord`) is drawn by
+  and across every column of drums. **The last chord** (`Shown::last_chord`) is drawn by
   `roll_chords::draw` with the chords, in the column's top-right corner (`last_passed` picks the
   last mark started at or before `now_us`, `draw_last` draws it on a plate).
 
@@ -225,17 +225,33 @@ part by `Screen::for_song`:
   hit lighter or darker by its `HitLevel` (`HitLevel::fill`), with a white line at its top or
   bottom (`level_line`) when the hit is tall enough for one; its melodic notes, if any, go to the column.
 
+**Columns have a kind** (`ColumnKind`): `Keys`, or `Drums` for a column where the only parts
+falling are drum parts (`Screen::column_kinds`; the every column has every part, so it is keys in
+any song with a melody). `Screen::stage` lays the stage out once into a `Stage` (the kinds, a
+`Keyboard` per column, the strip beside the keys and auto-fit's glide), which `draw` and `pad_hit`
+both use, so a click finds the pad drawn. Every column gets a `Keyboard`; for a column that is
+not of keys it is laid across the column only for its edges, so the gaps, labels, cursor frame and
+`Frame` work for any kind, and `draw` skips its keys, octave lines, beat lines, chords and fit
+changes. `lay_out_columns` gives a column of drums an even share of the width (`width / columns`)
+and the columns of keys the rest, one white-key width; with no drum column it is as before.
+`columns_kept` keeps a column where only drums are played, and with no melody falling anywhere
+keeps only those. A new kind is a new `ColumnKind` arm, its test in `column_kinds`, and its drawing
+where `draw` matches on the kind.
+
 **The drum strip** (`DrumStrip`, in `Frame::drums`) is laid out by the screen for each frame: left
-of the keyboard, which `Keyboard::within` lays out in the rest of the width, and only when the frame
-draws drums (a part with drums falls, or `Shown::drums_always` in a song with
-drums; `Screen::shows_drums`) and a part falls at all. When no melodic note is drawn (`Screen::draws_melody`), the strip
-is `detailed`: a lane per `DrumSound` (13) across the whole width, and `draw` lays out no keyboard
-(a zero-width one keeps `Frame` whole) and skips auto-fit. The strip's lanes are numbered by slot
+of the columns, which `lay_out_columns` lays out in the rest of the width, and only when drums fall
+on a column of keys (the every column's, a drum part played on a column with a melody, or with
+`Shown::drums_always` the guides of the drum parts not played; `Screen::drum_strip`) and a part
+falls at all. A column of drums has lanes of its own instead (`Stage::drums`): `detailed`, a lane
+per `DrumSound` (13) across the column. `Stage::strips` lists every set of lanes with the columns
+whose `Lit` lights its pads, the strip from every column of keys, a column of drums from its own;
+`sort_notes` puts a drum part's notes on its own column of drums as well as on the every column.
+Guides go to the first column of keys, where the strip is. The strip's lanes are numbered by slot
 (`slot_of_key`, `slot_lane`, `slot_x`), and `Lit::lanes` is by slot; muting stays by `DrumLane`, so
 a finer pad mutes its whole drum. With `drums_always` and parts played, `draw_notes` gathers the drum
 notes of the parts not played into guide lists, drawn first with `Look::Dim` through `DrumLanes`
 whatever the part's view. Its lanes are as wide
-as the widest label needs in the small font while a drum part is played (`Screen::drums_played`),
+as the widest label needs in the small font while drums fall in it,
 `NARROW_LANE` (60%) of that otherwise, at most 35% of the window between them, and narrower,
 down to `Screen::narrowest_lane`, when the white keys of every column would get less than
 `COMFORT_WHITE` each; `Shown::narrow_lanes` pins them at that narrowest whatever room there is. The
@@ -343,7 +359,7 @@ sets `Shown::every` while it is on, and the screen draws a column of its own, fi
 part on it (labeled 0, *Every part*), the parts' own columns after it as played. `Place` keeps a
 part's own column (`own`) apart from where it falls on the screen (`column`, one more with the
 every column); `sort_notes` gives the every column a list of its own, holding the drums too so
-they fall in the lanes once. With no part played the every column is alone on the screen, the
+they fall in the strip once, and again on their own column when it is a column of drums. With no part played the every column is alone on the screen, the
 parts' own columns being all empty (`columns_kept`), so it takes the whole width. A click is a `PartsHit`, worked out from the same
 layout that draws it.
 
