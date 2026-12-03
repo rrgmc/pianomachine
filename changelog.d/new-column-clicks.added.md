@@ -1,1 +1,0 @@
-A right-click on a part's column chip, or a middle-click on its View, puts the part alone on a new column, or on the last column when no other part is played there; Alt+Shift with a number does the same.

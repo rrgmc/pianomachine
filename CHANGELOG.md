@@ -5,6 +5,41 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.10.0] - 2026-12-03
+
+### Added
+
+- Favorites have folders, one level deep: the star asks which folder a song goes in, each folder
+  is a filter in the song list, and folders are made, renamed and deleted from the same list. The
+  songs starred before become the first folder, *Favorites*.
+- Favorites can be exported to a file and imported from one; importing adds to the folders on the
+  device and never replaces them.
+- A right-click on a part's column chip, or a middle-click on its View, puts the part alone on a new column, or on the last column when no other part is played there; Alt+Shift with a number does the same.
+- In the Parts panel, clicking a part's Play or View role that is already set moves the part to the
+  next column, as a click on its column number does.
+- A right-click on a part's Play or View role in the Parts panel makes it the only part falling on
+  its column.
+- The song list has a Language button that shows only the songs in one language, under any filter;
+  Ctrl+Up and Ctrl+Down step through the languages, and the choice is remembered.
+- Click a part's number in the Parts panel to make its notes blink twice on every column they
+  fall on, to find them on the screen.
+
+### Changed
+
+- The drums of a part you are not playing, shown with D, fall in full color like every other note.
+- The slim Parts panel has the timelines button too, and the part under the cursor stands out, lit and outlined like the song browser's chosen song.
+- Colored by pitch, the white keys take the rainbow's colors in order up the scale: C red, D orange, E yellow, F green, G blue, A purple, B pink. Sharps stay a darker shade of the note below.
+- Show every part adds a column of its own, numbered 0, on which every part falls; the other
+  columns, the first included, go on showing the parts as their roles say.
+- Each part's notes fall in its full color, and the parts list draws the part's number and timeline in that same color.
+- A sounding note's edge lights white, so it stands out on any part's color.
+- G now draws each part's timeline faintly under its name in the Parts panel, wider than before, instead of in place of its roles: the roles stay, and the slim panel shows the timelines too.
+- The part timelines are on at first, also for anyone who had turned the old ones off, and still remembered between runs; `--no-timelines` hides them for a run.
+
+### Fixed
+
+- The click that brings the window to the front acts too, instead of being lost.
+
 ## [0.9.0] - 2026-12-03
 
 ### Added
