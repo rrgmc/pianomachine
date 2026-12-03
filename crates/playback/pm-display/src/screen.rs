@@ -171,6 +171,9 @@ pub struct Shown<'a> {
     pub column: &'a [u8],
     /// How many columns there are, side by side: at least one.
     pub columns: u8,
+    /// Whether a column of its own, left of [`Shown::columns`], shows every part falling, whatever
+    /// is played (Show every part): the columns after it show the parts played, as without it.
+    pub every: bool,
     /// Whether falling notes carry their note's name. While they do, the drum lanes narrow sooner,
     /// so the keys are wide enough for a sharp's name on one line.
     pub note_names: bool,
@@ -237,6 +240,8 @@ pub struct Screen {
     views: Vec<Box<dyn PartView>>,
     /// Whether each part, by part number, has drum notes.
     drum_parts: Vec<bool>,
+    /// Every part, as played: what falls on [the every column](Shown::every).
+    all: Vec<bool>,
     /// Each part's color when notes are colored by part, by part number: see
     /// [`crate::color::part_colors`].
     part_colors: Vec<Rgb>,
@@ -294,9 +299,9 @@ impl Default for Screen {
 /// The sections of auto-fit for one choice of parts.
 #[derive(Debug)]
 struct Fitted {
-    /// The parts played and hidden, and each part's column and how many columns, they were made
-    /// for.
-    key: (Vec<bool>, Vec<bool>, Vec<u8>, u8),
+    /// The parts played and hidden, each part's column, how many columns, and whether the every
+    /// column shows, they were made for.
+    key: (Vec<bool>, Vec<bool>, Vec<u8>, u8, bool),
     /// Each column's sections.
     columns: Vec<Sections>,
 }
@@ -339,6 +344,10 @@ impl Screen {
         (195, 165, 125),
     ];
 
+    /// The color of [the every column](Shown::every)'s number chip: a neutral one, as no part's
+    /// Play box is in it.
+    const EVERY_COLOR: Rgb = (215, 215, 222);
+
     /// The color of column `column`, from 0, out of `columns`: none with a single column, which
     /// needs telling from no other. A column past the last is the last, as its parts fall there.
     pub(crate) fn column_color(column: u8, columns: u8) -> Option<Rgb> {
@@ -375,6 +384,7 @@ impl Screen {
             lookahead_us: 3_000_000,
             views: Vec::new(),
             drum_parts: Vec::new(),
+            all: Vec::new(),
             part_colors: Vec::new(),
             has_drums: false,
             part_keys: Vec::new(),
@@ -425,6 +435,7 @@ impl Screen {
         screen.has_lyrics = !song.lyrics.is_empty();
         screen.has_chords = !song.chord_marks.is_empty();
         screen.drum_parts = vec![false; parts.parts.len()];
+        screen.all = vec![true; parts.parts.len()];
         screen.part_colors =
             crate::color::part_colors(parts.parts.iter().map(|part| part.program.is_none()));
         screen.part_keys = vec![None; parts.parts.len() + 1];
@@ -793,36 +804,60 @@ impl Screen {
         // Labeled whenever there are several columns, as the Play boxes are colored then, even
         // with one drawn; and whenever a column is named, or being named.
         let named = overlay.column_names.iter().any(|n| !n.is_empty());
+        let every = shown.is_some_and(|s| s.every) && !drums_only;
         let mut labels = self.column_labels.borrow_mut();
         labels.clear();
-        if columns_set > 1 || named || overlay.column_naming.is_some() {
+        if columns_set > 1 || every || named || overlay.column_naming.is_some() {
             let icons = self.column_icons(&overlay.parts, usize::from(columns_set));
+            let every_icons = self.every_icons(&overlay.parts);
+            let every_name = overlay.words().msg("screen-every-column");
             let side = Self::note_side(text);
-            for ((board, empty), &number) in drawn.iter().zip(&empty).zip(&numbers) {
-                let color = Self::COLUMN_COLORS[usize::from(number) % Self::COLUMN_COLORS.len()];
-                let icons = icons
-                    .get(usize::from(number))
-                    .map_or(&[][..], Vec::as_slice);
-                let label = ColumnLabel {
-                    number: u32::from(number) + 1,
-                    name: overlay
-                        .column_names
-                        .get(usize::from(number))
-                        .map_or("", String::as_str),
-                    typing: overlay.column_naming == Some(number),
-                    color,
-                    icons,
-                    side,
+            // The every column first, numbered 0 and never named; then the parts' own columns.
+            let numbers = every
+                .then_some(None)
+                .into_iter()
+                .chain(numbers.iter().map(|&n| Some(n)));
+            for ((board, empty), number) in drawn.iter().zip(&empty).zip(numbers) {
+                let label = match number {
+                    None => ColumnLabel {
+                        number: 0,
+                        name: &every_name,
+                        typing: false,
+                        color: Self::EVERY_COLOR,
+                        icons: &every_icons,
+                        side,
+                    },
+                    Some(number) => ColumnLabel {
+                        number: u32::from(number) + 1,
+                        name: overlay
+                            .column_names
+                            .get(usize::from(number))
+                            .map_or("", String::as_str),
+                        typing: overlay.column_naming == Some(number),
+                        color: Self::COLUMN_COLORS[usize::from(number) % Self::COLUMN_COLORS.len()],
+                        icons: icons
+                            .get(usize::from(number))
+                            .map_or(&[][..], Vec::as_slice),
+                        side,
+                    },
                 };
                 let spot = draw_column_number(canvas, text, board, &label, *empty, (top, height))?;
-                labels.push((spot, number));
+                if let Some(number) = number {
+                    labels.push((spot, number));
+                }
             }
         }
         drop(labels);
         // The column of the part under the parts list's cursor, framed where its notes fall, down
         // to the line they reach: the keys stay unframed.
         let cursor_column = shown.and_then(|s| {
-            self.cursor_column(overlay.parts_cursor, s.played, s.column, drawn.len())
+            let column = self.cursor_column(
+                overlay.parts_cursor,
+                s.played,
+                s.column,
+                drawn.len() - usize::from(every),
+            )?;
+            Some(column + usize::from(every))
         });
         if let Some(board) = cursor_column.and_then(|r| drawn.get(r)) {
             draw_column_frame(canvas, board, top, hit_y - 2.0)?;
@@ -883,7 +918,8 @@ impl Screen {
         shown: Shown,
         width: f32,
     ) -> Option<DrumStrip> {
-        if !self.shows_drums(shown.played, shown.hidden, shown.drums_always) {
+        let falling = self.falling(&shown);
+        if !self.shows_drums(falling, shown.hidden, shown.drums_always) {
             return None;
         }
         if !self.draws_melody(shown) {
@@ -909,7 +945,7 @@ impl Screen {
         // Lanes as wide as their names only while a drum part is played: watching, or beside a
         // melody played, they are narrower, their names shrunk or turned sideways.
         let named = (label_w + 12.0).max(36.0);
-        let wanted = if self.drums_played(shown.played) {
+        let wanted = if self.drums_played(falling) {
             named
         } else {
             (named * Self::NARROW_LANE).max(Self::MIN_LANE)
@@ -938,6 +974,12 @@ impl Screen {
         drums_played || watched_drums || drums_always && self.has_drums
     }
 
+    /// The parts that fall somewhere for `shown`: every part while [the every
+    /// column](Shown::every) shows, otherwise those played.
+    fn falling<'a>(&'a self, shown: &Shown<'a>) -> &'a [bool] {
+        if shown.every { &self.all } else { shown.played }
+    }
+
     /// Whether a part with drums is among `played`.
     fn drums_played(&self, played: &[bool]) -> bool {
         played
@@ -951,10 +993,13 @@ impl Screen {
     /// are alone on the screen.
     fn draws_melody(&self, shown: Shown) -> bool {
         let on = |of: &[bool], part: usize| of.get(part).copied().unwrap_or(false);
-        let watching = watches(shown.played);
+        let falling = self.falling(&shown);
+        let watching = watches(falling);
         (0..self.part_keys.len())
-            .filter(|&part| self.part_keys[part].is_some() && !hidden(part, shown))
-            .any(|part| watching || on(shown.played, part))
+            .filter(|&part| {
+                self.part_keys[part].is_some() && (on(falling, part) || !hidden(part, shown))
+            })
+            .any(|part| watching || on(falling, part))
     }
 
     /// The parts drawn as hidden, by slot of `part_keys` (the parts, then the notes in no part):
@@ -967,7 +1012,7 @@ impl Screen {
             .map(|part| {
                 part == parts
                     || on(shown.hidden, part)
-                    || part != shown.focus && place.column(part) == 0
+                    || part != shown.focus && place.own(part) == 0
             })
             .collect()
     }
@@ -980,7 +1025,7 @@ impl Screen {
         let place = Place::of(shown);
         let mut used = vec![false; place.count];
         for part in (0..self.views.len()).filter(|&p| self.part_keys[p].is_some()) {
-            used[place.column(part)] = true;
+            used[place.own(part)] = true;
         }
         if !used.contains(&true) {
             used[0] = true;
@@ -993,7 +1038,7 @@ impl Screen {
             .map(|part| {
                 // Past every kept column, or on a dropped one: then the part has no melodic notes,
                 // so any column does; the first kept one at or before it.
-                let own = place.column(part) as u8;
+                let own = place.own(part) as u8;
                 numbers.iter().rposition(|&n| n <= own).unwrap_or(0) as u8
             })
             .collect();
@@ -1017,6 +1062,17 @@ impl Screen {
         (drawn > 1 && melodic && played.get(part).copied().unwrap_or(false))
             .then(|| usize::from(column.get(part).copied().unwrap_or(0)))
             .filter(|&r| r < drawn)
+    }
+
+    /// The kind pictures over [the every column](Shown::every): every melodic part of `parts`, in
+    /// the list's order, in the part's color when notes are colored by part.
+    fn every_icons(&self, parts: &[PartLine]) -> Vec<(PartKind, Rgb)> {
+        parts
+            .iter()
+            .enumerate()
+            .filter(|&(i, _)| self.part_keys.get(i).is_some_and(Option::is_some))
+            .map(|(_, part)| (part.kind, part.color.unwrap_or((200, 200, 212))))
+            .collect()
     }
 
     /// The kind pictures over each of `columns` columns, beside its number: every melodic part
@@ -1048,13 +1104,23 @@ impl Screen {
     /// parts hidden and `place` their columns, as slots of `part_keys`, one list per column: on
     /// each, its melodic parts played; while the screen [watches](watches), its parts not hidden,
     /// failing that all of its melodic parts. A column with no melodic part played on it has none.
+    /// [The every column](Shown::every), first when there is one, has every part's.
     fn column_parts(&self, played: &[bool], hidden: &[bool], place: Place) -> Vec<Vec<usize>> {
         let on = |part: usize, flags: &[bool]| flags.get(part).copied().unwrap_or(false);
         let melodic = |part: &usize| self.part_keys[*part].is_some();
         let slots = 0..self.part_keys.len();
         let watching = watches(played);
-        (0..place.count)
+        let parts = self.views.len();
+        (0..place.total())
             .map(|column| {
+                if place.every && column == 0 {
+                    // The every column: every part's melodic notes, but the notes in no part.
+                    return slots
+                        .clone()
+                        .filter(melodic)
+                        .filter(|&p| p < parts)
+                        .collect();
+                }
                 let mine: Vec<usize> = slots
                     .clone()
                     .filter(melodic)
@@ -1147,6 +1213,7 @@ impl Screen {
             shown.hidden.to_vec(),
             shown.column.to_vec(),
             shown.columns,
+            shown.every,
         );
         let mut fitted = self.fitted.borrow_mut();
         if fitted.as_ref().is_none_or(|f| f.key != key) {
@@ -1202,17 +1269,23 @@ impl Screen {
         let mut boxes = vec![Vec::new(); frames.len()];
         // One column per frame: a part on a column past them falls on the last.
         let place = Place {
-            count: frames.len(),
+            count: frames.len().saturating_sub(usize::from(shown.every)).max(1),
             ..Place::of(&shown)
         };
         // A part's notes fall in one color, played or not, as its name's chip is drawn: a color
         // that changed at every click read as another part.
         let look = Look::Dim;
-        let [guide, by_part] = self.sort_notes(shown, frames[0].now_us);
-        // Each list with its look, and whether it holds guides.
-        let layers = [(&guide, Look::Dim, true), (&by_part, look, false)];
+        let [guide, every, by_part] = self.sort_notes(shown, frames[0].now_us);
+        // Each list with its look, whether it holds guides, and whether it falls on the every
+        // column.
+        let layers = [
+            (&guide, Look::Dim, true, false),
+            (&every, look, false, true),
+            (&by_part, look, false, false),
+        ];
+        let last = frames.len() - 1;
         for (layer, keys, part) in draw_order(layers.len(), self.views.len() + 1) {
-            let (lists, look, is_guide) = layers[layer];
+            let (lists, look, is_guide, on_every) = layers[layer];
             let (notes, starts) = (&lists.notes[part], &lists.starts[part]);
             if notes.is_empty() {
                 continue;
@@ -1237,7 +1310,11 @@ impl Screen {
                 keys,
             };
             // Guides fall in the drum strip, which every frame shares: the first draws them.
-            let column = if is_guide { 0 } else { place.column(part) };
+            let column = if is_guide || on_every {
+                0
+            } else {
+                place.column(part).min(last)
+            };
             view.draw(
                 canvas,
                 &frames[column],
@@ -1335,11 +1412,14 @@ impl Screen {
         Ok(())
     }
 
-    /// The notes falling at `now_us`, sorted for [`Screen::draw_notes`] into the guide drums and
-    /// the notes drawn, each as one list per part and then one for notes in no part.
-    fn sort_notes(&self, shown: Shown, now_us: u64) -> [Falling; 2] {
+    /// The notes falling at `now_us`, sorted for [`Screen::draw_notes`] into the guide drums, the
+    /// notes of [the every column](Shown::every) and the notes drawn on the parts' own columns,
+    /// each as one list per part and then one for notes in no part. While the every column shows,
+    /// it holds every part's notes, the drums' included, and the drum notes are in no other list.
+    fn sort_notes(&self, shown: Shown, now_us: u64) -> [Falling; 3] {
         let watching = watches(shown.played);
-        let [mut guide, mut by_part] = std::array::from_fn(|_| Falling::new(self.views.len() + 1));
+        let [mut guide, mut every, mut by_part] =
+            std::array::from_fn(|_| Falling::new(self.views.len() + 1));
         let until = now_us + self.lookahead_us;
         // From a moment back, so a drum hit shorter than a frame still lights its pad.
         let from = now_us.saturating_sub(DrumLanes::FLASH_US);
@@ -1352,20 +1432,27 @@ impl Screen {
                 .unwrap_or(false);
             let list = usize::from(part).min(self.views.len());
             let starts = self.run_starts.get(i).copied().unwrap_or(true);
+            let mut moved = *note;
+            if !moved.drums {
+                moved.key = (i16::from(moved.key) + i16::from(shown.transpose)).clamp(0, 127) as u8;
+            }
+            // On the every column, its drums falling in the lanes once.
+            let on_every = shown.every && list < self.views.len();
+            if on_every {
+                every.push(list, moved, starts);
+            }
             // A part out of focus counts as hidden: its drums still fall as a guide.
             if hidden(list, shown) || !(watching || played) {
-                if shown.drums_always && note.drums {
+                if shown.drums_always && note.drums && !on_every {
                     guide.push(list, *note, starts);
                 }
                 continue;
             }
-            let mut note = *note;
-            if !note.drums {
-                note.key = (i16::from(note.key) + i16::from(shown.transpose)).clamp(0, 127) as u8;
+            if !(on_every && note.drums) {
+                by_part.push(list, moved, starts);
             }
-            by_part.push(list, note, starts);
         }
-        [guide, by_part]
+        [guide, every, by_part]
     }
 
     fn draw_keyboard(
@@ -1483,10 +1570,13 @@ fn watches(played: &[bool]) -> bool {
 /// Which column each part falls on, and how many there are.
 #[derive(Debug, Clone, Copy)]
 struct Place<'a> {
-    /// Each part's column, by part number, from 0.
+    /// Each part's own column, by part number, from 0.
     columns: &'a [u8],
-    /// How many columns there are: at least one.
+    /// How many columns of their own the parts have: at least one.
     count: usize,
+    /// Whether [the every column](Shown::every) comes first, left of the parts' own columns, which
+    /// then start at 1 on the screen.
+    every: bool,
 }
 
 impl<'a> Place<'a> {
@@ -1495,15 +1585,27 @@ impl<'a> Place<'a> {
         Self {
             columns: shown.column,
             count: usize::from(shown.columns.max(1)),
+            every: shown.every,
         }
     }
 
-    /// The column `part` falls on: the first for a part past the list, such as the notes in no
-    /// part, and the last for one past the columns.
-    fn column(&self, part: usize) -> usize {
+    /// The part's own column, from 0, leaving out the every column: the first for a part past
+    /// the list, such as the notes in no part, and the last for one past the columns.
+    fn own(&self, part: usize) -> usize {
         self.columns
             .get(part)
             .map_or(0, |&column| usize::from(column).min(self.count - 1))
+    }
+
+    /// The column `part` falls on as played, among every column drawn: its [own](Place::own),
+    /// after the every column when there is one.
+    fn column(&self, part: usize) -> usize {
+        self.own(part) + usize::from(self.every)
+    }
+
+    /// How many columns are drawn: the parts' own, and the every column when there is one.
+    fn total(&self) -> usize {
+        self.count + usize::from(self.every)
     }
 }
 
@@ -2383,6 +2485,7 @@ mod tests {
             held_drums: 0,
             drums_always: false,
             auto_fit: false,
+            every: false,
             muted_lanes: [false; DrumLane::ALL.len()],
             solo_lanes: [false; DrumLane::ALL.len()],
             focus: 0,
@@ -2431,6 +2534,7 @@ mod tests {
             held_drums: 0,
             drums_always: false,
             auto_fit: false,
+            every: false,
             muted_lanes: [false; DrumLane::ALL.len()],
             solo_lanes: [false; DrumLane::ALL.len()],
             focus: 0,
@@ -2477,6 +2581,7 @@ mod tests {
             held_drums: 0,
             drums_always: false,
             auto_fit: false,
+            every: false,
             muted_lanes: [false; DrumLane::ALL.len()],
             solo_lanes: [false; DrumLane::ALL.len()],
             focus: 0,
@@ -2518,13 +2623,18 @@ mod tests {
         let one = Place {
             columns: &[],
             count: 1,
+            every: false,
         };
         assert_eq!(
             screen.column_ranges(&[], &[], one),
             [KeyRange::around(36, 69)],
             "one column for the whole song"
         );
-        let two = |columns| Place { columns, count: 2 };
+        let two = |columns| Place {
+            columns,
+            count: 2,
+            every: false,
+        };
         assert_eq!(
             screen.column_ranges(&[], &[], two(&[0, 1])),
             [
@@ -2547,6 +2657,7 @@ mod tests {
         let three = Place {
             columns: &[2, 0],
             count: 3,
+            every: false,
         };
         assert_eq!(
             screen.column_ranges(&[], &[], three),
@@ -2569,6 +2680,94 @@ mod tests {
     }
 
     #[test]
+    fn the_every_column_shows_every_part_left_of_the_parts_own_columns() {
+        // A bass on channel 0 low down, and a part on channel 1 in one octave.
+        let song = Song {
+            notes: vec![
+                note(36, 0),
+                note(48, 0),
+                note(64, 1),
+                note(69, 1),
+                note(38, DRUM_CHANNEL),
+            ],
+            duration_us: 100_000,
+            ..Song::default()
+        };
+        let parts = Parts::automatic(&song);
+        let screen = Screen::for_song(&song, &parts, 0);
+        let drums = usize::from(parts.note_part[4]);
+        let mut played = vec![false; parts.parts.len()];
+        played[usize::from(parts.note_part[0])] = true;
+        let mut column = vec![0; parts.parts.len()];
+        column[usize::from(parts.note_part[0])] = 1;
+        let off = vec![false; parts.parts.len()];
+        let shown = Shown {
+            song: &song,
+            parts: &parts,
+            played: &played,
+            column: &column,
+            columns: 2,
+            every: true,
+            note_names: false,
+            repeated_names: true,
+            muted: &off,
+            hidden: &off,
+            solo: &off,
+            loop_marks: [None; 2],
+            transpose: 0,
+            lyrics: None,
+            roll_chords: RollChords::Off,
+            beat_lines: false,
+            last_chord: false,
+            scheme: Scheme::default(),
+            held: 0,
+            held_drums: 0,
+            drums_always: false,
+            auto_fit: false,
+            muted_lanes: [false; DrumLane::ALL.len()],
+            solo_lanes: [false; DrumLane::ALL.len()],
+            focus: 0,
+        };
+        // The every column first, both parts' keys; then the parts' own columns as played: the
+        // first holds the part not played, so it is empty, the second the bass.
+        assert_eq!(
+            screen.column_ranges(&played, &off, Place::of(&shown)),
+            [
+                KeyRange::fitting(36, 69),
+                Screen::EMPTY_COLUMN,
+                KeyRange::fitting(36, 48)
+            ]
+        );
+        let [guide, every, by_part] = screen.sort_notes(shown, 0);
+        let count = |f: &Falling| f.notes.iter().map(Vec::len).sum::<usize>();
+        assert_eq!(
+            count(&every),
+            5,
+            "every note on the every column, the drums' too"
+        );
+        assert_eq!(count(&by_part), 2, "only the bass on its own column");
+        assert_eq!(count(&guide), 0);
+        assert!(by_part.notes[drums].is_empty(), "the drums fall once");
+        // The drums fall, though no part with drums is played.
+        assert!(
+            screen
+                .drum_strip(&Text::debug(), english(), shown, 1280.0)
+                .is_some()
+        );
+        let without = Shown {
+            every: false,
+            ..shown
+        };
+        assert!(
+            screen
+                .drum_strip(&Text::debug(), english(), without, 1280.0)
+                .is_none()
+        );
+        let [_, every, _] = screen.sort_notes(without, 0);
+        assert_eq!(count(&every), 0, "no every column");
+    }
+
+    #[test]
     fn the_roll_fits_the_parts_played() {
         // A bass on channel 0 two octaves down, a melody on channel 1 within one octave.
         let song = Song {
@@ -2581,10 +2780,12 @@ mod tests {
         let one = Place {
             columns: &[],
             count: 1,
+            every: false,
         };
         let two = Place {
             columns: &[0, 1],
             count: 2,
+            every: false,
         };
         assert_eq!(
             screen.column_ranges(&[false, false], &[], one),
@@ -2687,6 +2888,7 @@ mod tests {
             held_drums: 0,
             drums_always: false,
             auto_fit: false,
+            every: false,
             muted_lanes: [false; DrumLane::ALL.len()],
             solo_lanes: [false; DrumLane::ALL.len()],
             focus,
@@ -2696,6 +2898,7 @@ mod tests {
         let one = Place {
             columns: &[],
             count: 1,
+            every: false,
         };
         assert_eq!(
             screen.column_ranges(&off, &melody, one),
@@ -2748,7 +2951,7 @@ mod tests {
                 hidden: &hidden,
                 ..shown
             };
-            let [guide, by_part] = screen.sort_notes(shown, 0);
+            let [guide, _, by_part] = screen.sort_notes(shown, 0);
             assert!(
                 by_part.notes[drums].is_empty(),
                 "the drums are not in focus"
@@ -2802,6 +3005,7 @@ mod tests {
                 held_drums: 0,
                 drums_always: false,
                 auto_fit: false,
+                every: false,
                 muted_lanes: [false; DrumLane::ALL.len()],
                 solo_lanes: [false; DrumLane::ALL.len()],
                 focus: 0,
@@ -2863,6 +3067,7 @@ mod tests {
         let two = Place {
             columns: &[0, 1],
             count: 2,
+            every: false,
         };
         assert_eq!(
             screen.column_ranges(&[], &[], two),
@@ -2921,6 +3126,7 @@ mod tests {
                 held_drums: 0,
                 drums_always: false,
                 auto_fit: false,
+                every: false,
                 muted_lanes: [false; DrumLane::ALL.len()],
                 solo_lanes: [false; DrumLane::ALL.len()],
                 focus: 0,

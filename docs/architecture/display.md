@@ -313,7 +313,11 @@ buttons as `Glyph::Every`, `Glyph::Restart` and `Glyph::Views`, the pin as a pic
 timelines button or By channel (G still shows the timelines). Each part in `PartsView::opened` is taller by `opened_h`, a line under
 its name holding a `Compact` copy of its `RowLayout`'s controls (roles, column chip, Solo).
 `SidePanelLayout::new` takes `(id, over)`: the app passes the Parts panel's pin for every panel. Show every part is the app's `Loaded::play_all`: `Loaded::shown`
-hands the screen every part as played while it is on, and the roles stay as they are. A click is a `PartsHit`, worked out from the same
+sets `Shown::every` while it is on, and the screen draws a column of its own, first, with every
+part on it (labeled 0, *Every part*), the parts' own columns after it as played. `Place` keeps a
+part's own column (`own`) apart from where it falls on the screen (`column`, one more with the
+every column); `sort_notes` gives the every column a list of its own, holding the drums too so
+they fall in the lanes once. A click is a `PartsHit`, worked out from the same
 layout that draws it.
 
 ## Words

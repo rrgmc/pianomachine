@@ -103,8 +103,9 @@
 //! `settings.json` (see [`settings`]) when changed in the app; a command line switch is for its run
 //! only.
 //! The screen shows the parts played, with the parts on the other columns beside them. The Parts
-//! panel's Show every part starts a mode in which every part is played, so every part falls; the
-//! roles change as usual, and a second click puts every part back as it was before. Starting it
+//! panel's Show every part adds a column of its own, numbered 0, left of the others, on which
+//! every part falls; the other columns show the roles as usual, which can be changed meanwhile, and
+//! a second click takes the column away. Starting it
 //! also colors the notes by part until it ends, then puts the colors back.
 //! **F1** and **F2**, or the View panel's Colors, choose the color scheme: by pitch class or by
 //! part; `--colors pitch|part` at the start.
@@ -1138,11 +1139,10 @@ struct Loaded {
     /// Whether the player plays each part, by part number: its notes are drawn. At least one part
     /// is always played; [`Loaded::set_played`] refuses to take away the last.
     played: Vec<bool>,
-    /// Whether every part falls for now (Show every part), whatever its role: the roles keep
-    /// their values, and can be changed, while it lasts.
+    /// Whether every part falls for now (Show every part), whatever its role, on a column of its
+    /// own left of the others: the roles keep their values, and can be changed, while it lasts,
+    /// and the other columns show them as usual.
     play_all: bool,
-    /// Every part, played: what falls while [`Loaded::play_all`] is on.
-    every: Vec<bool>,
     /// Whether each part is silent, by part number. The UI's copy; the audio thread reads
     /// [`pm_audio::Shared::mutes`].
     muted: Vec<bool>,
@@ -1197,7 +1197,6 @@ impl Loaded {
             curation: None,
             played: (0..count).map(|part| part == busiest).collect(),
             play_all: false,
-            every: vec![true; count],
             muted: vec![false; count],
             solo: vec![false; count],
             column: vec![0; count],
@@ -1380,8 +1379,9 @@ impl Loaded {
         self.cursor.unwrap_or(self.busiest)
     }
 
-    /// Starts or ends Show every part, in which every part falls whatever its role: the Show
-    /// every part button. The roles are left as they are, and change as usual meanwhile.
+    /// Starts or ends Show every part, in which every part falls whatever its role, on a column of
+    /// its own left of the others: the Show every part button. The roles are left as they are, and
+    /// change as usual meanwhile on the other columns.
     fn toggle_play_all(&mut self) {
         self.play_all = !self.play_all;
     }
@@ -1505,13 +1505,10 @@ impl Loaded {
             last_chord: false,
             song: &self.song,
             parts: &self.parts,
-            played: if self.play_all {
-                &self.every
-            } else {
-                &self.played
-            },
+            played: &self.played,
             column: &self.column,
             columns: self.columns,
+            every: self.play_all,
             note_names,
             repeated_names,
             muted: &self.muted,
@@ -6319,31 +6316,33 @@ mod tests {
     }
 
     #[test]
-    fn show_every_part_lets_every_part_fall_and_keeps_the_roles() {
+    fn show_every_part_adds_a_column_and_keeps_the_roles() {
         let mut loaded = two_parts();
         let practice = Practice::default();
+        // The parts played, and whether the every column shows.
         let shown = |l: &Loaded| {
-            l.shown(
+            let shown = l.shown(
                 &practice,
                 None,
                 Scheme::default(),
                 (0, 0),
                 (false, false, false, false),
-            )
-            .played
-            .to_vec()
+            );
+            (shown.played.to_vec(), shown.every, shown.columns)
         };
-        assert_eq!(shown(&loaded), [true, false]);
+        assert_eq!(shown(&loaded), (vec![true, false], false, 1));
         loaded.toggle_play_all();
-        assert_eq!(shown(&loaded), [true, true], "every part falls");
-        assert_eq!(loaded.played, [true, false], "the roles are kept");
+        assert_eq!(
+            shown(&loaded),
+            (vec![true, false], true, 1),
+            "a column of its own, the roles shown on the others"
+        );
         // The roles change as usual meanwhile, and stay when it ends.
         assert!(loaded.set_played(1, true));
         assert!(loaded.set_played(0, false));
-        assert_eq!(shown(&loaded), [true, true]);
+        assert_eq!(shown(&loaded), (vec![false, true], true, 1));
         loaded.toggle_play_all();
-        assert_eq!(shown(&loaded), [false, true]);
-        assert_eq!(loaded.played, [false, true]);
+        assert_eq!(shown(&loaded), (vec![false, true], false, 1));
     }
 
     #[test]

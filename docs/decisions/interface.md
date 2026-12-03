@@ -445,6 +445,15 @@ click, Reset or another song) puts back the colors from before the left-click, w
 meanwhile, as the Play boxes go back. The switch to part colors is not remembered between runs;
 only the person's own choice is.
 
+**Show every part adds a column of its own, numbered 0, left of the others, on which every part
+falls; the parts' own columns go on showing the roles** (2026-12-03; replaces the next entry, where
+every part fell on its own column). With every part falling where its role put it, column 1, where
+most parts are, showed everything, so the roles of the parts on it could not be seen while setting
+them, as those on columns 2 and up could. A column of its own shows the whole song beside every
+column as the roles have it. It is numbered 0 and called *Every part*, in a neutral color, as no
+part's column chip is in it; it cannot be named, is not counted among the columns, and goes away
+with the mode. The drums of every part fall in the drum lanes while it shows.
+
 **Show every part only lets every part fall: the roles keep their values and can be set while
 it is on** (2026-12-02; replaces the mode below, which played every part). With the roles in a row
 of pictures, the mode lit every part's eye, so the roles said nothing while it lasted and a role
