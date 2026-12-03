@@ -804,50 +804,47 @@ impl Screen {
         for (board, lit) in drawn.iter().zip(&lits) {
             self.draw_keyboard(canvas, board, hit_y, keys_h, lit, held)?;
         }
-        // Labeled whenever there are several columns, as the Play boxes are colored then, even
-        // with one drawn; and whenever a column is named, or being named.
-        let named = overlay.column_names.iter().any(|n| !n.is_empty());
+        // Every column is labeled, even alone: its number and its parts' pictures say what it
+        // holds, and its label is where a click names it.
         let every = shown.is_some_and(|s| s.every) && !drums_only;
         let mut labels = self.column_labels.borrow_mut();
         labels.clear();
-        if columns_set > 1 || every || named || overlay.column_naming.is_some() {
-            let icons = self.column_icons(&overlay.parts, usize::from(columns_set));
-            let every_icons = self.every_icons(&overlay.parts);
-            let every_name = overlay.words().msg("screen-every-column");
-            let side = Self::note_side(text);
-            // The every column first, numbered 0 and never named; then the parts' own columns.
-            let numbers = every
-                .then_some(None)
-                .into_iter()
-                .chain(numbers.iter().map(|&n| Some(n)));
-            for ((board, empty), number) in drawn.iter().zip(&empty).zip(numbers) {
-                let label = match number {
-                    None => ColumnLabel {
-                        number: 0,
-                        name: &every_name,
-                        typing: false,
-                        color: Self::EVERY_COLOR,
-                        icons: &every_icons,
-                        side,
-                    },
-                    Some(number) => ColumnLabel {
-                        number: u32::from(number) + 1,
-                        name: overlay
-                            .column_names
-                            .get(usize::from(number))
-                            .map_or("", String::as_str),
-                        typing: overlay.column_naming == Some(number),
-                        color: Self::COLUMN_COLORS[usize::from(number) % Self::COLUMN_COLORS.len()],
-                        icons: icons
-                            .get(usize::from(number))
-                            .map_or(&[][..], Vec::as_slice),
-                        side,
-                    },
-                };
-                let spot = draw_column_number(canvas, text, board, &label, *empty, (top, height))?;
-                if let Some(number) = number {
-                    labels.push((spot, number));
-                }
+        let icons = self.column_icons(&overlay.parts, usize::from(columns_set));
+        let every_icons = self.every_icons(&overlay.parts);
+        let every_name = overlay.words().msg("screen-every-column");
+        let side = Self::note_side(text);
+        // The every column first, numbered 0 and never named; then the parts' own columns.
+        let numbers = every
+            .then_some(None)
+            .into_iter()
+            .chain(numbers.iter().map(|&n| Some(n)));
+        for ((board, empty), number) in drawn.iter().zip(&empty).zip(numbers) {
+            let label = match number {
+                None => ColumnLabel {
+                    number: 0,
+                    name: &every_name,
+                    typing: false,
+                    color: Self::EVERY_COLOR,
+                    icons: &every_icons,
+                    side,
+                },
+                Some(number) => ColumnLabel {
+                    number: u32::from(number) + 1,
+                    name: overlay
+                        .column_names
+                        .get(usize::from(number))
+                        .map_or("", String::as_str),
+                    typing: overlay.column_naming == Some(number),
+                    color: Self::COLUMN_COLORS[usize::from(number) % Self::COLUMN_COLORS.len()],
+                    icons: icons
+                        .get(usize::from(number))
+                        .map_or(&[][..], Vec::as_slice),
+                    side,
+                },
+            };
+            let spot = draw_column_number(canvas, text, board, &label, *empty, (top, height))?;
+            if let Some(number) = number {
+                labels.push((spot, number));
             }
         }
         drop(labels);
