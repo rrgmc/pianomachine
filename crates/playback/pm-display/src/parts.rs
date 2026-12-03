@@ -23,7 +23,7 @@
 use pm_locale::{Catalog, Locale};
 use sdl3::render::{FRect, WindowCanvas};
 
-use crate::color::{Rgb, text_on};
+use crate::color::{Rgb, behind_text, mix, text_on};
 use crate::pictures;
 use crate::screen::{PartKind, PartLine, Screen, TIMELINE_BINS};
 use crate::text::Text;
@@ -622,12 +622,6 @@ pub fn all_opened(view: &PartsView) -> bool {
     !view.parts.is_empty() && (0..view.parts.len()).all(|i| view.opened.contains(&i))
 }
 
-/// `from` moved toward `to` by `t`, from 0 (`from`) to 1 (`to`).
-fn mix(from: Rgb, to: Rgb, t: f32) -> Rgb {
-    let one = |a: u8, b: u8| (f32::from(a) + (f32::from(b) - f32::from(a)) * t).round() as u8;
-    (one(from.0, to.0), one(from.1, to.1), one(from.2, to.2))
-}
-
 /// How tall the columns' line at the top is, with the room under it.
 fn columns_h(scale: Scale) -> f32 {
     scale.target() + 2.0 * scale.pt(6.0) + scale.pt(10.0)
@@ -947,11 +941,14 @@ impl RowLayout<'_> {
             let bins = all.get(index).copied().unwrap_or([0.0; TIMELINE_BINS]);
             // A part with no color of its own keeps a faint gray, out of the name's way.
             let color = match (color, role == Role::Off) {
-                (Some(ink), false) => ink,
-                (Some(ink), true) => mix(theme::STAGE, ink, 0.5),
+                (Some(fill), false) => fill,
+                (Some(fill), true) => mix(theme::STAGE, fill, 0.5),
                 (None, false) => mix(theme::STAGE, theme::DIM, 0.28),
                 (None, true) => mix(theme::STAGE, theme::DIM, 0.14),
             };
+            // The name is drawn over the bars, so the color is dimmed toward the panel until the
+            // name reads over it: a pale part color, cream or peach, would swallow the letters.
+            let color = behind_text(color, theme::STAGE, ink);
             layer.push(
                 FRect::new(
                     left,

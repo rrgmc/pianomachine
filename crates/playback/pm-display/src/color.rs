@@ -192,9 +192,73 @@ pub fn text_on(fill: Rgb) -> Rgb {
     }
 }
 
+/// `from` moved toward `to` by `t`, from 0 (`from`) to 1 (`to`).
+#[must_use]
+pub fn mix(from: Rgb, to: Rgb, t: f32) -> Rgb {
+    let one = |a: u8, b: u8| (f32::from(a) + (f32::from(b) - f32::from(a)) * t).round() as u8;
+    (one(from.0, to.0), one(from.1, to.1), one(from.2, to.2))
+}
+
+/// The relative luminance of `color`, 0 (black) to 1 (white), as WCAG defines it.
+fn luminance((r, g, b): Rgb) -> f32 {
+    let channel = |c: u8| {
+        let c = f32::from(c) / 255.0;
+        if c <= 0.03928 {
+            c / 12.92
+        } else {
+            ((c + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b)
+}
+
+/// The contrast between two colors, from 1 (the same) to 21 (black on white), as WCAG defines it.
+#[must_use]
+pub fn contrast(a: Rgb, b: Rgb) -> f32 {
+    let (x, y) = (luminance(a), luminance(b));
+    let (high, low) = if x > y { (x, y) } else { (y, x) };
+    (high + 0.05) / (low + 0.05)
+}
+
+/// How far `ink` has to stand out from what is drawn behind it, for [`behind_text`]: WCAG's
+/// contrast bar for text at an ordinary size, which the panel's names are.
+const BEHIND_TEXT_CONTRAST: f32 = 4.5;
+
+/// `color` darkened toward `background` until text in `ink` reads over it: the most of `color`
+/// that still leaves [`BEHIND_TEXT_CONTRAST`] between the two. A color already dark enough is
+/// returned as it is, and `background` itself is the darkest it goes.
+#[must_use]
+pub fn behind_text(color: Rgb, background: Rgb, ink: Rgb) -> Rgb {
+    // Mixing toward a darker background only lowers the luminance, so the first amount that
+    // reads is the brightest one that does: step from all of the color to none of it.
+    const STEPS: u8 = 20;
+    (0..=STEPS)
+        .map(|step| mix(color, background, f32::from(step) / f32::from(STEPS)))
+        .find(|shade| contrast(*shade, ink) >= BEHIND_TEXT_CONTRAST)
+        .unwrap_or(background)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_color_behind_text_is_dimmed_until_the_text_reads() {
+        let stage = (16, 18, 24);
+        let ink = (232, 234, 240);
+        for color in PART_COLORS {
+            let behind = behind_text(color, stage, ink);
+            assert!(
+                contrast(behind, ink) >= BEHIND_TEXT_CONTRAST,
+                "{color:?} behind text reads as {behind:?}"
+            );
+        }
+        // A color dark enough already is kept, and a bright one is dimmed.
+        let dark = (30, 30, 40);
+        assert_eq!(behind_text(dark, stage, ink), dark);
+        let cream = (255, 255, 180);
+        assert!(luminance(behind_text(cream, stage, ink)) < luminance(cream));
+    }
 
     #[test]
     fn text_is_dark_on_light_fills_and_light_on_dark_ones() {
