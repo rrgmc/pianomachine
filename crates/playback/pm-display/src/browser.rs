@@ -54,6 +54,8 @@ pub enum BrowserHit {
     ClearSearch,
     /// A filter.
     Filter(SongFilter),
+    /// The language chip, which opens the list of the songs' languages.
+    Language,
     /// A song, by its place among those in view.
     Song(usize),
     /// A song's star, by its place among those in view.
@@ -75,6 +77,9 @@ pub struct BrowserFrame<'a> {
     pub folders: &'a [String],
     /// The packages' names, a filter each.
     pub packages: &'a [String],
+    /// What the language chip says, after the filters; `None` leaves it out, as when no song
+    /// has a language.
+    pub language: Option<&'a str>,
     /// The language of what this crate words.
     pub locale: pm_locale::Locale,
     /// Whether the songs are a table, a line each with a column for each thing known, rather
@@ -91,6 +96,8 @@ pub struct BrowserView<'a> {
     pub typing: bool,
     /// The filter chosen.
     pub filter: SongFilter,
+    /// Whether a language is chosen, so its chip is drawn lit.
+    pub language: bool,
     /// The rows in view, from the list's first.
     pub rows: &'a [BrowserRow],
     /// Which of `rows` is selected, if it is in view.
@@ -217,36 +224,45 @@ impl BrowserLayout {
         }
         let inner_filters = (inner - modes_w - gap).max(1.0);
 
-        // The filters, wrapping onto more lines when they do not fit on one: All, Recent and the
-        // packages, then a rule and the favorites folders, each chip with a star.
-        let mut filters: Vec<(String, Option<Glyph>, SongFilter)> = vec![
-            (words.msg("browser-all").into_owned(), None, SongFilter::All),
+        // The chips, wrapping onto more lines when they do not fit on one: All, Recent, the
+        // packages and the language, then a rule and the favorites folders, each with a star.
+        let mut chips: Vec<(String, Option<Glyph>, BrowserHit)> = vec![
+            (
+                words.msg("browser-all").into_owned(),
+                None,
+                BrowserHit::Filter(SongFilter::All),
+            ),
             (
                 words.msg("browser-recent").into_owned(),
                 None,
-                SongFilter::Recent,
+                BrowserHit::Filter(SongFilter::Recent),
             ),
         ];
-        filters.extend(
+        chips.extend(frame.packages.iter().enumerate().map(|(i, name)| {
+            (
+                name.clone(),
+                None,
+                BrowserHit::Filter(SongFilter::Package(i)),
+            )
+        }));
+        chips.extend(
             frame
-                .packages
-                .iter()
-                .enumerate()
-                .map(|(i, name)| (name.clone(), None, SongFilter::Package(i))),
+                .language
+                .map(|label| (label.to_owned(), None, BrowserHit::Language)),
         );
-        filters.extend(frame.folders.iter().enumerate().map(|(i, name)| {
+        chips.extend(frame.folders.iter().enumerate().map(|(i, name)| {
             (
                 name.clone(),
                 Some(Glyph::StarFilled),
-                SongFilter::Favorites(i),
+                BrowserHit::Filter(SongFilter::Favorites(i)),
             )
         }));
         let mut x = margin;
         let mut y = modes_y;
-        for (label, glyph, filter) in &filters {
+        for (label, glyph, hit) in &chips {
             let w = ui::button_width(text, s, label, *glyph).min(inner_filters);
             // The rule before the first folder, kept on the line of the chip after it.
-            let rule = *filter == SongFilter::Favorites(0);
+            let rule = *hit == BrowserHit::Filter(SongFilter::Favorites(0));
             let rule_w = if rule { gap + s.pt(1.0).max(1.0) } else { 0.0 };
             if x > margin && x + rule_w + w > margin + inner_filters {
                 x = margin;
@@ -272,7 +288,7 @@ impl BrowserLayout {
                     style: Style::Chip,
                     on: false,
                 },
-                Some(BrowserHit::Filter(*filter)),
+                Some(*hit),
             );
             x += w + gap;
         }
@@ -316,6 +332,12 @@ impl BrowserLayout {
             size: frame.size,
             scale: s,
         }
+    }
+
+    /// The frame's width and height, in pixels, that the list was laid out in.
+    #[must_use]
+    pub fn size(&self) -> (f32, f32) {
+        self.size
     }
 
     /// How many songs are in view at once.
@@ -796,10 +818,12 @@ pub fn draw_browser(
     let s = layout.scale;
     let mut chrome = layout.chrome.clone();
     for widget in &mut chrome.widgets {
-        if let (Kind::Button { on, .. }, Some(BrowserHit::Filter(filter))) =
-            (&mut widget.kind, widget.hit)
-        {
-            *on = filter == view.filter;
+        match (&mut widget.kind, widget.hit) {
+            (Kind::Button { on, .. }, Some(BrowserHit::Filter(filter))) => {
+                *on = filter == view.filter;
+            }
+            (Kind::Button { on, .. }, Some(BrowserHit::Language)) => *on = view.language,
+            _ => {}
         }
     }
     // The product's name, which is not translated, and the subtitle.
@@ -860,6 +884,7 @@ mod tests {
             scale: Scale::new(1.0, touch),
             folders: &FOLDERS,
             packages,
+            language: Some("Language: any"),
             locale: pm_locale::Locale::English,
             table: false,
         };
@@ -874,6 +899,7 @@ mod tests {
             scale: Scale::new(1.0, false),
             folders: &[],
             packages: &[],
+            language: None,
             locale: pm_locale::Locale::English,
             table: true,
         };
@@ -940,6 +966,22 @@ mod tests {
                 SongFilter::Package(0),
                 SongFilter::Favorites(0)
             ]
+        );
+        let chips: Vec<BrowserHit> = l
+            .chrome
+            .widgets
+            .iter()
+            .filter_map(|w| w.hit.filter(|h| !matches!(h, BrowserHit::Table(_))))
+            .skip_while(|h| *h != BrowserHit::Filter(SongFilter::Package(0)))
+            .collect();
+        assert_eq!(
+            chips,
+            [
+                BrowserHit::Filter(SongFilter::Package(0)),
+                BrowserHit::Language,
+                BrowserHit::Filter(SongFilter::Favorites(0)),
+            ],
+            "the language after the packages, the folders last"
         );
     }
 

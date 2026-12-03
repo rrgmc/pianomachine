@@ -114,10 +114,12 @@ A small pink note after a part's name marks the part that plays the tune of the 
 song has lyrics and the tune can be told apart from the rest (the same detection as
 KaraokeMachine's). Songs where it cannot tell show no note.
 
-To see every part fall at once, click **Show every part** under the parts: while it is on, every
-part falls, whatever its role, and the button stays lit and says **Showing every part**. The roles
-keep their own values and change as usual meanwhile, so you can set up the song while you watch
-all of it; click the button again and only the parts your roles say fall. It also colors the notes by
+To see every part fall at once, click **Show every part** under the parts: while it is on, a
+column of its own, numbered **0** and called *Every part*, appears left of the others, and every
+part falls on it, whatever its role; the button stays lit and says **Showing every part**. The
+other columns, from 1, go on showing the parts as your roles say, so you can set up every column,
+the first included, while you watch all of the song beside it; click the button again and column 0
+goes away. It also colors the notes by
 part, so you can tell the parts apart, and puts your colors back when it ends; **Pitch** still
 switches to colors by pitch in the meantime.
 
@@ -191,9 +193,11 @@ with the roles as pictures only, and then a row with just the role's picture, wh
 step it through the four; on a tablet, where that row is no lower, the panel keeps the four
 pictures instead. When even that does not fit, the list scrolls with the mouse wheel or by dragging it.
 
-**G**, or the bars button beside **Pin**, shows each part's **timeline** in place of its roles: a
+**G**, or the bars button beside **Pin**, shows each part's **timeline** faintly under its name: a
 bar over every stretch of the song where the part plays, as high as how busy it is there, with a
-line where the song is now. Press it again for the roles. PianoMachine remembers which you chose.
+line where the song is now. The roles and the other buttons stay where they are, and every part's
+timeline lines up with the others. They are on at first; press it again to hide them.
+PianoMachine remembers which you chose.
 
 Above the parts is how many [columns](#more-columns) there are, with **−** and **+**. Under
 the parts are **Show
@@ -492,6 +496,11 @@ title, the artist, the length and the parts. PianoMachine remembers which you ch
   last, most recent first), the songs of one package, or, last after a thin line, the songs of
   one **favorites folder** (the chips with a star). **Ctrl+Left** and **Ctrl+Right** step
   through them.
+- The **Language** button after the packages lists the languages the songs are sung in, each
+  with how many songs, and shows only the songs in the one you pick, under whichever filter is on;
+  **Every language** shows them all again. **Ctrl+Up** and **Ctrl+Down** step through the
+  languages. PianoMachine remembers your choice. The button shows once a package says the language
+  of at least one song; a song whose package does not say it shows only under Every language.
 - Favorites are kept in **folders**, one level deep, and a song can be in as many as you like.
   Click the **star** on a song, or press **Ctrl+D**, to open the list of folders: the folders the
   song is in are marked, and picking one puts the song in it or takes it out. **New folder…** at
@@ -663,7 +672,7 @@ program, recenter a stray pitch bend) and its `default_transpose` are applied wh
 | **V** | The song's views: save, rename, delete, export to or import from a folder; **1**–**9** in the list apply one |
 | **Tab** | Open or close the Parts panel |
 | **N** | Activity lights on or off |
-| **G** | The parts' timelines in place of their roles, or the roles |
+| **G** | The parts' timelines under their names, or none |
 | **D** | Always show the drum lanes |
 | **-** / **=** | Slower, faster (with **Alt**: one column fewer, more) |
 | **A** / **B** / **Backspace** | Loop start, loop end, clear the loop |

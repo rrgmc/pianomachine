@@ -59,7 +59,7 @@ keys-repeated-names = repeated note names
 keys-auto-fit = keys fit the section
 keys-colors = colors by pitch / part
 keys-part-lights = part lights
-keys-part-timelines = part timelines in place of the roles
+keys-part-timelines = part timelines under the names
 keys-drums-always = drum lanes always
 keys-instrument-names = instrument names translated / original
 keys-next-port = next MIDI out / in
@@ -69,7 +69,7 @@ keys-thin = thin for a slow link
 
 ## The song list
 
-songs-keys = Type to search  Arrows choose  Enter play  Ctrl+D star  Ctrl+Left/Right filter  Esc quit  Ctrl+L language
+songs-keys = Type to search  Arrows choose  Enter play  Ctrl+D star  Ctrl+Left/Right filter  Ctrl+Up/Down language of the songs  Esc quit  Ctrl+L language
 songs-count = { $shown } of { $total ->
     [one] { $total } song
    *[other] { $total } songs
@@ -89,6 +89,41 @@ songs-none-files = No songs yet: copy .pmpkg packages into the PianoMachine fold
 songs-no-match = No song matches.
 songs-no-recent = The songs you open show here.
 songs-no-favorites = Star a song to find it here.
+
+## The song list's language chip and its list
+
+song-language-chip = Language: { $language }
+song-language-chip-any = Language: any
+song-language-title = Show the songs in
+song-language-any = Every language
+song-language-count = { $language } ({ $count })
+song-language-en = English
+song-language-pt = Portuguese
+song-language-es = Spanish
+song-language-fr = French
+song-language-de = German
+song-language-it = Italian
+song-language-nl = Dutch
+song-language-sv = Swedish
+song-language-no = Norwegian
+song-language-da = Danish
+song-language-fi = Finnish
+song-language-pl = Polish
+song-language-cs = Czech
+song-language-hu = Hungarian
+song-language-ro = Romanian
+song-language-ru = Russian
+song-language-uk = Ukrainian
+song-language-el = Greek
+song-language-tr = Turkish
+song-language-he = Hebrew
+song-language-ar = Arabic
+song-language-hi = Hindi
+song-language-ja = Japanese
+song-language-ko = Korean
+song-language-zh = Chinese
+song-language-id = Indonesian
+song-language-la = Latin
 songs-added = { $package }: { $count ->
     [one] { $count } song
    *[other] { $count } songs
@@ -143,7 +178,7 @@ notice-screen-on-never = The screen sleeps as the device is set to
 notice-screen-on-playing = The screen stays on while a song plays
 notice-screen-on-always = The screen stays on
 notice-part-timelines-on = Part timelines shown
-notice-part-timelines-off = Part roles shown
+notice-part-timelines-off = Part timelines hidden
 notice-one-part-shown = One part always falls: show another first
 notice-drums-always = Drum lanes always shown
 notice-drums-with-part = Drum lanes only with a drum part played

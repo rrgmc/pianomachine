@@ -127,7 +127,7 @@ a full touch target: as pictures in a narrow panel, a full target made them look
 
 **Tab steps the Parts panel through three: whole, slim and closed**, as does the Parts tab
 (2026-12-02). The slim panel keeps each part's name and Solo, and Show every part, Reset and Views
-as pictures; the roles, the columns, the timelines and By channel go. Once a song is set up the roles
+as pictures; the roles, the columns and By channel go. Once a song is set up the roles
 are seldom touched, but which part is which and soloing one to hear it are still wanted, in a panel
 narrow enough to leave the notes most of the window. The tab steps too, so a tablet reaches it.
 
@@ -142,12 +142,24 @@ is set up, so it moves under Show every part, Reset and Views, out of the way of
 many parts the person plays and on how many columns). The columns' count is on the line under it, and
 the parts played are lit in their rows, so the sum said nothing the panel did not show.
 
-**G shows each part's timeline in the Parts panel in place of its roles, and is remembered**
-(2026-12-02; brings back the timelines, which went with the parts list). Where in the song a part plays is what is looked for while
-choosing what to play, and the roles are set once that is chosen; a row has room for one or the
-other. The timeline takes the roles' place: as wide as the compact layout's roles, across the full
-layout's line of them, in the part's color, with a line where the song is now. Off at first. A
-button with a picture of the bars, beside the pin, does the same for a tablet, which has no G.
+**G shows each part's timeline faintly under its name in the Parts panel, the roles staying, and
+is remembered** (2026-12-03; replaces the timeline drawn in place of the roles, 2026-12-02, which
+brought back the timelines that went with the parts list). The timeline spans the row from where
+the name starts to the row's buttons, never under a button, so its bars get about twice the width
+they had in the roles' place and the roles no longer disappear while it shows. Its bars are the
+part's color mixed far toward the row's background, fainter still for a part that is Off, so the
+name over them stays easy to read; the line where the song is now is brighter than the bars. Every
+row's starts and ends at the same place, so the parts' timelines line up. It shows in every layout,
+the slim panel's included.
+
+Where in the song a part plays is what is looked for while choosing what to play. **On at first**
+(2026-12-03): now that it hides nothing it is worth having from the first run. It is saved under a
+new key, so a settings file that saved the old one off, when it hid the roles, does not hide it;
+`--no-timelines` hides it for a run, `--timelines` shows it. A
+button with a picture of the bars, beside the pin, does the same for a tablet, which has no G. The
+first take (2026-12-02) put the timeline in the roles' place, as wide as the compact layout's roles,
+on the reasoning that a row had room for one or the other; the roles disappearing while it showed
+was the cost, and the narrow timeline was hard to read.
 
 **The roles and Solo are pictures, and the role chosen is lit in its own color**
 (2026-12-02; replaces the shortened role names *Me*, *Shown*, *Heard* and *Off*, and *S*). A row
@@ -244,6 +256,17 @@ most recent first. The songs lie in as many columns as the window has room for, 
 length and how many parts it has, so the list reads at a glance on a tablet as on a desktop. The
 arrows move through them; Ctrl+Left and Ctrl+Right step the filters, as typing takes the letters.
 
+**A language chip after the filters shows only the songs in one language, and is remembered**
+(2026-12-03). Its list names each language the songs are in, in the app's language, with how many
+songs, the most songs first, under *Every language*; Ctrl+Up and Ctrl+Down step through it as
+Ctrl+Left and Ctrl+Right step the filters. The language narrows whichever filter is on rather than
+being one more filter beside them, so *Favorites in Portuguese* is one choice away. A tag counts
+by its language alone (`pt-BR` is Portuguese), since a player chooses songs by the words they can
+read, not by the region. It is remembered because a player who reads one language wants that list
+every time the app starts; a language no song is in any more reads as every language, so a
+package taken away cannot leave the list empty. A song with no language set shows only under
+*Every language*, and the chip is left out until some song has one.
+
 **F10 opens the packages folder in the system's file manager** (2026-12-02), on the song list and
 the song screen, as KaraokeMachine's F10 does: the quickest way to put a package there or take one
 out. It is made first if it is not there yet. Not on iOS or Android, which have nothing that shows
@@ -273,8 +296,9 @@ have to filter its whole subtree, and the grouping is readable in the name at no
 - **Each folder is a filter**, a chip with a star in the order the folders were made, replacing
   the one Favorites chip. **The folders come last, after the packages and a thin rule**, so the
   fixed filters and the packages keep their places as folders are made, and the person's own
-  lists read as a group of their own. Ctrl+Left and Ctrl+Right step through the chips in that
-  order.
+  lists read as a group of their own. The Language chip, which narrows any filter, stays with
+  the fixed filters, before the rule. Ctrl+Left and Ctrl+Right step through the filter chips in
+  that order.
 - **The star asks which folder**: it opens a list of the folders, each marked when the song is in
   it, with *New folder* at the bottom; picking one puts the song in it or takes it out, and
   closes the list. Ctrl+D does the same for the song selected or open. **Under a folder's filter
@@ -451,6 +475,15 @@ still switch in the mode, and the right-click leaves them alone. The end of the 
 click, Reset or another song) puts back the colors from before the left-click, whatever was chosen
 meanwhile, as the Play boxes go back. The switch to part colors is not remembered between runs;
 only the person's own choice is.
+
+**Show every part adds a column of its own, numbered 0, left of the others, on which every part
+falls; the parts' own columns go on showing the roles** (2026-12-03; replaces the next entry, where
+every part fell on its own column). With every part falling where its role put it, column 1, where
+most parts are, showed everything, so the roles of the parts on it could not be seen while setting
+them, as those on columns 2 and up could. A column of its own shows the whole song beside every
+column as the roles have it. It is numbered 0 and called *Every part*, in a neutral color, as no
+part's column chip is in it; it cannot be named, is not counted among the columns, and goes away
+with the mode. The drums of every part fall in the drum lanes while it shows.
 
 **Show every part only lets every part fall: the roles keep their values and can be set while
 it is on** (2026-12-02; replaces the mode below, which played every part). With the roles in a row

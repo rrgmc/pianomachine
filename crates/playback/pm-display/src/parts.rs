@@ -115,7 +115,7 @@ pub enum PartsHit {
     Close,
     /// The header's pin button: the panel beside the notes or over them.
     Pin,
-    /// The header's timelines button: each part's timeline in place of its roles, or back (G).
+    /// The header's timelines button: each part's timeline under its name, or none (G).
     Timelines,
     /// The header's width button: the slim panel, or back to the whole one.
     Slim,
@@ -177,7 +177,7 @@ pub struct PartsView<'a> {
     /// How many columns there are.
     pub columns: u8,
     /// Each part's timeline, by part number, and how far into the song the mark across them
-    /// is, from 0 to 1: shown in place of the roles (G). `None` shows the roles.
+    /// is, from 0 to 1: drawn faintly under each part's name (G). `None` draws none.
     pub timelines: Option<(&'a [[f32; TIMELINE_BINS]], f32)>,
     /// The slim panel (the header's width button): the columns, each part's name with a button that
     /// opens its controls on a line under it, and the buttons under them as pictures.
@@ -205,14 +205,7 @@ pub struct PartsLayout {
     kinds: Vec<(FRect, PartKind)>,
     /// The note after the name of the part that plays the sung line.
     notes: Vec<FRect>,
-    /// Each part's timeline, where it is drawn, its bars and their color.
-    timelines: Vec<Timeline>,
-    /// How far into the song the mark across the timelines is, from 0 to 1.
-    progress: f32,
 }
-
-/// A part's timeline as the panel draws it: where, its bars, and their color.
-type Timeline = (FRect, [f32; TIMELINE_BINS], Rgb);
 
 /// The color of the note marking the part that plays the sung line.
 const NOTE_INK: Rgb = (240, 150, 200);
@@ -338,7 +331,6 @@ impl PartsLayout {
         let mut rows = Layer::new(s);
         let mut kinds = Vec::new();
         let mut notes = Vec::new();
-        let mut timelines = Vec::new();
         // A scroll kept from when the rows were longer is let go.
         let scroll = scroll.min((Self::content_height(s, density, view) - panel.body.h).max(0.0));
         let top = panel.body.y - scroll;
@@ -355,13 +347,13 @@ impl PartsLayout {
                 scale: s,
                 density,
                 columns: view.columns,
-                timelines: view.timelines.map(|(bins, _)| bins),
+                timelines: view.timelines,
                 slim: view.slim,
                 opened: view.opened,
             };
             lay.row(
                 &mut rows,
-                (&mut kinds, &mut notes, &mut timelines),
+                (&mut kinds, &mut notes),
                 rect,
                 (index, part),
                 view.cursor,
@@ -510,8 +502,6 @@ impl PartsLayout {
             density,
             kinds,
             notes,
-            timelines,
-            progress: view.timelines.map_or(0.0, |(_, at)| at),
         }
     }
 
@@ -583,9 +573,6 @@ impl PartsLayout {
             for &rect in &self.notes {
                 pictures::note(canvas, rect, NOTE_INK)?;
             }
-            for (rect, bins, ink) in &self.timelines {
-                draw_timeline(canvas, *rect, bins, *ink, self.progress)?;
-            }
             Ok(())
         })();
         canvas.set_clip_rect(previous);
@@ -593,34 +580,10 @@ impl PartsLayout {
     }
 }
 
-/// Draws one part's timeline in `row`: a bar over each stretch of the song where it plays,
-/// standing from the row's foot as high as `bins` says, in `ink`, and a line at `progress`.
-fn draw_timeline(
-    canvas: &mut WindowCanvas,
-    row: FRect,
-    bins: &[f32; TIMELINE_BINS],
-    ink: Rgb,
-    progress: f32,
-) -> Result<(), sdl3::Error> {
-    let rgb = |(r, g, b): Rgb| sdl3::pixels::Color::RGB(r, g, b);
-    canvas.set_draw_color(rgb(theme::RAISED));
-    canvas.fill_rect(row)?;
-    let bin_w = row.w / TIMELINE_BINS as f32;
-    canvas.set_draw_color(rgb(ink));
-    // Each stretch from where the last one ended, so no seams show between them.
-    for (at, height) in bins.iter().copied().enumerate() {
-        if height <= 0.0 {
-            continue;
-        }
-        let x = (row.x + at as f32 * bin_w).round();
-        let w = (row.x + (at + 1) as f32 * bin_w).round() - x;
-        let h = (row.h * height).round().max(1.0);
-        canvas.fill_rect(FRect::new(x, row.y + row.h - h, w, h))?;
-    }
-    let x = row.x + progress.clamp(0.0, 1.0) * (row.w - 1.0);
-    canvas.set_draw_color(rgb(theme::INK));
-    canvas.fill_rect(FRect::new(x, row.y - 2.0, 1.5, row.h + 4.0))?;
-    Ok(())
+/// `from` moved toward `to` by `t`, from 0 (`from`) to 1 (`to`).
+fn mix(from: Rgb, to: Rgb, t: f32) -> Rgb {
+    let one = |a: u8, b: u8| (f32::from(a) + (f32::from(b) - f32::from(a)) * t).round() as u8;
+    (one(from.0, to.0), one(from.1, to.1), one(from.2, to.2))
 }
 
 /// How tall the columns' line at the top is, with the room under it.
@@ -671,8 +634,8 @@ struct RowLayout<'a> {
     scale: Scale,
     density: Density,
     columns: u8,
-    /// Each part's timeline, by part number, drawn in place of the roles; `None` for the roles.
-    timelines: Option<&'a [[f32; TIMELINE_BINS]]>,
+    /// Each part's timeline, by part number, and the mark across them, drawn under the names.
+    timelines: Option<(&'a [[f32; TIMELINE_BINS]], f32)>,
     /// The slim panel: the roles, the column chip and Solo only on the parts opened.
     slim: bool,
     /// The parts whose controls show on a line under them, in the slim panel.
@@ -680,16 +643,11 @@ struct RowLayout<'a> {
 }
 
 impl RowLayout<'_> {
-    /// Lays out part `index`'s row in `rect`; its pictures go in `kinds` and `notes`, and its
-    /// timeline, when shown in place of the roles, in `lines`.
+    /// Lays out part `index`'s row in `rect`; its pictures go in `kinds` and `notes`.
     fn row(
         &self,
         layer: &mut Layer<PartsHit>,
-        (kinds, notes, lines): (
-            &mut Vec<(FRect, PartKind)>,
-            &mut Vec<FRect>,
-            &mut Vec<Timeline>,
-        ),
+        (kinds, notes): (&mut Vec<(FRect, PartKind)>, &mut Vec<FRect>),
         rect: FRect,
         (index, part): (usize, &PartLine),
         cursor: Option<usize>,
@@ -749,7 +707,6 @@ impl RowLayout<'_> {
             // chip and Solo, whatever the density.
             let compact = RowLayout {
                 density: Density::Compact,
-                timelines: None,
                 ..*self
             };
             let ch = control_h(s, Density::Compact);
@@ -762,7 +719,7 @@ impl RowLayout<'_> {
                 part.solo,
                 PartsHit::Solo(index),
             );
-            compact.controls(layer, lines, (end - ch, y), (index, part));
+            compact.controls(layer, (end - ch, y), (index, part));
         } else if !self.slim {
             layer.button(
                 FRect::new(right - ch, control_y, ch, ch),
@@ -772,22 +729,21 @@ impl RowLayout<'_> {
                 PartsHit::Solo(index),
             );
             right -= ch;
-            right = self.controls(layer, lines, (right, control_y), (index, part));
+            right = self.controls(layer, (right, control_y), (index, part));
         }
         self.left_side(
             layer,
-            (kinds, notes, lines),
+            (kinds, notes),
             (rect, line, pad, right),
             (index, part),
         );
     }
 
-    /// Lays out part `index`'s column chip and, in the denser two layouts, its roles or its
-    /// timeline, leftward from `right`; returns where they end.
+    /// Lays out part `index`'s column chip and, in the denser two layouts, its roles, leftward
+    /// from `right`; returns where they end.
     fn controls(
         &self,
         layer: &mut Layer<PartsHit>,
-        lines: &mut Vec<Timeline>,
         (mut right, control_y): (f32, f32),
         (index, part): (usize, &PartLine),
     ) -> f32 {
@@ -825,24 +781,9 @@ impl RowLayout<'_> {
                 ),
             }
         }
-        // The timeline, in place of the roles: as wide as the compact roles, across the full
-        // layout's line of them.
-        let timeline = self.timelines.map(|all| {
-            let bins = all.get(index).copied().unwrap_or([0.0; TIMELINE_BINS]);
-            (bins, part.color.unwrap_or(theme::DIM))
-        });
-        let compact_w = {
-            let items: Vec<(&str, Option<Glyph>)> =
-                Role::ALL.iter().map(|r| ("", Some(r.glyph()))).collect();
-            layer.segments_width(self.text, &items)
-        };
-        match (d, timeline) {
-            (Density::Full, _) => {}
-            (_, Some((bins, ink))) => {
-                right -= compact_w + s.pt(6.0);
-                lines.push((FRect::new(right, control_y, compact_w, ch), bins, ink));
-            }
-            (Density::Compact, None) => {
+        match d {
+            Density::Full => {}
+            Density::Compact => {
                 let items: Vec<(&str, Option<Glyph>)> =
                     Role::ALL.iter().map(|r| ("", Some(r.glyph()))).collect();
                 let w = layer.segments_width(self.text, &items);
@@ -855,7 +796,7 @@ impl RowLayout<'_> {
                     (role, index),
                 );
             }
-            (Density::Dense, None) => {
+            Density::Dense => {
                 let w = ch * 1.5;
                 right -= w + s.pt(6.0);
                 layer.button(
@@ -870,16 +811,12 @@ impl RowLayout<'_> {
         right
     }
 
-    /// Lays out part `index`'s row from the left of `line` up to `right`, and in the full layout
-    /// its roles or timeline on the line under.
+    /// Lays out part `index`'s row from the left of `line` up to `right`, its timeline under the
+    /// name when shown, and in the full layout its roles on the line under.
     fn left_side(
         &self,
         layer: &mut Layer<PartsHit>,
-        (kinds, notes, lines): (
-            &mut Vec<(FRect, PartKind)>,
-            &mut Vec<FRect>,
-            &mut Vec<Timeline>,
-        ),
+        (kinds, notes): (&mut Vec<(FRect, PartKind)>, &mut Vec<FRect>),
         (rect, line, pad, right): (FRect, FRect, f32, f32),
         (index, part): (usize, &PartLine),
     ) {
@@ -887,10 +824,6 @@ impl RowLayout<'_> {
         let d = self.density;
         let ch = control_h(s, d);
         let role = Role::of(part.played, part.muted);
-        let timeline = self.timelines.map(|all| {
-            let bins = all.get(index).copied().unwrap_or([0.0; TIMELINE_BINS]);
-            (bins, part.color.unwrap_or(theme::DIM))
-        });
         // From the left: the number on the part's color (a strip in dense), the light, the kind,
         // the name, and the sung line's note.
         let swatch = part.color.unwrap_or(theme::RAISED);
@@ -944,6 +877,31 @@ impl RowLayout<'_> {
         } else {
             theme::INK
         };
+        // The timeline, faint under the name from where it starts to the buttons, so the name
+        // stays readable and the buttons stay. Every row's starts and ends at the same place, so
+        // the parts' timelines line up.
+        if let Some((all, at)) = self.timelines {
+            // Low in the line, the tallest bar under the top of the name's letters.
+            let inset = s.pt(3.0);
+            let h = (line.h - 2.0 * inset) * 0.7;
+            let bins = all.get(index).copied().unwrap_or([0.0; TIMELINE_BINS]);
+            let ink = part.color.unwrap_or(theme::DIM);
+            let faint = if role == Role::Off { 0.14 } else { 0.28 };
+            layer.push(
+                FRect::new(
+                    left,
+                    line.y + line.h - inset - h,
+                    (right - s.pt(6.0) - left).max(0.0),
+                    h,
+                ),
+                Kind::Bars {
+                    heights: bins.to_vec(),
+                    color: mix(theme::STAGE, ink, faint),
+                    mark: Some((at, mix(theme::STAGE, theme::INK, 0.55))),
+                },
+                None,
+            );
+        }
         let name = ui::fit(self.text.small(), &part.name, name_w);
         layer.label(
             FRect::new(left, line.y, name_w, line.h),
@@ -964,12 +922,7 @@ impl RowLayout<'_> {
         if self.slim {
             return;
         }
-        if d == Density::Full
-            && let Some((bins, ink)) = timeline
-        {
-            let roles_y = rect.y + rect.h - pad - ch;
-            lines.push((FRect::new(line.x, roles_y, line.w, ch), bins, ink));
-        } else if d == Density::Full {
+        if d == Density::Full {
             let roles_y = rect.y + rect.h - pad - ch;
             let names: Vec<String> = Role::ALL
                 .iter()
@@ -1290,9 +1243,9 @@ mod tests {
     }
 
     #[test]
-    fn with_timelines_a_row_has_its_timeline_in_place_of_the_roles() {
-        let busy = [[0.5; TIMELINE_BINS]; 16];
-        for count in [4, 16] {
+    fn with_timelines_a_row_has_its_timeline_under_its_name_and_keeps_its_buttons() {
+        let busy = [[0.5; TIMELINE_BINS]; 40];
+        for (count, slim) in [(4, false), (16, false), (40, false), (8, true)] {
             let list = parts(count);
             let layout = PartsLayout::new(
                 &Text::debug(),
@@ -1300,21 +1253,50 @@ mod tests {
                 FRect::new(0.0, 0.0, 1280.0, 720.0),
                 &PartsView {
                     timelines: Some((&busy, 0.25)),
+                    slim,
                     ..view(&list)
                 },
                 false,
                 0.0,
             );
-            assert_eq!(layout.timelines.len(), count, "{count} parts");
-            assert!(
-                !layout
-                    .rows
-                    .widgets
+            let widgets = &layout.rows.widgets;
+            let bars: Vec<usize> = (0..widgets.len())
+                .filter(|&i| matches!(widgets[i].kind, Kind::Bars { .. }))
+                .collect();
+            assert_eq!(bars.len(), count, "{count} parts, slim {slim}");
+            if !slim {
+                assert!(
+                    widgets
+                        .iter()
+                        .any(|w| matches!(w.hit, Some(PartsHit::Role(..) | PartsHit::NextRole(_)))),
+                    "{count} parts: the roles stay"
+                );
+                assert_eq!(click(&layout, PartsHit::Solo(0)), Some(PartsHit::Solo(0)));
+            }
+            // Clear of every button, and drawn before the name over it.
+            for &i in &bars {
+                let r = widgets[i].rect;
+                for w in widgets.iter().filter(|w| {
+                    matches!(w.kind, Kind::Button { .. })
+                        || w.hit.is_some_and(|h| !matches!(h, PartsHit::Select(_)))
+                }) {
+                    let apart = r.x + r.w <= w.rect.x
+                        || w.rect.x + w.rect.w <= r.x
+                        || r.y + r.h <= w.rect.y
+                        || w.rect.y + w.rect.h <= r.y;
+                    assert!(apart, "{count} parts: a timeline under {:?}", w.hit);
+                }
+                let name = widgets[i..]
                     .iter()
-                    .any(|w| matches!(w.hit, Some(PartsHit::Role(..) | PartsHit::NextRole(_)))),
-                "{count} parts: no roles"
-            );
-            assert_eq!(click(&layout, PartsHit::Solo(0)), Some(PartsHit::Solo(0)));
+                    .position(|w| matches!(w.kind, Kind::Label { .. }));
+                assert!(name.is_some(), "the name comes after its timeline");
+            }
+            // Every row's timeline spans the same width, so they line up.
+            let first = widgets[bars[0]].rect;
+            assert!(bars.iter().all(|&i| {
+                let r = widgets[i].rect;
+                (r.x - first.x).abs() < 0.5 && (r.w - first.w).abs() < 0.5
+            }));
         }
     }
 

@@ -60,6 +60,10 @@ pub struct Settings {
     /// The favorites' folders, in the order made: a folder each a song is in.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub favorite_folders: Vec<FavoriteFolder>,
+    /// The only language whose songs the song list shows (`pt`), chosen with its language chip;
+    /// unset shows every song.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub song_language: Option<String>,
 }
 
 /// A favorites folder: a name and the songs in it.
@@ -101,6 +105,7 @@ impl Default for Settings {
             recent: Vec::new(),
             favorites: Vec::new(),
             favorite_folders: Vec::new(),
+            song_language: None,
         }
     }
 }
@@ -160,8 +165,11 @@ pub struct DisplaySettings {
     pub drums_always: bool,
     /// Whether the parts list lights a part while its note sounds (N).
     pub part_lights: bool,
-    /// Whether the Parts panel shows each part's timeline in place of its roles (G).
-    pub part_timelines: bool,
+    /// Whether the Parts panel shows each part's timeline faintly under its name (G). On at first.
+    ///
+    /// A new key: `part_timelines`, which drew the timelines in place of the roles and was off at
+    /// first, is left unread, so a file that saved it off does not hide these.
+    pub part_timelines_under_names: bool,
     /// Whether the Parts panel is slim (its header's width button): names only, each part's
     /// controls opened on a line under it.
     pub parts_slim: bool,
@@ -216,7 +224,7 @@ impl Default for DisplaySettings {
             auto_fit: true,
             drums_always: false,
             part_lights: true,
-            part_timelines: false,
+            part_timelines_under_names: true,
             parts_slim: false,
             panels_pinned: true,
             width: 1280,
@@ -382,6 +390,17 @@ mod tests {
     }
 
     #[test]
+    fn the_timelines_are_on_at_first_whatever_the_old_key_said() {
+        assert!(Settings::default().display.part_timelines_under_names);
+        let dir = folder("old-timelines");
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("settings.json");
+        std::fs::write(&file, r#"{"display": {"part_timelines": false}}"#).unwrap();
+        assert!(Settings::read(&file).display.part_timelines_under_names);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn a_setting_written_is_read_back() {
         let file = folder("round").join("settings.json");
         let mut settings = Settings::default();
@@ -390,7 +409,7 @@ mod tests {
         settings.display.drums_always = true;
         settings.display.part_lights = false;
         settings.display.screen_on = ScreenOn::Always.name().to_owned();
-        settings.display.part_timelines = true;
+        settings.display.part_timelines_under_names = false;
         settings.display.parts_slim = true;
         settings.display.panels_pinned = false;
         settings.display.set_scheme(Scheme::Part);

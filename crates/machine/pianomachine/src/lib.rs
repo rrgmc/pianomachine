@@ -3,7 +3,7 @@
 //! ```text
 //! pianomachine [--soundfont BANK.sf2] [--packages DIR]... [--play] [--part N,N] [--mute N,N]
 //!              [--solo N,N] [--columns N] [--column C:N,N]... [--column-name C:NAME]...
-//!              [--no-lights] [--timelines] [--drums] [SONG.mid]
+//!              [--no-lights] [--timelines] [--no-timelines] [--drums] [SONG.mid]
 //! pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT]
 //!              [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--columns N]
 //!              [--column C:N,N]... [--column-name C:NAME]... [SONG.mid]
@@ -24,6 +24,11 @@
 //! with a notice saying why. `--play` starts the
 //! song given at once. `--screenshot` draws one frame into a BMP and exits, with no sound: the song
 //! at `--at`, or the browser (searching `--search`) when no song is given.
+//!
+//! The song list's language chip, after the filters, opens the list of the languages the songs
+//! are in, each with how many; one chosen shows only its songs, under every filter, and is
+//! remembered. **Ctrl+Up** and **Ctrl+Down** step through them. `--song-language TAG` and
+//! `--song-language-list` show one chosen and the list open in a screenshot.
 //!
 //! **H** or **?**, or a click on "H: keys" on the title line, opens the keys sheet over the song:
 //! every key below, grouped, in pages turned with Left and Right or a click when the window is too
@@ -98,8 +103,9 @@
 //! `settings.json` (see [`settings`]) when changed in the app; a command line switch is for its run
 //! only.
 //! The screen shows the parts played, with the parts on the other columns beside them. The Parts
-//! panel's Show every part starts a mode in which every part is played, so every part falls; the
-//! roles change as usual, and a second click puts every part back as it was before. Starting it
+//! panel's Show every part adds a column of its own, numbered 0, left of the others, on which
+//! every part falls; the other columns show the roles as usual, which can be changed meanwhile, and
+//! a second click takes the column away. Starting it
 //! also colors the notes by part until it ends, then puts the colors back.
 //! **F1** and **F2**, or the View panel's Colors, choose the color scheme: by pitch class or by
 //! part; `--colors pitch|part` at the start.
@@ -143,6 +149,7 @@ mod opened;
 mod practice;
 mod register;
 mod settings;
+mod song_language;
 mod touch;
 mod views;
 mod views_menu;
@@ -332,9 +339,9 @@ const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] 
                      [--column-name C:NAME]... [--speed PERCENT] \
                      [--transpose N] \
                      [--loop A,B] [--metronome] [--no-count-in] [--click-volume PERCENT] \
-                     [--lyrics on|off] [--chords on|off] [--roll-chords off|chart|detected|struck] [--beat-lines on|off] [--last-chord on|off] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--no-lights] [--timelines] [--drums] \
+                     [--lyrics on|off] [--chords on|off] [--roll-chords off|chart|detected|struck] [--beat-lines on|off] [--last-chord on|off] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--no-lights] [--timelines] [--no-timelines] [--drums] \
                      [--colors pitch|part] [--api-port N | --no-api] [SONG.mid | PACKAGE.pmpkg]\n       \
-                     pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT] \
+                     pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT] [--song-language TAG] [--song-language-list] \
                      [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--columns N] \
                      [--column C:N,N]... [--column-name C:NAME]... \
                      [--speed PERCENT] \
@@ -367,7 +374,8 @@ struct Args {
     column_names: Vec<(u8, String)>,
     /// Whether the parts list has its lights, lit while a part's note sounds.
     lights: bool,
-    /// Whether the Parts panel shows the parts' timelines in place of their roles (`--timelines`).
+    /// Whether the Parts panel shows the parts' timelines under their names (`--timelines`,
+    /// `--no-timelines`).
     timelines: bool,
     /// Whether the General MIDI instrument names are said in the app's language at the start,
     /// rather than in their original English.
@@ -431,6 +439,11 @@ struct Args {
     panel: Option<PanelId>,
     /// Whether a screenshot of the song list shows it as a table (`--table`).
     table: bool,
+    /// The only language whose songs a screenshot of the song list shows (`--song-language`).
+    song_language: Option<String>,
+    /// Whether a screenshot of the song list shows its languages' list open
+    /// (`--song-language-list`).
+    song_language_list: bool,
     /// Whether that panel is the slim Parts panel, the part in focus opened (`--panel slim`).
     parts_slim: bool,
     /// Whether that panel lies over the notes rather than pinned beside them (`--panel-over`).
@@ -551,7 +564,7 @@ fn parse_args(
         column: Vec::new(),
         column_names: Vec::new(),
         lights: settings.display.part_lights || LIGHTS_ALWAYS,
-        timelines: settings.display.part_timelines,
+        timelines: settings.display.part_timelines_under_names,
         translate_instruments: settings.display.translate_instruments,
         drums: settings.display.drums_always,
         by_channel: false,
@@ -591,6 +604,8 @@ fn parse_args(
         parts_slim: false,
         panel_over: false,
         table: false,
+        song_language: None,
+        song_language_list: false,
         keys_page: None,
     };
     let mut it = arguments.into_iter();
@@ -605,6 +620,14 @@ fn parse_args(
             }
             Some("--play") => args.play = true,
             Some("--table") => args.table = true,
+            Some("--song-language") => {
+                args.song_language = Some(
+                    it.next()
+                        .and_then(|s| s.into_string().ok())
+                        .context("--song-language needs a language, such as pt")?,
+                );
+            }
+            Some("--song-language-list") => args.song_language_list = true,
             Some("--screenshot") => {
                 args.screenshot = Some(it.next().context("--screenshot needs a path")?.into());
             }
@@ -641,6 +664,7 @@ fn parse_args(
             }
             Some("--no-lights") => args.lights = false,
             Some("--timelines") => args.timelines = true,
+            Some("--no-timelines") => args.timelines = false,
             Some("--drums") => args.drums = true,
             Some("--by-channel") => args.by_channel = true,
             Some("--no-api") => args.api_port = None,
@@ -1117,11 +1141,10 @@ struct Loaded {
     /// Whether the player plays each part, by part number: its notes are drawn. At least one part
     /// is always played; [`Loaded::set_played`] refuses to take away the last.
     played: Vec<bool>,
-    /// Whether every part falls for now (Show every part), whatever its role: the roles keep
-    /// their values, and can be changed, while it lasts.
+    /// Whether every part falls for now (Show every part), whatever its role, on a column of its
+    /// own left of the others: the roles keep their values, and can be changed, while it lasts,
+    /// and the other columns show them as usual.
     play_all: bool,
-    /// Every part, played: what falls while [`Loaded::play_all`] is on.
-    every: Vec<bool>,
     /// Whether each part is silent, by part number. The UI's copy; the audio thread reads
     /// [`pm_audio::Shared::mutes`].
     muted: Vec<bool>,
@@ -1176,7 +1199,6 @@ impl Loaded {
             curation: None,
             played: (0..count).map(|part| part == busiest).collect(),
             play_all: false,
-            every: vec![true; count],
             muted: vec![false; count],
             solo: vec![false; count],
             column: vec![0; count],
@@ -1359,8 +1381,9 @@ impl Loaded {
         self.cursor.unwrap_or(self.busiest)
     }
 
-    /// Starts or ends Show every part, in which every part falls whatever its role: the Show
-    /// every part button. The roles are left as they are, and change as usual meanwhile.
+    /// Starts or ends Show every part, in which every part falls whatever its role, on a column of
+    /// its own left of the others: the Show every part button. The roles are left as they are, and
+    /// change as usual meanwhile on the other columns.
     fn toggle_play_all(&mut self) {
         self.play_all = !self.play_all;
     }
@@ -1484,13 +1507,10 @@ impl Loaded {
             last_chord: false,
             song: &self.song,
             parts: &self.parts,
-            played: if self.play_all {
-                &self.every
-            } else {
-                &self.played
-            },
+            played: &self.played,
             column: &self.column,
             columns: self.columns,
+            every: self.play_all,
             note_names,
             repeated_names,
             muted: &self.muted,
@@ -1831,6 +1851,8 @@ struct App {
     /// The list of languages open to pick from (Ctrl+L), if it is: over either screen, and over
     /// any other list.
     language_list: Option<language::LanguageList>,
+    /// The list of the songs' languages, opened from the song list's language chip, if it is.
+    song_language_list: Option<song_language::SongLanguageList>,
     /// What the API asks of the main loop, while it serves.
     orders: Option<Receiver<machine::Order>>,
     /// Colombo downloading, while the bundled bank plays.
@@ -2001,10 +2023,15 @@ impl App {
             Ok((package, placed)) => {
                 tracing::info!(package = %path.display(), ?placed, "package opened");
                 self.catalog = Catalog::scan(&self.package_dirs);
+                let language = self.browser.language.take();
                 self.browser = Browser::new(
                     &self.catalog,
                     std::mem::take(&mut self.browser.recent),
                     std::mem::take(&mut self.browser.folders),
+                );
+                self.browser.set_language(
+                    &self.catalog,
+                    language.or_else(|| self.settings.song_language.clone()),
                 );
                 self.check_songs();
                 let songs = package.manifest.songs.len();
@@ -2680,6 +2707,9 @@ impl App {
         if let Some(menu) = &self.favorites_menu {
             return Some(menu.view(&self.browser.folders));
         }
+        if let Some(list) = &self.song_language_list {
+            return Some(list.view());
+        }
         if let Some(menu) = &self.views_menu {
             let changed = self.changed_view().is_some();
             return Some(menu.view(&self.song_views, self.applied_view, changed));
@@ -2705,6 +2735,10 @@ impl App {
             if menu.naming.is_none() {
                 menu.move_by(by, self.browser.folders.len());
             }
+            return true;
+        }
+        if let Some(list) = &mut self.song_language_list {
+            list.move_by(by);
             return true;
         }
         if self.views_menu.is_some() {
@@ -3517,7 +3551,10 @@ impl App {
             || self.column_naming.is_some()
             || self.views_menu.as_ref().is_some_and(Menu::renaming)
             || self.naming_folder()
-            || (self.browsing && self.search_typing && self.language_list.is_none())
+            || (self.browsing
+                && self.search_typing
+                && self.language_list.is_none()
+                && self.song_language_list.is_none())
     }
 
     /// The song list's layout in a frame of `canvas`.
@@ -3535,6 +3572,13 @@ impl App {
             .iter()
             .map(|f| f.name.clone())
             .collect();
+        // The chip only once a song has a language to choose by.
+        let language = self
+            .catalog
+            .songs
+            .iter()
+            .any(|s| s.language.is_some())
+            .then(|| song_language::chip_label(self.browser.language.as_deref()));
         BrowserLayout::new(
             &self.text,
             &BrowserFrame {
@@ -3542,6 +3586,7 @@ impl App {
                 scale: self.scale,
                 folders: &folders,
                 packages: &packages,
+                language: language.as_deref(),
                 locale: words::locale(),
                 table: self.settings.display.song_table,
             },
@@ -3635,8 +3680,11 @@ impl App {
             (&layout, words::locale()),
             &BrowserView {
                 query: &self.browser.query,
-                typing: self.wants_text() && self.language_list.is_none(),
+                typing: self.wants_text()
+                    && self.language_list.is_none()
+                    && self.song_language_list.is_none(),
                 filter: self.browser.filter,
+                language: self.browser.language.is_some(),
                 rows: &rows,
                 selected,
                 subtitle: &subtitle,
@@ -3652,6 +3700,22 @@ impl App {
 
     /// A click on the song list at `(x, y)`, laid out as `layout`.
     fn browser_click(&mut self, layout: &BrowserLayout, x: f32, y: f32) {
+        if let Some(list) = &self.song_language_list {
+            let view = list.view();
+            let hit = pm_display::browser_choice_hit(
+                &self.text,
+                (layout.size(), self.scale),
+                &view,
+                x,
+                y,
+            );
+            match hit {
+                ChoiceHit::Item(line) => self.pick_song_language(line),
+                ChoiceHit::Outside => self.song_language_list = None,
+                ChoiceHit::Inside => {}
+            }
+            return;
+        }
         let in_view = self
             .browser
             .results
@@ -3676,6 +3740,54 @@ impl App {
             }
             Some(BrowserHit::Back) => self.browsing = false,
             Some(BrowserHit::Table(table)) => self.remember(|s| s.display.song_table = table),
+            Some(BrowserHit::Language) => {
+                self.song_language_list = Some(song_language::SongLanguageList::new(
+                    self.catalog.languages(),
+                    self.browser.language.as_deref(),
+                ));
+            }
+        }
+    }
+
+    /// Chooses line `line` of the songs' languages, remembers it and closes the list.
+    fn pick_song_language(&mut self, line: usize) {
+        let Some(list) = self.song_language_list.take() else {
+            return;
+        };
+        let Some(language) = list.choice(line) else {
+            return;
+        };
+        self.set_song_language(language);
+    }
+
+    /// Shows only the songs in `language`, or every song, and remembers it.
+    fn set_song_language(&mut self, language: Option<String>) {
+        self.browser.set_language(&self.catalog, language);
+        self.remember_song_language();
+    }
+
+    /// Remembers the song list's language, as it is now.
+    fn remember_song_language(&mut self) {
+        let language = self.browser.language.clone();
+        self.remember(|s| s.song_language = language);
+    }
+
+    /// A key pressed in the song list while its languages' list is open: it takes every key.
+    fn song_language_key(&mut self, key: Keycode) {
+        let Some(list) = &mut self.song_language_list else {
+            return;
+        };
+        match key {
+            Keycode::Up => list.move_by(-1),
+            Keycode::Down => list.move_by(1),
+            Keycode::PageUp | Keycode::Home => list.move_by(isize::MIN / 2),
+            Keycode::PageDown | Keycode::End => list.move_by(isize::MAX / 2),
+            Keycode::Return | Keycode::KpEnter => {
+                let line = list.selected();
+                self.pick_song_language(line);
+            }
+            Keycode::Escape => self.song_language_list = None,
+            _ => {}
         }
     }
 
@@ -3724,6 +3836,10 @@ impl App {
         let ctrl = keymod.intersects(Mod::LCTRLMOD | Mod::RCTRLMOD | Mod::LGUIMOD | Mod::RGUIMOD);
         let line = grid.cols.max(1) as isize;
         let page = line * grid.rows.max(1) as isize;
+        if self.song_language_list.is_some() {
+            self.song_language_key(key);
+            return true;
+        }
         match key {
             Keycode::Escape if !self.browser.query.is_empty() => {
                 self.browser.set_query(&self.catalog, String::new());
@@ -3732,6 +3848,14 @@ impl App {
             Keycode::Backspace => self.browser.backspace(&self.catalog),
             Keycode::Left if ctrl => self.browser.step_filter(&self.catalog, true),
             Keycode::Right if ctrl => self.browser.step_filter(&self.catalog, false),
+            Keycode::Up if ctrl => {
+                self.browser.step_language(&self.catalog, true);
+                self.remember_song_language();
+            }
+            Keycode::Down if ctrl => {
+                self.browser.step_language(&self.catalog, false);
+                self.remember_song_language();
+            }
             Keycode::D if ctrl => {
                 if let Some(index) = self.browser.selected_song() {
                     self.toggle_favorite(index);
@@ -4262,7 +4386,10 @@ impl App {
         if self.port_list.is_some() {
             return true;
         }
-        self.language_list.is_some() || self.views_menu.is_some() || self.favorites_menu.is_some()
+        self.language_list.is_some()
+            || self.song_language_list.is_some()
+            || self.views_menu.is_some()
+            || self.favorites_menu.is_some()
     }
 
     /// The pixels a dragging finger moves for one line of what it scrolls, with `layout` the song
@@ -4414,7 +4541,7 @@ impl App {
     fn toggle_timelines(&mut self) {
         self.timelines = !self.timelines;
         let on = self.timelines;
-        self.remember(|s| s.display.part_timelines = on);
+        self.remember(|s| s.display.part_timelines_under_names = on);
         self.notify(say(if on {
             "notice-part-timelines-on"
         } else {
@@ -5464,6 +5591,14 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
                 app.catalog.set_playable(index, playable);
             }
             app.browser.set_query(&app.catalog, args.search.clone());
+            app.browser
+                .set_language(&app.catalog, args.song_language.clone());
+            if args.song_language_list {
+                app.song_language_list = Some(song_language::SongLanguageList::new(
+                    app.catalog.languages(),
+                    app.browser.language.as_deref(),
+                ));
+            }
             app.settings.display.song_table = args.table;
             app.draw_browser(canvas).context("drawing")?;
         }
@@ -5742,7 +5877,11 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         problems,
         bank_notice: Vec::new(),
         song_problem: None,
-        browser: Browser::new(&catalog, settings.recent.clone(), folders),
+        browser: {
+            let mut browser = Browser::new(&catalog, settings.recent.clone(), folders);
+            browser.set_language(&catalog, settings.song_language.clone());
+            browser
+        },
         catalog,
         checks: None,
         packages_dir,
@@ -5786,6 +5925,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         screenshot_held: (0, 0),
         keys_page: None,
         language_list: None,
+        song_language_list: None,
         orders: None,
         fetch: None,
         frame_size: (1280.0, 720.0),
@@ -5973,7 +6113,11 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                 Event::TextInput { text, .. } if app.naming_folder() => {
                     app.type_folder_name(&text);
                 }
-                Event::TextInput { text, .. } if app.browsing && app.language_list.is_none() => {
+                Event::TextInput { text, .. }
+                    if app.browsing
+                        && app.language_list.is_none()
+                        && app.song_language_list.is_none() =>
+                {
                     app.browser.type_text(&app.catalog, &text);
                 }
                 Event::TextInput { text, .. } => app.type_text(&text),
@@ -6571,31 +6715,33 @@ mod tests {
     }
 
     #[test]
-    fn show_every_part_lets_every_part_fall_and_keeps_the_roles() {
+    fn show_every_part_adds_a_column_and_keeps_the_roles() {
         let mut loaded = two_parts();
         let practice = Practice::default();
+        // The parts played, and whether the every column shows.
         let shown = |l: &Loaded| {
-            l.shown(
+            let shown = l.shown(
                 &practice,
                 None,
                 Scheme::default(),
                 (0, 0),
                 (false, false, false, false),
-            )
-            .played
-            .to_vec()
+            );
+            (shown.played.to_vec(), shown.every, shown.columns)
         };
-        assert_eq!(shown(&loaded), [true, false]);
+        assert_eq!(shown(&loaded), (vec![true, false], false, 1));
         loaded.toggle_play_all();
-        assert_eq!(shown(&loaded), [true, true], "every part falls");
-        assert_eq!(loaded.played, [true, false], "the roles are kept");
+        assert_eq!(
+            shown(&loaded),
+            (vec![true, false], true, 1),
+            "a column of its own, the roles shown on the others"
+        );
         // The roles change as usual meanwhile, and stay when it ends.
         assert!(loaded.set_played(1, true));
         assert!(loaded.set_played(0, false));
-        assert_eq!(shown(&loaded), [true, true]);
+        assert_eq!(shown(&loaded), (vec![false, true], true, 1));
         loaded.toggle_play_all();
-        assert_eq!(shown(&loaded), [false, true]);
-        assert_eq!(loaded.played, [false, true]);
+        assert_eq!(shown(&loaded), (vec![false, true], false, 1));
     }
 
     #[test]

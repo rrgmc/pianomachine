@@ -28,6 +28,10 @@ frame-loop-span = Loop { $from }-{ $to }
 screen-too-narrow-long = Too narrow: widen the window
 screen-too-narrow-short = Too narrow
 
+## The column of its own that Show every part adds, left of the others
+
+screen-every-column = Every part
+
 ## The color schemes: a button's label, and the name a notice says
 
 scheme-pitch-label = Pitch
