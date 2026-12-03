@@ -1,8 +1,9 @@
 //! The song screen's frame: a title row at the top, a bar along the bottom, and between them the
 //! stage, where the notes fall, with a panel beside it or over it.
 //!
-//! - **The title row**: ‹ Songs, the song's title and artist, the MIDI ports' state, and the four
-//!   panel buttons (Parts, Practice, View, Settings), pictures only on a touch screen.
+//! - **The title row**: ‹ Songs, the song's title and artist, the MIDI ports' state, Show every
+//!   part, and the four panel buttons (Parts, Practice, View, Settings), pictures only on a touch
+//!   screen.
 //! - **The bottom bar**: back to the start, play and pause, the time, the seek bar with the loop
 //!   on it, the loop button and the speed, which opens Practice.
 //! - **Notices** lie at the top of the stage, each in the person's words with buttons to act on
@@ -60,6 +61,41 @@ impl PanelId {
     }
 }
 
+/// How Show every part stands: what its button in the title row shows.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Every {
+    /// Off: only the parts played fall.
+    #[default]
+    Off,
+    /// A column of its own, numbered 0, left of the parts' own columns, with every part on it.
+    Beside,
+    /// That column alone, the whole width, the parts' own columns hidden.
+    Alone,
+}
+
+impl Every {
+    /// How its button looks: plain while off, lit while beside the columns, lit in the accent
+    /// while alone.
+    #[must_use]
+    pub fn style(self) -> (Style, bool) {
+        match self {
+            Self::Off => (Style::Plain, false),
+            Self::Beside => (Style::Plain, true),
+            Self::Alone => (Style::PlainAccent, true),
+        }
+    }
+
+    /// The next state a tap on a touch screen gives: off, beside the columns, alone, off again.
+    #[must_use]
+    pub fn next(self) -> Self {
+        match self {
+            Self::Off => Self::Beside,
+            Self::Beside => Self::Alone,
+            Self::Alone => Self::Off,
+        }
+    }
+}
+
 /// What a click on the frame hit.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FrameHit {
@@ -67,6 +103,9 @@ pub enum FrameHit {
     Back,
     /// A panel's button: open it, or close it when open.
     Panel(PanelId),
+    /// Show every part, left of Parts: a click turns it on beside the columns or off, a
+    /// right-click on alone or off; a tap on a touch screen steps through [`Every::next`].
+    Every,
     /// One of the MIDI ports' tags in the title row, by its index.
     Midi(usize),
     /// The star after Songs: star the song, or take its star away.
@@ -129,6 +168,8 @@ pub struct FrameView<'a> {
     pub midi_connected: bool,
     /// The panel open, its button lit.
     pub panel: Option<PanelId>,
+    /// How Show every part stands, its button lit while it is on.
+    pub every: Every,
     /// Where the song is.
     pub transport: Transport,
     /// The notices, top first.
@@ -240,6 +281,27 @@ impl SongFrame {
             );
             right -= s.pt(4.0);
         }
+        // Show every part, left of Parts, its three states in its look: with its words, as the panel
+        // buttons, while the title keeps its room; a picture alone on a touch screen or when not.
+        let every_words = words.msg("frame-every");
+        let title_left = pad + back_w + gap * 2.0 + view.favorite.map_or(0.0, |_| t);
+        let worded = ui::button_width(text, s, &every_words, Some(Glyph::Every));
+        let label = if !s.touch && right - worded > title_left + s.pt(160.0) {
+            every_words.as_ref()
+        } else {
+            ""
+        };
+        let w = ui::button_width(text, s, label, Some(Glyph::Every));
+        right -= w;
+        let (style, on) = view.every.style();
+        layer.button(
+            FRect::new(right, y, w, t),
+            (label, Some(Glyph::Every)),
+            style,
+            on,
+            FrameHit::Every,
+        );
+        right -= s.pt(4.0);
         // The MIDI ports' tags, left of the panel buttons, as long as the title keeps some room.
         let small = text.small();
         let mut title_x = pad + back_w + gap * 2.0;
@@ -568,6 +630,7 @@ mod tests {
             midi: &[],
             midi_connected: false,
             panel: Some(PanelId::Parts),
+            every: Every::Off,
             transport: Transport {
                 playing: false,
                 now_us: 30_000_000,
@@ -601,6 +664,7 @@ mod tests {
         for hit in [
             FrameHit::Back,
             FrameHit::Favorite,
+            FrameHit::Every,
             FrameHit::Panel(PanelId::Parts),
             FrameHit::Panel(PanelId::Settings),
             FrameHit::Restart,

@@ -131,8 +131,6 @@ pub enum PartsHit {
     Select(usize),
     /// The parts by channel or curated, for a packaged song.
     ByChannel,
-    /// The header's Show every part button: every part shown, or back to the parts shown before.
-    ShowEvery,
     /// Every part back as the song opened.
     Reset,
     /// The song's views.
@@ -160,8 +158,6 @@ pub struct PartsView<'a> {
     pub parts: &'a [PartLine],
     /// The part the cursor is on.
     pub cursor: Option<usize>,
-    /// Whether every part is shown for now, the parts shown before coming back when it ends.
-    pub play_all: bool,
     /// Whether Reset waits for a second click.
     pub reset_armed: bool,
     /// The song view last put back, with ` *` once the parts have changed since.
@@ -502,15 +498,6 @@ impl PartsLayout {
             Style::Plain,
             view.timelines.is_some(),
             PartsHit::Timelines,
-        );
-        // Left of them, Show every part: it is reached often, so it is a picture at the top
-        // rather than a button under the rows. Lit while every part falls.
-        chrome.button(
-            FRect::new(timelines.x - s.gap() - t, header.y, t, t),
-            ("", Some(Glyph::Every)),
-            Style::Plain,
-            view.play_all,
-            PartsHit::ShowEvery,
         );
         Self {
             chrome,
@@ -1008,7 +995,6 @@ mod tests {
         PartsView {
             parts,
             cursor: Some(0),
-            play_all: false,
             reset_armed: false,
             view: None,
             by_channel: Some(false),
@@ -1129,7 +1115,6 @@ mod tests {
             PartsHit::Solo(4),
             PartsHit::Columns(true),
             PartsHit::Select(0),
-            PartsHit::ShowEvery,
             PartsHit::Reset,
             PartsHit::Views,
             PartsHit::Pin,

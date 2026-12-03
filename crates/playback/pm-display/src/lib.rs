@@ -44,7 +44,7 @@ pub use crate::browser::{
 pub use crate::choices::{ChoiceHit, ChoiceList};
 pub use crate::color::Scheme;
 pub use crate::controls::{ControlHit, Controls};
-pub use crate::frame::{FrameHit, FrameView, Notice, PanelId, SongFrame, Transport};
+pub use crate::frame::{Every, FrameHit, FrameView, Notice, PanelId, SongFrame, Transport};
 pub use crate::help::{HelpSection, HelpSheet};
 pub use crate::icon::set_window_icon;
 pub use crate::keyboard::{KeyRange, Keyboard};
