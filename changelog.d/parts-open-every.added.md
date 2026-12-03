@@ -1,1 +1,0 @@
-- The slim Parts panel has a button that opens every part's controls at once, and closes them all.

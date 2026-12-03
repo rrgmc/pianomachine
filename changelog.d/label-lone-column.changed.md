@@ -1,1 +1,0 @@
-- A lone column shows its number and its parts' pictures at its top, as several columns do.

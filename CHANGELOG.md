@@ -5,6 +5,19 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.11.0] - 2026-12-03
+
+### Added
+
+- **Softer colors** (**F3**, the View panel, or `--soft-colors on`): every note color drawn at 45%
+  of its brightness, for a screen that glares less. It softens the notes, the drum lanes and their
+  pads, the keys they light and the Parts panel's colors alike, and is remembered between runs.
+- The slim Parts panel has a button that opens every part's controls at once, and closes them all.
+
+### Changed
+
+- A lone column shows its number and its parts' pictures at its top, as several columns do.
+
 ## [0.10.0] - 2026-12-03
 
 ### Added
