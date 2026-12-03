@@ -18,19 +18,26 @@ and hid it, its notes falling nowhere while not played, the box crossed). Hiding
 was drawn for a part not played, in watch mode; since one part is always played, watch mode is not
 reached from the parts list, so hiding did nothing a player could see but cross the box. The
 right-click went to [the mouse buttons' common meaning](interface.md#the-keys-for-parts). Watch
-mode is reached again since [the layout](interface.md#one-layout-for-the-mouse-and-for-touch), but hiding stays gone: a part's role says what falls.
+mode itself went on 2026-12-03 ([with no part played, nothing
+falls](#with-no-part-played-nothing-falls)), and hiding stays gone: a part's role says what falls.
 
-## With no part played, the part in focus is drawn
+## With no part played, nothing falls
 
-**When the player plays no part, the part in focus falls: watch mode** (2026-11-30, changed
-2026-12-01). Otherwise a song just opened would show an empty screen. Until 2026-12-01 watch mode
-drew every note of the song; see the next entry for why it no longer does. From 2026-12-01 one part was
-always played ([the keys for parts](interface.md#the-keys-for-parts)), so watch mode was reached
-only before a part was chosen. Since [the layout](interface.md#one-layout-for-the-mouse-and-for-touch) (2026-12-02) the last part played can be given
-*Heard* or *Off*, and the screen then watches the part in focus. A song still opens with its
-busiest part played. Since a later entry the same day the last part played is kept again
-([one part always falls](interface.md#one-layout-for-the-mouse-and-for-touch)), so watch mode is reached only by a view saved
-with no part played.
+**When the player plays no part, the columns show no notes** (2026-12-03; replaces watch mode,
+which drew the part in focus, and before 2026-12-01 every note of the song, dimmed). A song opens
+with its busiest part played, so an empty screen is something the player asked for, part by part;
+drawing a part they had just taken off the screen read as the switch not working. The columns keep
+their keyboards and stand empty; the drum strip goes with the notes, drum guides included. A
+column whose own parts are none of them played was already drawn empty, so this is the same rule
+with nothing left out.
+
+- **Every part can be taken off the screen** (2026-12-03): the last part played is no longer kept,
+  so *Heard* and *Off* are refused on no part, and no notice is needed. Until then one part always
+  fell ([the layout](interface.md#one-layout-for-the-mouse-and-for-touch)).
+- **With Show every part on and no part played, the every column takes the whole width**
+  (2026-12-03). The parts' own columns would all be empty beside it, each an octave of dimmed
+  keys; the one column that has notes gets the room instead. It is the quickest way to watch a
+  whole song: Show every part, and no part played.
 
 ## One part on the screen, the rest on a timeline
 
@@ -98,7 +105,7 @@ between parts marks each of them, as the Builder's parts page does.
 - The mark is a picture (`pictures::note`), not a ♪ in the text, as the debug font the text falls
   back to has none. It is pink, dimmed while the part is silent.
 - It only marks: which part a song opens with is still the busiest
-  ([with no part played, the part in focus is drawn](#with-no-part-played-the-part-in-focus-is-drawn)).
+  ([with no part played, nothing falls](#with-no-part-played-nothing-falls)).
 
 ## A part's notes fall in one color, played or not
 
@@ -244,14 +251,14 @@ only where its notes are drawn, never what sounds or which parts are played.
 
 ## The keyboard fits the parts played
 
-**While parts are played, the keyboard spans only the keys those parts play, over the whole song;
-in watch mode it spans every part's not hidden** (2026-12-01). Only the parts played are drawn, so the keys
+**The keyboard spans only the keys the parts played play, over the whole song** (2026-12-01;
+watch mode's own fit went with it on 2026-12-03). Only the parts played are drawn, so the keys
 of the rest only made every key narrower: over 8,000 songs, one part played gets keys about 1.8
 times as wide. The range follows the choice of parts, never the song's progress, so the keyboard
 does not move while the player plays; following the song is a switch of its own, off by default
 (below). Beside other columns, a column with no melodic part played on it is the empty column's octave;
-alone, it keeps the song's keys. In watch mode a column whose parts are all hidden keeps all of its
-parts' keys. Keys the player presses outside the range are not marked.
+alone, it keeps the song's keys, so a screen with no part played is the song's keyboard, empty.
+Keys the player presses outside the range are not marked.
 
 ## Auto-fit: the keys can follow the song, in sections of fifteen seconds
 
@@ -269,9 +276,9 @@ player gets in the way, so it is a switch, and it changes seldom:
   enough for both.
 - The `roll_fit` experiment (8,000 songs) chose this over refitting as soon as the notes allow,
   which changes about every seven seconds, and over a minimum time between changes, which needs
-  about as many changes for the same gain. In watch mode it makes the keys about 1.2 times as wide
-  with a change every forty seconds or so; with one part played, about 1.9 times against 1.8 for
-  the part's own range, a change every three or four minutes.
+  about as many changes for the same gain. Over a whole song's keys (every part played) it makes
+  them about 1.2 times as wide with a change every forty seconds or so; with one part played,
+  about 1.9 times against 1.8 for the part's own range, a change every three or four minutes.
 - **A change is announced and glides** (2026-12-01): a change swapped every key in one frame,
   too sudden to follow. Now it falls with the notes as a blue line across the column, the keys it
   drops shaded above it and arrows at each end that moves, pointing out where keys come in and in
@@ -306,11 +313,12 @@ nothing. Grouping General MIDI's 47 drum sounds into six lanes keeps the strip n
 kit; a lane per sound would be too many to follow. The lanes, hi-hat to cymbals, run roughly as
 a kit is laid out from the drummer's seat.
 
-- **The strip is there only when drums are drawn**: while a part with drums is played, or in watch
-  mode when the part in focus has drums. Otherwise the keyboard has the whole width.
+- **The strip is there only when drums are drawn**: while a part with drums falls, or with the
+  lanes always shown (D) in a song with drums and a part falling. Otherwise the keyboard has the
+  whole width, and with no part played at all there is no strip.
 - **When the drums are alone on the screen, they take the whole width, in thirteen lanes, and the
-  keyboard goes** (2026-12-01): no melodic note falls (the drums are the part in focus or the only
-  parts played, and no part on another column is drawn), so the keys would only take room. With the
+  keyboard goes** (2026-12-01): no melodic note falls (the drums are the only parts played), so
+  the keys would only take room. With the
   width to spare, each drum is split into the sounds a drummer tells apart: closed, pedal and open
   hi-hat; side stick, snare and clap; kick; high, mid and floor toms; crash and ride; other. Six
   lanes were chosen to keep a strip beside the keyboard narrow, not because six read best. The
@@ -319,8 +327,9 @@ a kit is laid out from the drummer's seat.
   drum.
 - **D keeps the strip shown whenever the song has drums** (2026-12-01), `--drums` at the start:
   the drums of the parts not played fall in it, so a player of another part can keep time by them;
-  in full color since 2026-12-03, as every note falls (they were dimmed, as watch mode's notes
-  were, and changed brightness when the drums' part was played or not). Off by default, since the strip takes width from the keyboard;
+  in full color since 2026-12-03, as every note falls (they were dimmed, and changed brightness
+  when the drums' part was played or not). With no part played at all they stop too, the strip
+  going with the notes. Off by default, since the strip takes width from the keyboard;
   remembered when changed, as one of the [switches
   remembered](interface.md#the-players-switches-are-remembered-a-songs-are-not) (2026-12-01).
 - Each lane has its own color, in every scheme (2026-12-01; until then drums took their part's
@@ -334,8 +343,8 @@ a kit is laid out from the drummer's seat.
   narrow lane still reads by its color. With note names shown, the comfortable width is the one at
   which a sharp's name fits across a falling black-key note (about 35 pixels a white key); with
   them hidden, 22 pixels.
-- **The lanes are full width only while a drum part is played** (2026-12-02): watching, or with
-  the drums shown as guides beside a melody played, each lane is 60% of the width its name needs,
+- **The lanes are full width only while a drum part is played** (2026-12-02): with the drums shown
+  as guides beside a melody played, each lane is 60% of the width its name needs,
   the names shrinking or turning sideways to fit. Full-width lanes took a third of a tablet's
   screen from the keys the person plays; only someone playing the drums needs the pads that big.
 - **Each pad shows a picture of its drum** over its name (2026-12-01), so the lanes read at a glance,

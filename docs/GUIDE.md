@@ -113,8 +113,9 @@ Clicking a part's row in the Parts panel, or one of its falling notes, selects i
 part in view, play it on [another column](#more-columns), beside the one you learn. The
 drums are always the last part of a song opened as a file, wherever they start.
 
-If no part is left for you to play, the screen just shows the song falling, which is handy for
-watching or listening to it first.
+You can take every part off the screen: the columns then stand empty, with their keyboards and no
+notes. To watch the whole song instead, turn on **Show every part** (below), which then has the
+screen to itself.
 
 A small picture before each part's name says what kind of instrument it is: keys, mallets,
 guitar, bass, strings, voice, brass, winds, synth, drums or effects. The roomiest layout of the
@@ -130,7 +131,8 @@ column of its own, numbered **0** and called *Every part*, appears left of the o
 part falls on it, whatever its role; the button stays lit. The
 other columns, from 1, go on showing the parts as your roles say, so you can set up every column,
 the first included, while you watch all of the song beside it; click the button again and column 0
-goes away. It also colors the notes by
+goes away. With no part played at all, column 0 takes the whole width, since the other columns
+would be empty. It also colors the notes by
 part, so you can tell the parts apart, and puts your colors back when it ends; **Pitch** still
 switches to colors by pitch in the meantime.
 
@@ -189,8 +191,8 @@ number in the part's color, a light, its name, and its **role**:
 | **Hear** | a loudspeaker | It sounds, but its notes do not fall. |
 | **Off** | a circle struck through | It neither falls nor sounds. |
 
-Click a role to give it to the part. One part always falls: the last part with Play or View
-keeps it until you give another part one. **Right-click** Play or View to make that part the
+Click a role to give it to the part. Every part can be taken off the screen, the last one with
+Play or View included: the screen then shows no notes. **Right-click** Play or View to make that part the
 only one falling on its column: it takes the role, and every other part on the same column stops
 falling (a part with View goes to Hear, one with Play to Off), while the other columns stay as they
 are. In the denser layout, right-click the role's picture: the part keeps Play or View, or gets View.
@@ -295,11 +297,12 @@ with its own keyboard, and put each part on the one you want.
 - Only the parts you play fall, on whichever column they are. Each column shows only the keys of the
   parts you play on it, so its keys are as wide as possible. Each is numbered at its top left, even
   when there is only one, with the pictures of its parts beside the number; a
-  column with no part you play shows one octave, dimmed. A column with no part on it at all is not
+  column with no part you play shows one octave, dimmed, and so does every column while you play
+  no part at all. A column with no part on it at all is not
   shown until you move a part onto it; the other columns keep their numbers.
 - With more than one column, each column has its own color, always the same for the same column: its
   number at the top is in that color, and so is the column chip of every part on it. Beside the
-  number are the pictures of the parts on that column, dimmed for those you do not play.
+  number are the pictures of the parts you play on that column.
 - With more than one column shown, the column of the part picked in the Parts panel is framed where its
   notes fall, so you see which column it falls on, while that part is played. The drums fall on no
   column, so picking them frames none.
@@ -356,9 +359,10 @@ toms, cymbals and other drums, each lane always in its own color. The notes fall
 a picture of the drum and light up when hit. A strong hit falls lighter, with a white line along its
 top; a soft one falls darker.
 
-- The strip shows while you play a part with drums, or while the drums are the part in focus. **D**
+- The strip shows while you play a part with drums. **D**
   (or `--drums`) keeps it shown whenever the song has drums, with the drums of parts you are not
-  playing falling in it, to keep time by.
+  playing falling in it, to keep time by. With no part played at all nothing falls, so the strip
+  goes too.
 - When the drums are the only thing on the screen, the keyboard goes and the drums take the whole
   width, split into thirteen lanes: closed, pedal and open hi-hat, side stick, snare, clap, kick,
   high, mid and floor tom, crash, ride and other. A pad there still mutes or solos its whole drum

@@ -142,11 +142,10 @@ disk again.
 
 ## Parts' switches
 
-`Loaded` holds the song, its parts and three `Vec<bool>`: `played` (drawn), `muted` and `solo`
-(`Shown::hidden` gets an empty slice: the app hides no part, only focus mode uses it). The
+`Loaded` holds the song, its parts and three `Vec<bool>`: `played` (drawn), `muted` and `solo`. The
 Parts panel shows the first two as one role (`pm_display::Role`); `App::set_role` sets both and
-picks the part. `Loaded::set_played` refuses to stop the last part played; a view saved with
-none played still puts the screen in watch mode, drawing the part in focus. Then the columns, `columns` (how many, 1 to
+picks the part. `Loaded::set_played` takes any part off the screen, the last played included, and
+the screen then shows no notes; a song opens with its busiest part played. Then the columns, `columns` (how many, 1 to
 `Screen::MAX_COLUMNS`) and `column` (each part's, from 0, always below `columns`), given to `Shown`.
 `step_column` cycles a part through the columns there are (the column chip in the Parts panel, or a
 click on the *I play* or *Shown* role the part already has; Alt with a number, Alt+Enter); `new_column` puts it alone on a new one, or on the last when no other part is played there, and plays it (Alt+Shift, a right-click on the chip, a middle-click on View);
@@ -269,9 +268,7 @@ song is loaded. Its clicks go to
 `App::parts_click`, and its scroll shares `App::panel_scroll` with the side panels. Every panel is
 docked beside the stage while `App::panels_pinned` is on (the default) and lies over it otherwise
 (`App::parts_over`), ending under its rows when they are shorter than the window; a click off it,
-beside or under it, goes to the notes. `Loaded::set_played` refuses to stop the last
-part played (`Loaded::is_last_played`); `App::set_role` refuses the whole role and says
-`notice-one-part-shown`. `App::side_width` gives the frame the
+beside or under it, goes to the notes. `App::side_width` gives the frame the
 panel's width, which depends on its density and so on the body's height.
 
 ## The audio device lost and opened again

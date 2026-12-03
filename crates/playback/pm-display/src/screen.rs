@@ -3,15 +3,15 @@
 //! is left off a black key too narrow for it.
 //!
 //! **Only the parts the player plays are drawn.** Their notes fall in full color; the rest of the
-//! song is not drawn. With no part chosen, every note is drawn dimmed (watch mode). Whether a part
+//! song is not drawn, and with no part played nothing falls at all. Whether a part
 //! sounds is a separate switch: a part being played can stay audible as a guide, and a part not
 //! being played can be muted.
 //!
 //! **Drum notes fall in a strip of lanes left of the keyboard**, one lane per kind of drum, onto
 //! pads labeled with its name: drum keys are sounds, not pitches, so they do not fall on piano
-//! keys. The strip is there while a part with drums is played, or in watch mode when the song has
-//! drums; the keyboard takes the rest of the width. With [`Shown::drums_always`] it is there
-//! whenever the song has drums: the drums of parts not played fall in it dimmed, as a guide.
+//! keys. The strip is there while a part with drums falls; the keyboard takes the rest of the
+//! width. With [`Shown::drums_always`] it is there whenever the song has drums and a part falls:
+//! the drums of parts not played fall in it dimmed, as a guide.
 //!
 //! **There can be several columns side by side** ([`Shown::columns`]), and each part falls on
 //! one of them ([`Shown::column`]), so a part with many notes does not bury the rest. With more
@@ -20,9 +20,8 @@
 //! only says where it falls once played. They share a white key's width, so each takes the share of
 //! the width its keys need.
 //!
-//! **One part is on the screen at a time ([`Shown::focus`])**: with no part played, only the part
-//! in focus falls, and the parts on the columns after the first beside it; the rest is not drawn.
-//! Every part played falls, so playing them all shows the whole song.
+//! **With no part played the screen is empty**: the columns keep their keyboards and nothing
+//! falls on them. Every part played falls, so playing them all shows the whole song.
 
 use std::cell::RefCell;
 
@@ -182,10 +181,6 @@ pub struct Shown<'a> {
     pub repeated_names: bool,
     /// Whether each part is muted, by part number.
     pub muted: &'a [bool],
-    /// Whether each part is hidden, by part number: while not played, its notes are drawn
-    /// nowhere, not even dimmed. The app hides none (an empty slice); focus mode hides the parts
-    /// out of focus with it.
-    pub hidden: &'a [bool],
     /// Whether each part is soloed, by part number. A part that is muted, or not soloed while
     /// another is, is silent: its notes fall as usual but light neither themselves nor any key.
     pub solo: &'a [bool],
@@ -228,9 +223,6 @@ pub struct Shown<'a> {
     pub muted_lanes: [bool; DrumLane::ALL.len()],
     /// The drum lanes soloed, in [`DrumLane::ALL`]'s order: their pads are framed.
     pub solo_lanes: [bool; DrumLane::ALL.len()],
-    /// The part in focus: every other part not played and on the first column is drawn as if
-    /// hidden, and so are the notes in no part.
-    pub focus: usize,
     /// The part whose notes blink, on every column they fall on, and how strongly now, from 0
     /// to 1 ([`crate::view::blink_strength`]); `None` while none does.
     pub blink: Option<(usize, f32)>,
@@ -277,7 +269,7 @@ pub struct Screen {
     /// Where the last frame drew each part's notes on the columns, with the part's number, in the
     /// order they were drawn, for [`Screen::note_hit`]: the notes move with every frame.
     note_spots: RefCell<Vec<(FRect, usize)>>,
-    /// How notes in no part are drawn, in watch mode.
+    /// How notes in no part are drawn, as drum guides.
     unassigned: DrumLanes,
     /// Whether the song has lyrics, so the screen keeps a row for them.
     has_lyrics: bool,
@@ -305,9 +297,9 @@ impl Default for Screen {
 /// The sections of auto-fit for one choice of parts.
 #[derive(Debug)]
 struct Fitted {
-    /// The parts played and hidden, each part's column, how many columns, and whether the every
-    /// column shows, they were made for.
-    key: (Vec<bool>, Vec<bool>, Vec<u8>, u8, bool),
+    /// The parts played, each part's column, how many columns, and whether the every column
+    /// shows, they were made for.
+    key: (Vec<bool>, Vec<u8>, u8, bool),
     /// Each column's sections.
     columns: Vec<Sections>,
 }
@@ -640,13 +632,11 @@ impl Screen {
         overlay: &Overlay,
         (width, height): (f32, f32),
     ) -> Result<(), sdl3::Error> {
-        let focus_hidden = shown.map(|s| self.focus_hidden(&s));
         // Only the columns with a part on them are drawn, numbered from 0 in their order; `numbers`
         // keeps each one's own number, from 0, for its label and color.
         let columns_set = shown.map_or(1, |s| s.columns);
         let kept = shown.map(|s| self.columns_kept(&s));
         let shown = shown.map(|s| Shown {
-            hidden: focus_hidden.as_deref().unwrap_or(s.hidden),
             column: kept.as_ref().map_or(s.column, |(column, _)| column),
             columns: kept
                 .as_ref()
@@ -694,7 +684,7 @@ impl Screen {
             }
             None => lay_out(&shown.map_or_else(
                 || vec![self.range],
-                |s| self.column_ranges(s.played, s.hidden, Place::of(&s)),
+                |s| self.column_ranges(s.played, Place::of(&s)),
             )),
         };
         // The keyboards drawn: none when the drums are alone.
@@ -702,7 +692,7 @@ impl Screen {
         // Which columns have no melodic part on them, drawn dimmed.
         let empty: Vec<bool> = match shown {
             Some(s) if drawn.len() > 1 => self
-                .column_parts(s.played, s.hidden, Place::of(&s))
+                .column_parts(s.played, Place::of(&s))
                 .iter()
                 .map(Vec::is_empty)
                 .collect(),
@@ -911,11 +901,6 @@ impl Screen {
         x: f32,
         y: f32,
     ) -> Option<DrumLane> {
-        let focus_hidden = self.focus_hidden(&shown);
-        let shown = Shown {
-            hidden: &focus_hidden,
-            ..shown
-        };
         let strip = self.drum_strip(text, overlay.words(), shown, size.0)?;
         let hit_y = size.1 - Self::keys_h(size.1);
         if y < hit_y || y >= size.1 || x < strip.x || x >= strip.x + strip.width() {
@@ -925,8 +910,9 @@ impl Screen {
         (slot < strip.slots()).then(|| strip.slot_lane(slot))
     }
 
-    /// The drum strip, when the frame shows drums: a part with drums is played, or the song has
-    /// drums and no part is played or [`Shown::drums_always`] is on. Its lanes are as wide as the
+    /// The drum strip, when the frame shows drums: a part with drums falls, or the song has
+    /// drums and [`Shown::drums_always`] is on. Nothing is drawn while no part falls at all, so
+    /// the strip is gone too. Its lanes are as wide as the
     /// widest label in `text`'s small size needs while a drum part is played, and
     /// [`Screen::NARROW_LANE`] of that otherwise; narrower still when the keys shown, on one column
     /// or two, would otherwise get less than [`Screen::COMFORT_WHITE`] a white key, or with note
@@ -940,7 +926,7 @@ impl Screen {
         width: f32,
     ) -> Option<DrumStrip> {
         let falling = self.falling(&shown);
-        if !self.shows_drums(falling, shown.hidden, shown.drums_always) {
+        if !falling.iter().any(|p| *p) || !self.shows_drums(falling, shown.drums_always) {
             return None;
         }
         if !self.draws_melody(shown) {
@@ -963,8 +949,8 @@ impl Screen {
         let (whites, gaps) = self.keys_shown(shown);
         let keys_need = whites * Self::comfort(shown) + gaps;
         let room = ((width - keys_need) / lanes).max(Self::MIN_LANE);
-        // Lanes as wide as their names only while a drum part is played: watching, or beside a
-        // melody played, they are narrower, their names shrunk or turned sideways.
+        // Lanes as wide as their names only while a drum part is played: beside a melody played,
+        // they are narrower, their names shrunk or turned sideways.
         let named = (label_w + 12.0).max(36.0);
         let wanted = if self.drums_played(falling) {
             named
@@ -979,20 +965,10 @@ impl Screen {
         })
     }
 
-    /// Whether the drum strip is shown with `played` the parts played: a part with drums is
-    /// played, or `drums_always` is on and the song has drums, or the screen
-    /// [watches](watches) and a part with drums is not `hidden`. With `hidden` the parts
-    /// [drawn as hidden](Screen::focus_hidden), watching shows it only when a part with drums is
-    /// drawn: the part in focus.
-    fn shows_drums(&self, played: &[bool], hidden: &[bool], drums_always: bool) -> bool {
-        let drums_played = self.drums_played(played);
-        let watched_drums = watches(played)
-            && self
-                .drum_parts
-                .iter()
-                .enumerate()
-                .any(|(part, drums)| *drums && !hidden.get(part).copied().unwrap_or(false));
-        drums_played || watched_drums || drums_always && self.has_drums
+    /// Whether the drum strip is shown with `played` the parts falling: a part with drums
+    /// falls, or `drums_always` is on and the song has drums.
+    fn shows_drums(&self, played: &[bool], drums_always: bool) -> bool {
+        self.drums_played(played) || drums_always && self.has_drums
     }
 
     /// The parts that fall somewhere for `shown`: every part while [the every
@@ -1009,40 +985,26 @@ impl Screen {
             .any(|(played, drums)| *played && *drums)
     }
 
-    /// Whether a melodic note falls on any column for `shown`: a part with melodic notes is drawn,
-    /// played, or any while the screen [watches](watches), and not hidden. Without one the drums
-    /// are alone on the screen.
+    /// Whether a melodic note falls on any column for `shown`: a part with melodic notes falls.
+    /// Without one the drums are alone on the screen.
     fn draws_melody(&self, shown: Shown) -> bool {
-        let on = |of: &[bool], part: usize| of.get(part).copied().unwrap_or(false);
         let falling = self.falling(&shown);
-        let watching = watches(falling);
-        (0..self.part_keys.len())
-            .filter(|&part| {
-                self.part_keys[part].is_some() && (on(falling, part) || !hidden(part, shown))
-            })
-            .any(|part| watching || on(falling, part))
-    }
-
-    /// The parts drawn as hidden, by slot of `part_keys` (the parts, then the notes in no part):
-    /// those hidden, every part on the first column but the one in focus, and the notes in no part.
-    fn focus_hidden(&self, shown: &Shown) -> Vec<bool> {
-        let on = |of: &[bool], part: usize| of.get(part).copied().unwrap_or(false);
-        let place = Place::of(shown);
-        let parts = self.views.len();
-        (0..=parts)
-            .map(|part| {
-                part == parts
-                    || on(shown.hidden, part)
-                    || part != shown.focus && place.own(part) == 0
-            })
-            .collect()
+        (0..self.part_keys.len()).any(|part| {
+            self.part_keys[part].is_some() && falling.get(part).copied().unwrap_or(false)
+        })
     }
 
     /// The columns of `shown` drawn: those with a melodic part on them, played or not, and the
-    /// first when none has. As each part's column among them, from 0 in their order, by part
-    /// number; and each one's own column, from 0. A column with no part is left out of the screen
-    /// rather than drawn empty, though it is still counted as a column.
+    /// first when none has; none at all while [the every column](Shown::every) shows and no part
+    /// is played, so it has the whole width to itself. As each part's column among them, from 0 in
+    /// their order, by part number; and each one's own column, from 0. A column with no part is
+    /// left out of the screen rather than drawn empty, though it is still counted as a column.
     fn columns_kept(&self, shown: &Shown) -> (Vec<u8>, Vec<u8>) {
+        // With the every column alone falling, it takes the whole width: the parts' own columns
+        // would all be empty.
+        if shown.every && !shown.played.iter().any(|played| *played) {
+            return (vec![0; shown.column.len()], Vec::new());
+        }
         let place = Place::of(shown);
         let mut used = vec![false; place.count];
         for part in (0..self.views.len()).filter(|&p| self.part_keys[p].is_some()) {
@@ -1098,8 +1060,7 @@ impl Screen {
 
     /// The kind pictures over each of `columns` columns, beside its number: every melodic part
     /// of `parts` played on it, in the list's order, in the part's color when notes are colored by
-    /// part. While no part is played at all, the screen [watches](watches) and every melodic part
-    /// shows, dimmed. A drum part falls in the drum strip, on no column, and a part on a column
+    /// part. A drum part falls in the drum strip, on no column, and a part on a column
     /// past the last is on the last, where its notes fall.
     fn column_icons(&self, parts: &[PartLine], columns: usize) -> Vec<Vec<(PartKind, Rgb)>> {
         let mut icons = vec![Vec::new(); columns];
@@ -1107,30 +1068,25 @@ impl Screen {
             return icons;
         };
         let melodic = |i: usize| self.part_keys.get(i).is_some_and(Option::is_some);
-        let watching = !parts.iter().any(|part| part.played);
-        let shown = |part: &PartLine| watching || part.played;
         for (_, part) in parts
             .iter()
             .enumerate()
-            .filter(|&(i, part)| melodic(i) && shown(part))
+            .filter(|&(i, part)| melodic(i) && part.played)
         {
             let ink = part.color.unwrap_or((200, 200, 212));
-            let ink = if part.played { ink } else { shade(ink, 0.4) };
             icons[usize::from(part.column).min(last)].push((part.kind, ink));
         }
         icons
     }
 
-    /// The parts whose keys each column covers with `played` the parts played, `hidden` the
-    /// parts hidden and `place` their columns, as slots of `part_keys`, one list per column: on
-    /// each, its melodic parts played; while the screen [watches](watches), its parts not hidden,
-    /// failing that all of its melodic parts. A column with no melodic part played on it has none.
-    /// [The every column](Shown::every), first when there is one, has every part's.
-    fn column_parts(&self, played: &[bool], hidden: &[bool], place: Place) -> Vec<Vec<usize>> {
-        let on = |part: usize, flags: &[bool]| flags.get(part).copied().unwrap_or(false);
+    /// The parts whose keys each column covers with `played` the parts played and `place` their
+    /// columns, as slots of `part_keys`, one list per column: on each, its melodic parts played.
+    /// A column with no melodic part played on it has none, and so has every column while no part
+    /// is played. [The every column](Shown::every), first when there is one, has every part's.
+    fn column_parts(&self, played: &[bool], place: Place) -> Vec<Vec<usize>> {
+        let on = |part: usize| played.get(part).copied().unwrap_or(false);
         let melodic = |part: &usize| self.part_keys[*part].is_some();
         let slots = 0..self.part_keys.len();
-        let watching = watches(played);
         let parts = self.views.len();
         (0..place.total())
             .map(|column| {
@@ -1142,20 +1098,11 @@ impl Screen {
                         .filter(|&p| p < parts)
                         .collect();
                 }
-                let mine: Vec<usize> = slots
+                slots
                     .clone()
                     .filter(melodic)
-                    .filter(|&part| place.column(part) == column)
-                    .collect();
-                if !watching {
-                    return mine.into_iter().filter(|&part| on(part, played)).collect();
-                }
-                let drawn: Vec<usize> = mine
-                    .iter()
-                    .copied()
-                    .filter(|&part| !on(part, hidden))
-                    .collect();
-                if drawn.is_empty() { mine } else { drawn }
+                    .filter(|&part| place.column(part) == column && on(part))
+                    .collect()
             })
             .collect()
     }
@@ -1164,7 +1111,7 @@ impl Screen {
     /// over the whole song or, with auto-fit, section by section; and the room the gaps between
     /// the columns take, in pixels.
     fn keys_shown(&self, shown: Shown) -> (f32, f32) {
-        let ranges = self.column_ranges(shown.played, shown.hidden, Place::of(&shown));
+        let ranges = self.column_ranges(shown.played, Place::of(&shown));
         let whites: u16 = if shown.auto_fit {
             self.with_fitted(&shown, widest_together)
         } else {
@@ -1196,8 +1143,8 @@ impl Screen {
     /// [parts](Screen::column_parts): with one column, in whole octaves of at least three (the
     /// screen's range with no melodic note); with more, each C to C over only its own keys, and
     /// [`Screen::EMPTY_COLUMN`] for a column with no melodic part.
-    fn column_ranges(&self, played: &[bool], hidden: &[bool], place: Place) -> Vec<KeyRange> {
-        let parts = self.column_parts(played, hidden, place);
+    fn column_ranges(&self, played: &[bool], place: Place) -> Vec<KeyRange> {
+        let parts = self.column_parts(played, place);
         if parts.len() <= 1 {
             let keys = parts.first().and_then(|parts| self.keys_of(parts));
             return vec![keys.map_or(self.range, |(lo, hi)| KeyRange::around(lo, hi))];
@@ -1231,15 +1178,14 @@ impl Screen {
         let place = Place::of(shown);
         let key = (
             shown.played.to_vec(),
-            shown.hidden.to_vec(),
             shown.column.to_vec(),
             shown.columns,
             shown.every,
         );
         let mut fitted = self.fitted.borrow_mut();
         if fitted.as_ref().is_none_or(|f| f.key != key) {
-            let ranges = self.column_ranges(shown.played, shown.hidden, place);
-            let parts = self.column_parts(shown.played, shown.hidden, place);
+            let ranges = self.column_ranges(shown.played, place);
+            let parts = self.column_parts(shown.played, place);
             let several = ranges.len() > 1;
             let sections = |parts: &[usize], whole: KeyRange| {
                 let notes = parts
@@ -1273,11 +1219,10 @@ impl Screen {
         f(&fitted.as_ref().expect("made above").columns)
     }
 
-    /// Draws the notes of the parts the player plays, or the part in focus when they play none
-    /// ([watching](watches)), each part on its column, lighting the keys of that column: a column
-    /// with no part played on it shows no notes. With [`Shown::drums_always`], the drum notes of
-    /// the parts not drawn so, hidden or out of focus included, are drawn dimmed too, under the
-    /// rest, as a guide. Otherwise a part hidden and not played is drawn in none of these ways.
+    /// Draws the notes of the parts the player plays, each part on its column, lighting the keys
+    /// of that column: a column with no part played on it shows no notes, and with no part played
+    /// at all no note falls anywhere. With [`Shown::drums_always`], the drum notes of the parts
+    /// not played are drawn dimmed too, under the rest, as a guide.
     fn draw_notes(
         &self,
         canvas: &mut WindowCanvas,
@@ -1395,7 +1340,7 @@ impl Screen {
                     &self.part_chords
                 };
                 let place = Place::of(&shown);
-                self.column_parts(shown.played, shown.hidden, place)
+                self.column_parts(shown.played, place)
                     .iter()
                     .map(|parts| {
                         let named = |p: &&usize| self.part_chords_us.get(**p).copied().unwrap_or(0);
@@ -1422,7 +1367,8 @@ impl Screen {
     /// each as one list per part and then one for notes in no part. While the every column shows,
     /// it holds every part's notes, the drums' included, and the drum notes are in no other list.
     fn sort_notes(&self, shown: Shown, now_us: u64) -> [Falling; 3] {
-        let watching = watches(shown.played);
+        // With no part falling at all the screen is empty: not even the drum guides fall.
+        let falls = shown.every || shown.played.iter().any(|played| *played);
         let [mut guide, mut every, mut by_part] =
             std::array::from_fn(|_| Falling::new(self.views.len() + 1));
         let until = now_us + self.lookahead_us;
@@ -1446,9 +1392,8 @@ impl Screen {
             if on_every {
                 every.push(list, moved, starts);
             }
-            // A part out of focus counts as hidden: its drums still fall as a guide.
-            if hidden(list, shown) || !(watching || played) {
-                if shown.drums_always && note.drums && !on_every {
+            if !played {
+                if shown.drums_always && falls && note.drums && !on_every {
                     guide.push(list, *note, starts);
                 }
                 continue;
@@ -1566,18 +1511,13 @@ fn draw_order(layers: usize, parts: usize) -> impl Iterator<Item = (usize, Keys,
     })
 }
 
-/// Whether the screen watches, with `played` the parts played: no part is played at all, so the
-/// part in focus is drawn rather than nothing. Otherwise only the parts played fall, on any column.
-fn watches(played: &[bool]) -> bool {
-    !played.iter().any(|p| *p)
-}
-
 /// Which column each part falls on, and how many there are.
 #[derive(Debug, Clone, Copy)]
 struct Place<'a> {
     /// Each part's own column, by part number, from 0.
     columns: &'a [u8],
-    /// How many columns of their own the parts have: at least one.
+    /// How many columns of their own the parts have: at least one, unless [the every
+    /// column](Shown::every) is alone on the screen, when it is none.
     count: usize,
     /// Whether [the every column](Shown::every) comes first, left of the parts' own columns, which
     /// then start at 1 on the screen.
@@ -1589,7 +1529,13 @@ impl<'a> Place<'a> {
     fn of(shown: &Shown<'a>) -> Self {
         Self {
             columns: shown.column,
-            count: usize::from(shown.columns.max(1)),
+            // Without the every column there is always a column: an empty one, with no part
+            // played on it.
+            count: usize::from(if shown.every {
+                shown.columns
+            } else {
+                shown.columns.max(1)
+            }),
             every: shown.every,
         }
     }
@@ -1597,9 +1543,9 @@ impl<'a> Place<'a> {
     /// The part's own column, from 0, leaving out the every column: the first for a part past
     /// the list, such as the notes in no part, and the last for one past the columns.
     fn own(&self, part: usize) -> usize {
-        self.columns
-            .get(part)
-            .map_or(0, |&column| usize::from(column).min(self.count - 1))
+        self.columns.get(part).map_or(0, |&column| {
+            usize::from(column).min(self.count.saturating_sub(1))
+        })
     }
 
     /// The column `part` falls on as played, among every column drawn: its [own](Place::own),
@@ -1959,13 +1905,6 @@ fn silent(part: Option<usize>, shown: Shown) -> bool {
     on(shown.muted) || shown.solo.contains(&true) && !on(shown.solo)
 }
 
-/// Whether `part`'s notes are drawn nowhere: it is hidden and not played, so neither watched nor
-/// drawn as a guide. A part played is drawn whether hidden or not.
-fn hidden(part: usize, shown: Shown) -> bool {
-    let on = |of: &[bool]| of.get(part).copied().unwrap_or(false);
-    on(shown.hidden) && !on(shown.played)
-}
-
 /// What the drum pads show: the lanes lit by a hit, the drum keys held on a MIDI instrument, the
 /// lanes silent and the lanes soloed.
 struct Pads<'a> {
@@ -2290,36 +2229,28 @@ mod tests {
             has_drums: true,
             ..Screen::default()
         };
-        assert!(screen.shows_drums(&[false, false], &[], false), "watching");
         assert!(
-            !screen.shows_drums(&[false, false], &[false, true], false),
-            "watching, the drums hidden"
+            !screen.shows_drums(&[false, false], false),
+            "nothing played"
         );
         assert!(
-            screen.shows_drums(&[false, true], &[], false),
+            screen.shows_drums(&[false, true], false),
             "the drums played"
         );
         assert!(
-            !screen.shows_drums(&[true, false], &[], false),
+            !screen.shows_drums(&[true, false], false),
             "the melody alone, wherever the drums' column"
         );
         assert!(
-            screen.shows_drums(&[true, false], &[], true),
+            screen.shows_drums(&[true, false], true),
             "the melody, drums always"
         );
         screen.drum_parts = vec![false, false];
         screen.has_drums = false;
         assert!(
-            !screen.shows_drums(&[true, false], &[], true),
+            !screen.shows_drums(&[true, false], true),
             "a song without drums"
         );
-    }
-
-    #[test]
-    fn the_screen_watches_only_with_no_part_played() {
-        assert!(watches(&[false, false]), "nothing played");
-        assert!(watches(&[]), "no parts");
-        assert!(!watches(&[false, true]), "one played");
     }
 
     #[test]
@@ -2419,7 +2350,8 @@ mod tests {
         let parts = Parts::automatic(&song);
         let screen = Screen::for_song(&song, &parts, 0);
         let text = Text::debug();
-        let played = vec![false; parts.parts.len()];
+        let off = vec![false; parts.parts.len()];
+        let played = vec![true; parts.parts.len()];
         let shown = Shown {
             song: &song,
             parts: &parts,
@@ -2428,9 +2360,8 @@ mod tests {
             columns: 1,
             note_names: true,
             repeated_names: true,
-            muted: &played,
-            hidden: &played,
-            solo: &played,
+            muted: &off,
+            solo: &off,
             loop_marks: [None; 2],
             transpose: 0,
             lyrics: None,
@@ -2446,7 +2377,6 @@ mod tests {
             every: false,
             muted_lanes: [false; DrumLane::ALL.len()],
             solo_lanes: [false; DrumLane::ALL.len()],
-            focus: 0,
             blink: None,
         };
         let size = (1280.0, 720.0);
@@ -2480,7 +2410,6 @@ mod tests {
             note_names: true,
             repeated_names: true,
             muted,
-            hidden: muted,
             solo,
             loop_marks: [None; 2],
             transpose: 0,
@@ -2497,7 +2426,6 @@ mod tests {
             every: false,
             muted_lanes: [false; DrumLane::ALL.len()],
             solo_lanes: [false; DrumLane::ALL.len()],
-            focus: 0,
             blink: None,
         };
         let plain = shown(&[false; 3], &[false; 3]);
@@ -2513,52 +2441,6 @@ mod tests {
             silent(Some(2), both),
             "a muted part stays silent when soloed"
         );
-    }
-
-    #[test]
-    fn a_part_hidden_and_not_played_is_not_drawn() {
-        let song = Song::default();
-        let parts = Parts::automatic(&song);
-        let off = [false; 3];
-        let shown = |played: &'static [bool], hidden: &'static [bool]| Shown {
-            song: &song,
-            parts: &parts,
-            played,
-            column: &[],
-            columns: 1,
-            note_names: true,
-            repeated_names: true,
-            muted: hidden,
-            hidden,
-            solo: &off,
-            loop_marks: [None; 2],
-            transpose: 0,
-            lyrics: None,
-            roll_chords: RollChords::Off,
-            beat_lines: false,
-            last_chord: false,
-            scheme: Scheme::default(),
-            soft_colors: false,
-            held: 0,
-            held_drums: 0,
-            drums_always: false,
-            auto_fit: false,
-            every: false,
-            muted_lanes: [false; DrumLane::ALL.len()],
-            solo_lanes: [false; DrumLane::ALL.len()],
-            focus: 0,
-            blink: None,
-        };
-        let some = shown(&[false, true, false], &[true, true, false]);
-        assert!(hidden(0, some), "hidden, not played");
-        assert!(!hidden(1, some), "hidden but played");
-        assert!(!hidden(2, some), "not hidden");
-        assert!(!hidden(NO_PART.into(), some), "notes in no part");
-        let muted_only = Shown {
-            hidden: &off,
-            ..some
-        };
-        assert!(!hidden(0, muted_only), "muted only: still drawn");
     }
 
     fn note(key: u8, channel: u8) -> pm_song::Note {
@@ -2589,7 +2471,7 @@ mod tests {
             every: false,
         };
         assert_eq!(
-            screen.column_ranges(&[], &[], one),
+            screen.column_ranges(&[true, true], one),
             [KeyRange::around(36, 69)],
             "one column for the whole song"
         );
@@ -2599,7 +2481,7 @@ mod tests {
             every: false,
         };
         assert_eq!(
-            screen.column_ranges(&[], &[], two(&[0, 1])),
+            screen.column_ranges(&[true, true], two(&[0, 1])),
             [
                 KeyRange {
                     first: 36,
@@ -2613,7 +2495,7 @@ mod tests {
             "each column only the keys of its own parts"
         );
         assert_eq!(
-            screen.column_ranges(&[], &[], two(&[1, 1])),
+            screen.column_ranges(&[true, true], two(&[1, 1])),
             [Screen::EMPTY_COLUMN, KeyRange::fitting(36, 69)],
             "all on the second: the first is empty, an octave"
         );
@@ -2623,7 +2505,7 @@ mod tests {
             every: false,
         };
         assert_eq!(
-            screen.column_ranges(&[], &[], three),
+            screen.column_ranges(&[true, true], three),
             [
                 KeyRange::fitting(64, 69),
                 Screen::EMPTY_COLUMN,
@@ -2634,7 +2516,7 @@ mod tests {
         // Transposed, a column follows the keys the notes sound on.
         let screen = Screen::for_song(&song, &parts, 5);
         assert_eq!(
-            screen.column_ranges(&[], &[], two(&[0, 1]))[1],
+            screen.column_ranges(&[true, true], two(&[0, 1]))[1],
             KeyRange {
                 first: 60,
                 last: 84
@@ -2674,7 +2556,6 @@ mod tests {
             note_names: false,
             repeated_names: true,
             muted: &off,
-            hidden: &off,
             solo: &off,
             loop_marks: [None; 2],
             transpose: 0,
@@ -2690,13 +2571,12 @@ mod tests {
             auto_fit: false,
             muted_lanes: [false; DrumLane::ALL.len()],
             solo_lanes: [false; DrumLane::ALL.len()],
-            focus: 0,
             blink: None,
         };
         // The every column first, both parts' keys; then the parts' own columns as played: the
         // first holds the part not played, so it is empty, the second the bass.
         assert_eq!(
-            screen.column_ranges(&played, &off, Place::of(&shown)),
+            screen.column_ranges(&played, Place::of(&shown)),
             [
                 KeyRange::fitting(36, 69),
                 Screen::EMPTY_COLUMN,
@@ -2753,46 +2633,35 @@ mod tests {
             every: false,
         };
         assert_eq!(
-            screen.column_ranges(&[false, false], &[], one),
+            screen.column_ranges(&[false, false], one),
             [KeyRange::around(28, 76)],
-            "watching shows every key"
+            "no part played keeps the song's keys"
         );
         assert_eq!(
-            screen.column_ranges(&[false, true], &[], one),
+            screen.column_ranges(&[false, true], one),
             [KeyRange::around(64, 76)],
             "the melody's keys only"
         );
         assert_eq!(
-            screen.column_ranges(&[true, true], &[], one),
+            screen.column_ranges(&[true, true], one),
             [KeyRange::around(28, 76)],
             "both parts' keys"
         );
         // With two columns, each fits the parts played on it; one with none played on it is empty.
         assert_eq!(
-            screen.column_ranges(&[false, true], &[], two),
+            screen.column_ranges(&[false, true], two),
             [Screen::EMPTY_COLUMN, KeyRange::fitting(64, 76)],
         );
         assert_eq!(
-            screen.column_ranges(&[true, true], &[], two),
+            screen.column_ranges(&[true, true], two),
             [KeyRange::fitting(28, 40), KeyRange::fitting(64, 76)],
         );
-        // A hidden part is drawn nowhere while not played, so it widens no column.
         assert_eq!(
-            screen.column_ranges(&[false, false], &[true, false], one),
-            [KeyRange::around(64, 76)],
-            "watching, the bass hidden"
+            screen.column_ranges(&[false, false], two),
+            [Screen::EMPTY_COLUMN, Screen::EMPTY_COLUMN],
+            "no part played leaves both columns empty"
         );
-        assert_eq!(
-            screen.column_ranges(&[true, false], &[true, false], one),
-            [KeyRange::around(28, 40)],
-            "hidden but played"
-        );
-        assert_eq!(
-            screen.column_ranges(&[true, false], &[false, true], two),
-            [KeyRange::fitting(28, 40), Screen::EMPTY_COLUMN],
-            "the part on the second neither played nor shown"
-        );
-        // A part played with no melodic notes leaves the column as in watch mode.
+        // A part played with no melodic notes leaves the column with the song's keys.
         let drums = Song {
             notes: vec![note(28, 0), note(76, 0), note(36, DRUM_CHANNEL)],
             duration_us: 100_000,
@@ -2807,13 +2676,13 @@ mod tests {
         );
         played[usize::from(parts.note_part[2])] = true;
         assert_eq!(
-            screen.column_ranges(&played, &[], one),
+            screen.column_ranges(&played, one),
             [KeyRange::around(28, 76)]
         );
     }
 
     #[test]
-    fn focus_mode_draws_the_part_in_focus_and_those_on_the_other_columns() {
+    fn with_no_part_played_nothing_falls() {
         // A bass on channel 0, a melody on channel 1, strings on channel 2, drums.
         let song = Song {
             notes: vec![
@@ -2830,18 +2699,17 @@ mod tests {
         let parts = Parts::automatic(&song);
         assert_eq!(parts.parts.len(), 4);
         let screen = Screen::for_song(&song, &parts, 0);
-        let off = [false; 4];
-        let shown = |focus: usize, column: &'static [u8]| Shown {
+        let off: &'static [bool] = &[false; 4];
+        let shown = |played: &'static [bool], drums_always: bool| Shown {
             song: &song,
             parts: &parts,
-            played: &off,
-            column,
-            columns: 3,
+            played,
+            column: &[],
+            columns: 1,
             note_names: true,
             repeated_names: true,
-            muted: &off,
-            hidden: &off,
-            solo: &off,
+            muted: off,
+            solo: off,
             loop_marks: [None; 2],
             transpose: 0,
             lyrics: None,
@@ -2852,86 +2720,42 @@ mod tests {
             soft_colors: false,
             held: 0,
             held_drums: 0,
-            drums_always: false,
+            drums_always,
             auto_fit: false,
             every: false,
             muted_lanes: [false; DrumLane::ALL.len()],
             solo_lanes: [false; DrumLane::ALL.len()],
-            focus,
             blink: None,
         };
-        let melody = screen.focus_hidden(&shown(1, &[]));
-        assert_eq!(melody, [true, false, true, true, true], "the melody alone");
-        let one = Place {
-            columns: &[],
-            count: 1,
-            every: false,
-        };
-        assert_eq!(
-            screen.column_ranges(&off, &melody, one),
-            [KeyRange::around(64, 76)],
-            "the keys fit the part in focus"
-        );
-        assert!(
-            !screen.shows_drums(&off, &melody, false),
-            "no drum strip for a melody"
-        );
-        let drums = screen.focus_hidden(&shown(3, &[]));
-        assert!(screen.shows_drums(&off, &drums, false));
-        // The drums in focus alone take the width, a lane per sound; beside a melody they do not.
-        let text = Text::debug();
-        let strip = |focus, column| {
-            let shown = shown(focus, column);
-            let hidden = screen.focus_hidden(&shown);
-            let shown = Shown {
-                hidden: &hidden,
-                ..shown
-            };
-            screen.drum_strip(&text, english(), shown, 1280.0)
-        };
-        let alone = strip(3, &[]).expect("drum strip");
-        assert!(alone.detailed && alone.width() == 1280.0, "{alone:?}");
-        let beside = strip(3, &[0, 1, 0, 0]).expect("drum strip");
-        assert!(
-            !beside.detailed,
-            "the melody on the second column: {beside:?}"
-        );
-        assert_eq!(strip(1, &[]), None, "the melody alone");
-        // The strings on another column stay in view beside the melody, on any column but the
-        // first.
-        let second = screen.focus_hidden(&shown(1, &[0, 0, 1, 0]));
-        assert_eq!(second, [true, false, false, true, true]);
-        let third = screen.focus_hidden(&shown(1, &[2, 0, 1, 0]));
-        assert_eq!(third, [false, false, false, true, true]);
-
-        // With the drum lanes always shown, the drums out of focus still fall in them, as a guide,
-        // whether a part is played or none is.
-        let drums = usize::from(parts.note_part[5]);
-        let guides = |played: &[bool], drums_always| {
-            let shown = Shown {
-                played,
-                drums_always,
-                ..shown(1, &[])
-            };
-            let hidden = screen.focus_hidden(&shown);
-            let shown = Shown {
-                hidden: &hidden,
-                ..shown
-            };
-            let [guide, _, by_part] = screen.sort_notes(shown, 0);
-            assert!(
-                by_part.notes[drums].is_empty(),
-                "the drums are not in focus"
+        let count = |f: &Falling| f.notes.iter().map(Vec::len).sum::<usize>();
+        // Nothing played: no note falls, on the columns or as a drum guide, and no drum strip.
+        for drums_always in [false, true] {
+            let nothing = shown(off, drums_always);
+            let [guide, every, by_part] = screen.sort_notes(nothing, 0);
+            assert_eq!(
+                (count(&guide), count(&every), count(&by_part)),
+                (0, 0, 0),
+                "nothing played, drums always {drums_always}"
             );
+            assert_eq!(
+                screen.drum_strip(&Text::debug(), english(), nothing, 1280.0),
+                None
+            );
+        }
+        // With the lanes always shown, the drums of a part not played fall as a guide beside the
+        // melody.
+        let drums = usize::from(parts.note_part[5]);
+        let melody = usize::from(parts.note_part[2]);
+        let mut played = [false; 4];
+        played[melody] = true;
+        let guides = |played: &'static [bool], drums_always| {
+            let [guide, _, by_part] = screen.sort_notes(shown(played, drums_always), 0);
+            assert!(by_part.notes[drums].is_empty(), "the drums are not played");
             guide.notes[drums].len()
         };
-        assert_eq!(guides(&off, true), 1, "none played");
-        assert_eq!(
-            guides(&[false, true, false, false], true),
-            1,
-            "the melody played"
-        );
-        assert_eq!(guides(&off, false), 0, "only with the lanes always shown");
+        let played: &'static [bool] = Box::leak(Box::new(played));
+        assert_eq!(guides(played, true), 1, "the melody played, drums always");
+        assert_eq!(guides(played, false), 0, "only with the lanes always shown");
     }
 
     #[test]
@@ -2948,7 +2772,17 @@ mod tests {
             };
             let parts = Parts::automatic(&song);
             let screen = Screen::for_song(&song, &parts, 0);
-            let played = vec![play_all; parts.parts.len()];
+            // Every part played, or only those without drums: the lanes take their names' width
+            // only while a drum part falls.
+            let drum_part = song
+                .notes
+                .iter()
+                .zip(&parts.note_part)
+                .find(|(note, _)| note.drums)
+                .map(|(_, &part)| usize::from(part));
+            let played: Vec<bool> = (0..parts.parts.len())
+                .map(|part| play_all || Some(part) != drum_part)
+                .collect();
             let off = vec![false; parts.parts.len()];
             let shown = Shown {
                 song: &song,
@@ -2959,7 +2793,6 @@ mod tests {
                 note_names,
                 repeated_names: true,
                 muted: &off,
-                hidden: &off,
                 solo: &off,
                 loop_marks: [None; 2],
                 transpose: 0,
@@ -2971,12 +2804,13 @@ mod tests {
                 soft_colors: false,
                 held: 0,
                 held_drums: 0,
-                drums_always: false,
+                // The strip is there whether or not a drum part is played, so the two can be
+                // measured against each other.
+                drums_always: true,
                 auto_fit: false,
                 every: false,
                 muted_lanes: [false; DrumLane::ALL.len()],
                 solo_lanes: [false; DrumLane::ALL.len()],
-                focus: 0,
                 blink: None,
             };
             let strip = screen.drum_strip(&Text::debug(), english(), shown, width);
@@ -3014,10 +2848,10 @@ mod tests {
         assert!(named < plain, "{named} < {plain}");
         // While a drum part is played the lanes take their names' width; otherwise less, though
         // the window has room for more.
-        let watched = lane_w(narrow.clone(), &[], 4000.0, false);
+        let melody_only = lane_w(narrow.clone(), &[], 4000.0, false);
         let drummed = lane_with(narrow, &[], 4000.0, false, true);
-        assert!(watched < drummed, "{watched} < {drummed}");
-        assert!((watched - drummed * Screen::NARROW_LANE).abs() < 0.01);
+        assert!(melody_only < drummed, "{melody_only} < {drummed}");
+        assert!((melody_only - drummed * Screen::NARROW_LANE).abs() < 0.01);
     }
 
     #[test]
@@ -3039,7 +2873,7 @@ mod tests {
             every: false,
         };
         assert_eq!(
-            screen.column_ranges(&[], &[], two),
+            screen.column_ranges(&[true, true], two),
             [
                 KeyRange {
                     first: 36,
@@ -3073,35 +2907,7 @@ mod tests {
             column[melodic[0]] = on[0];
             column[melodic[1]] = on[1];
             column[drums] = drum_column;
-            let shown = Shown {
-                song: &song,
-                parts: &parts,
-                played: &[],
-                column: &column,
-                columns,
-                note_names: true,
-                repeated_names: true,
-                muted: &[],
-                hidden: &[],
-                solo: &[],
-                loop_marks: [None; 2],
-                transpose: 0,
-                lyrics: None,
-                roll_chords: RollChords::Off,
-                beat_lines: false,
-                last_chord: false,
-                scheme: Scheme::default(),
-                soft_colors: false,
-                held: 0,
-                held_drums: 0,
-                drums_always: false,
-                auto_fit: false,
-                every: false,
-                muted_lanes: [false; DrumLane::ALL.len()],
-                solo_lanes: [false; DrumLane::ALL.len()],
-                focus: 0,
-                blink: None,
-            };
+            let shown = kept_shown(&song, &parts, &[], &column, columns, false);
             let (column, numbers) = screen.columns_kept(&shown);
             (
                 [column[melodic[0]], column[melodic[1]], column[drums]],
@@ -3115,6 +2921,80 @@ mod tests {
         assert_eq!(kept(3, [1, 1], 0), ([0, 0, 0], vec![1]));
         // Every column used: all drawn as they are.
         assert_eq!(kept(2, [0, 1], 1), ([0, 1, 1], vec![0, 1]));
+    }
+
+    /// A `Shown` for [`Screen::columns_kept`]: `played` the parts played, each part on its
+    /// `column`, out of `columns`, with or without the every column.
+    fn kept_shown<'a>(
+        song: &'a Song,
+        parts: &'a Parts,
+        played: &'a [bool],
+        column: &'a [u8],
+        columns: u8,
+        every: bool,
+    ) -> Shown<'a> {
+        Shown {
+            song,
+            parts,
+            played,
+            column,
+            columns,
+            every,
+            note_names: true,
+            repeated_names: true,
+            muted: &[],
+            solo: &[],
+            loop_marks: [None; 2],
+            transpose: 0,
+            lyrics: None,
+            roll_chords: RollChords::Off,
+            beat_lines: false,
+            last_chord: false,
+            scheme: Scheme::default(),
+            soft_colors: false,
+            held: 0,
+            held_drums: 0,
+            drums_always: false,
+            auto_fit: false,
+            muted_lanes: [false; DrumLane::ALL.len()],
+            solo_lanes: [false; DrumLane::ALL.len()],
+            blink: None,
+        }
+    }
+
+    #[test]
+    fn the_every_column_takes_the_width_while_no_part_is_played() {
+        // Two melodic parts, one on each of two columns.
+        let song = Song {
+            notes: vec![note(36, 0), note(64, 1)],
+            duration_us: 100_000,
+            ..Song::default()
+        };
+        let parts = Parts::automatic(&song);
+        let screen = Screen::for_song(&song, &parts, 0);
+        let column = [0, 1];
+        // A part played: the every column comes first and the parts' own columns follow.
+        let shown = kept_shown(&song, &parts, &[false, true], &column, 2, true);
+        let (_, numbers) = screen.columns_kept(&shown);
+        assert_eq!(numbers, vec![0, 1], "both columns hold a part");
+        assert_eq!(Place::of(&shown).total(), 3);
+        // None played: only the every column is left, over the whole width.
+        let nothing = kept_shown(&song, &parts, &[false, false], &column, 2, true);
+        let (places, numbers) = screen.columns_kept(&nothing);
+        assert!(numbers.is_empty(), "no column of the parts' own");
+        assert_eq!(places, vec![0, 0]);
+        let drawn = Shown {
+            columns: numbers.len() as u8,
+            ..nothing
+        };
+        assert_eq!(Place::of(&drawn).total(), 1, "the every column alone");
+        // Without the every column, the columns stay: they are drawn empty.
+        let without = Shown {
+            every: false,
+            ..nothing
+        };
+        let (_, numbers) = screen.columns_kept(&without);
+        assert_eq!(numbers, vec![0, 1]);
     }
 
     #[test]
@@ -3198,16 +3078,15 @@ mod tests {
             icons[1], expected,
             "the drums fall on no column; an unplayed part shows none"
         );
-        // Nothing played: the screen watches, and every melodic part shows, dimmed.
+        // Nothing played: nothing falls, so no column shows a picture.
         for line in &mut lines {
             line.played = false;
         }
         let icons = screen.column_icons(&lines, 2);
-        let expected: Vec<(PartKind, Rgb)> = (0..count)
-            .filter(|&i| i != drums)
-            .map(|i| (kinds[i], shade((200, 100, 50), 0.4)))
-            .collect();
-        assert_eq!(icons[1], expected, "watching shows every part, dim");
+        assert!(
+            icons.iter().all(Vec::is_empty),
+            "nothing played, no pictures: {icons:?}"
+        );
     }
 
     #[test]
