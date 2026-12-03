@@ -168,7 +168,7 @@ part's color mixed toward the row's background, fainter still for a part that is
 name over them stays easy to read; the line where the song is now is brighter than the bars.
 **How far they are mixed is measured, not chosen** (2026-12-03): each bar is the brightest shade
 of the part's color that still leaves the contrast WCAG asks for between it and the name's ink, at
-the bar for text of an ordinary size. A fixed amount left the pale colors, cream and peach among
+the bar for text of an ordinary size. A fixed amount left the pale colors, mint and peach among
 them, bright enough to swallow the letters. Every
 row's starts and ends at the same place, so the parts' timelines line up. It shows in every layout,
 the slim panel's included.

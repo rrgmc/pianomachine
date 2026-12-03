@@ -256,8 +256,8 @@ mod tests {
         // A color dark enough already is kept, and a bright one is dimmed.
         let dark = (30, 30, 40);
         assert_eq!(behind_text(dark, stage, ink), dark);
-        let cream = (255, 255, 180);
-        assert!(luminance(behind_text(cream, stage, ink)) < luminance(cream));
+        let pale = (255, 255, 180);
+        assert!(luminance(behind_text(pale, stage, ink)) < luminance(pale));
     }
 
     #[test]
