@@ -193,9 +193,9 @@ with the roles as pictures only, and then a row with just the role's picture, wh
 step it through the four; on a tablet, where that row is no lower, the panel keeps the four
 pictures instead. When even that does not fit, the list scrolls with the mouse wheel or by dragging it.
 
-**G**, or the bars button beside **Pin**, shows each part's **timeline** faintly under its name: a
-bar over every stretch of the song where the part plays, as high as how busy it is there, with a
-line where the song is now. The roles and the other buttons stay where they are, and every part's
+**G**, or the bars button beside **Pin**, shows each part's **timeline** under its name, in the
+part's color (dimmer for a part off): a bar over every stretch of the song where the part plays, as
+high as how busy it is there, with a line where the song is now. The roles and the other buttons stay where they are, and every part's
 timeline lines up with the others. They are on at first; press it again to hide them.
 PianoMachine remembers which you chose.
 

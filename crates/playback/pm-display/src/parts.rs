@@ -177,7 +177,7 @@ pub struct PartsView<'a> {
     /// How many columns there are.
     pub columns: u8,
     /// Each part's timeline, by part number, and how far into the song the mark across them
-    /// is, from 0 to 1: drawn faintly under each part's name (G). `None` draws none.
+    /// is, from 0 to 1: drawn in each part's color under its name (G). `None` draws none.
     pub timelines: Option<(&'a [[f32; TIMELINE_BINS]], f32)>,
     /// The slim panel (the header's width button): the columns, each part's name with a button that
     /// opens its controls on a line under it, and the buttons under them as pictures.
@@ -877,8 +877,8 @@ impl RowLayout<'_> {
         } else {
             theme::INK
         };
-        // The timeline, faint under the name from where it starts to the buttons, so the name
-        // stays readable and the buttons stay. Every row's starts and ends at the same place, so
+        // The timeline, in the part's own color, the same as its number's square (dimmed for a
+        // part off), under the name from where it starts to the buttons. Every row's starts and ends at the same place, so
         // the parts' timelines line up.
         if let Some((all, at)) = self.timelines {
             // Low in the line, the tallest bar under the top of the name's letters.
@@ -886,7 +886,6 @@ impl RowLayout<'_> {
             let h = (line.h - 2.0 * inset) * 0.7;
             let bins = all.get(index).copied().unwrap_or([0.0; TIMELINE_BINS]);
             let ink = part.color.unwrap_or(theme::DIM);
-            let faint = if role == Role::Off { 0.14 } else { 0.28 };
             layer.push(
                 FRect::new(
                     left,
@@ -896,7 +895,11 @@ impl RowLayout<'_> {
                 ),
                 Kind::Bars {
                     heights: bins.to_vec(),
-                    color: mix(theme::STAGE, ink, faint),
+                    color: if role == Role::Off {
+                        mix(theme::STAGE, ink, 0.4)
+                    } else {
+                        ink
+                    },
                     mark: Some((at, mix(theme::STAGE, theme::INK, 0.55))),
                 },
                 None,
