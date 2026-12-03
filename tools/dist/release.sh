@@ -134,33 +134,65 @@ collect() {
   }
 }
 
+# The release body, laid out as KaraokeMachine's: what PianoMachine is, a short table of the file
+# each platform wants (linked, so it downloads from the top of the page), this version's changelog,
+# every file with what it is for, and what each system asks on install.
+REPO_URL="https://github.com/rrgmc/pianomachine"
 notes() {
-  local section
+  local section dl="$REPO_URL/releases/download/$TAG"
   section="$(awk -v v="$VERSION" '
     /^## / { if (found) exit; if (index($0, "[" v "]")) { found = 1; next } }
     found { print }
   ' CHANGELOG.md | sed -e '/./,$!d')"
+  cat <<NOTES
+Learn to play songs from MIDI and KAR files, on any instrument. Notes fall toward an on-screen
+keyboard in time with the music. Pick the parts you play yourself; the rest of the song plays along
+as your accompaniment.
+
+## Download
+
+| File | For |
+|---|---|
+| [\`pianomachine-setup-$VERSION-windows-x86_64.exe\`]($dl/pianomachine-setup-$VERSION-windows-x86_64.exe) | Windows |
+| [\`pianomachine-setup-$VERSION-macos-aarch64.pkg\`]($dl/pianomachine-setup-$VERSION-macos-aarch64.pkg) | macOS on Apple Silicon |
+| [\`pianomachine_$VERSION-1_amd64.deb\`]($dl/pianomachine_$VERSION-1_amd64.deb) | Debian and Ubuntu |
+| [\`pianomachine_$VERSION-1_arm64.deb\`]($dl/pianomachine_$VERSION-1_arm64.deb) | Raspberry Pi OS, and Debian on arm64 |
+| [\`pianomachine-$VERSION-x86_64-unknown-linux-gnu.tar.gz\`]($dl/pianomachine-$VERSION-x86_64-unknown-linux-gnu.tar.gz) | Any other Linux |
+| [\`pianomachine-$VERSION-ios-unsigned.ipa\`]($dl/pianomachine-$VERSION-ios-unsigned.ipa) | iPad |
+
+Each of these has PianoMachine, the PM Package Builder and \`pm-pack\`; the iPad's has the app
+alone. **Every file** below describes them, and has the portable copies.
+NOTES
   if [ -n "$section" ]; then
-    printf '%s\n\n' "$section"
+    printf '\n## What changed\n\n%s\n' "$section"
   fi
   cat <<NOTES
-## Downloads
 
-| Platform | File | |
-|---|---|---|
-| Windows | \`pianomachine-setup-$VERSION-windows-x86_64.exe\` | the setup program, per user (no administrator) |
-| Windows | \`pianomachine-portable-$VERSION-windows-x86_64.zip\` | every program in one folder, nothing installed |
-| macOS | \`pianomachine-setup-$VERSION-macos-<arch>.pkg\` | the installer, notarized |
-| Debian, Ubuntu | \`pianomachine_$VERSION-1_amd64.deb\` (\`_arm64\`) | \`sudo apt install ./pianomachine_*.deb\` |
-| Linux | \`pianomachine-$VERSION-x86_64-unknown-linux-gnu.tar.gz\` (\`aarch64\`) | unpack, then \`./install.sh\` for the menus |
-| Linux | \`pianomachine-portable-$VERSION-linux-x86_64.tar.gz\` (\`aarch64\`) | every program in one folder, nothing installed |
-| iPad | \`pianomachine-$VERSION-ios-unsigned.ipa\` | the app, unsigned: sign it with your own Apple ID to install it |
+## Every file
 
-\`SHA256SUMS.txt\` holds the checksum of each file.
+| File | For |
+|---|---|
+| \`pianomachine-setup-$VERSION-windows-x86_64.exe\` | Windows 10 or 11, 64-bit. The setup program, with every program. It installs for your account only and does not ask for an administrator password. |
+| \`pianomachine-portable-$VERSION-windows-x86_64.zip\` | Windows 10 or 11, 64-bit: **a portable copy**. Unzip it anywhere and run it. Every program is in it, and nothing is installed. |
+| \`pianomachine-setup-$VERSION-macos-aarch64.pkg\` | macOS on Apple Silicon, notarized. The apps go to \`/Applications\` and the commands to \`/usr/local/bin\`. It asks for your administrator password once. |
+| \`pianomachine_$VERSION-1_amd64.deb\` | Debian or Ubuntu, amd64. Install it with \`sudo apt install ./pianomachine_$VERSION-1_amd64.deb\`. |
+| \`pianomachine_$VERSION-1_arm64.deb\` | Raspberry Pi OS, or Debian or Ubuntu on arm64. Install it with \`sudo apt install ./pianomachine_$VERSION-1_arm64.deb\`. |
+| \`pianomachine-$VERSION-x86_64-unknown-linux-gnu.tar.gz\` | Any other 64-bit Linux. Unpack it anywhere, then run \`./install.sh\` for the menus and file types. |
+| \`pianomachine-$VERSION-aarch64-unknown-linux-gnu.tar.gz\` | Any other 64-bit Linux on ARM, the same way. |
+| \`pianomachine-portable-$VERSION-linux-x86_64.tar.gz\` | Any 64-bit Linux: **a portable copy**. Unpack it anywhere and run it; nothing is installed. |
+| \`pianomachine-portable-$VERSION-linux-aarch64.tar.gz\` | Any 64-bit Linux on ARM: **a portable copy**, the same as the one above. |
+| \`pianomachine-$VERSION-ios-unsigned.ipa\` | The app on an iPad. Sign it before installing it; see **Before you install** below. |
 
-**The iPad \`.ipa\` is unsigned, and you sign it yourself** with your own Apple ID, using a
-sideloading tool on a computer. An app signed with a free Apple ID stops opening after seven days
-and is signed again the same way.
+\`SHA256SUMS.txt\` holds the checksum of each file. The portable copies and the tarballs register no
+file types: run \`pianomachine --register\` and \`pm-package-builder --register\` for that.
+
+## Before you install
+
+- **Windows** shows *"Windows protected your PC"*, because the setup program is not code-signed yet.
+  Click **More info**, then **Run anyway**.
+- **The iPad \`.ipa\` is unsigned, and you sign it yourself** with your own Apple ID, using a
+  sideloading tool on a computer. An app signed with a free Apple ID stops opening after seven days
+  and is signed again the same way.
 NOTES
   case ",$ELSEWHERE," in
     *,macos,*)
@@ -171,6 +203,20 @@ release was built without the signing secrets, so a maintainer adds it with `tas
 NOTES
       ;;
   esac
+}
+
+# Fails naming every file in <file...> that the body does not name: a carrier added to `carriers`
+# and forgotten in `notes` would otherwise be uploaded with no word about what it is.
+check_notes() { # <notes file> <file...>
+  local body="$1" file missing=0
+  shift
+  for file in "$@"; do
+    if ! grep -qF "\`$(basename "$file")\`" "$body"; then
+      echo "release: the notes do not name $(basename "$file"); add it to notes() in $0." >&2
+      missing=1
+    fi
+  done
+  return "$missing"
 }
 
 sums() { # <file...> -> SHA256SUMS lines, by file name
@@ -205,6 +251,7 @@ case "$MODE" in
     work="$(mktemp -d)"
     trap 'rm -rf "$work"' EXIT
     notes >"$work/notes.md"
+    check_notes "$work/notes.md" "${FILES[@]}"
     sums "${FILES[@]}" >"$work/SHA256SUMS.txt"
     if state="$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null)"; then
       if [ "$state" != true ]; then

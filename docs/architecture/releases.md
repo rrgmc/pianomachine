@@ -123,8 +123,11 @@ template does not replace it) runs on a pushed `v*` tag:
    no secrets: the `.ipa` is unsigned) build and check their carriers in parallel and upload them
    as artifacts.
 3. `release` downloads them back under `dist/` and runs `release.sh --upload`, which refuses a
-   missing carrier, writes the notes (the version's `CHANGELOG.md` section and a downloads table),
-   and creates the **draft** release with every file and `SHA256SUMS.txt`.
+   missing carrier, writes the notes, refuses a carrier they do not name, and creates the **draft** release with every file and `SHA256SUMS.txt`.
+
+The notes are laid out as KaraokeMachine's: a line on what PianoMachine is, a **Download** table
+linking the one file each platform wants, the version's `CHANGELOG.md` section as **What changed**,
+an **Every file** table saying what each file is for, and **Before you install**.
 
 The `macos` job reads these secrets, all but the optional one together; without all of them it builds nothing, warns, and `release` passes
 `--elsewhere macos`, so the notes say a Mac adds the package (`task release:macos`, which runs
