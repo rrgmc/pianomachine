@@ -109,7 +109,6 @@ panel-drum-lanes = Faixas de bateria
 panel-drum-lanes-hint = Sempre, não só para uma parte com bateria
 panel-narrow-lanes = Faixas de bateria estreitas
 panel-narrow-lanes-hint = Sempre no mínimo, deixando a largura para as teclas
-panel-part-lights = Luzes das partes
 panel-columns = Colunas
 panel-columns-short = Colunas
 panel-rotate = Girar

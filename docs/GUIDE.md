@@ -155,7 +155,7 @@ have it off for one run.
 ### Your switches are remembered
 
 The metronome, the count-in and its click volume, the lyrics, the note names, the repeated names,
-auto-fit, always showing the drum lanes, keeping them narrow, the activity lights, the colors and softer colors, the language and the instrument names stay as you last set them, the next time you start PianoMachine. On a computer the window also opens where you left it, at the size you left it; if that place is on a monitor that is no longer there, it opens in the middle of the screen. The
+auto-fit, always showing the drum lanes, keeping them narrow, the colors and softer colors, the language and the instrument names stay as you last set them, the next time you start PianoMachine. On a computer the window also opens where you left it, at the size you left it; if that place is on a monitor that is no longer there, it opens in the middle of the screen. The
 speed, the transpose, the loop and the parts belong to the song, and start afresh with each one;
 to keep a setup of the parts, save it as a [view](#views).
 They are kept in `settings.json`, in `%APPDATA%\PianoMachine` on Windows,
@@ -274,9 +274,8 @@ The part under the cursor is lit and outlined. The panel scrolls to keep the cur
 ### Activity lights and colors
 
 A light beside each part's name glows while that part has a note sounding, so you can see which
-parts are playing, in the full Parts panel and the slim one. **N** turns the lights off and on; on
-the iPad they are always on. When notes are colored by part, each name is
-drawn in its part's color.
+parts are playing, in the full Parts panel and the slim one. The lights are always on. When notes
+are colored by part, each name is drawn in its part's color.
 
 ### More columns
 
@@ -414,8 +413,7 @@ count-in, the click volume, and the loop, with **Start here**, then **End here**
 The bottom bar's **Loop** button does the same three steps.
 
 The **View** panel has what the screen shows: lyrics, chords over the lyrics, note names, repeated
-note names, how the keys fit, the colors, softer colors, the drum lanes, narrow drum lanes, the part lights (not on the iPad, where
-they are always on), which chords the columns show, the last chord in their corner, beat lines on
+note names, how the keys fit, the colors, softer colors, the drum lanes, narrow drum lanes, which chords the columns show, the last chord in their corner, beat lines on
 the columns, the chord you play (with MIDI only) and its split, and the columns:
 **Rotate**, and a **Rename** for each (how many is set in the Parts panel).
 
@@ -740,7 +738,6 @@ program, recenter a stray pitch bend) and its `default_transpose` are applied wh
 | **C** | Curated parts or parts by channel (packaged songs) |
 | **V** | The song's views: save, rename, delete, export to or import from a folder; **1**–**9** in the list apply one |
 | **Tab** | Open or close the Parts panel |
-| **N** | Activity lights on or off |
 | **G** | The parts' timelines under their names, or none |
 | **D** | Always show the drum lanes |
 | **-** / **=** | Slower, faster (with **Alt**: one column fewer, more) |

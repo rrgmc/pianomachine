@@ -51,7 +51,6 @@ keys-repeated-names = nomes das notas repetidas
 keys-auto-fit = teclas se ajustam ao trecho
 keys-colors = cores por nota / parte
 keys-soft-colors = cores de nota mais suaves
-keys-part-lights = luzes das partes
 keys-part-timelines = linha do tempo das partes sob os nomes
 keys-drums-always = pistas de bateria sempre
 keys-instrument-names = nomes dos instrumentos traduzidos / originais
@@ -169,8 +168,6 @@ columns-naming = Nome da coluna { $column }: Enter guarda, Esc desiste
 ## O que uma tecla ou um botão acabou de fazer
 
 notice-click-volume = Volume do clique { $percent }%
-notice-part-lights-on = Luzes das partes ligadas
-notice-part-lights-off = Luzes das partes desligadas
 notice-screen-on-never = A tela apaga como o aparelho manda
 notice-screen-on-playing = A tela fica ligada enquanto uma música toca
 notice-screen-on-always = A tela fica ligada

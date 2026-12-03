@@ -664,18 +664,16 @@ It resets only the parts: the cursor, the scroll and the practice aids (speed, l
 being about the passage practiced rather than whose notes are heard. R was free and reads as
 "reset"; the button sits where the eye already is when choosing parts.
 
-**Each part in the list has a light, lit while a note of the part sounds; N turns the lights off and
-on** (2026-12-01). In a song of many parts it tells at a glance which are playing now, so the part
+**Each part in the list has a light, lit while a note of the part sounds; the lights are always on**
+(2026-12-01; always on, with no switch, since 2026-12-03). In a song of many parts it tells at a glance which are playing now, so the part
 heard can be found by ear and eye. A short hit lights it for 150 ms, as it does a drum pad, so a
 drum part blinks with its beat. A light still shows for a silent part, dimmed: what the song does,
-not only what is heard. The lights are on by default, N's choice is
-[remembered](#the-players-switches-are-remembered-a-songs-are-not), and `--no-lights` turns them
-off for one run; they take a narrow column and help
-most to someone choosing parts.
+not only what is heard. They take a narrow column and help most to someone choosing parts, and
+show in the slim Parts panel too.
 
-**On a tablet or a phone the lights are always on, with no switch** (2026-12-02). There a touch in
-the View panel turned them off unnoticed, a choice then remembered, and with no N key in sight
-nothing told how to get them back. They show in the slim Parts panel too.
+**The switch for the lights is gone, with N and `--no-lights`** (2026-12-03). No one wants them
+off: they cost a narrow column and tell what plays. A switch only gave a way to lose them unnoticed,
+as a touch in the View panel did on a tablet, where they had been always on since 2026-12-02.
 
 **With the colors by part, each part's name sits on a chip drawn as its falling notes are**
 (2026-12-01; since 2026-12-02 each row of the Parts panel has a number square in its part's color
@@ -857,7 +855,7 @@ something chosen once. The list is the app's own, drawn as the Views and port li
 window of the system's: it is used with the same keys and mouse as the rest of the app.
 
 - **The lines are grouped by rules**: the language and the instrument names; what the screen shows
-  (note names, repeated note names, the keys' fit, the colors, the drum lanes, the part lights); the
+  (note names, repeated note names, the keys' fit, the colors, the drum lanes); the
   count-in and the click's volume; the views folder; and, under an **Experimental** heading, what
   is still being tried (2026-12-02), so a feature can be used before it is settled without being
   mistaken for one that is. A heading is no setting: the arrows and a click pass over it.
@@ -879,8 +877,8 @@ window of the system's: it is used with the same keys and mouse as the rest of t
 
 **The switches that are the player's are kept in `settings.json` and come back at
 the next start: the metronome, the count-in and its click volume, the lyrics, the note names, the
-repeated names, auto-fit, the drum lanes always shown (D), the drum lanes kept narrow, the part
-lights (N) and the color scheme** (2026-12-01; the drum lanes and the part lights added the same day, being how the player
+repeated names, auto-fit, the drum lanes always shown (D), the drum lanes kept narrow and
+the color scheme** (2026-12-01; the drum lanes added the same day, being how the player
 likes to see every song). Those that belong to the song open
 are not: the speed, the transpose, the loop, the parts and grouping by channel, and the number of
 columns, which follow the song's parts. A player who turns the lyrics off, or auto-fit on, means it

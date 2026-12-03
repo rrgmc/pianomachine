@@ -59,7 +59,6 @@ keys-repeated-names = repeated note names
 keys-auto-fit = keys fit the section
 keys-colors = colors by pitch / part
 keys-soft-colors = softer note colors
-keys-part-lights = part lights
 keys-part-timelines = part timelines under the names
 keys-drums-always = drum lanes always
 keys-instrument-names = instrument names translated / original
@@ -174,8 +173,6 @@ columns-naming = Naming column { $column }: Enter keeps, Esc drops
 ## What a key or a button just did
 
 notice-click-volume = Click volume { $percent }%
-notice-part-lights-on = Part lights on
-notice-part-lights-off = Part lights off
 notice-screen-on-never = The screen sleeps as the device is set to
 notice-screen-on-playing = The screen stays on while a song plays
 notice-screen-on-always = The screen stays on

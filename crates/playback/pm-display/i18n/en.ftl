@@ -117,7 +117,6 @@ panel-drum-lanes = Drum lanes
 panel-drum-lanes-hint = Always, not only for a part with drums
 panel-narrow-lanes = Narrow drum lanes
 panel-narrow-lanes-hint = Kept at their narrowest, leaving the width to the keys
-panel-part-lights = Part lights
 panel-columns = Columns
 panel-columns-short = Columns
 panel-rotate = Rotate

@@ -211,8 +211,6 @@ pub struct DisplaySettings {
     /// Whether the drum lanes stay at their narrowest (the Controls panel), rather than taking
     /// the width their names need.
     pub narrow_lanes: bool,
-    /// Whether the parts list lights a part while its note sounds (N).
-    pub part_lights: bool,
     /// Whether the Parts panel shows each part's timeline faintly under its name (G). On at first.
     ///
     /// A new key: `part_timelines`, which drew the timelines in place of the roles and was off at
@@ -280,7 +278,6 @@ impl Default for DisplaySettings {
             auto_fit: true,
             drums_always: false,
             narrow_lanes: false,
-            part_lights: true,
             part_timelines_under_names: true,
             parts_slim: false,
             panels_pinned: true,
@@ -467,7 +464,6 @@ mod tests {
         settings.display.auto_fit = false;
         settings.practice.metronome = true;
         settings.display.drums_always = true;
-        settings.display.part_lights = false;
         settings.display.screen_on = ScreenOn::Always.name().to_owned();
         settings.display.part_timelines_under_names = false;
         settings.display.parts_slim = true;

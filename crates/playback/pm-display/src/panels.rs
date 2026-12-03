@@ -83,8 +83,6 @@ pub enum SideHit {
     PlayedChord,
     /// The split that says which keys are the left hand, up (`true`) or down a semitone.
     ChordSplit(bool),
-    /// The parts' lights on or off, as N.
-    PartLights,
     /// When the screen is kept from sleeping.
     ScreenOn(ScreenOn),
     /// The chords the columns show.
@@ -181,8 +179,6 @@ pub struct PanelState {
     /// says which keys are the left hand, by its name (`C4`). `None` for a build without MIDI,
     /// which has no instrument to hold a chord on.
     pub played_chord: Option<(bool, String)>,
-    /// Whether the parts have lights; `None` where they are always on, with no switch.
-    pub part_lights: Option<bool>,
     /// The columns' names, by column from 0; empty for one with none.
     pub column_names: Vec<String>,
     /// The bank playing, by name.
@@ -644,11 +640,7 @@ fn view(rows: &mut Rows, state: &PanelState) {
     let (soft, soft_hint) = (w("panel-soft-colors"), w("panel-soft-colors-hint"));
     let schemes: Vec<String> = Scheme::ALL.iter().map(|s| s.label(rows.words)).collect();
     let chosen = Scheme::ALL.iter().position(|&s| s == c.scheme);
-    let (drums, drums_hint, lights) = (
-        w("panel-drum-lanes"),
-        w("panel-drum-lanes-hint"),
-        w("panel-part-lights"),
-    );
+    let (drums, drums_hint) = (w("panel-drum-lanes"), w("panel-drum-lanes-hint"));
     let (narrow, narrow_hint) = (w("panel-narrow-lanes"), w("panel-narrow-lanes-hint"));
     rows.begin();
     rows.row(
@@ -678,9 +670,6 @@ fn view(rows: &mut Rows, state: &PanelState) {
         Some(&narrow_hint),
         Control::Switch(c.narrow_lanes, SideHit::Control(ControlHit::NarrowLanes)),
     );
-    if let Some(on) = state.part_lights {
-        rows.row(&lights, None, Control::Switch(on, SideHit::PartLights));
-    }
     rows.end();
     // The chords and beats drawn on the columns, and the chord played on a MIDI instrument.
     let (beats, roll_chords, last) = (
