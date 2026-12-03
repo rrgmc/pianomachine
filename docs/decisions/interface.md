@@ -152,7 +152,10 @@ name over them stays easy to read; the line where the song is now is brighter th
 row's starts and ends at the same place, so the parts' timelines line up. It shows in every layout,
 the slim panel's included.
 
-Where in the song a part plays is what is looked for while choosing what to play. Off at first. A
+Where in the song a part plays is what is looked for while choosing what to play. **On at first**
+(2026-12-03): now that it hides nothing it is worth having from the first run. It is saved under a
+new key, so a settings file that saved the old one off, when it hid the roles, does not hide it;
+`--no-timelines` hides it for a run, `--timelines` shows it. A
 button with a picture of the bars, beside the pin, does the same for a tablet, which has no G. The
 first take (2026-12-02) put the timeline in the roles' place, as wide as the compact layout's roles,
 on the reasoning that a row had room for one or the other; the roles disappearing while it showed

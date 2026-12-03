@@ -194,7 +194,8 @@ pictures instead. When even that does not fit, the list scrolls with the mouse w
 **G**, or the bars button beside **Pin**, shows each part's **timeline** faintly under its name: a
 bar over every stretch of the song where the part plays, as high as how busy it is there, with a
 line where the song is now. The roles and the other buttons stay where they are, and every part's
-timeline lines up with the others. Press it again to hide them. PianoMachine remembers which you chose.
+timeline lines up with the others. They are on at first; press it again to hide them.
+PianoMachine remembers which you chose.
 
 Above the parts is how many [columns](#more-columns) there are, with **−** and **+**. Under
 the parts are **Show
