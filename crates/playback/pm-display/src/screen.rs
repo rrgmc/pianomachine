@@ -37,6 +37,7 @@ use crate::help::{HelpLayout, HelpSheet};
 use crate::keyboard::{KeyRange, Keyboard, note_name};
 use crate::lyrics::{self, LyricsView, draw_lyrics};
 use crate::pictures;
+use crate::played;
 use crate::roll_chords::{self, Layer, RollChords};
 use crate::sections::{Change, Glide, Sections, widest_together};
 use crate::text::Text;
@@ -208,6 +209,11 @@ pub struct Shown<'a> {
     /// Keys held down on a MIDI instrument, outside its drum channel, one bit per key: drawn with
     /// an outline and a mark, over whatever color the key has. 0 with no MIDI input.
     pub held: u128,
+    /// The chord those keys spell, named above the left end of the keys (experimental): the app's
+    /// to name, since it holds the split that says which of them are the left hand. `None` draws
+    /// nothing, as when the setting is off, no MIDI instrument is playing, or the keys held spell
+    /// no chord.
+    pub played_chord: Option<&'a str>,
     /// Keys held on the instrument's drum channel (10), one bit per key: their drum lanes' pads are
     /// marked as held keys are, when the drum strip is shown; otherwise they mark nothing.
     pub held_drums: u128,
@@ -847,6 +853,11 @@ impl Screen {
 
         for (board, lit) in drawn.iter().zip(&lits) {
             self.draw_keyboard(canvas, board, hit_y, keys_h, lit, held)?;
+        }
+        // What the player is holding, over the left end of the keys: once, whatever the columns,
+        // since one pair of hands plays one instrument.
+        if let (Some(name), Some(board)) = (shown.and_then(|s| s.played_chord), drawn.first()) {
+            played::draw(canvas, text, name, board.edges(), hit_y)?;
         }
         // Every column is labeled, even alone: its number and its parts' pictures say what it
         // holds, and its label is where a click names it.
@@ -2456,6 +2467,7 @@ mod tests {
             roll_chords: RollChords::Off,
             beat_lines: false,
             last_chord: false,
+            played_chord: None,
             scheme: Scheme::default(),
             soft_colors: false,
             held: 0,
@@ -2506,6 +2518,7 @@ mod tests {
             roll_chords: RollChords::Off,
             beat_lines: false,
             last_chord: false,
+            played_chord: None,
             scheme: Scheme::default(),
             soft_colors: false,
             held: 0,
@@ -2653,6 +2666,7 @@ mod tests {
             roll_chords: RollChords::Off,
             beat_lines: false,
             last_chord: false,
+            played_chord: None,
             scheme: Scheme::default(),
             soft_colors: false,
             held: 0,
@@ -2807,6 +2821,7 @@ mod tests {
             roll_chords: RollChords::Off,
             beat_lines: false,
             last_chord: false,
+            played_chord: None,
             scheme: Scheme::default(),
             soft_colors: false,
             held: 0,
@@ -2892,6 +2907,7 @@ mod tests {
                 roll_chords: RollChords::Off,
                 beat_lines: false,
                 last_chord: false,
+                played_chord: None,
                 scheme: Scheme::default(),
                 soft_colors: false,
                 held: 0,
@@ -3094,6 +3110,7 @@ mod tests {
             roll_chords: RollChords::Off,
             beat_lines: false,
             last_chord: false,
+            played_chord: None,
             scheme: Scheme::default(),
             soft_colors: false,
             held: 0,

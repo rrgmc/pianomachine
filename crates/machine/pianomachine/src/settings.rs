@@ -96,6 +96,14 @@ pub struct WindowRect {
 /// How many songs the song list's Recent keeps.
 pub const RECENT_MOST: usize = 50;
 
+/// Where the left hand ends at first, for the chord played on a MIDI instrument: middle C, where
+/// a pianist's hands part.
+pub const DEFAULT_CHORD_SPLIT: u8 = 60;
+
+/// The keys the split may be set to: the 88 of a piano, so it cannot be put where no instrument
+/// reaches.
+pub const CHORD_SPLIT_RANGE: std::ops::RangeInclusive<u8> = 21..=108;
+
 impl Default for Settings {
     fn default() -> Self {
         Self {
@@ -237,6 +245,12 @@ pub struct DisplaySettings {
     /// Whether, with chords on the columns, the chord that last reached the keyboard is named in
     /// each column's top-right corner (Settings, experimental).
     pub last_chord: bool,
+    /// Whether the chord held on the MIDI instrument is named above the keys (Settings,
+    /// experimental).
+    pub played_chord: bool,
+    /// The key the left hand ends below, for that chord: only keys under it are read. Middle C
+    /// (60) at first.
+    pub chord_split: u8,
     /// When the screen is kept from sleeping (Settings, on a tablet or a phone only): `never`,
     /// `playing` (while a song plays) or `always`.
     pub screen_on: String,
@@ -269,6 +283,8 @@ impl Default for DisplaySettings {
             roll_chords: RollChords::Off.name().to_owned(),
             beat_lines: false,
             last_chord: false,
+            played_chord: false,
+            chord_split: DEFAULT_CHORD_SPLIT,
             screen_on: ScreenOn::default().name().to_owned(),
         }
     }

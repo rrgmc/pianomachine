@@ -126,6 +126,11 @@
 //! presses on it; `--held
 //! KEYS` and `--held-drums KEYS` draw keys and drum pads as held in a screenshot.
 //!
+//! **The chord played** (Settings, under Experimental; off at first, or `--played-chord on`)
+//! names, above the left end of the keys, the chord the keys held on the input spell: only those
+//! under the split, the left hand's (`--chord-split KEY`, middle C at first). Keys that spell no
+//! chord are left unnamed. See [`pm_song::name_held`].
+//!
 //! **Ctrl+L**, on either screen, opens the list of languages the app speaks (US English and
 //! Brazilian Portuguese, each named in itself, after the system's): the choice takes effect at
 //! once and is remembered. `--locale TAG` chooses one for a run only, and `--language-list` draws
@@ -347,7 +352,7 @@ const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] 
                      [--column-name C:NAME]... [--speed PERCENT] \
                      [--transpose N] \
                      [--loop A,B] [--metronome] [--no-count-in] [--click-volume PERCENT] \
-                     [--lyrics on|off] [--chords on|off] [--roll-chords off|chart|detected|struck] [--beat-lines on|off] [--last-chord on|off] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--no-lights] [--timelines] [--no-timelines] [--drums] [--narrow-lanes on|off] \
+                     [--lyrics on|off] [--chords on|off] [--roll-chords off|chart|detected|struck] [--beat-lines on|off] [--last-chord on|off] [--played-chord on|off] [--chord-split KEY] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--no-lights] [--timelines] [--no-timelines] [--drums] [--narrow-lanes on|off] \
                      [--colors pitch|part] [--soft-colors on|off] [--api-port N | --no-api] [SONG.mid | PACKAGE.pmpkg]\n       \
                      pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT] [--song-language TAG] [--song-language-list] \
                      [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--columns N] \
@@ -409,6 +414,11 @@ struct Args {
     /// Whether the chord that last reached the keyboard is named in each column's corner at the
     /// start (`--last-chord`).
     last_chord: bool,
+    /// Whether the chord held on the MIDI instrument is named above the keys at the start
+    /// (`--played-chord`).
+    played_chord: bool,
+    /// The key the left hand ends below, for that chord (`--chord-split`).
+    chord_split: u8,
     /// Whether falling notes carry their names at the start.
     note_names: bool,
     /// Whether every note of a run of one key is named at the start, not only the first.
@@ -475,6 +485,15 @@ fn port_arg(option: &str, value: Option<std::ffi::OsString>) -> Result<String> {
         .map(|v| v.to_string_lossy().into_owned())
         .filter(|v| !v.is_empty())
         .with_context(|| format!("{option} needs a port name, or part of one"))
+}
+
+/// A key's name with its octave, as the keyboard writes it: `C4` for middle C.
+fn split_name(key: u8) -> String {
+    format!(
+        "{}{}",
+        pm_display::keyboard::note_name(key),
+        i16::from(key / 12) - 1
+    )
 }
 
 /// Keys from a `--held` list such as `60,64,67`, one bit per key.
@@ -596,6 +615,8 @@ fn parse_args(
         beat_lines: settings.display.beat_lines,
         narrow_lanes: settings.display.narrow_lanes,
         last_chord: settings.display.last_chord,
+        played_chord: settings.display.played_chord,
+        chord_split: settings.display.chord_split,
         note_names: settings.display.note_names,
         repeated_names: settings.display.repeated_names,
         auto_fit: settings.display.auto_fit,
@@ -775,6 +796,24 @@ fn parse_args(
                     Some("off") => false,
                     _ => bail!("--last-chord needs on or off"),
                 };
+            }
+            Some("--played-chord") => {
+                args.played_chord = match it.next().as_ref().and_then(|s| s.to_str()) {
+                    Some("on") => true,
+                    Some("off") => false,
+                    _ => bail!("--played-chord needs on or off"),
+                };
+            }
+            Some("--chord-split") => {
+                let key = it
+                    .next()
+                    .as_ref()
+                    .and_then(|s| s.to_str())
+                    .and_then(|s| s.parse::<u8>().ok())
+                    .filter(|k| settings::CHORD_SPLIT_RANGE.contains(k));
+                let (first, last) = settings::CHORD_SPLIT_RANGE.into_inner();
+                args.chord_split = key
+                    .with_context(|| format!("--chord-split needs a key from {first} to {last}"))?;
             }
             Some("--chords") => {
                 args.chords = match it.next().as_ref().and_then(|s| s.to_str()) {
@@ -1560,6 +1599,7 @@ impl Loaded {
             roll_chords: RollChords::Off,
             beat_lines: false,
             last_chord: false,
+            played_chord: None,
             song: &self.song,
             parts: &self.parts,
             played: &self.played,
@@ -1864,6 +1904,13 @@ struct App {
     /// Whether the chord that last reached the keyboard is named in each column's corner (Settings,
     /// experimental).
     last_chord: bool,
+    /// Whether the chord held on the MIDI instrument is named above the keys (Settings,
+    /// experimental).
+    played_chord: bool,
+    /// The key the left hand ends below, for that chord: only keys under it are read.
+    chord_split: u8,
+    /// That chord as it was last named, kept so a frame draws a string it does not make.
+    played_chord_name: Option<String>,
     /// Whether falling notes carry their note's name.
     note_names: bool,
     /// Whether every note of a run of one key is named, not only the first.
@@ -3202,6 +3249,7 @@ impl App {
             controls,
             click_volume: self.practice.click_volume,
             last_chord: self.last_chord,
+            played_chord: self.played_chord_setting(),
             part_lights: (!LIGHTS_ALWAYS).then_some(self.lights),
             screen_on: SCREEN_ON_CHOICE.then_some(self.screen_on),
             column_names: self.column_names_shown(),
@@ -3423,6 +3471,8 @@ impl App {
             SideHit::Control(control) => self.control(control),
             SideHit::ClickVolume(up) => self.step_click_volume(up),
             SideHit::LastChord => self.toggle_last_chord(),
+            SideHit::PlayedChord => self.toggle_played_chord(),
+            SideHit::ChordSplit(up) => self.step_chord_split(up),
             SideHit::PartLights => self.toggle_part_lights(),
             SideHit::ScreenOn(choice) => self.choose_screen_on(choice),
             SideHit::NameColumn(column) => self.start_column_naming(column),
@@ -3496,6 +3546,7 @@ impl App {
         let overlay = self.overlay();
         let frame = self.song_frame();
         let held = self.held();
+        self.name_played_chord(held.0);
         let (r, g, b) = pm_display::ui::theme::STAGE;
         canvas.set_draw_color(sdl3::pixels::Color::RGB(r, g, b));
         canvas.clear();
@@ -3510,6 +3561,7 @@ impl App {
             roll_chords: self.roll_chords,
             beat_lines: self.beat_lines,
             last_chord: self.last_chord,
+            played_chord: self.played_chord_name.as_deref(),
             ..l.shown(
                 &self.practice,
                 self.lyrics_view(),
@@ -4604,6 +4656,67 @@ impl App {
         } else {
             "notice-last-chord-off"
         }));
+    }
+
+    /// The chord held on the MIDI instrument named above the keys, or not (Settings,
+    /// experimental), remembered.
+    fn toggle_played_chord(&mut self) {
+        self.played_chord = !self.played_chord;
+        let on = self.played_chord;
+        self.remember(|s| s.display.played_chord = on);
+        if !on {
+            self.played_chord_name = None;
+        }
+        self.notify(say(if on {
+            "notice-played-chord-on"
+        } else {
+            "notice-played-chord-off"
+        }));
+    }
+
+    /// Moves the split that says which keys are the left hand a semitone, `up` or down, within
+    /// the keys an instrument has; remembered.
+    fn step_chord_split(&mut self, up: bool) {
+        let (first, last) = settings::CHORD_SPLIT_RANGE.into_inner();
+        let key = if up {
+            self.chord_split.saturating_add(1).min(last)
+        } else {
+            self.chord_split.saturating_sub(1).max(first)
+        };
+        if key == self.chord_split {
+            return;
+        }
+        self.chord_split = key;
+        self.remember(|s| s.display.chord_split = key);
+        self.notify(say_with(
+            "notice-chord-split",
+            &[("key", split_name(key).into())],
+        ));
+    }
+
+    /// Names the chord the left hand holds on the MIDI instrument, from `held`, one bit per key:
+    /// the keys under the split, as [`pm_song::name_held`] names them. Nothing while the setting
+    /// is off, and nothing where they spell no chord.
+    fn name_played_chord(&mut self, held: u128) {
+        let name = self
+            .played_chord
+            .then(|| {
+                let below = (1u128 << self.chord_split) - 1;
+                pm_song::name_held(held & below).map(|c| c.to_string())
+            })
+            .flatten();
+        if name != self.played_chord_name {
+            self.played_chord_name = name;
+        }
+    }
+
+    /// What the Settings panel shows for the chord played: whether it is named, and the split by
+    /// its key's name. `None` without MIDI, where no instrument can be played.
+    fn played_chord_setting(&self) -> Option<(bool, String)> {
+        #[cfg(feature = "midi")]
+        return Some((self.played_chord, split_name(self.chord_split)));
+        #[cfg(not(feature = "midi"))]
+        return None;
     }
 
     /// The note colors softened, or at full brightness (F3, or the View panel's Softer colors),
@@ -6090,6 +6203,9 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         roll_chords: args.roll_chords,
         beat_lines: args.beat_lines,
         last_chord: args.last_chord,
+        played_chord: args.played_chord,
+        chord_split: args.chord_split,
+        played_chord_name: None,
         note_names: args.note_names,
         repeated_names: args.repeated_names,
         auto_fit: args.auto_fit,

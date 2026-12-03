@@ -79,6 +79,10 @@ pub enum SideHit {
     ClickVolume(bool),
     /// The chord that last reached the keys named or not.
     LastChord,
+    /// The chord played on a MIDI instrument named or not.
+    PlayedChord,
+    /// The split that says which keys are the left hand, up (`true`) or down a semitone.
+    ChordSplit(bool),
     /// The parts' lights on or off, as N.
     PartLights,
     /// When the screen is kept from sleeping.
@@ -171,6 +175,10 @@ pub struct PanelState {
     pub click_volume: u16,
     /// Whether the chord that last reached the keys is named.
     pub last_chord: bool,
+    /// Whether the chord held on a MIDI instrument is named above the keys, and the split that
+    /// says which keys are the left hand, by its name (`C4`). `None` for a build without MIDI,
+    /// which has no instrument to hold a chord on.
+    pub played_chord: Option<(bool, String)>,
     /// Whether the parts have lights; `None` where they are always on, with no switch.
     pub part_lights: Option<bool>,
     /// The columns' names, by column from 0; empty for one with none.
@@ -750,6 +758,27 @@ fn view(rows: &mut Rows, state: &PanelState) {
         None,
         Control::Switch(state.last_chord, SideHit::LastChord),
     );
+    // Only where there is a MIDI instrument to play the chord on.
+    if let Some((on, split)) = &state.played_chord {
+        let (played, played_hint) = (w("panel-played-chord"), w("panel-played-chord-hint"));
+        rows.row(
+            &played,
+            Some(&played_hint),
+            Control::Switch(*on, SideHit::PlayedChord),
+        );
+        if *on {
+            let (label, hint) = (w("panel-chord-split"), w("panel-chord-split-hint"));
+            rows.row(
+                &label,
+                Some(&hint),
+                Control::Stepper(
+                    split.clone(),
+                    SideHit::ChordSplit(false),
+                    SideHit::ChordSplit(true),
+                ),
+            );
+        }
+    }
     rows.end();
 }
 
@@ -950,6 +979,7 @@ mod tests {
                 ..MidiSettings::default()
             }),
             column_names: vec!["Left hand".into()],
+            played_chord: Some((true, "C4".into())),
             language: "English".into(),
             translate_instruments: true,
             views_folder: Some("~/Dropbox/PianoMachine".into()),
@@ -1003,6 +1033,42 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn the_split_is_offered_only_while_the_chord_played_is_named() {
+        let lay_out = |state: &PanelState| {
+            SidePanelLayout::new(
+                &Text::debug(),
+                (Scale::new(2.0, false), pm_locale::Locale::English),
+                FRect::new(0.0, 100.0, 2560.0, 4000.0),
+                (PanelId::View, true),
+                state,
+                0.0,
+            )
+        };
+        let has = |layout: &SidePanelLayout, hit: SideHit| {
+            layout.rows.widgets.iter().any(|w| w.hit == Some(hit))
+        };
+        let on = lay_out(&state());
+        assert!(has(&on, SideHit::PlayedChord));
+        assert!(has(&on, SideHit::ChordSplit(true)));
+
+        let mut off = state();
+        off.played_chord = Some((false, "C4".into()));
+        let off = lay_out(&off);
+        assert!(has(&off, SideHit::PlayedChord), "the switch stays");
+        assert!(
+            !has(&off, SideHit::ChordSplit(true)),
+            "the split is for when it is named"
+        );
+
+        // A build without MIDI has no instrument to play a chord on, and no rows for it.
+        let mut none = state();
+        none.played_chord = None;
+        let none = lay_out(&none);
+        assert!(!has(&none, SideHit::PlayedChord));
+        assert!(has(&none, SideHit::LastChord), "the song's own chord stays");
     }
 
     #[test]
