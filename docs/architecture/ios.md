@@ -78,6 +78,10 @@ always); on iOS that is `idleTimerDisabled`.
   points at the Command Line Tools, which have no iOS SDK, and CMake 4 refuses the FreeType inside
   SDL3_ttf without the second.
 - **`IPHONEOS_DEPLOYMENT_TARGET` must match `project.yml`'s 15.0**, or the link fails inside Xcode.
+- **The bundle's version is Cargo.toml's, with no copy in `project.yml`**: `build.sh` exports
+  `PM_VERSION` and xcodegen expands `${PM_VERSION}` into `CFBundleShortVersionString`, then the
+  built app is checked to say the same. A copy written by hand fell behind at two releases, 0.9.0 and
+  0.10.0, each found only when the release's iOS job failed (2026-12-03).
 - **The xcframework holds the two archives as two `-library` arguments**, never one fat archive,
   since both are arm64.
 - **The frameworks are asked of rustc** (`--print native-static-libs`) and listed in
