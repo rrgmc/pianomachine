@@ -318,17 +318,15 @@ up.
 
 The panel always fits the window, within limits. `PartsLayout::density` picks the roomiest
 `Density` whose rows fit the body: `Full` (two lines a part, with the kind picture and the roles
-with their words), `Compact` (one line, the roles as pictures) or `Dense` (a strip for the number
-and one picture that steps the role, `PartsHit::NextRole`). A density is tried only if its `row_h` is
-lower than the one before, so on a touch screen, where compact and dense rows are both the touch
-target, the panel stops at `Compact` and scrolls. Each role has a `Glyph` (`Role::glyph`) and its own color while chosen
+with their words) or `Compact` (one line, the roles as pictures). Past `Compact` it scrolls: the
+four roles are on every row whatever the layout. Each role has a `Glyph` (`Role::glyph`) and its own color while chosen
 (`Style::SegmentTint`); Solo is the headphones glyph. With `PartsView::timelines` (G) each row
 lays its part's timeline (`Screen::timelines`, 96 stretches of how busily it plays) under the name
 as a `Kind::Bars` widget, pushed before the name's label so the layer draws the name over it: from
 where the name starts to the left of the row's buttons, the part's color mixed toward
-`theme::STAGE`. The denser
-two are wider (460 or 480 points), never more than 60% of the window, so the names keep their room.
-Past `Dense` the rows scroll (`max_scroll`, `scroll_to` to keep a part in view). Over the rows is
+`theme::STAGE`. `Compact`
+is wider (460 or 480 points), never more than 60% of the window, so the names keep their room.
+Past it the rows scroll (`max_scroll`, `scroll_to` to keep a part in view). Over the rows is
 the columns' stepper; under them, Reset ("Sure?" while armed) and Views (with
 the view's name once one is put back), and at the foot the By channel switch. The header has the
 title, Show every part (`PartsHit::ShowEvery`, `Glyph::Every`, lit while it is on), the timelines

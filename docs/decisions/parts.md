@@ -181,14 +181,26 @@ same file, and only when the same song's views change on both.
   reads and writes none (see
   [trial runs](repository.md#trial-runs-keep-off-the-persons-own-ports-and-data)).
 
-## Clicking a part's number makes its notes blink
+## Clicking a part's number picks it out on the screen
 
-**A click on a part's number in the Parts panel makes every note of the part blink twice, on every
-column it falls on, the every column included** (2026-12-03), and puts the cursor on the part as a
-click on its row does. With several columns and parts of similar colors, it answers "where is this
-part on the screen?" at a glance.
+**A click on a part's number in the Parts panel picks the part out twice, on every column it falls
+on, the every column included** (2026-12-03), and puts the cursor on the part as a click on its row
+does. With several columns and parts of similar colors, it answers "where is this part on the
+screen?" at a glance.
 
-- **Two smooth pulses over two seconds**: each fades in and out over a second, slow enough to see
-  and over before it gets in the way.
-- **A white wash over the note, not an outline**: a sounding note is already lit with a light double
-  edge, so a blink drawn the same way would read as notes being played.
+- **Every other part fades back; the part itself is not drawn differently at all** (2026-12-03).
+  The first try washed the part's own notes in white, and the player did not notice it: one more
+  lit thing among many on a busy screen is easy to miss. Taking the rest away is what the eye
+  catches, because the whole screen changes at once and what stays still is the answer. Marking
+  the part as well, with a white ring around its notes, was tried the same day and dropped as too
+  much: with the screen already dark around it, a mark on it only added movement to read past.
+- **It holds still: no pulse** (2026-12-03; it pulsed twice at first). Two fades in and out drew
+  attention to the fading rather than to the part, and the part's notes could not be read while
+  the screen moved under them. One change, held, gives the eye the answer instead of a flicker.
+- **Two seconds, fading in over about a tenth of a second and back over four tenths**
+  (2026-12-03): long enough to find the part, short enough to be gone before it is in the way.
+  Neither end snaps. Going down is quicker than coming back up because it answers the click, and
+  a slow start would read as the screen dimming by itself rather than as the click doing
+  something; the song coming back is nothing the player is waiting on, so it takes its time.
+- **The others fade most of the way into the stage, not all of it**: the song stays readable while
+  the part is found, and the part is still read against where the rest of the music is.

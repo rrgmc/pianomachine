@@ -232,9 +232,10 @@ pub struct Shown<'a> {
     pub muted_lanes: [bool; DrumLane::ALL.len()],
     /// The drum lanes soloed, in [`DrumLane::ALL`]'s order: their pads are framed.
     pub solo_lanes: [bool; DrumLane::ALL.len()],
-    /// The part whose notes blink, on every column they fall on, and how strongly now, from 0
-    /// to 1 ([`crate::view::blink_strength`]); `None` while none does.
-    pub blink: Option<(usize, f32)>,
+    /// The part picked out on the screen, on every column its notes fall on, and how far back
+    /// every other part is now, from 0 to 1 ([`crate::view::spotlight_strength`]); `None` while
+    /// none is. The part picked out is drawn as it always is.
+    pub spotlight: Option<(usize, f32)>,
 }
 
 /// The falling-notes screen for one song.
@@ -1346,8 +1347,9 @@ impl Screen {
                         .flatten(),
                 },
                 keys,
-                blink: match shown.blink {
-                    Some((blinking, strength)) if blinking == part && !is_guide => strength,
+                // The last list is the notes in no part, so it is never the part picked out.
+                faded: match shown.spotlight {
+                    Some((picked, strength)) if picked != part => strength,
                     _ => 0.0,
                 },
             };
@@ -2491,7 +2493,7 @@ mod tests {
             every: false,
             muted_lanes: [false; DrumLane::ALL.len()],
             solo_lanes: [false; DrumLane::ALL.len()],
-            blink: None,
+            spotlight: None,
         };
         let size = (1280.0, 720.0);
         let strip = screen
@@ -2542,7 +2544,7 @@ mod tests {
             every: false,
             muted_lanes: [false; DrumLane::ALL.len()],
             solo_lanes: [false; DrumLane::ALL.len()],
-            blink: None,
+            spotlight: None,
         };
         let plain = shown(&[false; 3], &[false; 3]);
         assert!(!silent(Some(0), plain) && !silent(None, plain));
@@ -2689,7 +2691,7 @@ mod tests {
             auto_fit: false,
             muted_lanes: [false; DrumLane::ALL.len()],
             solo_lanes: [false; DrumLane::ALL.len()],
-            blink: None,
+            spotlight: None,
         };
         // The every column first, both parts' keys; then the parts' own columns as played: the
         // first holds the part not played, so it is empty, the second the bass.
@@ -2845,7 +2847,7 @@ mod tests {
             every: false,
             muted_lanes: [false; DrumLane::ALL.len()],
             solo_lanes: [false; DrumLane::ALL.len()],
-            blink: None,
+            spotlight: None,
         };
         let count = |f: &Falling| f.notes.iter().map(Vec::len).sum::<usize>();
         // Nothing played: no note falls, on the columns or as a drum guide, and no drum strip.
@@ -2933,7 +2935,7 @@ mod tests {
                 every: false,
                 muted_lanes: [false; DrumLane::ALL.len()],
                 solo_lanes: [false; DrumLane::ALL.len()],
-                blink: None,
+                spotlight: None,
             };
             let strip = screen.drum_strip(&Text::debug(), english(), shown, width);
             strip.expect("drum strip").lane_w
@@ -3149,7 +3151,7 @@ mod tests {
             auto_fit: false,
             muted_lanes: [false; DrumLane::ALL.len()],
             solo_lanes: [false; DrumLane::ALL.len()],
-            blink: None,
+            spotlight: None,
         }
     }
 

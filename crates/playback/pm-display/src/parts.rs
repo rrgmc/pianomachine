@@ -69,14 +69,6 @@ impl Role {
         }
     }
 
-    /// The role after this one, round from the last to the first: a tap on the dense layout's
-    /// role button.
-    #[must_use]
-    pub fn next(self) -> Self {
-        let at = Self::ALL.iter().position(|&r| r == self).unwrap_or(0);
-        Self::ALL[(at + 1) % Self::ALL.len()]
-    }
-
     /// The key of its name.
     fn key(self) -> &'static str {
         match self {
@@ -123,8 +115,6 @@ pub enum PartsHit {
     Slim,
     /// A part's role picked.
     Role(usize, Role),
-    /// A part's role stepped to the next, in the dense layout.
-    NextRole(usize),
     /// A part's Solo.
     Solo(usize),
     /// A part's controls opened on a line under it in the slim panel, or closed.
@@ -135,7 +125,7 @@ pub enum PartsHit {
     Column(usize),
     /// One column fewer (`false`) or one more.
     Columns(bool),
-    /// A part's number: its notes blink on every column, and the cursor goes to it.
+    /// A part's number: it is picked out on every column, and the cursor goes to it.
     Number(usize),
     /// Anywhere else on a part's row: the cursor to it.
     Select(usize),
@@ -156,13 +146,11 @@ pub enum Density {
     Full,
     /// One line a part, the roles inline as pictures.
     Compact,
-    /// A color strip, the name, and one role button that steps to the next.
-    Dense,
 }
 
 impl Density {
     /// Every density, roomiest first.
-    pub const ALL: [Self; 3] = [Self::Full, Self::Compact, Self::Dense];
+    pub const ALL: [Self; 2] = [Self::Full, Self::Compact];
 }
 
 /// What the Parts panel shows.
@@ -223,8 +211,7 @@ fn row_h(scale: Scale, density: Density) -> f32 {
         (Density::Full, false) => s.pt(84.0),
         (Density::Full, true) => s.pt(106.0),
         (Density::Compact, false) => s.pt(34.0),
-        (Density::Dense, false) => s.pt(26.0),
-        (Density::Compact | Density::Dense, true) => s.target(),
+        (Density::Compact, true) => s.target(),
     }
 }
 
@@ -233,7 +220,6 @@ fn row_gap(scale: Scale, density: Density) -> f32 {
     scale.pt(match density {
         Density::Full => 6.0,
         Density::Compact => 3.0,
-        Density::Dense => 2.0,
     })
 }
 
@@ -272,23 +258,20 @@ impl PartsLayout {
     pub fn density(scale: Scale, height: f32, view: &PartsView) -> Density {
         let header = SidePanel::at_right(FRect::new(0.0, 0.0, 100.0, height), 100.0, scale, false);
         let room = header.body.h;
-        // The slim panel has no second line for the roles. A density is tried only if its rows
-        // are lower than the one before: on a touch screen a dense row is as tall as a compact
-        // one, so its single role button would hide the roles and the list would scroll anyway.
+        // The slim panel has no second line for the roles. Past compact the list scrolls: the
+        // four roles are the panel, and a layout that hid them behind one button saved a little
+        // height and cost what the panel is for.
         let mut chosen = None;
         for d in Density::ALL {
             if view.slim && d == Density::Full {
                 continue;
-            }
-            if chosen.is_some_and(|c| row_h(scale, d) >= row_h(scale, c)) {
-                break;
             }
             chosen = Some(d);
             if Self::content_height(scale, d, view) <= room {
                 break;
             }
         }
-        chosen.unwrap_or(Density::Dense)
+        chosen.unwrap_or(Density::Compact)
     }
 
     /// The width the panel takes in a window `size`, between bars `height` apart.
@@ -690,7 +673,7 @@ impl RowLayout<'_> {
     ) {
         let s = self.scale;
         let d = self.density;
-        let radius = s.pt(if d == Density::Dense { 6.0 } else { 10.0 });
+        let radius = s.pt(10.0);
         // The whole row selects the part; what is on it is laid over. The cursor's row is lit and
         // outlined in the accent, as the song browser's chosen row is.
         let here = cursor == Some(index);
@@ -819,32 +802,18 @@ impl RowLayout<'_> {
                 ),
             }
         }
-        match d {
-            Density::Full => {}
-            Density::Compact => {
-                let items: Vec<(&str, Option<Glyph>)> =
-                    Role::ALL.iter().map(|r| ("", Some(r.glyph()))).collect();
-                let w = layer.segments_width(self.text, &items);
-                right -= w + s.pt(6.0);
-                Self::roles(
-                    layer,
-                    self.text,
-                    FRect::new(right, control_y, w, ch),
-                    &items,
-                    (role, index),
-                );
-            }
-            Density::Dense => {
-                let w = ch * 1.5;
-                right -= w + s.pt(6.0);
-                layer.button(
-                    FRect::new(right, control_y, w, ch),
-                    ("", Some(role.glyph())),
-                    role.tint().map_or(Style::Segment, Style::SegmentTint),
-                    true,
-                    PartsHit::NextRole(index),
-                );
-            }
+        if d == Density::Compact {
+            let items: Vec<(&str, Option<Glyph>)> =
+                Role::ALL.iter().map(|r| ("", Some(r.glyph()))).collect();
+            let w = layer.segments_width(self.text, &items);
+            right -= w + s.pt(6.0);
+            Self::roles(
+                layer,
+                self.text,
+                FRect::new(right, control_y, w, ch),
+                &items,
+                (role, index),
+            );
         }
         right
     }
@@ -862,43 +831,30 @@ impl RowLayout<'_> {
         let d = self.density;
         let ch = control_h(s, d);
         let role = Role::of(part.played, part.muted);
-        // From the left: the number on the part's color (a strip in dense), the light, the kind,
-        // the name, and the sung line's note.
+        // From the left: the number on the part's color, the light, the kind, the name, and the
+        // sung line's note.
         // The part's notes' own color, so the panel and the notes match.
         let color = part.color.map(falling_fill);
         let swatch = color.unwrap_or(theme::RAISED);
         let mut left = line.x;
-        if d == Density::Dense {
-            let strip = FRect::new(left, line.y + s.pt(4.0), s.pt(6.0), line.h - s.pt(8.0));
-            layer.push(
-                strip,
-                Kind::Fill {
-                    color: swatch,
-                    radius: s.pt(3.0),
-                },
-                Some(PartsHit::Number(index)),
-            );
-            left += strip.w + s.pt(8.0);
-        } else {
-            let side = s.pt(if d == Density::Full { 28.0 } else { 22.0 });
-            let square = FRect::new(left, line.y + (line.h - side) / 2.0, side, side);
-            layer.push(
-                square,
-                Kind::Fill {
-                    color: swatch,
-                    radius: s.pt(6.0),
-                },
-                Some(PartsHit::Number(index)),
-            );
-            layer.label(
-                square,
-                &(index + 1).to_string(),
-                Size::Small,
-                text_on(swatch),
-                Align::Center,
-            );
-            left += side + s.pt(8.0);
-        }
+        let side = s.pt(if d == Density::Full { 28.0 } else { 22.0 });
+        let square = FRect::new(left, line.y + (line.h - side) / 2.0, side, side);
+        layer.push(
+            square,
+            Kind::Fill {
+                color: swatch,
+                radius: s.pt(6.0),
+            },
+            Some(PartsHit::Number(index)),
+        );
+        layer.label(
+            square,
+            &(index + 1).to_string(),
+            Size::Small,
+            text_on(swatch),
+            Align::Center,
+        );
+        left += side + s.pt(8.0);
         let small_line = self.text.small().line_height();
         if let Some(sounding) = part.sounding {
             let side = s.pt(8.0);
@@ -1097,7 +1053,6 @@ mod tests {
             let (played, muted) = role.switches();
             assert_eq!(Role::of(played, muted), role);
         }
-        assert_eq!(Role::Off.next(), Role::Play);
     }
 
     #[test]
@@ -1107,13 +1062,18 @@ mod tests {
         let crowd = parts(40);
         assert_eq!(lay_out(&few, false, 720.0, 0.0).density, Density::Full);
         assert_eq!(lay_out(&many, false, 720.0, 0.0).density, Density::Compact);
-        let dense = lay_out(&crowd, false, 720.0, 0.0);
-        assert_eq!(dense.density, Density::Dense);
-        assert!(dense.max_scroll() > 0.0, "past dense it scrolls");
+        let compact = lay_out(&crowd, false, 720.0, 0.0);
+        assert_eq!(compact.density, Density::Compact, "compact is the last");
+        assert!(compact.max_scroll() > 0.0, "past compact it scrolls");
+        assert_eq!(
+            click(&compact, PartsHit::Role(0, Role::Play)),
+            Some(PartsHit::Role(0, Role::Play)),
+            "with any number of parts the four roles stay"
+        );
         let full = lay_out(&few, false, 720.0, 0.0);
         assert!(
-            dense.panel.rect.w > full.panel.rect.w,
-            "the denser layouts are wider"
+            compact.panel.rect.w > full.panel.rect.w,
+            "the compact layout is wider"
         );
     }
 
@@ -1129,7 +1089,7 @@ mod tests {
     fn on_a_touch_screen_many_parts_keep_their_roles_and_scroll() {
         let crowd = parts(24);
         let layout = lay_out(&crowd, true, 760.0, 0.0);
-        assert_eq!(layout.density, Density::Compact, "a dense row is no lower");
+        assert_eq!(layout.density, Density::Compact, "compact is the last");
         assert!(layout.max_scroll() > 0.0, "it scrolls");
         assert_eq!(
             click(&layout, PartsHit::Role(0, Role::Play)),
@@ -1182,7 +1142,6 @@ mod tests {
         for hit in [
             PartsHit::Solo(1),
             PartsHit::Role(0, Role::Play),
-            PartsHit::NextRole(0),
             PartsHit::Column(0),
             PartsHit::ByChannel,
         ] {
@@ -1278,7 +1237,7 @@ mod tests {
     }
 
     #[test]
-    fn every_control_of_every_density_finds_its_click() {
+    fn every_control_of_every_layout_finds_its_click() {
         for count in [6, 16, 40] {
             let list = parts(count);
             let layout = lay_out(&list, false, 720.0, 0.0);
@@ -1293,10 +1252,7 @@ mod tests {
                 PartsHit::Columns(false),
                 PartsHit::Columns(true),
             ];
-            match layout.density {
-                Density::Dense => hits.push(PartsHit::NextRole(0)),
-                _ => hits.extend([PartsHit::Role(0, Role::Play), PartsHit::Role(1, Role::Off)]),
-            }
+            hits.extend([PartsHit::Role(0, Role::Play), PartsHit::Role(1, Role::Off)]);
             for hit in hits {
                 assert_eq!(click(&layout, hit), Some(hit), "{count} parts: {hit:?}");
             }
@@ -1382,12 +1338,12 @@ mod tests {
                 assert!(
                     widgets
                         .iter()
-                        .any(|w| matches!(w.hit, Some(PartsHit::Role(..) | PartsHit::NextRole(_)))),
+                        .any(|w| matches!(w.hit, Some(PartsHit::Role(..)))),
                     "{count} parts: the roles stay"
                 );
                 assert_eq!(click(&layout, PartsHit::Solo(0)), Some(PartsHit::Solo(0)));
             }
-            // The number blinks the part's notes rather than only picking its row.
+            // The number picks the part out on the screen rather than only picking its row.
             assert_eq!(
                 click(&layout, PartsHit::Number(0)),
                 Some(PartsHit::Number(0))

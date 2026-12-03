@@ -61,8 +61,8 @@ on a column.
 
 **A click on a part's *I play* or *Shown* role it already has moves it to the next column**
 (2026-12-03), as a click on its column chip does. Clicking a role already set did nothing, and the
-click now has a use, without moving the hand to the chip. The dense layout's single role button
-still steps the role, since there a click always means the next role.
+click now has a use, without moving the hand to the chip. (The dense layout's single role button stepped the role instead, a click there always
+meaning the next role; that layout is gone, 2026-12-03.)
 
 **The Parts panel always fits its parts on the screen, down to a limit** (2026-12-02). It takes
 the roomiest of three layouts whose rows all fit: **full** (the name on one line, the four roles
@@ -78,6 +78,16 @@ row is as tall as a compact one, since neither drops below the touch size, so de
 there: it hid the four roles behind one button and the list scrolled all the same. Where dense
 gains no room, the panel stays compact and scrolls; on a desktop, where dense rows are lower, it
 is unchanged.
+
+**The dense layout is gone: the panel stops at compact and scrolls** (2026-12-03; replaces the
+dense layout in the two entries above, on a desktop as on a tablet). A window of ordinary height
+reached it easily, sixteen parts being enough, and where it was reached the panel stopped saying
+what each part was set to: one picture shows the role a part has now, not the four it could take,
+and giving a part a role took up to three taps with the panel changing under each. Seeing every
+part at once is worth less than seeing, and setting, what every part is. So the roles are on every
+row in every layout, and a list too long for the window scrolls. The role button's step to the
+next role goes with it, and so does its right-click, which gave a part *Shown*; *Play* and *Shown*
+keep their own right-click.
 
 **On a desktop the Parts panel stays beside the notes; on a tablet the panels slide over them,
 and the Parts panel can be pinned beside them, which it is at first** (2026-12-02). A wide window

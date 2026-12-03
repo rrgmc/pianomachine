@@ -76,8 +76,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   its column.
 - The song list has a Language button that shows only the songs in one language, under any filter;
   Ctrl+Up and Ctrl+Down step through the languages, and the choice is remembered.
-- Click a part's number in the Parts panel to make its notes blink twice on every column they
-  fall on, to find them on the screen.
+- Click a part's number in the Parts panel to pick the part out on the screen: for two seconds
+  every other part's notes fade back, on every column, while this part's are left as they are.
 
 ### Changed
 
@@ -90,6 +90,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A sounding note's edge lights white, so it stands out on any part's color.
 - G now draws each part's timeline faintly under its name in the Parts panel, wider than before, instead of in place of its roles: the roles stay, and the slim panel shows the timelines too.
 - The part timelines are on at first, also for anyone who had turned the old ones off, and still remembered between runs; `--no-timelines` hides them for a run.
+- The Parts panel's densest layout is gone, the one that replaced each part's four roles with a
+  single button stepping through them. The panel now goes no further than one line a part with the
+  roles as pictures, and scrolls when they do not fit, as it already did on a tablet.
 
 ### Fixed
 

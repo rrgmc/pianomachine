@@ -195,20 +195,19 @@ Click a role to give it to the part. Every part can be taken off the screen, the
 Play or View included: the screen then shows no notes. **Right-click** Play or View to make that part the
 only one falling on its column: it takes the role, and every other part on the same column stops
 falling (a part with View goes to Hear, one with Play to Off), while the other columns stay as they
-are. In the denser layout, right-click the role's picture: the part keeps Play or View, or gets View.
-The role chosen lights up in its own color: Play in yellow,
+are. The role chosen lights up in its own color: Play in yellow,
 View in blue and Off in red; Hear in gray. The
 headphones after the roles are **Solo**: they make only the soloed parts heard. With more than one
 [column](#more-columns), a small chip before them shows the number of the column the part
 falls on, in the column's color; click it to move the part to the next column.
 
-Click a part's **number** to find its notes on the screen: they blink twice, washed in white, on
-every column they fall on.
+Click a part's **number** to find its notes on the screen: for two seconds every other part's
+notes fade back into the background, on every column, while this part's are left exactly as they
+are.
 
 The panel fits the window. With many parts it changes to a denser layout: a single row per part
-with the roles as pictures only, and then a row with just the role's picture, which you click to
-step it through the four; on a tablet, where that row is no lower, the panel keeps the four
-pictures instead. When even that does not fit, the list scrolls with the mouse wheel or by dragging it.
+with the roles as pictures only. When even that does not fit, the list scrolls with the mouse wheel
+or by dragging it; the four roles are on every row whatever the layout.
 
 **G**, or the bars button beside **Pin**, shows each part's **timeline** under its name, in the
 color its notes fall in, as its number is (dimmer for a part off): a bar over every stretch of the song where the part plays, as

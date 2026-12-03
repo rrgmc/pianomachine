@@ -288,34 +288,58 @@ pub struct Paint {
     pub coloring: Coloring,
     /// Which keys' notes this draw paints.
     pub keys: Keys,
-    /// How strongly the notes are washed in white while their part blinks, from 0 (not at all)
-    /// to 1: see [`blink_strength`].
-    pub blink: f32,
+    /// How far these notes fade back into the stage while another part is picked out on the
+    /// screen, from 0 (not at all) to 1: see [`spotlight_strength`]. The part picked out keeps
+    /// its own 0 and is drawn as it always is.
+    pub faded: f32,
 }
 
-/// How long a part's notes blink after its number is clicked in the Parts panel.
-pub const BLINK_FOR: std::time::Duration = std::time::Duration::from_secs(2);
+/// How long a part stays picked out after its number is clicked in the Parts panel.
+pub const SPOTLIGHT_FOR: std::time::Duration = std::time::Duration::from_secs(2);
 
-/// How strongly a part's notes are washed in white `since` its number was clicked: two smooth
-/// pulses over [`BLINK_FOR`], each rising from nothing to full and back; `None` once it is over.
-/// A wash, not the light double edge a sounding note has, so the two never read alike.
-pub fn blink_strength(since: std::time::Duration) -> Option<f32> {
-    if since >= BLINK_FOR {
+/// How long the other parts take to fade back at the start. Quick: it answers the click, and a
+/// slow start would read as the screen dimming by itself.
+const SPOTLIGHT_IN: std::time::Duration = std::time::Duration::from_millis(120);
+
+/// How long, at the end of [`SPOTLIGHT_FOR`], the other parts take to come back. Slower than
+/// [`SPOTLIGHT_IN`], so the song returns gently once the part has been found.
+const SPOTLIGHT_OUT: std::time::Duration = std::time::Duration::from_millis(400);
+
+/// How far back the other parts are `since` a part's number was clicked: down over
+/// [`SPOTLIGHT_IN`], held there, and back up over the last [`SPOTLIGHT_OUT`]; `None` once it is
+/// over. It holds still in between rather than pulsing, so what the eye is given is one change
+/// and then the answer.
+pub fn spotlight_strength(since: std::time::Duration) -> Option<f32> {
+    if since >= SPOTLIGHT_FOR {
         return None;
     }
-    let pulses = 2.0;
-    let t = since.as_secs_f32() / BLINK_FOR.as_secs_f32() * pulses;
-    Some((std::f32::consts::PI * t).sin().powi(2))
+    let left = (SPOTLIGHT_FOR - since).as_secs_f32();
+    let down = since.as_secs_f32() / SPOTLIGHT_IN.as_secs_f32();
+    let up = left / SPOTLIGHT_OUT.as_secs_f32();
+    Some(down.min(up).min(1.0))
 }
 
-/// Washes `rect` in white at `strength`, from 0 to 1, for a blinking part's note.
-fn draw_blink(canvas: &mut WindowCanvas, rect: FRect, strength: f32) -> Result<(), sdl3::Error> {
+/// How far into the stage behind them the other parts' notes fade at full strength: far enough
+/// that the part picked out is what is left to look at, near enough that the song is still
+/// readable.
+const SPOTLIGHT_FADE: f32 = 0.85;
+
+/// Fades `rect` back into the stage behind it, by `strength` of [`SPOTLIGHT_FADE`], while
+/// another part is being found on the screen. Only the other parts are touched: the part picked
+/// out is drawn exactly as it always is, and the screen going dark around it is the whole cue.
+fn draw_faded(canvas: &mut WindowCanvas, rect: FRect, strength: f32) -> Result<(), sdl3::Error> {
+    let strength = strength.clamp(0.0, 1.0);
     if strength <= 0.0 {
         return Ok(());
     }
-    let alpha = (strength.min(1.0) * 170.0) as u8;
+    let (r, g, b) = crate::ui::theme::STAGE;
     canvas.set_blend_mode(BlendMode::Blend);
-    canvas.set_draw_color(Color::RGBA(255, 255, 255, alpha));
+    canvas.set_draw_color(Color::RGBA(
+        r,
+        g,
+        b,
+        (strength * SPOTLIGHT_FADE * 255.0) as u8,
+    ));
     canvas.fill_rect(rect)?;
     canvas.set_blend_mode(BlendMode::None);
     Ok(())
@@ -456,7 +480,6 @@ impl PartView for PianoRoll {
             canvas.fill_rect(rect)?;
             canvas.set_draw_color(rgb(edge));
             canvas.draw_rect(rect)?;
-            draw_blink(canvas, rect, paint.blink)?;
             if sounding && rect.w > 4.0 && rect.h > 4.0 {
                 // A second line inside the first, so the light edge reads at a glance.
                 let inner = FRect::new(rect.x + 1.0, rect.y + 1.0, rect.w - 2.0, rect.h - 2.0);
@@ -467,6 +490,8 @@ impl PartView for PianoRoll {
             if frame.names && *named && !under_chord_label(frame, note_name(note.key), rect) {
                 draw_label(canvas, note_name(note.key), rect, rgb(text_on(fill)))?;
             }
+            // Last, over the note's name as well: a part pushed back fades whole.
+            draw_faded(canvas, rect, paint.faded)?;
         }
         Ok(())
     }
@@ -681,11 +706,11 @@ impl PartView for DrumLanes {
             canvas.fill_rect(rect)?;
             canvas.set_draw_color(rgb(shade(fill, 0.55)));
             canvas.draw_rect(rect)?;
-            draw_blink(canvas, rect, paint.blink)?;
             if let Some(mark) = level_line(rect, level) {
                 canvas.set_draw_color(rgb(line));
                 canvas.fill_rect(mark)?;
             }
+            draw_faded(canvas, rect, paint.faded)?;
         }
         Ok(())
     }
@@ -881,16 +906,26 @@ mod tests {
     }
 
     #[test]
-    fn a_blink_is_two_smooth_pulses_and_then_over() {
+    fn a_spotlight_fades_in_quickly_holds_still_and_comes_back_slower() {
         use std::time::Duration;
-        let at = |ms: u64| blink_strength(Duration::from_millis(ms));
-        let quarter = BLINK_FOR.as_millis() as u64 / 4;
-        // Dark at the start, between the pulses and at the end; full at each pulse's middle.
+        let at = |ms: u64| spotlight_strength(Duration::from_millis(ms));
+        let whole = SPOTLIGHT_FOR.as_millis() as u64;
+        let (into, back) = (
+            SPOTLIGHT_IN.as_millis() as u64,
+            SPOTLIGHT_OUT.as_millis() as u64,
+        );
+        assert!(into < back, "it fades in faster than it comes back");
+        // Nothing at the click itself, half way down half way through the fade in, full at its
+        // end and held there, with no pulse along the way.
         assert!(at(0).unwrap() < 0.01);
-        assert!(at(quarter).unwrap() > 0.99);
-        assert!(at(2 * quarter).unwrap() < 0.01);
-        assert!(at(3 * quarter).unwrap() > 0.99);
-        assert_eq!(at(4 * quarter), None);
+        assert!((at(into / 2).unwrap() - 0.5).abs() < 0.01);
+        for ms in [into, 400, 800, 1200, whole - back - 1] {
+            assert!(at(ms).unwrap() > 0.99, "{ms} ms");
+        }
+        // Coming back over the last stretch, and over at the end.
+        assert!((at(whole - back / 2).unwrap() - 0.5).abs() < 0.01);
+        assert!(at(whole - 1).unwrap() < 0.01);
+        assert_eq!(at(whole), None);
     }
 
     fn at(start_ms: u64, key: u8) -> Note {
