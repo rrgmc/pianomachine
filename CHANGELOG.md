@@ -5,6 +5,48 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.12.0] - 2026-12-03
+
+### Added
+
+- **MIDI out has a level**, from 10% to 100% (**Shift+[** and **Shift+]**, MIDI level in the
+  Settings panel, or `--midi-level PERCENT`): it turns the song down on an arranger keyboard so the
+  keys you press yourself are heard over it. It scales the channel volumes sent to the port and
+  nothing else, takes effect as soon as it changes, and is remembered between runs.
+- In the list of MIDI outputs, a device the system also lists as an input is followed by a line
+  that chooses it as the output and the input at once.
+- **The chord you play on a MIDI instrument is named above the keys** (Settings, under
+  Experimental, with MIDI only; `--played-chord on|off` and `--chord-split KEY`): the keys held
+  below the split are read, so the right hand's melody does not change the name, and an inversion
+  names itself. Keys that spell nothing known stay unnamed.
+- **Narrow drum lanes** (the View panel, or `--narrow-lanes on`) keeps every drum lane at its
+  narrowest whatever room there is, so the keys take the rest of the width. Remembered between runs.
+- The window title carries the version, such as "PianoMachine 0.12.0", to quote when you report a
+  problem or check that an update took.
+
+### Changed
+
+- Every part can be taken off the screen: Play and View can be taken from every part, and the
+  columns then stand empty, with their keyboards and no notes. A song still opens with its busiest
+  part played, the last part played is no longer kept, and watch mode is gone with it.
+- A chord's name stays at the column's left, on a faint plate that lifts it off the notes falling
+  under it, instead of moving aside for them. Where a note's letter would fall under a name, the
+  note keeps its box and loses the letter.
+- Show every part is now a picture at the top of the Parts panel, left of the timelines button,
+  lit while every part falls; under the rows only Reset and Views are left.
+- A gap and a bright rule divide the drum lanes from the keys, the whole height of the window, so
+  the last drum lane no longer reads as the first column of the piano roll.
+
+### Fixed
+
+- A tap picks the note the finger came down on, not the one that had fallen under it by the time
+  the finger lifted. A finger landing within ten points of a note picks the nearest, so a black
+  key's note or a short one can be tapped.
+- A part that has proven it plays chords is named wherever it sounds, instead of losing its name
+  wherever it thins out to two notes.
+- The narrowest drum lane follows the font, so a pad's name is drawn whole on a tablet's dense
+  screen instead of being squeezed to half its size.
+
 ## [0.11.0] - 2026-12-03
 
 ### Added
