@@ -2,8 +2,9 @@
 //!
 //! With no SoundFont set, the app plays the bundled bank and fetches Colombo into the data folder's
 //! `soundfonts` folder; once it is there and plays, the app changes to it, and later starts load it
-//! from there. The bank comes from KaraokeMachine's release of an unchanged copy, pinned by the
-//! digests KaraokeMachine's bank table gives, so a publisher's new version never breaks this one.
+//! from there. The bank comes from this repository's release of an unchanged copy, as
+//! KaraokeMachine's comes from its own, pinned by the digests KaraokeMachine's bank table gives, so
+//! a publisher's new version never breaks this one.
 //!
 //! The shape is KaraokeMachine's `fetch.rs`: a named thread, a status behind a mutex, and a caller
 //! that reads it every frame and never blocks on it. A failure is a sentence on the browser, never
@@ -33,12 +34,13 @@ pub struct Bank {
     pub archive_bytes: u64,
 }
 
-/// Colombo GM GS2 (Vanilla), version 17.11, from KaraokeMachine's `bank-colombogmgs2-17.11`
-/// release; its row in KaraokeMachine's `soundfont-banks.conf` gives these digests.
+/// Colombo GM GS2 (Vanilla), version 17.11, from this repository's `bank-colombogmgs2-17.11`
+/// release, the same archive as KaraokeMachine's release of that name; its row in KaraokeMachine's
+/// `soundfont-banks.conf` gives these digests.
 pub const COLOMBO: Bank = Bank {
     title: "Colombo GM GS2",
     name: "ColomboGMGS2_Vanilla.sf2",
-    url: "https://github.com/rrgmc/karaokemachine/releases/download/bank-colombogmgs2-17.11/\
+    url: "https://github.com/rrgmc/pianomachine/releases/download/bank-colombogmgs2-17.11/\
           ColomboGMGS2_VANILLA.zip",
     archive_digest: "5ed5ba3516bcc139d4c9e3854338c892510e8d6f34a40fb2a9b423692eff411a",
     digest: "6a3197ad7d6d9528f204c683316aaed2b9b09db562833653bfe21a7ab1521dbb",
