@@ -239,8 +239,10 @@ only where its notes are drawn, never what sounds or which parts are played.
   octave with nothing that could ever fall there only took room from the columns in use. The columns
   left keep their own numbers and colors, so column 3 stays column 3 with column 2 gone, and the column is
   still counted: moving a part onto it brings it back in its place. The rule above stands for a
-  column whose parts are all unplayed, as it is where they fall once played. A drum part does not
-  keep a column, its notes falling in the drum strip. With every column empty, the first is drawn.
+  column whose parts are all unplayed, as it is where they fall once played. A drum part keeps its
+  column only while it is played there with no melody played beside it, as a [column of
+  drums](#drums-fall-in-lanes-beside-the-keyboard); otherwise its notes fall in the drum strip. With
+  every column empty, the first is drawn.
 - **Every column has the same key width**, so the room between them is shared by how many keys each
   shows, and a note looks the same on any.
 - **A column with no part played on it shows no notes** (2026-12-01, the same day it was made to
@@ -325,6 +327,18 @@ a kit is laid out from the drummer's seat.
   finer lanes keep their drum's color and picture and stay in the six lanes' order, a little
   brighter line between two drums; a pad still mutes or solos its whole drum, as muting is by
   drum.
+- **A column where only drums fall shows them the same way, in thirteen lanes across the column**
+  (2026-12-03): the rule above is now one column's, not the screen's. A column is a column of
+  drums when the parts played on it are all drum parts; with a melodic part played beside them it
+  stays a column of keys, and its drums fall in the strip beside the keys as before. So drums on
+  a column of their own get the drummer's lanes beside a melody on another, and with Show every
+  part on, the every column keeps its keys (its drums in the strip) while the drums' own column
+  shows their lanes: until then the every column, holding every melody, made the drums never
+  "alone", and their column stood empty. A column of drums takes an even share of the width, as
+  many as there are columns, and the columns of keys share the rest; with no melody falling
+  anywhere only the columns of drums are drawn, so the drums alone still take the whole width.
+  Its label shows the drums' picture, and the part under the cursor frames it. Columns have a
+  kind (keys or drums) so that other kinds of column can follow the same way.
 - **D keeps the strip shown whenever the song has drums** (2026-12-01), `--drums` at the start:
   the drums of the parts not played fall in it, so a player of another part can keep time by them;
   in full color since 2026-12-03, as every note falls (they were dimmed, and changed brightness

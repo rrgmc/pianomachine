@@ -2518,7 +2518,9 @@ impl App {
     /// The drum lane whose pad is at `x`, `y` in a frame `size`, when the drum strip is shown.
     fn pad_hit(&self, size: (f32, f32), overlay: &Overlay, x: f32, y: f32) -> Option<DrumLane> {
         let shown = self.layout_shown()?;
-        self.screen.pad_hit(&self.text, size, overlay, shown, x, y)
+        let (now_us, _) = self.shown_position;
+        self.screen
+            .pad_hit(&self.text, size, overlay, shown, now_us, (x, y))
     }
 
     /// Moves `part` to the next column, or with `back` the one before.

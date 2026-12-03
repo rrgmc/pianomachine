@@ -368,10 +368,13 @@ top; a soft one falls darker.
   (or `--drums`) keeps it shown whenever the song has drums, with the drums of parts you are not
   playing falling in it, to keep time by. With no part played at all nothing falls, so the strip
   goes too.
-- When the drums are the only thing on the screen, the keyboard goes and the drums take the whole
-  width, split into thirteen lanes: closed, pedal and open hi-hat, side stick, snare, clap, kick,
-  high, mid and floor tom, crash, ride and other. A pad there still mutes or solos its whole drum
-  (every hi-hat, for one).
+- When the drums are the only part you play on a column, that column shows them instead of keys,
+  split into thirteen lanes: closed, pedal and open hi-hat, side stick, snare, clap, kick, high,
+  mid and floor tom, crash, ride and other. A pad there still mutes or solos its whole drum (every
+  hi-hat, for one). Put the drums on a column of their own to see them like this beside a melody on
+  another, or beside **Show every part**. When the drums are the only thing on the screen, they
+  take the whole width and the keyboard goes. With a melody played on the same column, the drums
+  fall in the strip beside the keys instead.
 - **Click a pad** to mute that drum in every part. **Right-click** it to solo it: while any drum is
   soloed, the others are silent. A silent pad is dark; a soloed pad is framed in blue.
 - The lanes are wide enough for their names only while you play a part with drums; otherwise they
