@@ -1,0 +1,1 @@
+- G now draws each part's timeline faintly under its name in the Parts panel, wider than before, instead of in place of its roles: the roles stay, and the slim panel shows the timelines too.

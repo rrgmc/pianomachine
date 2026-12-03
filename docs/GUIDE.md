@@ -191,9 +191,10 @@ with the roles as pictures only, and then a row with just the role's picture, wh
 step it through the four; on a tablet, where that row is no lower, the panel keeps the four
 pictures instead. When even that does not fit, the list scrolls with the mouse wheel or by dragging it.
 
-**G**, or the bars button beside **Pin**, shows each part's **timeline** in place of its roles: a
+**G**, or the bars button beside **Pin**, shows each part's **timeline** faintly under its name: a
 bar over every stretch of the song where the part plays, as high as how busy it is there, with a
-line where the song is now. Press it again for the roles. PianoMachine remembers which you chose.
+line where the song is now. The roles and the other buttons stay where they are, and every part's
+timeline lines up with the others. Press it again to hide them. PianoMachine remembers which you chose.
 
 Above the parts is how many [columns](#more-columns) there are, with **−** and **+**. Under
 the parts are **Show
@@ -651,7 +652,7 @@ program, recenter a stray pitch bend) and its `default_transpose` are applied wh
 | **V** | The song's views: save, rename, delete, export to or import from a folder; **1**–**9** in the list apply one |
 | **Tab** | Open or close the Parts panel |
 | **N** | Activity lights on or off |
-| **G** | The parts' timelines in place of their roles, or the roles |
+| **G** | The parts' timelines under their names, or none |
 | **D** | Always show the drum lanes |
 | **-** / **=** | Slower, faster (with **Alt**: one column fewer, more) |
 | **A** / **B** / **Backspace** | Loop start, loop end, clear the loop |

@@ -297,8 +297,10 @@ and one picture that steps the role, `PartsHit::NextRole`). A density is tried o
 lower than the one before, so on a touch screen, where compact and dense rows are both the touch
 target, the panel stops at `Compact` and scrolls. Each role has a `Glyph` (`Role::glyph`) and its own color while chosen
 (`Style::SegmentTint`); Solo is the headphones glyph. With `PartsView::timelines` (G) each row
-draws its part's timeline (`Screen::timelines`, 96 stretches of how busily it plays) where the
-roles were, drawn straight to the canvas after the layer. The denser
+lays its part's timeline (`Screen::timelines`, 96 stretches of how busily it plays) under the name
+as a `Kind::Bars` widget, pushed before the name's label so the layer draws the name over it: from
+where the name starts to the left of the row's buttons, the part's color mixed toward
+`theme::STAGE`. The denser
 two are wider (460 or 480 points), never more than 60% of the window, so the names keep their room.
 Past `Dense` the rows scroll (`max_scroll`, `scroll_to` to keep a part in view). Over the rows is
 the columns' stepper; under them, Show every part, Reset ("Sure?" while armed) and Views (with
@@ -308,7 +310,7 @@ A width button (`PartsHit::Slim`, `Glyph::Narrower` or `Glyph::Wider`) sits besi
 `PartsView::slim` lays out the slim panel (270 or 320 points, never `Full`): the columns' stepper,
 rows of number, light, kind picture, name and a `Glyph::More` button (`PartsHit::Open`), the three
 buttons as `Glyph::Every`, `Glyph::Restart` and `Glyph::Views`, the pin as a picture, and no
-timelines or By channel. Each part in `PartsView::opened` is taller by `opened_h`, a line under
+timelines button or By channel (G still shows the timelines). Each part in `PartsView::opened` is taller by `opened_h`, a line under
 its name holding a `Compact` copy of its `RowLayout`'s controls (roles, column chip, Solo).
 `SidePanelLayout::new` takes `(id, over)`: the app passes the Parts panel's pin for every panel. Show every part is the app's `Loaded::play_all`: `Loaded::shown`
 hands the screen every part as played while it is on, and the roles stay as they are. A click is a `PartsHit`, worked out from the same

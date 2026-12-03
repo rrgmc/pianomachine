@@ -127,7 +127,7 @@ a full touch target: as pictures in a narrow panel, a full target made them look
 
 **Tab steps the Parts panel through three: whole, slim and closed**, as does the Parts tab
 (2026-12-02). The slim panel keeps each part's name and Solo, and Show every part, Reset and Views
-as pictures; the roles, the columns, the timelines and By channel go. Once a song is set up the roles
+as pictures; the roles, the columns and By channel go. Once a song is set up the roles
 are seldom touched, but which part is which and soloing one to hear it are still wanted, in a panel
 narrow enough to leave the notes most of the window. The tab steps too, so a tablet reaches it.
 
@@ -142,12 +142,21 @@ is set up, so it moves under Show every part, Reset and Views, out of the way of
 many parts the person plays and on how many columns). The columns' count is on the line under it, and
 the parts played are lit in their rows, so the sum said nothing the panel did not show.
 
-**G shows each part's timeline in the Parts panel in place of its roles, and is remembered**
-(2026-12-02; brings back the timelines, which went with the parts list). Where in the song a part plays is what is looked for while
-choosing what to play, and the roles are set once that is chosen; a row has room for one or the
-other. The timeline takes the roles' place: as wide as the compact layout's roles, across the full
-layout's line of them, in the part's color, with a line where the song is now. Off at first. A
-button with a picture of the bars, beside the pin, does the same for a tablet, which has no G.
+**G shows each part's timeline faintly under its name in the Parts panel, the roles staying, and
+is remembered** (2026-12-03; replaces the timeline drawn in place of the roles, 2026-12-02, which
+brought back the timelines that went with the parts list). The timeline spans the row from where
+the name starts to the row's buttons, never under a button, so its bars get about twice the width
+they had in the roles' place and the roles no longer disappear while it shows. Its bars are the
+part's color mixed far toward the row's background, fainter still for a part that is Off, so the
+name over them stays easy to read; the line where the song is now is brighter than the bars. Every
+row's starts and ends at the same place, so the parts' timelines line up. It shows in every layout,
+the slim panel's included.
+
+Where in the song a part plays is what is looked for while choosing what to play. Off at first. A
+button with a picture of the bars, beside the pin, does the same for a tablet, which has no G. The
+first take (2026-12-02) put the timeline in the roles' place, as wide as the compact layout's roles,
+on the reasoning that a row had room for one or the other; the roles disappearing while it showed
+was the cost, and the narrow timeline was hard to read.
 
 **The roles and Solo are pictures, and the role chosen is lit in its own color**
 (2026-12-02; replaces the shortened role names *Me*, *Shown*, *Heard* and *Off*, and *S*). A row
