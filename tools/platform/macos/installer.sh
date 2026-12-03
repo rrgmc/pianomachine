@@ -4,7 +4,7 @@
 # KaraokeMachine's tools/platform/macos/installer.sh does.
 #
 #   tools/platform/macos/installer.sh              # bundle (staging first), then the .pkg
-#   tools/platform/macos/installer.sh --no-build   # from what dist/bin/macos already holds
+#   tools/platform/macos/installer.sh --no-build   # from what dist/bin-console/macos already holds
 #   tools/platform/macos/installer.sh --notarize   # signed with Developer ID, notarized, stapled
 #   tools/platform/macos/installer.sh -v
 #

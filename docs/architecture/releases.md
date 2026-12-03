@@ -8,8 +8,11 @@ everything here is copied in shape from KaraokeMachine's `tools/platform/`, `too
 ## Staging, then carriers
 
 Every carrier starts from **`tools/dist/bin.sh`** (`task dist:bin`), which builds the release once and
-gathers the three programs into `dist/bin/<platform>` (and their Windows console twins into
-`dist/bin-console/windows`). It decides how each is built: the app with the `midi` feature, the
+gathers the three programs into `dist/bin/<platform>` and `dist/bin-console/<platform>`. A program
+with a window has two forms on Windows and macOS: `bin` holds the one to double-click and
+`bin-console` the one to type. On Windows that is a GUI-subsystem executable and its `-console`
+twin; on macOS it is the `.app`, which `bin.sh` has `app-bundle.sh --no-build` make into
+`dist/macos`, and the bare executable it wraps. It decides how each is built: the app with the `midi` feature, the
 Package Builder with its `desktop` window on Windows and macOS (Linux has
 none: `wry` would link webkit2gtk). No carrier script builds anything else, and `--no-build` on each
 packages what is staged.
@@ -75,7 +78,7 @@ same list the tarball's README prints) and does the same, plus `install.sh` and 
 ## macOS
 
 `app-bundle.sh` makes `PianoMachine.app` and `PM Package Builder.app` from the
-staged executables, their `Info*.plist` and an `.icns` drawn from each 256-pixel PNG with `sips` and
+executables staged in `dist/bin-console/macos`, their `Info*.plist` and an `.icns` drawn from each 256-pixel PNG with `sips` and
 `iconutil`, and signs them: with `PM_SIGN_IDENTITY` (a Developer ID Application identity), with the
 hardened runtime and a timestamp, else ad hoc. `installer.sh` builds a component package per program
 plus `pm-pack` and the always-installed docs (README, `uninstall.sh`, `Uninstall

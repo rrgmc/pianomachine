@@ -188,8 +188,8 @@ tasks:
   # -- staging ------------------------------------------------------------------------------------
   #
   # As KaraokeMachine's: `dist/bin/<platform>` holds every program in one folder, the windowed form of
-  # those that have one, and `dist/bin-console/<platform>` the console forms (they differ only on
-  # Windows). Every release carrier below starts from them, so `dist` is `dist:bin`.
+  # those that have one (an `.app` on macOS), and `dist/bin-console/<platform>` the console forms
+  # (they are the same on Linux). Every release carrier below starts from them, so `dist` is `dist:bin`.
 
   dist:
     desc: 'Stage everything this platform can carry: today, `dist:bin` (ZIP=1 VERBOSE=1 NO_MIDI=1 NO_DESKTOP=1)'
