@@ -43,7 +43,7 @@ use crate::sections::{Change, Glide, Sections, widest_together};
 use crate::text::Text;
 use crate::view::{
     self, DrumLane, DrumLanes, DrumStrip, Frame, Keys, Lit, Paint, PartView, PianoRoll, draw_label,
-    draw_octave, note_boxes, pass_boxes, rgb, run_starts,
+    draw_octave, pass_boxes, rgb, run_starts,
 };
 
 /// The text drawn over the screen.
@@ -743,10 +743,39 @@ impl Screen {
                 muted_lanes,
                 names: shown.note_names,
                 repeated_names: shown.repeated_names,
+                chord_labels: &[],
             };
-            let frames: Vec<Frame> = boards
+            let plain: Vec<Frame> = boards
                 .iter()
                 .map(|keyboard| Frame { keyboard, ..frame })
+                .collect();
+            // The chords each column shows, and where their names will go. The names are drawn
+            // over the notes, so the notes have to know: one under a name keeps its box and
+            // loses its letter.
+            let until = now_us + self.lookahead_us;
+            let marks = if drums_only {
+                vec![Vec::new(); plain.len()]
+            } else {
+                self.roll_chord_marks(shown, plain.len(), (now_us, until))
+            };
+            let labels: Vec<Vec<FRect>> = plain
+                .iter()
+                .zip(&marks)
+                .map(|(frame, marks)| {
+                    roll_chords::name_boxes(text, frame, marks, &shown.song.tempo_map)
+                        .into_iter()
+                        .map(|(plate, _)| plate)
+                        .collect()
+                })
+                .collect();
+            let frames: Vec<Frame> = boards
+                .iter()
+                .zip(&labels)
+                .map(|(keyboard, chord_labels)| Frame {
+                    keyboard,
+                    chord_labels,
+                    ..frame
+                })
                 .collect();
             if shown.beat_lines {
                 if !drums_only {
@@ -761,26 +790,13 @@ impl Screen {
                 }
             }
             // The chords' lines under the notes, their names over them.
-            if !drums_only {
-                let none = vec![Vec::new(); frames.len()];
-                self.draw_roll_chords(canvas, (text, Layer::Lines), &frames, &none, shown)?;
-            }
-            let mut boxes = self.draw_notes(canvas, &frames, shown, &mut lits)?;
+            draw_roll_chords(canvas, (text, Layer::Lines), &frames, &marks, shown)?;
+            self.draw_notes(canvas, &frames, shown, &mut lits)?;
             if drums_only {
                 // No keys, so no notes on them to click.
                 self.note_spots.borrow_mut().clear();
             }
-            // Auto-fit's arrows too: a chord's name keeps clear of them as of the notes.
-            if let Some(fit) = &fit {
-                for ((frame, change), boxes) in frames.iter().zip(&fit.coming).zip(&mut boxes) {
-                    if let Some(change) = change {
-                        boxes.extend(fit_arrows(frame, *change));
-                    }
-                }
-            }
-            if !drums_only {
-                self.draw_roll_chords(canvas, (text, Layer::Names), &frames, &boxes, shown)?;
-            }
+            draw_roll_chords(canvas, (text, Layer::Names), &frames, &marks, shown)?;
             if let Some(fit) = &fit {
                 for (frame, change) in frames.iter().zip(&fit.coming) {
                     if let Some(change) = change {
@@ -1262,16 +1278,13 @@ impl Screen {
     /// with no part played on it shows no notes. With [`Shown::drums_always`], the drum notes of
     /// the parts not drawn so, hidden or out of focus included, are drawn dimmed too, under the
     /// rest, as a guide. Otherwise a part hidden and not played is drawn in none of these ways.
-    ///
-    /// Returns the boxes drawn on each column, by frame, for the chords' names to keep clear of.
     fn draw_notes(
         &self,
         canvas: &mut WindowCanvas,
         frames: &[Frame],
         shown: Shown,
         lits: &mut [Lit],
-    ) -> Result<Vec<Vec<FRect>>, sdl3::Error> {
-        let mut boxes = vec![Vec::new(); frames.len()];
+    ) -> Result<(), sdl3::Error> {
         // One column per frame: a part on a column past them falls on the last.
         let place = Place {
             count: frames.len().saturating_sub(usize::from(shown.every)).max(1),
@@ -1333,10 +1346,6 @@ impl Screen {
                 paint,
                 &mut lits[column],
             )?;
-            // Once a part, in its first pass, which finds both passes' boxes.
-            if !is_guide && keys == Keys::White {
-                boxes[column].extend(note_boxes(&frames[column], notes));
-            }
             // In the order drawn, so the last spot holding a point is the note on top there.
             if !is_guide && part < self.views.len() {
                 self.note_spots
@@ -1344,55 +1353,40 @@ impl Screen {
                     .extend(pass_boxes(&frames[column], notes, keys).map(|spot| (spot, part)));
             }
         }
-        Ok(boxes)
+        Ok(())
     }
 
-    /// The `layer` of the chords [`Shown::roll_chords`] asks for, across each column of `frames`:
-    /// the song's chart on every column, or on each the chords of the part drawn on it that names
-    /// chords longest. Each name keeps clear of its column's `boxes`, by frame.
-    fn draw_roll_chords(
+    /// The chords each of `columns` columns shows between `from_us` and `until_us`, as
+    /// `(start, end, name)`: the song's chart, the same on every column, or on each the chords of
+    /// the part drawn on it that names chords longest. A column whose parts name none, and every
+    /// column with the setting off, gets an empty list.
+    fn roll_chord_marks(
         &self,
-        canvas: &mut WindowCanvas,
-        (text, layer): (&Text, Layer),
-        frames: &[Frame],
-        boxes: &[Vec<FRect>],
         shown: Shown,
-    ) -> Result<(), sdl3::Error> {
-        match shown.roll_chords {
-            RollChords::Off => {}
+        columns: usize,
+        (from_us, until_us): (u64, u64),
+    ) -> Vec<Vec<(u64, u64, String)>> {
+        let mut out = match shown.roll_chords {
+            RollChords::Off => Vec::new(),
             RollChords::Chart => {
-                let Some(frame) = frames.first() else {
-                    return Ok(());
-                };
                 let marks = &shown.song.chord_marks;
                 // The chord before the view too: its name may be repeated in it.
                 let first = marks
-                    .partition_point(|m| m.time_us < frame.now_us)
+                    .partition_point(|m| m.time_us < from_us)
                     .saturating_sub(1);
-                let until = frame.now_us + frame.lookahead_us;
-                let in_view: Vec<(u64, u64, &str)> = marks[first..]
+                let in_view: Vec<(u64, u64, String)> = marks[first..]
                     .iter()
                     .enumerate()
-                    .take_while(|(_, m)| m.time_us <= until)
+                    .take_while(|(_, m)| m.time_us <= until_us)
                     .map(|(i, m)| {
                         // A chart's chord lasts until the next, the last until the song ends.
                         let end = marks
                             .get(first + i + 1)
                             .map_or(shown.song.duration_us, |n| n.time_us);
-                        (m.time_us, end, m.symbol.as_str())
+                        (m.time_us, end, m.symbol.clone())
                     })
                     .collect();
-                let map = &shown.song.tempo_map;
-                for (frame, boxes) in frames.iter().zip(boxes) {
-                    roll_chords::draw(
-                        canvas,
-                        (text, layer),
-                        frame,
-                        boxes,
-                        &in_view,
-                        (map, shown.last_chord),
-                    )?;
-                }
+                vec![in_view; columns]
             }
             RollChords::Detected | RollChords::Struck => {
                 let marks = if shown.roll_chords == RollChords::Struck {
@@ -1401,25 +1395,26 @@ impl Screen {
                     &self.part_chords
                 };
                 let place = Place::of(&shown);
-                let on_columns = self.column_parts(shown.played, shown.hidden, place);
-                for ((frame, parts), boxes) in frames.iter().zip(&on_columns).zip(boxes) {
-                    let named = |p: &&usize| self.part_chords_us.get(**p).copied().unwrap_or(0);
-                    let Some(&part) = parts.iter().filter(|p| named(p) > 0).max_by_key(named)
-                    else {
-                        continue;
-                    };
-                    roll_chords::draw(
-                        canvas,
-                        (text, layer),
-                        frame,
-                        boxes,
-                        &marks[part],
-                        (&shown.song.tempo_map, shown.last_chord),
-                    )?;
-                }
+                self.column_parts(shown.played, shown.hidden, place)
+                    .iter()
+                    .map(|parts| {
+                        let named = |p: &&usize| self.part_chords_us.get(**p).copied().unwrap_or(0);
+                        parts
+                            .iter()
+                            .filter(|p| named(p) > 0)
+                            .max_by_key(named)
+                            .map(|&part| {
+                                roll_chords::in_view(&marks[part], from_us, until_us)
+                                    .map(|(start, end, name)| (start, end, name.to_string()))
+                                    .collect()
+                            })
+                            .unwrap_or_default()
+                    })
+                    .collect()
             }
-        }
-        Ok(())
+        };
+        out.resize(columns, Vec::new());
+        out
     }
 
     /// The notes falling at `now_us`, sorted for [`Screen::draw_notes`] into the guide drums, the
@@ -1617,6 +1612,30 @@ impl<'a> Place<'a> {
     fn total(&self) -> usize {
         self.count + usize::from(self.every)
     }
+}
+
+/// Draws `layer` of the chords of each column of `frames`, its own `marks`: the lines under the
+/// notes, the names over them. A column with no chords to show draws nothing.
+fn draw_roll_chords(
+    canvas: &mut WindowCanvas,
+    (text, layer): (&Text, Layer),
+    frames: &[Frame],
+    marks: &[Vec<(u64, u64, String)>],
+    shown: Shown,
+) -> Result<(), sdl3::Error> {
+    for (frame, marks) in frames.iter().zip(marks) {
+        if marks.is_empty() {
+            continue;
+        }
+        roll_chords::draw(
+            canvas,
+            (text, layer),
+            frame,
+            marks,
+            (&shown.song.tempo_map, shown.last_chord),
+        )?;
+    }
+    Ok(())
 }
 
 /// Lays the columns' keys out in the `width` pixels from `left`, left to right in the order of
@@ -2125,21 +2144,6 @@ fn fit_arrow_ends(frame: &Frame, change: Change) -> impl Iterator<Item = (f32, f
         .filter(|(way, _, _)| *way != 0.0)
 }
 
-/// The box around each pair of arrows [`draw_fit_change`] draws for `change` on `frame`'s column.
-fn fit_arrows(frame: &Frame, change: Change) -> impl Iterator<Item = FRect> {
-    let y = frame.y_of(change.at_us);
-    // From a pixel outside the first chevron's arm to one past the second's, each three wide.
-    let w = 2.0 * ARROW + 5.0;
-    fit_arrow_ends(frame, change).map(move |(_, inner_x, inward)| {
-        let x = if inward > 0.0 {
-            inner_x - 1.0
-        } else {
-            inner_x + 1.0 - w
-        };
-        FRect::new(x, y - 2.0 * ARROW - 5.0, w, 2.0 * ARROW)
-    })
-}
-
 /// A chevron centered on `center`, `size` pixels from its point to its arms, its point toward
 /// `way`: -1 left, 1 right; three pixels thick.
 fn draw_chevron(
@@ -2206,63 +2210,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_fit_arrows_are_boxed_at_the_ends_that_move() {
-        let keyboard = Keyboard::within(
-            KeyRange {
-                first: 48,
-                last: 72,
-            },
-            0.0,
-            300.0,
-        );
-        let (left, right) = keyboard.edges();
-        let frame = Frame {
-            keyboard: &keyboard,
-            top: 0.0,
-            hit_y: 500.0,
-            now_us: 0,
-            lookahead_us: 1_000,
-            drums: None,
-            muted_lanes: [false; DrumLane::ALL.len()],
-            names: true,
-            repeated_names: true,
-        };
-        // Keys come in at the left only, at 500 us: halfway down, y 250.
-        let change = Change {
-            at_us: 500,
-            from: KeyRange {
-                first: 52,
-                last: 72,
-            },
-            to: KeyRange {
-                first: 48,
-                last: 72,
-            },
-        };
-        let boxes: Vec<FRect> = fit_arrows(&frame, change).collect();
-        assert_eq!(boxes.len(), 1, "the right end stays");
-        let b = boxes[0];
-        // The chevrons: centers left + 6 + 4.5 and + 16.5, arms and points 4.5 and a pixel out.
-        assert_eq!((b.x, b.x + b.w), (left + 5.0, left + 28.0));
-        // Each chevron's arms reach `ARROW` above and below its middle, 5 + `ARROW` over the line.
-        assert_eq!((b.y, b.y + b.h), (250.0 - 23.0, 250.0 - 5.0));
-        // Both ends moving: a box at each, the right one mirrored.
-        let both = Change {
-            to: KeyRange {
-                first: 48,
-                last: 70,
-            },
-            ..change
-        };
-        let boxes: Vec<FRect> = fit_arrows(&frame, both).collect();
-        assert_eq!(boxes.len(), 2);
-        assert_eq!(
-            (boxes[1].x, boxes[1].x + boxes[1].w),
-            (right - 28.0, right - 5.0)
-        );
-    }
-
-    #[test]
     fn a_click_on_a_note_finds_the_part_drawn_on_top() {
         let keyboard = Keyboard::within(
             KeyRange {
@@ -2282,6 +2229,7 @@ mod tests {
             muted_lanes: [false; DrumLane::ALL.len()],
             names: true,
             repeated_names: true,
+            chord_labels: &[],
         };
         let note = |key, start_us, end_us| Note {
             start_us,

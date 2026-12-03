@@ -43,6 +43,10 @@ pub struct Frame<'a> {
     /// Whether, with [`Frame::names`], a note repeating its key from the chord before it in its
     /// part is named too; off, only the first of such a run is.
     pub repeated_names: bool,
+    /// Where the chords' names are drawn over this column (`roll_chords::name_boxes`), their
+    /// plates included. They are drawn after the notes, so a note whose own letter would fall
+    /// under one of them is drawn without it: the chord's name is the one that must be read.
+    pub chord_labels: &'a [FRect],
 }
 
 /// The strip of drum lanes beside the keyboard, in pixels: a lane per [`DrumLane`], or, when
@@ -458,8 +462,9 @@ impl PartView for PianoRoll {
                 let inner = FRect::new(rect.x + 1.0, rect.y + 1.0, rect.w - 2.0, rect.h - 2.0);
                 canvas.draw_rect(inner)?;
             }
-            // The note's name at its lower end, the end that reaches the keys first.
-            if frame.names && *named {
+            // The note's name at its lower end, the end that reaches the keys first; not where a
+            // chord's name is drawn over it.
+            if frame.names && *named && !under_chord_label(frame, note_name(note.key), rect) {
                 draw_label(canvas, note_name(note.key), rect, rgb(text_on(fill)))?;
             }
         }
@@ -467,25 +472,29 @@ impl PartView for PianoRoll {
     }
 }
 
+/// Whether `text` drawn in the note box `rect` would fall under one of `frame`'s chord names:
+/// only the letter's own corner of the box is asked about, so a long note crossing a name keeps
+/// its letter when the letter itself is clear of it.
+fn under_chord_label(frame: &Frame, text: &str, rect: FRect) -> bool {
+    let Some(label) = label_box(text, rect) else {
+        return false;
+    };
+    frame.chord_labels.iter().any(|c| {
+        c.x < label.x + label.w
+            && label.x < c.x + c.w
+            && c.y < label.y + label.h
+            && label.y < c.y + c.h
+    })
+}
+
 /// How close two notes' starts are to be one chord, in microseconds: a played chord is rarely
 /// struck at one instant.
 const CHORD_US: u64 = 30_000;
 
 /// Where `note`, on the key at `span`, falls in `frame`, in pixels.
-/// The boxes [`PianoRoll`] draws for `notes` on `frame`'s column, both passes': every pitched note
-/// still falling or sounding on a key the column shows.
-pub(crate) fn note_boxes<'a>(
-    frame: &'a Frame,
-    notes: &'a [Note],
-) -> impl Iterator<Item = FRect> + 'a {
-    notes
-        .iter()
-        .filter(|note| !note.drums && note.end_us > frame.now_us)
-        .filter_map(|note| Some(note_rect(frame, frame.keyboard.span(note.key)?, note)))
-}
-
-/// As [`note_boxes`], only the boxes of one pass, `keys`: the white keys' notes are drawn first,
-/// so a black key's box is on top where they meet.
+/// The boxes [`PianoRoll`] draws for `notes` on `frame`'s column in one pass, `keys`: every
+/// pitched note still falling or sounding on a key the column shows. The white keys' notes are
+/// drawn first, so a black key's box is on top where they meet.
 pub(crate) fn pass_boxes<'a>(
     frame: &'a Frame,
     notes: &'a [Note],
@@ -786,6 +795,20 @@ pub(crate) fn label_fit(text: &str, w: f32, h: f32) -> Option<LabelFit> {
 /// Draws `text` centered across `rect`, its last line just above `rect`'s bottom, in `color`, as
 /// large as fits, its characters stacked when it does not fit on one line; draws nothing if it
 /// does not fit at all.
+/// Where [`draw_label`] draws `text` in the note box `rect`, if it draws it at all: the letters
+/// alone, at the box's lower end.
+pub(crate) fn label_box(text: &str, rect: FRect) -> Option<FRect> {
+    let LabelFit { scale: s, stacked } = label_fit(text, rect.w, rect.h)?;
+    let chars = text.chars().count() as f32;
+    let bottom = rect.y + rect.h - LABEL_MARGIN_Y / 2.0;
+    let (w, h) = if stacked {
+        (GLYPH * s, chars * GLYPH * s)
+    } else {
+        (chars * GLYPH * s, GLYPH * s)
+    };
+    Some(FRect::new(rect.x + (rect.w - w) / 2.0, bottom - h, w, h))
+}
+
 pub(crate) fn draw_label(
     canvas: &mut WindowCanvas,
     text: &str,

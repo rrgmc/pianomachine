@@ -548,8 +548,8 @@ thrown away. **They can be drawn over the lyrics, an experimental setting, off b
 ## Chords can be shown on the piano rolls, from the chart or detected per part
 
 **A column can show the song's chords as it plays: at each change, a faint line across the column at
-the moment the chord starts, falling with the notes, and the chord's name just above it, at the
-column's left or as near it as the notes allow. An experimental setting, off by default, that cycles through off, the song's
+the moment the chord starts, falling with the notes, and the chord's name just above it, always at
+the far left of the column. An experimental setting, off by default, that cycles through off, the song's
 chart and chords detected per part** (2026-12-02).
 
 - **Why**: a chord player (a pianist's left hand, a guitarist reading along) reads the harmony,
@@ -559,20 +559,29 @@ chart and chords detected per part** (2026-12-02).
   color; a name without room (too close to the one below, or past the top)
   is left out, its line kept. Nothing is drawn for the chord already sounding: the notes on the
   keys say it.
-- **The name a step below the note names in the boxes** (changed 2026-12-02; it was the small
-  text size, then the main one): the main text size at 0.8, between the two. The small size was
-  hard to read at a glance; the main size, as tall as the boxes' letters, stood out over the
-  notes.
+- **The name two steps below the note names in the boxes** (changed 2026-12-03; it was the small
+  text size, then the main one, then the main one at 0.8): the main text size at 0.7. The small
+  size was hard to read at a glance; the main size, as tall as the boxes' letters, stood out over
+  the notes. 0.7 still reads at arm's length on a tablet.
 - **Over the notes** (changed 2026-12-02; they were drawn behind them): a long held note hid the
   name and the line where it crossed them, just where a chord player looks; the line is faint
   enough to leave the notes readable through it.
-- **The name slides right, clear of the notes** (2026-12-02): a name sits where the notes that
-  start with its chord have their own names, at the bottom of their boxes, so at the column's left it
-  covered the name of a low note. It goes at the column's left, or at the first place to its right
-  that no note box, and none of auto-fit's arrows where the keys change, crosses; with no such
-  place it is left out, its line kept. Rather than a dark
-  plate behind it, which would hide the note's name instead, or the name below the line, which
-  reached the keys after its chord had started.
+- **The name is always at the far left, on a half-clear plate, and the note under it loses its
+  letter** (changed 2026-12-03; it slid right past the notes): a name used to go at the column's
+  left, or at the first place to its right that no note box crossed, so where a chord started over
+  a low note its name jumped to the middle of the column and back again. A name that moves is a
+  name the player has to look for, which is the one thing it exists to save. It now stays at the
+  left and is drawn on a faint, half-clear plate, which lifts it off whatever falls under it. Where
+  a note's own letter would fall under a name, **the note loses the letter, not the name**: the
+  letter says what one key is, the name says what the bar is, and the keyboard below says the first
+  anyway.
+- **Nothing is reserved for the names** (changed 2026-12-03; the keys were inset by a slot's
+  width): for a day the columns kept a three-character slot clear of the keys, and a longer name
+  was shrunk into it. Both halves were wrong. The slot took room from the keys of every column,
+  played or not, on every song with chords; and a name shrunk to fit a width (`Cmaj7`, `D/F#`,
+  which detection produces constantly) could not be read at a glance on a tablet, which is the
+  only thing a name on a falling column is for. **Every name is now drawn at one size**, and the
+  plate, not the layout, keeps it readable.
 - **The song's chart** is the `%` chord marks the lyrics show (see the decision above), as written
   and untransposed, on every column: they are song-wide.
 - **Detected per part** names the chords of each part from its own notes, in English (`Am7`, `F#`,

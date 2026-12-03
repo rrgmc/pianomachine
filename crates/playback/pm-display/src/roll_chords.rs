@@ -2,9 +2,15 @@
 //! across the column at the moment the chord starts, falling with the notes so it reaches the
 //! keyboard as the chord sounds, and the chord's name just above it, in the main text size scaled
 //! to [`NAME_SCALE`], a step below the note names in the falling boxes. The line is drawn before
-//! the notes, under them ([`Layer::Lines`]), so it never crosses a note's box; the name after them,
-//! over them ([`Layer::Names`]), so a long note never hides it, at the column's left, or slid right
-//! to the first place no note box crosses, so it never covers a note's name either.
+//! the notes, under them ([`Layer::Lines`]), so it never crosses a note's box; the name after
+//! them, over them ([`Layer::Names`]), so a long note never hides it.
+//!
+//! **Every name is drawn at the far left of its column**, always in the same place and always at
+//! the same size, on a [`NAME_PLATE`]: a faint, half-clear plate that lifts the name off whatever
+//! falls under it. Nothing is taken from the keys for it, so where a note box reaches the name the
+//! two would meet; the note gives way, not the name. [`name_boxes`] says where the names and their
+//! plates go, before the notes are drawn, and `PianoRoll` leaves the name off a note whose own
+//! letter would fall under one of them.
 //!
 //! The chords come from one of two sources ([`RollChords`]): the song's own chart
 //! ([`Song::chord_marks`], as written, the same on every column), or chords detected from each
@@ -99,11 +105,15 @@ const PLATE: Color = Color::RGBA(12, 14, 22, 200);
 /// How long the last chord stays named in the corner after it ends, with no chord after it: long
 /// enough to bridge a chord played short, short enough that a break clears it.
 const LINGER_US: u64 = 2_000_000;
-/// Room between a name and the line under it, and the column's left edge, in pixels.
+/// Room between a name and the line under it, and either edge of its plate, in pixels.
 const PAD: f32 = 3.0;
-/// A chord name's size against the main text size: a step below the note names in the boxes, so
-/// it reads without standing out over them.
-const NAME_SCALE: f32 = 0.8;
+/// A chord name's size against the main text size: two steps below the note names in the boxes,
+/// so it reads without standing out over them. Every name is drawn at this size, however long it
+/// is: a name shrunk to fit a width cannot be read at a glance, which is all a name is for.
+const NAME_SCALE: f32 = 0.7;
+/// The plate under a name on a column: the stage's dark, half-clear, so the notes under it still
+/// read and the name over it stands away from them.
+const NAME_PLATE: Color = Color::RGBA(12, 14, 22, 170);
 
 /// Which part of the chords [`draw`] draws: the lines go under the notes, the names over them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -245,53 +255,70 @@ pub(crate) fn draw_last(
     text.draw_scaled(canvas, name, plate.x + PAD, plate.y, LAST, 1.0)
 }
 
-/// Where a name `w` wide goes between `left` and `right` across the band from `top` to `bottom`:
-/// the leftmost place, [`PAD`] in from the edge and clear of every one of `boxes` that crosses the
-/// band by [`PAD`]; `None` when the boxes leave no such place.
-fn clear_x(left: f32, right: f32, top: f32, bottom: f32, w: f32, boxes: &[FRect]) -> Option<f32> {
-    let mut across: Vec<(f32, f32)> = boxes
-        .iter()
-        .filter(|b| b.y < bottom && b.y + b.h > top)
-        .map(|b| (b.x, b.x + b.w))
-        .collect();
-    across.sort_by(|a, b| a.0.total_cmp(&b.0));
-    let mut x = left + PAD;
-    for (from, to) in across {
-        if from >= x + w + PAD {
-            break;
-        }
-        x = x.max(to + PAD);
-    }
-    (x + w + PAD <= right).then_some(x)
-}
-
-/// Where each of `marks` (by time) is drawn: the line's height, from `y_of`, and the name over
-/// it, with its left edge, when it has room: it stays below `top` and clear of the name drawn
-/// before it (the chord before, lower down), `label_h` high, and clear of `boxes` between `left`
-/// and `right` (see [`clear_x`]), `width` wide. A name with no room is left out; its line is drawn.
+/// Where each of `marks` (by time) is drawn: the line's height, from `y_of`, and whether its
+/// name is drawn over it, `label_h` high. A name is left out when it would go above `top`, or
+/// over the name drawn before it (the chord before, lower down); its line is drawn all the same.
 pub(crate) fn placed<'a>(
     marks: impl Iterator<Item = (u64, &'a str)>,
     y_of: impl Fn(u64) -> f32,
     top: f32,
     label_h: f32,
-    (left, right): (f32, f32),
-    width: impl Fn(&str) -> f32,
-    boxes: &[FRect],
-) -> Vec<(f32, Option<(f32, &'a str)>)> {
+) -> Vec<(f32, Option<&'a str>)> {
     let mut lowest_free = f32::INFINITY;
     marks
         .map(|(t, name)| {
             let y = y_of(t);
             let label_top = y - PAD - label_h;
-            let x = (label_top >= top && y - PAD <= lowest_free)
-                .then(|| clear_x(left, right, label_top, y - PAD, width(name), boxes))
-                .flatten();
-            if x.is_some() {
+            let named = label_top >= top && y - PAD <= lowest_free;
+            if named {
                 lowest_free = label_top;
             }
-            (y, x.map(|x| (x, name)))
+            (y, named.then_some(name))
         })
         .collect()
+}
+
+/// Where the names of `marks` (by time, as `(start, end, name)`) go on `frame`'s column: each
+/// one's plate, at the column's left, with the name it holds. Drawn over the notes, so
+/// `Screen::draw_notes` asks for them first and leaves off the letter of a note they cover.
+pub(crate) fn name_boxes<'a, S: AsRef<str>>(
+    text: &Text,
+    frame: &Frame,
+    marks: &'a [(u64, u64, S)],
+    map: &TempoMap,
+) -> Vec<(FRect, &'a str)> {
+    let (left, _) = frame.keyboard.edges();
+    let h = text.line_height() * NAME_SCALE;
+    placed(
+        shown_marks(frame, marks, map)
+            .into_iter()
+            .map(|(t, name, _)| (t, name)),
+        |t| frame.y_of(t),
+        frame.top,
+        h,
+    )
+    .into_iter()
+    .filter_map(|(y, name)| {
+        let name = name?;
+        let w = text.width(name) * NAME_SCALE + 2.0 * PAD;
+        Some((FRect::new(left, y - PAD - h, w, h), name))
+    })
+    .collect()
+}
+
+/// The marks of `marks` `frame` shows, with their repeats ([`with_repeats`]).
+fn shown_marks<'a, S: AsRef<str>>(
+    frame: &Frame,
+    marks: &'a [(u64, u64, S)],
+    map: &TempoMap,
+) -> Vec<(u64, &'a str, bool)> {
+    let until = frame.now_us + frame.lookahead_us;
+    with_repeats(
+        in_view(marks, frame.now_us, until),
+        &map.beats,
+        frame.lookahead_us / 2,
+        (frame.now_us, until),
+    )
 }
 
 /// The beats of `beats` in view between `from_us` and `until_us`.
@@ -332,50 +359,34 @@ pub(crate) fn draw_beats_across(
 }
 
 /// Draws `layer` of `marks` (by time, as `(start, end, name)`) on `frame`'s column: the lines, or
-/// the names in `text` scaled to [`NAME_SCALE`], clear of the note `boxes` drawn on it; a chord
-/// held for more than half the column named again at the bars of `map` ([`with_repeats`]); with
-/// `last`, the chord that last reached the keyboard named in the column's top-right corner too
-/// ([`draw_last`]).
+/// the names in `text` at [`NAME_SCALE`], each on its [`NAME_PLATE`] at the column's left, where
+/// [`name_boxes`] puts them; a chord held for more than half the column named again at the bars of
+/// `map` ([`with_repeats`]); with `last`, the chord that last reached the keyboard named in the
+/// column's top-right corner too ([`draw_last`]).
 pub(crate) fn draw<S: AsRef<str>>(
     canvas: &mut WindowCanvas,
     (text, layer): (&Text, Layer),
     frame: &Frame,
-    boxes: &[FRect],
     marks: &[(u64, u64, S)],
     (map, last): (&TempoMap, bool),
 ) -> Result<(), sdl3::Error> {
-    let (left, right) = frame.keyboard.edges();
-    let until = frame.now_us + frame.lookahead_us;
-    let shown = with_repeats(
-        in_view(marks, frame.now_us, until),
-        &map.beats,
-        frame.lookahead_us / 2,
-        (frame.now_us, until),
-    );
     if layer == Layer::Lines {
+        let (left, right) = frame.keyboard.edges();
         canvas.set_blend_mode(BlendMode::Blend);
         canvas.set_draw_color(LINE);
-        for &(t, _, _) in shown.iter().filter(|m| m.2) {
-            let y = frame.y_of(t);
+        for (t, _, _) in shown_marks(frame, marks, map).iter().filter(|m| m.2) {
+            let y = frame.y_of(*t);
             canvas.fill_rect(FRect::new(left, y - 1.0, right - left, 1.0))?;
         }
         canvas.set_blend_mode(BlendMode::None);
         return Ok(());
     }
-    let placed = placed(
-        shown.iter().map(|&(t, name, _)| (t, name)),
-        |t| frame.y_of(t),
-        frame.top,
-        text.line_height() * NAME_SCALE,
-        (left, right),
-        |name| text.width(name) * NAME_SCALE,
-        boxes,
-    );
-    for (y, name) in placed {
-        if let Some((x, name)) = name {
-            let h = text.line_height() * NAME_SCALE;
-            text.draw_scaled(canvas, name, x, y - PAD - h, LABEL, NAME_SCALE)?;
-        }
+    for (plate, name) in name_boxes(text, frame, marks, map) {
+        canvas.set_blend_mode(BlendMode::Blend);
+        canvas.set_draw_color(NAME_PLATE);
+        canvas.fill_rect(plate)?;
+        canvas.set_blend_mode(BlendMode::None);
+        text.draw_scaled(canvas, name, plate.x + PAD, plate.y, LABEL, NAME_SCALE)?;
     }
     match last_passed(marks, frame.now_us, LINGER_US) {
         Some(name) if last => draw_last(canvas, text, frame, name),
@@ -493,46 +504,16 @@ mod tests {
         // One pixel a microsecond, falling to 1000 at 0: the hit line.
         let y_of = |t: u64| 1_000.0 - t as f32;
         let marks = [(0u64, "C"), (5, "Cm"), (100, "G"), (990, "F")];
-        let placed = placed(
-            marks.into_iter(),
-            y_of,
-            0.0,
-            12.0,
-            (0.0, 500.0),
-            |_| 20.0,
-            &[],
-        );
+        let placed = placed(marks.into_iter(), y_of, 0.0, 12.0);
         assert_eq!(
             placed,
             [
-                (1_000.0, Some((PAD, "C"))),
+                (1_000.0, Some("C")),
                 (995.0, None),
-                (900.0, Some((PAD, "G"))),
+                (900.0, Some("G")),
                 (10.0, None)
             ],
             "too close to the name below, then above the top"
         );
-    }
-
-    #[test]
-    fn a_name_slides_right_past_the_boxes_across_it() {
-        // A name 20 wide, its band 80 to 97, on a column from 0 to 200.
-        let band = |boxes: &[FRect]| clear_x(0.0, 200.0, 80.0, 97.0, 20.0, boxes);
-        assert_eq!(band(&[]), Some(PAD), "nothing in the way: the left edge");
-        // A box above the band and one below it are not in the way.
-        let clear = [
-            FRect::new(0.0, 0.0, 50.0, 80.0),
-            FRect::new(0.0, 97.0, 50.0, 40.0),
-        ];
-        assert_eq!(band(&clear), Some(PAD));
-        // Two boxes in the way, a gap too narrow between them, then room.
-        let crossing = [
-            FRect::new(30.0, 50.0, 10.0, 60.0),
-            FRect::new(2.0, 90.0, 10.0, 40.0),
-            FRect::new(55.0, 85.0, 10.0, 5.0),
-        ];
-        assert_eq!(band(&crossing), Some(65.0 + PAD));
-        // A column full across the band has no room.
-        assert_eq!(band(&[FRect::new(0.0, 0.0, 200.0, 200.0)]), None);
     }
 }
