@@ -29,6 +29,7 @@ use pm_audio::MidiQueues;
 mod channels;
 mod follow;
 mod held;
+mod level;
 mod link;
 mod liveness;
 mod ports;
@@ -39,6 +40,7 @@ mod worker;
 pub use crate::channels::{ALL_CHANNELS, YAMAHA_HANDS, format_channels, parse_channels};
 pub use crate::follow::{Direction, Follow, Notice, Tag, Update, status_tag};
 pub use crate::held::{HeldKeys, ThruFilter};
+pub use crate::level::{LEVEL_FULL, LEVEL_MIN, LEVEL_STEP, Level};
 pub use crate::ports::{
     device_ports, find_port, is_software_port, next_choice, short_name, unique_names,
 };
@@ -217,6 +219,14 @@ impl Midi {
     /// within 5 ms. Off at the start. Never blocks.
     pub fn set_thin(&self, on: bool) {
         let _ = self.control.send(Control::Thin(on));
+    }
+
+    /// Sends the song at `level`: its channel volumes scaled on the way out, so an instrument
+    /// that plays the song louder than the person playing along on it can be brought down
+    /// ([`Level`]). Full at the start. The volumes the song has already set are sent again at
+    /// the new level, so the change is heard at once. Never blocks.
+    pub fn set_level(&self, level: Level) {
+        let _ = self.control.send(Control::Level(level));
     }
 
     /// How late the messages sent to the output went, since it was chosen.

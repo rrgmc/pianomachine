@@ -166,7 +166,8 @@ These follow KaraokeMachine without copying code: the crate folders (`crates/son
 research (edef875), and KaraokeMachine's names in general, with US spelling in place of its UK
 spelling except in data the two products both read (d8b9949). `pm-midi` comes from TickTapDrum's
 `dm-midi`, not from KaraokeMachine (d8e6e1c), and so does its Active Sensing watch,
-`pm-midi`'s `liveness`.
+`pm-midi`'s `liveness`. Its output level (`pm-midi`'s `level`) is this app's own: neither product
+has one.
 
 ## Toward a shared library
 

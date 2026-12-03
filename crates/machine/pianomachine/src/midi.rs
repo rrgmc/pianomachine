@@ -5,7 +5,7 @@
 use pm_audio::{Command, MidiQueues};
 use pm_display::ChoiceList;
 use pm_midi::{
-    ALL_CHANNELS, Direction, Follow, Midi, Notice, Status, Tag, device_ports, find_port,
+    ALL_CHANNELS, Direction, Follow, Level, Midi, Notice, Status, Tag, device_ports, find_port,
     format_channels, next_choice, status_tag,
 };
 
@@ -20,6 +20,8 @@ pub struct MidiState {
     input: Option<String>,
     /// Whether the song's messages are thinned for a slow link.
     thin: bool,
+    /// How loud the song is sent to the output.
+    level: Level,
     output_follow: Follow,
     input_follow: Follow,
 }
@@ -35,6 +37,8 @@ pub struct Choices {
     pub thru: bool,
     /// Whether the song's messages are thinned for a slow link (`--midi-thin`).
     pub thin: bool,
+    /// How loud the song is sent to the output: `--midi-level`, else the level remembered.
+    pub level: Level,
     /// The input's channels to read (`--midi-in-channels`); `None` for every channel, or a
     /// Yamaha arranger's hands.
     pub in_channels: Option<u16>,
@@ -57,10 +61,12 @@ impl MidiState {
             input,
             thru,
             thin,
+            level,
             in_channels,
         } = choices;
         let midi = Midi::start(queues);
         midi.set_thin(thin);
+        midi.set_level(level);
         midi.set_input_channels(in_channels);
         tracing::info!(outputs = ?Midi::outputs(), inputs = ?Midi::inputs(), "MIDI ports");
         if output.is_some() {
@@ -75,6 +81,7 @@ impl MidiState {
             output,
             input,
             thin,
+            level,
             output_follow: Follow::new(Direction::Out),
             input_follow: Follow::new(Direction::In),
         }
@@ -201,6 +208,24 @@ impl MidiState {
         }
     }
 
+    /// Sends the song one step quieter or louder to the output; returns the notice. The song's
+    /// channel volumes are scaled, so an instrument that plays it louder than the person playing
+    /// along on it can be brought down. The built-in synthesizer is not touched.
+    pub fn step_level(&mut self, up: bool) -> String {
+        self.level = self.level.stepped(up);
+        self.midi.set_level(self.level);
+        let percent = self.level.percent();
+        match &self.output {
+            None => say_with("midi-level-no-output", &[("percent", percent.into())]),
+            Some(_) => say_with("midi-level", &[("percent", percent.into())]),
+        }
+    }
+
+    /// How loud the song is sent to the output, in percent.
+    pub fn level(&self) -> u16 {
+        self.level.percent()
+    }
+
     /// The MIDI settings as the Settings panel shows them.
     pub fn panel_settings(&self) -> pm_display::MidiSettings {
         pm_display::MidiSettings {
@@ -208,6 +233,7 @@ impl MidiState {
             input: self.input.clone(),
             thru: self.midi.thru(),
             thin: self.thin,
+            level: self.level.percent(),
             channels: match self.midi.input_channels() {
                 ALL_CHANNELS => None,
                 channels => Some(format_channels(channels)),
@@ -222,7 +248,8 @@ impl MidiState {
     }
 
     /// The status line's tags, each with the direction a click on it lists the ports of: the
-    /// output always, the input when one is chosen, thinning while a port is chosen, and thru.
+    /// output always, the input when one is chosen, the level and thinning while a port is
+    /// chosen, and thru.
     pub fn tags(&self) -> Vec<(String, Option<Direction>)> {
         let output = status_tag(
             Direction::Out,
@@ -251,6 +278,15 @@ impl MidiState {
         .into_iter()
         .flatten()
         .collect();
+        if !self.level.is_full() && self.output.is_some() {
+            tags.push((
+                say_with(
+                    "tag-midi-level",
+                    &[("percent", self.level.percent().into())],
+                ),
+                None,
+            ));
+        }
         if self.thin && self.output.is_some() {
             tags.push((say("tag-thin"), None));
         }

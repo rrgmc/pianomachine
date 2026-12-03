@@ -95,6 +95,8 @@ pub enum SideHit {
     Thru,
     /// Thinning on or off.
     Thin,
+    /// The song sent to the port louder (`true`) or quieter.
+    MidiLevel(bool),
     /// The list of languages.
     Language,
     /// The instrument names translated (`true`) or in English.
@@ -124,7 +126,7 @@ pub struct BankChoices {
 }
 
 /// The MIDI settings, as the Settings panel shows them.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MidiSettings {
     /// The output chosen, by name; `None` for the built-in synthesizer.
     pub output: Option<String>,
@@ -136,9 +138,29 @@ pub struct MidiSettings {
     pub thin: bool,
     /// MIDI in's channels, worded; `None` for all of them.
     pub channels: Option<String>,
+    /// How loud the song is sent to the output, in percent of what it says.
+    pub level: u16,
     /// Whether Bluetooth MIDI can be paired from here, as on an iPad.
     pub bluetooth: bool,
 }
+
+impl Default for MidiSettings {
+    fn default() -> Self {
+        Self {
+            output: None,
+            input: None,
+            thru: false,
+            thin: false,
+            channels: None,
+            level: FULL_LEVEL,
+            bluetooth: false,
+        }
+    }
+}
+
+/// The MIDI level that sends the song as it is, in percent (`pm_midi::LEVEL_FULL`, which this
+/// crate does not depend on).
+const FULL_LEVEL: u16 = 100;
 
 /// What the panels show beyond [`Controls`].
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -782,6 +804,16 @@ fn settings(rows: &mut Rows, state: &PanelState) {
             Some(&out_name),
             Control::Button(change.clone(), SideHit::MidiOut),
         );
+        let (level, level_hint) = (w("panel-midi-level"), w("panel-midi-level-hint"));
+        rows.row(
+            &level,
+            Some(&level_hint),
+            Control::Stepper(
+                format!("{}%", midi.level),
+                SideHit::MidiLevel(false),
+                SideHit::MidiLevel(true),
+            ),
+        );
         rows.row(
             &input,
             Some(&in_name),
@@ -1011,6 +1043,21 @@ mod tests {
         state.controls.loop_b = Some(9_000_000);
         let set = layout(&state);
         assert!(has(&set, ControlHit::ClearLoop) && !has(&set, ControlHit::LoopA));
+    }
+
+    #[test]
+    fn the_midi_settings_step_the_level() {
+        let layout = SidePanelLayout::new(
+            &Text::debug(),
+            (Scale::new(1.0, false), pm_locale::Locale::English),
+            FRect::new(0.0, 0.0, 1280.0, 2000.0),
+            (PanelId::Settings, true),
+            &state(),
+            0.0,
+        );
+        let hits: Vec<_> = layout.rows.widgets.iter().filter_map(|w| w.hit).collect();
+        assert!(hits.contains(&SideHit::MidiLevel(false)));
+        assert!(hits.contains(&SideHit::MidiLevel(true)));
     }
 
     #[test]

@@ -59,6 +59,7 @@ keys-next-port = próxima saída / entrada MIDI
 keys-list-ports = listar as saídas / entradas
 keys-thru = thru
 keys-thin = enxugar para uma ligação lenta
+keys-midi-level = música mais baixa / mais alta no dispositivo
 
 ## A lista de músicas
 
@@ -259,6 +260,8 @@ midi-thru-off = Thru desligado
 midi-thin-no-output = Enxugar ligado: escolha uma saída MIDI com O
 midi-thin-on = Enxugar ligado: menos mensagens para uma ligação lenta como o Bluetooth
 midi-thin-off = Enxugar desligado
+midi-level = Nível MIDI { $percent }%: as partes da música enviadas nesse volume ao dispositivo
+midi-level-no-output = Nível MIDI { $percent }%: escolha uma saída MIDI com O
 midi-list-out = Tocar a música em
 midi-list-out-none = Sintetizador embutido
 midi-list-in = Acender as teclas tocadas em
@@ -279,6 +282,7 @@ tag-out-missing = Saída: embutido ({ $port } ausente)
 tag-in = Entrada: { $port }
 tag-in-missing = Entrada: { $port } ausente
 tag-channels = { $tag } can { $channels }
+tag-midi-level = Nível { $percent }%
 tag-thin = Enxuto
 tag-thru = Thru
 tag-thru-same = Thru (mesmo dispositivo)

@@ -38,6 +38,9 @@ pub struct Settings {
     pub practice: PracticeSettings,
     /// What the screen shows.
     pub display: DisplaySettings,
+    /// What MIDI out remembers. Kept whether or not this build has the `midi` feature, so a
+    /// build without it does not drop what a build with it wrote.
+    pub midi: MidiSettings,
     /// The language the app speaks, as a tag (`en`, `pt-BR`), chosen with Ctrl+L. Unset follows
     /// the system's; a tag this build has no catalog for reads as unset.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -99,6 +102,7 @@ impl Default for Settings {
             settings_version: CURRENT_SETTINGS_VERSION,
             practice: PracticeSettings::default(),
             display: DisplaySettings::default(),
+            midi: MidiSettings::default(),
             locale: None,
             views_folder: None,
             soundfont: None,
@@ -145,6 +149,24 @@ impl Default for PracticeSettings {
             count_in: true,
             click_volume: 100,
         }
+    }
+}
+
+/// What MIDI out remembers. The ports, thru and thinning are not here: they are a choice for
+/// the run, while the level balances the song against an instrument that stays the same from
+/// one run to the next.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct MidiSettings {
+    /// How loud the song is sent to the MIDI output, in percent of what it says (Shift+[ and
+    /// Shift+]). A value outside what the app offers is held to it when it is read
+    /// (`pm_midi::Level::new`), so a hand-edited file cannot silence the port.
+    pub level: u16,
+}
+
+impl Default for MidiSettings {
+    fn default() -> Self {
+        Self { level: 100 }
     }
 }
 
@@ -416,9 +438,19 @@ mod tests {
         settings.display.parts_slim = true;
         settings.display.panels_pinned = false;
         settings.display.set_scheme(Scheme::Part);
+        settings.midi.level = 60;
         settings.write(&file).unwrap();
         assert_eq!(Settings::read(&file), settings);
         let _ = std::fs::remove_dir_all(file.parent().unwrap());
+    }
+
+    #[test]
+    fn the_midi_level_is_full_until_it_is_set() {
+        assert_eq!(Settings::default().midi.level, 100);
+        let older: Settings = serde_json::from_str(r#"{"practice": {"metronome": true}}"#).unwrap();
+        assert_eq!(older.midi.level, 100, "a file written before it existed");
+        let set: Settings = serde_json::from_str(r#"{"midi": {"level": 40}}"#).unwrap();
+        assert_eq!(set.midi.level, 40);
     }
 
     #[test]

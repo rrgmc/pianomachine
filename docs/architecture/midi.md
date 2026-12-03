@@ -16,7 +16,7 @@ MIDI is the app's optional `midi` Cargo feature
 Its code is copied from TickTapDrum's `dm-midi` and renamed, not shared
 ([decision](../decisions/foundations.md#code-from-karaokemachine-is-copied-not-shared)), and cut
 down: no virtual port, no style transfer. The Active Sensing watch (`liveness`) came over on
-2026-12-01.
+2026-12-01. The output level (`level`) is this app's own.
 
 ## The thread
 
@@ -72,6 +72,15 @@ until the next message is due, at most 1 ms with an output open (10 ms without).
   song's own note pairing reads a repeat. Songs have overlapping notes on one key, and drum
   tracks that send no note-offs; TickTapDrum found that an arranger keyboard given note-ons it
   never saw end went silent about 20 seconds into a beat, probably out of voices.
+- **The level**: `level::Level` is a percentage, 10 to 100, full at the start
+  ([decision](../decisions/playback.md#midi-in-and-out-are-a-build-feature)). Every message on
+  its way to the port goes through `Level::apply`, which scales the value of a channel volume
+  (controller 7) and leaves everything else as it is, the reset's volume 100 included. `Sounding`
+  keeps the volume the song last set on each channel, as the song wrote it, and `Midi::set_level`
+  has the worker send those again, scaled, so a change is heard without waiting for the song's
+  next volume message; they go past the `Thinner`, which knows what the song set and not what the
+  level made of it. The level is the only thing that makes MIDI out differ from the built-in
+  synthesizer, which never sees it.
 - **Choosing another output** silences the old one (note-offs) before closing it.
 - **General MIDI mode**: a port just opened gets GM System On, then the thread sleeps 100 ms
   (`GM_SYSTEM_ON_PAUSE`) before anything else; a port that refuses the SysEx is used as it is.
@@ -207,7 +216,8 @@ was listed as "Digital Keyboard".
 The pure parts are tested on their own: port matching, numbering and cycling (`ports`), the
 open/keep/lost decisions over fake port lists (`link`), the Active Sensing verdicts over
 fake times (`liveness`), the fallback and its notices (`follow`),
-ordering, late drops, reset and pause messages (`schedule`), held keys and thru (`held`), and in
+ordering, late drops, reset and pause messages (`schedule`), the level's scaling (`level`),
+held keys and thru (`held`), and in
 `pm-audio` the order of what the player queues on a seek, a mute, a pause and a switch. The thread
 is tested against a port that is not there. The `play` example checks the rest on real ports: with
 `--in` on a loopback port it checks MIDI in end to end.

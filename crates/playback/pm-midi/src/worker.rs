@@ -14,6 +14,7 @@ use pm_song::{DrumPartChange, GM_DRUM_CHANNELS, drum_part_sysex, is_drums};
 
 use crate::channels::{effective, is_yamaha_sysex, passes};
 use crate::held::{HeldKeys, SharedKeys, ThruFilter};
+use crate::level::Level;
 use crate::link::{Action, Link};
 use crate::liveness::{Presence, Verdict, Watch};
 use crate::ports::unique_names;
@@ -54,6 +55,8 @@ pub(crate) enum Control {
     NotesOff,
     /// Thin the song's messages for a slow link, or stop.
     Thin(bool),
+    /// Send the song at this level.
+    Level(Level),
     Stop,
 }
 
@@ -302,6 +305,8 @@ pub(crate) struct Worker {
     drum_parts: u16,
     /// The values sent, while thinning is on; `None` while it is off.
     thinner: Option<Thinner>,
+    /// What the song's channel volumes are scaled by on their way out.
+    level: Level,
     output_lister: Option<MidiOutput>,
     input: Link,
     input_status: Arc<Mutex<Status>>,
@@ -345,6 +350,7 @@ impl Worker {
             sounding: Sounding::default(),
             drum_parts: GM_DRUM_CHANNELS,
             thinner: None,
+            level: Level::default(),
             output_lister: None,
             input: Link::default(),
             input_status,
@@ -389,6 +395,11 @@ impl Worker {
                     Control::Thin(on) => {
                         self.thinner = on.then(Thinner::default);
                         tracing::info!("MIDI out: thinning {}", if on { "on" } else { "off" });
+                    }
+                    Control::Level(level) => {
+                        self.level = level;
+                        tracing::info!("MIDI out: level {}%", level.percent());
+                        self.send_volumes();
                     }
                     Control::Stop => {
                         self.close_output();
@@ -771,6 +782,28 @@ impl Worker {
         }
     }
 
+    /// Sends the song's channel volumes again at the level now ([`Sounding::volumes`]), so a
+    /// change is heard at once and not only at the song's next volume message. Goes past the
+    /// thinner, which knows what the song set and not what the level made of it. Nothing to do
+    /// with no output open, or before the song has touched a channel.
+    fn send_volumes(&mut self) {
+        let (level, volumes) = (self.level, self.sounding.volumes());
+        let Some(connection) = self.connection.as_mut() else {
+            return;
+        };
+        let mut failed = None;
+        for bytes in volumes {
+            if let Err(e) = connection.send(&level.apply(bytes)) {
+                failed = Some(e.to_string());
+                break;
+            }
+        }
+        if let Some(e) = failed {
+            tracing::warn!("MIDI out: send failed: {e}");
+            self.lose_output();
+        }
+    }
+
     /// Whether thinning leaves out this song message: a pitch bend a newer one replaces soon,
     /// or a value the channel already has.
     fn thinned(&mut self, event: &MidiEvent) -> bool {
@@ -795,14 +828,18 @@ impl Worker {
         };
         match event.message {
             MidiMessage::Channel(bytes) => {
-                let message = &bytes[..message_len(bytes[0])];
+                let len = message_len(bytes[0]);
                 lateness.record(Instant::now().saturating_duration_since(event.at));
                 if let Some(off) = self.sounding.end_first(bytes) {
                     connection.send(&off).map_err(|e| e.to_string())?;
                     self.sounding.track(&off);
                 }
-                connection.send(message).map_err(|e| e.to_string())?;
-                self.sounding.track(message);
+                // The level scales the message on its way out; what is tracked is what the song
+                // sent, so the level can be applied to it again when it changes.
+                connection
+                    .send(&self.level.apply(bytes)[..len])
+                    .map_err(|e| e.to_string())?;
+                self.sounding.track(&bytes[..len]);
             }
             MidiMessage::DrumPart { channel, map } => {
                 connection
@@ -852,8 +889,11 @@ impl Worker {
                     thinner.forget();
                 }
                 for bytes in batch {
-                    let message = &bytes[..message_len(bytes[0])];
-                    connection.send(message).map_err(|e| e.to_string())?;
+                    // The reset's channel volumes go out at the level, as the song's do.
+                    let message = self.level.apply(bytes);
+                    connection
+                        .send(&message[..message_len(bytes[0])])
+                        .map_err(|e| e.to_string())?;
                 }
             }
         }
