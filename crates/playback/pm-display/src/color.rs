@@ -82,8 +82,9 @@ impl Scheme {
 
 /// The colors parts take in [`Scheme::Part`], ranked: each the farthest, in perceived
 /// difference (CIEDE2000), from every color before it and from their darker shades, so the
-/// first few parts get the most distinct colors. Sixteen, one per MIDI channel; past them, they
-/// repeat.
+/// first few parts get the most distinct colors, and each far enough from white to stand out
+/// against the keys and the screen's own light ink. Sixteen, one per MIDI channel; past them,
+/// they repeat.
 pub(crate) const PART_COLORS: [Rgb; 16] = [
     (245, 165, 40),  // orange
     (0, 195, 0),     // green
@@ -91,16 +92,16 @@ pub(crate) const PART_COLORS: [Rgb; 16] = [
     (240, 15, 255),  // magenta
     (0, 195, 195),   // teal
     (0, 150, 255),   // blue
-    (255, 255, 180), // cream
+    (245, 245, 0),   // yellow
     (225, 150, 195), // rose
     (135, 240, 180), // mint
     (165, 150, 255), // lavender
     (255, 180, 150), // peach
     (255, 105, 15),  // vermilion
-    (210, 195, 0),   // mustard
     (255, 60, 150),  // pink
     (75, 195, 240),  // sky
     (165, 225, 45),  // lime
+    (165, 125, 80),  // tan
 ];
 
 /// Each part's color in [`Scheme::Part`], by part number, from whether each is a drum part.
