@@ -127,14 +127,14 @@ set up, and the columns are set alongside it. Shown in place of the name, the co
 they were for and made the panel wider; under it the name stays, and a tablet has room to tap. The
 slim panel is 270 points wide (320 on a touch screen), its columns line saying only *Columns*. The
 part's kind picture does not show: tried before the name, it added little and took room from it. The
-three buttons under the rows (Show every part, Reset, Views) are as low as a row's own buttons, not
+buttons under the rows (Reset, Views) are as low as a row's own buttons, not
 a full touch target: as pictures in a narrow panel, a full target made them look heavy.
 A fourth picture leads them (2026-12-03): it opens every part's controls, or closes them all once
 all are open, so setting up a song needs no click per part; it shares their line, so the panel
 grows no taller.
 
 **Tab steps the Parts panel through three: whole, slim and closed**, as does the Parts tab
-(2026-12-02). The slim panel keeps each part's name and Solo, and Show every part, Reset and Views
+(2026-12-02). The slim panel keeps each part's name and Solo, and Reset and Views
 as pictures; the roles, the columns and By channel go. Once a song is set up the roles
 are seldom touched, but which part is which and soloing one to hear it are still wanted, in a panel
 narrow enough to leave the notes most of the window. The tab steps too, so a tablet reaches it.
@@ -144,11 +144,20 @@ narrow enough to leave the notes most of the window. The tab steps too, so a tab
 panel, so how many columns there are belongs beside it, on one line above the parts. Rotate and the
 columns' names stay in the View panel: they are set once a song's columns are, not while trying parts
 out, and a line of them a column would push the parts down. By channel is seldom changed once a song
-is set up, so it moves under Show every part, Reset and Views, out of the way of the parts.
+is set up, so it moves under Reset and Views, out of the way of the parts.
 
 **The Parts panel's header has only its title, Pin and close** (2026-12-02; it also said how
 many parts the person plays and on how many columns). The columns' count is on the line under it, and
 the parts played are lit in their rows, so the sum said nothing the panel did not show.
+
+**Show every part is a picture in the Parts panel's header, left of the timelines button**
+(2026-12-03; it was the first of the buttons under the rows, with its words). It is reached far
+more often than Reset or Views: it is turned on to see the whole song and off again while a song
+is being set up, many times in a row. Under the rows it sat past every part, so with more parts
+than fit it took a scroll to the foot of the list each way. In the header it is always in the same
+place, whatever the rows show. It is a picture, the four squares, lit while every part falls, as
+the timelines button beside it is lit while they show; the words *Show every part* and *Showing
+every part* are gone, the light saying what they said.
 
 **G shows each part's timeline faintly under its name in the Parts panel, the roles staying, and
 is remembered** (2026-12-03; replaces the timeline drawn in place of the roles, 2026-12-02, which
