@@ -54,14 +54,11 @@ keyboard and the text.
   the stage's own pixels, and the app subtracts the stage's origin first. `Screen::draw_over`
   draws the lists and the keys sheet after the frame, so they lie over it.
 - Notes from `now` to `now + lookahead` (3 s) are drawn. They are grouped by part and each group is
-  drawn by its part's view. **With no part played, the part in focus is drawn** (below); notes
-  in no part are drawn through the view for unassigned notes when they are drawn at all.
-- **The part in focus** (`Shown::focus`) works as the hide switch applied for the
-  frame: `Screen::focus_hidden` marks every part on the first column but the one in focus,
-  and the notes in no part (the slot past the parts), and `draw` and `pad_hit` draw with that in
-  place of `Shown::hidden`, so watch mode, the keyboard fit, auto-fit and the drum strip all follow
-  it without code of their own. A click on a part's row in the Parts panel, or on one of its
-  notes (`column_note_hit`), brings the part into focus.
+  drawn by its part's view. **Only the parts played are drawn, and with none played nothing falls
+  at all** (`sort_notes`): no column shows a note, no drum guide falls and `drum_strip` gives no
+  strip, so the screen is its columns' keyboards and nothing else. Notes in no part are drawn
+  through the view for unassigned notes, as drum guides. A click on a part's row in the Parts
+  panel, or on one of its notes (`column_note_hit`), brings the part into focus (`Loaded::cursor`).
   Every layer of notes is drawn with `Look::Dim`: a part's notes fall in one color, played or not.
 - Keys a note is sounding on are lit in its color (`Lit`).
 - **Keys held on a MIDI instrument** (`Shown::held`, one bit per key, from the `midi` feature's
@@ -81,15 +78,13 @@ keyboard and the text.
   lowest and highest melodic key, transposed, within `Song::shown_key_range` so stray keys
   stretch no column (`part_keys`, the notes in no part last), so the
   layout costs nothing per frame. `column_parts` lists the parts drawn on each column (its melodic
-  parts played; in watch mode, `watches`, those not hidden, failing that all of its melodic
-  parts), and `column_ranges` unites their keys: with one column, `KeyRange::around` them; with more,
+  parts played, and none at all while no part is played), and `column_ranges` unites their keys: with one column, `KeyRange::around` them; with more,
   each `KeyRange::fitting` (C to C, at least an octave), and `Screen::EMPTY_COLUMN` (middle C's
   octave) for a column with no melodic part played, which `draw` shades and `draw_column_number` labels with
   the rest. Every column, even alone, gets a `ColumnLabel` from `draw_column_number`, with its name
   (`Overlay::column_names`) or the name being typed (`Overlay::column_naming`, drawn with a caret): the column's
   number on a chip in its `COLUMN_COLORS` color, then its name in that color, cut short with an
-  ellipsis by `fit_name` when the column is too narrow, then `column_icons`' kind pictures of the melodic parts played on it, or of all
-  of them, dimmed, while none is played (by `PartLine::column`, the overlay's lines being the parts by number), on a dark band, as many as the
+  ellipsis by `fit_name` when the column is too narrow, then `column_icons`' kind pictures of the melodic parts played on it (by `PartLine::column`, the overlay's lines being the parts by number), on a dark band, as many as the
   column's width holds. Each label's rectangle is kept in `Screen::column_labels` as it is drawn, as a
   column's place depends on auto-fit's glide at that moment, for `column_label_hit`. Likewise
   `draw_notes` keeps every melodic note box of a part in `Screen::note_spots`, with the part, pass
@@ -127,8 +122,12 @@ keyboard and the text.
   frame (drum guides to the first, as every frame shares the strip), and the drum pads take lit
   lanes from all of them. Only parts played fall, on any column: a part's column only says where it
   falls once played. Until 2026-12-01 a column with no part played on it watched, drawing its
-  parts' notes dimmed (a `watched` list in `sort_notes`); that went with the rule, and only watch
-  mode (`watches`: no part played anywhere) still draws a part not played.
+  parts' notes dimmed (a `watched` list in `sort_notes`); until 2026-12-03 no part played anywhere
+  put the whole screen in watch mode (`watches`, with `Shown::focus` and `Screen::focus_hidden`
+  standing in for a hide switch, and `Shown::hidden` for the app to fill). All of that is gone: a
+  part not played is never drawn, and nothing but the keyboards is left when none is played.
+  `columns_kept` drops the parts' own columns, every one of them, while the every column shows and
+  no part is played, so it takes the whole width; `Place::count` is 0 then.
 - **Lyrics** (`Shown::lyrics`, a `LyricsView`: the font, and whether chords are drawn) are drawn
   by the `lyrics` module in a row of their own at the top of the stage, over the falling area. `Screen::with_lyrics(font, chords)` (and `set_lyrics`, when `L` or the chords setting
   toggles them) keeps the row, `lyrics::row_height` high, when the song has lyrics and a font is
@@ -218,8 +217,8 @@ part by `Screen::for_song`:
 
 **The drum strip** (`DrumStrip`, in `Frame::drums`) is laid out by the screen for each frame: left
 of the keyboard, which `Keyboard::within` lays out in the rest of the width, and only when the frame
-draws drums (a part with drums played, or watch mode or `Shown::drums_always` in a song with
-drums; `Screen::shows_drums`). When no melodic note is drawn (`Screen::draws_melody`), the strip
+draws drums (a part with drums falls, or `Shown::drums_always` in a song with
+drums; `Screen::shows_drums`) and a part falls at all. When no melodic note is drawn (`Screen::draws_melody`), the strip
 is `detailed`: a lane per `DrumSound` (13) across the whole width, and `draw` lays out no keyboard
 (a zero-width one keeps `Frame` whole) and skips auto-fit. The strip's lanes are numbered by slot
 (`slot_of_key`, `slot_lane`, `slot_x`), and `Lit::lanes` is by slot; muting stays by `DrumLane`, so
@@ -328,7 +327,8 @@ sets `Shown::every` while it is on, and the screen draws a column of its own, fi
 part on it (labeled 0, *Every part*), the parts' own columns after it as played. `Place` keeps a
 part's own column (`own`) apart from where it falls on the screen (`column`, one more with the
 every column); `sort_notes` gives the every column a list of its own, holding the drums too so
-they fall in the lanes once. A click is a `PartsHit`, worked out from the same
+they fall in the lanes once. With no part played the every column is alone on the screen, the
+parts' own columns being all empty (`columns_kept`), so it takes the whole width. A click is a `PartsHit`, worked out from the same
 layout that draws it.
 
 ## Words

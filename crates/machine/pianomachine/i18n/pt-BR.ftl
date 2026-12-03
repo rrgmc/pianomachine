@@ -176,7 +176,6 @@ notice-screen-on-playing = A tela fica ligada enquanto uma música toca
 notice-screen-on-always = A tela fica ligada
 notice-part-timelines-on = Linha do tempo das partes
 notice-part-timelines-off = Linha do tempo das partes oculta
-notice-one-part-shown = Uma parte sempre cai: mostre outra antes
 notice-drums-always = Pistas de bateria sempre à vista
 notice-drums-with-part = Pistas de bateria só com uma parte de bateria tocando
 notice-loop-a = A em { $at }: aperte B para fechar a repetição

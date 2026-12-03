@@ -181,7 +181,6 @@ notice-screen-on-playing = The screen stays on while a song plays
 notice-screen-on-always = The screen stays on
 notice-part-timelines-on = Part timelines shown
 notice-part-timelines-off = Part timelines hidden
-notice-one-part-shown = One part always falls: show another first
 notice-drums-always = Drum lanes always shown
 notice-drums-with-part = Drum lanes only with a drum part played
 notice-loop-a = A at { $at }: press B to close the loop

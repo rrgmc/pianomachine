@@ -202,18 +202,14 @@ with a column each for the title, the artist, the length and the parts, and the 
 suits a few songs looked over at a glance; the table fits more on a screen and lines the
 artists and lengths up, which a long catalog is scanned by.
 
-**One part always falls: the last part played cannot be given *Heard* or *Off*, and a notice
-says why** (2026-12-02; replaces the entry below). A screen watching the part in focus, with every
-role saying nothing falls, read as a mistake rather than a mode; the notice explains the refusal.
-Enter and the part keys are refused the same way.
-
-**Any part's role can be changed, the last part played's too; with no part played, the part in
-focus falls** (2026-12-02; replaces one part always played, in [the keys for parts](#the-keys-for-parts)). With
-the roles a row of four buttons, refusing *Heard* or *Off* on the only part that falls would leave a
-button that does nothing, and a notice to explain it. Watch mode
-([the part in focus](display.md#with-no-part-played-the-part-in-focus-is-drawn)) keeps the screen
-from going empty, so nothing needs refusing. A song still opens with its busiest part played, and
-Reset and `0` still play one part.
+**Any part's role can be changed, the last part played's too: the screen then shows no notes**
+(2026-12-02, restored 2026-12-03; between the two dates the last part played was kept and a notice
+said why). With the roles a row of four buttons, refusing *Heard* or *Off* on the only part that
+falls leaves a button that does nothing, and a notice to explain it. An empty screen is what the
+player asked for, switch by switch, and one click puts a part back
+([with no part played, nothing falls](display.md#with-no-part-played-nothing-falls)). A song still
+opens with its busiest part played, and Reset and `0` still play one part. Enter and the part keys
+take a part off the screen the same way.
 
 **The drum strip's pads keep their clicks: a click mutes a drum, a right-click solos it**
 (2026-12-02). The pads are where the drums fall and light, so the eye is already there; a drums row
@@ -430,11 +426,12 @@ one Roll box at a time; over the column it is read where the notes fall. Drum pa
 their notes falling in the drum strip whatever their column. Pictures that do not fit in a narrow
 column's width are left out rather than spilling onto the next column.
 
-**Only the parts played show their pictures over a column; with no part played, every part does,
-dimmed** (2026-12-01, replacing every part shown and the unplayed ones dimmed). With a song's
-dozen parts spread over the columns, the dimmed pictures of parts not played crowded out the few
-whose notes are falling, which are the ones the label is read for. With nothing played the screen
-watches the part in focus, and the dimmed pictures still say where each part would fall.
+**Only the parts played show their pictures over a column** (2026-12-01, replacing every part
+shown and the unplayed ones dimmed; until 2026-12-03 every part showed dimmed while none was
+played). With a song's dozen parts spread over the columns, the dimmed pictures of parts not
+played crowded out the few whose notes are falling, which are the ones the label is read for. With
+no part played nothing falls, so a column shows no picture either: the label says what is on the
+screen, not what could be.
 
 **A middle-click on a part's Roll box moves it to the next column and plays it** (2026-12-01; gone
 2026-12-02 with the Roll box, Shift+click on a played part's Play box doing it in one click). With

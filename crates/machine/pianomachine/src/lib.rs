@@ -1177,8 +1177,8 @@ struct Loaded {
     parts: Arc<Parts>,
     /// What it was prepared from, when it has curated parts to switch from and back to.
     curation: Option<Curation>,
-    /// Whether the player plays each part, by part number: its notes are drawn. At least one part
-    /// is always played; [`Loaded::set_played`] refuses to take away the last.
+    /// Whether the player plays each part, by part number: its notes are drawn. A song opens with
+    /// one part played, and every part can be taken off the screen, which then shows no notes.
     played: Vec<bool>,
     /// Whether every part falls for now (Show every part), whatever its role, on a column of its
     /// own left of the others: the roles keep their values, and can be changed, while it lasts,
@@ -1475,10 +1475,10 @@ impl Loaded {
         }
     }
 
-    /// Plays `part` or stops; false for a part there is not, and for the last part played, which
-    /// is never taken off the screen. Playing a part brings it into focus.
+    /// Plays `part` or stops; false for a part there is not. The last part played can be taken
+    /// off the screen too, which then shows no notes. Playing a part brings it into focus.
     fn set_played(&mut self, part: usize, played: bool) -> bool {
-        if part >= self.played.len() || (!played && self.is_last_played(part)) {
+        if part >= self.played.len() {
             return false;
         }
         self.played[part] = played;
@@ -1486,11 +1486,6 @@ impl Loaded {
             self.cursor = Some(part);
         }
         true
-    }
-
-    /// Whether `part` is the only part played, so it cannot stop being played.
-    fn is_last_played(&self, part: usize) -> bool {
-        self.played.get(part) == Some(&true) && self.played.iter().filter(|&&p| p).count() == 1
     }
 
     /// `part`'s role: whether it is played and whether it is muted.
@@ -1547,7 +1542,6 @@ impl Loaded {
         (drums_always, note_names, repeated_names, auto_fit): (bool, bool, bool, bool),
     ) -> Shown<'a> {
         Shown {
-            focus: self.focus(),
             blink: None,
             lyrics,
             scheme,
@@ -1564,7 +1558,6 @@ impl Loaded {
             note_names,
             repeated_names,
             muted: &self.muted,
-            hidden: &[],
             solo: &self.solo,
             loop_marks: [practice.loop_a, practice.loop_b],
             transpose: practice.transpose,
@@ -2265,10 +2258,8 @@ impl App {
             .loaded
             .as_ref()
             .and_then(|l| l.played.get(part).copied());
-        if let Some(played) = played
-            && !self.set_played(part, !played)
-        {
-            self.notify(say("notice-one-part-shown"));
+        if let Some(played) = played {
+            self.set_played(part, !played);
         }
     }
 
@@ -3371,15 +3362,10 @@ impl App {
         }
     }
 
-    /// Gives `part` `role`: whether it is played and whether it is muted. A role that would take
-    /// the last part played off the screen is refused whole, with a notice saying why.
+    /// Gives `part` `role`: whether it is played and whether it is muted. The last part played can
+    /// be taken off the screen too: the screen then shows no notes.
     fn set_role(&mut self, part: usize, role: Role) {
         let (played, muted) = role.switches();
-        let last = self.loaded.as_ref().is_some_and(|l| l.is_last_played(part));
-        if !played && last {
-            self.notify(say("notice-one-part-shown"));
-            return;
-        }
         self.set_played(part, played);
         self.set_muted(part, muted);
         if let Some(loaded) = &mut self.loaded {
@@ -6871,13 +6857,13 @@ mod tests {
     }
 
     #[test]
-    fn the_last_part_played_stays_played() {
+    fn every_part_can_be_taken_off_the_screen() {
         let mut loaded = two_parts();
         assert_eq!(loaded.played, [true, false]);
-        assert!(!loaded.set_played(0, false), "refused");
-        assert_eq!(loaded.played, [true, false]);
+        assert!(loaded.set_played(0, false), "the last part played too");
+        assert_eq!(loaded.played, [false, false], "the screen shows nothing");
         assert!(loaded.set_played(1, true));
-        assert!(loaded.set_played(0, false), "another part is played");
+        assert!(loaded.set_played(0, false));
         assert_eq!(loaded.played, [false, true]);
         assert!(!loaded.set_played(2, true), "no such part");
     }
@@ -6940,14 +6926,6 @@ mod tests {
         assert_eq!(loaded.focus(), 1);
         loaded.cursor = Some(0);
         assert_eq!(loaded.focus(), 0, "the cursor's part");
-        let shown = loaded.shown(
-            &Practice::default(),
-            None,
-            (Scheme::default(), false),
-            (0, 0),
-            (false, true, true, false),
-        );
-        assert_eq!(shown.focus, 0);
     }
 
     #[test]

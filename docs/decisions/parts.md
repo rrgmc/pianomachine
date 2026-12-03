@@ -31,7 +31,8 @@ to thin the accompaniment.
 The first design had one switch, where muting a part meant playing it. Trying it showed that learning
 a part wants the original still sounding at first, so the two were separated.
 
-Notes covered by no part sound unless a part is soloed, and are drawn only in watch mode.
+Notes covered by no part sound unless a part is soloed. They are never drawn, but for their drum
+hits with the lanes always shown, which fall as guides.
 
 ## A part can be soloed
 
