@@ -228,6 +228,9 @@ pub struct Shown<'a> {
     /// The part in focus: every other part not played and on the first column is drawn as if
     /// hidden, and so are the notes in no part.
     pub focus: usize,
+    /// The part whose notes blink, on every column they fall on, and how strongly now, from 0
+    /// to 1 ([`crate::view::blink_strength`]); `None` while none does.
+    pub blink: Option<(usize, f32)>,
 }
 
 /// The falling-notes screen for one song.
@@ -1308,6 +1311,10 @@ impl Screen {
                         .flatten(),
                 },
                 keys,
+                blink: match shown.blink {
+                    Some((blinking, strength)) if blinking == part && !is_guide => strength,
+                    _ => 0.0,
+                },
             };
             // Guides fall in the drum strip, which every frame shares: the first draws them.
             let column = if is_guide || on_every {
@@ -2489,6 +2496,7 @@ mod tests {
             muted_lanes: [false; DrumLane::ALL.len()],
             solo_lanes: [false; DrumLane::ALL.len()],
             focus: 0,
+            blink: None,
         };
         let size = (1280.0, 720.0);
         let strip = screen
@@ -2538,6 +2546,7 @@ mod tests {
             muted_lanes: [false; DrumLane::ALL.len()],
             solo_lanes: [false; DrumLane::ALL.len()],
             focus: 0,
+            blink: None,
         };
         let plain = shown(&[false; 3], &[false; 3]);
         assert!(!silent(Some(0), plain) && !silent(None, plain));
@@ -2585,6 +2594,7 @@ mod tests {
             muted_lanes: [false; DrumLane::ALL.len()],
             solo_lanes: [false; DrumLane::ALL.len()],
             focus: 0,
+            blink: None,
         };
         let some = shown(&[false, true, false], &[true, true, false]);
         assert!(hidden(0, some), "hidden, not played");
@@ -2727,6 +2737,7 @@ mod tests {
             muted_lanes: [false; DrumLane::ALL.len()],
             solo_lanes: [false; DrumLane::ALL.len()],
             focus: 0,
+            blink: None,
         };
         // The every column first, both parts' keys; then the parts' own columns as played: the
         // first holds the part not played, so it is empty, the second the bass.
@@ -2892,6 +2903,7 @@ mod tests {
             muted_lanes: [false; DrumLane::ALL.len()],
             solo_lanes: [false; DrumLane::ALL.len()],
             focus,
+            blink: None,
         };
         let melody = screen.focus_hidden(&shown(1, &[]));
         assert_eq!(melody, [true, false, true, true, true], "the melody alone");
@@ -3009,6 +3021,7 @@ mod tests {
                 muted_lanes: [false; DrumLane::ALL.len()],
                 solo_lanes: [false; DrumLane::ALL.len()],
                 focus: 0,
+                blink: None,
             };
             let strip = screen.drum_strip(&Text::debug(), english(), shown, width);
             strip.expect("drum strip").lane_w
@@ -3130,6 +3143,7 @@ mod tests {
                 muted_lanes: [false; DrumLane::ALL.len()],
                 solo_lanes: [false; DrumLane::ALL.len()],
                 focus: 0,
+                blink: None,
             };
             let (column, numbers) = screen.columns_kept(&shown);
             (

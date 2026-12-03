@@ -5,7 +5,7 @@
 
 use pm_song::Note;
 use sdl3::pixels::Color;
-use sdl3::render::{FPoint, FRect, WindowCanvas};
+use sdl3::render::{BlendMode, FPoint, FRect, WindowCanvas};
 
 use crate::color::{Coloring, Rgb, shade, text_on, tint};
 use crate::keyboard::{Keyboard, note_name};
@@ -284,6 +284,37 @@ pub struct Paint {
     pub coloring: Coloring,
     /// Which keys' notes this draw paints.
     pub keys: Keys,
+    /// How strongly the notes are washed in white while their part blinks, from 0 (not at all)
+    /// to 1: see [`blink_strength`].
+    pub blink: f32,
+}
+
+/// How long a part's notes blink after its number is clicked in the Parts panel.
+pub const BLINK_FOR: std::time::Duration = std::time::Duration::from_secs(2);
+
+/// How strongly a part's notes are washed in white `since` its number was clicked: two smooth
+/// pulses over [`BLINK_FOR`], each rising from nothing to full and back; `None` once it is over.
+/// A wash, not the light double edge a sounding note has, so the two never read alike.
+pub fn blink_strength(since: std::time::Duration) -> Option<f32> {
+    if since >= BLINK_FOR {
+        return None;
+    }
+    let pulses = 2.0;
+    let t = since.as_secs_f32() / BLINK_FOR.as_secs_f32() * pulses;
+    Some((std::f32::consts::PI * t).sin().powi(2))
+}
+
+/// Washes `rect` in white at `strength`, from 0 to 1, for a blinking part's note.
+fn draw_blink(canvas: &mut WindowCanvas, rect: FRect, strength: f32) -> Result<(), sdl3::Error> {
+    if strength <= 0.0 {
+        return Ok(());
+    }
+    let alpha = (strength.min(1.0) * 170.0) as u8;
+    canvas.set_blend_mode(BlendMode::Blend);
+    canvas.set_draw_color(Color::RGBA(255, 255, 255, alpha));
+    canvas.fill_rect(rect)?;
+    canvas.set_blend_mode(BlendMode::None);
+    Ok(())
 }
 
 /// Which keys' notes one draw paints. The notes are drawn in two passes over every part,
@@ -421,6 +452,7 @@ impl PartView for PianoRoll {
             canvas.fill_rect(rect)?;
             canvas.set_draw_color(rgb(edge));
             canvas.draw_rect(rect)?;
+            draw_blink(canvas, rect, paint.blink)?;
             if sounding && rect.w > 4.0 && rect.h > 4.0 {
                 // A second line inside the first, so the light edge reads at a glance.
                 let inner = FRect::new(rect.x + 1.0, rect.y + 1.0, rect.w - 2.0, rect.h - 2.0);
@@ -640,6 +672,7 @@ impl PartView for DrumLanes {
             canvas.fill_rect(rect)?;
             canvas.set_draw_color(rgb(shade(fill, 0.55)));
             canvas.draw_rect(rect)?;
+            draw_blink(canvas, rect, paint.blink)?;
             if let Some(mark) = level_line(rect, level) {
                 canvas.set_draw_color(rgb(line));
                 canvas.fill_rect(mark)?;
@@ -822,6 +855,19 @@ mod tests {
         assert_eq!(Keys::PASSES, [Keys::White, Keys::Black]);
         assert!(Keys::White.paints(false) && !Keys::White.paints(true));
         assert!(Keys::Black.paints(true) && !Keys::Black.paints(false));
+    }
+
+    #[test]
+    fn a_blink_is_two_smooth_pulses_and_then_over() {
+        use std::time::Duration;
+        let at = |ms: u64| blink_strength(Duration::from_millis(ms));
+        let quarter = BLINK_FOR.as_millis() as u64 / 4;
+        // Dark at the start, between the pulses and at the end; full at each pulse's middle.
+        assert!(at(0).unwrap() < 0.01);
+        assert!(at(quarter).unwrap() > 0.99);
+        assert!(at(2 * quarter).unwrap() < 0.01);
+        assert!(at(3 * quarter).unwrap() > 0.99);
+        assert_eq!(at(4 * quarter), None);
     }
 
     fn at(start_ms: u64, key: u8) -> Note {

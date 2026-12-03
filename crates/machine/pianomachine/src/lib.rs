@@ -1510,6 +1510,7 @@ impl Loaded {
     ) -> Shown<'a> {
         Shown {
             focus: self.focus(),
+            blink: None,
             lyrics,
             scheme,
             roll_chords: RollChords::Off,
@@ -1831,6 +1832,9 @@ struct App {
     settings: Settings,
     /// A short notice and when it was given, shown for [`NOTICE_FOR`].
     notice: Option<(String, Instant)>,
+    /// The part whose number was last clicked in the Parts panel and when: its notes blink on
+    /// every column for [`pm_display::view::BLINK_FOR`].
+    blink: Option<(usize, Instant)>,
     /// While the seek bar is dragged, the last position sought.
     dragging: Option<u64>,
     /// A finger down over something that scrolls, until it is lifted: see [`touch`].
@@ -3289,6 +3293,12 @@ impl App {
                 }
             }
             PartsHit::Column(part) => self.step_column(part, false),
+            PartsHit::Number(part) => {
+                self.blink = Some((part, Instant::now()));
+                if let Some(loaded) = &mut self.loaded {
+                    loaded.pick(part);
+                }
+            }
             PartsHit::Select(part) => {
                 if let Some(loaded) = &mut self.loaded {
                     loaded.pick(part);
@@ -3431,7 +3441,14 @@ impl App {
         let (r, g, b) = pm_display::ui::theme::STAGE;
         canvas.set_draw_color(sdl3::pixels::Color::RGB(r, g, b));
         canvas.clear();
+        let blink = self.blink.and_then(|(part, since)| {
+            pm_display::view::blink_strength(since.elapsed()).map(|strength| (part, strength))
+        });
+        if blink.is_none() {
+            self.blink = None;
+        }
         let shown = self.loaded.as_ref().map(|l| Shown {
+            blink,
             roll_chords: self.roll_chords,
             beat_lines: self.beat_lines,
             last_chord: self.last_chord,
@@ -5934,6 +5951,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         dragging: None,
         touch: None,
         frame_at: Instant::now(),
+        blink: None,
         pointer: None,
         lyric_text,
         lyrics_shown: args.lyrics,
