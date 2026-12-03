@@ -619,6 +619,7 @@ fn view(rows: &mut Rows, state: &PanelState) {
     );
     rows.end();
     let colors = w("panel-colors");
+    let (soft, soft_hint) = (w("panel-soft-colors"), w("panel-soft-colors-hint"));
     let schemes: Vec<String> = Scheme::ALL.iter().map(|s| s.label(rows.words)).collect();
     let chosen = Scheme::ALL.iter().position(|&s| s == c.scheme);
     let (drums, drums_hint, lights) = (
@@ -638,6 +639,11 @@ fn view(rows: &mut Rows, state: &PanelState) {
                 .map(|&s| SideHit::Control(ControlHit::Scheme(s)))
                 .collect(),
         ),
+    );
+    rows.row(
+        &soft,
+        Some(&soft_hint),
+        Control::Switch(c.soft_colors, SideHit::Control(ControlHit::SoftColors)),
     );
     rows.row(
         &drums,

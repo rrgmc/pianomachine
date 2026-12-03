@@ -29,6 +29,8 @@ pub struct Controls {
     pub auto_fit: bool,
     /// The color scheme, its button lit.
     pub scheme: Scheme,
+    /// Whether the note colors are softened, in every scheme.
+    pub soft_colors: bool,
     /// The position, in microseconds.
     pub now_us: u64,
     /// The song's length, in microseconds.
@@ -88,6 +90,8 @@ pub enum ControlHit {
     AutoFit,
     /// This color scheme, as F1 or F2.
     Scheme(Scheme),
+    /// The note colors softened or at full brightness, as F3.
+    SoftColors,
     /// The seek bar, at this position in microseconds.
     Seek(u64),
     /// A packaged song's parts by channel or curated, as `C`.

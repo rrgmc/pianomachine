@@ -56,6 +56,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [The keyboard leaves out stray notes](display.md#the-keyboard-leaves-out-stray-notes)
 - [Drums fall in lanes beside the keyboard](display.md#drums-fall-in-lanes-beside-the-keyboard)
 - [A note's color is its pitch class](display.md#a-notes-color-is-its-pitch-class)
+- [Every note color can be drawn softer](display.md#every-note-color-can-be-drawn-softer)
 - [Lyrics are shown as KaraokeMachine shows them](display.md#lyrics-are-shown-as-karaokemachine-shows-them)
 - [A file's own chord marks are kept, and can be shown over the lyrics](display.md#a-files-own-chord-marks-are-kept-and-can-be-shown-over-the-lyrics)
 - [Chords can be shown on the piano rolls, from the chart or detected per part](display.md#chords-can-be-shown-on-the-piano-rolls-from-the-chart-or-detected-per-part)

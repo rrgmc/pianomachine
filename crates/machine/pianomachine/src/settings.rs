@@ -194,6 +194,8 @@ pub struct DisplaySettings {
     pub y: Option<i32>,
     /// How notes are colored (F1, F2), as `--colors` names it: `pitch` or `part`.
     pub colors: String,
+    /// Whether every note color is drawn softened, at 45% of its brightness (F3).
+    pub soft_colors: bool,
     /// Whether the song list shows the songs as a table rather than a grid.
     pub song_table: bool,
     /// Whether the General MIDI instrument names that name a part are said in the app's language
@@ -234,6 +236,7 @@ impl Default for DisplaySettings {
             x: None,
             y: None,
             colors: scheme_name(Scheme::default()).to_owned(),
+            soft_colors: false,
             translate_instruments: true,
             song_table: false,
             chords: false,
