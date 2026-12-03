@@ -1,2 +1,0 @@
-- G shows each part's timeline in the Parts panel in place of its roles: where in the song it plays and how busily, with a line where the song is now. It is remembered; `--timelines` turns it on for a run.
-- On a computer the window opens where it was left, at the size it was left, as in KaraokeMachine; a place on a monitor no longer connected is ignored and the window is centered.

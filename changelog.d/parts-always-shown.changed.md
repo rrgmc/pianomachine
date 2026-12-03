@@ -1,3 +1,0 @@
-- One part always falls again: the last part with Play or View cannot be given Hear or Off, and a notice says why.
-- The Parts panel's Pin now pins every panel: Practice, View and Settings open beside the notes too, or all over them.
-- Tab, and the Parts tab, step the Parts panel through open, slim and closed; the slim panel shows each part's name and Solo, and Show every part, Reset and Views as pictures.

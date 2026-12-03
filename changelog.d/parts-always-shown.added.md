@@ -1,1 +1,0 @@
-- A button beside Pin in the Parts panel shows the parts' timelines, as G does, for tablets.

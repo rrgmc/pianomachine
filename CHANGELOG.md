@@ -5,6 +5,66 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.9.0] - 2026-12-03
+
+### Added
+
+- The Settings panel chooses the sound bank: **Choose…** picks a `.sf2` file, which is remembered, and **Default** goes back to Colombo.
+- On an iPad the Colombo download waits until you tap **Download**, in a notice over the song or in Settings.
+- The screen stays on only while a song plays, and on an iPad the song pauses when you leave the app.
+- On an iPad, the Settings panel pairs a Bluetooth MIDI keyboard: **Pair…** under Bluetooth MIDI shows the system's pairing sheet.
+- On the iPad, Settings has Keep the screen on: Never, While a song plays (as before) or Always.
+- F10 opens the packages folder in the file manager, as in KaraokeMachine.
+- A button beside Pin in the Parts panel shows the parts' timelines, as G does, for tablets.
+- Each release has the iPad app, as an unsigned `.ipa` that you sign with your own Apple ID to install.
+- G shows each part's timeline in the Parts panel in place of its roles: where in the song it plays and how busily, with a line where the song is now. It is remembered; `--timelines` turns it on for a run.
+- On a computer the window opens where it was left, at the size it was left, as in KaraokeMachine; a place on a monitor no longer connected is ignored and the window is centered.
+- The song list can be a table: a line a song with a column each for the title, the artist, the length and the parts. Two buttons at the right of the filters switch between it and the grid, and the choice is remembered.
+
+### Changed
+
+- The drum lanes are narrower unless you play a part with drums, leaving the keys more room.
+- On the iPad, the light beside each part is always on, in the full and the slim Parts panel; the View panel no longer has its switch there.
+- The lists to pick from (the MIDI ports, the languages, the song's views and Settings) and the keys sheet are drawn in the new colors, with rounded corners; on a tablet each line of a list is as tall as a fingertip.
+- The song screen has a title row and a bottom bar in place of the two rows of buttons and the status line. The title row has the way back to the songs, the song's title and artist, the MIDI instruments, and the Parts, Practice, View and Settings tabs. The bottom bar has Restart, Play, the time, the seek bar, Loop and the speed.
+- Practice, View and Settings open as panels at the right: beside the notes with a mouse, over them on a touch screen. The Settings panel replaces the Settings list, and `--panel practice|view|settings` replaces `--settings-list`.
+- The Parts panel replaces the parts list. Each part has a role: I play, Shown, Heard or Off, with Solo and, with several columns, a chip for its column. The panel gets denser to fit the window and scrolls past that. On a tablet it stays pinned beside the notes until you unpin it.
+- Tab opens and closes the Parts panel; Shift+Tab, Ctrl+Tab and G are gone, and so are the part timelines. `--panel parts|practice|view|settings|none` replaces `--parts-view`, and `--part-timelines` is gone.
+- Right-clicks and middle-clicks on parts no longer play, mute or solo them alone or in pairs.
+- The last part played can be set to Heard or Off: the screen then just shows the song falling.
+- The song list shows each song as a row with a cover, the title and artist, its length and how many parts it has, in as many columns as fit.
+- Filters under the search show All, Recent, Favorites or one package's songs; Ctrl+Left and Ctrl+Right step through them.
+- A star on each song, or Ctrl+D, makes it a favorite; a song opened from the list has the same star in the title row. Recent and Favorites are kept on each device.
+- On a tablet, a list let go while it moves keeps scrolling for a moment, and the empty song list says to copy packages into PianoMachine's folder in the Files app.
+- The notices about the sound bank, the font and song views say what is happening in plain words, without naming command-line options or environment variables.
+- The app remembers whether the Parts panel is slim and whether the panels are pinned, for the next time it starts. The slim panel no longer shows each part's instrument picture.
+- One part always falls again: the last part with Play or View cannot be given Hear or Off, and a notice says why.
+- The Parts panel's Pin now pins every panel: Practice, View and Settings open beside the notes too, or all over them.
+- Tab, and the Parts tab, step the Parts panel through open, slim and closed; the slim panel shows each part's name and Solo, and Show every part, Reset and Views as pictures.
+- The Parts panel shows the roles and Solo as pictures (play, an eye, a loudspeaker, a struck-through circle; headphones for Solo), and the role chosen is lit in its own color: I play yellow, Shown blue, Off red. The column chip shows just the column's number.
+- How many columns there are is set at the top of the Parts panel instead of in the View panel, and By channel moved to the foot of the Parts panel.
+- The Parts panel has a Pin button on a desktop too: pinned it sits beside the notes, unpinned it lies over them. Practice, View and Settings now always open over the notes.
+- Show every part no longer changes the roles: every part falls while it is on, the roles keep their values and can be changed meanwhile, and the button says Showing every part.
+- The slim Parts panel's three buttons under the parts are lower.
+- Tab and the Parts tab only open and close the Parts panel again; a double-arrow button beside its close button makes it slim and back.
+- The slim Parts panel keeps the columns and each part's picture, and a ⋯ button on each part opens a line under it with its roles, column and Solo; several can be open at once.
+- A panel over the notes ends under its last row, as a card with a rounded corner, so the notes still fall below it; a click there reaches the notes. A panel taller than the window still fills it and scrolls.
+- On a tablet, a song with many parts keeps all four role buttons on each part in the Parts panel, and the list scrolls, instead of a single button that steps through the roles.
+- The README is a short page with screenshots; every feature, key and option is in the new user guide, `docs/GUIDE.md`.
+- `PM_DATA` names another data folder for the run, so a trial run reads none of your packages.
+- The piano rolls side by side are now called **columns**, since what a column shows may later be other than a piano roll: the Parts panel's **Columns** stepper, "Column 2" at a column's top, the keys' help and the notices all say so. `--columns`, `--column` and `--column-name` replace `--rolls`, `--roll` and `--roll-name`, which still work, and views saved before load as they were.
+
+### Removed
+
+- The Parts panel's header no longer says how many parts you play and on how many columns.
+- On an iPad, Settings no longer shows the views folder, which cannot usefully change there.
+
+### Fixed
+
+- Adding a newer version of a package replaces the older one instead of asking to rename a file; the copy is named after the package, as in KaraokeMachine.
+- The column of the part picked in the parts list is framed only while that part is played, and only where its notes fall, not over its keys.
+- Note names drawn large on the falling notes, and the loop's A and B marks, sit where they belong again instead of below their notes when the lyrics are shown above the roll.
+
 ## [0.8.0] - 2026-12-02
 
 ### Added
