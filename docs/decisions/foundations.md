@@ -11,7 +11,7 @@ only piano.** Notes fall toward a keyboard in time with the music. The player pi
 will play, which are drawn, and mutes whichever parts they want silent; the rest of the song is their
 accompaniment. It is in the spirit of Synthesia, and follows
 [KaraokeMachine](https://github.com/rrgmc/karaokemachine)'s model: curated song packages made with a
-Package Builder. The original brief is [`docs/PLAN.md`](../PLAN.md).
+Package Builder.
 
 ## What the first version does, and does not
 

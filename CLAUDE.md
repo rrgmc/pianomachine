@@ -12,7 +12,6 @@ A Rust + SDL3 app for learning to play songs from MIDI/KAR files, on any instrum
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) + [`docs/architecture/`](docs/architecture/) | how it is built, and what was found building it |
 | [`docs/plans/`](docs/plans/) | what is being built, in which milestones |
 | [`docs/research/`](docs/research/) | investigations: findings, never commitments |
-| [`docs/PLAN.md`](docs/PLAN.md) | the original brief |
 | [`README.md`](README.md) | the front page, for end users: what it is, screenshots, installing it |
 | [`docs/GUIDE.md`](docs/GUIDE.md) | the user guide: every feature, key and option |
 | [`BUILDING.md`](BUILDING.md) | building, running from source, testing and packaging |
