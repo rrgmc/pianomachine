@@ -112,6 +112,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [The Settings list holds what is changed less often](interface.md#the-settings-list-holds-what-is-changed-less-often)
 - [The player's switches are remembered; a song's are not](interface.md#the-players-switches-are-remembered-a-songs-are-not)
 - [The window opens where it was left](interface.md#the-window-opens-where-it-was-left)
+- [The window title says which version is running](interface.md#the-window-title-says-which-version-is-running)
 - [The keys for MIDI](interface.md#the-keys-for-midi)
 - [The app has a control API, on the loopback address only](interface.md#the-app-has-a-control-api-on-the-loopback-address-only)
 - [The app speaks a language chosen in it](interface.md#the-app-speaks-a-language-chosen-in-it)

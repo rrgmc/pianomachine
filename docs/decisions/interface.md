@@ -840,6 +840,18 @@ screen means it to be there every time; moving it back at each start is the chor
   centered**, so a monitor unplugged since cannot hold the window off screen.
 - A tablet or a phone fills the screen and keeps nothing.
 
+## The window title says which version is running
+
+**The title bar reads `PianoMachine` and the version the app was built from, such as
+`PianoMachine 0.11.0`** (2026-12-03). A player reporting a problem, or checking that an update took,
+has to say which build they are running; the title is in sight whenever the app is, so it needs no
+menu, no About box and no command line.
+
+- **The version is the crate's own**, taken at build time, so it cannot drift from the build.
+- **The title never changes while the app runs**: it says nothing about the song, which is already
+  on the title row inside the window.
+- A tablet or a phone shows no title bar, so nothing changes there.
+
 ## The keys for MIDI
 
 **With the `midi` feature, `O` cycles the output and `I` the input; `T` turns thru on and off**

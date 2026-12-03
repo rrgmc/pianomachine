@@ -5812,6 +5812,10 @@ fn left_press(app: &mut App, canvas: &WindowCanvas, size: (f32, f32), (x, y): (f
 /// Whether the window fills a device's screen, with no place or size of its own to remember.
 const WINDOW_IS_FIXED: bool = cfg!(any(target_os = "android", target_os = "ios"));
 
+/// What the title bar says: the app's name and the version it was built from, so a player can
+/// read which build they are running without looking anywhere else.
+const WINDOW_TITLE: &str = concat!("PianoMachine ", env!("CARGO_PKG_VERSION"));
+
 /// Whether the parts' lights are always on, with no switch: on a tablet or a phone, where a touch
 /// in the side panel turns them off unnoticed and nothing on screen says how they went.
 const LIGHTS_ALWAYS: bool = cfg!(any(target_os = "android", target_os = "ios"));
@@ -5921,7 +5925,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         WindowRect { position, ..saved }
     };
     let mut builder = video.window(
-        "PianoMachine",
+        WINDOW_TITLE,
         windowed.width.max(320),
         windowed.height.max(240),
     );

@@ -37,6 +37,9 @@ every key over the song, grouped by what they are for; **H** or **Esc** closes i
 is too small for all of it, the sheet has pages: **Left** and **Right**, or a click on the sheet, turn them. `pianomachine --help`
 lists every command-line option.
 
+On a computer the window's title bar says **PianoMachine** and the version you are running, such as
+**PianoMachine 0.11.0**, which is what to quote when you report a problem.
+
 ### Language
 
 PianoMachine speaks English and Brazilian Portuguese. It starts in your system's language when it
