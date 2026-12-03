@@ -172,10 +172,10 @@ tasks:
   # Xcode, `xcodegen` and the two iOS Rust targets. See docs/architecture/ios.md.
 
   build:ios:
-    desc: 'The iPad app: the static library, the xcframework, the Xcode project and an unsigned app (SIM=1 simulator only, DEVICE=1 device only, RELEASE=1, NOAPP=1)'
+    desc: 'The iPad app: the static library, the xcframework, the Xcode project and an unsigned app (SIM=1 simulator only, DEVICE=1 device only, RELEASE=1, NOAPP=1; IPA=1 with RELEASE=1 DEVICE=1 packages the release''s unsigned .ipa)'
     platforms: [darwin]
     cmds:
-      - '"{{.SH}}" tools/port/machine/ios/build.sh {{if .RELEASE}}--release{{end}} {{if .SIM}}--sim-only{{end}} {{if .DEVICE}}--device-only{{end}} {{if .NOAPP}}--no-app{{end}} {{.CLI_ARGS}}'
+      - '"{{.SH}}" tools/port/machine/ios/build.sh {{if .RELEASE}}--release{{end}} {{if .SIM}}--sim-only{{end}} {{if .DEVICE}}--device-only{{end}} {{if .NOAPP}}--no-app{{end}} {{if .IPA}}--ipa{{end}} {{.CLI_ARGS}}'
 
   install:ios:
     desc: 'The iPad app, built signed (release) and installed and started on the iPad IPAD (its id from `xcrun devicectl list devices`)'

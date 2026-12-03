@@ -100,3 +100,26 @@ dist_program_icon() { # <program>
     pm-pack) printf 'icon/pm-pack-256.png' ;;
   esac
 }
+
+# -- iOS ---------------------------------------------------------------------------------------------
+
+# An `.ipa` around an unsigned app bundle: a zip holding `Payload/<name>.app` and nothing else. Copied
+# from KaraokeMachine's `dist_ipa`.
+#
+# **There is no `xcodebuild -exportArchive` path to this.** Every export method Apple defines signs,
+# and each needs a certificate and a provisioning profile naming the devices allowed to run the
+# result, so the file would install for its author and nobody else. What ships is unsigned, and the
+# person installing it signs it with their own Apple ID.
+#
+# `ditto` rather than `zip`: a bundle carries symlinks, and a plain zip flattens them.
+dist_ipa() { # <app bundle> <ipa path>
+  local app="$1" ipa="$2" parent stage
+  parent="$(dirname "$ipa")"
+  stage="$parent/Payload"
+  rm -rf "$stage"
+  rm -f "$ipa"
+  mkdir -p "$stage"
+  ditto "$app" "$stage/$(basename "$app")"
+  (cd "$parent" && ditto -c -k --sequesterRsrc --keepParent Payload "$(basename "$ipa")")
+  rm -rf "$stage"
+}

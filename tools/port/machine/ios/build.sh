@@ -5,12 +5,16 @@
 # tools/port/machine/ios/build.sh, without its video decoder.
 #
 #   tools/port/machine/ios/build.sh [--release] [--device-only | --sim-only] [--no-app] [--no-midi]
+#   tools/port/machine/ios/build.sh --release --device-only --ipa
+#                                   # ...and dist/ipa/ios/pianomachine-<version>-ios-unsigned.ipa
 #
 # --device-only  skips the simulator's slice (a whole second SDL build)
 # --sim-only     skips the device's slice, and compiles the app for the simulator
 # --no-app       stops after generating the project
 # --no-midi      builds without MIDI in and out, which is otherwise on: a piano over MIDI is what
 #                the iPad is for
+# --ipa          packages the app just compiled as the release's unsigned .ipa; needs --release and
+#                the device's slice, with MIDI, as KaraokeMachine's --ipa
 #
 # Anything else goes to cargo. Prerequisites, all checked before anything is built:
 #   - Xcode, with the iOS platform (not only the Command Line Tools)
@@ -41,6 +45,7 @@ HEADER=crates/machine/pm-machine-ios/include/pm_machine.h
 SLICES=("device" "sim")
 APP=1
 MIDI=1
+IPA=0
 CARGO_ARGS=()
 for arg in "$@"; do
   case "$arg" in
@@ -48,6 +53,7 @@ for arg in "$@"; do
     --sim-only) SLICES=("sim") ;;
     --no-app) APP=0 ;;
     --no-midi) MIDI=0 ;;
+    --ipa) IPA=1 ;;
     *) CARGO_ARGS+=("$arg") ;;
   esac
 done
@@ -107,6 +113,20 @@ profile="debug"
 for arg in ${CARGO_ARGS+"${CARGO_ARGS[@]}"}; do [ "$arg" = "--release" ] && profile="release"; done
 features=""
 [ "$MIDI" = "1" ] && features="midi"
+
+# **The refusals are about what goes on a release page**: a debug build is slow, a simulator build
+# installs on no iPad, and one without MIDI lacks what the iPad is for; a file name says none of it.
+if [ "$IPA" = "1" ]; then
+  why=""
+  [ "$APP" = "1" ] || why="--ipa packages the app, which --no-app declines to build."
+  [ "$profile" = "release" ] || why="--ipa needs --release; a debug build is not a carrier."
+  [ "${SLICES[*]}" != "sim" ] || why="--ipa needs the device's slice, not --sim-only."
+  [ "$MIDI" = "1" ] || why="--ipa carries MIDI; --no-midi is not a carrier."
+  if [ -n "$why" ]; then
+    echo "$DIST_SCRIPT: $why" >&2
+    exit 2
+  fi
+fi
 
 dist_step "building the app for ${SLICES[*]} (iOS $MIN_IOS, $profile)"
 dist_detail "features: ${features:-<none>}"
@@ -190,6 +210,17 @@ if [ "$APP" = "1" ]; then
   APP_BUNDLE="$PORT/build/dd/Build/Products/$products/PianoMachine.app"
 fi
 
+# -- The carrier ---------------------------------------------------------------------------------
+#
+# Named from Cargo.toml's version, which the check above holds project.yml's copy to; release.sh
+# looks for it under that name.
+if [ "$IPA" = "1" ]; then
+  IPA_PATH="dist/ipa/ios/pianomachine-$version-ios-unsigned.ipa"
+  mkdir -p "$(dirname "$IPA_PATH")"
+  dist_step "packaging the .ipa"
+  dist_ipa "$APP_BUNDLE" "$IPA_PATH"
+fi
+
 echo
 echo "built:"
 for slice in "${SLICES[@]}"; do
@@ -199,4 +230,7 @@ if [ "$APP" = "1" ]; then
   printf '  %-8s %s %s\n' "app" "$(du -sh "$APP_BUNDLE" | cut -f1)" "$APP_BUNDLE"
 else
   printf '  %-8s %s\n' "app" "not compiled: --no-app was given"
+fi
+if [ "$IPA" = "1" ]; then
+  printf '  %-8s %s %s\n' "ipa" "$(du -h "$IPA_PATH" | cut -f1)" "$IPA_PATH"
 fi

@@ -33,7 +33,7 @@ the rest of the song plays along as your accompaniment.
 
 Download the file for your platform from the
 [release page](https://github.com/rrgmc/pianomachine/releases). Each has PianoMachine, the PM
-Package Builder and `pm-pack`.
+Package Builder and `pm-pack`; the iPad's has the app alone.
 
 | Platform | File |
 |---|---|
@@ -41,12 +41,10 @@ Package Builder and `pm-pack`.
 | macOS | `pianomachine-setup-<version>-macos-<arch>.pkg` |
 | Debian, Ubuntu | `pianomachine_<version>-1_amd64.deb` (or `_arm64`): `sudo apt install ./pianomachine_<version>-1_amd64.deb` |
 | Other Linux | `pianomachine-<version>-x86_64-unknown-linux-gnu.tar.gz` (run `./install.sh`) or `pianomachine-portable-<version>-linux-x86_64.tar.gz` (or `aarch64`) |
+| iPad | `pianomachine-<version>-ios-unsigned.ipa`: sign it with your own Apple ID, using a sideloading tool on a computer, to install it |
 
 Double-click a `.pmpkg` package to add it to PianoMachine. The portable copies and the tarball
 register no file types: run `pianomachine --register` and `pm-package-builder --register` for that.
-
-An iPad version runs, but is not released yet; it is built from source
-([`BUILDING.md`](BUILDING.md#the-ipad-app)).
 
 ## Using it
 

@@ -23,6 +23,7 @@ packages what is staged.
 | `tools/platform/linux/portable.sh` | the Linux portable copy, in Docker | `dist/portable/linux/...tar.gz` |
 | `tools/platform/macos/app-bundle.sh` | an `.app` per windowed program | `dist/macos/*.app` |
 | `tools/platform/macos/installer.sh` | the `.pkg` (`--notarize` for a release) | `dist/setup/macos/pianomachine-setup-<v>-macos-<arch>.pkg` |
+| `tools/port/machine/ios/build.sh --release --device-only --ipa` | the iPad app, unsigned (`dist_ipa`) | `dist/ipa/ios/pianomachine-<v>-ios-unsigned.ipa` |
 | `tools/dist/release.sh` | fills the GitHub release from `dist/` | a draft release, with `SHA256SUMS.txt` |
 
 `tools/dist/common.sh` holds what they share: the version (read from `Cargo.toml`), the platform,
@@ -115,8 +116,9 @@ template does not replace it) runs on a pushed `v*` tag:
 
 1. `tag` checks the tag is `vX.Y.Z[-pre]`, is `v` + `Cargo.toml`'s version and is on the default
    branch.
-2. `windows`, `linux` (ubuntu), `linux-arm64` (`ubuntu-24.04-arm`) and `macos` build and check their
-   carriers in parallel and upload them as artifacts.
+2. `windows`, `linux` (ubuntu), `linux-arm64` (`ubuntu-24.04-arm`), `macos` and `ios` (macOS,
+   no secrets: the `.ipa` is unsigned) build and check their carriers in parallel and upload them
+   as artifacts.
 3. `release` downloads them back under `dist/` and runs `release.sh --upload`, which refuses a
    missing carrier, writes the notes (the version's `CHANGELOG.md` section and a downloads table),
    and creates the **draft** release with every file and `SHA256SUMS.txt`.
@@ -140,5 +142,5 @@ one is missing.
 
 **Run by hand with no tag it is a dry run**: `gh workflow run release.yml --ref <branch>` builds
 and checks every carrier from that branch, keeps them as the run's artifacts (`windows`, `linux`,
-`linux-arm64`, and `macos` when the secrets are set) and skips `release`. With `-f tag=v<version>` it
+`linux-arm64`, `ios`, and `macos` when the secrets are set) and skips `release`. With `-f tag=v<version>` it
 builds that pushed tag again and refills its draft.

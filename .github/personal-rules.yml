@@ -18,4 +18,8 @@ custom: [release]
 #     native: rust          # android only: the native library it bundles: rust | go | none
 #     build: bash tools/port/tv/build.sh   # other only: builds it without signing
 #     release-only: true    # only the release builds it; CI has no job for it
-components: []
+components:
+  - name: ios
+    language: ios
+    path: tools/port/machine/ios
+    release-only: true
