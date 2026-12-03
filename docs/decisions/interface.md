@@ -59,6 +59,12 @@ a row never drops below the 44-point touch size, so a song of two dozen parts sc
 is set up in this panel, and seeing every part at once while doing it is worth more than room for
 the notes; a list that scrolls hides parts that matter.
 
+**A denser Parts layout is taken only when its rows are lower** (2026-12-02). On a tablet a dense
+row is as tall as a compact one, since neither drops below the touch size, so dense saved nothing
+there: it hid the four roles behind one button and the list scrolled all the same. Where dense
+gains no room, the panel stays compact and scrolls; on a desktop, where dense rows are lower, it
+is unchanged.
+
 **On a desktop the Parts panel stays beside the notes; on a tablet the panels slide over them,
 and the Parts panel can be pinned beside them, which it is at first** (2026-12-02). A wide window
 has room for the panel and the notes together. A tablet has less, so a panel covers the notes and
