@@ -93,8 +93,10 @@ of a solo, lights no keys.
 - **Shift+K** (or **Name repeated notes** in the View panel) names only the first note of a run of the same note in a
   part; after a rest of a second or more, the note is named again. Start with
   `--repeated-names off` for this.
-- **F1** and **F2** (or **Colors** in the View panel) color the notes by pitch (every C one
-  color, every F another) or by part. Start with `--colors part` to color by part.
+- **F1** and **F2** (or **Colors** in the View panel) color the notes by pitch or by part. By
+  pitch, the white keys take the rainbow's colors in order up the scale, the same in every octave:
+  C red, D orange, E yellow, F green, G blue, A purple, B pink; a sharp is a darker shade of the
+  note below it. Start with `--colors part` to color by part.
 
 ### One part at a time
 

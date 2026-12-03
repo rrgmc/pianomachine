@@ -359,6 +359,13 @@ a kit is laid out from the drummer's seat.
 **Each pitch class has a fixed color, the same in every octave**: every C one color, every F
 another (2026-11-30). Keys and falling notes are labeled with the note name.
 
+**The white keys take the rainbow's basic colors in order up the scale: C red, D orange, E yellow,
+F green, G blue, A purple, B pink**, and a sharp a darker shade of the note below it (2026-12-03;
+before, C green, D yellow, E orange, F blue, G purple, A red, B cyan). Plain, named colors in an
+order already known are easier to remember than a mapping to learn key by key: knowing that C is
+red and the rest follow the rainbow gives every key. It is the usual mapping in music teaching, as
+on colored bells. The pitch colors are their own palette, apart from the part colors.
+
 **Every name is shown whole: one too wide for its key or note is stacked, its letter above its
 sharp** (2026-12-01; before, a sharp's name was left off a narrow key or note). The name is what
 the player reads to find the key, and a black-key note was the one left unnamed. Only a box too

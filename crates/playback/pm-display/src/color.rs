@@ -4,15 +4,16 @@
 /// An RGB color.
 pub type Rgb = (u8, u8, u8);
 
-/// The color of each white note, C D E F G A B.
+/// The color of each white note, C D E F G A B: the rainbow's basic colors in order up the
+/// scale, so the order is all a player has to remember.
 const WHITE_NOTES: [Rgb; 7] = [
-    (70, 200, 100),  // C green
-    (235, 205, 60),  // D yellow
-    (245, 140, 50),  // E orange
-    (70, 130, 240),  // F blue
-    (160, 100, 225), // G purple
-    (230, 75, 90),   // A red
-    (60, 200, 210),  // B cyan
+    (235, 60, 60),  // C red
+    (245, 145, 40), // D orange
+    (240, 220, 50), // E yellow
+    (60, 195, 80),  // F green
+    (55, 125, 245), // G blue
+    (155, 90, 225), // A purple
+    (235, 90, 185), // B pink
 ];
 
 /// The color of `key`'s pitch class. A sharp is a darker shade of the note below it.
@@ -179,10 +180,10 @@ mod tests {
 
     #[test]
     fn text_is_dark_on_light_fills_and_light_on_dark_ones() {
-        let on_yellow = text_on(pitch_class(62));
-        assert!(on_yellow.0 < 100, "dark on D yellow");
-        let on_f_sharp = text_on(pitch_class(66));
-        assert!(on_f_sharp.0 > 200, "light on F# dark blue");
+        let on_yellow = text_on(pitch_class(64));
+        assert!(on_yellow.0 < 100, "dark on E yellow");
+        let on_g_sharp = text_on(pitch_class(68));
+        assert!(on_g_sharp.0 > 200, "light on G# dark blue");
         assert!(text_on((20, 20, 24)).0 > 200, "light on a black key");
         assert!(text_on((235, 235, 230)).0 < 100, "dark on a white key");
     }
@@ -238,9 +239,9 @@ mod tests {
     #[test]
     fn same_color_in_every_octave_and_sharps_darker() {
         assert_eq!(pitch_class(60), pitch_class(72));
-        assert_eq!(pitch_class(60), (70, 200, 100));
-        assert_eq!(pitch_class(65), (70, 130, 240));
+        assert_eq!(pitch_class(60), (235, 60, 60));
+        assert_eq!(pitch_class(65), (60, 195, 80));
         let (r, g, b) = pitch_class(61);
-        assert!(r < 70 && g < 200 && b < 100);
+        assert!(r < 235 && g < 60 && b < 60);
     }
 }
