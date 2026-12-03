@@ -3439,11 +3439,6 @@ impl App {
                 self.step_column(part, false);
             }
             PartsHit::Role(part, role) => self.set_role(part, role),
-            PartsHit::NextRole(part) => {
-                if let Some(role) = self.loaded.as_ref().and_then(|l| l.role(part)) {
-                    self.set_role(part, role.next());
-                }
-            }
             PartsHit::Solo(part) => self.toggle_solo(part),
             PartsHit::Open(part) => {
                 if let Some(at) = self.parts_opened.iter().position(|&p| p == part) {
@@ -3496,29 +3491,18 @@ impl App {
         }
     }
 
-    /// A right-click on the Parts panel's `hit`: on a part's Play or Shown button (or the dense
-    /// layout's role button), gives the part that role and takes every other part on its column
-    /// off the screen, keeping whether each is heard. Any other button does nothing.
+    /// A right-click on the Parts panel's `hit`: on a part's Play or Shown button, gives the
+    /// part that role and takes every other part on its column off the screen, keeping whether
+    /// each is heard. Any other button does nothing.
     fn parts_right_click(&mut self, hit: PartsHit) {
-        let Some(loaded) = &self.loaded else {
+        if self.loaded.is_none() {
             return;
-        };
+        }
         let (part, role) = match hit {
             PartsHit::Column(part) => {
                 return self.change_columns(|loaded| loaded.new_column(part));
             }
             PartsHit::Role(part, role @ (Role::Play | Role::Shown)) => (part, role),
-            PartsHit::NextRole(part) => {
-                let (Some(&played), Some(&muted)) =
-                    (loaded.played.get(part), loaded.muted.get(part))
-                else {
-                    return;
-                };
-                match Role::of(played, muted) {
-                    role @ (Role::Play | Role::Shown) => (part, role),
-                    _ => (part, Role::Shown),
-                }
-            }
             _ => return,
         };
         let (_, muted) = role.switches();
