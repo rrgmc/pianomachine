@@ -328,8 +328,11 @@ impl Screen {
     /// A white key's width the drum lanes leave the keys before taking their own, in pixels, with
     /// note names hidden; shown, [`view::WHITE_FOR_NAMES`].
     const COMFORT_WHITE: f32 = 22.0;
-    /// The narrowest a drum lane gets to leave the keys room, in pixels.
+    /// The narrowest a drum lane gets however small the font is, in pixels: the floor under
+    /// [`Self::narrowest_lane`].
     const MIN_LANE: f32 = 20.0;
+    /// The room a lane keeps either side of a name turned sideways down it, in pixels.
+    const LANE_NAME_ROOM: f32 = 10.0;
     /// A drum lane's share of its names' width while no drum part is played.
     const NARROW_LANE: f32 = 0.6;
     /// The room between two columns, in pixels.
@@ -963,7 +966,7 @@ impl Screen {
     /// or two, would otherwise get less than [`Screen::COMFORT_WHITE`] a white key, or with note
     /// names shown [`view::WHITE_FOR_NAMES`]; the pads' pictures shrink to fit, and their labels
     /// too, or turn sideways where shrinking would cramp them. With [`Shown::narrow_lanes`] a lane
-    /// is [`Screen::MIN_LANE`] whatever room there is.
+    /// is [`Screen::narrowest_lane`] whatever room there is.
     fn drum_strip(
         &self,
         text: &Text,
@@ -994,17 +997,18 @@ impl Screen {
         // their width to them, down to a narrow lane.
         let (whites, gaps) = self.keys_shown(shown);
         let keys_need = whites * Self::comfort(shown) + gaps + Self::STRIP_GAP;
-        let room = ((width - keys_need) / lanes).max(Self::MIN_LANE);
+        let narrowest = Self::narrowest_lane(small.line_height());
+        let room = ((width - keys_need) / lanes).max(narrowest);
         // Lanes as wide as their names only while a drum part is played: beside a melody played,
         // they are narrower, their names shrunk or turned sideways. Narrow lanes asked for, they
         // stay at their narrowest whatever room there is.
         let named = (label_w + 12.0).max(36.0);
         let wanted = if shown.narrow_lanes {
-            Self::MIN_LANE
+            narrowest
         } else if self.drums_played(falling) {
             named
         } else {
-            (named * Self::NARROW_LANE).max(Self::MIN_LANE)
+            (named * Self::NARROW_LANE).max(narrowest)
         };
         let lane_w = wanted.min(width * Self::DRUM_SHARE / lanes).min(room);
         Some(DrumStrip {
@@ -1012,6 +1016,15 @@ impl Screen {
             lane_w,
             detailed: false,
         })
+    }
+
+    /// The narrowest a drum lane gets, in pixels, with `line_height` the small size's line: a
+    /// name turned sideways down the lane, drawn whole, with [`Self::LANE_NAME_ROOM`] either side
+    /// of its line. It follows the font, which is opened against the display's scale, so a narrow
+    /// lane on a dense screen is as wide against its name as on a plain one, rather than half of
+    /// it; never below [`Self::MIN_LANE`], which holds the lanes open under a tiny font.
+    fn narrowest_lane(line_height: f32) -> f32 {
+        (line_height + Self::LANE_NAME_ROOM).max(Self::MIN_LANE)
     }
 
     /// Where the keys start with `drums` the strip beside them: right of the strip and of the
@@ -2933,7 +2946,7 @@ mod tests {
         let roomy = lane_w(narrow.clone(), &[], 1280.0, false);
         let crowded = lane_w(wide.clone(), &[], 1280.0, false);
         assert!(crowded < roomy, "{crowded} < {roomy}");
-        assert!(crowded >= Screen::MIN_LANE);
+        assert!(crowded >= Screen::narrowest_lane(Text::debug().small().line_height()));
         assert_eq!(
             lane_w(wide, &[], 4000.0, false),
             roomy,
@@ -2961,6 +2974,21 @@ mod tests {
         let drummed = lane_with(narrow, &[], 4000.0, false, true);
         assert!(melody_only < drummed, "{melody_only} < {drummed}");
         assert!((melody_only - drummed * Screen::NARROW_LANE).abs() < 0.01);
+    }
+
+    #[test]
+    fn the_narrowest_drum_lane_follows_the_font() {
+        // The font is opened against the display's scale, so on a dense screen, where a line is
+        // twice as tall, a narrow lane is twice as wide and its turned name reads the same.
+        assert_eq!(Screen::narrowest_lane(17.0), 17.0 + Screen::LANE_NAME_ROOM);
+        assert_eq!(Screen::narrowest_lane(34.0), 34.0 + Screen::LANE_NAME_ROOM);
+        // A tiny font does not shut the lanes: the floor holds them open.
+        assert_eq!(Screen::narrowest_lane(4.0), Screen::MIN_LANE);
+        // A name turned sideways is drawn whole across the lane, at no shrink.
+        for line_height in [8.0, 17.0, 34.0] {
+            let lane_w = Screen::narrowest_lane(line_height);
+            assert_eq!(shrink_to_fit(line_height, lane_w - 4.0), 1.0);
+        }
     }
 
     #[test]
@@ -3006,11 +3034,12 @@ mod tests {
                 .expect("drum strip")
                 .lane_w
         };
+        let narrowest = Screen::narrowest_lane(Text::debug().small().line_height());
         // A drum part is played, and the window is wide: the lanes would take their names' width.
-        assert!(lane_w(false, 4000.0) > Screen::MIN_LANE);
+        assert!(lane_w(false, 4000.0) > narrowest);
         // Asked for narrow lanes, they stay at their narrowest instead, whatever the width.
         for width in [1280.0, 4000.0] {
-            assert_eq!(lane_w(true, width), Screen::MIN_LANE, "at {width}");
+            assert_eq!(lane_w(true, width), narrowest, "at {width}");
         }
     }
 
