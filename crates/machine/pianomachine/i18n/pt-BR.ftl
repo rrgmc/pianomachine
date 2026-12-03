@@ -265,6 +265,7 @@ midi-level = Nível MIDI { $percent }%: as partes da música enviadas nesse volu
 midi-level-no-output = Nível MIDI { $percent }%: escolha uma saída MIDI com O
 midi-list-out = Tocar a música em
 midi-list-out-none = Sintetizador embutido
+midi-list-out-also = … e acender as teclas tocadas nele
 midi-list-in = Acender as teclas tocadas em
 midi-list-in-none = Nenhuma entrada MIDI
 midi-out-back = A saída MIDI { $port } voltou

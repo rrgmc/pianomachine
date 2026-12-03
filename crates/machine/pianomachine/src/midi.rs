@@ -139,20 +139,31 @@ impl MidiState {
         self.choose(Direction::In, next, ports.is_empty())
     }
 
-    /// The list of the ports of `direction` as they are now, on the one chosen.
+    /// The list of the ports of `direction` as they are now, on the one chosen. The output's
+    /// list pairs each output with the input of the same name, where the device has both.
     pub fn port_list(&self, direction: Direction) -> PortList {
-        let (ports, chosen) = match direction {
-            Direction::Out => (Midi::outputs(), &self.output),
-            Direction::In => (Midi::inputs(), &self.input),
-        };
-        PortList::new(direction, ports, chosen.as_deref())
+        match direction {
+            Direction::Out => PortList::outputs(
+                Midi::outputs(),
+                self.output.as_deref(),
+                &Midi::inputs(),
+                self.input.as_deref(),
+            ),
+            Direction::In => PortList::new(Direction::In, Midi::inputs(), self.input.as_deref()),
+        }
     }
 
     /// Chooses what line `line` of `list` is. Returns a notice as [`MidiState::next_output`]
-    /// does.
+    /// does; a line that chooses a port and its input gives none, as both are ports.
     pub fn pick(&mut self, list: &PortList, line: usize) -> Option<String> {
-        let choice = list.choice(line)?;
-        self.choose(list.direction, choice, list.ports.is_empty())
+        match list.choice(line)? {
+            Choice::Nothing => self.choose(list.direction, None, list.no_ports),
+            Choice::Port(name) => self.choose(list.direction, Some(name), list.no_ports),
+            Choice::PortAndInput(name) => {
+                self.choose(Direction::In, Some(name.clone()), false);
+                self.choose(Direction::Out, Some(name), false)
+            }
+        }
     }
 
     /// Chooses `choice` for `direction` (`None`: the built-in synthesizer, or no input), with
@@ -318,14 +329,29 @@ impl MidiState {
     }
 }
 
+/// What picking a line of a [`PortList`] chooses.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Choice {
+    /// The first line: the built-in synthesizer for an output, no input for an input.
+    Nothing,
+    /// The port named, for the list's own direction.
+    Port(String),
+    /// The output port named, and the input port of the same name with it: the one device
+    /// played and read at once.
+    PortAndInput(String),
+}
+
 /// A list of ports open to pick from: the built-in synthesizer (or no input) on its first line,
-/// then the ports as the system listed them when it opened.
+/// then the ports as the system listed them when it opened. In the output's list, an output the
+/// system also lists as an input is followed by a line that chooses both at once.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PortList {
     /// Outputs or inputs.
     pub direction: Direction,
-    /// The ports, from the list's second line.
-    ports: Vec<String>,
+    /// Whether the system listed no port of this direction, which words the first line's notice.
+    no_ports: bool,
+    /// What each line chooses, from the first.
+    lines: Vec<Choice>,
     /// The line the arrows are on.
     selected: usize,
     /// The line chosen now; `None` when the choice is a port not listed.
@@ -335,15 +361,56 @@ pub struct PortList {
 impl PortList {
     /// The list of `ports` for `direction`, on the line `chosen` matches.
     pub fn new(direction: Direction, ports: Vec<String>, chosen: Option<&str>) -> Self {
-        let current = match chosen {
-            None => Some(0),
-            Some(pattern) => find_port(&ports, pattern)
-                .and_then(|name| ports.iter().position(|p| p == name))
-                .map(|i| i + 1),
+        Self::build(direction, ports, chosen, &[], None)
+    }
+
+    /// The list of the output `ports`, on the line `chosen` matches. An output named as one of
+    /// `inputs` is a device with a port each way, so it gets a second line that takes its input
+    /// as well; that line is the one chosen while `chosen_input` is that same port.
+    pub fn outputs(
+        ports: Vec<String>,
+        chosen: Option<&str>,
+        inputs: &[String],
+        chosen_input: Option<&str>,
+    ) -> Self {
+        Self::build(Direction::Out, ports, chosen, inputs, chosen_input)
+    }
+
+    fn build(
+        direction: Direction,
+        ports: Vec<String>,
+        chosen: Option<&str>,
+        inputs: &[String],
+        chosen_input: Option<&str>,
+    ) -> Self {
+        let no_ports = ports.is_empty();
+        let on = |names: &[String], pattern: Option<&str>| {
+            pattern.and_then(|pattern| find_port(names, pattern).map(str::to_owned))
+        };
+        let (port, input) = (on(&ports, chosen), on(inputs, chosen_input));
+        let mut lines = vec![Choice::Nothing];
+        for port in ports {
+            let both = inputs.contains(&port);
+            lines.push(Choice::Port(port.clone()));
+            if both {
+                lines.push(Choice::PortAndInput(port));
+            }
+        }
+        let current = match port {
+            None => chosen.is_none().then_some(0),
+            Some(port) => {
+                let at = |wanted: &Choice| lines.iter().position(|line| line == wanted);
+                (input.as_deref() == Some(port.as_str()))
+                    .then(|| Choice::PortAndInput(port.clone()))
+                    .as_ref()
+                    .and_then(at)
+                    .or_else(|| at(&Choice::Port(port)))
+            }
         };
         Self {
             direction,
-            ports,
+            no_ports,
+            lines,
             selected: current.unwrap_or(0),
             current,
         }
@@ -351,7 +418,7 @@ impl PortList {
 
     /// How many lines the list has.
     fn lines(&self) -> usize {
-        self.ports.len() + 1
+        self.lines.len()
     }
 
     /// Moves the selection by `delta` lines, stopping at the ends.
@@ -367,12 +434,9 @@ impl PortList {
         self.selected
     }
 
-    /// What line `line` chooses: `Some(None)` for the first, `Some(Some(port))` for a port.
-    pub fn choice(&self, line: usize) -> Option<Option<String>> {
-        match line {
-            0 => Some(None),
-            n => self.ports.get(n - 1).cloned().map(Some),
-        }
+    /// What line `line` chooses.
+    pub fn choice(&self, line: usize) -> Option<Choice> {
+        self.lines.get(line).cloned()
     }
 
     /// The list as the screen draws it.
@@ -385,8 +449,14 @@ impl PortList {
             headings: Vec::new(),
             marked: Vec::new(),
             title: say(title),
-            items: std::iter::once(say(first))
-                .chain(self.ports.iter().cloned())
+            items: self
+                .lines
+                .iter()
+                .map(|line| match line {
+                    Choice::Nothing => say(first),
+                    Choice::Port(name) => name.clone(),
+                    Choice::PortAndInput(_) => say("midi-list-out-also"),
+                })
                 .collect(),
             selected: self.selected,
             current: self.current,
@@ -451,8 +521,16 @@ mod tests {
     fn a_port_list_starts_on_the_choice_and_picks_by_line() {
         let list = PortList::new(Direction::Out, ports(), None);
         assert_eq!((list.selected(), list.current), (0, Some(0)));
-        assert_eq!(list.choice(0), Some(None), "the built-in synthesizer");
-        assert_eq!(list.choice(2), Some(Some("loopMIDI Port".into())));
+        assert_eq!(
+            list.choice(0),
+            Some(Choice::Nothing),
+            "the built-in synthesizer"
+        );
+        assert_eq!(
+            list.choice(2),
+            Some(Choice::Port("loopMIDI Port".into())),
+            "a port"
+        );
         assert_eq!(list.choice(3), None);
 
         let list = PortList::new(Direction::Out, ports(), Some("loopmidi"));
@@ -464,6 +542,45 @@ mod tests {
         let list = PortList::new(Direction::In, ports(), Some("Keystation"));
         assert_eq!((list.selected(), list.current), (0, None), "not listed");
         assert_eq!(list.view().items[0], "No MIDI input");
+    }
+
+    #[test]
+    fn an_output_that_is_also_an_input_gets_a_line_for_both() {
+        let inputs = vec!["loopMIDI Port".to_owned(), "Keystation 49".to_owned()];
+        let list = PortList::outputs(ports(), None, &inputs, None);
+        assert_eq!(
+            list.view().items,
+            [
+                "Built-in synthesizer",
+                "Microsoft GS Wavetable Synth",
+                "loopMIDI Port",
+                "… and light the keys played on it",
+            ],
+            "only the output the system also lists as an input is paired"
+        );
+        assert_eq!(
+            list.choice(3),
+            Some(Choice::PortAndInput("loopMIDI Port".into()))
+        );
+
+        let list = PortList::outputs(ports(), Some("loopMIDI Port"), &inputs, None);
+        assert_eq!(list.current, Some(2), "the output alone");
+        let both = PortList::outputs(
+            ports(),
+            Some("loopMIDI Port"),
+            &inputs,
+            Some("loopMIDI Port"),
+        );
+        assert_eq!(both.current, Some(3), "the output with its input");
+        let other = PortList::outputs(ports(), Some("loopMIDI Port"), &inputs, Some("Keystation"));
+        assert_eq!(other.current, Some(2), "another input chosen");
+    }
+
+    #[test]
+    fn an_output_list_without_inputs_is_the_plain_list() {
+        let list = PortList::outputs(ports(), Some("loopmidi"), &[], Some("loopMIDI Port"));
+        assert_eq!(list.view().items.len(), 3);
+        assert_eq!(list.current, Some(2));
     }
 
     #[test]

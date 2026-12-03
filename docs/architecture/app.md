@@ -302,7 +302,10 @@ and `I` call `next_output` and `next_input`, which read the port lists afresh an
 with `next_choice`; `T` calls `toggle_thru`. Shift+O and Shift+I, a click on a port's tag in the title
 row (`FrameHit::Midi`, by `tag_direction`), or Change in the Settings panel open a `PortList` (`MidiState::port_list`:
 the first line the built-in synthesizer or no input, then the ports read afresh, on the one
-chosen), kept in `App::port_list` and drawn as the screen's `ChoiceList`. While it is open it
+chosen), kept in `App::port_list` and drawn as the screen's `ChoiceList`. A `PortList` keeps what
+each of its lines chooses, a `Choice`; the output's list (`PortList::outputs`) also reads the
+input ports, and an output named as one of them gets a `Choice::PortAndInput` line under its own,
+which takes the device both ways. While it is open the list
 takes every key (`port_list_key`) and the first look at a click (`song_click`); a line picked goes
 through `MidiState::pick`, the same `choose` the cycling keys use, so the notices are the same.
 `--port-list out|in` draws one open in a screenshot. `tags` gives the title row's tags; `held` gives the keys

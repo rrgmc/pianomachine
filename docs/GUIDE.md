@@ -489,6 +489,11 @@ pianomachine --midi-out "Roland" --midi-in "Keystation" song.kar
 A device name can be given in part and in any case. The top right always says where the song plays.
 In the device list, pick one with the arrows and **Enter**, or click it; **Esc** closes the list.
 
+**One keyboard, both ways.** In the list of outputs, a device the system also offers as an input
+carries a second line under its name, "… and light the keys played on it". Pick that line and the
+device becomes the output and the input at once, so the song plays on your keyboard and the keys
+you press light up, with no second trip to the input list.
+
 **Output.** Timing, mutes, speed, loop and transpose work the same as on the built-in synthesizer.
 The count-in and metronome play as a wood block on the drum channel. **O** skips the system's own
 software synthesizers and loopback ports; pick those from the list. The device is put in General

@@ -133,6 +133,13 @@ synthesizer with a notice and switches back when the port returns. Built in mile
   `--midi-in NAME` match the exact name first, then ignoring case, then a name that contains it,
   so `--midi-out roland` finds the module without its full name. A name the system gives two
   ports (two of the same device) is numbered from the second, `NAME #2`, so each can be chosen.
+- **The output list offers each device's input with it** (2026-12-03): in the list of MIDI
+  outputs, an output the system also lists as an input is followed by a second line, "… and light
+  the keys played on it", that chooses the device both ways at once. A keyboard is usually played
+  as well as played on, and choosing it twice in two lists is the longer way round; the line is
+  marked as the chosen one while both ports are that device. Ports are taken as one when their
+  names are the same, as thru's rule is. The input list stays plain: an input is not always worth
+  playing the song on, and the output is the choice made first.
 - **Thru: an input's notes can sound with the song, off by default** (2026-11-30). A player with
   a digital piano or a synthesizer hears their own instrument already, so thru would double it; a
   controller keyboard with no sound of its own needs it. It plays note-ons, note-offs and the
