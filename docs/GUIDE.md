@@ -97,6 +97,11 @@ of a solo, lights no keys.
   pitch, the white keys take the rainbow's colors in order up the scale, the same in every octave:
   C red, D orange, E yellow, F green, G blue, A purple, B pink; a sharp is a darker shade of the
   note below it. Start with `--colors part` to color by part.
+- **F3** (or **Softer colors** in the View panel) draws every note color at 45% of its brightness,
+  for a screen that glares less in a dark room. It softens whichever scheme you use, the drum
+  lanes and their pads, the keys the notes light and the colors in the Parts panel, so everything
+  still matches.
+  Start with `--soft-colors on` to have it on from the start.
 
 ### One part at a time
 
@@ -138,7 +143,7 @@ have it off for one run.
 ### Your switches are remembered
 
 The metronome, the count-in and its click volume, the lyrics, the note names, the repeated names,
-auto-fit, always showing the drum lanes, the activity lights, the colors, the language and the instrument names stay as you last set them, the next time you start PianoMachine. On a computer the window also opens where you left it, at the size you left it; if that place is on a monitor that is no longer there, it opens in the middle of the screen. The
+auto-fit, always showing the drum lanes, the activity lights, the colors and softer colors, the language and the instrument names stay as you last set them, the next time you start PianoMachine. On a computer the window also opens where you left it, at the size you left it; if that place is on a monitor that is no longer there, it opens in the middle of the screen. The
 speed, the transpose, the loop and the parts belong to the song, and start afresh with each one;
 to keep a setup of the parts, save it as a [view](#views).
 They are kept in `settings.json`, in `%APPDATA%\PianoMachine` on Windows,
@@ -388,7 +393,7 @@ count-in, the click volume, and the loop, with **Start here**, then **End here**
 The bottom bar's **Loop** button does the same three steps.
 
 The **View** panel has what the screen shows: lyrics, chords over the lyrics, note names, repeated
-note names, how the keys fit, the colors, the drum lanes, the part lights (not on the iPad, where
+note names, how the keys fit, the colors, softer colors, the drum lanes, the part lights (not on the iPad, where
 they are always on), and the columns:
 **Rotate**, and a **Rename** for each (how many is set in the Parts panel). Under **Experimental** is what is still being
 tried: beat lines on the columns, which chords the columns show, and the last chord played.
@@ -693,6 +698,7 @@ program, recenter a stray pitch bend) and its `default_transpose` are applied wh
 | **K** / **Shift+K** | Note names, repeated names |
 | **Z** | Auto-fit the keyboard |
 | **F1** / **F2** | Color by pitch, by part |
+| **F3** | Softer note colors |
 | **O** / **I** | Next MIDI output, input |
 | **Shift+O** / **Shift+I** | List of MIDI outputs, inputs |
 | **T** | MIDI thru |

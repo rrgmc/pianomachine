@@ -109,7 +109,9 @@
 //! a second click takes the column away. Starting it
 //! also colors the notes by part until it ends, then puts the colors back.
 //! **F1** and **F2**, or the View panel's Colors, choose the color scheme: by pitch class or by
-//! part; `--colors pitch|part` at the start.
+//! part; `--colors pitch|part` at the start. **F3**, or the View panel's Softer colors, draws
+//! every note color at 45% of its brightness, for a screen that glares less;
+//! `--soft-colors on|off` at the start.
 //!
 //! Built with the `midi` feature, the song can play through an external synthesizer and the keys
 //! pressed on a MIDI instrument light up: **O** cycles the output (the built-in synthesizer, then
@@ -296,6 +298,7 @@ fn keys_sheet(page: usize) -> HelpSheet {
                 ("Shift+K", "keys-repeated-names"),
                 ("Z", "keys-auto-fit"),
                 ("F1 / F2", "keys-colors"),
+                ("F3", "keys-soft-colors"),
                 ("N", "keys-part-lights"),
                 ("G", "keys-part-timelines"),
                 ("D", "keys-drums-always"),
@@ -341,7 +344,7 @@ const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] 
                      [--transpose N] \
                      [--loop A,B] [--metronome] [--no-count-in] [--click-volume PERCENT] \
                      [--lyrics on|off] [--chords on|off] [--roll-chords off|chart|detected|struck] [--beat-lines on|off] [--last-chord on|off] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--no-lights] [--timelines] [--no-timelines] [--drums] \
-                     [--colors pitch|part] [--api-port N | --no-api] [SONG.mid | PACKAGE.pmpkg]\n       \
+                     [--colors pitch|part] [--soft-colors on|off] [--api-port N | --no-api] [SONG.mid | PACKAGE.pmpkg]\n       \
                      pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT] [--song-language TAG] [--song-language-list] \
                      [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--columns N] \
                      [--column C:N,N]... [--column-name C:NAME]... \
@@ -408,6 +411,8 @@ struct Args {
     auto_fit: bool,
     /// How notes are colored at the start.
     scheme: Scheme,
+    /// Whether the note colors are softened at the start (`--soft-colors`).
+    soft_colors: bool,
     /// The port the API listens on, on the loopback address; `None` with `--no-api`.
     api_port: Option<u16>,
     /// The language for this run (`--locale TAG`), over the one chosen in the app.
@@ -584,6 +589,7 @@ fn parse_args(
         repeated_names: settings.display.repeated_names,
         auto_fit: settings.display.auto_fit,
         scheme: settings.display.scheme(),
+        soft_colors: settings.display.soft_colors,
         api_port: Some(pm_api::DEFAULT_PORT),
         locale: None,
         #[cfg(feature = "midi")]
@@ -706,6 +712,13 @@ fn parse_args(
                     .and_then(|s| s.to_str())
                     .and_then(Scheme::from_name)
                     .context("--colors needs pitch or part")?;
+            }
+            Some("--soft-colors" | "--soft-colours") => {
+                args.soft_colors = match it.next().as_ref().and_then(|s| s.to_str()) {
+                    Some("on") => true,
+                    Some("off") => false,
+                    _ => bail!("--soft-colors needs on or off"),
+                };
             }
             Some("--instrument-names") => {
                 args.translate_instruments = match it.next().as_ref().and_then(|s| s.to_str()) {
@@ -1504,7 +1517,7 @@ impl Loaded {
         &'a self,
         practice: &Practice,
         lyrics: Option<LyricsView<'a>>,
-        scheme: Scheme,
+        (scheme, soft_colors): (Scheme, bool),
         (held, held_drums): (u128, u128),
         (drums_always, note_names, repeated_names, auto_fit): (bool, bool, bool, bool),
     ) -> Shown<'a> {
@@ -1513,6 +1526,7 @@ impl Loaded {
             blink: None,
             lyrics,
             scheme,
+            soft_colors,
             roll_chords: RollChords::Off,
             beat_lines: false,
             last_chord: false,
@@ -1539,8 +1553,13 @@ impl Loaded {
     }
 
     /// The parts list at `now_us`: each part's switches, its color when `scheme` colors by part,
-    /// and, with `lights`, whether a note of it sounds.
-    fn part_lines(&self, now_us: u64, scheme: Scheme, lights: bool) -> Vec<PartLine> {
+    /// softened with `soft`, as its notes are, and, with `lights`, whether a note of it sounds.
+    fn part_lines(
+        &self,
+        now_us: u64,
+        (scheme, soft): (Scheme, bool),
+        lights: bool,
+    ) -> Vec<PartLine> {
         let sounding = lights.then(|| self.sounding(now_us));
         let colors = pm_display::color::part_colors(
             self.parts.parts.iter().map(|part| part.program.is_none()),
@@ -1556,7 +1575,7 @@ impl Loaded {
                 muted: self.muted[i],
                 solo: self.solo[i],
                 column: self.column[i],
-                color: (scheme == Scheme::Part).then(|| colors[i]),
+                color: (scheme == Scheme::Part).then(|| pm_display::color::soften(colors[i], soft)),
                 sounding: sounding.as_ref().map(|s| s[i]),
                 sings: self.sings[i],
                 kind: pm_display::PartKind::of_program(part.program),
@@ -1820,6 +1839,8 @@ struct App {
     auto_fit: bool,
     /// How notes are colored.
     scheme: Scheme,
+    /// Whether the note colors are softened, in every scheme (F3).
+    soft_colors: bool,
     /// The scheme to go back to when the Play all mode ends, if a left-click on the Play all
     /// button began it and turned the colors to by part; `None` if it is off or a right-click
     /// began it.
@@ -2331,7 +2352,7 @@ impl App {
         Some(loaded.shown(
             &self.practice,
             None,
-            self.scheme,
+            (self.scheme, self.soft_colors),
             (0, 0),
             (
                 self.drums_always,
@@ -2891,7 +2912,7 @@ impl App {
     fn overlay(&self) -> Overlay {
         let (now, _) = self.shown_position;
         let parts = self.loaded.as_ref().map_or_else(Vec::new, |loaded| {
-            loaded.part_lines(now, self.scheme, self.lights)
+            loaded.part_lines(now, (self.scheme, self.soft_colors), self.lights)
         });
         // The cursor's column is framed while the Parts panel shows the cursor.
         let parts_cursor = self
@@ -3136,7 +3157,7 @@ impl App {
                         self.beat_lines,
                         self.drums_always,
                     ),
-                    self.scheme,
+                    (self.scheme, self.soft_colors),
                     (now_us, playing),
                     loaded,
                 )
@@ -3205,7 +3226,7 @@ impl App {
     fn parts_lines(&self) -> Vec<PartLine> {
         let (now, _) = self.shown_position;
         self.loaded.as_ref().map_or_else(Vec::new, |loaded| {
-            loaded.part_lines(now, self.scheme, self.lights)
+            loaded.part_lines(now, (self.scheme, self.soft_colors), self.lights)
         })
     }
 
@@ -3464,7 +3485,7 @@ impl App {
             ..l.shown(
                 &self.practice,
                 self.lyrics_view(),
-                self.scheme,
+                (self.scheme, self.soft_colors),
                 held,
                 (
                     self.drums_always,
@@ -4007,6 +4028,7 @@ impl App {
             }
             Keycode::F1 => self.control(ControlHit::Scheme(Scheme::PitchClass)),
             Keycode::F2 => self.control(ControlHit::Scheme(Scheme::Part)),
+            Keycode::F3 => self.control(ControlHit::SoftColors),
             Keycode::R => self.reset_parts(),
             Keycode::C => self.toggle_grouping(),
             Keycode::V => self.control(ControlHit::Views),
@@ -4102,6 +4124,7 @@ impl App {
             ControlHit::RotateColumns => self.rotate_columns(false),
             ControlHit::Chords => self.toggle_chords(),
             ControlHit::RollChords => self.step_roll_chords(true),
+            ControlHit::SoftColors => self.toggle_soft_colors(),
             ControlHit::BeatLines => self.toggle_beat_lines(),
             ControlHit::DrumLanes => self.toggle_drums_always(),
             #[cfg(feature = "midi")]
@@ -4534,6 +4557,20 @@ impl App {
             "notice-last-chord-on"
         } else {
             "notice-last-chord-off"
+        }));
+    }
+
+    /// The note colors softened, or at full brightness (F3, or the View panel's Softer colors),
+    /// remembered. Every scheme is softened alike, and so are the drum lanes, the keys the notes
+    /// light and the Parts panel's colors, so the screen stays of a piece.
+    fn toggle_soft_colors(&mut self) {
+        self.soft_colors = !self.soft_colors;
+        let on = self.soft_colors;
+        self.remember(|s| s.display.soft_colors = on);
+        self.notify(say(if on {
+            "notice-soft-colors-on"
+        } else {
+            "notice-soft-colors-off"
         }));
     }
 
@@ -5408,7 +5445,7 @@ fn controls(
     practice: &Practice,
     (lyrics, names, repeats, auto_fit): (bool, bool, bool, bool),
     (chords, roll_chords, beat_lines, drums_always): (bool, RollChords, bool, bool),
-    scheme: Scheme,
+    (scheme, soft_colors): (Scheme, bool),
     (now_us, playing): (u64, bool),
     loaded: &Loaded,
 ) -> Controls {
@@ -5417,6 +5454,7 @@ fn controls(
         columns: loaded.columns,
         duration_us: loaded.song.duration_us,
         scheme,
+        soft_colors,
         speed: practice.speed,
         transpose: practice.transpose,
         loop_a: practice.loop_a,
@@ -5972,6 +6010,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         repeated_names: args.repeated_names,
         auto_fit: args.auto_fit,
         scheme: args.scheme,
+        soft_colors: args.soft_colors,
         scheme_before_play_all: None,
         reset_asked: None,
         settings,
@@ -6799,7 +6838,7 @@ mod tests {
             let shown = l.shown(
                 &practice,
                 None,
-                Scheme::default(),
+                (Scheme::default(), false),
                 (0, 0),
                 (false, false, false, false),
             );
@@ -6851,7 +6890,7 @@ mod tests {
         let shown = loaded.shown(
             &Practice::default(),
             None,
-            Scheme::default(),
+            (Scheme::default(), false),
             (0, 0),
             (false, true, true, false),
         );
@@ -7134,7 +7173,7 @@ mod tests {
         let shown = loaded.shown(
             &Practice::default(),
             None,
-            Scheme::default(),
+            (Scheme::default(), false),
             (0, 0),
             (false, true, true, false),
         );

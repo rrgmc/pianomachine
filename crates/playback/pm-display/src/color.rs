@@ -135,18 +135,36 @@ pub struct Coloring {
     pub scheme: Scheme,
     /// The part's color in [`Scheme::Part`], from [`part_colors`]; `None` for notes in no part.
     pub part_color: Option<Rgb>,
+    /// Whether the colors are softened, at [`SOFT`] of their own brightness.
+    pub soft: bool,
 }
 
 impl Coloring {
-    /// The color of a note on `key`.
+    /// The color of a note on `key`, softened when [`Coloring::soft`] is on.
     pub fn of(&self, key: u8) -> Rgb {
-        match self.scheme {
+        self.soften(match self.scheme {
             Scheme::PitchClass => pitch_class(key),
             // Every note of a part, black keys too, in its one color: the color says whose note
             // it is, and a black-key note already stands apart by its narrower width.
             Scheme::Part => self.part_color.unwrap_or(NO_PART_COLOR),
-        }
+        })
     }
+
+    /// `color` softened when [`Coloring::soft`] is on: for a note whose color is not the
+    /// scheme's, as a drum hit's is its lane's.
+    pub fn soften(&self, color: Rgb) -> Rgb {
+        soften(color, self.soft)
+    }
+}
+
+/// How bright a note color is drawn with softer colors on: under half its own brightness, enough
+/// to take the glare off a wall of notes while each color stays itself.
+pub const SOFT: f32 = 0.45;
+
+/// `color` as softer colors draws it: itself while `soft` is off, [`SOFT`] of its own brightness
+/// while on.
+pub fn soften(color: Rgb, soft: bool) -> Rgb {
+    if soft { shade(color, SOFT) } else { color }
 }
 
 /// `color` moved toward white by `amount` (0 keeps it, 1 is white).
@@ -196,6 +214,7 @@ mod tests {
         let coloring = |part: Option<usize>| Coloring {
             scheme: Scheme::Part,
             part_color: part.map(|p| colors[p]),
+            soft: false,
         };
         for key in [61, 72, 73] {
             assert_eq!(
@@ -233,6 +252,34 @@ mod tests {
                 PART_COLORS[14],
                 PART_COLORS[2]
             ]
+        );
+    }
+
+    #[test]
+    fn softer_colors_darken_every_scheme_and_leave_the_colors_apart() {
+        let colors = part_colors([false; 2]);
+        let coloring = |scheme, part: usize, soft| Coloring {
+            scheme,
+            part_color: Some(colors[part]),
+            soft,
+        };
+        for (scheme, key) in [(Scheme::PitchClass, 60), (Scheme::Part, 60)] {
+            let (plain, soft) = (
+                coloring(scheme, 0, false).of(key),
+                coloring(scheme, 0, true).of(key),
+            );
+            assert_eq!(soft, shade(plain, SOFT), "{scheme:?} softened");
+            assert!(soft.0 < plain.0 || plain.0 == 0, "{scheme:?} darker");
+        }
+        assert_ne!(
+            coloring(Scheme::Part, 0, true).of(60),
+            coloring(Scheme::Part, 1, true).of(60),
+            "two parts stay apart when softened"
+        );
+        assert_eq!(
+            soften((200, 100, 50), false),
+            (200, 100, 50),
+            "off keeps it"
         );
     }
 

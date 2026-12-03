@@ -644,7 +644,7 @@ impl PartView for DrumLanes {
         for note in notes.iter().filter(|n| n.drums) {
             let lane = DrumLane::of_key(note.key);
             let slot = strip.slot_of_key(note.key);
-            let color = lane.color();
+            let color = paint.coloring.soften(lane.color());
             let muted = paint.silent || frame.muted_lanes[lane as usize];
             if note.start_us <= frame.now_us {
                 if !muted && frame.now_us < note.end_us.max(note.start_us + Self::FLASH_US) {

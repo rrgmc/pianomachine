@@ -198,6 +198,9 @@ pub struct Shown<'a> {
     pub lyrics: Option<LyricsView<'a>>,
     /// How notes are colored.
     pub scheme: Scheme,
+    /// Whether the note colors are softened, in every scheme: each note, drum hit and lit key
+    /// drawn at [`crate::color::SOFT`] of its color's own brightness.
+    pub soft_colors: bool,
     /// Which chords the columns show (experimental): none, the song's chart, or those
     /// detected from each part's notes.
     pub roll_chords: RollChords,
@@ -710,6 +713,7 @@ impl Screen {
         let held_drums = shown.map_or(0, |s| s.held_drums);
         let muted_lanes = shown.map_or([false; DrumLane::ALL.len()], |s| s.muted_lanes);
         let solo_lanes = shown.map_or([false; DrumLane::ALL.len()], |s| s.solo_lanes);
+        let soft_colors = shown.is_some_and(|s| s.soft_colors);
         self.note_spots.borrow_mut().clear();
 
         if let Some(shown) = shown {
@@ -873,6 +877,7 @@ impl Screen {
                 held: held_drums,
                 muted: muted_lanes,
                 solo: solo_lanes,
+                soft: soft_colors,
             };
             draw_pads(canvas, text, overlay.words(), strip, hit_y, keys_h, pads)?;
         }
@@ -1303,6 +1308,7 @@ impl Screen {
                 silent,
                 coloring: Coloring {
                     scheme: shown.scheme,
+                    soft: shown.soft_colors,
                     part_color: (part < self.views.len())
                         .then(|| self.part_colors.get(part).copied())
                         .flatten(),
@@ -1948,6 +1954,8 @@ struct Pads<'a> {
     held: u128,
     muted: [bool; DrumLane::ALL.len()],
     solo: [bool; DrumLane::ALL.len()],
+    /// Whether the lanes' colors are softened, as their hits are.
+    soft: bool,
 }
 
 /// The drum lanes' pads under the line notes reach, each labeled with its drum and lit in the
@@ -1975,11 +1983,8 @@ fn draw_pads(
         let muted = pads.muted[lane as usize];
         let lit = pads.lit.lanes[slot];
         let fill = lit.unwrap_or(if muted { (26, 26, 32) } else { (48, 48, 58) });
-        let stripe = if muted {
-            shade(lane.color(), 0.35)
-        } else {
-            lane.color()
-        };
+        let color = crate::color::soften(lane.color(), pads.soft);
+        let stripe = if muted { shade(color, 0.35) } else { color };
         canvas.set_draw_color(rgb(fill));
         canvas.fill_rect(rect)?;
         canvas.set_draw_color(Color::RGB(20, 20, 26));
@@ -2485,6 +2490,7 @@ mod tests {
             beat_lines: false,
             last_chord: false,
             scheme: Scheme::default(),
+            soft_colors: false,
             held: 0,
             held_drums: 0,
             drums_always: false,
@@ -2535,6 +2541,7 @@ mod tests {
             beat_lines: false,
             last_chord: false,
             scheme: Scheme::default(),
+            soft_colors: false,
             held: 0,
             held_drums: 0,
             drums_always: false,
@@ -2583,6 +2590,7 @@ mod tests {
             beat_lines: false,
             last_chord: false,
             scheme: Scheme::default(),
+            soft_colors: false,
             held: 0,
             held_drums: 0,
             drums_always: false,
@@ -2727,6 +2735,7 @@ mod tests {
             beat_lines: false,
             last_chord: false,
             scheme: Scheme::default(),
+            soft_colors: false,
             held: 0,
             held_drums: 0,
             drums_always: false,
@@ -2892,6 +2901,7 @@ mod tests {
             beat_lines: false,
             last_chord: false,
             scheme: Scheme::default(),
+            soft_colors: false,
             held: 0,
             held_drums: 0,
             drums_always: false,
@@ -3010,6 +3020,7 @@ mod tests {
                 beat_lines: false,
                 last_chord: false,
                 scheme: Scheme::default(),
+                soft_colors: false,
                 held: 0,
                 held_drums: 0,
                 drums_always: false,
@@ -3132,6 +3143,7 @@ mod tests {
                 beat_lines: false,
                 last_chord: false,
                 scheme: Scheme::default(),
+                soft_colors: false,
                 held: 0,
                 held_drums: 0,
                 drums_always: false,

@@ -239,9 +239,14 @@ column skips notes that have ended.
   `note_name` names a key's pitch class.
 - `color`: a fixed color per pitch class, and `text_on` to pick a readable label color on it.
   `Scheme` is the color scheme (`PitchClass`, `Part`);
-  `Coloring { scheme, part }` gives a note's color from its key; the screen
+  `Coloring { scheme, part, soft }` gives a note's color from its key; the screen
   hands each part's view a `Paint` (the `Look` and the `Coloring`), and `Shown::scheme` says
   which scheme a frame uses.
+- Softer colors (`Shown::soft_colors`) scale every note color by `color::SOFT` (0.45), through
+  `color::soften`, which `Coloring` applies to the scheme's colors and to a drum hit's lane
+  color; the drum pads soften their stripes and pictures the same way (`Pads::soft`). The app
+  softens the Parts panel's colors in `Loaded::part_lines`, so the panel and the notes keep
+  matching.
 - Keys and notes are labeled with `draw_label`: on one line at text scale 2 or 1 where it fits
   (`label_fit`), else its characters stacked, else not at all. `Frame::names` (from
   `Shown::note_names`) turns the falling notes' names off, and `Frame::repeated_names` (from

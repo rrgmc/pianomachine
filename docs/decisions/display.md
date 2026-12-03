@@ -427,6 +427,23 @@ either and made four schemes to choose from where two cover what a player needs.
 
 The colors follow the keys notes sound on, so a transposed song is colored as it sounds.
 
+## Every note color can be drawn softer
+
+**A setting draws every note color at 45% of its brightness: F3, the View panel's Softer colors,
+or `--soft-colors on|off` at the start; off by default and remembered** (2026-12-03).
+
+- **Why**: the rainbow pitch colors and the part palette are bright by design, so a wall of
+  falling notes glares, above all in a dark room. Players who find them too strong can take the
+  brightness down without giving up the colors that name the key or the part.
+- **45%**: the brightness dimmed notes are already drawn at, so the softened screen is a shade
+  the app is known to read well at, and the colors stay far enough apart to tell one from another.
+  It scales each color, so each keeps its hue and the palette keeps its ranking.
+- **One setting, the whole screen**: both schemes, the drum hits and their lanes' pads, the keys
+  the notes light and the Parts panel's swatches, numbers and timelines. Softening the notes alone
+  would leave everything that stands for them brighter than the notes themselves.
+- **Not a second palette**: the softer colors are the same colors scaled, not colors of their own,
+  so nothing has to be picked or ranked twice.
+
 ## Lyrics are shown as KaraokeMachine shows them
 
 **When a file has lyrics, they are drawn as KaraokeMachine draws them, in a row of their own above
