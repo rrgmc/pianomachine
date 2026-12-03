@@ -1975,6 +1975,9 @@ struct App {
     spotlight: Option<(usize, Instant)>,
     /// While the seek bar is dragged, the last position sought.
     dragging: Option<u64>,
+    /// While the song list's scroll bar is dragged, how far below the thumb's top it was taken,
+    /// in pixels.
+    scroll_grab: Option<f32>,
     /// A finger down over something that scrolls, until it is lifted: see [`touch`].
     touch: Option<touch::Press>,
     /// What a finger flung keeps scrolling, until it stops or a press stops it.
@@ -3938,6 +3941,9 @@ impl App {
                 filter: self.browser.filter,
                 language: self.browser.language.is_some(),
                 rows: &rows,
+                total: self.browser.results.len(),
+                first: self.browser.first,
+                scrolling: self.scroll_grab.is_some(),
                 selected,
                 subtitle: &subtitle,
                 empty: &empty,
@@ -3990,6 +3996,7 @@ impl App {
                     self.toggle_favorite(index);
                 }
             }
+            Some(BrowserHit::Scrollbar) => self.press_scrollbar(layout, y),
             Some(BrowserHit::Back) => self.browsing = false,
             Some(BrowserHit::Table(table)) => self.remember(|s| s.display.song_table = table),
             Some(BrowserHit::Language) => {
@@ -3999,6 +4006,35 @@ impl App {
                 ));
             }
         }
+    }
+
+    /// A press on the song list's scroll bar at height `y`: takes the thumb where it was pressed,
+    /// or, pressed off it, by its middle, moving it there at once.
+    fn press_scrollbar(&mut self, layout: &BrowserLayout, y: f32) {
+        let Some(thumb) = layout.thumb(self.browser.results.len(), self.browser.first) else {
+            return;
+        };
+        let grab = if (thumb.y..thumb.y + thumb.h).contains(&y) {
+            y - thumb.y
+        } else {
+            thumb.h / 2.0
+        };
+        self.scroll_grab = Some(grab);
+        self.drag_scrollbar(layout, y);
+    }
+
+    /// The song list's scroll bar, taken, dragged to height `y`.
+    fn drag_scrollbar(&mut self, layout: &BrowserLayout, y: f32) {
+        let Some(grab) = self.scroll_grab else {
+            return;
+        };
+        let grid = Grid {
+            cols: layout.cols,
+            rows: layout.rows,
+        };
+        let line = layout.scroll_line_at(self.browser.results.len(), y, grab);
+        let now = self.browser.first / layout.cols.max(1);
+        self.browser.scroll_by(line as isize - now as isize, grid);
     }
 
     /// Chooses line `line` of the songs' languages, remembers it and closes the list.
@@ -6312,6 +6348,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         practice: args.practice.clone(),
         notice: None,
         dragging: None,
+        scroll_grab: None,
         touch: None,
         frame_at: Instant::now(),
         spotlight: None,
@@ -6569,7 +6606,12 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                     let scale = pixels.0 / points_w.max(1) as f32;
                     let at = (x * scale, y * scale);
                     app.fling = None;
-                    if which == TOUCH_MOUSE && app.touch_waits(pixels, at) {
+                    // A finger on the song list's scroll bar drags it, as the mouse does.
+                    let on_bar = app.browsing
+                        && !app.list_open()
+                        && app.browser_layout(&canvas).hit(0, at.0, at.1)
+                            == Some(BrowserHit::Scrollbar);
+                    if which == TOUCH_MOUSE && !on_bar && app.touch_waits(pixels, at) {
                         app.touch = Some(touch::Press::new(at, Instant::now()));
                     } else {
                         left_press(&mut app, &canvas, pixels, at);
@@ -6611,6 +6653,10 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                     if app.dragging.is_some() && !app.browsing {
                         app.drag_seek(pixels, x * scale);
                     }
+                    if app.scroll_grab.is_some() && app.browsing {
+                        let layout = app.browser_layout(&canvas);
+                        app.drag_scrollbar(&layout, y * scale);
+                    }
                 }
                 Event::Window {
                     win_event: WindowEvent::MouseLeave,
@@ -6640,6 +6686,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                         }
                     }
                     app.dragging = None;
+                    app.scroll_grab = None;
                 }
                 // A file dropped on the window, and on macOS a double-clicked one: SDL's Cocoa
                 // backend delivers LaunchServices' open-document event as a drop. On iOS a file

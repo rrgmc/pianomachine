@@ -64,6 +64,8 @@ pub enum BrowserHit {
     Back,
     /// The songs as a table (`true`) or as a grid.
     Table(bool),
+    /// The scroll bar at the right of the songs, which a press drags.
+    Scrollbar,
 }
 
 /// What the list's layout depends on: the window, the scale, and the filters.
@@ -100,6 +102,12 @@ pub struct BrowserView<'a> {
     pub language: bool,
     /// The rows in view, from the list's first.
     pub rows: &'a [BrowserRow],
+    /// How many songs the list has, in view or not, for the scroll bar.
+    pub total: usize,
+    /// Which of the list's songs is the first in view, for the scroll bar.
+    pub first: usize,
+    /// Whether the scroll bar is being dragged, so its thumb is drawn lit.
+    pub scrolling: bool,
     /// Which of `rows` is selected, if it is in view.
     pub selected: Option<usize>,
     /// Under the product's name: how many songs there are, and in how many packages.
@@ -135,6 +143,10 @@ pub struct BrowserLayout {
     cell: (f32, f32, f32),
     /// The footer's line.
     footer: FRect,
+    /// The scroll bar's track, in the margin right of the songs.
+    track: FRect,
+    /// Where a press takes the scroll bar: the whole margin right of the songs.
+    bar: FRect,
     /// Whether the songs are a table: one column of lines, under a line naming the columns.
     table: bool,
     size: (f32, f32),
@@ -320,6 +332,15 @@ impl BrowserLayout {
             s.pt(52.0).max(text.line_height() + small) + 2.0 * s.pt(10.0)
         };
         let rows = (((list.h + cell_gap) / (cell_h + cell_gap)).floor() as usize).max(1);
+        let list_right = list.x + list.w;
+        let track_w = s.pt(8.0);
+        let track = FRect::new(
+            list_right + (width - list_right - track_w) / 2.0,
+            list.y,
+            track_w,
+            list.h,
+        );
+        let bar = FRect::new(list_right, list.y, (width - list_right).max(1.0), list.h);
         Self {
             chrome,
             search,
@@ -328,6 +349,8 @@ impl BrowserLayout {
             rows,
             cell: (cell_w, cell_h, cell_gap),
             footer,
+            track,
+            bar,
             table: frame.table,
             size: frame.size,
             scale: s,
@@ -351,6 +374,42 @@ impl BrowserLayout {
     #[must_use]
     pub fn row_height(&self) -> f32 {
         self.cell.1 + self.cell.2
+    }
+
+    /// How many lines `total` songs fill.
+    fn lines(&self, total: usize) -> usize {
+        total.div_ceil(self.cols.max(1))
+    }
+
+    /// The scroll bar's thumb with `total` songs, `first` the first in view; `None` when they all
+    /// fit, and no bar is drawn.
+    #[must_use]
+    pub fn thumb(&self, total: usize, first: usize) -> Option<FRect> {
+        let lines = self.lines(total);
+        if lines <= self.rows {
+            return None;
+        }
+        let track = self.track;
+        let h = (track.h * self.rows as f32 / lines as f32)
+            .max(self.scale.pt(32.0))
+            .min(track.h);
+        let last_first = (lines - self.rows) as f32;
+        let line = (first / self.cols.max(1)) as f32;
+        let y = track.y + (track.h - h) * (line / last_first).min(1.0);
+        Some(FRect::new(track.x, y, track.w, h))
+    }
+
+    /// The line of songs to have first in view, with `total` songs, when the thumb is dragged so
+    /// that the point `grab` pixels below its top is at `y`.
+    #[must_use]
+    pub fn scroll_line_at(&self, total: usize, y: f32, grab: f32) -> usize {
+        let Some(thumb) = self.thumb(total, 0) else {
+            return 0;
+        };
+        let room = (self.track.h - thumb.h).max(1.0);
+        let along = ((y - grab - self.track.y) / room).clamp(0.0, 1.0);
+        let last_first = self.lines(total) - self.rows;
+        (along * last_first as f32).round() as usize
     }
 
     /// Where song `i` of those in view lies.
@@ -402,6 +461,9 @@ impl BrowserLayout {
     pub fn hit(&self, count: usize, x: f32, y: f32) -> Option<BrowserHit> {
         if let Some(hit) = self.chrome.hit(x, y) {
             return Some(hit);
+        }
+        if ui::inside(self.bar, x, y) {
+            return Some(BrowserHit::Scrollbar);
         }
         (0..count.min(self.in_view())).find_map(|i| {
             let cell = self.cell_rect(i);
@@ -609,6 +671,15 @@ impl BrowserLayout {
                     Align::Left,
                 );
             }
+        }
+        if let Some(thumb) = self.thumb(view.total, view.first) {
+            let radius = self.track.w / 2.0;
+            layer.fill(self.track, theme::PANEL, radius);
+            let lit = view.scrolling
+                || view
+                    .pointer
+                    .is_some_and(|(x, y)| ui::inside(self.bar, x, y));
+            layer.fill(thumb, if lit { theme::INK } else { theme::DIM }, radius);
         }
         if view.rows.is_empty() && !view.empty.is_empty() {
             layer.label(
@@ -983,6 +1054,31 @@ mod tests {
             ],
             "the language after the packages, the folders last"
         );
+    }
+
+    #[test]
+    fn the_scroll_bar_shows_where_the_view_is_and_drags_to_any_line() {
+        let l = layout((1280.0, 800.0), false, &[]);
+        let in_view = l.in_view();
+        assert_eq!(l.thumb(in_view, 0), None, "no bar when every song fits");
+        let total = l.cols * 100;
+        let top = l.thumb(total, 0).expect("a bar");
+        assert!((top.y - l.track.y).abs() < 0.5);
+        assert!(top.h < l.track.h && top.x > l.list.x + l.list.w);
+        let last = (100 - l.rows) * l.cols;
+        let bottom = l.thumb(total, last).expect("a bar");
+        assert!((bottom.y + bottom.h - (l.track.y + l.track.h)).abs() < 0.5);
+        assert_eq!(l.scroll_line_at(total, l.track.y, 0.0), 0);
+        assert_eq!(
+            l.scroll_line_at(total, l.track.y + l.track.h, 0.0),
+            100 - l.rows
+        );
+        assert_eq!(l.scroll_line_at(total, -50.0, 0.0), 0, "kept in the list");
+        let middle = l.track.y + (l.track.h - top.h) / 2.0;
+        let line = l.scroll_line_at(total, middle + 5.0, 5.0);
+        assert!(line.abs_diff((100 - l.rows) / 2) <= 1, "{line}");
+        let at = (l.bar.x + l.bar.w / 2.0, l.list.y + 10.0);
+        assert_eq!(l.hit(0, at.0, at.1), Some(BrowserHit::Scrollbar));
     }
 
     #[test]
