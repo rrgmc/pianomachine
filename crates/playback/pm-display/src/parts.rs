@@ -472,27 +472,29 @@ impl PartsLayout {
             false,
             PartsHit::Slim,
         );
-        if view.slim {
+        let pin_x = if view.slim {
             // Too narrow for the pin's words: its picture, lit while pinned.
+            let pin = FRect::new(right - s.gap() - t, header.y, t, t);
             chrome.button(
-                FRect::new(right - s.gap() - t, header.y, t, t),
+                pin,
                 ("", Some(Glyph::Pin)),
                 Style::Plain,
                 !over,
                 PartsHit::Pin,
             );
+            pin.x
         } else {
             let pin = if over { "panel-pin" } else { "panel-pinned" };
-            let pin_x = panel.pin(&mut chrome, text, &words.msg(pin), right, PartsHit::Pin);
-            // The timelines, for a touch screen with no G key; lit while they are shown.
-            chrome.button(
-                FRect::new(pin_x - s.gap() - t, header.y, t, t),
-                ("", Some(Glyph::Timelines)),
-                Style::Plain,
-                view.timelines.is_some(),
-                PartsHit::Timelines,
-            );
-        }
+            panel.pin(&mut chrome, text, &words.msg(pin), right, PartsHit::Pin)
+        };
+        // The timelines, for a touch screen with no G key; lit while they are shown.
+        chrome.button(
+            FRect::new(pin_x - s.gap() - t, header.y, t, t),
+            ("", Some(Glyph::Timelines)),
+            Style::Plain,
+            view.timelines.is_some(),
+            PartsHit::Timelines,
+        );
         Self {
             chrome,
             rows,
@@ -655,20 +657,22 @@ impl RowLayout<'_> {
         let s = self.scale;
         let d = self.density;
         let radius = s.pt(if d == Density::Dense { 6.0 } else { 10.0 });
-        // The whole row selects the part; what is on it is laid over.
+        // The whole row selects the part; what is on it is laid over. The cursor's row is lit and
+        // outlined in the accent, as the song browser's chosen row is.
+        let here = cursor == Some(index);
         layer.push(
             rect,
             Kind::Fill {
-                color: theme::STAGE,
+                color: if here { theme::CHOSEN } else { theme::STAGE },
                 radius,
             },
             Some(PartsHit::Select(index)),
         );
-        if cursor == Some(index) {
+        if here {
             layer.push(
                 rect,
                 Kind::Outline {
-                    color: theme::CHOSEN,
+                    color: theme::ACCENT,
                     radius,
                 },
                 None,
@@ -1113,6 +1117,7 @@ mod tests {
             PartsHit::Reset,
             PartsHit::Views,
             PartsHit::Pin,
+            PartsHit::Timelines,
             PartsHit::Slim,
             PartsHit::Close,
         ] {
@@ -1124,7 +1129,6 @@ mod tests {
             PartsHit::NextRole(0),
             PartsHit::Column(0),
             PartsHit::ByChannel,
-            PartsHit::Timelines,
         ] {
             assert!(!has(hit), "{hit:?} gone");
         }

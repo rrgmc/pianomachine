@@ -164,7 +164,7 @@ package; a loose MIDI or KAR file gets one part per MIDI channel, named after it
 The **Parts** panel opens at the right of the falling notes, beside them. **Tab**, or the
 **Parts** button, opens and closes it. A song opens with it open. The double arrow beside its
 close button makes it **slim**, and back: a narrower panel with the columns, each part's
-name, and Show every part, Reset and Views as pictures. The **⋯** button at the end of
+name, the timelines button, and Show every part, Reset and Views as pictures. The **⋯** button at the end of
 a part's row opens a line under it with its roles, column and Solo; click it again to close it. Open
 as many as you like. The app remembers slim or whole, and the pin, for the next time it starts.
 Each part has a row with its
@@ -247,7 +247,7 @@ Every part, including those past 9, can be reached with the panel's cursor:
 | **Alt+Enter** | Move it to the next column |
 | **Alt+Shift+Enter** | Put it alone on a new column |
 
-The panel scrolls to keep the cursor in view.
+The part under the cursor is lit and outlined. The panel scrolls to keep the cursor in view.
 
 ### Activity lights and colors
 
