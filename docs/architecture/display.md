@@ -344,7 +344,12 @@ whether it is pinned (`None` with a mouse, where there is no Pin). A part's **ro
 number square in the part's color, its light, its kind picture, its name with the sung note, the
 roles as a segmented choice, Solo, and the column chip in the column's `Screen::COLUMN_COLORS` color.
 The chip shows only with several columns, but its room is kept on every row so the columns line
-up.
+up. A click on it opens the **column picker** (`PartsView::column_open`, a `ColumnOf`): the
+columns there are in the grid's shape, each cell filled with its `Screen::column_color` and
+labelled with its number, the one it stands on ringed, hung from the chip's own rect in the
+scrolled `rows` layer and flipped above it where the foot of the panel leaves no room. It answers
+`PartsHit::ColumnPick`, and anything off it `PartsHit::ColumnClose`; it shares `PartsLayout::picker`
+with the grid picker, each carrying its own `Picker::close`, so only one is ever open.
 
 The panel always fits the window, within limits. `PartsLayout::density` picks the roomiest
 `Density` whose rows fit the body: `Full` (two lines a part, with the kind picture and the roles
@@ -461,7 +466,7 @@ the columns a row where the last is short; while `App::parts_grid_open` only the
 said, and `App::close_grid` says the shape once as the picker closes, against
 `App::parts_grid_from`, the shape it opened with. `fit_row_columns` keeps the pair drawable after
 Alt+`-` and Alt+`=` (`App::change_columns`), `view_row_columns` does the same for the shape a view
-carries, and `Loaded::column_reach` caps what a column chip can reach at the last column in use
+carries, and `Loaded::column_reach` caps what a step can reach at the last column in use
 and one past it.
 
 Each picture in a column's label is an `Icon` (the part's number, its kind and ink);

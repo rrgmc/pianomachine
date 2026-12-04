@@ -161,8 +161,10 @@ Parts panel shows the first two as one role (`pm_display::Role`); `App::set_role
 picks the part. `Loaded::set_played` takes any part off the screen, the last played included, and
 the screen then shows no notes; a song opens with its busiest part played. Then the columns, `columns` (how many, 1 to
 `Screen::MAX_COLUMNS`) and `column` (each part's, from 0, always below `columns`), given to `Shown`.
-`step_column` cycles a part through the columns there are (the column chip in the Parts panel, or a
-click on the *I play* or *Shown* role the part already has; Alt with a number, Alt+Enter); `new_column` puts it alone on a new one, or on the last when no other part is played there, and plays it (Alt+Shift, a right-click on the chip, a middle-click on View);
+`step_column` cycles a part through the columns there are (a click on the *I play* or *Shown* role
+the part already has; Alt with a number, Alt+Enter), and `put_on_column` moves it straight to one
+(a cell of the column picker the chip opens, `App::parts_column_open` and `App::put_on_column`,
+with `put_lyrics_on_column` for the Lyrics line); `new_column` puts it alone on a new one, or on the last when no other part is played there, and plays it (Alt+Shift, a right-click on the chip, a middle-click on View);
 `add_column` and `remove_column` (Alt+`=`/`-`, the strip's Columns stepper) change the count, the
 latter taking the rightmost empty column or merging the last into the one before; `place_columns`
 applies `--columns` and `--column`. Each refuses with a reason the app shows. `App::change_columns`

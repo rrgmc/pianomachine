@@ -14,9 +14,13 @@
 //! Default and Off ([`LyricsPlace`]) and a column chip of its own: View puts the lyrics on a
 //! column, where they are drawn while no part played falls on it, Default leaves them to the View
 //! panel's switch (**L**), which draws them in the row above the notes, and Off draws none.
+//! A click on a column chip, a part's or the Lyrics line's, opens the column picker under it
+//! ([`ColumnOf`]): the columns there are, laid out as the grid stands them, each cell in its
+//! column's color with its number on it and the one it stands on now ringed. A cell moves it
+//! there, and a click anywhere else closes the picker and moves nothing.
 //! Above the parts, and staying put while they scroll, is the grid bar: a chip drawing the shape
-//! the columns stand in, which opens the picker over the rows and stays open until the chip, or
-//! a click off it, closes it.
+//! the columns stand in, which opens the grid picker over the rows and stays open until the chip,
+//! or a click off it, closes it. Only one picker is open at a time.
 //! Under them Reset and
 //! Views, and at the foot By channel. The header holds Show every part, the timelines button, Pin
 //! and Close.
@@ -129,7 +133,8 @@ pub enum PartsHit {
     /// The Lyrics line's View, Default or Off; View again, while it is chosen, steps their
     /// column, as a part's View does.
     Lyrics(LyricsPlace),
-    /// The Lyrics line's column chip: to the next column.
+    /// The Lyrics line's column chip: [the column picker](ColumnOf) opened under it, or closed
+    /// again.
     LyricsColumn,
     /// Anywhere else on the Lyrics line: the cursor to it, framing its column on the screen.
     SelectLyrics,
@@ -139,8 +144,17 @@ pub enum PartsHit {
     Open(usize),
     /// Every part's controls opened in the slim panel, or every part closed once all are open.
     OpenEvery,
-    /// A part's column chip: to the next column.
+    /// A part's column chip: [the column picker](ColumnOf) opened under it, or closed again.
     Column(usize),
+    /// A cell of the column picker: what the chip stands for, moved to that column, from 0.
+    ColumnPick {
+        /// Whose chip the picker is open under.
+        of: ColumnOf,
+        /// The column the cell stands for, from 0.
+        column: u8,
+    },
+    /// Anywhere else while the column picker is open: the picker closed, and nothing else done.
+    ColumnClose,
     /// The grid chip, over the parts: the picker opened under it, or closed again.
     GridOpen,
     /// Anywhere else while the picker is open: the picker closed, and nothing else done.
@@ -166,6 +180,16 @@ pub enum PartsHit {
     Rotate,
     /// The song's views.
     Views,
+}
+
+/// Whose column chip the column picker is open under: the grid of the columns there are, each
+/// cell in its column's color, opened by a click on a chip and closed by picking a cell.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ColumnOf {
+    /// A part, by its number.
+    Part(usize),
+    /// The Lyrics line.
+    Lyrics,
 }
 
 /// How much room a part's row takes.
@@ -283,6 +307,9 @@ pub struct PartsView<'a> {
     pub row_columns: u8,
     /// Whether the grid picker is open under its chip, over the rows.
     pub grid_open: bool,
+    /// Whose column chip has the column picker open under it, over the rows; `None` with none
+    /// open. Only one picker is ever open: the grid's wins, where both are asked for.
+    pub column_open: Option<ColumnOf>,
     /// Each part's timeline, by part number, and how far into the song the mark across them
     /// is, from 0 to 1: drawn in each part's color under its name (G). `None` draws none.
     pub timelines: Option<(&'a [[f32; TIMELINE_BINS]], f32)>,
@@ -293,6 +320,17 @@ pub struct PartsView<'a> {
     pub opened: &'a [usize],
 }
 
+/// A picker open under its chip, over the rows: the grid's, or a column chip's.
+#[derive(Debug, Clone)]
+pub struct Picker {
+    /// Where it lies.
+    pub rect: FRect,
+    /// What is on it.
+    pub layer: Layer<PartsHit>,
+    /// What a click off it hits: that picker closed, and nothing else done.
+    pub close: PartsHit,
+}
+
 /// The Parts panel laid out.
 #[derive(Debug, Clone)]
 pub struct PartsLayout {
@@ -300,8 +338,8 @@ pub struct PartsLayout {
     pub chrome: Layer<PartsHit>,
     /// The grid bar under the header, drawn unclipped: it stays put while the rows scroll.
     pub head: Layer<PartsHit>,
-    /// The grid picker open under its chip, drawn over the rows: where it lies, and what is on it.
-    pub picker: Option<(FRect, Layer<PartsHit>)>,
+    /// The picker open under its chip, the grid's or a column chip's, drawn over the rows.
+    pub picker: Option<Picker>,
     /// The rows and the buttons under them, drawn clipped to [`PartsLayout::body`].
     pub rows: Layer<PartsHit>,
     /// Where the panel lies.
@@ -659,7 +697,12 @@ impl PartsLayout {
         Self {
             chrome,
             head,
-            picker: view.grid_open.then(|| picker(s, chip, panel.rect, view)),
+            picker: if view.grid_open {
+                Some(picker(s, chip, panel.rect, view))
+            } else {
+                view.column_open
+                    .and_then(|of| column_picker(s, &rows, panel.rect, view, of))
+            },
             rows,
             panel,
             body,
@@ -701,15 +744,16 @@ impl PartsLayout {
 
     /// What a click at `(x, y)` hit; `None` off the panel's buttons and rows.
     ///
-    /// While the picker is open it takes the click: on a cell, the shape; anywhere else on the
-    /// panel, [`PartsHit::GridClose`], so a click off it closes it and does nothing more.
+    /// While a picker is open it takes the click: on a cell, the shape or the column; anywhere
+    /// else on the panel, [its own close](Picker::close), so a click off it closes it and does
+    /// nothing more.
     #[must_use]
     pub fn hit(&self, x: f32, y: f32) -> Option<PartsHit> {
-        if let Some((rect, layer)) = &self.picker {
-            return if ui::inside(*rect, x, y) {
-                layer.hit(x, y)
+        if let Some(picker) = &self.picker {
+            return if ui::inside(picker.rect, x, y) {
+                picker.layer.hit(x, y)
             } else {
-                Some(PartsHit::GridClose)
+                Some(picker.close)
             };
         }
         self.chrome
@@ -729,7 +773,7 @@ impl PartsLayout {
             || self
                 .picker
                 .as_ref()
-                .is_some_and(|(rect, _)| ui::inside(*rect, x, y))
+                .is_some_and(|picker| ui::inside(picker.rect, x, y))
     }
 
     /// Draws the panel; `pointer`, where the mouse is, lights the button under it.
@@ -761,8 +805,8 @@ impl PartsLayout {
         canvas.set_clip_rect(previous);
         drawn?;
         // Last of all, so it lies over the rows it opens across.
-        if let Some((_, layer)) = &self.picker {
-            layer.draw(canvas, text, pointer)?;
+        if let Some(picker) = &self.picker {
+            picker.layer.draw(canvas, text, pointer)?;
         }
         Ok(())
     }
@@ -917,7 +961,7 @@ fn grid_bar(
 /// the rows, so the bar itself stays a line however small the panel is. Returns where it lies and
 /// what is on it; a click on a cell edits the shape and leaves the picker open, and the chip, or
 /// a click anywhere off it, closes it.
-fn picker(scale: Scale, chip: FRect, panel: FRect, view: &PartsView) -> (FRect, Layer<PartsHit>) {
+fn picker(scale: Scale, chip: FRect, panel: FRect, view: &PartsView) -> Picker {
     let s = scale;
     let (cell, gap, side) = (grid_cell(s), grid_gap(s), grid_side(s));
     let pad = picker_pad(s);
@@ -959,7 +1003,111 @@ fn picker(scale: Scale, chip: FRect, panel: FRect, view: &PartsView) -> (FRect, 
             );
         }
     }
-    (rect, layer)
+    Picker {
+        rect,
+        layer,
+        close: PartsHit::GridClose,
+    }
+}
+
+/// The side of one of the column picker's cells, in pixels: roomier than [a cell of the grid
+/// picker](grid_cell), which carries no number.
+fn column_cell(scale: Scale) -> f32 {
+    scale.pt(if scale.touch { 36.0 } else { 24.0 })
+}
+
+/// Lays the column picker out under the chip of `of`, inside `panel`: the columns there are, as
+/// the grid stands them, each cell in its column's color with its number on it and the column it
+/// is on now outlined. `None` while the chip is scrolled out of the rows, which is where it is
+/// hung from; a click on a cell moves what the chip stands for to that column and closes the
+/// picker, as does a click anywhere off it.
+fn column_picker(
+    scale: Scale,
+    rows: &Layer<PartsHit>,
+    panel: FRect,
+    view: &PartsView,
+    of: ColumnOf,
+) -> Option<Picker> {
+    let s = scale;
+    let (open, now) = match of {
+        ColumnOf::Part(part) => (PartsHit::Column(part), view.parts.get(part)?.column),
+        ColumnOf::Lyrics => (PartsHit::LyricsColumn, view.lyrics?.column),
+    };
+    // Hung from the chip itself, which scrolls with its row: the picker is laid out where the
+    // chip came to lie, so the two never drift apart.
+    let chip = rows
+        .widgets
+        .iter()
+        .find(|w| w.hit == Some(open))
+        .map(|w| w.rect)?;
+    let (cell, gap, pad) = (column_cell(s), grid_gap(s), picker_pad(s));
+    let (down, across) = grid_shape(view.columns, view.row_columns);
+    let side = |cells: u8| f32::from(cells) * cell + f32::from(cells - 1) * gap + 2.0 * pad;
+    let (w, h) = (side(across), side(down));
+    // Kept inside the panel, and opened upward where the chip is too far down for it: a row near
+    // the foot of the list is as pickable as one at the head. Wider than the panel itself, which
+    // the slim panel can be, it stands at the panel's right and reaches out over the notes, as
+    // the grid picker does.
+    let right = panel.x + panel.w - w;
+    let x = (chip.x + chip.w - w).clamp((panel.x + s.pt(6.0)).min(right), right);
+    let under = chip.y + chip.h + s.pt(4.0);
+    let y = if under + h <= panel.y + panel.h - s.pt(6.0) {
+        under
+    } else {
+        (chip.y - s.pt(4.0) - h).max(panel.y + s.pt(6.0))
+    };
+    let rect = FRect::new(x, y, w, h);
+    let mut layer = Layer::new(s);
+    let radius = s.pt(10.0);
+    layer.fill(rect, theme::RAISED, radius);
+    layer.push(
+        rect,
+        Kind::Outline {
+            color: theme::LINE,
+            radius,
+        },
+        None,
+    );
+    for column in 0..view.columns {
+        let (row, place) = (column / across, column % across);
+        let at = FRect::new(
+            rect.x + pad + f32::from(place) * (cell + gap),
+            rect.y + pad + f32::from(row) * (cell + gap),
+            cell,
+            cell,
+        );
+        let color = Screen::column_color(column, view.columns);
+        let radius = s.pt(6.0);
+        layer.push(
+            at,
+            Kind::Fill { color, radius },
+            Some(PartsHit::ColumnPick { of, column }),
+        );
+        layer.label(
+            at,
+            &(u32::from(column) + 1).to_string(),
+            Size::Small,
+            text_on(color),
+            Align::Center,
+        );
+        // The column it stands on now is ringed rather than filled differently: the colors are
+        // the cells' own, and are what the player reads them by.
+        if column == now {
+            layer.push(
+                at,
+                Kind::Outline {
+                    color: theme::INK,
+                    radius,
+                },
+                None,
+            );
+        }
+    }
+    Some(Picker {
+        rect,
+        layer,
+        close: PartsHit::ColumnClose,
+    })
 }
 
 /// What a row is laid out with.
@@ -1563,6 +1711,7 @@ mod tests {
             columns: 2,
             row_columns: 0,
             grid_open: false,
+            column_open: None,
             timelines: None,
             slim: false,
             opened: &[],
@@ -1588,7 +1737,7 @@ mod tests {
             .iter()
             .chain(&layout.chrome.widgets)
             .chain(&layout.head.widgets)
-            .chain(layout.picker.iter().flat_map(|(_, l)| &l.widgets))
+            .chain(layout.picker.iter().flat_map(|p| &p.layer.widgets))
             .collect()
     }
 
@@ -1611,7 +1760,7 @@ mod tests {
         layout
             .picker
             .iter()
-            .flat_map(|(_, l)| &l.widgets)
+            .flat_map(|p| &p.layer.widgets)
             .filter(|w| matches!(w.hit, Some(PartsHit::Grid { .. })))
             .collect()
     }
@@ -1819,7 +1968,7 @@ mod tests {
             0.0,
         );
         assert_eq!(cells(&open).len(), usize::from(GRID_SIDE * GRID_SIDE));
-        let (rect, _) = open.picker.as_ref().expect("open");
+        let rect = &open.picker.as_ref().expect("open").rect;
         let chip = rect_of(&open, PartsHit::GridOpen);
         assert!(rect.y >= chip.y + chip.h, "it hangs under the chip");
         assert!(
@@ -1881,6 +2030,232 @@ mod tests {
             "every column on one row"
         );
         assert_eq!(cells_on(&lay_out(1, 0)), [(1, 1)], "one column, one cell");
+    }
+
+    /// The column picker's cells, as (what they move, the column they stand for, where they lie,
+    /// how they are drawn), in the order they are laid out.
+    fn column_cells(layout: &PartsLayout) -> Vec<(ColumnOf, u8, FRect, Kind)> {
+        layout
+            .picker
+            .iter()
+            .flat_map(|p| &p.layer.widgets)
+            .filter_map(|w| match w.hit {
+                Some(PartsHit::ColumnPick { of, column }) => {
+                    Some((of, column, w.rect, w.kind.clone()))
+                }
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_column_picker_stands_the_columns_as_the_grid_does_each_in_its_own_color() {
+        let lines = parts(4);
+        let layout = PartsLayout::new(
+            &Text::debug(),
+            (Scale::new(1.0, false), Locale::English),
+            FRect::new(0.0, 0.0, 1280.0, 720.0),
+            &PartsView {
+                columns: 5,
+                row_columns: 3,
+                column_open: Some(ColumnOf::Part(1)),
+                ..view(&lines)
+            },
+            false,
+            0.0,
+        );
+        let cells = column_cells(&layout);
+        assert_eq!(
+            cells.len(),
+            5,
+            "a cell a column, and none for a column there is not"
+        );
+        for (of, column, _, kind) in &cells {
+            assert_eq!(
+                *of,
+                ColumnOf::Part(1),
+                "every cell moves what the open chip stands for"
+            );
+            assert!(
+                matches!(kind, Kind::Fill { color, .. } if *color == Screen::column_color(*column, 5)),
+                "column {} is drawn in its own color, as it is on the stage",
+                column + 1
+            );
+        }
+        // Three to a row, as the grid stands them: the fourth cell begins the second row under
+        // the first.
+        assert!(
+            cells[3].2.y > cells[0].2.y,
+            "the fourth column wraps onto a row of its own"
+        );
+        assert!(
+            (cells[3].2.x - cells[0].2.x).abs() < 0.5,
+            "and stands under the first"
+        );
+        // The part is on column 1, which is ringed rather than filled differently.
+        let ringed = layout
+            .picker
+            .iter()
+            .flat_map(|p| &p.layer.widgets)
+            .any(|w| {
+                matches!(w.kind, Kind::Outline { .. })
+                    && (w.rect.x - cells[0].2.x).abs() < 0.5
+                    && (w.rect.y - cells[0].2.y).abs() < 0.5
+            });
+        assert!(ringed, "the column it is on now is ringed");
+    }
+
+    #[test]
+    fn the_column_picker_answers_a_cell_and_closes_on_a_click_off_it() {
+        let lines = parts(4);
+        let layout = PartsLayout::new(
+            &Text::debug(),
+            (Scale::new(1.0, false), Locale::English),
+            FRect::new(0.0, 0.0, 1280.0, 720.0),
+            &PartsView {
+                columns: 3,
+                column_open: Some(ColumnOf::Part(1)),
+                ..view(&lines)
+            },
+            false,
+            0.0,
+        );
+        let cell = PartsHit::ColumnPick {
+            of: ColumnOf::Part(1),
+            column: 2,
+        };
+        assert_eq!(
+            click(&layout, cell),
+            Some(cell),
+            "a cell answers where it lies"
+        );
+        let chip = rect_of(&layout, PartsHit::Column(1));
+        assert_eq!(
+            layout.hit(chip.x + chip.w / 2.0, chip.y + chip.h / 2.0),
+            Some(PartsHit::ColumnClose),
+            "the chip under it is covered by the picker, which the click closes"
+        );
+        let shut = PartsLayout::new(
+            &Text::debug(),
+            (Scale::new(1.0, false), Locale::English),
+            FRect::new(0.0, 0.0, 1280.0, 720.0),
+            &PartsView {
+                columns: 3,
+                ..view(&lines)
+            },
+            false,
+            0.0,
+        );
+        assert!(
+            column_cells(&shut).is_empty(),
+            "closed, the picker takes no room"
+        );
+        assert_eq!(
+            click(&shut, PartsHit::Column(1)),
+            Some(PartsHit::Column(1)),
+            "and the chip is there to open it"
+        );
+    }
+
+    #[test]
+    fn every_layout_opens_the_column_picker_from_its_chip() {
+        // Enough parts for the compact rows, and the slim panel beside them: the chip is on
+        // every row in every layout, so the picker opens from every one.
+        for (lines, slim, touch) in [
+            (parts(4), false, false),
+            (parts(30), false, false),
+            (parts(4), true, false),
+            (parts(30), true, true),
+        ] {
+            let lay_out = |open: Option<ColumnOf>| {
+                PartsLayout::new(
+                    &Text::debug(),
+                    (Scale::new(1.0, touch), Locale::English),
+                    FRect::new(0.0, 0.0, 1280.0, 900.0),
+                    &PartsView {
+                        columns: 9,
+                        row_columns: 3,
+                        slim,
+                        column_open: open,
+                        ..view(&lines)
+                    },
+                    false,
+                    0.0,
+                )
+            };
+            let shut = lay_out(None);
+            let density = shut.density;
+            let chip = rect_of(&shut, PartsHit::Column(1));
+            assert_eq!(
+                shut.hit(chip.x + chip.w / 2.0, chip.y + chip.h / 2.0),
+                Some(PartsHit::Column(1)),
+                "{density:?}, slim {slim}: the chip opens the picker"
+            );
+            let open = lay_out(Some(ColumnOf::Part(1)));
+            let cells = column_cells(&open);
+            assert_eq!(
+                cells.len(),
+                9,
+                "{density:?}, slim {slim}: every column is there to pick"
+            );
+            let rect = open.picker.as_ref().expect("open").rect;
+            let panel = open.panel.rect;
+            assert!(
+                rect.x + rect.w <= panel.x + panel.w && rect.y >= panel.y,
+                "{density:?}, slim {slim}: the picker stands on the panel, not past its edge"
+            );
+            assert_eq!(
+                open.hit(
+                    cells[8].2.x + cells[8].2.w / 2.0,
+                    cells[8].2.y + cells[8].2.h / 2.0
+                ),
+                Some(PartsHit::ColumnPick {
+                    of: ColumnOf::Part(1),
+                    column: 8,
+                }),
+                "{density:?}, slim {slim}: and its cells answer"
+            );
+        }
+    }
+
+    #[test]
+    fn the_column_picker_hangs_from_its_chip_and_stays_on_the_panel() {
+        let lines: Vec<PartLine> = (0..10).map(|n| part(n, true, false)).collect();
+        let lay_out = |part: usize, scroll: f32, height: f32, touch: bool| {
+            PartsLayout::new(
+                &Text::debug(),
+                (Scale::new(1.0, touch), Locale::English),
+                FRect::new(0.0, 0.0, 1280.0, height),
+                &PartsView {
+                    columns: 9,
+                    row_columns: 3,
+                    column_open: Some(ColumnOf::Part(part)),
+                    ..view(&lines)
+                },
+                false,
+                scroll,
+            )
+        };
+        let head = lay_out(0, 0.0, 520.0, false);
+        let chip = rect_of(&head, PartsHit::Column(0));
+        let rect = head.picker.as_ref().expect("open").rect;
+        assert!(
+            rect.y >= chip.y + chip.h,
+            "a chip near the head opens the picker under it"
+        );
+        // Scrolled to the foot, the last part's row is the lowest in the body.
+        let foot = lay_out(9, 10_000.0, 440.0, true);
+        let chip = rect_of(&foot, PartsHit::Column(9));
+        let rect = foot.picker.as_ref().expect("open").rect;
+        assert!(
+            rect.y + rect.h <= chip.y,
+            "and a chip near the foot opens it above, where the room is"
+        );
+        let panel = foot.panel.rect;
+        assert!(
+            rect.y >= panel.y && rect.y + rect.h <= panel.y + panel.h,
+            "either way it stays on the panel"
+        );
     }
 
     #[test]
