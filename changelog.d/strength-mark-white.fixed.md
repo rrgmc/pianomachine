@@ -1,2 +1,0 @@
-- The triangle marking a strong note is white, not the color of the part's name.
-- A picture alone in a button too small to pad it is centered.

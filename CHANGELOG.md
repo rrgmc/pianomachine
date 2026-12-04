@@ -5,6 +5,42 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.0] - 2026-12-04
+
+### Changed
+
+- Drums show as one row of **drum pads** across the foot of the screen, a band one line of text
+  tall, lighting up as each drum is hit; the strip of falling lanes beside the keys is gone. To
+  watch the hits coming, give the drums a column of their own, which falls in thirteen lanes.
+- **D** and the View panel's switch now keep the drum pads shown; with the all-parts grid on, the
+  row is drawn once across the whole width.
+- The all-parts grid draws shorter keys and narrower notes, so most of a box is the notes coming
+  down; in a grid of many small boxes the keys shrink further, and a box is only as wide as its
+  keys, leaving the rest of the width to your own columns.
+- The Parts panel's **Grid** is a chip drawing the shape the columns stand in; click it for the
+  three-by-three picker, which stays open while you work.
+- Clicking a cell a column stands on takes that column, and every column after it, away, so the
+  last row can be left short (three columns as two over one, for instance).
+- Every column you make is on the screen, an empty one too, as room waiting for a part.
+- A view keeps the shape the columns stand in. A view saved before this version stands its columns
+  on one row until it is saved again.
+- In the slim Parts panel, a part's row ends in a button drawn as its role, with its column chip
+  beside it and headphones marking a soloed part; the button opens the part's roles and Solo again.
+- On a tablet or a phone a song opens with the slim panel, and the instrument pictures before the
+  parts' names give their room to the names.
+- On a touch screen the hints name no keys, and on an iPad the views and folders lists say only
+  what a tap does.
+
+### Removed
+
+- **Narrow drum lanes** (`--narrow-lanes`), since there is no longer a strip of lanes beside the
+  keys.
+
+### Fixed
+
+- The triangle marking a strong note is white, not the color of the part's name.
+- A picture alone in a button too small to pad it is centered.
+
 ## [1.2.0] - 2026-12-04
 
 ### Added
