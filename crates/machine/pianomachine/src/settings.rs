@@ -289,9 +289,15 @@ pub struct DisplaySettings {
     /// Whether the grid's boxes fall as fast as the whole stage, each showing as much less of the
     /// song ahead as it is shorter (the View panel). On at first.
     pub grid_speed: bool,
-    /// How many columns fall on a row, the rest wrapping onto rows under it (the Parts panel);
-    /// 0, at first, keeps them all on one row, whatever there are.
+    /// How many columns fall on a row, the rest wrapping onto rows under it; 0 is one row. Read
+    /// from a file written before [the shape itself was kept](Self::grid), and never written.
+    #[serde(skip_serializing)]
     pub row_columns: u8,
+    /// The shape the columns stand in (the Parts panel): the columns on each row, from the top.
+    /// Empty, at first, is one row, and is what a file written before the shape was kept means,
+    /// which [`Self::row_columns`] then says the width of.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub grid: Vec<u8>,
     /// Whether, with chords on the columns, the chord that last reached the keyboard is named in
     /// each column's top-right corner (the View panel).
     pub last_chord: bool,
@@ -343,6 +349,7 @@ impl Default for DisplaySettings {
             every_grid: true,
             grid_speed: true,
             row_columns: 0,
+            grid: Vec::new(),
             last_chord: false,
             played_chord: false,
             chord_split: DEFAULT_CHORD_SPLIT,

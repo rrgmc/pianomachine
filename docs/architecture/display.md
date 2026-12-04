@@ -409,7 +409,8 @@ column. A box's label (`ColumnLabel::chip`) is its kind's name
 stage's, and `pad_hit` finds the box first; `box_spots` keeps each box's falling area and parts for `grid_box_hit`. The box holding `Overlay::parts_cursor` is framed by
 `draw_inner_frame`.
 
-**Rows of columns** (`Shown::row_columns`, the app's `App::row_columns`, 0 for one row) are the
+**Rows of columns** (`Shown::grid`, the app's `App::columns_grid`, read through `App::shape`) are
+the
 same trick as the boxes, over the columns rather than the kinds. `Screen::draw_columns` stands
 between `draw` (and `draw_beside_grid`) and `draw_stage`: `column_rows` chunks the columns kept,
 the every column as `None` first where it shows, and returns `None` while they fit one row, which
@@ -439,14 +440,13 @@ on which the shape is drawn small (`chip_cell`, `chip_gap`, `chip_side`; a lit c
 laid out under it and clipped to `PartsLayout::body`, which starts below it, so the bar stays where
 it is while they scroll and `content_h` counts only the rows.
 
-`PartsView::grid_open` opens the picker: `picker` lays `parts::GRID_SIDE` cells a side
+`PartsView::grid_open` opens the picker: `picker` lays `GRID_SIDE` cells a side
 (`grid_cell`, `grid_gap`, `grid_side`; a cell is 32 points on a touch screen, where it is tapped,
 and 16 under a mouse) on a `theme::RAISED` box hung under the chip and kept inside the panel, into
 `PartsLayout::picker`, drawn last of all so it lies over the rows. Each cell is a `Style::Cell`
 button carrying `PartsHit::Grid { row, column }`, from 1, which says where the cell lies rather
-than a shape, and is on where a column stands on it (`cell_on`): `grid_shape` reads the shape from
-`PartsView::columns` and `PartsView::row_columns` (0 is one row), clamped to the picker, and the
-columns fill it row by row, so a short last row leaves its own cells off. While it is open
+than a shape, and is on where a column stands on it (`Grid::on`, straight off `PartsView::grid`:
+the picker draws the shape it is given, with nothing to work out). While it is open
 `PartsLayout::hit` answers from it alone: a cell, or `PartsHit::GridClose` anywhere else, which the
 app turns into closing it and nothing more (`App::parts_grid_open`, kept across a cell's own click,
 cleared by every other click and by a song opening). `covers` takes in the
@@ -454,20 +454,25 @@ picker's own rectangle. Nothing in the bar is measured against the panel's width
 `content_height` takes only the density and `density` and `width_for` take neither the text nor the
 locale.
 
-The app turns a cell into both settings. `grid_cell_shape` reads the click: a cell no column
-stands on gives the rectangle through it, and a cell a column stands on gives the count that ends
-the shape just before it, keeping the columns a row, so a shape whose last row is short takes two
-clicks and no cell has to be refused. `App::grid_cell` hands that to `App::set_shape`, where
+**The grid itself** is `pm_display::Grid` (`grid.rs`), the columns on each row from the top, kept
+whole by `Grid::new`: no empty row, no row wider than `GRID_SIDE`, no more rows than that, and no
+more columns than `Screen::MAX_COLUMNS`. `Grid::toggle` is the whole of the picker's behavior, a
+cell lit or put out; `Grid::of(count, across)` builds one from a count and a width, which is what
+`--columns-per-row` and a view or settings file written before the grid carry; `Grid::holding`
+makes a grid hold a given count, keeping its width. The app knows it as `ColumnGrid`, since
+`Grid` there is the song browser's.
+
+`App::grid_cell` toggles the cell and hands the result to `App::set_grid`, where
 `Loaded::set_columns` refuses a shape with no room for `Loaded::columns_in_use` unless `force`
 (the right-click, `App::parts_right_click`), which takes the columns away one at a time so
-`remove_column` moves their parts; the columns a row become the shape's own, or 0 where it stands
-one row tall. The notice is `App::shape_said`, the grid where every row is full and the count with
-the columns a row where the last is short; while `App::parts_grid_open` only the parts moving is
-said, and `App::close_grid` says the shape once as the picker closes, against
-`App::parts_grid_from`, the shape it opened with. `fit_row_columns` keeps the pair drawable after
-Alt+`-` and Alt+`=` (`App::change_columns`), `view_row_columns` does the same for the shape a view
-carries, and `Loaded::column_reach` caps what a step can reach at the last column in use
-and one past it.
+`remove_column` moves their parts; `Grid::holding` then settles the shape on the count the song
+ended up with. The notice is `App::shape_said`, a grid where every row is as wide as the others
+and the count with the rows themselves where they differ (`columns-grid-rows`); while
+`App::parts_grid_open` only the parts moving is said, and `App::close_grid` says the shape once as
+the picker closes, against `App::parts_grid_from`, the shape it opened with. `App::shape` keeps
+the stored grid holding the song's columns after Alt+`-` and Alt+`=` (`App::change_columns`),
+`view_grid` does the same for the shape a view carries, and `Loaded::column_reach` caps what a
+step can reach at the last column in use and one past it.
 
 Each picture in a column's label is an `Icon` (the part's number, its kind and ink);
 `draw_column_number` returns where it drew each, kept in `Screen::icon_spots` (moved to the stage's

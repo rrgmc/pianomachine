@@ -39,6 +39,8 @@ use pm_locale::{Catalog, Locale};
 use sdl3::render::{FRect, WindowCanvas};
 
 use crate::color::{Rgb, behind_text, mix, text_on};
+pub use crate::grid::GRID_SIDE;
+use crate::grid::Grid;
 use crate::pictures;
 use crate::screen::{PartKind, PartLine, Screen, TIMELINE_BINS};
 use crate::text::Text;
@@ -302,9 +304,9 @@ pub struct PartsView<'a> {
     pub by_channel: Option<bool>,
     /// How many columns there are.
     pub columns: u8,
-    /// How many columns fall on a row, the rest wrapping onto rows under it; 0 keeps them all on
-    /// one row. Shown under the columns, with more than one column.
-    pub row_columns: u8,
+    /// The shape the columns stand in: the columns on each row, from the top. Drawn on the grid
+    /// chip, and picked on [the grid picker](PartsHit::Grid).
+    pub grid: Grid,
     /// Whether the grid picker is open under its chip, over the rows.
     pub grid_open: bool,
     /// Whose column chip has the column picker open under it, over the rows; `None` with none
@@ -818,10 +820,6 @@ pub fn all_opened(view: &PartsView) -> bool {
     !view.parts.is_empty() && (0..view.parts.len()).all(|i| view.opened.contains(&i))
 }
 
-/// How many cells a side [the grid picker](columns) has: three, so the columns it lays out are
-/// at most [`Screen::MAX_COLUMNS`], and every shape it offers is one the stage can draw.
-pub const GRID_SIDE: u8 = 3;
-
 /// How tall the grid bar at the top is, with the room under it: a line, whatever shape the
 /// columns stand in, since the picker itself opens over the rows rather than in the bar.
 fn columns_h(scale: Scale) -> f32 {
@@ -874,27 +872,6 @@ fn grid_side(scale: Scale) -> f32 {
     cells * grid_cell(scale) + (cells - 1.0) * grid_gap(scale)
 }
 
-/// The shape the columns stand in: how many rows, and how many columns a row. Both are at most
-/// [`GRID_SIDE`], which the app keeps true of the columns and the columns a row it sets.
-#[must_use]
-pub fn grid_shape(columns: u8, row_columns: u8) -> (u8, u8) {
-    let columns = columns.max(1);
-    let across = if row_columns == 0 {
-        columns
-    } else {
-        row_columns
-    };
-    let across = across.clamp(1, GRID_SIDE);
-    (columns.div_ceil(across).clamp(1, GRID_SIDE), across)
-}
-
-/// Which cell of a grid `rows` by `across` a column stands on: the columns fill the shape row by
-/// row, so a short last row leaves its own cells off, as the stage leaves that room to the row
-/// above.
-fn cell_on(view: &PartsView, (rows, across): (u8, u8), (row, column): (u8, u8)) -> bool {
-    row < rows && column < across && row * across + column < view.columns
-}
-
 /// Lays the grid bar out at the top of the panel, at `y` across `x` to `x + w`: its label at the
 /// left, and at the right the chip, the shape the columns stand in drawn small. The chip opens
 /// [the picker](picker) under it. Returns the chip, to hang the picker from.
@@ -924,7 +901,6 @@ fn grid_bar(
         chip.x + (chip.w - side) / 2.0,
         chip.y + (chip.h - side) / 2.0,
     );
-    let shape = grid_shape(view.columns, view.row_columns);
     for row in 0..GRID_SIDE {
         for column in 0..GRID_SIDE {
             let rect = FRect::new(
@@ -933,7 +909,7 @@ fn grid_bar(
                 cell,
                 cell,
             );
-            let color = if cell_on(view, shape, (row, column)) {
+            let color = if view.grid.on((row, column)) {
                 theme::ACCENT
             } else {
                 theme::LINE
@@ -982,7 +958,6 @@ fn picker(scale: Scale, chip: FRect, panel: FRect, view: &PartsView) -> Picker {
         },
         None,
     );
-    let shape = grid_shape(view.columns, view.row_columns);
     for row in 0..GRID_SIDE {
         for column in 0..GRID_SIDE {
             let at = FRect::new(
@@ -995,7 +970,7 @@ fn picker(scale: Scale, chip: FRect, panel: FRect, view: &PartsView) -> Picker {
                 at,
                 ("", None),
                 Style::Cell,
-                cell_on(view, shape, (row, column)),
+                view.grid.on((row, column)),
                 PartsHit::Grid {
                     row: row + 1,
                     column: column + 1,
@@ -1041,9 +1016,12 @@ fn column_picker(
         .find(|w| w.hit == Some(open))
         .map(|w| w.rect)?;
     let (cell, gap, pad) = (column_cell(s), grid_gap(s), picker_pad(s));
-    let (down, across) = grid_shape(view.columns, view.row_columns);
+    // The shape the columns stand in, made to hold the ones there are: the picker is a cell a
+    // column, so it cannot be short of one or draw a cell for a column there is not.
+    let grid = view.grid.holding(view.columns);
+    let down = grid.rows().len() as u8;
     let side = |cells: u8| f32::from(cells) * cell + f32::from(cells - 1) * gap + 2.0 * pad;
-    let (w, h) = (side(across), side(down));
+    let (w, h) = (side(grid.across()), side(down));
     // Kept inside the panel, and opened upward where the chip is too far down for it: a row near
     // the foot of the list is as pickable as one at the head. Wider than the panel itself, which
     // the slim panel can be, it stands at the panel's right and reaches out over the notes, as
@@ -1068,8 +1046,14 @@ fn column_picker(
         },
         None,
     );
-    for column in 0..view.columns {
-        let (row, place) = (column / across, column % across);
+    // Each column where the grid stands it: a row of its own width, filled from the left, so the
+    // picker is the shape the player picked rather than a rectangle of its own.
+    let cells = grid
+        .rows()
+        .iter()
+        .enumerate()
+        .flat_map(|(row, &wide)| (0..wide).map(move |place| (row as u8, place)));
+    for (column, (row, place)) in (0..view.columns).zip(cells) {
         let at = FRect::new(
             rect.x + pad + f32::from(place) * (cell + gap),
             rect.y + pad + f32::from(row) * (cell + gap),
@@ -1709,7 +1693,7 @@ mod tests {
             view: None,
             by_channel: Some(false),
             columns: 2,
-            row_columns: 0,
+            grid: Grid::of(2, 0),
             grid_open: false,
             column_open: None,
             timelines: None,
@@ -1789,7 +1773,7 @@ mod tests {
                 FRect::new(0.0, 0.0, 820.0, 1180.0),
                 &PartsView {
                     columns: 4,
-                    row_columns: 2,
+                    grid: Grid::of(4, 2),
                     slim,
                     grid_open: true,
                     ..view(&lines)
@@ -1991,14 +1975,14 @@ mod tests {
     #[test]
     fn the_grid_picker_lights_a_cell_a_column() {
         let lines = parts(4);
-        let lay_out = |columns: u8, row_columns: u8| {
+        let lay_out = |columns: u8, grid: Grid| {
             PartsLayout::new(
                 &Text::debug(),
                 (Scale::new(1.0, false), Locale::English),
                 FRect::new(0.0, 0.0, 1280.0, 720.0),
                 &PartsView {
                     columns,
-                    row_columns,
+                    grid,
                     grid_open: true,
                     ..view(&lines)
                 },
@@ -2006,7 +1990,7 @@ mod tests {
                 0.0,
             )
         };
-        let four = lay_out(4, 2);
+        let four = lay_out(4, Grid::of(4, 2));
         assert_eq!(
             cells(&four).len(),
             usize::from(GRID_SIDE * GRID_SIDE),
@@ -2020,16 +2004,20 @@ mod tests {
             "a cell answers where it lies"
         );
         assert_eq!(
-            cells_on(&lay_out(5, 3)),
+            cells_on(&lay_out(5, Grid::of(5, 3))),
             [(1, 1), (1, 2), (1, 3), (2, 1), (2, 2)],
             "a short last row leaves its own cells off"
         );
         assert_eq!(
-            cells_on(&lay_out(3, 0)),
+            cells_on(&lay_out(3, Grid::of(3, 0))),
             [(1, 1), (1, 2), (1, 3)],
             "every column on one row"
         );
-        assert_eq!(cells_on(&lay_out(1, 0)), [(1, 1)], "one column, one cell");
+        assert_eq!(
+            cells_on(&lay_out(1, Grid::default())),
+            [(1, 1)],
+            "one column, one cell"
+        );
     }
 
     /// The column picker's cells, as (what they move, the column they stand for, where they lie,
@@ -2057,7 +2045,7 @@ mod tests {
             FRect::new(0.0, 0.0, 1280.0, 720.0),
             &PartsView {
                 columns: 5,
-                row_columns: 3,
+                grid: Grid::of(9, 3),
                 column_open: Some(ColumnOf::Part(1)),
                 ..view(&lines)
             },
@@ -2174,7 +2162,7 @@ mod tests {
                     FRect::new(0.0, 0.0, 1280.0, 900.0),
                     &PartsView {
                         columns: 9,
-                        row_columns: 3,
+                        grid: Grid::of(9, 3),
                         slim,
                         column_open: open,
                         ..view(&lines)
@@ -2228,7 +2216,7 @@ mod tests {
                 FRect::new(0.0, 0.0, 1280.0, height),
                 &PartsView {
                     columns: 9,
-                    row_columns: 3,
+                    grid: Grid::of(9, 3),
                     column_open: Some(ColumnOf::Part(part)),
                     ..view(&lines)
                 },

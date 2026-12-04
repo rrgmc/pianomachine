@@ -135,11 +135,15 @@ pub struct View {
     /// How many columns there are.
     #[serde(default = "one", alias = "rolls")]
     pub columns: u8,
-    /// How many columns stand on a row, the rest wrapping onto the rows under them; 0 keeps them
-    /// all on one row, which is what a file written before the shape was saved means. Left out
-    /// when 0.
-    #[serde(default, skip_serializing_if = "is_zero")]
+    /// How many columns stand on a row, the rest wrapping onto the rows under them; 0 is one row.
+    /// Read from a view saved before [the shape itself was saved](Self::grid), and never written.
+    #[serde(default, skip_serializing)]
     pub row_columns: u8,
+    /// The shape the columns stand in: the columns on each row, from the top, which together are
+    /// [`Self::columns`]. Empty is a view saved before the shape was, [`Self::row_columns`]
+    /// saying the width of it; left out when the columns stand on one row.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub grid: Vec<u8>,
     /// Each column's name, by column from the first; empty for a column with none, and left out
     /// when no column has one.
     #[serde(default, skip_serializing_if = "Vec::is_empty", alias = "roll_names")]
@@ -558,6 +562,7 @@ mod tests {
             by_channel: false,
             columns: 1,
             row_columns: 0,
+            grid: Vec::new(),
             column_names: Vec::new(),
             parts: vec![setting("Piano", &[0])],
             lyrics_column: 0,

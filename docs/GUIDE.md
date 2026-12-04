@@ -284,10 +284,9 @@ PianoMachine remembers which you chose.
 
 Above the parts is **Grid**, a chip drawing the shape the [columns](#more-columns) stand in; it
 stays where it is while the parts scroll. Click it for the three-by-three picker, which opens under
-it and stays open while you work: click a cell with no column on it to stand the columns in that
-many rows of that many, and a cell with a column on it to take that column, and every column after
-it, away. Click the chip again, or anywhere else, to close it; the shape is already on the screen,
-and the notice names it as the picker closes. Under
+it and stays open while you work: a click on an empty cell lights it and adds a column there, and a
+click on a lit cell puts it out again. Click the chip again, or anywhere else, to close it; the
+shape is already on the screen, and the notice names it as the picker closes. Under
 the parts are **Reset** and **Views**, and at the foot **By channel**, which switches to the parts
 by channel (see below). **All parts**, which shows every part, is in the title row, left of
 **Parts**, so it is in reach with the panel closed too.
@@ -356,17 +355,16 @@ pianos are plainly three pianos and still tell apart.
 A part with many notes can crowd the others. You can have several columns side by side, each
 with its own keyboard, and put each part on the one you want.
 
-- **Grid**, at the top of the Parts panel, is a chip that opens a picker three cells a side: click the cell at the
-  second row of the second column for a 2 × 2 grid, the one at the first row of the third column
-  for three side by side, the one at the third row of the first column for three stacked one above
-  the other. The columns fill the shape row by row, a cell a column, and the cells show which
-  stand where. One cell is one column, nine the most there can be.
-  The picker stays open until you close it, so a shape can take more than one click.
-- **A cell a column stands on takes that column away**, and every column after it, which is how
-  the last row is left short: pick the 2 × 2 grid, then click that same corner cell again for
-  three columns, two on the top row and one under them. Click it once more to fill the fourth
-  back. A column always ends up somewhere the picker can draw, and the last one standing is never
-  taken away.
+- **Grid**, at the top of the Parts panel, is a chip that opens a picker three cells a side. The
+  picker is the shape itself: a cell is a column, the lit cells are the columns you have, and you
+  draw the shape you want by lighting them. Click an empty cell to add a column there, so from a
+  2 × 2 a click on the cell beside the top row makes five columns, three on that row and two under
+  them. One cell is one column, nine the most there can be.
+  The picker stays open until you close it, so a shape takes as many clicks as it takes cells.
+- **A click on a lit cell puts that column out**, together with the rest of its row: from a 2 × 2,
+  a click on the bottom-right cell leaves three columns, two on the top row and one under them,
+  and a click on it once more brings the fourth back. A row is filled from the left, so the
+  columns never leave a gap, and the last column standing is never taken away.
   The grid never has fewer cells than the columns you are using: picking one too small for them
   is refused, and the notice says how many columns are in use, so a misplaced click cannot cost
   you the arrangement. **Right-click** that cell to take those columns away anyway; the parts on

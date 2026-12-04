@@ -202,15 +202,15 @@ for a folder a cloud drive changes; they are written at once on every change, an
 with none has no file.
 
 `Loaded::capture` gives the switches as a `views::View`: the grouping, each part's play, mute,
-solo and column with its name and channels (`views::channels`), the column count, the columns a
-row (the app's own, passed in, since `Loaded` does not hold them) and the drum pads.
+solo and column with its name and channels (`views::channels`), the column count, the grid the
+columns stand in (the app's own, passed in, since `Loaded` does not hold it) and the drum pads.
 `Loaded::apply` finds each saved part with `views::match_parts` (name and channels, else channels,
 else name, each only when one part answers), turns the parts it does not find off, plays the
 busiest when the view plays none, and says how many saved parts were not found.
 `App::apply_view` switches the grouping first through `set_grouping` when it differs, which shows
-the song again where it was, then applies, puts the columns a row back from `view_row_columns`
-(which fits a shape the picker cannot draw, and reads 0, one row, from a view written before the
-shape was saved) and `sync_mutes`.
+the song again where it was, then applies, puts the shape back from `view_grid` (which makes the
+saved grid hold the view's own columns, and reads the columns a row from a view saved before the
+grid was) and `sync_mutes`.
 
 `Loaded::switches_of` works out the switches a view gives the song without setting them;
 `Loaded::apply` sets them, and `Loaded::shows` compares them, with the grouping, against the

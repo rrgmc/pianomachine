@@ -372,6 +372,7 @@ mod tests {
                     by_channel: false,
                     columns: 1,
                     row_columns: 0,
+                    grid: Vec::new(),
                     column_names: Vec::new(),
                     parts: Vec::new(),
                     lyrics_column: 0,

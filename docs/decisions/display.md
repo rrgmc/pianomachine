@@ -153,32 +153,34 @@ own parts (its own auto-fit too), and its name over it, so the arrangement reads
   (2026-12-04), not across the room left of a column, between two columns or right of the last. A
   line in the dark belongs to no column, and with the columns in rows or boxes it ran on past the
   box it was drawn for.
-- **The columns and the columns a row are set together, by picking a shape on a grid picker**
-  (*Grid* in the Parts panel, three cells a side; 2026-12-05; replaces the *Columns* and *Per row*
-  steppers of the day before). Two numbers side by side, both counting columns, read as two counts
-  of the same thing: nothing in *Columns 3, Per row 2* says it draws two columns over one. The
-  picker says it in the only way that cannot be misread, by drawing it: a click on the cell at row
-  *r*, column *c* stands the columns in *r* rows of *c*, so there are *r × c* of them, and the
-  cells that are on show where the columns stand. The player sets the shape and never a count.
+- **The grid itself is the shape the columns stand in, and a click on a cell toggles it**
+  (*Grid* in the Parts panel, three cells a side; 2026-12-06; replaces the count and the columns a
+  row of the day before, which replaced the *Columns* and *Per row* steppers). The columns were a
+  count and a width, two numbers that cannot say which of two shapes four columns stand in: a row
+  of three with one under it, and a 2 × 2, are both *four columns*. So the picker needed rules to
+  turn a click into that pair, and the rules were what the player met: a click on an empty cell
+  beside a 2 × 2 took a column away rather than adding one, because it filled the rectangle
+  through that cell. The grid is now held as it is drawn, the columns on each row, so there are no
+  rules left: a click lights a cell, and a click on a lit cell puts it out. The columns are the
+  lit cells in reading order, and a column's number is its place among them.
   - **Three cells a side**, which is exactly [the nine columns there can
     be](#busy-parts-can-fall-on-columns-of-their-own); a column's number stays one digit and the
     nine column colors are unchanged.
-  - **A cell with no column on it fills the shape through it; a cell with a column on it ends
-    the shape just before it** (2026-12-04; a click picked a rectangle and nothing else until
-    then). More than three columns on one row is still never asked for from the panel: side by
-    side a fourth column leaves each a quarter of the keys, which is what the rows were added for.
-    But a shape whose last row is short is a layout worth having, three columns standing two a row
-    among them, and the picker could not reach one: Alt+`=` and a view carried such counts and the
-    stage drew them, while no click in the panel picked one. So a click on a cell no column stands
-    on fills the shape through it, the rectangle of the rows and columns up to it, as it always
-    did, and a click on a cell a column stands on ends the shape just before that cell, so that
-    column and every column after it comes off. Both work on the columns the cells are on, which
-    are always the first of them, row by row, so neither can leave a hole and no cell has to be
-    refused for its shape. The corner of a 2 × 2 toggles between four columns and three, since
-    filling it back is the first rule again, and the last column standing is never taken away.
-  - **The picker stays open while the shape is edited** (2026-12-04): a shape whose last row is
-    short takes two clicks, and closing on the first would make the second a reopening. The chip
-    closes it again, as a click anywhere off it does.
+  - **A row is filled from the left, and no row is empty above a full one** (2026-12-06): the
+    columns are a prefix of the cells in reading order, so there is no hole for the stage to
+    reserve room for and no column standing nowhere. Lighting a cell fills its row out to it, and
+    a cell below the last row lands on the first row with nothing on it. Putting a cell out takes
+    the rest of its row with it, and the row itself where it was the first cell on it, the rows
+    under it staying where they are. So *2 + 2* and a click on the cell beside the first row is
+    *3 + 2*, five columns, and a click on the last lit cell of *2 + 2* is *2 + 1*. The last column
+    standing is never put out.
+  - **A row of its own width is a shape the picker can now reach**, which is what the pair could
+    not hold: *3 + 1 + 3* is as pickable as *3 + 3*. More than three columns on one row is still
+    never offered, since side by side a fourth column leaves each a quarter of the keys, which is
+    what the rows were added for.
+  - **The picker stays open while the shape is edited** (2026-12-04): a shape takes as many clicks
+    as it takes cells, and closing on the first would make the second a reopening. The chip closes
+    it again, as a click anywhere off it does.
   - **A click there is quiet, and the notice says the shape once the picker closes**
     (2026-12-04). The picker draws the shape as it is picked, so a notice for every click would
     stack three or four of them for one layout. The parts moving off a column is news, not the
@@ -209,10 +211,16 @@ own parts (its own auto-fit too), and its name over it, so the arrangement reads
     columns it takes as Alt+`-` does. Nothing is remembered and nothing is hidden: what the grid
     shows is every column there is. Rotating settles a part past the columns onto the last one,
     since it trades the places of the columns drawn.
-  - **A count the picker cannot draw is drawn as the nearest shape it can**: the flags and a view
-    may still carry any count, and the panel approximates rather than refusing to show it.
-  - **Adding a column keeps the shape drawable**: past what the picker holds, the columns a row are
-    found again, the fewest rows that hold them, so the columns stay as wide as they can.
+  - **A shape the picker cannot draw is drawn as the nearest it can**: the flags and a view may
+    still carry any count, and the panel approximates rather than refusing to show it.
+  - **A column added or taken away keeps the width the player picked** (2026-12-06; the rows were
+    evened out until then): a column added to a row of three stands under it, *3 + 1*, rather than
+    becoming *2 + 2*. The shape is the player's, so what was asked for is what is kept. Only a
+    width that cannot hold the columns in three rows gives way, and then the columns stay as wide
+    as they can.
+  - **`--columns-per-row` is a width, not a shape** (2026-12-06): the flag and a settings file
+    written before the grid was kept say how wide a row is, and the rows that width needs are
+    found once a song is open. *all* is as wide as a row reaches, which is three.
 - **A column is drawn because it is there, not because a part stands on it** (2026-12-04; a
   column with nothing on it was left out of the screen until then, though it was still counted).
   How many columns there are is now the player's own, picked on the grid, so an empty column is

@@ -199,13 +199,14 @@ use pm_audio::{AudioOutput, Command};
 use pm_display::{
     BrowserFrame, BrowserHit, BrowserLayout, BrowserView, ControlHit, Controls, DrumLane,
     DrumLanes, HelpSection, HelpSheet, LyricsView, Overlay, PartLine, Scheme, Screen, Shown,
-    SongFilter, Text, draw_browser, parts,
+    SongFilter, Text, draw_browser,
 };
 use pm_display::{
     ChoiceHit, ColumnOf, Every, FrameHit, FrameView, LyricsLine, LyricsPlace, Notice, PanelId,
     PanelState, PartsHit, PartsLayout, PartsView, Role, RollChords, ScreenOn, SideHit,
     SidePanelLayout, SongFrame, Transport,
 };
+use pm_display::{GRID_SIDE, Grid as ColumnGrid};
 use pm_pkg::{Catalog, Grouping, SongEntry};
 use pm_song::{NO_PART, Parts, Song};
 use rustysynth::SoundFont;
@@ -447,9 +448,9 @@ struct Args {
     every_grid: bool,
     /// Whether the grid's boxes fall as fast as the whole stage at the start (`--grid-speed`).
     grid_speed: bool,
-    /// How many columns fall on a row at the start (`--columns-per-row`); 0 keeps them all on one
-    /// row.
-    row_columns: u8,
+    /// The shape the columns stand in at the start: the columns on each row, from the top, as
+    /// remembered or as `--columns-per-row` says the width of. Empty is one row.
+    grid: Vec<u8>,
     /// Whether the chord that last reached the keyboard is named in each column's corner at the
     /// start (`--last-chord`).
     last_chord: bool,
@@ -678,7 +679,13 @@ fn parse_args(
         hit_line: settings.display.hit_line,
         every_grid: settings.display.every_grid,
         grid_speed: settings.display.grid_speed,
-        row_columns: settings.display.row_columns.min(parts::GRID_SIDE),
+        grid: if settings.display.grid.is_empty() {
+            ColumnGrid::of(Screen::MAX_COLUMNS, settings.display.row_columns)
+                .rows()
+                .to_vec()
+        } else {
+            settings.display.grid.clone()
+        },
         last_chord: settings.display.last_chord,
         played_chord: settings.display.played_chord,
         chord_split: settings.display.chord_split,
@@ -894,8 +901,8 @@ fn parse_args(
             }
             Some("--columns-per-row") => {
                 let value = it.next();
-                let most = parts::GRID_SIDE;
-                args.row_columns = match value.as_ref().and_then(|s| s.to_str()) {
+                let most = GRID_SIDE;
+                let across = match value.as_ref().and_then(|s| s.to_str()) {
                     Some("all") => 0,
                     Some(count) => match count.parse() {
                         Ok(count) if (1..=most).contains(&count) => count,
@@ -903,6 +910,9 @@ fn parse_args(
                     },
                     None => bail!("--columns-per-row needs all, or a number from 1 to {most}"),
                 };
+                // A width, not a shape: the rows it stands in are the song's own columns', found
+                // again once a song is loaded.
+                args.grid = ColumnGrid::of(Screen::MAX_COLUMNS, across).rows().to_vec();
             }
             Some("--grid-speed") => {
                 args.grid_speed = match it.next().as_ref().and_then(|s| s.to_str()) {
@@ -1439,54 +1449,17 @@ struct Loaded {
     hash: Option<Arc<str>>,
 }
 
-/// The columns a row that `columns` columns need to stand in a shape [the grid
-/// picker](parts::GRID_SIDE) can draw, or `None` where the shape they stand in already is one:
-/// at most as many a row as the picker is wide, in at most as many rows as it is tall. 0 is every
-/// column on one row, which the picker draws where there are no more than it is wide.
-fn fit_row_columns(columns: u8, row_columns: u8) -> Option<u8> {
-    let side = parts::GRID_SIDE;
-    let across = if row_columns == 0 {
-        columns
-    } else {
-        row_columns
-    };
-    let across = across.max(1);
-    if across <= side && columns.div_ceil(across) <= side {
-        return None;
-    }
-    // The fewest rows that hold them, so the columns stay as wide as they can.
-    Some(if columns <= side {
-        0
-    } else {
-        columns.div_ceil(columns.div_ceil(side))
-    })
-}
-
-/// The shape a click on the cell at `row` and `column` of the grid picker, both from 0, gives
-/// columns standing `columns` strong, `row_columns` a row: the count and the columns a row. A
-/// cell with no column on it fills the shape through it, standing them in that many rows of that
-/// many; a cell with a column on it ends the shape just before it, so that column and every
-/// column after it comes off, which is how a shape whose last row is short is picked. The columns
-/// on the cells are always the first of them, row by row, so neither leaves a hole; the last
-/// column standing is never taken away.
-fn grid_cell_shape(columns: u8, row_columns: u8, (row, column): (u8, u8)) -> (u8, u8) {
-    let (rows, across) = parts::grid_shape(columns, row_columns);
-    let on = row < rows && column < across && row * across + column < columns;
-    if on {
-        ((row * across + column).max(1), across)
-    } else {
-        ((row + 1) * (column + 1), column + 1)
-    }
-}
-
-/// The columns a row `view` stands its columns in, as the grid picker can draw them: what it
-/// saved, at most [a cell a column](parts::GRID_SIDE) across, and the fewest rows that hold the
-/// columns where that is too few. A view written before the shape was saved has 0, every column
-/// on one row.
-fn view_row_columns(view: &views::View) -> u8 {
+/// The shape `view` stands its columns in: the grid it saved, or, for a view saved before the
+/// grid was, the columns a row it saved instead. Either way it is made to hold the view's own
+/// columns, so the grid and the count cannot disagree.
+fn view_grid(view: &views::View) -> ColumnGrid {
     let columns = view.columns.clamp(1, Screen::MAX_COLUMNS);
-    let across = view.row_columns.min(parts::GRID_SIDE);
-    fit_row_columns(columns, across).unwrap_or(across)
+    let grid = if view.grid.is_empty() {
+        ColumnGrid::of(columns, view.row_columns)
+    } else {
+        ColumnGrid::new(&view.grid)
+    };
+    grid.holding(columns)
 }
 
 impl Loaded {
@@ -2011,7 +1984,7 @@ impl Loaded {
             hit_line: false,
             every_grid: false,
             grid_speed: false,
-            row_columns: 0,
+            grid: ColumnGrid::of(self.columns, 0),
             of_row: None,
             last_chord: false,
             played_chord: None,
@@ -2117,15 +2090,16 @@ impl Loaded {
             && (!soloing || self.solo.get(part).copied().unwrap_or(false))
     }
 
-    /// The parts as they are set now, as a view called `name`, standing in `row_columns` a row
-    /// (0 is one row), which is the app's rather than the song's.
-    fn capture(&self, name: String, row_columns: u8) -> views::View {
+    /// The parts as they are set now, as a view called `name`, standing in the shape `grid`
+    /// says, which is the app's rather than the song's.
+    fn capture(&self, name: String, grid: ColumnGrid) -> views::View {
         views::View {
             name,
             // A loose file's parts are by channel.
             by_channel: self.grouping().is_none_or(|g| g == Grouping::ByChannel),
             columns: self.columns,
-            row_columns,
+            row_columns: 0,
+            grid: grid.rows().to_vec(),
             column_names: if self.current_column_names().iter().all(String::is_empty) {
                 Vec::new()
             } else {
@@ -2310,7 +2284,7 @@ struct App {
     /// The shape the columns stood in when the picker was opened, the count and the columns a
     /// row: while it is open each click is quiet, since the picker draws the shape, and the
     /// notice says it once as it closes, where it changed.
-    parts_grid_from: Option<(u8, u8)>,
+    parts_grid_from: Option<ColumnGrid>,
     /// Whether the Parts panel shows each part's timeline in place of its roles (G), remembered.
     timelines: bool,
     /// When the screen is kept from sleeping (Settings, on a tablet or a phone), remembered.
@@ -2361,9 +2335,10 @@ struct App {
     /// Whether the grid's boxes fall as fast as the whole stage, each showing less ahead (the
     /// View panel).
     grid_speed: bool,
-    /// How many columns fall on a row, the rest wrapping onto rows under it (the Parts panel);
-    /// 0 keeps them all on one row, whatever there are.
-    row_columns: u8,
+    /// The shape the columns stand in (the Parts panel): the columns on each row, from the top.
+    /// It is the app's rather than the song's, as the columns a row were. Read through
+    /// [`App::shape`], which keeps it holding the columns the song has.
+    columns_grid: ColumnGrid,
     /// Whether the chord that last reached the keyboard is named in each column's corner (the View
     /// panel).
     last_chord: bool,
@@ -3034,7 +3009,7 @@ impl App {
         // A right-click on the Lyrics line's chip puts the lyrics on a column of their own.
         self.refresh_lyrics();
         if columns != before {
-            self.fit_row_columns();
+            self.set_columns_grid(self.columns_grid.holding(columns));
             self.notify(say_with("columns-count", &[("count", columns.into())]));
         }
     }
@@ -4022,7 +3997,7 @@ impl App {
                 .and_then(Loaded::grouping)
                 .map(|g| g == Grouping::ByChannel),
             columns: loaded.map_or(1, |l| l.columns),
-            row_columns: self.row_columns,
+            grid: self.shape(),
             grid_open: self.parts_grid_open,
             column_open: self.parts_column_open,
             timelines: self.timelines.then(|| {
@@ -4072,7 +4047,7 @@ impl App {
                     self.close_grid();
                 } else {
                     self.parts_grid_open = true;
-                    self.parts_grid_from = self.shape();
+                    self.parts_grid_from = Some(self.shape());
                 }
             }
             PartsHit::GridClose => {}
@@ -4291,7 +4266,7 @@ impl App {
             hit_line: self.hit_line,
             every_grid: self.every_grid,
             grid_speed: self.grid_speed,
-            row_columns: self.row_columns,
+            grid: self.shape(),
             last_chord: self.last_chord,
             played_chord: self.played_chord_name.as_deref(),
             ..l.shown(
@@ -5816,12 +5791,13 @@ impl App {
         }));
     }
 
-    /// The shape the columns stand in, the count and the columns a row; `None` with no song
-    /// open.
-    fn shape(&self) -> Option<(u8, u8)> {
-        self.loaded
-            .as_ref()
-            .map(|loaded| (loaded.columns, self.row_columns))
+    /// The shape the columns stand in, holding the columns the song has; [one
+    /// column](ColumnGrid::default) with no song open.
+    fn shape(&self) -> ColumnGrid {
+        match &self.loaded {
+            Some(loaded) => self.columns_grid.holding(loaded.columns),
+            None => self.columns_grid,
+        }
     }
 
     /// Closes the grid picker, saying the shape the columns stand in where it changed while the
@@ -5832,11 +5808,8 @@ impl App {
         let Some(from) = self.parts_grid_from.take() else {
             return;
         };
-        let Some((count, across)) = self.shape() else {
-            return;
-        };
-        if (count, across) != from {
-            self.notify(Self::shape_said(count, across, false));
+        if self.loaded.is_some() && self.shape() != from {
+            self.notify(Self::shape_said(self.shape(), false));
         }
     }
 
@@ -5860,25 +5833,21 @@ impl App {
         }
     }
 
-    /// A click on the cell at `row` and `column` of the grid picker, both from 1: a cell with no
-    /// column on it fills the shape through it, standing the columns in that many rows of that
-    /// many; a cell with a column on it ends the shape just before it, so that column and every
-    /// column after it comes off, which is how a shape whose last row is short is picked. The
-    /// columns the cells are on are always the first of them, row by row, so neither leaves a
-    /// hole; the last column standing is never taken away.
+    /// A click on the cell at `row` and `column` of the grid picker, both from 1: it lights a
+    /// cell with no column on it, and puts out a cell with a column on it. See [`Grid::toggle`].
     fn grid_cell(&mut self, row: u8, column: u8, force: bool) {
-        let Some((columns, row_columns)) = self.shape() else {
+        if self.loaded.is_none() {
             return;
-        };
+        }
         let cell = (row.saturating_sub(1), column.saturating_sub(1));
-        let (count, across) = grid_cell_shape(columns, row_columns, cell);
-        self.set_shape(count, across, force);
+        self.set_grid(self.shape().toggle(cell), force);
     }
 
-    /// Stands `count` columns `across` a row, both remembered: a cell of the grid picker.
-    /// Refused, saying how many columns are in use, where there is no room for them; `force` (a
-    /// right-click) takes them away all the same, as Alt+`-` does.
-    fn set_shape(&mut self, count: u8, across: u8, force: bool) {
+    /// Stands the columns in `grid`, remembered. Refused, saying how many columns are in use,
+    /// where there is no room for them; `force` (a right-click) takes them away all the same, as
+    /// Alt+`-` does.
+    fn set_grid(&mut self, grid: ColumnGrid, force: bool) {
+        let count = grid.columns();
         let laid_out = {
             let Some(loaded) = &mut self.loaded else {
                 return;
@@ -5893,65 +5862,55 @@ impl App {
             Ok(both) => both,
             Err(why) => return self.notify(why),
         };
-        // One row is every column on one row, whatever comes to stand there: the every column
-        // beside them is one more, and it has nowhere else to go.
-        let across = across.max(1);
-        self.set_row_columns(if count.div_ceil(across) == 1 {
-            0
-        } else {
-            across
-        });
+        // The columns the song ended up with are what the shape has to hold, whatever the cell
+        // asked for.
+        let grid = grid.holding(count);
+        self.set_columns_grid(grid);
         // While the picker is open the shape is drawn on it, so only news is said there: parts
         // moving off a column is news.
         if moved || !self.parts_grid_open {
-            self.notify(Self::shape_said(count, across, moved));
+            self.notify(Self::shape_said(grid, moved));
         }
     }
 
-    /// What a notice calls a shape of `count` columns, `across` a row: a grid where every row is
-    /// full, else the count and the columns a row, since a short last row is no rectangle. With
+    /// What a notice calls `grid`: a grid where every row is as wide as the others, else the
+    /// count and the rows themselves, since rows of their own widths are no rectangle. With
     /// `moved`, that the parts past it moved.
-    fn shape_said(count: u8, across: u8, moved: bool) -> String {
-        let across = if across == 0 { count.max(1) } else { across };
-        let rows = count.div_ceil(across);
-        if rows * across == count {
+    fn shape_said(grid: ColumnGrid, moved: bool) -> String {
+        let rows = grid.rows();
+        if rows.iter().all(|&row| row == rows[0]) {
             say_with(
                 if moved {
                     "columns-grid-fewer"
                 } else {
                     "columns-grid"
                 },
-                &[("rows", rows.into()), ("columns", across.into())],
+                &[
+                    ("rows", (rows.len() as u8).into()),
+                    ("columns", rows[0].into()),
+                ],
             )
         } else {
+            let said: Vec<String> = rows.iter().map(u8::to_string).collect();
             say_with(
                 if moved {
-                    "columns-grid-short-fewer"
+                    "columns-grid-rows-fewer"
                 } else {
-                    "columns-grid-short"
+                    "columns-grid-rows"
                 },
-                &[("count", count.into()), ("across", across.into())],
+                &[
+                    ("count", grid.columns().into()),
+                    ("rows", said.join(" + ").into()),
+                ],
             )
         }
     }
 
-    /// How many columns stand on a row, remembered.
-    fn set_row_columns(&mut self, row_columns: u8) {
-        self.row_columns = row_columns;
-        self.remember(|s| s.display.row_columns = row_columns);
-    }
-
-    /// Keeps the columns a row a shape [the grid picker](parts::GRID_SIDE) can draw, after a
-    /// column was added or taken away: at most as many a row as the picker is wide, and never so
-    /// few that the columns need more rows than it is tall. The shape the fewest rows hold them
-    /// in, so the columns stay as wide as they can.
-    fn fit_row_columns(&mut self) {
-        let Some(columns) = self.loaded.as_ref().map(|l| l.columns) else {
-            return;
-        };
-        if let Some(fit) = fit_row_columns(columns, self.row_columns) {
-            self.set_row_columns(fit);
-        }
+    /// The shape the columns stand in, remembered.
+    fn set_columns_grid(&mut self, grid: ColumnGrid) {
+        self.columns_grid = grid;
+        let rows = grid.rows().to_vec();
+        self.remember(move |s| s.display.grid = rows.clone());
     }
 
     /// The grid's boxes falling as fast as the whole stage, or each at the whole lookahead (the
@@ -6634,7 +6593,7 @@ impl App {
         let index = self.applied_view?;
         let view = self.song_views.views.get(index)?;
         let loaded = self.loaded.as_ref()?;
-        let shape = self.row_columns != view_row_columns(view);
+        let shape = self.shape() != view_grid(view);
         (!loaded.shows(view) || shape).then_some(index)
     }
 
@@ -6654,13 +6613,14 @@ impl App {
 
     /// Saves the parts as they are now into view `index`, keeping its name and place.
     fn update_view(&mut self, index: usize) {
-        let Some(loaded) = &self.loaded else {
-            return;
-        };
+        let grid = self.shape();
         let Some(old) = self.song_views.views.get(index).cloned() else {
             return;
         };
-        self.song_views.views[index] = loaded.capture(old.name.clone(), self.row_columns);
+        let Some(loaded) = self.loaded.as_ref() else {
+            return;
+        };
+        self.song_views.views[index] = loaded.capture(old.name.clone(), grid);
         if self.save_views() {
             self.applied_view = Some(index);
             self.views_menu = None;
@@ -6675,13 +6635,14 @@ impl App {
 
     /// Saves the parts as they are as a new view, named "View N", and selects it in the list.
     fn save_new_view(&mut self) {
+        let grid = self.shape();
         let Some(loaded) = &self.loaded else {
             return;
         };
         let name = views::next_name(&self.song_views, &say("views-default-name"));
         self.song_views
             .views
-            .push(loaded.capture(name.clone(), self.row_columns));
+            .push(loaded.capture(name.clone(), grid));
         let index = self.song_views.views.len() - 1;
         if self.save_views() {
             self.applied_view = Some(index);
@@ -6721,7 +6682,7 @@ impl App {
         let missing = loaded.apply(&view);
         // The columns a row are the app's, not the song's: without them a view's columns would
         // stand in whatever shape the last song left behind.
-        self.set_row_columns(view_row_columns(&view));
+        self.set_columns_grid(view_grid(&view));
         self.refresh_lyrics();
         self.restore_scheme();
         self.sync_mutes();
@@ -7538,7 +7499,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         hit_line: args.hit_line,
         every_grid: args.every_grid,
         grid_speed: args.grid_speed,
-        row_columns: args.row_columns,
+        columns_grid: ColumnGrid::new(&args.grid),
         last_chord: args.last_chord,
         played_chord: args.played_chord,
         chord_split: args.chord_split,
@@ -8338,7 +8299,7 @@ mod tests {
         loaded.columns = 2;
         loaded.column[1] = 1;
         loaded.drum_muted[DrumLane::Kick as usize] = true;
-        let view = loaded.capture("Hands".into(), 0);
+        let view = loaded.capture("Hands".into(), ColumnGrid::default());
         assert!(view.by_channel, "a loose file's parts are by channel");
         let saved = (
             loaded.played.clone(),
@@ -8368,7 +8329,7 @@ mod tests {
         let mut loaded = two_parts();
         loaded.played = vec![false, true];
         loaded.muted[0] = true;
-        let mut view = loaded.capture("Second".into(), 0);
+        let mut view = loaded.capture("Second".into(), ColumnGrid::default());
         // Saved when the song listed its parts the other way round, and with a part since gone.
         view.parts.reverse();
         view.parts.push(views::PartSetting {
@@ -8585,57 +8546,13 @@ mod tests {
     }
 
     #[test]
-    fn the_columns_a_row_keep_the_grid_a_shape_the_picker_can_draw() {
-        // Every column on one row, while there are no more than the picker is wide.
-        assert_eq!(fit_row_columns(1, 0), None);
-        assert_eq!(fit_row_columns(3, 0), None);
-        // A column more than that wraps: the fewest rows that hold them.
-        assert_eq!(fit_row_columns(4, 0), Some(2), "2 + 2");
-        assert_eq!(fit_row_columns(5, 0), Some(3), "3 + 2");
-        assert_eq!(fit_row_columns(9, 0), Some(3), "3 + 3 + 3");
-        // A shape the picker can draw is left as it is, columns stacked one a row included.
-        assert_eq!(fit_row_columns(3, 1), None, "three rows of one");
-        assert_eq!(fit_row_columns(6, 2), None, "three rows of two");
-        assert_eq!(fit_row_columns(5, 3), None, "3 + 2");
-        // Past what it can draw, the shape is found again.
-        assert_eq!(
-            fit_row_columns(4, 1),
-            Some(2),
-            "four rows of one is one too many"
-        );
-        assert_eq!(
-            fit_row_columns(8, 2),
-            Some(3),
-            "four rows of two is one too many"
-        );
-    }
-
-    #[test]
-    fn a_cell_with_no_column_fills_the_shape_and_one_with_a_column_cuts_it() {
-        // From one column, a cell no column stands on fills the shape through it.
-        assert_eq!(grid_cell_shape(1, 0, (1, 1)), (4, 2), "two rows of two");
-        assert_eq!(grid_cell_shape(1, 0, (0, 2)), (3, 3), "one row of three");
-        // The cell the last column stands on ends the shape just before it: the column comes off
-        // and the columns a row stay, which is a shape whose last row is short.
-        assert_eq!(grid_cell_shape(4, 2, (1, 1)), (3, 2), "2 + 1");
-        assert_eq!(grid_cell_shape(9, 3, (2, 2)), (8, 3), "3 + 3 + 2");
-        // The same cell again, now with no column on it, fills it back.
-        assert_eq!(grid_cell_shape(3, 2, (1, 1)), (4, 2));
-        // A cell further back cuts to it, so several columns come off at once.
-        assert_eq!(grid_cell_shape(3, 2, (1, 0)), (2, 2), "the last row's own");
-        assert_eq!(grid_cell_shape(9, 3, (0, 1)), (1, 3), "back to the first");
-        // The last column standing is never taken away.
-        assert_eq!(grid_cell_shape(1, 0, (0, 0)), (1, 1));
-        assert_eq!(grid_cell_shape(2, 0, (0, 0)), (1, 2));
-    }
-
-    #[test]
     fn a_view_puts_back_the_shape_its_columns_stood_in() {
         let view = |columns: u8, row_columns: u8| views::View {
             name: "View 1".into(),
             by_channel: false,
             columns,
             row_columns,
+            grid: Vec::new(),
             column_names: Vec::new(),
             parts: Vec::new(),
             lyrics_column: 0,
@@ -8643,19 +8560,25 @@ mod tests {
             drum_muted: Vec::new(),
             drum_solo: Vec::new(),
         };
-        assert_eq!(view_row_columns(&view(3, 2)), 2, "the shape it saved");
-        assert_eq!(view_row_columns(&view(4, 2)), 2);
-        // A view written before the shape was saved stands its columns on one row, and the
-        // picker's own width decides where that cannot be drawn.
-        assert_eq!(view_row_columns(&view(3, 0)), 0);
-        assert_eq!(view_row_columns(&view(9, 0)), 3, "3 + 3 + 3");
+        // A view saved with the grid puts that shape back.
+        let mut saved = view(5, 0);
+        saved.grid = vec![3, 2];
+        assert_eq!(view_grid(&saved).rows(), [3, 2], "the shape it saved");
+        // A view saved before the grid was stands its columns in the width it saved instead.
+        assert_eq!(view_grid(&view(3, 2)).rows(), [2, 1]);
+        assert_eq!(view_grid(&view(3, 0)).rows(), [3], "one row");
+        assert_eq!(view_grid(&view(9, 0)).rows(), [3, 3, 3]);
         // A shape the picker cannot draw is fitted, whatever the file says.
-        assert_eq!(view_row_columns(&view(9, 7)), 3);
+        assert_eq!(view_grid(&view(9, 7)).rows(), [3, 3, 3]);
         assert_eq!(
-            view_row_columns(&view(9, 1)),
-            3,
+            view_grid(&view(9, 1)).rows(),
+            [3, 3, 3],
             "nine rows of one is too many"
         );
+        // The grid is made to hold the view's own columns, so the two cannot disagree.
+        let mut odd = view(4, 0);
+        odd.grid = vec![3, 3, 3];
+        assert_eq!(view_grid(&odd).columns(), 4);
     }
 
     #[test]
@@ -8976,7 +8899,7 @@ mod tests {
         assert_eq!((loaded.columns, loaded.lyrics_column), (1, 0));
         // A view keeps their column.
         assert_eq!(loaded.lyrics_new_column(), Ok(()));
-        let view = loaded.capture("Words".into(), 0);
+        let view = loaded.capture("Words".into(), ColumnGrid::default());
         assert_eq!(view.lyrics_column, 1);
         loaded.reset();
         assert_eq!(loaded.lyrics_column, 0, "reset puts them back on the first");
@@ -9030,7 +8953,7 @@ mod tests {
         loaded.name_column(2, "Left");
         assert_eq!(loaded.rotate_columns(false), Ok(()));
         assert_eq!(loaded.current_column_names(), ["Left", "Right", ""]);
-        let view = loaded.capture("Hands".into(), 0);
+        let view = loaded.capture("Hands".into(), ColumnGrid::default());
         assert_eq!(view.column_names, ["Left", "Right", ""]);
         loaded.name_column(0, "Other");
         assert!(!loaded.shows(&view), "a name changed since");
@@ -9040,7 +8963,10 @@ mod tests {
         assert!(loaded.shows(&view));
         loaded.reset();
         assert!(
-            loaded.capture("Plain".into(), 0).column_names.is_empty(),
+            loaded
+                .capture("Plain".into(), ColumnGrid::default())
+                .column_names
+                .is_empty(),
             "no names: none saved"
         );
     }
