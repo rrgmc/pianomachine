@@ -231,9 +231,13 @@ own parts (its own auto-fit too), and its name over it, so the arrangement reads
   room they made and expect to see. Hidden, it made the picker lie twice over: picking a 2 × 2
   grid changed nothing on the screen until a part was moved, and moving a part to an empty column
   looked like making a column rather than filling one. Every column there is, is drawn and shares
-  the width; the way back is to cut it on the picker, which costs one click. Drums alone on the
-  screen still keep it to themselves, since with no melodic note falling anywhere a keyboard would
-  be drawn for every column and played in none.
+  the width; the way back is to cut it on the picker, which costs one click. This holds with the
+  drums alone on the screen too (2026-12-04; they kept the screen to themselves until then, the
+  other columns dropped so no keyboard would be drawn for a column played in none). Dropping them
+  collapsed the grid the moment the last melodic part went off, and a drum part moved from one
+  column to the next was not seen to move, since the only column drawn was its own wherever it
+  stood. An empty column of keys is room the player made, which is as true with drums playing as
+  without.
 - **A step walks every column there is, empty ones included** (2026-12-04; it walked only [the
   columns in use and the first empty one after
   them](#a-column-chip-walks-only-the-columns-in-use-and-the-first-empty-one-after-them) until
@@ -650,8 +654,8 @@ keyboard; where no column of drums shows them, no drum note falls at all.
   drum's color and picture and stay in the six lanes' order, a little brighter line between two
   drums; a pad still mutes or solos its whole drum, as muting is by drum. A column of drums takes
   an even share of the width, as many as there are columns, and the columns of keys share the
-  rest; with no melody falling anywhere only the columns of drums are drawn, so the drums alone
-  still take the whole width. Its label shows the drums' picture, and the part under the cursor
+  rest; with no melody falling anywhere the columns of keys are drawn empty beside them, as [any
+  empty column is](#a-column-is-drawn-because-it-is-there-not-because-a-part-stands-on-it). Its label shows the drums' picture, and the part under the cursor
   frames it. Columns have a kind (keys or drums) so that other kinds of column can follow the
   same way.
 - **Six drums, thirteen sounds**: General MIDI's 47 drum sounds group into six drums (hi-hat,

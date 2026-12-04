@@ -244,8 +244,9 @@ not of keys it is laid across the column only for its edges, so the gaps, labels
 `Frame` work for any kind, and `draw` skips its keys, octave lines, beat lines, chords and fit
 changes. `lay_out_columns` gives a column of drums an even share of the width (`width / columns`)
 and the columns of keys the rest, one white-key width; with no drum column it is as before.
-`columns_kept` keeps a column where only drums are played, and with no melody falling anywhere
-keeps only those, the one narrowing left now that every column is drawn; it keeps the lyrics' own column too, and `Screen::kept_shown` renumbers
+`columns_kept` keeps a column where only drums are played wherever it stands, a row of the grid
+included; every column there is, is drawn beside it, with the drums alone on the screen or not.
+It keeps the lyrics' own column too, and `Screen::kept_shown` renumbers
 `lyrics_column` among the columns kept, as it does each part's column. A column of lyrics is drawn
 by `lyrics::draw_lyrics_column` from its top to the foot of the stage, over where its keys would
 be. While the lyrics have a column (`Screen::lyrics_have_column`, beside the grid as among the

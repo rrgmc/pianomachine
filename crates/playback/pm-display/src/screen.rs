@@ -300,8 +300,6 @@ pub struct Screen {
     /// Each part's kind of instrument, by part number: which box of [the grid](Shown::every_grid)
     /// it falls in.
     part_kinds: Vec<PartKind>,
-    /// Every part, as played: what falls on [the every column](Shown::every).
-    all: Vec<bool>,
     /// Each part's color when notes are colored by part, by part number: see
     /// [`crate::color::part_colors`].
     part_colors: Vec<Rgb>,
@@ -516,7 +514,6 @@ impl Screen {
             views: Vec::new(),
             drum_parts: Vec::new(),
             part_kinds: Vec::new(),
-            all: Vec::new(),
             part_colors: Vec::new(),
             has_drums: false,
             part_keys: Vec::new(),
@@ -572,7 +569,6 @@ impl Screen {
         screen.has_lyrics = !song.lyrics.is_empty();
         screen.has_chords = !song.chord_marks.is_empty();
         screen.drum_parts = vec![false; parts.parts.len()];
-        screen.all = vec![true; parts.parts.len()];
         screen.part_kinds = parts
             .parts
             .iter()
@@ -2227,27 +2223,12 @@ impl Screen {
             .collect()
     }
 
-    /// The parts that fall somewhere for `shown`: every part while [the every
-    /// column](Shown::every) shows, otherwise those played.
-    fn falling<'a>(&'a self, shown: &Shown<'a>) -> &'a [bool] {
-        if shown.every { &self.all } else { shown.played }
-    }
-
-    /// Whether a melodic note falls on any column for `shown`: a part with melodic notes falls.
-    /// Without one the drums are alone on the screen.
-    fn draws_melody(&self, shown: Shown) -> bool {
-        let falling = self.falling(&shown);
-        (0..self.part_keys.len()).any(|part| {
-            self.part_keys[part].is_some() && falling.get(part).copied().unwrap_or(false)
-        })
-    }
-
     /// The columns of `shown` drawn: every column there is, with or without a part on it, or
     /// the columns [a row](Shown::of_row) holds where the stage is one; none at all while [the
     /// every column](Shown::every) shows and no part is played, so it has the whole width to
-    /// itself. With no melodic note falling anywhere, only the columns of drums are
-    /// drawn, sharing the width. As each part's column among them, from 0 in their order, by part
-    /// number; and each one's own column, from 0.
+    /// itself. A column of drums is drawn wherever it is, even where a row of the grid is the
+    /// stage and the drums are on another row. As each part's column among them, from 0 in their
+    /// order, by part number; and each one's own column, from 0.
     fn columns_kept(&self, shown: &Shown) -> (Vec<u8>, Vec<u8>) {
         // With the every column alone falling, it takes the whole width: the parts' own columns
         // would all be empty, but for one the lyrics have to themselves, which is kept beside it.
@@ -2278,17 +2259,13 @@ impl Screen {
                 drums[own] |= self.drum_parts.get(part).copied().unwrap_or(false);
             }
         }
-        // Drums alone on the screen keep it to themselves: with no melodic note falling anywhere,
-        // a keyboard would be drawn for every column and played in none.
+        // A column of drums is drawn wherever it is, even where a row of the grid is the stage and
+        // the drums are on another row: their lanes have nowhere else to fall. The columns beside
+        // them stay drawn, drums alone on the screen or not, so the grid keeps its shape and a
+        // drum part moved from one column to the next is seen to move.
         let drums_alone: Vec<bool> = drums.iter().zip(&melody).map(|(d, m)| *d && !m).collect();
-        if drums_alone.contains(&true) {
-            if self.draws_melody(*shown) {
-                for (used, alone) in used.iter_mut().zip(&drums_alone) {
-                    *used |= alone;
-                }
-            } else {
-                used = drums_alone;
-            }
+        for (used, alone) in used.iter_mut().zip(&drums_alone) {
+            *used |= alone;
         }
         // A column the lyrics have to themselves is drawn, as one with a part on it.
         if let Some(own) = self.lyrics_alone(shown) {
@@ -4847,6 +4824,36 @@ mod tests {
             spotlight: None,
             lyrics_column: None,
         }
+    }
+
+    #[test]
+    fn the_drums_alone_keep_their_place_among_every_column_there_is() {
+        use ColumnKind::{Drums, Keys};
+        let song = Song {
+            notes: vec![note(60, 0), note(36, DRUM_CHANNEL)],
+            duration_us: 100_000,
+            ..Song::default()
+        };
+        let parts = Parts::automatic(&song);
+        let screen = Screen::for_song(&song, &parts, 0);
+        let drums = usize::from(parts.note_part[1]);
+        let melody = usize::from(parts.note_part[0]);
+        let mut only_drums = [false; 2];
+        only_drums[drums] = true;
+        let mut column = [0u8; 2];
+        column[melody] = 0;
+
+        // The drums alone on the second of three columns: all three are drawn, and the lanes are
+        // on the second, so a part moved from one column to the next is seen to move.
+        column[drums] = 1;
+        let shown = kept_shown(&song, &parts, &only_drums, &column, 3, false);
+        assert_eq!(screen.columns_kept(&shown).1, [0, 1, 2]);
+        assert_eq!(stage_of(&screen, shown, 1280.0).kinds, [Keys, Drums, Keys]);
+
+        // And on the third.
+        column[drums] = 2;
+        let shown = kept_shown(&song, &parts, &only_drums, &column, 3, false);
+        assert_eq!(stage_of(&screen, shown, 1280.0).kinds, [Keys, Keys, Drums]);
     }
 
     /// The stage of `shown` laid out as drawn: its columns kept first.
