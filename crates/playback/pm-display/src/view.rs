@@ -646,17 +646,23 @@ pub(crate) fn note_box(color: Rgb, look: Look, sounding: bool) -> (Rgb, Rgb) {
         Look::Dim => shade(color, 0.45),
     };
     if sounding {
-        let (r, g, b) = fill;
-        // Perceived brightness, 0-255 (ITU-R BT.601 weights).
-        let luma = 0.299 * f32::from(r) + 0.587 * f32::from(g) + 0.114 * f32::from(b);
-        let edge = if luma > 190.0 {
-            shade(color, 0.3)
-        } else {
-            WHITE
-        };
-        (fill, edge)
+        (fill, lit_edge(color, fill))
     } else {
         (fill, shade(fill, 0.55))
+    }
+}
+
+/// The edge a note or drum hit of `color` is drawn in while it sounds, over its `fill`: white,
+/// which stands out on any full color; on a fill too light for white to show, a dark shade of the
+/// note's own color.
+pub(crate) fn lit_edge(color: Rgb, fill: Rgb) -> Rgb {
+    let (r, g, b) = fill;
+    // Perceived brightness, 0-255 (ITU-R BT.601 weights).
+    let luma = 0.299 * f32::from(r) + 0.587 * f32::from(g) + 0.114 * f32::from(b);
+    if luma > 190.0 {
+        shade(color, 0.3)
+    } else {
+        WHITE
     }
 }
 
@@ -701,12 +707,18 @@ impl PartView for DrumLanes {
             let slot = strip.slot_of_key(note.key);
             let color = paint.coloring.soften(lane.color());
             let muted = paint.silent || frame.muted_lanes[lane as usize];
+            // A hit sounds from its start until it ends, or for the flash, whichever is longer:
+            // the same moment that lights its pad.
+            let sounding = !muted
+                && note.start_us <= frame.now_us
+                && frame.now_us < note.end_us.max(note.start_us + Self::FLASH_US);
             if note.start_us <= frame.now_us {
-                if !muted && frame.now_us < note.end_us.max(note.start_us + Self::FLASH_US) {
+                if sounding {
                     lit.lanes[slot] = Some(color);
                 }
-                // Past the hit line a hit falls on to the pads.
-                if frame.gone(note.start_us) {
+                // Past the hit line a hit falls on to the pads, except while it still sounds:
+                // its box stays at the line, lit, so the lane says which hit is being played.
+                if frame.gone(note.start_us) && !sounding {
                     continue;
                 }
             }
@@ -728,11 +740,20 @@ impl PartView for DrumLanes {
             );
             canvas.set_draw_color(rgb(fill));
             canvas.fill_rect(rect)?;
-            canvas.set_draw_color(rgb(shade(fill, 0.55)));
+            canvas.set_draw_color(rgb(if sounding {
+                lit_edge(color, fill)
+            } else {
+                shade(fill, 0.55)
+            }));
             canvas.draw_rect(rect)?;
-            if let Some(mark) = level_line(rect, level) {
+            if sounding && rect.w > 4.0 && rect.h > 4.0 {
+                // A second line inside the first, so the lit edge reads at a glance.
+                let inner = FRect::new(rect.x + 1.0, rect.y + 1.0, rect.w - 2.0, rect.h - 2.0);
+                canvas.draw_rect(inner)?;
+            }
+            if let Some(mark) = level_mark(rect, level, if sounding { LIT_EDGE } else { 1.0 }) {
                 canvas.set_draw_color(rgb(line));
-                canvas.fill_rect(mark)?;
+                fill_down_triangle(canvas, mark)?;
             }
             draw_faded(canvas, rect, paint.faded)?;
         }
@@ -777,26 +798,53 @@ impl HitLevel {
     }
 }
 
-/// White, for the line marking a strong hit.
+/// White, for the mark of a strong hit.
 const WHITE: Rgb = (255, 255, 255);
-/// How thick the line marking a strong hit is, in pixels.
-const LEVEL_LINE: f32 = 2.0;
-/// The shortest hit, in pixels, that the line is drawn in.
-const LEVEL_LINE_MIN_H: f32 = 10.0;
+/// How thick the edge of a note or hit being played is, in pixels.
+const LIT_EDGE: f32 = 2.0;
+/// How tall the mark of a strong hit is beside its width.
+const LEVEL_MARK_RATIO: f32 = 0.55;
+/// The tallest the mark gets, in pixels, however wide the lane: a triangle as tall as a wide lane
+/// is across would take the whole hit.
+const LEVEL_MARK_H: f32 = 10.0;
+/// The most of a hit's height the mark takes, so a short hit keeps its color under it.
+const LEVEL_MARK_OF_HIT: f32 = 0.4;
+/// The shortest hit, in pixels, that the mark is drawn in.
+const LEVEL_MARK_MIN_H: f32 = 10.0;
 
-/// The line marking a strong hit in a falling drum hit `rect`: across its top, inside its edge.
-/// None when normal or soft, whose darker shade says enough, and none when the hit is too short
-/// for it, where the line would hide the hit's color.
-fn level_line(rect: FRect, level: HitLevel) -> Option<FRect> {
-    if level != HitLevel::Strong || rect.h < LEVEL_LINE_MIN_H {
+/// The box of the downward triangle marking a strong hit in a falling drum hit `rect`: its base
+/// against the inside of the top edge, `inset` pixels in, and its point below the middle. None
+/// when normal or soft, whose darker shade says enough, and none when the hit is too short for
+/// it, where the mark would hide the color.
+fn level_mark(rect: FRect, level: HitLevel, inset: f32) -> Option<FRect> {
+    if level != HitLevel::Strong || rect.h < LEVEL_MARK_MIN_H + inset - 1.0 {
         return None;
     }
+    let w = (rect.w - 2.0 * inset).max(1.0);
+    let h = (w * LEVEL_MARK_RATIO)
+        .min(LEVEL_MARK_H)
+        .min(rect.h * LEVEL_MARK_OF_HIT)
+        .min(rect.h - inset - 1.0)
+        .max(1.0);
     Some(FRect::new(
-        rect.x + 1.0,
-        rect.y + 1.0,
-        (rect.w - 2.0).max(1.0),
-        LEVEL_LINE,
+        rect.x + (rect.w - w) / 2.0,
+        rect.y + inset,
+        w,
+        h,
     ))
+}
+
+/// Fills the triangle that fits `box_`, its flat side along the top and its point at the bottom
+/// middle, as rows a pixel tall: the strip's lanes are narrow, so the mark is a few pixels and
+/// rows read as cleanly as a polygon would.
+fn fill_down_triangle(canvas: &mut WindowCanvas, box_: FRect) -> Result<(), sdl3::Error> {
+    let rows = box_.h.max(1.0) as u32;
+    for row in 0..rows {
+        let left = box_.w / 2.0 * (row as f32 / rows as f32);
+        let w = (box_.w - 2.0 * left).max(1.0);
+        canvas.fill_rect(FRect::new(box_.x + left, box_.y + row as f32, w, 1.0))?;
+    }
+    Ok(())
 }
 
 pub(crate) fn rgb((r, g, b): Rgb) -> Color {
@@ -1095,7 +1143,7 @@ mod tests {
     }
 
     #[test]
-    fn a_hit_shows_its_level_in_its_shade_and_a_line() {
+    fn a_hit_shows_its_level_in_its_shade_and_a_mark() {
         assert_eq!(HitLevel::of_velocity(40), HitLevel::Soft);
         assert_eq!(HitLevel::of_velocity(60), HitLevel::Soft);
         assert_eq!(HitLevel::of_velocity(61), HitLevel::Normal);
@@ -1117,17 +1165,72 @@ mod tests {
                 (r, g, b)
             );
         }
-        // Too short a hit has no line: it would hide the color.
-        let short = FRect::new(10.0, 100.0, 14.0, LEVEL_LINE_MIN_H - 1.0);
-        assert_eq!(level_line(short, HitLevel::Strong), None);
-        // The shortest hit with a line, only when strong: at its top, inside it.
-        let rect = FRect::new(10.0, 100.0, 14.0, LEVEL_LINE_MIN_H);
-        assert_eq!(level_line(rect, HitLevel::Normal), None);
-        assert_eq!(level_line(rect, HitLevel::Soft), None);
-        let line = level_line(rect, HitLevel::Strong).unwrap();
-        assert!(line.y > rect.y && line.y < rect.y + rect.h / 2.0);
-        assert!(line.y + line.h < rect.y + rect.h);
-        assert!(line.x > rect.x && line.x + line.w < rect.x + rect.w);
+        // Too short a hit has no mark: it would hide the color.
+        let short = FRect::new(10.0, 100.0, 14.0, LEVEL_MARK_MIN_H - 1.0);
+        assert_eq!(level_mark(short, HitLevel::Strong, 1.0), None);
+        // The shortest hit with a mark, only when strong: at its top, inside it.
+        let rect = FRect::new(10.0, 100.0, 14.0, LEVEL_MARK_MIN_H);
+        assert_eq!(level_mark(rect, HitLevel::Normal, 1.0), None);
+        assert_eq!(level_mark(rect, HitLevel::Soft, 1.0), None);
+        let mark = level_mark(rect, HitLevel::Strong, 1.0).unwrap();
+        assert!(mark.y > rect.y && mark.y < rect.y + rect.h / 2.0);
+        assert!(mark.y + mark.h < rect.y + rect.h);
+        assert!(mark.x >= rect.x && mark.x + mark.w <= rect.x + rect.w);
+        // It is centered across the hit, and taller than a line.
+        assert!(
+            (mark.x - rect.x - (rect.x + rect.w - mark.x - mark.w)).abs() < 0.01,
+            "{mark:?} is not centered in {rect:?}"
+        );
+        assert!(mark.h > 2.0);
+        // It never takes more than part of a short hit, so the color still reads under it.
+        assert!(mark.y + mark.h <= rect.y + rect.h / 2.0);
+        // Its base is the whole top of the hit, inside the edge, whatever the lane's width; on a
+        // wide lane it stops growing taller, so it never takes the whole hit.
+        for w in [8.0, 14.0, 60.0] {
+            let hit = FRect::new(0.0, 0.0, w, 40.0);
+            let mark = level_mark(hit, HitLevel::Strong, 1.0).unwrap();
+            assert_eq!(mark.w, w - 2.0, "the base of the mark on a hit {w} wide");
+            assert_eq!(mark.x, hit.x + 1.0);
+            assert!(mark.h <= LEVEL_MARK_H);
+            // Tall enough to read as a triangle rather than a notch in the edge.
+            assert!(
+                mark.h >= 3.0,
+                "the mark on a hit {w} wide is {} tall",
+                mark.h
+            );
+        }
+    }
+
+    #[test]
+    fn a_hit_being_played_lights_its_edge_white_clear_of_the_strong_hits_mark() {
+        let luma =
+            |(r, g, b): Rgb| 0.299 * f32::from(r) + 0.587 * f32::from(g) + 0.114 * f32::from(b);
+        for lane in DrumLane::ALL {
+            let color = lane.color();
+            let edge = lit_edge(color, color);
+            if luma(color) > 190.0 {
+                // Too light for white to show: a dark shade of the lane's own color, well darker
+                // than the unlit edge, so the hit still reads as being played.
+                assert!(
+                    luma(edge) < luma(shade(color, 0.55)),
+                    "{lane:?} lights in {edge:?}, no darker than its unlit edge"
+                );
+            } else {
+                assert_eq!(edge, WHITE, "{lane:?} does not light white");
+            }
+        }
+        // Every lane dark enough for it lights white, as a note's edge does.
+        assert!(
+            DrumLane::ALL
+                .iter()
+                .any(|lane| lit_edge(lane.color(), lane.color()) == WHITE)
+        );
+        // While lit, the strong hit's mark sits against the thicker edge, not under it.
+        let rect = FRect::new(10.0, 100.0, 14.0, 40.0);
+        let lit = level_mark(rect, HitLevel::Strong, LIT_EDGE).unwrap();
+        assert_eq!(lit.y, rect.y + LIT_EDGE, "the mark leaves the edge a gap");
+        assert!(lit.y > level_mark(rect, HitLevel::Strong, 1.0).unwrap().y);
+        assert!(lit.x >= rect.x + LIT_EDGE && lit.x + lit.w <= rect.x + rect.w - LIT_EDGE);
     }
 
     #[test]

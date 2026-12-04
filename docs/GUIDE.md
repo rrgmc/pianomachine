@@ -450,6 +450,9 @@ top; a soft one falls darker.
   another, or beside **Show every part**. When the drums are the only thing on the screen, they
   take the whole width and the keyboard goes. With a melody played on the same column, the drums
   fall in the strip beside the keys instead.
+- A hit is edged in white while it sounds, as a note is, its box waiting at the hit line until it
+  stops, and its pad lights at the same moment. A strong hit is marked by a white triangle
+  pointing down across the top of the box.
 - **Click a pad** to mute that drum in every part. **Right-click** it to solo it: while any drum is
   soloed, the others are silent. A silent pad is dark; a soloed pad is framed in blue.
 - The lanes are wide enough for their names only while you play a part with drums; otherwise they
