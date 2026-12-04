@@ -11,7 +11,7 @@ use pm_display::ChoiceList;
 
 use crate::settings::SONG_FOLDERS_MOST;
 use crate::views::short_path;
-use crate::words::{say, say_with};
+use crate::words::{say, say_hint, say_with};
 
 /// What a line of the folders list does.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -92,7 +92,7 @@ impl SongFolderList {
             selected: self.selected,
             current: self.open.then_some(1),
             marked: Vec::new(),
-            hint: say("list-hint"),
+            hint: say_hint("list-hint", "list-hint-touch"),
             separators: vec![1],
             headings: Vec::new(),
         }

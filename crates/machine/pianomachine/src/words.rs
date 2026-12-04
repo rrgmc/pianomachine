@@ -137,6 +137,24 @@ pub fn say_with(id: &str, args: &[(&str, FluentValue<'_>)]) -> String {
     messages(locale()).msg_with(id, args).into_owned()
 }
 
+/// Whether the app's hints name the keys that do things. A phone or a tablet has no keys to name,
+/// so there the hints say what a finger does instead: see [`say_hint`].
+const KEYS_TO_NAME: bool = !cfg!(any(target_os = "android", target_os = "ios"));
+
+/// A hint, as the screen in front of the person wants it: `keys`, which names the keys that do
+/// things, or `touch` where there are no keys to name. Both messages are written out at each
+/// call, so the catalog tests see them whichever one this build says.
+#[must_use]
+pub fn say_hint(keys: &str, touch: &str) -> String {
+    say(if KEYS_TO_NAME { keys } else { touch })
+}
+
+/// [`say_hint`] with the message's values.
+#[must_use]
+pub fn say_hint_with(keys: &str, touch: &str, args: &[(&str, FluentValue<'_>)]) -> String {
+    say_with(if KEYS_TO_NAME { keys } else { touch }, args)
+}
+
 /// The language a `locale` setting asks for: the tag's nearest catalog, else the system's, else
 /// English. A tag no catalog answers to (a typo, or one a later version wrote) reads as unset, as
 /// a hand-edited file cannot stop the app starting.

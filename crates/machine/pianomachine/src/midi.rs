@@ -9,7 +9,7 @@ use pm_midi::{
     format_channels, next_choice, status_tag,
 };
 
-use crate::words::{say, say_with};
+use crate::words::{say, say_hint, say_with};
 
 /// The app's MIDI: the thread, what is chosen, and how each status was last seen.
 pub struct MidiState {
@@ -460,7 +460,7 @@ impl PortList {
                 .collect(),
             selected: self.selected,
             current: self.current,
-            hint: say("list-hint"),
+            hint: say_hint("list-hint", "list-hint-touch"),
             separators: Vec::new(),
         }
     }

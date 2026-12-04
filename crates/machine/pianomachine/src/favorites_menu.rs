@@ -11,7 +11,7 @@ use pm_display::ChoiceList;
 
 use crate::settings::FavoriteFolder;
 use crate::views_menu::DELETE_CONFIRM_FOR;
-use crate::words::{say, say_with};
+use crate::words::{say, say_hint, say_with};
 
 /// What a line of the list does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -135,12 +135,12 @@ impl Menu {
             .map(|(i, _)| i)
             .collect();
         let hint = if self.naming.is_some() {
-            say("favorites-hint-naming")
+            say_hint("favorites-hint-naming", "favorites-hint-naming-touch")
         } else if let Some(folder) = self.delete_armed() {
             let name = folders.get(folder).map_or("", |f| f.name.as_str());
             say_with("favorites-hint-delete", &[("name", name.into())])
         } else {
-            say("favorites-hint")
+            say_hint("favorites-hint", "favorites-hint-touch")
         };
         ChoiceList {
             headings: Vec::new(),

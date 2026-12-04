@@ -44,7 +44,11 @@ impl Device {
             reason: reason.to_owned(),
             paused_at_us: position_us,
         };
-        crate::words::say_with("audio-stopped", &[("reason", reason.into())])
+        crate::words::say_hint_with(
+            "audio-stopped",
+            "audio-stopped-touch",
+            &[("reason", reason.into())],
+        )
     }
 
     /// Opening again failed with `reason`; the song still waits. Returns the notice to show.

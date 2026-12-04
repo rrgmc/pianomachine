@@ -4,7 +4,7 @@
 
 use pm_display::ChoiceList;
 
-use crate::words::{say, say_with};
+use crate::words::{say, say_hint, say_with};
 
 /// The song languages' list, while it is open.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -73,7 +73,7 @@ impl SongLanguageList {
                 .collect(),
             selected: self.selected,
             current: Some(self.current),
-            hint: say("list-hint"),
+            hint: say_hint("list-hint", "list-hint-touch"),
             separators: Vec::new(),
         }
     }
