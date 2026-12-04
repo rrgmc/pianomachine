@@ -6,7 +6,9 @@
 //! played, heard: accompaniment) and *Off* (neither), each with a picture ([`Role::glyph`]). Solo
 //! is a button of its own, headphones, as it changes only what sounds. A part whose notes fall has
 //! a column chip, the column's number in its color, which a click moves to the next column; with
-//! one column there is none. A song with lyrics has a Lyrics line before its parts, with View,
+//! one column there is none. A chip is struck with a cross, and its color dimmed, while what it
+//! stands for is not drawn on that column: a drum part played beside a melody falls in the drum
+//! strip, and the lyrics on a column a part played has go back to the row above the notes. A song with lyrics has a Lyrics line before its parts, with View,
 //! Default and Off ([`LyricsPlace`]) and a column chip of its own: View puts the lyrics on a
 //! column, where they are drawn while no part played falls on it, Default leaves them to the View
 //! panel's switch (**L**), which draws them in the row above the notes, and Off draws none.
@@ -230,6 +232,9 @@ pub struct LyricsLine {
     /// Whether the lyrics are drawn as things stand: under [`LyricsPlace::Default`] the View
     /// panel's switch (**L**) decides it.
     pub shown: bool,
+    /// Whether, with [`LyricsPlace::Column`] chosen, a part played falls on their column, so they
+    /// are drawn in the row above the notes instead and the chip is struck.
+    pub off_column: bool,
     /// The column it is on, from 0: alone there, the lyrics are drawn on it.
     pub column: u8,
     /// Whether a syllable is being sung now, lighting the light beside its name, as a part's
@@ -1037,18 +1042,12 @@ impl RowLayout<'_> {
             right -= chip_w + s.pt(4.0);
             if lyrics.place == LyricsPlace::Column {
                 let chip = FRect::new(right, control_y, chip_w, ch);
-                let label = (u32::from(lyrics.column) + 1).to_string();
-                if let Some(color) = Screen::column_color(lyrics.column, self.columns) {
-                    layer.push(
-                        chip,
-                        Kind::Fill {
-                            color,
-                            radius: s.pt(6.0),
-                        },
-                        Some(PartsHit::LyricsColumn),
-                    );
-                    layer.label(chip, &label, Size::Small, text_on(color), Align::Center);
-                }
+                self.column_chip(
+                    layer,
+                    chip,
+                    (lyrics.column, lyrics.off_column),
+                    PartsHit::LyricsColumn,
+                );
             }
         }
         if !self.slim && d == Density::Compact {
@@ -1121,6 +1120,56 @@ impl RowLayout<'_> {
         }
     }
 
+    /// Lays out a column chip in `chip`: the column's number, from 1, on the column's color, or
+    /// a plain button where the columns have no colors of their own. `off` strikes it with a
+    /// cross and dims its color: what the chip stands for is not drawn on that column, as a drum
+    /// part played beside a melody falls in the drum strip and the lyrics on a column a part
+    /// played has go back to the row above the notes.
+    fn column_chip(
+        &self,
+        layer: &mut Layer<PartsHit>,
+        chip: FRect,
+        (column, off): (u8, bool),
+        hit: PartsHit,
+    ) {
+        let s = self.scale;
+        let label = (u32::from(column) + 1).to_string();
+        let ink = match Screen::column_color(column, self.columns) {
+            Some(color) => {
+                let fill = if off {
+                    mix(color, theme::STAGE, 0.5)
+                } else {
+                    color
+                };
+                layer.push(
+                    chip,
+                    Kind::Fill {
+                        color: fill,
+                        radius: s.pt(6.0),
+                    },
+                    Some(hit),
+                );
+                let ink = text_on(fill);
+                layer.label(chip, &label, Size::Small, ink, Align::Center);
+                ink
+            }
+            None => {
+                layer.button(chip, (&label, None), Style::Mini, false, hit);
+                theme::INK
+            }
+        };
+        if off {
+            layer.push(
+                chip,
+                Kind::Picture {
+                    glyph: Glyph::Close,
+                    color: ink,
+                },
+                None,
+            );
+        }
+    }
+
     /// Lays out part `index`'s column chip and, in the denser two layouts, its roles, leftward
     /// from `right`; returns where they end.
     fn controls(
@@ -1140,28 +1189,13 @@ impl RowLayout<'_> {
             right -= chip_w + s.pt(4.0);
         }
         if part.played && self.columns > 1 {
-            let label = (u32::from(part.column) + 1).to_string();
             let chip = FRect::new(right, control_y, chip_w, ch);
-            match Screen::column_color(part.column, self.columns) {
-                Some(color) => {
-                    layer.push(
-                        chip,
-                        Kind::Fill {
-                            color,
-                            radius: s.pt(6.0),
-                        },
-                        Some(PartsHit::Column(index)),
-                    );
-                    layer.label(chip, &label, Size::Small, text_on(color), Align::Center);
-                }
-                None => layer.button(
-                    chip,
-                    (&label, None),
-                    Style::Mini,
-                    false,
-                    PartsHit::Column(index),
-                ),
-            }
+            self.column_chip(
+                layer,
+                chip,
+                (part.column, part.off_column),
+                PartsHit::Column(index),
+            );
         }
         if d == Density::Compact {
             let items: Vec<(&str, Option<Glyph>)> =
@@ -1356,6 +1390,7 @@ mod tests {
             muted,
             solo: false,
             column: 0,
+            off_column: false,
             color: Some((200, 100, 100)),
             sounding: Some(false),
             sings: n == 2,
@@ -1654,6 +1689,7 @@ mod tests {
         let on = LyricsLine {
             place: LyricsPlace::Column,
             shown: true,
+            off_column: false,
             column: 1,
             sounding: Some(true),
         };
@@ -1664,6 +1700,7 @@ mod tests {
         let off = LyricsLine {
             place: LyricsPlace::Off,
             shown: false,
+            off_column: false,
             column: 1,
             sounding: None,
         };

@@ -1892,6 +1892,8 @@ impl Loaded {
                 muted: self.muted[i],
                 solo: self.solo[i],
                 column: self.column[i],
+                // The screen says which parts miss their column: see `App::parts_lines`.
+                off_column: false,
                 color: (scheme == Scheme::Part).then(|| pm_display::color::soften(colors[i], soft)),
                 sounding: Some(sounding[i]),
                 sings: self.sings[i],
@@ -3794,9 +3796,17 @@ impl App {
     /// The Parts panel's view of the parts as they are at `now_us`.
     fn parts_lines(&self) -> Vec<PartLine> {
         let (now, _) = self.shown_position;
-        self.loaded.as_ref().map_or_else(Vec::new, |loaded| {
+        let mut lines = self.loaded.as_ref().map_or_else(Vec::new, |loaded| {
             loaded.part_lines(now, (self.scheme, self.soft_colors))
-        })
+        });
+        // A part whose notes fall somewhere other than its column has its chip struck.
+        let off: Vec<bool> = (0..lines.len())
+            .map(|part| self.screen.off_column(&lines, part))
+            .collect();
+        for (line, off) in lines.iter_mut().zip(off) {
+            line.off_column = off;
+        }
+        lines
     }
 
     /// The Parts panel's view of `lines`, with the view put back.
@@ -3810,6 +3820,9 @@ impl App {
                     place: l.lyrics_place,
                     shown: self.lyrics_on(),
                     column: l.lyrics_column,
+                    // A part played on their column keeps it: the lyrics go back to the row
+                    // above the notes, and the chip is struck.
+                    off_column: Screen::lyrics_off_column(lines, l.lyrics_column),
                     sounding: Some(l.singing(self.shown_position.0)),
                 }),
             cursor: loaded.map(Loaded::focus),

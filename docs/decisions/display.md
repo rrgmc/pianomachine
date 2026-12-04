@@ -661,6 +661,11 @@ no number, no key picks it and the parts keep theirs.
   steps its own (2026-12-04): the chip and the button do the same thing, so the words move with
   whichever is under the hand. The slim panel's one button steps through the three places instead,
   as its parts' one picture steps through the roles.
+- **A column chip is struck with a cross while what it names is not drawn on that column**
+  (2026-12-04): the lyrics on View whose column a part played has, and a part of drums alone
+  played where a melody is, whose hits fall in the drum strip beside the keys. The chip says
+  where the notes or the words would go, and without the cross it reads as a promise the screen
+  does not keep; its color is dimmed with the cross, so a glance down the list finds them.
 - **Alone on a column, the lyrics are drawn there in KaraokeMachine's two rows instead of the row
   above the notes** (2026-12-04): the line being sung and the next, one above the other, the even
   lines on the first row and the odd on the second, so a line keeps its row from waiting to sung,

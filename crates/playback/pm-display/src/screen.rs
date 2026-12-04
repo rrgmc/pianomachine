@@ -94,6 +94,10 @@ pub struct PartLine {
     pub solo: bool,
     /// The column its notes fall on, from 0 for the first.
     pub column: u8,
+    /// Whether its notes fall somewhere other than that column, so the Parts panel strikes its
+    /// column chip: a drum part played beside a melody on its column falls in the drum strip
+    /// beside the keys (see [`Screen::off_column`]).
+    pub off_column: bool,
     /// Its color, when notes are colored by part: its name is drawn in it.
     pub color: Option<Rgb>,
     /// Whether a note of it sounds now, lighting the light beside its name; `None` with the
@@ -1961,6 +1965,36 @@ impl Screen {
             .filter(|&r| r < kinds.len())
     }
 
+    /// Whether `part`'s notes fall somewhere other than the column its chip says, so the Parts
+    /// panel strikes the chip: a part with drum notes alone falls in the drum strip beside the
+    /// keys while a melodic part is played on its column, and has the column to itself only
+    /// while none is. A part not played lights no column and is never struck.
+    #[must_use]
+    pub fn off_column(&self, parts: &[PartLine], part: usize) -> bool {
+        let melodic = |i: usize| self.part_keys.get(i).is_some_and(Option::is_some);
+        let drums = |i: usize| self.drum_parts.get(i).copied().unwrap_or(false);
+        let Some(line) = parts.get(part) else {
+            return false;
+        };
+        if !line.played || melodic(part) || !drums(part) {
+            return false;
+        }
+        parts
+            .iter()
+            .enumerate()
+            .any(|(i, other)| other.played && melodic(i) && other.column == line.column)
+    }
+
+    /// Whether the lyrics put on `column` do not have it to themselves, so they are drawn in the
+    /// row above the notes instead and the Lyrics line's chip is struck: a part played falls
+    /// there (see [`Screen::lyrics_alone`]).
+    #[must_use]
+    pub fn lyrics_off_column(parts: &[PartLine], column: u8) -> bool {
+        parts
+            .iter()
+            .any(|part| part.played && part.column == column)
+    }
+
     /// The kind pictures over [the every column](Shown::every): every melodic part of `parts`, in
     /// the list's order, in the part's color when notes are colored by part.
     fn every_icons(&self, parts: &[PartLine]) -> Vec<Icon> {
@@ -3563,6 +3597,46 @@ mod tests {
     }
 
     #[test]
+    fn a_drum_part_beside_a_melody_and_the_lyrics_on_a_taken_column_miss_their_column() {
+        let song = Song {
+            notes: vec![note(60, 0), note(36, DRUM_CHANNEL)],
+            duration_us: 100_000,
+            ..Song::default()
+        };
+        let parts = Parts::automatic(&song);
+        let screen = Screen::for_song(&song, &parts, 0);
+        let drums = usize::from(parts.note_part[1]);
+        let melody = usize::from(parts.note_part[0]);
+        let line = |played: bool, column: u8| PartLine {
+            name: String::new(),
+            key: None,
+            played,
+            muted: false,
+            solo: false,
+            column,
+            off_column: false,
+            color: None,
+            sounding: None,
+            sings: false,
+            kind: PartKind::Keys,
+        };
+        // Both played on the first column: the drums fall in the strip, not on the column.
+        let mut lines = vec![line(true, 0); 2];
+        assert!(screen.off_column(&lines, drums), "the drums miss it");
+        assert!(!screen.off_column(&lines, melody), "the melody has it");
+        // The drums alone on the second: the column is theirs.
+        lines[drums].column = 1;
+        assert!(!screen.off_column(&lines, drums));
+        // Not played: no column to miss.
+        lines[drums] = line(false, 0);
+        assert!(!screen.off_column(&lines, drums));
+        // The lyrics: theirs while no part played falls there.
+        let lines = vec![line(true, 0), line(false, 1)];
+        assert!(Screen::lyrics_off_column(&lines, 0), "a part played has it");
+        assert!(!Screen::lyrics_off_column(&lines, 1), "nobody plays there");
+    }
+
+    #[test]
     fn the_drum_strip_shows_with_drums_beside_a_melody_or_always_when_asked() {
         // A melody and the drums, each on a column of its own, or both on the first.
         let song = Song {
@@ -3633,6 +3707,7 @@ mod tests {
                     muted: false,
                     solo: false,
                     column: 0,
+                    off_column: false,
                     color: None,
                     sounding: None,
                     sings: false,

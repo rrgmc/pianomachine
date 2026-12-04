@@ -490,6 +490,10 @@ buttons and a column chip:
   while those show lyrics, and nothing while they hide them.
 - **Off** draws no lyrics at all, whatever **L** says.
 
+A column chip is struck with a cross while what it names is not drawn on that column: the lyrics
+on **View** whose column a part you play has taken, and a part of drums alone played where a
+melody is, whose hits fall in the drum strip beside the keys instead.
+
 With **View** chosen, while no part you play falls on their column, the lyrics have it to
 themselves and are drawn there as a karaoke screen shows them: two lines, one above the other,
 large, each shrunk only when too long for the column, and the line above the notes goes away. So to
