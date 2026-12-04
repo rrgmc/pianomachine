@@ -177,6 +177,13 @@ in a row of columns is framed too; a different backdrop says the area is not one
 columns before any number or label is read. The wash is (31, 33, 43) against the stage's
 (16, 18, 24): enough to see as its own area, not enough to lift the notes off it.
 
+**A rule divides it from the player's own columns** (2026-12-04), down the gap between the every
+column's keys and the first column's, and down the gap between the grid and the columns beside it;
+with no column of the player's shown there is nothing to divide, and none is drawn. The gap
+between two columns is the same gap wherever it falls, so the edge of the area showing every part
+was told only by the backdrop changing. The rule is the drum strip's, two pixels of (140, 140,
+160): the stage already uses it to say that what is left of it is not a column.
+
 ## One part on the screen, the rest on a timeline
 
 **The screen shows one part at a time, the part in focus, and the rest of the song as a timeline

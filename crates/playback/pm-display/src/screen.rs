@@ -1286,6 +1286,13 @@ impl Screen {
         canvas.set_draw_color(rgb(Self::GRID_GAP_COLOR));
         let gaps = (grid_w + Self::GRID_GAP).min(stage.w);
         canvas.fill_rect(FRect::new(0.0, 0.0, gaps, stage.h))?;
+        // With columns of the player's own beside it, a rule down the gap divides the grid from
+        // them, as one divides the every column.
+        if grid_w < stage.w {
+            canvas.set_draw_color(DIVIDER_COLOR);
+            let rule = grid_w + (Self::GRID_GAP - DIVIDER_W) / 2.0;
+            canvas.fill_rect(FRect::new(rule, 0.0, DIVIDER_W, stage.h))?;
+        }
         let Some(shown) = shown else {
             return Ok(());
         };
@@ -1487,6 +1494,13 @@ impl Screen {
             }
             for pair in boards.windows(2) {
                 draw_column_gap(canvas, &pair[0], &pair[1], top, height)?;
+            }
+            // A rule in the gap divides the every column from the player's own: its frame and its
+            // backdrop say what it is, and the rule says where it ends.
+            if shown.every
+                && let [every, beside, ..] = &boards[..]
+            {
+                draw_every_divider(canvas, every, beside, top, height)?;
             }
             // Octave guides: a faint line at each C.
             canvas.set_draw_color(Color::RGB(34, 34, 44));
@@ -3424,11 +3438,45 @@ fn draw_strip_divider(
     let right = strip.x + strip.width();
     canvas.set_draw_color(Color::RGB(8, 8, 12));
     canvas.fill_rect(FRect::new(right, top, Screen::STRIP_GAP, bottom - top))?;
-    canvas.set_draw_color(Color::RGB(140, 140, 160));
+    canvas.set_draw_color(DIVIDER_COLOR);
     let rule = right + (Screen::STRIP_GAP - DIVIDER_W) / 2.0;
     canvas.fill_rect(FRect::new(rule, top, DIVIDER_W, bottom - top))?;
     Ok(())
 }
+
+/// Draws the rule dividing [the every column](Shown::every) from the player's own columns, down
+/// the gap between `every`'s keys and `beside`'s, in the same ink as [the drum strip's
+/// divider](draw_strip_divider). A gap too narrow for the rule is left as it is.
+fn draw_every_divider(
+    canvas: &mut WindowCanvas,
+    every: &Keyboard,
+    beside: &Keyboard,
+    top: f32,
+    bottom: f32,
+) -> Result<(), sdl3::Error> {
+    let (Some(last), Some(first)) = (
+        every.span(every.range().last),
+        beside.span(beside.range().first),
+    ) else {
+        return Ok(());
+    };
+    let right = last.x + last.w;
+    let gap = first.x - right;
+    if gap < DIVIDER_W {
+        return Ok(());
+    }
+    canvas.set_draw_color(DIVIDER_COLOR);
+    canvas.fill_rect(FRect::new(
+        right + (gap - DIVIDER_W) / 2.0,
+        top,
+        DIVIDER_W,
+        bottom - top,
+    ))
+}
+
+/// The ink of the rules dividing one area of the stage from another: the drum strip's, the every
+/// column's, and the grid's.
+const DIVIDER_COLOR: Color = Color::RGB(140, 140, 160);
 
 /// How thick the drum strip's divider rule is, in pixels.
 const DIVIDER_W: f32 = 2.0;
