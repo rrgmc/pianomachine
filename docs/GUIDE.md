@@ -141,8 +141,9 @@ notes. To watch the whole song instead, turn on **Show every part** (below), whi
 screen to itself.
 
 A small picture before each part's name says what kind of instrument it is: keys, mallets,
-guitar, bass, strings, voice, brass, winds, synth, drums or effects. Every layout of the Parts
-panel shows it, the slim one too; a long name is shortened to leave it room.
+guitar, bass, strings, voice, brass, winds, synth, drums or effects. The whole panel shows it with
+a mouse, and a long name is shortened to leave it room. The slim panel leaves it out, and so does
+a touch screen, where the room goes to the name instead.
 
 A small pink note after a part's name marks the part that plays the tune of the words, when the
 song has lyrics and the tune can be told apart from the rest (the same detection as
@@ -232,10 +233,13 @@ drums last.
 
 The **Parts** panel opens at the right of the falling notes, beside them. **Tab**, or the
 **Parts** button, opens and closes it. A song opens with it open. The double arrow beside its
-close button makes it **slim**, and back: a narrower panel with the columns, each part's
-name, the header's buttons, and Open every part, Reset and Views as pictures. The **⋯** button at the end of
-a part's row opens a line under it with its roles, column and Solo; click it again to close it. Open
-as many as you like. The first picture under the parts, a pair of chevrons, opens every part at once,
+close button makes it **slim**, and back: a narrower panel with the grid, each part's
+name, the header's buttons, and Open every part, Reset and Views as pictures. On a tablet or a
+phone the slim panel is what a song opens with, since the whole one takes a third of the screen.
+A part's row ends in its **role**, one button that steps to the next role at each click, with its
+**column** chip at its left; a part soloed is marked with a small pair of headphones beside its
+light. Click the part's **name** to open a line under it with Solo, and again to close it; open as
+many as you like. The first picture under the parts, a pair of chevrons, opens every part at once,
 and closes them all once all are open. The app remembers slim or whole, and the pin, for the next time it starts.
 Each part has a row with its
 number in the part's color, a light, its name, and its **role**:
@@ -271,8 +275,10 @@ high as how busy it is there, with a line where the song is now. The roles and t
 timeline lines up with the others. They are on at first; press it again to hide them.
 PianoMachine remembers which you chose.
 
-Above the parts is **Grid**, the three-by-three picker that lays the
-[columns](#more-columns) out: click a cell to stand them in that many rows of that many. Under
+Above the parts is **Grid**, a chip drawing the shape the [columns](#more-columns) stand in; it
+stays where it is while the parts scroll. Click it for the three-by-three picker, which opens under
+it: click a cell to stand the columns in that many rows of that many, and the picker closes. A
+click anywhere else closes it and changes nothing. Under
 the parts are **Reset** and **Views**, and at the foot **By channel**, which switches to the parts
 by channel (see below). **All parts**, which shows every part, is in the title row, left of
 **Parts**, so it is in reach with the panel closed too.
@@ -341,7 +347,7 @@ pianos are plainly three pianos and still tell apart.
 A part with many notes can crowd the others. You can have several columns side by side, each
 with its own keyboard, and put each part on the one you want.
 
-- **Grid**, at the top of the Parts panel, is a picker three cells a side: click the cell at the
+- **Grid**, at the top of the Parts panel, is a chip that opens a picker three cells a side: click the cell at the
   second row of the second column for a 2 × 2 grid, the one at the first row of the third column
   for three side by side, the one at the third row of the first column for three stacked one above
   the other. The columns fill the shape row by row, a cell a column, and the cells show which

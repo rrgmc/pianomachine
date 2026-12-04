@@ -154,9 +154,20 @@ own parts (its own auto-fit too), and its name over it, so the arrangement reads
     asked for from the panel. Side by side a fourth column leaves each a quarter of the keys, which
     is what the rows were added for; Alt+`=` still makes counts the picker has no rectangle for
     (five, seven, eight), and they draw as the shape they fall into, a short last row and all.
+  - **The picker opens from a chip, over the rows, and closes once a shape is picked**
+    (2026-12-05; it stood open in the panel until then). Even at 106 points a side the picker took
+    a part's row and more from a panel that is a third of an iPad's screen, for a control set once
+    a song. So the bar is a line: the *Grid* label, and at its right a chip drawing the shape the
+    columns stand in, small. A click opens the picker under the chip, over the rows; picking a cell
+    sets the shape and closes it, and a click anywhere else closes it and does nothing more, as a
+    click off a menu does. The shape is still read at a glance, since the chip draws it.
+  - **The grid bar stays put while the parts scroll** (2026-12-05). It is laid out under the
+    header, apart from the rows, so the shape is one click away however far down a long list of
+    parts the player is: a song whose instruments are listed below no longer pushes it out of
+    reach.
   - **A cell is 32 points on a touch screen, not the whole 44-point touch target** (2026-12-05).
-    Nine targets of 44 make a picker 138 points a side, which takes a part's row from the list for
-    a control that is set once a song; 32 points with a 5-point gap keeps the picker to 106, and a
+    Nine targets of 44 make a picker 138 points a side, which is wider than the slim panel; 32
+    points with a 5-point gap keeps the picker to 106, and a
     tap that falls short lands in a gap and does nothing rather than picking the cell beside it.
     This is the one place in the panel under the touch target, and it is a choice that is undone
     by picking again.
