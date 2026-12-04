@@ -543,12 +543,40 @@ a kit is laid out from the drummer's seat.
 **Each pitch class has a fixed color, the same in every octave**: every C one color, every F
 another (2026-11-30). Keys and falling notes are labeled with the note name.
 
-**The white keys take the rainbow's basic colors in order up the scale: C red, D orange, E yellow,
-F green, G blue, A purple, B pink**, and a sharp a darker shade of the note below it (2026-12-03;
-before, C green, D yellow, E orange, F blue, G purple, A red, B cyan). Plain, named colors in an
-order already known are easier to remember than a mapping to learn key by key: knowing that C is
-red and the rest follow the rainbow gives every key. It is the usual mapping in music teaching, as
-on colored bells. The pitch colors are their own palette, apart from the part colors.
+**Each white key has its own color: C green, D red, E yellow, F blue, G orange, A pink, B teal**,
+and a sharp a darker shade of the note below it (2026-12-04; before, the rainbow's colors in order
+up the scale, C red, D orange, E yellow, F green, G blue, A purple, B pink, and before that, C
+green, D yellow, E orange, F blue, G purple, A red, B cyan). C, D, E and F take the colors
+MidiLearn gave them, the earlier program these colors come from, and G and A follow it. The colors
+are drawn at this palette's own lightness and chroma, not MidiLearn's full saturation, which
+suited the white background it drew on. The pitch colors are their own palette, apart from the
+part colors.
+
+B is the one note chosen on its own terms. MidiLearn's brown for it lands 12.5 from G's orange,
+the worst reading anything tested gave, and a purple lands 18.7 from A's pink, close enough to
+read as one color at a glance. Teal is where the other six leave a gap: they sit at hues 30, 65,
+97, 142, 287 and 342, so 145 degrees of the wheel go unused while three of them crowd the last 55.
+Putting B at hue 184 takes A against B from 18.7 to 52.0 and costs nothing elsewhere. Its chroma
+of 39 is below the palette's 56 to 79, because sRGB holds no teal as saturated as its reds and
+greens; its lightness of 68 keeps it in step with C's 70 and G's 69.
+
+The rainbow's order was what the palette before this one traded on, and this one gives it up: the
+order has to be learned key by key. It buys two things. Red no longer falls on C, the note that
+appears most, since most songs sit in C major or A minor, so the one hue that already means wrong
+or stop on a screen is no longer the most frequent on it. And the mapping is one already read
+fluently here.
+
+It is also the better separated of the two. Its closest pair is F against F# at a CIEDE2000
+distance of 18.2, where the rainbow order's closest was G# against A# at 16.6; under protanopia
+the worst pair improves from 4.3 to 6.5, and under deuteranopia from 3.1 to 5.6. Both are still
+poor for a dichromat: twelve hues cannot be told apart on the one hue axis they have, so a note's
+place on the keyboard and the part scheme carry that case, not the color.
+
+**The red is a softer one, `#E15F5A` rather than `#EB3C3C`** (2026-12-04). Red is the one hue that
+already means something on a screen, whichever note it falls on. The softer red keeps the hue but
+drops its chroma from 78 to 58 and lifts its lightness from 53 to 57, which is enough to take the
+alarm out of it, and it costs no readability: it is in none of the palette's closest pairs. A
+darker red is the one direction ruled out, as it closes on its own sharp.
 
 **Every name is shown whole: one too wide for its key or note is stacked, its letter above its
 sharp** (2026-12-01; before, a sharp's name was left off a narrow key or note). The name is what
@@ -621,7 +649,7 @@ The colors follow the keys notes sound on, so a transposed song is colored as it
 **A setting draws every note color at 45% of its brightness: F3, the View panel's Softer colors,
 or `--soft-colors on|off` at the start; off by default and remembered** (2026-12-03).
 
-- **Why**: the rainbow pitch colors and the part palette are bright by design, so a wall of
+- **Why**: the pitch colors and the part palette are bright by design, so a wall of
   falling notes glares, above all in a dark room. Players who find them too strong can take the
   brightness down without giving up the colors that name the key or the part.
 - **45%**: the brightness dimmed notes are already drawn at, so the softened screen is a shade
