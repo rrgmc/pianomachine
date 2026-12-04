@@ -67,8 +67,8 @@ A Rust + SDL3 app for learning to play songs from MIDI/KAR files, on any instrum
 - **Keep [`docs/GUIDE.md`](docs/GUIDE.md) current, and the README short.** Any change a user would
   notice updates the guide in the same commit; the README only when its summary, install table or
   screenshots change.
-- **Screenshots show public-domain songs only**, drawn with `--screenshot`, `PM_DATA` and
-  `PM_PACKAGES` set to a trial folder, and `--locale en`.
+- **Draw the README's screenshots with `task screenshots`**: public-domain songs only, from
+  `tools/dev/screenshots/`; a new picture or song goes in there and in the script, never a one-off.
 - **The README is for end users only**: installed programs' commands, never `task` or `cargo`.
   Anything about building, running from source or packaging goes in [`BUILDING.md`](BUILDING.md).
 

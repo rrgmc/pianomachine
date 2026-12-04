@@ -53,7 +53,8 @@ Never commit a path to a bank.
 | `task run-midi SONG=… -- --midi-out NAME --midi-in NAME` | the same, built with the `midi` feature |
 | `task latency` | how far behind the audio thread the sound is heard on the default output (the lag the falling notes allow for) |
 | `task midi-ports` | the MIDI outputs and inputs, as `--midi-out` and `--midi-in` match them |
-| `task screenshot SONG=… AT=30` | draws the screen 30 seconds into the song, into `screenshot.bmp` |
+| `task screenshot SONG=… AT=30` | draws the screen 30 seconds into the song, into `screenshot.bmp` (`OUT=shot.png` for a PNG) |
+| `task screenshots` | draws the README's pictures in `docs/images` again |
 | `task builder DIR=… -- --init` | the PM Package Builder, starting to curate a folder; `task builder` alone opens the folder opened last (`-- --pick` to choose) |
 | `task pack -- spec songs.json a.kar b.mid` | `pm-pack`, the command line over specs (also `score`, `build`, `describe`) |
 
@@ -74,11 +75,19 @@ Never try a change on the default ports (7370–7379) or with your own songs and
 `PM_DATA=local/trial` keeps the app off your data folder (its packages and downloads), as
 `PM_SETTINGS=` and `PM_VIEWS=` keep it off your settings and views.
 
-The README's screenshots are drawn the same way, with `--screenshot` and public-domain songs only:
+### The README's screenshots
 
-```sh
-PM_DATA=local/trial PM_PACKAGES= pianomachine --screenshot song.bmp --locale en --at 15 song.pmpkg
-```
+`task screenshots` draws the four pictures in `docs/images` again, on any machine:
+[`tools/dev/screenshots.sh`](tools/dev/screenshots.sh) builds the app and `pm-pack`, makes the
+"Demo: Classics" package from [`tools/dev/screenshots/`](tools/dev/screenshots/) (public-domain
+tunes written for the pictures, and the spec that packs them), and draws each picture with
+`--screenshot` into a trial data folder under `target/`, with no packages, settings or views of
+yours, the bundled bank and `--locale en`. Each picture's options (the time, the parts, the
+columns, the panel) are in the script.
+
+The PNGs are the same bytes for the same screen, so `git status` afterwards shows only the
+pictures whose look changed: look at those, and commit them. `task screenshots -- OUT_DIR` draws
+somewhere else instead, to compare.
 
 ## The iPad app
 

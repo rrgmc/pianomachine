@@ -8,6 +8,7 @@
 #   task midi-ports                        # list the MIDI outputs and inputs
 #   task screenshot SONG=... AT=30 PART=1  # draw the screen 30 s into a song, playing part 1, into OUT
 #   task screenshot SONG=... -- --speed 75 --colors hand  # with practice aids and display options
+#   task screenshots                       # draw the README's pictures in docs/images again
 #   task survey DIR=path/to/songs LIMIT=5000  # read every MIDI/KAR under DIR and count failures
 #   task roll-fit DIR=path/to/songs LIMIT=5000  # compare ways of resizing the roll's keys as a song plays
 #   task score-survey DIR=path/to/songs LIMIT=500  # suggest parts and score every file under DIR
@@ -155,6 +156,11 @@ tasks:
       vars: [SONG]
     cmds:
       - cargo run --release -p pianomachine {{if .FEATURES}}--features {{.FEATURES}}{{end}} -- --screenshot "{{.OUT}}" --at {{.AT}} {{if .PART}}--part {{.PART}}{{end}} {{if .MUTE}}--mute {{.MUTE}}{{end}} {{.CLI_ARGS}} "{{.SONG}}"
+
+  screenshots:
+    desc: 'Draw the README''s four pictures in docs/images again, from the demo songs in tools/dev/screenshots; `-- OUT_DIR` draws them elsewhere, to compare'
+    cmds:
+      - '"{{.SH}}" tools/dev/screenshots.sh {{.CLI_ARGS}}'
 
   builder:
     desc: 'The PM Package Builder on DIR (a folder of MIDI and KAR files, or its .pmbuild), else the folder opened last, in a window on Windows and macOS; `-- --init` starts curating DIR, `-- --pick` asks which, `-- --browser` for a browser tab'
