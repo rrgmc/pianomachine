@@ -130,8 +130,8 @@ file can be picked. It also shows what the curation changed.
 ## A song's parts can be saved as views, kept by the player
 
 **A view is a named setting of a song's parts that one click puts back: the grouping (curated or by
-channel), each part's play, mute and solo switches, how many columns there are and the column each
-part falls on, and the drum lanes muted or soloed. The player saves as many as they like for a song, and they are the player's, kept
+channel), each part's play, mute and solo switches, how many columns there are, the shape they
+stand in and the column each part falls on, and the drum lanes muted or soloed. The player saves as many as they like for a song, and they are the player's, kept
 in their views folder by the song's hash, never in the package** (2026-12-02). Setting up the same parts
 by hand every time a song is opened, such as "right hand, bass muted, drums on their own column", is
 the chore a view removes. A view stored in the package could be changed only by whoever builds it,
@@ -151,6 +151,13 @@ and the player is the one who knows how they practice a song.
   channel, a curated part by its name and its channels. If the song's parts have changed since the
   view was saved, the parts it no longer finds are left as they are and the view says it applied
   only in part, rather than failing.
+- **A view keeps the shape the columns stand in, not only how many there are** (2026-12-04).
+  The columns a row are the player's setting rather than the song's, so a view used to put its
+  columns back into whatever shape the song before it had left behind: a view of three columns put
+  back while two stood on a row drew them two and one, a shape the picker itself could not pick,
+  and the player had made neither. A view written before this stands its columns on one row, and a
+  shape too wide or too tall for the picker is fitted as [adding a column
+  is](display.md#the-columns-and-the-columns-a-row-are-set-together-by-picking-a-shape-on-a-grid-picker).
 - **The views are a list over the song, opened with V or the Views button that starts the control
   strip** (2026-12-02; the button is under the Parts panel's rows since [the layout](interface.md#one-layout-for-the-mouse-and-for-touch)), as the MIDI port list is: a view is put back with a click or its number
   (1–9) in the list. Shift, Ctrl and Alt with a number are already the parts' mute, solo and column,

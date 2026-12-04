@@ -203,6 +203,11 @@ pub struct Shown<'a> {
     /// grid](Shown::every_grid), is the first of them. The rows share the height evenly, so with
     /// [`Shown::grid_speed`] each shows as much less of the song ahead as it is shorter.
     pub row_columns: u8,
+    /// The columns of [the row of columns](Shown::row_columns) this stage is, by their own
+    /// numbers, [the every column](Shown::every) as `None`: only these are drawn, the parts of
+    /// the other rows having been moved onto this one. `None` is the whole stage, which draws
+    /// every column the player made, empty ones included.
+    pub of_row: Option<&'a [Option<u8>]>,
     /// Whether falling notes carry their note's name. While they do, the drum lanes narrow sooner,
     /// so the keys are wide enough for a sharp's name on one line.
     pub note_names: bool,
@@ -1113,7 +1118,7 @@ impl Screen {
     fn row_shown<'a>(
         &self,
         shown: &Shown<'a>,
-        row: &[Option<u8>],
+        row: &'a [Option<u8>],
         (played, column): (&'a [bool], &'a [u8]),
     ) -> Shown<'a> {
         let lyrics = self
@@ -1126,6 +1131,7 @@ impl Screen {
             every: row.contains(&None),
             lyrics,
             row_columns: 0,
+            of_row: Some(row),
             ..*shown
         }
     }
@@ -2208,13 +2214,12 @@ impl Screen {
         })
     }
 
-    /// The columns of `shown` drawn: those with a melodic part on them, played or not, those where
-    /// only drums fall, and the first when there is none; none at all while [the every
-    /// column](Shown::every) shows and no part is played, so it has the whole width to itself.
-    /// With no melodic note falling anywhere, only the columns of drums are drawn, sharing the
-    /// width. As each part's column among them, from 0 in their order, by part number; and each
-    /// one's own column, from 0. A column with no part is left out of the screen rather than drawn
-    /// empty, though it is still counted as a column.
+    /// The columns of `shown` drawn: every column there is, with or without a part on it, or
+    /// the columns [a row](Shown::of_row) holds where the stage is one; none at all while [the
+    /// every column](Shown::every) shows and no part is played, so it has the whole width to
+    /// itself. With no melodic note falling anywhere, only the columns of drums are
+    /// drawn, sharing the width. As each part's column among them, from 0 in their order, by part
+    /// number; and each one's own column, from 0.
     fn columns_kept(&self, shown: &Shown) -> (Vec<u8>, Vec<u8>) {
         // With the every column alone falling, it takes the whole width: the parts' own columns
         // would all be empty, but for one the lyrics have to themselves, which is kept beside it.
@@ -2226,17 +2231,27 @@ impl Screen {
             return (vec![0; shown.column.len()], numbers);
         }
         let place = Place::of(shown);
-        let mut used = vec![false; place.count];
+        // A column is drawn because it is there, not because something stands on it: how many
+        // there are is the player's own, picked on the grid, so an empty column is room kept for
+        // a part rather than a column that appears once a part lands on it. A row of columns
+        // draws the ones it holds, empty ones included, the other rows' parts having been moved
+        // onto it.
+        let mut used: Vec<bool> = match shown.of_row {
+            Some(row) => (0..place.count)
+                .map(|column| row.contains(&Some(column as u8)))
+                .collect(),
+            None => vec![true; place.count],
+        };
         let (mut melody, mut drums) = (vec![false; place.count], vec![false; place.count]);
         for part in 0..self.views.len() {
             let own = place.own(part);
-            let melodic = self.part_keys[part].is_some();
-            used[own] |= melodic;
             if shown.played.get(part).copied().unwrap_or(false) {
-                melody[own] |= melodic;
+                melody[own] |= self.part_keys[part].is_some();
                 drums[own] |= self.drum_parts.get(part).copied().unwrap_or(false);
             }
         }
+        // Drums alone on the screen keep it to themselves: with no melodic note falling anywhere,
+        // a keyboard would be drawn for every column and played in none.
         let drums_alone: Vec<bool> = drums.iter().zip(&melody).map(|(d, m)| *d && !m).collect();
         if drums_alone.contains(&true) {
             if self.draws_melody(*shown) {
@@ -2251,7 +2266,7 @@ impl Screen {
         if let Some(own) = self.lyrics_alone(shown) {
             used[own] = true;
         }
-        if !used.contains(&true) {
+        if !used.contains(&true) && !used.is_empty() {
             used[0] = true;
         }
         let numbers: Vec<u8> = (0..place.count)
@@ -4275,6 +4290,7 @@ mod tests {
             every_grid: false,
             grid_speed: false,
             row_columns: 0,
+            of_row: None,
             last_chord: false,
             played_chord: None,
             scheme: Scheme::default(),
@@ -4331,6 +4347,7 @@ mod tests {
             every_grid: false,
             grid_speed: false,
             row_columns: 0,
+            of_row: None,
             last_chord: false,
             played_chord: None,
             scheme: Scheme::default(),
@@ -4484,6 +4501,7 @@ mod tests {
             every_grid: false,
             grid_speed: false,
             row_columns: 0,
+            of_row: None,
             last_chord: false,
             played_chord: None,
             scheme: Scheme::default(),
@@ -4643,6 +4661,7 @@ mod tests {
             every_grid: false,
             grid_speed: false,
             row_columns: 0,
+            of_row: None,
             last_chord: false,
             played_chord: None,
             scheme: Scheme::default(),
@@ -4721,7 +4740,7 @@ mod tests {
     }
 
     #[test]
-    fn a_column_with_no_part_on_it_is_not_drawn() {
+    fn every_column_is_drawn_even_with_no_part_on_it() {
         // Two melodic parts and the drums.
         let song = Song {
             notes: vec![note(36, 0), note(64, 1), note(38, 9)],
@@ -4746,12 +4765,12 @@ mod tests {
                 numbers,
             )
         };
-        // Three columns, the middle one holding only the drums: it is left out, and the third
-        // is drawn second, keeping its own number.
-        assert_eq!(kept(3, [0, 2], 1), ([0, 1, 0], vec![0, 2]));
-        // Nothing on the first: the second is drawn alone.
-        assert_eq!(kept(3, [1, 1], 0), ([0, 0, 0], vec![1]));
-        // Every column used: all drawn as they are.
+        // Three columns, the middle one holding only the drums: all three are drawn, each on
+        // its own number.
+        assert_eq!(kept(3, [0, 2], 1), ([0, 2, 1], vec![0, 1, 2]));
+        // Nothing on the third: it is drawn empty, room kept for a part.
+        assert_eq!(kept(3, [1, 1], 0), ([1, 1, 0], vec![0, 1, 2]));
+        // Every column holding a part: all drawn as they are.
         assert_eq!(kept(2, [0, 1], 1), ([0, 1, 1], vec![0, 1]));
     }
 
@@ -4785,6 +4804,7 @@ mod tests {
             every_grid: false,
             grid_speed: false,
             row_columns: 0,
+            of_row: None,
             last_chord: false,
             played_chord: None,
             scheme: Scheme::default(),
@@ -4839,14 +4859,15 @@ mod tests {
         };
         // Beside the parts, on a column of their own: it is drawn, with them on it.
         assert_eq!(lay_out(2, Some(1), true), [Keys, Lyrics]);
-        // On the third, the empty second left out: theirs, drawn second.
-        assert_eq!(lay_out(3, Some(2), true), [Keys, Lyrics]);
+        // On the third, the second empty: every column is drawn, and theirs is the third.
+        assert_eq!(lay_out(3, Some(2), true), [Keys, Keys, Lyrics]);
         // Past the columns there are, they are on the last.
         assert_eq!(lay_out(2, Some(5), true), [Keys, Lyrics]);
-        // On the part's column, they stay in the row above the notes.
-        assert_eq!(lay_out(2, Some(0), true), [Keys]);
-        // Hidden, they take no column.
-        assert_eq!(lay_out(2, Some(1), false), [Keys]);
+        // On the part's column, they stay in the row above the notes; the second column is
+        // drawn empty beside it.
+        assert_eq!(lay_out(2, Some(0), true), [Keys, Keys]);
+        // Hidden, they take no column of their own.
+        assert_eq!(lay_out(2, Some(1), false), [Keys, Keys]);
         // Show every part with no part played: its column comes first, and the lyrics keep
         // theirs beside it rather than leaving it the whole screen.
         let every = |lyrics: Option<u8>, shown: bool| {
@@ -4943,12 +4964,12 @@ mod tests {
         );
         assert_eq!(hit, Some(lanes.slot_lane(6)));
 
-        // The drums on their own column but not played: no lanes for them, and their column,
-        // with no melodic part, is not drawn.
+        // The drums on their own column but not played: no lanes for them, and their column is
+        // drawn all the same, with keys and nothing falling.
         let mut melody_only = [false; 2];
         melody_only[melody] = true;
         let stage = stage_of(&screen, shown(&melody_only, &apart, 2, false), 1280.0);
-        assert_eq!(stage.kinds, [Keys]);
+        assert_eq!(stage.kinds, [Keys, Keys]);
     }
 
     #[test]
@@ -5128,6 +5149,37 @@ mod tests {
         assert!(!played_row.contains(&true), "no part played on it");
     }
 
+    #[test]
+    fn a_row_draws_its_own_columns_even_where_one_is_empty() {
+        let song = Song {
+            notes: vec![note(48, 0), note(60, 1), note(72, 2)],
+            duration_us: 100_000,
+            ..Song::default()
+        };
+        let parts = Parts::automatic(&song);
+        let screen = Screen::for_song(&song, &parts, 0);
+        // Three columns with nothing on the second, two a row: the empty one keeps its place in
+        // the shape, and the row it falls on draws it.
+        let column = [0, 2, 2];
+        let shown = Shown {
+            row_columns: 2,
+            ..kept_shown(&song, &parts, &[true; 3], &column, 3, false)
+        };
+        let rows = screen.column_rows(&shown).expect("rows");
+        assert_eq!(rows, vec![vec![Some(0), Some(1)], vec![Some(2)]]);
+        let (played, on) = Screen::row_parts(&shown, &rows[0]);
+        let first = screen.row_shown(&shown, &rows[0], (&played, &on));
+        let (_, numbers) = screen.columns_kept(&first);
+        assert_eq!(
+            numbers,
+            vec![0, 1],
+            "the empty column is drawn beside the first"
+        );
+        let (played, on) = Screen::row_parts(&shown, &rows[1]);
+        let last = screen.row_shown(&shown, &rows[1], (&played, &on));
+        let (_, numbers) = screen.columns_kept(&last);
+        assert_eq!(numbers, vec![2], "and the other row draws only its own");
+    }
     #[test]
     fn a_column_of_drums_takes_a_row_of_its_own_and_falls_in_it() {
         // Two pianos, each on a column of its own, and the drums on a third.

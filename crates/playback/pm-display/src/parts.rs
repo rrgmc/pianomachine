@@ -15,7 +15,8 @@
 //! column, where they are drawn while no part played falls on it, Default leaves them to the View
 //! panel's switch (**L**), which draws them in the row above the notes, and Off draws none.
 //! Above the parts, and staying put while they scroll, is the grid bar: a chip drawing the shape
-//! the columns stand in, which opens the picker over the rows and closes once a shape is picked.
+//! the columns stand in, which opens the picker over the rows and stays open until the chip, or
+//! a click off it, closes it.
 //! Under them Reset and
 //! Views, and at the foot By channel. The header holds Show every part, the timelines button, Pin
 //! and Close.
@@ -144,13 +145,14 @@ pub enum PartsHit {
     GridOpen,
     /// Anywhere else while the picker is open: the picker closed, and nothing else done.
     GridClose,
-    /// A cell of the grid picker: the columns stand in `rows` rows of `columns`, so there are
-    /// `rows * columns` of them.
+    /// A cell of the grid picker, by where it lies rather than by a shape: the app fills the
+    /// shape through a cell with no column on it, and ends it just before one with a column on
+    /// it (`App::grid_cell`).
     Grid {
-        /// How many rows, from 1.
-        rows: u8,
-        /// How many columns a row, from 1.
-        columns: u8,
+        /// Which row it is on, from 1.
+        row: u8,
+        /// Which column of that row it is on, from 1.
+        column: u8,
     },
     /// A part's number: it is picked out on every column, and the cursor goes to it.
     Number(usize),
@@ -913,7 +915,8 @@ fn grid_bar(
 
 /// Lays the grid picker out under `chip`, inside `panel`: a cell a column, the whole of it over
 /// the rows, so the bar itself stays a line however small the panel is. Returns where it lies and
-/// what is on it; a click on a cell closes it, as a click anywhere off it does.
+/// what is on it; a click on a cell edits the shape and leaves the picker open, and the chip, or
+/// a click anywhere off it, closes it.
 fn picker(scale: Scale, chip: FRect, panel: FRect, view: &PartsView) -> (FRect, Layer<PartsHit>) {
     let s = scale;
     let (cell, gap, side) = (grid_cell(s), grid_gap(s), grid_side(s));
@@ -950,8 +953,8 @@ fn picker(scale: Scale, chip: FRect, panel: FRect, view: &PartsView) -> (FRect, 
                 Style::Cell,
                 cell_on(view, shape, (row, column)),
                 PartsHit::Grid {
-                    rows: row + 1,
-                    columns: column + 1,
+                    row: row + 1,
+                    column: column + 1,
                 },
             );
         }
@@ -1618,8 +1621,8 @@ mod tests {
         cells(layout)
             .into_iter()
             .filter_map(|w| match (w.hit, &w.kind) {
-                (Some(PartsHit::Grid { rows, columns }), Kind::Button { on: true, .. }) => {
-                    Some((rows, columns))
+                (Some(PartsHit::Grid { row, column }), Kind::Button { on: true, .. }) => {
+                    Some((row, column))
                 }
                 _ => None,
             })
@@ -1861,11 +1864,12 @@ mod tests {
             "every cell is there to pick, whatever the shape"
         );
         assert_eq!(cells_on(&four), [(1, 1), (1, 2), (2, 1), (2, 2)]);
-        let shape = PartsHit::Grid {
-            rows: 2,
-            columns: 3,
-        };
-        assert_eq!(click(&four, shape), Some(shape), "a cell is its own shape");
+        let cell = PartsHit::Grid { row: 2, column: 3 };
+        assert_eq!(
+            click(&four, cell),
+            Some(cell),
+            "a cell answers where it lies"
+        );
         assert_eq!(
             cells_on(&lay_out(5, 3)),
             [(1, 1), (1, 2), (1, 3), (2, 1), (2, 2)],
@@ -2192,14 +2196,8 @@ mod tests {
                 0.0,
             );
             for hit in [
-                PartsHit::Grid {
-                    rows: 1,
-                    columns: 1,
-                },
-                PartsHit::Grid {
-                    rows: 3,
-                    columns: 3,
-                },
+                PartsHit::Grid { row: 1, column: 1 },
+                PartsHit::Grid { row: 3, column: 3 },
             ] {
                 assert_eq!(click(&open, hit), Some(hit), "{count} parts: {hit:?}");
             }
