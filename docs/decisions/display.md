@@ -502,6 +502,14 @@ a kit is laid out from the drummer's seat.
   color in the color-per-part scheme). The lanes already set the drums apart from the keyboard's
   parts, and one part color over every lane hid which drum is which, the colors also tying each
   hit to its pad's picture and stripe.
+- The six were a rainbow that echoed the pitch palette of the day, lane for note: snare red, kick
+  orange, hi-hat yellow, toms green, cymbals blue, other purple. The pitch palette has moved twice
+  since (see [a note's color is its pitch class](#a-notes-color-is-its-pitch-class)), so each lane
+  now stands beside a different note: kick is 2.1 from G where it was 2.1 from D, toms 4.8 from C
+  where it was 4.8 from F, and only hi-hat still answers E. Noted (2026-12-04) so the echo is not
+  taken for a rule the next time either palette moves: nothing rests on it. The lanes, the parts
+  and the pitches each keep to their own part of the screen, so a kick never falls beside a G, and
+  the lanes stay far apart from each other whatever the notes do (closest pair 24.1).
 - A hit stays lit on its pad for at least 150 ms, so a drum note shorter than a frame is still seen.
 - **The lanes narrow when the keys need the room** (2026-12-01): when the keys shown, on one column
   or two, would get less than a white key's comfortable width, the lanes give up their width down
