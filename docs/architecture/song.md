@@ -179,7 +179,8 @@ once at load**:
 never evaluates a selector.
 
 `Parts::automatic(song)` makes the automatic parts of a loose file: one per channel that plays a
-note, in the order they first play with the drum channels last, named from `GM_PROGRAMS` by the program in effect at the channel's first
+note, ordered by `family_order` (the program's GM family, the drum channels after every family) and
+within a family by first note, named from `GM_PROGRAMS` by the program in effect at the channel's first
 note, "Drums" for channel 10, repeated names numbered. `note_counts` says how many notes each part
 has.
 
@@ -189,5 +190,5 @@ stretches, each selected by a time range by note start (the first from 0, the la
 the boundary at the program change rounded up to a whole millisecond so a manifest records it
 exactly; a change too close to the previous note to fit one is ignored. Stretches of every channel
 on one program become one part with a selector each; the drum channels are "Drums" on their own. Parts
-are ordered by first note, the drums last, and named from `GM_PROGRAMS`. Every note falls in exactly one stretch and
+are ordered as `Parts::automatic`'s are, by `family_order` then first note, and named from `GM_PROGRAMS`. Every note falls in exactly one stretch and
 a stretch starts at a note, so the parts never overlap and none is empty.

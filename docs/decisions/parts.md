@@ -60,12 +60,18 @@ drum on its own track, which gave six parts called "Drums". Channels are also wh
 hears, so ports that share a channel share a part; a package's selectors can still split them by
 track.
 
-## The drums are the last part
+## Parts are listed by General MIDI family, the drums last
 
-**Automatic and suggested parts list the drums last; the others stay in the order they first
-play** (2026-12-02). The drums then have one place in the parts list, at the bottom, whatever the
-song, instead of wherever the file first struck them. A package keeps the order it was saved in: its
-curator can still put them elsewhere.
+**Automatic and suggested parts are grouped by General MIDI family, in GM's own order (piano,
+chromatic percussion, organ, guitar, bass, strings, ensemble, brass, reed, pipe, synth lead, pad,
+synth effects, ethnic, percussive, sound effects), then the drums; within a family they stay in the
+order they first play** (2026-12-04; until then only the drums moved, to the bottom, since
+2026-12-02). Every song's list then reads the same way, so a player finds the piano at the top and
+the bass in the same region each time, instead of wherever the file first struck them. GM's family
+order is the standard order for MIDI instruments and already starts with the pianos and ends with
+the drums apart; orchestral score order was passed over because it puts keyboards in the middle and
+strings last. No group headings are shown: the parts are only put together. A package keeps the
+order it was saved in: its curator can still put them elsewhere.
 
 ## A packaged song can be played by channel instead of its curated parts
 
