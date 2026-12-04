@@ -97,6 +97,14 @@ own parts (its own auto-fit too), and its name over it, so the arrangement reads
     takes almost nothing, and a grid that hid the drums entirely would be read as a song without
     them. The drums of a part being played still fall in the lanes beside that column's keys, so
     nothing is lost by the grid not drawing them.
+- **A box's keys are shorter than a stage's, and its notes narrower** (2026-12-04). A box is read
+  to find which instrument a part one hears is on, so what has to be seen in it is notes going
+  down, not the keys under them or the letters on either. The keys of a box take an eighth of its
+  height rather than the stage's fifth, down to a floor a little over a third of the stage's, and
+  a white key stays capped against that height, so the notes are narrower as well. A key or a note
+  too small for its name simply loses the name: the letters are the first thing a box gives up,
+  the falling notes the last. The floor is set so that a white key never falls under the width at
+  which a column warns that it is too narrow to read.
 - **Beside the columns too** (2026-12-04; only alone the day before): with parts played, the grid
   takes the every column's place, left of them, an even share of the width with them but at least
   two fifths, since it holds several boxes. Turning the grid off for every column played was a

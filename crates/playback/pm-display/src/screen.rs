@@ -506,6 +506,15 @@ impl Screen {
     /// A white key's widest, against the keyboard's height, so a few octaves on a wide window
     /// do not make fat notes; the keyboard is centered in the room left over.
     const MAX_WHITE_SHARE: f32 = 0.35;
+    /// A box of [the grid](Shown::every_grid)'s share of its height the keys take; see
+    /// [`Screen::grid_keys_h`].
+    const GRID_KEYS_SHARE: f32 = 0.12;
+    /// The shortest the keys of a box of [the grid](Shown::every_grid) get, in pixels: low enough
+    /// that a small box is mostly falling notes, high enough that a white key stays
+    /// [`NARROW_WHITE`] wide.
+    const GRID_KEYS_MIN: f32 = 36.0;
+    /// The tallest the keys of a box of [the grid](Shown::every_grid) get, in pixels.
+    const GRID_KEYS_MAX: f32 = 120.0;
 
     /// A screen showing `range`.
     pub fn new(range: KeyRange) -> Self {
@@ -641,12 +650,18 @@ impl Screen {
     /// The lookahead of a box of [the grid](Shown::every_grid) `rect` in a stage `size`, with
     /// [`Shown::grid_speed`]: the screen's, shortened as much as the box's falling area is shorter
     /// than the whole stage's, so notes fall as fast; `None` keeps the screen's.
-    fn box_lookahead(&self, shown: &Shown, (_, height): (f32, f32), rect: FRect) -> Option<u64> {
+    fn box_lookahead(
+        &self,
+        shown: &Shown,
+        (_, height): (f32, f32),
+        rect: FRect,
+        keys_h: f32,
+    ) -> Option<u64> {
         if !shown.grid_speed {
             return None;
         }
         let whole = height - self.top() - Self::keys_h(height);
-        let fall = rect.h - Self::keys_h(rect.h);
+        let fall = rect.h - keys_h;
         let share = (fall / whole.max(1.0)).clamp(0.05, 1.0);
         Some((self.lookahead_us as f64 * f64::from(share)) as u64)
     }
@@ -823,6 +838,19 @@ impl Screen {
         (height * 0.18).clamp(60.0, 200.0)
     }
 
+    /// How tall the keys are in a box of [the grid](Shown::every_grid) `height` pixels tall: a
+    /// smaller share than a stage's, and down to a much shorter floor. The grid is where a player
+    /// looks for which part an instrument they hear is on, so what matters in a box is the notes
+    /// falling, not the keys under them or the letters on either: the keys give their room to the
+    /// falling area, and a key or a note too small for its letter simply loses it.
+    ///
+    /// The floor keeps a white key at least [`NARROW_WHITE`] wide (the keys cap a white key at
+    /// [`Screen::MAX_WHITE_SHARE`] of their height), so a box never warns that it is too narrow
+    /// on account of its keys being short.
+    fn grid_keys_h(height: f32) -> f32 {
+        (height * Self::GRID_KEYS_SHARE).clamp(Self::GRID_KEYS_MIN, Self::GRID_KEYS_MAX)
+    }
+
     /// The height the keys take in the stage being drawn, `height` pixels tall: [what it is told
     /// to take](Screen::keys_h_set), or what its own height asks for.
     fn keys_height(&self, height: f32) -> f32 {
@@ -989,8 +1017,12 @@ impl Screen {
                 self.column_labels.borrow().len(),
                 self.column_spots.borrow().len(),
             );
-            self.box_lookahead_us
-                .set(self.box_lookahead(&whole, (area.w, area.h), rect));
+            self.box_lookahead_us.set(self.box_lookahead(
+                &whole,
+                (area.w, area.h),
+                rect,
+                Self::keys_h(rect.h),
+            ));
             let drawn = self.draw_stage(
                 canvas,
                 text,
@@ -1101,7 +1133,7 @@ impl Screen {
         }
         // A row's own lookahead, the screen's where every row shows the whole of it.
         let row_ahead = self
-            .box_lookahead(shown, (area.w, area.h), row)
+            .box_lookahead(shown, (area.w, area.h), row, keys_h)
             .unwrap_or(self.lookahead_us) as f64;
         Some((row_ahead * f64::from(fall / row_fall)) as u64)
     }
@@ -1455,8 +1487,14 @@ impl Screen {
             let before = self.note_spots.borrow().len();
             let icons_before = self.icon_spots.borrow().len();
             let cell_shown = Self::cell_shown(&shown, cell, &zeros);
-            self.box_lookahead_us
-                .set(self.box_lookahead(&shown, (stage.w, stage.h), rect));
+            // A box's keys are shorter than a stage's, so more of the box is notes falling.
+            self.keys_h_set.set(Some(Self::grid_keys_h(rect.h)));
+            self.box_lookahead_us.set(self.box_lookahead(
+                &shown,
+                (stage.w, stage.h),
+                rect,
+                Self::grid_keys_h(rect.h),
+            ));
             let drawn = self.draw_stage(
                 canvas,
                 text,
@@ -1466,6 +1504,7 @@ impl Screen {
                 ((rect.w, rect.h), Inside::Box(&label)),
             );
             self.box_lookahead_us.set(None);
+            self.keys_h_set.set(None);
             drawn?;
             for (spot, _) in &mut self.note_spots.borrow_mut()[before..] {
                 spot.x += rect.x;
@@ -1475,7 +1514,7 @@ impl Screen {
                 spot.x += rect.x;
                 spot.y += rect.y;
             }
-            let hit_y = rect.h - Self::keys_h(rect.h);
+            let hit_y = rect.h - Self::grid_keys_h(rect.h);
             let parts = (0..cell.parts.len()).filter(|&p| cell.parts[p]).collect();
             self.box_spots
                 .borrow_mut()
@@ -1985,13 +2024,19 @@ impl Screen {
             let cell_shown = Self::cell_shown(&shown, cell, &zeros);
             let at = (x - cell.rect.x, y - cell.rect.y);
             let cell_size = (cell.rect.w, cell.rect.h);
-            self.box_lookahead_us
-                .set(self.box_lookahead(&shown, size, cell.rect));
+            self.keys_h_set.set(Some(Self::grid_keys_h(cell.rect.h)));
+            self.box_lookahead_us.set(self.box_lookahead(
+                &shown,
+                size,
+                cell.rect,
+                Self::grid_keys_h(cell.rect.h),
+            ));
             // A box draws no drum lanes of its own, so it holds no pad to hit.
             let was = self.drums_place.replace(DrumsPlace::Apart);
             let hit = self.pad_hit(text, cell_size, overlay, cell_shown, now_us, at);
             self.drums_place.set(was);
             self.box_lookahead_us.set(None);
+            self.keys_h_set.set(None);
             return hit;
         }
         // Rows of columns: the lanes are the strip they share, down the left of them all; any
@@ -2034,8 +2079,12 @@ impl Screen {
                 .find(|(_, rect)| y >= rect.y && y < rect.y + rect.h)?;
             let (played, column) = Self::row_parts(&shown, row);
             let row_shown = self.row_shown(&shown, row, (&played, &column));
-            self.box_lookahead_us
-                .set(self.box_lookahead(&shown, (rows_w, size.1), *rect));
+            self.box_lookahead_us.set(self.box_lookahead(
+                &shown,
+                (rows_w, size.1),
+                *rect,
+                Self::keys_h(rect.h),
+            ));
             let was = self.drums_place.replace(DrumsPlace::Apart);
             let hit = self.pad_hit(
                 text,
@@ -4351,6 +4400,29 @@ mod tests {
     }
 
     #[test]
+    fn a_box_of_the_grid_keeps_shorter_keys_than_a_stage_so_more_of_it_is_falling_notes() {
+        for height in [120.0, 200.0, 400.0, 700.0, 1200.0] {
+            let keys = Screen::grid_keys_h(height);
+            assert!(
+                keys < Screen::keys_h(height),
+                "a box {height} tall: {keys} against a stage's {}",
+                Screen::keys_h(height)
+            );
+            assert!(
+                height - keys > height - Screen::keys_h(height),
+                "the room left over is the falling area's"
+            );
+            // Short keys mean narrow notes, as a white key is capped against the keys' height:
+            // never so narrow that the box would call itself too narrow to read.
+            assert!(
+                keys * Screen::MAX_WHITE_SHARE >= NARROW_WHITE,
+                "a box {height} tall caps a white key at {}",
+                keys * Screen::MAX_WHITE_SHARE
+            );
+        }
+    }
+
+    #[test]
     fn a_column_is_too_narrow_below_its_white_key_floor() {
         let whites = f32::from(KeyRange::PIANO.white_keys());
         let column = |white: f32| Keyboard::new(KeyRange::PIANO, whites * white);
@@ -5426,12 +5498,18 @@ mod tests {
         let (_, numbers) = screen.columns_kept(&first);
         assert_eq!(numbers, vec![0, 1], "the first row keeps the other two");
         // At full speed a row shows as much less of the song ahead as it is shorter.
-        assert_eq!(screen.box_lookahead(&wrapped, size, rects[0]), None, "off");
+        assert_eq!(
+            screen.box_lookahead(&wrapped, size, rects[0], Screen::keys_h(rects[0].h)),
+            None,
+            "off"
+        );
         let fast = Shown {
             grid_speed: true,
             ..wrapped
         };
-        let ahead = screen.box_lookahead(&fast, size, rects[0]).expect("on");
+        let ahead = screen
+            .box_lookahead(&fast, size, rects[0], Screen::keys_h(rects[0].h))
+            .expect("on");
         assert!(ahead < screen.lookahead_us);
         // The every column, where it shows beside the columns played, is the first of them.
         let every = Shown {
@@ -5521,7 +5599,7 @@ mod tests {
             .expect("a lookahead of its own");
         let row = rows[0];
         let row_ahead = screen
-            .box_lookahead(&shown, (area.w, area.h), row)
+            .box_lookahead(&shown, (area.w, area.h), row, Screen::keys_h(row.h))
             .expect("at full speed");
         assert!(
             ahead > row_ahead,
@@ -5625,15 +5703,21 @@ mod tests {
         let tall = screen.grid_cells(&text, &grid, size).expect("a grid");
         assert!(tall[1].rect.y > tall[0].rect.y, "stacked");
         let rect = tall[0].rect;
-        assert_eq!(screen.box_lookahead(&grid, size, rect), None, "off");
+        assert_eq!(
+            screen.box_lookahead(&grid, size, rect, Screen::grid_keys_h(rect.h)),
+            None,
+            "off"
+        );
         let fast = Shown {
             grid_speed: true,
             row_columns: 0,
             ..grid
         };
-        let ahead = screen.box_lookahead(&fast, size, rect).expect("on");
+        let ahead = screen
+            .box_lookahead(&fast, size, rect, Screen::grid_keys_h(rect.h))
+            .expect("on");
         let whole = size.1 - Screen::keys_h(size.1);
-        let fall = rect.h - Screen::keys_h(rect.h);
+        let fall = rect.h - Screen::grid_keys_h(rect.h);
         let expected = screen.lookahead_us as f32 * fall / whole;
         assert!(
             (ahead as f32 - expected).abs() < 1_000.0,
