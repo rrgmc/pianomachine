@@ -62,6 +62,8 @@ pub enum BrowserHit {
     Star(usize),
     /// Back to the song open.
     Back,
+    /// Opens a MIDI or KAR file with the system's file dialog.
+    OpenFile,
     /// The songs as a table (`true`) or as a grid.
     Table(bool),
     /// The scroll bar at the right of the songs, which a press drags.
@@ -87,6 +89,8 @@ pub struct BrowserFrame<'a> {
     /// Whether the songs are a table, a line each with a column for each thing known, rather
     /// than a grid.
     pub table: bool,
+    /// Whether the title row offers to open a file with the system's file dialog.
+    pub open_file: bool,
 }
 
 /// What the song list shows this frame.
@@ -182,6 +186,19 @@ impl BrowserLayout {
                 Style::Chip,
                 false,
                 BrowserHit::Back,
+            );
+            right -= s.pt(8.0);
+        }
+        if frame.open_file {
+            let label = words.msg("browser-open-file");
+            let w = ui::button_width(text, s, &label, None);
+            right -= w;
+            chrome.button(
+                FRect::new(right, (title_h - t) / 2.0, w, t),
+                (&label, None),
+                Style::Chip,
+                false,
+                BrowserHit::OpenFile,
             );
         }
 
@@ -958,6 +975,7 @@ mod tests {
             language: Some("Language: any"),
             locale: pm_locale::Locale::English,
             table: false,
+            open_file: true,
         };
         BrowserLayout::new(&text, &frame, false)
     }
@@ -973,8 +991,17 @@ mod tests {
             language: None,
             locale: pm_locale::Locale::English,
             table: true,
+            open_file: false,
         };
         let table = BrowserLayout::new(&text, &frame, false);
+        assert!(
+            !table
+                .chrome
+                .widgets
+                .iter()
+                .any(|w| w.hit == Some(BrowserHit::OpenFile)),
+            "no way to open a file where none is offered"
+        );
         let grid = layout((1280.0, 800.0), false, &[]);
         assert_eq!(table.cols, 1);
         assert!(table.rows > grid.rows, "shorter lines, more of them");
@@ -989,6 +1016,23 @@ mod tests {
             .filter_map(|w| w.hit.filter(|h| matches!(h, BrowserHit::Table(_))))
             .collect();
         assert_eq!(modes, [BrowserHit::Table(false), BrowserHit::Table(true)]);
+    }
+
+    #[test]
+    fn the_title_row_offers_to_open_a_file() {
+        let l = layout((1280.0, 800.0), false, &[]);
+        let open = l
+            .chrome
+            .widgets
+            .iter()
+            .find(|w| w.hit == Some(BrowserHit::OpenFile))
+            .expect("an Open a file button");
+        let r = open.rect;
+        assert!(r.y + r.h <= SongFrame::title_h(l.scale), "{r:?}");
+        assert_eq!(
+            l.hit(0, r.x + r.w / 2.0, r.y + r.h / 2.0),
+            Some(BrowserHit::OpenFile)
+        );
     }
 
     #[test]

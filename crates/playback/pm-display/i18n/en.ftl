@@ -84,6 +84,7 @@ browser-search-hint = Type to search
 browser-unplayable = Unplayable
 browser-unplayable-why = Unplayable: { $problem }
 browser-back = Back to the song
+browser-open-file = Open a file
 browser-all = All
 browser-recent = Recent
 browser-column-title = Title

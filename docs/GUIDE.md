@@ -18,8 +18,10 @@ Everything PianoMachine does, section by section. For what it is and how to inst
 
 ## Getting started
 
-Start PianoMachine. It opens on the [song list](#songs-and-packages): pick a song, or drop a MIDI or
-KAR file onto the window. You can also give a file on the command line:
+Start PianoMachine. It opens on the [song list](#songs-and-packages): pick a song, drop a MIDI or
+KAR file onto the window, or choose one with **Open a file** (see
+[Opening a MIDI or KAR file](#opening-a-midi-or-kar-file)). You can also give a file on the command
+line:
 
 ```sh
 pianomachine song.kar
@@ -201,7 +203,8 @@ Japanese, Korean, Chinese and Thai are drawn in a font for that script when the 
 ## Parts
 
 A **part** is one instrument of the song. A package's songs have parts chosen by whoever made the
-package; a loose MIDI or KAR file gets one part per MIDI channel, named after its instrument.
+package. A loose MIDI or KAR file gets the parts the PM Package Builder would suggest for it: one per
+instrument, a channel split where its instrument changes, the drums last.
 
 The **Parts** panel opens at the right of the falling notes, beside them. **Tab**, or the
 **Parts** button, opens and closes it. A song opens with it open. The double arrow beside its
@@ -273,10 +276,10 @@ For every part at once:
 
 ### Curated parts or parts by channel
 
-A song from a package can have its parts by channel: press **C**, or switch **By channel** in the
-Parts panel, and again to switch back. By channel, the song has one part per MIDI channel, as a
-loose file has, and carries on from where it was, so you can pick out a line the curator merged
-into another part. The song's fixes and transpose still apply. Switch back to get the curated parts
+A song, from a package or a loose file, can have its parts by channel: press **C**, or switch **By
+channel** in the Parts panel, and again to switch back. By channel, the song has one part per MIDI
+channel, named after its instrument, and carries on from where it was, so you can pick out a line
+the curator, or the suggestion, merged into another part. The song's fixes and transpose still apply. Switch back to get the curated parts
 again.
 
 ### More than nine parts
@@ -612,6 +615,21 @@ title, the artist, the length and the parts. PianoMachine remembers which you ch
   want to be; it shows only when the songs do not all fit.
 - **Enter**, or a click, opens a song. With a song open, **Back to the song** at the top right
   returns to it, as **Tab** does.
+
+### Opening a MIDI or KAR file
+
+**Open a file** at the top right of the song list, or **Ctrl+O**, shows your system's file dialog
+for a `.mid`, `.midi` or `.kar` file. Before the song opens, PianoMachine shows two scores for it:
+
+- **Playing along**, from 0 to 10: how well it suits PianoMachine, worked out as the PM Package
+  Builder works out a song's [suitability](#the-pm-package-builder), with the parts it opens with
+  (the ones the Builder would suggest) and no curator's rating.
+- **Singing along**, from 0 to 10: how well its words serve singing along, the Builder's lyrics
+  suitability; or **no words** when the file has none.
+
+**Open it** plays the song, on its own, as a dropped file does; **Choose another file** shows the
+dialog again, and **Esc** or a click outside puts the scores away. The dialog starts in the folder
+of the file you chose last. On an iPad, open a file from the Files app instead.
 
 Songs that cannot be played (a damaged file, or one with no notes) are found in the background after
 the app starts. They are shown dimmed and marked unplayable, with the reason when selected.

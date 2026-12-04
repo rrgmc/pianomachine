@@ -129,8 +129,11 @@ it makes the screen, clears the mutes, sends `Load`, and leaves the browser.
 A song with curated parts (from a package, or sent by the Builder) keeps what it was prepared from
 in `Loaded::curation`: the MIDI bytes and the entry, behind `Arc`s, and its `pm_pkg::Grouping`.
 `open_selected` gets them with `Package::read` and prepares them with `Loaded::curated`; an
-`Order::Play` carries them beside the song the API already prepared. A loose file has no curation,
-so `Loaded::grouping` is `None` and C does nothing (`Controls::by_channel`).
+`Order::Play` carries them beside the song the API already prepared. A loose file gets a curation
+too: `App::load` makes it an entry with `pm_pkg::spec::suggested_entry` (the automatic fixes and the
+suggested parts, as the Builder's scan suggests them) and prepares it with `Loaded::suggested`. Only
+when that fails is it loaded by channel with no curation (`Loaded::loose`), so `Loaded::grouping` is
+`None` and C only says so (`Controls::by_channel`).
 
 `App::set_grouping` (C, or `ControlHit::ByChannel`) prepares the same
 bytes again with `prepare_as` and the other grouping, and shows it through `App::show` with the same
@@ -320,7 +323,12 @@ two and a half seconds.
 `bank.rs` holds what the Settings panel does with the bank (`BankChoices`): **Download** starts
 `fetch::Downloader` while Colombo is not on the device; **Choose…** (not on a device) asks for a
 `.sf2` with SDL's file dialog, its answer coming over a channel as the folder dialog's does; and
-**Default** forgets the file. A bank is read on a thread of its own (`bank::Loading`), and
+**Default** forgets the file. The song list's **Open a file** (`BrowserHit::OpenFile`, Ctrl+O) asks
+SDL's dialog for a `.mid`, `.midi` or `.kar` the same way (`App::ask_song_file`,
+`App::poll_song_file`); `pick::Preview` reads the answer and scores it with `suggested_entry`'s parts
+(`spec::score`, `spec::score_lyrics`), as it will open,
+and is drawn as a `ChoiceList` whose first two lines, the scores, are headings, until *Open it*
+hands the path to `App::load`. A bank is read on a thread of its own (`bank::Loading`), and
 `App::poll_bank_load` hands it to the player with `set_soundfont` once read, then remembers the
 choice. A Colombo download that finishes after a file was chosen is kept on disk but not played.
 

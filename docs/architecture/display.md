@@ -334,7 +334,7 @@ feature), the language and the views folder, each already worded by the app. A c
 
 `parts::PartsLayout` lays out the Parts panel in the same place, from a `PartsView`: the parts
 (`PartLine`), the cursor, whether Show every part is on, whether Reset is armed, the view put
-back, whether the song is by channel (`None` for a loose file), how many columns there are, and
+back, whether the song is by channel (`None` for a song with no curation to switch from), how many columns there are, and
 whether it is pinned (`None` with a mouse, where there is no Pin). A part's **role**
 (`parts::Role`) folds the app's two switches into one choice: I play (played and muted), Shown
 (played), Heard (neither) and Off (muted only); `Role::switches` turns it back. Each row has a

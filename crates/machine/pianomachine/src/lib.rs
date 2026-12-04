@@ -161,6 +161,7 @@ mod machine;
 #[cfg(feature = "midi")]
 mod midi;
 mod opened;
+mod pick;
 mod practice;
 mod register;
 mod settings;
@@ -232,6 +233,10 @@ const ON_SCREEN_KEYBOARD: bool = cfg!(any(target_os = "android", target_os = "io
 /// Whether F10 opens the packages folder in a file manager, as KaraokeMachine's `FILE_MANAGER`:
 /// nothing on iOS or Android takes a folder and shows it (`pm-osopen` would answer `NotFound`).
 const FILE_MANAGER: bool = !cfg!(any(target_os = "android", target_os = "ios"));
+
+/// Whether the song list offers to open a MIDI or KAR file with the system's file dialog: on iOS
+/// and Android a file is opened from the Files app or shared to the app instead.
+const SONG_FILE_DIALOG: bool = !cfg!(any(target_os = "android", target_os = "ios"));
 
 /// The keys sheet, open on page `page`: every key of the song screen, by what it is for.
 fn keys_sheet(page: usize) -> HelpSheet {
@@ -1656,6 +1661,23 @@ impl Loaded {
         Some(Role::of(*self.played.get(part)?, *self.muted.get(part)?))
     }
 
+    /// A loose file read from `bytes`, curated as the Package Builder suggests
+    /// ([`pm_pkg::spec::suggested_entry`]), so it can be switched to parts by channel as a packaged
+    /// song can; by channel at once if those parts cannot be prepared.
+    fn suggested(song: Song, bytes: Vec<u8>, title: String) -> Self {
+        let midi: Arc<[u8]> = bytes.into();
+        let entry = Arc::new(pm_pkg::spec::suggested_entry(song.clone(), title));
+        match Self::curated(Arc::clone(&midi), entry, Grouping::Curated) {
+            Ok(loaded) => loaded,
+            Err(e) => {
+                tracing::warn!("no suggested parts, by channel: {e}");
+                let mut loaded = Self::loose(song);
+                loaded.hash = Some(views::song_hash(&midi).into());
+                loaded
+            }
+        }
+    }
+
     /// A loose file, with one automatic part per channel.
     fn loose(song: Song) -> Self {
         let parts = Parts::automatic(&song);
@@ -2126,6 +2148,13 @@ struct App {
     favorites_file_wanted: Option<bool>,
     /// The favorites file dialog open, and whether it is for exporting.
     favorites_file_pick: Option<(bool, Receiver<Option<PathBuf>>)>,
+    /// Whether the song list asked for a MIDI or KAR file, which the main loop asks the system's
+    /// dialog for.
+    song_file_wanted: bool,
+    /// The song file dialog open.
+    song_file_pick: Option<Receiver<Option<PathBuf>>>,
+    /// A file picked from the song list, with its scores, until it is opened or put away.
+    preview: Option<pick::Preview>,
     /// The column whose name is being typed, from 0, and the text so far: a click on its label
     /// or Alt+N. It takes every key until Enter keeps it or Esc drops it.
     column_naming: Option<(u8, String)>,
@@ -2324,8 +2353,7 @@ impl App {
             .and_then(|bytes| Song::from_bytes(&bytes).map(|song| (song, bytes)));
         match read {
             Ok((song, bytes)) => {
-                let mut loaded = Loaded::loose(song);
-                loaded.hash = Some(views::song_hash(&bytes).into());
+                let loaded = Loaded::suggested(song, bytes, title.clone());
                 self.show(loaded, title, None);
             }
             Err(e) => {
@@ -3021,6 +3049,9 @@ impl App {
         if let Some(list) = &self.song_language_list {
             return Some(list.view());
         }
+        if let Some(preview) = &self.preview {
+            return Some(preview.view());
+        }
         if let Some(menu) = &self.views_menu {
             let changed = self.changed_view().is_some();
             return Some(menu.view(&self.song_views, self.applied_view, changed));
@@ -3050,6 +3081,10 @@ impl App {
         }
         if let Some(list) = &mut self.song_language_list {
             list.move_by(by);
+            return true;
+        }
+        if let Some(preview) = &mut self.preview {
+            preview.move_by(by);
             return true;
         }
         if self.views_menu.is_some() {
@@ -3943,7 +3978,8 @@ impl App {
             || (self.browsing
                 && self.search_typing
                 && self.language_list.is_none()
-                && self.song_language_list.is_none())
+                && self.song_language_list.is_none()
+                && self.preview.is_none())
     }
 
     /// The song list's layout in a frame of `canvas`.
@@ -3978,6 +4014,7 @@ impl App {
                 language: language.as_deref(),
                 locale: words::locale(),
                 table: self.settings.display.song_table,
+                open_file: SONG_FILE_DIALOG,
             },
             self.loaded.is_some(),
         )
@@ -4071,7 +4108,8 @@ impl App {
                 query: &self.browser.query,
                 typing: self.wants_text()
                     && self.language_list.is_none()
-                    && self.song_language_list.is_none(),
+                    && self.song_language_list.is_none()
+                    && self.preview.is_none(),
                 filter: self.browser.filter,
                 language: self.browser.language.is_some(),
                 rows: &rows,
@@ -4092,6 +4130,22 @@ impl App {
 
     /// A click on the song list at `(x, y)`, laid out as `layout`.
     fn browser_click(&mut self, layout: &BrowserLayout, x: f32, y: f32) {
+        if let Some(preview) = &self.preview {
+            let view = preview.view();
+            let hit = pm_display::browser_choice_hit(
+                &self.text,
+                (layout.size(), self.scale),
+                &view,
+                x,
+                y,
+            );
+            match hit {
+                ChoiceHit::Item(line) => self.pick_preview(line),
+                ChoiceHit::Outside => self.preview = None,
+                ChoiceHit::Inside => {}
+            }
+            return;
+        }
         if let Some(list) = &self.song_language_list {
             let view = list.view();
             let hit = pm_display::browser_choice_hit(
@@ -4132,6 +4186,7 @@ impl App {
             }
             Some(BrowserHit::Scrollbar) => self.press_scrollbar(layout, y),
             Some(BrowserHit::Back) => self.browsing = false,
+            Some(BrowserHit::OpenFile) => self.want_song_file(),
             Some(BrowserHit::Table(table)) => self.remember(|s| s.display.song_table = table),
             Some(BrowserHit::Language) => {
                 self.song_language_list = Some(song_language::SongLanguageList::new(
@@ -4262,6 +4317,10 @@ impl App {
             self.song_language_key(key);
             return true;
         }
+        if self.preview.is_some() {
+            self.preview_key(key);
+            return true;
+        }
         match key {
             Keycode::Escape if !self.browser.query.is_empty() => {
                 self.browser.set_query(&self.catalog, String::new());
@@ -4278,6 +4337,7 @@ impl App {
                 self.browser.step_language(&self.catalog, false);
                 self.remember_song_language();
             }
+            Keycode::O if ctrl && SONG_FILE_DIALOG => self.want_song_file(),
             Keycode::D if ctrl => {
                 if let Some(index) = self.browser.selected_song() {
                     self.toggle_favorite(index);
@@ -4869,6 +4929,7 @@ impl App {
         }
         self.language_list.is_some()
             || self.song_language_list.is_some()
+            || self.preview.is_some()
             || self.views_menu.is_some()
             || self.favorites_menu.is_some()
     }
@@ -5429,6 +5490,112 @@ impl App {
             self.export_favorites(&path);
         } else {
             self.import_favorites(&path);
+        }
+    }
+
+    /// Asks for a MIDI or KAR file to open, which the main loop shows the system's dialog for.
+    fn want_song_file(&mut self) {
+        self.preview = None;
+        if self.song_file_pick.is_none() {
+            self.song_file_wanted = true;
+        }
+    }
+
+    /// Shows the system's file dialog for a MIDI or KAR file, when one was asked for, in the
+    /// folder of the file picked last, else the documents folder.
+    fn ask_song_file(&mut self, window: &sdl3::video::Window) {
+        if !std::mem::take(&mut self.song_file_wanted) {
+            return;
+        }
+        let (answer, answered) = std::sync::mpsc::channel();
+        let filters = [sdl3::dialog::DialogFileFilter {
+            name: "MIDI, KAR",
+            pattern: pick::PATTERN,
+        }];
+        let callback: sdl3::dialog::DialogCallback = Box::new(move |picked, _| {
+            let _ = answer.send(picked.ok().and_then(|files| files.into_iter().next()));
+        });
+        let start = self
+            .settings
+            .song_folder
+            .as_ref()
+            .map(PathBuf::from)
+            .filter(|dir| dir.is_dir())
+            .or_else(|| {
+                directories::UserDirs::new()
+                    .and_then(|dirs| dirs.document_dir().map(Path::to_path_buf))
+                    .filter(|dir| dir.is_dir())
+            });
+        match sdl3::dialog::show_open_file_dialog(&filters, start, false, window, callback) {
+            Ok(()) => self.song_file_pick = Some(answered),
+            Err(e) => tracing::warn!("no file dialog: {e:?}"),
+        }
+    }
+
+    /// Reads and scores the file the dialog gave, once it has answered, and shows it with its
+    /// scores over the song list; a cancelled dialog does nothing.
+    fn poll_song_file(&mut self) {
+        let Some(answered) = &self.song_file_pick else {
+            return;
+        };
+        let picked = match answered.try_recv() {
+            Ok(picked) => picked,
+            Err(TryRecvError::Empty) => return,
+            Err(TryRecvError::Disconnected) => None,
+        };
+        self.song_file_pick = None;
+        let Some(path) = picked else {
+            return;
+        };
+        if let Some(folder) = path.parent().map(|f| f.to_string_lossy().into_owned())
+            && self.settings.song_folder.as_ref() != Some(&folder)
+        {
+            self.remember(|s| s.song_folder = Some(folder));
+        }
+        self.browsing = true;
+        match pick::Preview::read(&path) {
+            Ok(preview) => {
+                tracing::info!(file = %path.display(), "file picked");
+                self.song_problem = None;
+                self.preview = Some(preview);
+            }
+            Err(why) => {
+                tracing::warn!(file = %path.display(), "{why}");
+                self.added = None;
+                self.song_problem = Some(why);
+            }
+        }
+    }
+
+    /// Does what line `line` of the picked file's preview says: opens it, or asks for another.
+    fn pick_preview(&mut self, line: usize) {
+        match pick::Preview::choice(line) {
+            Some(pick::Choice::Open) => {
+                if let Some(preview) = self.preview.take() {
+                    self.load(&preview.path);
+                }
+            }
+            Some(pick::Choice::Another) => self.want_song_file(),
+            None => {}
+        }
+    }
+
+    /// A key pressed in the song list while a picked file's preview is open: it takes every key.
+    fn preview_key(&mut self, key: Keycode) {
+        let Some(preview) = &mut self.preview else {
+            return;
+        };
+        match key {
+            Keycode::Up => preview.move_by(-1),
+            Keycode::Down => preview.move_by(1),
+            Keycode::Home | Keycode::PageUp => preview.move_by(isize::MIN / 2),
+            Keycode::End | Keycode::PageDown => preview.move_by(isize::MAX / 2),
+            Keycode::Return | Keycode::KpEnter => {
+                let line = preview.selected();
+                self.pick_preview(line);
+            }
+            Keycode::Escape => self.preview = None,
+            _ => {}
         }
     }
 
@@ -6592,6 +6759,9 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         favorites_menu: None,
         favorites_file_wanted: None,
         favorites_file_pick: None,
+        song_file_wanted: false,
+        song_file_pick: None,
+        preview: None,
         column_naming: None,
         search_typing: false,
         panel_scroll: 0.0,
@@ -6762,7 +6932,8 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                 Event::TextInput { text, .. }
                     if app.browsing
                         && app.language_list.is_none()
-                        && app.song_language_list.is_none() =>
+                        && app.song_language_list.is_none()
+                        && app.preview.is_none() =>
                 {
                     app.browser.type_text(&app.catalog, &text);
                 }
@@ -6928,6 +7099,8 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         app.poll_folder();
         app.ask_favorites_file(canvas.window());
         app.poll_favorites_file();
+        app.ask_song_file(canvas.window());
+        app.poll_song_file();
         app.ask_bank_file(canvas.window());
         app.poll_bank_pick();
         app.poll_bank_load();

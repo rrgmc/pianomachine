@@ -71,7 +71,7 @@ keys-midi-level = the song quieter / louder on the device
 
 ## The song list
 
-songs-keys = Type to search  Arrows choose  Enter play  Ctrl+D star  Ctrl+Left/Right filter  Ctrl+Up/Down language of the songs  Esc quit  Ctrl+L language
+songs-keys = Type to search  Arrows choose  Enter play  Ctrl+O open a file  Ctrl+D star  Ctrl+Left/Right filter  Ctrl+Up/Down language of the songs  Esc quit  Ctrl+L language
 songs-count = { $shown } of { $total ->
     [one] { $total } song
    *[other] { $total } songs
@@ -141,6 +141,14 @@ open-name-taken = Cannot add { $name }: { $folder } already holds 32 files of ot
 open-cannot-copy = Cannot add { $name } to { $folder }: { $error }
 folder-cannot-open = Cannot open { $folder }: { $error }
 songs-cannot-play = Cannot play { $name }: { $error }
+
+## A file picked from the song list, scored before it is opened
+
+pick-play = Playing along: { $score } of 10
+pick-sing = Singing along: { $score } of 10
+pick-sing-none = Singing along: no words
+pick-open = Open it
+pick-another = Choose another file
 
 ## The status line
 

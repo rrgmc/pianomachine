@@ -63,7 +63,7 @@ keys-midi-level = música mais baixa / mais alta no dispositivo
 
 ## A lista de músicas
 
-songs-keys = Digite para buscar  Setas escolher  Enter tocar  Ctrl+D estrela  Ctrl+Esq/Dir filtro  Ctrl+Cima/Baixo idioma das músicas  Esc sair  Ctrl+L idioma
+songs-keys = Digite para buscar  Setas escolher  Enter tocar  Ctrl+O abrir um arquivo  Ctrl+D estrela  Ctrl+Esq/Dir filtro  Ctrl+Cima/Baixo idioma das músicas  Esc sair  Ctrl+L idioma
 songs-count = { $shown } de { $total ->
     [one] { $total } música
    *[other] { $total } músicas
@@ -136,6 +136,14 @@ open-name-taken = Não foi possível adicionar { $name }: { $folder } já tem 32
 open-cannot-copy = Não foi possível adicionar { $name } a { $folder }: { $error }
 folder-cannot-open = Não foi possível abrir { $folder }: { $error }
 songs-cannot-play = Não foi possível tocar { $name }: { $error }
+
+## Um arquivo escolhido na lista de músicas, com as notas antes de abrir
+
+pick-play = Para tocar junto: { $score } de 10
+pick-sing = Para cantar junto: { $score } de 10
+pick-sing-none = Para cantar junto: sem letra
+pick-open = Abrir
+pick-another = Escolher outro arquivo
 
 ## A linha de estado
 

@@ -1,0 +1,1 @@
+- A loose MIDI or KAR file opens with the parts the PM Package Builder would suggest (an instrument each, the drums last) instead of one per channel, and can be switched **By channel** (C) as a package's song can.
