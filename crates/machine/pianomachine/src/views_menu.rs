@@ -371,6 +371,7 @@ mod tests {
                     name: name.into(),
                     by_channel: false,
                     columns: 1,
+                    row_columns: 0,
                     column_names: Vec::new(),
                     parts: Vec::new(),
                     lyrics_column: 0,

@@ -163,12 +163,28 @@ own parts (its own auto-fit too), and its name over it, so the arrangement reads
   - **Three cells a side**, which is exactly [the nine columns there can
     be](#busy-parts-can-fall-on-columns-of-their-own); a column's number stays one digit and the
     nine column colors are unchanged.
-  - **What the picker can draw is rectangles**, so more than three columns on one row is no longer
-    asked for from the panel. Side by side a fourth column leaves each a quarter of the keys, which
-    is what the rows were added for; Alt+`=` still makes counts the picker has no rectangle for
-    (five, seven, eight), and they draw as the shape they fall into, a short last row and all.
-  - **The picker opens from a chip, over the rows, and closes once a shape is picked**
-    (2026-12-05; it stood open in the panel until then). Even at 106 points a side the picker took
+  - **A cell with no column on it fills the shape through it; a cell with a column on it ends
+    the shape just before it** (2026-12-04; a click picked a rectangle and nothing else until
+    then). More than three columns on one row is still never asked for from the panel: side by
+    side a fourth column leaves each a quarter of the keys, which is what the rows were added for.
+    But a shape whose last row is short is a layout worth having, three columns standing two a row
+    among them, and the picker could not reach one: Alt+`=` and a view carried such counts and the
+    stage drew them, while no click in the panel picked one. So a click on a cell no column stands
+    on fills the shape through it, the rectangle of the rows and columns up to it, as it always
+    did, and a click on a cell a column stands on ends the shape just before that cell, so that
+    column and every column after it comes off. Both work on the columns the cells are on, which
+    are always the first of them, row by row, so neither can leave a hole and no cell has to be
+    refused for its shape. The corner of a 2 × 2 toggles between four columns and three, since
+    filling it back is the first rule again, and the last column standing is never taken away.
+  - **The picker stays open while the shape is edited** (2026-12-04): a shape whose last row is
+    short takes two clicks, and closing on the first would make the second a reopening. The chip
+    closes it again, as a click anywhere off it does.
+  - **A click there is quiet, and the notice says the shape once the picker closes**
+    (2026-12-04). The picker draws the shape as it is picked, so a notice for every click would
+    stack three or four of them for one layout. The parts moving off a column is news, not the
+    shape, so that notice is said when it happens, picker open or not.
+  - **The picker opens from a chip, over the rows** (2026-12-05; it stood open in the panel
+    until then, and closed on a click until it became an editor). Even at 106 points a side the picker took
     a part's row and more from a panel that is a third of an iPad's screen, for a control set once
     a song. So the bar is a line: the *Grid* label, and at its right a chip drawing the shape the
     columns stand in, small. A click opens the picker under the chip, over the rows; picking a cell
@@ -197,6 +213,15 @@ own parts (its own auto-fit too), and its name over it, so the arrangement reads
     may still carry any count, and the panel approximates rather than refusing to show it.
   - **Adding a column keeps the shape drawable**: past what the picker holds, the columns a row are
     found again, the fewest rows that hold them, so the columns stay as wide as they can.
+- **A column is drawn because it is there, not because a part stands on it** (2026-12-04; a
+  column with nothing on it was left out of the screen until then, though it was still counted).
+  How many columns there are is now the player's own, picked on the grid, so an empty column is
+  room they made and expect to see. Hidden, it made the picker lie twice over: picking a 2 × 2
+  grid changed nothing on the screen until a part was moved, and moving a part to an empty column
+  looked like making a column rather than filling one. Every column there is, is drawn and shares
+  the width; the way back is to cut it on the picker, which costs one click. Drums alone on the
+  screen still keep it to themselves, since with no melodic note falling anywhere a keyboard would
+  be drawn for every column and played in none.
 - **A column chip walks only the columns in use, and the first empty one after them** (2026-12-05).
   A grid is a room to fill, not a count to step through: in a 3 × 3 grid a chip would otherwise
   walk a part through nine columns, six of them empty, which is the count the picker was meant to

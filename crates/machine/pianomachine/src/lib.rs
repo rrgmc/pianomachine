@@ -49,9 +49,11 @@
 //! and closes the Parts panel.
 //!
 //! There can be **several columns** side by side, so a part with many notes does not bury the
-//! others. The Parts panel's Grid picker, three cells a side, lays them out: a click on the cell
-//! at row R, column C stands them in R rows of C, so there are R × C of them, and a cell is on
-//! where a column stands on it. Alt+`-` and Alt+`=` take one away and
+//! others. The Parts panel's Grid picker, three cells a side, lays them out: a cell is on where a
+//! column stands on it, a click on a cell with no column fills the shape through it, which stands
+//! them in that many rows of that many, and a click on a cell with a column on it ends the shape
+//! just before that cell, so a shape whose last row is short is picked in two clicks. The picker
+//! stays open until the chip, or a click off it, closes it. Alt+`-` and Alt+`=` take one away and
 //! add one, as many as the window has room for; taking one away takes the rightmost empty column,
 //! or puts the last column's parts on the one before it. A part played has a column chip in the
 //! Parts panel, in its column's color with several columns: a click on it, Alt with its number, or
@@ -1458,6 +1460,33 @@ fn fit_row_columns(columns: u8, row_columns: u8) -> Option<u8> {
     })
 }
 
+/// The shape a click on the cell at `row` and `column` of the grid picker, both from 0, gives
+/// columns standing `columns` strong, `row_columns` a row: the count and the columns a row. A
+/// cell with no column on it fills the shape through it, standing them in that many rows of that
+/// many; a cell with a column on it ends the shape just before it, so that column and every
+/// column after it comes off, which is how a shape whose last row is short is picked. The columns
+/// on the cells are always the first of them, row by row, so neither leaves a hole; the last
+/// column standing is never taken away.
+fn grid_cell_shape(columns: u8, row_columns: u8, (row, column): (u8, u8)) -> (u8, u8) {
+    let (rows, across) = parts::grid_shape(columns, row_columns);
+    let on = row < rows && column < across && row * across + column < columns;
+    if on {
+        ((row * across + column).max(1), across)
+    } else {
+        ((row + 1) * (column + 1), column + 1)
+    }
+}
+
+/// The columns a row `view` stands its columns in, as the grid picker can draw them: what it
+/// saved, at most [a cell a column](parts::GRID_SIDE) across, and the fewest rows that hold the
+/// columns where that is too few. A view written before the shape was saved has 0, every column
+/// on one row.
+fn view_row_columns(view: &views::View) -> u8 {
+    let columns = view.columns.clamp(1, Screen::MAX_COLUMNS);
+    let across = view.row_columns.min(parts::GRID_SIDE);
+    fit_row_columns(columns, across).unwrap_or(across)
+}
+
 impl Loaded {
     fn new(song: Song, parts: Parts) -> Self {
         let count = parts.parts.len();
@@ -1962,6 +1991,7 @@ impl Loaded {
             every_grid: false,
             grid_speed: false,
             row_columns: 0,
+            of_row: None,
             last_chord: false,
             played_chord: None,
             song: &self.song,
@@ -2066,13 +2096,15 @@ impl Loaded {
             && (!soloing || self.solo.get(part).copied().unwrap_or(false))
     }
 
-    /// The parts as they are set now, as a view called `name`.
-    fn capture(&self, name: String) -> views::View {
+    /// The parts as they are set now, as a view called `name`, standing in `row_columns` a row
+    /// (0 is one row), which is the app's rather than the song's.
+    fn capture(&self, name: String, row_columns: u8) -> views::View {
         views::View {
             name,
             // A loose file's parts are by channel.
             by_channel: self.grouping().is_none_or(|g| g == Grouping::ByChannel),
             columns: self.columns,
+            row_columns,
             column_names: if self.current_column_names().iter().all(String::is_empty) {
                 Vec::new()
             } else {
@@ -2246,9 +2278,14 @@ struct App {
     parts_slim: bool,
     /// The parts whose controls the slim panel shows on a line under them.
     parts_opened: Vec<usize>,
-    /// Whether the Parts panel's grid picker is open under its chip. A click anywhere else
-    /// closes it, and it is never kept past the song or the panel.
+    /// Whether the Parts panel's grid picker is open under its chip. A click on a cell leaves it
+    /// open, the chip and a click anywhere else close it, and it is never kept past the song or
+    /// the panel.
     parts_grid_open: bool,
+    /// The shape the columns stood in when the picker was opened, the count and the columns a
+    /// row: while it is open each click is quiet, since the picker draws the shape, and the
+    /// notice says it once as it closes, where it changed.
+    parts_grid_from: Option<(u8, u8)>,
     /// Whether the Parts panel shows each part's timeline in place of its roles (G), remembered.
     timelines: bool,
     /// When the screen is kept from sleeping (Settings, on a tablet or a phone), remembered.
@@ -2551,6 +2588,7 @@ impl App {
         self.refresh_lyrics();
         self.parts_opened.clear();
         self.parts_grid_open = false;
+        self.parts_grid_from = None;
         self.restore_scheme();
         self.every_colors();
         self.reset_asked = None;
@@ -3993,11 +4031,21 @@ impl App {
 
     /// A click on the Parts panel's `hit`.
     fn parts_click(&mut self, hit: PartsHit) {
-        // Every click but the chip's own closes the picker: picking a shape closes it, and so
-        // does a click anywhere off it.
-        self.parts_grid_open = hit == PartsHit::GridOpen && !self.parts_grid_open;
+        // A cell leaves the picker open, so a shape takes as many clicks as it needs; every other
+        // click closes it, the chip itself included, as does a click anywhere off it.
+        if !matches!(hit, PartsHit::Grid { .. } | PartsHit::GridOpen) {
+            self.close_grid();
+        }
         match hit {
-            PartsHit::GridOpen | PartsHit::GridClose => {}
+            PartsHit::GridOpen => {
+                if self.parts_grid_open {
+                    self.close_grid();
+                } else {
+                    self.parts_grid_open = true;
+                    self.parts_grid_from = self.shape();
+                }
+            }
+            PartsHit::GridClose => {}
             PartsHit::Close => self.panel = None,
             PartsHit::Pin => {
                 self.panels_pinned = !self.panels_pinned;
@@ -4065,7 +4113,7 @@ impl App {
             PartsHit::Reset => self.reset_parts(),
             PartsHit::Rotate => self.control(ControlHit::RotateColumns),
             PartsHit::Views => self.open_views(),
-            PartsHit::Grid { rows, columns } => self.set_grid(rows, columns, false),
+            PartsHit::Grid { row, column } => self.grid_cell(row, column, false),
         }
     }
 
@@ -4085,12 +4133,15 @@ impl App {
     /// Play or Shown button, gives the part that role and takes every other part on its column
     /// off the screen, keeping whether each is heard. Any other button does nothing.
     fn parts_right_click(&mut self, hit: PartsHit) {
-        self.parts_grid_open = false;
+        // A cell is an edit like any other, and leaves the picker open.
+        if !matches!(hit, PartsHit::Grid { .. }) {
+            self.close_grid();
+        }
         if self.loaded.is_none() {
             return;
         }
         let (part, role) = match hit {
-            PartsHit::Grid { rows, columns } => return self.set_grid(rows, columns, true),
+            PartsHit::Grid { row, column } => return self.grid_cell(row, column, true),
             PartsHit::Column(part) => {
                 return self.change_columns(|loaded| loaded.new_column(part));
             }
@@ -5424,8 +5475,8 @@ impl App {
                 }
                 return;
             }
-            // A click off the panel closes the picker, as a click on it does.
-            self.parts_grid_open = false;
+            // A click off the panel closes the picker, as a click off it inside does.
+            self.close_grid();
         }
         if frame.covers(wx, wy) {
             return;
@@ -5729,27 +5780,103 @@ impl App {
         }));
     }
 
-    /// One column a row more or fewer (the Parts panel), remembered: under one, every column
-    /// goes back on one row, as it does without the setting.
-    fn set_grid(&mut self, rows: u8, across: u8, force: bool) {
-        let Some(loaded) = &mut self.loaded else {
+    /// The shape the columns stand in, the count and the columns a row; `None` with no song
+    /// open.
+    fn shape(&self) -> Option<(u8, u8)> {
+        self.loaded
+            .as_ref()
+            .map(|loaded| (loaded.columns, self.row_columns))
+    }
+
+    /// Closes the grid picker, saying the shape the columns stand in where it changed while the
+    /// picker was open: each click there is quiet, since the picker itself draws the shape, so
+    /// the notice comes once, at the end.
+    fn close_grid(&mut self) {
+        self.parts_grid_open = false;
+        let Some(from) = self.parts_grid_from.take() else {
             return;
         };
-        let fewer = rows * across < loaded.columns_in_use();
-        if let Err(why) = loaded.set_columns(rows * across, force) {
-            return self.notify(why);
+        let Some((count, across)) = self.shape() else {
+            return;
+        };
+        if (count, across) != from {
+            self.notify(Self::shape_said(count, across, false));
         }
+    }
+
+    /// A click on the cell at `row` and `column` of the grid picker, both from 1: a cell with no
+    /// column on it fills the shape through it, standing the columns in that many rows of that
+    /// many; a cell with a column on it ends the shape just before it, so that column and every
+    /// column after it comes off, which is how a shape whose last row is short is picked. The
+    /// columns the cells are on are always the first of them, row by row, so neither leaves a
+    /// hole; the last column standing is never taken away.
+    fn grid_cell(&mut self, row: u8, column: u8, force: bool) {
+        let Some((columns, row_columns)) = self.shape() else {
+            return;
+        };
+        let cell = (row.saturating_sub(1), column.saturating_sub(1));
+        let (count, across) = grid_cell_shape(columns, row_columns, cell);
+        self.set_shape(count, across, force);
+    }
+
+    /// Stands `count` columns `across` a row, both remembered: a cell of the grid picker.
+    /// Refused, saying how many columns are in use, where there is no room for them; `force` (a
+    /// right-click) takes them away all the same, as Alt+`-` does.
+    fn set_shape(&mut self, count: u8, across: u8, force: bool) {
+        let laid_out = {
+            let Some(loaded) = &mut self.loaded else {
+                return;
+            };
+            let moved = count < loaded.columns_in_use();
+            match loaded.set_columns(count, force) {
+                Ok(()) => Ok((loaded.columns, moved)),
+                Err(why) => Err(why),
+            }
+        };
+        let (count, moved) = match laid_out {
+            Ok(both) => both,
+            Err(why) => return self.notify(why),
+        };
         // One row is every column on one row, whatever comes to stand there: the every column
         // beside them is one more, and it has nowhere else to go.
-        self.set_row_columns(if rows == 1 { 0 } else { across });
-        self.notify(say_with(
-            if fewer {
-                "columns-grid-fewer"
-            } else {
-                "columns-grid"
-            },
-            &[("rows", rows.into()), ("columns", across.into())],
-        ));
+        let across = across.max(1);
+        self.set_row_columns(if count.div_ceil(across) == 1 {
+            0
+        } else {
+            across
+        });
+        // While the picker is open the shape is drawn on it, so only news is said there: parts
+        // moving off a column is news.
+        if moved || !self.parts_grid_open {
+            self.notify(Self::shape_said(count, across, moved));
+        }
+    }
+
+    /// What a notice calls a shape of `count` columns, `across` a row: a grid where every row is
+    /// full, else the count and the columns a row, since a short last row is no rectangle. With
+    /// `moved`, that the parts past it moved.
+    fn shape_said(count: u8, across: u8, moved: bool) -> String {
+        let across = if across == 0 { count.max(1) } else { across };
+        let rows = count.div_ceil(across);
+        if rows * across == count {
+            say_with(
+                if moved {
+                    "columns-grid-fewer"
+                } else {
+                    "columns-grid"
+                },
+                &[("rows", rows.into()), ("columns", across.into())],
+            )
+        } else {
+            say_with(
+                if moved {
+                    "columns-grid-short-fewer"
+                } else {
+                    "columns-grid-short"
+                },
+                &[("count", count.into()), ("across", across.into())],
+            )
+        }
     }
 
     /// How many columns stand on a row, remembered.
@@ -6451,7 +6578,8 @@ impl App {
         let index = self.applied_view?;
         let view = self.song_views.views.get(index)?;
         let loaded = self.loaded.as_ref()?;
-        (!loaded.shows(view)).then_some(index)
+        let shape = self.row_columns != view_row_columns(view);
+        (!loaded.shows(view) || shape).then_some(index)
     }
 
     /// The view put back, as the parts list names it: with ` *` once the parts have changed.
@@ -6476,7 +6604,7 @@ impl App {
         let Some(old) = self.song_views.views.get(index).cloned() else {
             return;
         };
-        self.song_views.views[index] = loaded.capture(old.name.clone());
+        self.song_views.views[index] = loaded.capture(old.name.clone(), self.row_columns);
         if self.save_views() {
             self.applied_view = Some(index);
             self.views_menu = None;
@@ -6495,7 +6623,9 @@ impl App {
             return;
         };
         let name = views::next_name(&self.song_views, &say("views-default-name"));
-        self.song_views.views.push(loaded.capture(name.clone()));
+        self.song_views
+            .views
+            .push(loaded.capture(name.clone(), self.row_columns));
         let index = self.song_views.views.len() - 1;
         if self.save_views() {
             self.applied_view = Some(index);
@@ -6510,7 +6640,7 @@ impl App {
     }
 
     /// Puts view `index` back: the grouping first, which opens the song again where it was, then
-    /// every part's switches and column. Closes the list.
+    /// every part's switches and column, and the shape they stand in. Closes the list.
     fn apply_view(&mut self, index: usize) {
         let Some(view) = self.song_views.views.get(index).cloned() else {
             return;
@@ -6532,6 +6662,9 @@ impl App {
             return;
         };
         let missing = loaded.apply(&view);
+        // The columns a row are the app's, not the song's: without them a view's columns would
+        // stand in whatever shape the last song left behind.
+        self.set_row_columns(view_row_columns(&view));
         self.refresh_lyrics();
         self.restore_scheme();
         self.sync_mutes();
@@ -7307,6 +7440,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         parts_slim: settings.display.parts_slim,
         parts_opened: Vec::new(),
         parts_grid_open: false,
+        parts_grid_from: None,
         timelines: args.timelines,
         screen_on: if SCREEN_ON_CHOICE {
             settings.display.screen_on()
@@ -8146,7 +8280,7 @@ mod tests {
         loaded.columns = 2;
         loaded.column[1] = 1;
         loaded.drum_muted[DrumLane::Kick as usize] = true;
-        let view = loaded.capture("Hands".into());
+        let view = loaded.capture("Hands".into(), 0);
         assert!(view.by_channel, "a loose file's parts are by channel");
         let saved = (
             loaded.played.clone(),
@@ -8176,7 +8310,7 @@ mod tests {
         let mut loaded = two_parts();
         loaded.played = vec![false, true];
         loaded.muted[0] = true;
-        let mut view = loaded.capture("Second".into());
+        let mut view = loaded.capture("Second".into(), 0);
         // Saved when the song listed its parts the other way round, and with a part since gone.
         view.parts.reverse();
         view.parts.push(views::PartSetting {
@@ -8415,6 +8549,54 @@ mod tests {
             fit_row_columns(8, 2),
             Some(3),
             "four rows of two is one too many"
+        );
+    }
+
+    #[test]
+    fn a_cell_with_no_column_fills_the_shape_and_one_with_a_column_cuts_it() {
+        // From one column, a cell no column stands on fills the shape through it.
+        assert_eq!(grid_cell_shape(1, 0, (1, 1)), (4, 2), "two rows of two");
+        assert_eq!(grid_cell_shape(1, 0, (0, 2)), (3, 3), "one row of three");
+        // The cell the last column stands on ends the shape just before it: the column comes off
+        // and the columns a row stay, which is a shape whose last row is short.
+        assert_eq!(grid_cell_shape(4, 2, (1, 1)), (3, 2), "2 + 1");
+        assert_eq!(grid_cell_shape(9, 3, (2, 2)), (8, 3), "3 + 3 + 2");
+        // The same cell again, now with no column on it, fills it back.
+        assert_eq!(grid_cell_shape(3, 2, (1, 1)), (4, 2));
+        // A cell further back cuts to it, so several columns come off at once.
+        assert_eq!(grid_cell_shape(3, 2, (1, 0)), (2, 2), "the last row's own");
+        assert_eq!(grid_cell_shape(9, 3, (0, 1)), (1, 3), "back to the first");
+        // The last column standing is never taken away.
+        assert_eq!(grid_cell_shape(1, 0, (0, 0)), (1, 1));
+        assert_eq!(grid_cell_shape(2, 0, (0, 0)), (1, 2));
+    }
+
+    #[test]
+    fn a_view_puts_back_the_shape_its_columns_stood_in() {
+        let view = |columns: u8, row_columns: u8| views::View {
+            name: "View 1".into(),
+            by_channel: false,
+            columns,
+            row_columns,
+            column_names: Vec::new(),
+            parts: Vec::new(),
+            lyrics_column: 0,
+            lyrics_place: views::LyricsPlaceSetting::Default,
+            drum_muted: Vec::new(),
+            drum_solo: Vec::new(),
+        };
+        assert_eq!(view_row_columns(&view(3, 2)), 2, "the shape it saved");
+        assert_eq!(view_row_columns(&view(4, 2)), 2);
+        // A view written before the shape was saved stands its columns on one row, and the
+        // picker's own width decides where that cannot be drawn.
+        assert_eq!(view_row_columns(&view(3, 0)), 0);
+        assert_eq!(view_row_columns(&view(9, 0)), 3, "3 + 3 + 3");
+        // A shape the picker cannot draw is fitted, whatever the file says.
+        assert_eq!(view_row_columns(&view(9, 7)), 3);
+        assert_eq!(
+            view_row_columns(&view(9, 1)),
+            3,
+            "nine rows of one is too many"
         );
     }
 
@@ -8703,7 +8885,7 @@ mod tests {
         assert_eq!((loaded.columns, loaded.lyrics_column), (1, 0));
         // A view keeps their column.
         assert_eq!(loaded.lyrics_new_column(), Ok(()));
-        let view = loaded.capture("Words".into());
+        let view = loaded.capture("Words".into(), 0);
         assert_eq!(view.lyrics_column, 1);
         loaded.reset();
         assert_eq!(loaded.lyrics_column, 0, "reset puts them back on the first");
@@ -8757,7 +8939,7 @@ mod tests {
         loaded.name_column(2, "Left");
         assert_eq!(loaded.rotate_columns(false), Ok(()));
         assert_eq!(loaded.current_column_names(), ["Left", "Right", ""]);
-        let view = loaded.capture("Hands".into());
+        let view = loaded.capture("Hands".into(), 0);
         assert_eq!(view.column_names, ["Left", "Right", ""]);
         loaded.name_column(0, "Other");
         assert!(!loaded.shows(&view), "a name changed since");
@@ -8767,7 +8949,7 @@ mod tests {
         assert!(loaded.shows(&view));
         loaded.reset();
         assert!(
-            loaded.capture("Plain".into()).column_names.is_empty(),
+            loaded.capture("Plain".into(), 0).column_names.is_empty(),
             "no names: none saved"
         );
     }
