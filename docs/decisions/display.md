@@ -90,6 +90,20 @@ own parts (its own auto-fit too), and its name over it, so the arrangement reads
   does not carry it. It is independent of *All parts as a grid*: where the every column shows
   beside the columns played, it is the first of them and wraps with them; where it is a grid, the
   grid keeps its place and the columns played wrap in the room left.
+- **The rows share one strip of drum lanes, down the left of them all** (2026-12-05). Every row
+  is a stage of its own, so each drew lanes of its own and the drums stood on the screen twice
+  over, once a row. The strip is drawn apart from the rows now, the full height under the lyrics
+  row, and holds every drum note that falls, whichever row its part is on; a column where only
+  drums fall takes no place of its own in the rows, as its lanes are in that strip. With one row
+  nothing changes: the strip stands beside the keys as it always has.
+  - **It falls at a row's speed and shows more of the song, rather than running faster**
+    (2026-12-05). Its lookahead is a row's, stretched by as much as it is taller
+    (`Screen::strip_lookahead`), so a drum note and a melodic note beside it move at the same
+    pixels a microsecond whether or not *Boxes and rows at full speed* is on; with that setting
+    off, the strip shows more than the screen's own lookahead, since the rows do the same over a
+    shorter drop.
+  - **Its pads are as tall as a row's keys**, not as its own height would ask, so they line up
+    with the keyboards of the bottom row rather than towering over them.
 - **In a row of columns, and in a box of the grid, every column is framed around everything it
   holds**, its keys included, in a quiet gray (2026-12-04). Side by side, one line of keys ran
   across the screen and told the columns apart; in rows and in boxes a column meets a different one

@@ -369,7 +369,11 @@ with its own keyboard, and put each part on the one you want.
   column is framed, keys and all, since a column of one row meets a different one on the row
   under it. A column keeps its number, its color and its name whichever row it falls on, and with
   **All parts** beside your columns it is the first of them, and since it stands on a cell of its
-  own the last row can run one column longer than the grid says. The rows are shorter than the whole
+  own the last row can run one column longer than the grid says. The drum lanes are drawn once for
+  all the rows, down the left of them, running the whole height: they hold every drum note
+  whatever row its part is on, and a column where only drums fall gives up its place in the rows,
+  since its lanes are in that strip. The lanes fall at the same speed as the notes beside them and
+  simply show more of what is coming, and their pads line up with the bottom row's keys. The rows are shorter than the whole
   screen, so with **Boxes and rows at full speed** (the View panel, on at first) each shows a
   little less of what is coming and the notes fall at the speed you are used to. PianoMachine
   remembers the choice.

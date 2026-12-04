@@ -417,7 +417,19 @@ themselves (`lyrics_alone`), and otherwise to no row, since `draw_columns` draws
 keeps the lyrics row and labels each column, a `Box` has its kind's label, a `Row` neither. Spots
 are moved from the row's pixels to the stage's, `draw_column_labels` adds to the labels rather
 than clearing them (`draw` clears them each frame), and `pad_hit` finds the row first.
-`box_lookahead` shortens a row's lookahead as it does a box's. The columns of a row, and of a box
+`box_lookahead` shortens a row's lookahead as it does a box's.
+
+The rows share one strip of drum lanes, drawn apart from them: `rows_strip` gives its width (the
+lanes as wide as their names need, `DRUM_SHARE` of the width at most, `None` where no drum note
+falls), `draw_rows_strip` draws it down the left of the whole area under the lyrics row, as a
+stage of one column, and the rows take the width right of it (`STRIP_GAP` between). Which notes a
+stage draws is `Screen::drums_place` (`DrumsPlace`, a `Cell` as `lyrics_apart` is): `Apart` in a
+row, so it draws neither lanes nor a drum note; `Only` in the strip, where every column reads as
+`ColumnKind::Keys` (its lanes are the strip beside the keys, not a column of drums' lane per
+sound), the lanes take the whole width, and only drum notes fall. `column_rows` leaves a column of
+drums out of the rows, unless it is all there is, and `pad_hit` reads the strip before the rows.
+`strip_lookahead` gives it a row's lookahead stretched by its own height over a row's, so it falls
+at a row's speed, and `keys_h_set` holds its pads to a row's key height. The columns of a row, and of a box
 of the grid, are framed by `draw_column_frame` in `ROW_COLUMN_FRAME`, from the top of the stage to
 its foot, keys included. The line notes reach and the hit line are drawn span by span, over the
 keyboards drawn and the lane strips (`Stage::strips`) rather than across the whole width.
