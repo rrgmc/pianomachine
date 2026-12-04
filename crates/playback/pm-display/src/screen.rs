@@ -3776,6 +3776,25 @@ impl Falling {
 
 #[cfg(test)]
 mod tests {
+
+    /// The parts list is ordered by [`pm_song::family_order`] and each part's picture and
+    /// color come from [`PartKind`]. If the two folded the programs differently a list would show
+    /// one picture, then another, then the first again, which is what GM's own order does by
+    /// putting the chromatic percussion between the pianos and the organs.
+    #[test]
+    fn the_parts_list_order_and_the_kinds_fold_the_programs_alike() {
+        let programs: Vec<Option<u8>> = (0..=127u8).map(Some).chain([None]).collect();
+        for &a in &programs {
+            for &b in &programs {
+                assert_eq!(
+                    PartKind::of_program(a) == PartKind::of_program(b),
+                    pm_song::family_order(a) == pm_song::family_order(b),
+                    "{a:?} and {b:?} are one kind to the list but not to the colors"
+                );
+            }
+        }
+    }
+
     use super::*;
 
     impl Screen {

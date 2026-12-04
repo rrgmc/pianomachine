@@ -31,7 +31,9 @@ pub use fixes::{
 pub use lyrics::{
     ChordMark, LyricLine, LyricsHints, SYLLABLE_DIVIDER, Syllable, is_known_encoding,
 };
-pub use parts::{GM_PROGRAMS, MAX_PARTS, NO_PART, Part, Parts, Selector, suggest_parts};
+pub use parts::{
+    GM_PROGRAMS, MAX_PARTS, NO_PART, Part, Parts, Selector, family_order, suggest_parts,
+};
 pub use tempo::{Beat, DEFAULT_US_PER_QUARTER, Tempo, TempoMap, TimeSignature};
 
 use midly::{MidiMessage, Smf, TrackEventKind};

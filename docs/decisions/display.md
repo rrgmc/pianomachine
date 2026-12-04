@@ -600,35 +600,53 @@ Selectable schemes come with the practice aids: pitch class (the default) and a 
 - **Part**: a color per part, taken from the part's kind of instrument; notes in no part gray.
   - **A part's color is its kind of instrument's** (2026-12-04; before, a ranked palette handed
     out in the parts' order, so the same piano was orange in one song and teal in the next). The
-    color now says what the part plays: keys yellow, bass green, guitar orange, strings red, brass
-    magenta, winds teal, synth blue, voice lavender, drums pink, mallets lime, effects tan. A
-    player who learns that the yellow line is the piano keeps that reading from song to song,
-    which is what the scheme is for; an order-based palette gave the first part the most distinct
-    color but told nothing about it. The kinds are the same eleven the pictures before the parts'
-    names use, so the picture and the color agree.
-  - **The hues are spread around the wheel, and the near pairs go to the rare kinds**: yellow and
-    lime, and orange and tan, are the two pairs a glance can confuse, so they fall on mallets and
-    effects, which a song rarely has, while the kinds a song usually has sit far apart.
-  - **A kind's second and later parts take its color a step along a ladder** (2026-12-04): base,
-    then pale (tint 0.32), deep (shade 0.60), half-pale (tint 0.16), half-deep (shade 0.78),
-    repeating past five. Songs with three pianos are common, and they must still be told apart;
-    stepping the one color keeps them plainly of one family, which is the point of coloring by
-    kind, where another hue would read as another instrument. The farthest steps come first, so
-    two parts of a kind are as far apart as the ladder goes. **The pale step comes before the
-    deep one** (2026-12-04, later the same day; deep was first until then): a second piano at
-    shade 0.60 read as a part dimmed or turned off rather than as a second piano, since dimming
-    is what the screen does to a part it is not showing. A paler shade carries no such meaning.
-    The tints stay small: a part color near white washes out over the keys and the note names
-    (below).
+    color now says what the part plays, so a player who learns that the red line is the bass keeps
+    that reading from song to song, which is what the scheme is for; an order-based palette gave
+    the first part the most distinct color but told nothing about it. The kinds are the same
+    eleven the pictures before the parts' names use, so the picture and the color agree.
+  - **Which kind gets which color follows what a color a person can name is worth to it**
+    (2026-12-04, later the same day; until then the hues were spread evenly around the wheel and
+    each kind fell where the arithmetic put it). The bass leads and takes plain red: it is in 97%
+    of songs, it carries the beat, and it is usually the first part a player picks out. Then
+    guitar green, keys blue, strings gold, synth cyan, winds violet, voice pink, brass orange.
+    Spreading the hues evenly had put half the kinds in the green-to-cyan arc, where few colors
+    have a plain name, and had given the drums a bright green and the mallets a red while the bass
+    got a dull orange, which is the opposite of what those parts are worth to a player.
+  - **The last three kinds give up a color a person can name, as they are the ones that least need
+    one**: a drum part's notes fall in the drum lanes' own colors, so its color reaches only its
+    name and its chip, and it takes a khaki; the effects are in a tenth of songs, and take a
+    brown; and nine vivid families do not fit between green and blue, so the mallets, the
+    third-rarest kind, took a quiet mauve rather than crowd the guitar and the synth, where a
+    vibraphone could be read as neither green nor blue.
+  - **The exact hue, and how many shades a kind has, come from a census of the package's 1,196
+    songs** (2026-12-04): a pair of kinds is held apart in proportion to how often one song holds
+    both, and a kind has as many shades as the number of parts of it a song usually has. The
+    guitar runs deepest, with four, since only a third of the songs with a guitar have just one,
+    while the bass is in nearly every song but has exactly one in 87% of them. Green affords four
+    steps that all still read as green, which is why the guitar has it: yellow and orange turn
+    olive and brown as they darken.
+  - **A kind's second and later parts take the next shade of its one color** (2026-12-04): its one
+    hue at several lightnesses, each as colorful as the gamut allows there, repeating past the
+    last. Songs with three pianos are common and must still be told apart; stepping the one color
+    keeps them plainly of one family, which is the point of coloring by kind, where another hue
+    would read as another instrument. **The pale step comes before the deep one** (2026-12-04): a
+    second piano drawn deep read as a part dimmed or turned off rather than as a second piano,
+    since dimming is what the screen does to a part it is not showing. A shade may turn a few
+    degrees off the kind's hue where that is what buys the separation.
+  - **Every shade is as colorful as its lightness allows, and its lightness is whatever that
+    takes** (2026-12-04): a vivid yellow is light and a vivid blue is dark. An earlier set held
+    every kind to one middling lightness and then darkened each at whatever chroma was left over,
+    which read as dull, its deeper steps olive and dusty.
   - **No part color may be near-white** (2026-12-03): a cream (255, 255, 180) was only 21
     CIEDE2000 apart from white, which is what the keys, the note names and the panel's text are
     drawn in, so that part's notes washed out over the keyboard and its number read as one more
     light label. A color has to be at least 28 from white. The rule is why the ladder darkens
     further than it lightens.
-  - **A drum part is colored like any other kind** (2026-12-04; from 2026-12-02 drum parts took
-    the ranked palette from the end, so as not to waste a distinct color on a part whose notes
-    fall in the drum lanes' own colors). With the colors fixed by kind there is no order to spend,
-    so the rule had nothing left to save.
+  - **A drum part is colored by its kind like any other, and that kind is last in line**
+    (2026-12-04; from 2026-12-02 drum parts took the ranked palette from the end, for the same
+    reason). Its notes fall in the drum lanes' own colors, so the color reaches only its name and
+    its chip, which is why the drums take the khaki and leave the named colors to the parts a
+    player reads off the screen.
   - The colors stay put for a song, whatever is played or watched: a color that changed at a
     click read as another part.
   - The ranked palette of sixteen, each color the farthest (CIEDE2000) from every color before it

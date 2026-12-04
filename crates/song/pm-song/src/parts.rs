@@ -46,14 +46,34 @@ impl Selector {
     }
 }
 
-/// Where a part playing GM `program` (`None` for the drums) falls in a parts list: by its General
-/// MIDI family, the sixteen runs of eight programs in GM's own order (piano, chromatic percussion,
-/// organ, guitar, bass, strings, ensemble, brass, reed, pipe, synth lead, synth pad, synth
-/// effects, ethnic, percussive, sound effects), then the drums, which GM keeps apart on their own
-/// channel. So every song's list reads the same way: the pianos first, the basses together, the
-/// drums last.
+/// Where a part playing GM `program` (`None` for the drums) falls in a parts list: by the kind of
+/// instrument it plays, so the parts that share a kind sit together, in GM's own broad order, and
+/// the drums come last. Every song's list then reads the same way: the keys first, the basses
+/// together, the drums last.
+///
+/// This folds the sixteen General MIDI families into the eleven kinds a player can see, and it is
+/// the folding that must agree with what the parts list draws beside each name: GM puts the
+/// chromatic percussion between the pianos and the organs, which would split the keys in two and
+/// leave the same picture twice in the list with another picture between. Keep in step with
+/// `PartKind::of_program` in `pm-display`, which colors and pictures the parts by the same kinds;
+/// `pm-display` has a test over both.
 pub fn family_order(program: Option<u8>) -> u8 {
-    program.map_or(16, |p| (p & 0x7F) / 8)
+    let Some(program) = program else {
+        return 10;
+    };
+    match program & 0x7F {
+        0..=7 | 16..=23 => 0,          // keys: pianos and organs
+        8..=15 | 108 | 112..=114 => 1, // mallets: struck pitched percussion
+        24..=31 | 104..=107 => 2,      // guitars, and the plucked ethnic strings
+        32..=39 => 3,                  // basses
+        40..=51 | 110 => 4,            // bowed strings and ensembles
+        52..=54 | 85 => 5,             // voices
+        56..=63 => 6,                  // brass
+        64..=79 | 109 | 111 => 7,      // reeds and pipes
+        80..=103 => 8,                 // synth leads, pads and note-playing effects
+        115..=119 => 10,               // the unpitched percussion programs, with the drums
+        _ => 9,                        // the orchestra hit and the sound effects
+    }
 }
 
 /// A named slice of a song.
@@ -125,7 +145,7 @@ impl Parts {
     }
 
     /// Parts for a loose file: one per channel that plays notes, named by the GM program it
-    /// starts with, by GM family ([`family_order`]: the pianos first, the drums last), and within a
+    /// starts with, by kind of instrument ([`family_order`]: the keys first, the drums last), and within a
     /// family in the order they first play. Per channel, not per track: many files put each drum on
     /// a track of its own, and the synthesizer hears 16 channels anyway.
     pub fn automatic(song: &Song) -> Self {
@@ -169,7 +189,7 @@ impl Parts {
         counts
     }
 
-    /// The same parts grouped by GM family ([`family_order`]: the pianos first, the drums last),
+    /// The same parts grouped by kind of instrument ([`family_order`]: the keys first, the drums last),
     /// keeping their order within a family, and every event and note following its part to its new
     /// number. A package's parts are listed this way whatever order the curator saved them in.
     #[must_use]
@@ -194,7 +214,7 @@ impl Parts {
 }
 
 /// The parts the Package Builder suggests for `song`: one per instrument, by GM family
-/// ([`family_order`]: the pianos first, the drums last), and within a family in the order they
+/// ([`family_order`]: the keys first, the drums last), and within a kind in the order they
 /// first play.
 ///
 /// A channel is split into stretches where its program changes, after its first note, to another
@@ -676,12 +696,29 @@ mod tests {
     }
 
     #[test]
-    fn families_follow_general_midi_with_the_drums_last() {
-        assert_eq!(family_order(Some(0)), 0);
+    fn families_follow_the_kinds_of_instrument_with_the_drums_last() {
+        assert_eq!(family_order(Some(0)), 0, "a piano leads");
         assert_eq!(family_order(Some(7)), 0);
-        assert_eq!(family_order(Some(32)), 4);
-        assert_eq!(family_order(Some(127)), 15);
-        assert!(family_order(None) > family_order(Some(127)));
+        assert_eq!(
+            family_order(Some(16)),
+            family_order(Some(0)),
+            "an organ is a keyboard, so it sits with the pianos rather than past the vibraphone"
+        );
+        assert_ne!(
+            family_order(Some(11)),
+            family_order(Some(0)),
+            "a vibraphone is not a keyboard"
+        );
+        assert_eq!(family_order(Some(32)), 3, "the basses");
+        assert!(
+            family_order(None) > family_order(Some(127)),
+            "the drums come after the sound effects"
+        );
+        assert_eq!(
+            family_order(Some(115)),
+            family_order(None),
+            "an unpitched percussion program sits with the drum kits"
+        );
     }
 
     /// Checks the promises of [`suggest_parts`]: no note in two parts, and none of them empty.

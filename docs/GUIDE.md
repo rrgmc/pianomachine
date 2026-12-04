@@ -124,12 +124,12 @@ label (or a box's of the grid, below), selects it. Clicking anywhere else inside
 inside a box of the grid, selects the parts falling there one after another, a part a click. **Right-click** a part's picture in a column's label
 to solo it, or unsolo it, as its Solo button does. To keep another
 part in view, play it on [another column](#more-columns), beside the one you learn. Every song
-lists its parts by family of instrument, in General MIDI's order: the pianos first, then the other
-keyboards and organs, the guitars, the basses, the strings, the brass, the reeds and pipes, the
-synths and the rest, and the drums always last, wherever they start; a package's parts too,
-whatever order it was saved in, by channel or not. Within a family, parts keep the order they
-first play in (a package's, the order its curator gave them). So every song's list reads the same
-way.
+lists its parts by kind of instrument: the keyboards first, then the tuned percussion, the
+guitars, the basses, the strings, the voices, the brass, the reeds and pipes, the synths and the
+rest, and the drums always last, wherever they start; a package's parts too, whatever order it
+was saved in, by channel or not. Parts of one kind sit together, so the same picture never comes
+back further down the list. Within a kind, parts keep the order they first play in (a package's,
+the order its curator gave them). So every song's list reads the same way.
 
 You can take every part off the screen: the columns then stand empty, with their keyboards and no
 notes. To watch the whole song instead, turn on **Show every part** (below), which then has the
@@ -315,11 +315,13 @@ A light beside each part's name glows while that part has a note sounding, so yo
 parts are playing, in the full Parts panel and the slim one. The lights are always on. When notes
 are colored by part, each name is drawn in its part's color.
 
-A part's color is its kind of instrument's, so a piano is the same yellow and a bass the same
-green in every song: keys yellow, bass green, guitar orange, strings red, brass magenta, winds
-teal, synth blue, voice lavender, drums pink, mallets lime and effects tan. Where a song has more
-than one part of a kind, the second and later ones take that color a step paler or deeper, so
-three pianos are plainly three pianos and still tell apart.
+A part's color is its kind of instrument's, so a bass is the same red and a piano the same blue in
+every song: bass red, guitar green, keys blue, strings gold, synth cyan, winds violet, voice pink
+and brass orange. The three kinds a player reads off the screen least take quieter colors instead:
+mallets mauve, effects brown, and the drums khaki, since a drum part's notes fall in the drum
+lanes' own colors and only its name and its chip ever carry this one. Where a song has more than
+one part of a kind, the second and later ones take that color a step paler or deeper, so three
+pianos are plainly three pianos and still tell apart.
 
 ### More columns
 

@@ -71,17 +71,25 @@ drum on its own track, which gave six parts called "Drums". Channels are also wh
 hears, so ports that share a channel share a part; a package's selectors can still split them by
 track.
 
-## Parts are listed by General MIDI family, the drums last
+## Parts are listed by kind of instrument, the drums last
 
-**Automatic and suggested parts are grouped by General MIDI family, in GM's own order (piano,
-chromatic percussion, organ, guitar, bass, strings, ensemble, brass, reed, pipe, synth lead, pad,
-synth effects, ethnic, percussive, sound effects), then the drums; within a family they stay in the
-order they first play** (2026-12-04; until then only the drums moved, to the bottom, since
-2026-12-02). Every song's list then reads the same way, so a player finds the piano at the top and
-the bass in the same region each time, instead of wherever the file first struck them. GM's family
-order is the standard order for MIDI instruments and already starts with the pianos and ends with
-the drums apart; orchestral score order was passed over because it puts keyboards in the middle and
-strings last. No group headings are shown: the parts are only put together.
+**Automatic and suggested parts are grouped by kind of instrument, in General MIDI's broad order
+(keys, mallets, guitar, bass, strings, voice, brass, winds, synth, effects), then the drums; within
+a kind they stay in the order they first play** (2026-12-04; until then only the drums moved, to
+the bottom, since 2026-12-02). Every song's list then reads the same way, so a player finds the
+piano at the top and the bass in the same region each time, instead of wherever the file first
+struck them. GM's order is the standard order for MIDI instruments and already starts with the
+keyboards and ends with the drums apart; orchestral score order was passed over because it puts
+keyboards in the middle and strings last. No group headings are shown: the parts are only put
+together.
+
+**The kinds are the eleven the pictures and the colors use, not GM's sixteen families**
+(2026-12-04, later the same day; until then the order was GM's sixteen, the runs of eight programs
+in its own order). GM puts the chromatic percussion between the pianos and the organs, so a song
+with two pianos, a vibraphone and an organ listed the keyboard picture, the mallet picture and the
+keyboard picture again, with the organ cut off from the pianos it belongs with. Folding to the
+eleven kinds puts every part that shares a picture and a color together, which is what a grouped
+list is read for. The two foldings have to agree, so `pm-display` holds a test over both.
 
 **A package's curated parts are grouped the same way when the app opens them; within a family
 they keep the order the curator saved** (2026-12-04; until then a package kept the order it was
