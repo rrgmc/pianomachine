@@ -310,8 +310,15 @@ is played; a melody's dynamics are as much of how it is played, and nothing on t
 anything about them.
 
 - **A strong note is marked by the same triangle a strong hit is**, across the top of its box, in
-  the ink its name is written in, so the mark and the letter read as one hand. The shape says it
-  without touching the fill, which is what tells the pitch.
+  the same white (2026-12-04). The shape says it without touching the fill, which is what tells
+  the pitch. The mark had been drawn in the ink of the note's name, so that the mark and the
+  letter read as one hand; that ink is dark on any fill brighter than half, and over the dark
+  stage a dark triangle at the top of a note read as a notch bitten out of it rather than a mark
+  on it. It is white on every note and whatever the look, so the mark is one shape in one color
+  wherever it is met. The lit edge's rule, white falling back to a dark shade of the note's own
+  color on a fill too light for white, was tried here first and dropped: it left the yellow note
+  the only one marked dark, and one mark read alike everywhere is worth more than the contrast
+  that rule buys on that one color.
 - **A soft note is lifted toward white, never darkened** (by 0.35). Darkening is what the drum
   lanes do, but a lane's color is its drum, while a note's is its pitch and the stage behind it is
   dark: a darker note is simply harder to see, which is the opposite of what the level is for.

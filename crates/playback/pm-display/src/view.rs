@@ -521,11 +521,13 @@ impl PartView for PianoRoll {
                 canvas.draw_rect(inner)?;
             }
             // A strong note is marked as a strong hit is, by a triangle across the top of the
-            // box: the shape says it without touching the color, which is the note's pitch.
+            // box: the shape says it without touching the color, which is the note's pitch. It
+            // is the white the drum lanes mark a strong hit in, on every note and whatever the
+            // look, so the mark is one shape in one color wherever it is met.
             if paint.strength
                 && let Some(mark) = level_mark(rect, level, if sounding { LIT_EDGE } else { 1.0 })
             {
-                canvas.set_draw_color(rgb(text_on(fill)));
+                canvas.set_draw_color(rgb(WHITE));
                 fill_down_triangle(canvas, mark)?;
             }
             // The note's name at its lower end, the end that reaches the keys first; not where a
