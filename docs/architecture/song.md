@@ -182,7 +182,10 @@ never evaluates a selector.
 note, ordered by `family_order` (the program's GM family, the drum channels after every family) and
 within a family by first note, named from `GM_PROGRAMS` by the program in effect at the channel's first
 note, "Drums" for channel 10, repeated names numbered. `note_counts` says how many notes each part
-has.
+has. `by_family` regroups any parts, a package's included, by `family_order`, keeping their order
+within a family and renumbering `event_part` and `note_part` to match; the app calls it on every
+prepared song, while `pm_pkg::prepare` keeps the saved order, which the Package Builder edits by
+position.
 
 `suggest_parts(song)` makes the parts the Package Builder suggests: **one per instrument, merging
 the channels that play it**. A channel whose program changes after its first note is split into

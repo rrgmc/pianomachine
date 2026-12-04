@@ -81,8 +81,14 @@ order they first play** (2026-12-04; until then only the drums moved, to the bot
 the bass in the same region each time, instead of wherever the file first struck them. GM's family
 order is the standard order for MIDI instruments and already starts with the pianos and ends with
 the drums apart; orchestral score order was passed over because it puts keyboards in the middle and
-strings last. No group headings are shown: the parts are only put together. A package keeps the
-order it was saved in: its curator can still put them elsewhere.
+strings last. No group headings are shown: the parts are only put together.
+
+**A package's curated parts are grouped the same way when the app opens them; within a family
+they keep the order the curator saved** (2026-12-04; until then a package kept the order it was
+saved in, so its list read differently from the same song by channel, and packages saved before
+the family order came in listed the bass or the effects first). The package itself is not
+changed, and the Package Builder still shows and edits the saved order. Saved views find their
+parts by name and channels, so they follow the parts to their new places.
 
 ## A packaged song can be played by channel instead of its curated parts
 
