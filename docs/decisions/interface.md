@@ -47,7 +47,9 @@ the person wants: *I play* is played and muted (the notes fall and the person pl
 What goes is the meaning tied to each mouse button: a right-click that plays a part alone and a
 middle-click that plays and mutes together were quick but could not be guessed, and a finger has
 neither. Solo stays a button of its own on each part, as it changes only what sounds. A part whose
-notes fall has a **column chip** in its column's color, which a click moves to the next column. *I play*
+notes fall has a **column chip** in its column's color, which a click opens [its column
+picker](display.md#a-column-chip-opens-a-picker-of-the-columns-rather-than-stepping-one-on)
+under. *I play*
 notes are drawn bright and *Shown* notes dimmer, so the part to play stands out.
 
 **A right-click on a part's *I play* or *Shown* role makes it the only part falling on its column**
@@ -60,8 +62,11 @@ nothing for a finger having one button. *Heard* and *Off* take no right-click, a
 on a column.
 
 **A click on a part's *I play* or *Shown* role it already has moves it to the next column**
-(2026-12-03), as a click on its column chip does. Clicking a role already set did nothing, and the
-click now has a use, without moving the hand to the chip. (The dense layout's single role button stepped the role instead, a click there always
+(2026-12-03). Clicking a role already set did nothing, and the
+click now has a use, without moving the hand to the chip. It is the one step-one-column-on a mouse
+has, now that [the chip opens a
+picker](display.md#a-column-chip-opens-a-picker-of-the-columns-rather-than-stepping-one-on)
+(2026-12-04), so the next column over is still one click away. (The dense layout's single role button stepped the role instead, a click there always
 meaning the next role; that layout is gone, 2026-12-03.)
 
 **The Parts panel always fits its parts on the screen, down to a limit** (2026-12-02). It takes

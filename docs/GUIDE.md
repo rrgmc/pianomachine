@@ -382,10 +382,15 @@ with its own keyboard, and put each part on the one you want.
 - Each part's column chip in the Parts panel shows which column it falls on, in the column's
   color. Every part you play has one, even where the song has a single column, so a part's column
   always reads the same way.
-  Click it, or press **Alt** + number, to move the part to the next column. It walks only the
-  columns in use and the first empty one after them, so a part never lands far out in an empty
-  grid; after that one it goes back to the first. This does not change its role. Clicking a part's **I play** or **Shown**
-  button when the part already has that role does the same.
+  Click it to open a picker under it: the columns there are, laid out as the grid stands them,
+  each cell in its column's color with its number on it, the column the part is on now ringed.
+  Click a cell to move the part straight there; a click anywhere else closes the picker and moves
+  nothing. None of this changes the part's role.
+  Press **Alt** + number to step the part to the next column instead, without the picker. Stepping
+  walks only the columns in use and the first empty one after them, so a part never lands far out
+  in an empty grid; after that one it goes back to the first. Clicking a part's **I play** or
+  **Shown** button when the part already has that role steps it the same way, and so does
+  **Alt+Enter** on the part the cursor is on.
 - **Alt+Shift** + number, a **right-click** on the part's column chip or a **middle-click** on its
   View puts that part alone on a new column at the right, and plays it. When no other part is
   played on the last column, the part goes there instead, and no column is added.
@@ -567,8 +572,9 @@ With **View** chosen, while no part you play falls on their column, the lyrics h
 themselves and are drawn there as a karaoke screen shows them: two lines, one above the other,
 large, each shrunk only when too long for the column, and the line above the notes goes away. So to
 read the words beside the part you play, **right-click** the Lyrics line's column chip: they move
-alone onto a new column at the right. Click the chip, or **View** again, to move them to the next
-column; on a column with a part you play, they go back to the line above the notes. With no part
+alone onto a new column at the right. Click the chip to open the same column picker a part's chip
+opens, and pick the column they go to, or press **View** again to step them to the next column; on
+a column with a part you play, they go back to the line above the notes. With no part
 played at all, the whole screen is the karaoke screen. A view keeps their column and which of the
 three buttons is chosen, Reset puts them back on Default and the first column, and
 `--lyrics-column 2` starts with them on column 2, on View.

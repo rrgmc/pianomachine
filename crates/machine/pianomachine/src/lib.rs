@@ -56,9 +56,11 @@
 //! stays open until the chip, or a click off it, closes it. Alt+`-` and Alt+`=` take one away and
 //! add one, as many as the window has room for; taking one away takes the rightmost empty column,
 //! or puts the last column's parts on the one before it. A part played has a column chip in the
-//! Parts panel, in its column's color with several columns: a click on it, Alt with its number, or
-//! Alt+Enter on the cursor, moves the part to the next column, walking the columns in use and the
-//! first empty one after them; Alt+Shift with its number, or
+//! Parts panel, in its column's color with several columns: a click on it opens the column
+//! picker, the columns there are as the grid stands them, each cell in its column's color, and a
+//! cell moves the part straight there; Alt with its number, or
+//! Alt+Enter on the cursor, moves the part to the next column instead, walking the columns in use
+//! and the first empty one after them; Alt+Shift with its number, or
 //! Alt+Shift+Enter, a right-click on its chip or a middle-click on its View, puts it alone on a
 //! new column and plays it, or on the last column if no other part is played there. Only the parts played fall, on
 //! whichever column: each column's keys run over only the notes of its own parts played, and a
@@ -200,9 +202,9 @@ use pm_display::{
     SongFilter, Text, draw_browser, parts,
 };
 use pm_display::{
-    ChoiceHit, Every, FrameHit, FrameView, LyricsLine, LyricsPlace, Notice, PanelId, PanelState,
-    PartsHit, PartsLayout, PartsView, Role, RollChords, ScreenOn, SideHit, SidePanelLayout,
-    SongFrame, Transport,
+    ChoiceHit, ColumnOf, Every, FrameHit, FrameView, LyricsLine, LyricsPlace, Notice, PanelId,
+    PanelState, PartsHit, PartsLayout, PartsView, Role, RollChords, ScreenOn, SideHit,
+    SidePanelLayout, SongFrame, Transport,
 };
 use pm_pkg::{Catalog, Grouping, SongEntry};
 use pm_song::{NO_PART, Parts, Song};
@@ -1578,8 +1580,27 @@ impl Loaded {
         }
     }
 
+    /// Puts `part` on `column`, from 0: a cell of the column picker. Never makes a column, so a
+    /// column past the ones there are is let be, as [stepping](Loaded::step_column) never
+    /// reaches one.
+    fn put_on_column(&mut self, part: usize, column: u8) {
+        if column < self.columns
+            && let Some(on) = self.column.get_mut(part)
+        {
+            *on = column;
+        }
+    }
+
+    /// Puts the Lyrics line on `column`, from 0: a cell of its column picker.
+    fn put_lyrics_on_column(&mut self, column: u8) {
+        if column < self.columns {
+            self.lyrics_column = column;
+        }
+    }
+
     /// Moves the Lyrics line to the next column, from [the last in
-    /// use](Loaded::column_reach) back to the first: a click on its column chip.
+    /// use](Loaded::column_reach) back to the first: **View** again, while the lyrics are on a
+    /// column of their own.
     fn step_lyrics_column(&mut self) {
         let round = self.column_reach(usize::MAX) + 1;
         self.lyrics_column = (self.own_lyrics_column() % round + 1) % round;
@@ -2282,6 +2303,10 @@ struct App {
     /// open, the chip and a click anywhere else close it, and it is never kept past the song or
     /// the panel.
     parts_grid_open: bool,
+    /// Whose column chip has the column picker open under it: a click on a cell moves what the
+    /// chip stands for to that column and closes it, as does a click anywhere else. Never kept
+    /// past the song or the panel.
+    parts_column_open: Option<ColumnOf>,
     /// The shape the columns stood in when the picker was opened, the count and the columns a
     /// row: while it is open each click is quiet, since the picker draws the shape, and the
     /// notice says it once as it closes, where it changed.
@@ -2589,6 +2614,7 @@ impl App {
         self.parts_opened.clear();
         self.parts_grid_open = false;
         self.parts_grid_from = None;
+        self.parts_column_open = None;
         self.restore_scheme();
         self.every_colors();
         self.reset_asked = None;
@@ -3998,6 +4024,7 @@ impl App {
             columns: loaded.map_or(1, |l| l.columns),
             row_columns: self.row_columns,
             grid_open: self.parts_grid_open,
+            column_open: self.parts_column_open,
             timelines: self.timelines.then(|| {
                 let (now, _) = self.shown_position;
                 (self.screen.timelines(), self.screen.progress(now))
@@ -4031,11 +4058,14 @@ impl App {
 
     /// A click on the Parts panel's `hit`.
     fn parts_click(&mut self, hit: PartsHit) {
-        // A cell leaves the picker open, so a shape takes as many clicks as it needs; every other
-        // click closes it, the chip itself included, as does a click anywhere off it.
+        // A cell leaves the grid picker open, so a shape takes as many clicks as it needs; every
+        // other click closes it, the chip itself included, as does a click anywhere off it.
         if !matches!(hit, PartsHit::Grid { .. } | PartsHit::GridOpen) {
             self.close_grid();
         }
+        // The column picker asks one question and takes one answer, so every click closes it,
+        // its own cells included.
+        let column_was = self.parts_column_open.take();
         match hit {
             PartsHit::GridOpen => {
                 if self.parts_grid_open {
@@ -4059,7 +4089,8 @@ impl App {
                 self.remember(|s| s.display.parts_slim = slim);
             }
             // A part's Play or Shown button clicked while it already has that role steps its
-            // column, as its column chip does.
+            // column, as Alt with its number does: the quick way one column on, where its chip
+            // opens the picker and names the column to go to.
             PartsHit::Role(part, role @ (Role::Play | Role::Shown))
                 if self
                     .loaded
@@ -4075,11 +4106,7 @@ impl App {
                     loaded.pick_lyrics();
                 }
             }
-            PartsHit::LyricsColumn => {
-                if let Some(loaded) = &mut self.loaded {
-                    loaded.step_lyrics_column();
-                }
-            }
+            PartsHit::LyricsColumn => self.open_column_picker(ColumnOf::Lyrics, column_was),
             PartsHit::Solo(part) => self.toggle_solo(part),
             PartsHit::Open(part) => {
                 if let Some(at) = self.parts_opened.iter().position(|&p| p == part) {
@@ -4097,7 +4124,9 @@ impl App {
                     (0..count).collect()
                 };
             }
-            PartsHit::Column(part) => self.step_column(part, false),
+            PartsHit::Column(part) => self.open_column_picker(ColumnOf::Part(part), column_was),
+            PartsHit::ColumnPick { of, column } => self.put_on_column(of, column),
+            PartsHit::ColumnClose => {}
             PartsHit::Number(part) => {
                 self.spotlight = Some((part, Instant::now()));
                 if let Some(loaded) = &mut self.loaded {
@@ -4137,6 +4166,7 @@ impl App {
         if !matches!(hit, PartsHit::Grid { .. }) {
             self.close_grid();
         }
+        self.parts_column_open = None;
         if self.loaded.is_none() {
             return;
         }
@@ -5480,8 +5510,9 @@ impl App {
                 }
                 return;
             }
-            // A click off the panel closes the picker, as a click off it inside does.
+            // A click off the panel closes either picker, as a click off it inside does.
             self.close_grid();
+            self.parts_column_open = None;
         }
         if frame.covers(wx, wy) {
             return;
@@ -5806,6 +5837,26 @@ impl App {
         };
         if (count, across) != from {
             self.notify(Self::shape_said(count, across, false));
+        }
+    }
+
+    /// Opens the column picker under `of`'s chip, over the rows; `was`, whose picker was open as
+    /// the click came in, closes it again where the same chip is clicked twice, as the grid
+    /// chip's second click closes the grid picker.
+    fn open_column_picker(&mut self, of: ColumnOf, was: Option<ColumnOf>) {
+        if was != Some(of) {
+            self.parts_column_open = Some(of);
+        }
+    }
+
+    /// A click on a cell of the column picker: what the chip stands for goes to that column.
+    fn put_on_column(&mut self, of: ColumnOf, column: u8) {
+        let Some(loaded) = &mut self.loaded else {
+            return;
+        };
+        match of {
+            ColumnOf::Part(part) => loaded.put_on_column(part, column),
+            ColumnOf::Lyrics => loaded.put_lyrics_on_column(column),
         }
     }
 
@@ -7446,6 +7497,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         parts_slim: settings.display.parts_slim,
         parts_opened: Vec::new(),
         parts_grid_open: false,
+        parts_column_open: None,
         parts_grid_from: None,
         timelines: args.timelines,
         screen_on: if SCREEN_ON_CHOICE {
@@ -8635,6 +8687,39 @@ mod tests {
         assert_eq!(loaded.column, [0, 0], "the wheel down steps back");
         loaded.step_column(5, false);
         assert_eq!(loaded.column, [0, 0], "no such part: nothing moves");
+    }
+
+    #[test]
+    fn a_column_pickers_cell_puts_what_the_chip_stands_for_on_that_column() {
+        let mut loaded = two_parts();
+        loaded.columns = 3;
+        loaded.put_on_column(0, 2);
+        assert_eq!(
+            loaded.column,
+            [2, 0],
+            "straight there, with no step between"
+        );
+        loaded.put_on_column(0, 0);
+        assert_eq!(loaded.column, [0, 0], "and straight back");
+        loaded.put_on_column(0, 3);
+        assert_eq!(
+            loaded.column,
+            [0, 0],
+            "a column there is not: the picker offers none, and nothing moves"
+        );
+        loaded.put_on_column(5, 1);
+        assert_eq!(loaded.column, [0, 0], "no such part: nothing moves");
+        assert_eq!(loaded.columns, 3, "a cell makes no column");
+        loaded.put_lyrics_on_column(2);
+        assert_eq!(
+            loaded.lyrics_column, 2,
+            "the Lyrics line moves the same way"
+        );
+        loaded.put_lyrics_on_column(9);
+        assert_eq!(
+            loaded.lyrics_column, 2,
+            "and stays where it is past the last"
+        );
     }
 
     #[test]

@@ -229,7 +229,28 @@ own parts (its own auto-fit too), and its name over it, so the arrangement reads
   open the next column; a right-click still puts a part alone on a new one. This replaces [how many
   columns there are being set on its
   own](#busy-parts-can-fall-on-columns-of-their-own) only for where a chip can reach: a click still
-  makes no column.
+  makes no column. The walk is now the keyboard's and the role button's, not the chip's, since [the
+  chip opens a picker](#a-column-chip-opens-a-picker-of-the-columns-rather-than-stepping-one-on).
+- **A column chip opens a picker of the columns, rather than stepping one on** (2026-12-04). The
+  columns there are, laid out as the grid stands them, each cell in its column's color with its
+  number on it and the column the part is on now ringed; a cell moves the part straight there, and
+  a click anywhere else closes the picker and moves nothing. Stepping asked the player to click
+  once a column and count as they went, and with the grid holding up to nine columns, saying which
+  column to go to is one answer where stepping is several. The cells are the columns' own colors
+  because that is how a column is read everywhere else, on the stage and on the chip itself, so the
+  picker teaches the colors rather than adding a second way to name a column. It is laid out in the
+  grid's shape, not a row of numbers, so a cell says where on the screen the column is as well as
+  which one it is, and it reads as the same thing as [the grid
+  picker](#the-columns-and-the-columns-a-row-are-set-together-by-picking-a-shape-on-a-grid-picker).
+  It opens under the chip, or above it where the chip is near the foot of the list, and only one
+  picker is ever open. Every row carries a column chip, in every density and in the slim panel, so
+  the picker opens the same way in all of them; wider than the slim panel, it stands at the
+  panel's right edge and reaches out over the notes, as the grid picker may. The cost is that moving a part between two columns is two clicks where it
+  was one: **Alt** with the part's number, **Alt+Enter** and a second click on *I play* or *Shown*
+  all still step one column on, so the quick way is kept for the player who wants it. Only the
+  columns there are are offered, since the picker is for moving a part, not for making a column: a
+  right-click still puts the part alone on a new one, and the grid picker is where columns are
+  made.
 - **A box's notes fall as fast as on the whole stage, as a remembered switch** (*Boxes and rows at
   full speed*, the View panel, `--grid-speed`, on at first; 2026-12-04). It covers a row of columns
   too, which is short for the same reason a box is; one switch answers both, rather than two
@@ -932,8 +953,10 @@ no number, no key picks it and the parts keep theirs.
 - **The line starts on the first column**, so a song opens with its lyrics in the row as before;
   with no part played (the column then empty), the first column is theirs, and the screen is the
   karaoke screen until a part is played.
-- **Its column chip moves it as a part's does**: a click to the next column, a right-click alone on
-  a new column at the right (or on the last, when no part is played there). It rotates with the
+- **Its column chip moves it as a part's does**: a click opens [the column
+  picker](#a-column-chip-opens-a-picker-of-the-columns-rather-than-stepping-one-on), a right-click
+  puts it alone on a new column at the right (or on the last, when no part is played there), and
+  **View** again steps it one column on. It rotates with the
   columns; a column holding it is not taken away as empty in a song with lyrics, and when its
   column goes it joins the one before. A view keeps its column, Reset puts it back on the first,
   and `--lyrics-column N` places it at the start.
