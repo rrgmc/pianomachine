@@ -1,1 +1,0 @@
-- Falling notes reach the keys when the sound is heard, not about 40 ms before it.

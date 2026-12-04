@@ -1,1 +1,0 @@
-- **Hit line** in the View panel: play as notes cross a line a little above the keys, then watch them fall on to the keys (`--hit-line on`).
