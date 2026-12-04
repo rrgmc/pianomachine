@@ -243,10 +243,10 @@ The **Parts** panel opens at the right of the falling notes, beside them. **Tab*
 close button makes it **slim**, and back: a narrower panel with the grid, each part's
 name, the header's buttons, and Open every part, Reset and Views as pictures. On a tablet or a
 phone the slim panel is what a song opens with, since the whole one takes a third of the screen.
-A part's row ends in its **role**, one button that steps to the next role at each click, with its
-**column** chip at its left; a part soloed is marked with a small pair of headphones beside its
-light. Click the part's **name** to open a line under it with Solo, and again to close it; open as
-many as you like. The first picture under the parts, a pair of chevrons, opens every part at once,
+A part's row ends in a button drawn as its **role**, with its **column** chip at its left; a part
+soloed is marked with a small pair of headphones beside its light. Click that button to open a
+line under the part with the four roles and Solo, and again to close it; open as many as you like.
+A click anywhere else on the row picks the part, as in the whole panel. The first picture under the parts, a pair of chevrons, opens every part at once,
 and closes them all once all are open. The app remembers slim or whole, and the pin, for the next time it starts.
 Each part has a row with its
 number in the part's color, a light, its name, and its **role**:
