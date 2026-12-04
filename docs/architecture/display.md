@@ -177,6 +177,12 @@ start at 0, unless a mark falls on the first syllable; and each pushed past the 
 space after. `draw_lyrics` draws them in the lyrics font's `small()` above the words, blue, dimmer
 over the line waiting.
 
+On a column of their own, `draw_lyrics_column` draws the same `visible` lines KaraokeMachine's way:
+two rows one above the other, side `Left` on the first and `Right` on the second, a little above
+the middle of the column; each line centered and, when wider than the column less its margins,
+drawn smaller with `Text::draw_scaled` (`lyrics::fit`, with no SDL), its wipe and chords scaled
+with it.
+
 ## Chords on the columns
 
 `roll_chords::draw_beats` draws, over one column's `Frame`, a line one pixel high at each of the
@@ -232,9 +238,10 @@ part by `Screen::for_song`:
   hit lighter or darker by its `HitLevel` (`HitLevel::fill`), with a white line at its top or
   bottom (`level_line`) when the hit is tall enough for one; its melodic notes, if any, go to the column.
 
-**Columns have a kind** (`ColumnKind`): `Keys`, or `Drums` for a column where the only parts
+**Columns have a kind** (`ColumnKind`): `Keys`, `Drums` for a column where the only parts
 falling are drum parts (`Screen::column_kinds`; the every column has every part, so it is keys in
-any song with a melody). `Screen::stage` lays the stage out once into a `Stage` (the kinds, a
+any song with a melody), or `Lyrics` for the Lyrics line's column (`Shown::lyrics_column`) while
+the lyrics are shown and no part played falls on it (`Screen::lyrics_alone`). `Screen::stage` lays the stage out once into a `Stage` (the kinds, a
 `Keyboard` per column, the strip beside the keys and auto-fit's glide), which `draw` and `pad_hit`
 both use, so a click finds the pad drawn. Every column gets a `Keyboard`; for a column that is
 not of keys it is laid across the column only for its edges, so the gaps, labels, cursor frame and
@@ -242,7 +249,12 @@ not of keys it is laid across the column only for its edges, so the gaps, labels
 changes. `lay_out_columns` gives a column of drums an even share of the width (`width / columns`)
 and the columns of keys the rest, one white-key width; with no drum column it is as before.
 `columns_kept` keeps a column where only drums are played, and with no melody falling anywhere
-keeps only those. A new kind is a new `ColumnKind` arm, its test in `column_kinds`, and its drawing
+keeps only those; it keeps the lyrics' own column too, and `Screen::kept_shown` renumbers
+`lyrics_column` among the columns kept, as it does each part's column. A column of lyrics is drawn
+by `lyrics::draw_lyrics_column` from its top to the foot of the stage, over where its keys would
+be. While the lyrics have a column (`Screen::lyrics_have_column`, beside the grid as among the
+columns), `draw` sets `Screen::lyrics_apart`, so `Screen::top` gives the row above the notes back
+to them for that frame and its hit tests. A new kind is a new `ColumnKind` arm, its test in `column_kinds`, and its drawing
 where `draw` matches on the kind.
 
 **The drum strip** (`DrumStrip`, in `Frame::drums`) is laid out by the screen for each frame: left

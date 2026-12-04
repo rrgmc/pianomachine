@@ -52,7 +52,7 @@ pub use crate::lyrics::LyricsView;
 pub use crate::panels::{
     BankChoices, MidiSettings, PanelState, ScreenOn, SideHit, SidePanelLayout, signed_ms,
 };
-pub use crate::parts::{Density, PartsHit, PartsLayout, PartsView, Role};
+pub use crate::parts::{Density, LyricsLine, PartsHit, PartsLayout, PartsView, Role};
 pub use crate::roll_chords::RollChords;
 pub use crate::screen::{Overlay, PartKind, PartLine, Screen, Shown};
 pub use crate::text::{FontProblem, Text};

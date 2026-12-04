@@ -121,7 +121,8 @@ so you see the whole song first, as a grid of its instruments, and the Parts pan
 panel was open over the last song; **Reset** goes back to that.
 Clicking a part's row in the Parts panel, one of its falling notes, or its picture in a column's
 label (or a box's of the grid, below), selects it. Clicking a box of the grid off its notes selects
-its parts one after another, a part a click. To keep another
+its parts one after another, a part a click. **Right-click** a part's picture in a column's label
+to solo it, or unsolo it, as its Solo button does. To keep another
 part in view, play it on [another column](#more-columns), beside the one you learn. Every song
 lists its parts by family of instrument, in General MIDI's order: the pianos first, then the other
 keyboards and organs, the guitars, the basses, the strings, the brass, the reeds and pipes, the
@@ -464,6 +465,16 @@ them. The line being sung and the next one alternate between the left and right 
 screen (a line too long for half the screen is shown alone), and the words turn amber as they are
 sung. **L** hides and shows the lyrics, giving their space back to the notes; `--lyrics off` starts
 with them hidden.
+
+**The lyrics have a line of their own in the Parts panel**, first, before the parts: **View** and
+**Off** show and hide them, as **L** does, and its column chip says which column they are on.
+While no part you play falls on that column, the lyrics have it to themselves and are drawn there
+as a karaoke screen shows them: two lines, one above the other, large, each shrunk only when too
+long for the column, and the line above the notes goes away. So to read the words beside the part
+you play, **right-click** the Lyrics line's column chip: they move alone onto a new column at the
+right. Click the chip to move them to the next column; on a column with a part you play, they go
+back to the line above the notes. With no part played at all, the whole screen is the karaoke
+screen. A view keeps their column, and `--lyrics-column 2` starts with them on column 2.
 
 Some files mark the song's chords among their lyrics. With **Chords over the lyrics** on
 (the View panel; off at first, or `--chords on`), the chords are written above the

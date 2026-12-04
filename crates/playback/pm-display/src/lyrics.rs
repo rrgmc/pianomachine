@@ -6,10 +6,16 @@
 //! With chords on, the chord symbols the song marks are drawn in a smaller line
 //! above the words, each over the syllable sung when it starts, as a lead sheet writes them.
 //!
+//! On a column of their own (the Lyrics line alone on a column) they are drawn as KaraokeMachine
+//! draws them: two rows, one above the other, each line centered and shrunk to fit the column's
+//! width, the even lines on the first row and the odd on the second
+//! ([`draw_lyrics_column`]).
+//!
 //! [`visible`] decides which lines are due and how far the wipe has gone, [`arrange`] where
-//! each goes in the row, and [`chords_over`] where a line's chords go over it, with no SDL, so
-//! each is tested on its own; [`draw_lyrics`] turns that into pixels, measuring each syllable so
-//! the wipe stays on the words.
+//! each goes in the row, [`fit`] where and how large in a column, and [`chords_over`] where a
+//! line's chords go over it, with no SDL, so each is tested on its own; [`draw_lyrics`] and
+//! [`draw_lyrics_column`] turn that into pixels, measuring each syllable so the wipe stays on the
+//! words.
 
 use pm_song::{ChordMark, LyricLine, Song};
 use sdl3::pixels::Color;
@@ -215,6 +221,16 @@ pub fn chords_over(song: &Song, index: usize, width: impl Fn(&str) -> f32) -> Ve
         .collect()
 }
 
+/// How a line `width` pixels wide is drawn across `room` pixels: where it starts and at what
+/// scale, centered, and shrunk to fit with [`MARGIN`] either side when it is wider; never
+/// enlarged.
+#[must_use]
+pub fn fit(width: f32, room: f32) -> (f32, f32) {
+    let inside = (room - 2.0 * MARGIN).max(1.0);
+    let scale = if width > inside { inside / width } else { 1.0 };
+    ((room - width * scale) / 2.0, scale)
+}
+
 /// The height of the lyrics row for lyrics drawn in `font`, with a line for chords over them.
 pub fn row_height(font: &Text, chords: bool) -> f32 {
     font.line_height() + 2.0 * ROW_PAD + if chords { chord_height(font) } else { 0.0 }
@@ -223,6 +239,79 @@ pub fn row_height(font: &Text, chords: bool) -> f32 {
 /// The height of the line of chords over lyrics drawn in `font`.
 fn chord_height(font: &Text) -> f32 {
     font.small().line_height()
+}
+
+/// Draws the lyrics of `song` at `now_us` in `rect`, a column they have to themselves:
+/// KaraokeMachine's two rows, a little above the middle, the even lines on the first and the odd
+/// on the second, so a line keeps its row from waiting to sung. Each line is centered and shrunk
+/// on its own to the column's width, so a long line never shrinks the other.
+pub fn draw_lyrics_column(
+    canvas: &mut WindowCanvas,
+    view: LyricsView,
+    song: &Song,
+    now_us: u64,
+    rect: FRect,
+) -> Result<(), sdl3::Error> {
+    canvas.set_blend_mode(BlendMode::None);
+    canvas.set_draw_color(ROW_BACKGROUND);
+    canvas.fill_rect(rect)?;
+    let font = view.font;
+    let chords = view.chords && !song.chord_marks.is_empty();
+    let chord_h = if chords { chord_height(font) } else { 0.0 };
+    let row_h = row_height(font, chords);
+    // Both rows together, their middle at two fifths of the column, where the eye rests.
+    let block = 2.0 * row_h;
+    let first = (rect.y + rect.h * 0.4 - block / 2.0).max(rect.y);
+    for visible in visible(song, now_us) {
+        let line = &song.lyrics[visible.index];
+        let text = line.text();
+        let row = match visible.side {
+            Side::Left => 0.0,
+            Side::Right => 1.0,
+        };
+        let (at, scale) = fit(font.width(&text), rect.w);
+        let x = rect.x + at;
+        let chord_y = first + row * row_h + ROW_PAD;
+        let y = chord_y + chord_h * scale;
+        if chords {
+            let ink = if visible.current {
+                CHORD
+            } else {
+                CHORD_WAITING
+            };
+            for (from, symbol) in chords_over(song, visible.index, |t| font.width(t)) {
+                font.small()
+                    .draw_scaled(canvas, symbol, x + from * scale, chord_y, ink, scale)?;
+            }
+        }
+        if !visible.current {
+            font.draw_scaled(canvas, &text, x, y, WAITING, scale)?;
+            continue;
+        }
+        font.draw_scaled(canvas, &text, x, y, PENDING, scale)?;
+        let done: String = line.syllables[..visible.sung]
+            .iter()
+            .map(|s| s.text.as_str())
+            .collect();
+        let mut sung_w = font.width(&done);
+        if let Some(next) = line.syllables.get(visible.sung) {
+            sung_w += font.width(&next.text) * visible.progress;
+        }
+        let sung_w = sung_w * scale;
+        if sung_w > 0.0 {
+            let previous = canvas.clip_rect();
+            canvas.set_clip_rect(sdl3::rect::Rect::new(
+                x as i32,
+                y as i32,
+                sung_w.ceil() as u32,
+                (font.line_height() * scale).ceil() as u32 + 4,
+            ));
+            let drawn = font.draw_scaled(canvas, &text, x, y, SUNG, scale);
+            canvas.set_clip_rect(previous);
+            drawn?;
+        }
+    }
+    Ok(())
 }
 
 /// Draws the lyrics of `song` at `now_us` in `row`, the row kept for them above the notes.
@@ -450,6 +539,16 @@ mod tests {
             chords_over(&after, 0, chars).is_empty(),
             "nothing sounds yet"
         );
+    }
+
+    #[test]
+    fn a_line_on_a_column_is_centered_and_shrunk_only_to_fit() {
+        // Narrower than the column: centered, its own size.
+        assert_eq!(fit(100.0, 300.0), (100.0, 1.0));
+        // Wider than the column less its margins: shrunk to them.
+        let (at, scale) = fit(536.0, 300.0);
+        assert!((scale - 0.5).abs() < 1e-6);
+        assert!((at - MARGIN).abs() < 1e-4);
     }
 
     #[test]

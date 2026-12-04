@@ -133,6 +133,8 @@ pub enum PartKind {
     Drums,
     /// The orchestra hit and the sound effects.
     Effects,
+    /// The song's words: the Lyrics line heading the parts list, never a part's instrument.
+    Lyrics,
 }
 
 impl PartKind {
@@ -201,6 +203,10 @@ pub struct Shown<'a> {
     /// How the song's lyrics are drawn, in the row [`Screen::with_lyrics`] keeps; `None` hides
     /// them.
     pub lyrics: Option<LyricsView<'a>>,
+    /// The column the Lyrics line is on, from 0, as a part's column is. While no part played
+    /// falls on it, the lyrics have that column to themselves and are drawn there in two rows,
+    /// KaraokeMachine's way, instead of in the row above the notes; `None` keeps them in the row.
+    pub lyrics_column: Option<u8>,
     /// How notes are colored.
     pub scheme: Scheme,
     /// Whether the note colors are softened, in every scheme: each note, drum hit and lit key
@@ -313,6 +319,9 @@ pub struct Screen {
     has_chords: bool,
     /// Height of the lyrics row over the falling notes; 0 with no row.
     lyrics_h: f32,
+    /// Whether the frame being drawn has the lyrics on a column of their own, so the row above the
+    /// notes is given back to them: see [`Shown::lyrics_column`].
+    lyrics_apart: Cell<bool>,
     /// The chords detected from each part's notes, transposed, as the columns label them: each
     /// change's start and the chord's name, by part number. Empty for a screen not made for a
     /// song.
@@ -473,6 +482,7 @@ impl Screen {
             has_lyrics: false,
             has_chords: false,
             lyrics_h: 0.0,
+            lyrics_apart: Cell::new(false),
             part_chords: Vec::new(),
             part_chords_struck: Vec::new(),
             part_chords_us: Vec::new(),
@@ -588,14 +598,38 @@ impl Screen {
         Some((self.lookahead_us as f64 * f64::from(share)) as u64)
     }
 
-    /// The lyrics row, at the top of a stage `width` wide; `None` when no row is kept.
+    /// The lyrics row, at the top of a stage `width` wide; `None` when no row is kept, or the
+    /// lyrics are on a column of their own.
     fn lyrics_row(&self, width: f32) -> Option<FRect> {
-        (self.lyrics_h > 0.0).then(|| FRect::new(0.0, 0.0, width, self.lyrics_h))
+        let h = self.top();
+        (h > 0.0).then(|| FRect::new(0.0, 0.0, width, h))
     }
 
     /// Top of the falling area: under the lyrics row, if any.
     fn top(&self) -> f32 {
-        self.lyrics_h
+        if self.lyrics_apart.get() {
+            0.0
+        } else {
+            self.lyrics_h
+        }
+    }
+
+    /// The parts' own column, from 0, that the lyrics have to themselves for `shown`: the
+    /// Lyrics line's, while the song has lyrics and they are shown, and no part played falls on
+    /// it. None while the every column is alone, which takes the whole width.
+    fn lyrics_alone(&self, shown: &Shown) -> Option<usize> {
+        let column = shown.lyrics_column?;
+        if shown.lyrics.is_none() || !self.has_lyrics {
+            return None;
+        }
+        if shown.every && !shown.played.contains(&true) {
+            return None;
+        }
+        let place = Place::of(shown);
+        let own = usize::from(column).min(place.count.saturating_sub(1));
+        let played = |part: usize| shown.played.get(part).copied().unwrap_or(false);
+        let taken = (0..self.views.len()).any(|part| played(part) && place.own(part) == own);
+        (!taken).then_some(own)
     }
 
     /// The column whose label the last frame drew at `(x, y)`, numbered from 0: a click there names
@@ -748,8 +782,11 @@ impl Screen {
         self.icon_spots.borrow_mut().clear();
         self.column_labels.borrow_mut().clear();
         self.box_spots.borrow_mut().clear();
+        self.lyrics_apart
+            .set(shown.is_some_and(|s| self.lyrics_have_column(&s)));
+        let cells = shown.and_then(|s| self.grid_cells(&s, (stage.w, stage.h)));
         if let Some(s) = shown
-            && let Some(cells) = self.grid_cells(&s, (stage.w, stage.h))
+            && let Some(cells) = cells
         {
             let grid_w = self.grid_width(&s, stage.w);
             let drawn = self
@@ -793,7 +830,7 @@ impl Screen {
         let x0 = grid_w + Self::GRID_GAP;
         let rest = FRect::new(stage.x + x0, stage.y, (stage.w - x0).max(1.0), stage.h);
         canvas.set_viewport(Some(stage_rect(rest)));
-        let beside = Some(Self::beside_shown(&shown));
+        let beside = Some(self.beside_shown(&shown));
         let drawn = self.draw_stage(
             canvas,
             text,
@@ -815,14 +852,29 @@ impl Screen {
     }
 
     /// `shown` as the columns beside [the grid](Shown::every_grid) show it: without the every
-    /// column, which the grid stands for, or the lyrics, which the grid draws across the stage.
-    fn beside_shown<'a>(shown: &Shown<'a>) -> Shown<'a> {
-        Shown {
+    /// column, which the grid stands for, or the lyrics, which the grid draws across the stage,
+    /// unless they have a column of their own among them.
+    fn beside_shown<'a>(&self, shown: &Shown<'a>) -> Shown<'a> {
+        let beside = Shown {
             every: false,
             every_grid: false,
-            lyrics: None,
             ..*shown
+        };
+        let apart = shown.played.contains(&true) && self.lyrics_alone(&beside).is_some();
+        Shown {
+            lyrics: shown.lyrics.filter(|_| apart),
+            ..beside
         }
+    }
+
+    /// Whether the lyrics are drawn on a column of their own for `shown`, rather than in the row
+    /// above the notes: beside [the grid](Shown::every_grid) when it shows, as the columns
+    /// played are; otherwise among the columns.
+    fn lyrics_have_column(&self, shown: &Shown) -> bool {
+        if shown.every && shown.every_grid && self.grid_groups().len() >= 2 {
+            return self.beside_shown(shown).lyrics.is_some();
+        }
+        self.lyrics_alone(shown).is_some()
     }
 
     /// How wide [the grid](Shown::every_grid) of `shown` is in a stage `width` wide: all of it
@@ -833,7 +885,7 @@ impl Screen {
         if !shown.played.contains(&true) {
             return width;
         }
-        let columns = self.columns_kept(&Self::beside_shown(shown)).1.len().max(1);
+        let columns = self.columns_kept(&self.beside_shown(shown)).1.len().max(1);
         (width / (columns + 1) as f32)
             .max(width * Self::GRID_BESIDE)
             .floor()
@@ -1030,13 +1082,9 @@ impl Screen {
         // keeps each one's own number, from 0, for its label and color.
         let columns_set = shown.map_or(1, |s| s.columns);
         let kept = shown.map(|s| self.columns_kept(&s));
-        let shown = shown.map(|s| Shown {
-            column: kept.as_ref().map_or(s.column, |(column, _)| column),
-            columns: kept
-                .as_ref()
-                .map_or(s.columns, |(_, numbers)| numbers.len() as u8),
-            ..s
-        });
+        let shown = shown
+            .zip(kept.as_ref())
+            .map(|(s, (column, numbers))| self.kept_shown(s, column, numbers));
         let numbers: Vec<u8> = kept.as_ref().map_or_else(|| vec![0], |(_, n)| n.clone());
         let keys_h = Self::keys_h(height);
         let hit_y = height - keys_h;
@@ -1206,6 +1254,19 @@ impl Screen {
                 self.draw_keyboard(canvas, board, hit_y, keys_h, lit, held)?;
             }
         }
+        // A column the lyrics have to themselves: their two rows, from its top to the foot of the
+        // stage, where its keys would be.
+        if let Some(s) = shown
+            && let Some(view) = s.lyrics
+        {
+            for (board, kind) in boards.iter().zip(kinds) {
+                if *kind == ColumnKind::Lyrics {
+                    let (left, right) = board.edges();
+                    let rect = FRect::new(left, top, right - left, height - top);
+                    lyrics::draw_lyrics_column(canvas, view, s.song, now_us, rect)?;
+                }
+            }
+        }
         // What the player is holding, over the left end of the keys: once, whatever the columns,
         // since one pair of hands plays one instrument.
         if let (Some(name), Some(board)) = (shown.and_then(|s| s.played_chord), drawn.first()) {
@@ -1281,12 +1342,14 @@ impl Screen {
         let every_icons = self.every_icons(&overlay.parts);
         let every_name = overlay.words().msg("screen-every-column");
         let side = Self::note_side(text);
+        // A column the lyrics have to themselves shows their picture, which picks no part.
+        let lyrics_icon = [(LYRICS_ICON, PartKind::Lyrics, LYRICS_INK)];
         // The every column first, numbered 0 and never named; then the parts' own columns.
         let numbers = every
             .then_some(None)
             .into_iter()
             .chain(numbers.iter().map(|&n| Some(n)));
-        for ((board, empty), number) in boards.iter().zip(empty).zip(numbers) {
+        for (((board, empty), number), kind) in boards.iter().zip(empty).zip(numbers).zip(kinds) {
             // The every column beside the others is framed in its own color down to the line its
             // notes reach, so it is told from them at a glance: the keys stay unframed.
             if number.is_none() && boards.len() > 1 {
@@ -1310,15 +1373,21 @@ impl Screen {
                         .map_or("", String::as_str),
                     typing: overlay.column_naming == Some(number),
                     color: Self::COLUMN_COLORS[usize::from(number) % Self::COLUMN_COLORS.len()],
-                    icons: icons
-                        .get(usize::from(number))
-                        .map_or(&[][..], Vec::as_slice),
+                    icons: if *kind == ColumnKind::Lyrics {
+                        &lyrics_icon
+                    } else {
+                        icons
+                            .get(usize::from(number))
+                            .map_or(&[][..], Vec::as_slice)
+                    },
                     side,
                 },
             };
             let (spot, icons) =
                 draw_column_number(canvas, text, board, &label, *empty, (top, height))?;
-            self.icon_spots.borrow_mut().extend(icons);
+            self.icon_spots
+                .borrow_mut()
+                .extend(icons.into_iter().filter(|&(_, part)| part != LYRICS_ICON));
             if let Some(number) = number {
                 labels.push((spot, number));
             }
@@ -1358,7 +1427,7 @@ impl Screen {
             if grid_w < size.0 && x >= grid_w {
                 let x0 = grid_w + Self::GRID_GAP;
                 let rest = ((size.0 - x0).max(1.0), size.1);
-                let beside = Self::beside_shown(&shown);
+                let beside = self.beside_shown(&shown);
                 return self.pad_hit(text, rest, overlay, beside, now_us, (x - x0, y));
             }
             let cell = cells.iter().find(|c| {
@@ -1446,8 +1515,14 @@ impl Screen {
     fn column_kinds(&self, shown: &Shown) -> Vec<ColumnKind> {
         let place = Place::of(shown);
         let parts = self.views.len().min(self.drum_parts.len());
+        let lyrics = self
+            .lyrics_alone(shown)
+            .map(|own| own + usize::from(place.every));
         (0..place.total())
             .map(|column| {
+                if Some(column) == lyrics {
+                    return ColumnKind::Lyrics;
+                }
                 let falls = |part: usize| {
                     if place.every && column == 0 {
                         return true;
@@ -1606,6 +1681,10 @@ impl Screen {
                 used = drums_alone;
             }
         }
+        // A column the lyrics have to themselves is drawn, as one with a part on it.
+        if let Some(own) = self.lyrics_alone(shown) {
+            used[own] = true;
+        }
         if !used.contains(&true) {
             used[0] = true;
         }
@@ -1622,6 +1701,24 @@ impl Screen {
             })
             .collect();
         (column, numbers)
+    }
+
+    /// `shown` with only its columns [kept](Screen::columns_kept): `column`, each part's among
+    /// them, and `numbers`, each one's own number; the lyrics' column too, when they have one to
+    /// themselves.
+    fn kept_shown<'a>(&self, shown: Shown<'a>, column: &'a [u8], numbers: &[u8]) -> Shown<'a> {
+        let lyrics_column = self.lyrics_alone(&shown).and_then(|own| {
+            numbers
+                .iter()
+                .position(|&n| usize::from(n) == own)
+                .map(|at| at as u8)
+        });
+        Shown {
+            column,
+            columns: numbers.len() as u8,
+            lyrics_column,
+            ..shown
+        }
     }
 
     /// The column drawn, among the parts' own columns of `kinds`, that the part under the parts
@@ -2253,6 +2350,9 @@ enum ColumnKind {
     /// Drum lanes, a lane per [`view::DrumSound`] across the column: a column where only drum
     /// parts fall.
     Drums,
+    /// The lyrics in two rows, KaraokeMachine's way: the Lyrics line's column, while no part
+    /// played falls on it.
+    Lyrics,
 }
 
 /// The stage laid out: what each column shows and where, and the drum strip beside the keys.
@@ -2386,6 +2486,8 @@ fn grid_name_id(kind: PartKind) -> &'static str {
         PartKind::Synth => "screen-grid-synth",
         PartKind::Drums => "screen-grid-drums",
         PartKind::Effects => "screen-grid-effects",
+        // No part is of it, so no box of the grid is either.
+        PartKind::Lyrics => "parts-lyrics",
     }
 }
 
@@ -2439,6 +2541,12 @@ fn grid_rects(count: usize, area: FRect, gap: f32, shape: f32) -> Vec<FRect> {
 
 /// A part's picture in a column's label: the part's number, its kind and its ink.
 type Icon = (usize, PartKind, Rgb);
+
+/// The number the lyrics' picture in a column's label carries in place of a part's: no part's.
+const LYRICS_ICON: usize = usize::MAX;
+
+/// The ink of the lyrics' picture in a column's label: the amber the words are wiped in.
+const LYRICS_INK: Rgb = (255, 193, 7);
 
 /// The color of the frame around the column, or the box of the grid, of the part under the parts
 /// list's cursor.
@@ -3392,6 +3500,7 @@ mod tests {
             muted_lanes: [false; DrumLane::ALL.len()],
             solo_lanes: [false; DrumLane::ALL.len()],
             spotlight: None,
+            lyrics_column: None,
         };
         let size = (1280.0, 720.0);
         let stage = screen.stage(&text, english(), shown, size, 0);
@@ -3446,6 +3555,7 @@ mod tests {
             muted_lanes: [false; DrumLane::ALL.len()],
             solo_lanes: [false; DrumLane::ALL.len()],
             spotlight: None,
+            lyrics_column: None,
         };
         let plain = shown(&[false; 3], &[false; 3]);
         assert!(!silent(Some(0), plain) && !silent(None, plain));
@@ -3596,6 +3706,7 @@ mod tests {
             muted_lanes: [false; DrumLane::ALL.len()],
             solo_lanes: [false; DrumLane::ALL.len()],
             spotlight: None,
+            lyrics_column: None,
         };
         // The every column first, both parts' keys; then the parts' own columns as played: the
         // first holds the part not played, so it is empty, the second the bass.
@@ -3755,6 +3866,7 @@ mod tests {
             muted_lanes: [false; DrumLane::ALL.len()],
             solo_lanes: [false; DrumLane::ALL.len()],
             spotlight: None,
+            lyrics_column: None,
         };
         let count = |f: &Falling| f.notes.iter().map(Vec::len).sum::<usize>();
         // Nothing played: no note falls, on the columns or as a drum guide, and no drum strip.
@@ -3846,6 +3958,7 @@ mod tests {
                 muted_lanes: [false; DrumLane::ALL.len()],
                 solo_lanes: [false; DrumLane::ALL.len()],
                 spotlight: None,
+                lyrics_column: None,
             };
             let strip = screen.drum_strip_of(&Text::debug(), english(), shown, width);
             strip.expect("drum strip").lane_w
@@ -4059,18 +4172,56 @@ mod tests {
             muted_lanes: [false; DrumLane::ALL.len()],
             solo_lanes: [false; DrumLane::ALL.len()],
             spotlight: None,
+            lyrics_column: None,
         }
     }
 
     /// The stage of `shown` laid out as drawn: its columns kept first.
     fn stage_of(screen: &Screen, shown: Shown, width: f32) -> Stage {
         let (column, numbers) = screen.columns_kept(&shown);
-        let kept = Shown {
-            column: &column,
-            columns: numbers.len() as u8,
-            ..shown
-        };
+        let kept = screen.kept_shown(shown, &column, &numbers);
         screen.stage(&Text::debug(), english(), kept, (width, 720.0), 0)
+    }
+
+    #[test]
+    fn the_lyrics_alone_on_a_column_have_it_to_themselves() {
+        use ColumnKind::{Keys, Lyrics};
+        // Two melodic parts, and words.
+        let song = Song {
+            notes: vec![note(48, 0), note(72, 1)],
+            duration_us: 100_000,
+            lyrics: vec![pm_song::LyricLine {
+                start_us: 0,
+                end_us: 50_000,
+                syllables: Vec::new(),
+                contact_redacted: false,
+            }],
+            ..Song::default()
+        };
+        let parts = Parts::automatic(&song);
+        let screen = Screen::for_song(&song, &parts, 0);
+        let font = Text::debug();
+        let view = LyricsView {
+            font: &font,
+            chords: false,
+        };
+        let played = [true, false];
+        let lay_out = |columns: u8, lyrics: Option<u8>, shown: bool| {
+            let mut s = kept_shown(&song, &parts, &played, &[0, 0], columns, false);
+            s.lyrics = shown.then_some(view);
+            s.lyrics_column = lyrics;
+            stage_of(&screen, s, 1280.0).kinds
+        };
+        // Beside the parts, on a column of their own: it is drawn, with them on it.
+        assert_eq!(lay_out(2, Some(1), true), [Keys, Lyrics]);
+        // On the third, the empty second left out: theirs, drawn second.
+        assert_eq!(lay_out(3, Some(2), true), [Keys, Lyrics]);
+        // Past the columns there are, they are on the last.
+        assert_eq!(lay_out(2, Some(5), true), [Keys, Lyrics]);
+        // On the part's column, they stay in the row above the notes.
+        assert_eq!(lay_out(2, Some(0), true), [Keys]);
+        // Hidden, they take no column.
+        assert_eq!(lay_out(2, Some(1), false), [Keys]);
     }
 
     #[test]
@@ -4312,7 +4463,7 @@ mod tests {
         for cell in &left {
             assert!(cell.rect.x + cell.rect.w <= 600.0 + 0.5, "{:?}", cell.rect);
         }
-        let others = Screen::beside_shown(&beside);
+        let others = screen.beside_shown(&beside);
         assert!(
             !others.every,
             "the columns beside are drawn without the every column"

@@ -183,6 +183,7 @@ panel-screen-on-playing = Enquanto uma música toca
 panel-screen-on-always = Sempre
 
 ## The Parts panel.
+parts-lyrics = Letra
 parts-role-play = Tocar
 parts-role-shown = Ver
 parts-role-heard = Ouvir
