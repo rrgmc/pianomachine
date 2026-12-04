@@ -431,6 +431,8 @@ the drum lanes muted or soloed. Save as many as you like for a song, such as "Ri
   to** that view. Nothing asks you to save: pick another view or carry on as you like.
 - **F2** renames the view picked: type the name and press **Enter** (**Esc** keeps the old one).
 - **Delete**, or a right-click on a view, deletes it; press or click it again to confirm.
+- Renaming and deleting need a keyboard, so on an iPad the list says only what a tap does: a tap
+  applies a view, a tap away closes the list.
 - A view belongs to the song's file, wherever it is: the same file in another package, or opened
   on its own, has the same views. If the song's parts have changed since, the view puts back the
   parts it still finds and says how many it did not.
@@ -706,7 +708,8 @@ title, the artist, the two scores, the length and the parts. PianoMachine rememb
   song is in are marked, and picking one puts the song in it or takes it out. **New folder…** at
   the bottom makes a folder, named as you type, with the song in it. In the list, **F2** renames
   the folder selected and **Delete**, pressed twice, deletes it (its songs only leave it; the last
-  folder stays). While the list shows one folder, the star puts a song in that folder or takes it
+  folder stays). Both need a keyboard; on an iPad the list only puts a song in a folder or
+  takes it out, and makes folders. While the list shows one folder, the star puts a song in that folder or takes it
   out at once, and a song taken out stays in view until the list changes.
 - A song opened from the list has the same star after its name in the title row, filled while it
   is in any folder. Recent and the favorites are kept on each computer or tablet, with your other

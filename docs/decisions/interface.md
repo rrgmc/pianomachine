@@ -821,6 +821,28 @@ where the line has room to spare, shown whether the control strip is or not. A K
 strip was tried first, but it cost the strip's last group (the columns) its room on a 1280-pixel
 window.
 
+## On a touch screen the hints name no keys
+
+**Every hint and notice that names a key is written twice: once for a screen with a keyboard, and
+once for a phone or a tablet, where it says what a finger does instead** (2026-12-04). The
+redesigned layout [took the key hints off the screen](#one-layout-for-the-mouse-and-for-touch),
+but the lists and the notices kept theirs, so an iPad was told “Saved “View 1”: F2 renames it”
+about a key it does not have. A tablet's wording names the gesture ("Tap applies a view   Tap away
+closes") or the button that does the same thing ("A at 0:14: End here closes the loop"), and says
+nothing where neither exists.
+
+The messages written twice are the lists' hints (the song language, the song folder, the MIDI
+ports, the language and the preview lists; the views list, empty or not; the favorites list and
+the name it asks for), and the notices for a new view, a column being named, a loop's start, a
+second press on Reset and a sound device that stopped. A message a finger cannot reach is left as
+it is, since nothing shows it on a touch screen: renaming a view or a favorites folder, and the
+two "Press Delete again" questions, are asked by keys only.
+
+**What a key alone does is still only on a keyboard**: a view and a favorites folder cannot be
+renamed or deleted with a finger, and the keys sheet opens with H or ? and nothing else. Saying
+so plainly is better than naming a key that is not there, but the gap is real, and the gestures
+that would close it (a long press on a row, for a rename and a delete) are not drawn yet.
+
 ## The keys for the practice aids
 
 > The status line these entries name went with [the layout](#one-layout-for-the-mouse-and-for-touch)
