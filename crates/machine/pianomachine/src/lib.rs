@@ -1524,28 +1524,12 @@ impl Loaded {
         self.drum_solo = [false; DrumLane::ALL.len()];
     }
 
-    /// How far right a chip can move what is on it, as a column from 0: the last column anything
-    /// else stands on, and one past it where there is one, so a click can always open the next
-    /// column but never lands past the columns in use. `except` is what is being moved, which
-    /// does not hold its own column; [`usize::MAX`] for the Lyrics line, which holds none.
-    ///
-    /// The columns the grid lays out are a room to fill, not a count to step through: without
-    /// this, a chip in a 3 × 3 grid would walk a part through nine columns, six of them empty.
-    fn column_reach(&self, except: usize) -> u8 {
-        let used = (0..self.column.len())
-            .filter(|&part| part != except)
-            .map(|part| self.own_column(part))
-            .chain(std::iter::once(self.own_lyrics_column()).filter(|_| except != usize::MAX))
-            .max()
-            .unwrap_or(0);
-        (used + 1).min(self.columns - 1)
-    }
-
-    /// Moves `part` to the next column, from [the last in use](Loaded::column_reach) back to the
-    /// first; with `back`, to the one before. Never makes a column: a click on the part's column
-    /// chip, or Alt with the part's number.
+    /// Moves `part` to the next column, from the last column there is back to the first; with
+    /// `back`, to the one before. Every column counts, empty or not: each one is drawn, so a
+    /// step walks the columns the player made. Never makes a column: a click on the part's
+    /// column chip, or Alt with the part's number.
     fn step_column(&mut self, part: usize, back: bool) {
-        let round = self.column_reach(part) + 1;
+        let round = self.columns.max(1);
         let from = self.own_column(part) % round;
         if let Some(column) = self.column.get_mut(part) {
             let step = if back { round - 1 } else { 1 };
@@ -1571,11 +1555,11 @@ impl Loaded {
         }
     }
 
-    /// Moves the Lyrics line to the next column, from [the last in
-    /// use](Loaded::column_reach) back to the first: **View** again, while the lyrics are on a
-    /// column of their own.
+    /// Moves the Lyrics line to the next column, from the last column there is back to the
+    /// first: **View** again, while the lyrics are on a column of their own. Every column
+    /// counts, empty or not, as a part's step does.
     fn step_lyrics_column(&mut self) {
-        let round = self.column_reach(usize::MAX) + 1;
+        let round = self.columns.max(1);
         self.lyrics_column = (self.own_lyrics_column() % round + 1) % round;
     }
 
@@ -8534,34 +8518,30 @@ mod tests {
     }
 
     #[test]
-    fn a_column_chip_steps_through_the_columns_in_use_and_one_past_them() {
+    fn a_column_chip_steps_through_every_column_there_is() {
         let mut loaded = two_parts();
         loaded.step_column(0, false);
         assert_eq!(loaded.column, [0, 0], "one column: nowhere to go");
         loaded.columns = 3;
         loaded.step_column(0, false);
-        assert_eq!(loaded.column, [1, 0], "the first column with nothing on it");
+        assert_eq!(loaded.column, [1, 0], "the next column");
+        loaded.step_column(0, false);
+        assert_eq!(
+            loaded.column,
+            [2, 0],
+            "the third column, empty though it is"
+        );
         loaded.step_column(0, false);
         assert_eq!(
             loaded.column,
             [0, 0],
-            "back to the first: column 3 is further than anything reaches"
-        );
-        loaded.column[1] = 1;
-        loaded.step_column(0, false);
-        loaded.step_column(0, false);
-        assert_eq!(loaded.column, [2, 1], "a part on column 2 opens column 3");
-        loaded.step_column(0, false);
-        assert_eq!(
-            loaded.column,
-            [0, 1],
-            "from the last in use back to the first"
+            "from the last column back to the first"
         );
         assert_eq!(loaded.columns, 3, "a click makes no column");
         loaded.step_column(1, true);
-        assert_eq!(loaded.column, [0, 0], "the wheel down steps back");
+        assert_eq!(loaded.column, [0, 2], "the wheel down steps back");
         loaded.step_column(5, false);
-        assert_eq!(loaded.column, [0, 0], "no such part: nothing moves");
+        assert_eq!(loaded.column, [0, 2], "no such part: nothing moves");
     }
 
     #[test]
