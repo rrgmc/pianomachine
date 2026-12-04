@@ -168,6 +168,12 @@ columns-no-part = Não há parte { $part }
 columns-alone = A parte { $part } já está sozinha na coluna
 columns-nothing-to-rotate = Uma coluna: nada para girar
 columns-at-most = No máximo { $count } colunas
+columns-per-row = { $count ->
+    [one] Uma coluna por linha
+   *[other] { $count } colunas por linha
+ }
+columns-per-row-all = Todas as colunas numa linha
+columns-per-row-at-most = No máximo { $count } colunas por linha
 columns-at-least = Pelo menos uma coluna
 columns-rotated-left = Colunas giradas para a esquerda
 columns-rotated-right = Colunas giradas para a direita
@@ -204,8 +210,8 @@ notice-beat-lines-off = Linhas dos tempos desligadas
 notice-hit-line-on = Linha de toque ligada: toque quando a nota a cruza
 notice-hit-line-off = Linha de toque desligada: toque quando a nota chega às teclas
 notice-every-grid-on = Todas as partes: um quadro por tipo de instrumento
-notice-grid-speed-on = Os quadros da grade caem tão rápido quanto uma coluna
-notice-grid-speed-off = Os quadros da grade mostram toda a antecipação
+notice-grid-speed-on = Os quadros e as linhas caem tão rápido quanto uma coluna
+notice-grid-speed-off = Os quadros e as linhas mostram toda a antecipação
 notice-every-grid-off = Todas as partes: uma coluna
 notice-last-chord-on = Último acorde no canto das colunas ligado
 notice-last-chord-off = Último acorde no canto das colunas desligado

@@ -183,6 +183,12 @@ pub struct Shown<'a> {
     /// box shows as much less of the song ahead as it is shorter. Off, every box shows the whole
     /// lookahead, and its notes fall slower the shorter it is.
     pub grid_speed: bool,
+    /// How many columns fall on a row, the rest wrapping onto rows under it, each row a stage of
+    /// its own with keys of its own: 0 keeps them all on one row, whatever there are. [The every
+    /// column](Shown::every), where it shows beside the columns played rather than as [a
+    /// grid](Shown::every_grid), is the first of them. The rows share the height evenly, so with
+    /// [`Shown::grid_speed`] each shows as much less of the song ahead as it is shorter.
+    pub row_columns: u8,
     /// Whether falling notes carry their note's name. While they do, the drum lanes narrow sooner,
     /// so the keys are wide enough for a sharp's name on one line.
     pub note_names: bool,
@@ -372,6 +378,9 @@ impl Screen {
     const FITTED_KEPT: usize = 16;
     /// The room between two boxes of [the grid](Shown::every_grid), in pixels.
     const GRID_GAP: f32 = 6.0;
+    /// The room between two [rows of columns](Shown::row_columns), in pixels: a box's room,
+    /// since the rows read as boxes too.
+    const ROW_GAP: f32 = Self::GRID_GAP;
     /// The color of that room: darker than the stage, so the boxes read as boxes.
     const GRID_GAP_COLOR: Rgb = (10, 10, 14);
     /// The width against the height a box of [the grid](Shown::every_grid) is laid out nearest
@@ -767,11 +776,7 @@ impl Screen {
             canvas.set_viewport(None);
             return drawn;
         }
-        canvas.set_viewport(Some(stage_rect(stage)));
-        let size = (stage.w, stage.h);
-        let drawn = self.draw_stage(canvas, text, shown, now_us, overlay, (size, None));
-        canvas.set_viewport(None);
-        drawn
+        self.draw_columns(canvas, text, shown, now_us, overlay, stage)
     }
 
     /// Draws the columns played right of [the grid](Shown::every_grid) `grid_w` wide in `stage`,
@@ -792,16 +797,8 @@ impl Screen {
         }
         let x0 = grid_w + Self::GRID_GAP;
         let rest = FRect::new(stage.x + x0, stage.y, (stage.w - x0).max(1.0), stage.h);
-        canvas.set_viewport(Some(stage_rect(rest)));
         let beside = Some(Self::beside_shown(&shown));
-        let drawn = self.draw_stage(
-            canvas,
-            text,
-            beside,
-            now_us,
-            overlay,
-            ((rest.w, rest.h), None),
-        );
+        let drawn = self.draw_columns(canvas, text, beside, now_us, overlay, rest);
         for (spot, _) in self.note_spots.borrow_mut().iter_mut() {
             spot.x += x0;
         }
@@ -812,6 +809,150 @@ impl Screen {
             spot.x += x0;
         }
         drawn
+    }
+
+    /// Draws `shown` into `area`, a rectangle of the canvas: as one stage, or, where [the
+    /// columns](Shown::row_columns) do not all fit one row, as a row of columns under another,
+    /// each a stage of its own with keys of its own, under one lyrics row across the top. Where
+    /// the notes, pictures and labels were drawn is kept in `area`'s own pixels.
+    fn draw_columns(
+        &self,
+        canvas: &mut WindowCanvas,
+        text: &Text,
+        shown: Option<Shown>,
+        now_us: u64,
+        overlay: &Overlay,
+        area: FRect,
+    ) -> Result<(), sdl3::Error> {
+        let rows = shown.as_ref().and_then(|s| self.column_rows(s));
+        let (Some(whole), Some(rows)) = (shown, rows) else {
+            canvas.set_viewport(Some(stage_rect(area)));
+            let drawn = self.draw_stage(
+                canvas,
+                text,
+                shown,
+                now_us,
+                overlay,
+                ((area.w, area.h), Inside::Stage),
+            );
+            canvas.set_viewport(None);
+            return drawn;
+        };
+        canvas.set_viewport(Some(stage_rect(area)));
+        // The room between the rows, in the room's own color, as between the grid's boxes.
+        canvas.set_draw_color(rgb(Self::GRID_GAP_COLOR));
+        canvas.fill_rect(FRect::new(0.0, 0.0, area.w, area.h))?;
+        if let (Some(view), Some(row)) = (whole.lyrics, self.lyrics_row(area.w)) {
+            canvas.set_draw_color(rgb(crate::ui::theme::STAGE));
+            canvas.fill_rect(row)?;
+            draw_lyrics(canvas, view, whole.song, now_us, row)?;
+        }
+        for (row, rect) in rows
+            .iter()
+            .zip(self.row_rects(rows.len(), (area.w, area.h)))
+        {
+            let (played, column) = Self::row_parts(&whole, row);
+            let shown = Self::row_shown(&whole, row, (&played, &column));
+            canvas.set_viewport(Some(stage_rect(FRect::new(
+                area.x + rect.x,
+                area.y + rect.y,
+                rect.w,
+                rect.h,
+            ))));
+            let (notes, icons, labels) = (
+                self.note_spots.borrow().len(),
+                self.icon_spots.borrow().len(),
+                self.column_labels.borrow().len(),
+            );
+            self.box_lookahead_us
+                .set(self.box_lookahead(&whole, (area.w, area.h), rect));
+            let drawn = self.draw_stage(
+                canvas,
+                text,
+                Some(shown),
+                now_us,
+                overlay,
+                ((rect.w, rect.h), Inside::Row),
+            );
+            self.box_lookahead_us.set(None);
+            drawn?;
+            for (spot, _) in &mut self.note_spots.borrow_mut()[notes..] {
+                spot.y += rect.y;
+            }
+            for (spot, _) in &mut self.icon_spots.borrow_mut()[icons..] {
+                spot.y += rect.y;
+            }
+            for (spot, _) in &mut self.column_labels.borrow_mut()[labels..] {
+                spot.y += rect.y;
+            }
+        }
+        canvas.set_viewport(None);
+        Ok(())
+    }
+
+    /// The [rows of columns](Shown::row_columns) `shown` is drawn on, each the columns on it by
+    /// their own numbers, [the every column](Shown::every) as `None` first where it shows; `None`
+    /// when they all fit one row, which is how they are drawn without the setting.
+    fn column_rows(&self, shown: &Shown) -> Option<Vec<Vec<Option<u8>>>> {
+        let per = usize::from(shown.row_columns);
+        if per == 0 {
+            return None;
+        }
+        let (_, numbers) = self.columns_kept(shown);
+        let items: Vec<Option<u8>> = shown
+            .every
+            .then_some(None)
+            .into_iter()
+            .chain(numbers.into_iter().map(Some))
+            .collect();
+        (items.len() > per).then(|| items.chunks(per).map(<[Option<u8>]>::to_vec).collect())
+    }
+
+    /// Where each of `rows` [rows of columns](Shown::row_columns) lies in a stage `size`, under
+    /// the lyrics row: an even share of the height left, [`Screen::ROW_GAP`] apart.
+    fn row_rects(&self, rows: usize, (width, height): (f32, f32)) -> Vec<FRect> {
+        let top = self.top();
+        let gaps = Self::ROW_GAP * rows.saturating_sub(1) as f32;
+        let h = ((height - top - gaps) / rows.max(1) as f32).max(1.0);
+        (0..rows)
+            .map(|row| FRect::new(0.0, top + row as f32 * (h + Self::ROW_GAP), width, h))
+            .collect()
+    }
+
+    /// `shown` as [a row of columns](Shown::row_columns) `row` shows it: `played` and `column`
+    /// from [`Screen::row_parts`], [the every column](Shown::every) only where the row holds it,
+    /// and no lyrics, drawn once over the rows.
+    fn row_shown<'a>(
+        shown: &Shown<'a>,
+        row: &[Option<u8>],
+        (played, column): (&'a [bool], &'a [u8]),
+    ) -> Shown<'a> {
+        Shown {
+            played,
+            column,
+            every: row.contains(&None),
+            lyrics: None,
+            row_columns: 0,
+            ..*shown
+        }
+    }
+
+    /// The parts played, and each part's column, as [a row of columns](Shown::row_columns) `row`
+    /// shows them: only the parts on its columns are played, and every other part is moved to the
+    /// row's first column, so the columns of the other rows hold nothing and are left out, while
+    /// each column of this row keeps its own number and color.
+    fn row_parts(shown: &Shown, row: &[Option<u8>]) -> (Vec<bool>, Vec<u8>) {
+        let place = Place::of(shown);
+        let first = row.iter().find_map(|&column| column).unwrap_or(0);
+        let here = |part: usize| row.contains(&Some(place.own(part) as u8));
+        let parts = shown.column.len().max(shown.played.len());
+        let played = (0..parts)
+            .map(|part| here(part) && shown.played.get(part).copied().unwrap_or(false))
+            .collect();
+        let column = (0..parts)
+            .map(|part| if here(part) { place.own(part) as u8 } else { first })
+            .collect();
+        (played, column)
     }
 
     /// `shown` as the columns beside [the grid](Shown::every_grid) show it: without the every
@@ -893,6 +1034,7 @@ impl Screen {
             every: false,
             every_grid: false,
             grid_speed: false,
+            row_columns: 0,
             lyrics: None,
             played_chord: None,
             drums_always: false,
@@ -961,7 +1103,7 @@ impl Screen {
                 Some(cell_shown),
                 now_us,
                 overlay,
-                ((rect.w, rect.h), Some(&label)),
+                ((rect.w, rect.h), Inside::Box(&label)),
             );
             self.box_lookahead_us.set(None);
             drawn?;
@@ -1013,8 +1155,9 @@ impl Screen {
         drawn
     }
 
-    /// Draws one frame of `shown` at `now_us` into a stage `(width, height)`, from its top left: as
-    /// a box of the grid when `cell` labels it, with no lyrics row and that label over its column.
+    /// Draws one frame of `shown` at `now_us` into a stage `(width, height)`, from its top left,
+    /// `inside` saying whether it is the whole stage, a box of the grid labeled with its kind, or
+    /// [a row of columns](Shown::row_columns); neither of the last two keeps a lyrics row.
     fn draw_stage(
         &self,
         canvas: &mut WindowCanvas,
@@ -1022,10 +1165,19 @@ impl Screen {
         shown: Option<Shown>,
         now_us: u64,
         overlay: &Overlay,
-        ((width, height), cell): ((f32, f32), Option<&ColumnLabel>),
+        ((width, height), inside): ((f32, f32), Inside),
     ) -> Result<(), sdl3::Error> {
-        // A box of the grid has no lyrics row: the grid draws it once, over the boxes.
-        let top = if cell.is_some() { 0.0 } else { self.top() };
+        // A box of the grid, and a row of columns, has no lyrics row of its own: it is drawn once
+        // over the boxes or the rows.
+        let cell = match inside {
+            Inside::Box(label) => Some(label),
+            Inside::Stage | Inside::Row => None,
+        };
+        let top = if matches!(inside, Inside::Stage) {
+            self.top()
+        } else {
+            0.0
+        };
         // Only the columns with a part on them are drawn, numbered from 0 in their order; `numbers`
         // keeps each one's own number, from 0, for its label and color.
         let columns_set = shown.map_or(1, |s| s.columns);
@@ -1275,8 +1427,9 @@ impl Screen {
         // Every column is labeled, even alone: its number and its parts' pictures say what it
         // holds, and its label is where a click names it.
         let every = shown.is_some_and(|s| s.every);
+        // Kept, not cleared: a row of columns adds to the rows drawn before it. Every frame
+        // clears them in `Screen::draw`.
         let mut labels = self.column_labels.borrow_mut();
-        labels.clear();
         let icons = self.column_icons(&overlay.parts, usize::from(columns_set));
         let every_icons = self.every_icons(&overlay.parts);
         let every_name = overlay.words().msg("screen-every-column");
@@ -1371,6 +1524,28 @@ impl Screen {
             self.box_lookahead_us
                 .set(self.box_lookahead(&shown, size, cell.rect));
             let hit = self.pad_hit(text, cell_size, overlay, cell_shown, now_us, at);
+            self.box_lookahead_us.set(None);
+            return hit;
+        }
+        // A row of columns: the pad is in the row the point falls on, in the row's own pixels.
+        if let Some(rows) = self.column_rows(&shown) {
+            let rects = self.row_rects(rows.len(), size);
+            let (row, rect) = rows
+                .iter()
+                .zip(&rects)
+                .find(|(_, rect)| y >= rect.y && y < rect.y + rect.h)?;
+            let (played, column) = Self::row_parts(&shown, row);
+            let row_shown = Self::row_shown(&shown, row, (&played, &column));
+            self.box_lookahead_us
+                .set(self.box_lookahead(&shown, size, *rect));
+            let hit = self.pad_hit(
+                text,
+                (rect.w, rect.h),
+                overlay,
+                row_shown,
+                now_us,
+                (x, y - rect.y),
+            );
             self.box_lookahead_us.set(None);
             return hit;
         }
@@ -2362,6 +2537,18 @@ fn lay_out_columns(
             board
         })
         .collect()
+}
+
+/// Where a stage is drawn: the whole of it, a box of [the grid](Shown::every_grid), or [a row of
+/// columns](Shown::row_columns). Neither of the last two keeps a lyrics row of its own.
+#[derive(Clone, Copy)]
+enum Inside<'a> {
+    /// The whole stage: its own lyrics row, and a label over each of its columns.
+    Stage,
+    /// A box of the grid, labeled with its kind over its one column.
+    Box(&'a ColumnLabel<'a>),
+    /// A row of columns, each with its own label, under the lyrics row drawn over the rows.
+    Row,
 }
 
 /// A box of [the grid](Shown::every_grid): where it lies in the stage, its kind of instrument,
@@ -3379,6 +3566,7 @@ mod tests {
             hit_line: false,
             every_grid: false,
             grid_speed: false,
+            row_columns: 0,
             last_chord: false,
             played_chord: None,
             scheme: Scheme::default(),
@@ -3433,6 +3621,7 @@ mod tests {
             hit_line: false,
             every_grid: false,
             grid_speed: false,
+            row_columns: 0,
             last_chord: false,
             played_chord: None,
             scheme: Scheme::default(),
@@ -3584,6 +3773,7 @@ mod tests {
             hit_line: false,
             every_grid: false,
             grid_speed: false,
+            row_columns: 0,
             last_chord: false,
             played_chord: None,
             scheme: Scheme::default(),
@@ -3742,6 +3932,7 @@ mod tests {
             hit_line: false,
             every_grid: false,
             grid_speed: false,
+            row_columns: 0,
             last_chord: false,
             played_chord: None,
             scheme: Scheme::default(),
@@ -3831,6 +4022,7 @@ mod tests {
                 hit_line: false,
                 every_grid: false,
                 grid_speed: false,
+                row_columns: 0,
                 last_chord: false,
                 played_chord: None,
                 scheme: Scheme::default(),
@@ -4047,6 +4239,7 @@ mod tests {
             hit_line: false,
             every_grid: false,
             grid_speed: false,
+            row_columns: 0,
             last_chord: false,
             played_chord: None,
             scheme: Scheme::default(),
@@ -4240,6 +4433,90 @@ mod tests {
     }
 
     #[test]
+    fn the_columns_wrap_onto_rows_of_their_own() {
+        // Three pianos, one on each of three columns, all played.
+        let song = Song {
+            notes: vec![note(48, 0), note(60, 1), note(72, 2)],
+            duration_us: 100_000,
+            ..Song::default()
+        };
+        let parts = Parts::automatic(&song);
+        let screen = Screen::for_song(&song, &parts, 0);
+        let played = [true; 3];
+        let column = [0, 1, 2];
+        let one_row = kept_shown(&song, &parts, &played, &column, 3, false);
+        assert!(
+            screen.column_rows(&one_row).is_none(),
+            "all on one row without the setting"
+        );
+        let wrapped = Shown {
+            row_columns: 2,
+            ..one_row
+        };
+        let rows = screen.column_rows(&wrapped).expect("rows");
+        assert_eq!(rows, vec![vec![Some(0), Some(1)], vec![Some(2)]]);
+        assert!(
+            screen
+                .column_rows(&Shown {
+                    row_columns: 3,
+                    ..one_row
+                })
+                .is_none(),
+            "as many a row as there are columns: one row"
+        );
+        // The rows share the height under the lyrics row, one under the other.
+        let size = (1200.0, 700.0);
+        let rects = screen.row_rects(rows.len(), size);
+        assert_eq!(rects.len(), 2);
+        assert!(rects[1].y >= rects[0].y + rects[0].h, "one under the other");
+        assert!((rects[0].h - rects[1].h).abs() < 0.5, "an even share");
+        assert!(
+            (rects[1].y + rects[1].h - size.1).abs() < 1.0,
+            "down to the keys"
+        );
+        for rect in &rects {
+            assert_eq!(rect.w, size.0, "the whole width");
+        }
+        // The last row plays only its own part, and its column keeps its own number, so its chip
+        // and color are the ones it has on one row.
+        let (played_row, column_row) = Screen::row_parts(&wrapped, &rows[1]);
+        assert_eq!(played_row, vec![false, false, true]);
+        assert_eq!(column_row, vec![2, 2, 2], "the others out of the way");
+        let row = Screen::row_shown(&wrapped, &rows[1], (&played_row, &column_row));
+        assert!(!row.every);
+        assert_eq!(row.row_columns, 0, "a row is drawn as one stage");
+        let (_, numbers) = screen.columns_kept(&row);
+        assert_eq!(numbers, vec![2], "column 3 alone, numbered as it was");
+        let (first_played, first_column) = Screen::row_parts(&wrapped, &rows[0]);
+        let first = Screen::row_shown(&wrapped, &rows[0], (&first_played, &first_column));
+        let (_, numbers) = screen.columns_kept(&first);
+        assert_eq!(numbers, vec![0, 1], "the first row keeps the other two");
+        // At full speed a row shows as much less of the song ahead as it is shorter.
+        assert_eq!(screen.box_lookahead(&wrapped, size, rects[0]), None, "off");
+        let fast = Shown {
+            grid_speed: true,
+            ..wrapped
+        };
+        let ahead = screen.box_lookahead(&fast, size, rects[0]).expect("on");
+        assert!(ahead < screen.lookahead_us);
+        // The every column, where it shows beside the columns played, is the first of them.
+        let every = Shown {
+            every: true,
+            row_columns: 1,
+            ..wrapped
+        };
+        let rows = screen.column_rows(&every).expect("rows");
+        assert_eq!(
+            rows,
+            vec![vec![None], vec![Some(0)], vec![Some(1)], vec![Some(2)]]
+        );
+        let (played_row, column_row) = Screen::row_parts(&every, &rows[0]);
+        let row = Screen::row_shown(&every, &rows[0], (&played_row, &column_row));
+        assert!(row.every, "the every column has the first row to itself");
+        assert!(!played_row.contains(&true), "no part played on it");
+    }
+
+    #[test]
     fn the_grid_puts_each_kind_in_a_box_while_every_part_is_alone() {
         // Two pianos and the drums.
         let song = Song {
@@ -4284,6 +4561,7 @@ mod tests {
         assert_eq!(screen.box_lookahead(&grid, size, rect), None, "off");
         let fast = Shown {
             grid_speed: true,
+            row_columns: 0,
             ..grid
         };
         let ahead = screen.box_lookahead(&fast, size, rect).expect("on");

@@ -125,6 +125,8 @@ pub enum PartsHit {
     Column(usize),
     /// One column fewer (`false`) or one more.
     Columns(bool),
+    /// One column a row fewer (`false`), every column on one row under the first, or one more.
+    RowColumns(bool),
     /// A part's number: it is picked out on every column, and the cursor goes to it.
     Number(usize),
     /// Anywhere else on a part's row: the cursor to it.
@@ -168,6 +170,9 @@ pub struct PartsView<'a> {
     pub by_channel: Option<bool>,
     /// How many columns there are.
     pub columns: u8,
+    /// How many columns fall on a row, the rest wrapping onto rows under it; 0 keeps them all on
+    /// one row. Shown under the columns, with more than one column.
+    pub row_columns: u8,
     /// Each part's timeline, by part number, and how far into the song the mark across them
     /// is, from 0 to 1: drawn in each part's color under its name (G). `None` draws none.
     pub timelines: Option<(&'a [[f32; TIMELINE_BINS]], f32)>,
@@ -295,7 +300,7 @@ impl PartsLayout {
         } else {
             0.0
         };
-        columns_h(scale) + rows + scale.pt(8.0) + scale.target() + by_channel
+        columns_h(scale, view) + rows + scale.pt(8.0) + scale.target() + by_channel
     }
 
     /// Lays out the panel at the right of `area`, `over` the stage or beside it, scrolled down by
@@ -605,13 +610,26 @@ pub fn all_opened(view: &PartsView) -> bool {
     !view.parts.is_empty() && (0..view.parts.len()).all(|i| view.opened.contains(&i))
 }
 
-/// How tall the columns' line at the top is, with the room under it.
-fn columns_h(scale: Scale) -> f32 {
-    scale.target() + 2.0 * scale.pt(6.0) + scale.pt(10.0)
+/// How tall the columns' block at the top is, with the room under it: one line, or two where
+/// [the columns a row](per_row_shown) show under it.
+fn columns_h(scale: Scale, view: &PartsView) -> f32 {
+    let lines = if per_row_shown(view) {
+        2.0 * scale.target() + scale.pt(6.0)
+    } else {
+        scale.target()
+    };
+    lines + 2.0 * scale.pt(6.0) + scale.pt(10.0)
 }
 
-/// Lays out the columns' line at the top of the panel, at `y` across `x` to `x + w`: how
-/// many, with a stepper. Returns where what follows starts.
+/// Whether the columns' block says how many columns fall on a row: only with more than one
+/// column, since one column is one a row whatever the setting says.
+fn per_row_shown(view: &PartsView) -> bool {
+    view.columns > 1
+}
+
+/// Lays out the columns' block at the top of the panel, at `y` across `x` to `x + w`: how many,
+/// with a stepper, and under it, with more than one column, how many fall on a row. Returns
+/// where what follows starts.
 fn columns(
     layer: &mut Layer<PartsHit>,
     text: &Text,
@@ -621,7 +639,7 @@ fn columns(
 ) -> f32 {
     let s = layer.scale;
     let t = s.target();
-    let h = columns_h(s) - s.pt(10.0);
+    let h = columns_h(s, view) - s.pt(10.0);
     layer.fill(FRect::new(x, y, w, h), theme::STAGE, s.pt(10.0));
     let inner = FRect::new(x + s.pt(12.0), y + s.pt(6.0), w - s.pt(24.0), t);
     let right = layer.stepper(
@@ -642,6 +660,27 @@ fn columns(
         theme::INK,
         Align::Left,
     );
+    if per_row_shown(view) {
+        let line = FRect::new(inner.x, inner.y + t + s.pt(6.0), inner.w, t);
+        let value = if view.row_columns == 0 {
+            words.msg("panel-row-columns-all").into_owned()
+        } else {
+            view.row_columns.to_string()
+        };
+        let right = layer.stepper(
+            text,
+            line,
+            &value,
+            (PartsHit::RowColumns(false), PartsHit::RowColumns(true)),
+        );
+        layer.label(
+            FRect::new(line.x, line.y, (right - s.gap() - line.x).max(0.0), t),
+            &words.msg("panel-row-columns"),
+            Size::Small,
+            theme::INK,
+            Align::Left,
+        );
+    }
     y + h + s.pt(10.0)
 }
 
@@ -1014,6 +1053,7 @@ mod tests {
             view: None,
             by_channel: Some(false),
             columns: 2,
+            row_columns: 0,
             timelines: None,
             slim: false,
             opened: &[],
@@ -1046,6 +1086,46 @@ mod tests {
     fn click(layout: &PartsLayout, hit: PartsHit) -> Option<PartsHit> {
         let r = rect_of(layout, hit);
         layout.hit(r.x + r.w / 2.0, r.y + r.h / 2.0)
+    }
+
+    #[test]
+    fn the_columns_a_row_show_under_the_columns_with_more_than_one() {
+        let lines = parts(4);
+        let lay_out = |columns: u8, row_columns: u8| {
+            PartsLayout::new(
+                &Text::debug(),
+                (Scale::new(1.0, false), Locale::English),
+                FRect::new(0.0, 0.0, 1280.0, 720.0),
+                &PartsView {
+                    columns,
+                    row_columns,
+                    ..view(&lines)
+                },
+                false,
+                0.0,
+            )
+        };
+        let many = lay_out(3, 0);
+        assert_eq!(
+            click(&many, PartsHit::RowColumns(true)),
+            Some(PartsHit::RowColumns(true))
+        );
+        assert!(
+            rect_of(&many, PartsHit::RowColumns(false)).y > rect_of(&many, PartsHit::Columns(false)).y,
+            "under the columns"
+        );
+        let one = lay_out(1, 0);
+        assert!(
+            !one.rows
+                .widgets
+                .iter()
+                .any(|w| matches!(w.hit, Some(PartsHit::RowColumns(_)))),
+            "one column is one a row whatever the setting says"
+        );
+        assert!(
+            one.content_h < many.content_h,
+            "the block is a line shorter without it"
+        );
     }
 
     #[test]
