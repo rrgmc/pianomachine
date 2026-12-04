@@ -1,4 +1,0 @@
-- **All parts as a grid** in the View panel, on at first (Shift+A, `--every-grid off`): a box per kind of instrument, each with its own keyboard. Beside your columns, the All parts column is now framed so it stands out.
-- **Grid at full speed** in the View panel (on at first, `--grid-speed off`): grid boxes fall at the full screen's speed, each showing a little less ahead.
-- Click a part's picture over a column, or a box of the grid, to select it in the Parts panel; click a grid box off its notes to step through its parts. The grid box of the selected part is framed.
-- The Parts panel shows each part's instrument picture on its one-line layout too, not only the roomiest.

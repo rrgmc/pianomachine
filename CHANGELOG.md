@@ -5,6 +5,30 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-12-04
+
+### Added
+
+- **All parts as a grid** in the View panel, on at first (Shift+A, `--every-grid off`): a box per kind of instrument, each with its own keyboard. Beside your columns, the All parts column is now framed so it stands out.
+- **Grid at full speed** in the View panel (on at first, `--grid-speed off`): grid boxes fall at the full screen's speed, each showing a little less ahead.
+- Click a part's picture over a column, or a box of the grid, to select it in the Parts panel; click a grid box off its notes to step through its parts. The grid box of the selected part is framed.
+- The Parts panel shows each part's instrument picture on its one-line layout too, not only the roomiest.
+- **Hit line** in the View panel: play as notes cross a line a little above the keys, then watch them fall on to the keys (`--hit-line on`).
+- **Open a file** in the song list (Ctrl+O) picks a MIDI or KAR file with the system's dialog and shows how well it suits playing along and singing along, from 0 to 10, before it opens.
+- **Note timing** in the Settings panel moves the falling notes later or earlier against the sound, for a display or headphones that add their own delay (`--note-timing MS`).
+
+### Changed
+
+- A song now opens with no part played and **All parts** on, shown as the grid, with the Parts panel open whatever panel was open before. Reset goes back to the same.
+- The **All parts** button is yellow while it shows beside your columns, and teal while it is alone.
+- On a touch screen a tap turns **All parts** on and off, and a long press shows it alone, as a right-click does.
+- A loose MIDI or KAR file opens with the parts the PM Package Builder would suggest (an instrument each, by kind of instrument, the drums last) instead of one per channel, and can be switched **By channel** (C) as a package's song can.
+- A song opened as a file, and the parts the Package Builder suggests, now list their parts by instrument family in General MIDI's order: the pianos first, then organs, guitars, basses, strings, brass, winds and synths, with the drums always last. Parts of one family stay in the order they first play.
+
+### Fixed
+
+- Falling notes reach the keys when the sound is heard, not about 40 ms before it.
+
 ## [1.0.0] - 2026-12-03
 
 ### Added

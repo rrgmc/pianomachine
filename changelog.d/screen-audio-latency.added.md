@@ -1,1 +1,0 @@
-- **Note timing** in the Settings panel moves the falling notes later or earlier against the sound, for a display or headphones that add their own delay (`--note-timing MS`).
