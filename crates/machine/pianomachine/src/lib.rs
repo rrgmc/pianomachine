@@ -4792,6 +4792,11 @@ impl App {
         if self.port_list.is_some() {
             return;
         }
+        // A part's picture in a column's label solos the part, or unsolos it.
+        if let Some(part) = self.screen.icon_hit(x, y) {
+            self.toggle_solo(part);
+            return;
+        }
         let overlay = self.overlay();
         if let Some(lane) = self.pad_hit(size, &overlay, x, y) {
             self.toggle_drum_solo(lane);

@@ -1,0 +1,1 @@
+- A right-click on a part's picture in a column's label solos the part, or unsolos it.
