@@ -7,7 +7,7 @@ use pm_song::Note;
 use sdl3::pixels::Color;
 use sdl3::render::{BlendMode, FPoint, FRect, WindowCanvas};
 
-use crate::color::{Coloring, Rgb, shade, text_on, tint};
+use crate::color::{Coloring, Rgb, Scheme, shade, text_on, tint};
 use crate::keyboard::{Keyboard, note_name};
 use crate::ui::draw_debug_text_scaled;
 
@@ -292,6 +292,9 @@ pub struct Paint {
     pub coloring: Coloring,
     /// Which keys' notes this draw paints.
     pub keys: Keys,
+    /// Whether a note says how hard it is struck: see [`HitLevel`]. The drum lanes always show
+    /// it; on the piano roll it is the person's setting, since a note's color is its pitch.
+    pub strength: bool,
     /// How far these notes fade back into the stage while another part is picked out on the
     /// screen, from 0 (not at all) to 1: see [`spotlight_strength`]. The part picked out keeps
     /// its own 0 and is drawn as it always is.
@@ -495,7 +498,18 @@ impl PartView for PianoRoll {
             if sounding {
                 lit[usize::from(note.key)] = Some(color);
             }
-            let (fill, edge) = note_box(color, paint.look, sounding);
+            let level = HitLevel::of_velocity(note.velocity);
+            let (mut fill, mut edge) = note_box(color, paint.look, sounding);
+            // A soft note is lifted toward white, never darkened: a darker note on a dark stage
+            // is harder to see, which is the opposite of what the level is there to say.
+            if paint.strength && level == HitLevel::Soft && lifts_soft(paint.coloring.scheme) {
+                fill = tint(fill, SOFT_NOTE_LIFT);
+                edge = if sounding {
+                    lit_edge(color, fill)
+                } else {
+                    shade(fill, 0.55)
+                };
+            }
             let rect = note_rect(frame, span, note);
             canvas.set_draw_color(rgb(fill));
             canvas.fill_rect(rect)?;
@@ -505,6 +519,14 @@ impl PartView for PianoRoll {
                 // A second line inside the first, so the light edge reads at a glance.
                 let inner = FRect::new(rect.x + 1.0, rect.y + 1.0, rect.w - 2.0, rect.h - 2.0);
                 canvas.draw_rect(inner)?;
+            }
+            // A strong note is marked as a strong hit is, by a triangle across the top of the
+            // box: the shape says it without touching the color, which is the note's pitch.
+            if paint.strength
+                && let Some(mark) = level_mark(rect, level, if sounding { LIT_EDGE } else { 1.0 })
+            {
+                canvas.set_draw_color(rgb(text_on(fill)));
+                fill_down_triangle(canvas, mark)?;
             }
             // The note's name at its lower end, the end that reaches the keys first; not where a
             // chord's name is drawn over it.
@@ -664,6 +686,18 @@ pub(crate) fn lit_edge(color: Rgb, fill: Rgb) -> Rgb {
     } else {
         WHITE
     }
+}
+
+/// How far a soft note is lifted toward white while [`Paint::strength`] is on: enough to tell it
+/// from a note struck normally, little enough that its pitch color is still its own.
+pub(crate) const SOFT_NOTE_LIFT: f32 = 0.35;
+
+/// Whether a soft note is lifted toward white in `scheme`: only where a note's color says its
+/// pitch, one fixed color per pitch class, so a lifted note is still read as that pitch. With a
+/// color per part the colors are whatever the parts were given, so a lifted note of one part can
+/// land on another part's color.
+pub(crate) fn lifts_soft(scheme: Scheme) -> bool {
+    scheme == Scheme::PitchClass
 }
 
 /// The look every part's notes fall in, played or not, the drum guides too.
@@ -1198,6 +1232,33 @@ mod tests {
                 "the mark on a hit {w} wide is {} tall",
                 mark.h
             );
+        }
+    }
+
+    #[test]
+    fn a_soft_note_is_lifted_toward_white_only_where_the_colors_are_the_pitches() {
+        assert!(lifts_soft(Scheme::PitchClass));
+        // With a color per part, a lifted note could land on another part's color.
+        assert!(!lifts_soft(Scheme::Part));
+        let brightness = |(r, g, b): Rgb| u32::from(r) + u32::from(g) + u32::from(b);
+        for key in [60, 61, 66, 71] {
+            let color = Coloring {
+                scheme: Scheme::PitchClass,
+                part_color: None,
+                soft: false,
+            }
+            .of(key);
+            let lifted = tint(color, SOFT_NOTE_LIFT);
+            // Lighter than the note struck normally, never darker: a darker note on a dark stage
+            // is harder to see, not easier.
+            assert!(
+                brightness(lifted) > brightness(color),
+                "{key} stayed as dark"
+            );
+            // Still its own color: the channel that leads keeps its lead over the others, so the
+            // pitch is read from the note as before.
+            let lead = |(r, g, b): Rgb| [r, g, b].iter().position(|c| *c == r.max(g).max(b));
+            assert_eq!(lead(lifted), lead(color), "{key} changed hue");
         }
     }
 

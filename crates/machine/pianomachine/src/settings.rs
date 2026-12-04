@@ -263,6 +263,9 @@ pub struct DisplaySettings {
     pub colors: String,
     /// Whether every note color is drawn softened, at 45% of its brightness (F3).
     pub soft_colors: bool,
+    /// Whether the falling notes say how hard they are struck (the View panel): a strong note
+    /// marked by a triangle, and, with the colors by pitch, a soft one lighter. Off at first.
+    pub note_strength: bool,
     /// Whether the song list shows the songs as a table rather than a grid.
     pub song_table: bool,
     /// Whether the General MIDI instrument names that name a part are said in the app's language
@@ -326,6 +329,7 @@ impl Default for DisplaySettings {
             y: None,
             colors: scheme_name(Scheme::default()).to_owned(),
             soft_colors: false,
+            note_strength: false,
             translate_instruments: true,
             song_table: false,
             chords: false,
