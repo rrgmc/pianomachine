@@ -1,0 +1,1 @@
+- **Open a file** in the song list (Ctrl+O) picks a MIDI or KAR file with the system's dialog and shows how well it suits playing along and singing along, from 0 to 10, before it opens.

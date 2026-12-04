@@ -49,11 +49,22 @@ the mutes as they were. Solo changes only what sounds, never what is drawn.
 the notes, and a package that has them anyway is refused when its song is opened (2026-11-30). The
 player never has to work out which of two parts a note is in.
 
-## A loose file gets one part per channel
+## A loose file opens with the Builder's suggested parts
 
-**A MIDI or KAR file opened outside a package plays with automatic parts: one per channel**, named by
-the General MIDI program the channel has when its first note plays; the drum channel is "Drums"
-(2026-11-30). Repeated names get " 2", " 3". It makes any file playable at once.
+**A MIDI or KAR file opened outside a package opens as the Package Builder would first package it:
+its automatic fixes and its suggested parts, with the By channel switch a packaged song has**
+(2026-12-04). The suggested parts split a channel where its instrument changes and are
+[listed by General MIDI family, the drums last](#parts-are-listed-by-general-midi-family-the-drums-last),
+so a loose file reads as cleanly as a package's song nobody has edited yet; the scores the
+song list shows before opening a picked file are worked out with these same parts, so they describe
+what opens. By channel is one switch away for a line the suggestion merged. If the suggested parts
+cannot be prepared, it opens by channel.
+
+## Parts by channel
+
+**Parts by channel are automatic: one per channel**, named by the General MIDI program the channel
+has when its first note plays; the drum channel is "Drums" (2026-11-30). Repeated names get " 2",
+" 3". Until 2026-12-04 a loose file opened with them, which made any file playable at once.
 
 **Per channel, not per track and channel** (found in milestone 2, 2026-11-30): many files put each
 drum on its own track, which gave six parts called "Drums". Channels are also what the synthesizer
@@ -77,7 +88,7 @@ order it was saved in: its curator can still put them elsewhere.
 
 **A song from a package can be switched, from the control strip (the Parts panel's By channel
 switch since 2026-12-02), between its curated parts (the
-package's) and parts by channel (the ones [a loose file gets](#a-loose-file-gets-one-part-per-channel)),
+package's) and [parts by channel](#parts-by-channel),
 and switching carries on from where the song was** (2026-12-01; it started again from the
 beginning until the same day). A curator's parts are the
 simple answer for most players, but a grouping that suits one learner can fold away the line another
@@ -94,7 +105,9 @@ file can be picked. It also shows what the curation changed.
   again sent the player back to the beginning just when they wanted to compare the two groupings at
   the bar they were on. The switch now sounds like a short cut: the notes sounding are released and
   the song comes in again where it was.
-- **A loose file has no switch**: its parts are already by channel.
+- **A loose file has the switch too** (2026-12-04): it opens with the suggested parts, as
+  [a loose file opens](#a-loose-file-opens-with-the-builders-suggested-parts). Until then it had
+  none, its parts already being by channel.
 - **A song the Package Builder sends has the switch too** (2026-12-01): it carries curated parts as
   a package's song does, and the curator gets to see what the curation changed. **C** switches as
   well as the panel's button.

@@ -69,6 +69,10 @@ pub struct Settings {
     /// unset shows every song.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub song_language: Option<String>,
+    /// The folder of the MIDI or KAR file opened last with the song list's Open a file, where
+    /// its file dialog starts next time.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub song_folder: Option<String>,
 }
 
 /// The control API: whether the app listens for the Package Builder.
@@ -140,6 +144,7 @@ impl Default for Settings {
             favorites: Vec::new(),
             favorite_folders: Vec::new(),
             song_language: None,
+            song_folder: None,
         }
     }
 }

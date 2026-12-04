@@ -109,37 +109,20 @@ impl Spec {
         let base = std::path::absolute(spec_path.parent().unwrap_or(Path::new(""))).ok();
         let mut songs = Vec::new();
         for (i, path) in files.iter().enumerate() {
-            let mut song = Song::load(path).map_err(|source| SpecError::Song {
+            let song = Song::load(path).map_err(|source| SpecError::Song {
                 path: path.clone(),
                 source,
             })?;
-            let fixes = automatic_fixes(&song);
-            song.apply_fixes(&fixes);
-            let parts = suggested_parts(&song);
+            let entry = SongEntry {
+                number: u32::try_from(i + 1).unwrap_or(u32::MAX),
+                ..suggested_entry(song, stem(path))
+            };
             let absolute = std::path::absolute(path).unwrap_or_else(|_| path.clone());
             let midi = base
                 .as_ref()
                 .and_then(|b| absolute.strip_prefix(b).ok().map(Path::to_owned))
                 .unwrap_or(absolute);
-            songs.push(SpecSong {
-                midi,
-                entry: SongEntry {
-                    number: u32::try_from(i + 1).unwrap_or(u32::MAX),
-                    title: stem(path),
-                    artist: None,
-                    language: None,
-                    lyrics_encoding: None,
-                    file: String::new(),
-                    duration_ms: 0,
-                    content_hash: None,
-                    default_transpose: 0,
-                    fixes,
-                    tags: Vec::new(),
-                    suitability: None,
-                    lyrics_suitability: None,
-                    parts,
-                },
-            });
+            songs.push(SpecSong { midi, entry });
         }
         let name = match stem(spec_path) {
             name if name.is_empty() => "Songs".to_owned(),
@@ -193,6 +176,32 @@ impl Spec {
             builder.add(entry, midi)?;
         }
         Ok(builder.write(out)?)
+    }
+}
+
+/// An entry for `song`, as read from its file, titled `title`, curated as the Package Builder
+/// suggests before anyone edits it: the fixes that apply themselves ([`automatic_fixes`]) and the
+/// suggested parts ([`suggest_parts`]), worked out with those fixes applied. Numbered 1, with no
+/// file, transpose or scores.
+pub fn suggested_entry(mut song: Song, title: String) -> SongEntry {
+    let fixes = automatic_fixes(&song);
+    song.apply_fixes(&fixes);
+    let parts = suggested_parts(&song);
+    SongEntry {
+        number: 1,
+        title,
+        artist: None,
+        language: None,
+        lyrics_encoding: None,
+        file: String::new(),
+        duration_ms: 0,
+        content_hash: None,
+        default_transpose: 0,
+        fixes,
+        tags: Vec::new(),
+        suitability: None,
+        lyrics_suitability: None,
+        parts,
     }
 }
 

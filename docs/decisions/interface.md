@@ -351,6 +351,17 @@ every time the app starts; a language no song is in any more reads as every lang
 package taken away cannot leave the list empty. A song with no language set shows only under
 *Every language*, and the chip is left out until some song has one.
 
+**Open a file in the song list's title row (Ctrl+O) picks a MIDI or KAR file with the system's
+dialog, and shows its two scores before it opens** (2026-12-04). Dropping a file needs a file
+manager open beside the app; the dialog does not. Picking a file is usually choosing among many in
+a folder of downloads, so the playing-along and singing-along scores come first, worked out with the
+parts it opens with ([the suggested ones](parts.md#a-loose-file-opens-with-the-builders-suggested-parts))
+and no curator's rating, and
+the song opens only on *Open it*; *Choose another file* goes back to the dialog. A file dropped on
+the window or given on the command line still opens at once, as the person already chose it. The
+dialog starts in the folder of the file picked last, which is remembered. Not on iOS or Android,
+where a file is opened from the Files app.
+
 **F10 opens the packages folder in the system's file manager** (2026-12-02), on the song list and
 the song screen, as KaraokeMachine's F10 does: the quickest way to put a package there or take one
 out. It is made first if it is not there yet. Not on iOS or Android, which have nothing that shows

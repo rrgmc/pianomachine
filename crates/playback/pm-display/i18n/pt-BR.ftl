@@ -76,6 +76,7 @@ browser-search-hint = Digite para buscar
 browser-unplayable = Não toca
 browser-unplayable-why = Não toca: { $problem }
 browser-back = Voltar à música
+browser-open-file = Abrir um arquivo
 browser-all = Todas
 browser-recent = Recentes
 browser-column-title = Título

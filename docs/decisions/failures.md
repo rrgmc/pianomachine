@@ -27,7 +27,7 @@ without saying so.
 | MIDI out port missing or disconnected (`midi` feature) | Fall back to the built-in synthesizer with a notice; switch back when the port returns, with a notice. The port list is looked at every second; a failed send counts at once. The title row's port tag says which plays. |
 | MIDI out port listed but will not open (another program holds it) | As missing, with the system's reason in the notice; tried again every second. |
 | MIDI in port missing or disconnected | Stop lighting keys (none stays lit) and end the notes and pedal thru was playing from it (none hangs), show a notice; reconnect when it returns, with a notice. |
-| A loose file has more than 16 channels' worth of parts (several ports) | Automatic parts are per channel, as the synthesizer hears them, so ports sharing a channel share a part; a package's selectors can still split them by track. |
+| A song by channel has more than 16 channels' worth of parts (several ports) | Automatic parts are per channel, as the synthesizer hears them, so ports sharing a channel share a part; a package's selectors can still split them by track. |
 | No system font found | Draw text in SDL's debug font, with a notice saying so (until 2026-12-02 it said to set `PM_FONT`, which the README now says). |
 | The API's port is in use (another PianoMachine) | Start without the API, with a notice naming the port; everything else works. |
 | A song sent to the API does not read | Refuse it in the reply, with the reason; what is on the screen stays. |
