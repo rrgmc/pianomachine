@@ -59,7 +59,8 @@ keyboard and the text.
   speed. `Frame::y_of` maps now to `line_y` and the past below it, down to `hit_y`;
   `Frame::past_us` is the gap's time and `Frame::gone` a moment that has reached the keys. A key
   lights while its note sounds, from the line; without the line `line_y` is `hit_y` and all of
-  this is what it was. They are grouped by part and each group is
+  this is what it was. A box of the all-parts grid (`Inside::Box`) keeps `line_y` at `hit_y`
+  whatever the setting says, so the grid never spends its small height on the gap. They are grouped by part and each group is
   drawn by its part's view. **Only the parts played are drawn, and with none played nothing falls
   at all** (`sort_notes`): no column shows a note, no drum guide falls and `drum_strip` gives no
   strip, so the screen is its columns' keyboards and nothing else. Notes in no part are drawn

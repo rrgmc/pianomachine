@@ -1397,6 +1397,22 @@ impl Screen {
         drawn
     }
 
+    /// Where the moment to play lies in a stage whose notes fall from `top` to `hit_y`, the top of
+    /// its keys: [`Screen::HIT_LINE_US`] of fall above the keys with the hit line on, and the keys
+    /// themselves otherwise.
+    ///
+    /// A box of the all-parts grid never takes the line, whatever the setting says: a box is
+    /// small, so the gap would take a good part of the height it has for notes, and nobody plays
+    /// from the grid, which is there to watch every part at once.
+    fn line_y(&self, hit_line: bool, inside: Inside<'_>, (top, hit_y): (f32, f32)) -> f32 {
+        if !hit_line || matches!(inside, Inside::Box(_)) {
+            return hit_y;
+        }
+        // Above the line the notes fall at the speed they always do: the gap is added below.
+        let gap = Self::HIT_LINE_US as f32 / (self.lookahead() + Self::HIT_LINE_US) as f32;
+        hit_y - (hit_y - top) * gap
+    }
+
     /// Draws one frame of `shown` at `now_us` into a stage `(width, height)`, from its top left,
     /// `inside` saying whether it is the whole stage, a box of the grid labeled with its kind, or
     /// [a row of columns](Shown::row_columns); neither of the last two keeps a lyrics row.
@@ -1430,13 +1446,7 @@ impl Screen {
         let numbers: Vec<u8> = kept.as_ref().map_or_else(|| vec![0], |(_, n)| n.clone());
         let keys_h = self.keys_height(height);
         let hit_y = height - keys_h;
-        let line_y = if shown.is_some_and(|s| s.hit_line) {
-            // Above the line the notes fall at the speed they always do: the gap is added below.
-            let gap = Self::HIT_LINE_US as f32 / (self.lookahead() + Self::HIT_LINE_US) as f32;
-            hit_y - (hit_y - top) * gap
-        } else {
-            hit_y
-        };
+        let line_y = self.line_y(shown.is_some_and(|s| s.hit_line), inside, (top, hit_y));
 
         canvas.set_draw_color(rgb(crate::ui::theme::STAGE));
         canvas.fill_rect(FRect::new(0.0, 0.0, width, height))?;
@@ -3871,6 +3881,29 @@ mod tests {
         };
         assert_eq!(plain.past_us(), 0);
         assert_eq!(pass_boxes(&plain, &notes, Keys::White).count(), 0);
+    }
+
+    #[test]
+    fn the_hit_line_leaves_the_boxes_of_the_grid_alone() {
+        let screen = Screen::default();
+        // A 3 s lookahead and 650 of fall: the 250 ms gap is 50 of it.
+        let fall = (0.0, 650.0);
+        assert_eq!(screen.line_y(true, Inside::Stage, fall), 600.0);
+        assert_eq!(screen.line_y(true, Inside::Row, fall), 600.0);
+        assert_eq!(screen.line_y(false, Inside::Stage, fall), 650.0);
+        let label = ColumnLabel {
+            chip: "Keys".to_string(),
+            name: "",
+            typing: false,
+            color: Screen::EVERY_COLOR,
+            icons: &[],
+            side: 10.0,
+        };
+        assert_eq!(
+            screen.line_y(true, Inside::Box(&label), fall),
+            650.0,
+            "a box of the grid keeps its notes falling to its keys"
+        );
     }
 
     #[test]

@@ -1013,6 +1013,10 @@ start** (2026-12-03).
 - **Off by default**: the keys' edge is what players of piano trainers know. With
   [the note timing](playback.md#a-note-reaches-the-keys-when-it-is-heard), the crossing is when the
   note is heard either way.
+- **The boxes of the all-parts grid never show the line** (2026-12-04): a box is small, so the
+  250 ms gap would take a good part of the height it has for notes, and nobody plays from a box;
+  the grid is there to watch every part at once. Notes in a box fall to its keys as they do with
+  the line off. The player's own columns show the line as always.
 
 ## The last chord can be named in the columns' corner
 
