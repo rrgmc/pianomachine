@@ -815,9 +815,11 @@ fn draw_button(
             0.0
         }
         + label_w;
-    // Centered; a label too long for its button starts at the left and is cut.
+    // Centered; a label too long for its button starts at the left and is cut. A picture alone
+    // is always centered: the room it wants is most of a small square button, and holding it off
+    // the left edge pushed it over the right one, cutting it.
     let pad = scale.pt(6.0);
-    let mut x = (r.x + (r.w - content) / 2.0).max(r.x + pad);
+    let mut x = content_x(r, content, pad, label.is_empty());
     if let Some(glyph) = glyph {
         pen.glyph(
             glyph,
@@ -832,6 +834,18 @@ fn draw_button(
         draw_label(canvas, small, label, room, ink, Align::Left)?;
     }
     Ok(())
+}
+
+/// Where a button's content starts: centered in `r`, but a face carrying words that is too long
+/// for its button starts at `pad` from the left and is cut short there. A picture alone is
+/// centered however little room is left, since it is never cut short.
+fn content_x(r: FRect, content: f32, pad: f32, picture_alone: bool) -> f32 {
+    let centered = r.x + (r.w - content) / 2.0;
+    if picture_alone {
+        centered
+    } else {
+        centered.max(r.x + pad)
+    }
 }
 
 /// Draws `words` in `font` on one line in `r`, centered up and down, cut short with an ellipsis
@@ -1476,6 +1490,31 @@ impl SidePanel {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_picture_alone_stays_centered_in_a_button_too_small_to_pad_it() {
+        // A small square button: the picture wants more than the button's room less its padding.
+        let r = FRect::new(100.0, 0.0, 22.0, 22.0);
+        let (content, pad) = (17.6, 6.0);
+        let x = content_x(r, content, pad, true);
+        assert!(
+            (x - (r.x + (r.w - content) / 2.0)).abs() < 0.01,
+            "the picture is centered"
+        );
+        assert!(
+            x + content <= r.x + r.w + 0.01,
+            "and ends inside the button"
+        );
+        // Words too long for the button still start at the left, and are cut there.
+        let x = content_x(r, 40.0, pad, false);
+        assert!((x - (r.x + pad)).abs() < 0.01, "words start at the left");
+        // Words that fit are centered, as before.
+        let x = content_x(r, 4.0, pad, false);
+        assert!(
+            (x - (r.x + 9.0)).abs() < 0.01,
+            "and a short face is centered"
+        );
+    }
 
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     enum Hit {
