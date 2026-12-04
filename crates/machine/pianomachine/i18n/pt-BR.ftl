@@ -197,6 +197,7 @@ notice-last-chord-off = Último acorde no canto das colunas desligado
 notice-played-chord-on = Acorde que você toca nomeado acima das teclas
 notice-played-chord-off = Acorde que você toca sem nome
 notice-chord-split = Mão esquerda abaixo de { $key }
+notice-note-timing = Tempo das notas { $ms } ms
 notice-lyrics-off = Letra desligada
 notice-note-names-on = Nomes das notas ligados
 notice-note-names-off = Nomes das notas desligados

@@ -78,6 +78,10 @@ pub struct Shared {
     /// The output latency the device reported in the last callback, in microseconds: how far
     /// ahead of being heard the audio is rendered, and so how far ahead MIDI messages are due.
     pub output_latency_us: AtomicU64,
+    /// How long after [`Shared::position_us`] is stored the position it gives is heard, in
+    /// microseconds of the wall clock: what is left of the buffer just rendered, plus the output
+    /// latency. The screen runs this far behind the reports to show what is heard.
+    pub heard_lag_us: AtomicU64,
 }
 
 /// Plays a song through a synthesizer into audio buffers.
@@ -208,6 +212,16 @@ impl Player {
                 }
             }
         }
+        // The buffer's last frame, where the position now is, is heard at its end.
+        let rendered =
+            Duration::from_nanos(frames_done * 1_000_000_000 / u64::from(self.sample_rate));
+        let lag = match heard_at {
+            Some(at) => (at + rendered).saturating_duration_since(Instant::now()),
+            None => rendered,
+        };
+        self.shared
+            .heard_lag_us
+            .store(lag.as_micros() as u64, Ordering::Relaxed);
     }
 
     /// Advances the song by `frames` frames of time, sending what falls due.
@@ -957,6 +971,19 @@ mod tests {
         // The controller at 5 ms falls in the block from frame 192 (4 ms) to 256 (5.33 ms):
         // it is sent as that block starts, so due when the block is heard.
         assert_eq!(due[2], heard + Duration::from_millis(4));
+    }
+
+    #[test]
+    fn the_lag_to_the_sound_counts_the_buffer_and_the_output() {
+        let (mut player, _commands, _retired, shared) = player();
+        player.set_heard_at(Instant::now() + Duration::from_millis(40));
+        // 480 frames at 48 kHz: 10 ms, whose last is heard 50 ms from now.
+        player.render(&mut [0.0; 960], 2);
+        let lag = shared.heard_lag_us.load(Ordering::Relaxed);
+        assert!((45_000..=50_000).contains(&lag), "{lag}");
+        // Without the device's timestamps, only the buffer is known.
+        player.render(&mut [0.0; 960], 2);
+        assert_eq!(shared.heard_lag_us.load(Ordering::Relaxed), 10_000);
     }
 
     #[test]

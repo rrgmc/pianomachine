@@ -83,6 +83,8 @@ pub enum SideHit {
     PlayedChord,
     /// The split that says which keys are the left hand, up (`true`) or down a semitone.
     ChordSplit(bool),
+    /// The falling notes a step later (`true`) or earlier against the sound.
+    NoteTiming(bool),
     /// When the screen is kept from sleeping.
     ScreenOn(ScreenOn),
     /// The chords the columns show.
@@ -183,6 +185,8 @@ pub struct PanelState {
     pub column_names: Vec<String>,
     /// The bank playing, by name.
     pub bank: String,
+    /// How much later than the sound the falling notes land, in milliseconds.
+    pub note_timing_ms: i16,
     /// How the recommended bank's download is going, while it downloads.
     pub bank_status: Option<String>,
     /// What can be done with the bank.
@@ -388,6 +392,16 @@ impl Rows<'_> {
 /// A transpose's words, its sign always shown.
 fn signed(value: i8) -> String {
     format!("{value:+}")
+}
+
+/// A note timing's number, its sign shown but for none.
+#[must_use]
+pub fn signed_ms(ms: i16) -> String {
+    if ms == 0 {
+        "0".to_owned()
+    } else {
+        format!("{ms:+}")
+    }
 }
 
 impl SidePanelLayout {
@@ -792,6 +806,22 @@ fn settings(rows: &mut Rows, state: &PanelState) {
             Control::Button(download, SideHit::DownloadBank),
         );
     }
+    let (timing, timing_hint) = (w("panel-note-timing"), w("panel-note-timing-hint"));
+    let timing_value = words
+        .msg_with(
+            "panel-note-timing-value",
+            &[("ms", signed_ms(state.note_timing_ms).into())],
+        )
+        .into_owned();
+    rows.row(
+        &timing,
+        Some(&timing_hint),
+        Control::Stepper(
+            timing_value,
+            SideHit::NoteTiming(false),
+            SideHit::NoteTiming(true),
+        ),
+    );
     rows.end();
     if let Some(midi) = &state.midi {
         let (out, input, change, none) = (

@@ -51,6 +51,7 @@ Never commit a path to a bank.
 |---|---|
 | `task run SONG=… [PART=1,3] [MUTE=2]` | the app, release build, playing those parts and muting those; options after `--` |
 | `task run-midi SONG=… -- --midi-out NAME --midi-in NAME` | the same, built with the `midi` feature |
+| `task latency` | how far behind the audio thread the sound is heard on the default output (the lag the falling notes allow for) |
 | `task midi-ports` | the MIDI outputs and inputs, as `--midi-out` and `--midi-in` match them |
 | `task screenshot SONG=… AT=30` | draws the screen 30 seconds into the song, into `screenshot.bmp` |
 | `task builder DIR=… -- --init` | the PM Package Builder, starting to curate a folder; `task builder` alone opens the folder opened last (`-- --pick` to choose) |

@@ -202,6 +202,7 @@ notice-last-chord-off = Last chord in the columns' corner off
 notice-played-chord-on = The chord you play named above the keys
 notice-played-chord-off = The chord you play not named
 notice-chord-split = Left hand below { $key }
+notice-note-timing = Note timing { $ms } ms
 notice-lyrics-off = Lyrics off
 notice-note-names-on = Note names on
 notice-note-names-off = Note names off
