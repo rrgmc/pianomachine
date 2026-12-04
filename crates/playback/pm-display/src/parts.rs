@@ -129,10 +129,14 @@ pub enum PartsHit {
     OpenEvery,
     /// A part's column chip: to the next column.
     Column(usize),
-    /// One column fewer (`false`) or one more.
-    Columns(bool),
-    /// One column a row fewer (`false`), every column on one row under the first, or one more.
-    RowColumns(bool),
+    /// A cell of the grid picker: the columns stand in `rows` rows of `columns`, so there are
+    /// `rows * columns` of them.
+    Grid {
+        /// How many rows, from 1.
+        rows: u8,
+        /// How many columns a row, from 1.
+        columns: u8,
+    },
     /// A part's number: it is picked out on every column, and the cursor goes to it.
     Number(usize),
     /// Anywhere else on a part's row: the cursor to it.
@@ -276,17 +280,9 @@ impl PartsLayout {
         scale.pt(points).min(width * 0.6)
     }
 
-    /// The roomiest density whose rows all fit a body `height` pixels high, with `view`'s parts,
-    /// in a window `width` pixels wide, which says how wide the panel is and so whether the
-    /// columns' block takes one line or two.
+    /// The roomiest density whose rows all fit a body `height` pixels high, with `view`'s parts.
     #[must_use]
-    pub fn density(
-        text: &Text,
-        (scale, locale): (Scale, Locale),
-        (width, height): (f32, f32),
-        view: &PartsView,
-    ) -> Density {
-        let words = crate::words::messages(locale);
+    pub fn density(scale: Scale, height: f32, view: &PartsView) -> Density {
         let header = SidePanel::at_right(FRect::new(0.0, 0.0, 100.0, height), 100.0, scale, false);
         let room = header.body.h;
         // The slim panel has no second line for the roles. Past compact the list scrolls: the
@@ -298,8 +294,7 @@ impl PartsLayout {
                 continue;
             }
             chosen = Some(d);
-            let body_w = Self::body_width(scale, (d, view.slim), width);
-            if Self::content_height(text, words, scale, (d, body_w), view) <= room {
+            if Self::content_height(scale, d, view) <= room {
                 break;
             }
         }
@@ -308,33 +303,13 @@ impl PartsLayout {
 
     /// The width the panel takes in a window `size`, between bars `height` apart.
     #[must_use]
-    pub fn width_for(
-        text: &Text,
-        (scale, locale): (Scale, Locale),
-        (width, height): (f32, f32),
-        view: &PartsView,
-    ) -> f32 {
-        let density = Self::density(text, (scale, locale), (width, height), view);
+    pub fn width_for(scale: Scale, (width, height): (f32, f32), view: &PartsView) -> f32 {
+        let density = Self::density(scale, height, view);
         Self::width(scale, (density, view.slim), width)
     }
 
-    /// How wide the panel's body is in `density`, `slim` or not, in a window `width` pixels wide:
-    /// its width less the room either side of it.
-    fn body_width(scale: Scale, (density, slim): (Density, bool), width: f32) -> f32 {
-        let panel = Self::width(scale, (density, slim), width);
-        SidePanel::at_right(FRect::new(0.0, 0.0, panel, 100.0), panel, scale, false)
-            .body
-            .w
-    }
-
-    /// How tall everything under the header is in `density`, the panel's body `body_w` wide.
-    fn content_height(
-        text: &Text,
-        words: &Catalog,
-        scale: Scale,
-        (density, body_w): (Density, f32),
-        view: &PartsView,
-    ) -> f32 {
+    /// How tall everything under the header is in `density`.
+    fn content_height(scale: Scale, density: Density, view: &PartsView) -> f32 {
         let count = (view.parts.len() + usize::from(view.lyrics.is_some())) as f32;
         let rows = count * (row_h(scale, density) + row_gap(scale, density))
             + (0..view.parts.len())
@@ -346,11 +321,7 @@ impl PartsLayout {
         } else {
             0.0
         };
-        columns_h(text, words, scale, body_w, view)
-            + rows
-            + scale.pt(8.0)
-            + scale.target()
-            + by_channel
+        columns_h(scale) + rows + scale.pt(8.0) + scale.target() + by_channel
     }
 
     /// Lays out the panel at the right of `area`, `over` the stage or beside it, scrolled down by
@@ -366,7 +337,7 @@ impl PartsLayout {
     ) -> Self {
         let s = scale;
         let words = crate::words::messages(locale);
-        let density = Self::density(text, (s, locale), (area.w, area.h), view);
+        let density = Self::density(s, area.h, view);
         let width = Self::width(s, (density, view.slim), area.w);
         let panel = SidePanel::at_right(area, width, s, over);
         let t = s.target();
@@ -374,12 +345,12 @@ impl PartsLayout {
         let mut kinds = Vec::new();
         let mut notes = Vec::new();
         // A scroll kept from when the rows were longer is let go.
-        let content_h = Self::content_height(text, words, s, (density, panel.body.w), view);
+        let content_h = Self::content_height(s, density, view);
         let scroll = scroll.min((content_h - panel.body.h).max(0.0));
         let top = panel.body.y - scroll;
         let (x, w) = (panel.body.x, panel.body.w);
         let mut y = top;
-        y = columns(&mut rows, text, words, (x, y, w), view);
+        y = columns(&mut rows, words, (x, y, w), view);
         if let Some(lyrics) = view.lyrics {
             let rect = FRect::new(x, y, w, row_h(s, density));
             let lay = RowLayout {
@@ -676,113 +647,104 @@ pub fn all_opened(view: &PartsView) -> bool {
     !view.parts.is_empty() && (0..view.parts.len()).all(|i| view.opened.contains(&i))
 }
 
-/// How tall the columns' block at the top is, with the room under it: one line, or two where
-/// [the columns a row](per_row_shown) show and do not fit beside the columns in a block `w` wide.
-fn columns_h(text: &Text, words: &Catalog, scale: Scale, w: f32, view: &PartsView) -> f32 {
-    let lines = if per_row_shown(view) && !per_row_beside(text, words, scale, w, view) {
-        2.0 * scale.target() + scale.pt(6.0)
+/// How many cells a side [the grid picker](columns) has: three, so the columns it lays out are
+/// at most [`Screen::MAX_COLUMNS`], and every shape it offers is one the stage can draw.
+pub const GRID_SIDE: u8 = 3;
+
+/// How tall the columns' block at the top is, with the room under it: the picker's own height,
+/// or a line where that is taller.
+fn columns_h(scale: Scale) -> f32 {
+    grid_side(scale).max(scale.target()) + 2.0 * scale.pt(6.0) + scale.pt(10.0)
+}
+
+/// The side of one of the picker's cells, in pixels: a bigger one on a touch screen, where a
+/// cell is tapped rather than clicked.
+fn grid_cell(scale: Scale) -> f32 {
+    if scale.touch {
+        scale.pt(22.0)
     } else {
-        scale.target()
+        scale.pt(16.0)
+    }
+}
+
+/// The gap between two of the picker's cells, in pixels.
+fn grid_gap(scale: Scale) -> f32 {
+    scale.pt(3.0)
+}
+
+/// The picker's own side, in pixels: [`GRID_SIDE`] cells with the gaps between them.
+fn grid_side(scale: Scale) -> f32 {
+    let cells = f32::from(GRID_SIDE);
+    cells * grid_cell(scale) + (cells - 1.0) * grid_gap(scale)
+}
+
+/// The shape the columns stand in: how many rows, and how many columns a row. Both are at most
+/// [`GRID_SIDE`], which the app keeps true of the columns and the columns a row it sets.
+#[must_use]
+pub fn grid_shape(columns: u8, row_columns: u8) -> (u8, u8) {
+    let columns = columns.max(1);
+    let across = if row_columns == 0 {
+        columns
+    } else {
+        row_columns
     };
-    lines + 2.0 * scale.pt(6.0) + scale.pt(10.0)
+    let across = across.clamp(1, GRID_SIDE);
+    (columns.div_ceil(across).clamp(1, GRID_SIDE), across)
 }
 
-/// Whether the columns' block says how many columns fall on a row: only with more than one
-/// column, since one column is one a row whatever the setting says.
-fn per_row_shown(view: &PartsView) -> bool {
-    view.columns > 1
-}
-
-/// Whether the columns a row fit the same line as the columns in a block `w` pixels wide: both
-/// labels and both steppers, with the room between them. A narrow panel, or a long word, puts
-/// them on a line of their own under the columns instead.
-fn per_row_beside(text: &Text, words: &Catalog, scale: Scale, w: f32, view: &PartsView) -> bool {
-    if !per_row_shown(view) {
-        return false;
-    }
-    let columns = ui::stepper_width(scale, text, &view.columns.to_string())
-        + text.small().width(&words.msg(columns_key(view)));
-    let per_row = ui::stepper_width(scale, text, &per_row_value(words, view))
-        + text.small().width(&words.msg("panel-row-columns"));
-    w - 2.0 * scale.pt(12.0) >= columns + per_row + 3.0 * scale.gap()
-}
-
-/// The key of the columns' own label: the slim panel's line is too short for the whole name.
-fn columns_key(view: &PartsView) -> &'static str {
-    if view.slim {
-        "panel-columns-short"
-    } else {
-        "panel-columns"
-    }
-}
-
-/// What the columns a row stepper shows: how many, or *All* for every column on one row.
-fn per_row_value(words: &Catalog, view: &PartsView) -> String {
-    if view.row_columns == 0 {
-        words.msg("panel-row-columns-all").into_owned()
-    } else {
-        view.row_columns.to_string()
-    }
-}
-
-/// Lays out the columns' block at the top of the panel, at `y` across `x` to `x + w`: how many,
-/// with a stepper, and under it, with more than one column, how many fall on a row. Returns
-/// where what follows starts.
+/// Lays the columns' block out at the top of the panel, at `y` across `x` to `x + w`: the grid
+/// picker, a cell a column, with its label left of it. Returns where what follows starts.
 fn columns(
     layer: &mut Layer<PartsHit>,
-    text: &Text,
     words: &Catalog,
     (x, y, w): (f32, f32, f32),
     view: &PartsView,
 ) -> f32 {
     let s = layer.scale;
-    let t = s.target();
-    let h = columns_h(text, words, s, w, view) - s.pt(10.0);
+    let h = columns_h(s) - s.pt(10.0);
     layer.fill(FRect::new(x, y, w, h), theme::STAGE, s.pt(10.0));
-    let inner = FRect::new(x + s.pt(12.0), y + s.pt(6.0), w - s.pt(24.0), t);
-    // The columns a row go at the right of the columns' own line where they fit beside them, and
-    // on a line of their own under them where they do not; the columns keep the room left.
-    let beside = per_row_beside(text, words, s, w, view);
-    let mut line = inner;
-    if per_row_shown(view) {
-        let own = if beside {
-            inner
-        } else {
-            FRect::new(inner.x, inner.y + t + s.pt(6.0), inner.w, t)
-        };
-        let value = per_row_value(words, view);
-        let right = layer.stepper(
-            text,
-            own,
-            &value,
-            (PartsHit::RowColumns(false), PartsHit::RowColumns(true)),
-        );
-        let label = words.msg("panel-row-columns");
-        let from = if beside {
-            (right - s.gap() - text.small().width(&label)).max(own.x)
-        } else {
-            own.x
-        };
-        layer.label(
-            FRect::new(from, own.y, (right - s.gap() - from).max(0.0), t),
-            &label,
-            Size::Small,
-            theme::INK,
-            if beside { Align::Right } else { Align::Left },
-        );
-        if beside {
-            line = FRect::new(inner.x, inner.y, (from - s.gap() - inner.x).max(0.0), t);
+    let inner = FRect::new(
+        x + s.pt(12.0),
+        y + s.pt(6.0),
+        w - s.pt(24.0),
+        h - 2.0 * s.pt(6.0),
+    );
+    let (cell, gap, side) = (grid_cell(s), grid_gap(s), grid_side(s));
+    let left = inner.x + inner.w - side;
+    let top = inner.y + (inner.h - side) / 2.0;
+    // A cell is on where a column stands on it: the columns fill the shape row by row, so a
+    // short last row leaves its own cells off, as the stage leaves that room to the row above.
+    let (rows, across) = grid_shape(view.columns, view.row_columns);
+    for row in 0..GRID_SIDE {
+        for column in 0..GRID_SIDE {
+            let rect = FRect::new(
+                left + f32::from(column) * (cell + gap),
+                top + f32::from(row) * (cell + gap),
+                cell,
+                cell,
+            );
+            let on = row < rows && column < across && row * across + column < view.columns;
+            layer.button(
+                rect,
+                ("", None),
+                Style::Cell,
+                on,
+                PartsHit::Grid {
+                    rows: row + 1,
+                    columns: column + 1,
+                },
+            );
         }
     }
-    let right = layer.stepper(
-        text,
-        line,
-        &view.columns.to_string(),
-        (PartsHit::Columns(false), PartsHit::Columns(true)),
+    let line = FRect::new(
+        inner.x,
+        inner.y + (inner.h - s.target()) / 2.0,
+        (left - s.gap() - inner.x).max(0.0),
+        s.target(),
     );
     layer.label(
-        FRect::new(line.x, line.y, (right - s.gap() - line.x).max(0.0), t),
-        &words.msg(columns_key(view)),
+        line,
+        &words.msg("panel-grid"),
         Size::Small,
         theme::INK,
         Align::Left,
@@ -1342,8 +1304,23 @@ mod tests {
         layout.hit(r.x + r.w / 2.0, r.y + r.h / 2.0)
     }
 
+    /// The picker's cells that are on, as (row, column) from 1, in the order they are laid out.
+    fn cells_on(layout: &PartsLayout) -> Vec<(u8, u8)> {
+        layout
+            .rows
+            .widgets
+            .iter()
+            .filter_map(|w| match (w.hit, &w.kind) {
+                (Some(PartsHit::Grid { rows, columns }), Kind::Button { on: true, .. }) => {
+                    Some((rows, columns))
+                }
+                _ => None,
+            })
+            .collect()
+    }
+
     #[test]
-    fn the_columns_a_row_show_beside_the_columns_or_on_a_line_under_them() {
+    fn the_grid_picker_lights_a_cell_a_column() {
         let lines = parts(4);
         let lay_out = |columns: u8, row_columns: u8| {
             PartsLayout::new(
@@ -1359,50 +1336,33 @@ mod tests {
                 0.0,
             )
         };
-        let many = lay_out(3, 0);
+        let four = lay_out(4, 2);
         assert_eq!(
-            click(&many, PartsHit::RowColumns(true)),
-            Some(PartsHit::RowColumns(true))
-        );
-        assert!(
-            rect_of(&many, PartsHit::RowColumns(false)).y
-                > rect_of(&many, PartsHit::Columns(false)).y,
-            "under the columns"
-        );
-        let one = lay_out(1, 0);
-        assert!(
-            !one.rows
+            four.rows
                 .widgets
                 .iter()
-                .any(|w| matches!(w.hit, Some(PartsHit::RowColumns(_)))),
-            "one column is one a row whatever the setting says"
+                .filter(|w| matches!(w.hit, Some(PartsHit::Grid { .. })))
+                .count(),
+            usize::from(GRID_SIDE * GRID_SIDE),
+            "every cell is there to pick, whatever the shape"
         );
-        assert!(
-            one.content_h < many.content_h,
-            "the block is a line shorter without it"
+        assert_eq!(cells_on(&four), [(1, 1), (1, 2), (2, 1), (2, 2)]);
+        let shape = PartsHit::Grid {
+            rows: 2,
+            columns: 3,
+        };
+        assert_eq!(click(&four, shape), Some(shape), "a cell is its own shape");
+        assert_eq!(
+            cells_on(&lay_out(5, 3)),
+            [(1, 1), (1, 2), (1, 3), (2, 1), (2, 2)],
+            "a short last row leaves its own cells off"
         );
-        // A panel wide enough keeps them on the columns' own line.
-        let crowd = parts(12);
-        let wide = PartsLayout::new(
-            &Text::debug(),
-            (Scale::new(1.0, false), Locale::English),
-            FRect::new(0.0, 0.0, 1280.0, 720.0),
-            &PartsView {
-                columns: 3,
-                row_columns: 2,
-                ..view(&crowd)
-            },
-            false,
-            0.0,
+        assert_eq!(
+            cells_on(&lay_out(3, 0)),
+            [(1, 1), (1, 2), (1, 3)],
+            "every column on one row"
         );
-        assert!(wide.panel.rect.w > many.panel.rect.w, "a wider panel");
-        let per_row = rect_of(&wide, PartsHit::RowColumns(false));
-        let columns = rect_of(&wide, PartsHit::Columns(false));
-        assert!(
-            (per_row.y - columns.y).abs() < 0.5,
-            "on the columns' own line"
-        );
-        assert!(per_row.x > columns.x, "right of the columns");
+        assert_eq!(cells_on(&lay_out(1, 0)), [(1, 1)], "one column, one cell");
     }
 
     #[test]
@@ -1485,7 +1445,10 @@ mod tests {
             PartsHit::Solo(2),
             PartsHit::Role(2, Role::Off),
             PartsHit::Solo(4),
-            PartsHit::Columns(true),
+            PartsHit::Grid {
+                rows: 1,
+                columns: 1,
+            },
             PartsHit::Select(0),
             PartsHit::Reset,
             PartsHit::Rotate,
@@ -1665,8 +1628,14 @@ mod tests {
                 PartsHit::Pin,
                 PartsHit::Slim,
                 PartsHit::Timelines,
-                PartsHit::Columns(false),
-                PartsHit::Columns(true),
+                PartsHit::Grid {
+                    rows: 1,
+                    columns: 1,
+                },
+                PartsHit::Grid {
+                    rows: 3,
+                    columns: 3,
+                },
             ];
             hits.extend([PartsHit::Role(0, Role::Play), PartsHit::Role(1, Role::Off)]);
             for hit in hits {
@@ -1749,7 +1718,13 @@ mod tests {
     fn the_columns_lead_the_panel_and_by_channel_ends_it() {
         let list = parts(6);
         let layout = lay_out(&list, false, 720.0, 0.0);
-        let columns = rect_of(&layout, PartsHit::Columns(true));
+        let columns = rect_of(
+            &layout,
+            PartsHit::Grid {
+                rows: 1,
+                columns: 1,
+            },
+        );
         let first = rect_of(&layout, PartsHit::Select(0));
         let views = rect_of(&layout, PartsHit::Views);
         let by_channel = rect_of(&layout, PartsHit::ByChannel);

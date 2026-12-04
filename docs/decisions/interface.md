@@ -149,9 +149,11 @@ as pictures; the roles, the columns and By channel go. Once a song is set up the
 are seldom touched, but which part is which and soloing one to hear it are still wanted, in a panel
 narrow enough to leave the notes most of the window. The tab steps too, so a tablet reaches it.
 
-**How many columns there are is set at the top of the Parts panel; By channel is at its foot**
-(2026-12-02; the stepper was in the View panel). Which column a part falls on is set in the Parts
-panel, so how many columns there are belongs beside it, on one line above the parts. The columns'
+**The columns' shape is set at the top of the Parts panel; By channel is at its foot**
+(2026-12-02; the stepper was in the View panel, and is [a grid
+picker](display.md#the-columns-and-the-columns-a-row-are-set-together-by-picking-a-shape-on-a-grid-picker)
+since 2026-12-05). Which column a part falls on is set in the Parts
+panel, so how the columns stand belongs beside it, above the parts. The columns'
 names stay in the View panel: they are set once a song's columns are, not while trying parts out,
 and a line of them a column would push the parts down. By channel is seldom changed once a song
 is set up, so it moves under Reset and Views, out of the way of the parts.
@@ -580,12 +582,13 @@ alone in its column, so its middle-click is the free one). A last column whose p
 them played shows no notes and reads as empty, so another column beside it would leave a dimmed
 octave between; the part takes it instead.
 
-**Alt+`-` and Alt+`=`, or the Columns stepper at the end of the control strip, take a column away and
-add one; Alt+`0` puts every part on the first column and keeps the columns** (2026-12-01; the stepper
-is in the View panel since 2026-12-02). Alt is
+**Alt+`-` and Alt+`=` take a column away and add one; Alt+`0` puts every part on the first column
+and keeps the columns** (2026-12-01; the stepper moved from the control strip to the View panel on
+2026-12-02, and to the Parts panel, as a grid picker, on 2026-12-05). Alt is
 already the columns' modifier, and `-` and `=` already step the speed: the same keys with Alt step
-the columns. The stepper is the strip's last group, so a narrow window leaves it off before By
-channel. `--columns N` and `--column R:N,N` (parts on column R) set them at the start.
+the columns. They are kept beside the picker, which offers only rectangles, so every count from one
+to nine can still be asked for. `--columns N` and `--column R:N,N` (parts on column R) set them at
+the start.
 
 **The control strip starts with Play/Pause and Stop, drawn as icons** (2026-12-02; replaced 2026-12-02 by [the layout](#one-layout-for-the-mouse-and-for-touch), whose
 bottom bar holds them). Playing is

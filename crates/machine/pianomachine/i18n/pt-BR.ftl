@@ -192,12 +192,7 @@ columns-no-part = Não há parte { $part }
 columns-alone = A parte { $part } já está sozinha na coluna
 columns-nothing-to-rotate = Uma coluna: nada para girar
 columns-at-most = No máximo { $count } colunas
-columns-per-row = { $count ->
-    [one] Uma coluna por linha
-   *[other] { $count } colunas por linha
- }
-columns-per-row-all = Todas as colunas numa linha
-columns-per-row-at-most = No máximo { $count } colunas por linha
+columns-grid = Grade { $rows } × { $columns }
 columns-at-least = Pelo menos uma coluna
 columns-rotated-left = Colunas giradas para a esquerda
 columns-rotated-right = Colunas giradas para a direita

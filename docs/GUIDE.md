@@ -256,8 +256,8 @@ high as how busy it is there, with a line where the song is now. The roles and t
 timeline lines up with the others. They are on at first; press it again to hide them.
 PianoMachine remembers which you chose.
 
-Above the parts is how many [columns](#more-columns) there are, with **−** and **+**, and under
-it, with more than one column, how many fall on a [row](#more-columns) (**All** at first). Under
+Above the parts is **Grid**, the three-by-three picker that lays the
+[columns](#more-columns) out: click a cell to stand them in that many rows of that many. Under
 the parts are **Reset** and **Views**, and at the foot **By channel**, which switches to the parts
 by channel (see below). **All parts**, which shows every part, is in the title row, left of
 **Parts**, so it is in reach with the panel closed too.
@@ -318,15 +318,20 @@ are colored by part, each name is drawn in its part's color.
 A part with many notes can crowd the others. You can have several columns side by side, each
 with its own keyboard, and put each part on the one you want.
 
-- **Alt+=** and **Alt+-**, or **Columns** **+** and **−** at the top of the Parts panel,
-  add a column and take one away, up to nine. The keys narrow to share the window; a column whose
+- **Grid**, at the top of the Parts panel, is a picker three cells a side: click the cell at the
+  second row of the second column for a 2 × 2 grid, the one at the first row of the third column
+  for three side by side, the one at the third row of the first column for three stacked one above
+  the other. The columns fill the shape row by row, a cell a column, and the cells show which
+  stand where. One cell is one column, nine the most there can be.
+- **Alt+=** and **Alt+-** add a column and take one away, up to nine. The keys narrow to share the window; a column whose
   keys get too narrow to read says **Too narrow** across its top, until you widen the window or
   take a column away.
   Taking one away removes an empty column if there is one; otherwise the last column's parts move to
   the one before it.
 - Each part's column chip in the Parts panel shows which column it falls on, in the column's color.
-  Click it, or press **Alt** + number, to move the part to the next column (after the last it goes
-  back to the first). This does not change its role. Clicking a part's **I play** or **Shown**
+  Click it, or press **Alt** + number, to move the part to the next column. It walks only the
+  columns in use and the first empty one after them, so a part never lands far out in an empty
+  grid; after that one it goes back to the first. This does not change its role. Clicking a part's **I play** or **Shown**
   button when the part already has that role does the same.
 - **Alt+Shift** + number, a **right-click** on the part's column chip or a **middle-click** on its
   View puts that part alone on a new column at the right, and plays it. When no other part is
@@ -353,21 +358,20 @@ with its own keyboard, and put each part on the one you want.
   shows at the top of the column, after its number. It moves with the column's parts when you rotate
   the columns, and a view keeps it. If you take a column away by mistake, the next column you add gets
   its name back (until you reset the parts or close the song).
-- **Columns a row.** With more than one column, **Per row** in the Parts panel, beside **Columns**
-  where the panel is wide enough and under it where it is not, says how many columns stand side by
-  side on a row: **All**, at first, keeps them all on one row, as they have always been. Set 2, and
-  the third column starts a row of its own under the first two; set 1, and every column has a row to
+- **Rows of columns.** A grid taller than one row stands the columns in rows: pick 2 × 2 and the
+  third column starts a row of its own under the first two; pick 3 × 1 and every column has a row to
   itself, one under the other. Each row is a stage of its own, with its own keyboard, and the rows
   share the height evenly; the lyrics stay one row across the top. With more than one row each
   column is framed, keys and all, since a column of one row meets a different one on the row
   under it. A column keeps its number, its color and its name whichever row it falls on, and with
-  **All parts** beside your columns it is the first of them. The rows are shorter than the whole
+  **All parts** beside your columns it is the first of them, and since it stands on a cell of its
+  own the last row can run one column longer than the grid says. The rows are shorter than the whole
   screen, so with **Boxes and rows at full speed** (the View panel, on at first) each shows a
   little less of what is coming and the notes fall at the speed you are used to. PianoMachine
   remembers the choice.
 - Start with `--columns 3`, or `--column 2:3,4` to put parts 3 and 4 on column 2; `--column-name
-  "2:Left hand"` names column 2; `--columns-per-row 2` starts with two columns a row (`all` for
-  one row).
+  "2:Left hand"` names column 2; `--columns-per-row 2` starts with two columns a row, from 1 to 3
+  (`all` for one row, where there are no more than three).
 
 ### Views
 

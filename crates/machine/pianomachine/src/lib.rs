@@ -49,11 +49,14 @@
 //! and closes the Parts panel.
 //!
 //! There can be **several columns** side by side, so a part with many notes does not bury the
-//! others. Alt+`-` and Alt+`=`, or the Parts panel's Columns stepper, take one away and
+//! others. The Parts panel's Grid picker, three cells a side, lays them out: a click on the cell
+//! at row R, column C stands them in R rows of C, so there are R × C of them, and a cell is on
+//! where a column stands on it. Alt+`-` and Alt+`=` take one away and
 //! add one, as many as the window has room for; taking one away takes the rightmost empty column,
 //! or puts the last column's parts on the one before it. A part played has a column chip in the
 //! Parts panel, in its column's color with several columns: a click on it, Alt with its number, or
-//! Alt+Enter on the cursor, moves the part to the next column; Alt+Shift with its number, or
+//! Alt+Enter on the cursor, moves the part to the next column, walking the columns in use and the
+//! first empty one after them; Alt+Shift with its number, or
 //! Alt+Shift+Enter, a right-click on its chip or a middle-click on its View, puts it alone on a
 //! new column and plays it, or on the last column if no other part is played there. Only the parts played fall, on
 //! whichever column: each column's keys run over only the notes of its own parts played, and a
@@ -61,9 +64,8 @@
 //! the columns: every part moves to the next column and the last column's to the first, so the
 //! columns trade places (1 to 2, 2 to 3, 3 to 1); Alt+`[` rotates them the other way.
 //! Alt+`0` moves every part back to the first column; `--columns N` and `--column C:N,N` (parts on
-//! column R, from 1) set them at the start. The Parts panel's Per row stepper, under Columns with
-//! more than one column, says **how many columns stand on a row**: All, at first, keeps them all
-//! on one row, and a smaller number wraps the rest onto rows under it, each row a stage of its own
+//! column R, from 1) set them at the start. A grid taller than one row says **how many columns
+//! stand on a row**: the rest wrap onto rows under it, each row a stage of its own
 //! with its own keys. It is remembered, and `--columns-per-row N|all` sets it at the start.
 //! **R**, or Reset in the Parts panel, puts every part back as the song opened; the
 //! first press only asks ("Sure?"), and a second within a few seconds confirms it.
@@ -188,7 +190,7 @@ use pm_audio::{AudioOutput, Command};
 use pm_display::{
     BrowserFrame, BrowserHit, BrowserLayout, BrowserView, ControlHit, Controls, DrumLane,
     DrumLanes, HelpSection, HelpSheet, LyricsView, Overlay, PartLine, Scheme, Screen, Shown,
-    SongFilter, Text, draw_browser,
+    SongFilter, Text, draw_browser, parts,
 };
 use pm_display::{
     ChoiceHit, Every, FrameHit, FrameView, LyricsLine, Notice, PanelId, PanelState, PartsHit,
@@ -666,7 +668,7 @@ fn parse_args(
         hit_line: settings.display.hit_line,
         every_grid: settings.display.every_grid,
         grid_speed: settings.display.grid_speed,
-        row_columns: settings.display.row_columns,
+        row_columns: settings.display.row_columns.min(parts::GRID_SIDE),
         narrow_lanes: settings.display.narrow_lanes,
         last_chord: settings.display.last_chord,
         played_chord: settings.display.played_chord,
@@ -875,7 +877,7 @@ fn parse_args(
             }
             Some("--columns-per-row") => {
                 let value = it.next();
-                let most = Screen::MAX_COLUMNS;
+                let most = parts::GRID_SIDE;
                 args.row_columns = match value.as_ref().and_then(|s| s.to_str()) {
                     Some("all") => 0,
                     Some(count) => match count.parse() {
@@ -1421,6 +1423,29 @@ struct Loaded {
     hash: Option<Arc<str>>,
 }
 
+/// The columns a row that `columns` columns need to stand in a shape [the grid
+/// picker](parts::GRID_SIDE) can draw, or `None` where the shape they stand in already is one:
+/// at most as many a row as the picker is wide, in at most as many rows as it is tall. 0 is every
+/// column on one row, which the picker draws where there are no more than it is wide.
+fn fit_row_columns(columns: u8, row_columns: u8) -> Option<u8> {
+    let side = parts::GRID_SIDE;
+    let across = if row_columns == 0 {
+        columns
+    } else {
+        row_columns
+    };
+    let across = across.max(1);
+    if across <= side && columns.div_ceil(across) <= side {
+        return None;
+    }
+    // The fewest rows that hold them, so the columns stay as wide as they can.
+    Some(if columns <= side {
+        0
+    } else {
+        columns.div_ceil(columns.div_ceil(side))
+    })
+}
+
 impl Loaded {
     fn new(song: Song, parts: Parts) -> Self {
         let count = parts.parts.len();
@@ -1479,21 +1504,53 @@ impl Loaded {
         self.drum_solo = [false; DrumLane::ALL.len()];
     }
 
-    /// Moves `part` to the next column, from the last back to the first; with `back`, to the
-    /// one before. Never makes a column: a click on the part's column chip, or Alt with the part's
-    /// number.
+    /// How far right a chip can move what is on it, as a column from 0: the last column anything
+    /// else stands on, and one past it where there is one, so a click can always open the next
+    /// column but never lands past the columns in use. `except` is what is being moved, which
+    /// does not hold its own column; [`usize::MAX`] for the Lyrics line, which holds none.
+    ///
+    /// The columns the grid lays out are a room to fill, not a count to step through: without
+    /// this, a chip in a 3 × 3 grid would walk a part through nine columns, six of them empty.
+    fn column_reach(&self, except: usize) -> u8 {
+        let used = (0..self.column.len())
+            .filter(|&part| part != except)
+            .map(|part| self.column[part])
+            .chain(std::iter::once(self.lyrics_column).filter(|_| except != usize::MAX))
+            .max()
+            .unwrap_or(0);
+        (used + 1).min(self.columns - 1)
+    }
+
+    /// Moves `part` to the next column, from [the last in use](Loaded::column_reach) back to the
+    /// first; with `back`, to the one before. Never makes a column: a click on the part's column
+    /// chip, or Alt with the part's number.
     fn step_column(&mut self, part: usize, back: bool) {
-        let columns = self.columns;
+        let round = self.column_reach(part) + 1;
         if let Some(column) = self.column.get_mut(part) {
-            let step = if back { columns - 1 } else { 1 };
-            *column = (*column + step) % columns;
+            let step = if back { round - 1 } else { 1 };
+            *column = (*column % round + step) % round;
         }
     }
 
-    /// Moves the Lyrics line to the next column, from the last back to the first: a click on its
-    /// column chip.
+    /// Moves the Lyrics line to the next column, from [the last in
+    /// use](Loaded::column_reach) back to the first: a click on its column chip.
     fn step_lyrics_column(&mut self) {
-        self.lyrics_column = (self.lyrics_column + 1) % self.columns.max(1);
+        let round = self.column_reach(usize::MAX) + 1;
+        self.lyrics_column = (self.lyrics_column % round + 1) % round;
+    }
+
+    /// Makes the columns `columns`, from 1 to [`Screen::MAX_COLUMNS`]: one at a time, so the
+    /// parts on a column taken away move to the one before it, and a column added takes back the
+    /// name of the last one taken away. A cell of the Parts panel's grid picker.
+    fn set_columns(&mut self, columns: u8) -> Result<(), String> {
+        let columns = columns.clamp(1, Screen::MAX_COLUMNS);
+        while self.columns > columns {
+            self.remove_column()?;
+        }
+        while self.columns < columns {
+            self.add_column()?;
+        }
+        Ok(())
     }
 
     /// Puts the Lyrics line alone on a column, right of the others, where the lyrics are drawn
@@ -2825,6 +2882,7 @@ impl App {
         }
         let columns = loaded.columns;
         if columns != before {
+            self.fit_row_columns();
             self.notify(say_with("columns-count", &[("count", columns.into())]));
         }
     }
@@ -3631,8 +3689,7 @@ impl App {
         let body_h =
             self.frame_size.1 - SongFrame::title_h(self.scale) - SongFrame::bar_h(self.scale);
         let width = PartsLayout::width_for(
-            &self.text,
-            (self.scale, words::locale()),
+            self.scale,
             (self.frame_size.0, body_h),
             &self.parts_view(&lines, named.as_deref()),
         );
@@ -3862,12 +3919,7 @@ impl App {
             PartsHit::Reset => self.reset_parts(),
             PartsHit::Rotate => self.control(ControlHit::RotateColumns),
             PartsHit::Views => self.open_views(),
-            PartsHit::Columns(more) => self.control(if more {
-                ControlHit::MoreColumns
-            } else {
-                ControlHit::FewerColumns
-            }),
-            PartsHit::RowColumns(more) => self.step_row_columns(more),
+            PartsHit::Grid { rows, columns } => self.set_grid(rows, columns),
         }
     }
 
@@ -5512,26 +5564,39 @@ impl App {
 
     /// One column a row more or fewer (the Parts panel), remembered: under one, every column
     /// goes back on one row, as it does without the setting.
-    fn step_row_columns(&mut self, more: bool) {
-        let most = Screen::MAX_COLUMNS;
-        if more && self.row_columns >= most {
-            return self.notify(say_with(
-                "columns-per-row-at-most",
-                &[("count", most.into())],
-            ));
-        }
-        self.row_columns = if more {
-            self.row_columns + 1
-        } else {
-            self.row_columns.saturating_sub(1)
+    fn set_grid(&mut self, rows: u8, across: u8) {
+        let Some(loaded) = &mut self.loaded else {
+            return;
         };
-        let columns = self.row_columns;
-        self.remember(|s| s.display.row_columns = columns);
-        self.notify(if columns == 0 {
-            say("columns-per-row-all")
-        } else {
-            say_with("columns-per-row", &[("count", columns.into())])
-        });
+        if let Err(why) = loaded.set_columns(rows * across) {
+            return self.notify(why);
+        }
+        // One row is every column on one row, whatever comes to stand there: the every column
+        // beside them is one more, and it has nowhere else to go.
+        self.set_row_columns(if rows == 1 { 0 } else { across });
+        self.notify(say_with(
+            "columns-grid",
+            &[("rows", rows.into()), ("columns", across.into())],
+        ));
+    }
+
+    /// How many columns stand on a row, remembered.
+    fn set_row_columns(&mut self, row_columns: u8) {
+        self.row_columns = row_columns;
+        self.remember(|s| s.display.row_columns = row_columns);
+    }
+
+    /// Keeps the columns a row a shape [the grid picker](parts::GRID_SIDE) can draw, after a
+    /// column was added or taken away: at most as many a row as the picker is wide, and never so
+    /// few that the columns need more rows than it is tall. The shape the fewest rows hold them
+    /// in, so the columns stay as wide as they can.
+    fn fit_row_columns(&mut self) {
+        let Some(columns) = self.loaded.as_ref().map(|l| l.columns) else {
+            return;
+        };
+        if let Some(fit) = fit_row_columns(columns, self.row_columns) {
+            self.set_row_columns(fit);
+        }
     }
 
     /// The grid's boxes falling as fast as the whole stage, or each at the whole lookahead (the
@@ -8139,21 +8204,76 @@ mod tests {
     }
 
     #[test]
-    fn shift_click_on_the_play_box_steps_through_the_columns_there_are() {
+    fn the_columns_a_row_keep_the_grid_a_shape_the_picker_can_draw() {
+        // Every column on one row, while there are no more than the picker is wide.
+        assert_eq!(fit_row_columns(1, 0), None);
+        assert_eq!(fit_row_columns(3, 0), None);
+        // A column more than that wraps: the fewest rows that hold them.
+        assert_eq!(fit_row_columns(4, 0), Some(2), "2 + 2");
+        assert_eq!(fit_row_columns(5, 0), Some(3), "3 + 2");
+        assert_eq!(fit_row_columns(9, 0), Some(3), "3 + 3 + 3");
+        // A shape the picker can draw is left as it is, columns stacked one a row included.
+        assert_eq!(fit_row_columns(3, 1), None, "three rows of one");
+        assert_eq!(fit_row_columns(6, 2), None, "three rows of two");
+        assert_eq!(fit_row_columns(5, 3), None, "3 + 2");
+        // Past what it can draw, the shape is found again.
+        assert_eq!(
+            fit_row_columns(4, 1),
+            Some(2),
+            "four rows of one is one too many"
+        );
+        assert_eq!(
+            fit_row_columns(8, 2),
+            Some(3),
+            "four rows of two is one too many"
+        );
+    }
+
+    #[test]
+    fn a_column_chip_steps_through_the_columns_in_use_and_one_past_them() {
         let mut loaded = two_parts();
         loaded.step_column(0, false);
         assert_eq!(loaded.column, [0, 0], "one column: nowhere to go");
         loaded.columns = 3;
         loaded.step_column(0, false);
+        assert_eq!(loaded.column, [1, 0], "the first column with nothing on it");
         loaded.step_column(0, false);
-        assert_eq!(loaded.column, [2, 0]);
+        assert_eq!(
+            loaded.column,
+            [0, 0],
+            "back to the first: column 3 is further than anything reaches"
+        );
+        loaded.column[1] = 1;
         loaded.step_column(0, false);
-        assert_eq!(loaded.column, [0, 0], "from the last back to the first");
+        loaded.step_column(0, false);
+        assert_eq!(loaded.column, [2, 1], "a part on column 2 opens column 3");
+        loaded.step_column(0, false);
+        assert_eq!(
+            loaded.column,
+            [0, 1],
+            "from the last in use back to the first"
+        );
         assert_eq!(loaded.columns, 3, "a click makes no column");
         loaded.step_column(1, true);
-        assert_eq!(loaded.column, [0, 2], "the wheel down steps back");
+        assert_eq!(loaded.column, [0, 0], "the wheel down steps back");
         loaded.step_column(5, false);
-        assert_eq!(loaded.column, [0, 2], "no such part: nothing moves");
+        assert_eq!(loaded.column, [0, 0], "no such part: nothing moves");
+    }
+
+    #[test]
+    fn the_grid_picker_makes_and_takes_away_columns_one_at_a_time() {
+        let mut loaded = two_parts();
+        assert_eq!(loaded.set_columns(4), Ok(()));
+        assert_eq!(loaded.columns, 4);
+        loaded.column = vec![3, 2];
+        assert_eq!(loaded.set_columns(2), Ok(()));
+        assert_eq!(loaded.columns, 2);
+        assert!(
+            loaded.column.iter().all(|&column| column < loaded.columns),
+            "the parts on the columns taken away move onto the columns left"
+        );
+        assert_eq!(loaded.set_columns(0), Ok(()), "clamped, never refused");
+        assert_eq!(loaded.columns, 1);
     }
 
     #[test]

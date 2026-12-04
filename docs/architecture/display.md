@@ -366,12 +366,12 @@ where the name starts to the left of the row's buttons, the part's color mixed t
 `theme::STAGE`. `Compact`
 is wider (460 or 480 points), never more than 60% of the window, so the names keep their room.
 Past it the rows scroll (`max_scroll`, `scroll_to` to keep a part in view). Over the rows is
-the columns' stepper; under them, Reset ("Sure?" while armed) and Views (with
+the grid picker; under them, Reset ("Sure?" while armed) and Views (with
 the view's name once one is put back), and at the foot the By channel switch. The header has the
 title, the timelines
 button (`PartsHit::Timelines`, `Glyph::Timelines`), a Pin chip and Close.
 A width button (`PartsHit::Slim`, `Glyph::Narrower` or `Glyph::Wider`) sits beside Close.
-`PartsView::slim` lays out the slim panel (270 or 320 points, never `Full`): the columns' stepper,
+`PartsView::slim` lays out the slim panel (270 or 320 points, never `Full`): the grid picker,
 rows of number, light, kind picture, name and a `Glyph::More` button (`PartsHit::Open`), the
 buttons under them as pictures (`PartsHit::OpenEvery` first, `Glyph::Expand`, or `Glyph::Collapse`
 once `parts::all_opened`, then `Glyph::Restart` and `Glyph::Views`), the pin as a picture, the
@@ -422,11 +422,21 @@ of the grid, are framed by `draw_column_frame` in `ROW_COLUMN_FRAME`, from the t
 its foot, keys included. The line notes reach and the hit line are drawn span by span, over the
 keyboards drawn and the lane strips (`Stage::strips`) rather than across the whole width.
 
-In the Parts panel, `columns` lays the block out and `per_row_beside` says whether the columns a
-row fit the columns' own line: it measures both labels (`Text::small`) and both steppers
-(`ui::stepper_width`) against the body's width. `columns_h` asks the same, so the height reserved
-and the lines drawn agree; `content_height` and `density` therefore take the panel's body width,
-and `density` and `width_for` take the text and the locale to measure with.
+In the Parts panel, `columns` lays the block out: the *Grid* label, and right of it the picker,
+`parts::GRID_SIDE` cells a side (`grid_cell`, `grid_gap`, `grid_side`; a bigger cell on a touch
+screen). Each cell is a `Style::Mini` button carrying `PartsHit::Grid { rows, columns }`, from 1,
+and is on where a column stands on it: `grid_shape` reads the shape from `PartsView::columns` and
+`PartsView::row_columns` (0 is one row), clamped to the picker, and the columns fill it row by row,
+so a short last row leaves its own cells off. The block is as tall as the picker or a line,
+whichever is taller (`columns_h`), and nothing in it is measured against the panel's width, so
+`content_height` takes only the density and `density` and `width_for` take neither the text nor the
+locale.
+
+The app turns a cell into both settings (`App::set_grid`): `Loaded::set_columns` adds or takes away
+columns one at a time, so a column taken away moves its parts as `remove_column` does, and the
+columns a row become the cell's column, or 0 for a shape one row tall. `fit_row_columns` keeps the
+pair drawable after Alt+`-` and Alt+`=` (`App::change_columns`), and `Loaded::column_reach` caps
+what a column chip can reach at the last column in use and one past it.
 
 Each picture in a column's label is an `Icon` (the part's number, its kind and ink);
 `draw_column_number` returns where it drew each, kept in `Screen::icon_spots` (moved to the stage's
