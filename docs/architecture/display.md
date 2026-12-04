@@ -377,15 +377,18 @@ every column); `sort_notes` gives the every column a list of its own, holding th
 they fall in the strip once, and again on their own column when it is a column of drums. With no part played the every column is alone on the screen, the
 parts' own columns being all empty (`columns_kept`), so it takes the whole width.
 
-**The grid** (`Shown::every_grid`, the app's `App::every_grid`) replaces the every column while it
-is alone: `Screen::grid_cells` groups the parts with notes by `PartKind` (`Screen::part_kinds`,
+**The grid** (`Shown::every_grid`, the app's `App::every_grid`) replaces the every column, alone
+or beside the columns played: `Screen::grid_cells` groups the parts with notes by `PartKind` (`Screen::part_kinds`,
 from each part's program, kept by `for_song`) in `GRID_ORDER`, and `grid_rects` lays the boxes out
-in whole pixels. `draw_grid` draws the lyrics row once, then each box as a stage of its own:
+in whole pixels, in `Screen::grid_width`: the whole stage alone, else the every column's share
+(at least `GRID_BESIDE`). Beside, `draw_beside_grid` first draws the columns played right of it as a
+stage of their own (`beside_shown`: no every column, no lyrics), moving their spots to the stage's
+pixels, and `pad_hit` sends a click right of the grid there. `draw_grid` draws the lyrics row once, then each box as a stage of its own:
 `draw_stage` in a viewport of the box with `cell_shown`, the box's parts played on one column,
 with no lyrics, held chord or drum guides, so a box gets its own keys, auto-fit and drum lanes
 from the same code as a column. A box's label (`ColumnLabel::chip`) is its kind's name
 (`screen-grid-*`) and is not named by a click; `note_spots` are moved from the box's pixels to the
-stage's, and `pad_hit` finds the box first. The box holding `Overlay::parts_cursor` is framed by
+stage's, and `pad_hit` finds the box first; `box_spots` keeps each box's falling area and parts for `grid_box_hit`. The box holding `Overlay::parts_cursor` is framed by
 `draw_inner_frame`.
 
 Each picture in a column's label is an `Icon` (the part's number, its kind and ink);

@@ -509,6 +509,11 @@ screen, not what could be.
 which parts fall there, so they are where the eye goes to pick one, and unlike the notes they stay
 put. The rest of the label still names the column.
 
+**A click in a box of the grid off its notes selects the box's next part** (2026-12-04), round to
+the first after the last, or its first when the selected part is in another box. The notes fall
+and are thin, so stepping through a box's parts by clicking anywhere in it is easier than catching
+one; a click on a note still picks that note's part.
+
 **A middle-click on a part's Roll box moves it to the next column and plays it** (2026-12-01; gone
 2026-12-02 with the Roll box, Shift+click on a played part's Play box doing it in one click). With
 only parts played falling, moving a part aside to see it is two clicks, Column then Play; this is

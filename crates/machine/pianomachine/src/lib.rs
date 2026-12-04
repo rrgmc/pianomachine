@@ -108,9 +108,10 @@
 //! which every part falls; the other columns show the roles as usual, which can be changed
 //! meanwhile, and a second click takes the column away. A right-click, or a long press on a touch
 //! screen, shows that column alone, the whole width. Starting it
-//! also colors the notes by part until it ends, then puts the colors back. Alone, it can be a grid
+//! also colors the notes by part until it ends, then puts the colors back. It can be a grid
 //! instead (Shift+A, the View panel, `--every-grid on|off`): a box per kind of instrument, each
-//! with its own keys. Beside the others, the every column is framed in its own color.
+//! with its own keys, alone or in its place beside the others, where one column is framed in its own
+//! color.
 //! **F1** and **F2**, or the View panel's Colors, choose the color scheme: by pitch class or by
 //! part; `--colors pitch|part` at the start. **F3**, or the View panel's Softer colors, draws
 //! every note color at 45% of its brightness, for a screen that glares less;
@@ -415,7 +416,7 @@ struct Args {
     beat_lines: bool,
     /// Whether notes are played as they cross a line above the keys at the start (`--hit-line`).
     hit_line: bool,
-    /// Whether All parts, alone, is a grid of a box per kind of instrument at the start
+    /// Whether All parts is a grid of a box per kind of instrument at the start
     /// (`--every-grid`).
     every_grid: bool,
     /// Whether the grid's boxes fall as fast as the whole stage at the start (`--grid-speed`).
@@ -505,6 +506,16 @@ fn port_arg(option: &str, value: Option<std::ffi::OsString>) -> Result<String> {
 }
 
 /// A key's name with its octave, as the keyboard writes it: `C4` for middle C.
+/// The part a click off a note in a box of the grid picks among the box's `parts`: the one after
+/// `focus` when it is among them, round to the first after the last, else the first.
+fn next_in_box(parts: &[usize], focus: Option<usize>) -> Option<usize> {
+    let at = focus.and_then(|focus| parts.iter().position(|&p| p == focus));
+    match at {
+        Some(at) => parts.get((at + 1) % parts.len()).copied(),
+        None => parts.first().copied(),
+    }
+}
+
 fn split_name(key: u8) -> String {
     format!(
         "{}{}",
@@ -2007,7 +2018,7 @@ struct App {
     beat_lines: bool,
     /// Whether notes are played as they cross a line above the keys (the View panel).
     hit_line: bool,
-    /// Whether All parts, alone, is a grid of a box per kind of instrument (the View panel,
+    /// Whether All parts is a grid of a box per kind of instrument (the View panel,
     /// Shift+A).
     every_grid: bool,
     /// Whether the grid's boxes fall as fast as the whole stage, each showing less ahead (the
@@ -4807,6 +4818,14 @@ impl App {
             .map(|(_, part)| part);
         if let Some(part) = pressed.or_else(|| self.screen.column_note_hit(x, y)) {
             self.show_part(part);
+            return;
+        }
+        // Off a note in a box of the grid, each click picks the box's next part, round again.
+        if let Some(parts) = self.screen.grid_box_hit(x, y) {
+            let focus = self.loaded.as_ref().map(Loaded::focus);
+            if let Some(part) = next_in_box(&parts, focus) {
+                self.show_part(part);
+            }
         }
     }
 
@@ -5045,7 +5064,7 @@ impl App {
         }));
     }
 
-    /// All parts, alone, as a grid of a box per kind of instrument or as one column (the View
+    /// All parts as a grid of a box per kind of instrument or as one column (the View
     /// panel, Shift+A), remembered.
     fn toggle_every_grid(&mut self) {
         self.every_grid = !self.every_grid;
@@ -6975,6 +6994,16 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_click_in_a_box_off_its_notes_picks_its_parts_in_turn() {
+        use super::next_in_box;
+        assert_eq!(next_in_box(&[2, 5, 7], None), Some(2));
+        assert_eq!(next_in_box(&[2, 5, 7], Some(4)), Some(2), "focus elsewhere");
+        assert_eq!(next_in_box(&[2, 5, 7], Some(2)), Some(5));
+        assert_eq!(next_in_box(&[2, 5, 7], Some(7)), Some(2), "round again");
+        assert_eq!(next_in_box(&[], Some(1)), None);
+    }
+
     use super::*;
 
     #[test]

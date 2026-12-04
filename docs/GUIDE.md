@@ -118,7 +118,8 @@ The screen shows the parts you play. A song opens with none played and **All par
 so you see the whole song first, as a grid of its instruments, and the Parts panel open, whatever
 panel was open over the last song; **Reset** goes back to that.
 Clicking a part's row in the Parts panel, one of its falling notes, or its picture in a column's
-label (or a box's of the grid, below), selects it. To keep another
+label (or a box's of the grid, below), selects it. Clicking a box of the grid off its notes selects
+its parts one after another, a part a click. To keep another
 part in view, play it on [another column](#more-columns), beside the one you learn. The
 drums are always the last part of a song opened as a file, wherever they start.
 
@@ -151,12 +152,13 @@ tap does what a click does, and a **long press** (half a second) what a right-cl
 part, so you can tell the parts apart, and puts your colors back when it ends; **Pitch** still
 switches to colors by pitch in the meantime.
 
-Alone, the whole song can be shown as a **grid** instead: turn on **All parts as a grid** in the
+All parts can be shown as a **grid** instead: turn on **All parts as a grid** in the
 View panel, or press **Shift+A**. Each kind of instrument gets a box of its own (all the pianos in
 one, all the basses in another, the guitars, the strings, the voices and so on, the drums last in
 their lanes), each named at its top left with its parts' pictures, and each with its own keyboard
 fitted to what it plays, so the bass and the strings are not squeezed onto one wide keyboard. A
-song with a single kind of instrument stays one column. While the Parts panel is open, the box
+song with a single kind of instrument stays one column. With parts of your own played, the grid
+takes the All parts column's place, left of your columns, in at least two fifths of the width. While the Parts panel is open, the box
 holding the selected part is framed in blue, as a column is. With **Grid at full speed** (the
 View panel; on at first, or `--grid-speed off`), notes in a box fall as fast as on the whole
 screen, each box showing a little less of what is coming; turn it off to see the whole three
@@ -773,7 +775,7 @@ program, recenter a stray pitch bend) and its `default_transpose` are applied wh
 | **[** / **]** | Click quieter, louder |
 | **L** | Lyrics on or off |
 | **K** / **Shift+K** | Note names, repeated names |
-| **Shift+A** | All parts alone as a grid |
+| **Shift+A** | All parts as a grid |
 | **Z** | Auto-fit the keyboard |
 | **F1** / **F2** | Color by pitch, by part |
 | **F3** | Softer note colors |
