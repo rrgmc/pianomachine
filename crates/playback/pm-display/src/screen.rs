@@ -509,10 +509,17 @@ impl Screen {
     /// A box of [the grid](Shown::every_grid)'s share of its height the keys take; see
     /// [`Screen::grid_keys_h`].
     const GRID_KEYS_SHARE: f32 = 0.12;
-    /// The shortest the keys of a box of [the grid](Shown::every_grid) get, in pixels: low enough
-    /// that a small box is mostly falling notes, high enough that a white key stays
-    /// [`NARROW_WHITE`] wide.
-    const GRID_KEYS_MIN: f32 = 36.0;
+    /// How tall the keys of a box of [the grid](Shown::every_grid) are asked to be at the least,
+    /// in pixels: a comfortable keyboard, which a box only short of room gives up (see
+    /// [`Screen::grid_keys_h`]).
+    const GRID_KEYS_WANT: f32 = 36.0;
+    /// The shortest the keys of a box of [the grid](Shown::every_grid) get, in pixels, however
+    /// tight the box: a strip the eye can still read as a keyboard under the notes.
+    const GRID_KEYS_MIN: f32 = 12.0;
+    /// The most of a box of [the grid](Shown::every_grid)'s height its keys take while they are
+    /// being lifted to [`Screen::GRID_KEYS_WANT`]: past this the keys would crowd out the notes
+    /// falling, which is what the box is read for.
+    const GRID_KEYS_LIFT: f32 = 0.18;
     /// The tallest the keys of a box of [the grid](Shown::every_grid) get, in pixels.
     const GRID_KEYS_MAX: f32 = 120.0;
 
@@ -838,17 +845,29 @@ impl Screen {
         (height * 0.18).clamp(60.0, 200.0)
     }
 
-    /// How tall the keys are in a box of [the grid](Shown::every_grid) `height` pixels tall: a
-    /// smaller share than a stage's, and down to a much shorter floor. The grid is where a player
-    /// looks for which part an instrument they hear is on, so what matters in a box is the notes
-    /// falling, not the keys under them or the letters on either: the keys give their room to the
-    /// falling area, and a key or a note too small for its letter simply loses it.
+    /// How tall the keys are in a box of [the grid](Shown::every_grid) `height` pixels tall:
+    /// [`Screen::GRID_KEYS_SHARE`] of it, a smaller share than a stage's. The grid is where a
+    /// player looks for which part an instrument they hear is on, so what matters in a box is the
+    /// notes falling, not the keys under them or the letters on either: the keys give their room
+    /// to the falling area, and a key or a note too small for its letter simply loses it.
     ///
-    /// The floor keeps a white key at least [`NARROW_WHITE`] wide (the keys cap a white key at
-    /// [`Screen::MAX_WHITE_SHARE`] of their height), so a box never warns that it is too narrow
-    /// on account of its keys being short.
+    /// A box short of that share is lifted to [`Screen::GRID_KEYS_WANT`], a keyboard that still
+    /// reads, but only as far as [`Screen::GRID_KEYS_LIFT`] of the box: a grid of many small boxes
+    /// keeps its notes falling and lets the keys go down to a strip
+    /// [`Screen::GRID_KEYS_MIN`] tall. A white key is capped against the keys' height
+    /// ([`Screen::max_white`]), which holds it at [`NARROW_WHITE`] however short they are.
     fn grid_keys_h(height: f32) -> f32 {
-        (height * Self::GRID_KEYS_SHARE).clamp(Self::GRID_KEYS_MIN, Self::GRID_KEYS_MAX)
+        let want = (height * Self::GRID_KEYS_SHARE).min(Self::GRID_KEYS_MAX);
+        want.max(Self::GRID_KEYS_WANT.min(height * Self::GRID_KEYS_LIFT))
+            .max(Self::GRID_KEYS_MIN)
+    }
+
+    /// The widest a white key gets under keys `keys_h` pixels tall: [`Screen::MAX_WHITE_SHARE`] of
+    /// their height, never under [`NARROW_WHITE`], so keys shortened to fit a small box of
+    /// [the grid](Shown::every_grid) leave the notes above them wide enough to read. A stage's
+    /// keys are tall enough that the floor never binds.
+    fn max_white(keys_h: f32) -> f32 {
+        (keys_h * Self::MAX_WHITE_SHARE).max(NARROW_WHITE)
     }
 
     /// The height the keys take in the stage being drawn, `height` pixels tall: [what it is told
@@ -2138,7 +2157,7 @@ impl Screen {
                 &kinds,
                 keys_x,
                 room - keys_x,
-                keys_h * Self::MAX_WHITE_SHARE,
+                Self::max_white(keys_h),
             )
         };
         let boards: Vec<Keyboard> = match &fit {
@@ -3134,13 +3153,7 @@ impl Stage {
     /// The stage with no song: one column of the screen's keys, `room` wide, `keys_h` tall.
     fn bare(range: KeyRange, room: f32, keys_h: f32) -> Self {
         let kinds = vec![ColumnKind::Keys];
-        let boards = lay_out_columns(
-            &[range],
-            &kinds,
-            0.0,
-            room,
-            keys_h * Screen::MAX_WHITE_SHARE,
-        );
+        let boards = lay_out_columns(&[range], &kinds, 0.0, room, Screen::max_white(keys_h));
         Self {
             kinds,
             boards,
@@ -4412,13 +4425,41 @@ mod tests {
                 height - keys > height - Screen::keys_h(height),
                 "the room left over is the falling area's"
             );
-            // Short keys mean narrow notes, as a white key is capped against the keys' height:
-            // never so narrow that the box would call itself too narrow to read.
+            // However short the keys, a white key stays wide enough that the box does not call
+            // itself too narrow to read on account of them.
             assert!(
-                keys * Screen::MAX_WHITE_SHARE >= NARROW_WHITE,
+                Screen::max_white(keys) >= NARROW_WHITE,
                 "a box {height} tall caps a white key at {}",
-                keys * Screen::MAX_WHITE_SHARE
+                Screen::max_white(keys)
             );
+        }
+    }
+
+    #[test]
+    fn a_small_box_of_the_grid_gives_up_its_keys_rather_than_its_falling_notes() {
+        // A roomy box keeps the comfortable keyboard: the share decides, not the floor.
+        assert_eq!(Screen::grid_keys_h(600.0), 72.0);
+        assert_eq!(Screen::grid_keys_h(300.0), 36.0);
+        // Tighter, the keys are lifted toward a keyboard that reads, but never past
+        // `GRID_KEYS_LIFT` of the box, so most of even a small box is notes coming down.
+        for height in [180.0, 140.0, 100.0] {
+            let keys = Screen::grid_keys_h(height);
+            assert!(
+                keys < Screen::GRID_KEYS_WANT,
+                "a box {height} tall shrinks its keys: {keys}"
+            );
+            assert!(
+                keys <= height * Screen::GRID_KEYS_LIFT + 0.01,
+                "a box {height} tall spends {keys} on keys"
+            );
+            assert!(
+                keys > Screen::GRID_KEYS_MIN,
+                "they are still a keyboard, not the bare strip"
+            );
+        }
+        // Whatever the box, the keys never vanish, and never grow back.
+        for height in [60.0, 40.0, 10.0] {
+            assert_eq!(Screen::grid_keys_h(height), Screen::GRID_KEYS_MIN);
         }
     }
 
