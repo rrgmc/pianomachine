@@ -372,12 +372,16 @@ the view's name once one is put back), and at the foot the By channel switch. Th
 title, the timelines
 button (`PartsHit::Timelines`, `Glyph::Timelines`), a Pin chip and Close.
 A width button (`PartsHit::Slim`, `Glyph::Narrower` or `Glyph::Wider`) sits beside Close.
-`PartsView::slim` lays out the slim panel (270 or 320 points, never `Full`): the grid picker,
-rows of number, light, kind picture, name and a `Glyph::More` button (`PartsHit::Open`), the
+`PartsView::slim` lays out the slim panel (270 or 320 points, never `Full`; `SLIM_AT_FIRST` makes
+it the first run's panel on a tablet or a phone): the grid bar,
+rows of number, light, name, the column chip and the role itself, one button in the role's color
+(`Style::SegmentTint`) carrying `PartsHit::Role(index, role.next())`, with a `Glyph::Solo` picture
+beside the light while the part is soloed and a `Style::Plain` button over the name
+(`PartsHit::Open`) opening Solo on a line under it, the
 buttons under them as pictures (`PartsHit::OpenEvery` first, `Glyph::Expand`, or `Glyph::Collapse`
 once `parts::all_opened`, then `Glyph::Restart` and `Glyph::Views`), the pin as a picture, the
 header's own buttons kept, and no By channel. Each part in `PartsView::opened` is taller by `opened_h`, a line under
-its name holding a `Compact` copy of its `RowLayout`'s controls (roles, column chip, Solo).
+its name holding Solo alone, now that the roles and the column are on the row itself.
 `SidePanelLayout::new` takes `(id, over)`: the app passes the Parts panel's pin for every panel. Show every part is the app's `Loaded::play_all`, and `Loaded::every_alone` with it for
 `Every::Alone`; a click on its button turns it on beside the columns or off, a right-click alone
 or off; on a touch screen a tap is the click and a long press (`touch::LONG_PRESS`, fired while
@@ -435,13 +439,24 @@ of the grid, are framed by `draw_column_frame` in `ROW_COLUMN_FRAME`, from the t
 its foot, keys included. The line notes reach and the hit line are drawn span by span, over the
 keyboards drawn and the lane strips (`Stage::strips`) rather than across the whole width.
 
-In the Parts panel, `columns` lays the block out: the *Grid* label, and right of it the picker,
-`parts::GRID_SIDE` cells a side (`grid_cell`, `grid_gap`, `grid_side`; a cell is 32 points on a
-touch screen, where it is tapped, and 16 under a mouse). Each cell is a `Style::Mini` button carrying `PartsHit::Grid { rows, columns }`, from 1,
-and is on where a column stands on it: `grid_shape` reads the shape from `PartsView::columns` and
-`PartsView::row_columns` (0 is one row), clamped to the picker, and the columns fill it row by row,
-so a short last row leaves its own cells off. The block is as tall as the picker or a line,
-whichever is taller (`columns_h`), and nothing in it is measured against the panel's width, so
+In the Parts panel, `grid_bar` lays the bar out into `PartsLayout::head`, a layer of its own under
+the header: the *Grid* label, and right of it a `Style::Plain` chip carrying `PartsHit::GridOpen`,
+on which the shape is drawn small (`chip_cell`, `chip_gap`, `chip_side`; a lit cell is
+`theme::ACCENT`, the rest `theme::LINE`). The bar is a line high (`columns_h`), and the rows are
+laid out under it and clipped to `PartsLayout::body`, which starts below it, so the bar stays where
+it is while they scroll and `content_h` counts only the rows.
+
+`PartsView::grid_open` opens the picker: `picker` lays `parts::GRID_SIDE` cells a side
+(`grid_cell`, `grid_gap`, `grid_side`; a cell is 32 points on a touch screen, where it is tapped,
+and 16 under a mouse) on a `theme::RAISED` box hung under the chip and kept inside the panel, into
+`PartsLayout::picker`, drawn last of all so it lies over the rows. Each cell is a `Style::Cell`
+button carrying `PartsHit::Grid { rows, columns }`, from 1, and is on where a column stands on it
+(`cell_on`): `grid_shape` reads the shape from `PartsView::columns` and `PartsView::row_columns`
+(0 is one row), clamped to the picker, and the columns fill it row by row, so a short last row
+leaves its own cells off. While it is open `PartsLayout::hit` answers from it alone: a cell, or
+`PartsHit::GridClose` anywhere else, which the app turns into closing it and nothing more
+(`App::parts_grid_open`, cleared by every other click and by a song opening). `covers` takes in the
+picker's own rectangle. Nothing in the bar is measured against the panel's width, so
 `content_height` takes only the density and `density` and `width_for` take neither the text nor the
 locale.
 
