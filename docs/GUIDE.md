@@ -323,6 +323,9 @@ with its own keyboard, and put each part on the one you want.
   for three side by side, the one at the third row of the first column for three stacked one above
   the other. The columns fill the shape row by row, a cell a column, and the cells show which
   stand where. One cell is one column, nine the most there can be.
+  A smaller grid moves nothing: a part on a column the grid no longer shows falls on the last
+  column and keeps the one you put it on, so picking a smaller grid by mistake costs only the
+  click that picks the old one back.
 - **Alt+=** and **Alt+-** add a column and take one away, up to nine. The keys narrow to share the window; a column whose
   keys get too narrow to read says **Too narrow** across its top, until you widen the window or
   take a column away.

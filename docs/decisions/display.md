@@ -119,6 +119,13 @@ own parts (its own auto-fit too), and its name over it, so the arrangement reads
     tap that falls short lands in a gap and does nothing rather than picking the cell beside it.
     This is the one place in the panel under the touch target, and it is a choice that is undone
     by picking again.
+  - **A smaller grid moves no part, and a bigger one puts them all back** (2026-12-05). The
+    picker is one click, and a click that collapsed every part onto column 1 would cost a song's
+    whole arrangement; so the grid is a room, not a move. A part past the last column falls on the
+    last, keeping the column it was put on, and the columns a player set come back the moment the
+    grid is big enough to show them. Alt+`-` is still the deliberate way to take a column away and
+    move the parts on it, and rotating settles a part past the columns onto the last one, since it
+    trades the places of the columns drawn.
   - **A count the picker cannot draw is drawn as the nearest shape it can**: the flags and a view
     may still carry any count, and the panel approximates rather than refusing to show it.
   - **Adding a column keeps the shape drawable**: past what the picker holds, the columns a row are

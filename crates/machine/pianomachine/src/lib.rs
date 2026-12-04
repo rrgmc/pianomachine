@@ -1514,8 +1514,8 @@ impl Loaded {
     fn column_reach(&self, except: usize) -> u8 {
         let used = (0..self.column.len())
             .filter(|&part| part != except)
-            .map(|part| self.column[part])
-            .chain(std::iter::once(self.lyrics_column).filter(|_| except != usize::MAX))
+            .map(|part| self.own_column(part))
+            .chain(std::iter::once(self.own_lyrics_column()).filter(|_| except != usize::MAX))
             .max()
             .unwrap_or(0);
         (used + 1).min(self.columns - 1)
@@ -1526,9 +1526,10 @@ impl Loaded {
     /// chip, or Alt with the part's number.
     fn step_column(&mut self, part: usize, back: bool) {
         let round = self.column_reach(part) + 1;
+        let from = self.own_column(part) % round;
         if let Some(column) = self.column.get_mut(part) {
             let step = if back { round - 1 } else { 1 };
-            *column = (*column % round + step) % round;
+            *column = (from + step) % round;
         }
     }
 
@@ -1536,21 +1537,35 @@ impl Loaded {
     /// use](Loaded::column_reach) back to the first: a click on its column chip.
     fn step_lyrics_column(&mut self) {
         let round = self.column_reach(usize::MAX) + 1;
-        self.lyrics_column = (self.lyrics_column % round + 1) % round;
+        self.lyrics_column = (self.own_lyrics_column() % round + 1) % round;
     }
 
-    /// Makes the columns `columns`, from 1 to [`Screen::MAX_COLUMNS`]: one at a time, so the
-    /// parts on a column taken away move to the one before it, and a column added takes back the
-    /// name of the last one taken away. A cell of the Parts panel's grid picker.
-    fn set_columns(&mut self, columns: u8) -> Result<(), String> {
-        let columns = columns.clamp(1, Screen::MAX_COLUMNS);
-        while self.columns > columns {
-            self.remove_column()?;
-        }
-        while self.columns < columns {
-            self.add_column()?;
-        }
-        Ok(())
+    /// Makes the columns `columns`, from 1 to [`Screen::MAX_COLUMNS`]: a cell of the Parts
+    /// panel's grid picker.
+    ///
+    /// A smaller grid only makes the room smaller. No part moves: one past the last column falls
+    /// on the last ([`Loaded::own_column`]) and keeps the column it was put on, so a grid made
+    /// smaller and big again puts every part back where it was. A click that shrinks the grid by
+    /// mistake costs nothing but the click that undoes it; taking a column away with Alt+`-` is
+    /// the deliberate way to move the parts on it ([`Loaded::remove_column`]).
+    fn set_columns(&mut self, columns: u8) {
+        self.columns = columns.clamp(1, Screen::MAX_COLUMNS);
+        self.pad_column_names();
+    }
+
+    /// The column `part` falls on, from 0: the one it was put on, or the last column where that
+    /// is past the columns there are, as the screen draws it.
+    fn own_column(&self, part: usize) -> u8 {
+        self.column
+            .get(part)
+            .copied()
+            .unwrap_or(0)
+            .min(self.columns - 1)
+    }
+
+    /// The column the Lyrics line falls on, from 0, the same way.
+    fn own_lyrics_column(&self) -> u8 {
+        self.lyrics_column.min(self.columns - 1)
     }
 
     /// Puts the Lyrics line alone on a column, right of the others, where the lyrics are drawn
@@ -1559,7 +1574,7 @@ impl Loaded {
     /// there can be.
     fn lyrics_new_column(&mut self) -> Result<(), String> {
         let last = self.columns - 1;
-        let taken = (0..self.column.len()).any(|i| self.column[i] == last && self.played[i]);
+        let taken = (0..self.column.len()).any(|i| self.own_column(i) == last && self.played[i]);
         if last == 0 || taken {
             self.add_column()?;
         }
@@ -1574,12 +1589,13 @@ impl Loaded {
     /// can be, or when the part is alone on the last column and played already; alone there and
     /// not played, it is only played.
     fn new_column(&mut self, part: usize) -> Result<(), String> {
-        let Some(&column) = self.column.get(part) else {
+        if part >= self.column.len() {
             return Err(say_with("columns-no-part", &[("part", (part + 1).into())]));
-        };
+        }
+        let column = self.own_column(part);
         let last = self.columns - 1;
-        let empty =
-            !(0..self.column.len()).any(|i| i != part && self.column[i] == last && self.played[i]);
+        let empty = !(0..self.column.len())
+            .any(|i| i != part && self.own_column(i) == last && self.played[i]);
         if empty && last > 0 {
             if column == last && self.played[part] {
                 return Err(say_with("columns-alone", &[("part", (part + 1).into())]));
@@ -1603,10 +1619,12 @@ impl Loaded {
             return Err(say("columns-nothing-to-rotate"));
         }
         let step = if back { columns - 1 } else { 1 };
-        for column in &mut self.column {
-            *column = (*column + step) % columns;
+        // Rotating settles a part past the columns onto the last one: it moves the columns
+        // drawn, so a part not on one of them has nothing to trade places with.
+        for part in 0..self.column.len() {
+            self.column[part] = (self.own_column(part) + step) % columns;
         }
-        self.lyrics_column = (self.lyrics_column.min(columns - 1) + step) % columns;
+        self.lyrics_column = (self.own_lyrics_column() + step) % columns;
         // A name stays with its column's parts.
         self.pad_column_names();
         let names = &mut self.column_names[..usize::from(columns)];
@@ -1765,7 +1783,7 @@ impl Loaded {
         if part >= self.played.len() {
             return;
         }
-        let column_of = |i: usize| self.column.get(i).copied().unwrap_or(0);
+        let column_of = |i: usize| self.own_column(i);
         let column = column_of(part);
         let alone: Vec<bool> = (0..self.played.len())
             .map(|i| i == part || (self.played[i] && column_of(i) != column))
@@ -1937,7 +1955,7 @@ impl Loaded {
                 played: self.played[i],
                 muted: self.muted[i],
                 solo: self.solo[i],
-                column: self.column[i],
+                column: self.own_column(i),
                 color: (scheme == Scheme::Part).then(|| pm_display::color::soften(colors[i], soft)),
                 sounding: Some(sounding[i]),
                 sings: self.sings[i],
@@ -2012,7 +2030,7 @@ impl Loaded {
                     played: self.played[i],
                     muted: self.muted[i],
                     solo: self.solo[i],
-                    column: self.column[i],
+                    column: self.own_column(i),
                 })
                 .collect(),
             lyrics_column: self.lyrics_column,
@@ -5568,9 +5586,7 @@ impl App {
         let Some(loaded) = &mut self.loaded else {
             return;
         };
-        if let Err(why) = loaded.set_columns(rows * across) {
-            return self.notify(why);
-        }
+        loaded.set_columns(rows * across);
         // One row is every column on one row, whatever comes to stand there: the every column
         // beside them is one more, and it has nowhere else to go.
         self.set_row_columns(if rows == 1 { 0 } else { across });
@@ -8261,19 +8277,49 @@ mod tests {
     }
 
     #[test]
-    fn the_grid_picker_makes_and_takes_away_columns_one_at_a_time() {
+    fn a_smaller_grid_keeps_the_columns_the_parts_were_put_on() {
         let mut loaded = two_parts();
-        assert_eq!(loaded.set_columns(4), Ok(()));
+        loaded.set_columns(4);
         assert_eq!(loaded.columns, 4);
         loaded.column = vec![3, 2];
-        assert_eq!(loaded.set_columns(2), Ok(()));
-        assert_eq!(loaded.columns, 2);
-        assert!(
-            loaded.column.iter().all(|&column| column < loaded.columns),
-            "the parts on the columns taken away move onto the columns left"
+        loaded.set_columns(1);
+        assert_eq!(
+            (loaded.own_column(0), loaded.own_column(1)),
+            (0, 0),
+            "with one column, both parts fall on it"
         );
-        assert_eq!(loaded.set_columns(0), Ok(()), "clamped, never refused");
-        assert_eq!(loaded.columns, 1);
+        assert_eq!(
+            loaded.column,
+            [3, 2],
+            "no part moves: the grid is only smaller"
+        );
+        loaded.set_columns(4);
+        assert_eq!(
+            (loaded.own_column(0), loaded.own_column(1)),
+            (3, 2),
+            "the grid big again puts every part back"
+        );
+        loaded.set_columns(0);
+        assert_eq!(loaded.columns, 1, "clamped, never refused");
+    }
+
+    #[test]
+    fn a_part_past_the_columns_steps_and_rotates_from_the_one_it_falls_on() {
+        let mut loaded = two_parts();
+        loaded.set_columns(4);
+        loaded.column = vec![3, 0];
+        loaded.set_columns(2);
+        loaded.step_column(0, false);
+        assert_eq!(
+            loaded.column[0], 0,
+            "it falls on the last column, so the step is from there"
+        );
+        loaded.column = vec![3, 0];
+        assert_eq!(loaded.rotate_columns(false), Ok(()));
+        assert_eq!(
+            loaded.column[0], 0,
+            "rotating settles it onto the columns drawn"
+        );
     }
 
     #[test]
