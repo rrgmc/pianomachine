@@ -56,7 +56,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [The keyboard fits the parts played](display.md#the-keyboard-fits-the-parts-played)
 - [Auto-fit: the keys can follow the song, in sections of fifteen seconds](display.md#auto-fit-the-keys-can-follow-the-song-in-sections-of-fifteen-seconds)
 - [The keyboard leaves out stray notes](display.md#the-keyboard-leaves-out-stray-notes)
-- [Drums fall in lanes beside the keyboard](display.md#drums-fall-in-lanes-beside-the-keyboard)
+- [Drums are a row of pads, and fall in lanes only on a column of their own](display.md#drums-are-a-row-of-pads-and-fall-in-lanes-only-on-a-column-of-their-own)
 - [A note's color is its pitch class](display.md#a-notes-color-is-its-pitch-class)
 - [Every note color can be drawn softer](display.md#every-note-color-can-be-drawn-softer)
 - [Lyrics are shown as KaraokeMachine shows them](display.md#lyrics-are-shown-as-karaokemachine-shows-them)

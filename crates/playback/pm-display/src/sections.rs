@@ -171,43 +171,11 @@ impl Sections {
         })
     }
 
-    /// The most white keys of a section lasting into `from_us..=until_us`.
-    fn widest_within(&self, from_us: u64, until_us: u64) -> u16 {
-        let first = self
-            .starts
-            .partition_point(|&start| start <= from_us)
-            .saturating_sub(1);
-        let last = self.starts.partition_point(|&start| start <= until_us);
-        self.ranges[first..last.max(first + 1)]
-            .iter()
-            .map(KeyRange::white_keys)
-            .max()
-            .unwrap_or(0)
-    }
-
     /// How many sections there are.
     #[cfg(test)]
     fn len(&self) -> usize {
         self.ranges.len()
     }
-}
-
-/// The most white keys `columns`, side by side, show together at any moment of the song. As a
-/// column's keys change, it counts the wider of its sections on either side for a glide's length
-/// around the change, so a glide on one column while another changes counts both ends.
-pub fn widest_together(columns: &[Sections]) -> u16 {
-    columns
-        .iter()
-        .flat_map(|column| column.starts.iter().copied())
-        .map(|at_us| {
-            let (from, until) = (at_us.saturating_sub(GLIDE_US), at_us + GLIDE_US);
-            columns
-                .iter()
-                .map(|column| column.widest_within(from, until))
-                .sum::<u16>()
-        })
-        .max()
-        .unwrap_or(0)
 }
 
 /// How long the keys take to glide from one section's to the next's, in song time.
@@ -331,29 +299,6 @@ mod tests {
             .collect();
         let sections = Sections::new(notes, 120 * S, AHEAD, KeyRange::fitting, (whole, idle));
         assert_eq!(sections.len(), 1, "{sections:?}");
-    }
-
-    #[test]
-    fn columns_together_count_the_widest_moment_not_each_columns_widest() {
-        // One column wide first and narrow after, the other the other way round.
-        let early: Vec<_> = run(0, 60, 36)
-            .chain(run(0, 60, 83))
-            .chain(run(60, 180, 60))
-            .collect();
-        let late: Vec<_> = run(0, 120, 60)
-            .chain(run(120, 180, 36))
-            .chain(run(120, 180, 83))
-            .collect();
-        let columns = [sections(early, 180), sections(late, 180)];
-        let widest = |s: &Sections| s.ranges.iter().map(KeyRange::white_keys).max().unwrap_or(0);
-        let together = widest_together(&columns);
-        assert!(
-            together < widest(&columns[0]) + widest(&columns[1]),
-            "{together} {columns:?}"
-        );
-        assert!(together >= widest(&columns[0]).max(widest(&columns[1])));
-        // A column alone: its widest section.
-        assert_eq!(widest_together(&columns[..1]), widest(&columns[0]));
     }
 
     #[test]
