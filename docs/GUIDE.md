@@ -317,7 +317,7 @@ are colored by part, each name is drawn in its part's color.
 A part's color is its kind of instrument's, so a piano is the same yellow and a bass the same
 green in every song: keys yellow, bass green, guitar orange, strings red, brass magenta, winds
 teal, synth blue, voice lavender, drums pink, mallets lime and effects tan. Where a song has more
-than one part of a kind, the second and later ones take that color a step deeper or paler, so
+than one part of a kind, the second and later ones take that color a step paler or deeper, so
 three pianos are plainly three pianos and still tell apart.
 
 ### More columns

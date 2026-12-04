@@ -132,12 +132,13 @@ fn family_color(kind: PartKind) -> Rgb {
 }
 
 /// How a kind's parts are told apart: each step past the first moves the kind's color, so the
-/// parts stay plainly of one family while no two are the same. Deep and pale alternate, and the
-/// farthest steps come first, so two pianos are as far apart as the ladder goes.
+/// parts stay plainly of one family while no two are the same. Pale and deep alternate, the pale
+/// step first, and the farthest steps come first, so two pianos are as far apart as the ladder
+/// goes without the second reading as a part that is dimmed or off.
 ///
 /// A step is [`shade`]'s factor where it is below 1, and [`tint`]'s amount where it is above: the
 /// tints are small, since a near-white part color washes out over the keys and the note names.
-const FAMILY_LADDER: [f32; 5] = [1.0, 0.60, 1.32, 0.78, 1.16];
+const FAMILY_LADDER: [f32; 5] = [1.0, 1.32, 0.60, 1.16, 0.78];
 
 /// `color` at step `step` of [`FAMILY_LADDER`], from 0.
 fn family_step(color: Rgb, step: usize) -> Rgb {

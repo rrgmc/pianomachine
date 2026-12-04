@@ -603,12 +603,16 @@ Selectable schemes come with the practice aids: pitch class (the default) and a 
     lime, and orange and tan, are the two pairs a glance can confuse, so they fall on mallets and
     effects, which a song rarely has, while the kinds a song usually has sit far apart.
   - **A kind's second and later parts take its color a step along a ladder** (2026-12-04): base,
-    then deep (shade 0.60), pale (tint 0.32), half-deep (shade 0.78), half-pale (tint 0.16),
+    then pale (tint 0.32), deep (shade 0.60), half-pale (tint 0.16), half-deep (shade 0.78),
     repeating past five. Songs with three pianos are common, and they must still be told apart;
     stepping the one color keeps them plainly of one family, which is the point of coloring by
     kind, where another hue would read as another instrument. The farthest steps come first, so
-    two parts of a kind are as far apart as the ladder goes. The tints are small: a part color
-    near white washes out over the keys and the note names (below).
+    two parts of a kind are as far apart as the ladder goes. **The pale step comes before the
+    deep one** (2026-12-04, later the same day; deep was first until then): a second piano at
+    shade 0.60 read as a part dimmed or turned off rather than as a second piano, since dimming
+    is what the screen does to a part it is not showing. A paler shade carries no such meaning.
+    The tints stay small: a part color near white washes out over the keys and the note names
+    (below).
   - **No part color may be near-white** (2026-12-03): a cream (255, 255, 180) was only 21
     CIEDE2000 apart from white, which is what the keys, the note names and the panel's text are
     drawn in, so that part's notes washed out over the keyboard and its number read as one more
