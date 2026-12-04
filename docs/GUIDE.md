@@ -478,7 +478,8 @@ than guessed at, and the lowest key you hold names the bass, so an inversion rea
 
 **Hit line** (the View panel; off at first, or `--hit-line on`) moves the moment to play from the
 top of the keys to a thin line a little above them: play as a note crosses the line, when its key
-lights up. The note goes on falling to the keys after, so a late press still has it in sight.
+lights up. The note goes on falling to the keys after, so a late press still has it in sight, and so do the
+chord names and lines on the columns.
 
 **Beat lines on the columns** (the View panel; off at first, or `--beat-lines on`)
 draws a faint gray line across the columns and the drum lanes at every beat, falling with the notes, and an amber
