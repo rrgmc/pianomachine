@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 use pm_display::ChoiceList;
 
 use crate::views::{ImportPlan, SongViews};
-use crate::words::{say, say_with};
+use crate::words::{say, say_hint, say_with};
 
 /// How long a first Delete waits for the second that confirms it.
 pub const DELETE_CONFIRM_FOR: Duration = Duration::from_millis(2500);
@@ -279,9 +279,9 @@ impl Menu {
                     let name = views.views.get(view).map_or("", |v| v.name.as_str());
                     say_with("views-hint-delete", &[("name", name.into())])
                 } else if views.views.is_empty() {
-                    say("views-hint-empty")
+                    say_hint("views-hint-empty", "views-hint-empty-touch")
                 } else {
-                    say("views-hint")
+                    say_hint("views-hint", "views-hint-touch")
                 };
                 ChoiceList {
                     headings: Vec::new(),

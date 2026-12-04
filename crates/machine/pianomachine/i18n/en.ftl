@@ -184,6 +184,7 @@ notice-not-now = Not now
 ## The parts and the columns
 
 parts-reset-confirm = Click Reset again (or press R) to reset every part
+parts-reset-confirm-touch = Tap Reset again to reset every part
 parts-reset = Parts reset
 parts-curated = Curated parts
 parts-by-channel = Parts by channel
@@ -207,6 +208,7 @@ columns-rotated-left = Columns rotated left
 columns-rotated-right = Columns rotated right
 columns-all-first = Every part on column 1
 columns-naming = Naming column { $column }: Enter keeps, Esc drops
+columns-naming-touch = Naming column { $column }: Return or a tap away keeps it
 
 ## What a key or a button just did
 
@@ -219,6 +221,7 @@ notice-part-timelines-off = Part timelines hidden
 notice-drums-always = Drum pads always shown
 notice-drums-with-part = Drum pads only under the all-parts grid
 notice-loop-a = A at { $at }: press B to close the loop
+notice-loop-a-touch = A at { $at }: End here closes the loop
 notice-loop-a-first = Set A first (A), then B
 notice-loop-b-after-a = B must come after A
 notice-metronome-on = Metronome on
@@ -271,6 +274,7 @@ language-system = System language: { $language }
 # Said in the language just chosen, so whoever picked the wrong one can tell at once.
 language-chosen = PianoMachine is now in English
 list-hint = Up/Down choose   Enter or click pick   Esc close
+list-hint-touch = Tap to pick   Tap away to close
 
 ## What the chords on the columns are, in the notice that says it
 
@@ -282,6 +286,7 @@ settings-roll-chords-struck = detected per part, where struck
 ## Sound and the sound bank
 
 audio-stopped = The audio device stopped ({ $reason }); press Space to try again
+audio-stopped-touch = The audio device stopped ({ $reason }); Play tries again
 audio-still-lost = Still no sound: { $reason }
 audio-back = Sound is back
 audio-lost = No sound: { $reason }
@@ -354,7 +359,9 @@ views-export = Export all views to…
 views-hint-rename = Type the name   Enter keeps it   Esc cancels
 views-hint-delete = Press Delete again (or right-click it) to delete “{ $name }”
 views-hint-empty = Enter or click picks   Esc closes
+views-hint-empty-touch = Tap picks   Tap away closes
 views-hint = Enter or click applies   1–9 apply   F2 renames   Delete or right-click deletes   Esc closes
+views-hint-touch = Tap applies a view   Tap away closes
 views-moving-title = { $count ->
     [one] The old views folder has views of { $count } song
    *[other] The old views folder has views of { $count } songs
@@ -382,6 +389,7 @@ views-no-hash = This song's file is not known, so it has no views
 views-cannot-save = Cannot save the views: { $error }
 views-saved-changes = Saved the changes to “{ $name }”
 views-saved-new = Saved “{ $name }”: F2 renames it
+views-saved-new-touch = Saved “{ $name }”
 views-applied = View “{ $name }”
 views-applied-missing = { $count ->
     [one] View “{ $name }”: one of its parts is not in this song
@@ -417,7 +425,9 @@ favorites-first-folder = Favorites
 favorites-title = Favorites folders
 favorites-new-folder = New folder…
 favorites-hint = Enter or click puts the song in or takes it out   F2 renames   Delete deletes   Esc closes
+favorites-hint-touch = Tap puts the song in or takes it out   Tap away closes
 favorites-hint-naming = Type the name   Enter keeps it   Esc cancels
+favorites-hint-naming-touch = Type the name   Return or a tap away keeps it
 favorites-hint-delete = Press Delete again to delete “{ $name }”: its songs only leave it
 favorites-added = Put in “{ $name }”
 favorites-removed = Taken out of “{ $name }”

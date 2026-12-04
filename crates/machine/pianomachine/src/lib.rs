@@ -186,7 +186,7 @@ mod words;
 
 use std::path::{Path, PathBuf};
 
-use crate::words::{say, say_with};
+use crate::words::{say, say_hint, say_hint_with, say_with};
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::sync::mpsc::{Receiver, TryRecvError};
@@ -3049,7 +3049,7 @@ impl App {
         }
         if !self.reset_armed() {
             self.reset_asked = Some(Instant::now());
-            self.notify(say("parts-reset-confirm"));
+            self.notify(say_hint("parts-reset-confirm", "parts-reset-confirm-touch"));
             return;
         }
         self.reset_asked = None;
@@ -4310,8 +4310,9 @@ impl App {
             return;
         }
         self.column_naming = Some((column, loaded.column_name(column).to_owned()));
-        self.notify(say_with(
+        self.notify(say_hint_with(
             "columns-naming",
+            "columns-naming-touch",
             &[("column", (u32::from(column) + 1).into())],
         ));
     }
@@ -5188,7 +5189,11 @@ impl App {
             ControlHit::LoopA => {
                 let command = self.practice.set_a(now);
                 self.send(command);
-                self.notify(say_with("notice-loop-a", &[("at", clock_time(now).into())]));
+                self.notify(say_hint_with(
+                    "notice-loop-a",
+                    "notice-loop-a-touch",
+                    &[("at", clock_time(now).into())],
+                ));
             }
             ControlHit::LoopB => match self.practice.set_b(now) {
                 LoopSet::Set(commands) => {
@@ -6630,8 +6635,9 @@ impl App {
         if self.save_views() {
             self.applied_view = Some(index);
             self.views_menu = Some(Menu::list_at(index));
-            self.notify(say_with(
+            self.notify(say_hint_with(
                 "views-saved-new",
+                "views-saved-new-touch",
                 &[("name", name.as_str().into())],
             ));
         } else {

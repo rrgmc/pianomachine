@@ -4,7 +4,7 @@
 use pm_display::ChoiceList;
 use pm_locale::Locale;
 
-use crate::words::{say, say_with, system_locale};
+use crate::words::{say, say_hint, say_with, system_locale};
 
 /// The language list, while it is open.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -71,7 +71,7 @@ impl LanguageList {
                 .collect(),
             selected: self.selected,
             current: Some(self.current),
-            hint: say("list-hint"),
+            hint: say_hint("list-hint", "list-hint-touch"),
             separators: Vec::new(),
         }
     }
