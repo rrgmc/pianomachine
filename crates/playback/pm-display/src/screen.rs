@@ -335,6 +335,13 @@ pub struct Screen {
     /// Whether the frame being drawn has the lyrics on a column of their own, so the row above the
     /// notes is given back to them: see [`Shown::lyrics_column`].
     lyrics_apart: Cell<bool>,
+    /// Where the drums of the stage being drawn fall: apart from it, or in it, or it is their
+    /// strip. [`Screen::draw_columns`] sets it while the columns stand in rows of their own.
+    drums_place: Cell<DrumsPlace>,
+    /// The height the keys take in the stage being drawn, where it is not the one its own height
+    /// asks for: [the rows' drum strip](Screen::draw_rows_strip) takes a row's, so its pads line
+    /// up with the keyboards beside them rather than growing with its own height.
+    keys_h_set: Cell<Option<f32>>,
     /// The chords detected from each part's notes, transposed, as the columns label them: each
     /// change's start and the chord's name, by part number. Empty for a screen not made for a
     /// song.
@@ -499,6 +506,8 @@ impl Screen {
             has_chords: false,
             lyrics_h: 0.0,
             lyrics_apart: Cell::new(false),
+            drums_place: Cell::new(DrumsPlace::Together),
+            keys_h_set: Cell::new(None),
             part_chords: Vec::new(),
             part_chords_struck: Vec::new(),
             part_chords_us: Vec::new(),
@@ -774,6 +783,14 @@ impl Screen {
         (height * 0.18).clamp(60.0, 200.0)
     }
 
+    /// The height the keys take in the stage being drawn, `height` pixels tall: [what it is told
+    /// to take](Screen::keys_h_set), or what its own height asks for.
+    fn keys_height(&self, height: f32) -> f32 {
+        self.keys_h_set
+            .get()
+            .unwrap_or_else(|| Self::keys_h(height))
+    }
+
     /// The side of the note marking the part that plays the sung line, and of a part's kind
     /// picture.
     fn note_side(text: &Text) -> f32 {
@@ -889,14 +906,35 @@ impl Screen {
             canvas.fill_rect(row)?;
             draw_lyrics(canvas, view, whole.song, now_us, row)?;
         }
-        for (row, rect) in rows
-            .iter()
-            .zip(self.row_rects(rows.len(), (area.w, area.h)))
-        {
+        // The rows share one strip of drum lanes, down the left of them all: each row drawing
+        // lanes of its own showed the drums once a row.
+        let strip_w = self
+            .rows_strip(text, overlay.words(), whole, area.w)
+            .unwrap_or(0.0);
+        let rows_x = if strip_w > 0.0 {
+            strip_w + Self::STRIP_GAP
+        } else {
+            0.0
+        };
+        let rows_w = (area.w - rows_x).max(1.0);
+        let row_rects = self.row_rects(rows.len(), (rows_w, area.h));
+        if strip_w > 0.0 {
+            self.draw_rows_strip(
+                canvas,
+                text,
+                &whole,
+                now_us,
+                overlay,
+                (area, strip_w, row_rects.first().copied()),
+            )?;
+        }
+        self.drums_place.set(DrumsPlace::Apart);
+        for (row, rect) in rows.iter().zip(&row_rects) {
+            let rect = *rect;
             let (played, column) = Self::row_parts(&whole, row);
             let shown = self.row_shown(&whole, row, (&played, &column));
             canvas.set_viewport(Some(stage_rect(FRect::new(
-                area.x + rect.x,
+                area.x + rows_x + rect.x,
                 area.y + rect.y,
                 rect.w,
                 rect.h,
@@ -920,16 +958,103 @@ impl Screen {
             drawn?;
             for (spot, _) in &mut self.note_spots.borrow_mut()[notes..] {
                 spot.y += rect.y;
+                spot.x += rows_x;
             }
             for (spot, _) in &mut self.icon_spots.borrow_mut()[icons..] {
                 spot.y += rect.y;
+                spot.x += rows_x;
             }
             for (spot, _) in &mut self.column_labels.borrow_mut()[labels..] {
                 spot.y += rect.y;
+                spot.x += rows_x;
             }
         }
+        self.drums_place.set(DrumsPlace::Together);
         canvas.set_viewport(None);
         Ok(())
+    }
+
+    /// Draws the strip of drum lanes [the rows of columns](Screen::rows_strip) share, `strip_w`
+    /// wide down the left of `area`, under the lyrics row: a stage of its own holding only the
+    /// drums, every row's alike. `row` is the first row's place, which gives the strip the
+    /// lookahead that has its notes fall as fast as a row's, however much further ahead its own
+    /// height lets it show.
+    fn draw_rows_strip(
+        &self,
+        canvas: &mut WindowCanvas,
+        text: &Text,
+        whole: &Shown,
+        now_us: u64,
+        overlay: &Overlay,
+        (area, strip_w, row): (FRect, f32, Option<FRect>),
+    ) -> Result<(), sdl3::Error> {
+        let top = self.top();
+        let height = (area.h - top).max(1.0);
+        let zeros = vec![0u8; whole.column.len().max(self.views.len())];
+        let shown = Shown {
+            column: &zeros,
+            columns: 1,
+            every: false,
+            every_grid: false,
+            lyrics: None,
+            lyrics_column: None,
+            row_columns: 0,
+            ..*whole
+        };
+        let was = self.drums_place.replace(DrumsPlace::Only);
+        // The pads are as tall as a row's keys, so they line up with the keyboards beside them.
+        let keys_h = row.map(|row| Self::keys_h(row.h));
+        self.keys_h_set.set(keys_h);
+        self.box_lookahead_us
+            .set(self.strip_lookahead(whole, area, row, height));
+        canvas.set_viewport(Some(stage_rect(FRect::new(
+            area.x,
+            area.y + top,
+            strip_w,
+            height,
+        ))));
+        let notes = self.note_spots.borrow().len();
+        let drawn = self.draw_stage(
+            canvas,
+            text,
+            Some(shown),
+            now_us,
+            overlay,
+            ((strip_w, height), Inside::Row),
+        );
+        self.box_lookahead_us.set(None);
+        self.keys_h_set.set(None);
+        self.drums_place.set(was);
+        drawn?;
+        for (spot, _) in &mut self.note_spots.borrow_mut()[notes..] {
+            spot.y += top;
+        }
+        Ok(())
+    }
+
+    /// The lookahead of [the rows' drum strip](Screen::draw_rows_strip), `height` pixels tall in
+    /// a stage `area`, with `row` the first row: the one that has its notes fall as fast as that
+    /// row's, so the strip shows more of what is coming rather than running faster than the
+    /// columns beside it. Without a row, or with [`Shown::grid_speed`] off and no row to match,
+    /// the screen's own.
+    fn strip_lookahead(
+        &self,
+        shown: &Shown,
+        area: FRect,
+        row: Option<FRect>,
+        height: f32,
+    ) -> Option<u64> {
+        let row = row?;
+        let keys_h = Self::keys_h(row.h);
+        let (fall, row_fall) = (height - keys_h, row.h - keys_h);
+        if fall <= 0.0 || row_fall <= 0.0 {
+            return None;
+        }
+        // A row's own lookahead, the screen's where every row shows the whole of it.
+        let row_ahead = self
+            .box_lookahead(shown, (area.w, area.h), row)
+            .unwrap_or(self.lookahead_us) as f64;
+        Some((row_ahead * f64::from(fall / row_fall)) as u64)
     }
 
     /// The [rows of columns](Shown::row_columns) `shown` is drawn on, each the columns on it by
@@ -940,13 +1065,24 @@ impl Screen {
         if per == 0 {
             return None;
         }
-        let (_, numbers) = self.columns_kept(shown);
+        let (column, numbers) = self.columns_kept(shown);
         let items: Vec<Option<u8>> = shown
             .every
             .then_some(None)
             .into_iter()
-            .chain(numbers.into_iter().map(Some))
+            .chain(numbers.iter().copied().map(Some))
             .collect();
+        // A column of drums takes no place of its own in the rows: its lanes are in the strip
+        // they share, down the left of them all. With nothing else to draw, the rows keep it.
+        let kept = self.kept_shown(*shown, &column, &numbers);
+        let kinds = self.column_kinds(&kept);
+        let melodic: Vec<Option<u8>> = items
+            .iter()
+            .enumerate()
+            .filter(|(at, _)| kinds.get(*at) != Some(&ColumnKind::Drums))
+            .map(|(_, item)| *item)
+            .collect();
+        let items = if melodic.is_empty() { items } else { melodic };
         (items.len() > per).then(|| items.chunks(per).map(<[Option<u8>]>::to_vec).collect())
     }
 
@@ -1259,7 +1395,7 @@ impl Screen {
             .zip(kept.as_ref())
             .map(|(s, (column, numbers))| self.kept_shown(s, column, numbers));
         let numbers: Vec<u8> = kept.as_ref().map_or_else(|| vec![0], |(_, n)| n.clone());
-        let keys_h = Self::keys_h(height);
+        let keys_h = self.keys_height(height);
         let hit_y = height - keys_h;
         let line_y = if shown.is_some_and(|s| s.hit_line) {
             // Above the line the notes fall at the speed they always do: the gap is added below.
@@ -1652,9 +1788,40 @@ impl Screen {
             self.box_lookahead_us.set(None);
             return hit;
         }
-        // A row of columns: the pad is in the row the point falls on, in the row's own pixels.
+        // Rows of columns: the lanes are the strip they share, down the left of them all; any
+        // other pad is in the row the point falls on, in that row's own pixels.
         if let Some(rows) = self.column_rows(&shown) {
-            let rects = self.row_rects(rows.len(), size);
+            let strip_w = self
+                .rows_strip(text, overlay.words(), shown, size.0)
+                .unwrap_or(0.0);
+            if strip_w > 0.0 && x < strip_w {
+                let top = self.top();
+                let height = (size.1 - top).max(1.0);
+                let rows_w = (size.0 - strip_w - Self::STRIP_GAP).max(1.0);
+                let row_h = self
+                    .row_rects(rows.len(), (rows_w, size.1))
+                    .first()
+                    .map_or(height, |row| row.h);
+                let hit_y = height - Self::keys_h(row_h);
+                if y - top < hit_y || y >= size.1 {
+                    return None;
+                }
+                let lanes = DrumLane::ALL.len();
+                let strip = DrumStrip {
+                    x: 0.0,
+                    lane_w: strip_w / lanes as f32,
+                    detailed: false,
+                };
+                let slot = (x / strip.lane_w) as usize;
+                return (slot < lanes).then(|| strip.slot_lane(slot));
+            }
+            let rows_x = if strip_w > 0.0 {
+                strip_w + Self::STRIP_GAP
+            } else {
+                0.0
+            };
+            let rows_w = (size.0 - rows_x).max(1.0);
+            let rects = self.row_rects(rows.len(), (rows_w, size.1));
             let (row, rect) = rows
                 .iter()
                 .zip(&rects)
@@ -1662,15 +1829,17 @@ impl Screen {
             let (played, column) = Self::row_parts(&shown, row);
             let row_shown = self.row_shown(&shown, row, (&played, &column));
             self.box_lookahead_us
-                .set(self.box_lookahead(&shown, size, *rect));
+                .set(self.box_lookahead(&shown, (rows_w, size.1), *rect));
+            let was = self.drums_place.replace(DrumsPlace::Apart);
             let hit = self.pad_hit(
                 text,
                 (rect.w, rect.h),
                 overlay,
                 row_shown,
                 now_us,
-                (x, y - rect.y),
+                (x - rows_x, y - rect.y),
             );
+            self.drums_place.set(was);
             self.box_lookahead_us.set(None);
             return hit;
         }
@@ -1702,7 +1871,7 @@ impl Screen {
         (room, height): (f32, f32),
         now_us: u64,
     ) -> Stage {
-        let keys_h = Self::keys_h(height);
+        let keys_h = self.keys_height(height);
         let kinds = self.column_kinds(&shown);
         let strip = self.drum_strip(text, words, shown, &kinds, room);
         let keys_x = Self::keys_x(strip);
@@ -1744,6 +1913,11 @@ impl Screen {
     /// every column first when it shows: [drums](ColumnKind::Drums) when the only parts falling on
     /// it are drum parts, [keys](ColumnKind::Keys) otherwise, an empty column's included.
     fn column_kinds(&self, shown: &Shown) -> Vec<ColumnKind> {
+        // The drums' own strip draws its lanes as the strip beside the keys, not as a column of
+        // drums, which would be a lane per drum sound rather than the six the strip shows.
+        if self.drums_place.get() == DrumsPlace::Only {
+            return vec![ColumnKind::Keys; Place::of(shown).total()];
+        }
         let place = Place::of(shown);
         let parts = self.views.len().min(self.drum_parts.len());
         let lyrics = self
@@ -1794,14 +1968,23 @@ impl Screen {
         kinds: &[ColumnKind],
         width: f32,
     ) -> Option<DrumStrip> {
+        let drums_place = self.drums_place.get();
+        if drums_place == DrumsPlace::Apart {
+            return None;
+        }
         let falling = self.falling(&shown);
         let keys = kinds.iter().filter(|k| **k == ColumnKind::Keys).count();
-        if !falling.iter().any(|p| *p) || keys == 0 {
+        // The strip of its own has no keys to stand beside: it is the whole width it is given.
+        if !falling.iter().any(|p| *p) || (keys == 0 && drums_place != DrumsPlace::Only) {
             return None;
         }
         let place = Place::of(&shown);
         let played = |part: usize| shown.played.get(part).copied().unwrap_or(false);
-        let on_keys = |part: usize| kinds.get(place.column(part)) == Some(&ColumnKind::Keys);
+        // The strip of its own holds every drum note, whichever column its part falls on.
+        let on_keys = |part: usize| {
+            drums_place == DrumsPlace::Only
+                || kinds.get(place.column(part)) == Some(&ColumnKind::Keys)
+        };
         let drum_parts = || (0..self.drum_parts.len()).filter(|&part| self.drum_parts[part]);
         let every = shown.every && kinds.first() == Some(&ColumnKind::Keys) && self.has_drums;
         let beside_melody = drum_parts().any(|part| played(part) && on_keys(part));
@@ -1814,7 +1997,11 @@ impl Screen {
             return None;
         }
         // The columns of drums take their share of the width first.
-        let width = width * keys as f32 / kinds.len() as f32;
+        let width = if drums_place == DrumsPlace::Only {
+            width
+        } else {
+            width * keys as f32 / kinds.len() as f32
+        };
         let small = text.small();
         let label_w = DrumLane::ALL
             .iter()
@@ -1838,7 +2025,11 @@ impl Screen {
         } else {
             (named * Self::NARROW_LANE).max(narrowest)
         };
-        let lane_w = wanted.min(width * Self::DRUM_SHARE / lanes).min(room);
+        let lane_w = if drums_place == DrumsPlace::Only {
+            width / lanes
+        } else {
+            wanted.min(width * Self::DRUM_SHARE / lanes).min(room)
+        };
         Some(DrumStrip {
             x: 0.0,
             lane_w,
@@ -1853,6 +2044,36 @@ impl Screen {
     /// it; never below [`Self::MIN_LANE`], which holds the lanes open under a tiny font.
     fn narrowest_lane(line_height: f32) -> f32 {
         (line_height + Self::LANE_NAME_ROOM).max(Self::MIN_LANE)
+    }
+
+    /// The strip of drum lanes [the rows of columns](Shown::row_columns) share, drawn down the
+    /// left of them all rather than once in every row: how wide its lanes make it, in pixels, or
+    /// `None` where no drum note falls and the rows take the whole width. Its lanes are as wide
+    /// as their names need, [`Screen::DRUM_SHARE`] of the width at the most, or
+    /// [`Screen::narrowest_lane`] with [`Shown::narrow_lanes`]; the keys do not squeeze them, as
+    /// the rows keep the room left of the strip whatever it takes.
+    fn rows_strip(&self, text: &Text, words: &Catalog, shown: Shown, width: f32) -> Option<f32> {
+        let lanes = DrumLane::ALL.len() as f32;
+        let small = text.small();
+        let label_w = DrumLane::ALL
+            .iter()
+            .map(|lane| small.width(&words.msg(lane.name_id())))
+            .fold(0.0, f32::max);
+        let narrowest = Self::narrowest_lane(small.line_height());
+        let wanted = if shown.narrow_lanes {
+            narrowest
+        } else {
+            (label_w + 12.0).max(36.0)
+        };
+        let lane_w = wanted.min(width * Self::DRUM_SHARE / lanes).max(narrowest);
+        let strip_w = lane_w * lanes;
+        // Whether a drum note falls at all is the strip's own question, asked as its own stage.
+        let was = self.drums_place.replace(DrumsPlace::Only);
+        let falls = self
+            .drum_strip(text, words, shown, &[ColumnKind::Keys], strip_w)
+            .is_some();
+        self.drums_place.set(was);
+        falls.then_some(strip_w)
     }
 
     /// Where the columns start with `drums` the strip beside the keys: right of the strip and of
@@ -2404,6 +2625,12 @@ impl Screen {
                 .unwrap_or(false);
             let list = usize::from(part).min(self.views.len());
             let starts = self.run_starts.get(i).copied().unwrap_or(true);
+            match self.drums_place.get() {
+                // The rows share one strip, drawn apart from them; the strip draws only drums.
+                DrumsPlace::Apart if note.drums => continue,
+                DrumsPlace::Only if !note.drums => continue,
+                _ => {}
+            }
             let mut moved = *note;
             if !moved.drums {
                 moved.key = (i16::from(moved.key) + i16::from(shown.transpose)).clamp(0, 127) as u8;
@@ -2618,6 +2845,20 @@ enum ColumnKind {
     /// The lyrics in two rows, KaraokeMachine's way: the Lyrics line's column, while no part
     /// played falls on it.
     Lyrics,
+}
+
+/// Where the drums of the stage being drawn fall.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum DrumsPlace {
+    /// In the stage itself, as they always have: the strip beside its keys, or a column of drums
+    /// of its own.
+    Together,
+    /// In a strip drawn apart from this stage, so it draws neither lanes nor a drum note: [the
+    /// rows of columns](Shown::row_columns) share one strip down the left of them all, rather
+    /// than each row drawing lanes of its own.
+    Apart,
+    /// This stage is that strip: only its drum notes fall, across lanes of the whole width.
+    Only,
 }
 
 /// The stage laid out: what each column shows and where, and the drum strip beside the keys.
@@ -4828,6 +5069,101 @@ mod tests {
         let row = screen.row_shown(&every, &rows[0], (&played_row, &column_row));
         assert!(row.every, "the every column has the first row to itself");
         assert!(!played_row.contains(&true), "no part played on it");
+    }
+
+    #[test]
+    fn the_rows_share_one_strip_of_drum_lanes_down_their_left() {
+        // Two pianos, each on a column of its own, and the drums on a third.
+        let song = Song {
+            notes: vec![note(60, 0), note(72, 1), note(38, DRUM_CHANNEL)],
+            duration_us: 100_000,
+            ..Song::default()
+        };
+        let parts = Parts::automatic(&song);
+        let screen = Screen::for_song(&song, &parts, 0);
+        let played = [true; 3];
+        let column = [0, 1, 2];
+        let wrapped = Shown {
+            row_columns: 1,
+            ..kept_shown(&song, &parts, &played, &column, 3, false)
+        };
+        let rows = screen.column_rows(&wrapped).expect("rows");
+        assert_eq!(
+            rows,
+            vec![vec![Some(0)], vec![Some(1)]],
+            "the column of drums takes no row: its lanes are the strip the rows share"
+        );
+        // The strip is as wide as its lanes need, and only where a drum note falls.
+        let text = Text::debug();
+        let words = crate::words::messages(pm_locale::Locale::English);
+        let strip = screen
+            .rows_strip(&text, words, wrapped, 1200.0)
+            .expect("drums fall");
+        assert!(strip > 0.0 && strip <= 1200.0 * Screen::DRUM_SHARE);
+        let no_drums = Shown {
+            played: &[true, true, false],
+            ..wrapped
+        };
+        assert_eq!(
+            screen.rows_strip(&text, words, no_drums, 1200.0),
+            None,
+            "no drum note falls, so the rows take the whole width"
+        );
+        // A row draws no lanes of its own: the drums are apart from it.
+        let (played_row, column_row) = Screen::row_parts(&wrapped, &rows[0]);
+        let row = screen.row_shown(&wrapped, &rows[0], (&played_row, &column_row));
+        let was = screen.drums_place.replace(DrumsPlace::Apart);
+        let none = screen.drum_strip(&text, words, row, &[ColumnKind::Keys], 800.0);
+        screen.drums_place.set(was);
+        assert_eq!(none, None);
+    }
+
+    #[test]
+    fn the_rows_strip_falls_as_fast_as_a_row_and_shows_more_of_the_song() {
+        let song = Song {
+            notes: vec![note(60, 0), note(38, DRUM_CHANNEL)],
+            duration_us: 100_000,
+            ..Song::default()
+        };
+        let parts = Parts::automatic(&song);
+        let screen = Screen::for_song(&song, &parts, 0);
+        let played = [true; 2];
+        let column = [0, 1];
+        let shown = Shown {
+            row_columns: 1,
+            grid_speed: true,
+            ..kept_shown(&song, &parts, &played, &column, 2, false)
+        };
+        let area = FRect::new(0.0, 0.0, 1200.0, 700.0);
+        let rows = screen.row_rects(2, (1000.0, area.h));
+        let height = area.h - screen.top();
+        let ahead = screen
+            .strip_lookahead(&shown, area, rows.first().copied(), height)
+            .expect("a lookahead of its own");
+        let row = rows[0];
+        let row_ahead = screen
+            .box_lookahead(&shown, (area.w, area.h), row)
+            .expect("at full speed");
+        assert!(
+            ahead > row_ahead,
+            "taller than a row, so it shows more of what is coming"
+        );
+        // The same pixels a microsecond: the strip does not run faster than the columns beside it.
+        let keys_h = Screen::keys_h(row.h);
+        let speed = |fall: f32, ahead: u64| f64::from(fall) / ahead as f64;
+        assert!(
+            (speed(height - keys_h, ahead) - speed(row.h - keys_h, row_ahead)).abs() < 1e-6,
+            "the same speed"
+        );
+        // With every row showing the whole lookahead, the strip shows more still, to match.
+        let slow = Shown {
+            grid_speed: false,
+            ..shown
+        };
+        let slow_ahead = screen
+            .strip_lookahead(&slow, area, rows.first().copied(), height)
+            .expect("a lookahead of its own");
+        assert!(slow_ahead > screen.lookahead_us, "more than the screen's");
     }
 
     #[test]

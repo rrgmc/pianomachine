@@ -201,6 +201,9 @@ pub enum Style {
     ChipDisabled,
     /// A small rounded box, filled in ink while on: the parts' Solo and column buttons.
     Mini,
+    /// As [`Style::Mini`], barely rounded: a cell of the Parts panel's grid picker, which stands
+    /// for a column of the stage and so is drawn as square as the column is.
+    Cell,
     /// A round button on a raised fill: the bottom bar's.
     Round,
     /// A round button in the accent: play.
@@ -748,6 +751,7 @@ fn draw_button(
         Style::Round | Style::Primary => r.h.min(r.w) / 2.0,
         Style::Chip | Style::ChipDisabled => r.h / 2.0,
         Style::Mini | Style::Segment | Style::SegmentTint(_) => scale.pt(7.0),
+        Style::Cell => scale.pt(3.0),
         Style::Plain | Style::PlainAccent | Style::PlainTint(_) => scale.pt(8.0),
     };
     let lift = |c: Rgb| {
@@ -773,8 +777,8 @@ fn draw_button(
         ),
         (Style::Chip, false) => (Some(lift(theme::RAISED)), theme::INK, Some(theme::LINE)),
         (Style::ChipDisabled, _) => (None, theme::LINE, Some(theme::LINE)),
-        (Style::Mini, true) => (Some(theme::INK), theme::ON_ACCENT, Some(theme::INK)),
-        (Style::Mini, false) => (
+        (Style::Mini | Style::Cell, true) => (Some(theme::INK), theme::ON_ACCENT, Some(theme::INK)),
+        (Style::Mini | Style::Cell, false) => (
             hover.then_some(theme::RAISED),
             theme::DIM,
             Some(theme::LINE),

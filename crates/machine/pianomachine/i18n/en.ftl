@@ -197,12 +197,9 @@ columns-no-part = There is no part { $part }
 columns-alone = Part { $part } is alone on its column already
 columns-nothing-to-rotate = One column: nothing to rotate
 columns-at-most = { $count } columns at most
-columns-per-row = { $count ->
-    [one] One column a row
-   *[other] { $count } columns a row
- }
-columns-per-row-all = Every column on one row
-columns-per-row-at-most = { $count } columns a row at most
+columns-grid = Grid { $rows } × { $columns }
+columns-grid-fewer = Grid { $rows } × { $columns }: the parts past it moved
+columns-grid-in-use = { $count } columns are in use; right-click the cell to take them away
 columns-at-least = One column at least
 columns-rotated-left = Columns rotated left
 columns-rotated-right = Columns rotated right

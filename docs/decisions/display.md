@@ -79,8 +79,9 @@ own parts (its own auto-fit too), and its name over it, so the arrangement reads
 - **The box of the part under the Parts panel's cursor is framed** as the cursor's column is, in
   the same blue, inside the box's edges (the boxes have no gap of their own to frame in), down to
   the keys (2026-12-04).
-- **The columns can be laid out in rows of their own, as a remembered setting** (*Per row*, under
-  *Columns* in the Parts panel, `--columns-per-row N|all`, *All* at first; 2026-12-04). Side by
+- **The columns can be laid out in rows of their own, as a remembered setting**
+  (`--columns-per-row N|all`, *All* at first; 2026-12-04, set with the grid picker since
+  2026-12-05). Side by
   side, every column shares one width, so four columns leave each a quarter of the keys. A player
   who wants two wide columns over two more now sets how many stand on a row, and the rest wrap onto
   rows under it, each row a stage of its own with its own keys, the lyrics still one row over them.
@@ -89,6 +90,20 @@ own parts (its own auto-fit too), and its name over it, so the arrangement reads
   does not carry it. It is independent of *All parts as a grid*: where the every column shows
   beside the columns played, it is the first of them and wraps with them; where it is a grid, the
   grid keeps its place and the columns played wrap in the room left.
+- **The rows share one strip of drum lanes, down the left of them all** (2026-12-05). Every row
+  is a stage of its own, so each drew lanes of its own and the drums stood on the screen twice
+  over, once a row. The strip is drawn apart from the rows now, the full height under the lyrics
+  row, and holds every drum note that falls, whichever row its part is on; a column where only
+  drums fall takes no place of its own in the rows, as its lanes are in that strip. With one row
+  nothing changes: the strip stands beside the keys as it always has.
+  - **It falls at a row's speed and shows more of the song, rather than running faster**
+    (2026-12-05). Its lookahead is a row's, stretched by as much as it is taller
+    (`Screen::strip_lookahead`), so a drum note and a melodic note beside it move at the same
+    pixels a microsecond whether or not *Boxes and rows at full speed* is on; with that setting
+    off, the strip shows more than the screen's own lookahead, since the rows do the same over a
+    shorter drop.
+  - **Its pads are as tall as a row's keys**, not as its own height would ask, so they line up
+    with the keyboards of the bottom row rather than towering over them.
 - **In a row of columns, and in a box of the grid, every column is framed around everything it
   holds**, its keys included, in a quiet gray (2026-12-04). Side by side, one line of keys ran
   across the screen and told the columns apart; in rows and in boxes a column meets a different one
@@ -98,10 +113,47 @@ own parts (its own auto-fit too), and its name over it, so the arrangement reads
   (2026-12-04), not across the room left of a column, between two columns or right of the last. A
   line in the dark belongs to no column, and with the columns in rows or boxes it ran on past the
   box it was drawn for.
-- **The columns a row stand beside the columns on one line where the panel is wide enough**, and on
-  a line of their own under them where it is not (2026-12-04). The panel measures both labels and
-  both steppers against the width it has, so a wide panel keeps the block one line high and a
-  narrow one, or a long word in another language, still reads.
+- **The columns and the columns a row are set together, by picking a shape on a grid picker**
+  (*Grid* in the Parts panel, three cells a side; 2026-12-05; replaces the *Columns* and *Per row*
+  steppers of the day before). Two numbers side by side, both counting columns, read as two counts
+  of the same thing: nothing in *Columns 3, Per row 2* says it draws two columns over one. The
+  picker says it in the only way that cannot be misread, by drawing it: a click on the cell at row
+  *r*, column *c* stands the columns in *r* rows of *c*, so there are *r × c* of them, and the
+  cells that are on show where the columns stand. The player sets the shape and never a count.
+  - **Three cells a side**, which is exactly [the nine columns there can
+    be](#busy-parts-can-fall-on-columns-of-their-own); a column's number stays one digit and the
+    nine column colors are unchanged.
+  - **What the picker can draw is rectangles**, so more than three columns on one row is no longer
+    asked for from the panel. Side by side a fourth column leaves each a quarter of the keys, which
+    is what the rows were added for; Alt+`=` still makes counts the picker has no rectangle for
+    (five, seven, eight), and they draw as the shape they fall into, a short last row and all.
+  - **A cell is 32 points on a touch screen, not the whole 44-point touch target** (2026-12-05).
+    Nine targets of 44 make a picker 138 points a side, which takes a part's row from the list for
+    a control that is set once a song; 32 points with a 5-point gap keeps the picker to 106, and a
+    tap that falls short lands in a gap and does nothing rather than picking the cell beside it.
+    This is the one place in the panel under the touch target, and it is a choice that is undone
+    by picking again.
+  - **The grid never has fewer cells than the columns in use; a right-click takes them away all
+    the same** (2026-12-05). A click that collapsed every part onto column 1 would cost a song's
+    whole arrangement, and the first answer to it, a grid that kept the columns it no longer
+    showed, hid state the player could not see: a part would sit on a column that was nowhere on
+    the screen. So a left-click on a cell with no room for the columns in use is refused, saying
+    how many are in use, and a right-click on that cell does it anyway, moving the parts off the
+    columns it takes as Alt+`-` does. Nothing is remembered and nothing is hidden: what the grid
+    shows is every column there is. Rotating settles a part past the columns onto the last one,
+    since it trades the places of the columns drawn.
+  - **A count the picker cannot draw is drawn as the nearest shape it can**: the flags and a view
+    may still carry any count, and the panel approximates rather than refusing to show it.
+  - **Adding a column keeps the shape drawable**: past what the picker holds, the columns a row are
+    found again, the fewest rows that hold them, so the columns stay as wide as they can.
+- **A column chip walks only the columns in use, and the first empty one after them** (2026-12-05).
+  A grid is a room to fill, not a count to step through: in a 3 × 3 grid a chip would otherwise
+  walk a part through nine columns, six of them empty, which is the count the picker was meant to
+  take off the player's hands. One past the last in use is always offered, so a click can still
+  open the next column; a right-click still puts a part alone on a new one. This replaces [how many
+  columns there are being set on its
+  own](#busy-parts-can-fall-on-columns-of-their-own) only for where a chip can reach: a click still
+  makes no column.
 - **A box's notes fall as fast as on the whole stage, as a remembered switch** (*Boxes and rows at
   full speed*, the View panel, `--grid-speed`, on at first; 2026-12-04). It covers a row of columns
   too, which is short for the same reason a box is; one switch answers both, rather than two
@@ -281,9 +333,11 @@ only where its notes are drawn, never what sounds or which parts are played.
 
 - **How many columns there are is set on its own, never as a side effect of moving a part**
   (2026-12-01). A click that moves a part on past the last column and so makes a new one was found
-  too easy to set off by accident; so a part's left-click only cycles the columns there are, and the
-  count is a stepper of its own (see [the keys](interface.md#the-keys-for-parts)). The one way a
-  column is made with a part on it is the right-click that asks for exactly that.
+  too easy to set off by accident; so a part's left-click only cycles [the columns in
+  use](#the-columns-and-the-columns-a-row-are-set-together-by-picking-a-shape-on-a-grid-picker),
+  and the shape they stand in is set on its own (see [the
+  keys](interface.md#the-keys-for-parts)). The one way a column is made with a part on it is the
+  right-click that asks for exactly that.
 - **Up to nine columns, whatever the window's width** (2026-12-02): the keys narrow to share the
   room. Until then a column was added only while every white key stayed at least 22 pixels wide,
   but the check refused a right-click's new column that was then drawn with keys well wider than
