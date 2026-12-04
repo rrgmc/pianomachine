@@ -174,9 +174,10 @@ pub struct Shown<'a> {
     /// Whether a column of its own, left of [`Shown::columns`], shows every part falling, whatever
     /// is played (Show every part): the columns after it show the parts played, as without it.
     pub every: bool,
-    /// Whether [the every column](Shown::every), alone on the screen (no part played), is drawn as
-    /// a grid instead: a box per kind of instrument ([`PartKind`]), each with its own keys fitted
-    /// to its parts, or its own drum lanes. A song with a single kind keeps the one column.
+    /// Whether [the every column](Shown::every) is drawn as a grid instead: a box per kind of
+    /// instrument ([`PartKind`]), each with its own keys fitted to its parts, or its own drum
+    /// lanes; alone on the screen with no part played, else in the every column's place, left of
+    /// the columns played. A song with a single kind keeps the one column.
     pub every_grid: bool,
     /// Whether, in [the grid](Shown::every_grid), notes fall as fast as on the whole stage: each
     /// box shows as much less of the song ahead as it is shorter. Off, every box shows the whole
@@ -301,6 +302,9 @@ pub struct Screen {
     /// Where the last frame drew each part's picture in a column's label, with the part's number,
     /// for [`Screen::icon_hit`].
     icon_spots: RefCell<Vec<(FRect, usize)>>,
+    /// Where the last frame drew each box of [the grid](Shown::every_grid)'s falling notes, in the
+    /// stage's pixels, and its parts by part number: a click there off a note picks among them.
+    box_spots: RefCell<Vec<(FRect, Vec<usize>)>>,
     /// How notes in no part are drawn, as drum guides.
     unassigned: DrumLanes,
     /// Whether the song has lyrics, so the screen keeps a row for them.
@@ -373,6 +377,8 @@ impl Screen {
     /// The width against the height a box of [the grid](Shown::every_grid) is laid out nearest
     /// to: wider than tall, as keys are.
     const GRID_SHAPE: f32 = 1.6;
+    /// The least share of the width [the grid](Shown::every_grid) takes beside the columns played.
+    const GRID_BESIDE: f32 = 0.4;
     /// The order of the boxes of [the grid](Shown::every_grid): the drums last, under the rest.
     const GRID_ORDER: [PartKind; 11] = [
         PartKind::Keys,
@@ -461,6 +467,7 @@ impl Screen {
             column_labels: RefCell::new(Vec::new()),
             note_spots: RefCell::new(Vec::new()),
             icon_spots: RefCell::new(Vec::new()),
+            box_spots: RefCell::new(Vec::new()),
             unassigned: DrumLanes,
             run_starts: Vec::new(),
             has_lyrics: false,
@@ -615,6 +622,19 @@ impl Screen {
             .map(|&(_, part)| part)
     }
 
+    /// The parts of the box of [the grid](Shown::every_grid) whose falling notes the last frame
+    /// drew around `(x, y)`, in the stage's pixels, by part number: a click there off a note picks
+    /// the next of them.
+    pub fn grid_box_hit(&self, x: f32, y: f32) -> Option<Vec<usize>> {
+        self.box_spots
+            .borrow()
+            .iter()
+            .find(|(spot, _)| {
+                x >= spot.x && x < spot.x + spot.w && y >= spot.y && y < spot.y + spot.h
+            })
+            .map(|(_, parts)| parts.clone())
+    }
+
     /// The part whose note the last frame drew at `(x, y)` on a column, in the stage's pixels: the
     /// one drawn on top where notes overlap. A click there picks the part.
     pub fn column_note_hit(&self, x: f32, y: f32) -> Option<usize> {
@@ -726,8 +746,24 @@ impl Screen {
     ) -> Result<(), sdl3::Error> {
         self.note_spots.borrow_mut().clear();
         self.icon_spots.borrow_mut().clear();
-        if let Some(cells) = shown.and_then(|s| self.grid_cells(&s, (stage.w, stage.h))) {
-            let drawn = self.draw_grid(canvas, text, shown, now_us, overlay, (&cells, stage));
+        self.column_labels.borrow_mut().clear();
+        self.box_spots.borrow_mut().clear();
+        if let Some(s) = shown
+            && let Some(cells) = self.grid_cells(&s, (stage.w, stage.h))
+        {
+            let grid_w = self.grid_width(&s, stage.w);
+            let drawn = self
+                .draw_beside_grid(canvas, text, s, now_us, overlay, (grid_w, stage))
+                .and_then(|()| {
+                    self.draw_grid(
+                        canvas,
+                        text,
+                        shown,
+                        now_us,
+                        overlay,
+                        (&cells, stage, grid_w),
+                    )
+                });
             canvas.set_viewport(None);
             return drawn;
         }
@@ -738,12 +774,76 @@ impl Screen {
         drawn
     }
 
+    /// Draws the columns played right of [the grid](Shown::every_grid) `grid_w` wide in `stage`,
+    /// as they are drawn without the every column, when a part is played: their lyrics row is left
+    /// for the grid to draw across the whole stage. Where they drew their notes, pictures and
+    /// labels is kept in the stage's pixels.
+    fn draw_beside_grid(
+        &self,
+        canvas: &mut WindowCanvas,
+        text: &Text,
+        shown: Shown,
+        now_us: u64,
+        overlay: &Overlay,
+        (grid_w, stage): (f32, FRect),
+    ) -> Result<(), sdl3::Error> {
+        if grid_w >= stage.w {
+            return Ok(());
+        }
+        let x0 = grid_w + Self::GRID_GAP;
+        let rest = FRect::new(stage.x + x0, stage.y, (stage.w - x0).max(1.0), stage.h);
+        canvas.set_viewport(Some(stage_rect(rest)));
+        let beside = Some(Self::beside_shown(&shown));
+        let drawn = self.draw_stage(
+            canvas,
+            text,
+            beside,
+            now_us,
+            overlay,
+            ((rest.w, rest.h), None),
+        );
+        for (spot, _) in self.note_spots.borrow_mut().iter_mut() {
+            spot.x += x0;
+        }
+        for (spot, _) in self.icon_spots.borrow_mut().iter_mut() {
+            spot.x += x0;
+        }
+        for (spot, _) in self.column_labels.borrow_mut().iter_mut() {
+            spot.x += x0;
+        }
+        drawn
+    }
+
+    /// `shown` as the columns beside [the grid](Shown::every_grid) show it: without the every
+    /// column, which the grid stands for, or the lyrics, which the grid draws across the stage.
+    fn beside_shown<'a>(shown: &Shown<'a>) -> Shown<'a> {
+        Shown {
+            every: false,
+            every_grid: false,
+            lyrics: None,
+            ..*shown
+        }
+    }
+
+    /// How wide [the grid](Shown::every_grid) of `shown` is in a stage `width` wide: all of it
+    /// with no part played; else the every column's place, left of the columns played, an even
+    /// share with them but at least [`Screen::GRID_BESIDE`] of the width, since it holds a box per
+    /// kind.
+    fn grid_width(&self, shown: &Shown, width: f32) -> f32 {
+        if !shown.played.contains(&true) {
+            return width;
+        }
+        let columns = self.columns_kept(&Self::beside_shown(shown)).1.len().max(1);
+        (width / (columns + 1) as f32)
+            .max(width * Self::GRID_BESIDE)
+            .floor()
+    }
+
     /// The boxes of [the grid](Shown::every_grid) for `shown` in a stage `size`, under the lyrics
-    /// row; `None` when the grid is not shown: it is off, a part is played (the every column is
-    /// then beside the columns), or the song has a single kind of instrument, which the every
-    /// column shows as well.
+    /// row, in [its width](Screen::grid_width); `None` when the grid is not shown: it is off, or
+    /// the song has a single kind of instrument, which the every column shows as well.
     fn grid_cells(&self, shown: &Shown, (width, height): (f32, f32)) -> Option<Vec<GridCell>> {
-        if !(shown.every && shown.every_grid) || shown.played.contains(&true) {
+        if !(shown.every && shown.every_grid) {
             return None;
         }
         let groups = self.grid_groups();
@@ -751,6 +851,7 @@ impl Screen {
             return None;
         }
         let top = self.top();
+        let width = self.grid_width(shown, width);
         let area = FRect::new(0.0, top, width, (height - top).max(1.0));
         let rects = grid_rects(groups.len(), area, Self::GRID_GAP, Self::GRID_SHAPE);
         Some(
@@ -799,9 +900,10 @@ impl Screen {
         }
     }
 
-    /// Draws [the grid](Shown::every_grid) of `shown` into `stage`: the lyrics row across the top,
-    /// and under it each of `cells` as a stage of its own, one column with its own keys and its
-    /// kind's name over it. Where each box drew its notes is kept in the stage's pixels.
+    /// Draws [the grid](Shown::every_grid) of `shown` into the left `grid_w` of `stage`: the lyrics
+    /// row across the whole top, and under it each of `cells` as a stage of its own, one column
+    /// with its own keys and its kind's name over it. Where each box drew its notes is kept in the
+    /// stage's pixels.
     fn draw_grid(
         &self,
         canvas: &mut WindowCanvas,
@@ -809,12 +911,12 @@ impl Screen {
         shown: Option<Shown>,
         now_us: u64,
         overlay: &Overlay,
-        (cells, stage): (&[GridCell], FRect),
+        (cells, stage, grid_w): (&[GridCell], FRect, f32),
     ) -> Result<(), sdl3::Error> {
         canvas.set_viewport(Some(stage_rect(stage)));
         canvas.set_draw_color(rgb(Self::GRID_GAP_COLOR));
-        canvas.fill_rect(FRect::new(0.0, 0.0, stage.w, stage.h))?;
-        self.column_labels.borrow_mut().clear();
+        let gaps = (grid_w + Self::GRID_GAP).min(stage.w);
+        canvas.fill_rect(FRect::new(0.0, 0.0, gaps, stage.h))?;
         let Some(shown) = shown else {
             return Ok(());
         };
@@ -871,12 +973,16 @@ impl Screen {
                 spot.x += rect.x;
                 spot.y += rect.y;
             }
+            let hit_y = rect.h - Self::keys_h(rect.h);
+            let parts = (0..cell.parts.len()).filter(|&p| cell.parts[p]).collect();
+            self.box_spots
+                .borrow_mut()
+                .push((FRect::new(rect.x, rect.y, rect.w, hit_y), parts));
             // The box of the part under the parts list's cursor, framed where its notes fall.
             if overlay
                 .parts_cursor
                 .is_some_and(|part| cell.parts.get(part).copied().unwrap_or(false))
             {
-                let hit_y = rect.h - Self::keys_h(rect.h);
                 let falling = FRect::new(0.0, 0.0, rect.w, hit_y - 2.0);
                 draw_inner_frame(canvas, falling, CURSOR_FRAME_COLOR, COLUMN_FRAME)?;
             }
@@ -1248,6 +1354,13 @@ impl Screen {
         (x, y): (f32, f32),
     ) -> Option<DrumLane> {
         if let Some(cells) = self.grid_cells(&shown, size) {
+            let grid_w = self.grid_width(&shown, size.0);
+            if grid_w < size.0 && x >= grid_w {
+                let x0 = grid_w + Self::GRID_GAP;
+                let rest = ((size.0 - x0).max(1.0), size.1);
+                let beside = Self::beside_shown(&shown);
+                return self.pad_hit(text, rest, overlay, beside, now_us, (x - x0, y));
+            }
             let cell = cells.iter().find(|c| {
                 x >= c.rect.x && x < c.rect.x + c.rect.w && y >= c.rect.y && y < c.rect.y + c.rect.h
             })?;
@@ -4182,15 +4295,28 @@ mod tests {
             "{ahead} against {expected}"
         );
         assert!(ahead < screen.lookahead_us);
-        // Off, with a part played, or beside the columns, there is no grid.
+        // Off, there is no grid.
         assert!(screen.grid_cells(&alone, (1200.0, 700.0)).is_none());
+        // With a part played, the grid takes the every column's place, left of the columns played:
+        // half the width beside one column.
         let mut played = [false; 3];
         played[drums] = true;
         let beside = Shown {
             played: &played,
             ..grid
         };
-        assert!(screen.grid_cells(&beside, (1200.0, 700.0)).is_none());
+        assert_eq!(screen.grid_width(&beside, 1200.0), 600.0);
+        assert_eq!(screen.grid_width(&grid, 1200.0), 1200.0, "alone: all of it");
+        let left = screen.grid_cells(&beside, (1200.0, 700.0)).expect("a grid");
+        assert_eq!(left.len(), 2);
+        for cell in &left {
+            assert!(cell.rect.x + cell.rect.w <= 600.0 + 0.5, "{:?}", cell.rect);
+        }
+        let others = Screen::beside_shown(&beside);
+        assert!(
+            !others.every,
+            "the columns beside are drawn without the every column"
+        );
         // A song of one kind keeps the one column.
         let pianos = Song {
             notes: vec![note(36, 0), note(64, 1)],

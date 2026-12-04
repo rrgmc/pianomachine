@@ -57,9 +57,9 @@ roles.
   (2026-12-04): the parts are what is set up first, and Practice or Settings left open from the
   last song hid them. The same song regrouped by channel keeps its panel.
 
-## Every part alone can be a grid, a box per kind of instrument
+## Every part can be a grid, a box per kind of instrument
 
-**With Show every part alone on the screen, a switch draws it as a grid: a box per kind of
+**A switch draws Show every part as a grid: a box per kind of
 instrument, each with its own keys** (2026-12-04). On one column every part shares one keyboard
 over the whole song's range, so the bass, the pianos and the strings stack on keys too narrow for
 any of them, told apart only by color. A box per kind gives each its own keyboard fitted to its
@@ -70,8 +70,10 @@ own parts (its own auto-fit too), and its name over it, so the arrangement reads
   share a box and all the basses another; a 16-channel song would otherwise be sixteen boxes too
   small to read. A kind with no notes in the song has no box; the drums are last, in lanes of
   their own. A song of a single kind keeps the one column, which shows the same.
-- **Only alone**: beside the parts' own columns, the every column stays one column, as a grid in
-  one column's share of the width would be too small to read.
+- **Beside the columns too** (2026-12-04; only alone the day before): with parts played, the grid
+  takes the every column's place, left of them, an even share of the width with them but at least
+  two fifths, since it holds several boxes. Turning the grid off for every column played was a
+  surprise: the switch says how All parts is drawn, wherever it is.
 - **A switch, remembered** (the View panel's *All parts as a grid*, Shift+A, `--every-grid`), on at
   first since 2026-12-04 (off the day before); the All parts button keeps its three states.
 - **The box of the part under the Parts panel's cursor is framed** as the cursor's column is, in
@@ -140,8 +142,9 @@ the bass or the drums wants.
   keys, reeds and pipes share the winds, the plucked ethnic strings go with the guitars, the
   unpitched percussion programs with the drums. A picture per program would be too small to
   tell apart.
-- **On every layout of the Parts panel, slim and one-line included** (2026-12-04; until then only
-  the roomiest, two lines a part). The picture is how a part is found in the list at a glance, and
+- **On both layouts of the whole Parts panel, one-line included, but not the slim panel**
+  (2026-12-04; until then only the roomiest, two lines a part). The slim panel's narrow rows keep
+  their room for the name. The picture is how a part is found in the list at a glance, and
   how a row is matched to the pictures over the columns and the grid's boxes; the name, cut short
   with an ellipsis where it must be, gives up the room.
 - A part with no program is a drum part. The picture is in the part's color when notes are colored
