@@ -43,6 +43,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [Only the parts being played are drawn](display.md#only-the-parts-being-played-are-drawn)
 - [A part is no longer hidden](display.md#a-part-is-no-longer-hidden)
 - [With no part played, nothing falls](display.md#with-no-part-played-nothing-falls)
+- [Every part alone can be a grid, a box per kind of instrument](display.md#every-part-alone-can-be-a-grid-a-box-per-kind-of-instrument)
 - [One part on the screen, the rest on a timeline](display.md#one-part-on-the-screen-the-rest-on-a-timeline)
 - [Each part's kind of instrument is drawn before its name](display.md#each-parts-kind-of-instrument-is-drawn-before-its-name)
 - [The part playing the sung line is marked in the parts list](display.md#the-part-playing-the-sung-line-is-marked-in-the-parts-list)

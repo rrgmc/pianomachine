@@ -114,8 +114,11 @@ of a solo, lights no keys.
 
 ### One part at a time
 
-The screen shows the parts you play. A song opens with the part that has the most notes played.
-Clicking a part's row in the Parts panel, or one of its falling notes, selects it. To keep another
+The screen shows the parts you play. A song opens with none played and **All parts** on (below),
+so you see the whole song first, as a grid of its instruments, and the Parts panel open, whatever
+panel was open over the last song; **Reset** goes back to that.
+Clicking a part's row in the Parts panel, one of its falling notes, or its picture in a column's
+label (or a box's of the grid, below), selects it. To keep another
 part in view, play it on [another column](#more-columns), beside the one you learn. The
 drums are always the last part of a song opened as a file, wherever they start.
 
@@ -124,8 +127,8 @@ notes. To watch the whole song instead, turn on **Show every part** (below), whi
 screen to itself.
 
 A small picture before each part's name says what kind of instrument it is: keys, mallets,
-guitar, bass, strings, voice, brass, winds, synth, drums or effects. The roomiest layout of the
-Parts panel shows it.
+guitar, bass, strings, voice, brass, winds, synth, drums or effects. Every layout of the Parts
+panel shows it, the slim one too; a long name is shortened to leave it room.
 
 A small pink note after a part's name marks the part that plays the tune of the words, when the
 song has lyrics and the tune can be told apart from the rest (the same detection as
@@ -134,7 +137,7 @@ KaraokeMachine's). Songs where it cannot tell show no note.
 To see every part fall at once, click **All parts** in the title row, left of **Parts**, with
 four squares (the squares alone when the window is narrow): while it is on, a
 column of its own, numbered **0** and called *Every part*, appears left of the others, and every
-part falls on it, whatever its role; the button stays lit. The
+part falls on it, whatever its role; the button is lit in yellow, with a yellow border. The
 other columns, from 1, go on showing the parts as your roles say, so you can set up every column,
 the first included, while you watch all of the song beside it; click the button again and column 0
 goes away. With no part played at all, column 0 takes the whole width, since the other columns
@@ -142,11 +145,23 @@ would be empty.
 
 To watch only the whole song, **right-click** **All parts**: column 0 then takes the whole width
 and the other columns are hidden, your roles kept for when they come back; the button is lit in
-yellow, with a yellow border, while it lasts, and plainly lit while column 0 is beside the others. Right-click it again, or click it, to turn it off. On a touch screen
-the button steps through the three with each tap: off, column 0 beside the others, column 0
-alone, and off again. It also colors the notes by
+teal, with a teal border, while it lasts. Beside the others, column 0 is framed in light gray down to the keys, so it is
+told from your own columns at a glance. Right-click it again, or click it, to turn it off. On a touch screen a
+tap does what a click does, and a **long press** (half a second) what a right-click does. It also colors the notes by
 part, so you can tell the parts apart, and puts your colors back when it ends; **Pitch** still
 switches to colors by pitch in the meantime.
+
+Alone, the whole song can be shown as a **grid** instead: turn on **All parts as a grid** in the
+View panel, or press **Shift+A**. Each kind of instrument gets a box of its own (all the pianos in
+one, all the basses in another, the guitars, the strings, the voices and so on, the drums last in
+their lanes), each named at its top left with its parts' pictures, and each with its own keyboard
+fitted to what it plays, so the bass and the strings are not squeezed onto one wide keyboard. A
+song with a single kind of instrument stays one column. While the Parts panel is open, the box
+holding the selected part is framed in blue, as a column is. With **Grid at full speed** (the
+View panel; on at first, or `--grid-speed off`), notes in a box fall as fast as on the whole
+screen, each box showing a little less of what is coming; turn it off to see the whole three
+seconds ahead in every box, with the notes falling slower. It is on at first, and PianoMachine remembers the choice; start
+with `--every-grid off` to have it off for one run.
 
 ### Auto-fit
 
@@ -758,6 +773,7 @@ program, recenter a stray pitch bend) and its `default_transpose` are applied wh
 | **[** / **]** | Click quieter, louder |
 | **L** | Lyrics on or off |
 | **K** / **Shift+K** | Note names, repeated names |
+| **Shift+A** | All parts alone as a grid |
 | **Z** | Auto-fit the keyboard |
 | **F1** / **F2** | Color by pitch, by part |
 | **F3** | Softer note colors |

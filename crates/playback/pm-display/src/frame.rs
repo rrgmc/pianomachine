@@ -74,24 +74,14 @@ pub enum Every {
 }
 
 impl Every {
-    /// How its button looks: plain while off, lit while beside the columns, lit in the accent
-    /// while alone.
+    /// How its button looks: plain while off, lit in the accent while beside the columns, lit in
+    /// [`theme::ALONE`](crate::ui::theme::ALONE) while alone.
     #[must_use]
     pub fn style(self) -> (Style, bool) {
         match self {
             Self::Off => (Style::Plain, false),
-            Self::Beside => (Style::Plain, true),
-            Self::Alone => (Style::PlainAccent, true),
-        }
-    }
-
-    /// The next state a tap on a touch screen gives: off, beside the columns, alone, off again.
-    #[must_use]
-    pub fn next(self) -> Self {
-        match self {
-            Self::Off => Self::Beside,
-            Self::Beside => Self::Alone,
-            Self::Alone => Self::Off,
+            Self::Beside => (Style::PlainAccent, true),
+            Self::Alone => (Style::PlainTint(crate::ui::theme::ALONE), true),
         }
     }
 }
@@ -104,7 +94,7 @@ pub enum FrameHit {
     /// A panel's button: open it, or close it when open.
     Panel(PanelId),
     /// Show every part, left of Parts: a click turns it on beside the columns or off, a
-    /// right-click on alone or off; a tap on a touch screen steps through [`Every::next`].
+    /// right-click, or a long press on a touch screen, on alone or off.
     Every,
     /// One of the MIDI ports' tags in the title row, by its index.
     Midi(usize),

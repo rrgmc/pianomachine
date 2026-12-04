@@ -33,6 +33,20 @@ screen-too-narrow-short = Too narrow
 
 screen-every-column = Every part
 
+## The name over each box of the grid that shows every part, by kind of instrument
+
+screen-grid-keys = Keys
+screen-grid-mallets = Mallets
+screen-grid-guitar = Guitars
+screen-grid-bass = Bass
+screen-grid-strings = Strings
+screen-grid-voice = Voices
+screen-grid-brass = Brass
+screen-grid-winds = Winds
+screen-grid-synth = Synths
+screen-grid-drums = Drums
+screen-grid-effects = Effects
+
 ## The color schemes: a button's label, and the name a notice says
 
 scheme-pitch-label = Pitch
@@ -125,6 +139,10 @@ panel-rename = Rename
 panel-beat-lines = Beat lines
 panel-hit-line = Hit line
 panel-hit-line-hint = Play as notes cross a line above the keys
+panel-every-grid = All parts as a grid
+panel-grid-speed = Grid at full speed
+panel-grid-speed-hint = Notes fall as fast as on one column; each box shows less ahead
+panel-every-grid-hint = Alone, a box per kind of instrument (Shift+A)
 panel-roll-chords = Chords on the columns
 panel-roll-chords-off = Off
 panel-roll-chords-chart = Chart

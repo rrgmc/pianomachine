@@ -110,6 +110,9 @@ pub mod theme {
     pub const CONNECTED: Rgb = (62, 207, 110);
     /// A part shown: its notes fall as a guide. Apart from the accent, which is the part played.
     pub const SHOWN: Rgb = (74, 144, 240);
+    /// All parts alone on the screen: apart from the accent, which is All parts beside the
+    /// columns, and from the roles' colors.
+    pub const ALONE: Rgb = (80, 200, 190);
     /// A part off: neither falling nor heard.
     pub const OFF: Rgb = (214, 84, 84);
 }
@@ -185,6 +188,8 @@ pub enum Style {
     /// As [`Style::Plain`], but while on its words, picture and border are in the accent: a
     /// second, stronger on, for a button with three states.
     PlainAccent,
+    /// As [`Style::PlainAccent`], in this color rather than the accent: a third state.
+    PlainTint(Rgb),
     /// A rounded pill with a border, lit in the accent while on.
     Chip,
     /// As [`Style::Chip`], dimmed: a button that does nothing now, kept in its place so the
@@ -718,7 +723,7 @@ fn draw_button(
         Style::Round | Style::Primary => r.h.min(r.w) / 2.0,
         Style::Chip | Style::ChipDisabled => r.h / 2.0,
         Style::Mini | Style::Segment | Style::SegmentTint(_) => scale.pt(7.0),
-        Style::Plain | Style::PlainAccent => scale.pt(8.0),
+        Style::Plain | Style::PlainAccent | Style::PlainTint(_) => scale.pt(8.0),
     };
     let lift = |c: Rgb| {
         if hover {
@@ -730,7 +735,8 @@ fn draw_button(
     let (fill, ink, edge) = match (style, on) {
         (Style::Plain, true) => (Some(theme::RAISED), theme::INK, None),
         (Style::PlainAccent, true) => (Some(theme::RAISED), theme::ACCENT, Some(theme::ACCENT)),
-        (Style::Plain | Style::PlainAccent, false) => (
+        (Style::PlainTint(tint), true) => (Some(theme::RAISED), tint, Some(tint)),
+        (Style::Plain | Style::PlainAccent | Style::PlainTint(_), false) => (
             hover.then_some(theme::RAISED),
             if hover { theme::INK } else { theme::DIM },
             None,

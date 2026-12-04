@@ -39,6 +39,59 @@ with nothing left out.
   keys; the one column that has notes gets the room instead. It is the quickest way to watch a
   whole song: Show every part, and no part played.
 
+## A song opens on the whole song
+
+**A song opens with no part played, Show every part on beside the columns, and so the grid**
+(2026-12-04; replaces opening with the busiest part played, below). Opening a song is mostly
+looking at it first: what instruments it has and how they play together, before choosing what to
+learn. With nothing played the every column is alone on the screen, and drawn as the grid, a box
+per kind of instrument; playing a part brings its column in beside it. The notes are colored by
+part, as when Show every part is turned on by a click, and the colors before come back when it
+ends. The cursor still starts on the busiest part, so Enter and `0` act on it, and its box is
+framed while the Parts panel is open. Reset goes back to the same. A view put back keeps its own
+roles.
+
+- **The grid and its full speed are on at first** (2026-12-04; both switches stay in the View
+  panel and are remembered).
+- **Every new song opens with the Parts panel**, whatever panel was open over the one before
+  (2026-12-04): the parts are what is set up first, and Practice or Settings left open from the
+  last song hid them. The same song regrouped by channel keeps its panel.
+
+## Every part alone can be a grid, a box per kind of instrument
+
+**With Show every part alone on the screen, a switch draws it as a grid: a box per kind of
+instrument, each with its own keys** (2026-12-04). On one column every part shares one keyboard
+over the whole song's range, so the bass, the pianos and the strings stack on keys too narrow for
+any of them, told apart only by color. A box per kind gives each its own keyboard fitted to its
+own parts (its own auto-fit too), and its name over it, so the arrangement reads as its sections.
+
+- **A box per kind, not per part**: the kinds are those the Parts panel's pictures draw (keys,
+  mallets, guitars, bass, strings, voices, brass, winds, synths, effects, drums), so all the pianos
+  share a box and all the basses another; a 16-channel song would otherwise be sixteen boxes too
+  small to read. A kind with no notes in the song has no box; the drums are last, in lanes of
+  their own. A song of a single kind keeps the one column, which shows the same.
+- **Only alone**: beside the parts' own columns, the every column stays one column, as a grid in
+  one column's share of the width would be too small to read.
+- **A switch, remembered** (the View panel's *All parts as a grid*, Shift+A, `--every-grid`), on at
+  first since 2026-12-04 (off the day before); the All parts button keeps its three states.
+- **The box of the part under the Parts panel's cursor is framed** as the cursor's column is, in
+  the same blue, inside the box's edges (the boxes have no gap of their own to frame in), down to
+  the keys (2026-12-04).
+- **A box's notes fall as fast as on the whole stage, as a remembered switch** (*Grid at full
+  speed*, the View panel, `--grid-speed`, on at first; 2026-12-04). A note takes the lookahead to
+  fall whatever the height, so in a box half as tall notes moved half as fast and the song looked
+  slowed down. On, each box shows as much less of the song ahead as it is shorter than the stage;
+  off, each shows the whole lookahead, slower. Which matters more, the speed the eye is used to or
+  seeing far ahead, is the player's to choose.
+- The boxes are laid out in rows nearest a shape wider than tall (1.6 to 1), with full rows
+  preferred, and a short last row sharing the whole width. The lyrics stay one row over them.
+
+**Beside the parts' own columns, the every column is framed in its own color** (2026-12-04). Its
+falling notes looked like any other column's, so which was the whole song was told only by the
+chip's 0. The frame runs around its falling area, down to the line notes reach, as the cursor's
+column's does, thinner and in the every column's neutral color; the keys stay unframed. Alone
+it is not framed: there is nothing to tell it from.
+
 ## One part on the screen, the rest on a timeline
 
 **The screen shows one part at a time, the part in focus, and the rest of the song as a timeline
@@ -87,6 +140,10 @@ the bass or the drums wants.
   keys, reeds and pipes share the winds, the plucked ethnic strings go with the guitars, the
   unpitched percussion programs with the drums. A picture per program would be too small to
   tell apart.
+- **On every layout of the Parts panel, slim and one-line included** (2026-12-04; until then only
+  the roomiest, two lines a part). The picture is how a part is found in the list at a glance, and
+  how a row is matched to the pictures over the columns and the grid's boxes; the name, cut short
+  with an ellipsis where it must be, gives up the room.
 - A part with no program is a drum part. The picture is in the part's color when notes are colored
   by part, otherwise in its name's, and it dims with it.
 

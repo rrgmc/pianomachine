@@ -166,17 +166,22 @@ buttons beside it would otherwise change width as columns come and go.
 many parts the person plays and on how many columns). The columns' count is on the line under it, and
 the parts played are lit in their rows, so the sum said nothing the panel did not show.
 
-**Show every part is a picture in the title row, left of Parts; a right-click on it, or its
-second tap on a touch screen, shows the every column alone** (2026-12-03; replaces its place in
+**Show every part is a picture in the title row, left of Parts; a right-click on it, or a long
+press on a touch screen, shows the every column alone** (2026-12-03; replaces its place in
 the Parts panel's header, below). It is turned on and off to see the whole song while a song is
 being set up and while it is played, with the panel closed as often as open, so it belongs with
 the buttons that are always there. Alone, the every column takes the whole width and the parts'
 own columns are hidden, the roles kept: the whole song as large as the screen allows, without
 taking every part off the screen to get it. A mouse has a right-click for it, the plain click
-keeping its two states; a touch screen has none, so one tap steps through off, beside and alone.
-The button's look says which of the three it is in: plain while off, lit as an open panel's
-button while beside, and lit in the accent, its border too, while alone; the picture stays the
-four squares. Its words, *All parts*, show
+keeping its two states; a touch screen has none, so a long press (half a second, acting while the
+finger is still down) stands for it, a tap keeping the click's two states (2026-12-04; until then
+one tap stepped through off, beside and alone, so turning it off from beside took two taps
+through alone, and alone, the rarer, was always passed through).
+The button's look says which of the three it is in: plain while off, lit in the accent, its
+border too, while beside, and the same in teal (`theme::ALONE`) while alone; the picture stays
+the four squares (2026-12-04; until then lit as an open panel's button while beside, and in the
+accent while alone). Beside is what a song opens in, so it is the state the accent marks, as it
+marks what is on elsewhere; alone is a second, rarer on, in a color no role uses. Its words, *All parts*, show
 beside the picture as the panel buttons' do, and give way to the picture alone where the title
 would be squeezed and on a touch screen.
 
@@ -498,6 +503,11 @@ played). With a song's dozen parts spread over the columns, the dimmed pictures 
 played crowded out the few whose notes are falling, which are the ones the label is read for. With
 no part played nothing falls, so a column shows no picture either: the label says what is on the
 screen, not what could be.
+
+**A click on a part's picture over a column, or over a box of the grid, selects the part**
+(2026-12-04), as a click on its notes does: the Parts panel opens on its row. The pictures say
+which parts fall there, so they are where the eye goes to pick one, and unlike the notes they stay
+put. The rest of the label still names the column.
 
 **A middle-click on a part's Roll box moves it to the next column and plays it** (2026-12-01; gone
 2026-12-02 with the Roll box, Shift+click on a played part's Play box doing it in one click). With

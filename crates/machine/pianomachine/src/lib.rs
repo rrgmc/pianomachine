@@ -39,8 +39,9 @@
 //! (it is silent) and **solo** (while any part is soloed, only the soloed parts sound). The Parts
 //! panel shows play and mute as one of four roles a click picks (*I play*, *Shown*, *Heard* and
 //! *Off*; see `pm_display::parts`), and Solo beside them. A number key toggles play, Shift with it
-//! mute, Ctrl with it solo. The song opens with its busiest part played; with no part played the
-//! screen watches the part in focus. A click on a part's row, or on one of its falling notes, puts
+//! mute, Ctrl with it solo. A song opens with no part played and every part falling (Show every
+//! part), as the grid while that is on, in the Parts panel whatever was open before; the cursor
+//! starts on the busiest part. A click on a part's row, or on one of its falling notes, puts
 //! the cursor on it. Any part, past 9 too, is reached with the cursor: Page Up and Page Down move
 //! it, opening the Parts panel and scrolling it into view, Enter toggles play, Shift+Enter mute and
 //! Ctrl+Enter solo. `0` plays only the part in focus, Shift+`0` unmutes all and Ctrl+`0` unsolos
@@ -105,9 +106,11 @@
 //! The screen shows the parts played, with the parts on the other columns beside them. Show every
 //! part (All parts, in the title row) adds a column of its own, numbered 0, left of the others, on
 //! which every part falls; the other columns show the roles as usual, which can be changed
-//! meanwhile, and a second click takes the column away. A right-click, or a second tap on a touch
+//! meanwhile, and a second click takes the column away. A right-click, or a long press on a touch
 //! screen, shows that column alone, the whole width. Starting it
-//! also colors the notes by part until it ends, then puts the colors back.
+//! also colors the notes by part until it ends, then puts the colors back. Alone, it can be a grid
+//! instead (Shift+A, the View panel, `--every-grid on|off`): a box per kind of instrument, each
+//! with its own keys. Beside the others, the every column is framed in its own color.
 //! **F1** and **F2**, or the View panel's Colors, choose the color scheme: by pitch class or by
 //! part; `--colors pitch|part` at the start. **F3**, or the View panel's Softer colors, draws
 //! every note color at 45% of its brightness, for a screen that glares less;
@@ -308,6 +311,7 @@ fn keys_sheet(page: usize) -> HelpSheet {
                 ("F1 / F2", "keys-colors"),
                 ("F3", "keys-soft-colors"),
                 ("G", "keys-part-timelines"),
+                ("Shift+A", "keys-every-grid"),
                 ("D", "keys-drums-always"),
                 ("Ctrl+Shift+L", "keys-instrument-names"),
             ],
@@ -351,10 +355,10 @@ const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] 
                      [--column-name C:NAME]... [--speed PERCENT] \
                      [--transpose N] \
                      [--loop A,B] [--metronome] [--no-count-in] [--click-volume PERCENT] \
-                     [--lyrics on|off] [--chords on|off] [--roll-chords off|chart|detected|struck] [--beat-lines on|off] [--hit-line on|off] [--last-chord on|off] [--played-chord on|off] [--chord-split KEY] [--note-timing MS] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--timelines] [--no-timelines] [--drums] [--narrow-lanes on|off] \
+                     [--lyrics on|off] [--chords on|off] [--roll-chords off|chart|detected|struck] [--beat-lines on|off] [--hit-line on|off] [--every-grid on|off] [--grid-speed on|off] [--last-chord on|off] [--played-chord on|off] [--chord-split KEY] [--note-timing MS] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--timelines] [--no-timelines] [--drums] [--narrow-lanes on|off] \
                      [--colors pitch|part] [--soft-colors on|off] [--api | --api-port N | --no-api] [SONG.mid | PACKAGE.pmpkg]\n       \
                      pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT] [--song-language TAG] [--song-language-list] \
-                     [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--columns N] \
+                     [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--every off|beside|alone] [--columns N] \
                      [--column C:N,N]... [--column-name C:NAME]... \
                      [--speed PERCENT] \
                      [--transpose N] [--loop A,B] [--keys PAGE] [--language-list] [--panel parts|practice|view|settings|none] [--panel-over] \
@@ -377,6 +381,9 @@ struct Args {
     part: Vec<usize>,
     /// Parts soloed at the start, numbered from 0.
     solo: Vec<usize>,
+    /// How Show every part stands in a screenshot (`--every off|beside|alone`); `None` leaves it
+    /// as a song opens.
+    every: Option<Every>,
     /// How many columns there are at the start (`--columns`), at least as many as `column` needs.
     columns: u8,
     /// Parts on a column other than the first at the start (`--column`), as (part, column),
@@ -408,6 +415,11 @@ struct Args {
     beat_lines: bool,
     /// Whether notes are played as they cross a line above the keys at the start (`--hit-line`).
     hit_line: bool,
+    /// Whether All parts, alone, is a grid of a box per kind of instrument at the start
+    /// (`--every-grid`).
+    every_grid: bool,
+    /// Whether the grid's boxes fall as fast as the whole stage at the start (`--grid-speed`).
+    grid_speed: bool,
     /// Whether the drum lanes stay at their narrowest at the start (`--narrow-lanes`).
     narrow_lanes: bool,
     /// Whether the chord that last reached the keyboard is named in each column's corner at the
@@ -600,6 +612,7 @@ fn parse_args(
         part: Vec::new(),
         mute: Vec::new(),
         solo: Vec::new(),
+        every: None,
         columns: 1,
         column: Vec::new(),
         column_names: Vec::new(),
@@ -618,6 +631,8 @@ fn parse_args(
         roll_chords: settings.display.roll_chords(),
         beat_lines: settings.display.beat_lines,
         hit_line: settings.display.hit_line,
+        every_grid: settings.display.every_grid,
+        grid_speed: settings.display.grid_speed,
         narrow_lanes: settings.display.narrow_lanes,
         last_chord: settings.display.last_chord,
         played_chord: settings.display.played_chord,
@@ -696,6 +711,14 @@ fn parse_args(
             Some("--part") => args.part = part_numbers("--part", it.next())?,
             Some("--mute") => args.mute = part_numbers("--mute", it.next())?,
             Some("--solo") => args.solo = part_numbers("--solo", it.next())?,
+            Some("--every") => {
+                args.every = Some(match it.next().as_ref().and_then(|s| s.to_str()) {
+                    Some("off") => Every::Off,
+                    Some("beside") => Every::Beside,
+                    Some("alone") => Every::Alone,
+                    _ => bail!("--every needs off, beside or alone"),
+                });
+            }
             // `--rolls`, `--roll` and `--roll-name` are the names before 0.9, kept for scripts.
             Some("--columns" | "--rolls") => {
                 args.columns = it
@@ -789,6 +812,20 @@ fn parse_args(
                     Some("on") => true,
                     Some("off") => false,
                     _ => bail!("--hit-line needs on or off"),
+                };
+            }
+            Some("--every-grid") => {
+                args.every_grid = match it.next().as_ref().and_then(|s| s.to_str()) {
+                    Some("on") => true,
+                    Some("off") => false,
+                    _ => bail!("--every-grid needs on or off"),
+                };
+            }
+            Some("--grid-speed") => {
+                args.grid_speed = match it.next().as_ref().and_then(|s| s.to_str()) {
+                    Some("on") => true,
+                    Some("off") => false,
+                    _ => bail!("--grid-speed needs on or off"),
                 };
             }
             Some("--beat-lines") => {
@@ -1267,14 +1304,14 @@ struct Loaded {
     /// What it was prepared from, when it has curated parts to switch from and back to.
     curation: Option<Curation>,
     /// Whether the player plays each part, by part number: its notes are drawn. A song opens with
-    /// one part played, and every part can be taken off the screen, which then shows no notes.
+    /// none played, every part falling instead, and every part can be taken off the screen, which then shows no notes.
     played: Vec<bool>,
     /// Whether every part falls for now (Show every part), whatever its role, on a column of its
     /// own left of the others: the roles keep their values, and can be changed, while it lasts,
     /// and the other columns show them as usual.
     play_all: bool,
     /// Whether, while [`Loaded::play_all`], the every column is alone on the screen, the parts'
-    /// own columns hidden: a right-click on Show every part, or its second tap on a touch screen.
+    /// own columns hidden: a right-click on Show every part, or a long press on a touch screen.
     every_alone: bool,
     /// Whether each part is silent, by part number. The UI's copy; the audio thread reads
     /// [`pm_audio::Shared::mutes`].
@@ -1328,8 +1365,10 @@ impl Loaded {
             song: Arc::new(song),
             parts: Arc::new(parts),
             curation: None,
-            played: (0..count).map(|part| part == busiest).collect(),
-            play_all: false,
+            // A song opens with no part played and every part falling, beside the columns: the
+            // whole song first, then the parts the player picks.
+            played: vec![false; count],
+            play_all: true,
             every_alone: false,
             muted: vec![false; count],
             solo: vec![false; count],
@@ -1345,12 +1384,12 @@ impl Loaded {
         }
     }
 
-    /// Every part back as the song opened: only the busiest played, none muted or soloed,
-    /// one column, every drum lane sounding, and the Play all mode off. The cursor and the
-    /// scroll stay.
+    /// Every part back as the song opened: none played, every part falling beside the columns,
+    /// none muted or soloed, one column, and every drum lane sounding. The cursor and the scroll
+    /// stay.
     fn reset(&mut self) {
-        self.set_every(Every::Off);
-        self.play_only(self.busiest);
+        self.set_every(Every::Beside);
+        self.played.fill(false);
         for switches in [&mut self.muted, &mut self.solo] {
             switches.fill(false);
         }
@@ -1663,6 +1702,8 @@ impl Loaded {
             roll_chords: RollChords::Off,
             beat_lines: false,
             hit_line: false,
+            every_grid: false,
+            grid_speed: false,
             last_chord: false,
             played_chord: None,
             song: &self.song,
@@ -1966,6 +2007,12 @@ struct App {
     beat_lines: bool,
     /// Whether notes are played as they cross a line above the keys (the View panel).
     hit_line: bool,
+    /// Whether All parts, alone, is a grid of a box per kind of instrument (the View panel,
+    /// Shift+A).
+    every_grid: bool,
+    /// Whether the grid's boxes fall as fast as the whole stage, each showing less ahead (the
+    /// View panel).
+    grid_speed: bool,
     /// Whether the chord that last reached the keyboard is named in each column's corner (the View
     /// panel).
     last_chord: bool,
@@ -2185,11 +2232,16 @@ impl App {
             .unwrap_or_default();
         if !same_song {
             self.applied_view = None;
+            // A new song opens with the Parts panel, whatever was open over the last one: its
+            // parts are what is set up first.
+            self.panel = Some(PanelId::Parts);
+            self.panel_scroll = 0.0;
         }
         self.views_menu = None;
         self.loaded = Some(loaded);
         self.parts_opened.clear();
         self.restore_scheme();
+        self.every_colors();
         self.reset_asked = None;
         self.title = title;
         self.artist = artist;
@@ -2421,15 +2473,13 @@ impl App {
         }
     }
 
-    /// A click on Show every part in the title row: on a touch screen the next of off, beside the
-    /// columns and alone; with a mouse, on beside the columns, or off when it is on.
+    /// A click or a tap on Show every part in the title row: on beside the columns, or off when it
+    /// is on.
     fn every_click(&mut self) {
         let Some(now) = self.loaded.as_ref().map(Loaded::every) else {
             return;
         };
-        let next = if self.scale.touch {
-            now.next()
-        } else if now == Every::Off {
+        let next = if now == Every::Off {
             Every::Beside
         } else {
             Every::Off
@@ -2437,7 +2487,21 @@ impl App {
         self.set_every(next, true);
     }
 
-    /// A right-click on Show every part: the every column alone, or off when it is alone.
+    /// A finger held down at `(x, y)`, in pixels, long enough to be a long press: on Show every
+    /// part it is the right-click there. Whether it acted, so lifting the finger clicks nothing.
+    fn long_press(&mut self, (x, y): (f32, f32)) -> bool {
+        if self.browsing || self.list_open() || self.loaded.is_none() {
+            return false;
+        }
+        if self.song_frame().hit(x, y) != Some(FrameHit::Every) {
+            return false;
+        }
+        self.every_right_click();
+        true
+    }
+
+    /// A right-click, or a long press on a touch screen, on Show every part: the every column
+    /// alone, or off when it is alone.
     fn every_right_click(&mut self) {
         let Some(now) = self.loaded.as_ref().map(Loaded::every) else {
             return;
@@ -2452,6 +2516,17 @@ impl App {
 
     /// Puts back the colors a left-click on the Play all button changed, as its mode ends, and
     /// remembers them again, in case a choice made meanwhile was remembered.
+    /// Colors the notes by part while every part falls, as a click that starts it does, the
+    /// colors before kept for its end: a song opens, or its parts are reset, with every part
+    /// falling.
+    fn every_colors(&mut self) {
+        if self.loaded.as_ref().is_some_and(|l| l.play_all) && self.scheme_before_play_all.is_none()
+        {
+            self.scheme_before_play_all = Some(self.scheme);
+            self.scheme = Scheme::Part;
+        }
+    }
+
     fn restore_scheme(&mut self) {
         if let Some(scheme) = self.scheme_before_play_all.take() {
             self.scheme = scheme;
@@ -2622,6 +2697,7 @@ impl App {
         };
         loaded.reset();
         self.restore_scheme();
+        self.every_colors();
         self.sync_mutes();
         self.notify(say("parts-reset"));
     }
@@ -3415,6 +3491,8 @@ impl App {
             click_volume: self.practice.click_volume,
             last_chord: self.last_chord,
             hit_line: self.hit_line,
+            every_grid: self.every_grid,
+            grid_speed: self.grid_speed,
             played_chord: self.played_chord_setting(),
             screen_on: SCREEN_ON_CHOICE.then_some(self.screen_on),
             column_names: self.column_names_shown(),
@@ -3622,6 +3700,8 @@ impl App {
             SideHit::ClickVolume(up) => self.step_click_volume(up),
             SideHit::LastChord => self.toggle_last_chord(),
             SideHit::HitLine => self.toggle_hit_line(),
+            SideHit::EveryGrid => self.toggle_every_grid(),
+            SideHit::GridSpeed => self.toggle_grid_speed(),
             SideHit::PlayedChord => self.toggle_played_chord(),
             SideHit::ChordSplit(up) => self.step_chord_split(up),
             SideHit::NoteTiming(later) => self.step_note_timing(later),
@@ -3713,6 +3793,8 @@ impl App {
             roll_chords: self.roll_chords,
             beat_lines: self.beat_lines,
             hit_line: self.hit_line,
+            every_grid: self.every_grid,
+            grid_speed: self.grid_speed,
             last_chord: self.last_chord,
             played_chord: self.played_chord_name.as_deref(),
             ..l.shown(
@@ -4262,6 +4344,7 @@ impl App {
             Keycode::Left => self.send(Command::Seek(now.saturating_sub(SEEK_STEP_US))),
             Keycode::Right => self.send(Command::Seek(now + SEEK_STEP_US)),
             Keycode::Home => self.send(Command::Seek(self.practice.home())),
+            Keycode::A if shift => self.toggle_every_grid(),
             Keycode::A => self.control(ControlHit::LoopA),
             Keycode::B => self.control(ControlHit::LoopB),
             #[cfg(feature = "midi")]
@@ -4703,6 +4786,12 @@ impl App {
         if frame.covers(wx, wy) {
             return;
         }
+        // A part's picture in a column's label picks the part, as its notes do; the rest of the
+        // label names the column.
+        if let Some(part) = self.screen.icon_hit(x, y) {
+            self.show_part(part);
+            return;
+        }
         if let Some(column) = self.screen.column_label_hit(x, y) {
             self.start_column_naming(column);
             return;
@@ -4953,6 +5042,32 @@ impl App {
             "notice-hit-line-on"
         } else {
             "notice-hit-line-off"
+        }));
+    }
+
+    /// All parts, alone, as a grid of a box per kind of instrument or as one column (the View
+    /// panel, Shift+A), remembered.
+    fn toggle_every_grid(&mut self) {
+        self.every_grid = !self.every_grid;
+        let on = self.every_grid;
+        self.remember(|s| s.display.every_grid = on);
+        self.notify(say(if on {
+            "notice-every-grid-on"
+        } else {
+            "notice-every-grid-off"
+        }));
+    }
+
+    /// The grid's boxes falling as fast as the whole stage, or each at the whole lookahead (the
+    /// View panel), remembered.
+    fn toggle_grid_speed(&mut self) {
+        self.grid_speed = !self.grid_speed;
+        let on = self.grid_speed;
+        self.remember(|s| s.display.grid_speed = on);
+        self.notify(say(if on {
+            "notice-grid-speed-on"
+        } else {
+            "notice-grid-speed-off"
         }));
     }
 
@@ -6024,6 +6139,9 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
                 }
             }
             loaded.place_columns(args.columns, &args.column);
+            if let Some(every) = args.every {
+                loaded.set_every(every);
+            }
             for (column, name) in &args.column_names {
                 loaded.name_column(*column, name);
             }
@@ -6410,6 +6528,8 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         roll_chords: args.roll_chords,
         beat_lines: args.beat_lines,
         hit_line: args.hit_line,
+        every_grid: args.every_grid,
+        grid_speed: args.grid_speed,
         last_chord: args.last_chord,
         played_chord: args.played_chord,
         chord_split: args.chord_split,
@@ -6731,7 +6851,9 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                 } => {
                     // A touch that did not become a drag is the click it waited to be.
                     if let Some(press) = app.touch.take() {
-                        if press.dragged {
+                        if press.held {
+                            // A long press already acted.
+                        } else if press.dragged {
                             let line = app.drag_line(&app.browser_layout(&canvas));
                             app.fling = press.fling(Instant::now(), line, app.scale.pt(1.0));
                         } else {
@@ -6763,6 +6885,16 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                 }),
             );
             app.folder_pick = Some((purpose, answered));
+        }
+        // A finger held still long enough is a long press, acting while it is still down.
+        if let Some(start) = app
+            .touch
+            .filter(|press| press.long(Instant::now()))
+            .map(|press| press.start)
+            && app.long_press(start)
+            && let Some(press) = &mut app.touch
+        {
+            press.held = true;
         }
         let playing = app.position().1;
         let keep_on = app.screen_on.keeps_on(playing);
@@ -7136,7 +7268,8 @@ mod tests {
         let by_channel = Loaded::curated(midi, entry, Grouping::ByChannel).expect("by channel");
         assert_eq!(by_channel.grouping(), Some(Grouping::ByChannel));
         assert_eq!(by_channel.parts.parts.len(), 2, "one part per channel");
-        assert_eq!(by_channel.played, [true, false], "switches start fresh");
+        assert_eq!(by_channel.played, [false, false], "switches start fresh");
+        assert!(by_channel.play_all, "every part falling, as a song opens");
         let keys: Vec<_> = by_channel.song.notes.iter().map(|n| n.key).collect();
         assert_eq!(keys, [61, 63], "the default transpose applies");
 
@@ -7254,20 +7387,18 @@ mod tests {
             );
             (shown.every, shown.played.to_vec())
         };
-        assert_eq!(loaded.every(), Every::Off);
-        loaded.set_every(Every::Beside);
+        assert_eq!(
+            loaded.every(),
+            Every::Beside,
+            "a song opens with every part falling"
+        );
         assert_eq!(shown(&loaded), (true, played.clone()), "beside the columns");
         loaded.set_every(Every::Alone);
         assert_eq!(loaded.every(), Every::Alone);
         assert_eq!(shown(&loaded), (true, Vec::new()), "the every column alone");
         assert_eq!(loaded.played, played, "the roles are kept");
         loaded.reset();
-        assert_eq!(loaded.every(), Every::Off, "a reset ends it");
-        assert_eq!(
-            [Every::Off, Every::Beside, Every::Alone].map(Every::next),
-            [Every::Beside, Every::Alone, Every::Off],
-            "a tap steps through the three"
-        );
+        assert_eq!(loaded.every(), Every::Beside, "a reset goes back to it");
     }
 
     #[test]
@@ -7288,8 +7419,10 @@ mod tests {
         loaded.drum_solo[DrumLane::Snare as usize] = true;
         loaded.cursor = Some(1);
         loaded.toggle_play_all();
+        assert!(!loaded.play_all);
         loaded.reset();
-        assert!(!loaded.play_all, "Show every part ends");
+        assert!(loaded.play_all, "every part falls again");
+        assert_eq!(loaded.every(), Every::Beside);
         assert_eq!(
             (
                 loaded.played,
@@ -7304,20 +7437,21 @@ mod tests {
     }
 
     #[test]
-    fn a_song_opens_with_its_busiest_part_played() {
+    fn a_song_opens_with_no_part_played_and_every_part_falling() {
         let mut loaded = two_parts();
+        assert_eq!(loaded.played, [false, false]);
+        assert_eq!(loaded.every(), Every::Beside);
         loaded.busiest = 1;
+        loaded.set_played(1, true);
         loaded.reset();
-        assert_eq!(
-            loaded.played,
-            [false, true],
-            "reset plays the busiest alone"
-        );
+        assert_eq!(loaded.played, [false, false], "a reset plays none either");
+        assert_eq!(loaded.focus(), 1, "the busiest still has the cursor");
     }
 
     #[test]
     fn every_part_can_be_taken_off_the_screen() {
         let mut loaded = two_parts();
+        loaded.play_parts(&[0]);
         assert_eq!(loaded.played, [true, false]);
         assert!(loaded.set_played(0, false), "the last part played too");
         assert_eq!(loaded.played, [false, false], "the screen shows nothing");
@@ -7343,6 +7477,9 @@ mod tests {
             );
             (shown.played.to_vec(), shown.every, shown.columns)
         };
+        // From the first part played, every part not falling.
+        loaded.set_every(Every::Off);
+        loaded.play_parts(&[0]);
         assert_eq!(shown(&loaded), (vec![true, false], false, 1));
         loaded.toggle_play_all();
         assert_eq!(
@@ -7505,16 +7642,21 @@ mod tests {
 
     #[test]
     fn a_part_put_on_a_new_column_in_show_every_part_is_played() {
-        let mut loaded = two_parts();
-        loaded.toggle_play_all();
+        // From the first part played, every part falling.
+        let first_played = || {
+            let mut loaded = two_parts();
+            loaded.play_parts(&[0]);
+            loaded
+        };
+        let mut loaded = first_played();
+        assert!(loaded.play_all);
         assert_eq!(loaded.new_column(1), Ok(()));
         loaded.toggle_play_all();
         assert_eq!(loaded.played, [true, true], "played after it ends too");
         // Alone on the last column and falling only because every part does: played, not refused.
-        let mut loaded = two_parts();
+        let mut loaded = first_played();
         loaded.columns = 2;
         loaded.column = vec![0, 1];
-        loaded.toggle_play_all();
         assert_eq!(loaded.new_column(1), Ok(()));
         assert_eq!(loaded.columns, 2, "no column made");
         loaded.toggle_play_all();
