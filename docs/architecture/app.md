@@ -116,10 +116,21 @@ Each catalog's tests check that both locales hold the same keys, that every key 
   drive the transport, Esc pauses and goes back to the browser (Tab returns).
 
 Once the window is up and the catalog scanned, `App::check_songs` starts a thread running the catalog's `Checker`, which
-sends each song's `Playable` down a channel; `collect_checks`, once a frame, records them in the
-catalog and drops the channel when the thread is done. `Browser::rows` gives a song found
+sends each song's `pm_pkg::Checked` down a channel; `collect_checks`, once a frame, records them in the
+catalog and drops the channel when the thread is done. `Checked` carries whether the song plays and,
+for a song whose package did not say, its two scores, its length and how many parts it has, so a
+loose file is worth as much in the list as a curated one. `Browser::rows` gives a song found
 unplayable its reason, and the browser draws it dimmed. A browser screenshot checks every song first,
 on the main thread, so it shows them.
+
+**The folder of loose files** (`song_folder.rs`) is a package of its own in the catalog, always the
+last (`Catalog::folder`; `Catalog::curated_packages` counts the rest, which the packages' chips and
+the subtitle use). `App::song_folder` holds the folder read: `--song-folder`, else the first of
+`Settings::song_folders`, which the folders list keeps, most recent first, the open one at its head.
+Opening or closing a folder rewrites that list and calls `App::rescan_catalog`, which reads the
+packages and the folder afresh and starts the check again, since the songs are re-sorted and the
+indices the browser holds no longer stand. A folder song opens through `Loaded::suggested`, as a
+file picked on its own does, because nobody curated its parts.
 
 `App::show(loaded, title)` is the one way a song becomes current, from a package or a loose file:
 it makes the screen, clears the mutes, sends `Load`, and leaves the browser.

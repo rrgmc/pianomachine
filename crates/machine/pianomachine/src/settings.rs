@@ -73,6 +73,11 @@ pub struct Settings {
     /// its file dialog starts next time.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub song_folder: Option<String>,
+    /// The folders of loose MIDI and KAR files read by the song list's Folder, most recent first,
+    /// at most [`SONG_FOLDERS_MOST`]. **The first is the folder open**, which the next run opens
+    /// again; the rest are offered in the folders list. Empty means no folder is open.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub song_folders: Vec<String>,
 }
 
 /// The control API: whether the app listens for the Package Builder.
@@ -114,6 +119,9 @@ pub struct WindowRect {
 /// How many songs the song list's Recent keeps.
 pub const RECENT_MOST: usize = 50;
 
+/// How many folders of loose files the song list's folders list keeps.
+pub const SONG_FOLDERS_MOST: usize = 10;
+
 /// Where the left hand ends at first, for the chord played on a MIDI instrument: middle C, where
 /// a pianist's hands part.
 pub const DEFAULT_CHORD_SPLIT: u8 = 60;
@@ -145,6 +153,7 @@ impl Default for Settings {
             favorite_folders: Vec::new(),
             song_language: None,
             song_folder: None,
+            song_folders: Vec::new(),
         }
     }
 }

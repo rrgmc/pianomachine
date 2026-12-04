@@ -25,6 +25,8 @@ pub enum SongFilter {
     Favorites(usize),
     /// The songs of one package, by its index among the packages.
     Package(usize),
+    /// The loose MIDI and KAR files of the folder open.
+    Folder,
 }
 
 /// One song as the list shows it.
@@ -43,6 +45,11 @@ pub struct BrowserRow {
     /// Why the song does not play, if it was checked and does not: the row is drawn dimmed,
     /// marked unplayable, with the reason when it is selected.
     pub problem: Option<String>,
+    /// How well it suits playing along, 0 to 10; `None` until it is known.
+    pub play: Option<u8>,
+    /// How well its words serve singing along, 0 to 10; `None` when it has no words, or until it
+    /// is known.
+    pub sing: Option<u8>,
 }
 
 /// What a click on the song list hits.
@@ -64,6 +71,8 @@ pub enum BrowserHit {
     Back,
     /// Opens a MIDI or KAR file with the system's file dialog.
     OpenFile,
+    /// Opens the folders list: the folder to read loose files from, and the ones read before.
+    Folders,
     /// The songs as a table (`true`) or as a grid.
     Table(bool),
     /// The scroll bar at the right of the songs, which a press drags.
@@ -91,6 +100,12 @@ pub struct BrowserFrame<'a> {
     pub table: bool,
     /// Whether the title row offers to open a file with the system's file dialog.
     pub open_file: bool,
+    /// Whether the title row offers the folders list, which opens a folder of loose MIDI and KAR
+    /// files.
+    pub open_folder: bool,
+    /// What the folder's chip says: the name of the folder of loose files open. `None` leaves the
+    /// chip out, as when no folder is open.
+    pub folder: Option<&'a str>,
 }
 
 /// What the song list shows this frame.
@@ -200,6 +215,19 @@ impl BrowserLayout {
                 false,
                 BrowserHit::OpenFile,
             );
+            right -= s.pt(8.0);
+        }
+        if frame.open_folder {
+            let label = words.msg("browser-folders");
+            let w = ui::button_width(text, s, &label, Some(Glyph::Folder));
+            right -= w;
+            chrome.button(
+                FRect::new(right, (title_h - t) / 2.0, w, t),
+                (&label, Some(Glyph::Folder)),
+                Style::Chip,
+                false,
+                BrowserHit::Folders,
+            );
         }
 
         let margin = if s.touch { s.pt(28.0) } else { s.pt(24.0) };
@@ -272,6 +300,13 @@ impl BrowserLayout {
                 name.clone(),
                 None,
                 BrowserHit::Filter(SongFilter::Package(i)),
+            )
+        }));
+        chips.extend(frame.folder.map(|name| {
+            (
+                name.to_owned(),
+                Some(Glyph::Folder),
+                BrowserHit::Filter(SongFilter::Folder),
             )
         }));
         chips.extend(
@@ -452,22 +487,28 @@ impl BrowserLayout {
         )
     }
 
-    /// A table line's columns in `cell`: the title, the artist, the length and the parts.
-    fn columns(&self, cell: FRect) -> [FRect; 4] {
+    /// A table line's columns in `cell`: the title, the artist, how well it suits playing along,
+    /// how well its words suit singing along, the length and the parts.
+    fn columns(&self, cell: FRect) -> [FRect; 6] {
         let s = self.scale;
         let star = self.star_rect(cell);
         let gap = s.pt(16.0);
         let parts_w = s.pt(80.0);
         let length_w = s.pt(56.0);
+        let score_w = s.pt(40.0);
         let parts_x = star.x - s.pt(8.0) - parts_w;
         let length_x = parts_x - gap - length_w;
+        let sing_x = length_x - gap - score_w;
+        let play_x = sing_x - gap - score_w;
         let left = cell.x + s.pt(14.0);
-        let words_w = (length_x - gap - left - gap).max(2.0);
+        let words_w = (play_x - gap - left - gap).max(2.0);
         let title_w = words_w * 0.55;
         let artist_x = left + title_w + gap;
         [
             FRect::new(left, cell.y, title_w, cell.h),
             FRect::new(artist_x, cell.y, words_w - title_w, cell.h),
+            FRect::new(play_x, cell.y, score_w, cell.h),
+            FRect::new(sing_x, cell.y, score_w, cell.h),
             FRect::new(length_x, cell.y, length_w, cell.h),
             FRect::new(parts_x, cell.y, parts_w, cell.h),
         ]
@@ -621,7 +662,7 @@ impl BrowserLayout {
                     None,
                 );
             }
-            // The length and the parts, right of the words and left of the star.
+            // The scores, the length and the parts, right of the words and left of the star.
             let length = if row.duration_ms > 0 {
                 clock(u64::from(row.duration_ms) * 1000)
             } else {
@@ -630,11 +671,17 @@ impl BrowserLayout {
             let parts = words
                 .msg_with("browser-parts", &[("count", row.parts.into())])
                 .into_owned();
-            let detail_w = small.width(&length).max(small.width(&parts));
+            let mut details = Vec::with_capacity(3);
+            details.extend(scores(words, row));
+            details.push(length);
+            details.push(parts);
+            let detail_w = details
+                .iter()
+                .fold(0.0_f32, |widest, line| widest.max(small.width(line)));
             let detail_x = star.x - s.pt(4.0) - detail_w;
-            let lines_h = 2.0 * small.line_height();
+            let lines_h = details.len() as f32 * small.line_height();
             let detail_y = cell.y + (h - lines_h) / 2.0;
-            for (n, words) in [&length, &parts].into_iter().enumerate() {
+            for (n, line) in details.iter().enumerate() {
                 layer.label(
                     FRect::new(
                         detail_x,
@@ -642,7 +689,7 @@ impl BrowserLayout {
                         detail_w,
                         small.line_height(),
                     ),
-                    words,
+                    line,
                     Size::Small,
                     theme::DIM,
                     Align::Right,
@@ -766,6 +813,8 @@ impl BrowserLayout {
         let names = [
             "browser-column-title",
             "browser-column-artist",
+            "browser-column-play",
+            "browser-column-sing",
             "browser-column-length",
             "browser-column-parts",
         ];
@@ -833,7 +882,7 @@ impl BrowserLayout {
                     None,
                 );
             }
-            let [title, artist, length, parts] = self.columns(cell);
+            let [title, artist, play, sing, length, parts] = self.columns(cell);
             let title_color = if row.problem.is_some() {
                 theme::DIM
             } else {
@@ -856,6 +905,17 @@ impl BrowserLayout {
             };
             let second = ui::fit(text.small(), &second, artist.w);
             layer.label(artist, &second, Size::Small, color, Align::Left);
+            for (column, score) in [(play, row.play), (sing, row.sing)] {
+                if let Some(score) = score {
+                    layer.label(
+                        column,
+                        &score.to_string(),
+                        Size::Small,
+                        theme::DIM,
+                        Align::Right,
+                    );
+                }
+            }
             if row.duration_ms > 0 {
                 layer.label(
                     length,
@@ -873,6 +933,32 @@ impl BrowserLayout {
                 Align::Right,
             );
         }
+    }
+}
+
+/// The scores line of a song, as the grid shows it: how well it suits playing along, and its words
+/// singing along. Empty while neither is known, so the line is left out rather than drawn blank.
+fn scores(words: &pm_locale::Catalog, row: &BrowserRow) -> Option<String> {
+    match (row.play, row.sing) {
+        (Some(play), Some(sing)) => Some(
+            words
+                .msg_with(
+                    "browser-score-both",
+                    &[("play", play.into()), ("sing", sing.into())],
+                )
+                .into_owned(),
+        ),
+        (Some(play), None) => Some(
+            words
+                .msg_with("browser-score-play", &[("play", play.into())])
+                .into_owned(),
+        ),
+        (None, Some(sing)) => Some(
+            words
+                .msg_with("browser-score-sing", &[("sing", sing.into())])
+                .into_owned(),
+        ),
+        (None, None) => None,
     }
 }
 
@@ -976,6 +1062,8 @@ mod tests {
             locale: pm_locale::Locale::English,
             table: false,
             open_file: true,
+            open_folder: true,
+            folder: None,
         };
         BrowserLayout::new(&text, &frame, false)
     }
@@ -992,6 +1080,8 @@ mod tests {
             locale: pm_locale::Locale::English,
             table: true,
             open_file: false,
+            open_folder: false,
+            folder: None,
         };
         let table = BrowserLayout::new(&text, &frame, false);
         assert!(
@@ -999,14 +1089,15 @@ mod tests {
                 .chrome
                 .widgets
                 .iter()
-                .any(|w| w.hit == Some(BrowserHit::OpenFile)),
-            "no way to open a file where none is offered"
+                .any(|w| w.hit == Some(BrowserHit::OpenFile) || w.hit == Some(BrowserHit::Folders)),
+            "no way to open a file or a folder where neither is offered"
         );
         let grid = layout((1280.0, 800.0), false, &[]);
         assert_eq!(table.cols, 1);
         assert!(table.rows > grid.rows, "shorter lines, more of them");
-        let [title, artist, length, parts] = table.columns(table.cell_rect(0));
-        assert!(title.x < artist.x && artist.x < length.x && length.x < parts.x);
+        let [title, artist, play, sing, length, parts] = table.columns(table.cell_rect(0));
+        assert!(title.x < artist.x && artist.x < play.x);
+        assert!(play.x < sing.x && sing.x < length.x && length.x < parts.x);
         let star = table.star_rect(table.cell_rect(0));
         assert!(parts.x + parts.w <= star.x);
         let modes: Vec<BrowserHit> = table

@@ -57,6 +57,13 @@ A record converts to a `pm_song::Part`; `time_ms` becomes microseconds.
 ## Reading and writing
 
 - `Package::open(path)` reads the manifest only and refuses the package if it has problems.
+- `Package::open_folder(path)` reads a folder of loose MIDI and KAR files as a package, with a
+  manifest made up on the spot: `path` is the folder, `folder` is true, each song's `file` is its
+  path under it and its title the file name without the extension, and no song has curated parts,
+  so `Package::grouping` gives `ByChannel`. **Only the names are read**, never the files, so a
+  folder of thousands opens at once; the folders under it are read too, `FOLDER_DEPTH_MOST` deep
+  and `FOLDER_SONGS_MOST` files in all. `Package::read` then reads from the file system rather
+  than a container.
 - `Package::load(number)` reads that song's MIDI and hands it to `prepare(midi, entry)`, which
   parses it (its lyrics in `lyrics_encoding` when the entry declares one, else detected with its
   `language` as the hint, through `Song::from_bytes_with_lyrics` and `LyricsHints`), applies its fixes, works out its parts on the file's
@@ -78,7 +85,10 @@ A record converts to a `pm_song::Part`; `time_ms` becomes microseconds.
 ## The catalog
 
 `Catalog::scan(dirs)` opens every `.pmpkg` directly inside each folder, in name order, and keeps
-their manifests. **A package that fails is a line in `problems`**, as is a folder that cannot be
+their manifests. `Catalog::scan_with(dirs, folder)` also reads one folder of loose files
+(`Package::open_folder`) as **the last package**, so the packages before it keep their indices;
+`Catalog::folder` says which it is and `Catalog::curated_packages` counts the rest. A folder song
+is keyed `file:<path>`, so it is the same favorite whichever run found it. **A package that fails is a line in `problems`**, as is a folder that cannot be
 read, and the rest load. A package whose id was already found is skipped and reported.
 
 `songs` is every song, sorted by title then artist, each with its package's index and a folded
@@ -86,12 +96,19 @@ read, and the rest load. A package whose id was already found is skipped and rep
 `fold` lower-cases and takes the accents off Latin letters ("Coração" folds to "coracao") with a
 table, not a Unicode normalization crate.
 
+Each song also carries its two scores, `play` and `sing` (0 to 10): a package's from its manifest's
+`suitability` and `lyrics_suitability`, a loose file's from the check below.
+
 **Whether each song plays is checked after the scan.** `Catalog::checker` copies the packages and
-each song's package and number into a `Checker`, which can be sent to a thread; `Checker::run` loads
-every song with `Package::load`, in the catalog's order, and reports each as `Playable::Yes` or
-`Playable::No(reason)`, the reason being the error opening it gives. The catalog records them with
-`set_playable` (a song not yet reported is `Playable::Unchecked`); `unplayable()` counts the songs
-that do not play. Nothing is cached on disk.
+each song's package, number and whether it still wants a score into a `Checker`, which can be sent
+to a thread; `Checker::run` reads and prepares every song as `Package::load` would, in the
+catalog's order, and reports a `Checked`: `Playable::Yes` or `Playable::No(reason)`, the reason
+being the error opening it gives, and, for a song whose package did not say, its two scores
+(`spec::score` and `spec::score_lyrics`, a loose file with the parts `spec::suggested_entry`
+suggests, which is also its part count), its length and how many parts it has. The catalog records
+them with `set_checked`, which only fills in what was missing (a song not yet reported is
+`Playable::Unchecked`); `unplayable()` counts the songs that do not play. Nothing is cached on
+disk.
 
 ## Specs
 

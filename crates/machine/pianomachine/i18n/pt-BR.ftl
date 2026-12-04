@@ -63,7 +63,7 @@ keys-midi-level = música mais baixa / mais alta no dispositivo
 
 ## A lista de músicas
 
-songs-keys = Digite para buscar  Setas escolher  Enter tocar  Ctrl+O abrir um arquivo  Ctrl+D estrela  Ctrl+Esq/Dir filtro  Ctrl+Cima/Baixo idioma das músicas  Esc sair  Ctrl+L idioma
+songs-keys = Digite para buscar  Setas escolher  Enter tocar  Ctrl+O abrir um arquivo  Ctrl+Shift+O uma pasta  Ctrl+D estrela  Ctrl+Esq/Dir filtro  Ctrl+Cima/Baixo idioma das músicas  Esc sair  Ctrl+L idioma
 songs-count = { $shown } de { $total ->
     [one] { $total } música
    *[other] { $total } músicas
@@ -82,6 +82,18 @@ songs-subtitle = { $songs ->
     [one] 1 pacote
    *[other] { $packages } pacotes
  }
+# O mesmo, com os arquivos soltos de uma pasta entre elas.
+songs-subtitle-folder = { $songs ->
+    [one] 1 música
+   *[other] { $songs } músicas
+ } em uma pasta
+songs-subtitle-both = { $songs ->
+    [one] 1 música
+   *[other] { $songs } músicas
+ } em { $packages ->
+    [one] 1 pacote
+   *[other] { $packages } pacotes
+ } e uma pasta
 songs-none-files = Nenhuma música ainda: copie pacotes .pmpkg para a pasta PianoMachine no app Arquivos
 songs-no-match = Nenhuma música encontrada.
 songs-no-recent = As músicas que você abrir aparecem aqui.
@@ -144,6 +156,18 @@ pick-sing = Para cantar junto: { $score } de 10
 pick-sing-none = Para cantar junto: sem letra
 pick-open = Abrir
 pick-another = Escolher outro arquivo
+
+## A pasta de arquivos soltos
+
+song-folder-title = Músicas de uma pasta
+song-folder-choose = Escolher uma pasta…
+song-folder-close = Fechar a pasta
+song-folder-opened = { $folder }: { $count ->
+    [one] 1 música
+   *[other] { $count } músicas
+}
+song-folder-empty = Nenhum arquivo MIDI ou KAR em { $folder }
+songs-no-folder = Nenhuma pasta aberta: escolha uma em Pasta.
 
 ## A linha de estado
 

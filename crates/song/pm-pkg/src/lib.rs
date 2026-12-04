@@ -18,7 +18,7 @@ use std::path::{Path, PathBuf};
 use pm_song::{LyricsHints, NO_PART, Part, Parts, Selector, Song, SongError};
 use sha2::{Digest, Sha256};
 
-pub use catalog::{Catalog, CatalogSong, Checker, Playable, fold, language_of};
+pub use catalog::{Catalog, CatalogSong, Checked, Checker, Playable, fold, language_of};
 pub use container::ContainerError;
 use container::{Container, Method, Writer};
 pub use manifest::{
@@ -80,12 +80,19 @@ pub enum PackageError {
 }
 
 /// An opened package: where it is, and its manifest.
+///
+/// A package is normally a `.pmpkg` file ([`Package::open`]). A folder of loose MIDI and KAR files
+/// is read as one too ([`Package::open_folder`]), with a manifest made up on the spot: `path` is
+/// then the folder, each song's `file` is its path under it, and the songs have no curated parts,
+/// so they play by channel.
 #[derive(Debug, Clone)]
 pub struct Package {
-    /// The package file.
+    /// The package file, or the folder when `folder`.
     pub path: PathBuf,
     /// What it holds.
     pub manifest: Manifest,
+    /// Whether `path` is a folder of loose files rather than a `.pmpkg`.
+    pub folder: bool,
 }
 
 /// A song read from a package, ready to play.
@@ -123,15 +130,64 @@ impl Package {
         Ok(Self {
             path: path.to_owned(),
             manifest,
+            folder: false,
         })
     }
 
-    /// Reads song `number`, applies its fixes, works out its parts and transposes it by its
-    /// `default_transpose`. A package whose parts overlap is refused, as the Builder refuses to
-    /// write one.
+    /// Reads the folder at `path` as a package: every MIDI or KAR file in it and in the folders
+    /// under it, by name, each a song titled by its file name without the extension.
+    ///
+    /// Only the names are read here, never the files themselves, so a folder of thousands opens at
+    /// once; how long each song plays, how many parts it has and how well it suits playing along
+    /// are worked out later, by [`Checker`]. At most [`FOLDER_SONGS_MOST`] files are taken, and
+    /// folders are followed [`FOLDER_DEPTH_MOST`] deep.
+    pub fn open_folder(path: &Path) -> Result<Self, PackageError> {
+        let mut files = Vec::new();
+        collect_songs(path, path, 0, &mut files).map_err(|source| PackageError::Io {
+            path: path.to_owned(),
+            source,
+        })?;
+        files.sort();
+        files.truncate(FOLDER_SONGS_MOST);
+        let songs = files
+            .into_iter()
+            .enumerate()
+            .map(|(i, file)| loose_entry(i as u32 + 1, &file))
+            .collect();
+        Ok(Self {
+            path: path.to_owned(),
+            manifest: Manifest {
+                format: FORMAT_VERSION,
+                package: PackageMeta {
+                    id: folder_id(path),
+                    name: folder_name(path),
+                    version: String::new(),
+                    publisher: None,
+                    created: None,
+                },
+                songs,
+            },
+            folder: true,
+        })
+    }
+
+    /// How this package's songs are grouped into parts: a folder's loose files by channel, since
+    /// nobody has curated their parts, a package's as its curator left them.
+    #[must_use]
+    pub fn grouping(&self) -> Grouping {
+        if self.folder {
+            Grouping::ByChannel
+        } else {
+            Grouping::Curated
+        }
+    }
+
+    /// Reads song `number`, applies its fixes, works out its parts as [`Package::grouping`] says
+    /// and transposes it by its `default_transpose`. A package whose parts overlap is refused, as
+    /// the Builder refuses to write one.
     pub fn load(&self, number: u32) -> Result<LoadedSong, PackageError> {
         let (midi, entry) = self.read(number)?;
-        prepare(&midi, &entry)
+        prepare_as(&midi, &entry, self.grouping())
     }
 
     /// Song `number`'s MIDI bytes and its entry, unprepared: to [`prepare_as`] it, perhaps again
@@ -143,12 +199,123 @@ impl Package {
             .iter()
             .find(|s| s.number == number)
             .ok_or(PackageError::NoSong(number))?;
+        if self.folder {
+            let file = self.path.join(&entry.file);
+            let bytes =
+                std::fs::read(&file).map_err(|source| PackageError::Io { path: file, source })?;
+            return Ok((bytes, entry.clone()));
+        }
         let mut container = open_container(&self.path)?;
         let bytes = container
             .read(&entry.file, MAX_SONG_BYTES)
             .ok_or_else(|| PackageError::MissingFile(entry.file.clone()))??;
         Ok((bytes, entry.clone()))
     }
+}
+
+/// The extensions a folder of loose files is read for, lower case.
+pub const SONG_EXTENSIONS: [&str; 3] = ["mid", "midi", "kar"];
+
+/// The most songs one folder is read for: enough for any collection a person plays from, and a
+/// bound on what one slip (a whole disk picked) costs.
+pub const FOLDER_SONGS_MOST: usize = 10_000;
+
+/// How many folders deep a folder of loose files is read.
+pub const FOLDER_DEPTH_MOST: usize = 8;
+
+/// Whether `path` names a MIDI or KAR file by its extension.
+#[must_use]
+pub fn is_song_file(path: &Path) -> bool {
+    path.extension().is_some_and(|e| {
+        SONG_EXTENSIONS
+            .iter()
+            .any(|known| e.eq_ignore_ascii_case(known))
+    })
+}
+
+/// Adds every song file in `dir` and under it to `found`, as paths relative to `root`. A folder
+/// that cannot be read is skipped with a warning, so one unreadable corner does not lose the rest.
+fn collect_songs(
+    root: &Path,
+    dir: &Path,
+    depth: usize,
+    found: &mut Vec<PathBuf>,
+) -> std::io::Result<()> {
+    let entries = match std::fs::read_dir(dir) {
+        Ok(entries) => entries,
+        // The folder picked must be readable; one under it need not be.
+        Err(e) if depth > 0 => {
+            tracing::warn!(folder = %dir.display(), "skipped: {e}");
+            return Ok(());
+        }
+        Err(e) => return Err(e),
+    };
+    let mut dirs = Vec::new();
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let Ok(kind) = entry.file_type() else {
+            continue;
+        };
+        if kind.is_dir() {
+            dirs.push(path);
+        } else if is_song_file(&path)
+            && let Ok(relative) = path.strip_prefix(root)
+        {
+            found.push(relative.to_path_buf());
+        }
+        if found.len() >= FOLDER_SONGS_MOST {
+            return Ok(());
+        }
+    }
+    if depth + 1 >= FOLDER_DEPTH_MOST {
+        return Ok(());
+    }
+    dirs.sort();
+    for dir in dirs {
+        collect_songs(root, &dir, depth + 1, found)?;
+        if found.len() >= FOLDER_SONGS_MOST {
+            break;
+        }
+    }
+    Ok(())
+}
+
+/// Song `number` of a folder: the file at `file` under it, titled by its name without the
+/// extension, with no parts, so it plays by channel.
+fn loose_entry(number: u32, file: &Path) -> SongEntry {
+    let title = file
+        .file_stem()
+        .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+    SongEntry {
+        number,
+        title,
+        artist: None,
+        language: None,
+        lyrics_encoding: None,
+        file: file.to_string_lossy().into_owned(),
+        duration_ms: 0,
+        content_hash: None,
+        default_transpose: 0,
+        fixes: Vec::new(),
+        tags: Vec::new(),
+        suitability: None,
+        lyrics_suitability: None,
+        parts: Vec::new(),
+    }
+}
+
+/// What a folder read as a package is called: its own name, or its whole path when it has none.
+fn folder_name(path: &Path) -> String {
+    path.file_name().map_or_else(
+        || path.display().to_string(),
+        |n| n.to_string_lossy().into_owned(),
+    )
+}
+
+/// The id of a folder read as a package: `folder:` and where it is, so no two folders are one
+/// package and the same folder is the same package every run.
+fn folder_id(path: &Path) -> String {
+    format!("folder:{}", path.display())
 }
 
 /// Makes a song ready to play as a package plays it, from its MIDI bytes and its entry: parses it

@@ -178,6 +178,8 @@ pub enum Glyph {
     Expand,
     /// A chevron down over a chevron up, pointing together: close every part.
     Collapse,
+    /// A folder with a tab: the folder of loose files.
+    Folder,
 }
 
 /// How a button looks.
@@ -1279,6 +1281,22 @@ impl Shapes {
                         p(18.0, 20.5),
                         p(12.0, 15.5),
                         p(6.0, 20.5),
+                    ],
+                    true,
+                    w,
+                    color,
+                );
+            }
+            Glyph::Folder => {
+                // A folder seen from the front: a tab rising over its left half.
+                self.stroke(
+                    &[
+                        p(3.0, 19.5),
+                        p(3.0, 5.5),
+                        p(9.5, 5.5),
+                        p(11.5, 8.0),
+                        p(21.0, 8.0),
+                        p(21.0, 19.5),
                     ],
                     true,
                     w,

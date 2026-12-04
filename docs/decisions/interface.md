@@ -362,6 +362,33 @@ the window or given on the command line still opens at once, as the person alrea
 dialog starts in the folder of the file picked last, which is remembered. Not on iOS or Android,
 where a file is opened from the Files app.
 
+**Folder in the song list's title row (Ctrl+Shift+O) reads a whole folder of loose MIDI and KAR
+files, and the folder read last is opened again the next run** (2026-12-04). Most people who
+already have songs have them as loose files in a folder, not as packages; opening them one file at
+a time with *Open a file* is no way to play from a collection of hundreds. The folder joins the
+catalog as a package of its own: its songs search, sort, star and open like any other, under *All*
+and under a folder chip of their own, beside the packages' chips. Each song is titled by its file
+name without the extension, and the folders under the chosen one are read too, since collections
+are usually filed by artist.
+
+*Folder* opens a list rather than the folder dialog at once, because reopening a folder read before
+is the common move and a dialog each time is a folder to find again: the list offers *Choose a
+folder…*, then the folders read before, most recent first (at most ten, in `Settings::song_folders`),
+then *Close the folder*. The folder open is the first of that list, which is what the next run
+opens, so a person who plays from one collection finds it there every time without doing anything;
+closing it moves it down the list rather than forgetting it. `--song-folder DIR` reads a folder for
+one run without remembering it, for trials and screenshots. Only the file names are read when a
+folder opens, so a folder of thousands opens at once; what each song is worth is found afterwards,
+with the check of whether it plays.
+
+**The song list shows each song's two scores** (2026-12-04): how well it suits playing along and
+how well its words serve singing along, 0 to 10, as *Open a file* shows them for one file. A
+collection is mostly files nobody curated, and the scores are how a person tells a full
+arrangement from a thin one without opening each. A package's songs show what its curator scored
+them; a loose file is scored in the background, by the same pass that finds whether it plays,
+with the parts it would open with. A score not yet known is simply left out of the line rather
+than drawn as a blank.
+
 **F10 opens the packages folder in the system's file manager** (2026-12-02), on the song list and
 the song screen, as KaraokeMachine's F10 does: the quickest way to put a package there or take one
 out. It is made first if it is not there yet. Not on iOS or Android, which have nothing that shows

@@ -613,15 +613,21 @@ When started without a song, PianoMachine opens on the song list: every song of 
 package it finds. Each song shows its title, its artist, how long it plays and how many parts it
 has, side by side in as many columns as the window has room for. The two buttons at the right of
 the filters switch between that grid and a **table**: a line a song, with a column each for the
-title, the artist, the length and the parts. PianoMachine remembers which you chose.
+title, the artist, the two scores, the length and the parts. PianoMachine remembers which you chose.
 
 - **Type** to search titles and artists; case and accents do not matter. On a tablet, tap the
   search field first to bring up the keyboard. The **×** in the field, or **Esc**, clears the
   search; with no search, **Esc** quits.
 - The filters under the search show **All** the songs, the **Recent** ones (the songs you opened
-  last, most recent first), the songs of one package, or, last after a thin line, the songs of
+  last, most recent first), the songs of one package, the songs of the
+  [folder](#playing-from-a-folder-of-files) you opened, or, last after a thin line, the songs of
   one **favorites folder** (the chips with a star). **Ctrl+Left** and **Ctrl+Right** step
   through them.
+- Each song shows its two **scores**, 0 to 10: **Play**, how well it suits playing along, and
+  **Sing**, how well its words serve singing along. They are the same scores
+  [Open a file](#opening-a-midi-or-kar-file) shows. A packaged song shows what its curator scored
+  it; a loose file from a folder is scored in the background soon after the app starts, so its
+  scores appear a moment later. A song with no words shows no Sing score.
 - The **Language** button after the packages lists the languages the songs are sung in, each
   with how many songs, and shows only the songs in the one you pick, under whichever filter is on;
   **Every language** shows them all again. **Ctrl+Up** and **Ctrl+Down** step through the
@@ -662,6 +668,27 @@ for a `.mid`, `.midi` or `.kar` file. Before the song opens, PianoMachine shows 
 **Open it** plays the song, on its own, as a dropped file does; **Choose another file** shows the
 dialog again, and **Esc** or a click outside puts the scores away. The dialog starts in the folder
 of the file you chose last. On an iPad, open a file from the Files app instead.
+
+### Playing from a folder of files
+
+If your songs are loose `.mid`, `.midi` or `.kar` files rather than packages, **Folder** at the top
+right of the song list, or **Ctrl+Shift+O**, opens them all at once. It shows a short list:
+
+- **Choose a folder…** shows your system's folder dialog. Everything in the folder you pick, and in
+  the folders under it, joins the song list: each song is titled by its file name without the
+  extension, and searches, sorts, stars and opens like any other. They also get a chip of their
+  own, named after the folder, beside the packages' chips.
+- Under it, the **folders you opened before**, most recent first, to open one again. Ten are kept.
+- **Close the folder** takes the folder's songs out of the list. The folder stays in the list above,
+  to open again whenever you like.
+
+**The folder you opened last opens again the next time you start PianoMachine**, so a collection you
+play from is simply there. Opening a folder is quick however many files it holds: only the names
+are read at first, and each song's length, parts and scores are worked out in the background, along
+with whether it plays.
+
+A song from a folder has no curated parts, so it opens with the parts PianoMachine suggests for it,
+exactly as a file you open on its own does.
 
 Songs that cannot be played (a damaged file, or one with no notes) are found in the background after
 the app starts. They are shown dimmed and marked unplayable, with the reason when selected.
