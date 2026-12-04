@@ -26,7 +26,7 @@ the rest of the song plays along as your accompaniment.
   make them. Any loose MIDI or KAR file plays too.
 - **English and Brazilian Portuguese.**
 
-![All parts as a grid: keys, bass, strings, winds and drums, each in its own box](docs/images/all-parts-grid.png)
+![All parts as a grid: keys, bass, strings and winds, each in its own box, over a row of drum pads](docs/images/all-parts-grid.png)
 
 ![Practicing at 75% speed with a loop, the metronome and the drum lanes](docs/images/practice.png)
 
