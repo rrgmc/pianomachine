@@ -60,6 +60,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [A note's color is its pitch class](display.md#a-notes-color-is-its-pitch-class)
 - [Every note color can be drawn softer](display.md#every-note-color-can-be-drawn-softer)
 - [Lyrics are shown as KaraokeMachine shows them](display.md#lyrics-are-shown-as-karaokemachine-shows-them)
+- [The lyrics are a line of the parts list, and can have a column of their own](display.md#the-lyrics-are-a-line-of-the-parts-list-and-can-have-a-column-of-their-own)
 - [A file's own chord marks are kept, and can be shown over the lyrics](display.md#a-files-own-chord-marks-are-kept-and-can-be-shown-over-the-lyrics)
 - [Chords can be shown on the piano rolls, from the chart or detected per part](display.md#chords-can-be-shown-on-the-piano-rolls-from-the-chart-or-detected-per-part)
 - [Beat lines can be drawn on the piano rolls](display.md#beat-lines-can-be-drawn-on-the-piano-rolls)
