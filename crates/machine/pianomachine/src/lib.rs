@@ -2942,12 +2942,11 @@ impl App {
         ))
     }
 
-    /// The drum lane whose pad is at `x`, `y` in a frame `size`, when the drum strip is shown.
-    fn pad_hit(&self, size: (f32, f32), overlay: &Overlay, x: f32, y: f32) -> Option<DrumLane> {
+    /// The drum lane whose pad is at `x`, `y` in a frame `size`, when a row of drum pads is shown.
+    fn pad_hit(&self, size: (f32, f32), x: f32, y: f32) -> Option<DrumLane> {
         let shown = self.layout_shown()?;
         let (now_us, _) = self.shown_position;
-        self.screen
-            .pad_hit(&self.text, size, overlay, shown, now_us, (x, y))
+        self.screen.pad_hit(&self.text, size, shown, now_us, (x, y))
     }
 
     /// Moves `part` to the next column, or with `back` the one before.
@@ -5364,8 +5363,7 @@ impl App {
             self.toggle_solo(part);
             return;
         }
-        let overlay = self.overlay();
-        if let Some(lane) = self.pad_hit(size, &overlay, x, y) {
+        if let Some(lane) = self.pad_hit(size, x, y) {
             self.toggle_drum_solo(lane);
         }
     }
@@ -5442,7 +5440,7 @@ impl App {
             self.start_column_naming(column);
             return;
         }
-        if let Some(lane) = self.pad_hit(size, &overlay, x, y) {
+        if let Some(lane) = self.pad_hit(size, x, y) {
             self.toggle_drum_muted(lane);
             return;
         }

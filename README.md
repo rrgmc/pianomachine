@@ -28,7 +28,7 @@ the rest of the song plays along as your accompaniment.
 
 ![All parts as a grid: keys, bass, strings and winds, each in its own box, over a row of drum pads](docs/images/all-parts-grid.png)
 
-![Practicing at 75% speed with a loop, the metronome and the drum lanes](docs/images/practice.png)
+![Practicing at 75% speed with a loop, the metronome and the row of drum pads](docs/images/practice.png)
 
 ![The song list](docs/images/song-list.png)
 

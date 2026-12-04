@@ -920,7 +920,12 @@ impl Screen {
             canvas.set_viewport(Some(stage_rect(whole)));
             // The room above the band in the room's own color, as between the boxes of the grid.
             canvas.set_draw_color(rgb(Self::GRID_GAP_COLOR));
-            canvas.fill_rect(FRect::new(0.0, stage.h, whole.w, (whole.h - stage.h).max(0.0)))?;
+            canvas.fill_rect(FRect::new(
+                0.0,
+                stage.h,
+                whole.w,
+                (whole.h - stage.h).max(0.0),
+            ))?;
             let drawn = self.draw_band(canvas, text, overlay, (&s, strip, row), now_us);
             canvas.set_viewport(None);
             drawn?;
@@ -2017,14 +2022,13 @@ impl Screen {
         Ok(())
     }
 
-    /// The drum lane whose pad is at `(x, y)` in a frame `size` with `overlay` over it at
-    /// `now_us`, when `shown` draws a pad there: [the screen's row of pads](Screen::pads_band),
-    /// [the grid's own row](Screen::grid_pads_row), or a column of drums.
+    /// The drum lane whose pad is at `(x, y)` in a frame `size` at `now_us`, when `shown` draws a
+    /// pad there: [the screen's row of pads](Screen::pads_band), [the grid's own
+    /// row](Screen::grid_pads_row), or a column of drums.
     pub fn pad_hit(
         &self,
         text: &Text,
         size: (f32, f32),
-        overlay: &Overlay,
         shown: Shown,
         now_us: u64,
         (x, y): (f32, f32),
@@ -2040,7 +2044,7 @@ impl Screen {
             }
             None => size,
         };
-        self.pad_hit_in(text, size, overlay, shown, now_us, (x, y))
+        self.pad_hit_in(text, size, shown, now_us, (x, y))
     }
 
     /// [The pad hit](Screen::pad_hit) under the screen's own row of pads: in the grid and its
@@ -2049,7 +2053,6 @@ impl Screen {
         &self,
         text: &Text,
         size: (f32, f32),
-        overlay: &Overlay,
         shown: Shown,
         now_us: u64,
         (x, y): (f32, f32),
@@ -2061,7 +2064,7 @@ impl Screen {
                 let x0 = grid_w + Self::GRID_SPLIT;
                 let rest = ((size.0 - x0).max(1.0), size.1);
                 let beside = self.beside_shown(&shown);
-                return self.pad_hit_in(text, rest, overlay, beside, now_us, (x - x0, y));
+                return self.pad_hit_in(text, rest, beside, now_us, (x - x0, y));
             }
             // The drums are a row of pads across the foot of the grid.
             if let Some((strip, row)) = self.grid_pads_row(text, &shown, (grid_w, size.1))
@@ -2085,7 +2088,7 @@ impl Screen {
                 cell.rect,
                 Self::grid_keys_h(cell.rect.h),
             ));
-            let hit = self.pad_hit_in(text, cell_size, overlay, cell_shown, now_us, at);
+            let hit = self.pad_hit_in(text, cell_size, cell_shown, now_us, at);
             self.box_lookahead_us.set(None);
             self.keys_h_set.set(None);
             return hit;
@@ -2105,14 +2108,7 @@ impl Screen {
                 *rect,
                 Self::keys_h(rect.h),
             ));
-            let hit = self.pad_hit_in(
-                text,
-                (rect.w, rect.h),
-                overlay,
-                row_shown,
-                now_us,
-                (x, y - rect.y),
-            );
+            let hit = self.pad_hit_in(text, (rect.w, rect.h), row_shown, now_us, (x, y - rect.y));
             self.box_lookahead_us.set(None);
             return hit;
         }
@@ -2532,8 +2528,7 @@ impl Screen {
         // A part's notes fall in one color, played or not, the part's own, as its number is drawn
         // in the Parts panel: a color that changed at every click read as another part.
         let look = crate::view::FALLING;
-        let [every, by_part] =
-            self.sort_notes(shown, kinds, frames[0].now_us, frames[0].past_us());
+        let [every, by_part] = self.sort_notes(shown, kinds, frames[0].now_us, frames[0].past_us());
         // Each list with its look, and whether it falls on the every column.
         let layers = [(&every, look, true), (&by_part, look, false)];
         let last = frames.len() - 1;
@@ -2665,8 +2660,7 @@ impl Screen {
     ) -> [Falling; 2] {
         let place = Place::of(&shown);
         let drum_column = |part: usize| kinds.get(place.column(part)) == Some(&ColumnKind::Drums);
-        let [mut every, mut by_part] =
-            std::array::from_fn(|_| Falling::new(self.views.len() + 1));
+        let [mut every, mut by_part] = std::array::from_fn(|_| Falling::new(self.views.len() + 1));
         let until = now_us + self.lookahead();
         // From a moment back, so a drum hit shorter than a frame still lights its pad, and a note
         // past the hit line falls on to the keys.
@@ -4301,7 +4295,7 @@ mod tests {
         assert_eq!(stage.kinds, [ColumnKind::Drums]);
         let strip = stage.drums(0).expect("drum lanes");
         let pad_y = size.1 - 10.0;
-        let hit = |x, y| screen.pad_hit(&text, size, &Overlay::default(), shown, 0, (x, y));
+        let hit = |x, y| screen.pad_hit(&text, size, shown, 0, (x, y));
         // The drums alone: a lane per sound across the width, and a pad finds its drum.
         assert!(strip.detailed && strip.width() == size.0, "{strip:?}");
         for slot in 0..strip.slots() {
@@ -4943,7 +4937,6 @@ mod tests {
         let hit = screen.pad_hit(
             &Text::debug(),
             (1280.0, 720.0),
-            &Overlay::default(),
             shown(&both, &apart, 2, false),
             0,
             (lanes.slot_x(6) + lanes.lane_w / 2.0, 715.0),
