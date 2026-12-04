@@ -70,15 +70,33 @@ own parts (its own auto-fit too), and its name over it, so the arrangement reads
   share a box and all the basses another; a 16-channel song would otherwise be sixteen boxes too
   small to read. A kind with no melodic note in the song has no box. A song of a single kind of
   melodic instrument keeps the one column, which shows the same.
-- **The boxes share one strip of drum lanes, down the left of them all** (2026-12-05; the drums
-  were a box of their own since 2026-12-04). The drums were last, so a short last row gave them
-  the width of the whole grid, and the one kind nobody looks at to find a part filled the bottom
-  of the screen. The strip is drawn apart from the boxes now, the full height under the lyrics
-  row, and holds every drum note that falls, whatever kind its part is; a part with only drum
-  notes takes no box, as its notes are in that strip. It is the short strip of six lanes, not a
-  column of a lane per drum sound, and its lanes stay at their narrowest whatever *Narrow drum
-  lanes* says: as wide as their names, they took a third of the grid from the boxes. Its notes
-  fall at a box's speed, and its pads line up with a box's keys, as the rows' strip does.
+- **The drums are a row of pads across the foot of the grid, with nothing falling into them**
+  (2026-12-04; a strip of lanes down the left of the boxes since 2026-12-05, a box of their own
+  since 2026-12-04). The grid is where a player looks for the part to play, and the drums are the
+  one kind most of them are not looking for: as a box they filled a short last row the width of
+  the whole grid, and as a strip they took a third of its width the whole height of it. Neither
+  earned the room. A pad lights while its drum is being hit, which is all the grid needs to say
+  the drums are there and what they are doing. A part with only drum notes takes no box, as
+  before.
+  - **A band one line of text tall, and no taller**: the row is the height of a readable label
+    with a little room around it, so the boxes keep nearly all of the grid. A pad shows its
+    drum's name where the name reads across it at four fifths of its size or better, and the
+    drum's picture where it does not, since a shrunken name reads worse than the picture does. A
+    pad is a dark shade of its drum's own color until a hit lights it, so the row reads as the
+    kit laid out in order even while nothing plays; the stripe and picture a tall pad carries
+    have no room here.
+  - **At the foot, not the head**: pads sit under what falls into them everywhere else in the
+    app, so the eye finds them where it expects them, and the boxes' own keyboards are the same
+    kind of thing on the same line.
+  - **A pad per drum sound where each is wide enough to read, otherwise the six lanes**: the row
+    has the whole width of the grid, which beside a player's columns is still enough for the
+    thirteen a column of drums shows; narrow, it falls back to the six of the strip beside the
+    keys. A pad mutes or solos its drum with a click, as any pad does.
+  - **The row shows whatever *Drum lanes: always* says** (the switch that governs the strip
+    beside the keys). That switch is there because lanes take width from the keys; a band of pads
+    takes almost nothing, and a grid that hid the drums entirely would be read as a song without
+    them. The drums of a part being played still fall in the lanes beside that column's keys, so
+    nothing is lost by the grid not drawing them.
 - **Beside the columns too** (2026-12-04; only alone the day before): with parts played, the grid
   takes the every column's place, left of them, an even share of the width with them but at least
   two fifths, since it holds several boxes. Turning the grid off for every column played was a
