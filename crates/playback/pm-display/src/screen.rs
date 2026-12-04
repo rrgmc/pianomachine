@@ -229,8 +229,9 @@ pub struct Shown<'a> {
     /// Whether the note colors are softened, in every scheme: each note, drum hit and lit key
     /// drawn at [`crate::color::SOFT`] of its color's own brightness.
     pub soft_colors: bool,
-    /// Whether a note says how hard it is struck: a strong note marked by a triangle across the
-    /// top of its box, and, where the colors are the pitches', a soft one lifted toward white.
+    /// Whether a note says how hard it is struck: a strong note marked by a white triangle
+    /// across the top of its box, and, where the colors are the pitches', a soft one lifted
+    /// toward white.
     /// The drum lanes show it whatever this says.
     pub note_strength: bool,
     /// Which chords the columns show: none, the song's chart, or those

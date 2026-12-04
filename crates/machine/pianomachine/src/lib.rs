@@ -124,8 +124,8 @@
 //! every note color at 45% of its brightness, for a screen that glares less;
 //! `--soft-colors on|off` at the start. The View panel's Note strength, or
 //! `--note-strength on|off`, has the falling notes say how hard they are struck, as the drum
-//! lanes always do: a triangle across the top of a strong note, and, where the colors are the
-//! pitches', a soft note lifted toward white.
+//! lanes always do: a white triangle across the top of a strong note, and, where the colors are
+//! the pitches', a soft note lifted toward white.
 //!
 //! Built with the `midi` feature, the song can play through an external synthesizer and the keys
 //! pressed on a MIDI instrument light up: **O** cycles the output (the built-in synthesizer, then
