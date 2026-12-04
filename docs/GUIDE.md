@@ -163,11 +163,13 @@ part, so you can tell the parts apart, and puts your colors back when it ends; *
 switches to colors by pitch in the meantime.
 
 All parts can be shown as a **grid** instead: turn on **All parts as a grid** in the
-View panel, or press **Shift+A**. Each kind of instrument gets a box of its own (all the pianos in
-one, all the basses in another, the guitars, the strings, the voices and so on, the drums last in
-their lanes), each named at its top left with its parts' pictures, and each with its own keyboard
-fitted to what it plays, so the bass and the strings are not squeezed onto one wide keyboard. A
-song with a single kind of instrument stays one column. With parts of your own played, the grid
+View panel, or press **Shift+A**. Each kind of melodic instrument gets a box of its own (all the
+pianos in one, all the basses in another, the guitars, the strings, the voices and so on), each
+named at its top left with its parts' pictures, and each with its own keyboard fitted to what it
+plays, so the bass and the strings are not squeezed onto one wide keyboard. The drums take no box:
+they are a narrow strip of lanes down the left of every box, running the whole height, and it
+holds every drum note the song has. A song with a single kind of melodic instrument stays one
+column, which shows the same. With parts of your own played, the grid
 takes the All parts column's place, left of your columns, in at least two fifths of the width. While the Parts panel is open, the box
 holding the selected part is framed in blue, as a column is, and every box is framed in gray, keys
 and all, so the boxes read apart. With **Boxes and rows at full speed**

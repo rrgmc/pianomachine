@@ -66,10 +66,19 @@ any of them, told apart only by color. A box per kind gives each its own keyboar
 own parts (its own auto-fit too), and its name over it, so the arrangement reads as its sections.
 
 - **A box per kind, not per part**: the kinds are those the Parts panel's pictures draw (keys,
-  mallets, guitars, bass, strings, voices, brass, winds, synths, effects, drums), so all the pianos
+  mallets, guitars, bass, strings, voices, brass, winds, synths, effects), so all the pianos
   share a box and all the basses another; a 16-channel song would otherwise be sixteen boxes too
-  small to read. A kind with no notes in the song has no box; the drums are last, in lanes of
-  their own. A song of a single kind keeps the one column, which shows the same.
+  small to read. A kind with no melodic note in the song has no box. A song of a single kind of
+  melodic instrument keeps the one column, which shows the same.
+- **The boxes share one strip of drum lanes, down the left of them all** (2026-12-05; the drums
+  were a box of their own since 2026-12-04). The drums were last, so a short last row gave them
+  the width of the whole grid, and the one kind nobody looks at to find a part filled the bottom
+  of the screen. The strip is drawn apart from the boxes now, the full height under the lyrics
+  row, and holds every drum note that falls, whatever kind its part is; a part with only drum
+  notes takes no box, as its notes are in that strip. It is the short strip of six lanes, not a
+  column of a lane per drum sound, and its lanes stay at their narrowest whatever *Narrow drum
+  lanes* says: as wide as their names, they took a third of the grid from the boxes. Its notes
+  fall at a box's speed, and its pads line up with a box's keys, as the rows' strip does.
 - **Beside the columns too** (2026-12-04; only alone the day before): with parts played, the grid
   takes the every column's place, left of them, an even share of the width with them but at least
   two fifths, since it holds several boxes. Turning the grid off for every column played was a
