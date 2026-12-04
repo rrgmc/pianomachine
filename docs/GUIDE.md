@@ -172,11 +172,12 @@ View panel, or press **Shift+A**. Each kind of melodic instrument gets a box of 
 pianos in one, all the basses in another, the guitars, the strings, the voices and so on), each
 named at its top left with its parts' pictures, and each with its own keyboard fitted to what it
 plays, so the bass and the strings are not squeezed onto one wide keyboard. The drums take no box
-and no lanes: they are a row of **drum pads** across the foot of the grid, each lighting up while
-its drum is being hit, so you can see what the kit is doing without giving it a quarter of the
-screen. Nothing falls into them. Where the grid is wide enough, the row has a pad for each of the
-thirteen drum sounds, as a column of drums does; narrower, it has the six lanes. Clicking a pad
-mutes that drum and right-clicking solos it, as anywhere else. The row is there whether or not
+and no lanes: they are a row of **drum pads** across the foot of the grid, a band one line of
+text tall, each pad lighting up while its drum is being hit, so you can see what the kit is doing
+without giving it a quarter of the screen. Nothing falls into them. A pad carries its drum's name,
+or the drum's picture where the name would not fit across it. Where the grid is wide enough, the
+row has a pad for each of the thirteen drum sounds, as a column of drums does; narrower, it has the
+six lanes. Clicking a pad mutes that drum and right-clicking solos it, as anywhere else. The row is there whether or not
 **Drum lanes: always** is on, since it takes so little room. A song with a single kind of melodic
 instrument stays one
 column, which shows the same. With parts of your own played, the grid

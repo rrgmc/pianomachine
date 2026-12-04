@@ -432,10 +432,9 @@ impl Screen {
     /// The least width a pad of [the grid's row of drum pads](Screen::grid_pads) needs for its
     /// drum to read: under it the row shows the six lanes rather than every drum sound.
     const GRID_PAD_W: f32 = 56.0;
-    /// The share of the grid's height [its row of drum pads](Screen::grid_pads) takes.
-    const GRID_PADS_SHARE: f32 = 0.14;
-    /// The tallest [the grid's row of drum pads](Screen::grid_pads) gets, in pixels.
-    const GRID_PADS_MAX: f32 = 104.0;
+    /// The room [the grid's row of drum pads](Screen::grid_pads) keeps above and below a line of
+    /// its labels, in pixels: the band is that line and a little more, and no taller.
+    const GRID_PADS_ROOM: f32 = 9.0;
     /// The order of the boxes of [the grid](Shown::every_grid): the melodic percussion last,
     /// under the rest. The drums themselves have no box, but [a row of
     /// pads](Screen::grid_pads).
@@ -1308,9 +1307,7 @@ impl Screen {
         let strip = self.grid_pads(width)?;
         let top = self.top();
         let area = (height - top).max(1.0);
-        let h = (area * Self::GRID_PADS_SHARE)
-            .clamp(text.small().line_height() * 3.0, Self::GRID_PADS_MAX)
-            .min(area);
+        let h = (text.small().line_height() + Self::GRID_PADS_ROOM).min(area);
         Some((strip, FRect::new(0.0, top + area - h, width, h)))
     }
 
@@ -1425,7 +1422,7 @@ impl Screen {
                 solo: shown.solo_lanes,
                 soft: shown.soft_colors,
             };
-            draw_pads(canvas, text, overlay.words(), strip, row.y, row.h, pads)?;
+            draw_grid_pads(canvas, text, overlay.words(), strip, row, pads)?;
         }
         let zeros = vec![0u8; shown.column.len().max(self.views.len())];
         let side = Self::note_side(text);
@@ -3697,6 +3694,83 @@ struct Pads<'a> {
     soft: bool,
 }
 
+/// [The grid's row of drum pads](Screen::grid_pads) across `row`: a band one line of text tall, a
+/// pad per drum, each in a dark shade of its own color until a hit lights it. A pad says which
+/// drum it is by its name, where the name reads across it at [`GRID_PAD_NAME`] of its size or
+/// better, and by the drum's picture where it does not. A silenced drum's pad is darker still,
+/// and a soloed one is framed in the parts list's Solo color.
+fn draw_grid_pads(
+    canvas: &mut WindowCanvas,
+    text: &Text,
+    words: &Catalog,
+    strip: DrumStrip,
+    row: FRect,
+    pads: Pads,
+) -> Result<(), sdl3::Error> {
+    let small = text.small();
+    // One answer for the whole row, so the pads read alike: names only where every name fits.
+    let widest = (0..strip.slots())
+        .map(|slot| small.width(&strip.slot_name(slot, words)))
+        .fold(0.0, f32::max);
+    let scale = shrink_to_fit(widest, strip.lane_w - 8.0);
+    let named = scale >= GRID_PAD_NAME;
+    // The drum keys held on a MIDI instrument's drum channel.
+    let mut held_slots = [false; view::DrumSound::ALL.len()];
+    for key in (0..128u8).filter(|key| pads.held & (1u128 << key) != 0) {
+        held_slots[strip.slot_of_key(key)] = true;
+    }
+    for (slot, held) in held_slots.into_iter().enumerate().take(strip.slots()) {
+        let lane = strip.slot_lane(slot);
+        let rect = FRect::new(strip.slot_x(slot), row.y, strip.lane_w, row.h);
+        let muted = pads.muted[lane as usize];
+        let color = crate::color::soften(lane.color(), pads.soft);
+        // Unlit, the pad is its drum's own color held right down, so the row still reads as the
+        // kit laid out in order; a hit lights it in the color the lanes use.
+        let fill = pads.lit.lanes[slot].unwrap_or(shade(color, if muted { 0.12 } else { 0.22 }));
+        canvas.set_draw_color(rgb(fill));
+        canvas.fill_rect(rect)?;
+        canvas.set_draw_color(Color::RGB(20, 20, 26));
+        canvas.draw_rect(rect)?;
+        let ink = match (pads.lit.lanes[slot], muted) {
+            (Some(_), _) => text_on(fill),
+            (None, true) => shade(color, 0.5),
+            (None, false) => tint(color, 0.45),
+        };
+        if named {
+            let name = &*strip.slot_name(slot, words);
+            let w = small.width(name) * scale;
+            let x = rect.x + (rect.w - w) / 2.0;
+            let y = rect.y + (rect.h - small.line_height() * scale) / 2.0;
+            small.draw_scaled(canvas, name, x, y, rgb(ink), scale)?;
+        } else {
+            let side = (rect.h - 4.0).min(rect.w - 4.0);
+            let room = FRect::new(
+                rect.x + (rect.w - side) / 2.0,
+                rect.y + (rect.h - side) / 2.0,
+                side,
+                side,
+            );
+            pictures::draw(canvas, room, lane, ink, fill)?;
+        }
+        if held {
+            draw_held(canvas, rect, fill)?;
+        }
+        if pads.solo[lane as usize] {
+            canvas.set_draw_color(Color::RGB(110, 190, 250));
+            for inset in [1.0, 2.0] {
+                let w = rect.w - 2.0 * inset;
+                let frame = FRect::new(rect.x + inset, rect.y + inset, w, rect.h - 2.0 * inset);
+                canvas.draw_rect(frame)?;
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The least of its size a name may be drawn at in [the grid's row of drum pads](Screen::grid_pads)
+/// before the pads show the drums' pictures instead.
+const GRID_PAD_NAME: f32 = 0.8;
+
 /// The drum lanes' pads under the line notes reach, each labeled with its drum and lit in the
 /// color of a hit; a silent lane's pad is dark, its stripe and picture dimmed, and a soloed one is
 /// framed in the parts list's Solo color.
@@ -5510,7 +5584,10 @@ mod tests {
             .grid_pads_row(&text, (1200.0, 700.0))
             .expect("a row of pads");
         assert_eq!((row.x, row.w), (0.0, 1200.0), "across the whole grid");
-        assert!(row.h <= Screen::GRID_PADS_MAX);
+        assert!(
+            row.h <= text.small().line_height() + Screen::GRID_PADS_ROOM,
+            "a band one line of text tall"
+        );
         assert!(pads.detailed, "a pad per drum sound where there is room");
         assert_eq!(pads.slots(), view::DrumSound::ALL.len());
         assert_eq!(cells[0].rect.x, 0.0, "no strip at the left");

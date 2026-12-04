@@ -76,8 +76,15 @@ own parts (its own auto-fit too), and its name over it, so the arrangement reads
   one kind most of them are not looking for: as a box they filled a short last row the width of
   the whole grid, and as a strip they took a third of its width the whole height of it. Neither
   earned the room. A pad lights while its drum is being hit, which is all the grid needs to say
-  the drums are there and what they are doing, and the row is as tall as a label, so the boxes
-  keep nearly all of the grid. A part with only drum notes takes no box, as before.
+  the drums are there and what they are doing. A part with only drum notes takes no box, as
+  before.
+  - **A band one line of text tall, and no taller**: the row is the height of a readable label
+    with a little room around it, so the boxes keep nearly all of the grid. A pad shows its
+    drum's name where the name reads across it at four fifths of its size or better, and the
+    drum's picture where it does not, since a shrunken name reads worse than the picture does. A
+    pad is a dark shade of its drum's own color until a hit lights it, so the row reads as the
+    kit laid out in order even while nothing plays; the stripe and picture a tall pad carries
+    have no room here.
   - **At the foot, not the head**: pads sit under what falls into them everywhere else in the
     app, so the eye finds them where it expects them, and the boxes' own keyboards are the same
     kind of thing on the same line.
