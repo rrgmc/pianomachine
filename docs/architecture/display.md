@@ -363,14 +363,15 @@ button (`PartsHit::Timelines`, `Glyph::Timelines`), a Pin chip and Close.
 A width button (`PartsHit::Slim`, `Glyph::Narrower` or `Glyph::Wider`) sits beside Close.
 `PartsView::slim` lays out the slim panel (270 or 320 points, never `Full`; `SLIM_AT_FIRST` makes
 it the first run's panel on a tablet or a phone): the grid bar,
-rows of number, light, name, the column chip and the role itself, one button in the role's color
-(`Style::SegmentTint`) carrying `PartsHit::Role(index, role.next())`, with a `Glyph::Solo` picture
-beside the light while the part is soloed and a `Style::Plain` button over the name
-(`PartsHit::Open`) opening Solo on a line under it, the
+rows of number, light, name, the column chip and one button drawn as the part's role, in the
+role's color (`Style::SegmentTint`) and carrying `PartsHit::Open(index)`, with a `Glyph::Solo`
+picture beside the light while the part is soloed; the name is no button, so a click on it falls
+through to the row's own `PartsHit::Select`. Then the
 buttons under them as pictures (`PartsHit::OpenEvery` first, `Glyph::Expand`, or `Glyph::Collapse`
 once `parts::all_opened`, then `Glyph::Restart` and `Glyph::Views`), the pin as a picture, the
 header's own buttons kept, and no By channel. Each part in `PartsView::opened` is taller by `opened_h`, a line under
-its name holding Solo alone, now that the roles and the column are on the row itself.
+its name holding the four roles as pictures (`RowLayout::roles`) and Solo at its right; the column
+chip is not repeated there, since it is on the row itself.
 `SidePanelLayout::new` takes `(id, over)`: the app passes the Parts panel's pin for every panel. Show every part is the app's `Loaded::play_all`, and `Loaded::every_alone` with it for
 `Every::Alone`; a click on its button turns it on beside the columns or off, a right-click alone
 or off; on a touch screen a tap is the click and a long press (`touch::LONG_PRESS`, fired while

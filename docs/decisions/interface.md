@@ -143,15 +143,19 @@ A fourth picture leads them (2026-12-03): it opens every part's controls, or clo
 all are open, so setting up a song needs no click per part; it shares their line, so the panel
 grows no taller.
 
-**The slim panel's row carries the column chip and the role, and the name opens Solo**
-(2026-12-05; replaces the **⋯** button of the entry above, which opened a line with the roles, the
-column chip and Solo). A part's role and its column are what a player changes while trying a song
-out, and on a tablet reaching them cost a tap to open the line and another to close it. So the row
-ends in the role itself, one button drawn in the role's own color that steps to the next role at
-each click, with the column chip at its left; the name is cut short before them rather than the
-panel widening. Solo is seldom set, so it keeps a line of its own, opened now by a click on the
-part's name, and a part soloed is marked with a small pair of headphones beside its light, so the
-closed row still says which parts are soloed. Opening every part at once stays.
+**The slim panel's row carries the column chip and a button drawn as the part's role, which
+opens its controls** (2026-12-05, amended the same day; the button first stepped through the roles
+and the name opened the line). The row ends in one button wearing the role's own picture and
+color, so the row says at a glance what the part is doing, and a click opens the line under the
+name with the four roles as pictures and Solo, as the **⋯** button did; a second click closes it.
+Stepping the roles from that button was tried and dropped: the four roles are what the panel is
+for, and a button that changed the part at each click, with no way back but three more clicks, was
+read as the button that opens the part, which is what it looks like. The name is left to the
+cursor, as it is in the whole panel: a click on the row picks the part. The column chip stays on
+the row, at the button's left, since a column is set in one click without opening anything, and
+the name is cut short before them rather than the panel widening. A part soloed is marked with a
+small pair of headphones beside its light, so a closed row still says which parts are soloed.
+Opening every part at once stays.
 
 **The whole panel leaves the kind picture out on a touch screen** (2026-12-05). The picture tells
 the parts apart at a glance under a mouse, but a touch screen's rows carry bigger buttons in a
