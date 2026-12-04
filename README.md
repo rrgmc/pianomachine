@@ -16,6 +16,7 @@ the rest of the song plays along as your accompaniment.
 - **Parts you take over**: give each instrument a role (play it yourself, watch it, hear it, or
   turn it off), solo or mute it, and split parts over up to nine side-by-side columns, such as a
   right and a left hand. Save a setup as a view.
+- **All parts at once**, as a grid: a box per kind of instrument, each with its own keyboard.
 - **Practice aids**: slow down or speed up, loop a passage, transpose, metronome and count-in.
 - **Lyrics**, karaoke style, with chords over them when the file has them.
 - **Drums** in lanes of their own, with pads to mute or solo each drum.
@@ -24,6 +25,8 @@ the rest of the song plays along as your accompaniment.
 - **Song packages** (`.pmpkg`), with parts chosen by a curator, and the **PM Package Builder** to
   make them. Any loose MIDI or KAR file plays too.
 - **English and Brazilian Portuguese.**
+
+![All parts as a grid: keys, bass, strings, winds and drums, each in its own box](docs/images/all-parts-grid.png)
 
 ![Practicing at 75% speed with a loop, the metronome and the drum lanes](docs/images/practice.png)
 
