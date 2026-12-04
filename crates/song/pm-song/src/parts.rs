@@ -168,6 +168,29 @@ impl Parts {
         }
         counts
     }
+
+    /// The same parts grouped by GM family ([`family_order`]: the pianos first, the drums last),
+    /// keeping their order within a family, and every event and note following its part to its new
+    /// number. A package's parts are listed this way whatever order the curator saved them in.
+    #[must_use]
+    pub fn by_family(self) -> Self {
+        let mut order: Vec<usize> = (0..self.parts.len()).collect();
+        order.sort_by_key(|&i| family_order(self.parts[i].program));
+        if order.iter().enumerate().all(|(new, &old)| new == old) {
+            return self;
+        }
+        let mut renumber = vec![NO_PART; self.parts.len()];
+        for (new, &old) in order.iter().enumerate() {
+            renumber[old] = new as u8;
+        }
+        let moved = |p: u8| renumber.get(usize::from(p)).copied().unwrap_or(NO_PART);
+        let mut parts: Vec<Option<Part>> = self.parts.into_iter().map(Some).collect();
+        Self {
+            parts: order.iter().filter_map(|&i| parts[i].take()).collect(),
+            event_part: self.event_part.into_iter().map(moved).collect(),
+            note_part: self.note_part.into_iter().map(moved).collect(),
+        }
+    }
 }
 
 /// The parts the Package Builder suggests for `song`: one per instrument, by GM family
@@ -603,6 +626,53 @@ mod tests {
         let names: Vec<_> = suggested.iter().map(|p| p.name.as_str()).collect();
         assert_eq!(names, expected);
         assert_sound(&song, &suggested);
+    }
+
+    #[test]
+    fn curated_parts_are_regrouped_by_family_keeping_their_order_within_one() {
+        // Saved as a curator might: the bass, the drums, a second piano, then the first.
+        let song = song(
+            &[
+                (0, 40, 1, 0),
+                (100, 36, 9, 0),
+                (200, 60, 0, 0),
+                (300, 64, 2, 0),
+            ],
+            &[(0, 0), (1, 33), (2, 1)],
+        );
+        let part = |name: &str, program, channel| Part {
+            name: name.into(),
+            program,
+            selectors: vec![Selector::channel(channel)],
+        };
+        let saved = Parts::new(
+            &song,
+            vec![
+                part("Bass", Some(33), 1),
+                part("Drums", None, 9),
+                part("Bright", Some(1), 2),
+                part("Grand", Some(0), 0),
+            ],
+        );
+        assert_eq!(saved.note_part, vec![0, 1, 3, 2]);
+        let grouped = saved.clone().by_family();
+        let names: Vec<_> = grouped.parts.iter().map(|p| p.name.as_str()).collect();
+        assert_eq!(names, ["Bright", "Grand", "Bass", "Drums"]);
+        assert_eq!(
+            grouped.note_part,
+            vec![2, 3, 1, 0],
+            "every note follows its part"
+        );
+        let name = |parts: &Parts, i: u8| parts.parts.get(usize::from(i)).map(|p| p.name.clone());
+        for (&was, &now) in saved.event_part.iter().zip(&grouped.event_part) {
+            assert_eq!(
+                name(&grouped, now),
+                name(&saved, was),
+                "every event follows its part"
+            );
+        }
+        let again = grouped.clone().by_family();
+        assert_eq!(again.parts, grouped.parts, "already grouped, nothing moves");
     }
 
     #[test]

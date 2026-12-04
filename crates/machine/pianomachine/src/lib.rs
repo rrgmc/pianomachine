@@ -1695,14 +1695,15 @@ impl Loaded {
         Ok(Self::prepared(prepared, midi, entry, grouping))
     }
 
-    /// As [`Loaded::curated`], for a song already prepared from `midi` and `entry`.
+    /// As [`Loaded::curated`], for a song already prepared from `midi` and `entry`. Its parts are
+    /// listed by GM family whatever order the package saved them in ([`Parts::by_family`]).
     fn prepared(
         prepared: pm_pkg::LoadedSong,
         midi: Arc<[u8]>,
         entry: Arc<SongEntry>,
         grouping: Grouping,
     ) -> Self {
-        let mut loaded = Self::new(prepared.song, prepared.parts);
+        let mut loaded = Self::new(prepared.song, prepared.parts.by_family());
         loaded.hash = Some(views::song_hash(&midi).into());
         loaded.curation = Some(Curation {
             midi,
