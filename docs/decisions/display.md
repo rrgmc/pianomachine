@@ -662,10 +662,12 @@ no number, no key picks it and the parts keep theirs.
   whichever is under the hand. The slim panel's one button steps through the three places instead,
   as its parts' one picture steps through the roles.
 - **A column chip is struck with a cross while what it names is not drawn on that column**
-  (2026-12-04): the lyrics on View whose column a part played has, and a part of drums alone
-  played where a melody is, whose hits fall in the drum strip beside the keys. The chip says
-  where the notes or the words would go, and without the cross it reads as a promise the screen
-  does not keep; its color is dimmed with the cross, so a glance down the list finds them.
+  (2026-12-04): the lyrics on View whose column a part played has, the lyrics while All parts is
+  alone on the screen with no part played, which leaves no column for the words, and a part of
+  drums alone played where a melody is, whose hits fall in the drum strip beside the keys. The
+  chip says where the notes or the words would go, and without the cross it reads as a promise
+  the screen does not keep. The cross is red, over a chip darkened well past it, so the column's
+  number under it still reads.
 - **The Lyrics line takes the cursor as a part's row does, and the screen frames the column the
   lyrics have** (2026-12-04): the line is set like a part, so it is picked like one, and the frame
   answers "which column is this" for the words as it does for a part. The part in focus is left as

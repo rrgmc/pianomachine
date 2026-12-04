@@ -1158,10 +1158,12 @@ impl RowLayout<'_> {
     ) {
         let s = self.scale;
         let label = (u32::from(column) + 1).to_string();
-        let ink = match Screen::column_color(column, self.columns) {
+        match Screen::column_color(column, self.columns) {
             Some(color) => {
+                // Struck, the color is darkened well past the cross's red, so the number under it
+                // still reads: the two never share an ink.
                 let fill = if off {
-                    mix(color, theme::STAGE, 0.5)
+                    mix(color, theme::STAGE, 0.7)
                 } else {
                     color
                 };
@@ -1173,21 +1175,16 @@ impl RowLayout<'_> {
                     },
                     Some(hit),
                 );
-                let ink = text_on(fill);
-                layer.label(chip, &label, Size::Small, ink, Align::Center);
-                ink
+                layer.label(chip, &label, Size::Small, text_on(fill), Align::Center);
             }
-            None => {
-                layer.button(chip, (&label, None), Style::Mini, false, hit);
-                theme::INK
-            }
-        };
+            None => layer.button(chip, (&label, None), Style::Mini, false, hit),
+        }
         if off {
             layer.push(
                 chip,
                 Kind::Picture {
                     glyph: Glyph::Close,
-                    color: ink,
+                    color: theme::OFF,
                 },
                 None,
             );

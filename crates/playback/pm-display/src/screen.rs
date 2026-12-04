@@ -1997,12 +1997,20 @@ impl Screen {
 
     /// Whether the lyrics put on `column` do not have it to themselves, so they are drawn in the
     /// row above the notes instead and the Lyrics line's chip is struck: a part played falls
-    /// there (see [`Screen::lyrics_alone`]).
+    /// there, or `every` (Show every part) is on with no part played, which gives the every
+    /// column or the grid the whole screen and leaves no column for the words. See
+    /// [`Screen::lyrics_alone`], which decides it while drawing.
     #[must_use]
-    pub fn lyrics_off_column(parts: &[PartLine], column: u8) -> bool {
-        parts
-            .iter()
-            .any(|part| part.played && part.column == column)
+    pub fn lyrics_off_column(parts: &[PartLine], column: u8, every: bool) -> bool {
+        let played = |column: Option<u8>| {
+            parts
+                .iter()
+                .any(|part| part.played && column.is_none_or(|c| part.column == c))
+        };
+        if every && !played(None) {
+            return true;
+        }
+        played(Some(column))
     }
 
     /// The kind pictures over [the every column](Shown::every): every melodic part of `parts`, in
@@ -3642,8 +3650,28 @@ mod tests {
         assert!(!screen.off_column(&lines, drums));
         // The lyrics: theirs while no part played falls there.
         let lines = vec![line(true, 0), line(false, 1)];
-        assert!(Screen::lyrics_off_column(&lines, 0), "a part played has it");
-        assert!(!Screen::lyrics_off_column(&lines, 1), "nobody plays there");
+        assert!(
+            Screen::lyrics_off_column(&lines, 0, false),
+            "a part played has it"
+        );
+        assert!(
+            !Screen::lyrics_off_column(&lines, 1, false),
+            "nobody plays there"
+        );
+        // Show every part with no part played: the every column or the grid takes the screen.
+        let none = vec![line(false, 0), line(false, 1)];
+        assert!(
+            Screen::lyrics_off_column(&none, 1, true),
+            "no column is left for the words"
+        );
+        assert!(
+            !Screen::lyrics_off_column(&none, 1, false),
+            "without it the column is theirs"
+        );
+        assert!(
+            !Screen::lyrics_off_column(&lines, 1, true),
+            "a part played puts the every column beside the columns"
+        );
     }
 
     #[test]
