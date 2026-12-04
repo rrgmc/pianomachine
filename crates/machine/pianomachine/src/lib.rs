@@ -2281,10 +2281,6 @@ struct App {
     /// chip stands for to that column and closes it, as does a click anywhere else. Never kept
     /// past the song or the panel.
     parts_column_open: Option<ColumnOf>,
-    /// The shape the columns stood in when the picker was opened, the count and the columns a
-    /// row: while it is open each click is quiet, since the picker draws the shape, and the
-    /// notice says it once as it closes, where it changed.
-    parts_grid_from: Option<ColumnGrid>,
     /// Whether the Parts panel shows each part's timeline in place of its roles (G), remembered.
     timelines: bool,
     /// When the screen is kept from sleeping (Settings, on a tablet or a phone), remembered.
@@ -2588,7 +2584,6 @@ impl App {
         self.refresh_lyrics();
         self.parts_opened.clear();
         self.parts_grid_open = false;
-        self.parts_grid_from = None;
         self.parts_column_open = None;
         self.restore_scheme();
         self.every_colors();
@@ -4047,7 +4042,6 @@ impl App {
                     self.close_grid();
                 } else {
                     self.parts_grid_open = true;
-                    self.parts_grid_from = Some(self.shape());
                 }
             }
             PartsHit::GridClose => {}
@@ -5800,17 +5794,9 @@ impl App {
         }
     }
 
-    /// Closes the grid picker, saying the shape the columns stand in where it changed while the
-    /// picker was open: each click there is quiet, since the picker itself draws the shape, so
-    /// the notice comes once, at the end.
+    /// Closes the grid picker.
     fn close_grid(&mut self) {
         self.parts_grid_open = false;
-        let Some(from) = self.parts_grid_from.take() else {
-            return;
-        };
-        if self.loaded.is_some() && self.shape() != from {
-            self.notify(Self::shape_said(self.shape(), false));
-        }
     }
 
     /// Opens the column picker under `of`'s chip, over the rows; `was`, whose picker was open as
@@ -5864,45 +5850,12 @@ impl App {
         };
         // The columns the song ended up with are what the shape has to hold, whatever the cell
         // asked for.
-        let grid = grid.holding(count);
-        self.set_columns_grid(grid);
-        // While the picker is open the shape is drawn on it, so only news is said there: parts
-        // moving off a column is news.
-        if moved || !self.parts_grid_open {
-            self.notify(Self::shape_said(grid, moved));
-        }
-    }
-
-    /// What a notice calls `grid`: a grid where every row is as wide as the others, else the
-    /// count and the rows themselves, since rows of their own widths are no rectangle. With
-    /// `moved`, that the parts past it moved.
-    fn shape_said(grid: ColumnGrid, moved: bool) -> String {
-        let rows = grid.rows();
-        if rows.iter().all(|&row| row == rows[0]) {
-            say_with(
-                if moved {
-                    "columns-grid-fewer"
-                } else {
-                    "columns-grid"
-                },
-                &[
-                    ("rows", (rows.len() as u8).into()),
-                    ("columns", rows[0].into()),
-                ],
-            )
-        } else {
-            let said: Vec<String> = rows.iter().map(u8::to_string).collect();
-            say_with(
-                if moved {
-                    "columns-grid-rows-fewer"
-                } else {
-                    "columns-grid-rows"
-                },
-                &[
-                    ("count", grid.columns().into()),
-                    ("rows", said.join(" + ").into()),
-                ],
-            )
+        self.set_columns_grid(grid.holding(count));
+        // The shape itself is said by the picker, the chip and the screen, all three of them
+        // drawing it as it is picked, so nothing is said about it. Parts moving off a column is
+        // the one thing a click can do that none of them shows.
+        if moved {
+            self.notify(say("columns-grid-moved"));
         }
     }
 
@@ -7459,7 +7412,6 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         parts_opened: Vec::new(),
         parts_grid_open: false,
         parts_column_open: None,
-        parts_grid_from: None,
         timelines: args.timelines,
         screen_on: if SCREEN_ON_CHOICE {
             settings.display.screen_on()

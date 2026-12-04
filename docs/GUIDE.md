@@ -286,7 +286,7 @@ Above the parts is **Grid**, a chip drawing the shape the [columns](#more-column
 stays where it is while the parts scroll. Click it for the three-by-three picker, which opens under
 it and stays open while you work: a click on an empty cell lights it and adds a column there, and a
 click on a lit cell puts it out again. Click the chip again, or anywhere else, to close it; the
-shape is already on the screen, and the notice names it as the picker closes. Under
+shape is already on the screen, so nothing is said about it. Under
 the parts are **Reset** and **Views**, and at the foot **By channel**, which switches to the parts
 by channel (see below). **All parts**, which shows every part, is in the title row, left of
 **Parts**, so it is in reach with the panel closed too.

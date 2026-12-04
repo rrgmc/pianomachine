@@ -181,10 +181,14 @@ own parts (its own auto-fit too), and its name over it, so the arrangement reads
   - **The picker stays open while the shape is edited** (2026-12-04): a shape takes as many clicks
     as it takes cells, and closing on the first would make the second a reopening. The chip closes
     it again, as a click anywhere off it does.
-  - **A click there is quiet, and the notice says the shape once the picker closes**
-    (2026-12-04). The picker draws the shape as it is picked, so a notice for every click would
-    stack three or four of them for one layout. The parts moving off a column is news, not the
-    shape, so that notice is said when it happens, picker open or not.
+  - **Nothing is said about the shape at all** (2026-12-06; a notice said it once as the picker
+    closed, from 2026-12-04, and one was said for every click before that). Three things draw the
+    shape as it is picked, the picker, the chip and the screen itself, so a notice could only
+    repeat them, and reading one aloud takes a shape that is plain to look at and puts it in
+    words: *5 columns, in rows of 3 + 2* says less than the five lit cells do. The parts moving
+    off a column is the one thing a click can do that none of the three shows, so that notice
+    stays (`columns-grid-moved`), and so does the refusal that names how many columns are in
+    use.
   - **The picker opens from a chip, over the rows** (2026-12-05; it stood open in the panel
     until then, and closed on a click until it became an editor). Even at 106 points a side the picker took
     a part's row and more from a panel that is a third of an iPad's screen, for a control set once

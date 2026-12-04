@@ -466,10 +466,9 @@ makes a grid hold a given count, keeping its width. The app knows it as `ColumnG
 `Loaded::set_columns` refuses a shape with no room for `Loaded::columns_in_use` unless `force`
 (the right-click, `App::parts_right_click`), which takes the columns away one at a time so
 `remove_column` moves their parts; `Grid::holding` then settles the shape on the count the song
-ended up with. The notice is `App::shape_said`, a grid where every row is as wide as the others
-and the count with the rows themselves where they differ (`columns-grid-rows`); while
-`App::parts_grid_open` only the parts moving is said, and `App::close_grid` says the shape once as
-the picker closes, against `App::parts_grid_from`, the shape it opened with. `App::shape` keeps
+ended up with. Nothing is said about the shape, which the picker, the chip and the screen all
+draw; `columns-grid-moved` is said only where parts moved off a column, and `App::close_grid` just
+closes the picker. `App::shape` keeps
 the stored grid holding the song's columns after Alt+`-` and Alt+`=` (`App::change_columns`),
 `view_grid` does the same for the shape a view carries, and `Loaded::column_reach` caps what a
 step can reach at the last column in use and one past it.
