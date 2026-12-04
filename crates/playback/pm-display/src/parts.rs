@@ -8,7 +8,9 @@
 //! a column chip, the column's number in its color, which a click moves to the next column; with
 //! one column there is none. A chip is struck with a cross, and its color dimmed, while what it
 //! stands for is not drawn on that column: a drum part played beside a melody falls in the drum
-//! strip, and the lyrics on a column a part played has go back to the row above the notes. A song with lyrics has a Lyrics line before its parts, with View,
+//! strip, and the lyrics on a column a part played has go back to the row above the notes. A
+//! click on the Lyrics line's row puts the cursor on it, as a click on a part's row does, and the
+//! screen frames the column the lyrics have. A song with lyrics has a Lyrics line before its parts, with View,
 //! Default and Off ([`LyricsPlace`]) and a column chip of its own: View puts the lyrics on a
 //! column, where they are drawn while no part played falls on it, Default leaves them to the View
 //! panel's switch (**L**), which draws them in the row above the notes, and Off draws none.
@@ -126,6 +128,8 @@ pub enum PartsHit {
     Lyrics(LyricsPlace),
     /// The Lyrics line's column chip: to the next column.
     LyricsColumn,
+    /// Anywhere else on the Lyrics line: the cursor to it, framing its column on the screen.
+    SelectLyrics,
     /// A part's Solo.
     Solo(usize),
     /// A part's controls opened on a line under it in the slim panel, or closed.
@@ -235,6 +239,9 @@ pub struct LyricsLine {
     /// Whether, with [`LyricsPlace::Column`] chosen, a part played falls on their column, so they
     /// are drawn in the row above the notes instead and the chip is struck.
     pub off_column: bool,
+    /// Whether the cursor is on the line rather than on a part: its row is lit, and the screen
+    /// frames its column.
+    pub cursor: bool,
     /// The column it is on, from 0: alone there, the lyrics are drawn on it.
     pub column: u8,
     /// Whether a syllable is being sung now, lighting the light beside its name, as a part's
@@ -989,14 +996,31 @@ impl RowLayout<'_> {
     ) {
         let s = self.scale;
         let d = self.density;
+        let radius = s.pt(10.0);
+        // The whole row puts the cursor on the line, as a part's row does; the cursor's row is
+        // lit and outlined in the accent.
         layer.push(
             rect,
             Kind::Fill {
-                color: theme::STAGE,
-                radius: s.pt(10.0),
+                color: if lyrics.cursor {
+                    theme::CHOSEN
+                } else {
+                    theme::STAGE
+                },
+                radius,
             },
-            None,
+            Some(PartsHit::SelectLyrics),
         );
+        if lyrics.cursor {
+            layer.push(
+                rect,
+                Kind::Outline {
+                    color: theme::ACCENT,
+                    radius,
+                },
+                None,
+            );
+        }
         let pad = s.pt(if d == Density::Full { 10.0 } else { 8.0 });
         let ch = control_h(s, d);
         let line_h = if d == Density::Full {
@@ -1678,6 +1702,7 @@ mod tests {
                 PartsHit::Lyrics(LyricsPlace::Default),
                 PartsHit::Lyrics(LyricsPlace::Off),
                 PartsHit::LyricsColumn,
+                PartsHit::SelectLyrics,
             ]
             .map(|hit| {
                 at(hit).map(|rect| {
@@ -1690,6 +1715,7 @@ mod tests {
             place: LyricsPlace::Column,
             shown: true,
             off_column: false,
+            cursor: false,
             column: 1,
             sounding: Some(true),
         };
@@ -1701,24 +1727,35 @@ mod tests {
             place: LyricsPlace::Off,
             shown: false,
             off_column: false,
+            cursor: false,
             column: 1,
             sounding: None,
         };
         // Full and compact: the three places, and the column chip with View chosen.
         for count in [3, 16] {
-            assert_eq!(hits(on, false, count), [Some(true); 4], "{count} parts");
+            assert_eq!(hits(on, false, count), [Some(true); 5], "{count} parts");
             for line in [by_default, off] {
                 assert_eq!(
                     hits(line, false, count),
-                    [Some(true), Some(true), Some(true), None],
+                    [Some(true), Some(true), Some(true), None, Some(true)],
                     "{count} parts, no column chip but with View"
                 );
             }
         }
-        // Slim: one button, stepping to the next place, and the column chip with View chosen.
-        assert_eq!(hits(on, true, 3), [None, Some(true), None, Some(true)]);
-        assert_eq!(hits(by_default, true, 3), [None, None, Some(true), None]);
-        assert_eq!(hits(off, true, 3), [Some(true), None, None, None]);
+        // Slim: one button, stepping to the next place, and the column chip with View chosen;
+        // the row itself always puts the cursor on the line.
+        assert_eq!(
+            hits(on, true, 3),
+            [None, Some(true), None, Some(true), Some(true)]
+        );
+        assert_eq!(
+            hits(by_default, true, 3),
+            [None, None, Some(true), None, Some(true)]
+        );
+        assert_eq!(
+            hits(off, true, 3),
+            [Some(true), None, None, None, Some(true)]
+        );
     }
 
     #[test]

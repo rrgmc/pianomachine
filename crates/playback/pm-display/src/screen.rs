@@ -55,6 +55,9 @@ pub struct Overlay {
     pub parts: Vec<PartLine>,
     /// The part the cursor is on, highlighted, if the cursor has been moved.
     pub parts_cursor: Option<usize>,
+    /// Whether the cursor is on the Parts panel's Lyrics line rather than on a part: the column
+    /// the lyrics have to themselves is framed instead of a part's.
+    pub lyrics_cursor: bool,
     /// A list to pick from, over the middle of the screen, if one is open.
     pub choices: Option<ChoiceList>,
     /// The language the screen's own words are drawn in. What the app words for itself (the
@@ -1189,10 +1192,12 @@ impl Screen {
             self.box_spots
                 .borrow_mut()
                 .push((FRect::new(rect.x, rect.y, rect.w, hit_y), parts));
-            // The box of the part under the parts list's cursor, framed where its notes fall.
-            if overlay
-                .parts_cursor
-                .is_some_and(|part| cell.parts.get(part).copied().unwrap_or(false))
+            // The box of the part under the parts list's cursor, framed where its notes fall;
+            // the cursor on the Lyrics line frames no box, as no box holds the words.
+            if !overlay.lyrics_cursor
+                && overlay
+                    .parts_cursor
+                    .is_some_and(|part| cell.parts.get(part).copied().unwrap_or(false))
             {
                 let falling = FRect::new(0.0, 0.0, rect.w, hit_y - 2.0);
                 draw_inner_frame(canvas, falling, CURSOR_FRAME_COLOR, COLUMN_FRAME)?;
@@ -1594,14 +1599,19 @@ impl Screen {
         }
         drop(labels);
         // The column of the part under the parts list's cursor, framed where its notes fall, down
-        // to the line they reach: the keys stay unframed.
+        // to the line they reach: the keys stay unframed. With the cursor on the Lyrics line, the
+        // column the lyrics have to themselves is framed instead.
         let cursor_column = shown.and_then(|s| {
-            let column = self.cursor_column(
-                overlay.parts_cursor,
-                s.played,
-                s.column,
-                &kinds[usize::from(every)..],
-            )?;
+            let column = if overlay.lyrics_cursor {
+                self.lyrics_alone(&s)?
+            } else {
+                self.cursor_column(
+                    overlay.parts_cursor,
+                    s.played,
+                    s.column,
+                    &kinds[usize::from(every)..],
+                )?
+            };
             Some(column + usize::from(every))
         });
         if let Some(board) = cursor_column.and_then(|r| boards.get(r)) {

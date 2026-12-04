@@ -490,6 +490,10 @@ buttons and a column chip:
   while those show lyrics, and nothing while they hide them.
 - **Off** draws no lyrics at all, whatever **L** says.
 
+Clicking the Lyrics line's row puts the parts list's cursor on it, as clicking a part's row does:
+the row lights up and the screen frames the column the lyrics have, if they have one. The part you
+play is left as it was.
+
 A column chip is struck with a cross while what it names is not drawn on that column: the lyrics
 on **View** whose column a part you play has taken, and a part of drums alone played where a
 melody is, whose hits fall in the drum strip beside the keys instead.

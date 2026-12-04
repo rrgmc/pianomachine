@@ -666,6 +666,11 @@ no number, no key picks it and the parts keep theirs.
   played where a melody is, whose hits fall in the drum strip beside the keys. The chip says
   where the notes or the words would go, and without the cross it reads as a promise the screen
   does not keep; its color is dimmed with the cross, so a glance down the list finds them.
+- **The Lyrics line takes the cursor as a part's row does, and the screen frames the column the
+  lyrics have** (2026-12-04): the line is set like a part, so it is picked like one, and the frame
+  answers "which column is this" for the words as it does for a part. The part in focus is left as
+  it was, since nobody plays the words: focus mode and Enter still act on the part. With the
+  lyrics not alone on a column, nothing is framed, as there is nothing of theirs to frame.
 - **Alone on a column, the lyrics are drawn there in KaraokeMachine's two rows instead of the row
   above the notes** (2026-12-04): the line being sung and the next, one above the other, the even
   lines on the first row and the odd on the second, so a line keeps its row from waiting to sung,

@@ -1412,6 +1412,9 @@ struct Loaded {
     column_names: Vec<String>,
     /// The part the parts list's cursor is on, once it has been moved.
     cursor: Option<usize>,
+    /// Whether the cursor is on the Lyrics line rather than on a part: its row is lit and the
+    /// screen frames the column the lyrics have, while the part in focus is left as it was.
+    lyrics_cursor: bool,
     /// The part with the most melodic notes, or the first: in focus mode, the part in focus until
     /// the cursor moves.
     busiest: usize,
@@ -1460,6 +1463,7 @@ impl Loaded {
             lyrics_place: LyricsPlace::Default,
             column_names: vec![String::new()],
             cursor: None,
+            lyrics_cursor: false,
             busiest,
             sings,
             drum_muted: [false; DrumLane::ALL.len()],
@@ -1481,6 +1485,7 @@ impl Loaded {
         self.columns = 1;
         self.lyrics_column = 0;
         self.lyrics_place = LyricsPlace::Default;
+        self.lyrics_cursor = false;
         self.column_names = vec![String::new()];
         self.drum_muted = [false; DrumLane::ALL.len()];
         self.drum_solo = [false; DrumLane::ALL.len()];
@@ -1745,7 +1750,14 @@ impl Loaded {
     fn pick(&mut self, part: usize) {
         if part < self.played.len() {
             self.cursor = Some(part);
+            self.lyrics_cursor = false;
         }
+    }
+
+    /// Puts the cursor on the Lyrics line: a click on its row, in a song with lyrics. The part in
+    /// focus stays as it was, as nobody plays the words.
+    fn pick_lyrics(&mut self) {
+        self.lyrics_cursor = !self.song.lyrics.is_empty();
     }
 
     /// Plays `part` or stops; false for a part there is not. The last part played can be taken
@@ -1757,6 +1769,7 @@ impl Loaded {
         self.played[part] = played;
         if played {
             self.cursor = Some(part);
+            self.lyrics_cursor = false;
         }
         true
     }
@@ -3482,15 +3495,17 @@ impl App {
             loaded.part_lines(now, (self.scheme, self.soft_colors))
         });
         // The cursor's column is framed while the Parts panel shows the cursor.
+        let on_lyrics = self.loaded.as_ref().is_some_and(|l| l.lyrics_cursor);
         let parts_cursor = self
             .loaded
             .as_ref()
-            .filter(|_| self.panel == Some(PanelId::Parts))
+            .filter(|_| self.panel == Some(PanelId::Parts) && !on_lyrics)
             .map(Loaded::focus);
         Overlay {
             help: self.keys_page.map(keys_sheet),
             parts,
             parts_cursor,
+            lyrics_cursor: on_lyrics && self.panel == Some(PanelId::Parts),
             choices: self.choices(),
             locale: words::locale(),
             column_names: self.column_names_shown(),
@@ -3823,9 +3838,10 @@ impl App {
                     // A part played on their column keeps it: the lyrics go back to the row
                     // above the notes, and the chip is struck.
                     off_column: Screen::lyrics_off_column(lines, l.lyrics_column),
+                    cursor: l.lyrics_cursor,
                     sounding: Some(l.singing(self.shown_position.0)),
                 }),
-            cursor: loaded.map(Loaded::focus),
+            cursor: loaded.filter(|l| !l.lyrics_cursor).map(Loaded::focus),
             reset_armed: self.reset_armed(),
             view,
             by_channel: loaded
@@ -3891,6 +3907,11 @@ impl App {
             }
             PartsHit::Role(part, role) => self.set_role(part, role),
             PartsHit::Lyrics(place) => self.set_lyrics_place(place),
+            PartsHit::SelectLyrics => {
+                if let Some(loaded) = &mut self.loaded {
+                    loaded.pick_lyrics();
+                }
+            }
             PartsHit::LyricsColumn => {
                 if let Some(loaded) = &mut self.loaded {
                     loaded.step_lyrics_column();
@@ -4193,6 +4214,7 @@ impl App {
             return;
         }
         loaded.cursor = Some(cursor);
+        loaded.lyrics_cursor = false;
         if self.panel != Some(PanelId::Parts) {
             self.panel = Some(PanelId::Parts);
             self.panel_scroll = 0.0;
@@ -8193,6 +8215,33 @@ mod tests {
         assert_eq!(loaded.played, [true, false], "the play stays");
         loaded.pick(5);
         assert_eq!(loaded.cursor, Some(1), "a part past the song is ignored");
+    }
+
+    #[test]
+    fn the_cursor_goes_to_the_lyrics_line_and_a_part_takes_it_back() {
+        let mut loaded = two_parts();
+        loaded.pick_lyrics();
+        assert!(!loaded.lyrics_cursor, "a song without lyrics has no line");
+        let mut song = (*loaded.song).clone();
+        song.lyrics = vec![pm_song::LyricLine {
+            start_us: 0,
+            end_us: 1_000_000,
+            syllables: Vec::new(),
+            contact_redacted: false,
+        }];
+        loaded.song = Arc::new(song);
+        loaded.cursor = Some(1);
+        loaded.pick_lyrics();
+        assert!(loaded.lyrics_cursor, "the line is selected");
+        assert_eq!(loaded.focus(), 1, "the part in focus stays");
+        loaded.pick(0);
+        assert!(!loaded.lyrics_cursor, "a part takes the cursor back");
+        loaded.pick_lyrics();
+        loaded.set_played(1, true);
+        assert!(!loaded.lyrics_cursor, "playing a part takes it back too");
+        loaded.pick_lyrics();
+        loaded.reset();
+        assert!(!loaded.lyrics_cursor, "reset puts it back on the parts");
     }
 
     #[test]
