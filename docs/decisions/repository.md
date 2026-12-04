@@ -34,6 +34,14 @@ the README too when it changes the summary. The screenshots show only public-dom
 for them, and are drawn with `--screenshot` with `PM_DATA` pointed at a trial folder, so no one's
 own packages show.
 
+**The README's pictures are drawn by a script from songs kept in the repository** (2026-12-04).
+`task screenshots` (`tools/dev/screenshots.sh`) draws them on any machine from
+`tools/dev/screenshots/`: public-domain tunes written for the pictures as small MIDI files, and
+the `pm-pack` spec that packs them. The songs are the source rather than a built `.pmpkg`, so a
+song can be changed or added and the package made again; they are a few kilobytes each.
+`--screenshot` writes a PNG itself, the same bytes for the same screen, so a redraw that changes
+nothing leaves the tree clean.
+
 ## The order things are built in
 
 **Something playable first, packages once parts are proven** (2026-11-30). The milestones are in

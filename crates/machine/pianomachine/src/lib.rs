@@ -4,7 +4,7 @@
 //! pianomachine [--soundfont BANK.sf2] [--packages DIR]... [--play] [--part N,N] [--mute N,N]
 //!              [--solo N,N] [--columns N] [--column C:N,N]... [--lyrics-column C] [--column-name C:NAME]...
 //!              [--timelines] [--no-timelines] [--drums] [SONG.mid]
-//! pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT]
+//! pianomachine --screenshot OUT.png|OUT.bmp [--packages DIR]... [--search TEXT]
 //!              [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--columns N]
 //!              [--column C:N,N]... [--column-name C:NAME]... [SONG.mid]
 //! ```
@@ -21,8 +21,8 @@
 //! the recommended Colombo GM GS2 from the data folder's `soundfonts` folder; until it is there,
 //! the bundled GeneralUser GS plays while Colombo downloads, and the app changes to it when it
 //! has (`--no-download` turns that off). When a bank set does not load, the bundled one plays,
-//! with a notice saying why. `--play` starts the
-//! song given at once. `--screenshot` draws one frame into a BMP and exits, with no sound: the song
+//! with a notice saying why. `--play` starts the song given at once. `--screenshot` draws one
+//! frame into a PNG (for a name ending in `.png`) or else a BMP and exits, with no sound: the song
 //! at `--at`, or the browser (searching `--search`) when no song is given.
 //!
 //! The song list's language chip, after the filters, opens the list of the languages the songs
@@ -380,7 +380,7 @@ const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] 
                      [--loop A,B] [--metronome] [--no-count-in] [--click-volume PERCENT] \
                      [--lyrics on|off] [--chords on|off] [--roll-chords off|chart|detected|struck] [--beat-lines on|off] [--hit-line on|off] [--every-grid on|off] [--grid-speed on|off] [--columns-per-row N|all] [--last-chord on|off] [--played-chord on|off] [--chord-split KEY] [--note-timing MS] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--timelines] [--no-timelines] [--drums] \
                      [--colors pitch|part] [--soft-colors on|off] [--note-strength on|off] [--api | --api-port N | --no-api] [SONG.mid | PACKAGE.pmpkg]\n       \
-                     pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT] [--song-language TAG] [--song-language-list] \
+                     pianomachine --screenshot OUT.png|OUT.bmp [--packages DIR]... [--search TEXT] [--song-language TAG] [--song-language-list] \
                      [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--every off|beside|alone] [--columns N] \
                      [--columns-per-row N|all] [--column C:N,N]... [--column-name C:NAME]... \
                      [--speed PERCENT] \
@@ -7114,9 +7114,32 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
         }
     }
     let surface = canvas.read_pixels(None).context("reading the frame")?;
-    surface
-        .save_bmp(out)
-        .with_context(|| format!("writing {}", out.display()))?;
+    let png = out
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("png"));
+    if png {
+        // `RGBA32` is R, G, B, A in memory whatever the machine's endianness, as the PNG wants.
+        let rgba = sdl3::pixels::PixelFormat::try_from(sdl3::sys::pixels::SDL_PIXELFORMAT_RGBA32)
+            .context("no RGBA pixel format")?;
+        let frame = surface
+            .convert_format(rgba)
+            .context("converting the frame to RGBA")?;
+        let (width, height) = frame.size();
+        let row = width as usize * 4;
+        let pitch = frame.pitch() as usize;
+        let pixels = frame.with_lock(|bytes| {
+            bytes
+                .chunks(pitch)
+                .take(height as usize)
+                .flat_map(|line| &line[..row])
+                .copied()
+                .collect::<Vec<u8>>()
+        });
+        std::fs::write(out, pm_display::png::encode(width, height, &pixels))
+    } else {
+        surface.save_bmp(out).map_err(std::io::Error::other)
+    }
+    .with_context(|| format!("writing {}", out.display()))?;
     tracing::info!(file = %out.display(), "screenshot written");
     Ok(())
 }

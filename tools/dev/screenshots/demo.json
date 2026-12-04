@@ -1,0 +1,766 @@
+{
+  "package": {
+    "id": "demo-classics",
+    "name": "Demo: Classics",
+    "version": "1"
+  },
+  "songs": [
+    {
+      "midi": "songs/twinkle.mid",
+      "number": 1,
+      "title": "Twinkle, Twinkle, Little Star",
+      "file": "",
+      "duration_ms": 0,
+      "parts": [
+        {
+          "name": "Piano (melody)",
+          "program": 0,
+          "selectors": [
+            {
+              "channel": 0
+            }
+          ]
+        },
+        {
+          "name": "String Ensemble 1",
+          "program": 48,
+          "selectors": [
+            {
+              "channel": 1
+            }
+          ]
+        },
+        {
+          "name": "Electric Bass (finger)",
+          "program": 33,
+          "selectors": [
+            {
+              "channel": 2
+            }
+          ]
+        },
+        {
+          "name": "Flute",
+          "program": 73,
+          "selectors": [
+            {
+              "channel": 3
+            }
+          ]
+        },
+        {
+          "name": "Drums",
+          "selectors": [
+            {
+              "channel": 9
+            }
+          ]
+        }
+      ],
+      "artist": "Traditional"
+    },
+    {
+      "midi": "songs/ode.mid",
+      "number": 2,
+      "title": "Ode to Joy",
+      "file": "",
+      "duration_ms": 0,
+      "parts": [
+        {
+          "name": "Acoustic Grand Piano",
+          "program": 0,
+          "selectors": [
+            {
+              "channel": 0
+            },
+            {
+              "channel": 1
+            }
+          ]
+        },
+        {
+          "name": "Acoustic Bass",
+          "program": 32,
+          "selectors": [
+            {
+              "channel": 2
+            }
+          ]
+        },
+        {
+          "name": "Drums",
+          "selectors": [
+            {
+              "channel": 9
+            }
+          ]
+        }
+      ],
+      "artist": "Ludwig van Beethoven"
+    },
+    {
+      "midi": "songs/jingle.mid",
+      "number": 3,
+      "title": "Jingle Bells",
+      "file": "",
+      "duration_ms": 0,
+      "parts": [
+        {
+          "name": "Vibraphone",
+          "program": 11,
+          "selectors": [
+            {
+              "channel": 0
+            }
+          ]
+        },
+        {
+          "name": "String Ensemble 1",
+          "program": 48,
+          "selectors": [
+            {
+              "channel": 1
+            }
+          ]
+        },
+        {
+          "name": "Electric Bass (finger)",
+          "program": 33,
+          "selectors": [
+            {
+              "channel": 2
+            }
+          ]
+        },
+        {
+          "name": "Drums",
+          "selectors": [
+            {
+              "channel": 9
+            }
+          ]
+        }
+      ],
+      "artist": "James Lord Pierpont"
+    },
+    {
+      "midi": "songs/frere.mid",
+      "number": 4,
+      "title": "Frère Jacques",
+      "file": "",
+      "duration_ms": 0,
+      "parts": [
+        {
+          "name": "Flute",
+          "program": 73,
+          "selectors": [
+            {
+              "channel": 0
+            }
+          ]
+        },
+        {
+          "name": "Acoustic Grand Piano",
+          "program": 0,
+          "selectors": [
+            {
+              "channel": 1
+            }
+          ]
+        },
+        {
+          "name": "Electric Bass (finger)",
+          "program": 33,
+          "selectors": [
+            {
+              "channel": 2
+            }
+          ]
+        }
+      ],
+      "artist": "Traditional"
+    },
+    {
+      "midi": "songs/mary.mid",
+      "number": 5,
+      "title": "Mary Had a Little Lamb",
+      "file": "",
+      "duration_ms": 0,
+      "parts": [
+        {
+          "name": "Acoustic Grand Piano",
+          "program": 0,
+          "selectors": [
+            {
+              "channel": 0
+            }
+          ]
+        },
+        {
+          "name": "String Ensemble 1",
+          "program": 48,
+          "selectors": [
+            {
+              "channel": 1
+            }
+          ]
+        },
+        {
+          "name": "Electric Bass (finger)",
+          "program": 33,
+          "selectors": [
+            {
+              "channel": 2
+            }
+          ]
+        }
+      ],
+      "artist": "Traditional"
+    },
+    {
+      "midi": "songs/london.mid",
+      "number": 6,
+      "title": "London Bridge",
+      "file": "",
+      "duration_ms": 0,
+      "parts": [
+        {
+          "name": "Acoustic Guitar (nylon)",
+          "program": 24,
+          "selectors": [
+            {
+              "channel": 0
+            }
+          ]
+        },
+        {
+          "name": "Acoustic Guitar (steel)",
+          "program": 25,
+          "selectors": [
+            {
+              "channel": 1
+            }
+          ]
+        },
+        {
+          "name": "Electric Bass (finger)",
+          "program": 33,
+          "selectors": [
+            {
+              "channel": 2
+            }
+          ]
+        },
+        {
+          "name": "Drums",
+          "selectors": [
+            {
+              "channel": 9
+            }
+          ]
+        }
+      ],
+      "artist": "Traditional"
+    },
+    {
+      "midi": "songs/row.mid",
+      "number": 7,
+      "title": "Row, Row, Row Your Boat",
+      "file": "",
+      "duration_ms": 0,
+      "parts": [
+        {
+          "name": "Flute",
+          "program": 73,
+          "selectors": [
+            {
+              "channel": 0
+            }
+          ]
+        },
+        {
+          "name": "String Ensemble 1",
+          "program": 48,
+          "selectors": [
+            {
+              "channel": 1
+            }
+          ]
+        },
+        {
+          "name": "Electric Bass (finger)",
+          "program": 33,
+          "selectors": [
+            {
+              "channel": 2
+            }
+          ]
+        },
+        {
+          "name": "Drums",
+          "selectors": [
+            {
+              "channel": 9
+            }
+          ]
+        }
+      ],
+      "artist": "Traditional"
+    },
+    {
+      "midi": "songs/susanna.mid",
+      "number": 8,
+      "title": "Oh! Susanna",
+      "file": "",
+      "duration_ms": 0,
+      "parts": [
+        {
+          "name": "Violin",
+          "program": 40,
+          "selectors": [
+            {
+              "channel": 0
+            }
+          ]
+        },
+        {
+          "name": "String Ensemble 1",
+          "program": 48,
+          "selectors": [
+            {
+              "channel": 1
+            }
+          ]
+        },
+        {
+          "name": "Electric Bass (finger)",
+          "program": 33,
+          "selectors": [
+            {
+              "channel": 2
+            }
+          ]
+        },
+        {
+          "name": "Drums",
+          "selectors": [
+            {
+              "channel": 9
+            }
+          ]
+        }
+      ],
+      "artist": "Stephen Foster"
+    },
+    {
+      "midi": "songs/camptown.mid",
+      "number": 9,
+      "title": "Camptown Races",
+      "file": "",
+      "duration_ms": 0,
+      "parts": [
+        {
+          "name": "Flute",
+          "program": 73,
+          "selectors": [
+            {
+              "channel": 0
+            }
+          ]
+        },
+        {
+          "name": "String Ensemble 1",
+          "program": 48,
+          "selectors": [
+            {
+              "channel": 1
+            }
+          ]
+        },
+        {
+          "name": "Electric Bass (finger)",
+          "program": 33,
+          "selectors": [
+            {
+              "channel": 2
+            }
+          ]
+        },
+        {
+          "name": "Drums",
+          "selectors": [
+            {
+              "channel": 9
+            }
+          ]
+        }
+      ],
+      "artist": "Stephen Foster"
+    },
+    {
+      "midi": "songs/elise.mid",
+      "number": 10,
+      "title": "Für Elise",
+      "file": "",
+      "duration_ms": 0,
+      "parts": [
+        {
+          "name": "Acoustic Grand Piano",
+          "program": 0,
+          "selectors": [
+            {
+              "channel": 0
+            }
+          ]
+        },
+        {
+          "name": "String Ensemble 1",
+          "program": 48,
+          "selectors": [
+            {
+              "channel": 1
+            }
+          ]
+        },
+        {
+          "name": "Electric Bass (finger)",
+          "program": 33,
+          "selectors": [
+            {
+              "channel": 2
+            }
+          ]
+        }
+      ],
+      "artist": "Ludwig van Beethoven"
+    },
+    {
+      "midi": "songs/minuet.mid",
+      "number": 11,
+      "title": "Minuet in G",
+      "file": "",
+      "duration_ms": 0,
+      "parts": [
+        {
+          "name": "Acoustic Guitar (nylon)",
+          "program": 24,
+          "selectors": [
+            {
+              "channel": 0
+            }
+          ]
+        },
+        {
+          "name": "String Ensemble 1",
+          "program": 48,
+          "selectors": [
+            {
+              "channel": 1
+            }
+          ]
+        },
+        {
+          "name": "Electric Bass (finger)",
+          "program": 33,
+          "selectors": [
+            {
+              "channel": 2
+            }
+          ]
+        }
+      ],
+      "artist": "Christian Petzold"
+    },
+    {
+      "midi": "songs/greensleeves.mid",
+      "number": 12,
+      "title": "Greensleeves",
+      "file": "",
+      "duration_ms": 0,
+      "parts": [
+        {
+          "name": "Violin",
+          "program": 40,
+          "selectors": [
+            {
+              "channel": 0
+            }
+          ]
+        },
+        {
+          "name": "String Ensemble 1",
+          "program": 48,
+          "selectors": [
+            {
+              "channel": 1
+            }
+          ]
+        },
+        {
+          "name": "Electric Bass (finger)",
+          "program": 33,
+          "selectors": [
+            {
+              "channel": 2
+            }
+          ]
+        }
+      ],
+      "artist": "Traditional"
+    },
+    {
+      "midi": "songs/scarborough.mid",
+      "number": 13,
+      "title": "Scarborough Fair",
+      "file": "",
+      "duration_ms": 0,
+      "parts": [
+        {
+          "name": "Acoustic Guitar (nylon)",
+          "program": 24,
+          "selectors": [
+            {
+              "channel": 0
+            }
+          ]
+        },
+        {
+          "name": "String Ensemble 1",
+          "program": 48,
+          "selectors": [
+            {
+              "channel": 1
+            }
+          ]
+        },
+        {
+          "name": "Electric Bass (finger)",
+          "program": 33,
+          "selectors": [
+            {
+              "channel": 2
+            }
+          ]
+        }
+      ],
+      "artist": "Traditional"
+    },
+    {
+      "midi": "songs/grace.mid",
+      "number": 14,
+      "title": "Amazing Grace",
+      "file": "",
+      "duration_ms": 0,
+      "parts": [
+        {
+          "name": "Acoustic Grand Piano",
+          "program": 0,
+          "selectors": [
+            {
+              "channel": 0
+            }
+          ]
+        },
+        {
+          "name": "String Ensemble 1",
+          "program": 48,
+          "selectors": [
+            {
+              "channel": 1
+            }
+          ]
+        },
+        {
+          "name": "Electric Bass (finger)",
+          "program": 33,
+          "selectors": [
+            {
+              "channel": 2
+            }
+          ]
+        }
+      ],
+      "artist": "John Newton"
+    },
+    {
+      "midi": "songs/auld.mid",
+      "number": 15,
+      "title": "Auld Lang Syne",
+      "file": "",
+      "duration_ms": 0,
+      "parts": [
+        {
+          "name": "Vibraphone",
+          "program": 11,
+          "selectors": [
+            {
+              "channel": 0
+            }
+          ]
+        },
+        {
+          "name": "String Ensemble 1",
+          "program": 48,
+          "selectors": [
+            {
+              "channel": 1
+            }
+          ]
+        },
+        {
+          "name": "Electric Bass (finger)",
+          "program": 33,
+          "selectors": [
+            {
+              "channel": 2
+            }
+          ]
+        },
+        {
+          "name": "Drums",
+          "selectors": [
+            {
+              "channel": 9
+            }
+          ]
+        }
+      ],
+      "artist": "Robert Burns"
+    },
+    {
+      "midi": "songs/saints.mid",
+      "number": 16,
+      "title": "When the Saints Go Marching In",
+      "file": "",
+      "duration_ms": 0,
+      "parts": [
+        {
+          "name": "Acoustic Guitar (nylon)",
+          "program": 24,
+          "selectors": [
+            {
+              "channel": 0
+            }
+          ]
+        },
+        {
+          "name": "String Ensemble 1",
+          "program": 48,
+          "selectors": [
+            {
+              "channel": 1
+            }
+          ]
+        },
+        {
+          "name": "Electric Bass (finger)",
+          "program": 33,
+          "selectors": [
+            {
+              "channel": 2
+            }
+          ]
+        },
+        {
+          "name": "Drums",
+          "selectors": [
+            {
+              "channel": 9
+            }
+          ]
+        }
+      ],
+      "artist": "Traditional"
+    },
+    {
+      "midi": "songs/yankee.mid",
+      "number": 17,
+      "title": "Yankee Doodle",
+      "file": "",
+      "duration_ms": 0,
+      "parts": [
+        {
+          "name": "Acoustic Guitar (nylon)",
+          "program": 24,
+          "selectors": [
+            {
+              "channel": 0
+            }
+          ]
+        },
+        {
+          "name": "String Ensemble 1",
+          "program": 48,
+          "selectors": [
+            {
+              "channel": 1
+            }
+          ]
+        },
+        {
+          "name": "Electric Bass (finger)",
+          "program": 33,
+          "selectors": [
+            {
+              "channel": 2
+            }
+          ]
+        },
+        {
+          "name": "Drums",
+          "selectors": [
+            {
+              "channel": 9
+            }
+          ]
+        }
+      ],
+      "artist": "Traditional"
+    },
+    {
+      "midi": "songs/macdonald.mid",
+      "number": 18,
+      "title": "Old MacDonald Had a Farm",
+      "file": "",
+      "duration_ms": 0,
+      "parts": [
+        {
+          "name": "Vibraphone",
+          "program": 11,
+          "selectors": [
+            {
+              "channel": 0
+            }
+          ]
+        },
+        {
+          "name": "String Ensemble 1",
+          "program": 48,
+          "selectors": [
+            {
+              "channel": 1
+            }
+          ]
+        },
+        {
+          "name": "Electric Bass (finger)",
+          "program": 33,
+          "selectors": [
+            {
+              "channel": 2
+            }
+          ]
+        },
+        {
+          "name": "Drums",
+          "selectors": [
+            {
+              "channel": 9
+            }
+          ]
+        }
+      ],
+      "artist": "Traditional"
+    }
+  ]
+}

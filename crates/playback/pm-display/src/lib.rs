@@ -30,6 +30,7 @@ pub mod panels;
 pub mod parts;
 mod pictures;
 mod played;
+pub mod png;
 pub mod roll_chords;
 pub mod screen;
 mod sections;
