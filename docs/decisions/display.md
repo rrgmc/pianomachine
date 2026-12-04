@@ -729,13 +729,35 @@ the falling notes** (2026-11-30; the row 2026-12-01).
 
 ## The lyrics are a line of the parts list, and can have a column of their own
 
-**A song with lyrics lists a Lyrics line first in the Parts panel, before its parts, with View and
-Off and a column chip** (2026-12-04). The words are a part of the song the player follows, as the
-parts are, so they are set where the parts are: shown or not, and where they go. View and Off are
-the switch **L** is (and the View panel's), not one of their own, so the three never disagree; the
-line has no Play, Hear or Solo, as words neither sound nor are played. It is not a part: it has no
-number, no key picks it and the parts keep theirs.
+**A song with lyrics lists a Lyrics line first in the Parts panel, before its parts, with View,
+Default and Off and a column chip** (2026-12-04). The words are a part of the song the player
+follows, as the parts are, so they are set where the parts are: shown or not, and where they go.
+The line has no Play, Hear or Solo, as words neither sound nor are played. It is not a part: it has
+no number, no key picks it and the parts keep theirs.
 
+- **The three buttons are where this song's lyrics go** (2026-12-04): **View** puts them on the
+  column its chip says, **Default** leaves them to **L** and the View panel (the row above the
+  notes while those show lyrics, nothing while they hide them), and **Off** draws none, whatever
+  **L** says. A song opens on Default, so **L** and the View panel still rule every song until
+  the player says otherwise for one; Reset puts the line back on Default. This replaces the
+  earlier View and Off, which were the switch **L** is: a player wants the words on a column of
+  their own for this song without changing what every other song does, and wants them gone for a
+  song whose words are not worth the room while keeping **L** on.
+- **View again, with the lyrics on their column already, steps that column**, as a part's View
+  steps its own (2026-12-04): the chip and the button do the same thing, so the words move with
+  whichever is under the hand. The slim panel's one button steps through the three places instead,
+  as its parts' one picture steps through the roles.
+- **A column chip is struck with a cross while what it names is not drawn on that column**
+  (2026-12-04): the lyrics on View whose column a part played has, and a part of drums alone
+  played where a melody is, whose hits fall in the drum strip beside the keys. The
+  chip says where the notes or the words would go, and without the cross it reads as a promise
+  the screen does not keep. The cross is red, over a chip darkened well past it, so the column's
+  number under it still reads.
+- **The Lyrics line takes the cursor as a part's row does, and the screen frames the column the
+  lyrics have** (2026-12-04): the line is set like a part, so it is picked like one, and the frame
+  answers "which column is this" for the words as it does for a part. The part in focus is left as
+  it was, since nobody plays the words: focus mode and Enter still act on the part. With the
+  lyrics not alone on a column, nothing is framed, as there is nothing of theirs to frame.
 - **Alone on a column, the lyrics are drawn there in KaraokeMachine's two rows instead of the row
   above the notes** (2026-12-04): the line being sung and the next, one above the other, the even
   lines on the first row and the odd on the second, so a line keeps its row from waiting to sung,
@@ -755,8 +777,12 @@ number, no key picks it and the parts keep theirs.
   and `--lyrics-column N` places it at the start.
 - **All parts draws no lyrics of its own**: the every column and the grid show the instruments,
   and no box or column of theirs is for the words. The columns played beside them are columns as
-  any, so the lyrics can have one of those; with the every column or the grid alone, they stay in
-  the row.
+  any, so the lyrics can have one of those.
+- **The lyrics on View keep their column beside All parts, with no part played** (2026-12-04;
+  before it, All parts alone took the whole screen and the words went back to the row). The line
+  on View is set like a part played: it claims its column, so All parts draws beside it as it
+  does beside a part played, and the words are read large there. Without such a column, nothing
+  changes: All parts alone still has the screen to itself.
 
 ## A file's own chord marks are kept, and can be shown over the lyrics
 
