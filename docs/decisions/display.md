@@ -109,6 +109,13 @@ own parts (its own auto-fit too), and its name over it, so the arrangement reads
     twelve pixels tall. A fixed floor was the wrong shape: in a grid of many small boxes it took
     a third of each one and more, which is exactly the room the notes needed. The keys never
     vanish, since a box with no keyboard under its notes no longer reads as a part's roll.
+  - **A box is no wider than its keys need, and the grid no wider than its boxes**
+    (2026-12-04). A box's keys are capped against their height, so a box given more width than
+    that drew its keyboard in the middle of a band of dark, and the grid wore one such band per
+    box. The boxes now take the width their keys use, the grid takes the width its boxes use, and
+    the columns played beside it take the rest. A short last row still shares the width among its
+    boxes, but no box past the width its keys need. The grid alone keeps the stage it is drawn
+    on: the width it does not use stays empty rather than becoming a column of its own.
   - **Short keys never make unreadable notes**: a white key is capped against the keys' height,
     so shortening them would narrow the notes without end. The cap holds at the width below which
     a column calls itself too narrow to read, which a stage's taller keys never reach, so a box
