@@ -33,6 +33,15 @@ fn one() -> u8 {
     1
 }
 
+/// Whether `n` is 0, as a column left out when written.
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde passes a reference"
+)]
+fn is_zero(n: &u8) -> bool {
+    *n == 0
+}
+
 /// The song id of a MIDI file's bytes: the hex SHA-256, as the Package Builder's.
 pub fn song_hash(bytes: &[u8]) -> String {
     Sha256::digest(bytes)
@@ -88,6 +97,9 @@ pub struct View {
     /// Each part's switches, found again by its name and channels.
     #[serde(default)]
     pub parts: Vec<PartSetting>,
+    /// The column the Lyrics line is on, from 0; left out when the first.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub lyrics_column: u8,
     /// Whether each drum lane is muted, in the lanes' order.
     #[serde(default)]
     pub drum_muted: Vec<bool>,
@@ -494,6 +506,7 @@ mod tests {
             columns: 1,
             column_names: Vec::new(),
             parts: vec![setting("Piano", &[0])],
+            lyrics_column: 0,
             drum_muted: Vec::new(),
             drum_solo: Vec::new(),
         }

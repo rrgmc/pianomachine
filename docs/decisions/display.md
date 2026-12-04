@@ -628,6 +628,37 @@ the falling notes** (2026-11-30; the row 2026-12-01).
   it reads 49 lines, as KaraokeMachine reads it, where it read 174; over the first 60,000 files of
   the corpus, "God God on on high, high" and the like now read once.
 
+## The lyrics are a line of the parts list, and can have a column of their own
+
+**A song with lyrics lists a Lyrics line first in the Parts panel, before its parts, with View and
+Off and a column chip** (2026-12-04). The words are a part of the song the player follows, as the
+parts are, so they are set where the parts are: shown or not, and where they go. View and Off are
+the switch **L** is (and the View panel's), not one of their own, so the three never disagree; the
+line has no Play, Hear or Solo, as words neither sound nor are played. It is not a part: it has no
+number, no key picks it and the parts keep theirs.
+
+- **Alone on a column, the lyrics are drawn there in KaraokeMachine's two rows instead of the row
+  above the notes** (2026-12-04): the line being sung and the next, one above the other, the even
+  lines on the first row and the odd on the second, so a line keeps its row from waiting to sung,
+  each centered and shrunk on its own to the column's width when longer, a little above the
+  middle of the column, its foot included. It is the karaoke screen beside the notes: a singer or a
+  player following the words reads them large, and the row above the notes goes back to the
+  notes. Alone means no part played falls on that column; while one does, the column is the
+  part's and the lyrics stay in the row, so moving a part onto the column, or the lyrics onto a
+  part's, never hides either.
+- **The line starts on the first column**, so a song opens with its lyrics in the row as before;
+  with no part played (the column then empty), the first column is theirs, and the screen is the
+  karaoke screen until a part is played.
+- **Its column chip moves it as a part's does**: a click to the next column, a right-click alone on
+  a new column at the right (or on the last, when no part is played there). It rotates with the
+  columns; a column holding it is not taken away as empty in a song with lyrics, and when its
+  column goes it joins the one before. A view keeps its column, Reset puts it back on the first,
+  and `--lyrics-column N` places it at the start.
+- **All parts draws no lyrics of its own**: the every column and the grid show the instruments,
+  and no box or column of theirs is for the words. The columns played beside them are columns as
+  any, so the lyrics can have one of those; with the every column or the grid alone, they stay in
+  the row.
+
 ## A file's own chord marks are kept, and can be shown over the lyrics
 
 **The chord symbols a file marks with `%` are kept with the song, as written** (2026-12-02). They

@@ -373,6 +373,7 @@ mod tests {
                     columns: 1,
                     column_names: Vec::new(),
                     parts: Vec::new(),
+                    lyrics_column: 0,
                     drum_muted: Vec::new(),
                     drum_solo: Vec::new(),
                 })

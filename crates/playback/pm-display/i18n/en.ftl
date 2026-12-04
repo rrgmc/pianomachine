@@ -193,6 +193,7 @@ panel-screen-on-playing = While a song plays
 panel-screen-on-always = Always
 
 ## The Parts panel.
+parts-lyrics = Lyrics
 parts-role-play = Play
 parts-role-shown = View
 parts-role-heard = Hear

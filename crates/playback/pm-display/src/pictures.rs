@@ -328,6 +328,12 @@ impl Pen {
                 self.polygon(&[(0.5, 0.04), (0.62, 0.5), (0.5, 0.96), (0.38, 0.5)], fill);
                 self.polygon(&[(0.04, 0.5), (0.5, 0.38), (0.96, 0.5), (0.5, 0.62)], fill);
             }
+            PartKind::Lyrics => {
+                // Lines of text, the last one short, as a page of words.
+                self.line(&[(0.08, 0.26), (0.92, 0.26)]);
+                self.line(&[(0.08, 0.5), (0.92, 0.5)]);
+                self.line(&[(0.08, 0.74), (0.58, 0.74)]);
+            }
         }
     }
 

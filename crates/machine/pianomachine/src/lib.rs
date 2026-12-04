@@ -2,7 +2,7 @@
 //!
 //! ```text
 //! pianomachine [--soundfont BANK.sf2] [--packages DIR]... [--play] [--part N,N] [--mute N,N]
-//!              [--solo N,N] [--columns N] [--column C:N,N]... [--column-name C:NAME]...
+//!              [--solo N,N] [--columns N] [--column C:N,N]... [--lyrics-column C] [--column-name C:NAME]...
 //!              [--timelines] [--no-timelines] [--drums] [SONG.mid]
 //! pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT]
 //!              [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--columns N]
@@ -190,8 +190,9 @@ use pm_display::{
     SongFilter, Text, draw_browser,
 };
 use pm_display::{
-    ChoiceHit, Every, FrameHit, FrameView, Notice, PanelId, PanelState, PartsHit, PartsLayout,
-    PartsView, Role, RollChords, ScreenOn, SideHit, SidePanelLayout, SongFrame, Transport,
+    ChoiceHit, Every, FrameHit, FrameView, LyricsLine, Notice, PanelId, PanelState, PartsHit,
+    PartsLayout, PartsView, Role, RollChords, ScreenOn, SideHit, SidePanelLayout, SongFrame,
+    Transport,
 };
 use pm_pkg::{Catalog, Grouping, Playable, SongEntry};
 use pm_song::{NO_PART, Parts, Song};
@@ -360,7 +361,7 @@ const MIDI_USAGE: &str = "\n       MIDI: [--midi-out NAME] [--midi-in NAME] [--m
 const MIDI_USAGE: &str = "";
 
 const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] [--packages DIR]...                      [--play] \
-                     [--part N,N] [--mute N,N] [--solo N,N] [--columns N] [--column C:N,N]... \
+                     [--part N,N] [--mute N,N] [--solo N,N] [--columns N] [--column C:N,N]... [--lyrics-column C] \
                      [--column-name C:NAME]... [--speed PERCENT] \
                      [--transpose N] \
                      [--loop A,B] [--metronome] [--no-count-in] [--click-volume PERCENT] \
@@ -400,6 +401,8 @@ struct Args {
     column: Vec<(usize, u8)>,
     /// Columns named at the start (`--column-name`), as (column, name), the column numbered from 0.
     column_names: Vec<(u8, String)>,
+    /// The column the Lyrics line is on at the start (`--lyrics-column`), from 0.
+    lyrics_column: Option<u8>,
     /// Whether the Parts panel shows the parts' timelines under their names (`--timelines`,
     /// `--no-timelines`).
     timelines: bool,
@@ -638,6 +641,7 @@ fn parse_args(
         columns: 1,
         column: Vec::new(),
         column_names: Vec::new(),
+        lyrics_column: None,
         timelines: settings.display.part_timelines_under_names,
         translate_instruments: settings.display.translate_instruments,
         drums: settings.display.drums_always,
@@ -753,6 +757,19 @@ fn parse_args(
                     })?;
             }
             Some("--column" | "--roll") => args.column.extend(column_parts(it.next())?),
+            Some("--lyrics-column") => {
+                let column: u8 = it
+                    .next()
+                    .and_then(|s| s.to_str()?.parse().ok())
+                    .filter(|n| (1..=Screen::MAX_COLUMNS).contains(n))
+                    .with_context(|| {
+                        format!(
+                            "--lyrics-column needs a column from 1 to {}",
+                            Screen::MAX_COLUMNS
+                        )
+                    })?;
+                args.lyrics_column = Some(column - 1);
+            }
             Some("--column-name" | "--roll-name") => {
                 args.column_names.push(column_name(it.next())?)
             }
@@ -1358,6 +1375,9 @@ struct Loaded {
     column: Vec<u8>,
     /// How many columns there are: from 1 to [`Screen::MAX_COLUMNS`].
     columns: u8,
+    /// The column the Lyrics line is on, from 0, always below `columns`: alone there, with no
+    /// part played on it, the lyrics are drawn on it rather than in the row above the notes.
+    lyrics_column: u8,
     /// Each column's name, by column from 0; empty for none. At least `columns` long: past them,
     /// the names of the columns taken away, most recent first, which a column added takes back, so
     /// a column taken away by mistake comes back named. Never saved but in a view, and then only
@@ -1409,6 +1429,7 @@ impl Loaded {
             solo: vec![false; count],
             column: vec![0; count],
             columns: 1,
+            lyrics_column: 0,
             column_names: vec![String::new()],
             cursor: None,
             busiest,
@@ -1430,6 +1451,7 @@ impl Loaded {
         }
         self.column.fill(0);
         self.columns = 1;
+        self.lyrics_column = 0;
         self.column_names = vec![String::new()];
         self.drum_muted = [false; DrumLane::ALL.len()];
         self.drum_solo = [false; DrumLane::ALL.len()];
@@ -1444,6 +1466,26 @@ impl Loaded {
             let step = if back { columns - 1 } else { 1 };
             *column = (*column + step) % columns;
         }
+    }
+
+    /// Moves the Lyrics line to the next column, from the last back to the first: a click on its
+    /// column chip.
+    fn step_lyrics_column(&mut self) {
+        self.lyrics_column = (self.lyrics_column + 1) % self.columns.max(1);
+    }
+
+    /// Puts the Lyrics line alone on a column, right of the others, where the lyrics are drawn
+    /// in two rows: a right-click on its column chip. When no part is played on the last
+    /// column, it goes there and no column is made; refused, saying why, with as many columns as
+    /// there can be.
+    fn lyrics_new_column(&mut self) -> Result<(), String> {
+        let last = self.columns - 1;
+        let taken = (0..self.column.len()).any(|i| self.column[i] == last && self.played[i]);
+        if last == 0 || taken {
+            self.add_column()?;
+        }
+        self.lyrics_column = self.columns - 1;
+        Ok(())
     }
 
     /// Puts `part` alone on a new column, right of the others, and plays it, as only a part
@@ -1485,6 +1527,7 @@ impl Loaded {
         for column in &mut self.column {
             *column = (*column + step) % columns;
         }
+        self.lyrics_column = (self.lyrics_column.min(columns - 1) + step) % columns;
         // A name stays with its column's parts.
         self.pad_column_names();
         let names = &mut self.column_names[..usize::from(columns)];
@@ -1552,13 +1595,15 @@ impl Loaded {
         if self.columns <= 1 {
             return Err(say("columns-at-least"));
         }
+        // In a song with lyrics their column is not empty: they may have it to themselves.
+        let lyrics = (!self.song.lyrics.is_empty()).then_some(self.lyrics_column);
         let gone = (0..self.columns)
             .rev()
-            .find(|r| !self.column.contains(r))
+            .find(|r| !self.column.contains(r) && Some(*r) != lyrics)
             .unwrap_or(self.columns - 1);
         // An empty column's place closes up; the last column's parts join the one before it.
-        for column in &mut self.column {
-            if *column >= gone {
+        for column in self.column.iter_mut().chain([&mut self.lyrics_column]) {
+            if *column >= gone && *column > 0 {
                 *column -= 1;
             }
         }
@@ -1574,9 +1619,16 @@ impl Loaded {
     }
 
     /// Sets the columns as the command line gives them: `columns` of them, or as many as the
-    /// highest column in `column` needs, and each part of `column`, (part, column), on its column.
-    fn place_columns(&mut self, columns: u8, column: &[(usize, u8)]) {
-        let needed = column.iter().map(|&(_, r)| r + 1).max().unwrap_or(1);
+    /// highest column in `column` or `lyrics` needs, each part of `column`, (part, column), on its
+    /// column, and the Lyrics line on `lyrics`.
+    fn place_columns(&mut self, columns: u8, column: &[(usize, u8)], lyrics: Option<u8>) {
+        let needed = column
+            .iter()
+            .map(|&(_, r)| r)
+            .chain(lyrics)
+            .map(|r| r + 1)
+            .max()
+            .unwrap_or(1);
         self.columns = columns.max(needed).clamp(1, Screen::MAX_COLUMNS);
         self.column_names = vec![String::new(); usize::from(self.columns)];
         for &(part, r) in column {
@@ -1584,6 +1636,7 @@ impl Loaded {
                 *slot = r.min(self.columns - 1);
             }
         }
+        self.lyrics_column = lyrics.unwrap_or(self.lyrics_column).min(self.columns - 1);
     }
 
     /// The part in focus in focus mode: the cursor's, or before it has moved the busiest.
@@ -1750,6 +1803,7 @@ impl Loaded {
         Shown {
             spotlight: None,
             lyrics,
+            lyrics_column: Some(self.lyrics_column),
             scheme,
             soft_colors,
             roll_chords: RollChords::Off,
@@ -1831,6 +1885,18 @@ impl Loaded {
         sounding
     }
 
+    /// Whether a syllable of the lyrics is being sung at `now_us`, lighting the Lyrics line's
+    /// light: a syllable shorter than a drum pad's flash counts for that long, as a note does.
+    fn singing(&self, now_us: u64) -> bool {
+        let Some(line) = self.song.lyric_line_at(now_us) else {
+            return false;
+        };
+        self.song.lyrics[line].syllables.iter().any(|s| {
+            let lasts = s.end_us.max(s.start_us + DrumLanes::FLASH_US);
+            s.start_us <= now_us && now_us < lasts
+        })
+    }
+
     /// Whether the drums of `lane` sound as switched: not muted, and soloed if any lane is.
     fn drum_audible(&self, lane: DrumLane) -> bool {
         let soloing = self.drum_solo.contains(&true);
@@ -1870,6 +1936,7 @@ impl Loaded {
                     column: self.column[i],
                 })
                 .collect(),
+            lyrics_column: self.lyrics_column,
             drum_muted: self.drum_muted.to_vec(),
             drum_solo: self.drum_solo.to_vec(),
         }
@@ -1883,6 +1950,7 @@ impl Loaded {
             solo: self.solo.clone(),
             column: self.column.clone(),
             columns: self.columns,
+            lyrics_column: self.lyrics_column,
             column_names: self.current_column_names(),
             drum_muted: self.drum_muted,
             drum_solo: self.drum_solo,
@@ -1903,6 +1971,7 @@ impl Loaded {
             solo: vec![false; count],
             column: vec![0; count],
             columns,
+            lyrics_column: view.lyrics_column.min(columns - 1),
             column_names: (0..usize::from(columns))
                 .map(|r| view.column_names.get(r).cloned().unwrap_or_default())
                 .collect(),
@@ -1944,6 +2013,7 @@ impl Loaded {
             solo: self.solo,
             column: self.column,
             columns: self.columns,
+            lyrics_column: self.lyrics_column,
             column_names: self.column_names,
             drum_muted: self.drum_muted,
             drum_solo: self.drum_solo,
@@ -1966,6 +2036,7 @@ struct Switches {
     solo: Vec<bool>,
     column: Vec<u8>,
     columns: u8,
+    lyrics_column: u8,
     /// One a column.
     column_names: Vec<String>,
     drum_muted: [bool; DrumLane::ALL.len()],
@@ -3625,6 +3696,13 @@ impl App {
         let loaded = self.loaded.as_ref();
         PartsView {
             parts: lines,
+            lyrics: loaded
+                .filter(|l| !l.song.lyrics.is_empty())
+                .map(|l| LyricsLine {
+                    shown: self.lyrics_shown,
+                    column: l.lyrics_column,
+                    sounding: Some(l.singing(self.shown_position.0)),
+                }),
             cursor: loaded.map(Loaded::focus),
             reset_armed: self.reset_armed(),
             view,
@@ -3690,6 +3768,16 @@ impl App {
                 self.step_column(part, false);
             }
             PartsHit::Role(part, role) => self.set_role(part, role),
+            PartsHit::Lyrics(shown) => {
+                if shown != self.lyrics_shown {
+                    self.control(ControlHit::Lyrics);
+                }
+            }
+            PartsHit::LyricsColumn => {
+                if let Some(loaded) = &mut self.loaded {
+                    loaded.step_lyrics_column();
+                }
+            }
             PartsHit::Solo(part) => self.toggle_solo(part),
             PartsHit::Open(part) => {
                 if let Some(at) = self.parts_opened.iter().position(|&p| p == part) {
@@ -3753,6 +3841,9 @@ impl App {
         let (part, role) = match hit {
             PartsHit::Column(part) => {
                 return self.change_columns(|loaded| loaded.new_column(part));
+            }
+            PartsHit::LyricsColumn => {
+                return self.change_columns(Loaded::lyrics_new_column);
             }
             PartsHit::Role(part, role @ (Role::Play | Role::Shown)) => (part, role),
             _ => return,
@@ -4818,6 +4909,11 @@ impl App {
         if self.port_list.is_some() {
             return;
         }
+        // A part's picture in a column's label solos the part, or unsolos it.
+        if let Some(part) = self.screen.icon_hit(x, y) {
+            self.toggle_solo(part);
+            return;
+        }
         let overlay = self.overlay();
         if let Some(lane) = self.pad_hit(size, &overlay, x, y) {
             self.toggle_drum_solo(lane);
@@ -5170,7 +5266,10 @@ impl App {
     fn step_row_columns(&mut self, more: bool) {
         let most = Screen::MAX_COLUMNS;
         if more && self.row_columns >= most {
-            return self.notify(say_with("columns-per-row-at-most", &[("count", most.into())]));
+            return self.notify(say_with(
+                "columns-per-row-at-most",
+                &[("count", most.into())],
+            ));
         }
         self.row_columns = if more {
             self.row_columns + 1
@@ -6372,7 +6471,7 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
                     *slot = true;
                 }
             }
-            loaded.place_columns(args.columns, &args.column);
+            loaded.place_columns(args.columns, &args.column, args.lyrics_column);
             if let Some(every) = args.every {
                 loaded.set_every(every);
             }
@@ -6895,7 +6994,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
             app.set_solo(part, true);
         }
         if let Some(loaded) = &mut app.loaded {
-            loaded.place_columns(args.columns, &args.column);
+            loaded.place_columns(args.columns, &args.column, args.lyrics_column);
             for (column, name) in &args.column_names {
                 loaded.name_column(*column, name);
             }
@@ -7945,6 +8044,58 @@ mod tests {
     }
 
     #[test]
+    fn the_lyrics_line_moves_among_the_columns_and_keeps_one_of_its_own() {
+        let mut loaded = two_parts();
+        let mut song = (*loaded.song).clone();
+        song.lyrics = vec![pm_song::LyricLine {
+            start_us: 1_000_000,
+            end_us: 3_000_000,
+            syllables: vec![pm_song::Syllable {
+                text: "La".into(),
+                start_us: 1_000_000,
+                end_us: 1_500_000,
+            }],
+            contact_redacted: false,
+        }];
+        loaded.song = Arc::new(song);
+        // The light: lit while the syllable is sung, not before or in the line's rest.
+        assert!(!loaded.singing(500_000));
+        assert!(loaded.singing(1_200_000));
+        assert!(!loaded.singing(2_000_000));
+        loaded.play_only(0);
+        // One column: a column of their own is made, right of the part's.
+        assert_eq!(loaded.lyrics_new_column(), Ok(()));
+        assert_eq!((loaded.columns, loaded.lyrics_column), (2, 1));
+        // Already alone on the last: no column more.
+        assert_eq!(loaded.lyrics_new_column(), Ok(()));
+        assert_eq!(loaded.columns, 2);
+        // The chip steps round the columns.
+        loaded.step_lyrics_column();
+        assert_eq!(loaded.lyrics_column, 0);
+        loaded.step_lyrics_column();
+        assert_eq!(loaded.lyrics_column, 1);
+        // Rotating takes them along.
+        assert_eq!(loaded.rotate_columns(false), Ok(()));
+        assert_eq!((loaded.column[0], loaded.lyrics_column), (1, 0));
+        assert_eq!(loaded.rotate_columns(true), Ok(()));
+        // A third column, empty, goes before theirs; then theirs joins the one before it.
+        assert_eq!(loaded.add_column(), Ok(()));
+        assert_eq!(loaded.remove_column(), Ok(()));
+        assert_eq!((loaded.columns, loaded.lyrics_column), (2, 1));
+        assert_eq!(loaded.remove_column(), Ok(()));
+        assert_eq!((loaded.columns, loaded.lyrics_column), (1, 0));
+        // A view keeps their column.
+        assert_eq!(loaded.lyrics_new_column(), Ok(()));
+        let view = loaded.capture("Words".into());
+        assert_eq!(view.lyrics_column, 1);
+        loaded.reset();
+        assert_eq!(loaded.lyrics_column, 0, "reset puts them back on the first");
+        loaded.apply(&view);
+        assert_eq!((loaded.columns, loaded.lyrics_column), (2, 1));
+        assert!(loaded.shows(&view));
+    }
+
+    #[test]
     fn a_column_taken_away_gives_its_name_to_the_next_column_added() {
         let mut loaded = two_parts();
         loaded.name_column(0, " Melody ");
@@ -8029,14 +8180,21 @@ mod tests {
     #[test]
     fn the_command_line_places_parts_on_columns() {
         let mut loaded = two_parts();
-        loaded.place_columns(1, &[(1, 2)]);
+        loaded.place_columns(1, &[(1, 2)], None);
         assert_eq!((loaded.column.as_slice(), loaded.columns), (&[0, 2][..], 3));
         let mut loaded = two_parts();
-        loaded.place_columns(4, &[(0, 1), (9, 3)]);
+        loaded.place_columns(4, &[(0, 1), (9, 3)], None);
         assert_eq!(
             (loaded.column.as_slice(), loaded.columns),
             (&[1, 0][..], 4),
             "a part past the list is left out"
+        );
+        let mut loaded = two_parts();
+        loaded.place_columns(1, &[], Some(2));
+        assert_eq!(
+            (loaded.columns, loaded.lyrics_column),
+            (3, 2),
+            "the lyrics' column counts"
         );
     }
 

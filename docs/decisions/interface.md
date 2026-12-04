@@ -520,6 +520,11 @@ screen, not what could be.
 which parts fall there, so they are where the eye goes to pick one, and unlike the notes they stay
 put. The rest of the label still names the column.
 
+**A right-click on a part's picture over a column, or over a box of the grid, solos the part, or
+unsolos it** (2026-12-04), as its Solo button in the Parts panel does. The picture is where the eye
+finds the part on the screen, so hearing it alone from there saves opening the panel and finding
+its row; a right-click on a drum pad solos its lane the same way.
+
 **A click in a box of the grid off its notes selects the box's next part** (2026-12-04), round to
 the first after the last, or its first when the selected part is in another box. The notes fall
 and are thin, so stepping through a box's parts by clicking anywhere in it is easier than catching
