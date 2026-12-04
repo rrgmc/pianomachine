@@ -237,7 +237,7 @@ part by `Screen::for_song`:
 falling are drum parts (`Screen::column_kinds`; the every column has every part, so it is keys in
 any song with a melody), or `Lyrics` for the Lyrics line's column (`Shown::lyrics_column`) while
 the lyrics are shown and no part played falls on it (`Screen::lyrics_alone`). `Screen::stage` lays the stage out once into a `Stage` (the kinds, a
-`Keyboard` per column, the strip beside the keys and auto-fit's glide), which `draw` and `pad_hit`
+`Keyboard` per column and auto-fit's glide), which `draw` and `pad_hit`
 both use, so a click finds the pad drawn. Every column gets a `Keyboard`; for a column that is
 not of keys it is laid across the column only for its edges, so the gaps, labels, cursor frame and
 `Frame` work for any kind, and `draw` skips its keys, octave lines, beat lines, chords and fit
@@ -361,12 +361,16 @@ the view's name once one is put back), and at the foot the By channel switch. Th
 title, the timelines
 button (`PartsHit::Timelines`, `Glyph::Timelines`), a Pin chip and Close.
 A width button (`PartsHit::Slim`, `Glyph::Narrower` or `Glyph::Wider`) sits beside Close.
-`PartsView::slim` lays out the slim panel (270 or 320 points, never `Full`): the grid picker,
-rows of number, light, kind picture, name and a `Glyph::More` button (`PartsHit::Open`), the
+`PartsView::slim` lays out the slim panel (270 or 320 points, never `Full`; `SLIM_AT_FIRST` makes
+it the first run's panel on a tablet or a phone): the grid bar,
+rows of number, light, name, the column chip and the role itself, one button in the role's color
+(`Style::SegmentTint`) carrying `PartsHit::Role(index, role.next())`, with a `Glyph::Solo` picture
+beside the light while the part is soloed and a `Style::Plain` button over the name
+(`PartsHit::Open`) opening Solo on a line under it, the
 buttons under them as pictures (`PartsHit::OpenEvery` first, `Glyph::Expand`, or `Glyph::Collapse`
 once `parts::all_opened`, then `Glyph::Restart` and `Glyph::Views`), the pin as a picture, the
 header's own buttons kept, and no By channel. Each part in `PartsView::opened` is taller by `opened_h`, a line under
-its name holding a `Compact` copy of its `RowLayout`'s controls (roles, column chip, Solo).
+its name holding Solo alone, now that the roles and the column are on the row itself.
 `SidePanelLayout::new` takes `(id, over)`: the app passes the Parts panel's pin for every panel. Show every part is the app's `Loaded::play_all`, and `Loaded::every_alone` with it for
 `Every::Alone`; a click on its button turns it on beside the columns or off, a right-click alone
 or off; on a touch screen a tap is the click and a long press (`touch::LONG_PRESS`, fired while
@@ -382,8 +386,13 @@ parts' own columns being all empty (`columns_kept`), so it takes the whole width
 **The grid** (`Shown::every_grid`, the app's `App::every_grid`) replaces the every column, alone
 or beside the columns played: `Screen::grid_cells` groups the parts with notes by `PartKind` (`Screen::part_kinds`,
 from each part's program, kept by `for_song`) in `GRID_ORDER`, and `grid_rects` lays the boxes out
-in whole pixels, in `Screen::grid_width`: the whole stage alone, else the every column's share
-(at least `GRID_BESIDE`). Beside, `draw_beside_grid` first draws the columns played right of it as a
+in whole pixels. `Screen::grid_layout` settles the shape in the room the grid has
+(`grid_room`: the whole stage alone, else the every column's share, at least `GRID_BESIDE`) and
+then trims the width to what the boxes' keys need (`grid_box_width` against `max_white`), which
+`Screen::grid_width` gives; `grid_area` is the room left under the lyrics row and over the grid's
+own row of pads. A box's keys are shorter than a stage's (`grid_keys_h`, held in `keys_h_set`
+while the box is drawn), and a white key is capped against them (`max_white`), so a short box
+keeps its notes falling. Beside, `draw_beside_grid` first draws the columns played right of it as a
 stage of their own (`beside_shown`: no every column, no lyrics), moving their spots to the stage's
 pixels, and `pad_hit` sends a click right of the grid there. `draw_grid` draws the lyrics row once, then each box as a stage of its own:
 `draw_stage` in a viewport of the box with `cell_shown`, the box's parts played on one column,
@@ -415,13 +424,24 @@ its foot, keys included. The line notes reach and the hit line are drawn span by
 keyboards drawn and the columns of drums' lanes (`Stage::strips`) rather than across the whole
 width.
 
-In the Parts panel, `columns` lays the block out: the *Grid* label, and right of it the picker,
-`parts::GRID_SIDE` cells a side (`grid_cell`, `grid_gap`, `grid_side`; a cell is 32 points on a
-touch screen, where it is tapped, and 16 under a mouse). Each cell is a `Style::Mini` button carrying `PartsHit::Grid { rows, columns }`, from 1,
-and is on where a column stands on it: `grid_shape` reads the shape from `PartsView::columns` and
-`PartsView::row_columns` (0 is one row), clamped to the picker, and the columns fill it row by row,
-so a short last row leaves its own cells off. The block is as tall as the picker or a line,
-whichever is taller (`columns_h`), and nothing in it is measured against the panel's width, so
+In the Parts panel, `grid_bar` lays the bar out into `PartsLayout::head`, a layer of its own under
+the header: the *Grid* label, and right of it a `Style::Plain` chip carrying `PartsHit::GridOpen`,
+on which the shape is drawn small (`chip_cell`, `chip_gap`, `chip_side`; a lit cell is
+`theme::ACCENT`, the rest `theme::LINE`). The bar is a line high (`columns_h`), and the rows are
+laid out under it and clipped to `PartsLayout::body`, which starts below it, so the bar stays where
+it is while they scroll and `content_h` counts only the rows.
+
+`PartsView::grid_open` opens the picker: `picker` lays `parts::GRID_SIDE` cells a side
+(`grid_cell`, `grid_gap`, `grid_side`; a cell is 32 points on a touch screen, where it is tapped,
+and 16 under a mouse) on a `theme::RAISED` box hung under the chip and kept inside the panel, into
+`PartsLayout::picker`, drawn last of all so it lies over the rows. Each cell is a `Style::Cell`
+button carrying `PartsHit::Grid { rows, columns }`, from 1, and is on where a column stands on it
+(`cell_on`): `grid_shape` reads the shape from `PartsView::columns` and `PartsView::row_columns`
+(0 is one row), clamped to the picker, and the columns fill it row by row, so a short last row
+leaves its own cells off. While it is open `PartsLayout::hit` answers from it alone: a cell, or
+`PartsHit::GridClose` anywhere else, which the app turns into closing it and nothing more
+(`App::parts_grid_open`, cleared by every other click and by a song opening). `covers` takes in the
+picker's own rectangle. Nothing in the bar is measured against the panel's width, so
 `content_height` takes only the density and `density` and `width_for` take neither the text nor the
 locale.
 

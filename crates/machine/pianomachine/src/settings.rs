@@ -237,8 +237,8 @@ pub struct DisplaySettings {
     /// A new key: `part_timelines`, which drew the timelines in place of the roles and was off at
     /// first, is left unread, so a file that saved it off does not hide these.
     pub part_timelines_under_names: bool,
-    /// Whether the Parts panel is slim (its header's width button): names only, each part's
-    /// controls opened on a line under it.
+    /// Whether the Parts panel is slim (its header's width button): names only, with the column
+    /// and the role on each row. True at first on a touch screen ([`SLIM_AT_FIRST`]).
     pub parts_slim: bool,
     /// Whether the panels are pinned beside the notes (the Parts panel's Pin button), rather than
     /// laid over them.
@@ -310,6 +310,10 @@ pub struct DisplaySettings {
     pub screen_on: String,
 }
 
+/// Whether the Parts panel opens slim the first time: on a tablet or a phone it does, where the
+/// whole panel takes a third of the screen and its rows are as tall as a touch target.
+const SLIM_AT_FIRST: bool = cfg!(any(target_os = "android", target_os = "ios"));
+
 impl Default for DisplaySettings {
     fn default() -> Self {
         Self {
@@ -319,7 +323,7 @@ impl Default for DisplaySettings {
             auto_fit: true,
             drums_always: false,
             part_timelines_under_names: true,
-            parts_slim: false,
+            parts_slim: SLIM_AT_FIRST,
             panels_pinned: true,
             width: 1280,
             height: 720,

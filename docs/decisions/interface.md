@@ -143,6 +143,26 @@ A fourth picture leads them (2026-12-03): it opens every part's controls, or clo
 all are open, so setting up a song needs no click per part; it shares their line, so the panel
 grows no taller.
 
+**The slim panel's row carries the column chip and the role, and the name opens Solo**
+(2026-12-05; replaces the **⋯** button of the entry above, which opened a line with the roles, the
+column chip and Solo). A part's role and its column are what a player changes while trying a song
+out, and on a tablet reaching them cost a tap to open the line and another to close it. So the row
+ends in the role itself, one button drawn in the role's own color that steps to the next role at
+each click, with the column chip at its left; the name is cut short before them rather than the
+panel widening. Solo is seldom set, so it keeps a line of its own, opened now by a click on the
+part's name, and a part soloed is marked with a small pair of headphones beside its light, so the
+closed row still says which parts are soloed. Opening every part at once stays.
+
+**The whole panel leaves the kind picture out on a touch screen** (2026-12-05). The picture tells
+the parts apart at a glance under a mouse, but a touch screen's rows carry bigger buttons in a
+panel no wider, and the name is what the player reads: on a tablet the room goes to the name. The
+slim panel leaves it out on every screen, as it always has.
+
+**The Parts panel opens slim the first time on a tablet or a phone** (2026-12-05). The whole panel
+is 400 to 480 points wide, a third of an iPad's screen, and what it adds over the slim panel is the
+roles with their words and By channel. The remembered setting is unchanged once the player has
+used the width button; only the first run differs, and only on a touch screen.
+
 **Tab steps the Parts panel through three: whole, slim and closed**, as does the Parts tab
 (2026-12-02). The slim panel keeps each part's name and Solo, and Reset and Views
 as pictures; the roles, the columns and By channel go. Once a song is set up the roles

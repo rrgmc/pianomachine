@@ -97,6 +97,29 @@ own parts (its own auto-fit too), and its name over it, so the arrangement reads
     line of text. Asked for by that switch, [the screen's own row](#drums-are-a-row-of-pads-and-fall-in-lanes-only-on-a-column-of-their-own)
     spans the width under the grid and the columns played alike, and the grid draws none of its
     own.
+- **A box's keys are shorter than a stage's, and its notes narrower** (2026-12-04). A box is read
+  to find which instrument a part one hears is on, so what has to be seen in it is notes going
+  down, not the keys under them or the letters on either. The keys of a box take an eighth of its
+  height rather than the stage's fifth, and a white key stays capped against that height, so the
+  notes are narrower as well. A key or a note too small for its name simply loses the name: the
+  letters are the first thing a box gives up, the falling notes the last.
+  - **A small box gives up its keys before its falling notes** (2026-12-04; a fixed floor of 36
+    pixels the same day). A box too short for a comfortable keyboard is lifted toward one, but
+    never past a fifth of its own height, and below that the keys shrink with the box to a strip
+    twelve pixels tall. A fixed floor was the wrong shape: in a grid of many small boxes it took
+    a third of each one and more, which is exactly the room the notes needed. The keys never
+    vanish, since a box with no keyboard under its notes no longer reads as a part's roll.
+  - **A box is no wider than its keys need, and the grid no wider than its boxes**
+    (2026-12-04). A box's keys are capped against their height, so a box given more width than
+    that drew its keyboard in the middle of a band of dark, and the grid wore one such band per
+    box. The boxes now take the width their keys use, the grid takes the width its boxes use, and
+    the columns played beside it take the rest. A short last row still shares the width among its
+    boxes, but no box past the width its keys need. The grid alone keeps the stage it is drawn
+    on: the width it does not use stays empty rather than becoming a column of its own.
+  - **Short keys never make unreadable notes**: a white key is capped against the keys' height,
+    so shortening them would narrow the notes without end. The cap holds at the width below which
+    a column calls itself too narrow to read, which a stage's taller keys never reach, so a box
+    warns only when it is genuinely narrow.
 - **Beside the columns too** (2026-12-04; only alone the day before): with parts played, the grid
   takes the every column's place, left of them, an even share of the width with them but at least
   two fifths, since it holds several boxes. Turning the grid off for every column played was a
@@ -144,9 +167,20 @@ own parts (its own auto-fit too), and its name over it, so the arrangement reads
     asked for from the panel. Side by side a fourth column leaves each a quarter of the keys, which
     is what the rows were added for; Alt+`=` still makes counts the picker has no rectangle for
     (five, seven, eight), and they draw as the shape they fall into, a short last row and all.
+  - **The picker opens from a chip, over the rows, and closes once a shape is picked**
+    (2026-12-05; it stood open in the panel until then). Even at 106 points a side the picker took
+    a part's row and more from a panel that is a third of an iPad's screen, for a control set once
+    a song. So the bar is a line: the *Grid* label, and at its right a chip drawing the shape the
+    columns stand in, small. A click opens the picker under the chip, over the rows; picking a cell
+    sets the shape and closes it, and a click anywhere else closes it and does nothing more, as a
+    click off a menu does. The shape is still read at a glance, since the chip draws it.
+  - **The grid bar stays put while the parts scroll** (2026-12-05). It is laid out under the
+    header, apart from the rows, so the shape is one click away however far down a long list of
+    parts the player is: a song whose instruments are listed below no longer pushes it out of
+    reach.
   - **A cell is 32 points on a touch screen, not the whole 44-point touch target** (2026-12-05).
-    Nine targets of 44 make a picker 138 points a side, which takes a part's row from the list for
-    a control that is set once a song; 32 points with a 5-point gap keeps the picker to 106, and a
+    Nine targets of 44 make a picker 138 points a side, which is wider than the slim panel; 32
+    points with a 5-point gap keeps the picker to 106, and a
     tap that falls short lands in a gap and does nothing rather than picking the cell beside it.
     This is the one place in the panel under the touch target, and it is a choice that is undone
     by picking again.

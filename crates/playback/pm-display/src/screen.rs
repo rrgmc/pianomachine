@@ -347,6 +347,9 @@ pub struct Screen {
     /// Whether the frame being drawn has the lyrics on a column of their own, so the row above the
     /// notes is given back to them: see [`Shown::lyrics_column`].
     lyrics_apart: Cell<bool>,
+    /// The height the keys take in the stage being drawn, where it is not the one its own height
+    /// asks for: [a box of the grid](Screen::grid_keys_h) has shorter keys than a stage.
+    keys_h_set: Cell<Option<f32>>,
     /// The chords detected from each part's notes, transposed, as the columns label them: each
     /// change's start and the chord's name, by part number. Empty for a screen not made for a
     /// song.
@@ -481,6 +484,22 @@ impl Screen {
     /// A white key's widest, against the keyboard's height, so a few octaves on a wide window
     /// do not make fat notes; the keyboard is centered in the room left over.
     const MAX_WHITE_SHARE: f32 = 0.35;
+    /// A box of [the grid](Shown::every_grid)'s share of its height the keys take; see
+    /// [`Screen::grid_keys_h`].
+    const GRID_KEYS_SHARE: f32 = 0.12;
+    /// How tall the keys of a box of [the grid](Shown::every_grid) are asked to be at the least,
+    /// in pixels: a comfortable keyboard, which a box only short of room gives up (see
+    /// [`Screen::grid_keys_h`]).
+    const GRID_KEYS_WANT: f32 = 36.0;
+    /// The shortest the keys of a box of [the grid](Shown::every_grid) get, in pixels, however
+    /// tight the box: a strip the eye can still read as a keyboard under the notes.
+    const GRID_KEYS_MIN: f32 = 12.0;
+    /// The most of a box of [the grid](Shown::every_grid)'s height its keys take while they are
+    /// being lifted to [`Screen::GRID_KEYS_WANT`]: past this the keys would crowd out the notes
+    /// falling, which is what the box is read for.
+    const GRID_KEYS_LIFT: f32 = 0.18;
+    /// The tallest the keys of a box of [the grid](Shown::every_grid) get, in pixels.
+    const GRID_KEYS_MAX: f32 = 120.0;
 
     /// A screen showing `range`.
     pub fn new(range: KeyRange) -> Self {
@@ -510,6 +529,7 @@ impl Screen {
             has_chords: false,
             lyrics_h: 0.0,
             lyrics_apart: Cell::new(false),
+            keys_h_set: Cell::new(None),
             part_chords: Vec::new(),
             part_chords_struck: Vec::new(),
             part_chords_us: Vec::new(),
@@ -614,12 +634,18 @@ impl Screen {
     /// The lookahead of a box of [the grid](Shown::every_grid) `rect` in a stage `size`, with
     /// [`Shown::grid_speed`]: the screen's, shortened as much as the box's falling area is shorter
     /// than the whole stage's, so notes fall as fast; `None` keeps the screen's.
-    fn box_lookahead(&self, shown: &Shown, (_, height): (f32, f32), rect: FRect) -> Option<u64> {
+    fn box_lookahead(
+        &self,
+        shown: &Shown,
+        (_, height): (f32, f32),
+        rect: FRect,
+        keys_h: f32,
+    ) -> Option<u64> {
         if !shown.grid_speed {
             return None;
         }
         let whole = height - self.top() - Self::keys_h(height);
-        let fall = rect.h - Self::keys_h(rect.h);
+        let fall = rect.h - keys_h;
         let share = (fall / whole.max(1.0)).clamp(0.05, 1.0);
         Some((self.lookahead_us as f64 * f64::from(share)) as u64)
     }
@@ -796,9 +822,37 @@ impl Screen {
         (height * 0.18).clamp(60.0, 200.0)
     }
 
-    /// The height the keys take in the stage being drawn, `height` pixels tall.
+    /// How tall the keys are in a box of [the grid](Shown::every_grid) `height` pixels tall:
+    /// [`Screen::GRID_KEYS_SHARE`] of it, a smaller share than a stage's. The grid is where a
+    /// player looks for which part an instrument they hear is on, so what matters in a box is the
+    /// notes falling, not the keys under them or the letters on either: the keys give their room
+    /// to the falling area, and a key or a note too small for its letter simply loses it.
+    ///
+    /// A box short of that share is lifted to [`Screen::GRID_KEYS_WANT`], a keyboard that still
+    /// reads, but only as far as [`Screen::GRID_KEYS_LIFT`] of the box: a grid of many small boxes
+    /// keeps its notes falling and lets the keys go down to a strip
+    /// [`Screen::GRID_KEYS_MIN`] tall. A white key is capped against the keys' height
+    /// ([`Screen::max_white`]), which holds it at [`NARROW_WHITE`] however short they are.
+    fn grid_keys_h(height: f32) -> f32 {
+        let want = (height * Self::GRID_KEYS_SHARE).min(Self::GRID_KEYS_MAX);
+        want.max(Self::GRID_KEYS_WANT.min(height * Self::GRID_KEYS_LIFT))
+            .max(Self::GRID_KEYS_MIN)
+    }
+
+    /// The widest a white key gets under keys `keys_h` pixels tall: [`Screen::MAX_WHITE_SHARE`] of
+    /// their height, never under [`NARROW_WHITE`], so keys shortened to fit a small box of
+    /// [the grid](Shown::every_grid) leave the notes above them wide enough to read. A stage's
+    /// keys are tall enough that the floor never binds.
+    fn max_white(keys_h: f32) -> f32 {
+        (keys_h * Self::MAX_WHITE_SHARE).max(NARROW_WHITE)
+    }
+
+    /// The height the keys take in the stage being drawn, `height` pixels tall: [what it is told
+    /// to take](Screen::keys_h_set), or what its own height asks for.
     fn keys_height(&self, height: f32) -> f32 {
-        Self::keys_h(height)
+        self.keys_h_set
+            .get()
+            .unwrap_or_else(|| Self::keys_h(height))
     }
 
     /// The side of the note marking the part that plays the sung line, and of a part's kind
@@ -842,10 +896,20 @@ impl Screen {
         };
         let cells = shown.and_then(|s| self.grid_cells(text, &s, (stage.w, stage.h)));
         let drawn = if let (Some(s), Some(cells)) = (shown, cells.as_ref()) {
-            let grid_w = self.grid_width(&s, stage.w);
-            self.draw_beside_grid(canvas, text, s, now_us, overlay, (grid_w, stage))
+            let grid_w = self.grid_width(text, &s, (stage.w, stage.h));
+            // The columns played start where the grid ends, taking the room it trimmed off its
+            // boxes as well as the share it was never given.
+            let beside = self.grid_room(&s, stage.w) < stage.w;
+            self.draw_beside_grid(canvas, text, s, now_us, overlay, (grid_w, beside, stage))
                 .and_then(|()| {
-                    self.draw_grid(canvas, text, shown, now_us, overlay, (cells, stage, grid_w))
+                    self.draw_grid(
+                        canvas,
+                        text,
+                        shown,
+                        now_us,
+                        overlay,
+                        (cells, stage, grid_w, beside),
+                    )
                 })
         } else {
             self.draw_columns(canvas, text, shown, now_us, overlay, stage)
@@ -888,7 +952,8 @@ impl Screen {
     /// Draws the columns played right of [the grid](Shown::every_grid) `grid_w` wide in `stage`,
     /// as they are drawn without the every column, when a part is played: their lyrics row is left
     /// for the grid to draw across the whole stage. Where they drew their notes, pictures and
-    /// labels is kept in the stage's pixels.
+    /// labels is kept in the stage's pixels. `beside` says whether there are columns there at
+    /// all: the grid alone keeps the stage even where it draws in less of it than it was given.
     fn draw_beside_grid(
         &self,
         canvas: &mut WindowCanvas,
@@ -896,9 +961,9 @@ impl Screen {
         shown: Shown,
         now_us: u64,
         overlay: &Overlay,
-        (grid_w, stage): (f32, FRect),
+        (grid_w, beside, stage): (f32, bool, FRect),
     ) -> Result<(), sdl3::Error> {
-        if grid_w >= stage.w {
+        if !beside || grid_w >= stage.w {
             return Ok(());
         }
         let x0 = grid_w + Self::GRID_SPLIT;
@@ -973,8 +1038,12 @@ impl Screen {
                 self.column_labels.borrow().len(),
                 self.column_spots.borrow().len(),
             );
-            self.box_lookahead_us
-                .set(self.box_lookahead(&whole, (area.w, area.h), rect));
+            self.box_lookahead_us.set(self.box_lookahead(
+                &whole,
+                (area.w, area.h),
+                rect,
+                Self::keys_h(rect.h),
+            ));
             let drawn = self.draw_stage(
                 canvas,
                 text,
@@ -1106,11 +1175,12 @@ impl Screen {
         self.lyrics_alone(shown).is_some()
     }
 
-    /// How wide [the grid](Shown::every_grid) of `shown` is in a stage `width` wide: all of it
+    /// The room [the grid](Shown::every_grid) of `shown` has in a stage `width` wide: all of it
     /// with no part played and no column for the lyrics; else the every column's place, left of
     /// the columns played and of the lyrics', an even share with them but at least
-    /// [`Screen::GRID_BESIDE`] of the width, since it holds a box per kind.
-    fn grid_width(&self, shown: &Shown, width: f32) -> f32 {
+    /// [`Screen::GRID_BESIDE`] of the width, since it holds a box per kind. The grid draws in
+    /// [as much of that room as its boxes need](Screen::grid_width).
+    fn grid_room(&self, shown: &Shown, width: f32) -> f32 {
         let beside = self.beside_shown(shown);
         if !shown.played.contains(&true) && beside.lyrics.is_none() {
             return width;
@@ -1128,29 +1198,107 @@ impl Screen {
         shown.every && shown.every_grid && self.grid_groups().len() >= 2
     }
 
+    /// The area [the grid](Shown::every_grid)'s boxes are laid out over, `width` wide in a stage
+    /// `height` tall: under the lyrics row and over [the row of drum
+    /// pads](Screen::grid_pads_row) where one shows.
+    fn grid_area(&self, text: &Text, shown: &Shown, width: f32, height: f32) -> FRect {
+        let top = self.top();
+        let taken = match self.grid_pads_row(text, shown, (width, height)) {
+            Some((_, row)) => row.h + Self::GRID_GAP,
+            None => 0.0,
+        };
+        FRect::new(0.0, top, width.max(1.0), (height - top - taken).max(1.0))
+    }
+
+    /// How [the grid](Shown::every_grid) of `shown` is laid out in a stage `size`: its boxes'
+    /// groups, how many stand across a row, how wide a box is drawn, and how wide the grid itself
+    /// is. `None` when the grid is not shown: it is off, or the song has a single kind of melodic
+    /// instrument, which the every column shows as well.
+    ///
+    /// A box is no wider than its own keys need: the keys of a box are capped against their
+    /// height ([`Screen::max_white`]), so a box given more width than that would only pad its
+    /// keyboard with dark on either side. The grid keeps the width its boxes use and leaves the
+    /// rest, which the columns played beside it take.
+    fn grid_layout(
+        &self,
+        text: &Text,
+        shown: &Shown,
+        (width, height): (f32, f32),
+    ) -> Option<GridLayout> {
+        if !self.grid_shows(shown) {
+            return None;
+        }
+        let groups = self.grid_groups();
+        let room = self.grid_room(shown, width);
+        // The shape is chosen in the room the grid has, so trimming the width never moves a box
+        // to another row: it only takes the dark off the boxes' sides.
+        let across = grid_across(
+            groups.len(),
+            self.grid_area(text, shown, room, height),
+            Self::GRID_GAP,
+            Self::GRID_SHAPE,
+        );
+        let rows = groups.len().div_ceil(across);
+        let box_h = grid_box_size(
+            across,
+            rows,
+            self.grid_area(text, shown, room, height),
+            Self::GRID_GAP,
+        )
+        .1;
+        let most = Self::max_white(Self::grid_keys_h(box_h));
+        let box_w = groups
+            .iter()
+            .map(|(_, parts)| self.grid_box_width(parts, most))
+            .fold(0.0, f32::max);
+        let gaps = Self::GRID_GAP * (across - 1) as f32;
+        let width = (box_w * across as f32 + gaps).min(room).max(1.0).ceil();
+        Some(GridLayout {
+            groups,
+            across,
+            box_w,
+            width,
+        })
+    }
+
+    /// How wide a box of [the grid](Shown::every_grid) holding `parts` is drawn, with a white key
+    /// `most` pixels wide at the most: its keys over the whole song, and the frame around them.
+    /// Auto-fit only ever narrows a box's keys, so the whole song's are the widest it gets.
+    fn grid_box_width(&self, parts: &[bool], most: f32) -> f32 {
+        let on: Vec<usize> = (0..parts.len()).filter(|&part| parts[part]).collect();
+        let keys = self
+            .keys_of(&on)
+            .map_or(Self::EMPTY_COLUMN, |(lo, hi)| KeyRange::around(lo, hi));
+        f32::from(keys.white_keys()) * most + 2.0 * ROW_COLUMN_FRAME_WIDTH
+    }
+
+    /// How wide [the grid](Shown::every_grid) of `shown` draws in a stage `size`: [the room it
+    /// has](Screen::grid_room), trimmed to what its boxes need.
+    fn grid_width(&self, text: &Text, shown: &Shown, size: (f32, f32)) -> f32 {
+        self.grid_layout(text, shown, size)
+            .map_or_else(|| self.grid_room(shown, size.0), |grid| grid.width)
+    }
+
     /// The boxes of [the grid](Shown::every_grid) for `shown` in a stage `size`, under the lyrics
-    /// row and over [the grid's own row of drum pads](Screen::grid_pads_row) where one shows, in
-    /// [its width](Screen::grid_width); `None` when [the grid is not drawn](Screen::grid_shows).
+    /// row and over [the row of drum pads](Screen::grid_pads) where one shows, in [its
+    /// width](Screen::grid_width); `None` when the grid is not shown.
     fn grid_cells(
         &self,
         text: &Text,
         shown: &Shown,
         (width, height): (f32, f32),
     ) -> Option<Vec<GridCell>> {
-        if !self.grid_shows(shown) {
-            return None;
-        }
-        let groups = self.grid_groups();
-        let top = self.top();
-        let width = self.grid_width(shown, width);
-        let taken = match self.grid_pads_row(text, shown, (width, height)) {
-            Some((_, row)) => row.h + Self::GRID_GAP,
-            None => 0.0,
-        };
-        let area = FRect::new(0.0, top, width.max(1.0), (height - top - taken).max(1.0));
-        let rects = grid_rects(groups.len(), area, Self::GRID_GAP, Self::GRID_SHAPE);
+        let grid = self.grid_layout(text, shown, (width, height))?;
+        let area = self.grid_area(text, shown, grid.width, height);
+        let rects = grid_rects_across(
+            grid.groups.len(),
+            grid.across,
+            area,
+            Self::GRID_GAP,
+            grid.box_w,
+        );
         Some(
-            groups
+            grid.groups
                 .into_iter()
                 .zip(rects)
                 .map(|((kind, parts), rect)| GridCell { rect, kind, parts })
@@ -1314,15 +1462,21 @@ impl Screen {
         shown: Option<Shown>,
         now_us: u64,
         overlay: &Overlay,
-        (cells, stage, grid_w): (&[GridCell], FRect, f32),
+        (cells, stage, grid_w, beside): (&[GridCell], FRect, f32, bool),
     ) -> Result<(), sdl3::Error> {
         canvas.set_viewport(Some(stage_rect(stage)));
         canvas.set_draw_color(rgb(Self::GRID_GAP_COLOR));
-        let gaps = (grid_w + Self::GRID_SPLIT).min(stage.w);
+        // The room between the boxes, and the trench beside them; with no columns there, the rest
+        // of the stage is the grid's own backdrop too.
+        let gaps = if beside {
+            (grid_w + Self::GRID_SPLIT).min(stage.w)
+        } else {
+            stage.w
+        };
         canvas.fill_rect(FRect::new(0.0, 0.0, gaps, stage.h))?;
         // With columns of the player's own beside it, a rule down the gap divides the grid from
         // them, as one divides the every column, drawn thicker since it splits the stage in two.
-        if grid_w < stage.w {
+        if beside && grid_w < stage.w {
             canvas.set_draw_color(DIVIDER_COLOR);
             let rule = grid_w + (Self::GRID_SPLIT - GRID_DIVIDER_W) / 2.0;
             canvas.fill_rect(FRect::new(rule, 0.0, GRID_DIVIDER_W, stage.h))?;
@@ -1370,8 +1524,14 @@ impl Screen {
             let before = self.note_spots.borrow().len();
             let icons_before = self.icon_spots.borrow().len();
             let cell_shown = Self::cell_shown(&shown, cell, &zeros);
-            self.box_lookahead_us
-                .set(self.box_lookahead(&shown, (stage.w, stage.h), rect));
+            // A box's keys are shorter than a stage's, so more of the box is notes falling.
+            self.keys_h_set.set(Some(Self::grid_keys_h(rect.h)));
+            self.box_lookahead_us.set(self.box_lookahead(
+                &shown,
+                (stage.w, stage.h),
+                rect,
+                Self::grid_keys_h(rect.h),
+            ));
             let drawn = self.draw_stage(
                 canvas,
                 text,
@@ -1381,6 +1541,7 @@ impl Screen {
                 ((rect.w, rect.h), Inside::Box(&label)),
             );
             self.box_lookahead_us.set(None);
+            self.keys_h_set.set(None);
             drawn?;
             for (spot, _) in &mut self.note_spots.borrow_mut()[before..] {
                 spot.x += rect.x;
@@ -1390,7 +1551,7 @@ impl Screen {
                 spot.x += rect.x;
                 spot.y += rect.y;
             }
-            let hit_y = rect.h - Self::keys_h(rect.h);
+            let hit_y = rect.h - Self::grid_keys_h(rect.h);
             let parts = (0..cell.parts.len()).filter(|&p| cell.parts[p]).collect();
             self.box_spots
                 .borrow_mut()
@@ -1894,8 +2055,9 @@ impl Screen {
         (x, y): (f32, f32),
     ) -> Option<DrumLane> {
         if let Some(cells) = self.grid_cells(text, &shown, size) {
-            let grid_w = self.grid_width(&shown, size.0);
-            if grid_w < size.0 && x >= grid_w {
+            let grid_w = self.grid_width(text, &shown, size);
+            let beside = self.grid_room(&shown, size.0) < size.0;
+            if beside && grid_w < size.0 && x >= grid_w {
                 let x0 = grid_w + Self::GRID_SPLIT;
                 let rest = ((size.0 - x0).max(1.0), size.1);
                 let beside = self.beside_shown(&shown);
@@ -1916,10 +2078,16 @@ impl Screen {
             let cell_shown = Self::cell_shown(&shown, cell, &zeros);
             let at = (x - cell.rect.x, y - cell.rect.y);
             let cell_size = (cell.rect.w, cell.rect.h);
-            self.box_lookahead_us
-                .set(self.box_lookahead(&shown, size, cell.rect));
+            self.keys_h_set.set(Some(Self::grid_keys_h(cell.rect.h)));
+            self.box_lookahead_us.set(self.box_lookahead(
+                &shown,
+                size,
+                cell.rect,
+                Self::grid_keys_h(cell.rect.h),
+            ));
             let hit = self.pad_hit_in(text, cell_size, overlay, cell_shown, now_us, at);
             self.box_lookahead_us.set(None);
+            self.keys_h_set.set(None);
             return hit;
         }
         // Rows of columns: the pad is in the row the point falls on, in that row's own pixels.
@@ -1931,8 +2099,12 @@ impl Screen {
                 .find(|(_, rect)| y >= rect.y && y < rect.y + rect.h)?;
             let (played, column) = Self::row_parts(&shown, row);
             let row_shown = self.row_shown(&shown, row, (&played, &column));
-            self.box_lookahead_us
-                .set(self.box_lookahead(&shown, size, *rect));
+            self.box_lookahead_us.set(self.box_lookahead(
+                &shown,
+                size,
+                *rect,
+                Self::keys_h(rect.h),
+            ));
             let hit = self.pad_hit_in(
                 text,
                 (rect.w, rect.h),
@@ -1970,7 +2142,7 @@ impl Screen {
         let fit = (shown.auto_fit && kinds.contains(&ColumnKind::Keys))
             .then(|| self.fitted_at(&shown, now_us));
         let lay_out = |ranges: &[KeyRange]| {
-            lay_out_columns(ranges, &kinds, 0.0, room, keys_h * Self::MAX_WHITE_SHARE)
+            lay_out_columns(ranges, &kinds, 0.0, room, Self::max_white(keys_h))
         };
         let boards: Vec<Keyboard> = match &fit {
             // Each column glides between its sections' keys; laid out at either end, as a column's
@@ -2739,13 +2911,7 @@ impl Stage {
     /// The stage with no song: one column of the screen's keys, `room` wide, `keys_h` tall.
     fn bare(range: KeyRange, room: f32, keys_h: f32) -> Self {
         let kinds = vec![ColumnKind::Keys];
-        let boards = lay_out_columns(
-            &[range],
-            &kinds,
-            0.0,
-            room,
-            keys_h * Screen::MAX_WHITE_SHARE,
-        );
+        let boards = lay_out_columns(&[range], &kinds, 0.0, room, Screen::max_white(keys_h));
         Self {
             kinds,
             boards,
@@ -2836,6 +3002,15 @@ enum Inside<'a> {
     Row,
 }
 
+/// How [the grid](Shown::every_grid) is laid out: the boxes' groups (a kind of instrument and
+/// its parts), how many stand across a row, how wide one is drawn, and how wide the grid is.
+struct GridLayout {
+    groups: Vec<(PartKind, Vec<bool>)>,
+    across: usize,
+    box_w: f32,
+    width: f32,
+}
+
 /// A box of [the grid](Shown::every_grid): where it lies in the stage, its kind of instrument,
 /// and its parts, by part number.
 struct GridCell {
@@ -2863,39 +3038,47 @@ fn grid_name_id(kind: PartKind) -> &'static str {
     }
 }
 
-/// Lays out `count` boxes in `area`, `gap` pixels apart, in rows of as many as make each box's
-/// width against its height nearest to `shape`; a last row with fewer boxes shares the whole width
-/// among them. Each box is in whole pixels, as a viewport is.
 /// What a place left empty in the last row of [the grid](Shown::every_grid) costs against a box's
 /// shape: a full grid is worth boxes a little off the shape.
 const GRID_EMPTY_COST: f32 = 0.2;
 
-fn grid_rects(count: usize, area: FRect, gap: f32, shape: f32) -> Vec<FRect> {
-    if count == 0 {
-        return Vec::new();
-    }
-    let size = |across: usize, rows: usize| {
-        let w = (area.w - gap * (across - 1) as f32) / across as f32;
-        let h = (area.h - gap * (rows - 1) as f32) / rows as f32;
-        (w.max(1.0), h.max(1.0))
-    };
-    let across = (1..=count)
+/// How many boxes [the grid](Shown::every_grid) stands across `area` for `count` of them, `gap`
+/// pixels apart: as many as make a box's width against its height nearest to `shape`, counting
+/// the places a short last row would leave empty against it.
+fn grid_across(count: usize, area: FRect, gap: f32, shape: f32) -> usize {
+    (1..=count.max(1))
         .min_by(|&a, &b| {
-            // How far a box is from the shape, and the places a short last row leaves empty.
             let off = |across: usize| {
                 let rows = count.div_ceil(across);
-                let (w, h) = size(across, rows);
+                let (w, h) = grid_box_size(across, rows, area, gap);
                 (w / h / shape).ln().abs() + GRID_EMPTY_COST * (across * rows - count) as f32
             };
             off(a).total_cmp(&off(b))
         })
-        .unwrap_or(1);
+        .unwrap_or(1)
+}
+
+/// A box's width and height with `across` of them in a row and `rows` of those in `area`, `gap`
+/// pixels apart.
+fn grid_box_size(across: usize, rows: usize, area: FRect, gap: f32) -> (f32, f32) {
+    let w = (area.w - gap * (across - 1) as f32) / across as f32;
+    let h = (area.h - gap * (rows - 1) as f32) / rows as f32;
+    (w.max(1.0), h.max(1.0))
+}
+
+/// Lays out `count` boxes in `area`, `across` of them to a row, `gap` pixels apart, no box wider
+/// than `most`: a last row with fewer boxes shares the whole width among them, as far as `most`
+/// lets them use it. Each box is in whole pixels, as a viewport is.
+fn grid_rects_across(count: usize, across: usize, area: FRect, gap: f32, most: f32) -> Vec<FRect> {
+    if count == 0 {
+        return Vec::new();
+    }
     let rows = count.div_ceil(across);
-    let (_, h) = size(across, rows);
+    let h = grid_box_size(across, rows, area, gap).1;
     let mut rects = Vec::with_capacity(count);
     for row in 0..rows {
         let here = (count - row * across).min(across);
-        let (w, _) = size(here, rows);
+        let w = grid_box_size(here, rows, area, gap).0.min(most);
         let y = area.y + row as f32 * (h + gap);
         for n in 0..here {
             let x = area.x + n as f32 * (w + gap);
@@ -3966,6 +4149,57 @@ mod tests {
     }
 
     #[test]
+    fn a_box_of_the_grid_keeps_shorter_keys_than_a_stage_so_more_of_it_is_falling_notes() {
+        for height in [120.0, 200.0, 400.0, 700.0, 1200.0] {
+            let keys = Screen::grid_keys_h(height);
+            assert!(
+                keys < Screen::keys_h(height),
+                "a box {height} tall: {keys} against a stage's {}",
+                Screen::keys_h(height)
+            );
+            assert!(
+                height - keys > height - Screen::keys_h(height),
+                "the room left over is the falling area's"
+            );
+            // However short the keys, a white key stays wide enough that the box does not call
+            // itself too narrow to read on account of them.
+            assert!(
+                Screen::max_white(keys) >= NARROW_WHITE,
+                "a box {height} tall caps a white key at {}",
+                Screen::max_white(keys)
+            );
+        }
+    }
+
+    #[test]
+    fn a_small_box_of_the_grid_gives_up_its_keys_rather_than_its_falling_notes() {
+        // A roomy box keeps the comfortable keyboard: the share decides, not the floor.
+        assert_eq!(Screen::grid_keys_h(600.0), 72.0);
+        assert_eq!(Screen::grid_keys_h(300.0), 36.0);
+        // Tighter, the keys are lifted toward a keyboard that reads, but never past
+        // `GRID_KEYS_LIFT` of the box, so most of even a small box is notes coming down.
+        for height in [180.0, 140.0, 100.0] {
+            let keys = Screen::grid_keys_h(height);
+            assert!(
+                keys < Screen::GRID_KEYS_WANT,
+                "a box {height} tall shrinks its keys: {keys}"
+            );
+            assert!(
+                keys <= height * Screen::GRID_KEYS_LIFT + 0.01,
+                "a box {height} tall spends {keys} on keys"
+            );
+            assert!(
+                keys > Screen::GRID_KEYS_MIN,
+                "they are still a keyboard, not the bare strip"
+            );
+        }
+        // Whatever the box, the keys never vanish, and never grow back.
+        for height in [60.0, 40.0, 10.0] {
+            assert_eq!(Screen::grid_keys_h(height), Screen::GRID_KEYS_MIN);
+        }
+    }
+
+    #[test]
     fn a_column_is_too_narrow_below_its_white_key_floor() {
         let whites = f32::from(KeyRange::PIANO.white_keys());
         let column = |white: f32| Keyboard::new(KeyRange::PIANO, whites * white);
@@ -4779,7 +5013,13 @@ mod tests {
     #[test]
     fn the_grid_lays_its_boxes_in_full_rows_near_the_shape() {
         let area = FRect::new(0.0, 40.0, 1600.0, 800.0);
-        let rects = grid_rects(4, area, 6.0, 1.6);
+        // As the grid lays itself out: the shape picks how many stand across, and no box is
+        // capped at a width here.
+        let laid = |count: usize| {
+            let across = grid_across(count, area, 6.0, 1.6);
+            grid_rects_across(count, across, area, 6.0, f32::INFINITY)
+        };
+        let rects = laid(4);
         assert_eq!(rects.len(), 4);
         // Two by two, rather than three and one.
         assert_eq!(rects[0].y, rects[1].y);
@@ -4791,18 +5031,18 @@ mod tests {
             assert_eq!(r.x, r.x.round(), "whole pixels, as a viewport is");
         }
         // Five: a short last row shares the whole width.
-        let rects = grid_rects(5, area, 6.0, 1.6);
+        let rects = laid(5);
         let last = &rects[rects.len() - 1];
         assert!(
             (last.x + last.w - 1600.0).abs() <= 1.0,
             "reaches the right edge"
         );
         assert!(last.w > rects[0].w, "wider than a box of a full row");
-        assert_eq!(
-            grid_rects(1, area, 6.0, 1.6)[0],
-            FRect::new(0.0, 40.0, 1600.0, 800.0)
-        );
-        assert!(grid_rects(0, area, 6.0, 1.6).is_empty());
+        // Capped, a short last row keeps a full row's box width instead of stretching.
+        let capped = grid_rects_across(5, grid_across(5, area, 6.0, 1.6), area, 6.0, rects[0].w);
+        assert_eq!(capped[capped.len() - 1].w, capped[0].w);
+        assert_eq!(laid(1)[0], FRect::new(0.0, 40.0, 1600.0, 800.0));
+        assert!(laid(0).is_empty());
     }
 
     #[test]
@@ -4865,12 +5105,18 @@ mod tests {
         let (_, numbers) = screen.columns_kept(&first);
         assert_eq!(numbers, vec![0, 1], "the first row keeps the other two");
         // At full speed a row shows as much less of the song ahead as it is shorter.
-        assert_eq!(screen.box_lookahead(&wrapped, size, rects[0]), None, "off");
+        assert_eq!(
+            screen.box_lookahead(&wrapped, size, rects[0], Screen::keys_h(rects[0].h)),
+            None,
+            "off"
+        );
         let fast = Shown {
             grid_speed: true,
             ..wrapped
         };
-        let ahead = screen.box_lookahead(&fast, size, rects[0]).expect("on");
+        let ahead = screen
+            .box_lookahead(&fast, size, rects[0], Screen::keys_h(rects[0].h))
+            .expect("on");
         assert!(ahead < screen.lookahead_us);
         // The every column, where it shows beside the columns played, is the first of them.
         let every = Shown {
@@ -4920,6 +5166,53 @@ mod tests {
         assert_eq!(kinds, [ColumnKind::Drums]);
         let [_, by_part] = screen.sort_notes(row, &kinds, 0, 0);
         assert_eq!(by_part.notes[drums].len(), 1, "the hit falls in its row");
+    }
+
+    #[test]
+    fn a_box_of_the_grid_is_no_wider_than_its_keys_need() {
+        // A piano low down and a bass, each on a handful of keys: boxes given the whole stage
+        // would be mostly dark on either side of their keyboards.
+        let song = Song {
+            notes: vec![note(36, 0), note(64, 1)],
+            duration_us: 100_000,
+            ..Song::default()
+        };
+        let parts = Parts::automatic(&song);
+        let mut screen = Screen::for_song(&song, &parts, 0);
+        screen.part_kinds[1] = PartKind::Bass;
+        let text = Text::debug();
+        let column = [0; 2];
+        let alone = kept_shown(&song, &parts, &[false; 2], &column, 1, true);
+        let grid = Shown {
+            every_grid: true,
+            ..alone
+        };
+        let size = (2400.0, 900.0);
+        let room = screen.grid_room(&grid, size.0);
+        assert_eq!(room, size.0, "alone, the grid is given the whole stage");
+        let width = screen.grid_width(&text, &grid, size);
+        assert!(width < room, "it draws in less: {width} of {room}");
+        let cells = screen.grid_cells(&text, &grid, size).expect("a grid");
+        // Every box holds its keys and the frame around them, and no more.
+        let layout = screen.grid_layout(&text, &grid, size).expect("a grid");
+        for cell in &cells {
+            assert!(
+                cell.rect.x + cell.rect.w <= width + 0.5,
+                "{:?} is inside the grid",
+                cell.rect
+            );
+            assert!(
+                (cell.rect.w - layout.box_w).abs() <= 1.0,
+                "{:?} against the width its keys need, {}",
+                cell.rect,
+                layout.box_w
+            );
+        }
+        // The boxes and the gaps between them fill the width the grid keeps.
+        let across = layout.across.min(cells.len());
+        let used: f32 = cells.iter().take(across).map(|c| c.rect.w).sum::<f32>()
+            + Screen::GRID_GAP * (across - 1) as f32;
+        assert!((used - width).abs() <= 2.0, "{used} against {width}");
     }
 
     #[test]
@@ -5004,15 +5297,21 @@ mod tests {
         let tall = screen.grid_cells(&text, &grid, size).expect("a grid");
         assert!(tall[1].rect.y > tall[0].rect.y, "stacked");
         let rect = tall[0].rect;
-        assert_eq!(screen.box_lookahead(&grid, size, rect), None, "off");
+        assert_eq!(
+            screen.box_lookahead(&grid, size, rect, Screen::grid_keys_h(rect.h)),
+            None,
+            "off"
+        );
         let fast = Shown {
             grid_speed: true,
             row_columns: 0,
             ..grid
         };
-        let ahead = screen.box_lookahead(&fast, size, rect).expect("on");
+        let ahead = screen
+            .box_lookahead(&fast, size, rect, Screen::grid_keys_h(rect.h))
+            .expect("on");
         let whole = size.1 - Screen::keys_h(size.1);
-        let fall = rect.h - Screen::keys_h(rect.h);
+        let fall = rect.h - Screen::grid_keys_h(rect.h);
         let expected = screen.lookahead_us as f32 * fall / whole;
         assert!(
             (ahead as f32 - expected).abs() < 1_000.0,
@@ -5029,8 +5328,13 @@ mod tests {
             played: &played,
             ..grid
         };
-        assert_eq!(screen.grid_width(&beside, 1200.0), 600.0);
-        assert_eq!(screen.grid_width(&grid, 1200.0), 1200.0, "alone: all of it");
+        assert_eq!(screen.grid_room(&beside, 1200.0), 600.0);
+        assert_eq!(screen.grid_room(&grid, 1200.0), 1200.0, "alone: all of it");
+        // The grid draws in no more of its room than its boxes need.
+        for shown in [&beside, &grid] {
+            let room = screen.grid_room(shown, 1200.0);
+            assert!(screen.grid_width(&text, shown, (1200.0, 700.0)) <= room);
+        }
         let left = screen
             .grid_cells(&text, &beside, (1200.0, 700.0))
             .expect("a grid");

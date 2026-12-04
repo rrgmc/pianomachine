@@ -515,8 +515,9 @@ struct Args {
     song_language_list: bool,
     /// Whether a browser screenshot shows the folders list open.
     song_folder_list: bool,
-    /// Whether that panel is the slim Parts panel, the part in focus opened (`--panel slim`).
-    parts_slim: bool,
+    /// Whether that panel is the slim Parts panel, the part in focus opened (`--panel slim`);
+    /// `None` leaves the remembered setting alone.
+    parts_slim: Option<bool>,
     /// Whether that panel lies over the notes rather than pinned beside them (`--panel-over`).
     panel_over: bool,
     /// The page of the keys sheet a screenshot shows open, from 0 (`--keys PAGE`, from 1).
@@ -705,7 +706,7 @@ fn parse_args(
         port_list: None,
         language_list: false,
         panel: Some(PanelId::Parts),
-        parts_slim: false,
+        parts_slim: None,
         panel_over: false,
         table: false,
         song_language: None,
@@ -805,7 +806,7 @@ fn parse_args(
                     Some("none") => None,
                     Some("parts") => Some(PanelId::Parts),
                     Some("slim") => {
-                        args.parts_slim = true;
+                        args.parts_slim = Some(true);
                         Some(PanelId::Parts)
                     }
                     Some("practice") => Some(PanelId::Practice),
@@ -2245,6 +2246,9 @@ struct App {
     parts_slim: bool,
     /// The parts whose controls the slim panel shows on a line under them.
     parts_opened: Vec<usize>,
+    /// Whether the Parts panel's grid picker is open under its chip. A click anywhere else
+    /// closes it, and it is never kept past the song or the panel.
+    parts_grid_open: bool,
     /// Whether the Parts panel shows each part's timeline in place of its roles (G), remembered.
     timelines: bool,
     /// When the screen is kept from sleeping (Settings, on a tablet or a phone), remembered.
@@ -2546,6 +2550,7 @@ impl App {
         // The song's own Lyrics line decides the row the screen keeps for its lyrics.
         self.refresh_lyrics();
         self.parts_opened.clear();
+        self.parts_grid_open = false;
         self.restore_scheme();
         self.every_colors();
         self.reset_asked = None;
@@ -3955,6 +3960,7 @@ impl App {
                 .map(|g| g == Grouping::ByChannel),
             columns: loaded.map_or(1, |l| l.columns),
             row_columns: self.row_columns,
+            grid_open: self.parts_grid_open,
             timelines: self.timelines.then(|| {
                 let (now, _) = self.shown_position;
                 (self.screen.timelines(), self.screen.progress(now))
@@ -3988,7 +3994,11 @@ impl App {
 
     /// A click on the Parts panel's `hit`.
     fn parts_click(&mut self, hit: PartsHit) {
+        // Every click but the chip's own closes the picker: picking a shape closes it, and so
+        // does a click anywhere off it.
+        self.parts_grid_open = hit == PartsHit::GridOpen && !self.parts_grid_open;
         match hit {
+            PartsHit::GridOpen | PartsHit::GridClose => {}
             PartsHit::Close => self.panel = None,
             PartsHit::Pin => {
                 self.panels_pinned = !self.panels_pinned;
@@ -4076,6 +4086,7 @@ impl App {
     /// Play or Shown button, gives the part that role and takes every other part on its column
     /// off the screen, keeping whether each is heard. Any other button does nothing.
     fn parts_right_click(&mut self, hit: PartsHit) {
+        self.parts_grid_open = false;
         if self.loaded.is_none() {
             return;
         }
@@ -5408,13 +5419,15 @@ impl App {
             }
             return;
         }
-        if let Some(parts) = self.parts_panel(&frame)
-            && parts.covers(wx, wy)
-        {
-            if let Some(hit) = parts.hit(wx, wy) {
-                self.parts_click(hit);
+        if let Some(parts) = self.parts_panel(&frame) {
+            if parts.covers(wx, wy) {
+                if let Some(hit) = parts.hit(wx, wy) {
+                    self.parts_click(hit);
+                }
+                return;
             }
-            return;
+            // A click off the panel closes the picker, as a click on it does.
+            self.parts_grid_open = false;
         }
         if frame.covers(wx, wy) {
             return;
@@ -6963,10 +6976,10 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
             app.practice = args.practice.clone();
             app.shown_position = (args.at_us, false);
             app.panel = args.panel;
-            app.parts_slim = args.parts_slim;
+            app.parts_slim = args.parts_slim.unwrap_or(app.parts_slim);
             app.panels_pinned = !args.panel_over;
             // The slim panel with the part in focus opened, so its controls are seen.
-            app.parts_opened = args
+            app.parts_opened = app
                 .parts_slim
                 .then(|| app.loaded.as_ref().map(Loaded::focus))
                 .flatten()
@@ -7295,6 +7308,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         panels_pinned: settings.display.panels_pinned,
         parts_slim: settings.display.parts_slim,
         parts_opened: Vec::new(),
+        parts_grid_open: false,
         timelines: args.timelines,
         screen_on: if SCREEN_ON_CHOICE {
             settings.display.screen_on()
