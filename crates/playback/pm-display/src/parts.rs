@@ -867,9 +867,9 @@ impl RowLayout<'_> {
             layer.push(dot, Kind::Dot { color }, None);
             left += side + s.pt(6.0);
         }
-        // On every layout, slim included: the picture tells the parts apart at a glance, so the
-        // name gives up its room.
-        {
+        // On the whole panel's layouts: the picture tells the parts apart at a glance, so the name
+        // gives up its room. The slim panel keeps its narrow room for the name.
+        if !self.slim {
             let side = (small_line * 0.9).max(s.pt(12.0)).min(line.h);
             kinds.push((
                 FRect::new(left, line.y + (line.h - side) / 2.0, side, side),
@@ -1148,11 +1148,7 @@ mod tests {
         ] {
             assert!(!has(hit), "{hit:?} gone");
         }
-        assert_eq!(
-            layout.kinds.len(),
-            list.len(),
-            "a kind picture on every row"
-        );
+        assert!(layout.kinds.is_empty(), "no kind pictures");
         let views = rect_of(&layout, PartsHit::Views);
         assert!(
             views.h < Scale::new(1.0, false).target(),
