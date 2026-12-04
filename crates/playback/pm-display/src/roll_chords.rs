@@ -348,7 +348,8 @@ pub(crate) fn draw_beats_across(
     (left, right): (f32, f32),
 ) -> Result<(), sdl3::Error> {
     canvas.set_blend_mode(BlendMode::Blend);
-    let in_view = beats_in_view(&map.beats, frame.now_us, frame.now_us + frame.lookahead_us);
+    let from = frame.now_us.saturating_sub(frame.past_us());
+    let in_view = beats_in_view(&map.beats, from, frame.now_us + frame.lookahead_us);
     for beat in in_view.iter().filter(|b| map.is_counted(b)) {
         canvas.set_draw_color(if beat.is_downbeat() { DOWNBEAT } else { BEAT });
         let y = frame.y_of(beat.time_us);

@@ -351,7 +351,7 @@ const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] 
                      [--column-name C:NAME]... [--speed PERCENT] \
                      [--transpose N] \
                      [--loop A,B] [--metronome] [--no-count-in] [--click-volume PERCENT] \
-                     [--lyrics on|off] [--chords on|off] [--roll-chords off|chart|detected|struck] [--beat-lines on|off] [--last-chord on|off] [--played-chord on|off] [--chord-split KEY] [--note-timing MS] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--timelines] [--no-timelines] [--drums] [--narrow-lanes on|off] \
+                     [--lyrics on|off] [--chords on|off] [--roll-chords off|chart|detected|struck] [--beat-lines on|off] [--hit-line on|off] [--last-chord on|off] [--played-chord on|off] [--chord-split KEY] [--note-timing MS] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--timelines] [--no-timelines] [--drums] [--narrow-lanes on|off] \
                      [--colors pitch|part] [--soft-colors on|off] [--api | --api-port N | --no-api] [SONG.mid | PACKAGE.pmpkg]\n       \
                      pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT] [--song-language TAG] [--song-language-list] \
                      [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--columns N] \
@@ -406,6 +406,8 @@ struct Args {
     roll_chords: RollChords,
     /// Whether a line falls across the columns at every beat at the start (`--beat-lines`).
     beat_lines: bool,
+    /// Whether notes are played as they cross a line above the keys at the start (`--hit-line`).
+    hit_line: bool,
     /// Whether the drum lanes stay at their narrowest at the start (`--narrow-lanes`).
     narrow_lanes: bool,
     /// Whether the chord that last reached the keyboard is named in each column's corner at the
@@ -615,6 +617,7 @@ fn parse_args(
         chords: settings.display.chords,
         roll_chords: settings.display.roll_chords(),
         beat_lines: settings.display.beat_lines,
+        hit_line: settings.display.hit_line,
         narrow_lanes: settings.display.narrow_lanes,
         last_chord: settings.display.last_chord,
         played_chord: settings.display.played_chord,
@@ -780,6 +783,13 @@ fn parse_args(
                     .and_then(|s| s.to_str())
                     .and_then(RollChords::from_name)
                     .context("--roll-chords needs off, chart, detected or struck")?;
+            }
+            Some("--hit-line") => {
+                args.hit_line = match it.next().as_ref().and_then(|s| s.to_str()) {
+                    Some("on") => true,
+                    Some("off") => false,
+                    _ => bail!("--hit-line needs on or off"),
+                };
             }
             Some("--beat-lines") => {
                 args.beat_lines = match it.next().as_ref().and_then(|s| s.to_str()) {
@@ -1652,6 +1662,7 @@ impl Loaded {
             soft_colors,
             roll_chords: RollChords::Off,
             beat_lines: false,
+            hit_line: false,
             last_chord: false,
             played_chord: None,
             song: &self.song,
@@ -1953,6 +1964,8 @@ struct App {
     roll_chords: RollChords,
     /// Whether a line falls across the columns at every beat (the View panel).
     beat_lines: bool,
+    /// Whether notes are played as they cross a line above the keys (the View panel).
+    hit_line: bool,
     /// Whether the chord that last reached the keyboard is named in each column's corner (the View
     /// panel).
     last_chord: bool,
@@ -3401,6 +3414,7 @@ impl App {
             controls,
             click_volume: self.practice.click_volume,
             last_chord: self.last_chord,
+            hit_line: self.hit_line,
             played_chord: self.played_chord_setting(),
             screen_on: SCREEN_ON_CHOICE.then_some(self.screen_on),
             column_names: self.column_names_shown(),
@@ -3607,6 +3621,7 @@ impl App {
             SideHit::Control(control) => self.control(control),
             SideHit::ClickVolume(up) => self.step_click_volume(up),
             SideHit::LastChord => self.toggle_last_chord(),
+            SideHit::HitLine => self.toggle_hit_line(),
             SideHit::PlayedChord => self.toggle_played_chord(),
             SideHit::ChordSplit(up) => self.step_chord_split(up),
             SideHit::NoteTiming(later) => self.step_note_timing(later),
@@ -3697,6 +3712,7 @@ impl App {
             spotlight,
             roll_chords: self.roll_chords,
             beat_lines: self.beat_lines,
+            hit_line: self.hit_line,
             last_chord: self.last_chord,
             played_chord: self.played_chord_name.as_deref(),
             ..l.shown(
@@ -4927,6 +4943,19 @@ impl App {
     }
 
     /// A line across the columns at every beat, or not (the View panel), remembered.
+    /// Notes played as they cross a line above the keys, or as they reach the keys (the View
+    /// panel), remembered.
+    fn toggle_hit_line(&mut self) {
+        self.hit_line = !self.hit_line;
+        let on = self.hit_line;
+        self.remember(|s| s.display.hit_line = on);
+        self.notify(say(if on {
+            "notice-hit-line-on"
+        } else {
+            "notice-hit-line-off"
+        }));
+    }
+
     fn toggle_beat_lines(&mut self) {
         self.beat_lines = !self.beat_lines;
         let on = self.beat_lines;
@@ -6380,6 +6409,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         chords_shown: args.chords,
         roll_chords: args.roll_chords,
         beat_lines: args.beat_lines,
+        hit_line: args.hit_line,
         last_chord: args.last_chord,
         played_chord: args.played_chord,
         chord_split: args.chord_split,

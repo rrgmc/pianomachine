@@ -27,8 +27,12 @@ pub struct Frame<'a> {
     pub keyboard: &'a Keyboard,
     /// Top of the falling area, in pixels.
     pub top: f32,
-    /// The line notes reach as they sound, in pixels.
+    /// The top of the keys, where notes leave the falling area, in pixels.
     pub hit_y: f32,
+    /// The line a note crosses as it sounds, in pixels: [`Frame::hit_y`], or with the hit line a
+    /// little above it, so a note goes on falling past the moment to play until it reaches the
+    /// keys.
+    pub line_y: f32,
     /// The moment shown, in microseconds.
     pub now_us: u64,
     /// How far ahead the falling area reaches, in microseconds.
@@ -367,10 +371,25 @@ impl Keys {
 }
 
 impl Frame<'_> {
-    /// The height of the moment `t_us`: [`Frame::hit_y`] now, [`Frame::top`] a lookahead ahead.
+    /// The height of the moment `t_us`: [`Frame::line_y`] now, [`Frame::top`] a lookahead ahead,
+    /// and a moment past falling on below the line, no lower than [`Frame::hit_y`].
     pub fn y_of(&self, t_us: u64) -> f32 {
-        let ahead = t_us.saturating_sub(self.now_us) as f32 / self.lookahead_us.max(1) as f32;
-        self.hit_y - ahead * (self.hit_y - self.top).max(1.0)
+        let ahead = (t_us as f64 - self.now_us as f64) / self.lookahead_us.max(1) as f64;
+        let y = f64::from(self.line_y) - ahead * f64::from((self.line_y - self.top).max(1.0));
+        (y as f32).min(self.hit_y)
+    }
+
+    /// How long a note takes to fall from the line to the keys, in microseconds: none without
+    /// the hit line.
+    pub fn past_us(&self) -> u64 {
+        let below = f64::from((self.hit_y - self.line_y).max(0.0));
+        let above = f64::from((self.line_y - self.top).max(1.0));
+        (below / above * self.lookahead_us as f64) as u64
+    }
+
+    /// Whether the moment `t_us` has fallen to the keys, out of the falling area.
+    pub fn gone(&self, t_us: u64) -> bool {
+        t_us.saturating_add(self.past_us()) <= self.now_us
     }
 }
 
@@ -459,8 +478,9 @@ impl PartView for PianoRoll {
             if note.drums {
                 continue;
             }
-            // A note that has ended is only in the list so a short drum hit stays lit.
-            if note.end_us <= frame.now_us {
+            // A note whose end has fallen to the keys is only in the list so a short drum hit
+            // stays lit.
+            if frame.gone(note.end_us) {
                 continue;
             }
             let Some(span) = frame.keyboard.span(note.key) else {
@@ -470,7 +490,8 @@ impl PartView for PianoRoll {
                 continue;
             }
             let color = paint.coloring.of(note.key);
-            let sounding = !paint.silent && note.start_us <= frame.now_us;
+            let sounding =
+                !paint.silent && note.start_us <= frame.now_us && frame.now_us < note.end_us;
             if sounding {
                 lit[usize::from(note.key)] = Some(color);
             }
@@ -527,7 +548,7 @@ pub(crate) fn pass_boxes<'a>(
 ) -> impl Iterator<Item = FRect> + 'a {
     notes
         .iter()
-        .filter(|note| !note.drums && note.end_us > frame.now_us)
+        .filter(|note| !note.drums && !frame.gone(note.end_us))
         .filter_map(move |note| {
             let span = frame.keyboard.span(note.key)?;
             keys.paints(span.black)
@@ -684,7 +705,10 @@ impl PartView for DrumLanes {
                 if !muted && frame.now_us < note.end_us.max(note.start_us + Self::FLASH_US) {
                     lit.lanes[slot] = Some(color);
                 }
-                continue;
+                // Past the hit line a hit falls on to the pads.
+                if frame.gone(note.start_us) {
+                    continue;
+                }
             }
             let level = HitLevel::of_velocity(note.velocity);
             let (fill, line) = match (paint.look, muted) {

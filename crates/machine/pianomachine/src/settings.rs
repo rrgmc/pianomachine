@@ -262,6 +262,9 @@ pub struct DisplaySettings {
     /// Whether a line falls across the columns at every beat, the bar's first in a color of its own
     /// (the View panel).
     pub beat_lines: bool,
+    /// Whether notes are played as they cross a line a little above the keys, falling on to them
+    /// after (the View panel), rather than as they reach the keys. Off at first.
+    pub hit_line: bool,
     /// Whether, with chords on the columns, the chord that last reached the keyboard is named in
     /// each column's top-right corner (the View panel).
     pub last_chord: bool,
@@ -305,6 +308,7 @@ impl Default for DisplaySettings {
             chords: false,
             roll_chords: RollChords::Off.name().to_owned(),
             beat_lines: false,
+            hit_line: false,
             last_chord: false,
             played_chord: false,
             chord_split: DEFAULT_CHORD_SPLIT,
