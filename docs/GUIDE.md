@@ -171,7 +171,10 @@ All parts can be shown as a **grid** instead: turn on **All parts as a grid** in
 View panel, or press **Shift+A**. Each kind of melodic instrument gets a box of its own (all the
 pianos in one, all the basses in another, the guitars, the strings, the voices and so on), each
 named at its top left with its parts' pictures, and each with its own keyboard fitted to what it
-plays, so the bass and the strings are not squeezed onto one wide keyboard. The drums take no box
+plays, so the bass and the strings are not squeezed onto one wide keyboard. A box's keyboard is
+shorter than the one under a column of your own, and its falling notes narrower, so that most of
+the box is the notes coming down; where a key or a note is too small for its letter, it is drawn
+without one. The drums take no box
 and no lanes: they are a row of **drum pads** across the foot of the grid, a band one line of
 text tall, each pad lighting up while its drum is being hit, so you can see what the kit is doing
 without giving it a quarter of the screen. Nothing falls into them. A pad carries its drum's name,
