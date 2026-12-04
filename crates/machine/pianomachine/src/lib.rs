@@ -3581,7 +3581,8 @@ impl App {
         let body_h =
             self.frame_size.1 - SongFrame::title_h(self.scale) - SongFrame::bar_h(self.scale);
         let width = PartsLayout::width_for(
-            self.scale,
+            &self.text,
+            (self.scale, words::locale()),
             (self.frame_size.0, body_h),
             &self.parts_view(&lines, named.as_deref()),
         );

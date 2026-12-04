@@ -417,7 +417,14 @@ themselves (`lyrics_alone`), and otherwise to no row, since `draw_columns` draws
 keeps the lyrics row and labels each column, a `Box` has its kind's label, a `Row` neither. Spots
 are moved from the row's pixels to the stage's, `draw_column_labels` adds to the labels rather
 than clearing them (`draw` clears them each frame), and `pad_hit` finds the row first.
-`box_lookahead` shortens a row's lookahead as it does a box's.
+`box_lookahead` shortens a row's lookahead as it does a box's. A row's columns are framed by
+`draw_column_frame` in `ROW_COLUMN_FRAME`, from the top of the row to its foot, keys included.
+
+In the Parts panel, `columns` lays the block out and `per_row_beside` says whether the columns a
+row fit the columns' own line: it measures both labels (`Text::small`) and both steppers
+(`ui::stepper_width`) against the body's width. `columns_h` asks the same, so the height reserved
+and the lines drawn agree; `content_height` and `density` therefore take the panel's body width,
+and `density` and `width_for` take the text and the locale to measure with.
 
 Each picture in a column's label is an `Icon` (the part's number, its kind and ink);
 `draw_column_number` returns where it drew each, kept in `Screen::icon_spots` (moved to the stage's

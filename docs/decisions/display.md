@@ -89,6 +89,15 @@ own parts (its own auto-fit too), and its name over it, so the arrangement reads
   does not carry it. It is independent of *All parts as a grid*: where the every column shows
   beside the columns played, it is the first of them and wraps with them; where it is a grid, the
   grid keeps its place and the columns played wrap in the room left.
+- **With more than one row, every column is framed around everything it holds**, its keys included,
+  in a quiet gray (2026-12-04). Side by side, one line of keys ran across the screen and told the
+  columns apart; in rows a column meets a different one on the row under it, and the thin line
+  between two columns was too little to read. The frame is drawn only on a row of columns, so the
+  one-row screen is unchanged.
+- **The columns a row stand beside the columns on one line where the panel is wide enough**, and on
+  a line of their own under them where it is not (2026-12-04). The panel measures both labels and
+  both steppers against the width it has, so a wide panel keeps the block one line high and a
+  narrow one, or a long word in another language, still reads.
 - **A box's notes fall as fast as on the whole stage, as a remembered switch** (*Boxes and rows at
   full speed*, the View panel, `--grid-speed`, on at first; 2026-12-04). It covers a row of columns
   too, which is short for the same reason a box is; one switch answers both, rather than two

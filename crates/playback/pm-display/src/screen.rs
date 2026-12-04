@@ -1454,6 +1454,19 @@ impl Screen {
                 (top, height, hit_y),
             )?;
         }
+        // On a row of columns, each column is framed around everything it holds, its keys
+        // included: the rows break the one line of keys that told the columns apart across the
+        // whole screen, and a column of one row meets a different one of the row under it.
+        if matches!(inside, Inside::Row) {
+            for board in boards {
+                draw_column_frame(
+                    canvas,
+                    board,
+                    (top, height - 1.0),
+                    (ROW_COLUMN_FRAME, ROW_COLUMN_FRAME_WIDTH),
+                )?;
+            }
+        }
         // A column whose keys the window squeezes too narrow to read says so, rather than a column
         // being refused: the player widens the window or takes a column away.
         for &board in drawn.iter().filter(|b| too_narrow(b)) {
@@ -2952,6 +2965,13 @@ fn draw_inner_frame(
     }
     Ok(())
 }
+
+/// The color of the frame around a column of [a row of columns](Shown::row_columns): quiet, as
+/// it is drawn around every column, but brighter than the line between two columns.
+const ROW_COLUMN_FRAME: Color = Color::RGB(124, 124, 142);
+
+/// How thick that frame is, in pixels.
+const ROW_COLUMN_FRAME_WIDTH: f32 = 2.0;
 
 /// How thick the frame around [the every column](Shown::every) is beside the others, in pixels:
 /// thinner than the cursor's, and in the every column's own color.

@@ -276,9 +276,17 @@ impl PartsLayout {
         scale.pt(points).min(width * 0.6)
     }
 
-    /// The roomiest density whose rows all fit a body `height` pixels high, with `view`'s parts.
+    /// The roomiest density whose rows all fit a body `height` pixels high, with `view`'s parts,
+    /// in a window `width` pixels wide, which says how wide the panel is and so whether the
+    /// columns' block takes one line or two.
     #[must_use]
-    pub fn density(scale: Scale, height: f32, view: &PartsView) -> Density {
+    pub fn density(
+        text: &Text,
+        (scale, locale): (Scale, Locale),
+        (width, height): (f32, f32),
+        view: &PartsView,
+    ) -> Density {
+        let words = crate::words::messages(locale);
         let header = SidePanel::at_right(FRect::new(0.0, 0.0, 100.0, height), 100.0, scale, false);
         let room = header.body.h;
         // The slim panel has no second line for the roles. Past compact the list scrolls: the
@@ -290,7 +298,8 @@ impl PartsLayout {
                 continue;
             }
             chosen = Some(d);
-            if Self::content_height(scale, d, view) <= room {
+            let body_w = Self::body_width(scale, (d, view.slim), width);
+            if Self::content_height(text, words, scale, (d, body_w), view) <= room {
                 break;
             }
         }
@@ -299,16 +308,33 @@ impl PartsLayout {
 
     /// The width the panel takes in a window `size`, between bars `height` apart.
     #[must_use]
-    pub fn width_for(scale: Scale, (width, height): (f32, f32), view: &PartsView) -> f32 {
-        Self::width(
-            scale,
-            (Self::density(scale, height, view), view.slim),
-            width,
-        )
+    pub fn width_for(
+        text: &Text,
+        (scale, locale): (Scale, Locale),
+        (width, height): (f32, f32),
+        view: &PartsView,
+    ) -> f32 {
+        let density = Self::density(text, (scale, locale), (width, height), view);
+        Self::width(scale, (density, view.slim), width)
     }
 
-    /// How tall everything under the header is in `density`.
-    fn content_height(scale: Scale, density: Density, view: &PartsView) -> f32 {
+    /// How wide the panel's body is in `density`, `slim` or not, in a window `width` pixels wide:
+    /// its width less the room either side of it.
+    fn body_width(scale: Scale, (density, slim): (Density, bool), width: f32) -> f32 {
+        let panel = Self::width(scale, (density, slim), width);
+        SidePanel::at_right(FRect::new(0.0, 0.0, panel, 100.0), panel, scale, false)
+            .body
+            .w
+    }
+
+    /// How tall everything under the header is in `density`, the panel's body `body_w` wide.
+    fn content_height(
+        text: &Text,
+        words: &Catalog,
+        scale: Scale,
+        (density, body_w): (Density, f32),
+        view: &PartsView,
+    ) -> f32 {
         let count = (view.parts.len() + usize::from(view.lyrics.is_some())) as f32;
         let rows = count * (row_h(scale, density) + row_gap(scale, density))
             + (0..view.parts.len())
@@ -320,7 +346,11 @@ impl PartsLayout {
         } else {
             0.0
         };
-        columns_h(scale, view) + rows + scale.pt(8.0) + scale.target() + by_channel
+        columns_h(text, words, scale, body_w, view)
+            + rows
+            + scale.pt(8.0)
+            + scale.target()
+            + by_channel
     }
 
     /// Lays out the panel at the right of `area`, `over` the stage or beside it, scrolled down by
@@ -336,7 +366,7 @@ impl PartsLayout {
     ) -> Self {
         let s = scale;
         let words = crate::words::messages(locale);
-        let density = Self::density(s, area.h, view);
+        let density = Self::density(text, (s, locale), (area.w, area.h), view);
         let width = Self::width(s, (density, view.slim), area.w);
         let panel = SidePanel::at_right(area, width, s, over);
         let t = s.target();
@@ -344,7 +374,8 @@ impl PartsLayout {
         let mut kinds = Vec::new();
         let mut notes = Vec::new();
         // A scroll kept from when the rows were longer is let go.
-        let scroll = scroll.min((Self::content_height(s, density, view) - panel.body.h).max(0.0));
+        let content_h = Self::content_height(text, words, s, (density, panel.body.w), view);
+        let scroll = scroll.min((content_h - panel.body.h).max(0.0));
         let top = panel.body.y - scroll;
         let (x, w) = (panel.body.x, panel.body.w);
         let mut y = top;
@@ -646,9 +677,9 @@ pub fn all_opened(view: &PartsView) -> bool {
 }
 
 /// How tall the columns' block at the top is, with the room under it: one line, or two where
-/// [the columns a row](per_row_shown) show under it.
-fn columns_h(scale: Scale, view: &PartsView) -> f32 {
-    let lines = if per_row_shown(view) {
+/// [the columns a row](per_row_shown) show and do not fit beside the columns in a block `w` wide.
+fn columns_h(text: &Text, words: &Catalog, scale: Scale, w: f32, view: &PartsView) -> f32 {
+    let lines = if per_row_shown(view) && !per_row_beside(text, words, scale, w, view) {
         2.0 * scale.target() + scale.pt(6.0)
     } else {
         scale.target()
@@ -660,6 +691,38 @@ fn columns_h(scale: Scale, view: &PartsView) -> f32 {
 /// column, since one column is one a row whatever the setting says.
 fn per_row_shown(view: &PartsView) -> bool {
     view.columns > 1
+}
+
+/// Whether the columns a row fit the same line as the columns in a block `w` pixels wide: both
+/// labels and both steppers, with the room between them. A narrow panel, or a long word, puts
+/// them on a line of their own under the columns instead.
+fn per_row_beside(text: &Text, words: &Catalog, scale: Scale, w: f32, view: &PartsView) -> bool {
+    if !per_row_shown(view) {
+        return false;
+    }
+    let columns = ui::stepper_width(scale, text, &view.columns.to_string())
+        + text.small().width(&words.msg(columns_key(view)));
+    let per_row = ui::stepper_width(scale, text, &per_row_value(words, view))
+        + text.small().width(&words.msg("panel-row-columns"));
+    w - 2.0 * scale.pt(12.0) >= columns + per_row + 3.0 * scale.gap()
+}
+
+/// The key of the columns' own label: the slim panel's line is too short for the whole name.
+fn columns_key(view: &PartsView) -> &'static str {
+    if view.slim {
+        "panel-columns-short"
+    } else {
+        "panel-columns"
+    }
+}
+
+/// What the columns a row stepper shows: how many, or *All* for every column on one row.
+fn per_row_value(words: &Catalog, view: &PartsView) -> String {
+    if view.row_columns == 0 {
+        words.msg("panel-row-columns-all").into_owned()
+    } else {
+        view.row_columns.to_string()
+    }
 }
 
 /// Lays out the columns' block at the top of the panel, at `y` across `x` to `x + w`: how many,
@@ -674,48 +737,56 @@ fn columns(
 ) -> f32 {
     let s = layer.scale;
     let t = s.target();
-    let h = columns_h(s, view) - s.pt(10.0);
+    let h = columns_h(text, words, s, w, view) - s.pt(10.0);
     layer.fill(FRect::new(x, y, w, h), theme::STAGE, s.pt(10.0));
     let inner = FRect::new(x + s.pt(12.0), y + s.pt(6.0), w - s.pt(24.0), t);
+    // The columns a row go at the right of the columns' own line where they fit beside them, and
+    // on a line of their own under them where they do not; the columns keep the room left.
+    let beside = per_row_beside(text, words, s, w, view);
+    let mut line = inner;
+    if per_row_shown(view) {
+        let own = if beside {
+            inner
+        } else {
+            FRect::new(inner.x, inner.y + t + s.pt(6.0), inner.w, t)
+        };
+        let value = per_row_value(words, view);
+        let right = layer.stepper(
+            text,
+            own,
+            &value,
+            (PartsHit::RowColumns(false), PartsHit::RowColumns(true)),
+        );
+        let label = words.msg("panel-row-columns");
+        let from = if beside {
+            (right - s.gap() - text.small().width(&label)).max(own.x)
+        } else {
+            own.x
+        };
+        layer.label(
+            FRect::new(from, own.y, (right - s.gap() - from).max(0.0), t),
+            &label,
+            Size::Small,
+            theme::INK,
+            if beside { Align::Right } else { Align::Left },
+        );
+        if beside {
+            line = FRect::new(inner.x, inner.y, (from - s.gap() - inner.x).max(0.0), t);
+        }
+    }
     let right = layer.stepper(
         text,
-        inner,
+        line,
         &view.columns.to_string(),
         (PartsHit::Columns(false), PartsHit::Columns(true)),
     );
     layer.label(
-        FRect::new(inner.x, inner.y, (right - s.gap() - inner.x).max(0.0), t),
-        // The slim panel's line is too short for the whole name.
-        &words.msg(if view.slim {
-            "panel-columns-short"
-        } else {
-            "panel-columns"
-        }),
+        FRect::new(line.x, line.y, (right - s.gap() - line.x).max(0.0), t),
+        &words.msg(columns_key(view)),
         Size::Small,
         theme::INK,
         Align::Left,
     );
-    if per_row_shown(view) {
-        let line = FRect::new(inner.x, inner.y + t + s.pt(6.0), inner.w, t);
-        let value = if view.row_columns == 0 {
-            words.msg("panel-row-columns-all").into_owned()
-        } else {
-            view.row_columns.to_string()
-        };
-        let right = layer.stepper(
-            text,
-            line,
-            &value,
-            (PartsHit::RowColumns(false), PartsHit::RowColumns(true)),
-        );
-        layer.label(
-            FRect::new(line.x, line.y, (right - s.gap() - line.x).max(0.0), t),
-            &words.msg("panel-row-columns"),
-            Size::Small,
-            theme::INK,
-            Align::Left,
-        );
-    }
     y + h + s.pt(10.0)
 }
 
@@ -1272,7 +1343,7 @@ mod tests {
     }
 
     #[test]
-    fn the_columns_a_row_show_under_the_columns_with_more_than_one() {
+    fn the_columns_a_row_show_beside_the_columns_or_on_a_line_under_them() {
         let lines = parts(4);
         let lay_out = |columns: u8, row_columns: u8| {
             PartsLayout::new(
@@ -1310,6 +1381,28 @@ mod tests {
             one.content_h < many.content_h,
             "the block is a line shorter without it"
         );
+        // A panel wide enough keeps them on the columns' own line.
+        let crowd = parts(12);
+        let wide = PartsLayout::new(
+            &Text::debug(),
+            (Scale::new(1.0, false), Locale::English),
+            FRect::new(0.0, 0.0, 1280.0, 720.0),
+            &PartsView {
+                columns: 3,
+                row_columns: 2,
+                ..view(&crowd)
+            },
+            false,
+            0.0,
+        );
+        assert!(wide.panel.rect.w > many.panel.rect.w, "a wider panel");
+        let per_row = rect_of(&wide, PartsHit::RowColumns(false));
+        let columns = rect_of(&wide, PartsHit::Columns(false));
+        assert!(
+            (per_row.y - columns.y).abs() < 0.5,
+            "on the columns' own line"
+        );
+        assert!(per_row.x > columns.x, "right of the columns");
     }
 
     #[test]
