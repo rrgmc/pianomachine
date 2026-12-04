@@ -15,6 +15,7 @@
 
 use std::path::{Path, PathBuf};
 
+use pm_display::LyricsPlace;
 use pm_song::Part;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -40,6 +41,50 @@ fn one() -> u8 {
 )]
 fn is_zero(n: &u8) -> bool {
     *n == 0
+}
+
+/// Where a view puts a song's lyrics: [`LyricsPlace`] as it is written, by name.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum LyricsPlaceSetting {
+    /// Where the View panel's switch puts them.
+    #[default]
+    Default,
+    /// On a column of their own.
+    Column,
+    /// Nowhere.
+    Off,
+}
+
+impl LyricsPlaceSetting {
+    /// Whether it is the place a song opens with, which is left out when written.
+    #[expect(
+        clippy::trivially_copy_pass_by_ref,
+        reason = "serde passes a reference"
+    )]
+    fn is_default(&self) -> bool {
+        *self == Self::Default
+    }
+}
+
+impl From<LyricsPlace> for LyricsPlaceSetting {
+    fn from(place: LyricsPlace) -> Self {
+        match place {
+            LyricsPlace::Default => Self::Default,
+            LyricsPlace::Column => Self::Column,
+            LyricsPlace::Off => Self::Off,
+        }
+    }
+}
+
+impl From<LyricsPlaceSetting> for LyricsPlace {
+    fn from(place: LyricsPlaceSetting) -> Self {
+        match place {
+            LyricsPlaceSetting::Default => Self::Default,
+            LyricsPlaceSetting::Column => Self::Column,
+            LyricsPlaceSetting::Off => Self::Off,
+        }
+    }
 }
 
 /// The song id of a MIDI file's bytes: the hex SHA-256, as the Package Builder's.
@@ -100,6 +145,9 @@ pub struct View {
     /// The column the Lyrics line is on, from 0; left out when the first.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub lyrics_column: u8,
+    /// Where the Lyrics line puts the lyrics; left out when the View panel's switch decides it.
+    #[serde(default, skip_serializing_if = "LyricsPlaceSetting::is_default")]
+    pub lyrics_place: LyricsPlaceSetting,
     /// Whether each drum lane is muted, in the lanes' order.
     #[serde(default)]
     pub drum_muted: Vec<bool>,
@@ -507,6 +555,7 @@ mod tests {
             column_names: Vec::new(),
             parts: vec![setting("Piano", &[0])],
             lyrics_column: 0,
+            lyrics_place: LyricsPlaceSetting::Default,
             drum_muted: Vec::new(),
             drum_solo: Vec::new(),
         }

@@ -198,6 +198,7 @@ panel-screen-on-always = Always
 
 ## The Parts panel.
 parts-lyrics = Lyrics
+parts-lyrics-default = Default
 parts-role-play = Play
 parts-role-shown = View
 parts-role-heard = Hear
