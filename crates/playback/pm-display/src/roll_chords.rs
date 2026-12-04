@@ -306,18 +306,20 @@ pub(crate) fn name_boxes<'a, S: AsRef<str>>(
     .collect()
 }
 
-/// The marks of `marks` `frame` shows, with their repeats ([`with_repeats`]).
+/// The marks of `marks` `frame` shows, with their repeats ([`with_repeats`]): those below the hit
+/// line too, still falling to the keys as the notes do ([`Frame::past_us`]).
 fn shown_marks<'a, S: AsRef<str>>(
     frame: &Frame,
     marks: &'a [(u64, u64, S)],
     map: &TempoMap,
 ) -> Vec<(u64, &'a str, bool)> {
+    let from = frame.now_us.saturating_sub(frame.past_us());
     let until = frame.now_us + frame.lookahead_us;
     with_repeats(
-        in_view(marks, frame.now_us, until),
+        in_view(marks, from, until),
         &map.beats,
         frame.lookahead_us / 2,
-        (frame.now_us, until),
+        (from, until),
     )
 }
 
@@ -458,6 +460,56 @@ mod tests {
         // Further on, the chord's start is below the view: its repeats keep their bars.
         let later = with_repeats(marks.into_iter(), &beats, 500, (700, 1_700));
         assert_eq!(later, [(800, "F", false), (1_600, "F", false)]);
+    }
+
+    #[test]
+    fn with_the_hit_line_a_chord_falls_on_past_it_to_the_keys() {
+        use crate::keyboard::{KeyRange, Keyboard};
+        use crate::view::DrumLane;
+        let keyboard = Keyboard::within(
+            KeyRange {
+                first: 48,
+                last: 72,
+            },
+            0.0,
+            300.0,
+        );
+        // The line at 400, the keys at 500: a lookahead of 1 s above, 250 ms below.
+        let frame = Frame {
+            keyboard: &keyboard,
+            top: 0.0,
+            hit_y: 500.0,
+            line_y: 400.0,
+            now_us: 1_000_000,
+            lookahead_us: 1_000_000,
+            drums: None,
+            muted_lanes: [false; DrumLane::ALL.len()],
+            names: true,
+            repeated_names: true,
+            chord_labels: &[],
+        };
+        let marks = [
+            (600_000u64, 700_000, "C"),
+            (900_000, 1_000_000, "Am/E"),
+            (1_500_000, 1_600_000, "G"),
+        ];
+        let map = TempoMap::default();
+        let shown: Vec<_> = shown_marks(&frame, &marks, &map)
+            .into_iter()
+            .map(|(t, name, _)| (t, name))
+            .collect();
+        assert_eq!(
+            shown,
+            [(900_000, "Am/E"), (1_500_000, "G")],
+            "100 ms past the line, still falling; 400 ms past it, gone"
+        );
+        // Without the line, it is gone as soon as it reaches the keys.
+        let plain = Frame {
+            line_y: 500.0,
+            ..frame
+        };
+        let shown: Vec<_> = shown_marks(&plain, &marks, &map);
+        assert_eq!(shown, [(1_500_000, "G", true)]);
     }
 
     #[test]
