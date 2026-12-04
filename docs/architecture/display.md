@@ -491,19 +491,24 @@ debug C runtime and break the link. Complex-script shaping and SVG glyphs are no
 - `BrowserLayout::new(text, frame, back)` lays out, with no drawing, what does not change from
   frame to frame (`BrowserFrame`: the window, the scale, the packages' names): a title row as the
   song screen's is high, with "Back to the song" at the right while one is open, the search field,
-  the filters (`SongFilter`: All, Recent, one per package, then a thin rule and one per
+  the filters (`SongFilter`: All, Recent, one per package, the folder of loose files when one is
+  open (`BrowserFrame::folder` names it), then a thin rule and one per
   favorites folder with a star; `BrowserFrame::packages` and `folders` name them) as chips that wrap onto
   more lines when they do not fit, the grid and table buttons (`BrowserHit::Table`, with
   `BrowserFrame::table` saying which shows) at the right of the filters' first line, and the songs.
-  As a table they are one column of lines (`columns` gives the title, artist, length and parts
-  columns), under a line naming the columns. The songs lie in as many columns as fit 340
+  The title row also carries "Open a file" and "Folder" (`BrowserHit::OpenFile` and `Folders`,
+  each shown when `BrowserFrame::open_file` / `open_folder` says so).
+  As a table they are one column of lines (`columns` gives the title, artist, play, sing, length
+  and parts columns), under a line naming the columns. The songs lie in as many columns as fit 340
   points each (`cols`) and as many whole lines as fit (`rows`); each row is at least the touch
   target high. `hit(count, x, y)` gives a `BrowserHit`: the search field, its clear cross, a
   filter, a song or its star by its place in view, or Back.
 - `draw_browser(canvas, text, (layout, locale), view)`: `BrowserView` gives the query, whether its
   caret shows, the filter chosen (its chip lit), the songs in view (`BrowserRow`: title, artist,
-  length, how many parts, whether starred, and a `problem` when it was found unplayable), the
+  length, how many parts, whether starred, a `problem` when it was found unplayable, and its two
+  scores, `play` and `sing`, each `None` until known), the
   selected one, the subtitle, what to say when no song shows, the footer and the messages, drawn
   over the bottom of the list. A row has a cover in a color from its title with its first letter
-  or digit, the title over the artist, the length over the parts at the right, and the star. A
+  or digit, the title over the artist, and at the right the scores over the length over the parts
+  (`scores` words the line, which is left out while neither score is known), and the star. A
   song found unplayable is drawn dimmed and marked "Unplayable", with the reason when selected.

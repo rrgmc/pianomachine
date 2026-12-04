@@ -165,6 +165,7 @@ mod pick;
 mod practice;
 mod register;
 mod settings;
+mod song_folder;
 mod song_language;
 mod touch;
 mod views;
@@ -191,7 +192,7 @@ use pm_display::{
     PartsLayout, PartsView, Role, RollChords, ScreenOn, SideHit, SidePanelLayout, SongFrame,
     Transport,
 };
-use pm_pkg::{Catalog, Grouping, Playable, SongEntry};
+use pm_pkg::{Catalog, Grouping, SongEntry};
 use pm_song::{NO_PART, Parts, Song};
 use rustysynth::SoundFont;
 use sdl3::event::{Event, WindowEvent};
@@ -378,6 +379,9 @@ struct Args {
     download: bool,
     /// Package folders from `--packages`, before `PM_PACKAGES` and the data folder's.
     packages: Vec<PathBuf>,
+    /// The folder of loose MIDI and KAR files from `--song-folder`, read for this run instead of
+    /// the folder remembered, and not remembered itself.
+    song_folder: Option<PathBuf>,
     song: Option<PathBuf>,
     play: bool,
     screenshot: Option<PathBuf>,
@@ -496,6 +500,8 @@ struct Args {
     /// Whether a screenshot of the song list shows its languages' list open
     /// (`--song-language-list`).
     song_language_list: bool,
+    /// Whether a browser screenshot shows the folders list open.
+    song_folder_list: bool,
     /// Whether that panel is the slim Parts panel, the part in focus opened (`--panel slim`).
     parts_slim: bool,
     /// Whether that panel lies over the notes rather than pinned beside them (`--panel-over`).
@@ -623,6 +629,7 @@ fn parse_args(
             .map(PathBuf::from),
         download: true,
         packages: Vec::new(),
+        song_folder: None,
         song: None,
         play: false,
         screenshot: None,
@@ -689,6 +696,7 @@ fn parse_args(
         table: false,
         song_language: None,
         song_language_list: false,
+        song_folder_list: false,
         keys_page: None,
     };
     let mut it = arguments.into_iter();
@@ -701,6 +709,9 @@ fn parse_args(
                 args.packages
                     .push(it.next().context("--packages needs a folder")?.into());
             }
+            Some("--song-folder") => {
+                args.song_folder = Some(it.next().context("--song-folder needs a folder")?.into());
+            }
             Some("--play") => args.play = true,
             Some("--table") => args.table = true,
             Some("--song-language") => {
@@ -711,6 +722,7 @@ fn parse_args(
                 );
             }
             Some("--song-language-list") => args.song_language_list = true,
+            Some("--song-folder-list") => args.song_folder_list = true,
             Some("--screenshot") => {
                 args.screenshot = Some(it.next().context("--screenshot needs a path")?.into());
             }
@@ -1081,6 +1093,16 @@ fn data_dir() -> Option<PathBuf> {
 
 /// The data folder's `packages` folder; on iOS the one in `Documents`, which the Files app shows,
 /// so a package can be copied in by hand.
+/// The folder of loose MIDI and KAR files to read: the first of the folders remembered, when it
+/// is still a folder. A folder that has gone is left in the list and simply not read.
+fn open_song_folder(settings: &settings::Settings) -> Option<PathBuf> {
+    settings
+        .song_folders
+        .first()
+        .map(PathBuf::from)
+        .filter(|dir| dir.is_dir())
+}
+
 fn default_packages_dir() -> Option<PathBuf> {
     if let Some(dirs) = ioscfg::dirs() {
         return Some(dirs.documents.join("packages"));
@@ -2084,7 +2106,7 @@ struct App {
     song_problem: Option<String>,
     catalog: Catalog,
     /// What the thread checking the catalog's songs finds, song by song, until it is done.
-    checks: Option<Receiver<(usize, Playable)>>,
+    checks: Option<Receiver<(usize, pm_pkg::Checked)>>,
     /// Where the data folder's packages go, for the hint when there are none, and where a package
     /// opened from outside is copied to.
     packages_dir: Option<PathBuf>,
@@ -2195,6 +2217,16 @@ struct App {
     language_list: Option<language::LanguageList>,
     /// The list of the songs' languages, opened from the song list's language chip, if it is.
     song_language_list: Option<song_language::SongLanguageList>,
+    /// The folders list, while it is open: where a folder of loose MIDI and KAR files is chosen,
+    /// and the folders read before are offered again.
+    song_folder_list: Option<song_folder::SongFolderList>,
+    /// Whether the system's folder dialog has been asked for and not yet shown.
+    song_folder_wanted: bool,
+    /// The folder dialog's answer, while it is open.
+    song_folder_pick: Option<std::sync::mpsc::Receiver<Option<PathBuf>>>,
+    /// The folder of loose MIDI and KAR files read into the catalog, when one is open: what
+    /// `--song-folder` named, or the folder remembered, until another is opened or it is closed.
+    song_folder: Option<PathBuf>,
     /// What the API asks of the main loop, while it serves.
     orders: Option<Receiver<machine::Order>>,
     /// The API serving, while it is on; dropping it stops listening.
@@ -2380,7 +2412,7 @@ impl App {
         match opened::place_package(path, &self.package_dirs, self.packages_dir.as_deref()) {
             Ok((package, placed)) => {
                 tracing::info!(package = %path.display(), ?placed, "package opened");
-                self.catalog = Catalog::scan(&self.package_dirs);
+                self.catalog = Catalog::scan_with(&self.package_dirs, self.song_folder.as_deref());
                 let language = self.browser.language.take();
                 self.browser = Browser::new(
                     &self.catalog,
@@ -2446,7 +2478,18 @@ impl App {
         let song = &self.catalog.songs[index];
         let package = &self.catalog.packages[song.package];
         let (title, artist, key) = (song.title.clone(), song.artist.clone(), song.key.clone());
+        // A loose file from a folder has no curated parts: it opens with the parts the Package
+        // Builder would suggest, as a file picked on its own does.
+        let folder = package.folder;
         let loaded = package.read(song.number).and_then(|(midi, entry)| {
+            if folder {
+                let song =
+                    Song::from_bytes(&midi).map_err(|source| pm_pkg::PackageError::Song {
+                        number: entry.number,
+                        source,
+                    })?;
+                return Ok(Loaded::suggested(song, midi, entry.title.clone()));
+            }
             Loaded::curated(midi.into(), Arc::new(entry), Grouping::Curated)
         });
         match loaded {
@@ -3121,6 +3164,9 @@ impl App {
         if let Some(list) = &self.song_language_list {
             return Some(list.view());
         }
+        if let Some(list) = &self.song_folder_list {
+            return Some(list.view());
+        }
         if let Some(preview) = &self.preview {
             return Some(preview.view());
         }
@@ -3152,6 +3198,10 @@ impl App {
             return true;
         }
         if let Some(list) = &mut self.song_language_list {
+            list.move_by(by);
+            return true;
+        }
+        if let Some(list) = &mut self.song_folder_list {
             list.move_by(by);
             return true;
         }
@@ -4071,18 +4121,26 @@ impl App {
                 && self.search_typing
                 && self.language_list.is_none()
                 && self.song_language_list.is_none()
+                && self.song_folder_list.is_none()
                 && self.preview.is_none())
     }
 
     /// The song list's layout in a frame of `canvas`.
     fn browser_layout(&self, canvas: &WindowCanvas) -> BrowserLayout {
         let (w, h) = canvas.output_size().unwrap_or((1280, 720));
+        // The folder of loose files is always the last package and gets a chip of its own, so it
+        // is left out of the packages' chips.
         let packages: Vec<String> = self
             .catalog
             .packages
             .iter()
+            .filter(|p| !p.folder)
             .map(|p| p.manifest.package.name.clone())
             .collect();
+        let folder = self
+            .catalog
+            .folder()
+            .map(|i| self.catalog.packages[i].manifest.package.name.clone());
         let folders: Vec<String> = self
             .browser
             .folders
@@ -4107,6 +4165,8 @@ impl App {
                 locale: words::locale(),
                 table: self.settings.display.song_table,
                 open_file: SONG_FILE_DIALOG,
+                open_folder: SONG_FILE_DIALOG,
+                folder: folder.as_deref(),
             },
             self.loaded.is_some(),
         )
@@ -4140,7 +4200,8 @@ impl App {
             _ if !self.browser.query.is_empty() => say("songs-no-match"),
             SongFilter::Recent => say("songs-no-recent"),
             SongFilter::Favorites(_) => say("songs-no-favorites"),
-            SongFilter::All | SongFilter::Package(_) => say("songs-no-match"),
+            SongFilter::Folder if self.catalog.folder().is_none() => say("songs-no-folder"),
+            SongFilter::All | SongFilter::Package(_) | SongFilter::Folder => say("songs-no-match"),
         }
     }
 
@@ -4183,13 +4244,21 @@ impl App {
             format!("    {}{back}", say("songs-keys"))
         };
         let footer = format!("{count}{unplayable}{keys}");
-        let subtitle = say_with(
-            "songs-subtitle",
-            &[
-                ("songs", self.catalog.songs.len().into()),
-                ("packages", self.catalog.packages.len().into()),
-            ],
-        );
+        // The folder of loose files is a package to the catalog, but not to the person reading
+        // how many packages their songs come from: it is named apart.
+        let packages = self.catalog.curated_packages();
+        let songs = self.catalog.songs.len();
+        let subtitle = match (self.catalog.folder().is_some(), packages) {
+            (false, _) => say_with(
+                "songs-subtitle",
+                &[("songs", songs.into()), ("packages", packages.into())],
+            ),
+            (true, 0) => say_with("songs-subtitle-folder", &[("songs", songs.into())]),
+            (true, _) => say_with(
+                "songs-subtitle-both",
+                &[("songs", songs.into()), ("packages", packages.into())],
+            ),
+        };
         let empty = self.browser_empty();
         let choices = self.choices();
         draw_browser(
@@ -4201,6 +4270,7 @@ impl App {
                 typing: self.wants_text()
                     && self.language_list.is_none()
                     && self.song_language_list.is_none()
+                    && self.song_folder_list.is_none()
                     && self.preview.is_none(),
                 filter: self.browser.filter,
                 language: self.browser.language.is_some(),
@@ -4254,6 +4324,22 @@ impl App {
             }
             return;
         }
+        if let Some(list) = &self.song_folder_list {
+            let view = list.view();
+            let hit = pm_display::browser_choice_hit(
+                &self.text,
+                (layout.size(), self.scale),
+                &view,
+                x,
+                y,
+            );
+            match hit {
+                ChoiceHit::Item(line) => self.pick_song_folder(line),
+                ChoiceHit::Outside => self.song_folder_list = None,
+                ChoiceHit::Inside => {}
+            }
+            return;
+        }
         let in_view = self
             .browser
             .results
@@ -4279,6 +4365,7 @@ impl App {
             Some(BrowserHit::Scrollbar) => self.press_scrollbar(layout, y),
             Some(BrowserHit::Back) => self.browsing = false,
             Some(BrowserHit::OpenFile) => self.want_song_file(),
+            Some(BrowserHit::Folders) => self.open_song_folder_list(),
             Some(BrowserHit::Table(table)) => self.remember(|s| s.display.song_table = table),
             Some(BrowserHit::Language) => {
                 self.song_language_list = Some(song_language::SongLanguageList::new(
@@ -4360,6 +4447,160 @@ impl App {
         }
     }
 
+    /// Opens the folders list, where a folder of loose MIDI and KAR files is chosen and the
+    /// folders read before are offered again.
+    fn open_song_folder_list(&mut self) {
+        self.preview = None;
+        self.song_folder_list = Some(song_folder::SongFolderList::new(
+            &song_folder::listed(&self.settings.song_folders, self.song_folder.as_deref()),
+            self.song_folder.is_some(),
+        ));
+    }
+
+    /// Does what line `line` of the folders list says, and closes it.
+    fn pick_song_folder(&mut self, line: usize) {
+        let Some(list) = &self.song_folder_list else {
+            return;
+        };
+        let Some(choice) = list.choice(line) else {
+            return;
+        };
+        self.song_folder_list = None;
+        match choice {
+            song_folder::Choice::Choose => self.want_song_folder(),
+            song_folder::Choice::Open(folder) => self.open_song_folder(&folder),
+            song_folder::Choice::Close => self.close_song_folder(),
+        }
+    }
+
+    /// A key pressed in the song list while the folders list is open: it takes every key.
+    fn song_folder_key(&mut self, key: Keycode) {
+        let Some(list) = &mut self.song_folder_list else {
+            return;
+        };
+        match key {
+            Keycode::Up => list.move_by(-1),
+            Keycode::Down => list.move_by(1),
+            Keycode::PageUp | Keycode::Home => list.move_by(isize::MIN / 2),
+            Keycode::PageDown | Keycode::End => list.move_by(isize::MAX / 2),
+            Keycode::Return | Keycode::KpEnter => {
+                let line = list.selected();
+                self.pick_song_folder(line);
+            }
+            Keycode::Escape => self.song_folder_list = None,
+            _ => {}
+        }
+    }
+
+    /// Asks for the system's folder dialog, which the next frame shows.
+    fn want_song_folder(&mut self) {
+        self.preview = None;
+        if self.song_folder_pick.is_none() {
+            self.song_folder_wanted = true;
+        }
+    }
+
+    /// Shows the system's folder dialog, when one was asked for, in the folder read last, else the
+    /// documents folder.
+    fn ask_song_folder(&mut self, window: &sdl3::video::Window) {
+        if !std::mem::take(&mut self.song_folder_wanted) {
+            return;
+        }
+        let (answer, answered) = std::sync::mpsc::channel();
+        let callback: sdl3::dialog::DialogCallback = Box::new(move |picked, _| {
+            let _ = answer.send(picked.ok().and_then(|folders| folders.into_iter().next()));
+        });
+        let start = self
+            .settings
+            .song_folders
+            .first()
+            .map(PathBuf::from)
+            .filter(|dir| dir.is_dir())
+            .or_else(|| {
+                directories::UserDirs::new()
+                    .and_then(|dirs| dirs.document_dir().map(Path::to_path_buf))
+                    .filter(|dir| dir.is_dir())
+            });
+        sdl3::dialog::show_open_folder_dialog(start, false, window, callback);
+        self.song_folder_pick = Some(answered);
+    }
+
+    /// Reads the folder the dialog gave, once it has answered; a cancelled dialog does nothing.
+    fn poll_song_folder(&mut self) {
+        let Some(answered) = &self.song_folder_pick else {
+            return;
+        };
+        let picked = match answered.try_recv() {
+            Ok(picked) => picked,
+            Err(TryRecvError::Empty) => return,
+            Err(TryRecvError::Disconnected) => None,
+        };
+        self.song_folder_pick = None;
+        if let Some(folder) = picked {
+            self.open_song_folder(&folder);
+        }
+    }
+
+    /// Reads `folder`'s loose MIDI and KAR files into the catalog, shows them under the folder's
+    /// filter, and remembers it as the folder open, so the next run opens it again.
+    fn open_song_folder(&mut self, folder: &Path) {
+        self.browsing = true;
+        self.preview = None;
+        let folders = song_folder::remembered(&self.settings.song_folders, folder);
+        self.remember(|s| s.song_folders = folders);
+        self.song_folder = Some(folder.to_path_buf());
+        self.rescan_catalog();
+        match self.catalog.folder() {
+            Some(package) => {
+                let count = self.catalog.packages[package].manifest.songs.len();
+                if count == 0 {
+                    self.notify(song_folder::no_songs(folder));
+                } else {
+                    self.notify(say_with(
+                        "song-folder-opened",
+                        &[
+                            ("folder", views::short_path(folder).into()),
+                            ("count", count.into()),
+                        ],
+                    ));
+                }
+                self.browser.set_filter(&self.catalog, SongFilter::Folder);
+            }
+            // The folder could not be read; `rescan_catalog` has already said why.
+            None => self.browser.set_filter(&self.catalog, SongFilter::All),
+        }
+    }
+
+    /// Takes the folder of loose files out of the catalog and forgets that it was open, keeping it
+    /// in the folders list to open again.
+    fn close_song_folder(&mut self) {
+        let Some(closed) = self.song_folder.take() else {
+            return;
+        };
+        // It stays in the folders list to open again, no longer at the front of it, so the next
+        // run does not open it on its own.
+        let closed = closed.to_string_lossy().into_owned();
+        let mut folders = self.settings.song_folders.clone();
+        folders.retain(|f| *f != closed);
+        folders.push(closed);
+        self.remember(|s| s.song_folders = folders);
+        self.rescan_catalog();
+        if self.browser.filter == SongFilter::Folder {
+            self.browser.set_filter(&self.catalog, SongFilter::All);
+        } else {
+            self.browser.set_filter(&self.catalog, self.browser.filter);
+        }
+    }
+
+    /// Reads the packages and the folder of loose files again, keeps the problems found, and
+    /// starts checking the songs afresh.
+    fn rescan_catalog(&mut self) {
+        self.catalog = Catalog::scan_with(&self.package_dirs, self.song_folder.as_deref());
+        self.problems.extend(self.catalog.problems.iter().cloned());
+        self.checks = None;
+        self.check_songs();
+    }
+
     /// Checks whether each song of the catalog plays, on a thread, so the browser can mark those
     /// that do not before they are opened; [`App::collect_checks`] records what it finds.
     fn check_songs(&mut self) {
@@ -4389,7 +4630,7 @@ impl App {
         };
         loop {
             match checks.try_recv() {
-                Ok((index, playable)) => self.catalog.set_playable(index, playable),
+                Ok((index, checked)) => self.catalog.set_checked(index, checked),
                 Err(std::sync::mpsc::TryRecvError::Empty) => break,
                 Err(std::sync::mpsc::TryRecvError::Disconnected) => {
                     tracing::info!(unplayable = self.catalog.unplayable(), "songs checked");
@@ -4403,10 +4644,15 @@ impl App {
     /// A key pressed in the song list, with `keymod` held. Returns `false` to quit.
     fn browser_key(&mut self, key: Keycode, keymod: Mod, grid: Grid) -> bool {
         let ctrl = keymod.intersects(Mod::LCTRLMOD | Mod::RCTRLMOD | Mod::LGUIMOD | Mod::RGUIMOD);
+        let shift = keymod.intersects(Mod::LSHIFTMOD | Mod::RSHIFTMOD);
         let line = grid.cols.max(1) as isize;
         let page = line * grid.rows.max(1) as isize;
         if self.song_language_list.is_some() {
             self.song_language_key(key);
+            return true;
+        }
+        if self.song_folder_list.is_some() {
+            self.song_folder_key(key);
             return true;
         }
         if self.preview.is_some() {
@@ -4429,6 +4675,7 @@ impl App {
                 self.browser.step_language(&self.catalog, false);
                 self.remember_song_language();
             }
+            Keycode::O if ctrl && shift && SONG_FILE_DIALOG => self.open_song_folder_list(),
             Keycode::O if ctrl && SONG_FILE_DIALOG => self.want_song_file(),
             Keycode::D if ctrl => {
                 if let Some(index) = self.browser.selected_song() {
@@ -5026,6 +5273,7 @@ impl App {
         }
         self.language_list.is_some()
             || self.song_language_list.is_some()
+            || self.song_folder_list.is_some()
             || self.preview.is_some()
             || self.views_menu.is_some()
             || self.favorites_menu.is_some()
@@ -6480,13 +6728,16 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
             let mut found = Vec::new();
             app.catalog
                 .checker()
-                .run(|index, playable| found.push((index, playable)));
-            for (index, playable) in found {
-                app.catalog.set_playable(index, playable);
+                .run(|index, checked| found.push((index, checked)));
+            for (index, checked) in found {
+                app.catalog.set_checked(index, checked);
             }
             app.browser.set_query(&app.catalog, args.search.clone());
             app.browser
                 .set_language(&app.catalog, args.song_language.clone());
+            if args.song_folder_list {
+                app.open_song_folder_list();
+            }
             if args.song_language_list {
                 app.song_language_list = Some(song_language::SongLanguageList::new(
                     app.catalog.languages(),
@@ -6751,7 +7002,12 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
     problems.extend(
         font_problem.map(|problem| problem.said(pm_display::words::messages(words::locale()))),
     );
-    let catalog = Catalog::scan(&dirs);
+    let folder = args
+        .song_folder
+        .clone()
+        .filter(|dir| dir.is_dir())
+        .or_else(|| open_song_folder(&settings));
+    let catalog = Catalog::scan_with(&dirs, folder.as_deref());
     tracing::info!(
         packages = catalog.packages.len(),
         songs = catalog.songs.len(),
@@ -6844,6 +7100,10 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         keys_page: None,
         language_list: None,
         song_language_list: None,
+        song_folder_list: None,
+        song_folder_wanted: false,
+        song_folder_pick: None,
+        song_folder: folder,
         orders: None,
         api: None,
         api_port: args.api_port.unwrap_or(pm_api::DEFAULT_PORT),
@@ -7198,6 +7458,8 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         app.poll_favorites_file();
         app.ask_song_file(canvas.window());
         app.poll_song_file();
+        app.ask_song_folder(canvas.window());
+        app.poll_song_folder();
         app.ask_bank_file(canvas.window());
         app.poll_bank_pick();
         app.poll_bank_load();

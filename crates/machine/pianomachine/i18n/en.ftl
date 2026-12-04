@@ -71,7 +71,7 @@ keys-midi-level = the song quieter / louder on the device
 
 ## The song list
 
-songs-keys = Type to search  Arrows choose  Enter play  Ctrl+O open a file  Ctrl+D star  Ctrl+Left/Right filter  Ctrl+Up/Down language of the songs  Esc quit  Ctrl+L language
+songs-keys = Type to search  Arrows choose  Enter play  Ctrl+O open a file  Ctrl+Shift+O a folder  Ctrl+D star  Ctrl+Left/Right filter  Ctrl+Up/Down language of the songs  Esc quit  Ctrl+L language
 songs-count = { $shown } of { $total ->
     [one] { $total } song
    *[other] { $total } songs
@@ -87,6 +87,18 @@ songs-subtitle = { $songs ->
     [one] 1 package
    *[other] { $packages } packages
  }
+# The same, with the loose files of a folder among them.
+songs-subtitle-folder = { $songs ->
+    [one] 1 song
+   *[other] { $songs } songs
+ } in a folder
+songs-subtitle-both = { $songs ->
+    [one] 1 song
+   *[other] { $songs } songs
+ } in { $packages ->
+    [one] 1 package
+   *[other] { $packages } packages
+ } and a folder
 songs-none-files = No songs yet: copy .pmpkg packages into the PianoMachine folder in the Files app
 songs-no-match = No song matches.
 songs-no-recent = The songs you open show here.
@@ -149,6 +161,18 @@ pick-sing = Singing along: { $score } of 10
 pick-sing-none = Singing along: no words
 pick-open = Open it
 pick-another = Choose another file
+
+## The folder of loose files
+
+song-folder-title = Songs from a folder
+song-folder-choose = Choose a folder…
+song-folder-close = Close the folder
+song-folder-opened = { $folder }: { $count ->
+    [one] 1 song
+   *[other] { $count } songs
+}
+song-folder-empty = No MIDI or KAR file in { $folder }
+songs-no-folder = No folder is open: choose one with Folder.
 
 ## The status line
 

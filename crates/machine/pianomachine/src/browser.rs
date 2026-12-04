@@ -86,6 +86,13 @@ impl Browser {
                 .into_iter()
                 .filter(|&i| catalog.songs[i].package == package)
                 .collect(),
+            SongFilter::Folder => match catalog.folder() {
+                Some(package) => found
+                    .into_iter()
+                    .filter(|&i| catalog.songs[i].package == package)
+                    .collect(),
+                None => Vec::new(),
+            },
         };
         if let Some(language) = &self.language {
             self.results
@@ -135,17 +142,20 @@ impl Browser {
         self.set_language(catalog, language);
     }
 
-    /// Steps to the next filter, or the one before when `back`: All, Recent, each package, then
-    /// each favorites folder, round again, as the chips lie.
+    /// Steps to the next filter, or the one before when `back`: All, Recent, each package, the
+    /// folder of loose files when one is open, then each favorites folder, round again, as the
+    /// chips lie.
     pub fn step_filter(&mut self, catalog: &Catalog, back: bool) {
         let folders = self.folders.len();
-        let packages = catalog.packages.len();
-        let count = 2 + folders + packages;
+        let packages = catalog.curated_packages();
+        let loose = usize::from(catalog.folder().is_some());
+        let count = 2 + packages + loose + folders;
         let now = match self.filter {
             SongFilter::All => 0,
             SongFilter::Recent => 1,
             SongFilter::Package(p) => 2 + p.min(packages.saturating_sub(1)),
-            SongFilter::Favorites(f) => 2 + packages + f.min(folders.saturating_sub(1)),
+            SongFilter::Folder => 2 + packages,
+            SongFilter::Favorites(f) => 2 + packages + loose + f.min(folders.saturating_sub(1)),
         };
         let next = if back {
             (now + count - 1) % count
@@ -156,7 +166,8 @@ impl Browser {
             0 => SongFilter::All,
             1 => SongFilter::Recent,
             p if p < 2 + packages => SongFilter::Package(p - 2),
-            f => SongFilter::Favorites(f - 2 - packages),
+            p if p < 2 + packages + loose => SongFilter::Folder,
+            f => SongFilter::Favorites(f - 2 - packages - loose),
         };
         self.set_filter(catalog, filter);
     }
@@ -352,6 +363,8 @@ impl Browser {
                         Playable::No(why) => Some(why.clone()),
                         Playable::Yes | Playable::Unchecked => None,
                     },
+                    play: song.play,
+                    sing: song.sing,
                 }
             })
             .collect();
@@ -532,6 +545,42 @@ mod tests {
     }
 
     #[test]
+    fn the_folder_of_loose_files_is_a_filter_after_the_packages() {
+        let mut catalog = catalog();
+        let manifest = |id: &str| {
+            serde_json::from_str(&format!(
+                r#"{{"format": 1, "package": {{"id": "{id}", "name": "{id}", "version": "1"}}, "songs": []}}"#
+            ))
+            .unwrap()
+        };
+        catalog.packages = vec![
+            pm_pkg::Package {
+                path: "p.pmpkg".into(),
+                manifest: manifest("p"),
+                folder: false,
+            },
+            pm_pkg::Package {
+                path: "/songs".into(),
+                manifest: manifest("folder:/songs"),
+                folder: true,
+            },
+        ];
+        let mut b = Browser::new(&catalog, Vec::new(), folders(&["Favorites"]));
+        for expected in [
+            SongFilter::Recent,
+            SongFilter::Package(0),
+            SongFilter::Folder,
+            SongFilter::Favorites(0),
+            SongFilter::All,
+        ] {
+            b.step_filter(&catalog, false);
+            assert_eq!(b.filter, expected);
+        }
+        b.step_filter(&catalog, true);
+        assert_eq!(b.filter, SongFilter::Favorites(0), "and back again");
+    }
+
+    #[test]
     fn the_filters_step_round_the_packages_then_the_folders() {
         let mut catalog = catalog();
         let manifest = serde_json::from_str(
@@ -541,6 +590,7 @@ mod tests {
         catalog.packages = vec![pm_pkg::Package {
             path: "p.pmpkg".into(),
             manifest,
+            folder: false,
         }];
         let mut b = Browser::new(&catalog, Vec::new(), folders(&["Favorites", "Bach"]));
         b.step_filter(&catalog, false);

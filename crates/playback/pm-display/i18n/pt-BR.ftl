@@ -77,12 +77,19 @@ browser-unplayable = Não toca
 browser-unplayable-why = Não toca: { $problem }
 browser-back = Voltar à música
 browser-open-file = Abrir um arquivo
+browser-folders = Pasta
 browser-all = Todas
 browser-recent = Recentes
 browser-column-title = Título
 browser-column-artist = Artista
+browser-column-play = Tocar
+browser-column-sing = Cantar
 browser-column-length = Duração
 browser-column-parts = Partes
+# Quão bem a música serve para tocar junto, e a letra para cantar junto, cada uma de 10.
+browser-score-play = Tocar { $play }
+browser-score-sing = Cantar { $sing }
+browser-score-both = Tocar { $play } · Cantar { $sing }
 browser-parts = { $count ->
     [one] 1 parte
    *[other] { $count } partes

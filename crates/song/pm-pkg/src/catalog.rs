@@ -3,13 +3,18 @@
 //! Packages are read in place: only their manifests are held. A package that fails to open is
 //! named in [`Catalog::problems`] with its reason, and the others load.
 //!
+//! A folder of loose MIDI and KAR files is read as a package too ([`Package::open_folder`]), so
+//! the songs a person points the app at sit in the catalog beside the curated ones.
+//!
 //! Whether each song plays is found later, by a [`Checker`] that reads every song's MIDI as
 //! [`Package::load`] would, away from the catalog so it can run on a thread while the list is
-//! already in use; its findings are recorded with [`Catalog::set_playable`].
+//! already in use; its findings are recorded with [`Catalog::set_checked`]. The checker also works
+//! out what a package did not say: how well a song suits playing along, how long it plays and how
+//! many parts it has.
 
 use std::path::{Path, PathBuf};
 
-use crate::{EXTENSION, Package};
+use crate::{EXTENSION, Package, SongEntry};
 
 /// One song as the catalog lists it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -32,6 +37,12 @@ pub struct CatalogSong {
     /// What names it wherever it is: its MIDI file's content hash, or else its package's id and
     /// its number. The song list's Recent and Favorites keep it.
     pub key: String,
+    /// How well it suits playing along, 0 to 10: what its package scored it, or what the
+    /// [`Checker`] worked out. `None` until it is known.
+    pub play: Option<u8>,
+    /// How well its words serve singing along, 0 to 10, the same way. `None` when it has no words,
+    /// or until it is known.
+    pub sing: Option<u8>,
     /// Title and artist, [`fold`]ed, for searching.
     folded: String,
 }
@@ -55,6 +66,8 @@ impl CatalogSong {
             parts: 0,
             language: None,
             key: format!("{package}#{number}"),
+            play: None,
+            sing: None,
             folded,
         }
     }
@@ -85,32 +98,116 @@ pub struct Catalog {
     playable: Vec<Playable>,
 }
 
+/// What checking one song found: whether it plays, and what its package did not say.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Checked {
+    /// Whether it plays.
+    pub playable: Playable,
+    /// How well it suits playing along, 0 to 10, when the catalog did not already know.
+    pub play: Option<u8>,
+    /// How well its words serve singing along, 0 to 10; `None` when it has no words, or when the
+    /// catalog already knew.
+    pub sing: Option<u8>,
+    /// How long it plays, in milliseconds, when its package did not say.
+    pub duration_ms: Option<u32>,
+    /// How many parts it has, when its package did not say.
+    pub parts: Option<usize>,
+}
+
 /// Checks songs of a catalog by loading each, holding what it needs so it can be sent to a
 /// thread: [`Catalog::checker`] makes one.
 #[derive(Debug, Clone)]
 pub struct Checker {
     packages: Vec<Package>,
-    /// Each song's package and number, in the catalog's order.
-    songs: Vec<(usize, u32)>,
+    /// Each song's package, number, and whether it still wants a score, in the catalog's order.
+    songs: Vec<(usize, u32, bool)>,
 }
 
 impl Checker {
     /// Loads every song, in the catalog's order (by title, so the top of the list is known
-    /// first), and calls `found` with its index into [`Catalog::songs`] and whether it plays.
-    pub fn run(&self, mut found: impl FnMut(usize, Playable)) {
-        for (index, &(package, number)) in self.songs.iter().enumerate() {
-            let playable = match self.packages[package].load(number) {
-                Ok(_) => Playable::Yes,
+    /// first), and calls `found` with its index into [`Catalog::songs`] and what it found.
+    pub fn run(&self, mut found: impl FnMut(usize, Checked)) {
+        for (index, &(package, number, score)) in self.songs.iter().enumerate() {
+            let package = &self.packages[package];
+            let mut checked = Checked::default();
+            match package.read(number) {
+                Ok((midi, entry)) => {
+                    let mut words = false;
+                    checked.playable = match crate::prepare_as(&midi, &entry, package.grouping()) {
+                        Ok(loaded) => {
+                            words = !loaded.song.lyrics.is_empty();
+                            if package.folder {
+                                checked.duration_ms = Some(
+                                    u32::try_from(loaded.song.duration_us / 1000)
+                                        .unwrap_or(u32::MAX),
+                                );
+                            }
+                            Playable::Yes
+                        }
+                        Err(e) => {
+                            tracing::info!(
+                                package = %package.path.display(),
+                                song = number,
+                                "unplayable: {e}"
+                            );
+                            Playable::No(e.to_string())
+                        }
+                    };
+                    if score && checked.playable == Playable::Yes {
+                        self.score(package, &entry, &midi, words, &mut checked);
+                    }
+                }
                 Err(e) => {
                     tracing::info!(
-                        package = %self.packages[package].path.display(),
+                        package = %package.path.display(),
                         song = number,
                         "unplayable: {e}"
                     );
-                    Playable::No(e.to_string())
+                    checked.playable = Playable::No(e.to_string());
                 }
+            }
+            found(index, checked);
+        }
+    }
+
+    /// Scores song `entry` of `package`, read as `midi`, into `checked`: how well it suits playing
+    /// along and how well its words serve singing along.
+    ///
+    /// A loose file has no curated parts, so it is scored with the parts the Package Builder would
+    /// suggest for it, as the song list scores a file picked on its own; how many those are is the
+    /// song's part count, since that is what it plays with.
+    fn score(
+        &self,
+        package: &Package,
+        entry: &SongEntry,
+        midi: &[u8],
+        words: bool,
+        checked: &mut Checked,
+    ) {
+        let entry = if package.folder {
+            let Ok(song) = pm_song::Song::from_bytes(midi) else {
+                return;
             };
-            found(index, playable);
+            let mut suggested = crate::spec::suggested_entry(song, entry.title.clone());
+            suggested.number = entry.number;
+            checked.parts = Some(suggested.parts.len());
+            std::borrow::Cow::Owned(suggested)
+        } else {
+            std::borrow::Cow::Borrowed(entry)
+        };
+        match crate::spec::score(&entry, midi) {
+            Ok(suitability) => checked.play = Some(suitability.value),
+            Err(e) => {
+                tracing::debug!(song = entry.number, "not scored: {e}");
+                return;
+            }
+        }
+        if !words {
+            return;
+        }
+        match crate::spec::score_lyrics(&entry, midi) {
+            Ok(lyrics) => checked.sing = Some(lyrics.value),
+            Err(e) => tracing::debug!(song = entry.number, "words not scored: {e}"),
         }
     }
 }
@@ -118,7 +215,29 @@ impl Checker {
 impl Catalog {
     /// Reads every `.pmpkg` directly inside each of `dirs`. A package whose id was already found
     /// in an earlier one is skipped and reported.
+    #[must_use]
     pub fn scan(dirs: &[PathBuf]) -> Self {
+        Self::scan_with(dirs, None)
+    }
+
+    /// As [`Catalog::scan`], with the loose MIDI and KAR files of `folder`, if one is open, as a
+    /// package of their own ([`Package::open_folder`]). A folder that cannot be read is reported
+    /// and the packages still load.
+    #[must_use]
+    pub fn scan_with(dirs: &[PathBuf], folder: Option<&Path>) -> Self {
+        let mut catalog = Self::scan_packages(dirs);
+        if let Some(folder) = folder {
+            catalog.add_folder(folder);
+        }
+        catalog.songs.sort_by(|a, b| {
+            fold(&a.title)
+                .cmp(&fold(&b.title))
+                .then_with(|| a.artist.cmp(&b.artist))
+        });
+        catalog
+    }
+
+    fn scan_packages(dirs: &[PathBuf]) -> Self {
         let mut catalog = Self::default();
         for dir in dirs {
             let entries = match std::fs::read_dir(dir) {
@@ -139,12 +258,47 @@ impl Catalog {
                 catalog.add(&path);
             }
         }
-        catalog.songs.sort_by(|a, b| {
-            fold(&a.title)
-                .cmp(&fold(&b.title))
-                .then_with(|| a.artist.cmp(&b.artist))
-        });
         catalog
+    }
+
+    /// Reads `path` as a folder of loose files and adds its songs; the songs are not sorted here,
+    /// which [`Catalog::scan_with`] does once at the end.
+    fn add_folder(&mut self, path: &Path) {
+        let package = match Package::open_folder(path) {
+            Ok(package) => package,
+            Err(e) => {
+                tracing::warn!(folder = %path.display(), "folder refused: {e}");
+                self.problems.push(format!("{}: {e}", file_name(path)));
+                return;
+            }
+        };
+        let index = self.packages.len();
+        for song in &package.manifest.songs {
+            let mut entry = CatalogSong::new(index, song.number, &song.title, None);
+            // Where the file is: the same song is the same favorite whichever run found it, and
+            // two folders holding a file of one name are two songs.
+            entry.key = format!("file:{}", path.join(&song.file).display());
+            self.songs.push(entry);
+        }
+        tracing::info!(
+            folder = %path.display(),
+            songs = package.manifest.songs.len(),
+            "folder loaded"
+        );
+        self.packages.push(package);
+    }
+
+    /// Which of [`Catalog::packages`] is the folder of loose files, when one is open.
+    #[must_use]
+    pub fn folder(&self) -> Option<usize> {
+        self.packages.iter().position(|p| p.folder)
+    }
+
+    /// How many of [`Catalog::packages`] are `.pmpkg` files. The folder of loose files, when one
+    /// is open, is always the last package, so these are the packages before it.
+    #[must_use]
+    pub fn curated_packages(&self) -> usize {
+        self.packages.iter().filter(|p| !p.folder).count()
     }
 
     fn add(&mut self, path: &Path) {
@@ -179,6 +333,8 @@ impl Catalog {
                 .content_hash
                 .clone()
                 .unwrap_or_else(|| format!("{}#{}", package.manifest.package.id, song.number));
+            entry.play = scored(song.suitability.as_ref());
+            entry.sing = scored(song.lyrics_suitability.as_ref());
             self.songs.push(entry);
         }
         tracing::info!(
@@ -190,11 +346,15 @@ impl Catalog {
     }
 
     /// A checker for every song, to run on a thread; record what it finds with
-    /// [`Catalog::set_playable`].
+    /// [`Catalog::set_checked`].
     pub fn checker(&self) -> Checker {
         Checker {
             packages: self.packages.clone(),
-            songs: self.songs.iter().map(|s| (s.package, s.number)).collect(),
+            songs: self
+                .songs
+                .iter()
+                .map(|s| (s.package, s.number, s.play.is_none()))
+                .collect(),
         }
     }
 
@@ -204,15 +364,26 @@ impl Catalog {
         self.playable.get(index).unwrap_or(UNCHECKED)
     }
 
-    /// Records whether song `index` plays.
-    pub fn set_playable(&mut self, index: usize, playable: Playable) {
-        if index >= self.songs.len() {
+    /// Records what checking song `index` found: whether it plays, and anything its package did
+    /// not say, which is only filled in and never overwritten with nothing.
+    pub fn set_checked(&mut self, index: usize, checked: Checked) {
+        let Some(song) = self.songs.get_mut(index) else {
             return;
+        };
+        if checked.play.is_some() {
+            song.play = checked.play;
+            song.sing = checked.sing;
+        }
+        if let Some(duration_ms) = checked.duration_ms {
+            song.duration_ms = duration_ms;
+        }
+        if let Some(parts) = checked.parts {
+            song.parts = parts;
         }
         if self.playable.len() <= index {
             self.playable.resize(index + 1, Playable::Unchecked);
         }
-        self.playable[index] = playable;
+        self.playable[index] = checked.playable;
     }
 
     /// How many songs were found not to play.
@@ -259,6 +430,11 @@ pub fn language_of(tag: &str) -> Option<String> {
     let primary = tag.trim().split(['-', '_']).next()?;
     (!primary.is_empty() && primary.chars().all(|c| c.is_ascii_alphabetic()))
         .then(|| primary.to_ascii_lowercase())
+}
+
+/// The 0-to-10 score a manifest's suitability holds, or `None` when it has none or does not read.
+fn scored(value: Option<&serde_json::Value>) -> Option<u8> {
+    value?.get("value")?.as_u64()?.try_into().ok()
 }
 
 fn is_package(path: &Path) -> bool {
@@ -448,10 +624,10 @@ mod tests {
         assert_eq!(c.songs.len(), 2, "{:?}", c.problems);
         assert_eq!(c.playable(0), &Playable::Unchecked);
         let mut found = Vec::new();
-        c.checker().run(|i, p| found.push((i, p)));
+        c.checker().run(|i, checked| found.push((i, checked)));
         std::fs::remove_dir_all(&dir).unwrap();
-        for (i, p) in found {
-            c.set_playable(i, p);
+        for (i, checked) in found {
+            c.set_checked(i, checked);
         }
         assert!(
             matches!(c.playable(0), Playable::No(why) if why.starts_with("song 1: ")),
@@ -460,8 +636,51 @@ mod tests {
         );
         assert_eq!(c.playable(1), &Playable::Yes);
         assert_eq!(c.unplayable(), 1);
-        c.set_playable(7, Playable::Yes);
+        c.set_checked(
+            7,
+            Checked {
+                playable: Playable::Yes,
+                ..Checked::default()
+            },
+        );
         assert_eq!(c.playable(7), &Playable::Unchecked, "no such song");
+    }
+
+    #[test]
+    fn a_folder_of_loose_files_is_a_package_of_its_own() {
+        let dir = std::env::temp_dir().join(format!("pm-loose-test-{}", std::process::id()));
+        let under = dir.join("bach");
+        std::fs::create_dir_all(&under).unwrap();
+        std::fs::write(dir.join("Zebra.MID"), one_note()).unwrap();
+        std::fs::write(under.join("Aria.kar"), one_note()).unwrap();
+        std::fs::write(dir.join("notes.txt"), b"not a song").unwrap();
+
+        let mut c = Catalog::scan_with(&[], Some(&dir));
+        assert_eq!(c.curated_packages(), 0);
+        assert_eq!(c.folder(), Some(0), "the folder is a package");
+        let titles: Vec<&str> = c.songs.iter().map(|s| s.title.as_str()).collect();
+        assert_eq!(
+            titles,
+            ["Aria", "Zebra"],
+            "by title, the text file left out"
+        );
+        assert_eq!(
+            c.songs[0].key,
+            format!("file:{}", under.join("Aria.kar").display()),
+            "keyed by where the file is"
+        );
+        assert_eq!(c.songs[0].play, None, "not scored until it is checked");
+
+        let mut found = Vec::new();
+        c.checker().run(|i, checked| found.push((i, checked)));
+        for (i, checked) in found {
+            c.set_checked(i, checked);
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(c.playable(0), &Playable::Yes);
+        assert!(c.songs[0].play.is_some(), "checking scores a loose file");
+        assert_eq!(c.songs[0].sing, None, "it has no words");
+        assert!(c.songs[0].parts > 0, "and counts its parts");
     }
 
     #[test]

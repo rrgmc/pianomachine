@@ -85,12 +85,19 @@ browser-unplayable = Unplayable
 browser-unplayable-why = Unplayable: { $problem }
 browser-back = Back to the song
 browser-open-file = Open a file
+browser-folders = Folder
 browser-all = All
 browser-recent = Recent
 browser-column-title = Title
 browser-column-artist = Artist
+browser-column-play = Play
+browser-column-sing = Sing
 browser-column-length = Length
 browser-column-parts = Parts
+# How well a song suits playing along, and its words singing along, each out of 10.
+browser-score-play = Play { $play }
+browser-score-sing = Sing { $sing }
+browser-score-both = Play { $play } · Sing { $sing }
 browser-parts = { $count ->
     [one] 1 part
    *[other] { $count } parts
