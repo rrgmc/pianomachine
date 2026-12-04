@@ -65,7 +65,10 @@ song loaded; the loop and the transpose belong to the song.
 
 `Shared`: `song` (the `Load` number the position belongs to), `position_us`, `playing`,
 `counting_in` (the clicks a count-in has still to give), `mutes`, `midi_dropped` (messages the
-MIDI queue had no room for). The
+MIDI queue had no room for), `output_latency_us` (what the device's timestamps give) and
+`heard_lag_us`: how long after the position is stored it is heard, the time from the end of
+`render` to the end of the buffer's playback (`heard_at` plus the buffer, less now; the buffer alone
+without timestamps). The
 UI reads the position only when `song` matches the song it shows, so a position from the previous
 song is never drawn. Its own clock (`Clock` in the app) runs on the wall clock at the song's
 speed and is steered a thirty-second of the way toward the reports each frame, at most 1 ms (an eighth moved
@@ -74,6 +77,12 @@ the song 7 ms off the wall clock in one frame on an iPad, which showed), never b
 fills buffers in uneven bursts, an iPad's more than a desktop's. After Play it waits for the
 first report rather than running ahead of the music, and it is read once per frame, at the
 frame's start, so how long the events took does not move it.
+
+**The clock's target is what is heard**: the reports less `heard_lag_us` and the person's note
+timing (`display.note_timing_ms`), scaled by the speed. Without it the notes reached the keys
+about 40 ms before they were heard on a desktop (`task latency`: 32 ms of output latency, 42 ms of
+lag at 48 kHz). After Play the clock starts where the song stopped and steering takes it behind
+the reports, so nothing moves back; on pause it shows the reports again, a jump of the lag forward.
 
 ## Muting
 

@@ -72,6 +72,12 @@ On an iPad the song also pauses when you leave the app.
 If the audio device changes (headphones plugged in or out), the sound moves to the new one. If no
 device opens, the song waits where it was; press **Space** to try again.
 
+A falling note reaches the keys when you hear it: the screen allows for the time the sound takes to
+leave the speakers, as the audio device reports it. Some delays no device reports, such as a slow
+display's or some Bluetooth headphones'. If the notes still seem to land before or after the sound,
+move **Note timing** in the Settings panel, 10 ms a step: later if the notes arrive first, earlier
+if the sound does. It is remembered; `--note-timing MS` sets it for one run.
+
 ## The screen
 
 The song fills the window between two bars. The **title row** at the top has **‹ Songs** (back to
@@ -418,7 +424,7 @@ the columns, the chord you play (with MIDI only) and its split, and a **Rename**
 (how many there are, and Rotate, are in the Parts panel).
 
 The **Settings** panel has what you change least: the sound bank playing (**Choose…** another, and
-how its download is going), the MIDI instruments out and in (**Change** opens their lists), how loud
+how its download is going), the **Note timing** of the falling notes against the sound, the MIDI instruments out and in (**Change** opens their lists), how loud
 the song is sent to the device, the channels heard, MIDI thru and thinning, the language, the instrument names translated or in their original English,
 the views folder, and **Playing from outside**, which lets the PM Package Builder play songs here
 (off until you switch it on; neither row is on an iPad). **Ctrl+,** opens and closes it, and

@@ -351,7 +351,7 @@ const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] 
                      [--column-name C:NAME]... [--speed PERCENT] \
                      [--transpose N] \
                      [--loop A,B] [--metronome] [--no-count-in] [--click-volume PERCENT] \
-                     [--lyrics on|off] [--chords on|off] [--roll-chords off|chart|detected|struck] [--beat-lines on|off] [--last-chord on|off] [--played-chord on|off] [--chord-split KEY] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--timelines] [--no-timelines] [--drums] [--narrow-lanes on|off] \
+                     [--lyrics on|off] [--chords on|off] [--roll-chords off|chart|detected|struck] [--beat-lines on|off] [--last-chord on|off] [--played-chord on|off] [--chord-split KEY] [--note-timing MS] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--timelines] [--no-timelines] [--drums] [--narrow-lanes on|off] \
                      [--colors pitch|part] [--soft-colors on|off] [--api | --api-port N | --no-api] [SONG.mid | PACKAGE.pmpkg]\n       \
                      pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT] [--song-language TAG] [--song-language-list] \
                      [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--columns N] \
@@ -416,6 +416,8 @@ struct Args {
     played_chord: bool,
     /// The key the left hand ends below, for that chord (`--chord-split`).
     chord_split: u8,
+    /// How much later than the sound the falling notes land, in milliseconds (`--note-timing`).
+    note_timing_ms: i16,
     /// Whether falling notes carry their names at the start.
     note_names: bool,
     /// Whether every note of a run of one key is named at the start, not only the first.
@@ -617,6 +619,7 @@ fn parse_args(
         last_chord: settings.display.last_chord,
         played_chord: settings.display.played_chord,
         chord_split: settings.display.chord_split,
+        note_timing_ms: settings.display.note_timing_ms,
         note_names: settings.display.note_names,
         repeated_names: settings.display.repeated_names,
         auto_fit: settings.display.auto_fit,
@@ -846,6 +849,16 @@ fn parse_args(
                 };
             }
             Some("--no-count-in") => args.practice.count_in = false,
+            Some("--note-timing") => {
+                let (first, last) = settings::NOTE_TIMING_RANGE.into_inner();
+                args.note_timing_ms = it
+                    .next()
+                    .and_then(|s| s.to_str()?.trim_end_matches("ms").parse().ok())
+                    .filter(|ms| settings::NOTE_TIMING_RANGE.contains(ms))
+                    .with_context(|| {
+                        format!("--note-timing needs milliseconds from {first} to {last}")
+                    })?;
+            }
             Some("--click-volume") => {
                 args.practice.click_volume = it
                     .next()
@@ -1035,6 +1048,12 @@ fn package_dirs(args: &Args) -> (Vec<PathBuf>, Option<PathBuf>, Vec<String>) {
 /// steered a fraction of the way toward the reports each frame ([`STEER`], at most
 /// [`STEER_MAX_US`]): a report early or late moves it a little over many frames, never back,
 /// rather than at once.
+///
+/// **What is shown is what is heard**: a report is the position the audio thread has just
+/// rendered, which the speakers play some tens of milliseconds later (42 ms on a desktop's own
+/// output, more over Bluetooth). Shown as reported, the notes reached the keyboard before they were
+/// heard. So the target runs behind the reports by the lag the audio thread measures, plus the
+/// person's own note timing, and steering takes the screen there.
 #[derive(Default)]
 struct Clock {
     reported_us: u64,
@@ -1070,8 +1089,15 @@ const CARRY_US: u64 = 250_000;
 
 impl Clock {
     /// The time to show at `now`, from the last report: `reported_us`, while `playing` at `speed`
-    /// percent.
-    fn now_at(&mut self, reported_us: u64, playing: bool, speed: u16, now: Instant) -> u64 {
+    /// percent, `behind_us` of the wall clock behind the reports (less than none is ahead).
+    fn now_at(
+        &mut self,
+        reported_us: u64,
+        playing: bool,
+        speed: u16,
+        behind_us: i64,
+        now: Instant,
+    ) -> u64 {
         if reported_us != self.reported_us || self.at.is_none() {
             self.went_back = reported_us < self.reported_us;
             self.waiting = false;
@@ -1094,10 +1120,12 @@ impl Clock {
         } else {
             self.at.map_or(0, at_speed).min(CARRY_US)
         };
-        let target = reported_us + carried;
+        let behind = behind_us * i64::from(speed) / 100;
+        let target = (reported_us + carried).saturating_add_signed(-behind);
         let shown = match self.shown {
-            // Waiting for the music to move: so is what is shown.
-            Some(_) if self.waiting => target,
+            // Waiting for the music to move: so is what is shown, where it stopped; steering takes
+            // it behind the reports once they move, rather than back at once.
+            Some(_) if self.waiting => reported_us,
             Some((shown, then)) => {
                 let ran = shown + at_speed(then);
                 let gap = target as i64 - ran as i64;
@@ -1111,7 +1139,7 @@ impl Clock {
                     ran.saturating_add_signed(steer).max(shown)
                 }
             }
-            None => target,
+            None => reported_us,
         };
         self.shown = Some((shown, now));
         // The first two seconds, frame by frame, at trace level: what jumps when a song starts.
@@ -1933,6 +1961,9 @@ struct App {
     played_chord: bool,
     /// The key the left hand ends below, for that chord: only keys under it are read.
     chord_split: u8,
+    /// How much later than the sound measured the falling notes land, in milliseconds (the
+    /// Settings panel): see [`Clock`].
+    note_timing_ms: i16,
     /// That chord as it was last named, kept so a frame draws a string it does not make.
     played_chord_name: Option<String>,
     /// Whether falling notes carry their note's name.
@@ -2665,9 +2696,13 @@ impl App {
         let reported = shared.position_us.load(Ordering::Acquire);
         // During a count-in the song waits: nothing to carry forward.
         let moving = playing && shared.counting_in.load(Ordering::Acquire) == 0;
+        // What is shown is what is heard: behind the reports by the lag the audio measures, and
+        // the person's note timing.
+        let heard_lag = shared.heard_lag_us.load(Ordering::Relaxed) as i64;
+        let behind = heard_lag + i64::from(self.note_timing_ms) * 1_000;
         let now = self
             .clock
-            .now_at(reported, moving, self.practice.speed, self.frame_at);
+            .now_at(reported, moving, self.practice.speed, behind, self.frame_at);
         self.shown_position = (now, playing);
         (now, playing)
     }
@@ -3370,6 +3405,7 @@ impl App {
             screen_on: SCREEN_ON_CHOICE.then_some(self.screen_on),
             column_names: self.column_names_shown(),
             bank: self.bank_name.clone(),
+            note_timing_ms: self.note_timing_ms,
             bank_status: self
                 .fetch
                 .as_ref()
@@ -3573,6 +3609,7 @@ impl App {
             SideHit::LastChord => self.toggle_last_chord(),
             SideHit::PlayedChord => self.toggle_played_chord(),
             SideHit::ChordSplit(up) => self.step_chord_split(up),
+            SideHit::NoteTiming(later) => self.step_note_timing(later),
             SideHit::ScreenOn(choice) => self.choose_screen_on(choice),
             SideHit::NameColumn(column) => self.start_column_naming(column),
             SideHit::RollChords(choice) => {
@@ -4829,6 +4866,24 @@ impl App {
         self.notify(say_with(
             "notice-chord-split",
             &[("key", split_name(key).into())],
+        ));
+    }
+
+    /// The falling notes a step later against the sound, or earlier (the Settings panel),
+    /// remembered.
+    fn step_note_timing(&mut self, later: bool) {
+        let (first, last) = settings::NOTE_TIMING_RANGE.into_inner();
+        let step = if later {
+            settings::NOTE_TIMING_STEP
+        } else {
+            -settings::NOTE_TIMING_STEP
+        };
+        let ms = self.note_timing_ms.saturating_add(step).clamp(first, last);
+        self.note_timing_ms = ms;
+        self.remember(|s| s.display.note_timing_ms = ms);
+        self.notify(say_with(
+            "notice-note-timing",
+            &[("ms", pm_display::signed_ms(ms).into())],
         ));
     }
 
@@ -6328,6 +6383,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         last_chord: args.last_chord,
         played_chord: args.played_chord,
         chord_split: args.chord_split,
+        note_timing_ms: args.note_timing_ms,
         played_chord_name: None,
         note_names: args.note_names,
         repeated_names: args.repeated_names,
@@ -6821,7 +6877,7 @@ mod tests {
         let start = Instant::now();
         let at = |ms: u64| start + Duration::from_millis(ms);
         let mut clock = Clock::default();
-        assert_eq!(clock.now_at(1_000_000, true, 100, at(0)), 1_000_000);
+        assert_eq!(clock.now_at(1_000_000, true, 100, 0, at(0)), 1_000_000);
         // Frames every 16 ms; the audio reports every 40 ms but 10 ms late every other time.
         let mut last = 1_000_000;
         let mut worst_step = 0;
@@ -6834,7 +6890,7 @@ mod tests {
                 0
             };
             let reported = 1_000_000 + (buffer - late) * 40_000;
-            let shown = clock.now_at(reported, true, 100, at(ms));
+            let shown = clock.now_at(reported, true, 100, 0, at(ms));
             assert!(shown >= last, "never back, frame {frame}");
             // From the second frame after the music first moves: until then it waits.
             if frame > 4 {
@@ -6858,13 +6914,13 @@ mod tests {
         let at = |ms: u64| start + Duration::from_millis(ms);
         let mut clock = Clock::default();
         // Paused long enough at 0 that carrying on would run to the limit.
-        assert_eq!(clock.now_at(0, false, 100, at(0)), 0);
+        assert_eq!(clock.now_at(0, false, 100, 0, at(0)), 0);
         let mut last = 0;
         for frame in 1..=30u64 {
             let ms = 1_000 + frame * 16;
             // The audio reports nothing for the first 300 ms, then moves.
             let reported = if ms < 1_300 { 0 } else { (ms - 1_300) * 1_000 };
-            let shown = clock.now_at(reported, true, 100, at(ms));
+            let shown = clock.now_at(reported, true, 100, 0, at(ms));
             assert!(
                 shown >= last,
                 "never back, frame {frame}: {shown} after {last}"
@@ -6878,17 +6934,51 @@ mod tests {
     }
 
     #[test]
+    fn the_clock_settles_behind_the_reports_by_what_the_sound_lags_without_going_back() {
+        let start = Instant::now();
+        let at = |ms: u64| start + Duration::from_millis(ms);
+        let mut clock = Clock::default();
+        assert_eq!(
+            clock.now_at(1_000_000, false, 100, 42_000, at(0)),
+            1_000_000
+        );
+        // Play: the first frame shows where the song stopped, not 42 ms before it.
+        assert_eq!(
+            clock.now_at(1_000_000, true, 100, 42_000, at(16)),
+            1_000_000
+        );
+        let mut last = 1_000_000;
+        for frame in 2..=150u64 {
+            let ms = frame * 16;
+            // The audio reports every 10 ms from the frame after Play.
+            let reported = 1_000_000 + (ms - 16) / 10 * 10_000;
+            let shown = clock.now_at(reported, true, 100, 42_000, at(ms));
+            assert!(shown >= last, "never back, frame {frame}");
+            last = shown;
+        }
+        let heard = 1_000_000 + (150 * 16 - 16) * 1_000 - 42_000;
+        assert!(last.abs_diff(heard) < 10_000, "{last} near {heard}");
+        // At half speed the same lag is half as much of the song.
+        let mut clock = Clock::default();
+        clock.now_at(0, true, 50, 40_000, at(0));
+        for frame in 1..=200u64 {
+            last = clock.now_at(frame * 8_000, true, 50, 40_000, at(frame * 16));
+        }
+        assert!(last.abs_diff(200 * 8_000 - 20_000) < 5_000, "{last}");
+    }
+
+    #[test]
     fn the_clock_jumps_on_a_seek_and_stops_with_the_song() {
         let start = Instant::now();
         let at = |ms: u64| start + Duration::from_millis(ms);
         let mut clock = Clock::default();
-        clock.now_at(1_000_000, true, 100, at(0));
-        assert_eq!(clock.now_at(5_000_000, true, 100, at(16)), 5_000_000);
-        assert_eq!(clock.now_at(5_000_000, false, 100, at(32)), 5_000_000);
+        clock.now_at(1_000_000, true, 100, 0, at(0));
+        assert_eq!(clock.now_at(5_000_000, true, 100, 0, at(16)), 5_000_000);
+        assert_eq!(clock.now_at(5_000_000, false, 100, 0, at(32)), 5_000_000);
         // At half speed, time moves half as fast, once the music moves.
-        clock.now_at(0, true, 50, at(100));
-        assert_eq!(clock.now_at(10_000, true, 50, at(120)), 10_000);
-        assert_eq!(clock.now_at(10_000, true, 50, at(160)), 30_000);
+        clock.now_at(0, true, 50, 0, at(100));
+        assert_eq!(clock.now_at(10_000, true, 50, 0, at(120)), 10_000);
+        assert_eq!(clock.now_at(10_000, true, 50, 0, at(160)), 30_000);
     }
 
     /// A sung line on channel 3, a note a beat under a syllable each, from a track named

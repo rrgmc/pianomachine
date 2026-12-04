@@ -50,7 +50,7 @@ pub use crate::icon::set_window_icon;
 pub use crate::keyboard::{KeyRange, Keyboard};
 pub use crate::lyrics::LyricsView;
 pub use crate::panels::{
-    BankChoices, MidiSettings, PanelState, ScreenOn, SideHit, SidePanelLayout,
+    BankChoices, MidiSettings, PanelState, ScreenOn, SideHit, SidePanelLayout, signed_ms,
 };
 pub use crate::parts::{Density, PartsHit, PartsLayout, PartsView, Role};
 pub use crate::roll_chords::RollChords;

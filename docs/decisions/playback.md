@@ -110,6 +110,24 @@ together.
   Its volume is the player's to set, 10%–200% of its own level (2026-11-30;
   [the keys](interface.md#the-keys-for-the-practice-aids)).
 
+## A note reaches the keys when it is heard
+
+**The falling notes follow what is heard, not what the synthesizer has rendered** (2026-12-03). A
+player plays when a note reaches the keys, so the screen must agree with the ears, as rhythm games
+and piano trainers do with their audio and video offsets.
+
+- **The app allows for the output's lag itself**: the screen runs behind the audio thread's reports
+  by the rest of the buffer just rendered plus the latency the device reports. Measured on a
+  desktop's own output: 42 ms, which had put the notes on the keys before they were heard. It
+  needs no setting, and follows a device change.
+- **A note timing in the Settings panel covers what no device reports**: a display's own delay,
+  Bluetooth headphones that understate theirs, and the player's feel. It is milliseconds, later
+  (positive) or earlier, 10 ms a step within ±300 ms, 0 at first, and remembered. One setting,
+  not separate audio and video offsets: the app plays and draws both itself, so what it cannot
+  measure is the sum.
+- **It moves the screen only, never the sound or the MIDI out**, which already sound when the audio
+  says (see [MIDI in and out](#midi-in-and-out-are-a-build-feature)).
+
 ## MIDI in and out are a build feature
 
 **A `midi` Cargo feature, off by default, adds MIDI out (play through an external synthesizer) and

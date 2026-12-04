@@ -132,6 +132,11 @@ tasks:
       - task: run
         vars: {FEATURES: midi, SONG: '{{.SONG}}', PART: '{{.PART}}', MUTE: '{{.MUTE}}', CLI_ARGS: '{{.CLI_ARGS}}'}
 
+  latency:
+    desc: 'Open the default audio output and print its output latency and how long after a report the sound is heard, over SECONDS'
+    cmds:
+      - cargo run --release -q -p pm-audio --example latency -- {{.SECONDS}}
+
   midi-ports:
     desc: 'List the MIDI outputs and inputs, as `--midi-out` and `--midi-in` match them'
     cmds:

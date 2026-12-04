@@ -114,6 +114,13 @@ pub const RECENT_MOST: usize = 50;
 /// a pianist's hands part.
 pub const DEFAULT_CHORD_SPLIT: u8 = 60;
 
+/// The note timings the person may set, in milliseconds: wide enough for Bluetooth headphones,
+/// whose delay the device does not always report.
+pub const NOTE_TIMING_RANGE: std::ops::RangeInclusive<i16> = -300..=300;
+
+/// How far one step of the note timing moves it, in milliseconds: under what a player tells apart.
+pub const NOTE_TIMING_STEP: i16 = 10;
+
 /// The keys the split may be set to: the 88 of a piano, so it cannot be put where no instrument
 /// reaches.
 pub const CHORD_SPLIT_RANGE: std::ops::RangeInclusive<u8> = 21..=108;
@@ -264,6 +271,10 @@ pub struct DisplaySettings {
     /// The key the left hand ends below, for that chord: only keys under it are read. Middle C
     /// (60) at first.
     pub chord_split: u8,
+    /// How much later than the sound measured the falling notes reach the keyboard, in
+    /// milliseconds; less than none is earlier (the Settings panel). For the delays the app cannot
+    /// measure: the display's, Bluetooth headphones', and the person's own feel. 0 at first.
+    pub note_timing_ms: i16,
     /// When the screen is kept from sleeping (Settings, on a tablet or a phone only): `never`,
     /// `playing` (while a song plays) or `always`.
     pub screen_on: String,
@@ -297,6 +308,7 @@ impl Default for DisplaySettings {
             last_chord: false,
             played_chord: false,
             chord_split: DEFAULT_CHORD_SPLIT,
+            note_timing_ms: 0,
             screen_on: ScreenOn::default().name().to_owned(),
         }
     }
