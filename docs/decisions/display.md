@@ -59,6 +59,12 @@ own parts (its own auto-fit too), and its name over it, so the arrangement reads
 - **The box of the part under the Parts panel's cursor is framed** as the cursor's column is, in
   the same blue, inside the box's edges (the boxes have no gap of their own to frame in), down to
   the keys (2026-12-04).
+- **A box's notes fall as fast as on the whole stage, as a remembered switch** (*Grid at full
+  speed*, the View panel, `--grid-speed`, on at first; 2026-12-04). A note takes the lookahead to
+  fall whatever the height, so in a box half as tall notes moved half as fast and the song looked
+  slowed down. On, each box shows as much less of the song ahead as it is shorter than the stage;
+  off, each shows the whole lookahead, slower. Which matters more, the speed the eye is used to or
+  seeing far ahead, is the player's to choose.
 - The boxes are laid out in rows nearest a shape wider than tall (1.6 to 1), with full rows
   preferred, and a short last row sharing the whole width. The lyrics stay one row over them.
 

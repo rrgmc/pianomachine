@@ -354,7 +354,7 @@ const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] 
                      [--column-name C:NAME]... [--speed PERCENT] \
                      [--transpose N] \
                      [--loop A,B] [--metronome] [--no-count-in] [--click-volume PERCENT] \
-                     [--lyrics on|off] [--chords on|off] [--roll-chords off|chart|detected|struck] [--beat-lines on|off] [--hit-line on|off] [--every-grid on|off] [--last-chord on|off] [--played-chord on|off] [--chord-split KEY] [--note-timing MS] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--timelines] [--no-timelines] [--drums] [--narrow-lanes on|off] \
+                     [--lyrics on|off] [--chords on|off] [--roll-chords off|chart|detected|struck] [--beat-lines on|off] [--hit-line on|off] [--every-grid on|off] [--grid-speed on|off] [--last-chord on|off] [--played-chord on|off] [--chord-split KEY] [--note-timing MS] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--timelines] [--no-timelines] [--drums] [--narrow-lanes on|off] \
                      [--colors pitch|part] [--soft-colors on|off] [--api | --api-port N | --no-api] [SONG.mid | PACKAGE.pmpkg]\n       \
                      pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT] [--song-language TAG] [--song-language-list] \
                      [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--every beside|alone] [--columns N] \
@@ -416,6 +416,8 @@ struct Args {
     /// Whether All parts, alone, is a grid of a box per kind of instrument at the start
     /// (`--every-grid`).
     every_grid: bool,
+    /// Whether the grid's boxes fall as fast as the whole stage at the start (`--grid-speed`).
+    grid_speed: bool,
     /// Whether the drum lanes stay at their narrowest at the start (`--narrow-lanes`).
     narrow_lanes: bool,
     /// Whether the chord that last reached the keyboard is named in each column's corner at the
@@ -628,6 +630,7 @@ fn parse_args(
         beat_lines: settings.display.beat_lines,
         hit_line: settings.display.hit_line,
         every_grid: settings.display.every_grid,
+        grid_speed: settings.display.grid_speed,
         narrow_lanes: settings.display.narrow_lanes,
         last_chord: settings.display.last_chord,
         played_chord: settings.display.played_chord,
@@ -813,6 +816,13 @@ fn parse_args(
                     Some("on") => true,
                     Some("off") => false,
                     _ => bail!("--every-grid needs on or off"),
+                };
+            }
+            Some("--grid-speed") => {
+                args.grid_speed = match it.next().as_ref().and_then(|s| s.to_str()) {
+                    Some("on") => true,
+                    Some("off") => false,
+                    _ => bail!("--grid-speed needs on or off"),
                 };
             }
             Some("--beat-lines") => {
@@ -1688,6 +1698,7 @@ impl Loaded {
             beat_lines: false,
             hit_line: false,
             every_grid: false,
+            grid_speed: false,
             last_chord: false,
             played_chord: None,
             song: &self.song,
@@ -1994,6 +2005,9 @@ struct App {
     /// Whether All parts, alone, is a grid of a box per kind of instrument (the View panel,
     /// Shift+A).
     every_grid: bool,
+    /// Whether the grid's boxes fall as fast as the whole stage, each showing less ahead (the
+    /// View panel).
+    grid_speed: bool,
     /// Whether the chord that last reached the keyboard is named in each column's corner (the View
     /// panel).
     last_chord: bool,
@@ -3444,6 +3458,7 @@ impl App {
             last_chord: self.last_chord,
             hit_line: self.hit_line,
             every_grid: self.every_grid,
+            grid_speed: self.grid_speed,
             played_chord: self.played_chord_setting(),
             screen_on: SCREEN_ON_CHOICE.then_some(self.screen_on),
             column_names: self.column_names_shown(),
@@ -3652,6 +3667,7 @@ impl App {
             SideHit::LastChord => self.toggle_last_chord(),
             SideHit::HitLine => self.toggle_hit_line(),
             SideHit::EveryGrid => self.toggle_every_grid(),
+            SideHit::GridSpeed => self.toggle_grid_speed(),
             SideHit::PlayedChord => self.toggle_played_chord(),
             SideHit::ChordSplit(up) => self.step_chord_split(up),
             SideHit::NoteTiming(later) => self.step_note_timing(later),
@@ -3744,6 +3760,7 @@ impl App {
             beat_lines: self.beat_lines,
             hit_line: self.hit_line,
             every_grid: self.every_grid,
+            grid_speed: self.grid_speed,
             last_chord: self.last_chord,
             played_chord: self.played_chord_name.as_deref(),
             ..l.shown(
@@ -5004,6 +5021,19 @@ impl App {
             "notice-every-grid-on"
         } else {
             "notice-every-grid-off"
+        }));
+    }
+
+    /// The grid's boxes falling as fast as the whole stage, or each at the whole lookahead (the
+    /// View panel), remembered.
+    fn toggle_grid_speed(&mut self) {
+        self.grid_speed = !self.grid_speed;
+        let on = self.grid_speed;
+        self.remember(|s| s.display.grid_speed = on);
+        self.notify(say(if on {
+            "notice-grid-speed-on"
+        } else {
+            "notice-grid-speed-off"
         }));
     }
 
@@ -6463,6 +6493,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         beat_lines: args.beat_lines,
         hit_line: args.hit_line,
         every_grid: args.every_grid,
+        grid_speed: args.grid_speed,
         last_chord: args.last_chord,
         played_chord: args.played_chord,
         chord_split: args.chord_split,

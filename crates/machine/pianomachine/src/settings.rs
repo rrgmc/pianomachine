@@ -268,6 +268,9 @@ pub struct DisplaySettings {
     /// Whether All parts, alone, is a grid of a box per kind of instrument (the View panel),
     /// rather than one column. Off at first.
     pub every_grid: bool,
+    /// Whether the grid's boxes fall as fast as the whole stage, each showing as much less of the
+    /// song ahead as it is shorter (the View panel). On at first.
+    pub grid_speed: bool,
     /// Whether, with chords on the columns, the chord that last reached the keyboard is named in
     /// each column's top-right corner (the View panel).
     pub last_chord: bool,
@@ -313,6 +316,7 @@ impl Default for DisplaySettings {
             beat_lines: false,
             hit_line: false,
             every_grid: false,
+            grid_speed: true,
             last_chord: false,
             played_chord: false,
             chord_split: DEFAULT_CHORD_SPLIT,

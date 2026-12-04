@@ -390,7 +390,10 @@ Each picture in a column's label is an `Icon` (the part's number, its kind and i
 `draw_column_number` returns where it drew each, kept in `Screen::icon_spots` (moved to the stage's
 pixels for a box) for `Screen::icon_hit`, which the app checks before `column_label_hit` and
 answers as a click on the part's notes (`App::show_part`). Auto-fit keeps the sections of up to `FITTED_KEPT`
-choices of parts, as the boxes ask for theirs every frame. A click is a `PartsHit`, worked out from the same
+choices of parts, as the boxes ask for theirs every frame. With `Shown::grid_speed`,
+`box_lookahead` shortens a box's lookahead by its falling area against the stage's;
+`draw_grid` sets it in `Screen::box_lookahead_us` around the box's `draw_stage`, and every reader
+of the lookahead goes through `Screen::lookahead`. Auto-fit's sections are kept by lookahead too. A click is a `PartsHit`, worked out from the same
 layout that draws it.
 
 ## Words

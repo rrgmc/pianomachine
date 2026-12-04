@@ -23,7 +23,7 @@
 //! **With no part played the screen is empty**: the columns keep their keyboards and nothing
 //! falls on them. Every part played falls, so playing them all shows the whole song.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 
 use pm_locale::Catalog;
 use pm_song::{NO_PART, Note, Parts, Song};
@@ -178,6 +178,10 @@ pub struct Shown<'a> {
     /// a grid instead: a box per kind of instrument ([`PartKind`]), each with its own keys fitted
     /// to its parts, or its own drum lanes. A song with a single kind keeps the one column.
     pub every_grid: bool,
+    /// Whether, in [the grid](Shown::every_grid), notes fall as fast as on the whole stage: each
+    /// box shows as much less of the song ahead as it is shorter. Off, every box shows the whole
+    /// lookahead, and its notes fall slower the shorter it is.
+    pub grid_speed: bool,
     /// Whether falling notes carry their note's name. While they do, the drum lanes narrow sooner,
     /// so the keys are wide enough for a sharp's name on one line.
     pub note_names: bool,
@@ -252,6 +256,9 @@ pub struct Screen {
     range: KeyRange,
     /// How far ahead the screen shows, in microseconds: the time a note takes to fall.
     lookahead_us: u64,
+    /// The lookahead of the box of [the grid](Shown::every_grid) being drawn, when it is not the
+    /// screen's: see [`Shown::grid_speed`].
+    box_lookahead_us: Cell<Option<u64>>,
     /// How each part is drawn, by part number.
     views: Vec<Box<dyn PartView>>,
     /// Whether each part, by part number, has drum notes.
@@ -322,9 +329,9 @@ impl Default for Screen {
 /// The sections of auto-fit for one choice of parts.
 #[derive(Debug)]
 struct Fitted {
-    /// The parts played, each part's column, how many columns, and whether the every column
-    /// shows, they were made for.
-    key: (Vec<bool>, Vec<u8>, u8, bool),
+    /// The parts played, each part's column, how many columns, whether the every column shows,
+    /// and the lookahead, they were made for.
+    key: (Vec<bool>, Vec<u8>, u8, bool, u64),
     /// Each column's sections.
     columns: Vec<Sections>,
 }
@@ -439,6 +446,7 @@ impl Screen {
         Self {
             range,
             lookahead_us: 3_000_000,
+            box_lookahead_us: Cell::new(None),
             views: Vec::new(),
             drum_parts: Vec::new(),
             part_kinds: Vec::new(),
@@ -552,6 +560,25 @@ impl Screen {
             })
             .collect();
         screen
+    }
+
+    /// How far ahead the stage being drawn shows, in microseconds: the screen's lookahead, or the
+    /// box of the grid's being drawn.
+    fn lookahead(&self) -> u64 {
+        self.box_lookahead_us.get().unwrap_or(self.lookahead_us)
+    }
+
+    /// The lookahead of a box of [the grid](Shown::every_grid) `rect` in a stage `size`, with
+    /// [`Shown::grid_speed`]: the screen's, shortened as much as the box's falling area is shorter
+    /// than the whole stage's, so notes fall as fast; `None` keeps the screen's.
+    fn box_lookahead(&self, shown: &Shown, (_, height): (f32, f32), rect: FRect) -> Option<u64> {
+        if !shown.grid_speed {
+            return None;
+        }
+        let whole = height - self.top() - Self::keys_h(height);
+        let fall = rect.h - Self::keys_h(rect.h);
+        let share = (fall / whole.max(1.0)).clamp(0.05, 1.0);
+        Some((self.lookahead_us as f64 * f64::from(share)) as u64)
     }
 
     /// The lyrics row, at the top of a stage `width` wide; `None` when no row is kept.
@@ -764,6 +791,7 @@ impl Screen {
             columns: 1,
             every: false,
             every_grid: false,
+            grid_speed: false,
             lyrics: None,
             played_chord: None,
             drums_always: false,
@@ -823,14 +851,18 @@ impl Screen {
             let before = self.note_spots.borrow().len();
             let icons_before = self.icon_spots.borrow().len();
             let cell_shown = Self::cell_shown(&shown, cell, &zeros);
-            self.draw_stage(
+            self.box_lookahead_us
+                .set(self.box_lookahead(&shown, (stage.w, stage.h), rect));
+            let drawn = self.draw_stage(
                 canvas,
                 text,
                 Some(cell_shown),
                 now_us,
                 overlay,
                 ((rect.w, rect.h), Some(&label)),
-            )?;
+            );
+            self.box_lookahead_us.set(None);
+            drawn?;
             for (spot, _) in &mut self.note_spots.borrow_mut()[before..] {
                 spot.x += rect.x;
                 spot.y += rect.y;
@@ -904,7 +936,7 @@ impl Screen {
         let hit_y = height - keys_h;
         let line_y = if shown.is_some_and(|s| s.hit_line) {
             // Above the line the notes fall at the speed they always do: the gap is added below.
-            let gap = Self::HIT_LINE_US as f32 / (self.lookahead_us + Self::HIT_LINE_US) as f32;
+            let gap = Self::HIT_LINE_US as f32 / (self.lookahead() + Self::HIT_LINE_US) as f32;
             hit_y - (hit_y - top) * gap
         } else {
             hit_y
@@ -977,7 +1009,7 @@ impl Screen {
                 hit_y,
                 line_y,
                 now_us,
-                lookahead_us: self.lookahead_us,
+                lookahead_us: self.lookahead(),
                 drums,
                 muted_lanes,
                 names: shown.note_names,
@@ -998,7 +1030,7 @@ impl Screen {
             // The chords each column of keys shows, and where their names will go. The names are
             // drawn over the notes, so the notes have to know: one under a name keeps its box and
             // loses its letter.
-            let until = now_us + self.lookahead_us;
+            let until = now_us + self.lookahead();
             let mut marks = self.roll_chord_marks(shown, plain.len(), (now_us, until));
             for (marks, kind) in marks.iter_mut().zip(kinds) {
                 if *kind != ColumnKind::Keys {
@@ -1223,7 +1255,11 @@ impl Screen {
             let cell_shown = Self::cell_shown(&shown, cell, &zeros);
             let at = (x - cell.rect.x, y - cell.rect.y);
             let cell_size = (cell.rect.w, cell.rect.h);
-            return self.pad_hit(text, cell_size, overlay, cell_shown, now_us, at);
+            self.box_lookahead_us
+                .set(self.box_lookahead(&shown, size, cell.rect));
+            let hit = self.pad_hit(text, cell_size, overlay, cell_shown, now_us, at);
+            self.box_lookahead_us.set(None);
+            return hit;
         }
         let hit_y = size.1 - Self::keys_h(size.1);
         if y < hit_y || y >= size.1 {
@@ -1642,7 +1678,7 @@ impl Screen {
     /// the [section](Sections) of the song it is in, made once for each choice of parts, gliding
     /// between sections; with the change of keys each column has coming into view, if any.
     fn fitted_at(&self, shown: &Shown, now_us: u64) -> FitNow {
-        let until = now_us + self.lookahead_us;
+        let until = now_us + self.lookahead();
         self.with_fitted(shown, |columns| FitNow {
             columns: columns.iter().map(|s| s.glide_at(now_us)).collect(),
             coming: columns
@@ -1661,6 +1697,7 @@ impl Screen {
             shown.column.to_vec(),
             shown.columns,
             shown.every,
+            self.lookahead(),
         );
         let mut fitted = self.fitted.borrow_mut();
         let at = fitted.iter().position(|f| f.key == key);
@@ -1685,7 +1722,7 @@ impl Screen {
                 Sections::new(
                     notes,
                     self.duration_us,
-                    self.lookahead_us,
+                    self.lookahead(),
                     fit,
                     (whole, idle),
                 )
@@ -1879,7 +1916,7 @@ impl Screen {
         let falls = shown.every || shown.played.iter().any(|played| *played);
         let [mut guide, mut every, mut by_part] =
             std::array::from_fn(|_| Falling::new(self.views.len() + 1));
-        let until = now_us + self.lookahead_us;
+        let until = now_us + self.lookahead();
         // From a moment back, so a drum hit shorter than a frame still lights its pad, and a note
         // past the hit line falls on to the keys.
         let from = now_us.saturating_sub(DrumLanes::FLASH_US.max(past_us));
@@ -3228,6 +3265,7 @@ mod tests {
             beat_lines: false,
             hit_line: false,
             every_grid: false,
+            grid_speed: false,
             last_chord: false,
             played_chord: None,
             scheme: Scheme::default(),
@@ -3281,6 +3319,7 @@ mod tests {
             beat_lines: false,
             hit_line: false,
             every_grid: false,
+            grid_speed: false,
             last_chord: false,
             played_chord: None,
             scheme: Scheme::default(),
@@ -3431,6 +3470,7 @@ mod tests {
             beat_lines: false,
             hit_line: false,
             every_grid: false,
+            grid_speed: false,
             last_chord: false,
             played_chord: None,
             scheme: Scheme::default(),
@@ -3588,6 +3628,7 @@ mod tests {
             beat_lines: false,
             hit_line: false,
             every_grid: false,
+            grid_speed: false,
             last_chord: false,
             played_chord: None,
             scheme: Scheme::default(),
@@ -3676,6 +3717,7 @@ mod tests {
                 beat_lines: false,
                 hit_line: false,
                 every_grid: false,
+                grid_speed: false,
                 last_chord: false,
                 played_chord: None,
                 scheme: Scheme::default(),
@@ -3891,6 +3933,7 @@ mod tests {
             beat_lines: false,
             hit_line: false,
             every_grid: false,
+            grid_speed: false,
             last_chord: false,
             played_chord: None,
             scheme: Scheme::default(),
@@ -4119,6 +4162,26 @@ mod tests {
         let zeros = [0; 3];
         let shown = Screen::cell_shown(&grid, &cells[1], &zeros);
         assert_eq!(screen.column_kinds(&shown), vec![ColumnKind::Drums]);
+        // At full speed, a box shows as much less ahead as its falling area is shorter: on a tall
+        // stage the two boxes are stacked.
+        let size = (600.0, 1200.0);
+        let tall = screen.grid_cells(&grid, size).expect("a grid");
+        assert!(tall[1].rect.y > tall[0].rect.y, "stacked");
+        let rect = tall[0].rect;
+        assert_eq!(screen.box_lookahead(&grid, size, rect), None, "off");
+        let fast = Shown {
+            grid_speed: true,
+            ..grid
+        };
+        let ahead = screen.box_lookahead(&fast, size, rect).expect("on");
+        let whole = size.1 - Screen::keys_h(size.1);
+        let fall = rect.h - Screen::keys_h(rect.h);
+        let expected = screen.lookahead_us as f32 * fall / whole;
+        assert!(
+            (ahead as f32 - expected).abs() < 1_000.0,
+            "{ahead} against {expected}"
+        );
+        assert!(ahead < screen.lookahead_us);
         // Off, with a part played, or beside the columns, there is no grid.
         assert!(screen.grid_cells(&alone, (1200.0, 700.0)).is_none());
         let mut played = [false; 3];

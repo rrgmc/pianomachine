@@ -156,7 +156,10 @@ one, all the basses in another, the guitars, the strings, the voices and so on, 
 their lanes), each named at its top left with its parts' pictures, and each with its own keyboard
 fitted to what it plays, so the bass and the strings are not squeezed onto one wide keyboard. A
 song with a single kind of instrument stays one column. While the Parts panel is open, the box
-holding the selected part is framed in blue, as a column is. PianoMachine remembers the choice; start
+holding the selected part is framed in blue, as a column is. With **Grid at full speed** (the
+View panel; on at first, or `--grid-speed off`), notes in a box fall as fast as on the whole
+screen, each box showing a little less of what is coming; turn it off to see the whole three
+seconds ahead in every box, with the notes falling slower. PianoMachine remembers the choice; start
 with `--every-grid on` to have it on from the start.
 
 ### Auto-fit
