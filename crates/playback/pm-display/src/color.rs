@@ -112,8 +112,12 @@ pub(crate) const COVER_COLORS: [Rgb; 16] = [
 /// Which kind gets which color is settled by what the color is worth to it, not by spreading the
 /// hues evenly: a kind a person picks out first deserves a color they can name. The bass leads,
 /// as it is in nearly every song, carries the beat and is usually the first part chosen, so it
-/// takes plain red; the drums come last and take a dull khaki, because a drum part's notes fall
+/// takes red; the drums come last and take a dull khaki, because a drum part's notes fall
 /// in the drum lanes' own colors and this color only ever reaches its name and its chip.
+///
+/// The bass takes the lighter of its reds first and leaves the pure one to a second bass: the
+/// pure red glares over a wall of notes and leaves too little behind a note's name for it to
+/// read, and a bass draws more notes, for longer, than any other part.
 ///
 /// Inside a family the exact hue, and how many shades it has, come from a census of 1,196 songs
 /// (2026-12-04): a pair of kinds is held apart in proportion to how often one song holds both,
@@ -123,10 +127,12 @@ pub(crate) const COVER_COLORS: [Rgb; 16] = [
 /// may turn a few degrees off the hue where that is what buys the separation. Past a kind's
 /// shades they repeat.
 pub(crate) const FAMILY_SHADES: [(PartKind, &[Rgb]); 11] = [
-    // In 97% of songs, the beat, and usually the first part chosen: plain red.
+    // In 97% of songs, the beat, and usually the first part chosen: red. The lighter red leads
+    // and the pure one waits for a second bass, as the wall of notes a bass draws is read for
+    // minutes at a time and each note carries its name.
     (
         PartKind::Bass,
-        &[(253, 1, 24), (254, 111, 106), (182, 41, 0)],
+        &[(254, 111, 106), (253, 1, 24), (182, 41, 0)],
     ),
     // Guitar runs deepest: only a third of the songs with a guitar have just one. Green affords
     // four steps that all still read as green, which yellow and orange do not.
@@ -400,6 +406,22 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn the_bass_leads_with_a_red_its_note_names_read_on() {
+        // A bass draws more notes, for longer, than any other part, and each carries its name.
+        // The pure red it used to lead with leaves too little behind that name.
+        let shades = family_shades(PartKind::Bass);
+        let lead = shades[0];
+        assert!(
+            contrast(text_on(lead), lead) >= BEHIND_TEXT_CONTRAST,
+            "a note name reads on the bass's lead shade {lead:?}"
+        );
+        assert!(
+            shades.contains(&(253, 1, 24)) && lead != (253, 1, 24),
+            "the pure red waits for a second bass"
+        );
     }
 
     #[test]
