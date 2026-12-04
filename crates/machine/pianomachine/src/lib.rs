@@ -373,7 +373,7 @@ const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] 
                      [--column-name C:NAME]... [--speed PERCENT] \
                      [--transpose N] \
                      [--loop A,B] [--metronome] [--no-count-in] [--click-volume PERCENT] \
-                     [--lyrics on|off] [--chords on|off] [--roll-chords off|chart|detected|struck] [--beat-lines on|off] [--hit-line on|off] [--every-grid on|off] [--grid-speed on|off] [--columns-per-row N|all] [--last-chord on|off] [--played-chord on|off] [--chord-split KEY] [--note-timing MS] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--timelines] [--no-timelines] [--drums] [--narrow-lanes on|off] \
+                     [--lyrics on|off] [--chords on|off] [--roll-chords off|chart|detected|struck] [--beat-lines on|off] [--hit-line on|off] [--every-grid on|off] [--grid-speed on|off] [--columns-per-row N|all] [--last-chord on|off] [--played-chord on|off] [--chord-split KEY] [--note-timing MS] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--timelines] [--no-timelines] [--drums] \
                      [--colors pitch|part] [--soft-colors on|off] [--note-strength on|off] [--api | --api-port N | --no-api] [SONG.mid | PACKAGE.pmpkg]\n       \
                      pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT] [--song-language TAG] [--song-language-list] \
                      [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--every off|beside|alone] [--columns N] \
@@ -420,7 +420,7 @@ struct Args {
     /// Whether the General MIDI instrument names are said in the app's language at the start,
     /// rather than in their original English.
     translate_instruments: bool,
-    /// Whether the drum lanes are shown whenever the song has drums (`--drums`).
+    /// Whether the row of drum pads is shown whenever the song has drums (`--drums`).
     drums: bool,
     /// Whether a screenshot of a package's song groups its parts by channel (`--by-channel`).
     by_channel: bool,
@@ -446,8 +446,6 @@ struct Args {
     /// How many columns fall on a row at the start (`--columns-per-row`); 0 keeps them all on one
     /// row.
     row_columns: u8,
-    /// Whether the drum lanes stay at their narrowest at the start (`--narrow-lanes`).
-    narrow_lanes: bool,
     /// Whether the chord that last reached the keyboard is named in each column's corner at the
     /// start (`--last-chord`).
     last_chord: bool,
@@ -676,7 +674,6 @@ fn parse_args(
         every_grid: settings.display.every_grid,
         grid_speed: settings.display.grid_speed,
         row_columns: settings.display.row_columns.min(parts::GRID_SIDE),
-        narrow_lanes: settings.display.narrow_lanes,
         last_chord: settings.display.last_chord,
         played_chord: settings.display.played_chord,
         chord_split: settings.display.chord_split,
@@ -914,13 +911,6 @@ fn parse_args(
                     Some("on") => true,
                     Some("off") => false,
                     _ => bail!("--beat-lines needs on or off"),
-                };
-            }
-            Some("--narrow-lanes") => {
-                args.narrow_lanes = match it.next().as_ref().and_then(|s| s.to_str()) {
-                    Some("on") => true,
-                    Some("off") => false,
-                    _ => bail!("--narrow-lanes needs on or off"),
                 };
             }
             Some("--last-chord") => {
@@ -1955,7 +1945,7 @@ impl Loaded {
         lyrics: Option<LyricsView<'a>>,
         (scheme, soft_colors, note_strength): (Scheme, bool, bool),
         (held, held_drums): (u128, u128),
-        (drums_always, narrow_lanes): (bool, bool),
+        drums_always: bool,
         (note_names, repeated_names, auto_fit): (bool, bool, bool),
     ) -> Shown<'a> {
         Shown {
@@ -1993,7 +1983,6 @@ impl Loaded {
             held,
             held_drums,
             drums_always,
-            narrow_lanes,
             auto_fit,
             muted_lanes: DrumLane::ALL.map(|lane| !self.drum_audible(lane)),
             solo_lanes: self.drum_solo,
@@ -2260,12 +2249,9 @@ struct App {
     timelines: bool,
     /// When the screen is kept from sleeping (Settings, on a tablet or a phone), remembered.
     screen_on: ScreenOn,
-    /// Whether the drum lanes are shown whenever the song has drums, the drums of the parts not
-    /// played falling dimmed; otherwise only while a part with drums is played.
+    /// Whether the row of drum pads is shown across the foot of the screen whenever the song has
+    /// drums; otherwise only the all-parts grid keeps a row, across its own foot.
     drums_always: bool,
-    /// Whether the drum lanes stay at their narrowest, whatever room there is, so the keys keep
-    /// the rest of the width; otherwise they are as wide as their names need.
-    narrow_lanes: bool,
     /// Problems with sound, shown on both screens until they are fixed.
     problems: Vec<String>,
     /// That the bundled bank plays because none is set: shown on the browser only, so the song's
@@ -2946,7 +2932,7 @@ impl App {
             None,
             (self.scheme, self.soft_colors, self.note_strength),
             (0, 0),
-            (self.drums_always, self.narrow_lanes),
+            self.drums_always,
             (self.note_names, self.repeated_names, self.auto_fit),
         ))
     }
@@ -3857,7 +3843,7 @@ impl App {
                         self.auto_fit,
                     ),
                     (self.chords_shown, self.roll_chords, self.beat_lines),
-                    (self.drums_always, self.narrow_lanes),
+                    self.drums_always,
                     (self.scheme, self.soft_colors, self.note_strength),
                     (now_us, playing),
                     loaded,
@@ -4222,7 +4208,7 @@ impl App {
                 self.lyrics_view(),
                 (self.scheme, self.soft_colors, self.note_strength),
                 held,
-                (self.drums_always, self.narrow_lanes),
+                self.drums_always,
                 (self.note_names, self.repeated_names, self.auto_fit),
             )
         });
@@ -5119,7 +5105,6 @@ impl App {
             ControlHit::NoteStrength => self.toggle_note_strength(),
             ControlHit::BeatLines => self.toggle_beat_lines(),
             ControlHit::DrumLanes => self.toggle_drums_always(),
-            ControlHit::NarrowLanes => self.toggle_narrow_lanes(),
             #[cfg(feature = "midi")]
             ControlHit::MidiIn => self.open_port_list(pm_midi::Direction::In),
             #[cfg(feature = "midi")]
@@ -5845,20 +5830,8 @@ impl App {
         }));
     }
 
-    /// The drum lanes shown always, or only while a part with drums is played (D), remembered.
-    /// The drum lanes kept at their narrowest, or as wide as their names need (the Controls
-    /// panel), remembered.
-    fn toggle_narrow_lanes(&mut self) {
-        self.narrow_lanes = !self.narrow_lanes;
-        let on = self.narrow_lanes;
-        self.remember(|s| s.display.narrow_lanes = on);
-        self.notify(say(if on {
-            "notice-narrow-lanes-on"
-        } else {
-            "notice-narrow-lanes-off"
-        }));
-    }
-
+    /// The row of drum pads shown across the foot of the screen always, or only under the
+    /// all-parts grid (D), remembered.
     fn toggle_drums_always(&mut self) {
         self.drums_always = !self.drums_always;
         let on = self.drums_always;
@@ -6776,7 +6749,7 @@ fn controls(
     practice: &Practice,
     (lyrics, names, repeats, auto_fit): (bool, bool, bool, bool),
     (chords, roll_chords, beat_lines): (bool, RollChords, bool),
-    (drums_always, narrow_lanes): (bool, bool),
+    drums_always: bool,
     (scheme, soft_colors, note_strength): (Scheme, bool, bool),
     (now_us, playing): (u64, bool),
     loaded: &Loaded,
@@ -6804,7 +6777,6 @@ fn controls(
         roll_chords,
         beat_lines,
         drums_always,
-        narrow_lanes,
         midi: cfg!(feature = "midi"),
     }
 }
@@ -7330,7 +7302,6 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
             ScreenOn::default()
         },
         drums_always: args.drums,
-        narrow_lanes: args.narrow_lanes,
         problems,
         bank_notice: Vec::new(),
         song_problem: None,
@@ -8239,7 +8210,7 @@ mod tests {
                 None,
                 (Scheme::default(), false, false),
                 (0, 0),
-                (false, false),
+                false,
                 (true, true, false),
             );
             (shown.every, shown.played.to_vec())
@@ -8329,7 +8300,7 @@ mod tests {
                 None,
                 (Scheme::default(), false, false),
                 (0, 0),
-                (false, false),
+                false,
                 (false, false, false),
             );
             (shown.played.to_vec(), shown.every, shown.columns)
@@ -8851,7 +8822,7 @@ mod tests {
             None,
             (Scheme::default(), false, false),
             (0, 0),
-            (false, false),
+            false,
             (true, true, false),
         );
         assert!(shown.muted_lanes[kick] && !shown.muted_lanes[snare]);

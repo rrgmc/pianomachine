@@ -177,8 +177,9 @@ text tall, each pad lighting up while its drum is being hit, so you can see what
 without giving it a quarter of the screen. Nothing falls into them. A pad carries its drum's name,
 or the drum's picture where the name would not fit across it. Where the grid is wide enough, the
 row has a pad for each of the thirteen drum sounds, as a column of drums does; narrower, it has the
-six lanes. Clicking a pad mutes that drum and right-clicking solos it, as anywhere else. The row is there whether or not
-**Drum lanes: always** is on, since it takes so little room. A song with a single kind of melodic
+six lanes. Clicking a pad mutes that drum and right-clicking solos it, as anywhere else. The row is
+there whatever **Drum pads: always** says, since it takes so little room; with that switch on the
+row is drawn once across the whole width instead, under the grid and your columns alike. A song with a single kind of melodic
 instrument stays one
 column, which shows the same. With parts of your own played, the grid
 takes the All parts column's place, left of your columns, in at least two fifths of the width. While the Parts panel is open, the box
@@ -203,7 +204,7 @@ have it off for one run.
 ### Your switches are remembered
 
 The metronome, the count-in and its click volume, the lyrics, the note names, the repeated names,
-auto-fit, always showing the drum lanes, keeping them narrow, the colors and softer colors, the language and the instrument names stay as you last set them, the next time you start PianoMachine. On a computer the window also opens where you left it, at the size you left it; if that place is on a monitor that is no longer there, it opens in the middle of the screen. The
+auto-fit, always showing the drum pads, the colors and softer colors, the language and the instrument names stay as you last set them, the next time you start PianoMachine. On a computer the window also opens where you left it, at the size you left it; if that place is on a monitor that is no longer there, it opens in the middle of the screen. The
 speed, the transpose, the loop and the parts belong to the song, and start afresh with each one;
 to keep a setup of the parts, save it as a [view](#views).
 They are kept in `settings.json`, in `%APPDATA%\PianoMachine` on Windows,
@@ -331,8 +332,8 @@ are colored by part, each name is drawn in its part's color.
 A part's color is its kind of instrument's, so a bass is the same red and a piano the same blue in
 every song: bass red, guitar green, keys blue, strings gold, synth cyan, winds violet, voice pink
 and brass orange. The three kinds a player reads off the screen least take quieter colors instead:
-mallets mauve, effects brown, and the drums khaki, since a drum part's notes fall in the drum
-lanes' own colors and only its name and its chip ever carry this one. Where a song has more than
+mallets mauve, effects brown, and the drums khaki, since a drum part's hits take each drum's own
+color and only its name and its chip ever carry this one. Where a song has more than
 one part of a kind, the second and later ones take that color a step paler or deeper, so three
 pianos are plainly three pianos and still tell apart.
 
@@ -379,8 +380,8 @@ with its own keyboard, and put each part on the one you want.
   number are the pictures of the parts you play on that column, each in its own part color, so you
   can tell them apart however you have the notes colored.
 - With more than one column shown, the column of the part picked in the Parts panel is framed where its
-  notes fall, so you see which column it falls on, while that part is played. The drums fall on no
-  column, so picking them frames none.
+  notes fall, so you see which column it falls on, while that part is played. Picking a part of
+  drums frames a column only where the drums have one of their own.
 - **Name a column**, such as "Right hand": click its number at the top of the column or its
   **Rename** in the View panel, or press
   **Alt+N** for the column of the part picked in the Parts panel, type the
@@ -395,11 +396,8 @@ with its own keyboard, and put each part on the one you want.
   column is framed, keys and all, since a column of one row meets a different one on the row
   under it. A column keeps its number, its color and its name whichever row it falls on, and with
   **All parts** beside your columns it is the first of them, and since it stands on a cell of its
-  own the last row can run one column longer than the grid says. The drum lanes are drawn once for
-  all the rows, down the left of them, running the whole height: they hold every drum note
-  whatever row its part is on, and a column where only drums fall gives up its place in the rows,
-  since its lanes are in that strip. The lanes fall at the same speed as the notes beside them and
-  simply show more of what is coming, and their pads line up with the bottom row's keys. The rows are shorter than the whole
+  own the last row can run one column longer than the grid says. A column of drums takes a place in
+  the rows like any other, its lanes falling in it. The rows are shorter than the whole
   screen, so with **Boxes and rows at full speed** (the View panel, on at first) each shows a
   little less of what is coming and the notes fall at the speed you are used to. PianoMachine
   remembers the choice.
@@ -445,38 +443,32 @@ them.
 
 ## Drums
 
-Drums fall in a strip of lanes to the left of the keyboard: one lane each for hi-hat, snare, kick,
-toms, cymbals and other drums, each lane always in its own color. The notes fall onto pads that show
-a picture of the drum and light up when hit. A strong hit falls lighter, with a white line along its
-top; a soft one falls darker.
+Drums show as a row of **drum pads** across the foot of the screen, a band one line of text tall.
+Each pad carries its drum's name, or the drum's picture where the name would not fit across it, and
+lights up while that drum is being hit, so you can see what the kit is doing without giving it a
+quarter of the screen. Nothing falls into the pads.
 
-- The strip shows while you play a part with drums. **D**
-  (or `--drums`) keeps it shown whenever the song has drums, with the drums of parts you are not
-  playing falling in it, to keep time by. With no part played at all nothing falls, so the strip
-  goes too. The [all-parts grid](#one-part-at-a-time) does not follow it: its row of drum pads is
-  always there, because it costs the boxes almost no room.
-- When the drums are the only part you play on a column, that column shows them instead of keys,
-  split into thirteen lanes: closed, pedal and open hi-hat, side stick, snare, clap, kick, high,
-  mid and floor tom, crash, ride and other. A pad there still mutes or solos its whole drum (every
-  hi-hat, for one). Put the drums on a column of their own to see them like this beside a melody on
-  another, or beside **Show every part**. When the drums are the only thing on the screen, they
-  take the whole width and the keyboard goes. With a melody played on the same column, the drums
-  fall in the strip beside the keys instead.
-- A hit is edged in white while it sounds, as a note is, its box waiting at the hit line until it
-  stops, and its pad lights at the same moment. A strong hit is marked by a white triangle
-  pointing down across the top of the box.
+- The row is there under the [all-parts grid](#one-part-at-a-time), because it costs the boxes
+  almost no room. **D** (or `--drums`) keeps it shown whenever the song has drums, whatever else is
+  on the screen, with the drums of parts you are not playing lighting it, to keep time by. With the
+  grid and **Drum pads: always** both on, the row is drawn once across the whole width, never twice.
+- Where the screen is wide enough, the row has a pad for each of the thirteen drum sounds; narrower,
+  it has the six lanes: hi-hat, snare, kick, toms, cymbals and other drums.
+- **To watch the hits coming**, give the drums a column of their own. That column shows no keys:
+  it is split into thirteen lanes, each always in its own color, for closed, pedal and open hi-hat,
+  side stick, snare, clap, kick, high, mid and floor tom, crash, ride and other. The hits fall down
+  the lanes onto that column's own pads. Put the drums on a column of their own to see them like
+  this beside a melody on another, or beside **Show every part**. When the drums are the only thing
+  on the screen, they take the whole width.
+- A falling hit is edged in white while it sounds, its box waiting at the hit line until it stops,
+  and its pad lights at the same moment. A strong hit falls lighter, with a white triangle pointing
+  down across the top of the box; a soft one falls darker.
 - **Click a pad** to mute that drum in every part. **Right-click** it to solo it: while any drum is
-  soloed, the others are silent. A silent pad is dark; a soloed pad is framed in blue.
-- The lanes are wide enough for their names only while you play a part with drums; otherwise they
-  are narrower, leaving the keys more room. When the keyboard needs the room, they get narrower still.
-- **Narrow drum lanes** in the View panel (or `--narrow-lanes on`) keeps them at their narrowest
-  whatever room there is, with their names turned sideways, so the keys keep the width. It is
-  remembered the next time you start.
-- A bright line runs down the gap between the lanes and the keys, from the top of the screen to the
-  bottom of the pads, so a glance lands on the right side of it.
+  soloed, the others are silent. A silent pad is dark; a soloed pad is framed in blue. A pad of the
+  six-lane row mutes or solos its whole lane (every hi-hat, for one).
 
 Drums are not only on MIDI channel 10. When a song turns another channel into a drum part (with
-Roland GS's "Use for Rhythm Part" message), those drums play as a drum kit and fall in the lanes too.
+Roland GS's "Use for Rhythm Part" message), those drums play as a drum kit and show on the pads too.
 
 ## Practicing
 
@@ -504,7 +496,7 @@ count-in, the click volume, and the loop, with **Start here**, then **End here**
 The bottom bar's **Loop** button does the same three steps.
 
 The **View** panel has what the screen shows: lyrics, chords over the lyrics, note names, repeated
-note names, how the keys fit, the colors, softer colors, the drum lanes, narrow drum lanes, which chords the columns show, the last chord in their corner, beat lines on
+note names, how the keys fit, the colors, softer colors, the drum pads, which chords the columns show, the last chord in their corner, beat lines on
 the columns, the hit line, the chord you play (with MIDI only) and its split, and a **Rename** for each column
 (how many there are, and Rotate, are in the Parts panel).
 
@@ -538,7 +530,7 @@ play is left as it was.
 
 A column chip is struck with a red cross while what it names is not drawn on that column: the
 lyrics on **View** whose column a part you play has taken, and a part of drums alone played where
-a melody is, whose hits fall in the drum strip beside the keys instead.
+a melody is, whose hits show on the drum pads instead.
 
 **All parts** shows the instruments and never the words, but it draws beside the lyrics' column
 when they are on **View**, as it draws beside a part you play: with nothing played, the boxes take
@@ -598,7 +590,7 @@ chord names and lines on the columns. The boxes of the all-parts grid keep their
 the way to their keys: a box is small and is not there to play from.
 
 **Beat lines on the columns** (the View panel; off at first, or `--beat-lines on`)
-draws a faint gray line across the columns and the drum lanes at every beat, falling with the notes, and an amber
+draws a faint gray line across the columns at every beat, falling with the notes, and an amber
 one at the first beat of each bar. The beats are the ones the file's time signature counts, and in
 6/8, 9/8 and 12/8 the dotted beats a player counts: two, three and four to a bar.
 
@@ -908,7 +900,7 @@ program, recenter a stray pitch bend) and its `default_transpose` are applied wh
 | **V** | The song's views: save, rename, delete, export to or import from a folder; **1**–**9** in the list apply one |
 | **Tab** | Open or close the Parts panel |
 | **G** | The parts' timelines under their names, or none |
-| **D** | Always show the drum lanes |
+| **D** | Always show the drum pads |
 | **-** / **=** | Slower, faster (with **Alt**: one column fewer, more) |
 | **A** / **B** / **Backspace** | Loop start, loop end, clear the loop |
 | **Up** / **Down** | Transpose |

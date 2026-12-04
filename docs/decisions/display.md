@@ -27,7 +27,7 @@ falls](#with-no-part-played-nothing-falls)), and hiding stays gone: a part's rol
 which drew the part in focus, and before 2026-12-01 every note of the song, dimmed). A song opens
 with its busiest part played, so an empty screen is something the player asked for, part by part;
 drawing a part they had just taken off the screen read as the switch not working. The columns keep
-their keyboards and stand empty; the drum strip goes with the notes, drum guides included. A
+their keyboards and stand empty. A
 column whose own parts are none of them played was already drawn empty, so this is the same rule
 with nothing left out.
 
@@ -90,13 +90,13 @@ own parts (its own auto-fit too), and its name over it, so the arrangement reads
     kind of thing on the same line.
   - **A pad per drum sound where each is wide enough to read, otherwise the six lanes**: the row
     has the whole width of the grid, which beside a player's columns is still enough for the
-    thirteen a column of drums shows; narrow, it falls back to the six of the strip beside the
-    keys. A pad mutes or solos its drum with a click, as any pad does.
-  - **The row shows whatever *Drum lanes: always* says** (the switch that governs the strip
-    beside the keys). That switch is there because lanes take width from the keys; a band of pads
-    takes almost nothing, and a grid that hid the drums entirely would be read as a song without
-    them. The drums of a part being played still fall in the lanes beside that column's keys, so
-    nothing is lost by the grid not drawing them.
+    thirteen a column of drums shows; narrow, it falls back to the six drums those sounds group
+    into. A pad mutes or solos its drum with a click, as any pad does.
+  - **The row is there whatever *Drum pads: always* says** (2026-12-04): a grid that hid the
+    drums entirely would be read as a song without them, and a band of pads costs the boxes one
+    line of text. Asked for by that switch, [the screen's own row](#drums-are-a-row-of-pads-and-fall-in-lanes-only-on-a-column-of-their-own)
+    spans the width under the grid and the columns played alike, and the grid draws none of its
+    own.
 - **Beside the columns too** (2026-12-04; only alone the day before): with parts played, the grid
   takes the every column's place, left of them, an even share of the width with them but at least
   two fifths, since it holds several boxes. Turning the grid off for every column played was a
@@ -117,20 +117,10 @@ own parts (its own auto-fit too), and its name over it, so the arrangement reads
   does not carry it. It is independent of *All parts as a grid*: where the every column shows
   beside the columns played, it is the first of them and wraps with them; where it is a grid, the
   grid keeps its place and the columns played wrap in the room left.
-- **The rows share one strip of drum lanes, down the left of them all** (2026-12-05). Every row
-  is a stage of its own, so each drew lanes of its own and the drums stood on the screen twice
-  over, once a row. The strip is drawn apart from the rows now, the full height under the lyrics
-  row, and holds every drum note that falls, whichever row its part is on; a column where only
-  drums fall takes no place of its own in the rows, as its lanes are in that strip. With one row
-  nothing changes: the strip stands beside the keys as it always has.
-  - **It falls at a row's speed and shows more of the song, rather than running faster**
-    (2026-12-05). Its lookahead is a row's, stretched by as much as it is taller
-    (`Screen::strip_lookahead`), so a drum note and a melodic note beside it move at the same
-    pixels a microsecond whether or not *Boxes and rows at full speed* is on; with that setting
-    off, the strip shows more than the screen's own lookahead, since the rows do the same over a
-    shorter drop.
-  - **Its pads are as tall as a row's keys**, not as its own height would ask, so they line up
-    with the keyboards of the bottom row rather than towering over them.
+- **A column of drums takes a row like any other** (2026-12-04): the rows shared one strip of
+  drum lanes down their left for a day, so that each row would not draw lanes of its own and show
+  the drums once a row. With [no strip](#drums-are-a-row-of-pads-and-fall-in-lanes-only-on-a-column-of-their-own)
+  there is nothing to share, and a column of drums falls in its own row.
 - **In a row of columns, and in a box of the grid, every column is framed around everything it
   holds**, its keys included, in a quiet gray (2026-12-04). Side by side, one line of keys ran
   across the screen and told the columns apart; in rows and in boxes a column meets a different one
@@ -208,8 +198,9 @@ columns before any number or label is read. The wash is (31, 33, 43) against the
 column's keys and the first column's, and down the gap between the grid and the columns beside it;
 with no column of the player's shown there is nothing to divide, and none is drawn. The gap
 between two columns is the same gap wherever it falls, so the edge of the area showing every part
-was told only by the backdrop changing. The rule is the drum strip's, two pixels of (140, 140,
-160): the stage already uses it to say that what is left of it is not a column.
+was told only by the backdrop changing. The rule is two pixels of (140, 140, 160), the ink that
+divided the drum strip from the keys: the stage already uses it to say that what is left of it is
+not a column.
 
 ## One part on the screen, the rest on a timeline
 
@@ -224,9 +215,8 @@ the Play heading could show every part, the option was removed (the Play all but
   part**, the one with the most notes, so a song just opened shows one clear part rather than
   an empty screen or all of them. Page Up and Page Down, or playing a part, move the focus; so
   does a click on a part's name or its row of the timeline, which selects its line (2026-12-01).
-- **With no part played, only the part in focus falls**, and the keyboard fits it; the
-  drum strip shows when the part in focus has drums, or with D. Played parts are drawn as before,
-  so playing two hands at once is still two parts played.
+- **With no part played, only the part in focus falls**, and the keyboard fits it. Played parts
+  are drawn as before, so playing two hands at once is still two parts played.
 - **The Play all button plays every part**, and so draws them all, as the earlier screen did,
   until it is clicked again; see [the keys for parts](interface.md#the-keys-for-parts).
 - **Only parts played fall, on any column** (2026-12-01; until then parts on any column but the
@@ -303,7 +293,7 @@ stood out on a dimmed note, but hardly on a full one.
 
 ## A note can say how hard it is struck, as a drum hit does
 
-**The falling notes can show the three levels of [a drum hit](#drums-fall-in-lanes-beside-the-keyboard): the View panel's
+**The falling notes can show the three levels of [a drum hit](#drums-are-a-row-of-pads-and-fall-in-lanes-only-on-a-column-of-their-own): the View panel's
 Note strength, or `--note-strength on|off`, remembered as the other switches are** (2026-12-04).
 The levels had been the drum lanes' alone, where ghost notes and accents are half of how a groove
 is played; a melody's dynamics are as much of how it is played, and nothing on the screen said
@@ -454,14 +444,13 @@ only where its notes are drawn, never what sounds or which parts are played.
   still counted: moving a part onto it brings it back in its place. The rule above stands for a
   column whose parts are all unplayed, as it is where they fall once played. A drum part keeps its
   column only while it is played there with no melody played beside it, as a [column of
-  drums](#drums-fall-in-lanes-beside-the-keyboard); otherwise its notes fall in the drum strip. With
-  every column empty, the first is drawn.
+  drums](#drums-are-a-row-of-pads-and-fall-in-lanes-only-on-a-column-of-their-own); otherwise its
+  notes fall nowhere and the row of pads is all that shows them. With every column empty, the
+  first is drawn.
 - **Every column has the same key width**, so the room between them is shared by how many keys each
   shows, and a note looks the same on any.
 - **A column with no part played on it shows no notes** (2026-12-01, the same day it was made to
-  show its parts' notes dimmed): only parts played fall, on any column (above). The drum strip
-  follows the same rule: a drum part not played falls in it only as a guide, with the lanes always
-  shown.
+  show its parts' notes dimmed): only parts played fall, on any column (above).
 - Stray keys (below) are left out of every column, as they are out of the one.
 
 ## The keyboard fits the parts played
@@ -500,7 +489,6 @@ player gets in the way, so it is a switch, and it changes seldom:
   where they go; then the keys slide and zoom to the new range over 0.7 seconds of the song. A
   change that only adds keys glides just before its section starts, so the keys are there as its
   notes arrive; any other glides just after, once the notes needing the dropped keys are past.
-- **The drum lanes keep the width the whole song's keys give them**, so only the keys change.
 - Sections are made again when the parts played or hidden, their columns or the number of columns
   change; with several columns, each has its own, C to C.
 - **Beside other columns, a column with no note in view for a while shrinks to the empty column's
@@ -518,47 +506,55 @@ note** (2026-12-01). A broken file can put a handful of notes far from the rest,
 key 0 in one part; fitting the keyboard to them left two octaves of it empty for the whole song and
 made every other key narrower. Stray notes are still heard, but not drawn.
 
-## Drums fall in lanes beside the keyboard
+## Drums are a row of pads, and fall in lanes only on a column of their own
 
-**A part with drum notes is drawn as drum lanes: a strip left of the keyboard with one lane per
-kind of drum (hi-hat, snare, kick, toms, cymbals, other), each falling onto a pad labeled with its
-name that lights when it is hit** (2026-11-30). Drum keys are sounds, not pitches: drawn on the
-piano keys they are numbered as, a kick would land on a B and a snare on a D, which tells the player
-nothing. Grouping General MIDI's 47 drum sounds into six lanes keeps the strip narrow and reads as a
-kit; a lane per sound would be too many to follow. The lanes, hi-hat to cymbals, run roughly as
-a kit is laid out from the drummer's seat.
+**The drums are a row of pads across the foot of the screen; a part with drum notes falls in
+lanes only on a column given to it** (2026-12-04). The strip of lanes down the left of the
+keyboard is gone. It was there whenever drums were drawn, and it took a third of the width from
+the keys the person is playing, for a part most people are not playing. The row of pads the
+all-parts grid had been given since 2026-12-04 said what the kit was doing in the height of one
+label, and read better than the strip did in far less room. So the pads are now how the drums are
+shown everywhere, and lanes are what a person asks for by giving the drums a column.
 
-- **The strip is there only when drums are drawn**: while a part with drums falls, or with the
-  lanes always shown (D) in a song with drums and a part falling. Otherwise the keyboard has the
-  whole width, and with no part played at all there is no strip.
-- **When the drums are alone on the screen, they take the whole width, in thirteen lanes, and the
-  keyboard goes** (2026-12-01): no melodic note falls (the drums are the only parts played), so
-  the keys would only take room. With the
-  width to spare, each drum is split into the sounds a drummer tells apart: closed, pedal and open
-  hi-hat; side stick, snare and clap; kick; high, mid and floor toms; crash and ride; other. Six
-  lanes were chosen to keep a strip beside the keyboard narrow, not because six read best. The
-  finer lanes keep their drum's color and picture and stay in the six lanes' order, a little
-  brighter line between two drums; a pad still mutes or solos its whole drum, as muting is by
-  drum.
-- **A column where only drums fall shows them the same way, in thirteen lanes across the column**
-  (2026-12-03): the rule above is now one column's, not the screen's. A column is a column of
-  drums when the parts played on it are all drum parts; with a melodic part played beside them it
-  stays a column of keys, and its drums fall in the strip beside the keys as before. So drums on
-  a column of their own get the drummer's lanes beside a melody on another, and with Show every
-  part on, the every column keeps its keys (its drums in the strip) while the drums' own column
-  shows their lanes: until then the every column, holding every melody, made the drums never
-  "alone", and their column stood empty. A column of drums takes an even share of the width, as
-  many as there are columns, and the columns of keys share the rest; with no melody falling
-  anywhere only the columns of drums are drawn, so the drums alone still take the whole width.
-  Its label shows the drums' picture, and the part under the cursor frames it. Columns have a
-  kind (keys or drums) so that other kinds of column can follow the same way.
-- **D keeps the strip shown whenever the song has drums** (2026-12-01), `--drums` at the start:
-  the drums of the parts not played fall in it, so a player of another part can keep time by them;
-  in full color since 2026-12-03, as every note falls (they were dimmed, and changed brightness
-  when the drums' part was played or not). With no part played at all they stop too, the strip
-  going with the notes. Off by default, since the strip takes width from the keyboard;
-  remembered when changed, as one of the [switches
-  remembered](interface.md#the-players-switches-are-remembered-a-songs-are-not) (2026-12-01).
+Drum keys are still sounds, not pitches: drawn on the piano keys they are numbered as, a kick
+would land on a B and a snare on a D, which tells the player nothing. So drum notes fall on no
+keyboard; where no column of drums shows them, no drum note falls at all.
+
+- **The row is across the foot of the whole screen, drawn once** (`Screen::pads_band`): under the
+  grid and the columns played alike, with everything else laid out in the height left above it.
+  Where only the grid asks for pads, they stay [the grid's own row](#every-part-can-be-a-grid-a-box-per-kind-of-instrument)
+  across the foot of the grid, so the columns played keep their full height; asked for by the
+  switch, that row gives way to the screen's, which spans the width. Two rows of the same pads,
+  one under the grid and one under the columns, would say the same thing twice.
+- **Every drum hit of the song lights its pad**, whatever part it is in and whether or not it is
+  played: the row says what the kit is doing, not what the person is playing. A silenced part's
+  hits and a muted lane's light nothing, as before.
+- **D now says whether that row is shown** (`--drums`), remembered: on, it is there whenever the
+  song has drums; off, only the grid keeps one. The switch used to keep the strip of lanes shown.
+- **Dropped with the strip** (2026-12-04): the lanes that narrowed when the keys needed the room,
+  the 60% width while no drum part was played, *Narrow drum lanes* (Shift+D, `--narrow-lanes`,
+  since 2026-12-03), the bright rule dividing the lanes from the keys, the drum guides that fell
+  dimmed for parts not played, and [the one strip the rows of columns
+  shared](#every-part-can-be-a-grid-a-box-per-kind-of-instrument) (2026-12-05). Each of those was
+  a way of paying for width the strip took; with no strip there is nothing to pay. A column of
+  drums takes a row like any other now, and falls in it.
+- **A column of drums shows thirteen lanes across it** (2026-12-03; the screen's own rule from
+  2026-12-01, and since 2026-12-04 the only place lanes are drawn). A column is a column of drums
+  when the parts played on it are all drum parts; with a melodic part played beside them it stays
+  a column of keys, where no drum note falls. With the width of a column to spare, each drum is
+  split into the sounds a drummer tells apart: closed, pedal and open hi-hat; side stick, snare
+  and clap; kick; high, mid and floor toms; crash and ride; other. The finer lanes keep their
+  drum's color and picture and stay in the six lanes' order, a little brighter line between two
+  drums; a pad still mutes or solos its whole drum, as muting is by drum. A column of drums takes
+  an even share of the width, as many as there are columns, and the columns of keys share the
+  rest; with no melody falling anywhere only the columns of drums are drawn, so the drums alone
+  still take the whole width. Its label shows the drums' picture, and the part under the cursor
+  frames it. Columns have a kind (keys or drums) so that other kinds of column can follow the
+  same way.
+- **Six drums, thirteen sounds**: General MIDI's 47 drum sounds group into six drums (hi-hat,
+  snare, kick, toms, cymbals, other), hi-hat to cymbals roughly as a kit is laid out from the
+  drummer's seat, and those six into the thirteen sounds a column of drums and a wide row of pads
+  show. Six keeps a narrow row readable; a lane per sound would be too many to follow.
 - Each lane has its own color, in every scheme (2026-12-01; until then drums took their part's
   color in the color-per-part scheme). The lanes already set the drums apart from the keyboard's
   parts, and one part color over every lane hid which drum is which, the colors also tying each
@@ -587,36 +583,6 @@ a kit is laid out from the drummer's seat.
   hit, since a triangle as tall as a wide lane is across would take the hit over. It sits
   against the inside of the edge, with no gap: the shape is what says "strong", and a gap only
   made the mark look like a second, floating edge.
-- **The lanes narrow when the keys need the room** (2026-12-01): when the keys shown, on one column
-  or two, would get less than a white key's comfortable width, the lanes give up their width down
-  to 20 pixels each, their names and pictures shrinking with them. The keys are what is played; a
-  narrow lane still reads by its color. With note names shown, the comfortable width is the one at
-  which a sharp's name fits across a falling black-key note (about 35 pixels a white key); with
-  them hidden, 22 pixels.
-- **The lanes are full width only while a drum part is played** (2026-12-02): with the drums shown
-  as guides beside a melody played, each lane is 60% of the width its name needs,
-  the names shrinking or turning sideways to fit. Full-width lanes took a third of a tablet's
-  screen from the keys the person plays; only someone playing the drums needs the pads that big.
-- **A bright rule divides the lanes from the keys** (2026-12-03): the columns leave a gap as wide
-  as the one between two columns right of the strip, and a two-pixel line in the person's palest
-  gray runs down its middle, the whole height of the window, so it marks where the pads end as well
-  as where the falling lanes do. The strip's edge was a one-pixel line, the same as between two
-  columns, and at a glance the first lane of the piano roll and the last lane of the drums read as
-  one run of columns. The line is thicker and brighter than a column's because the two sides are
-  read differently: a drum lane says which drum, a key says which pitch.
-- **The lanes can be kept at their narrowest** (2026-12-03), the View panel's Narrow drum lanes or
-  `--narrow-lanes on`, remembered: each lane is as narrow as it goes whatever room there is, its
-  name turned sideways, and the keys take the rest of the width. The widths above are for someone playing the
-  drums or watching them; someone playing the keys wants the drums only as a guide, and even at 60%
-  of their names' width the lanes take a third of the screen when the keys happen to need little
-  room. The narrowest is the width the lanes already fall to when the keys are squeezed, so it is
-  known to read.
-- **The narrowest lane follows the font, not a fixed count of pixels** (2026-12-03): it is the
-  small size's line height with a little room either side, so a name turned sideways is drawn
-  whole. A fixed 20 pixels was read off a plain screen; on a tablet's dense one the text is drawn
-  at twice the size and the lane stayed the same width, so every name was squeezed to about half
-  its size and barely read. Tying the width to the line height keeps the lane and its name in step
-  on any screen, and makes the lanes a little wider on a plain one too.
 - **Each pad shows a picture of its drum** over its name (2026-12-01), so the lanes read at a glance,
   before the names are learned; the pictures are TickTapDrum's, one per lane.
 - **Each falling hit shows how hard it is struck, as TickTapDrum's three levels: a strong hit is
@@ -886,7 +852,7 @@ no number, no key picks it and the parts keep theirs.
   as its parts' one picture steps through the roles.
 - **A column chip is struck with a cross while what it names is not drawn on that column**
   (2026-12-04): the lyrics on View whose column a part played has, and a part of drums alone
-  played where a melody is, whose hits fall in the drum strip beside the keys. The
+  played where a melody is, whose hits fall nowhere and show only on the row of pads. The
   chip says where the notes or the words would go, and without the cross it reads as a promise
   the screen does not keep. The cross is red, over a chip darkened well past it, so the column's
   number under it still reads.

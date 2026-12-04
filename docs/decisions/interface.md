@@ -260,8 +260,8 @@ player asked for, switch by switch, and one click puts a part back
 opens with its busiest part played, and Reset and `0` still play one part. Enter and the part keys
 take a part off the screen the same way.
 
-**The drum strip's pads keep their clicks: a click mutes a drum, a right-click solos it**
-(2026-12-02). The pads are where the drums fall and light, so the eye is already there; a drums row
+**The drum pads keep their clicks: a click mutes a drum, a right-click solos it**
+(2026-12-02). The pads are where the drums light, so the eye is already there; a drums row
 in the Parts panel would add six lanes of switches to a panel kept to one row a part. Solo stays on
 the right button, which a finger lacks: soloing one drum is rare, and Reset clears it.
 
@@ -540,8 +540,8 @@ falling now, and the dark ones still say which column the rest would fall on.
 
 **With more than one column, the kind pictures of the melodic parts played on a column follow its
 number at its top** (2026-12-01). Which parts a column holds could only be read from the parts list,
-one Roll box at a time; over the column it is read where the notes fall. Drum parts are left out,
-their notes falling in the drum strip whatever their column. Pictures that do not fit in a narrow
+one Roll box at a time; over the column it is read where the notes fall. Drum parts are left out, their notes
+falling nowhere on a column of keys. Pictures that do not fit in a narrow
 column's width are left out rather than spilling onto the next column.
 
 **Only the parts played show their pictures over a column** (2026-12-01, replacing every part
@@ -646,7 +646,7 @@ most parts are, showed everything, so the roles of the parts on it could not be 
 them, as those on columns 2 and up could. A column of its own shows the whole song beside every
 column as the roles have it. It is numbered 0 and called *Every part*, in a neutral color, as no
 part's column chip is in it; it cannot be named, is not counted among the columns, and goes away
-with the mode. The drums of every part fall in the drum lanes while it shows.
+with the mode. The drums of every part light the row of drum pads while it shows.
 
 **Show every part only lets every part fall: the roles keep their values and can be set while
 it is on** (2026-12-02; replaces the mode below, which played every part). With the roles in a row
@@ -720,8 +720,7 @@ to the chips in the list. A left click on a note's box now selects that part's l
 its name does: it changes nothing that is played, shows the parts list if it was hidden, and
 scrolls it to the line, as the arrow keys do (the Parts panel since 2026-12-02). Where notes overlap, the note drawn on top is the
 one picked; a black key's note is over a white key's. The note boxes move while the song plays, so
-it is easiest when paused. Drum hits are not picked this way: a click on the drum strip mutes a lane,
-as before.
+it is easiest when paused. Drum hits are not picked this way: a click on a drum pad mutes its drum, as before.
 
 **A tap picks the note the finger came down on, and one within ten points of it** (2026-12-03;
 amends the entry above). A tap lands when the finger lifts, so on a tablet the part picked was the
@@ -869,8 +868,8 @@ the switches lit amber say what is on at a glance. The strip has a row of its ow
 title and the falling notes, so it hides no note and the notes never fall behind buttons; the
 row is kept when the strip is hidden, so the falling area does not jump.
 
-**The parts list has a column of its own at the right; the columns and the drum strip take
-the width left of it** (2026-12-01). Until then the list was drawn over the right of the column, and
+**The parts list has a column of its own at the right; the columns take the width left of it**
+(2026-12-01). Until then the list was drawn over the right of the column, and
 the notes and keys under it were hidden behind it. Notes must line up with their keys, so the
 keyboard narrows with the falling area. Its switches are rounded check boxes, close together,
 checked when on in the switch's color: the plain

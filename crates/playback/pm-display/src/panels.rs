@@ -668,7 +668,6 @@ fn view(rows: &mut Rows, state: &PanelState) {
     let schemes: Vec<String> = Scheme::ALL.iter().map(|s| s.label(rows.words)).collect();
     let chosen = Scheme::ALL.iter().position(|&s| s == c.scheme);
     let (drums, drums_hint) = (w("panel-drum-lanes"), w("panel-drum-lanes-hint"));
-    let (narrow, narrow_hint) = (w("panel-narrow-lanes"), w("panel-narrow-lanes-hint"));
     rows.begin();
     rows.row(
         &colors,
@@ -696,11 +695,6 @@ fn view(rows: &mut Rows, state: &PanelState) {
         &drums,
         Some(&drums_hint),
         Control::Switch(c.drums_always, SideHit::Control(ControlHit::DrumLanes)),
-    );
-    rows.row(
-        &narrow,
-        Some(&narrow_hint),
-        Control::Switch(c.narrow_lanes, SideHit::Control(ControlHit::NarrowLanes)),
     );
     rows.end();
     // The chords and beats drawn on the columns, and the chord played on a MIDI instrument.

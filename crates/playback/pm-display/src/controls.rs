@@ -50,10 +50,8 @@ pub struct Controls {
     pub roll_chords: RollChords,
     /// Whether a line falls across the columns at every beat.
     pub beat_lines: bool,
-    /// Whether the drum lanes are shown whenever the song has drums.
+    /// Whether the row of drum pads is shown whenever the song has drums.
     pub drums_always: bool,
-    /// Whether the drum lanes stay as narrow as they go, leaving the rest of the width to the keys.
-    pub narrow_lanes: bool,
     /// Whether the app plays and hears MIDI instruments, so the strip has the MIDI port lists'
     /// buttons.
     pub midi: bool,
@@ -119,10 +117,8 @@ pub enum ControlHit {
     RollChords,
     /// A line across the columns at every beat or not, as the Settings list's line.
     BeatLines,
-    /// The drum lanes always shown or only with a part with drums, as `D`.
+    /// The row of drum pads always shown or only under the all-parts grid, as `D`.
     DrumLanes,
-    /// The drum lanes kept at their narrowest or sized to their names, as Shift+D.
-    NarrowLanes,
     /// The list of MIDI inputs, as Shift+I.
     MidiIn,
     /// The list of MIDI outputs, as Shift+O.

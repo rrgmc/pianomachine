@@ -226,12 +226,12 @@ pub struct DisplaySettings {
     pub repeated_names: bool,
     /// Whether the keys fit the section of the song being played (Z), rather than the whole song.
     pub auto_fit: bool,
-    /// Whether the drum lanes are shown whenever the song has drums (D), rather than only while a
-    /// part with drums is played.
+    /// Whether the row of drum pads is shown across the foot of the screen whenever the song has
+    /// drums (D), rather than only under the all-parts grid.
+    ///
+    /// A key that is left unread: `narrow_lanes`, which kept the lanes of the drum strip beside
+    /// the keys at their narrowest. That strip is gone.
     pub drums_always: bool,
-    /// Whether the drum lanes stay at their narrowest (the Controls panel), rather than taking
-    /// the width their names need.
-    pub narrow_lanes: bool,
     /// Whether the Parts panel shows each part's timeline faintly under its name (G). On at first.
     ///
     /// A new key: `part_timelines`, which drew the timelines in place of the roles and was off at
@@ -318,7 +318,6 @@ impl Default for DisplaySettings {
             repeated_names: true,
             auto_fit: true,
             drums_always: false,
-            narrow_lanes: false,
             part_timelines_under_names: true,
             parts_slim: false,
             panels_pinned: true,
