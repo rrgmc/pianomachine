@@ -179,6 +179,7 @@ notice-not-now = Agora não
 ## As partes e as colunas
 
 parts-reset-confirm = Clique em Zerar de novo (ou aperte R) para zerar todas as partes
+parts-reset-confirm-touch = Toque em Recomeçar de novo para zerar todas as partes
 parts-reset = Partes zeradas
 parts-curated = Partes curadas
 parts-by-channel = Partes por canal
@@ -194,12 +195,15 @@ columns-nothing-to-rotate = Uma coluna: nada para girar
 columns-at-most = No máximo { $count } colunas
 columns-grid = Grade { $rows } × { $columns }
 columns-grid-fewer = Grade { $rows } × { $columns }: as partes além dela foram movidas
+columns-grid-short = { $count } colunas em fileiras de { $across }
+columns-grid-short-fewer = { $count } colunas em fileiras de { $across }: as partes além dela foram movidas
 columns-grid-in-use = { $count } colunas em uso; clique com o botão direito na célula para tirá-las
 columns-at-least = Pelo menos uma coluna
 columns-rotated-left = Colunas giradas para a esquerda
 columns-rotated-right = Colunas giradas para a direita
 columns-all-first = Toda parte na coluna 1
 columns-naming = Nome da coluna { $column }: Enter guarda, Esc desiste
+columns-naming-touch = Nome da coluna { $column }: Return ou um toque fora guarda
 
 ## O que uma tecla ou um botão acabou de fazer
 
@@ -212,6 +216,7 @@ notice-part-timelines-off = Linha do tempo das partes oculta
 notice-drums-always = Pads de bateria sempre à vista
 notice-drums-with-part = Pads de bateria só sob a grade de todas as partes
 notice-loop-a = A em { $at }: aperte B para fechar a repetição
+notice-loop-a-touch = A em { $at }: Terminar aqui fecha a repetição
 notice-loop-a-first = Marque o A primeiro (A), depois o B
 notice-loop-b-after-a = O B tem de vir depois do A
 notice-metronome-on = Metrônomo ligado
@@ -262,6 +267,7 @@ language-title = Mostrar o PianoMachine em
 language-system = Idioma do sistema: { $language }
 language-chosen = O PianoMachine agora está em português
 list-hint = Cima/Baixo escolher   Enter ou clique para pegar   Esc fechar
+list-hint-touch = Toque para pegar   Toque fora para fechar
 
 ## A lista de configurações: o que se muda menos, e a pasta das visões
 
@@ -273,6 +279,7 @@ settings-roll-chords-struck = detectados por parte, onde são tocados
 ## O som e o banco de sons
 
 audio-stopped = O dispositivo de áudio parou ({ $reason }); aperte Espaço para tentar de novo
+audio-stopped-touch = O dispositivo de áudio parou ({ $reason }); Tocar tenta de novo
 audio-still-lost = Ainda sem som: { $reason }
 audio-back = O som voltou
 audio-lost = Sem som: { $reason }
@@ -345,7 +352,9 @@ views-export = Exportar todas as visões para…
 views-hint-rename = Digite o nome   Enter confirma   Esc cancela
 views-hint-delete = Pressione Delete de novo (ou clique com o botão direito) para apagar “{ $name }”
 views-hint-empty = Enter ou clique escolhe   Esc fecha
+views-hint-empty-touch = Toque escolhe   Toque fora fecha
 views-hint = Enter ou clique aplica   1–9 aplicam   F2 renomeia   Delete ou botão direito apaga   Esc fecha
+views-hint-touch = Toque aplica a visão   Toque fora fecha
 views-moving-title = { $count ->
     [one] A pasta antiga tem visões de { $count } música
    *[other] A pasta antiga tem visões de { $count } músicas
@@ -373,6 +382,7 @@ views-no-hash = O arquivo desta música não é conhecido, então ela não tem v
 views-cannot-save = Não foi possível salvar as visões: { $error }
 views-saved-changes = Mudanças salvas em “{ $name }”
 views-saved-new = “{ $name }” salva: F2 a renomeia
+views-saved-new-touch = “{ $name }” salva
 views-applied = Visão “{ $name }”
 views-applied-missing = { $count ->
     [one] Visão “{ $name }”: uma das suas partes não está nesta música
@@ -408,7 +418,9 @@ favorites-first-folder = Favoritas
 favorites-title = Pastas de favoritas
 favorites-new-folder = Nova pasta…
 favorites-hint = Enter ou clique põe a música ou a tira   F2 renomeia   Delete apaga   Esc fecha
+favorites-hint-touch = Toque põe a música ou a tira   Toque fora fecha
 favorites-hint-naming = Digite o nome   Enter confirma   Esc cancela
+favorites-hint-naming-touch = Digite o nome   Return ou um toque fora confirma
 favorites-hint-delete = Pressione Delete de novo para apagar “{ $name }”: as músicas só saem dela
 favorites-added = Posta em “{ $name }”
 favorites-removed = Tirada de “{ $name }”

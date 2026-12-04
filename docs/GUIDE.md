@@ -243,10 +243,10 @@ The **Parts** panel opens at the right of the falling notes, beside them. **Tab*
 close button makes it **slim**, and back: a narrower panel with the grid, each part's
 name, the header's buttons, and Open every part, Reset and Views as pictures. On a tablet or a
 phone the slim panel is what a song opens with, since the whole one takes a third of the screen.
-A part's row ends in its **role**, one button that steps to the next role at each click, with its
-**column** chip at its left; a part soloed is marked with a small pair of headphones beside its
-light. Click the part's **name** to open a line under it with Solo, and again to close it; open as
-many as you like. The first picture under the parts, a pair of chevrons, opens every part at once,
+A part's row ends in a button drawn as its **role**, with its **column** chip at its left; a part
+soloed is marked with a small pair of headphones beside its light. Click that button to open a
+line under the part with the four roles and Solo, and again to close it; open as many as you like.
+A click anywhere else on the row picks the part, as in the whole panel. The first picture under the parts, a pair of chevrons, opens every part at once,
 and closes them all once all are open. The app remembers slim or whole, and the pin, for the next time it starts.
 Each part has a row with its
 number in the part's color, a light, its name, and its **role**:
@@ -284,8 +284,10 @@ PianoMachine remembers which you chose.
 
 Above the parts is **Grid**, a chip drawing the shape the [columns](#more-columns) stand in; it
 stays where it is while the parts scroll. Click it for the three-by-three picker, which opens under
-it: click a cell to stand the columns in that many rows of that many, and the picker closes. A
-click anywhere else closes it and changes nothing. Under
+it and stays open while you work: click a cell with no column on it to stand the columns in that
+many rows of that many, and a cell with a column on it to take that column, and every column after
+it, away. Click the chip again, or anywhere else, to close it; the shape is already on the screen,
+and the notice names it as the picker closes. Under
 the parts are **Reset** and **Views**, and at the foot **By channel**, which switches to the parts
 by channel (see below). **All parts**, which shows every part, is in the title row, left of
 **Parts**, so it is in reach with the panel closed too.
@@ -359,10 +361,19 @@ with its own keyboard, and put each part on the one you want.
   for three side by side, the one at the third row of the first column for three stacked one above
   the other. The columns fill the shape row by row, a cell a column, and the cells show which
   stand where. One cell is one column, nine the most there can be.
+  The picker stays open until you close it, so a shape can take more than one click.
+- **A cell a column stands on takes that column away**, and every column after it, which is how
+  the last row is left short: pick the 2 × 2 grid, then click that same corner cell again for
+  three columns, two on the top row and one under them. Click it once more to fill the fourth
+  back. A column always ends up somewhere the picker can draw, and the last one standing is never
+  taken away.
   The grid never has fewer cells than the columns you are using: picking one too small for them
   is refused, and the notice says how many columns are in use, so a misplaced click cannot cost
   you the arrangement. **Right-click** that cell to take those columns away anyway; the parts on
   them move to the column before, as **Alt+-** does.
+- **Every column you make is on the screen**, with or without a part on it, sharing the width with
+  the others: an empty column is room waiting for a part. To have the room back, take the column
+  away on the picker.
 - **Alt+=** and **Alt+-** add a column and take one away, up to nine. The keys narrow to share the window; a column whose
   keys get too narrow to read says **Too narrow** across its top, until you widen the window or
   take a column away.
@@ -420,8 +431,8 @@ with its own keyboard, and put each part on the one you want.
 ### Views
 
 A **view** puts the parts back as you set them, in one pick: which parts you play, which are muted
-or soloed, curated or by channel, how many columns, their names and which column each part is on, and
-the drum lanes muted or soloed. Save as many as you like for a song, such as "Right hand" or "Bass and drums".
+or soloed, curated or by channel, how many columns, the shape they stand in, their names and which
+column each part is on, and the drum lanes muted or soloed. Save as many as you like for a song, such as "Right hand" or "Bass and drums".
 
 - **V** opens the song's views.
   Click one, or press its number, to put it back. **Save as new view** saves the parts as they
@@ -431,9 +442,13 @@ the drum lanes muted or soloed. Save as many as you like for a song, such as "Ri
   to** that view. Nothing asks you to save: pick another view or carry on as you like.
 - **F2** renames the view picked: type the name and press **Enter** (**Esc** keeps the old one).
 - **Delete**, or a right-click on a view, deletes it; press or click it again to confirm.
+- Renaming and deleting need a keyboard, so on an iPad the list says only what a tap does: a tap
+  applies a view, a tap away closes the list.
 - A view belongs to the song's file, wherever it is: the same file in another package, or opened
   on its own, has the same views. If the song's parts have changed since, the view puts back the
   parts it still finds and says how many it did not.
+- A view saved before this version stands its columns on one row; save it again to keep the shape
+  you have now.
 - A song still opens as it always has; nothing changes until you pick a view. The speed, the
   transpose and the loop are not part of a view.
 - Views are yours, never in the package: a file per song in your **views folder**,
@@ -706,7 +721,8 @@ title, the artist, the two scores, the length and the parts. PianoMachine rememb
   song is in are marked, and picking one puts the song in it or takes it out. **New folder…** at
   the bottom makes a folder, named as you type, with the song in it. In the list, **F2** renames
   the folder selected and **Delete**, pressed twice, deletes it (its songs only leave it; the last
-  folder stays). While the list shows one folder, the star puts a song in that folder or takes it
+  folder stays). Both need a keyboard; on an iPad the list only puts a song in a folder or
+  takes it out, and makes folders. While the list shows one folder, the star puts a song in that folder or takes it
   out at once, and a song taken out stays in view until the list changes.
 - A song opened from the list has the same star after its name in the title row, filled while it
   is in any folder. Recent and the favorites are kept on each computer or tablet, with your other

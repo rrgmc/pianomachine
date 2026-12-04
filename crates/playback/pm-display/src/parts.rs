@@ -15,7 +15,8 @@
 //! column, where they are drawn while no part played falls on it, Default leaves them to the View
 //! panel's switch (**L**), which draws them in the row above the notes, and Off draws none.
 //! Above the parts, and staying put while they scroll, is the grid bar: a chip drawing the shape
-//! the columns stand in, which opens the picker over the rows and closes once a shape is picked.
+//! the columns stand in, which opens the picker over the rows and stays open until the chip, or
+//! a click off it, closes it.
 //! Under them Reset and
 //! Views, and at the foot By channel. The header holds Show every part, the timelines button, Pin
 //! and Close.
@@ -89,18 +90,6 @@ impl Role {
         }
     }
 
-    /// The role after this one, as the slim panel's one role button steps through them: the
-    /// order the panel shows them in, the last back to the first.
-    #[must_use]
-    pub fn next(self) -> Self {
-        match self {
-            Self::Play => Self::Shown,
-            Self::Shown => Self::Heard,
-            Self::Heard => Self::Off,
-            Self::Off => Self::Play,
-        }
-    }
-
     /// Its picture: a play triangle, an eye, a loudspeaker, a circle struck through.
     #[must_use]
     pub fn glyph(self) -> Glyph {
@@ -156,13 +145,14 @@ pub enum PartsHit {
     GridOpen,
     /// Anywhere else while the picker is open: the picker closed, and nothing else done.
     GridClose,
-    /// A cell of the grid picker: the columns stand in `rows` rows of `columns`, so there are
-    /// `rows * columns` of them.
+    /// A cell of the grid picker, by where it lies rather than by a shape: the app fills the
+    /// shape through a cell with no column on it, and ends it just before one with a column on
+    /// it (`App::grid_cell`).
     Grid {
-        /// How many rows, from 1.
-        rows: u8,
-        /// How many columns a row, from 1.
-        columns: u8,
+        /// Which row it is on, from 1.
+        row: u8,
+        /// Which column of that row it is on, from 1.
+        column: u8,
     },
     /// A part's number: it is picked out on every column, and the cursor goes to it.
     Number(usize),
@@ -925,7 +915,8 @@ fn grid_bar(
 
 /// Lays the grid picker out under `chip`, inside `panel`: a cell a column, the whole of it over
 /// the rows, so the bar itself stays a line however small the panel is. Returns where it lies and
-/// what is on it; a click on a cell closes it, as a click anywhere off it does.
+/// what is on it; a click on a cell edits the shape and leaves the picker open, and the chip, or
+/// a click anywhere off it, closes it.
 fn picker(scale: Scale, chip: FRect, panel: FRect, view: &PartsView) -> (FRect, Layer<PartsHit>) {
     let s = scale;
     let (cell, gap, side) = (grid_cell(s), grid_gap(s), grid_side(s));
@@ -962,8 +953,8 @@ fn picker(scale: Scale, chip: FRect, panel: FRect, view: &PartsView) -> (FRect, 
                 Style::Cell,
                 cell_on(view, shape, (row, column)),
                 PartsHit::Grid {
-                    rows: row + 1,
-                    columns: column + 1,
+                    row: row + 1,
+                    column: column + 1,
                 },
             );
         }
@@ -981,7 +972,8 @@ struct RowLayout<'a> {
     columns: u8,
     /// Each part's timeline, by part number, and the mark across them, drawn under the names.
     timelines: Option<(&'a [[f32; TIMELINE_BINS]], f32)>,
-    /// The slim panel: the roles, the column chip and Solo only on the parts opened.
+    /// The slim panel: the column chip on every row, and the roles and Solo only on the parts
+    /// opened.
     slim: bool,
     /// The parts whose controls show on a line under them, in the slim panel.
     opened: &'a [usize],
@@ -1036,8 +1028,9 @@ impl RowLayout<'_> {
         );
         let control_y = line.y + (line.h - ch) / 2.0;
         // From the right: Solo, the column chip, and in the denser two the roles. The slim panel
-        // has the role itself there, one button stepping through the four, and the column chip at
-        // its left: the two settings a part is given most often, in reach without opening it.
+        // has one button there, drawn as the part's role so the row says what the part is doing,
+        // which opens its controls on a line under the name; the column chip is at its left,
+        // where a click sets the column without opening anything.
         let mut right = line.x + line.w;
         let open = self.slim && self.opened.contains(&index);
         if self.slim {
@@ -1047,7 +1040,7 @@ impl RowLayout<'_> {
                 ("", Some(role.glyph())),
                 role.tint().map_or(Style::Segment, Style::SegmentTint),
                 true,
-                PartsHit::Role(index, role.next()),
+                PartsHit::Open(index),
             );
             right -= ch + s.pt(4.0);
             // The chip's room is kept on every row, as it is in the whole panel, so the names
@@ -1065,7 +1058,8 @@ impl RowLayout<'_> {
             right -= s.pt(6.0);
         }
         if open {
-            // On its own line under the name: Solo, which the row itself has no room for.
+            // On their own line under the name: the four roles as pictures, and Solo at the
+            // right. The column chip stays on the row above, where it is always in reach.
             let ch = control_h(s, Density::Compact);
             let y = line.y + line.h;
             let end = line.x + line.w;
@@ -1075,6 +1069,16 @@ impl RowLayout<'_> {
                 Style::Mini,
                 part.solo,
                 PartsHit::Solo(index),
+            );
+            let items: Vec<(&str, Option<Glyph>)> =
+                Role::ALL.iter().map(|r| ("", Some(r.glyph()))).collect();
+            let w = layer.segments_width(self.text, &items);
+            Self::roles(
+                layer,
+                self.text,
+                FRect::new(end - ch - s.pt(6.0) - w, y, w, ch),
+                &items,
+                (Role::of(part.played, part.muted), index),
             );
         } else if !self.slim {
             layer.button(
@@ -1462,17 +1466,6 @@ impl RowLayout<'_> {
                 None,
             );
         }
-        // In the slim panel the name itself opens the part's line: the row has no room for a
-        // button of its own, and the roles took the one the dots had.
-        if self.slim {
-            layer.button(
-                FRect::new(left, line.y, name_w, line.h),
-                ("", None),
-                Style::Plain,
-                self.opened.contains(&index),
-                PartsHit::Open(index),
-            );
-        }
         let name = ui::fit(self.text.small(), &part.name, name_w);
         layer.label(
             FRect::new(left, line.y, name_w, line.h),
@@ -1628,8 +1621,8 @@ mod tests {
         cells(layout)
             .into_iter()
             .filter_map(|w| match (w.hit, &w.kind) {
-                (Some(PartsHit::Grid { rows, columns }), Kind::Button { on: true, .. }) => {
-                    Some((rows, columns))
+                (Some(PartsHit::Grid { row, column }), Kind::Button { on: true, .. }) => {
+                    Some((row, column))
                 }
                 _ => None,
             })
@@ -1690,7 +1683,7 @@ mod tests {
     }
 
     #[test]
-    fn the_slim_row_carries_the_column_and_the_role_and_marks_a_part_soloed() {
+    fn the_slim_row_opens_a_part_from_a_button_drawn_as_its_role() {
         let mut list = parts(4);
         list[1].solo = true;
         let slim = PartsView {
@@ -1698,7 +1691,7 @@ mod tests {
             opened: &[],
             ..view(&list)
         };
-        let layout = PartsLayout::new(
+        let shut = PartsLayout::new(
             &Text::debug(),
             (Scale::new(1.0, true), Locale::English),
             FRect::new(0.0, 0.0, 820.0, 1180.0),
@@ -1706,22 +1699,36 @@ mod tests {
             true,
             0.0,
         );
-        // Part 1 is the one played and muted: I play.
-        let role = PartsHit::Role(1, Role::Play.next());
-        assert_eq!(
-            click(&layout, role),
-            Some(role),
-            "the role steps to the next"
-        );
-        let chip = rect_of(&layout, PartsHit::Column(1));
-        let button = rect_of(&layout, role);
-        assert!(chip.x + chip.w <= button.x, "the chip is left of the role");
-        let name = rect_of(&layout, PartsHit::Open(1));
+        let open = PartsHit::Open(1);
+        assert_eq!(click(&shut, open), Some(open), "the button opens the part");
+        let chip = rect_of(&shut, PartsHit::Column(1));
+        let button = rect_of(&shut, open);
+        assert!(chip.x + chip.w <= button.x, "the chip is left of it");
+        // Part 1 is the one played and muted: I play, so the button wears its picture.
+        let worn = shut
+            .rows
+            .widgets
+            .iter()
+            .find(|w| w.hit == Some(open))
+            .map(|w| w.kind.clone());
         assert!(
-            name.x + name.w <= chip.x,
-            "and the name is cut short before them"
+            matches!(
+                worn,
+                Some(Kind::Button {
+                    glyph: Some(glyph),
+                    ..
+                }) if glyph == Role::Play.glyph()
+            ),
+            "and is drawn as the part's role"
         );
-        let solos = layout
+        // A click on the name, left of the controls, puts the cursor on the part.
+        let row = rect_of(&shut, PartsHit::Select(1));
+        assert_eq!(
+            shut.hit(chip.x - 20.0, row.y + row.h / 2.0),
+            Some(PartsHit::Select(1)),
+            "a click on the name selects the part"
+        );
+        let solos = shut
             .rows
             .widgets
             .iter()
@@ -1737,9 +1744,40 @@ mod tests {
             .count();
         assert_eq!(solos, 1, "the part soloed is marked, and only it");
         assert!(
-            layout.panel.rect.w <= lay_out(&list, true, 1180.0, 0.0).panel.rect.w,
+            shut.panel.rect.w <= lay_out(&list, true, 1180.0, 0.0).panel.rect.w,
             "and the panel is no wider for them"
         );
+    }
+
+    #[test]
+    fn a_part_opened_in_the_slim_panel_shows_its_roles_and_solo() {
+        let list = parts(4);
+        let layout = PartsLayout::new(
+            &Text::debug(),
+            (Scale::new(1.0, true), Locale::English),
+            FRect::new(0.0, 0.0, 820.0, 1180.0),
+            &PartsView {
+                slim: true,
+                opened: &[1],
+                ..view(&list)
+            },
+            true,
+            0.0,
+        );
+        let row = rect_of(&layout, PartsHit::Open(1));
+        for role in Role::ALL {
+            let hit = PartsHit::Role(1, role);
+            assert_eq!(click(&layout, hit), Some(hit), "{role:?} is on the line");
+            assert!(
+                rect_of(&layout, hit).y >= row.y + row.h,
+                "{role:?} is under the row"
+            );
+        }
+        let solo = PartsHit::Solo(1);
+        assert_eq!(click(&layout, solo), Some(solo), "and Solo with them");
+        let roles = rect_of(&layout, PartsHit::Role(1, Role::Off));
+        let solo = rect_of(&layout, solo);
+        assert!(roles.x + roles.w <= solo.x, "Solo ends the line");
     }
 
     #[test]
@@ -1826,11 +1864,12 @@ mod tests {
             "every cell is there to pick, whatever the shape"
         );
         assert_eq!(cells_on(&four), [(1, 1), (1, 2), (2, 1), (2, 2)]);
-        let shape = PartsHit::Grid {
-            rows: 2,
-            columns: 3,
-        };
-        assert_eq!(click(&four, shape), Some(shape), "a cell is its own shape");
+        let cell = PartsHit::Grid { row: 2, column: 3 };
+        assert_eq!(
+            click(&four, cell),
+            Some(cell),
+            "a cell answers where it lies"
+        );
         assert_eq!(
             cells_on(&lay_out(5, 3)),
             [(1, 1), (1, 2), (1, 3), (2, 1), (2, 2)],
@@ -1968,17 +2007,21 @@ mod tests {
                 0.0,
             );
             let row = rect_of(&layout, PartsHit::Select(2));
-            // The role is on the row itself, one button stepping to the next role.
-            let role = rect_of(&layout, PartsHit::Role(2, Role::Off));
+            // The button that opens the part ends its row, the column chip at its left.
+            let open = rect_of(&layout, PartsHit::Open(2));
             assert!(
-                role.x >= row.x && role.x + role.w <= row.x + row.w,
-                "touch {touch}: {role:?} is inside {row:?}"
+                open.x >= row.x && open.x + open.w <= row.x + row.w,
+                "touch {touch}: {open:?} is inside {row:?}"
             );
-            let name = rect_of(&layout, PartsHit::Open(2));
-            assert!(name.x + name.w <= role.x, "the name ends before it");
-            // Solo is what the line under the name holds.
+            // The roles and Solo are what the line under the name holds.
+            let role = rect_of(&layout, PartsHit::Role(2, Role::Off));
             let solo = rect_of(&layout, PartsHit::Solo(2));
-            assert!(solo.y >= name.y + name.h, "under the name");
+            assert!(role.y >= open.y + open.h, "the roles are under the row");
+            assert!(solo.y >= open.y + open.h, "and Solo with them");
+            assert!(
+                role.x >= row.x && solo.x + solo.w <= row.x + row.w,
+                "touch {touch}: the line fits the panel"
+            );
             assert!(row.h > rect_of(&layout, PartsHit::Select(1)).h, "taller");
         }
     }
@@ -2153,14 +2196,8 @@ mod tests {
                 0.0,
             );
             for hit in [
-                PartsHit::Grid {
-                    rows: 1,
-                    columns: 1,
-                },
-                PartsHit::Grid {
-                    rows: 3,
-                    columns: 3,
-                },
+                PartsHit::Grid { row: 1, column: 1 },
+                PartsHit::Grid { row: 3, column: 3 },
             ] {
                 assert_eq!(click(&open, hit), Some(hit), "{count} parts: {hit:?}");
             }

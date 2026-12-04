@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use pm_display::ChoiceList;
 use pm_song::Song;
 
-use crate::words::{say, say_with};
+use crate::words::{say, say_hint, say_with};
 
 /// The extensions the file dialog offers, as its filter pattern.
 pub const PATTERN: &str = "mid;midi;kar";
@@ -111,7 +111,7 @@ impl Preview {
             selected: self.selected(),
             current: None,
             marked: Vec::new(),
-            hint: say("list-hint"),
+            hint: say_hint("list-hint", "list-hint-touch"),
             separators: vec![SCORES],
             headings: (0..SCORES).collect(),
         }

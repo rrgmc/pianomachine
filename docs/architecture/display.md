@@ -105,10 +105,11 @@ keyboard and the text.
   point, the note on top. `column_note_hit_near` is the same with a slop in pixels for a finger:
   a note under the point first, else the nearest box within the slop, the later drawn breaking a
   tie. The app reads it when the finger comes down (`App::pressed_note`), since a tap lands only
-  when the finger lifts, by which time the notes have fallen on. How many columns there are is the app's to say, but `draw` lays out only those
-  with a melodic part on them: `columns_kept` renumbers the parts' columns over the kept ones, and
-  everything after works on that `Shown`, while the labels and the Parts panel keep the columns' own
-  numbers. A frame without `Shown` keeps the whole song's range. The window's width never limits
+  when the finger lifts, by which time the notes have fallen on. How many columns there are is the app's to say, and `draw` lays out
+  every one of them, with or without a part on it: `columns_kept` renumbers the parts' columns over
+  the ones kept, and everything after works on that `Shown`, while the labels and the Parts panel
+  keep the columns' own numbers. A row of columns draws the ones it holds instead
+  (`Shown::of_row`), empty ones included, the other rows' parts having been moved onto it. A frame without `Shown` keeps the whole song's range. The window's width never limits
   the columns: their keys narrow to share it, and a column whose white keys fall under `NARROW_WHITE`
   (12 pixels) draws a warning band under its number (`too_narrow`, `draw_too_narrow`). The
   `roll_fit` example of `pm-song` (`task roll-fit`) measured this against resizing as the song
@@ -244,7 +245,7 @@ not of keys it is laid across the column only for its edges, so the gaps, labels
 changes. `lay_out_columns` gives a column of drums an even share of the width (`width / columns`)
 and the columns of keys the rest, one white-key width; with no drum column it is as before.
 `columns_kept` keeps a column where only drums are played, and with no melody falling anywhere
-keeps only those; it keeps the lyrics' own column too, and `Screen::kept_shown` renumbers
+keeps only those, the one narrowing left now that every column is drawn; it keeps the lyrics' own column too, and `Screen::kept_shown` renumbers
 `lyrics_column` among the columns kept, as it does each part's column. A column of lyrics is drawn
 by `lyrics::draw_lyrics_column` from its top to the foot of the stage, over where its keys would
 be. While the lyrics have a column (`Screen::lyrics_have_column`, beside the grid as among the
@@ -363,14 +364,15 @@ button (`PartsHit::Timelines`, `Glyph::Timelines`), a Pin chip and Close.
 A width button (`PartsHit::Slim`, `Glyph::Narrower` or `Glyph::Wider`) sits beside Close.
 `PartsView::slim` lays out the slim panel (270 or 320 points, never `Full`; `SLIM_AT_FIRST` makes
 it the first run's panel on a tablet or a phone): the grid bar,
-rows of number, light, name, the column chip and the role itself, one button in the role's color
-(`Style::SegmentTint`) carrying `PartsHit::Role(index, role.next())`, with a `Glyph::Solo` picture
-beside the light while the part is soloed and a `Style::Plain` button over the name
-(`PartsHit::Open`) opening Solo on a line under it, the
+rows of number, light, name, the column chip and one button drawn as the part's role, in the
+role's color (`Style::SegmentTint`) and carrying `PartsHit::Open(index)`, with a `Glyph::Solo`
+picture beside the light while the part is soloed; the name is no button, so a click on it falls
+through to the row's own `PartsHit::Select`. Then the
 buttons under them as pictures (`PartsHit::OpenEvery` first, `Glyph::Expand`, or `Glyph::Collapse`
 once `parts::all_opened`, then `Glyph::Restart` and `Glyph::Views`), the pin as a picture, the
 header's own buttons kept, and no By channel. Each part in `PartsView::opened` is taller by `opened_h`, a line under
-its name holding Solo alone, now that the roles and the column are on the row itself.
+its name holding the four roles as pictures (`RowLayout::roles`) and Solo at its right; the column
+chip is not repeated there, since it is on the row itself.
 `SidePanelLayout::new` takes `(id, over)`: the app passes the Parts panel's pin for every panel. Show every part is the app's `Loaded::play_all`, and `Loaded::every_alone` with it for
 `Every::Alone`; a click on its button turns it on beside the columns or off, a right-click alone
 or off; on a touch screen a tap is the click and a long press (`touch::LONG_PRESS`, fired while
@@ -409,8 +411,9 @@ the every column as `None` first where it shows, and returns `None` while they f
 draws as before. Otherwise it fills the room between the rows in `GRID_GAP_COLOR`, draws the
 lyrics row once across the top, and draws each row in a viewport of its own with `row_shown`.
 `row_parts` plays only the parts on the row's columns and moves every other part to the row's
-first column, so `columns_kept` inside the row drops the other rows' columns and keeps each of
-this row's its own number, color and name; `row_rects` gives the rows an even share of the height
+first column, and `row_shown` sets `Shown::of_row` to the row's own columns, so `columns_kept`
+inside the row drops the other rows' columns, keeps this row's empty ones and gives each of them
+its own number, color and name; `row_rects` gives the rows an even share of the height
 under the lyrics row, `ROW_GAP` apart. The lyrics go to the row holding the column they have to
 themselves (`lyrics_alone`), and otherwise to no row, since `draw_columns` draws their row itself. `draw_stage`'s last argument is `Inside`: a whole stage
 keeps the lyrics row and labels each column, a `Box` has its kind's label, a `Row` neither. Spots
@@ -435,22 +438,31 @@ it is while they scroll and `content_h` counts only the rows.
 (`grid_cell`, `grid_gap`, `grid_side`; a cell is 32 points on a touch screen, where it is tapped,
 and 16 under a mouse) on a `theme::RAISED` box hung under the chip and kept inside the panel, into
 `PartsLayout::picker`, drawn last of all so it lies over the rows. Each cell is a `Style::Cell`
-button carrying `PartsHit::Grid { rows, columns }`, from 1, and is on where a column stands on it
-(`cell_on`): `grid_shape` reads the shape from `PartsView::columns` and `PartsView::row_columns`
-(0 is one row), clamped to the picker, and the columns fill it row by row, so a short last row
-leaves its own cells off. While it is open `PartsLayout::hit` answers from it alone: a cell, or
-`PartsHit::GridClose` anywhere else, which the app turns into closing it and nothing more
-(`App::parts_grid_open`, cleared by every other click and by a song opening). `covers` takes in the
+button carrying `PartsHit::Grid { row, column }`, from 1, which says where the cell lies rather
+than a shape, and is on where a column stands on it (`cell_on`): `grid_shape` reads the shape from
+`PartsView::columns` and `PartsView::row_columns` (0 is one row), clamped to the picker, and the
+columns fill it row by row, so a short last row leaves its own cells off. While it is open
+`PartsLayout::hit` answers from it alone: a cell, or `PartsHit::GridClose` anywhere else, which the
+app turns into closing it and nothing more (`App::parts_grid_open`, kept across a cell's own click,
+cleared by every other click and by a song opening). `covers` takes in the
 picker's own rectangle. Nothing in the bar is measured against the panel's width, so
 `content_height` takes only the density and `density` and `width_for` take neither the text nor the
 locale.
 
-The app turns a cell into both settings (`App::set_grid`): `Loaded::set_columns` refuses a grid
-with no room for `Loaded::columns_in_use` unless `force` (the right-click, `App::parts_right_click`),
-which takes the columns away one at a time so `remove_column` moves their parts; the columns a row
-become the cell's column, or 0 for a shape one row tall. `fit_row_columns` keeps the
-pair drawable after Alt+`-` and Alt+`=` (`App::change_columns`), and `Loaded::column_reach` caps
-what a column chip can reach at the last column in use and one past it.
+The app turns a cell into both settings. `grid_cell_shape` reads the click: a cell no column
+stands on gives the rectangle through it, and a cell a column stands on gives the count that ends
+the shape just before it, keeping the columns a row, so a shape whose last row is short takes two
+clicks and no cell has to be refused. `App::grid_cell` hands that to `App::set_shape`, where
+`Loaded::set_columns` refuses a shape with no room for `Loaded::columns_in_use` unless `force`
+(the right-click, `App::parts_right_click`), which takes the columns away one at a time so
+`remove_column` moves their parts; the columns a row become the shape's own, or 0 where it stands
+one row tall. The notice is `App::shape_said`, the grid where every row is full and the count with
+the columns a row where the last is short; while `App::parts_grid_open` only the parts moving is
+said, and `App::close_grid` says the shape once as the picker closes, against
+`App::parts_grid_from`, the shape it opened with. `fit_row_columns` keeps the pair drawable after
+Alt+`-` and Alt+`=` (`App::change_columns`), `view_row_columns` does the same for the shape a view
+carries, and `Loaded::column_reach` caps what a column chip can reach at the last column in use
+and one past it.
 
 Each picture in a column's label is an `Icon` (the part's number, its kind and ink);
 `draw_column_number` returns where it drew each, kept in `Screen::icon_spots` (moved to the stage's
