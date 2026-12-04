@@ -122,8 +122,11 @@ panel was open over the last song; **Reset** goes back to that.
 Clicking a part's row in the Parts panel, one of its falling notes, or its picture in a column's
 label (or a box's of the grid, below), selects it. Clicking a box of the grid off its notes selects
 its parts one after another, a part a click. To keep another
-part in view, play it on [another column](#more-columns), beside the one you learn. The
-drums are always the last part of a song opened as a file, wherever they start.
+part in view, play it on [another column](#more-columns), beside the one you learn. A song
+opened as a file lists its parts by family of instrument, in General MIDI's order: the pianos
+first, then the other keyboards and organs, the guitars, the basses, the strings, the brass, the
+reeds and pipes, the synths and the rest, and the drums always last, wherever they start. Within a
+family, parts keep the order they first play in. So every song's list reads the same way.
 
 You can take every part off the screen: the columns then stand empty, with their keyboards and no
 notes. To watch the whole song instead, turn on **Show every part** (below), which then has the
@@ -204,7 +207,8 @@ Japanese, Korean, Chinese and Thai are drawn in a font for that script when the 
 
 A **part** is one instrument of the song. A package's songs have parts chosen by whoever made the
 package. A loose MIDI or KAR file gets the parts the PM Package Builder would suggest for it: one per
-instrument, a channel split where its instrument changes, the drums last.
+instrument, a channel split where its instrument changes, listed by kind of instrument with the
+drums last.
 
 The **Parts** panel opens at the right of the falling notes, beside them. **Tab**, or the
 **Parts** button, opens and closes it. A song opens with it open. The double arrow beside its
@@ -279,8 +283,8 @@ For every part at once:
 A song, from a package or a loose file, can have its parts by channel: press **C**, or switch **By
 channel** in the Parts panel, and again to switch back. By channel, the song has one part per MIDI
 channel, named after its instrument, and carries on from where it was, so you can pick out a line
-the curator, or the suggestion, merged into another part. The song's fixes and transpose still apply. Switch back to get the curated parts
-again.
+the curator, or the suggestion, merged into another part. The song's fixes and transpose still
+apply. Switch back to get the curated parts again.
 
 ### More than nine parts
 
