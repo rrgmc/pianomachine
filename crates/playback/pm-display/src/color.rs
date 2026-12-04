@@ -6,16 +6,17 @@ use crate::screen::PartKind;
 /// An RGB color.
 pub type Rgb = (u8, u8, u8);
 
-/// The color of each white note, C D E F G A B: the rainbow's basic colors in order up the
-/// scale, so the order is all a player has to remember.
+/// The color of each white note, C D E F G A B. C green, D red, E yellow and F blue are the
+/// colors MidiLearn gave them, drawn at this palette's own lightness and chroma; G and A follow
+/// it, and B takes the teal that keeps it clear of A, which MidiLearn's brown would not.
 const WHITE_NOTES: [Rgb; 7] = [
-    (235, 60, 60),  // C red
-    (245, 145, 40), // D orange
+    (60, 195, 80),  // C green
+    (225, 95, 90),  // D red
     (240, 220, 50), // E yellow
-    (60, 195, 80),  // F green
-    (55, 125, 245), // G blue
-    (155, 90, 225), // A purple
-    (235, 90, 185), // B pink
+    (55, 125, 245), // F blue
+    (245, 145, 40), // G orange
+    (235, 90, 185), // A pink
+    (45, 185, 170), // B teal
 ];
 
 /// The color of `key`'s pitch class. A sharp is a darker shade of the note below it.
@@ -460,9 +461,9 @@ mod tests {
     #[test]
     fn same_color_in_every_octave_and_sharps_darker() {
         assert_eq!(pitch_class(60), pitch_class(72));
-        assert_eq!(pitch_class(60), (235, 60, 60));
-        assert_eq!(pitch_class(65), (60, 195, 80));
+        assert_eq!(pitch_class(60), (60, 195, 80));
+        assert_eq!(pitch_class(65), (55, 125, 245));
         let (r, g, b) = pitch_class(61);
-        assert!(r < 235 && g < 60 && b < 60);
+        assert!(r < 60 && g < 195 && b < 80);
     }
 }
