@@ -408,6 +408,10 @@ impl Screen {
     /// The room between two [rows of columns](Shown::row_columns), in pixels: a box's room,
     /// since the rows read as boxes too.
     const ROW_GAP: f32 = Self::GRID_GAP;
+    /// The room between [the grid](Shown::every_grid) and the columns played right of it, in
+    /// pixels: wider than the room between two boxes, since the rule dividing the two halves of
+    /// the stage is drawn down its middle and reads as a rule only with dark on either side.
+    const GRID_SPLIT: f32 = 16.0;
     /// The color of that room: darker than the stage, so the boxes read as boxes.
     const GRID_GAP_COLOR: Rgb = (10, 10, 14);
     /// The width against the height a box of [the grid](Shown::every_grid) is laid out nearest
@@ -872,7 +876,7 @@ impl Screen {
         if grid_w >= stage.w {
             return Ok(());
         }
-        let x0 = grid_w + Self::GRID_GAP;
+        let x0 = grid_w + Self::GRID_SPLIT;
         let rest = FRect::new(stage.x + x0, stage.y, (stage.w - x0).max(1.0), stage.h);
         let beside = Some(self.beside_shown(&shown));
         let drawn = self.draw_columns(canvas, text, beside, now_us, overlay, rest);
@@ -1290,14 +1294,14 @@ impl Screen {
     ) -> Result<(), sdl3::Error> {
         canvas.set_viewport(Some(stage_rect(stage)));
         canvas.set_draw_color(rgb(Self::GRID_GAP_COLOR));
-        let gaps = (grid_w + Self::GRID_GAP).min(stage.w);
+        let gaps = (grid_w + Self::GRID_SPLIT).min(stage.w);
         canvas.fill_rect(FRect::new(0.0, 0.0, gaps, stage.h))?;
         // With columns of the player's own beside it, a rule down the gap divides the grid from
-        // them, as one divides the every column.
+        // them, as one divides the every column, drawn thicker since it splits the stage in two.
         if grid_w < stage.w {
             canvas.set_draw_color(DIVIDER_COLOR);
-            let rule = grid_w + (Self::GRID_GAP - DIVIDER_W) / 2.0;
-            canvas.fill_rect(FRect::new(rule, 0.0, DIVIDER_W, stage.h))?;
+            let rule = grid_w + (Self::GRID_SPLIT - GRID_DIVIDER_W) / 2.0;
+            canvas.fill_rect(FRect::new(rule, 0.0, GRID_DIVIDER_W, stage.h))?;
         }
         let Some(shown) = shown else {
             return Ok(());
@@ -1834,7 +1838,7 @@ impl Screen {
         if let Some(cells) = self.grid_cells(&shown, size) {
             let grid_w = self.grid_width(&shown, size.0);
             if grid_w < size.0 && x >= grid_w {
-                let x0 = grid_w + Self::GRID_GAP;
+                let x0 = grid_w + Self::GRID_SPLIT;
                 let rest = ((size.0 - x0).max(1.0), size.1);
                 let beside = self.beside_shown(&shown);
                 return self.pad_hit(text, rest, overlay, beside, now_us, (x - x0, y));
@@ -3527,6 +3531,12 @@ const DIVIDER_COLOR: Color = Color::RGB(140, 140, 160);
 
 /// How thick the drum strip's divider rule is, in pixels.
 const DIVIDER_W: f32 = 2.0;
+
+/// How thick the rule dividing [the grid](Shown::every_grid) of all parts from the columns played
+/// is, in pixels: thicker than the rest, since it splits the stage in two and has to be seen at a
+/// glance. It fits inside the [`Screen::GRID_SPLIT`] trench it is drawn in, with room to spare
+/// on either side.
+const GRID_DIVIDER_W: f32 = 4.0;
 
 /// Whether `part` is silent as switched: muted, or not soloed while another part is. `None`, the
 /// notes in no part, is never muted and is silent during any solo, as the player has it.
