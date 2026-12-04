@@ -417,8 +417,10 @@ themselves (`lyrics_alone`), and otherwise to no row, since `draw_columns` draws
 keeps the lyrics row and labels each column, a `Box` has its kind's label, a `Row` neither. Spots
 are moved from the row's pixels to the stage's, `draw_column_labels` adds to the labels rather
 than clearing them (`draw` clears them each frame), and `pad_hit` finds the row first.
-`box_lookahead` shortens a row's lookahead as it does a box's. A row's columns are framed by
-`draw_column_frame` in `ROW_COLUMN_FRAME`, from the top of the row to its foot, keys included.
+`box_lookahead` shortens a row's lookahead as it does a box's. The columns of a row, and of a box
+of the grid, are framed by `draw_column_frame` in `ROW_COLUMN_FRAME`, from the top of the stage to
+its foot, keys included. The line notes reach and the hit line are drawn span by span, over the
+keyboards drawn and the lane strips (`Stage::strips`) rather than across the whole width.
 
 In the Parts panel, `columns` lays the block out and `per_row_beside` says whether the columns a
 row fit the columns' own line: it measures both labels (`Text::small`) and both steppers

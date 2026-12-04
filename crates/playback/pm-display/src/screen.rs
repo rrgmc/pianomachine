@@ -1403,16 +1403,32 @@ impl Screen {
             }
         }
 
+        // Both lines are drawn over the keys and the drum lanes alone, not across the room left
+        // of them, between two columns or right of the last: a line in the dark would belong to
+        // no column.
+        let over_keys: Vec<(f32, f32)> = drawn
+            .iter()
+            .map(|board| board.edges())
+            .chain(
+                stage
+                    .strips()
+                    .map(|(strip, _)| (strip.x, strip.x + strip.width())),
+            )
+            .collect();
         // The hit line, over the notes crossing it, but letting their names show through.
         if line_y < hit_y {
             canvas.set_blend_mode(BlendMode::Blend);
             canvas.set_draw_color(Color::RGBA(220, 220, 230, 170));
-            canvas.fill_rect(FRect::new(0.0, line_y - 1.0, room, 2.0))?;
+            for &(left, right) in &over_keys {
+                canvas.fill_rect(FRect::new(left, line_y - 1.0, right - left, 2.0))?;
+            }
             canvas.set_blend_mode(BlendMode::None);
         }
         // The line notes reach.
         canvas.set_draw_color(Color::RGB(200, 200, 210));
-        canvas.fill_rect(FRect::new(0.0, hit_y - 2.0, room, 2.0))?;
+        for &(left, right) in &over_keys {
+            canvas.fill_rect(FRect::new(left, hit_y - 2.0, right - left, 2.0))?;
+        }
 
         for ((board, lit), kind) in boards.iter().zip(&lits).zip(kinds) {
             if *kind == ColumnKind::Keys {
@@ -1454,10 +1470,11 @@ impl Screen {
                 (top, height, hit_y),
             )?;
         }
-        // On a row of columns, each column is framed around everything it holds, its keys
-        // included: the rows break the one line of keys that told the columns apart across the
-        // whole screen, and a column of one row meets a different one of the row under it.
-        if matches!(inside, Inside::Row) {
+        // On a row of columns, and in a box of the grid, each column is framed around everything
+        // it holds, its keys included: the rows and the boxes break the one line of keys that told
+        // the columns apart across the whole screen, and a column of one row meets a different one
+        // on the row under it.
+        if matches!(inside, Inside::Row | Inside::Box(_)) {
             for board in boards {
                 draw_column_frame(
                     canvas,

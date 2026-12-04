@@ -167,7 +167,8 @@ their lanes), each named at its top left with its parts' pictures, and each with
 fitted to what it plays, so the bass and the strings are not squeezed onto one wide keyboard. A
 song with a single kind of instrument stays one column. With parts of your own played, the grid
 takes the All parts column's place, left of your columns, in at least two fifths of the width. While the Parts panel is open, the box
-holding the selected part is framed in blue, as a column is. With **Boxes and rows at full speed**
+holding the selected part is framed in blue, as a column is, and every box is framed in gray, keys
+and all, so the boxes read apart. With **Boxes and rows at full speed**
 (the View panel; on at first, or `--grid-speed off`), notes in a box, or in a
 [row of columns](#more-columns), fall as fast as on the whole screen, each showing a little less of
 what is coming; turn it off to see the whole three seconds ahead in every one, with the notes

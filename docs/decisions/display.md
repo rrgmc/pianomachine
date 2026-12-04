@@ -89,11 +89,15 @@ own parts (its own auto-fit too), and its name over it, so the arrangement reads
   does not carry it. It is independent of *All parts as a grid*: where the every column shows
   beside the columns played, it is the first of them and wraps with them; where it is a grid, the
   grid keeps its place and the columns played wrap in the room left.
-- **With more than one row, every column is framed around everything it holds**, its keys included,
-  in a quiet gray (2026-12-04). Side by side, one line of keys ran across the screen and told the
-  columns apart; in rows a column meets a different one on the row under it, and the thin line
-  between two columns was too little to read. The frame is drawn only on a row of columns, so the
-  one-row screen is unchanged.
+- **In a row of columns, and in a box of the grid, every column is framed around everything it
+  holds**, its keys included, in a quiet gray (2026-12-04). Side by side, one line of keys ran
+  across the screen and told the columns apart; in rows and in boxes a column meets a different one
+  under it or beside it, and the thin line between two columns was too little to read. The frame is
+  drawn only there, so the one-row screen is unchanged.
+- **The line notes reach, and the hit line, are drawn over the keys and the drum lanes alone**
+  (2026-12-04), not across the room left of a column, between two columns or right of the last. A
+  line in the dark belongs to no column, and with the columns in rows or boxes it ran on past the
+  box it was drawn for.
 - **The columns a row stand beside the columns on one line where the panel is wide enough**, and on
   a line of their own under them where it is not (2026-12-04). The panel measures both labels and
   both steppers against the width it has, so a wide panel keeps the block one line high and a
