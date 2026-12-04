@@ -372,6 +372,12 @@ only where its notes are drawn, never what sounds or which parts are played.
 - **Every column is labeled, even alone** (2026-12-03; until then only with several columns or a
   name): its number and its parts' pictures say what is falling, and the label is where a click
   names the column.
+- **The pictures over a column are drawn in their parts' colors whatever colors the notes**
+  (2026-12-04; until then a plain gray unless the notes were colored by part): the picture over the
+  column is how a part falling there is told from the next one, and coloring by pitch leaves it
+  nothing to tell them apart by. The color is the one the part would have were the notes colored by
+  part, softened as they are, so a scheme changed on the keys does not change what the pictures say.
+  The picture before a name in the parts list is not touched: the panel has the name beside it.
 - **A column can be named, and the name is drawn at its top after its number** (2026-12-02): a
   number says nothing of what a column is for ("Right hand", "Bass"). The name is typed after a
   click on the column's label, or Alt+N for the column of the part in focus; Enter keeps it, Esc

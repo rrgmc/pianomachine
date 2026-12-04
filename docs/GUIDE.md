@@ -363,7 +363,8 @@ with its own keyboard, and put each part on the one you want.
   shown until you move a part onto it; the other columns keep their numbers.
 - Each column has its own color, always the same for the same column: its
   number at the top is in that color, and so is the column chip of every part on it. Beside the
-  number are the pictures of the parts you play on that column.
+  number are the pictures of the parts you play on that column, each in its own part color, so you
+  can tell them apart however you have the notes colored.
 - With more than one column shown, the column of the part picked in the Parts panel is framed where its
   notes fall, so you see which column it falls on, while that part is played. The drums fall on no
   column, so picking them frames none.

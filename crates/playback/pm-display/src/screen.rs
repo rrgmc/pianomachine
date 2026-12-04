@@ -103,6 +103,10 @@ pub struct PartLine {
     pub off_column: bool,
     /// Its color, when notes are colored by part: its name is drawn in it.
     pub color: Option<Rgb>,
+    /// The color of its kind picture over the columns, whatever colors the notes: the color its
+    /// part would have when notes are colored by part, so the pictures tell the parts apart even
+    /// in the other schemes.
+    pub icon_color: Rgb,
     /// Whether a note of it sounds now, lighting the light beside its name; `None` with the
     /// lights off.
     pub sounding: Option<bool>,
@@ -1322,7 +1326,7 @@ impl Screen {
                 .iter()
                 .enumerate()
                 .filter(|&(i, _)| cell.parts.get(i).copied().unwrap_or(false))
-                .map(|(i, part)| (i, part.kind, part.color.unwrap_or((200, 200, 212))))
+                .map(|(i, part)| (i, part.kind, part.icon_color))
                 .collect();
             let label = ColumnLabel {
                 chip: overlay.words().msg(grid_name_id(cell.kind)).to_string(),
@@ -2304,7 +2308,7 @@ impl Screen {
     }
 
     /// The kind pictures over [the every column](Shown::every): every melodic part of `parts`, in
-    /// the list's order, in the part's color when notes are colored by part.
+    /// the list's order, each in its own part color, whatever colors the notes.
     fn every_icons(&self, parts: &[PartLine]) -> Vec<Icon> {
         parts
             .iter()
@@ -2315,8 +2319,8 @@ impl Screen {
     }
 
     /// The kind pictures over each of `columns` columns, beside its number: every melodic part
-    /// of `parts` played on it, in the list's order, in the part's color when notes are colored by
-    /// part. A drum part falls in the drum strip, on no column, unless no melodic part is played on
+    /// of `parts` played on it, in the list's order, each in its own part color, whatever colors
+    /// the notes. A drum part falls in the drum strip, on no column, unless no melodic part is played on
     /// its column, which is then a column of drums and shows it; a part on a column past the last
     /// is on the last, where its notes fall.
     fn column_icons(&self, parts: &[PartLine], columns: usize) -> Vec<Vec<Icon>> {
@@ -2327,7 +2331,7 @@ impl Screen {
         let melodic = |i: usize| self.part_keys.get(i).is_some_and(Option::is_some);
         let drums = |i: usize| self.drum_parts.get(i).copied().unwrap_or(false);
         let at = |part: &PartLine| usize::from(part.column).min(last);
-        let ink = |part: &PartLine| part.color.unwrap_or((200, 200, 212));
+        let ink = |part: &PartLine| part.icon_color;
         for (i, part) in parts
             .iter()
             .enumerate()
@@ -4025,6 +4029,7 @@ mod tests {
             column,
             off_column: false,
             color: None,
+            icon_color: (200, 200, 212),
             sounding: None,
             sings: false,
             kind: PartKind::Keys,
@@ -4123,6 +4128,7 @@ mod tests {
                     column: 0,
                     off_column: false,
                     color: None,
+                    icon_color: (200, 200, 212),
                     sounding: None,
                     sings: false,
                     kind: PartKind::Keys,
@@ -5489,7 +5495,7 @@ mod tests {
         for (i, line) in lines.iter_mut().enumerate() {
             line.kind = kinds[i];
             line.played = i != 1;
-            line.color = Some((200, 100, 50));
+            line.icon_color = (200, 100, 50);
             // Every part on column 2, the last of two, or past it.
             line.column = if i == 0 { 1 } else { 5 };
         }
