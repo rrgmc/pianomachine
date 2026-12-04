@@ -423,8 +423,8 @@ its foot, keys included. The line notes reach and the hit line are drawn span by
 keyboards drawn and the lane strips (`Stage::strips`) rather than across the whole width.
 
 In the Parts panel, `columns` lays the block out: the *Grid* label, and right of it the picker,
-`parts::GRID_SIDE` cells a side (`grid_cell`, `grid_gap`, `grid_side`; a bigger cell on a touch
-screen). Each cell is a `Style::Mini` button carrying `PartsHit::Grid { rows, columns }`, from 1,
+`parts::GRID_SIDE` cells a side (`grid_cell`, `grid_gap`, `grid_side`; a cell is 32 points on a
+touch screen, where it is tapped, and 16 under a mouse). Each cell is a `Style::Mini` button carrying `PartsHit::Grid { rows, columns }`, from 1,
 and is on where a column stands on it: `grid_shape` reads the shape from `PartsView::columns` and
 `PartsView::row_columns` (0 is one row), clamped to the picker, and the columns fill it row by row,
 so a short last row leaves its own cells off. The block is as tall as the picker or a line,

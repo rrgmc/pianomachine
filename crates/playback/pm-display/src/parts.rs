@@ -657,19 +657,22 @@ fn columns_h(scale: Scale) -> f32 {
     grid_side(scale).max(scale.target()) + 2.0 * scale.pt(6.0) + scale.pt(10.0)
 }
 
-/// The side of one of the picker's cells, in pixels: a bigger one on a touch screen, where a
-/// cell is tapped rather than clicked.
+/// The side of one of the picker's cells, in pixels: a bigger one on a touch screen, where a cell
+/// is tapped rather than clicked. Not the whole [touch target](Scale::target), which would make
+/// the picker 138 points a side and take the room of a part's row from the list; a tap short of a
+/// cell lands in [the gap](grid_gap) and does nothing, which is the miss to have.
 fn grid_cell(scale: Scale) -> f32 {
     if scale.touch {
-        scale.pt(22.0)
+        scale.pt(32.0)
     } else {
         scale.pt(16.0)
     }
 }
 
-/// The gap between two of the picker's cells, in pixels.
+/// The gap between two of the picker's cells, in pixels: a wider one on a touch screen, so a tap
+/// between two cells picks neither rather than the wrong one.
 fn grid_gap(scale: Scale) -> f32 {
-    scale.pt(3.0)
+    scale.pt(if scale.touch { 5.0 } else { 3.0 })
 }
 
 /// The picker's own side, in pixels: [`GRID_SIDE`] cells with the gaps between them.
@@ -1317,6 +1320,51 @@ mod tests {
                 _ => None,
             })
             .collect()
+    }
+
+    #[test]
+    fn the_grid_pickers_cells_are_tapped_on_a_touch_screen() {
+        let lines = parts(6);
+        for slim in [false, true] {
+            let scale = Scale::new(1.0, true);
+            let layout = PartsLayout::new(
+                &Text::debug(),
+                (scale, Locale::English),
+                FRect::new(0.0, 0.0, 820.0, 1180.0),
+                &PartsView {
+                    columns: 4,
+                    row_columns: 2,
+                    slim,
+                    ..view(&lines)
+                },
+                false,
+                0.0,
+            );
+            let cells: Vec<FRect> = layout
+                .rows
+                .widgets
+                .iter()
+                .filter(|w| matches!(w.hit, Some(PartsHit::Grid { .. })))
+                .map(|w| w.rect)
+                .collect();
+            assert_eq!(
+                cells.len(),
+                usize::from(GRID_SIDE * GRID_SIDE),
+                "slim {slim}"
+            );
+            for cell in &cells {
+                let least = scale.pt(Scale::MOUSE_TARGET);
+                assert!(
+                    cell.w >= least && cell.h >= least,
+                    "slim {slim}: a cell is tapped, so it stays big enough to hit"
+                );
+                assert!(
+                    cell.x >= layout.body.x
+                        && cell.x + cell.w <= layout.body.x + layout.body.w + 0.5,
+                    "slim {slim}: the picker stays in the panel's body"
+                );
+            }
+        }
     }
 
     #[test]

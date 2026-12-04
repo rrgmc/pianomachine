@@ -113,6 +113,12 @@ own parts (its own auto-fit too), and its name over it, so the arrangement reads
     asked for from the panel. Side by side a fourth column leaves each a quarter of the keys, which
     is what the rows were added for; Alt+`=` still makes counts the picker has no rectangle for
     (five, seven, eight), and they draw as the shape they fall into, a short last row and all.
+  - **A cell is 32 points on a touch screen, not the whole 44-point touch target** (2026-12-05).
+    Nine targets of 44 make a picker 138 points a side, which takes a part's row from the list for
+    a control that is set once a song; 32 points with a 5-point gap keeps the picker to 106, and a
+    tap that falls short lands in a gap and does nothing rather than picking the cell beside it.
+    This is the one place in the panel under the touch target, and it is a choice that is undone
+    by picking again.
   - **A count the picker cannot draw is drawn as the nearest shape it can**: the flags and a view
     may still carry any count, and the panel approximates rather than refusing to show it.
   - **Adding a column keeps the shape drawable**: past what the picker holds, the columns a row are
