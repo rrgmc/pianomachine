@@ -146,9 +146,8 @@ would be empty.
 To watch only the whole song, **right-click** **All parts**: column 0 then takes the whole width
 and the other columns are hidden, your roles kept for when they come back; the button is lit in
 teal, with a teal border, while it lasts. Beside the others, column 0 is framed in light gray down to the keys, so it is
-told from your own columns at a glance. Right-click it again, or click it, to turn it off. On a touch screen
-the button steps through the three with each tap: off, column 0 beside the others, column 0
-alone, and off again. It also colors the notes by
+told from your own columns at a glance. Right-click it again, or click it, to turn it off. On a touch screen a
+tap does what a click does, and a **long press** (half a second) what a right-click does. It also colors the notes by
 part, so you can tell the parts apart, and puts your colors back when it ends; **Pitch** still
 switches to colors by pitch in the meantime.
 

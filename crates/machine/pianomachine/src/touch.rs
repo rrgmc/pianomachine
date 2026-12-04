@@ -20,6 +20,8 @@ const FLING_FROM: f32 = 250.0;
 const FLING_UNTIL: f32 = 20.0;
 /// How much of its speed a fling keeps after a second.
 const FLING_KEEPS: f32 = 0.135;
+/// A finger held down this long without dragging is a long press: a touch screen's right-click.
+pub const LONG_PRESS: Duration = Duration::from_millis(500);
 /// A finger held still this long before it lifts does not fling.
 const STILL: Duration = Duration::from_millis(80);
 
@@ -30,6 +32,11 @@ pub struct Press {
     pub start: (f32, f32),
     /// Whether it moved far enough to be a drag; then lifting it clicks nothing.
     pub dragged: bool,
+    /// Whether it was held long enough to be a long press that acted; then lifting it clicks
+    /// nothing either.
+    pub held: bool,
+    /// When the finger came down.
+    down_at: Instant,
     /// Where the finger was last, in pixels from the top.
     last_y: f32,
     /// How far it moved past the last whole line scrolled, in pixels.
@@ -46,11 +53,19 @@ impl Press {
         Self {
             start,
             dragged: false,
+            held: false,
+            down_at: at,
             last_y: start.1,
             carry: 0.0,
             last_at: at,
             velocity: 0.0,
         }
+    }
+
+    /// Whether, at `at`, the finger has been down [`LONG_PRESS`] without dragging, and no long press
+    /// has acted yet.
+    pub fn long(&self, at: Instant) -> bool {
+        !self.dragged && !self.held && at.saturating_duration_since(self.down_at) >= LONG_PRESS
     }
 
     /// The finger moved to `y` at `at`: how many whole lines of `line` pixels to scroll, positive
@@ -141,6 +156,18 @@ mod tests {
         // A fixed start, so the tests do not depend on the clock.
         static START: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
         *START.get_or_init(Instant::now) + Duration::from_millis(ms)
+    }
+
+    #[test]
+    fn a_finger_held_still_is_a_long_press_once() {
+        let mut press = Press::new((10.0, 10.0), t(0));
+        assert!(!press.long(t(400)), "not yet");
+        assert!(press.long(t(500)));
+        press.held = true;
+        assert!(!press.long(t(900)), "it acts once");
+        let mut dragged = Press::new((10.0, 10.0), t(0));
+        dragged.moved(60.0, t(100), 20.0, 10.0);
+        assert!(!dragged.long(t(900)), "a drag is no long press");
     }
 
     #[test]

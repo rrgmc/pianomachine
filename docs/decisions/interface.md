@@ -166,14 +166,17 @@ buttons beside it would otherwise change width as columns come and go.
 many parts the person plays and on how many columns). The columns' count is on the line under it, and
 the parts played are lit in their rows, so the sum said nothing the panel did not show.
 
-**Show every part is a picture in the title row, left of Parts; a right-click on it, or its
-second tap on a touch screen, shows the every column alone** (2026-12-03; replaces its place in
+**Show every part is a picture in the title row, left of Parts; a right-click on it, or a long
+press on a touch screen, shows the every column alone** (2026-12-03; replaces its place in
 the Parts panel's header, below). It is turned on and off to see the whole song while a song is
 being set up and while it is played, with the panel closed as often as open, so it belongs with
 the buttons that are always there. Alone, the every column takes the whole width and the parts'
 own columns are hidden, the roles kept: the whole song as large as the screen allows, without
 taking every part off the screen to get it. A mouse has a right-click for it, the plain click
-keeping its two states; a touch screen has none, so one tap steps through off, beside and alone.
+keeping its two states; a touch screen has none, so a long press (half a second, acting while the
+finger is still down) stands for it, a tap keeping the click's two states (2026-12-04; until then
+one tap stepped through off, beside and alone, so turning it off from beside took two taps
+through alone, and alone, the rarer, was always passed through).
 The button's look says which of the three it is in: plain while off, lit in the accent, its
 border too, while beside, and the same in teal (`theme::ALONE`) while alone; the picture stays
 the four squares (2026-12-04; until then lit as an open panel's button while beside, and in the

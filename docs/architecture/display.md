@@ -367,7 +367,8 @@ header's own buttons kept, and no By channel. Each part in `PartsView::opened` i
 its name holding a `Compact` copy of its `RowLayout`'s controls (roles, column chip, Solo).
 `SidePanelLayout::new` takes `(id, over)`: the app passes the Parts panel's pin for every panel. Show every part is the app's `Loaded::play_all`, and `Loaded::every_alone` with it for
 `Every::Alone`; a click on its button turns it on beside the columns or off, a right-click alone
-or off, and a tap on a touch screen steps through `Every::next`. `Loaded::shown`
+or off; on a touch screen a tap is the click and a long press (`touch::LONG_PRESS`, fired while
+the finger is down by `App::long_press`) the right-click. `Loaded::shown`
 sets `Shown::every` while it is on, and passes no part played while it is alone, and the screen draws a column of its own, first, with every
 part on it (labeled 0, *Every part*, and framed in `EVERY_COLOR` by `draw_column_frame` while
 other columns show), the parts' own columns after it as played. `Place` keeps a

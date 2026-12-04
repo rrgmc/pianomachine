@@ -106,7 +106,7 @@
 //! The screen shows the parts played, with the parts on the other columns beside them. Show every
 //! part (All parts, in the title row) adds a column of its own, numbered 0, left of the others, on
 //! which every part falls; the other columns show the roles as usual, which can be changed
-//! meanwhile, and a second click takes the column away. A right-click, or a second tap on a touch
+//! meanwhile, and a second click takes the column away. A right-click, or a long press on a touch
 //! screen, shows that column alone, the whole width. Starting it
 //! also colors the notes by part until it ends, then puts the colors back. Alone, it can be a grid
 //! instead (Shift+A, the View panel, `--every-grid on|off`): a box per kind of instrument, each
@@ -1311,7 +1311,7 @@ struct Loaded {
     /// and the other columns show them as usual.
     play_all: bool,
     /// Whether, while [`Loaded::play_all`], the every column is alone on the screen, the parts'
-    /// own columns hidden: a right-click on Show every part, or its second tap on a touch screen.
+    /// own columns hidden: a right-click on Show every part, or a long press on a touch screen.
     every_alone: bool,
     /// Whether each part is silent, by part number. The UI's copy; the audio thread reads
     /// [`pm_audio::Shared::mutes`].
@@ -2473,15 +2473,13 @@ impl App {
         }
     }
 
-    /// A click on Show every part in the title row: on a touch screen the next of off, beside the
-    /// columns and alone; with a mouse, on beside the columns, or off when it is on.
+    /// A click or a tap on Show every part in the title row: on beside the columns, or off when it
+    /// is on.
     fn every_click(&mut self) {
         let Some(now) = self.loaded.as_ref().map(Loaded::every) else {
             return;
         };
-        let next = if self.scale.touch {
-            now.next()
-        } else if now == Every::Off {
+        let next = if now == Every::Off {
             Every::Beside
         } else {
             Every::Off
@@ -2489,7 +2487,21 @@ impl App {
         self.set_every(next, true);
     }
 
-    /// A right-click on Show every part: the every column alone, or off when it is alone.
+    /// A finger held down at `(x, y)`, in pixels, long enough to be a long press: on Show every
+    /// part it is the right-click there. Whether it acted, so lifting the finger clicks nothing.
+    fn long_press(&mut self, (x, y): (f32, f32)) -> bool {
+        if self.browsing || self.list_open() || self.loaded.is_none() {
+            return false;
+        }
+        if self.song_frame().hit(x, y) != Some(FrameHit::Every) {
+            return false;
+        }
+        self.every_right_click();
+        true
+    }
+
+    /// A right-click, or a long press on a touch screen, on Show every part: the every column
+    /// alone, or off when it is alone.
     fn every_right_click(&mut self) {
         let Some(now) = self.loaded.as_ref().map(Loaded::every) else {
             return;
@@ -6839,7 +6851,9 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                 } => {
                     // A touch that did not become a drag is the click it waited to be.
                     if let Some(press) = app.touch.take() {
-                        if press.dragged {
+                        if press.held {
+                            // A long press already acted.
+                        } else if press.dragged {
                             let line = app.drag_line(&app.browser_layout(&canvas));
                             app.fling = press.fling(Instant::now(), line, app.scale.pt(1.0));
                         } else {
@@ -6871,6 +6885,16 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                 }),
             );
             app.folder_pick = Some((purpose, answered));
+        }
+        // A finger held still long enough is a long press, acting while it is still down.
+        if let Some(start) = app
+            .touch
+            .filter(|press| press.long(Instant::now()))
+            .map(|press| press.start)
+            && app.long_press(start)
+            && let Some(press) = &mut app.touch
+        {
+            press.held = true;
         }
         let playing = app.position().1;
         let keep_on = app.screen_on.keeps_on(playing);
@@ -7375,11 +7399,6 @@ mod tests {
         assert_eq!(loaded.played, played, "the roles are kept");
         loaded.reset();
         assert_eq!(loaded.every(), Every::Beside, "a reset goes back to it");
-        assert_eq!(
-            [Every::Off, Every::Beside, Every::Alone].map(Every::next),
-            [Every::Beside, Every::Alone, Every::Off],
-            "a tap steps through the three"
-        );
     }
 
     #[test]
