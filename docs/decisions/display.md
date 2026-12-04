@@ -39,6 +39,24 @@ with nothing left out.
   keys; the one column that has notes gets the room instead. It is the quickest way to watch a
   whole song: Show every part, and no part played.
 
+## A song opens on the whole song
+
+**A song opens with no part played, Show every part on beside the columns, and so the grid**
+(2026-12-04; replaces opening with the busiest part played, below). Opening a song is mostly
+looking at it first: what instruments it has and how they play together, before choosing what to
+learn. With nothing played the every column is alone on the screen, and drawn as the grid, a box
+per kind of instrument; playing a part brings its column in beside it. The notes are colored by
+part, as when Show every part is turned on by a click, and the colors before come back when it
+ends. The cursor still starts on the busiest part, so Enter and `0` act on it, and its box is
+framed while the Parts panel is open. Reset goes back to the same. A view put back keeps its own
+roles.
+
+- **The grid and its full speed are on at first** (2026-12-04; both switches stay in the View
+  panel and are remembered).
+- **Every new song opens with the Parts panel**, whatever panel was open over the one before
+  (2026-12-04): the parts are what is set up first, and Practice or Settings left open from the
+  last song hid them. The same song regrouped by channel keeps its panel.
+
 ## Every part alone can be a grid, a box per kind of instrument
 
 **With Show every part alone on the screen, a switch draws it as a grid: a box per kind of
@@ -54,8 +72,8 @@ own parts (its own auto-fit too), and its name over it, so the arrangement reads
   their own. A song of a single kind keeps the one column, which shows the same.
 - **Only alone**: beside the parts' own columns, the every column stays one column, as a grid in
   one column's share of the width would be too small to read.
-- **A switch, remembered** (the View panel's *All parts as a grid*, Shift+A, `--every-grid`), off at
-  first; the All parts button keeps its three states.
+- **A switch, remembered** (the View panel's *All parts as a grid*, Shift+A, `--every-grid`), on at
+  first since 2026-12-04 (off the day before); the All parts button keeps its three states.
 - **The box of the part under the Parts panel's cursor is framed** as the cursor's column is, in
   the same blue, inside the box's edges (the boxes have no gap of their own to frame in), down to
   the keys (2026-12-04).

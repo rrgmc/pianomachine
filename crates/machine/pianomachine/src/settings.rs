@@ -266,7 +266,7 @@ pub struct DisplaySettings {
     /// after (the View panel), rather than as they reach the keys. Off at first.
     pub hit_line: bool,
     /// Whether All parts, alone, is a grid of a box per kind of instrument (the View panel),
-    /// rather than one column. Off at first.
+    /// rather than one column. On at first.
     pub every_grid: bool,
     /// Whether the grid's boxes fall as fast as the whole stage, each showing as much less of the
     /// song ahead as it is shorter (the View panel). On at first.
@@ -315,7 +315,7 @@ impl Default for DisplaySettings {
             roll_chords: RollChords::Off.name().to_owned(),
             beat_lines: false,
             hit_line: false,
-            every_grid: false,
+            every_grid: true,
             grid_speed: true,
             last_chord: false,
             played_chord: false,

@@ -1,0 +1,2 @@
+- A song now opens with no part played and **All parts** on, shown as the grid, with the Parts panel open whatever panel was open before. Reset goes back to the same.
+- The **All parts** button is yellow while it shows beside your columns, and teal while it is alone.

@@ -314,8 +314,9 @@ bar, Loop with its span, and the speed). The notices (`Notice`: words, buttons, 
 a problem) are laid out at the top of the stage, centered on it, each with its buttons. A click is
 a `FrameHit`; `SongFrame::seek_at(x)` gives the bar's position at any `x`, clamped to its ends,
 for a drag that leaves it. Show every part (`FrameHit::Every`) is `Glyph::Every` left of Parts,
-looking as `Every::style` says for `FrameView::every`: plain while off, lit for `Every::Beside`,
-and `Style::PlainAccent` lit (words, picture and border in the accent) for `Every::Alone`; with its words (*All parts*) while the title keeps 160 points and
+looking as `Every::style` says for `FrameView::every`: plain while off, `Style::PlainAccent` lit
+(words, picture and border in the accent) for `Every::Beside`, and `Style::PlainTint(theme::ALONE)`
+for `Every::Alone`; with its words (*All parts*) while the title keeps 160 points and
 not on a touch screen. The stage is the room between the bars, less a panel docked beside it
 (`FrameView::side`: its width, and whether it lies over the stage instead).
 

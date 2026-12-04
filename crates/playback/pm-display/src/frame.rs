@@ -74,14 +74,14 @@ pub enum Every {
 }
 
 impl Every {
-    /// How its button looks: plain while off, lit while beside the columns, lit in the accent
-    /// while alone.
+    /// How its button looks: plain while off, lit in the accent while beside the columns, lit in
+    /// [`theme::ALONE`](crate::ui::theme::ALONE) while alone.
     #[must_use]
     pub fn style(self) -> (Style, bool) {
         match self {
             Self::Off => (Style::Plain, false),
-            Self::Beside => (Style::Plain, true),
-            Self::Alone => (Style::PlainAccent, true),
+            Self::Beside => (Style::PlainAccent, true),
+            Self::Alone => (Style::PlainTint(crate::ui::theme::ALONE), true),
         }
     }
 
