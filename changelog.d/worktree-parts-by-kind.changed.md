@@ -1,0 +1,1 @@
+- A song opened as a file, and the parts the Package Builder suggests, now list their parts by instrument family in General MIDI's order: the pianos first, then organs, guitars, basses, strings, brass, winds and synths, with the drums always last. Parts of one family stay in the order they first play.

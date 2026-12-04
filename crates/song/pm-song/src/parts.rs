@@ -46,6 +46,16 @@ impl Selector {
     }
 }
 
+/// Where a part playing GM `program` (`None` for the drums) falls in a parts list: by its General
+/// MIDI family, the sixteen runs of eight programs in GM's own order (piano, chromatic percussion,
+/// organ, guitar, bass, strings, ensemble, brass, reed, pipe, synth lead, synth pad, synth
+/// effects, ethnic, percussive, sound effects), then the drums, which GM keeps apart on their own
+/// channel. So every song's list reads the same way: the pianos first, the basses together, the
+/// drums last.
+pub fn family_order(program: Option<u8>) -> u8 {
+    program.map_or(16, |p| (p & 0x7F) / 8)
+}
+
 /// A named slice of a song.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Part {
@@ -115,9 +125,9 @@ impl Parts {
     }
 
     /// Parts for a loose file: one per channel that plays notes, named by the GM program it
-    /// starts with, in the order they first play, the drums last, so they are always found at the
-    /// bottom of the list. Per channel, not per track: many files put each drum on a track of its
-    /// own, and the synthesizer hears 16 channels anyway.
+    /// starts with, by GM family ([`family_order`]: the pianos first, the drums last), and within a
+    /// family in the order they first play. Per channel, not per track: many files put each drum on
+    /// a track of its own, and the synthesizer hears 16 channels anyway.
     pub fn automatic(song: &Song) -> Self {
         let drums = song.drum_channels();
         let mut seen: Vec<u8> = Vec::new();
@@ -126,18 +136,22 @@ impl Parts {
                 seen.push(n.channel);
             }
         }
-        seen.sort_by_key(|&channel| is_drums(drums, channel));
-        let parts = seen
+        let mut channels: Vec<(u8, Option<u8>)> = seen
             .iter()
             .map(|&channel| {
                 let program = (!is_drums(drums, channel)).then(|| first_program(song, channel));
-                Part {
-                    name: program
-                        .map_or("Drums", |p| GM_PROGRAMS[usize::from(p)])
-                        .into(),
-                    program,
-                    selectors: vec![Selector::channel(channel)],
-                }
+                (channel, program)
+            })
+            .collect();
+        channels.sort_by_key(|&(_, program)| family_order(program));
+        let parts = channels
+            .into_iter()
+            .map(|(channel, program)| Part {
+                name: program
+                    .map_or("Drums", |p| GM_PROGRAMS[usize::from(p)])
+                    .into(),
+                program,
+                selectors: vec![Selector::channel(channel)],
             })
             .collect::<Vec<_>>();
         let parts = number_repeated_names(parts);
@@ -156,8 +170,9 @@ impl Parts {
     }
 }
 
-/// The parts the Package Builder suggests for `song`: one per instrument, in the order they first
-/// play, the drums last.
+/// The parts the Package Builder suggests for `song`: one per instrument, by GM family
+/// ([`family_order`]: the pianos first, the drums last), and within a family in the order they
+/// first play.
 ///
 /// A channel is split into stretches where its program changes, after its first note, to another
 /// one; each stretch is selected by a time range (half-open, by note start, starting on a whole
@@ -245,7 +260,7 @@ pub fn suggest_parts(song: &Song) -> Vec<Part> {
         }
     }
     groups.sort_by_key(|(program, first, selectors)| {
-        (program.is_none(), *first, selectors[0].channel)
+        (family_order(*program), *first, selectors[0].channel)
     });
     let parts = groups
         .into_iter()
@@ -531,8 +546,9 @@ mod tests {
 
     #[test]
     fn automatic_parts_are_per_channel_named_by_program() {
-        // Two tracks on channel 0 share a part; channel 2 plays the same program as channel 0; the
-        // drums, though they play first, come last.
+        // Two tracks on channel 0 share a part; channel 2 plays the same program as channel 0, so
+        // comes beside it, before the bass that plays earlier; the drums, though they play first,
+        // come last.
         let song = song(
             &[
                 (0, 60, 0, 1),
@@ -549,13 +565,53 @@ mod tests {
             names,
             [
                 "Acoustic Grand Piano",
-                "Electric Bass (finger)",
                 "Acoustic Grand Piano 2",
+                "Electric Bass (finger)",
                 "Drums"
             ]
         );
         assert_eq!(parts.parts[3].program, None);
-        assert_eq!(parts.note_part, vec![0, 3, 1, 0, 2]);
+        assert_eq!(parts.note_part, vec![0, 3, 2, 0, 1]);
+    }
+
+    #[test]
+    fn parts_are_grouped_by_gm_family_whenever_they_first_play() {
+        // In first-play order: strings, bass, piano, drums, organ, bass again.
+        let song = song(
+            &[
+                (0, 60, 0, 0),
+                (100, 40, 1, 0),
+                (200, 62, 2, 0),
+                (300, 36, 9, 0),
+                (400, 64, 3, 0),
+                (500, 41, 4, 0),
+            ],
+            &[(0, 48), (1, 33), (2, 0), (3, 16), (4, 38)],
+        );
+        let expected = [
+            "Acoustic Grand Piano",
+            "Drawbar Organ",
+            "Electric Bass (finger)",
+            "Synth Bass 1",
+            "String Ensemble 1",
+            "Drums",
+        ];
+        let automatic = Parts::automatic(&song);
+        let names: Vec<_> = automatic.parts.iter().map(|p| p.name.as_str()).collect();
+        assert_eq!(names, expected);
+        let suggested = suggest_parts(&song);
+        let names: Vec<_> = suggested.iter().map(|p| p.name.as_str()).collect();
+        assert_eq!(names, expected);
+        assert_sound(&song, &suggested);
+    }
+
+    #[test]
+    fn families_follow_general_midi_with_the_drums_last() {
+        assert_eq!(family_order(Some(0)), 0);
+        assert_eq!(family_order(Some(7)), 0);
+        assert_eq!(family_order(Some(32)), 4);
+        assert_eq!(family_order(Some(127)), 15);
+        assert!(family_order(None) > family_order(Some(127)));
     }
 
     /// Checks the promises of [`suggest_parts`]: no note in two parts, and none of them empty.

@@ -33,7 +33,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [A part can be soloed](parts.md#a-part-can-be-soloed)
 - [Parts never overlap](parts.md#parts-never-overlap)
 - [A loose file gets one part per channel](parts.md#a-loose-file-gets-one-part-per-channel)
-- [The drums are the last part](parts.md#the-drums-are-the-last-part)
+- [Parts are listed by General MIDI family, the drums last](parts.md#parts-are-listed-by-general-midi-family-the-drums-last)
 - [A packaged song can be played by channel instead of its curated parts](parts.md#a-packaged-song-can-be-played-by-channel-instead-of-its-curated-parts)
 - [A song's parts can be saved as views, kept by the player](parts.md#a-songs-parts-can-be-saved-as-views-kept-by-the-player)
 - [Clicking a part's number picks it out on the screen](parts.md#clicking-a-parts-number-picks-it-out-on-the-screen)

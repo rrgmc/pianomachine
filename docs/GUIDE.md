@@ -120,8 +120,11 @@ panel was open over the last song; **Reset** goes back to that.
 Clicking a part's row in the Parts panel, one of its falling notes, or its picture in a column's
 label (or a box's of the grid, below), selects it. Clicking a box of the grid off its notes selects
 its parts one after another, a part a click. To keep another
-part in view, play it on [another column](#more-columns), beside the one you learn. The
-drums are always the last part of a song opened as a file, wherever they start.
+part in view, play it on [another column](#more-columns), beside the one you learn. A song
+opened as a file lists its parts by family of instrument, in General MIDI's order: the pianos
+first, then the other keyboards and organs, the guitars, the basses, the strings, the brass, the
+reeds and pipes, the synths and the rest, and the drums always last, wherever they start. Within a
+family, parts keep the order they first play in. So every song's list reads the same way.
 
 You can take every part off the screen: the columns then stand empty, with their keyboards and no
 notes. To watch the whole song instead, turn on **Show every part** (below), which then has the
