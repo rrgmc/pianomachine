@@ -122,7 +122,10 @@
 //! **F1** and **F2**, or the View panel's Colors, choose the color scheme: by pitch class or by
 //! part; `--colors pitch|part` at the start. **F3**, or the View panel's Softer colors, draws
 //! every note color at 45% of its brightness, for a screen that glares less;
-//! `--soft-colors on|off` at the start.
+//! `--soft-colors on|off` at the start. The View panel's Note strength, or
+//! `--note-strength on|off`, has the falling notes say how hard they are struck, as the drum
+//! lanes always do: a triangle across the top of a strong note, and, where the colors are the
+//! pitches', a soft note lifted toward white.
 //!
 //! Built with the `midi` feature, the song can play through an external synthesizer and the keys
 //! pressed on a MIDI instrument light up: **O** cycles the output (the built-in synthesizer, then
@@ -371,7 +374,7 @@ const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] 
                      [--transpose N] \
                      [--loop A,B] [--metronome] [--no-count-in] [--click-volume PERCENT] \
                      [--lyrics on|off] [--chords on|off] [--roll-chords off|chart|detected|struck] [--beat-lines on|off] [--hit-line on|off] [--every-grid on|off] [--grid-speed on|off] [--columns-per-row N|all] [--last-chord on|off] [--played-chord on|off] [--chord-split KEY] [--note-timing MS] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--timelines] [--no-timelines] [--drums] [--narrow-lanes on|off] \
-                     [--colors pitch|part] [--soft-colors on|off] [--api | --api-port N | --no-api] [SONG.mid | PACKAGE.pmpkg]\n       \
+                     [--colors pitch|part] [--soft-colors on|off] [--note-strength on|off] [--api | --api-port N | --no-api] [SONG.mid | PACKAGE.pmpkg]\n       \
                      pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT] [--song-language TAG] [--song-language-list] \
                      [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--every off|beside|alone] [--columns N] \
                      [--columns-per-row N|all] [--column C:N,N]... [--column-name C:NAME]... \
@@ -465,6 +468,8 @@ struct Args {
     scheme: Scheme,
     /// Whether the note colors are softened at the start (`--soft-colors`).
     soft_colors: bool,
+    /// Whether the falling notes say how hard they are struck at the start (`--note-strength`).
+    note_strength: bool,
     /// The port the API listens on, on the loopback address (`--api-port`); `None` takes
     /// [`pm_api::DEFAULT_PORT`].
     api_port: Option<u16>,
@@ -681,6 +686,7 @@ fn parse_args(
         auto_fit: settings.display.auto_fit,
         scheme: settings.display.scheme(),
         soft_colors: settings.display.soft_colors,
+        note_strength: settings.display.note_strength,
         api_port: None,
         api: None,
         locale: None,
@@ -839,6 +845,13 @@ fn parse_args(
                     Some("on") => true,
                     Some("off") => false,
                     _ => bail!("--soft-colors needs on or off"),
+                };
+            }
+            Some("--note-strength") => {
+                args.note_strength = match it.next().as_ref().and_then(|s| s.to_str()) {
+                    Some("on") => true,
+                    Some("off") => false,
+                    _ => bail!("--note-strength needs on or off"),
                 };
             }
             Some("--instrument-names") => {
@@ -1940,7 +1953,7 @@ impl Loaded {
         &'a self,
         practice: &Practice,
         lyrics: Option<LyricsView<'a>>,
-        (scheme, soft_colors): (Scheme, bool),
+        (scheme, soft_colors, note_strength): (Scheme, bool, bool),
         (held, held_drums): (u128, u128),
         (drums_always, narrow_lanes): (bool, bool),
         (note_names, repeated_names, auto_fit): (bool, bool, bool),
@@ -1951,6 +1964,7 @@ impl Loaded {
             lyrics_column: (self.lyrics_place == LyricsPlace::Column).then_some(self.lyrics_column),
             scheme,
             soft_colors,
+            note_strength,
             roll_chords: RollChords::Off,
             beat_lines: false,
             hit_line: false,
@@ -2321,6 +2335,8 @@ struct App {
     scheme: Scheme,
     /// Whether the note colors are softened, in every scheme (F3).
     soft_colors: bool,
+    /// Whether the falling notes say how hard they are struck (the View panel).
+    note_strength: bool,
     /// The scheme to go back to when the Play all mode ends, if a left-click on the Play all
     /// button began it and turned the colors to by part; `None` if it is off or a right-click
     /// began it.
@@ -2928,7 +2944,7 @@ impl App {
         Some(loaded.shown(
             &self.practice,
             None,
-            (self.scheme, self.soft_colors),
+            (self.scheme, self.soft_colors, self.note_strength),
             (0, 0),
             (self.drums_always, self.narrow_lanes),
             (self.note_names, self.repeated_names, self.auto_fit),
@@ -3842,7 +3858,7 @@ impl App {
                     ),
                     (self.chords_shown, self.roll_chords, self.beat_lines),
                     (self.drums_always, self.narrow_lanes),
-                    (self.scheme, self.soft_colors),
+                    (self.scheme, self.soft_colors, self.note_strength),
                     (now_us, playing),
                     loaded,
                 )
@@ -4204,7 +4220,7 @@ impl App {
             ..l.shown(
                 &self.practice,
                 self.lyrics_view(),
-                (self.scheme, self.soft_colors),
+                (self.scheme, self.soft_colors, self.note_strength),
                 held,
                 (self.drums_always, self.narrow_lanes),
                 (self.note_names, self.repeated_names, self.auto_fit),
@@ -5100,6 +5116,7 @@ impl App {
             ControlHit::Chords => self.toggle_chords(),
             ControlHit::RollChords => self.step_roll_chords(true),
             ControlHit::SoftColors => self.toggle_soft_colors(),
+            ControlHit::NoteStrength => self.toggle_note_strength(),
             ControlHit::BeatLines => self.toggle_beat_lines(),
             ControlHit::DrumLanes => self.toggle_drums_always(),
             ControlHit::NarrowLanes => self.toggle_narrow_lanes(),
@@ -5666,6 +5683,18 @@ impl App {
     /// The note colors softened, or at full brightness (F3, or the View panel's Softer colors),
     /// remembered. Every scheme is softened alike, and so are the drum lanes, the keys the notes
     /// light and the Parts panel's colors, so the screen stays of a piece.
+    /// Turns the falling notes' strength on or off, and remembers it.
+    fn toggle_note_strength(&mut self) {
+        self.note_strength = !self.note_strength;
+        let on = self.note_strength;
+        self.remember(|s| s.display.note_strength = on);
+        self.notify(say(if on {
+            "notice-note-strength-on"
+        } else {
+            "notice-note-strength-off"
+        }));
+    }
+
     fn toggle_soft_colors(&mut self) {
         self.soft_colors = !self.soft_colors;
         let on = self.soft_colors;
@@ -6748,7 +6777,7 @@ fn controls(
     (lyrics, names, repeats, auto_fit): (bool, bool, bool, bool),
     (chords, roll_chords, beat_lines): (bool, RollChords, bool),
     (drums_always, narrow_lanes): (bool, bool),
-    (scheme, soft_colors): (Scheme, bool),
+    (scheme, soft_colors, note_strength): (Scheme, bool, bool),
     (now_us, playing): (u64, bool),
     loaded: &Loaded,
 ) -> Controls {
@@ -6758,6 +6787,7 @@ fn controls(
         duration_us: loaded.song.duration_us,
         scheme,
         soft_colors,
+        note_strength,
         speed: practice.speed,
         transpose: practice.transpose,
         loop_a: practice.loop_a,
@@ -7344,6 +7374,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         auto_fit: args.auto_fit,
         scheme: args.scheme,
         soft_colors: args.soft_colors,
+        note_strength: args.note_strength,
         scheme_before_play_all: None,
         reset_asked: None,
         settings,
@@ -8206,7 +8237,7 @@ mod tests {
             let shown = loaded.shown(
                 &Practice::default(),
                 None,
-                (Scheme::default(), false),
+                (Scheme::default(), false, false),
                 (0, 0),
                 (false, false),
                 (true, true, false),
@@ -8296,7 +8327,7 @@ mod tests {
             let shown = l.shown(
                 &practice,
                 None,
-                (Scheme::default(), false),
+                (Scheme::default(), false, false),
                 (0, 0),
                 (false, false),
                 (false, false, false),
@@ -8818,7 +8849,7 @@ mod tests {
         let shown = loaded.shown(
             &Practice::default(),
             None,
-            (Scheme::default(), false),
+            (Scheme::default(), false, false),
             (0, 0),
             (false, false),
             (true, true, false),
