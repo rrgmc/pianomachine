@@ -1987,7 +1987,8 @@ impl Loaded {
     }
 
     /// The parts list at `now_us`: each part's switches, its color when `scheme` colors by part,
-    /// softened with `soft`, as its notes are, and whether a note of it sounds.
+    /// softened with `soft`, as its notes are, the color of its kind picture, which is that color
+    /// whatever `scheme` is, and whether a note of it sounds.
     fn part_lines(&self, now_us: u64, (scheme, soft): (Scheme, bool)) -> Vec<PartLine> {
         let sounding = self.sounding(now_us);
         let colors = pm_display::color::part_colors(
@@ -2010,6 +2011,7 @@ impl Loaded {
                 // The screen says which parts miss their column: see `App::parts_lines`.
                 off_column: false,
                 color: (scheme == Scheme::Part).then(|| pm_display::color::soften(colors[i], soft)),
+                icon_color: pm_display::color::soften(colors[i], soft),
                 sounding: Some(sounding[i]),
                 sings: self.sings[i],
                 kind: pm_display::PartKind::of_program(part.program),

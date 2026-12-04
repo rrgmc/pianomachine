@@ -1372,6 +1372,7 @@ mod tests {
             column: 0,
             off_column: false,
             color: Some((200, 100, 100)),
+            icon_color: (200, 100, 100),
             sounding: Some(false),
             sings: n == 2,
             kind: PartKind::Keys,
