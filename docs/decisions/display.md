@@ -122,6 +122,10 @@ the bass or the drums wants.
   keys, reeds and pipes share the winds, the plucked ethnic strings go with the guitars, the
   unpitched percussion programs with the drums. A picture per program would be too small to
   tell apart.
+- **On every layout of the Parts panel, slim and one-line included** (2026-12-04; until then only
+  the roomiest, two lines a part). The picture is how a part is found in the list at a glance, and
+  how a row is matched to the pictures over the columns and the grid's boxes; the name, cut short
+  with an ellipsis where it must be, gives up the room.
 - A part with no program is a drum part. The picture is in the part's color when notes are colored
   by part, otherwise in its name's, and it dims with it.
 

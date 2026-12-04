@@ -867,8 +867,10 @@ impl RowLayout<'_> {
             layer.push(dot, Kind::Dot { color }, None);
             left += side + s.pt(6.0);
         }
-        if d == Density::Full && !self.slim {
-            let side = (small_line * 0.9).max(s.pt(12.0));
+        // On every layout, slim included: the picture tells the parts apart at a glance, so the
+        // name gives up its room.
+        {
+            let side = (small_line * 0.9).max(s.pt(12.0)).min(line.h);
             kinds.push((
                 FRect::new(left, line.y + (line.h - side) / 2.0, side, side),
                 part.kind,
@@ -1146,7 +1148,11 @@ mod tests {
         ] {
             assert!(!has(hit), "{hit:?} gone");
         }
-        assert!(layout.kinds.is_empty(), "no kind pictures");
+        assert_eq!(
+            layout.kinds.len(),
+            list.len(),
+            "a kind picture on every row"
+        );
         let views = rect_of(&layout, PartsHit::Views);
         assert!(
             views.h < Scale::new(1.0, false).target(),

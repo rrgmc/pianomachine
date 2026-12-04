@@ -125,8 +125,8 @@ notes. To watch the whole song instead, turn on **Show every part** (below), whi
 screen to itself.
 
 A small picture before each part's name says what kind of instrument it is: keys, mallets,
-guitar, bass, strings, voice, brass, winds, synth, drums or effects. The roomiest layout of the
-Parts panel shows it.
+guitar, bass, strings, voice, brass, winds, synth, drums or effects. Every layout of the Parts
+panel shows it, the slim one too; a long name is shortened to leave it room.
 
 A small pink note after a part's name marks the part that plays the tune of the words, when the
 song has lyrics and the tune can be told apart from the rest (the same detection as
