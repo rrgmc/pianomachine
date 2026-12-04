@@ -166,9 +166,14 @@ All parts can be shown as a **grid** instead: turn on **All parts as a grid** in
 View panel, or press **Shift+A**. Each kind of melodic instrument gets a box of its own (all the
 pianos in one, all the basses in another, the guitars, the strings, the voices and so on), each
 named at its top left with its parts' pictures, and each with its own keyboard fitted to what it
-plays, so the bass and the strings are not squeezed onto one wide keyboard. The drums take no box:
-they are a narrow strip of lanes down the left of every box, running the whole height, and it
-holds every drum note the song has. A song with a single kind of melodic instrument stays one
+plays, so the bass and the strings are not squeezed onto one wide keyboard. The drums take no box
+and no lanes: they are a row of **drum pads** across the foot of the grid, each lighting up while
+its drum is being hit, so you can see what the kit is doing without giving it a quarter of the
+screen. Nothing falls into them. Where the grid is wide enough, the row has a pad for each of the
+thirteen drum sounds, as a column of drums does; narrower, it has the six lanes. Clicking a pad
+mutes that drum and right-clicking solos it, as anywhere else. The row is there whether or not
+**Drum lanes: always** is on, since it takes so little room. A song with a single kind of melodic
+instrument stays one
 column, which shows the same. With parts of your own played, the grid
 takes the All parts column's place, left of your columns, in at least two fifths of the width. While the Parts panel is open, the box
 holding the selected part is framed in blue, as a column is, and every box is framed in gray, keys
@@ -442,7 +447,8 @@ top; a soft one falls darker.
 - The strip shows while you play a part with drums. **D**
   (or `--drums`) keeps it shown whenever the song has drums, with the drums of parts you are not
   playing falling in it, to keep time by. With no part played at all nothing falls, so the strip
-  goes too.
+  goes too. The [all-parts grid](#one-part-at-a-time) does not follow it: its row of drum pads is
+  always there, because it costs the boxes almost no room.
 - When the drums are the only part you play on a column, that column shows them instead of keys,
   split into thirteen lanes: closed, pedal and open hi-hat, side stick, snare, clap, kick, high,
   mid and floor tom, crash, ride and other. A pad there still mutes or solos its whole drum (every
