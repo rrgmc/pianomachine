@@ -3837,7 +3837,7 @@ impl App {
                     column: l.lyrics_column,
                     // A part played on their column keeps it: the lyrics go back to the row
                     // above the notes, and the chip is struck.
-                    off_column: Screen::lyrics_off_column(lines, l.lyrics_column, l.play_all),
+                    off_column: Screen::lyrics_off_column(lines, l.lyrics_column),
                     cursor: l.lyrics_cursor,
                     sounding: Some(l.singing(self.shown_position.0)),
                 }),

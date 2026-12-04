@@ -495,10 +495,12 @@ the row lights up and the screen frames the column the lyrics have, if they have
 play is left as it was.
 
 A column chip is struck with a red cross while what it names is not drawn on that column: the
-lyrics on **View** whose column a part you play has taken, the lyrics while **All parts** is alone
-on the screen with no part played, which keeps the whole screen and leaves no column for the
-words, and a part of drums alone played where a melody is, whose hits fall in the drum strip
-beside the keys instead.
+lyrics on **View** whose column a part you play has taken, and a part of drums alone played where
+a melody is, whose hits fall in the drum strip beside the keys instead.
+
+**All parts** shows the instruments and never the words, but it draws beside the lyrics' column
+when they are on **View**, as it draws beside a part you play: with nothing played, the boxes take
+the left of the screen and the words are read large on their column at the right.
 
 With **View** chosen, while no part you play falls on their column, the lyrics have it to
 themselves and are drawn there as a karaoke screen shows them: two lines, one above the other,

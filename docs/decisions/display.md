@@ -662,9 +662,8 @@ no number, no key picks it and the parts keep theirs.
   whichever is under the hand. The slim panel's one button steps through the three places instead,
   as its parts' one picture steps through the roles.
 - **A column chip is struck with a cross while what it names is not drawn on that column**
-  (2026-12-04): the lyrics on View whose column a part played has, the lyrics while All parts is
-  alone on the screen with no part played, which leaves no column for the words, and a part of
-  drums alone played where a melody is, whose hits fall in the drum strip beside the keys. The
+  (2026-12-04): the lyrics on View whose column a part played has, and a part of drums alone
+  played where a melody is, whose hits fall in the drum strip beside the keys. The
   chip says where the notes or the words would go, and without the cross it reads as a promise
   the screen does not keep. The cross is red, over a chip darkened well past it, so the column's
   number under it still reads.
@@ -692,8 +691,12 @@ no number, no key picks it and the parts keep theirs.
   and `--lyrics-column N` places it at the start.
 - **All parts draws no lyrics of its own**: the every column and the grid show the instruments,
   and no box or column of theirs is for the words. The columns played beside them are columns as
-  any, so the lyrics can have one of those; with the every column or the grid alone, they stay in
-  the row.
+  any, so the lyrics can have one of those.
+- **The lyrics on View keep their column beside All parts, with no part played** (2026-12-04;
+  before it, All parts alone took the whole screen and the words went back to the row). The line
+  on View is set like a part played: it claims its column, so All parts draws beside it as it
+  does beside a part played, and the words are read large there. Without such a column, nothing
+  changes: All parts alone still has the screen to itself.
 
 ## A file's own chord marks are kept, and can be shown over the lyrics
 

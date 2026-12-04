@@ -632,13 +632,11 @@ impl Screen {
 
     /// The parts' own column, from 0, that the lyrics have to themselves for `shown`: the
     /// Lyrics line's, while the song has lyrics and they are shown, and no part played falls on
-    /// it. None while the every column is alone, which takes the whole width.
+    /// it. It is theirs with no part played at all, [the every column](Shown::every) included,
+    /// which then draws beside it rather than taking the whole width.
     fn lyrics_alone(&self, shown: &Shown) -> Option<usize> {
         let column = shown.lyrics_column?;
         if shown.lyrics.is_none() || !self.has_lyrics {
-            return None;
-        }
-        if shown.every && !shown.played.contains(&true) {
             return None;
         }
         let place = Place::of(shown);
@@ -1021,7 +1019,7 @@ impl Screen {
             every_grid: false,
             ..*shown
         };
-        let apart = shown.played.contains(&true) && self.lyrics_alone(&beside).is_some();
+        let apart = self.lyrics_alone(&beside).is_some();
         Shown {
             lyrics: shown.lyrics.filter(|_| apart),
             ..beside
@@ -1039,14 +1037,15 @@ impl Screen {
     }
 
     /// How wide [the grid](Shown::every_grid) of `shown` is in a stage `width` wide: all of it
-    /// with no part played; else the every column's place, left of the columns played, an even
-    /// share with them but at least [`Screen::GRID_BESIDE`] of the width, since it holds a box per
-    /// kind.
+    /// with no part played and no column for the lyrics; else the every column's place, left of
+    /// the columns played and of the lyrics', an even share with them but at least
+    /// [`Screen::GRID_BESIDE`] of the width, since it holds a box per kind.
     fn grid_width(&self, shown: &Shown, width: f32) -> f32 {
-        if !shown.played.contains(&true) {
+        let beside = self.beside_shown(shown);
+        if !shown.played.contains(&true) && beside.lyrics.is_none() {
             return width;
         }
-        let columns = self.columns_kept(&self.beside_shown(shown)).1.len().max(1);
+        let columns = self.columns_kept(&beside).1.len().max(1);
         (width / (columns + 1) as f32)
             .max(width * Self::GRID_BESIDE)
             .floor()
@@ -1887,9 +1886,13 @@ impl Screen {
     /// empty, though it is still counted as a column.
     fn columns_kept(&self, shown: &Shown) -> (Vec<u8>, Vec<u8>) {
         // With the every column alone falling, it takes the whole width: the parts' own columns
-        // would all be empty.
+        // would all be empty, but for one the lyrics have to themselves, which is kept beside it.
         if shown.every && !shown.played.iter().any(|played| *played) {
-            return (vec![0; shown.column.len()], Vec::new());
+            let numbers = self
+                .lyrics_alone(shown)
+                .map(|own| vec![own as u8])
+                .unwrap_or_default();
+            return (vec![0; shown.column.len()], numbers);
         }
         let place = Place::of(shown);
         let mut used = vec![false; place.count];
@@ -1997,20 +2000,12 @@ impl Screen {
 
     /// Whether the lyrics put on `column` do not have it to themselves, so they are drawn in the
     /// row above the notes instead and the Lyrics line's chip is struck: a part played falls
-    /// there, or `every` (Show every part) is on with no part played, which gives the every
-    /// column or the grid the whole screen and leaves no column for the words. See
-    /// [`Screen::lyrics_alone`], which decides it while drawing.
+    /// there. See [`Screen::lyrics_alone`], which decides it while drawing.
     #[must_use]
-    pub fn lyrics_off_column(parts: &[PartLine], column: u8, every: bool) -> bool {
-        let played = |column: Option<u8>| {
-            parts
-                .iter()
-                .any(|part| part.played && column.is_none_or(|c| part.column == c))
-        };
-        if every && !played(None) {
-            return true;
-        }
-        played(Some(column))
+    pub fn lyrics_off_column(parts: &[PartLine], column: u8) -> bool {
+        parts
+            .iter()
+            .any(|part| part.played && part.column == column)
     }
 
     /// The kind pictures over [the every column](Shown::every): every melodic part of `parts`, in
@@ -3650,27 +3645,12 @@ mod tests {
         assert!(!screen.off_column(&lines, drums));
         // The lyrics: theirs while no part played falls there.
         let lines = vec![line(true, 0), line(false, 1)];
-        assert!(
-            Screen::lyrics_off_column(&lines, 0, false),
-            "a part played has it"
-        );
-        assert!(
-            !Screen::lyrics_off_column(&lines, 1, false),
-            "nobody plays there"
-        );
-        // Show every part with no part played: the every column or the grid takes the screen.
+        assert!(Screen::lyrics_off_column(&lines, 0), "a part played has it");
+        assert!(!Screen::lyrics_off_column(&lines, 1), "nobody plays there");
         let none = vec![line(false, 0), line(false, 1)];
         assert!(
-            Screen::lyrics_off_column(&none, 1, true),
-            "no column is left for the words"
-        );
-        assert!(
-            !Screen::lyrics_off_column(&none, 1, false),
-            "without it the column is theirs"
-        );
-        assert!(
-            !Screen::lyrics_off_column(&lines, 1, true),
-            "a part played puts the every column beside the columns"
+            !Screen::lyrics_off_column(&none, 1),
+            "with no part played every column is theirs for the taking"
         );
     }
 
@@ -4578,6 +4558,26 @@ mod tests {
         assert_eq!(lay_out(2, Some(0), true), [Keys]);
         // Hidden, they take no column.
         assert_eq!(lay_out(2, Some(1), false), [Keys]);
+        // Show every part with no part played: its column comes first, and the lyrics keep
+        // theirs beside it rather than leaving it the whole screen.
+        let every = |lyrics: Option<u8>, shown: bool| {
+            let none = [false, false];
+            let mut s = kept_shown(&song, &parts, &none, &[0, 0], 2, true);
+            s.lyrics = shown.then_some(view);
+            s.lyrics_column = lyrics;
+            stage_of(&screen, s, 1280.0).kinds
+        };
+        assert_eq!(
+            every(Some(1), true),
+            [Keys, Lyrics],
+            "the every column, then theirs"
+        );
+        assert_eq!(
+            every(None, true),
+            [Keys],
+            "no column of their own: it alone"
+        );
+        assert_eq!(every(Some(1), false), [Keys], "hidden: it alone");
     }
 
     #[test]
