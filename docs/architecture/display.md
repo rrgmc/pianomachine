@@ -470,8 +470,8 @@ ended up with. Nothing is said about the shape, which the picker, the chip and t
 draw; `columns-grid-moved` is said only where parts moved off a column, and `App::close_grid` just
 closes the picker. `App::shape` keeps
 the stored grid holding the song's columns after Alt+`-` and Alt+`=` (`App::change_columns`),
-`view_grid` does the same for the shape a view carries, and `Loaded::column_reach` caps what a
-step can reach at the last column in use and one past it.
+`view_grid` does the same for the shape a view carries. `Loaded::step_column` and
+`Loaded::step_lyrics_column` walk every column there is, empty ones included.
 
 Each picture in a column's label is an `Icon` (the part's number, its kind and ink);
 `draw_column_number` returns where it drew each, kept in `Screen::icon_spots` (moved to the stage's

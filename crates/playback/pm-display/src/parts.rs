@@ -5,7 +5,7 @@
 //! person plays them), *Shown* (played and heard: the notes fall as a guide), *Heard* (not
 //! played, heard: accompaniment) and *Off* (neither), each with a picture ([`Role::glyph`]). Solo
 //! is a button of its own, headphones, as it changes only what sounds. A part whose notes fall has
-//! a column chip, the column's number in its color, which a click moves to the next column; it
+//! a column chip, the column's number in its color, which a click opens the column picker on; it
 //! shows even where the song has a single column. A chip is struck with a cross, and its color dimmed, while what it
 //! stands for is not drawn on that column: a drum part played beside a melody falls in the drum
 //! strip, and the lyrics on a column a part played has go back to the row above the notes. A

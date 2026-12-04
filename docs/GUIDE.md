@@ -266,7 +266,7 @@ are. The role chosen lights up in its own color: Play in yellow,
 View in blue and Off in red; Hear in gray. The
 headphones after the roles are **Solo**: they make only the soloed parts heard. With more than one
 [column](#more-columns), a small chip before them shows the number of the column the part
-falls on, in the column's color; click it to move the part to the next column.
+falls on, in the column's color; click it to open a picker of the columns and choose one.
 
 Click a part's **number** to find its notes on the screen: for two seconds every other part's
 notes fade back into the background, on every column, while this part's are left exactly as they
@@ -385,10 +385,9 @@ with its own keyboard, and put each part on the one you want.
   Click a cell to move the part straight there; a click anywhere else closes the picker and moves
   nothing. None of this changes the part's role.
   Press **Alt** + number to step the part to the next column instead, without the picker. Stepping
-  walks only the columns in use and the first empty one after them, so a part never lands far out
-  in an empty grid; after that one it goes back to the first. Clicking a part's **I play** or
-  **Shown** button when the part already has that role steps it the same way, and so does
-  **Alt+Enter** on the part the cursor is on.
+  walks every column there is, empty ones included, since every column is drawn; from the last it
+  goes back to the first. Clicking a part's **I play** or **Shown** button when the part already
+  has that role steps it the same way, and so does **Alt+Enter** on the part the cursor is on.
 - **Alt+Shift** + number, a **right-click** on the part's column chip or a **middle-click** on its
   View puts that part alone on a new column at the right, and plays it. When no other part is
   played on the last column, the part goes there instead, and no column is added.

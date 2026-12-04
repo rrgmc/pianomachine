@@ -234,6 +234,17 @@ own parts (its own auto-fit too), and its name over it, so the arrangement reads
   the width; the way back is to cut it on the picker, which costs one click. Drums alone on the
   screen still keep it to themselves, since with no melodic note falling anywhere a keyboard would
   be drawn for every column and played in none.
+- **A step walks every column there is, empty ones included** (2026-12-04; it walked only [the
+  columns in use and the first empty one after
+  them](#a-column-chip-walks-only-the-columns-in-use-and-the-first-empty-one-after-them) until
+  then). That cap was written while [a column with nothing on it was left out of the
+  screen](#a-column-is-drawn-because-it-is-there-not-because-a-part-stands-on-it): walking into
+  one meant walking off the screen. Now every column there is, is drawn, so an empty column is a
+  place the player made and can see, and a step that skipped it would put half the grid out of
+  reach of the keyboard and the role button. **Alt** with a number, **Alt+Enter** and a second
+  click on *I play* or *Shown* now go 1, 2, 3 and round to 1 in a three-column grid, whatever
+  stands on them. A step still makes no column: it never reaches past the count the grid picker
+  set.
 - **A column chip walks only the columns in use, and the first empty one after them** (2026-12-05).
   A grid is a room to fill, not a count to step through: in a 3 × 3 grid a chip would otherwise
   walk a part through nine columns, six of them empty, which is the count the picker was meant to
