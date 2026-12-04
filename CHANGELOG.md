@@ -5,6 +5,41 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] - 2026-12-04
+
+### Added
+
+- **Columns a row** in the Parts panel, under **Columns** (`--columns-per-row N|all`, All at
+  first): with more than one column, say how many stand side by side on a row and the rest wrap
+  onto rows under it, each row with its own keyboard. The choice is remembered.
+- With more than one row of columns, each column is framed around its notes and its keys, so the
+  rows read apart.
+- **Folder** at the top right of the song list, or **Ctrl+Shift+O**, reads a whole folder of loose
+  MIDI and KAR files into the list, the folders under it too. Its songs search, sort, star and open
+  like any other, and get a chip of their own beside the packages'.
+- The folders list keeps the ten folders read last, to open one again, and **the folder open is
+  opened again the next time the app starts**. Close the folder takes its songs out of the list and
+  keeps the folder in it.
+- The song list shows each song's two scores, 0 to 10: how well it suits **playing** along and how
+  well its words serve **singing** along, in the grid and as two columns of the table. A package's
+  songs show what their curator scored them; a loose file is scored in the background.
+- `--song-folder DIR` reads a folder of loose files for one run, without remembering it.
+- A right-click on a part's picture in a column's label solos the part, or unsolos it.
+- A song with lyrics lists a Lyrics line first in the Parts panel, to show or hide the lyrics and
+  choose their column; alone on a column, they are drawn there in two large lines, as a karaoke
+  screen draws them. `--lyrics-column N` starts with them on column N.
+
+### Changed
+
+- **Grid at full speed** is now **Boxes and rows at full speed**: it covers the rows of columns
+  too, which are short for the same reason a grid box is.
+- The line notes reach, and the hit line, are now drawn over the keys and the drum lanes alone,
+  not across the dark between the columns or beside them.
+- Every box of the All parts grid is framed, keys and all, as a column of a row of columns is.
+- A package's parts are listed by instrument family too, the pianos first and the drums last, as
+  they are by channel and for a file opened on its own; within a family they keep the curator's
+  order.
+
 ## [1.1.0] - 2026-12-04
 
 ### Added
