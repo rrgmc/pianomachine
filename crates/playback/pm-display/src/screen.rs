@@ -317,6 +317,10 @@ pub struct Screen {
     /// Where the last frame drew each box of [the grid](Shown::every_grid)'s falling notes, in the
     /// stage's pixels, and its parts by part number: a click there off a note picks among them.
     box_spots: RefCell<Vec<(FRect, Vec<usize>)>>,
+    /// Where the last frame drew each column's falling notes, in the stage's own pixels, with the
+    /// parts played on it, for [`Screen::column_box_hit`]: a click anywhere in a column picks its
+    /// next part, as a click in a box of the grid does.
+    column_spots: RefCell<Vec<(FRect, Vec<usize>)>>,
     /// How notes in no part are drawn, as drum guides.
     unassigned: DrumLanes,
     /// Whether the song has lyrics, so the screen keeps a row for them.
@@ -443,11 +447,12 @@ impl Screen {
     /// Play box is in it.
     const EVERY_COLOR: Rgb = (215, 215, 222);
 
-    /// The color of column `column`, from 0, out of `columns`: none with a single column, which
-    /// needs telling from no other. A column past the last is the last, as its parts fall there.
-    pub(crate) fn column_color(column: u8, columns: u8) -> Option<Rgb> {
-        let columns = columns.min(Self::MAX_COLUMNS);
-        (columns > 1).then(|| Self::COLUMN_COLORS[usize::from(column.min(columns - 1))])
+    /// The color of column `column`, from 0, out of `columns`: the first column's own color even
+    /// when it is the only one, so a part's chip reads the same whether or not the song has more
+    /// columns. A column past the last is the last, as its parts fall there.
+    pub(crate) fn column_color(column: u8, columns: u8) -> Rgb {
+        let last = columns.clamp(1, Self::MAX_COLUMNS) - 1;
+        Self::COLUMN_COLORS[usize::from(column.min(last))]
     }
 
     /// Each part's timeline, by part number: how busily it plays in each of [`TIMELINE_BINS`]
@@ -493,6 +498,7 @@ impl Screen {
             note_spots: RefCell::new(Vec::new()),
             icon_spots: RefCell::new(Vec::new()),
             box_spots: RefCell::new(Vec::new()),
+            column_spots: RefCell::new(Vec::new()),
             unassigned: DrumLanes,
             run_starts: Vec::new(),
             has_lyrics: false,
@@ -543,8 +549,7 @@ impl Screen {
             .iter()
             .map(|part| PartKind::of_program(part.program))
             .collect();
-        screen.part_colors =
-            crate::color::part_colors(parts.parts.iter().map(|part| part.program.is_none()));
+        screen.part_colors = crate::color::part_colors(screen.part_kinds.iter().copied());
         screen.part_keys = vec![None; parts.parts.len() + 1];
         screen.part_notes = vec![Vec::new(); parts.parts.len() + 1];
         screen.duration_us = song.duration_us;
@@ -687,6 +692,18 @@ impl Screen {
             .map(|(_, parts)| parts.clone())
     }
 
+    /// The parts played on the column whose falling notes the last frame drew around `(x, y)`, in
+    /// the stage's pixels, by part number: a click there off a note picks the next of them.
+    pub fn column_box_hit(&self, x: f32, y: f32) -> Option<Vec<usize>> {
+        self.column_spots
+            .borrow()
+            .iter()
+            .find(|(spot, _)| {
+                x >= spot.x && x < spot.x + spot.w && y >= spot.y && y < spot.y + spot.h
+            })
+            .map(|(_, parts)| parts.clone())
+    }
+
     /// The part whose note the last frame drew at `(x, y)` on a column, in the stage's pixels: the
     /// one drawn on top where notes overlap. A click there picks the part.
     pub fn column_note_hit(&self, x: f32, y: f32) -> Option<usize> {
@@ -808,6 +825,7 @@ impl Screen {
         self.icon_spots.borrow_mut().clear();
         self.column_labels.borrow_mut().clear();
         self.box_spots.borrow_mut().clear();
+        self.column_spots.borrow_mut().clear();
         self.lyrics_apart
             .set(shown.is_some_and(|s| self.lyrics_have_column(&s)));
         let cells = shown.and_then(|s| self.grid_cells(&s, (stage.w, stage.h)));
@@ -860,6 +878,9 @@ impl Screen {
             spot.x += x0;
         }
         for (spot, _) in self.column_labels.borrow_mut().iter_mut() {
+            spot.x += x0;
+        }
+        for (spot, _) in self.column_spots.borrow_mut().iter_mut() {
             spot.x += x0;
         }
         drawn
@@ -934,10 +955,11 @@ impl Screen {
                 rect.w,
                 rect.h,
             ))));
-            let (notes, icons, labels) = (
+            let (notes, icons, labels, columns) = (
                 self.note_spots.borrow().len(),
                 self.icon_spots.borrow().len(),
                 self.column_labels.borrow().len(),
+                self.column_spots.borrow().len(),
             );
             self.box_lookahead_us
                 .set(self.box_lookahead(&whole, (area.w, area.h), rect));
@@ -960,6 +982,10 @@ impl Screen {
                 spot.x += rows_x;
             }
             for (spot, _) in &mut self.column_labels.borrow_mut()[labels..] {
+                spot.y += rect.y;
+                spot.x += rows_x;
+            }
+            for (spot, _) in &mut self.column_spots.borrow_mut()[columns..] {
                 spot.y += rect.y;
                 spot.x += rows_x;
             }
@@ -1430,6 +1456,20 @@ impl Screen {
                 .collect(),
             _ => vec![false; boards.len()],
         };
+        // The area showing every part, whatever is played, is washed a shade lighter than the
+        // stage, so it reads as its own area and not as one more column: the every column, and
+        // every box of the grid, each of which shows the parts of one kind.
+        let wash = (hit_y - 2.0 - top).max(0.0);
+        if matches!(inside, Inside::Box(_)) {
+            canvas.set_draw_color(rgb(EVERY_BACK));
+            canvas.fill_rect(FRect::new(0.0, top, width, wash))?;
+        } else if shown.is_some_and(|s| s.every)
+            && let Some(board) = boards.first()
+        {
+            let (left, right) = board.edges();
+            canvas.set_draw_color(rgb(EVERY_BACK));
+            canvas.fill_rect(FRect::new(left, top, right - left, wash))?;
+        }
         let mut lits = vec![Lit::default(); boards.len()];
         let held = shown.map_or(0, |s| s.held);
         let held_drums = shown.map_or(0, |s| s.held_drums);
@@ -1715,6 +1755,16 @@ impl Screen {
                     side,
                 },
             };
+            // Where the column's notes fall, down to the line they reach: a click anywhere in it
+            // picks the next of its parts, as a click in a box of the grid does.
+            if *kind != ColumnKind::Lyrics {
+                let (left, right) = board.edges();
+                let parts = label.icons.iter().map(|&(part, _, _)| part).collect();
+                self.column_spots.borrow_mut().push((
+                    FRect::new(left, top, right - left, (hit_y - 2.0 - top).max(0.0)),
+                    parts,
+                ));
+            }
             let (spot, icons) =
                 draw_column_number(canvas, text, board, &label, *empty, (top, height))?;
             self.icon_spots
@@ -3234,6 +3284,11 @@ const ROW_COLUMN_FRAME_WIDTH: f32 = 2.0;
 /// How thick the frame around [the every column](Shown::every) is beside the others, in pixels:
 /// thinner than the cursor's, and in the every column's own color.
 const EVERY_FRAME: f32 = 2.0;
+
+/// Behind the notes of the area showing every part: [the every column](Shown::every), and each
+/// box of [the grid](Shown::every_grid). A shade lighter than the stage, enough to read as its
+/// own area beside the columns played without lifting the notes off it.
+const EVERY_BACK: Rgb = (31, 33, 43);
 
 /// Frames `board`'s column, from `top` down to `bottom`, the line its notes reach, just outside its
 /// edges, `thickness` pixels in `color`: the column of the part under the parts list's cursor, or
@@ -5247,15 +5302,33 @@ mod tests {
     }
 
     #[test]
-    fn each_column_has_its_own_color_only_beside_others() {
-        // One column: no color, whatever a part's column says.
-        assert_eq!(Screen::column_color(0, 1), None);
-        assert_eq!(Screen::column_color(2, 1), None);
-        // Several: a column's color is fixed by its number, not by how many columns there are.
-        assert_eq!(Screen::column_color(1, 2), Some(Screen::COLUMN_COLORS[1]));
-        assert_eq!(Screen::column_color(1, 5), Some(Screen::COLUMN_COLORS[1]));
+    fn a_click_anywhere_in_a_column_finds_its_parts() {
+        let screen = Screen::default();
+        *screen.column_spots.borrow_mut() = vec![
+            (FRect::new(0.0, 10.0, 100.0, 300.0), vec![0, 2]),
+            (FRect::new(100.0, 10.0, 100.0, 300.0), vec![1]),
+        ];
+        assert_eq!(screen.column_box_hit(50.0, 150.0), Some(vec![0, 2]));
+        assert_eq!(screen.column_box_hit(150.0, 150.0), Some(vec![1]));
+        assert_eq!(screen.column_box_hit(50.0, 5.0), None, "above the notes");
+        assert_eq!(screen.column_box_hit(50.0, 320.0), None, "over the keys");
+        assert_eq!(
+            screen.column_box_hit(250.0, 150.0),
+            None,
+            "past the columns"
+        );
+    }
+
+    #[test]
+    fn each_column_has_its_own_color() {
+        // One column: the first column's own color, whatever a part's column says.
+        assert_eq!(Screen::column_color(0, 1), Screen::COLUMN_COLORS[0]);
+        assert_eq!(Screen::column_color(2, 1), Screen::COLUMN_COLORS[0]);
+        // A column's color is fixed by its number, not by how many columns there are.
+        assert_eq!(Screen::column_color(1, 2), Screen::COLUMN_COLORS[1]);
+        assert_eq!(Screen::column_color(1, 5), Screen::COLUMN_COLORS[1]);
         // A part on a column past the last falls on the last, and takes its color.
-        assert_eq!(Screen::column_color(7, 3), Some(Screen::COLUMN_COLORS[2]));
+        assert_eq!(Screen::column_color(7, 3), Screen::COLUMN_COLORS[2]);
         let colors = Screen::COLUMN_COLORS;
         for (i, a) in colors.iter().enumerate() {
             assert!(

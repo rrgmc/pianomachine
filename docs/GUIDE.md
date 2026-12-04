@@ -120,8 +120,8 @@ The screen shows the parts you play. A song opens with none played and **All par
 so you see the whole song first, as a grid of its instruments, and the Parts panel open, whatever
 panel was open over the last song; **Reset** goes back to that.
 Clicking a part's row in the Parts panel, one of its falling notes, or its picture in a column's
-label (or a box's of the grid, below), selects it. Clicking a box of the grid off its notes selects
-its parts one after another, a part a click. **Right-click** a part's picture in a column's label
+label (or a box's of the grid, below), selects it. Clicking anywhere else inside a column, or
+inside a box of the grid, selects the parts falling there one after another, a part a click. **Right-click** a part's picture in a column's label
 to solo it, or unsolo it, as its Solo button does. To keep another
 part in view, play it on [another column](#more-columns), beside the one you learn. Every song
 lists its parts by family of instrument, in General MIDI's order: the pianos first, then the other
@@ -154,8 +154,9 @@ would be empty.
 
 To watch only the whole song, **right-click** **All parts**: column 0 then takes the whole width
 and the other columns are hidden, your roles kept for when they come back; the button is lit in
-teal, with a teal border, while it lasts. Beside the others, column 0 is framed in light gray down to the keys, so it is
-told from your own columns at a glance. Right-click it again, or click it, to turn it off. On a touch screen a
+teal, with a teal border, while it lasts. Beside the others, column 0 is framed in light gray down to the keys and its
+notes fall on a lighter backdrop, so it is told from your own columns at a glance; each box of the
+grid is backed the same way. Right-click it again, or click it, to turn it off. On a touch screen a
 tap does what a click does, and a **long press** (half a second) what a right-click does. It also colors the notes by
 part, so you can tell the parts apart, and puts your colors back when it ends; **Pitch** still
 switches to colors by pitch in the meantime.
@@ -313,6 +314,12 @@ A light beside each part's name glows while that part has a note sounding, so yo
 parts are playing, in the full Parts panel and the slim one. The lights are always on. When notes
 are colored by part, each name is drawn in its part's color.
 
+A part's color is its kind of instrument's, so a piano is the same yellow and a bass the same
+green in every song: keys yellow, bass green, guitar orange, strings red, brass magenta, winds
+teal, synth blue, voice lavender, drums pink, mallets lime and effects tan. Where a song has more
+than one part of a kind, the second and later ones take that color a step deeper or paler, so
+three pianos are plainly three pianos and still tell apart.
+
 ### More columns
 
 A part with many notes can crowd the others. You can have several columns side by side, each
@@ -332,7 +339,9 @@ with its own keyboard, and put each part on the one you want.
   take a column away.
   Taking one away removes an empty column if there is one; otherwise the last column's parts move to
   the one before it.
-- Each part's column chip in the Parts panel shows which column it falls on, in the column's color.
+- Each part's column chip in the Parts panel shows which column it falls on, in the column's
+  color. Every part you play has one, even where the song has a single column, so a part's column
+  always reads the same way.
   Click it, or press **Alt** + number, to move the part to the next column. It walks only the
   columns in use and the first empty one after them, so a part never lands far out in an empty
   grid; after that one it goes back to the first. This does not change its role. Clicking a part's **I play** or **Shown**
@@ -349,7 +358,7 @@ with its own keyboard, and put each part on the one you want.
   column with no part you play shows one octave, dimmed, and so does every column while you play
   no part at all. A column with no part on it at all is not
   shown until you move a part onto it; the other columns keep their numbers.
-- With more than one column, each column has its own color, always the same for the same column: its
+- Each column has its own color, always the same for the same column: its
   number at the top is in that color, and so is the column chip of every part on it. Beside the
   number are the pictures of the parts you play on that column.
 - With more than one column shown, the column of the part picked in the Parts panel is framed where its

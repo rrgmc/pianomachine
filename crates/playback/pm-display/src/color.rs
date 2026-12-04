@@ -1,5 +1,7 @@
 //! Note colors, in one of the [`Scheme`]s: by pitch class (each has its own, the same in every
-//! octave) or by part.
+//! octave) or by part, where a part's color is its kind of instrument's.
+
+use crate::screen::PartKind;
 
 /// An RGB color.
 pub type Rgb = (u8, u8, u8);
@@ -80,12 +82,10 @@ impl Scheme {
     }
 }
 
-/// The colors parts take in [`Scheme::Part`], ranked: each the farthest, in perceived
-/// difference (CIEDE2000), from every color before it and from their darker shades, so the
-/// first few parts get the most distinct colors, and each far enough from white to stand out
-/// against the keys and the screen's own light ink. Sixteen, one per MIDI channel; past them,
-/// they repeat.
-pub(crate) const PART_COLORS: [Rgb; 16] = [
+/// The colors a song's cover takes in the song browser, ranked: each the farthest, in perceived
+/// difference (CIEDE2000), from every color before it and from their darker shades, and each far
+/// enough from white to stand out against the screen's own light ink. A title picks one of them.
+pub(crate) const COVER_COLORS: [Rgb; 16] = [
     (245, 165, 40),  // orange
     (0, 195, 0),     // green
     (255, 75, 90),   // red
@@ -104,24 +104,72 @@ pub(crate) const PART_COLORS: [Rgb; 16] = [
     (165, 125, 80),  // tan
 ];
 
-/// Each part's color in [`Scheme::Part`], by part number, from whether each is a drum part.
+/// The color each kind of instrument takes in [`Scheme::Part`]: a part is colored by what it
+/// plays, so a piano is the same yellow and a bass the same green in every song. The hues are
+/// spread around the wheel, and the two near pairs (yellow and lime, orange and tan) are put on
+/// the kinds a song rarely has.
+pub(crate) const FAMILY_COLORS: [(PartKind, Rgb); 11] = [
+    (PartKind::Keys, (240, 215, 45)),    // yellow
+    (PartKind::Bass, (0, 190, 60)),      // green
+    (PartKind::Guitar, (245, 150, 35)),  // orange
+    (PartKind::Strings, (250, 70, 85)),  // red
+    (PartKind::Brass, (240, 15, 255)),   // magenta
+    (PartKind::Winds, (0, 195, 195)),    // teal
+    (PartKind::Synth, (0, 150, 255)),    // blue
+    (PartKind::Voice, (165, 150, 255)),  // lavender
+    (PartKind::Drums, (255, 60, 150)),   // pink
+    (PartKind::Mallets, (165, 225, 45)), // lime
+    (PartKind::Effects, (165, 125, 80)), // tan
+];
+
+/// The color of a part of `kind` in [`Scheme::Part`], before [the ladder](FAMILY_LADDER) tells it
+/// from the kind's other parts.
+fn family_color(kind: PartKind) -> Rgb {
+    FAMILY_COLORS
+        .iter()
+        .find(|(family, _)| *family == kind)
+        .map_or(NO_PART_COLOR, |&(_, color)| color)
+}
+
+/// How a kind's parts are told apart: each step past the first moves the kind's color, so the
+/// parts stay plainly of one family while no two are the same. Deep and pale alternate, and the
+/// farthest steps come first, so two pianos are as far apart as the ladder goes.
 ///
-/// The parts on the keyboard take the ranked colors in order, so they get the most distinct ones;
-/// drum parts take them from the end, as their notes fall in the drum lanes' own colors and only
-/// their names show the part's.
-pub fn part_colors(drums: impl IntoIterator<Item = bool>) -> Vec<Rgb> {
-    let (mut keys, mut lanes) = (0, 0);
-    drums
+/// A step is [`shade`]'s factor where it is below 1, and [`tint`]'s amount where it is above: the
+/// tints are small, since a near-white part color washes out over the keys and the note names.
+const FAMILY_LADDER: [f32; 5] = [1.0, 0.60, 1.32, 0.78, 1.16];
+
+/// `color` at step `step` of [`FAMILY_LADDER`], from 0.
+fn family_step(color: Rgb, step: usize) -> Rgb {
+    let factor = FAMILY_LADDER[step % FAMILY_LADDER.len()];
+    if factor > 1.0 {
+        tint(color, factor - 1.0)
+    } else {
+        shade(color, factor)
+    }
+}
+
+/// Each part's color in [`Scheme::Part`], by part number, from each part's kind of instrument.
+///
+/// A kind's color is fixed, so the same instrument is the same color in every song; a kind's
+/// second and later parts take it a step along [`FAMILY_LADDER`], deeper or paler, so a song with
+/// three pianos still tells them apart.
+pub fn part_colors(kinds: impl IntoIterator<Item = PartKind>) -> Vec<Rgb> {
+    let mut seen: Vec<(PartKind, usize)> = Vec::new();
+    kinds
         .into_iter()
-        .map(|drum| {
-            let rank = if drum {
-                lanes += 1;
-                PART_COLORS.len() - 1 - (lanes - 1) % PART_COLORS.len()
-            } else {
-                keys += 1;
-                (keys - 1) % PART_COLORS.len()
+        .map(|kind| {
+            let step = match seen.iter_mut().find(|(family, _)| *family == kind) {
+                Some((_, count)) => {
+                    *count += 1;
+                    *count
+                }
+                None => {
+                    seen.push((kind, 0));
+                    0
+                }
             };
-            PART_COLORS[rank]
+            family_step(family_color(kind), step)
         })
         .collect()
 }
@@ -247,7 +295,7 @@ mod tests {
     fn a_color_behind_text_is_dimmed_until_the_text_reads() {
         let stage = (16, 18, 24);
         let ink = (232, 234, 240);
-        for color in PART_COLORS {
+        for (_, color) in FAMILY_COLORS {
             let behind = behind_text(color, stage, ink);
             assert!(
                 contrast(behind, ink) >= BEHIND_TEXT_CONTRAST,
@@ -275,7 +323,7 @@ mod tests {
     fn a_part_has_one_color() {
         assert_eq!(Scheme::from_name("part"), Some(Scheme::Part));
         assert_eq!(Scheme::from_name("octave"), None);
-        let colors = part_colors([false; 3]);
+        let colors = part_colors([PartKind::Keys, PartKind::Guitar, PartKind::Bass]);
         let coloring = |part: Option<usize>| Coloring {
             scheme: Scheme::Part,
             part_color: part.map(|p| colors[p]),
@@ -294,35 +342,56 @@ mod tests {
     }
 
     #[test]
-    fn sixteen_parts_have_sixteen_colors() {
-        let colors = part_colors([false; 17]);
-        for (i, a) in colors[..16].iter().enumerate() {
-            assert_ne!(*a, NO_PART_COLOR);
-            for b in &colors[i + 1..16] {
-                assert_ne!(a, b, "two parts share a color");
+    fn every_kind_of_instrument_has_its_own_color() {
+        let kinds: Vec<PartKind> = FAMILY_COLORS.iter().map(|&(kind, _)| kind).collect();
+        let colors = part_colors(kinds.clone());
+        for (i, a) in colors.iter().enumerate() {
+            assert_ne!(*a, NO_PART_COLOR, "{:?} has no color", kinds[i]);
+            for (j, b) in colors.iter().enumerate().skip(i + 1) {
+                assert_ne!(a, b, "{:?} and {:?} share a color", kinds[i], kinds[j]);
             }
         }
-        assert_eq!(colors[16], colors[0], "past sixteen, they repeat");
-    }
-
-    #[test]
-    fn the_keyboards_parts_take_the_first_colors_and_drums_the_last() {
-        let colors = part_colors([true, false, false, true, false]);
         assert_eq!(
-            colors,
-            [
-                PART_COLORS[15],
-                PART_COLORS[0],
-                PART_COLORS[1],
-                PART_COLORS[14],
-                PART_COLORS[2]
-            ]
+            part_colors([PartKind::Keys]),
+            part_colors([PartKind::Keys]),
+            "a kind is the same color in every song"
         );
     }
 
     #[test]
+    fn a_kinds_parts_take_steps_of_its_own_color() {
+        let colors = part_colors([PartKind::Keys; FAMILY_LADDER.len() + 1]);
+        for (i, a) in colors[..FAMILY_LADDER.len()].iter().enumerate() {
+            for b in &colors[i + 1..FAMILY_LADDER.len()] {
+                assert_ne!(a, b, "two pianos share a color");
+            }
+        }
+        assert_eq!(
+            colors[FAMILY_LADDER.len()],
+            colors[0],
+            "past the ladder, the steps repeat"
+        );
+        // Every step stays far enough from white to read over the keys and the note names.
+        for color in colors {
+            assert!(
+                contrast(color, (255, 255, 255)) >= 1.2,
+                "{color:?} washes out against white"
+            );
+        }
+    }
+
+    #[test]
+    fn a_kinds_steps_do_not_follow_the_parts_order() {
+        // The second piano is a step along, whatever lies between it and the first.
+        let colors = part_colors([PartKind::Keys, PartKind::Bass, PartKind::Keys]);
+        assert_eq!(colors[0], family_color(PartKind::Keys));
+        assert_eq!(colors[1], family_color(PartKind::Bass));
+        assert_eq!(colors[2], family_step(family_color(PartKind::Keys), 1));
+    }
+
+    #[test]
     fn softer_colors_darken_every_scheme_and_leave_the_colors_apart() {
-        let colors = part_colors([false; 2]);
+        let colors = part_colors([PartKind::Keys, PartKind::Bass]);
         let coloring = |scheme, part: usize, soft| Coloring {
             scheme,
             part_color: Some(colors[part]),

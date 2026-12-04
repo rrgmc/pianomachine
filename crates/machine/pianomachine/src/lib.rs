@@ -1967,7 +1967,10 @@ impl Loaded {
     fn part_lines(&self, now_us: u64, (scheme, soft): (Scheme, bool)) -> Vec<PartLine> {
         let sounding = self.sounding(now_us);
         let colors = pm_display::color::part_colors(
-            self.parts.parts.iter().map(|part| part.program.is_none()),
+            self.parts
+                .parts
+                .iter()
+                .map(|part| pm_display::PartKind::of_program(part.program)),
         );
         self.parts
             .parts
@@ -5347,8 +5350,13 @@ impl App {
             self.show_part(part);
             return;
         }
-        // Off a note in a box of the grid, each click picks the box's next part, round again.
-        if let Some(parts) = self.screen.grid_box_hit(x, y) {
+        // Off a note, in a box of the grid or anywhere in a column, each click picks the next
+        // part falling there, round again.
+        if let Some(parts) = self
+            .screen
+            .grid_box_hit(x, y)
+            .or_else(|| self.screen.column_box_hit(x, y))
+        {
             let focus = self.loaded.as_ref().map(Loaded::focus);
             if let Some(part) = next_in_box(&parts, focus) {
                 self.show_part(part);

@@ -5,8 +5,8 @@
 //! person plays them), *Shown* (played and heard: the notes fall as a guide), *Heard* (not
 //! played, heard: accompaniment) and *Off* (neither), each with a picture ([`Role::glyph`]). Solo
 //! is a button of its own, headphones, as it changes only what sounds. A part whose notes fall has
-//! a column chip, the column's number in its color, which a click moves to the next column; with
-//! one column there is none. A song with lyrics has a Lyrics line before its parts, with View and
+//! a column chip, the column's number in its color, which a click moves to the next column; it
+//! shows even where the song has a single column. A song with lyrics has a Lyrics line before its parts, with View and
 //! Off (the lyrics shown or not, as L) and a column chip of its own: alone on a column, the lyrics
 //! are drawn there. Above the parts is how many columns there are; under them Reset and
 //! Views, and at the foot By channel. The header holds Show every part, the timelines button, Pin
@@ -933,23 +933,20 @@ impl RowLayout<'_> {
             right -= ch;
         }
         let chip_w = ch * 0.8;
-        if self.columns > 1 {
-            right -= chip_w + s.pt(4.0);
-            if lyrics.shown {
-                let chip = FRect::new(right, control_y, chip_w, ch);
-                let label = (u32::from(lyrics.column) + 1).to_string();
-                if let Some(color) = Screen::column_color(lyrics.column, self.columns) {
-                    layer.push(
-                        chip,
-                        Kind::Fill {
-                            color,
-                            radius: s.pt(6.0),
-                        },
-                        Some(PartsHit::LyricsColumn),
-                    );
-                    layer.label(chip, &label, Size::Small, text_on(color), Align::Center);
-                }
-            }
+        right -= chip_w + s.pt(4.0);
+        if lyrics.shown {
+            let chip = FRect::new(right, control_y, chip_w, ch);
+            let label = (u32::from(lyrics.column) + 1).to_string();
+            let color = Screen::column_color(lyrics.column, self.columns);
+            layer.push(
+                chip,
+                Kind::Fill {
+                    color,
+                    radius: s.pt(6.0),
+                },
+                Some(PartsHit::LyricsColumn),
+            );
+            layer.label(chip, &label, Size::Small, text_on(color), Align::Center);
         }
         if !self.slim && d == Density::Compact {
             let items: Vec<(&str, Option<Glyph>)> =
@@ -1029,35 +1026,25 @@ impl RowLayout<'_> {
         let d = self.density;
         let ch = control_h(s, d);
         let role = Role::of(part.played, part.muted);
-        // With several columns, the column chip's room is kept on every row, so the names line up.
-        // It shows the column's number on the column's color.
+        // The column chip's room is kept on every row, so the names line up. It shows the
+        // column's number on the column's color, even where the song has a single column: the
+        // chip is how a part's column is read, and a part that shows none reads as having no
+        // column at all.
         let chip_w = ch * 0.8;
-        if self.columns > 1 {
-            right -= chip_w + s.pt(4.0);
-        }
-        if part.played && self.columns > 1 {
+        right -= chip_w + s.pt(4.0);
+        if part.played {
             let label = (u32::from(part.column) + 1).to_string();
             let chip = FRect::new(right, control_y, chip_w, ch);
-            match Screen::column_color(part.column, self.columns) {
-                Some(color) => {
-                    layer.push(
-                        chip,
-                        Kind::Fill {
-                            color,
-                            radius: s.pt(6.0),
-                        },
-                        Some(PartsHit::Column(index)),
-                    );
-                    layer.label(chip, &label, Size::Small, text_on(color), Align::Center);
-                }
-                None => layer.button(
-                    chip,
-                    (&label, None),
-                    Style::Mini,
-                    false,
-                    PartsHit::Column(index),
-                ),
-            }
+            let color = Screen::column_color(part.column, self.columns);
+            layer.push(
+                chip,
+                Kind::Fill {
+                    color,
+                    radius: s.pt(6.0),
+                },
+                Some(PartsHit::Column(index)),
+            );
+            layer.label(chip, &label, Size::Small, text_on(color), Align::Center);
         }
         if d == Density::Compact {
             let items: Vec<(&str, Option<Glyph>)> =
@@ -1740,7 +1727,7 @@ mod tests {
     }
 
     #[test]
-    fn with_one_column_no_part_has_a_column_chip() {
+    fn with_one_column_every_part_played_still_has_its_column_chip() {
         let list = parts(6);
         let layout = PartsLayout::new(
             &Text::debug(),
@@ -1753,13 +1740,22 @@ mod tests {
             false,
             0.0,
         );
-        assert!(
-            !layout
-                .rows
-                .widgets
-                .iter()
-                .any(|w| matches!(w.hit, Some(PartsHit::Column(_))))
-        );
+        let chips: Vec<_> = layout
+            .rows
+            .widgets
+            .iter()
+            .filter_map(|w| match w.hit {
+                Some(PartsHit::Column(part)) => Some(part),
+                _ => None,
+            })
+            .collect();
+        let played: Vec<usize> = list
+            .iter()
+            .enumerate()
+            .filter(|(_, part)| part.played)
+            .map(|(i, _)| i)
+            .collect();
+        assert_eq!(chips, played, "a chip on every part played, alone or not");
     }
 
     #[test]

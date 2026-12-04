@@ -976,7 +976,7 @@ fn cover_color(title: &str) -> Rgb {
     let hash = title.bytes().fold(2_166_136_261_u32, |h, b| {
         (h ^ u32::from(b)).wrapping_mul(16_777_619)
     });
-    crate::color::PART_COLORS[hash as usize % crate::color::PART_COLORS.len()]
+    crate::color::COVER_COLORS[hash as usize % crate::color::COVER_COLORS.len()]
 }
 
 /// Draws the song list into `canvas`, which is cleared first.

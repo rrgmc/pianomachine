@@ -232,6 +232,13 @@ usual role of accompaniment, in the gray any choice has; a color each tells apar
 parts to play, those that guide and those left out. The column chip shows only the
 column's number, in its color, so it takes the room of one character.
 
+**Every part played has a column chip, even where the song has a single column** (2026-12-04;
+before, the chip and its room appeared only once a song had two columns or more). With one column
+a part showed no chip at all, which read as a part belonging to no column rather than as a column
+not worth naming; and the row changed shape the moment a second column was added. The chip is how
+a part's column is read, so it reads the same way always. The first column keeps its own color,
+so the chip is a colored 1.
+
 **The song list shows each song as a row large enough to tap, with a search field and filters**
 (2026-12-02; amends [the song list](#the-song-list-is-one-list-searched-as-you-type)). Each row has
 the title, the artist, the length and the number of parts, in a grid that uses the window's width.
@@ -558,6 +565,13 @@ its row; a right-click on a drum pad solos its lane the same way.
 the first after the last, or its first when the selected part is in another box. The notes fall
 and are thin, so stepping through a box's parts by clicking anywhere in it is easier than catching
 one; a click on a note still picks that note's part.
+
+**A click anywhere in a column does the same, for the parts falling on it** (2026-12-04): the
+every column, and each of the player's own. The boxes of the grid had the easy way of stepping
+through what falls there and the columns did not, which read as the grid behaving differently
+rather than as a rule; one rule for both is what a player can learn. A click on a note, on a
+part's picture in the column's label, or on the label itself (which names the column) is unchanged
+and still wins.
 
 **A middle-click on a part's Roll box moves it to the next column and plays it** (2026-12-01; gone
 2026-12-02 with the Roll box, Shift+click on a played part's Play box doing it in one click). With

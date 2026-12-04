@@ -171,6 +171,12 @@ chip's 0. The frame runs around its falling area, down to the line notes reach, 
 column's does, thinner and in the every column's neutral color; the keys stay unframed. Alone
 it is not framed: there is nothing to tell it from.
 
+**The area showing every part is backed a shade lighter than the stage** (2026-12-04): the every
+column, and each box of the grid. A frame alone still read as one more column, since every column
+in a row of columns is framed too; a different backdrop says the area is not one of the player's
+columns before any number or label is read. The wash is (31, 33, 43) against the stage's
+(16, 18, 24): enough to see as its own area, not enough to lift the notes off it.
+
 ## One part on the screen, the rest on a timeline
 
 **The screen shows one part at a time, the part in focus, and the rest of the song as a timeline
@@ -584,24 +590,39 @@ layers still go under the bright one, each drawn white keys first, then black.
 Selectable schemes come with the practice aids: pitch class (the default) and a color per part
 (built 2026-11-30):
 
-- **Part**: a color per part from a ranked palette of sixteen; notes in no part gray.
-  - **The palette is ranked by perceived difference** (2026-12-02): each color is the one
-    farthest (CIEDE2000) from every color before it and from their darker shades, so the first
-    parts get the most distinct colors. No sixteen colors can all be told apart at a glance as
-    thin falling notes; about eight can, so the ranking makes sure the parts a song usually has
-    get those. The hand-picked sixteen it replaced had near-twins (orange and yellow, red and
-    pink): their closest pair, shades included, was about a quarter as far apart as now.
-  - **No part color may be near-white** (2026-12-03): the seventh color was a cream
-    (255, 255, 180) only 21 CIEDE2000 apart from white, which is what the keys, the note names
-    and the panel's text are drawn in, so a seventh part's notes washed out over the keyboard and
-    its number read as one more light label. Candidates now have to be at least 28 from white, as
-    all the others already were; cream became a yellow (245, 245, 0), 30 from white, and the
-    mustard that yellow would have twinned moved off the list, which brought a tan in at the
-    sixteenth place. The closest pair in the palette is unchanged, 14 apart.
-  - **The keyboard's parts take the colors in order, drum parts from the end** (2026-12-02): a
-    drum part's notes fall in the drum lanes' own colors, so it would only waste a distinct
-    color on its name. The colors stay put for a song, whatever is played or watched: a color
-    that changed at a click read as another part.
+- **Part**: a color per part, taken from the part's kind of instrument; notes in no part gray.
+  - **A part's color is its kind of instrument's** (2026-12-04; before, a ranked palette handed
+    out in the parts' order, so the same piano was orange in one song and teal in the next). The
+    color now says what the part plays: keys yellow, bass green, guitar orange, strings red, brass
+    magenta, winds teal, synth blue, voice lavender, drums pink, mallets lime, effects tan. A
+    player who learns that the yellow line is the piano keeps that reading from song to song,
+    which is what the scheme is for; an order-based palette gave the first part the most distinct
+    color but told nothing about it. The kinds are the same eleven the pictures before the parts'
+    names use, so the picture and the color agree.
+  - **The hues are spread around the wheel, and the near pairs go to the rare kinds**: yellow and
+    lime, and orange and tan, are the two pairs a glance can confuse, so they fall on mallets and
+    effects, which a song rarely has, while the kinds a song usually has sit far apart.
+  - **A kind's second and later parts take its color a step along a ladder** (2026-12-04): base,
+    then deep (shade 0.60), pale (tint 0.32), half-deep (shade 0.78), half-pale (tint 0.16),
+    repeating past five. Songs with three pianos are common, and they must still be told apart;
+    stepping the one color keeps them plainly of one family, which is the point of coloring by
+    kind, where another hue would read as another instrument. The farthest steps come first, so
+    two parts of a kind are as far apart as the ladder goes. The tints are small: a part color
+    near white washes out over the keys and the note names (below).
+  - **No part color may be near-white** (2026-12-03): a cream (255, 255, 180) was only 21
+    CIEDE2000 apart from white, which is what the keys, the note names and the panel's text are
+    drawn in, so that part's notes washed out over the keyboard and its number read as one more
+    light label. A color has to be at least 28 from white. The rule is why the ladder darkens
+    further than it lightens.
+  - **A drum part is colored like any other kind** (2026-12-04; from 2026-12-02 drum parts took
+    the ranked palette from the end, so as not to waste a distinct color on a part whose notes
+    fall in the drum lanes' own colors). With the colors fixed by kind there is no order to spend,
+    so the rule had nothing left to save.
+  - The colors stay put for a song, whatever is played or watched: a color that changed at a
+    click read as another part.
+  - The ranked palette of sixteen, each color the farthest (CIEDE2000) from every color before it
+    and from their darker shades, is **kept for the song browser's covers**, where a title picks
+    one and nothing but distinctness matters.
   - **Every note of a part falls in its one color, black keys too** (2026-12-02). The color says
     whose note it is; a darker sharp read as another part, and a black-key note already stands
     apart by its narrower width. Darkening sharps belongs to the pitch-class scheme, where the
