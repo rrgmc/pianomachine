@@ -359,6 +359,27 @@ pub fn glyph_side(scale: Scale) -> f32 {
     scale.pt(18.0)
 }
 
+/// A stepper's button, in pixels: wider where a finger works it.
+fn stepper_side(scale: Scale) -> f32 {
+    if scale.touch {
+        scale.pt(40.0)
+    } else {
+        scale.pt(30.0)
+    }
+}
+
+/// The room a stepper keeps for its value, in points: a longer value takes its own width.
+const STEPPER_VALUE: f32 = 56.0;
+
+/// The width a [`Layer::stepper`] showing `value` takes, in pixels: its two buttons, the room its
+/// value keeps and the gaps between them. A layout asks before it decides how many steppers fit a
+/// line.
+#[must_use]
+pub fn stepper_width(scale: Scale, text: &Text, value: &str) -> f32 {
+    let value_w = text.small().width(value).max(scale.pt(STEPPER_VALUE));
+    stepper_side(scale) * 2.0 + value_w + scale.pt(6.0) * 2.0
+}
+
 impl<H: Copy> Layer<H> {
     /// An empty layer at `scale`.
     #[must_use]
@@ -443,8 +464,8 @@ impl<H: Copy> Layer<H> {
     /// its left edge.
     pub fn stepper(&mut self, text: &Text, row: FRect, value: &str, (minus, plus): (H, H)) -> f32 {
         let s = self.scale;
-        let side = if s.touch { s.pt(40.0) } else { s.pt(30.0) };
-        let value_w = text.small().width(value).max(s.pt(56.0));
+        let side = stepper_side(s);
+        let value_w = text.small().width(value).max(s.pt(STEPPER_VALUE));
         let gap = s.pt(6.0);
         let w = side * 2.0 + value_w + gap * 2.0;
         let x = row.x + row.w - w;

@@ -79,8 +79,29 @@ own parts (its own auto-fit too), and its name over it, so the arrangement reads
 - **The box of the part under the Parts panel's cursor is framed** as the cursor's column is, in
   the same blue, inside the box's edges (the boxes have no gap of their own to frame in), down to
   the keys (2026-12-04).
-- **A box's notes fall as fast as on the whole stage, as a remembered switch** (*Grid at full
-  speed*, the View panel, `--grid-speed`, on at first; 2026-12-04). A note takes the lookahead to
+- **The columns can be laid out in rows of their own, as a remembered setting** (*Per row*, under
+  *Columns* in the Parts panel, `--columns-per-row N|all`, *All* at first; 2026-12-04). Side by
+  side, every column shares one width, so four columns leave each a quarter of the keys. A player
+  who wants two wide columns over two more now sets how many stand on a row, and the rest wrap onto
+  rows under it, each row a stage of its own with its own keys, the lyrics still one row over them.
+  *All* keeps the one row the app has always had, so nothing changes until it is asked for. The
+  setting is the player's, not the song's: it is remembered like the other View choices, and a view
+  does not carry it. It is independent of *All parts as a grid*: where the every column shows
+  beside the columns played, it is the first of them and wraps with them; where it is a grid, the
+  grid keeps its place and the columns played wrap in the room left.
+- **With more than one row, every column is framed around everything it holds**, its keys included,
+  in a quiet gray (2026-12-04). Side by side, one line of keys ran across the screen and told the
+  columns apart; in rows a column meets a different one on the row under it, and the thin line
+  between two columns was too little to read. The frame is drawn only on a row of columns, so the
+  one-row screen is unchanged.
+- **The columns a row stand beside the columns on one line where the panel is wide enough**, and on
+  a line of their own under them where it is not (2026-12-04). The panel measures both labels and
+  both steppers against the width it has, so a wide panel keeps the block one line high and a
+  narrow one, or a long word in another language, still reads.
+- **A box's notes fall as fast as on the whole stage, as a remembered switch** (*Boxes and rows at
+  full speed*, the View panel, `--grid-speed`, on at first; 2026-12-04). It covers a row of columns
+  too, which is short for the same reason a box is; one switch answers both, rather than two
+  switches for one question. A note takes the lookahead to
   fall whatever the height, so in a box half as tall notes moved half as fast and the song looked
   slowed down. On, each box shows as much less of the song ahead as it is shorter than the stage;
   off, each shows the whole lookahead, slower. Which matters more, the speed the eye is used to or

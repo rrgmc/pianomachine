@@ -276,6 +276,9 @@ pub struct DisplaySettings {
     /// Whether the grid's boxes fall as fast as the whole stage, each showing as much less of the
     /// song ahead as it is shorter (the View panel). On at first.
     pub grid_speed: bool,
+    /// How many columns fall on a row, the rest wrapping onto rows under it (the Parts panel);
+    /// 0, at first, keeps them all on one row, whatever there are.
+    pub row_columns: u8,
     /// Whether, with chords on the columns, the chord that last reached the keyboard is named in
     /// each column's top-right corner (the View panel).
     pub last_chord: bool,
@@ -322,6 +325,7 @@ impl Default for DisplaySettings {
             hit_line: false,
             every_grid: true,
             grid_speed: true,
+            row_columns: 0,
             last_chord: false,
             played_chord: false,
             chord_split: DEFAULT_CHORD_SPLIT,

@@ -403,6 +403,29 @@ from the same code as a column. A box's label (`ColumnLabel::chip`) is its kind'
 stage's, and `pad_hit` finds the box first; `box_spots` keeps each box's falling area and parts for `grid_box_hit`. The box holding `Overlay::parts_cursor` is framed by
 `draw_inner_frame`.
 
+**Rows of columns** (`Shown::row_columns`, the app's `App::row_columns`, 0 for one row) are the
+same trick as the boxes, over the columns rather than the kinds. `Screen::draw_columns` stands
+between `draw` (and `draw_beside_grid`) and `draw_stage`: `column_rows` chunks the columns kept,
+the every column as `None` first where it shows, and returns `None` while they fit one row, which
+draws as before. Otherwise it fills the room between the rows in `GRID_GAP_COLOR`, draws the
+lyrics row once across the top, and draws each row in a viewport of its own with `row_shown`.
+`row_parts` plays only the parts on the row's columns and moves every other part to the row's
+first column, so `columns_kept` inside the row drops the other rows' columns and keeps each of
+this row's its own number, color and name; `row_rects` gives the rows an even share of the height
+under the lyrics row, `ROW_GAP` apart. The lyrics go to the row holding the column they have to
+themselves (`lyrics_alone`), and otherwise to no row, since `draw_columns` draws their row itself. `draw_stage`'s last argument is `Inside`: a whole stage
+keeps the lyrics row and labels each column, a `Box` has its kind's label, a `Row` neither. Spots
+are moved from the row's pixels to the stage's, `draw_column_labels` adds to the labels rather
+than clearing them (`draw` clears them each frame), and `pad_hit` finds the row first.
+`box_lookahead` shortens a row's lookahead as it does a box's. A row's columns are framed by
+`draw_column_frame` in `ROW_COLUMN_FRAME`, from the top of the row to its foot, keys included.
+
+In the Parts panel, `columns` lays the block out and `per_row_beside` says whether the columns a
+row fit the columns' own line: it measures both labels (`Text::small`) and both steppers
+(`ui::stepper_width`) against the body's width. `columns_h` asks the same, so the height reserved
+and the lines drawn agree; `content_height` and `density` therefore take the panel's body width,
+and `density` and `width_for` take the text and the locale to measure with.
+
 Each picture in a column's label is an `Icon` (the part's number, its kind and ink);
 `draw_column_number` returns where it drew each, kept in `Screen::icon_spots` (moved to the stage's
 pixels for a box) for `Screen::icon_hit`, which the app checks before `column_label_hit` and
@@ -410,7 +433,8 @@ answers as a click on the part's notes (`App::show_part`). Auto-fit keeps the se
 choices of parts, as the boxes ask for theirs every frame. With `Shown::grid_speed`,
 `box_lookahead` shortens a box's lookahead by its falling area against the stage's;
 `draw_grid` sets it in `Screen::box_lookahead_us` around the box's `draw_stage`, and every reader
-of the lookahead goes through `Screen::lookahead`. Auto-fit's sections are kept by lookahead too. A click is a `PartsHit`, worked out from the same
+of the lookahead goes through `Screen::lookahead`, a row of columns included. Auto-fit's sections
+are kept by lookahead too. A click is a `PartsHit`, worked out from the same
 layout that draws it.
 
 ## Words

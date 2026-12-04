@@ -167,10 +167,11 @@ their lanes), each named at its top left with its parts' pictures, and each with
 fitted to what it plays, so the bass and the strings are not squeezed onto one wide keyboard. A
 song with a single kind of instrument stays one column. With parts of your own played, the grid
 takes the All parts column's place, left of your columns, in at least two fifths of the width. While the Parts panel is open, the box
-holding the selected part is framed in blue, as a column is. With **Grid at full speed** (the
-View panel; on at first, or `--grid-speed off`), notes in a box fall as fast as on the whole
-screen, each box showing a little less of what is coming; turn it off to see the whole three
-seconds ahead in every box, with the notes falling slower. It is on at first, and PianoMachine remembers the choice; start
+holding the selected part is framed in blue, as a column is. With **Boxes and rows at full speed**
+(the View panel; on at first, or `--grid-speed off`), notes in a box, or in a
+[row of columns](#more-columns), fall as fast as on the whole screen, each showing a little less of
+what is coming; turn it off to see the whole three seconds ahead in every one, with the notes
+falling slower. It is on at first, and PianoMachine remembers the choice; start
 with `--every-grid off` to have it off for one run.
 
 ### Auto-fit
@@ -254,7 +255,8 @@ high as how busy it is there, with a line where the song is now. The roles and t
 timeline lines up with the others. They are on at first; press it again to hide them.
 PianoMachine remembers which you chose.
 
-Above the parts is how many [columns](#more-columns) there are, with **−** and **+**. Under
+Above the parts is how many [columns](#more-columns) there are, with **−** and **+**, and under
+it, with more than one column, how many fall on a [row](#more-columns) (**All** at first). Under
 the parts are **Reset** and **Views**, and at the foot **By channel**, which switches to the parts
 by channel (see below). **All parts**, which shows every part, is in the title row, left of
 **Parts**, so it is in reach with the panel closed too.
@@ -350,8 +352,21 @@ with its own keyboard, and put each part on the one you want.
   shows at the top of the column, after its number. It moves with the column's parts when you rotate
   the columns, and a view keeps it. If you take a column away by mistake, the next column you add gets
   its name back (until you reset the parts or close the song).
+- **Columns a row.** With more than one column, **Per row** in the Parts panel, beside **Columns**
+  where the panel is wide enough and under it where it is not, says how many columns stand side by
+  side on a row: **All**, at first, keeps them all on one row, as they have always been. Set 2, and
+  the third column starts a row of its own under the first two; set 1, and every column has a row to
+  itself, one under the other. Each row is a stage of its own, with its own keyboard, and the rows
+  share the height evenly; the lyrics stay one row across the top. With more than one row each
+  column is framed, keys and all, since a column of one row meets a different one on the row
+  under it. A column keeps its number, its color and its name whichever row it falls on, and with
+  **All parts** beside your columns it is the first of them. The rows are shorter than the whole
+  screen, so with **Boxes and rows at full speed** (the View panel, on at first) each shows a
+  little less of what is coming and the notes fall at the speed you are used to. PianoMachine
+  remembers the choice.
 - Start with `--columns 3`, or `--column 2:3,4` to put parts 3 and 4 on column 2; `--column-name
-  "2:Left hand"` names column 2.
+  "2:Left hand"` names column 2; `--columns-per-row 2` starts with two columns a row (`all` for
+  one row).
 
 ### Views
 

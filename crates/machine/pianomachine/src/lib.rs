@@ -61,7 +61,10 @@
 //! the columns: every part moves to the next column and the last column's to the first, so the
 //! columns trade places (1 to 2, 2 to 3, 3 to 1); Alt+`[` rotates them the other way.
 //! Alt+`0` moves every part back to the first column; `--columns N` and `--column C:N,N` (parts on
-//! column R, from 1) set them at the start.
+//! column R, from 1) set them at the start. The Parts panel's Per row stepper, under Columns with
+//! more than one column, says **how many columns stand on a row**: All, at first, keeps them all
+//! on one row, and a smaller number wraps the rest onto rows under it, each row a stage of its own
+//! with its own keys. It is remembered, and `--columns-per-row N|all` sets it at the start.
 //! **R**, or Reset in the Parts panel, puts every part back as the song opened; the
 //! first press only asks ("Sure?"), and a second within a few seconds confirms it.
 //!
@@ -362,11 +365,11 @@ const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] 
                      [--column-name C:NAME]... [--speed PERCENT] \
                      [--transpose N] \
                      [--loop A,B] [--metronome] [--no-count-in] [--click-volume PERCENT] \
-                     [--lyrics on|off] [--chords on|off] [--roll-chords off|chart|detected|struck] [--beat-lines on|off] [--hit-line on|off] [--every-grid on|off] [--grid-speed on|off] [--last-chord on|off] [--played-chord on|off] [--chord-split KEY] [--note-timing MS] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--timelines] [--no-timelines] [--drums] [--narrow-lanes on|off] \
+                     [--lyrics on|off] [--chords on|off] [--roll-chords off|chart|detected|struck] [--beat-lines on|off] [--hit-line on|off] [--every-grid on|off] [--grid-speed on|off] [--columns-per-row N|all] [--last-chord on|off] [--played-chord on|off] [--chord-split KEY] [--note-timing MS] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--timelines] [--no-timelines] [--drums] [--narrow-lanes on|off] \
                      [--colors pitch|part] [--soft-colors on|off] [--api | --api-port N | --no-api] [SONG.mid | PACKAGE.pmpkg]\n       \
                      pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT] [--song-language TAG] [--song-language-list] \
                      [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--every off|beside|alone] [--columns N] \
-                     [--column C:N,N]... [--column-name C:NAME]... \
+                     [--columns-per-row N|all] [--column C:N,N]... [--column-name C:NAME]... \
                      [--speed PERCENT] \
                      [--transpose N] [--loop A,B] [--keys PAGE] [--language-list] [--panel parts|practice|view|settings|none] [--panel-over] \
                      [SONG.mid | PACKAGE.pmpkg [--by-channel]]\n       \
@@ -429,6 +432,9 @@ struct Args {
     every_grid: bool,
     /// Whether the grid's boxes fall as fast as the whole stage at the start (`--grid-speed`).
     grid_speed: bool,
+    /// How many columns fall on a row at the start (`--columns-per-row`); 0 keeps them all on one
+    /// row.
+    row_columns: u8,
     /// Whether the drum lanes stay at their narrowest at the start (`--narrow-lanes`).
     narrow_lanes: bool,
     /// Whether the chord that last reached the keyboard is named in each column's corner at the
@@ -653,6 +659,7 @@ fn parse_args(
         hit_line: settings.display.hit_line,
         every_grid: settings.display.every_grid,
         grid_speed: settings.display.grid_speed,
+        row_columns: settings.display.row_columns,
         narrow_lanes: settings.display.narrow_lanes,
         last_chord: settings.display.last_chord,
         played_chord: settings.display.played_chord,
@@ -852,6 +859,18 @@ fn parse_args(
                     Some("on") => true,
                     Some("off") => false,
                     _ => bail!("--every-grid needs on or off"),
+                };
+            }
+            Some("--columns-per-row") => {
+                let value = it.next();
+                let most = Screen::MAX_COLUMNS;
+                args.row_columns = match value.as_ref().and_then(|s| s.to_str()) {
+                    Some("all") => 0,
+                    Some(count) => match count.parse() {
+                        Ok(count) if (1..=most).contains(&count) => count,
+                        _ => bail!("--columns-per-row needs all, or a number from 1 to {most}"),
+                    },
+                    None => bail!("--columns-per-row needs all, or a number from 1 to {most}"),
                 };
             }
             Some("--grid-speed") => {
@@ -1792,6 +1811,7 @@ impl Loaded {
             hit_line: false,
             every_grid: false,
             grid_speed: false,
+            row_columns: 0,
             last_chord: false,
             played_chord: None,
             song: &self.song,
@@ -2118,6 +2138,9 @@ struct App {
     /// Whether the grid's boxes fall as fast as the whole stage, each showing less ahead (the
     /// View panel).
     grid_speed: bool,
+    /// How many columns fall on a row, the rest wrapping onto rows under it (the Parts panel);
+    /// 0 keeps them all on one row, whatever there are.
+    row_columns: u8,
     /// Whether the chord that last reached the keyboard is named in each column's corner (the View
     /// panel).
     last_chord: bool,
@@ -3558,7 +3581,8 @@ impl App {
         let body_h =
             self.frame_size.1 - SongFrame::title_h(self.scale) - SongFrame::bar_h(self.scale);
         let width = PartsLayout::width_for(
-            self.scale,
+            &self.text,
+            (self.scale, words::locale()),
             (self.frame_size.0, body_h),
             &self.parts_view(&lines, named.as_deref()),
         );
@@ -3687,6 +3711,7 @@ impl App {
                 .and_then(Loaded::grouping)
                 .map(|g| g == Grouping::ByChannel),
             columns: loaded.map_or(1, |l| l.columns),
+            row_columns: self.row_columns,
             timelines: self.timelines.then(|| {
                 let (now, _) = self.shown_position;
                 (self.screen.timelines(), self.screen.progress(now))
@@ -3792,6 +3817,7 @@ impl App {
             } else {
                 ControlHit::FewerColumns
             }),
+            PartsHit::RowColumns(more) => self.step_row_columns(more),
         }
     }
 
@@ -3933,6 +3959,7 @@ impl App {
             hit_line: self.hit_line,
             every_grid: self.every_grid,
             grid_speed: self.grid_speed,
+            row_columns: self.row_columns,
             last_chord: self.last_chord,
             played_chord: self.played_chord_name.as_deref(),
             ..l.shown(
@@ -5233,6 +5260,30 @@ impl App {
         } else {
             "notice-every-grid-off"
         }));
+    }
+
+    /// One column a row more or fewer (the Parts panel), remembered: under one, every column
+    /// goes back on one row, as it does without the setting.
+    fn step_row_columns(&mut self, more: bool) {
+        let most = Screen::MAX_COLUMNS;
+        if more && self.row_columns >= most {
+            return self.notify(say_with(
+                "columns-per-row-at-most",
+                &[("count", most.into())],
+            ));
+        }
+        self.row_columns = if more {
+            self.row_columns + 1
+        } else {
+            self.row_columns.saturating_sub(1)
+        };
+        let columns = self.row_columns;
+        self.remember(|s| s.display.row_columns = columns);
+        self.notify(if columns == 0 {
+            say("columns-per-row-all")
+        } else {
+            say_with("columns-per-row", &[("count", columns.into())])
+        });
     }
 
     /// The grid's boxes falling as fast as the whole stage, or each at the whole lookahead (the
@@ -6813,6 +6864,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         hit_line: args.hit_line,
         every_grid: args.every_grid,
         grid_speed: args.grid_speed,
+        row_columns: args.row_columns,
         last_chord: args.last_chord,
         played_chord: args.played_chord,
         chord_split: args.chord_split,

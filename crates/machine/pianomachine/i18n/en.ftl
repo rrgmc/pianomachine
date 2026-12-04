@@ -173,6 +173,12 @@ columns-no-part = There is no part { $part }
 columns-alone = Part { $part } is alone on its column already
 columns-nothing-to-rotate = One column: nothing to rotate
 columns-at-most = { $count } columns at most
+columns-per-row = { $count ->
+    [one] One column a row
+   *[other] { $count } columns a row
+ }
+columns-per-row-all = Every column on one row
+columns-per-row-at-most = { $count } columns a row at most
 columns-at-least = One column at least
 columns-rotated-left = Columns rotated left
 columns-rotated-right = Columns rotated right
@@ -209,8 +215,8 @@ notice-beat-lines-off = Beat lines off
 notice-hit-line-on = Hit line on: play as notes cross it
 notice-hit-line-off = Hit line off: play as notes reach the keys
 notice-every-grid-on = All parts: a box per kind of instrument
-notice-grid-speed-on = Grid boxes fall as fast as one column
-notice-grid-speed-off = Grid boxes show the whole lookahead
+notice-grid-speed-on = Boxes and rows fall as fast as one column
+notice-grid-speed-off = Boxes and rows show the whole lookahead
 notice-every-grid-off = All parts: one column
 notice-last-chord-on = Last chord in the columns' corner on
 notice-last-chord-off = Last chord in the columns' corner off
