@@ -703,6 +703,28 @@ on|off` at the start** (2026-12-02; experimental until 2026-12-03).
   and with the drums alone on the screen.
 - **Off by default**: some find it helps and some that it clutters while playing (settled 2026-12-03: [no setting is experimental](interface.md#no-setting-is-experimental-each-is-in-its-panels-own-groups)).
 
+## The moment to play can be a line above the keys
+
+**A note can sound as it crosses a line a little above the keys, then fall on to them, rather than
+as it reaches the keys. A setting in the View panel, off by default; `--hit-line on|off` at the
+start** (2026-12-03).
+
+- **Why**: a note that stops at the keyboard's edge makes the moment to play a slowing down, not
+  a crossing. Rhythm games put the target a little above the bottom and let notes run through
+  it, which marks the moment sharply and keeps a note in sight just after it, so a late press
+  still reads against it. Piano trainers (Synthesia, Neothesia) stop notes at the keys, as the
+  app did; the line is offered beside that to try, not in its place.
+- **The gap is a time, 250 ms of fall**, not pixels: the same at every speed and window size, and
+  the notes fall as fast as before above it, the lookahead unchanged. Short enough that the line
+  stays near the keys it is read against.
+- **A key lights as its note crosses the line**, when it sounds; the note falls on to the keys,
+  drawn as it was, and leaves when its end reaches them. Drum hits fall on to their pads too.
+- **The line is a thin light one over the notes, a little transparent**, so a name it crosses
+  still reads.
+- **Off by default**: the keys' edge is what players of piano trainers know. With
+  [the note timing](playback.md#a-note-reaches-the-keys-when-it-is-heard), the crossing is when the
+  note is heard either way.
+
 ## The last chord can be named in the columns' corner
 
 **With chords on the columns, the last chord to reach the keyboard can be named in each column's

@@ -53,7 +53,13 @@ keyboard and the text.
   through an SDL viewport: everything the screen lays out, and every hit test it answers, is in
   the stage's own pixels, and the app subtracts the stage's origin first. `Screen::draw_over`
   draws the lists and the keys sheet after the frame, so they lie over it.
-- Notes from `now` to `now + lookahead` (3 s) are drawn. They are grouped by part and each group is
+- Notes from `now` to `now + lookahead` (3 s) are drawn, and with the hit line (`Shown::hit_line`)
+  those that have passed it and not yet reached the keys: `line_y` is `Screen::HIT_LINE_US`
+  (250 ms) of fall above `hit_y`, the gap added below the lookahead so notes fall at the same
+  speed. `Frame::y_of` maps now to `line_y` and the past below it, down to `hit_y`;
+  `Frame::past_us` is the gap's time and `Frame::gone` a moment that has reached the keys. A key
+  lights while its note sounds, from the line; without the line `line_y` is `hit_y` and all of
+  this is what it was. They are grouped by part and each group is
   drawn by its part's view. **Only the parts played are drawn, and with none played nothing falls
   at all** (`sort_notes`): no column shows a note, no drum guide falls and `drum_strip` gives no
   strip, so the screen is its columns' keyboards and nothing else. Notes in no part are drawn
@@ -214,7 +220,8 @@ transposed, the names follow.
 
 ## Part views
 
-`PartView` draws one part's notes for a `Frame` (keyboard, top, hit line, now, lookahead) in a
+`PartView` draws one part's notes for a `Frame` (keyboard, top, `hit_y` where the keys start,
+`line_y` where a note sounds, now, lookahead) in a
 `Look` (bright or dim), and lights keys. An instrument view implements the trait and is chosen per
 part by `Screen::for_song`:
 

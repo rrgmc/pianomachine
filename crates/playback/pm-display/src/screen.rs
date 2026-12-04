@@ -203,6 +203,10 @@ pub struct Shown<'a> {
     /// Whether a faint line falls across the columns at every beat, the bar's first in a
     /// color of its own.
     pub beat_lines: bool,
+    /// Whether the moment to play is a line a little above the keys ([`Screen::HIT_LINE_US`] of
+    /// fall), rather than the keys' top edge: a note crosses it as it sounds and falls on to the
+    /// keys.
+    pub hit_line: bool,
     /// Whether, with [`Shown::roll_chords`], the chord that last reached the keyboard is named in
     /// each column's top-right corner.
     pub last_chord: bool,
@@ -343,6 +347,10 @@ impl Screen {
     const STRIP_GAP: f32 = Self::COLUMN_GAP;
     /// The most columns there can be: a column's number is one digit.
     pub const MAX_COLUMNS: u8 = 9;
+
+    /// How long a note falls below the hit line before it reaches the keys, in microseconds: a
+    /// short way, so the line stays close to the keys, but long enough to see a note cross it.
+    pub const HIT_LINE_US: u64 = 250_000;
     /// Each column's own color, by its number from 0, the same whichever song is shown: its number
     /// chip over the column and the Play box of every part played on it are filled with it, so a
     /// part's column is told at a glance. One for each of the [`Self::MAX_COLUMNS`].
@@ -688,6 +696,13 @@ impl Screen {
         let top = self.top();
         let keys_h = Self::keys_h(height);
         let hit_y = height - keys_h;
+        let line_y = if shown.is_some_and(|s| s.hit_line) {
+            // Above the line the notes fall at the speed they always do: the gap is added below.
+            let gap = Self::HIT_LINE_US as f32 / (self.lookahead_us + Self::HIT_LINE_US) as f32;
+            hit_y - (hit_y - top) * gap
+        } else {
+            hit_y
+        };
 
         canvas.set_draw_color(rgb(crate::ui::theme::STAGE));
         canvas.fill_rect(FRect::new(0.0, 0.0, width, height))?;
@@ -755,6 +770,7 @@ impl Screen {
                 keyboard: &boards[0],
                 top,
                 hit_y,
+                line_y,
                 now_us,
                 lookahead_us: self.lookahead_us,
                 drums,
@@ -831,6 +847,13 @@ impl Screen {
             }
         }
 
+        // The hit line, over the notes crossing it, but letting their names show through.
+        if line_y < hit_y {
+            canvas.set_blend_mode(BlendMode::Blend);
+            canvas.set_draw_color(Color::RGBA(220, 220, 230, 170));
+            canvas.fill_rect(FRect::new(0.0, line_y - 1.0, room, 2.0))?;
+            canvas.set_blend_mode(BlendMode::None);
+        }
         // The line notes reach.
         canvas.set_draw_color(Color::RGB(200, 200, 210));
         canvas.fill_rect(FRect::new(0.0, hit_y - 2.0, room, 2.0))?;
@@ -1434,7 +1457,8 @@ impl Screen {
         // A part's notes fall in one color, played or not, the part's own, as its number is drawn
         // in the Parts panel: a color that changed at every click read as another part.
         let look = crate::view::FALLING;
-        let [guide, every, by_part] = self.sort_notes(shown, kinds, frames[0].now_us);
+        let [guide, every, by_part] =
+            self.sort_notes(shown, kinds, frames[0].now_us, frames[0].past_us());
         // Guides fall in the strip beside the keys, which the columns of keys share; with no
         // column of keys, in the first column's lanes.
         let guides_on = kinds
@@ -1572,7 +1596,13 @@ impl Screen {
     /// it holds every part's notes, the drums' included, and the drum notes are in no other list
     /// unless their part is played on a [column of drums](ColumnKind::Drums) of `kinds`, which
     /// shows them in its own lanes.
-    fn sort_notes(&self, shown: Shown, kinds: &[ColumnKind], now_us: u64) -> [Falling; 3] {
+    fn sort_notes(
+        &self,
+        shown: Shown,
+        kinds: &[ColumnKind],
+        now_us: u64,
+        past_us: u64,
+    ) -> [Falling; 3] {
         let place = Place::of(&shown);
         let drum_column = |part: usize| kinds.get(place.column(part)) == Some(&ColumnKind::Drums);
         // With no part falling at all the screen is empty: not even the drum guides fall.
@@ -1580,8 +1610,9 @@ impl Screen {
         let [mut guide, mut every, mut by_part] =
             std::array::from_fn(|_| Falling::new(self.views.len() + 1));
         let until = now_us + self.lookahead_us;
-        // From a moment back, so a drum hit shorter than a frame still lights its pad.
-        let from = now_us.saturating_sub(DrumLanes::FLASH_US);
+        // From a moment back, so a drum hit shorter than a frame still lights its pad, and a note
+        // past the hit line falls on to the keys.
+        let from = now_us.saturating_sub(DrumLanes::FLASH_US.max(past_us));
         for (i, note) in shown.song.notes_between(from, until) {
             let part = shown.parts.note_part.get(i).copied().unwrap_or(NO_PART);
             let played = shown
@@ -2491,8 +2522,64 @@ mod tests {
         /// [`Screen::sort_notes`] with the kinds of `shown`'s columns.
         fn sort_notes_of(&self, shown: Shown, now_us: u64) -> [Falling; 3] {
             let kinds = self.column_kinds(&shown);
-            self.sort_notes(shown, &kinds, now_us)
+            self.sort_notes(shown, &kinds, now_us, 0)
         }
+    }
+
+    #[test]
+    fn with_the_hit_line_notes_sound_at_the_line_and_fall_on_to_the_keys() {
+        let keyboard = Keyboard::within(
+            KeyRange {
+                first: 48,
+                last: 72,
+            },
+            0.0,
+            300.0,
+        );
+        // The line at 400, the keys at 500: a lookahead of 1 s above, 250 ms below.
+        let frame = Frame {
+            keyboard: &keyboard,
+            top: 0.0,
+            hit_y: 500.0,
+            line_y: 400.0,
+            now_us: 1_000_000,
+            lookahead_us: 1_000_000,
+            drums: None,
+            muted_lanes: [false; DrumLane::ALL.len()],
+            names: true,
+            repeated_names: true,
+            chord_labels: &[],
+        };
+        assert_eq!(frame.past_us(), 250_000);
+        assert_eq!(frame.y_of(1_000_000), 400.0, "now is at the line");
+        assert_eq!(
+            frame.y_of(1_500_000),
+            200.0,
+            "the future above it, as before"
+        );
+        assert_eq!(frame.y_of(900_000), 440.0, "the past below it");
+        assert_eq!(frame.y_of(0), 500.0, "and no lower than the keys");
+        let note = |start_us, end_us| Note {
+            start_us,
+            end_us,
+            key: 60,
+            velocity: 100,
+            channel: 0,
+            track: 0,
+            drums: false,
+        };
+        // Ended 100 ms ago: still falling between the line and the keys. Ended 300 ms ago: gone.
+        let notes = [note(800_000, 900_000), note(500_000, 700_000)];
+        let boxes: Vec<FRect> = pass_boxes(&frame, &notes, Keys::White).collect();
+        assert_eq!(boxes.len(), 1);
+        assert_eq!((boxes[0].y, boxes[0].y + boxes[0].h), (440.0, 480.0));
+        // Without the line, the first has gone too.
+        let plain = Frame {
+            line_y: 500.0,
+            ..frame
+        };
+        assert_eq!(plain.past_us(), 0);
+        assert_eq!(pass_boxes(&plain, &notes, Keys::White).count(), 0);
     }
 
     #[test]
@@ -2509,6 +2596,7 @@ mod tests {
             keyboard: &keyboard,
             top: 0.0,
             hit_y: 500.0,
+            line_y: 500.0,
             now_us: 0,
             lookahead_us: 1_000,
             drums: None,
@@ -2745,6 +2833,7 @@ mod tests {
             lyrics: None,
             roll_chords: RollChords::Off,
             beat_lines: false,
+            hit_line: false,
             last_chord: false,
             played_chord: None,
             scheme: Scheme::default(),
@@ -2796,6 +2885,7 @@ mod tests {
             lyrics: None,
             roll_chords: RollChords::Off,
             beat_lines: false,
+            hit_line: false,
             last_chord: false,
             played_chord: None,
             scheme: Scheme::default(),
@@ -2944,6 +3034,7 @@ mod tests {
             lyrics: None,
             roll_chords: RollChords::Off,
             beat_lines: false,
+            hit_line: false,
             last_chord: false,
             played_chord: None,
             scheme: Scheme::default(),
@@ -3099,6 +3190,7 @@ mod tests {
             lyrics: None,
             roll_chords: RollChords::Off,
             beat_lines: false,
+            hit_line: false,
             last_chord: false,
             played_chord: None,
             scheme: Scheme::default(),
@@ -3185,6 +3277,7 @@ mod tests {
                 lyrics: None,
                 roll_chords: RollChords::Off,
                 beat_lines: false,
+                hit_line: false,
                 last_chord: false,
                 played_chord: None,
                 scheme: Scheme::default(),
@@ -3398,6 +3491,7 @@ mod tests {
             lyrics: None,
             roll_chords: RollChords::Off,
             beat_lines: false,
+            hit_line: false,
             last_chord: false,
             played_chord: None,
             scheme: Scheme::default(),

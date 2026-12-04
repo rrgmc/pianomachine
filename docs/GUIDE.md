@@ -420,7 +420,7 @@ The bottom bar's **Loop** button does the same three steps.
 
 The **View** panel has what the screen shows: lyrics, chords over the lyrics, note names, repeated
 note names, how the keys fit, the colors, softer colors, the drum lanes, narrow drum lanes, which chords the columns show, the last chord in their corner, beat lines on
-the columns, the chord you play (with MIDI only) and its split, and a **Rename** for each column
+the columns, the hit line, the chord you play (with MIDI only) and its split, and a **Rename** for each column
 (how many there are, and Rotate, are in the Parts panel).
 
 The **Settings** panel has what you change least: the sound bank playing (**Choose…** another, and
@@ -475,6 +475,10 @@ you hold already show on the keyboard, and this says what they spell. Only the k
 hand does not change the name. Keys that spell no chord the app knows are left unnamed rather
 than guessed at, and the lowest key you hold names the bass, so an inversion reads as one
 (`C/E`). It needs a MIDI instrument chosen under **MIDI in**.
+
+**Hit line** (the View panel; off at first, or `--hit-line on`) moves the moment to play from the
+top of the keys to a thin line a little above them: play as a note crosses the line, when its key
+lights up. The note goes on falling to the keys after, so a late press still has it in sight.
 
 **Beat lines on the columns** (the View panel; off at first, or `--beat-lines on`)
 draws a faint gray line across the columns and the drum lanes at every beat, falling with the notes, and an amber
