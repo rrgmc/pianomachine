@@ -634,7 +634,7 @@ Selectable schemes come with the practice aids: pitch class (the default) and a 
     eleven the pictures before the parts' names use, so the picture and the color agree.
   - **Which kind gets which color follows what a color a person can name is worth to it**
     (2026-12-04, later the same day; until then the hues were spread evenly around the wheel and
-    each kind fell where the arithmetic put it). The bass leads and takes plain red: it is in 97%
+    each kind fell where the arithmetic put it). The bass leads and takes red: it is in 97%
     of songs, it carries the beat, and it is usually the first part a player picks out. Then
     guitar green, keys blue, strings gold, synth cyan, winds violet, voice pink, brass orange.
     Spreading the hues evenly had put half the kinds in the green-to-cyan arc, where few colors
@@ -661,6 +661,13 @@ Selectable schemes come with the practice aids: pitch class (the default) and a 
     second piano drawn deep read as a part dimmed or turned off rather than as a second piano,
     since dimming is what the screen does to a part it is not showing. A shade may turn a few
     degrees off the kind's hue where that is what buys the separation.
+  - **The bass leads with the lighter of its reds, and the pure red waits for a second bass**
+    (2026-12-04, later the same day; the pure red (253, 1, 24) had led). The pure red glared, and
+    a note name drawn on it stood only 3.1 : 1 clear of it, under the 4.5 : 1 a name needs, so the
+    names in the part a player reads most were the hardest to read. The lighter red (254, 111,
+    106) stands 5.0 : 1 clear and is still plainly the bass's red. The bass is the one kind this
+    was worth reordering for: it draws more notes, for longer, than any other part, and 87% of
+    songs have exactly one, so the pure red is rarely reached at all.
   - **Every shade is as colorful as its lightness allows, and its lightness is whatever that
     takes** (2026-12-04): a vivid yellow is light and a vivid blue is dark. An earlier set held
     every kind to one middling lightness and then darkened each at whatever chroma was left over,
