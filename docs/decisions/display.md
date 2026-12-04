@@ -643,13 +643,24 @@ the falling notes** (2026-11-30; the row 2026-12-01).
 
 ## The lyrics are a line of the parts list, and can have a column of their own
 
-**A song with lyrics lists a Lyrics line first in the Parts panel, before its parts, with View and
-Off and a column chip** (2026-12-04). The words are a part of the song the player follows, as the
-parts are, so they are set where the parts are: shown or not, and where they go. View and Off are
-the switch **L** is (and the View panel's), not one of their own, so the three never disagree; the
-line has no Play, Hear or Solo, as words neither sound nor are played. It is not a part: it has no
-number, no key picks it and the parts keep theirs.
+**A song with lyrics lists a Lyrics line first in the Parts panel, before its parts, with View,
+Default and Off and a column chip** (2026-12-04). The words are a part of the song the player
+follows, as the parts are, so they are set where the parts are: shown or not, and where they go.
+The line has no Play, Hear or Solo, as words neither sound nor are played. It is not a part: it has
+no number, no key picks it and the parts keep theirs.
 
+- **The three buttons are where this song's lyrics go** (2026-12-04): **View** puts them on the
+  column its chip says, **Default** leaves them to **L** and the View panel (the row above the
+  notes while those show lyrics, nothing while they hide them), and **Off** draws none, whatever
+  **L** says. A song opens on Default, so **L** and the View panel still rule every song until
+  the player says otherwise for one; Reset puts the line back on Default. This replaces the
+  earlier View and Off, which were the switch **L** is: a player wants the words on a column of
+  their own for this song without changing what every other song does, and wants them gone for a
+  song whose words are not worth the room while keeping **L** on.
+- **View again, with the lyrics on their column already, steps that column**, as a part's View
+  steps its own (2026-12-04): the chip and the button do the same thing, so the words move with
+  whichever is under the hand. The slim panel's one button steps through the three places instead,
+  as its parts' one picture steps through the roles.
 - **Alone on a column, the lyrics are drawn there in KaraokeMachine's two rows instead of the row
   above the notes** (2026-12-04): the line being sung and the next, one above the other, the even
   lines on the first row and the odd on the second, so a line keeps its row from waiting to sung,

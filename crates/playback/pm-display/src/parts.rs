@@ -6,9 +6,11 @@
 //! played, heard: accompaniment) and *Off* (neither), each with a picture ([`Role::glyph`]). Solo
 //! is a button of its own, headphones, as it changes only what sounds. A part whose notes fall has
 //! a column chip, the column's number in its color, which a click moves to the next column; with
-//! one column there is none. A song with lyrics has a Lyrics line before its parts, with View and
-//! Off (the lyrics shown or not, as L) and a column chip of its own: alone on a column, the lyrics
-//! are drawn there. Above the parts is how many columns there are; under them Reset and
+//! one column there is none. A song with lyrics has a Lyrics line before its parts, with View,
+//! Default and Off ([`LyricsPlace`]) and a column chip of its own: View puts the lyrics on a
+//! column, where they are drawn while no part played falls on it, Default leaves them to the View
+//! panel's switch (**L**), which draws them in the row above the notes, and Off draws none.
+//! Above the parts is how many columns there are; under them Reset and
 //! Views, and at the foot By channel. The header holds Show every part, the timelines button, Pin
 //! and Close.
 //!
@@ -117,8 +119,9 @@ pub enum PartsHit {
     Slim,
     /// A part's role picked.
     Role(usize, Role),
-    /// The Lyrics line's View (`true`) or Off.
-    Lyrics(bool),
+    /// The Lyrics line's View, Default or Off; View again, while it is chosen, steps their
+    /// column, as a part's View does.
+    Lyrics(LyricsPlace),
     /// The Lyrics line's column chip: to the next column.
     LyricsColumn,
     /// A part's Solo.
@@ -161,10 +164,71 @@ impl Density {
     pub const ALL: [Self; 2] = [Self::Full, Self::Compact];
 }
 
+/// Where the Lyrics line puts a song's lyrics: what its three buttons choose between.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum LyricsPlace {
+    /// A column of their own (View): alone on it, the lyrics are drawn there, whatever the View
+    /// panel's switch says.
+    Column,
+    /// Where the View panel's switch (**L**) puts them: the row above the notes while it shows
+    /// lyrics, nowhere while it hides them.
+    #[default]
+    Default,
+    /// Nowhere, whatever the View panel's switch says.
+    Off,
+}
+
+impl LyricsPlace {
+    /// Every place, in the order the line shows them.
+    pub const ALL: [Self; 3] = [Self::Column, Self::Default, Self::Off];
+
+    /// The key of its name.
+    fn key(self) -> &'static str {
+        match self {
+            Self::Column => "parts-role-shown",
+            Self::Default => "parts-lyrics-default",
+            Self::Off => "parts-role-off",
+        }
+    }
+
+    /// Its picture: an eye for the column of their own, the row above the notes, a circle struck
+    /// through for off.
+    #[must_use]
+    pub fn glyph(self) -> Glyph {
+        match self {
+            Self::Column => Glyph::View,
+            Self::Default => Glyph::Above,
+            Self::Off => Glyph::Off,
+        }
+    }
+
+    /// The color it is lit in while chosen, as a part's role is; `None` is lit as any choice is.
+    fn tint(self) -> Option<Rgb> {
+        match self {
+            Self::Column => Some(theme::SHOWN),
+            Self::Default => None,
+            Self::Off => Some(theme::OFF),
+        }
+    }
+
+    /// The next place, the last back to the first: what the slim panel's one button steps to.
+    #[must_use]
+    pub fn next(self) -> Self {
+        match self {
+            Self::Column => Self::Default,
+            Self::Default => Self::Off,
+            Self::Off => Self::Column,
+        }
+    }
+}
+
 /// The Lyrics line before the parts, for a song with lyrics.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct LyricsLine {
-    /// Whether the lyrics are shown (L).
+    /// Where the lyrics go.
+    pub place: LyricsPlace,
+    /// Whether the lyrics are drawn as things stand: under [`LyricsPlace::Default`] the View
+    /// panel's switch (**L**) decides it.
     pub shown: bool,
     /// The column it is on, from 0: alone there, the lyrics are drawn on it.
     pub column: u8,
@@ -907,9 +971,10 @@ impl RowLayout<'_> {
 
     /// Lays out the Lyrics line in `rect`: as a part's row, a square where the part's number is,
     /// the light, the picture and the name, and
-    /// from the right the room Solo takes on a part's row, its column chip, and View and Off,
-    /// inline in the denser layout and under the name in the full one. The slim panel has View
-    /// alone, lit while they are shown, where a part's button opening its controls is.
+    /// from the right the room Solo takes on a part's row, its column chip (with View chosen),
+    /// and View, Default and Off, inline in the denser layout and under the name in the full one.
+    /// The slim panel has one button where a part's button opening its controls is: the place
+    /// chosen, lit while it is not Off, stepping to the next.
     fn lyrics_row(
         &self,
         layer: &mut Layer<PartsHit>,
@@ -942,25 +1007,25 @@ impl RowLayout<'_> {
         );
         let control_y = line.y + (line.h - ch) / 2.0;
         let mut right = line.x + line.w;
-        let choices = [(true, Role::Shown), (false, Role::Off)];
-        let chosen = usize::from(!lyrics.shown);
+        let choices = LyricsPlace::ALL;
+        let chosen = choices.iter().position(|&p| p == lyrics.place);
         let segments =
             |layer: &mut Layer<PartsHit>, rect: FRect, items: &[(&str, Option<Glyph>)]| {
                 layer.segments(
                     self.text,
                     rect,
-                    (items, Some(chosen)),
-                    |i| choices[i].1.tint(),
-                    |i| PartsHit::Lyrics(choices[i].0),
+                    (items, chosen),
+                    |i| choices[i].tint(),
+                    |i| PartsHit::Lyrics(choices[i]),
                 );
             };
         if self.slim {
             layer.button(
                 FRect::new(right - ch, control_y, ch, ch),
-                ("", Some(Glyph::View)),
+                ("", Some(lyrics.place.glyph())),
                 Style::Mini,
-                lyrics.shown,
-                PartsHit::Lyrics(!lyrics.shown),
+                lyrics.place != LyricsPlace::Off,
+                PartsHit::Lyrics(lyrics.place.next()),
             );
             right -= ch + s.pt(6.0);
         } else {
@@ -970,7 +1035,7 @@ impl RowLayout<'_> {
         let chip_w = ch * 0.8;
         if self.columns > 1 {
             right -= chip_w + s.pt(4.0);
-            if lyrics.shown {
+            if lyrics.place == LyricsPlace::Column {
                 let chip = FRect::new(right, control_y, chip_w, ch);
                 let label = (u32::from(lyrics.column) + 1).to_string();
                 if let Some(color) = Screen::column_color(lyrics.column, self.columns) {
@@ -988,7 +1053,7 @@ impl RowLayout<'_> {
         }
         if !self.slim && d == Density::Compact {
             let items: Vec<(&str, Option<Glyph>)> =
-                choices.iter().map(|(_, r)| ("", Some(r.glyph()))).collect();
+                choices.iter().map(|p| ("", Some(p.glyph()))).collect();
             let w = layer.segments_width(self.text, &items);
             right -= w + s.pt(6.0);
             segments(layer, FRect::new(right, control_y, w, ch), &items);
@@ -1039,16 +1104,20 @@ impl RowLayout<'_> {
         if !self.slim && d == Density::Full {
             let names: Vec<String> = choices
                 .iter()
-                .map(|(_, r)| self.words.msg(r.key()).into_owned())
+                .map(|p| self.words.msg(p.key()).into_owned())
                 .collect();
             let items: Vec<(&str, Option<Glyph>)> = choices
                 .iter()
                 .zip(&names)
-                .map(|((_, r), name)| (name.as_str(), Some(r.glyph())))
+                .map(|(p, name)| (name.as_str(), Some(p.glyph())))
                 .collect();
-            // Half the width the four roles of a part take, under its first two.
+            // Three quarters of the width the four roles of a part take, under its first three.
             let roles_y = rect.y + rect.h - pad - ch;
-            segments(layer, FRect::new(line.x, roles_y, line.w / 2.0, ch), &items);
+            segments(
+                layer,
+                FRect::new(line.x, roles_y, line.w * 0.75, ch),
+                &items,
+            );
         }
     }
 
@@ -1570,8 +1639,9 @@ mod tests {
             };
             let first_part = at(PartsHit::Select(0)).expect("a part's row");
             [
-                PartsHit::Lyrics(true),
-                PartsHit::Lyrics(false),
+                PartsHit::Lyrics(LyricsPlace::Column),
+                PartsHit::Lyrics(LyricsPlace::Default),
+                PartsHit::Lyrics(LyricsPlace::Off),
                 PartsHit::LyricsColumn,
             ]
             .map(|hit| {
@@ -1582,23 +1652,36 @@ mod tests {
             })
         };
         let on = LyricsLine {
+            place: LyricsPlace::Column,
             shown: true,
             column: 1,
             sounding: Some(true),
         };
+        let by_default = LyricsLine {
+            place: LyricsPlace::Default,
+            ..on
+        };
         let off = LyricsLine {
+            place: LyricsPlace::Off,
             shown: false,
             column: 1,
             sounding: None,
         };
-        // Full and compact: View and Off, and the column chip while shown.
+        // Full and compact: the three places, and the column chip with View chosen.
         for count in [3, 16] {
-            assert_eq!(hits(on, false, count), [Some(true); 3], "{count} parts");
-            assert_eq!(hits(off, false, count), [Some(true), Some(true), None]);
+            assert_eq!(hits(on, false, count), [Some(true); 4], "{count} parts");
+            for line in [by_default, off] {
+                assert_eq!(
+                    hits(line, false, count),
+                    [Some(true), Some(true), Some(true), None],
+                    "{count} parts, no column chip but with View"
+                );
+            }
         }
-        // Slim: one switch, saying what a click does.
-        assert_eq!(hits(on, true, 3), [None, Some(true), Some(true)]);
-        assert_eq!(hits(off, true, 3), [Some(true), None, None]);
+        // Slim: one button, stepping to the next place, and the column chip with View chosen.
+        assert_eq!(hits(on, true, 3), [None, Some(true), None, Some(true)]);
+        assert_eq!(hits(by_default, true, 3), [None, None, Some(true), None]);
+        assert_eq!(hits(off, true, 3), [Some(true), None, None, None]);
     }
 
     #[test]

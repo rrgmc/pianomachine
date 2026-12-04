@@ -180,6 +180,8 @@ pub enum Glyph {
     Collapse,
     /// A folder with a tab: the folder of loose files.
     Folder,
+    /// A bar filled across the top over an empty box: the row above the notes.
+    Above,
 }
 
 /// How a button looks.
@@ -1282,6 +1284,19 @@ impl Shapes {
                         p(12.0, 15.5),
                         p(6.0, 20.5),
                     ],
+                    true,
+                    w,
+                    color,
+                );
+            }
+            Glyph::Above => {
+                // The row above the notes: a bar filled across the top, the notes' box under it.
+                self.convex(
+                    &[p(3.0, 4.0), p(21.0, 4.0), p(21.0, 8.5), p(3.0, 8.5)],
+                    color,
+                );
+                self.stroke(
+                    &[p(3.0, 12.0), p(21.0, 12.0), p(21.0, 20.0), p(3.0, 20.0)],
                     true,
                     w,
                     color,

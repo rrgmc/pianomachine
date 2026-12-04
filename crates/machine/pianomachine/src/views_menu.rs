@@ -361,7 +361,7 @@ pub fn answer(line: usize) -> Answer {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::views::View;
+    use crate::views::{LyricsPlaceSetting, View};
 
     fn song(names: &[&str]) -> SongViews {
         SongViews {
@@ -374,6 +374,7 @@ mod tests {
                     column_names: Vec::new(),
                     parts: Vec::new(),
                     lyrics_column: 0,
+                    lyrics_place: LyricsPlaceSetting::default(),
                     drum_muted: Vec::new(),
                     drum_solo: Vec::new(),
                 })
