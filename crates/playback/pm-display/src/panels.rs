@@ -81,6 +81,8 @@ pub enum SideHit {
     LastChord,
     /// The hit line above the keys on or off.
     HitLine,
+    /// All parts, alone, as a grid of a box per kind of instrument, or as one column.
+    EveryGrid,
     /// The chord played on a MIDI instrument named or not.
     PlayedChord,
     /// The split that says which keys are the left hand, up (`true`) or down a semitone.
@@ -181,6 +183,8 @@ pub struct PanelState {
     pub last_chord: bool,
     /// Whether notes are played as they cross a line above the keys.
     pub hit_line: bool,
+    /// Whether All parts, alone, is a grid of a box per kind of instrument.
+    pub every_grid: bool,
     /// Whether the chord held on a MIDI instrument is named above the keys, and the split that
     /// says which keys are the left hand, by its name (`C4`). `None` for a build without MIDI,
     /// which has no instrument to hold a chord on.
@@ -727,6 +731,12 @@ fn view(rows: &mut Rows, state: &PanelState) {
         &hit_line,
         Some(&hit_hint),
         Control::Switch(state.hit_line, SideHit::HitLine),
+    );
+    let (grid, grid_hint) = (w("panel-every-grid"), w("panel-every-grid-hint"));
+    rows.row(
+        &grid,
+        Some(&grid_hint),
+        Control::Switch(state.every_grid, SideHit::EveryGrid),
     );
     // Only where there is a MIDI instrument to play the chord on.
     if let Some((on, split)) = &state.played_chord {

@@ -265,6 +265,9 @@ pub struct DisplaySettings {
     /// Whether notes are played as they cross a line a little above the keys, falling on to them
     /// after (the View panel), rather than as they reach the keys. Off at first.
     pub hit_line: bool,
+    /// Whether All parts, alone, is a grid of a box per kind of instrument (the View panel),
+    /// rather than one column. Off at first.
+    pub every_grid: bool,
     /// Whether, with chords on the columns, the chord that last reached the keyboard is named in
     /// each column's top-right corner (the View panel).
     pub last_chord: bool,
@@ -309,6 +312,7 @@ impl Default for DisplaySettings {
             roll_chords: RollChords::Off.name().to_owned(),
             beat_lines: false,
             hit_line: false,
+            every_grid: false,
             last_chord: false,
             played_chord: false,
             chord_split: DEFAULT_CHORD_SPLIT,

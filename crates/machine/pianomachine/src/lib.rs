@@ -107,7 +107,9 @@
 //! which every part falls; the other columns show the roles as usual, which can be changed
 //! meanwhile, and a second click takes the column away. A right-click, or a second tap on a touch
 //! screen, shows that column alone, the whole width. Starting it
-//! also colors the notes by part until it ends, then puts the colors back.
+//! also colors the notes by part until it ends, then puts the colors back. Alone, it can be a grid
+//! instead (Shift+A, the View panel, `--every-grid on|off`): a box per kind of instrument, each
+//! with its own keys. Beside the others, the every column is framed in its own color.
 //! **F1** and **F2**, or the View panel's Colors, choose the color scheme: by pitch class or by
 //! part; `--colors pitch|part` at the start. **F3**, or the View panel's Softer colors, draws
 //! every note color at 45% of its brightness, for a screen that glares less;
@@ -308,6 +310,7 @@ fn keys_sheet(page: usize) -> HelpSheet {
                 ("F1 / F2", "keys-colors"),
                 ("F3", "keys-soft-colors"),
                 ("G", "keys-part-timelines"),
+                ("Shift+A", "keys-every-grid"),
                 ("D", "keys-drums-always"),
                 ("Ctrl+Shift+L", "keys-instrument-names"),
             ],
@@ -351,10 +354,10 @@ const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] 
                      [--column-name C:NAME]... [--speed PERCENT] \
                      [--transpose N] \
                      [--loop A,B] [--metronome] [--no-count-in] [--click-volume PERCENT] \
-                     [--lyrics on|off] [--chords on|off] [--roll-chords off|chart|detected|struck] [--beat-lines on|off] [--hit-line on|off] [--last-chord on|off] [--played-chord on|off] [--chord-split KEY] [--note-timing MS] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--timelines] [--no-timelines] [--drums] [--narrow-lanes on|off] \
+                     [--lyrics on|off] [--chords on|off] [--roll-chords off|chart|detected|struck] [--beat-lines on|off] [--hit-line on|off] [--every-grid on|off] [--last-chord on|off] [--played-chord on|off] [--chord-split KEY] [--note-timing MS] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--timelines] [--no-timelines] [--drums] [--narrow-lanes on|off] \
                      [--colors pitch|part] [--soft-colors on|off] [--api | --api-port N | --no-api] [SONG.mid | PACKAGE.pmpkg]\n       \
                      pianomachine --screenshot OUT.bmp [--packages DIR]... [--search TEXT] [--song-language TAG] [--song-language-list] \
-                     [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--columns N] \
+                     [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--every beside|alone] [--columns N] \
                      [--column C:N,N]... [--column-name C:NAME]... \
                      [--speed PERCENT] \
                      [--transpose N] [--loop A,B] [--keys PAGE] [--language-list] [--panel parts|practice|view|settings|none] [--panel-over] \
@@ -377,6 +380,8 @@ struct Args {
     part: Vec<usize>,
     /// Parts soloed at the start, numbered from 0.
     solo: Vec<usize>,
+    /// How Show every part stands in a screenshot (`--every beside|alone`).
+    every: Every,
     /// How many columns there are at the start (`--columns`), at least as many as `column` needs.
     columns: u8,
     /// Parts on a column other than the first at the start (`--column`), as (part, column),
@@ -408,6 +413,9 @@ struct Args {
     beat_lines: bool,
     /// Whether notes are played as they cross a line above the keys at the start (`--hit-line`).
     hit_line: bool,
+    /// Whether All parts, alone, is a grid of a box per kind of instrument at the start
+    /// (`--every-grid`).
+    every_grid: bool,
     /// Whether the drum lanes stay at their narrowest at the start (`--narrow-lanes`).
     narrow_lanes: bool,
     /// Whether the chord that last reached the keyboard is named in each column's corner at the
@@ -600,6 +608,7 @@ fn parse_args(
         part: Vec::new(),
         mute: Vec::new(),
         solo: Vec::new(),
+        every: Every::Off,
         columns: 1,
         column: Vec::new(),
         column_names: Vec::new(),
@@ -618,6 +627,7 @@ fn parse_args(
         roll_chords: settings.display.roll_chords(),
         beat_lines: settings.display.beat_lines,
         hit_line: settings.display.hit_line,
+        every_grid: settings.display.every_grid,
         narrow_lanes: settings.display.narrow_lanes,
         last_chord: settings.display.last_chord,
         played_chord: settings.display.played_chord,
@@ -696,6 +706,13 @@ fn parse_args(
             Some("--part") => args.part = part_numbers("--part", it.next())?,
             Some("--mute") => args.mute = part_numbers("--mute", it.next())?,
             Some("--solo") => args.solo = part_numbers("--solo", it.next())?,
+            Some("--every") => {
+                args.every = match it.next().as_ref().and_then(|s| s.to_str()) {
+                    Some("beside") => Every::Beside,
+                    Some("alone") => Every::Alone,
+                    _ => bail!("--every needs beside or alone"),
+                };
+            }
             // `--rolls`, `--roll` and `--roll-name` are the names before 0.9, kept for scripts.
             Some("--columns" | "--rolls") => {
                 args.columns = it
@@ -789,6 +806,13 @@ fn parse_args(
                     Some("on") => true,
                     Some("off") => false,
                     _ => bail!("--hit-line needs on or off"),
+                };
+            }
+            Some("--every-grid") => {
+                args.every_grid = match it.next().as_ref().and_then(|s| s.to_str()) {
+                    Some("on") => true,
+                    Some("off") => false,
+                    _ => bail!("--every-grid needs on or off"),
                 };
             }
             Some("--beat-lines") => {
@@ -1663,6 +1687,7 @@ impl Loaded {
             roll_chords: RollChords::Off,
             beat_lines: false,
             hit_line: false,
+            every_grid: false,
             last_chord: false,
             played_chord: None,
             song: &self.song,
@@ -1966,6 +1991,9 @@ struct App {
     beat_lines: bool,
     /// Whether notes are played as they cross a line above the keys (the View panel).
     hit_line: bool,
+    /// Whether All parts, alone, is a grid of a box per kind of instrument (the View panel,
+    /// Shift+A).
+    every_grid: bool,
     /// Whether the chord that last reached the keyboard is named in each column's corner (the View
     /// panel).
     last_chord: bool,
@@ -3415,6 +3443,7 @@ impl App {
             click_volume: self.practice.click_volume,
             last_chord: self.last_chord,
             hit_line: self.hit_line,
+            every_grid: self.every_grid,
             played_chord: self.played_chord_setting(),
             screen_on: SCREEN_ON_CHOICE.then_some(self.screen_on),
             column_names: self.column_names_shown(),
@@ -3622,6 +3651,7 @@ impl App {
             SideHit::ClickVolume(up) => self.step_click_volume(up),
             SideHit::LastChord => self.toggle_last_chord(),
             SideHit::HitLine => self.toggle_hit_line(),
+            SideHit::EveryGrid => self.toggle_every_grid(),
             SideHit::PlayedChord => self.toggle_played_chord(),
             SideHit::ChordSplit(up) => self.step_chord_split(up),
             SideHit::NoteTiming(later) => self.step_note_timing(later),
@@ -3713,6 +3743,7 @@ impl App {
             roll_chords: self.roll_chords,
             beat_lines: self.beat_lines,
             hit_line: self.hit_line,
+            every_grid: self.every_grid,
             last_chord: self.last_chord,
             played_chord: self.played_chord_name.as_deref(),
             ..l.shown(
@@ -4262,6 +4293,7 @@ impl App {
             Keycode::Left => self.send(Command::Seek(now.saturating_sub(SEEK_STEP_US))),
             Keycode::Right => self.send(Command::Seek(now + SEEK_STEP_US)),
             Keycode::Home => self.send(Command::Seek(self.practice.home())),
+            Keycode::A if shift => self.toggle_every_grid(),
             Keycode::A => self.control(ControlHit::LoopA),
             Keycode::B => self.control(ControlHit::LoopB),
             #[cfg(feature = "midi")]
@@ -4953,6 +4985,19 @@ impl App {
             "notice-hit-line-on"
         } else {
             "notice-hit-line-off"
+        }));
+    }
+
+    /// All parts, alone, as a grid of a box per kind of instrument or as one column (the View
+    /// panel, Shift+A), remembered.
+    fn toggle_every_grid(&mut self) {
+        self.every_grid = !self.every_grid;
+        let on = self.every_grid;
+        self.remember(|s| s.display.every_grid = on);
+        self.notify(say(if on {
+            "notice-every-grid-on"
+        } else {
+            "notice-every-grid-off"
         }));
     }
 
@@ -6024,6 +6069,7 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
                 }
             }
             loaded.place_columns(args.columns, &args.column);
+            loaded.set_every(args.every);
             for (column, name) in &args.column_names {
                 loaded.name_column(*column, name);
             }
@@ -6410,6 +6456,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         roll_chords: args.roll_chords,
         beat_lines: args.beat_lines,
         hit_line: args.hit_line,
+        every_grid: args.every_grid,
         last_chord: args.last_chord,
         played_chord: args.played_chord,
         chord_split: args.chord_split,

@@ -142,11 +142,20 @@ would be empty.
 
 To watch only the whole song, **right-click** **All parts**: column 0 then takes the whole width
 and the other columns are hidden, your roles kept for when they come back; the button is lit in
-yellow, with a yellow border, while it lasts, and plainly lit while column 0 is beside the others. Right-click it again, or click it, to turn it off. On a touch screen
+yellow, with a yellow border, while it lasts, and plainly lit while column 0 is beside the others. Beside the others, column 0 is framed in light gray down to the keys, so it is
+told from your own columns at a glance. Right-click it again, or click it, to turn it off. On a touch screen
 the button steps through the three with each tap: off, column 0 beside the others, column 0
 alone, and off again. It also colors the notes by
 part, so you can tell the parts apart, and puts your colors back when it ends; **Pitch** still
 switches to colors by pitch in the meantime.
+
+Alone, the whole song can be shown as a **grid** instead: turn on **All parts as a grid** in the
+View panel, or press **Shift+A**. Each kind of instrument gets a box of its own (all the pianos in
+one, all the basses in another, the guitars, the strings, the voices and so on, the drums last in
+their lanes), each named at its top left with its parts' pictures, and each with its own keyboard
+fitted to what it plays, so the bass and the strings are not squeezed onto one wide keyboard. A
+song with a single kind of instrument stays one column. PianoMachine remembers the choice; start
+with `--every-grid on` to have it on from the start.
 
 ### Auto-fit
 
@@ -757,6 +766,7 @@ program, recenter a stray pitch bend) and its `default_transpose` are applied wh
 | **[** / **]** | Click quieter, louder |
 | **L** | Lyrics on or off |
 | **K** / **Shift+K** | Note names, repeated names |
+| **Shift+A** | All parts alone as a grid |
 | **Z** | Auto-fit the keyboard |
 | **F1** / **F2** | Color by pitch, by part |
 | **F3** | Softer note colors |

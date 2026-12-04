@@ -1,0 +1,1 @@
+- **All parts as a grid** in the View panel (Shift+A, `--every-grid on`): with All parts alone, a box per kind of instrument, each with its own keyboard. Beside your columns, the All parts column is now framed so it stands out.

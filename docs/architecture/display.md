@@ -368,11 +368,23 @@ its name holding a `Compact` copy of its `RowLayout`'s controls (roles, column c
 `Every::Alone`; a click on its button turns it on beside the columns or off, a right-click alone
 or off, and a tap on a touch screen steps through `Every::next`. `Loaded::shown`
 sets `Shown::every` while it is on, and passes no part played while it is alone, and the screen draws a column of its own, first, with every
-part on it (labeled 0, *Every part*), the parts' own columns after it as played. `Place` keeps a
+part on it (labeled 0, *Every part*, and framed in `EVERY_COLOR` by `draw_column_frame` while
+other columns show), the parts' own columns after it as played. `Place` keeps a
 part's own column (`own`) apart from where it falls on the screen (`column`, one more with the
 every column); `sort_notes` gives the every column a list of its own, holding the drums too so
 they fall in the strip once, and again on their own column when it is a column of drums. With no part played the every column is alone on the screen, the
-parts' own columns being all empty (`columns_kept`), so it takes the whole width. A click is a `PartsHit`, worked out from the same
+parts' own columns being all empty (`columns_kept`), so it takes the whole width.
+
+**The grid** (`Shown::every_grid`, the app's `App::every_grid`) replaces the every column while it
+is alone: `Screen::grid_cells` groups the parts with notes by `PartKind` (`Screen::part_kinds`,
+from each part's program, kept by `for_song`) in `GRID_ORDER`, and `grid_rects` lays the boxes out
+in whole pixels. `draw_grid` draws the lyrics row once, then each box as a stage of its own:
+`draw_stage` in a viewport of the box with `cell_shown`, the box's parts played on one column,
+with no lyrics, held chord or drum guides, so a box gets its own keys, auto-fit and drum lanes
+from the same code as a column. A box's label (`ColumnLabel::chip`) is its kind's name
+(`screen-grid-*`) and is not named by a click; `note_spots` are moved from the box's pixels to the
+stage's, and `pad_hit` finds the box first. Auto-fit keeps the sections of up to `FITTED_KEPT`
+choices of parts, as the boxes ask for theirs every frame. A click is a `PartsHit`, worked out from the same
 layout that draws it.
 
 ## Words

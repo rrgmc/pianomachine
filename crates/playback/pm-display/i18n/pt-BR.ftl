@@ -25,6 +25,20 @@ screen-too-narrow-short = Estreita demais
 
 screen-every-column = Todas as partes
 
+## The name over each box of the grid that shows every part, by kind of instrument
+
+screen-grid-keys = Teclas
+screen-grid-mallets = Percussão melódica
+screen-grid-guitar = Violões e guitarras
+screen-grid-bass = Baixo
+screen-grid-strings = Cordas
+screen-grid-voice = Vozes
+screen-grid-brass = Metais
+screen-grid-winds = Sopros
+screen-grid-synth = Sintetizadores
+screen-grid-drums = Bateria
+screen-grid-effects = Efeitos
+
 ## Os esquemas de cores
 
 scheme-pitch-label = Nota
@@ -117,6 +131,8 @@ panel-rename = Renomear
 panel-beat-lines = Linhas de tempo
 panel-hit-line = Linha de toque
 panel-hit-line-hint = Toque quando a nota cruza a linha
+panel-every-grid = Todas as partes em grade
+panel-every-grid-hint = Sozinha, um quadro por tipo de instrumento (Shift+A)
 panel-roll-chords = Acordes nas colunas
 panel-roll-chords-off = Nenhum
 panel-roll-chords-chart = Cifra

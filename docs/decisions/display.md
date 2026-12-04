@@ -39,6 +39,32 @@ with nothing left out.
   keys; the one column that has notes gets the room instead. It is the quickest way to watch a
   whole song: Show every part, and no part played.
 
+## Every part alone can be a grid, a box per kind of instrument
+
+**With Show every part alone on the screen, a switch draws it as a grid: a box per kind of
+instrument, each with its own keys** (2026-12-04). On one column every part shares one keyboard
+over the whole song's range, so the bass, the pianos and the strings stack on keys too narrow for
+any of them, told apart only by color. A box per kind gives each its own keyboard fitted to its
+own parts (its own auto-fit too), and its name over it, so the arrangement reads as its sections.
+
+- **A box per kind, not per part**: the kinds are those the Parts panel's pictures draw (keys,
+  mallets, guitars, bass, strings, voices, brass, winds, synths, effects, drums), so all the pianos
+  share a box and all the basses another; a 16-channel song would otherwise be sixteen boxes too
+  small to read. A kind with no notes in the song has no box; the drums are last, in lanes of
+  their own. A song of a single kind keeps the one column, which shows the same.
+- **Only alone**: beside the parts' own columns, the every column stays one column, as a grid in
+  one column's share of the width would be too small to read.
+- **A switch, remembered** (the View panel's *All parts as a grid*, Shift+A, `--every-grid`), off at
+  first; the All parts button keeps its three states.
+- The boxes are laid out in rows nearest a shape wider than tall (1.6 to 1), with full rows
+  preferred, and a short last row sharing the whole width. The lyrics stay one row over them.
+
+**Beside the parts' own columns, the every column is framed in its own color** (2026-12-04). Its
+falling notes looked like any other column's, so which was the whole song was told only by the
+chip's 0. The frame runs around its falling area, down to the line notes reach, as the cursor's
+column's does, thinner and in the every column's neutral color; the keys stay unframed. Alone
+it is not framed: there is nothing to tell it from.
+
 ## One part on the screen, the rest on a timeline
 
 **The screen shows one part at a time, the part in focus, and the rest of the song as a timeline
