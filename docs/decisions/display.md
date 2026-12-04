@@ -517,6 +517,21 @@ a kit is laid out from the drummer's seat.
   and the pitches each keep to their own part of the screen, so a kick never falls beside a G, and
   the lanes stay far apart from each other whatever the notes do (closest pair 24.1).
 - A hit stays lit on its pad for at least 150 ms, so a drum note shorter than a frame is still seen.
+- **A hit sounding lights its edge too** (2026-12-04), white and two pixels thick, exactly as [a
+  note's does](#a-parts-notes-fall-in-one-color-played-or-not), for the same moment that lights
+  its pad: the falling boxes had said nothing about which hit is being played, so the eye had to
+  leave the lane it was reading to find it on the pads. For that moment the box waits at the hit
+  line instead of leaving the lane the instant it reaches it, as a note held past the line does,
+  so there is something there to light; after it the hit is on the pads alone, as before.
+- **A strong hit is marked by a triangle pointing down, not a line across the top** (2026-12-04).
+  The line was white along the top edge, where a lit edge also falls: lit, the two read as one
+  thicker line rather than as a hit being played, and the lit edge was barely noticeable. A
+  triangle is a shape rather than an edge, so it is never taken for one, and it keeps the white,
+  which reads on every lane color. Its base is the whole top of the box, inside the edge, and its
+  point is below the middle; it is at most ten pixels tall, and never more than two fifths of the
+  hit, since a triangle as tall as a wide lane is across would take the hit over. It sits
+  against the inside of the edge, with no gap: the shape is what says "strong", and a gap only
+  made the mark look like a second, floating edge.
 - **The lanes narrow when the keys need the room** (2026-12-01): when the keys shown, on one column
   or two, would get less than a white key's comfortable width, the lanes give up their width down
   to 20 pixels each, their names and pictures shrinking with them. The keys are what is played; a
