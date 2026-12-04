@@ -432,9 +432,10 @@ whichever is taller (`columns_h`), and nothing in it is measured against the pan
 `content_height` takes only the density and `density` and `width_for` take neither the text nor the
 locale.
 
-The app turns a cell into both settings (`App::set_grid`): `Loaded::set_columns` adds or takes away
-columns one at a time, so a column taken away moves its parts as `remove_column` does, and the
-columns a row become the cell's column, or 0 for a shape one row tall. `fit_row_columns` keeps the
+The app turns a cell into both settings (`App::set_grid`): `Loaded::set_columns` refuses a grid
+with no room for `Loaded::columns_in_use` unless `force` (the right-click, `App::parts_right_click`),
+which takes the columns away one at a time so `remove_column` moves their parts; the columns a row
+become the cell's column, or 0 for a shape one row tall. `fit_row_columns` keeps the
 pair drawable after Alt+`-` and Alt+`=` (`App::change_columns`), and `Loaded::column_reach` caps
 what a column chip can reach at the last column in use and one past it.
 

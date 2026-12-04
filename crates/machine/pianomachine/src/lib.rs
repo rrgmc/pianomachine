@@ -1540,21 +1540,45 @@ impl Loaded {
         self.lyrics_column = (self.own_lyrics_column() % round + 1) % round;
     }
 
-    /// Makes the columns `columns`, from 1 to [`Screen::MAX_COLUMNS`]: a cell of the Parts
-    /// panel's grid picker.
-    ///
-    /// A smaller grid only makes the room smaller. No part moves: one past the last column falls
-    /// on the last ([`Loaded::own_column`]) and keeps the column it was put on, so a grid made
-    /// smaller and big again puts every part back where it was. A click that shrinks the grid by
-    /// mistake costs nothing but the click that undoes it; taking a column away with Alt+`-` is
-    /// the deliberate way to move the parts on it ([`Loaded::remove_column`]).
-    fn set_columns(&mut self, columns: u8) {
-        self.columns = columns.clamp(1, Screen::MAX_COLUMNS);
+    /// How many columns are in use: one past the last column anything stands on, parts and the
+    /// Lyrics line alike, and at least one. The grid picker holds the columns to this, so no
+    /// column a part is on is ever out of sight.
+    fn columns_in_use(&self) -> u8 {
+        let lyrics = (!self.song.lyrics.is_empty()).then_some(self.lyrics_column);
+        self.column
+            .iter()
+            .copied()
+            .chain(lyrics)
+            .max()
+            .map_or(1, |last| last + 1)
+            .min(self.columns)
+    }
+
+    /// Makes the columns `columns`, from [the columns in use](Loaded::columns_in_use) to
+    /// [`Screen::MAX_COLUMNS`]: a cell of the Parts panel's grid picker. Refused, saying how many
+    /// are in use, where the grid asked for has no room for them; `force` takes them away all the
+    /// same, one at a time, so the parts on them move to the column before as Alt+`-` does.
+    fn set_columns(&mut self, columns: u8, force: bool) -> Result<(), String> {
+        let columns = columns.clamp(1, Screen::MAX_COLUMNS);
+        let in_use = self.columns_in_use();
+        if columns < in_use {
+            if !force {
+                return Err(say_with("columns-grid-in-use", &[("count", in_use.into())]));
+            }
+            while self.columns > columns {
+                self.remove_column()?;
+            }
+            return Ok(());
+        }
+        self.columns = columns;
         self.pad_column_names();
+        Ok(())
     }
 
     /// The column `part` falls on, from 0: the one it was put on, or the last column where that
-    /// is past the columns there are, as the screen draws it.
+    /// is past the columns there are, as the screen draws it. The picker keeps the columns to
+    /// [those in use](Loaded::columns_in_use), so only the command line and a view put a part
+    /// past them.
     fn own_column(&self, part: usize) -> u8 {
         self.column
             .get(part)
@@ -3937,7 +3961,7 @@ impl App {
             PartsHit::Reset => self.reset_parts(),
             PartsHit::Rotate => self.control(ControlHit::RotateColumns),
             PartsHit::Views => self.open_views(),
-            PartsHit::Grid { rows, columns } => self.set_grid(rows, columns),
+            PartsHit::Grid { rows, columns } => self.set_grid(rows, columns, false),
         }
     }
 
@@ -3952,14 +3976,16 @@ impl App {
         }
     }
 
-    /// A right-click on the Parts panel's `hit`: on a part's Play or Shown button, gives the
-    /// part that role and takes every other part on its column off the screen, keeping whether
-    /// each is heard. Any other button does nothing.
+    /// A right-click on the Parts panel's `hit`: on a cell of the grid picker, lays the columns
+    /// out in that shape even where parts stand past it, which a left-click refuses; on a part's
+    /// Play or Shown button, gives the part that role and takes every other part on its column
+    /// off the screen, keeping whether each is heard. Any other button does nothing.
     fn parts_right_click(&mut self, hit: PartsHit) {
         if self.loaded.is_none() {
             return;
         }
         let (part, role) = match hit {
+            PartsHit::Grid { rows, columns } => return self.set_grid(rows, columns, true),
             PartsHit::Column(part) => {
                 return self.change_columns(|loaded| loaded.new_column(part));
             }
@@ -5582,16 +5608,23 @@ impl App {
 
     /// One column a row more or fewer (the Parts panel), remembered: under one, every column
     /// goes back on one row, as it does without the setting.
-    fn set_grid(&mut self, rows: u8, across: u8) {
+    fn set_grid(&mut self, rows: u8, across: u8, force: bool) {
         let Some(loaded) = &mut self.loaded else {
             return;
         };
-        loaded.set_columns(rows * across);
+        let fewer = rows * across < loaded.columns_in_use();
+        if let Err(why) = loaded.set_columns(rows * across, force) {
+            return self.notify(why);
+        }
         // One row is every column on one row, whatever comes to stand there: the every column
         // beside them is one more, and it has nowhere else to go.
         self.set_row_columns(if rows == 1 { 0 } else { across });
         self.notify(say_with(
-            "columns-grid",
+            if fewer {
+                "columns-grid-fewer"
+            } else {
+                "columns-grid"
+            },
             &[("rows", rows.into()), ("columns", across.into())],
         ));
     }
@@ -8277,38 +8310,53 @@ mod tests {
     }
 
     #[test]
-    fn a_smaller_grid_keeps_the_columns_the_parts_were_put_on() {
+    fn the_grid_is_never_smaller_than_the_columns_in_use() {
         let mut loaded = two_parts();
-        loaded.set_columns(4);
-        assert_eq!(loaded.columns, 4);
-        loaded.column = vec![3, 2];
-        loaded.set_columns(1);
-        assert_eq!(
-            (loaded.own_column(0), loaded.own_column(1)),
-            (0, 0),
-            "with one column, both parts fall on it"
+        assert_eq!(loaded.set_columns(4, false), Ok(()));
+        loaded.column = vec![3, 0];
+        assert_eq!(loaded.columns_in_use(), 4, "a part stands on column 4");
+        assert!(
+            loaded.set_columns(2, false).is_err(),
+            "a smaller grid is refused rather than losing the column"
         );
+        assert_eq!(loaded.columns, 4, "nothing changed");
+        assert_eq!(loaded.set_columns(9, false), Ok(()), "a bigger one is fine");
         assert_eq!(
-            loaded.column,
-            [3, 2],
-            "no part moves: the grid is only smaller"
+            loaded.set_columns(4, false),
+            Ok(()),
+            "and back to what is used"
         );
-        loaded.set_columns(4);
+        // A right-click takes them away all the same, moving the parts as Alt+- does.
+        assert_eq!(loaded.set_columns(2, true), Ok(()));
+        assert_eq!(loaded.columns, 2);
+        assert!(
+            loaded.column.iter().all(|&column| column < loaded.columns),
+            "no part is left past the columns"
+        );
+    }
+
+    #[test]
+    fn the_columns_in_use_count_the_lyrics_and_stop_at_the_columns_there_are() {
+        let mut loaded = two_parts();
+        assert_eq!(loaded.columns_in_use(), 1, "everything on the first column");
+        assert_eq!(loaded.set_columns(4, false), Ok(()));
+        loaded.column = vec![0, 2];
+        assert_eq!(loaded.columns_in_use(), 3);
+        loaded.column = vec![0, 0];
         assert_eq!(
-            (loaded.own_column(0), loaded.own_column(1)),
-            (3, 2),
-            "the grid big again puts every part back"
+            loaded.columns_in_use(),
+            1,
+            "the song of this test has no lyrics, so its column counts for nothing"
         );
-        loaded.set_columns(0);
-        assert_eq!(loaded.columns, 1, "clamped, never refused");
     }
 
     #[test]
     fn a_part_past_the_columns_steps_and_rotates_from_the_one_it_falls_on() {
         let mut loaded = two_parts();
-        loaded.set_columns(4);
+        assert_eq!(loaded.set_columns(4, false), Ok(()));
         loaded.column = vec![3, 0];
-        loaded.set_columns(2);
+        assert_eq!(loaded.set_columns(2, true), Ok(()));
+        loaded.column = vec![3, 0];
         loaded.step_column(0, false);
         assert_eq!(
             loaded.column[0], 0,

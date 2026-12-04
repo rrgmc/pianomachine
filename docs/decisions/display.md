@@ -119,13 +119,15 @@ own parts (its own auto-fit too), and its name over it, so the arrangement reads
     tap that falls short lands in a gap and does nothing rather than picking the cell beside it.
     This is the one place in the panel under the touch target, and it is a choice that is undone
     by picking again.
-  - **A smaller grid moves no part, and a bigger one puts them all back** (2026-12-05). The
-    picker is one click, and a click that collapsed every part onto column 1 would cost a song's
-    whole arrangement; so the grid is a room, not a move. A part past the last column falls on the
-    last, keeping the column it was put on, and the columns a player set come back the moment the
-    grid is big enough to show them. Alt+`-` is still the deliberate way to take a column away and
-    move the parts on it, and rotating settles a part past the columns onto the last one, since it
-    trades the places of the columns drawn.
+  - **The grid never has fewer cells than the columns in use; a right-click takes them away all
+    the same** (2026-12-05). A click that collapsed every part onto column 1 would cost a song's
+    whole arrangement, and the first answer to it, a grid that kept the columns it no longer
+    showed, hid state the player could not see: a part would sit on a column that was nowhere on
+    the screen. So a left-click on a cell with no room for the columns in use is refused, saying
+    how many are in use, and a right-click on that cell does it anyway, moving the parts off the
+    columns it takes as Alt+`-` does. Nothing is remembered and nothing is hidden: what the grid
+    shows is every column there is. Rotating settles a part past the columns onto the last one,
+    since it trades the places of the columns drawn.
   - **A count the picker cannot draw is drawn as the nearest shape it can**: the flags and a view
     may still carry any count, and the panel approximates rather than refusing to show it.
   - **Adding a column keeps the shape drawable**: past what the picker holds, the columns a row are
