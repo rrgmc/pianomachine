@@ -4735,6 +4735,12 @@ impl App {
         if frame.covers(wx, wy) {
             return;
         }
+        // A part's picture in a column's label picks the part, as its notes do; the rest of the
+        // label names the column.
+        if let Some(part) = self.screen.icon_hit(x, y) {
+            self.show_part(part);
+            return;
+        }
         if let Some(column) = self.screen.column_label_hit(x, y) {
             self.start_column_naming(column);
             return;

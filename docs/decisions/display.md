@@ -56,6 +56,9 @@ own parts (its own auto-fit too), and its name over it, so the arrangement reads
   one column's share of the width would be too small to read.
 - **A switch, remembered** (the View panel's *All parts as a grid*, Shift+A, `--every-grid`), off at
   first; the All parts button keeps its three states.
+- **The box of the part under the Parts panel's cursor is framed** as the cursor's column is, in
+  the same blue, inside the box's edges (the boxes have no gap of their own to frame in), down to
+  the keys (2026-12-04).
 - The boxes are laid out in rows nearest a shape wider than tall (1.6 to 1), with full rows
   preferred, and a short last row sharing the whole width. The lyrics stay one row over them.
 

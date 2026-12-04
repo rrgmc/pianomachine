@@ -291,6 +291,9 @@ pub struct Screen {
     /// Where the last frame drew each part's notes on the columns, with the part's number, in the
     /// order they were drawn, for [`Screen::note_hit`]: the notes move with every frame.
     note_spots: RefCell<Vec<(FRect, usize)>>,
+    /// Where the last frame drew each part's picture in a column's label, with the part's number,
+    /// for [`Screen::icon_hit`].
+    icon_spots: RefCell<Vec<(FRect, usize)>>,
     /// How notes in no part are drawn, as drum guides.
     unassigned: DrumLanes,
     /// Whether the song has lyrics, so the screen keeps a row for them.
@@ -449,6 +452,7 @@ impl Screen {
             fitted: RefCell::new(Vec::new()),
             column_labels: RefCell::new(Vec::new()),
             note_spots: RefCell::new(Vec::new()),
+            icon_spots: RefCell::new(Vec::new()),
             unassigned: DrumLanes,
             run_starts: Vec::new(),
             has_lyrics: false,
@@ -572,6 +576,18 @@ impl Screen {
             .map(|&(_, column)| column)
     }
 
+    /// The part whose picture the last frame drew at `(x, y)` in a column's label, or a box's of
+    /// the grid, in the stage's pixels: a click there picks the part.
+    pub fn icon_hit(&self, x: f32, y: f32) -> Option<usize> {
+        self.icon_spots
+            .borrow()
+            .iter()
+            .find(|(spot, _)| {
+                x >= spot.x && x < spot.x + spot.w && y >= spot.y && y < spot.y + spot.h
+            })
+            .map(|&(_, part)| part)
+    }
+
     /// The part whose note the last frame drew at `(x, y)` on a column, in the stage's pixels: the
     /// one drawn on top where notes overlap. A click there picks the part.
     pub fn column_note_hit(&self, x: f32, y: f32) -> Option<usize> {
@@ -682,6 +698,7 @@ impl Screen {
         stage: FRect,
     ) -> Result<(), sdl3::Error> {
         self.note_spots.borrow_mut().clear();
+        self.icon_spots.borrow_mut().clear();
         if let Some(cells) = shown.and_then(|s| self.grid_cells(&s, (stage.w, stage.h))) {
             let drawn = self.draw_grid(canvas, text, shown, now_us, overlay, (&cells, stage));
             canvas.set_viewport(None);
@@ -788,12 +805,12 @@ impl Screen {
                 rect.w,
                 rect.h,
             ))));
-            let icons: Vec<(PartKind, Rgb)> = overlay
+            let icons: Vec<Icon> = overlay
                 .parts
                 .iter()
                 .enumerate()
                 .filter(|&(i, _)| cell.parts.get(i).copied().unwrap_or(false))
-                .map(|(_, part)| (part.kind, part.color.unwrap_or((200, 200, 212))))
+                .map(|(i, part)| (i, part.kind, part.color.unwrap_or((200, 200, 212))))
                 .collect();
             let label = ColumnLabel {
                 chip: overlay.words().msg(grid_name_id(cell.kind)).to_string(),
@@ -804,6 +821,7 @@ impl Screen {
                 side,
             };
             let before = self.note_spots.borrow().len();
+            let icons_before = self.icon_spots.borrow().len();
             let cell_shown = Self::cell_shown(&shown, cell, &zeros);
             self.draw_stage(
                 canvas,
@@ -816,6 +834,19 @@ impl Screen {
             for (spot, _) in &mut self.note_spots.borrow_mut()[before..] {
                 spot.x += rect.x;
                 spot.y += rect.y;
+            }
+            for (spot, _) in &mut self.icon_spots.borrow_mut()[icons_before..] {
+                spot.x += rect.x;
+                spot.y += rect.y;
+            }
+            // The box of the part under the parts list's cursor, framed where its notes fall.
+            if overlay
+                .parts_cursor
+                .is_some_and(|part| cell.parts.get(part).copied().unwrap_or(false))
+            {
+                let hit_y = rect.h - Self::keys_h(rect.h);
+                let falling = FRect::new(0.0, 0.0, rect.w, hit_y - 2.0);
+                draw_inner_frame(canvas, falling, CURSOR_FRAME_COLOR, COLUMN_FRAME)?;
             }
         }
         Ok(())
@@ -1045,7 +1076,9 @@ impl Screen {
         // A box of the grid is labeled with its kind, and is not named by a click.
         if let Some(label) = cell {
             if let Some(board) = boards.first() {
-                draw_column_number(canvas, text, board, label, false, (top, height))?;
+                let (_, icons) =
+                    draw_column_number(canvas, text, board, label, false, (top, height))?;
+                self.icon_spots.borrow_mut().extend(icons);
             }
         } else {
             self.draw_column_labels(
@@ -1145,7 +1178,9 @@ impl Screen {
                     side,
                 },
             };
-            let spot = draw_column_number(canvas, text, board, &label, *empty, (top, height))?;
+            let (spot, icons) =
+                draw_column_number(canvas, text, board, &label, *empty, (top, height))?;
+            self.icon_spots.borrow_mut().extend(icons);
             if let Some(number) = number {
                 labels.push((spot, number));
             }
@@ -1163,7 +1198,7 @@ impl Screen {
             Some(column + usize::from(every))
         });
         if let Some(board) = cursor_column.and_then(|r| boards.get(r)) {
-            let frame = (Color::RGB(150, 150, 235), COLUMN_FRAME);
+            let frame = (CURSOR_FRAME_COLOR, COLUMN_FRAME);
             draw_column_frame(canvas, board, (top, hit_y - 2.0), frame)?;
         }
         Ok(())
@@ -1464,12 +1499,12 @@ impl Screen {
 
     /// The kind pictures over [the every column](Shown::every): every melodic part of `parts`, in
     /// the list's order, in the part's color when notes are colored by part.
-    fn every_icons(&self, parts: &[PartLine]) -> Vec<(PartKind, Rgb)> {
+    fn every_icons(&self, parts: &[PartLine]) -> Vec<Icon> {
         parts
             .iter()
             .enumerate()
             .filter(|&(i, _)| self.part_keys.get(i).is_some_and(Option::is_some))
-            .map(|(_, part)| (part.kind, part.color.unwrap_or((200, 200, 212))))
+            .map(|(i, part)| (i, part.kind, part.color.unwrap_or((200, 200, 212))))
             .collect()
     }
 
@@ -1478,7 +1513,7 @@ impl Screen {
     /// part. A drum part falls in the drum strip, on no column, unless no melodic part is played on
     /// its column, which is then a column of drums and shows it; a part on a column past the last
     /// is on the last, where its notes fall.
-    fn column_icons(&self, parts: &[PartLine], columns: usize) -> Vec<Vec<(PartKind, Rgb)>> {
+    fn column_icons(&self, parts: &[PartLine], columns: usize) -> Vec<Vec<Icon>> {
         let mut icons = vec![Vec::new(); columns];
         let Some(last) = columns.checked_sub(1) else {
             return icons;
@@ -1487,21 +1522,21 @@ impl Screen {
         let drums = |i: usize| self.drum_parts.get(i).copied().unwrap_or(false);
         let at = |part: &PartLine| usize::from(part.column).min(last);
         let ink = |part: &PartLine| part.color.unwrap_or((200, 200, 212));
-        for (_, part) in parts
+        for (i, part) in parts
             .iter()
             .enumerate()
             .filter(|&(i, part)| melodic(i) && part.played)
         {
-            icons[at(part)].push((part.kind, ink(part)));
+            icons[at(part)].push((i, part.kind, ink(part)));
         }
         // The columns of drums, where no melodic part is played.
         let melody: Vec<bool> = icons.iter().map(|icons| !icons.is_empty()).collect();
-        for (_, part) in parts
+        for (i, part) in parts
             .iter()
             .enumerate()
             .filter(|&(i, part)| drums(i) && part.played && !melody[at(part)])
         {
-            icons[at(part)].push((part.kind, ink(part)));
+            icons[at(part)].push((i, part.kind, ink(part)));
         }
         icons
     }
@@ -2252,6 +2287,13 @@ fn grid_rects(count: usize, area: FRect, gap: f32, shape: f32) -> Vec<FRect> {
     rects
 }
 
+/// A part's picture in a column's label: the part's number, its kind and its ink.
+type Icon = (usize, PartKind, Rgb);
+
+/// The color of the frame around the column, or the box of the grid, of the part under the parts
+/// list's cursor.
+const CURSOR_FRAME_COLOR: Color = Color::RGB(150, 150, 235);
+
 /// What labels a column at its top left: its number, from 1, on a chip in its color, its name, and
 /// the kind pictures of the parts on it, `side` pixels square, after the chip.
 struct ColumnLabel<'a> {
@@ -2262,14 +2304,15 @@ struct ColumnLabel<'a> {
     /// Whether its name is being typed: drawn with a caret, even empty.
     typing: bool,
     color: Rgb,
-    icons: &'a [(PartKind, Rgb)],
+    icons: &'a [Icon],
     side: f32,
 }
 
 /// Draws `label` at the top left of a column's falling area (`top` down to `bottom`) over `board`;
 /// a column with no melodic part played on it, `empty`, is shaded too. A name too long for the
 /// column's width is cut short with an ellipsis, and the pictures that do not fit after it are left
-/// out. Returns where the label is, chip and band.
+/// out. Returns where the label is, chip and band, and where each part's picture is, with the
+/// part's number.
 fn draw_column_number(
     canvas: &mut WindowCanvas,
     text: &Text,
@@ -2277,7 +2320,7 @@ fn draw_column_number(
     label: &ColumnLabel,
     empty: bool,
     (top, bottom): (f32, f32),
-) -> Result<FRect, sdl3::Error> {
+) -> Result<(FRect, Vec<(FRect, usize)>), sdl3::Error> {
     let (left, right) = board.edges();
     if empty {
         canvas.set_blend_mode(BlendMode::Blend);
@@ -2317,7 +2360,7 @@ fn draw_column_number(
     let fit = ((room - name_w - pad) / step).floor().max(0.0) as usize;
     let shown = label.icons.len().min(fit);
     if shown == 0 && name_w == 0.0 {
-        return Ok(chip);
+        return Ok((chip, Vec::new()));
     }
     let icons_w = if shown == 0 { 0.0 } else { shown as f32 * step };
     let band = FRect::new(chip.x + chip.w, chip.y, name_w + pad + icons_w, chip.h);
@@ -2339,11 +2382,19 @@ fn draw_column_number(
         }
     }
     let y = chip.y + (chip.h - label.side) / 2.0;
-    for (n, &(kind, ink)) in label.icons[..shown].iter().enumerate() {
+    let mut spots = Vec::with_capacity(shown);
+    for (n, &(part, kind, ink)) in label.icons[..shown].iter().enumerate() {
         let x = band.x + name_w + pad + n as f32 * step;
-        pictures::kind(canvas, FRect::new(x, y, label.side, label.side), kind, ink)?;
+        let spot = FRect::new(x, y, label.side, label.side);
+        pictures::kind(canvas, spot, kind, ink)?;
+        // The whole height of the band, and half the room either side, so a click need not be
+        // on the picture's few pixels.
+        spots.push((
+            FRect::new(x - pad / 2.0, chip.y, label.side + pad, chip.h),
+            part,
+        ));
     }
-    Ok(FRect::new(chip.x, chip.y, chip.w + band.w, chip.h))
+    Ok((FRect::new(chip.x, chip.y, chip.w + band.w, chip.h), spots))
 }
 
 /// `name` as it fits in `width` pixels of `font`: whole when it does, else as many of its first
@@ -2422,6 +2473,27 @@ fn draw_too_narrow(
 /// How thick the frame around the cursor part's column is, in pixels: it sits in the gap beside
 /// the column, [`Screen::COLUMN_GAP`] wide, so it covers no key.
 const COLUMN_FRAME: f32 = 3.0;
+
+/// Frames `rect` inside its edges, `thickness` pixels in `color`: a box of the grid has no gap of
+/// its own beside it to frame it in.
+fn draw_inner_frame(
+    canvas: &mut WindowCanvas,
+    rect: FRect,
+    color: Color,
+    thickness: f32,
+) -> Result<(), sdl3::Error> {
+    canvas.set_draw_color(color);
+    for i in 0..thickness as i32 {
+        let i = i as f32;
+        canvas.draw_rect(FRect::new(
+            rect.x + i,
+            rect.y + i,
+            rect.w - 2.0 * i,
+            rect.h - 2.0 * i,
+        ))?;
+    }
+    Ok(())
+}
 
 /// How thick the frame around [the every column](Shown::every) is beside the others, in pixels:
 /// thinner than the cursor's, and in the every column's own color.
@@ -2937,6 +3009,13 @@ mod tests {
         // The spots in the order drawn: part 1's C, then part 0's C#, black over white.
         let screen = Screen::default();
         *screen.note_spots.borrow_mut() = vec![(c, 1), (c_sharp, 0)];
+        *screen.icon_spots.borrow_mut() = vec![(FRect::new(5.0, 5.0, 10.0, 10.0), 2)];
+        assert_eq!(
+            screen.icon_hit(9.0, 9.0),
+            Some(2),
+            "a part's picture picks it"
+        );
+        assert_eq!(screen.icon_hit(30.0, 9.0), None);
         let middle = |r: FRect| (r.x + r.w / 2.0, r.y + r.h / 2.0);
         let (x, y) = middle(c);
         assert_eq!(screen.column_note_hit(x, y), Some(1), "the C");
@@ -4144,9 +4223,9 @@ mod tests {
         }
         let icons = screen.column_icons(&lines, 2);
         assert!(icons[0].is_empty(), "{icons:?}");
-        let expected: Vec<(PartKind, Rgb)> = (0..count)
+        let expected: Vec<Icon> = (0..count)
             .filter(|&i| i != drums && i != 1)
-            .map(|i| (kinds[i], (200, 100, 50)))
+            .map(|i| (i, kinds[i], (200, 100, 50)))
             .collect();
         assert_eq!(
             icons[1], expected,

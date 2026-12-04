@@ -499,6 +499,11 @@ played crowded out the few whose notes are falling, which are the ones the label
 no part played nothing falls, so a column shows no picture either: the label says what is on the
 screen, not what could be.
 
+**A click on a part's picture over a column, or over a box of the grid, selects the part**
+(2026-12-04), as a click on its notes does: the Parts panel opens on its row. The pictures say
+which parts fall there, so they are where the eye goes to pick one, and unlike the notes they stay
+put. The rest of the label still names the column.
+
 **A middle-click on a part's Roll box moves it to the next column and plays it** (2026-12-01; gone
 2026-12-02 with the Roll box, Shift+click on a played part's Play box doing it in one click). With
 only parts played falling, moving a part aside to see it is two clicks, Column then Play; this is

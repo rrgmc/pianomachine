@@ -115,7 +115,8 @@ of a solo, lights no keys.
 ### One part at a time
 
 The screen shows the parts you play. A song opens with the part that has the most notes played.
-Clicking a part's row in the Parts panel, or one of its falling notes, selects it. To keep another
+Clicking a part's row in the Parts panel, one of its falling notes, or its picture in a column's
+label (or a box's of the grid, below), selects it. To keep another
 part in view, play it on [another column](#more-columns), beside the one you learn. The
 drums are always the last part of a song opened as a file, wherever they start.
 
@@ -154,7 +155,8 @@ View panel, or press **Shift+A**. Each kind of instrument gets a box of its own 
 one, all the basses in another, the guitars, the strings, the voices and so on, the drums last in
 their lanes), each named at its top left with its parts' pictures, and each with its own keyboard
 fitted to what it plays, so the bass and the strings are not squeezed onto one wide keyboard. A
-song with a single kind of instrument stays one column. PianoMachine remembers the choice; start
+song with a single kind of instrument stays one column. While the Parts panel is open, the box
+holding the selected part is framed in blue, as a column is. PianoMachine remembers the choice; start
 with `--every-grid on` to have it on from the start.
 
 ### Auto-fit

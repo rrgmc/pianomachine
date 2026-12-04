@@ -383,7 +383,13 @@ in whole pixels. `draw_grid` draws the lyrics row once, then each box as a stage
 with no lyrics, held chord or drum guides, so a box gets its own keys, auto-fit and drum lanes
 from the same code as a column. A box's label (`ColumnLabel::chip`) is its kind's name
 (`screen-grid-*`) and is not named by a click; `note_spots` are moved from the box's pixels to the
-stage's, and `pad_hit` finds the box first. Auto-fit keeps the sections of up to `FITTED_KEPT`
+stage's, and `pad_hit` finds the box first. The box holding `Overlay::parts_cursor` is framed by
+`draw_inner_frame`.
+
+Each picture in a column's label is an `Icon` (the part's number, its kind and ink);
+`draw_column_number` returns where it drew each, kept in `Screen::icon_spots` (moved to the stage's
+pixels for a box) for `Screen::icon_hit`, which the app checks before `column_label_hit` and
+answers as a click on the part's notes (`App::show_part`). Auto-fit keeps the sections of up to `FITTED_KEPT`
 choices of parts, as the boxes ask for theirs every frame. A click is a `PartsHit`, worked out from the same
 layout that draws it.
 
