@@ -113,6 +113,11 @@ of a solo, lights no keys.
   lanes and their pads, the keys the notes light and the colors in the Parts panel, so everything
   still matches.
   Start with `--soft-colors on` to have it on from the start.
+- **Note strength** in the View panel has the falling notes say how hard each is struck, as the
+  drum lanes always do: a triangle across the top of a strong note, and, when the colors are by
+  pitch, a soft note lifted toward white. By part, every note of a part is one color, so only the
+  triangle is drawn; a lighter note there could be read as another part. Off at first; start with
+  `--note-strength on` to have it on.
 
 ### One part at a time
 

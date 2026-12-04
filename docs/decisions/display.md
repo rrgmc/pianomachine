@@ -294,6 +294,27 @@ on a light color. A note sounding lights its edge white, twice as thick (a dark 
 on a fill too light for white): the lighter shade of the note's own color it had been lit with
 stood out on a dimmed note, but hardly on a full one.
 
+## A note can say how hard it is struck, as a drum hit does
+
+**The falling notes can show the three levels of [a drum hit](#drums-fall-in-lanes-beside-the-keyboard): the View panel's
+Note strength, or `--note-strength on|off`, remembered as the other switches are** (2026-12-04).
+The levels had been the drum lanes' alone, where ghost notes and accents are half of how a groove
+is played; a melody's dynamics are as much of how it is played, and nothing on the screen said
+anything about them.
+
+- **A strong note is marked by the same triangle a strong hit is**, across the top of its box, in
+  the ink its name is written in, so the mark and the letter read as one hand. The shape says it
+  without touching the fill, which is what tells the pitch.
+- **A soft note is lifted toward white, never darkened** (by 0.35). Darkening is what the drum
+  lanes do, but a lane's color is its drum, while a note's is its pitch and the stage behind it is
+  dark: a darker note is simply harder to see, which is the opposite of what the level is for.
+- **Only where the colors are the pitches'** is a soft note lifted. By pitch there are twelve
+  fixed colors, and a pale one is still read as its pitch class; by part the colors are whatever
+  the parts were given, so a lifted note of one part can land on another part's color. By part
+  only the triangle is drawn, and a soft note is drawn as a normal one.
+- **Off at first**: the colors, the names and the lit edge already carry what a note is, and the
+  extra mark is for someone working on dynamics.
+
 ## A piano roll for every melodic part, behind a view per part
 
 **Every melodic part is drawn as a piano roll in v1: notes falling over a keyboard**, whatever the

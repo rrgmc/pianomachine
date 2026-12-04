@@ -31,6 +31,8 @@ pub struct Controls {
     pub scheme: Scheme,
     /// Whether the note colors are softened, in every scheme.
     pub soft_colors: bool,
+    /// Whether the falling notes say how hard they are struck.
+    pub note_strength: bool,
     /// The position, in microseconds.
     pub now_us: u64,
     /// The song's length, in microseconds.
@@ -94,6 +96,8 @@ pub enum ControlHit {
     Scheme(Scheme),
     /// The note colors softened or at full brightness, as F3.
     SoftColors,
+    /// The falling notes saying how hard they are struck, or not, as the View panel's line.
+    NoteStrength,
     /// The seek bar, at this position in microseconds.
     Seek(u64),
     /// A packaged song's parts by channel or curated, as `C`.

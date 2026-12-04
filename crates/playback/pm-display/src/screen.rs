@@ -229,6 +229,10 @@ pub struct Shown<'a> {
     /// Whether the note colors are softened, in every scheme: each note, drum hit and lit key
     /// drawn at [`crate::color::SOFT`] of its color's own brightness.
     pub soft_colors: bool,
+    /// Whether a note says how hard it is struck: a strong note marked by a triangle across the
+    /// top of its box, and, where the colors are the pitches', a soft one lifted toward white.
+    /// The drum lanes show it whatever this says.
+    pub note_strength: bool,
     /// Which chords the columns show: none, the song's chart, or those
     /// detected from each part's notes.
     pub roll_chords: RollChords,
@@ -2705,6 +2709,7 @@ impl Screen {
                         .flatten(),
                 },
                 keys,
+                strength: shown.note_strength,
                 // The last list is the notes in no part, so it is never the part picked out.
                 faded: match shown.spotlight {
                     Some((picked, strength)) if picked != part => strength,
@@ -4356,6 +4361,7 @@ mod tests {
             played_chord: None,
             scheme: Scheme::default(),
             soft_colors: false,
+            note_strength: false,
             held: 0,
             held_drums: 0,
             drums_always: false,
@@ -4412,6 +4418,7 @@ mod tests {
             played_chord: None,
             scheme: Scheme::default(),
             soft_colors: false,
+            note_strength: false,
             held: 0,
             held_drums: 0,
             drums_always: false,
@@ -4565,6 +4572,7 @@ mod tests {
             played_chord: None,
             scheme: Scheme::default(),
             soft_colors: false,
+            note_strength: false,
             held: 0,
             held_drums: 0,
             drums_always: false,
@@ -4725,6 +4733,7 @@ mod tests {
             played_chord: None,
             scheme: Scheme::default(),
             soft_colors: false,
+            note_strength: false,
             held: 0,
             held_drums: 0,
             drums_always,
@@ -4816,6 +4825,7 @@ mod tests {
                 played_chord: None,
                 scheme: Scheme::default(),
                 soft_colors: false,
+                note_strength: false,
                 held: 0,
                 held_drums: 0,
                 // The strip is there whether or not a drum part is played, so the two can be
@@ -5034,6 +5044,7 @@ mod tests {
             played_chord: None,
             scheme: Scheme::default(),
             soft_colors: false,
+            note_strength: false,
             held: 0,
             held_drums: 0,
             drums_always: false,
