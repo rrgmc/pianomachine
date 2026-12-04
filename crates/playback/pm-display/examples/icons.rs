@@ -12,11 +12,11 @@
 //! nothing else does. The `.ico` writer is the Package Builder's (`examples/builder-icon.rs`): 32-bit BMP
 //! frames below 128 and PNG frames from 128 up.
 
-use std::io::Write;
 use std::path::PathBuf;
 
 use anyhow::{Context, Result};
 use pm_display::icon::{self, Program};
+use pm_display::png;
 
 fn main() -> Result<()> {
     let dir = PathBuf::from(
@@ -28,11 +28,11 @@ fn main() -> Result<()> {
 
     for program in Program::ALL {
         let name = program.name();
-        let big = png(256, &icon::rgba(program, 256))?;
+        let big = png::encode(256, 256, &icon::rgba(program, 256));
         std::fs::write(dir.join(format!("{name}-256.png")), &big)?;
         // The iPad's home screen icon: one 1024 px picture, which iOS scales down itself.
         if program == Program::App {
-            let ios = png(1024, &icon::rgba(program, 1024))?;
+            let ios = png::encode(1024, 1024, &icon::rgba(program, 1024));
             std::fs::write(dir.join(format!("{name}-1024.png")), &ios)?;
         }
 
@@ -41,13 +41,13 @@ fn main() -> Result<()> {
             .map(|&size| {
                 let rgba = icon::rgba(program, size);
                 let data = if size >= 128 {
-                    png(size, &rgba)
+                    png::encode(size, size, &rgba)
                 } else {
-                    Ok(bmp(size, &rgba))
+                    bmp(size, &rgba)
                 };
-                data.map(|data| (size, data))
+                (size, data)
             })
-            .collect::<Result<_>>()?;
+            .collect();
         std::fs::write(dir.join(format!("{name}.ico")), ico(&frames))?;
         println!("wrote {name}.ico and {name}-256.png in {}", dir.display());
     }
@@ -97,33 +97,4 @@ fn bmp(size: u32, rgba: &[u8]) -> Vec<u8> {
     }
     out.resize(out.len() + (mask_row * size) as usize, 0);
     out
-}
-
-/// A PNG of an RGBA image.
-fn png(size: u32, rgba: &[u8]) -> Result<Vec<u8>> {
-    let mut raw = Vec::with_capacity(rgba.len() + size as usize);
-    for row in rgba.chunks_exact(size as usize * 4) {
-        raw.push(0); // no filter
-        raw.extend_from_slice(row);
-    }
-    let mut z = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::best());
-    z.write_all(&raw)?;
-    let data = z.finish()?;
-
-    let mut header = Vec::new();
-    header.extend_from_slice(&size.to_be_bytes());
-    header.extend_from_slice(&size.to_be_bytes());
-    header.extend_from_slice(&[8, 6, 0, 0, 0]); // 8 bits, RGBA, deflate, no filter set, no interlace
-
-    let mut out = b"\x89PNG\r\n\x1a\n".to_vec();
-    for (kind, body) in [(b"IHDR", &header), (b"IDAT", &data), (b"IEND", &Vec::new())] {
-        out.extend_from_slice(&(body.len() as u32).to_be_bytes());
-        out.extend_from_slice(kind);
-        out.extend_from_slice(body);
-        let mut crc = crc32fast::Hasher::new();
-        crc.update(kind);
-        crc.update(body);
-        out.extend_from_slice(&crc.finalize().to_be_bytes());
-    }
-    Ok(out)
 }
