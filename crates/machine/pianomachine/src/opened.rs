@@ -5,8 +5,14 @@
 //! A `.pmpkg` is **added**: copied into the data folder's packages folder, where the catalog reads
 //! it from then on, as KaraokeMachine installs a double-clicked `.kmpkg`. Anything else is played
 //! as a loose MIDI or KAR file.
+//!
+//! **Packages chosen with Install wait in a static queue** ([`open_package`], [`take_opened`]),
+//! as KaraokeMachine's do: SDL's file dialog answers on a thread of its own on Windows, and iOS's
+//! document picker answers through `pm_machine_open_package`, and neither can reach the app. The
+//! main loop drains the queue once a frame into the same [`place_package`] a drop reaches.
 
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
 use pm_locale::FluentValue;
 use pm_pkg::Package;
@@ -44,6 +50,28 @@ pub fn dropped_path(filename: &str) -> PathBuf {
         at += 1;
     }
     PathBuf::from(String::from_utf8_lossy(&out).into_owned())
+}
+
+/// Packages chosen since the main loop last looked, oldest first.
+static OPENED: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+
+/// Queues a package the person chose with Install, for the main loop to add within a frame. Call
+/// it on any thread.
+pub fn open_package(path: impl AsRef<Path>) {
+    let path = path.as_ref().to_path_buf();
+    tracing::info!(path = %path.display(), "a package was chosen to install");
+    OPENED
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .push(path);
+}
+
+/// The packages chosen since the last call, oldest first.
+pub(crate) fn take_opened() -> Vec<PathBuf> {
+    let mut opened = OPENED
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    std::mem::take(&mut *opened)
 }
 
 /// Whether `path` names a package rather than a song.
@@ -199,6 +227,22 @@ fn sweep_superseded(dir: &Path, keep: &Path, id: &str) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_chosen_package_is_taken_once_in_the_order_it_came() {
+        // One test owns the static, so no other test can drain it underneath this one.
+        let _ = super::take_opened();
+        super::open_package("first.pmpkg");
+        super::open_package("second.pmpkg");
+        assert_eq!(
+            super::take_opened(),
+            [
+                std::path::PathBuf::from("first.pmpkg"),
+                std::path::PathBuf::from("second.pmpkg")
+            ]
+        );
+        assert!(super::take_opened().is_empty());
+    }
+
     use super::*;
 
     use pm_pkg::{PackageBuilder, PackageMeta, SongEntry};

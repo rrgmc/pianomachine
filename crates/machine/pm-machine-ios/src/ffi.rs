@@ -1,14 +1,16 @@
-//! The C surface: two functions, and nothing that thinks.
+//! The C surface: five functions, and nothing that thinks.
 //!
 //! | C | What it does |
 //! |---|---|
 //! | `pm_machine_configure(support, documents)` | records the container's two folders |
 //! | `pm_machine_set_bluetooth_pairing(show)` | records how to show the system's Bluetooth MIDI pairing |
+//! | `pm_machine_set_package_picker(show)` | records how to show the system's document picker on packages |
+//! | `pm_machine_open_package(path)` | queues a package chosen in that picker |
 //! | `SDL_main(argc, argv)` | runs the app, and does not return until it stops |
 //!
 //! Its pair is `include/pm_machine.h`, hand-written; `tests/header_matches.rs` stops the two
-//! drifting. KaraokeMachine's third, `km_machine_open_package`, serves its own file picker, which
-//! PianoMachine has none of yet: a package opened from the Files app arrives as SDL's drop event.
+//! drifting. `pm_machine_open_package` is KaraokeMachine's `km_machine_open_package`: the song
+//! list's Install shows the shell's document picker, and each file chosen comes back through it.
 //!
 //! **Every export catches its own panic.** An `extern "C"` function aborts the process on a panic
 //! crossing it, which looks like the app vanishing; caught, the panic hook's report reaches the log
@@ -89,6 +91,41 @@ pub extern "C" fn pm_machine_set_bluetooth_pairing(show: Option<extern "C" fn()>
         if let Some(show) = show {
             pianomachine::ioscfg::publish_bluetooth_pairing(show);
         }
+    });
+}
+
+/// Records the shell's function that shows the system's document picker on packages; `NULL` is
+/// none. Call it before `SDL_main`.
+#[expect(
+    unsafe_code,
+    reason = "exporting the C symbol the shell links against; the body touches no raw pointer"
+)]
+#[unsafe(no_mangle)]
+pub extern "C" fn pm_machine_set_package_picker(show: Option<extern "C" fn()>) {
+    guard("set_package_picker", (), || {
+        if let Some(show) = show {
+            pianomachine::ioscfg::publish_package_picker(show);
+        }
+    });
+}
+
+/// Installs a package the person chose in the shell's document picker.
+///
+/// Queued for the main loop, which adds it as it adds a dropped file. Call it on any thread, while
+/// the app runs.
+///
+/// # Safety
+///
+/// `path` must be `NULL` or a valid NUL-terminated string alive for the call.
+#[expect(
+    unsafe_code,
+    reason = "exporting the C symbol the shell calls, and reading the path it passes"
+)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn pm_machine_open_package(path: *const c_char) {
+    guard("open_package", (), || match unsafe { read(path) } {
+        Some(path) => pianomachine::ioscfg::open_package(path),
+        None => tracing::warn!("the shell chose a package and passed no path"),
     });
 }
 

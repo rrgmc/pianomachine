@@ -103,6 +103,15 @@ always); on iOS that is `idleTimerDisabled`.
   (`touch::Fling`): `Press` keeps the finger's speed, smoothed over its last moves, and the app
   steps the fling once a frame, scrolling what the finger scrolled until the speed falls under
   20 points a second; it keeps 13.5% of its speed a second, near iOS's own. A new press stops it.
+- **Install shows the system's document picker**, which SDL has none of on iOS: `main.m` hands
+  `pm_show_package_picker` down through `pm_machine_set_package_picker`, and the song list offers
+  Install only once it has (`ioscfg::has_package_picker`). It presents
+  `UIDocumentPickerViewController` on the `.pmpkg` type, as a copy, several at once, queued on the
+  main queue as the pairing sheet is. Each file chosen goes to `pm_machine_open_package`, which
+  queues it in `opened::open_package`; the main loop drains the queue each frame into
+  `App::add_package`, the same as a drop. The picker's delegate is kept alive as the picker's
+  associated object, since the picker holds it weakly. `UniformTypeIdentifiers` is linked for
+  `UTType`. Not yet tried on a device (2026-12-05).
 - **The empty song list points to the Files app**, where packages are copied in, on a device
   (`ON_SCREEN_KEYBOARD`); a desktop names the packages folder.
 - **A tap on the title goes back to the song list**, behind a ‹, as Esc does.

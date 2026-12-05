@@ -79,6 +79,7 @@ browser-unplayable-why = Não toca: { $problem }
 browser-back = Voltar à música
 browser-open-file = Abrir um arquivo
 browser-folders = Pasta
+browser-install = Instalar
 browser-all = Todas
 browser-recent = Recentes
 browser-column-title = Título

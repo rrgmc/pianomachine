@@ -75,3 +75,32 @@ pub fn show_bluetooth_pairing() {
         show();
     }
 }
+
+/// The shell's way to show the system's document picker on packages, once it has handed one down.
+static PACKAGE_PICKER: OnceLock<extern "C" fn()> = OnceLock::new();
+
+/// Records how the shell shows the system's document picker on `.pmpkg` files: on iOS,
+/// `UIDocumentPickerViewController`, which reaches every file provider the device has (iCloud
+/// Drive, Google Drive, Dropbox, OneDrive…). Each file chosen comes back through
+/// [`open_package`].
+///
+/// Called by `pm_machine_set_package_picker` before SDL starts; a second call keeps the first.
+pub fn publish_package_picker(show: extern "C" fn()) {
+    if PACKAGE_PICKER.set(show).is_err() {
+        tracing::warn!("the package picker was handed down twice; keeping the first");
+    }
+}
+
+/// Whether this device can show a document picker for packages: the shell handed down a way to.
+pub fn has_package_picker() -> bool {
+    PACKAGE_PICKER.get().is_some()
+}
+
+/// Shows the system's document picker on packages; nothing where there is none.
+pub fn show_package_picker() {
+    if let Some(show) = PACKAGE_PICKER.get() {
+        show();
+    }
+}
+
+pub use crate::opened::open_package;
