@@ -206,8 +206,8 @@ use pm_audio::{AudioOutput, Command};
 use pm_display::battery::Battery;
 use pm_display::{
     BrowserFrame, BrowserHit, BrowserLayout, BrowserView, ControlHit, Controls, DrumLane,
-    DrumLanes, HelpSection, HelpSheet, LyricsView, Overlay, PartLine, Scheme, Screen, Shown,
-    SongFilter, Text, draw_browser,
+    DrumLanes, HelpSection, HelpSheet, LyricsView, Overlay, PartLine, PlayedChords, Scheme, Screen,
+    Shown, SongFilter, Text, draw_browser,
 };
 use pm_display::{
     ChoiceHit, ColorOpen, ColumnLine, ColumnOf, ColumnsHit, ColumnsLayout, ColumnsView, Every,
@@ -581,6 +581,19 @@ fn split_name(key: u8) -> String {
         pm_display::keyboard::note_name(key),
         i16::from(key / 12) - 1
     )
+}
+
+/// Names the chords held on either side of `split`: the keys below `split` (left hand) and the
+/// keys at or above `split` (right hand).
+fn split_played_chords(held: u128, split: u8) -> (Option<String>, Option<String>) {
+    let below = if split < 128 {
+        (1u128 << split) - 1
+    } else {
+        u128::MAX
+    };
+    let left = pm_song::name_held(held & below).map(|c| c.to_string());
+    let right = pm_song::name_held(held & !below).map(|c| c.to_string());
+    (left, right)
 }
 
 /// A keyboard from its lowest key to its highest, said in full: `61 keys, C2 to C7`.
@@ -2216,7 +2229,7 @@ impl Loaded {
             grid: ColumnGrid::of(self.columns, 0),
             of_row: None,
             last_chord: false,
-            played_chord: None,
+            played_chords: None,
             input_keys: None,
             song: &self.song,
             parts: &self.parts,
@@ -2711,8 +2724,9 @@ struct App {
     /// How much later than the sound measured the falling notes land, in milliseconds (the
     /// Settings panel): see [`Clock`].
     note_timing_ms: i16,
-    /// That chord as it was last named, kept so a frame draws a string it does not make.
-    played_chord_name: Option<String>,
+    /// The chords last named for the left and right hands, kept so a frame draws strings it does
+    /// not allocate.
+    played_chord_names: (Option<String>, Option<String>),
     /// Whether falling notes carry their note's name.
     note_names: bool,
     /// Whether every note of a run of one key is named, not only the first.
@@ -4968,7 +4982,10 @@ impl App {
             grid_speed: self.grid_speed,
             grid: self.shape(),
             last_chord: self.last_chord,
-            played_chord: self.played_chord_name.as_deref(),
+            played_chords: self.played_chord.then_some(PlayedChords {
+                left: self.played_chord_names.0.as_deref(),
+                right: self.played_chord_names.1.as_deref(),
+            }),
             input_keys: self.input_range(),
             ..l.shown(
                 &self.practice,
@@ -6386,7 +6403,7 @@ impl App {
         let on = self.played_chord;
         self.remember(|s| s.display.played_chord = on);
         if !on {
-            self.played_chord_name = None;
+            self.played_chord_names = (None, None);
         }
         self.notify(say(if on {
             "notice-played-chord-on"
@@ -6433,19 +6450,18 @@ impl App {
         ));
     }
 
-    /// Names the chord the left hand holds on the MIDI instrument, from `held`, one bit per key:
-    /// the keys under the split, as [`pm_song::name_held`] names them. Nothing while the setting
-    /// is off, and nothing where they spell no chord.
+    /// Names the chords held on either side of the split on the MIDI instrument, from `held`, one
+    /// bit per key: the keys below the split (left hand) and the keys at or above it (right hand),
+    /// as [`pm_song::name_held`] names them. Nothing while the setting is off, and nothing where a
+    /// side's keys spell no chord.
     fn name_played_chord(&mut self, held: u128) {
-        let name = self
-            .played_chord
-            .then(|| {
-                let below = (1u128 << self.chord_split) - 1;
-                pm_song::name_held(held & below).map(|c| c.to_string())
-            })
-            .flatten();
-        if name != self.played_chord_name {
-            self.played_chord_name = name;
+        let names = if self.played_chord {
+            split_played_chords(held, self.chord_split)
+        } else {
+            (None, None)
+        };
+        if names != self.played_chord_names {
+            self.played_chord_names = names;
         }
     }
 
@@ -8427,7 +8443,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         input_last: args.input_last,
         chord_split: args.chord_split,
         note_timing_ms: args.note_timing_ms,
-        played_chord_name: None,
+        played_chord_names: (None, None),
         note_names: args.note_names,
         repeated_names: args.repeated_names,
         auto_fit: args.auto_fit,
@@ -10241,5 +10257,28 @@ mod tests {
         loaded.rotate_columns(false).unwrap();
         assert!(loaded.column_is_hidden(0));
         assert!(!loaded.column_is_hidden(1));
+    }
+
+    #[test]
+    fn played_chords_are_named_independently_on_both_sides_of_the_split() {
+        let mask = |keys: &[u8]| keys.iter().fold(0u128, |m, &k| m | (1u128 << k));
+        // Split at middle C (60): C major in left hand (C3, E3, G3), Am in right hand (A4, C5, E5).
+        let both = mask(&[48, 52, 55, 69, 72, 76]);
+        assert_eq!(
+            split_played_chords(both, 60),
+            (Some("C".to_owned()), Some("Am".to_owned()))
+        );
+        // The split key itself (60 = C4) belongs to the right hand.
+        let right_from_split = mask(&[60, 64, 67]);
+        assert_eq!(
+            split_played_chords(right_from_split, 60),
+            (None, Some("C".to_owned()))
+        );
+        // A single melody note on the right does not disturb the left hand's chord, and stays unnamed.
+        let left_plus_melody = mask(&[48, 52, 55, 72]);
+        assert_eq!(
+            split_played_chords(left_plus_melody, 60),
+            (Some("C".to_owned()), None)
+        );
     }
 }
