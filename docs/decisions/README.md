@@ -58,7 +58,8 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [Auto-fit: the keys can follow the song, in sections of fifteen seconds](display.md#auto-fit-the-keys-can-follow-the-song-in-sections-of-fifteen-seconds)
 - [The keyboard leaves out stray notes](display.md#the-keyboard-leaves-out-stray-notes)
 - [Drums are a row of pads, and fall in tracks only on a lane of their own](display.md#drums-are-a-row-of-pads-and-fall-in-tracks-only-on-a-lane-of-their-own)
-- [A note's color is its pitch class](display.md#a-notes-color-is-its-pitch-class)
+- [A note's color is its pitch class](display.md#a-notes-color-is-its-pitch-class), or its
+  octave in a third scheme
 - [Every note color can be drawn softer](display.md#every-note-color-can-be-drawn-softer)
 - [Lyrics are shown as KaraokeMachine shows them](display.md#lyrics-are-shown-as-karaokemachine-shows-them)
 - [The lyrics are a line of the parts list, and can have a lane of their own](display.md#the-lyrics-are-a-line-of-the-parts-list-and-can-have-a-lane-of-their-own)

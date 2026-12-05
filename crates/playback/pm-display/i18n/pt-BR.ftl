@@ -44,8 +44,10 @@ screen-grid-effects = Efeitos
 
 scheme-pitch-label = Nota
 scheme-part-label = Parte
+scheme-octave-label = Oitava
 scheme-pitch-name = por nota
 scheme-part-name = por parte
+scheme-octave-name = por oitava
 
 ## As pistas de bateria
 

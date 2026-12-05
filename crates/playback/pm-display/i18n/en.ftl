@@ -52,8 +52,10 @@ screen-grid-effects = Effects
 
 scheme-pitch-label = Pitch
 scheme-part-label = Part
+scheme-octave-label = Octave
 scheme-pitch-name = by pitch class
 scheme-part-name = by part
+scheme-octave-name = by octave
 
 ## The drum tracks, and their finer sounds when the drums are alone
 

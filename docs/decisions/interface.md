@@ -934,12 +934,13 @@ than 100%, and it carries from song to song. `--click-volume PERCENT` sets it at
 **`L` hides and shows the lyrics** (2026-11-30). `--lyrics on|off` sets them at the start
 (2026-12-01; `Shift+L` and `--lyrics top|middle` went with the lyrics over the notes).
 
-**F1 and F2 each choose a color scheme**, naming it briefly on the screen: pitch class, part
-(2026-12-01; F1 to F4 until the octave and hand schemes went, the same day; until then `C`
-cycled them, 2026-11-30). One key per scheme
+**F1, F2 and F4 each choose a color scheme**, naming it briefly on the screen: pitch class, part,
+octave (2026-12-05; F1 and F2 from 2026-12-01; F1 to F4 until the octave and hand schemes went,
+that day; until then `C` cycled them, 2026-11-30). The octave scheme takes F4 because F3 was
+already Softer colors, which players have learned. One key per scheme
 reaches any of them in one press, without stepping through the others or knowing which is next;
 the F keys were free, sit in a row in the schemes' order, and leave the letters for switches.
-`--colors pitch|part` sets it at the start. The scheme carries from song to song.
+`--colors pitch|part|octave` sets it at the start. The scheme carries from song to song.
 
 ## The practice aids with the mouse
 
