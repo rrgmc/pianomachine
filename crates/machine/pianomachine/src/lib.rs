@@ -2827,12 +2827,28 @@ impl App {
     }
 
     /// A finger held down at `(x, y)`, in pixels, long enough to be a long press: on Show every
-    /// part it is the right-click there. Whether it acted, so lifting the finger clicks nothing.
+    /// part, and on the slim panel's role button, it is the right-click there. Whether it acted,
+    /// so lifting the finger clicks nothing.
     fn long_press(&mut self, (x, y): (f32, f32)) -> bool {
         if self.browsing || self.list_open() || self.loaded.is_none() {
             return false;
         }
-        if self.song_frame().hit(x, y) != Some(FrameHit::Every) {
+        let frame = self.song_frame();
+        // The panel takes the press where it lies, as a right-click there does, so a press on a
+        // part's row never reaches the screen under it.
+        if self.keys_page.is_none()
+            && self.views_menu.is_none()
+            && self.favorites_menu.is_none()
+            && let Some(parts) = self.parts_panel(&frame)
+            && parts.covers(x, y)
+        {
+            if let Some(PartsHit::Open(part)) = parts.hit(x, y) {
+                self.toggle_solo(part);
+                return true;
+            }
+            return false;
+        }
+        if frame.hit(x, y) != Some(FrameHit::Every) {
             return false;
         }
         self.every_right_click();
@@ -4113,7 +4129,9 @@ impl App {
     /// A right-click on the Parts panel's `hit`: on a cell of the grid picker, lays the columns
     /// out in that shape even where parts stand past it, which a left-click refuses; on a part's
     /// Play or Shown button, gives the part that role and takes every other part on its column
-    /// off the screen, keeping whether each is heard. Any other button does nothing.
+    /// off the screen, keeping whether each is heard; on the slim panel's role button, which a
+    /// left-click opens the part's line with, turns the part's Solo on or off. Any other button
+    /// does nothing.
     fn parts_right_click(&mut self, hit: PartsHit) {
         // A cell is an edit like any other, and leaves the picker open.
         if !matches!(hit, PartsHit::Grid { .. }) {
@@ -4131,6 +4149,9 @@ impl App {
             PartsHit::LyricsColumn => {
                 return self.change_columns(Loaded::lyrics_new_column);
             }
+            // The one button a row of the slim panel ends in: Solo is otherwise two clicks away,
+            // behind the line the button opens.
+            PartsHit::Open(part) => return self.toggle_solo(part),
             PartsHit::Role(part, role @ (Role::Play | Role::Shown)) => (part, role),
             _ => return,
         };

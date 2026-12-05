@@ -134,6 +134,19 @@ and close it** (2026-12-02; replaces Tab stepping through whole, slim and closed
 doing two things was found confusing in use, and a tablet needs a button anyway. The slim panel
 is remembered while the panel is closed.
 
+**A hold on the slim panel's role button, or a right-click, turns the part's Solo on and off**
+(2026-12-04). Solo is the one switch a player reaches for while a song plays, to hear a hand on
+its own, and in the slim panel it sat behind the line the role button opens: two taps to turn on
+and two to turn off, on the layout a tablet opens with. The row's own button is where the hand
+already is, and it is the row's only button, so the gesture has nowhere else to land. A plain
+click still opens and closes the part's line, so nothing is taken away. A long press is half a
+second and acts while the finger is still down, as [Show every
+part's](#show-every-part-is-a-picture-in-the-title-row-left-of-parts-a-right-click-on-it-or-a-long-press-on-a-touch-screen-shows-the-every-column-alone)
+does, and lifting the finger then clicks nothing. The small pair of headphones beside the part's
+light already says a part is soloed, so the press has an answer without the line being opened. The
+whole panel's rows keep Solo as a button of its own, where there is room for one, and the roles
+there keep their right-click.
+
 **The slim panel keeps the columns, and each part's controls open on a line under it**
 (2026-12-02; amends the entry below). A part's row ends in a **⋯** button that opens a line under
 the row with its roles as pictures, its column chip and Solo; any number of parts can be open, and
