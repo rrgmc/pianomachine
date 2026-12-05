@@ -178,7 +178,9 @@ the box is the notes coming down; where a key or a note is too small for its let
 without one. In a grid of many small boxes the keyboards shrink further, down to a thin strip, so
 that the notes keep the room. A box is only as wide as its own keys, and the grid only as wide as
 its boxes, so where you are playing columns of your own they take the width the grid does not
-need. The drums take no box
+need. How many boxes stand across a row follows from that: with the whole screen to itself the
+grid stands them so that they fill it, and beside your columns it stands them in the narrower
+share it has, never so tightly packed that a box loses the notes coming over its keys. The drums take no box
 and no lanes: they are a row of **drum pads** across the foot of the grid, a band one line of
 text tall, each pad lighting up while its drum is being hit, so you can see what the kit is doing
 without giving it a quarter of the screen. Nothing falls into them. A pad carries its drum's name,

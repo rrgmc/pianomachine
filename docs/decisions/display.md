@@ -288,6 +288,19 @@ own parts (its own auto-fit too), and its name over it, so the arrangement reads
   seeing far ahead, is the player's to choose.
 - The boxes are laid out in rows nearest a shape wider than tall (1.6 to 1), with full rows
   preferred, and a short last row sharing the whole width. The lyrics stay one row over them.
+  - **The shape is judged on the box as it is drawn, not on the room it is given** (2026-12-04):
+    a box is never wider than its own keys need, and that cap was left out of the choice. Six
+    kinds on a wide stage stood two across in boxes trimmed to half the room, a third of the
+    screen left dark, and two arrangements often came out so close that the lyrics row or a
+    pad row decided between them: a grid that jumped from two across to one as a column was
+    added beside it, for no reason the player could see.
+  - **Alone on the screen, width left over counts against an arrangement**, as a share of the
+    room. Beside the columns played, width the grid does not take is theirs, so it costs the
+    grid nothing; alone, it is only dark, and an arrangement that fills the stage is worth boxes
+    further off the shape.
+  - **A box is laid out no shorter than a keyboard and three times that of notes over it.** The
+    notes coming are what a box is read for, and a row of boxes too short for them is taken only
+    when no arrangement keeps them. This is what caps the rows, rather than a number of rows.
 
 **Beside the parts' own columns, the every column is framed in its own color** (2026-12-04). Its
 falling notes looked like any other column's, so which was the whole song was told only by the
