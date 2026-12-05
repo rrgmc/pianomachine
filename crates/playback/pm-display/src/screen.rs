@@ -2939,8 +2939,7 @@ impl Screen {
                 } else {
                     (FRect::new(span.x, y, span.w, h), (235, 235, 230))
                 };
-                pen.rect(rect, lit.unwrap_or(base));
-                pen.outline(rect, (60, 60, 66));
+                pen.framed(rect, lit.unwrap_or(base), (60, 60, 66), 1.0);
                 let label = match (lit, span.black) {
                     (Some(color), _) => text_on(color),
                     (None, true) => (150, 150, 158),

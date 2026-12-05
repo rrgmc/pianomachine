@@ -119,7 +119,9 @@ always); on iOS that is `idleTimerDisabled`.
   makes a new buffer (a call into the kernel) each time a frame goes from shapes to text or back:
   hundreds of times a frame, a note and its name, a key and its name. It dropped about two frames
   a second and the falling notes jumped; on OpenGL ES the frame rate holds at sixty. Apple
-  deprecates OpenGL ES but still ships it. Drawing the text after the shapes would let Metal back.
+  deprecates OpenGL ES but still ships it. The stage now draws its notes and keys before their names
+  (see [the display notes](display.md)), but the panels still mix shapes and text; Metal has not
+  been tried again.
 - **The song's time on screen** waits for the audio's first report after Play (half a second on
   the iPad) and is read once per frame, at its start; see the app's `Clock` in
   [the audio notes](audio.md). `RUST_LOG=info,pianomachine::frames=debug` logs how evenly frames
@@ -133,6 +135,10 @@ always); on iOS that is `idleTimerDisabled`.
   after about a second each recording (`--all-processes` still records that second), and wants a
   `devicectl` call just before it to see the iPad at all; `atos` with the app's load address
   (in the trace's `binary` element) names the app's frames.
+  Drawing the stage's names after its shapes (2026-12-05) took the driver's part down by about a
+  third and the main thread by about a tenth, measured on one song with the Parts panel open. A
+  single second's samples vary by a fifth with what the song plays, so compare builds over several
+  recordings of the same scene.
 - **Landscape only**: `SDL_ORIENTATIONS` in the app and the `Info.plist`'s list, since SDL overrules
   the list when it makes the window.
 - **A file opened in the app arrives as a drop event carrying a `file://` URL**, percent-encoded;

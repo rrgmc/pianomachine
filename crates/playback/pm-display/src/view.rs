@@ -521,13 +521,14 @@ impl PartView for PianoRoll {
                 };
             }
             let rect = note_rect(frame, span, note);
-            pen.rect(rect, fill);
-            pen.outline(rect, edge);
-            if sounding && rect.w > 4.0 && rect.h > 4.0 {
-                // A second line inside the first, so the light edge reads at a glance.
-                let inner = FRect::new(rect.x + 1.0, rect.y + 1.0, rect.w - 2.0, rect.h - 2.0);
-                pen.outline(inner, edge);
-            }
+            // A second line inside the first while it sounds, so the light edge reads at a
+            // glance.
+            let lines = if sounding && rect.w > 4.0 && rect.h > 4.0 {
+                2.0
+            } else {
+                1.0
+            };
+            pen.framed(rect, fill, edge, lines);
             // A strong note is marked as a strong hit is, by a triangle across the top of the
             // box: the shape says it without touching the color, which is the note's pitch. It
             // is the white the drum tracks mark a strong hit in, on every note and whatever the
@@ -799,13 +800,14 @@ impl PartView for DrumTracks {
             } else {
                 shade(fill, 0.55)
             };
-            pen.rect(rect, fill);
-            pen.outline(rect, edge);
-            if sounding && rect.w > 4.0 && rect.h > 4.0 {
-                // A second line inside the first, so the lit edge reads at a glance.
-                let inner = FRect::new(rect.x + 1.0, rect.y + 1.0, rect.w - 2.0, rect.h - 2.0);
-                pen.outline(inner, edge);
-            }
+            // A second line inside the first while it sounds, so the lit edge reads at a
+            // glance.
+            let lines = if sounding && rect.w > 4.0 && rect.h > 4.0 {
+                2.0
+            } else {
+                1.0
+            };
+            pen.framed(rect, fill, edge, lines);
             if let Some(mark) = level_mark(rect, level, if sounding { LIT_EDGE } else { 1.0 }) {
                 fill_down_triangle(&mut pen, mark, line);
             }

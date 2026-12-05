@@ -1293,6 +1293,22 @@ impl Shapes {
         );
     }
 
+    /// `r` filled with `fill` inside an edge `lines` pixels wide in `edge`: the same pixels as
+    /// [`Shapes::rect`] and [`Shapes::outline`] each line, in two rectangles rather than one and
+    /// four for each line, which counts on a stage of hundreds of notes.
+    pub(crate) fn framed(&mut self, r: FRect, fill: Rgb, edge: Rgb, lines: f32) {
+        self.rect(r, edge);
+        let inner = FRect::new(
+            r.x + lines,
+            r.y + lines,
+            r.w - 2.0 * lines,
+            r.h - 2.0 * lines,
+        );
+        if inner.w > 0.0 && inner.h > 0.0 {
+            self.rect(inner, fill);
+        }
+    }
+
     /// A quad with per-corner colors `[top_left, top_right, bottom_right, bottom_left]`.
     fn quad_gradient(&mut self, points: [FPoint; 4], colors: [FColor; 4]) {
         for i in [0, 1, 2, 0, 2, 3] {
