@@ -959,11 +959,14 @@ The hand colors stay gone.
   color. Middle C's octave is green; each octave up turns the hue 135° on, eight hues 45° apart
   in an order that puts every pair of neighbors 135° apart, so a B never runs into the C above
   it.
-- **The colors are worked out in OKLCH**: lightness 0.56 at C to 0.92 at B, chroma 0.15 where
+- **The colors are worked out in OKLCH**: lightness 0.54 at C to 0.84 at B, chroma 0.15 where
   sRGB holds it. Every hue then has the same lightness at the same note, which HSV would not
-  give (a yellow C would be far lighter than a blue one). The darkest C is kept at 0.56, not
-  darker, so it stands at a contrast of 3.7 or more against the stage; the cost is steps of
-  about 3% between neighbors, so the letters on a note, not its shade, tell E from F.
+  give (a yellow C would be far lighter than a blue one). The darkest C is kept at 0.54, not
+  darker, so it stands at a contrast of 3.4 or more against the stage; the cost is steps of
+  under 3% between neighbors, so the letters on a note, not its shade, tell E from F.
+- **B stops at 0.84, not near white** (2026-12-05; 0.92 at first, the same day): at 0.92 the
+  gamut leaves so little chroma that every octave's A and B came out nearly white, and the top of
+  an octave no longer said which octave it was.
 - **Sharps are not marked by color**: they sit in the ramp between their neighbors, and a
   black-key note already stands apart by its narrower width.
 - **It is not the default**, and pitch class stays the one the guide teaches: naming the key is

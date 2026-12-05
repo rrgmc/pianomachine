@@ -50,7 +50,7 @@ const OCTAVE_HUE_STEP: f32 = 135.0;
 
 /// The perceived lightness (OKLab L) of each octave's C, its darkest note, and of its B, its
 /// lightest; the notes between climb in even steps. The darkest still stands clear of the stage.
-const OCTAVE_LIGHTNESS: (f32, f32) = (0.56, 0.92);
+const OCTAVE_LIGHTNESS: (f32, f32) = (0.54, 0.84);
 
 /// How colorful an octave's notes are drawn (OKLCH chroma), where the gamut allows.
 const OCTAVE_CHROMA: f32 = 0.15;
