@@ -87,6 +87,7 @@ browser-unplayable-why = Unplayable: { $problem }
 browser-back = Back to the song
 browser-open-file = Open a file
 browser-folders = Folder
+browser-install = Install
 browser-all = All
 browser-recent = Recent
 browser-column-title = Title

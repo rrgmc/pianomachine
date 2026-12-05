@@ -72,7 +72,7 @@ keys-midi-level = the song quieter / louder on the device
 
 ## The song list
 
-songs-keys = Type to search  Arrows choose  Enter play  Ctrl+O open a file  Ctrl+Shift+O a folder  Ctrl+D star  Ctrl+Left/Right filter  Ctrl+Up/Down language of the songs  Esc quit  Ctrl+L language
+songs-keys = Type to search  Arrows choose  Enter play  Ctrl+O open a file  Ctrl+Shift+O a folder  Ctrl+I install packages  Ctrl+D star  Ctrl+Left/Right filter  Ctrl+Up/Down language of the songs  Esc quit  Ctrl+L language
 songs-count = { $shown } of { $total ->
     [one] { $total } song
    *[other] { $total } songs

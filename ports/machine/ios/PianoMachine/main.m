@@ -7,8 +7,8 @@
  *
  *   1. Names the two folders the container gives the app, and creates them.
  *   2. Sets the audio session, which cpal's CoreAudio backend does not do.
- *   3. Calls pm_machine_configure and hands down how to show Bluetooth MIDI pairing, then
- *      SDL_RunApp, which does not return.
+ *   3. Calls pm_machine_configure and hands down how to show Bluetooth MIDI pairing and the
+ *      package picker, then SDL_RunApp, which does not return.
  *
  * SDL's headers are not reachable from this target (SDL is compiled into libpm_machine_ios.a), so
  * the one function needed from it is declared here. It is public SDL 3 API.
@@ -18,6 +18,7 @@
 #import <objc/runtime.h>
 #import <AVFoundation/AVFoundation.h>
 #import <CoreAudioKit/CoreAudioKit.h>
+#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
 #import "pm_machine.h"
 
@@ -147,6 +148,62 @@ static void pm_show_bluetooth_pairing(void) {
     });
 }
 
+/* The package type project.yml exports, so the picker offers only packages. */
+static NSString *const PMPackageType = @"com.rrgmc.pianomachine.pmpkg";
+
+/* Hands each file the picker gives to pm_machine_open_package. */
+@interface PMPackagePicked : NSObject <UIDocumentPickerDelegate>
+@end
+
+@implementation PMPackagePicked
+- (void)documentPicker:(UIDocumentPickerViewController *)controller
+    didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
+    for (NSURL *url in urls) {
+        if (url.isFileURL) {
+            pm_machine_open_package(url.fileSystemRepresentation);
+        }
+    }
+}
+@end
+
+/*
+ * Shows the system's document picker on packages, copied from KaraokeMachine's KMPhoneShell
+ * choosePackage. It reaches every file provider the device has: On My iPad, iCloud Drive, and
+ * Google Drive, Dropbox, OneDrive and the rest once their apps are installed.
+ *
+ * Each file chosen goes to pm_machine_open_package, and the app adds it as it adds a dropped file,
+ * by copying it into its packages folder. A copy is asked for (asCopy), because the original can
+ * sit in a provider that grants access only while it is held open.
+ *
+ * Called by the song list's Install, on SDL's thread, which on iOS is the main thread; queued on
+ * the main queue all the same, as the pairing sheet is.
+ */
+static void pm_show_package_picker(void) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        UIViewController *top = pm_top_view_controller();
+        if (top == nil) {
+            NSLog(@"pianomachine: no view controller to show the package picker over");
+            return;
+        }
+        UTType *type = [UTType typeWithIdentifier:PMPackageType];
+        if (type == nil) {
+            NSLog(@"pianomachine: the system does not know %@, so no picker opens", PMPackageType);
+            return;
+        }
+        UIDocumentPickerViewController *picker =
+            [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:@[ type ]
+                                                                        asCopy:YES];
+        /* The delegate is held by the picker's associated object, as the picker keeps only a weak
+         * reference to it. */
+        PMPackagePicked *picked = [[PMPackagePicked alloc] init];
+        objc_setAssociatedObject(picker, @selector(documentPicker:didPickDocumentsAtURLs:), picked,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        picker.delegate = picked;
+        picker.allowsMultipleSelection = YES;
+        [top presentViewController:picker animated:YES completion:nil];
+    });
+}
+
 int main(int argc, char *argv[]) {
     @autoreleasepool {
         NSString *support = pm_support_dir();
@@ -156,6 +213,7 @@ int main(int argc, char *argv[]) {
         pm_machine_configure(support.fileSystemRepresentation,
                              documents.fileSystemRepresentation);
         pm_machine_set_bluetooth_pairing(pm_show_bluetooth_pairing);
+        pm_machine_set_package_picker(pm_show_package_picker);
     }
     /* Outside the pool: this does not return, so nothing held by it would be drained. */
     return SDL_RunApp(argc, argv, SDL_main, NULL);

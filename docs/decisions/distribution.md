@@ -142,7 +142,8 @@ the command line or a drop; on an iPad Open in is the only way to play one.
 
 ## Opening a package adds it
 
-**A `.pmpkg` given to the app (on its command line, dropped on its window, or double-clicked) is
+**A `.pmpkg` given to the app (on its command line, dropped on its window, double-clicked, or chosen
+with the song list's [Install](interface.md#the-song-list-is-one-list-searched-as-you-type)) is
 copied into the data folder's `packages` folder and its songs listed** (2026-12-01), as
 KaraokeMachine installs a double-clicked `.kmpkg`. Packages are found in that folder
 ([Where packages are found](packaging.md#where-packages-are-found)), so a package opened once is

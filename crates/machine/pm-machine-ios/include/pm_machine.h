@@ -8,7 +8,7 @@
  *
  * THREADING
  *   Call pm_machine_configure on the main thread before SDL_main. SDL_RunApp calls SDL_main on the
- *   thread SDL owns.
+ *   thread SDL owns. pm_machine_open_package may be called on any thread while the app runs.
  *
  * OWNERSHIP
  *   Every string passed in is copied before the call returns. Nothing here returns a pointer.
@@ -45,6 +45,27 @@ void pm_machine_configure(const char *support, const char *documents);
  * Call it before SDL_main. Calling it twice keeps the first.
  */
 void pm_machine_set_bluetooth_pairing(void (*show)(void));
+
+/*
+ * Records the shell's function that shows the system's document picker on .pmpkg files (on iOS,
+ * UIDocumentPickerViewController, which reaches iCloud Drive and every other file provider). The
+ * song list then has an Install button, which calls it on the main thread. NULL is none: the
+ * button is left out.
+ *
+ * Call it before SDL_main. Calling it twice keeps the first.
+ */
+void pm_machine_set_package_picker(void (*show)(void));
+
+/*
+ * Installs a package chosen in the shell's document picker.
+ *
+ *   path  the file's path. The app copies the package into its packages folder, as it does a
+ *         dropped file, so the file may be a temporary copy.
+ *
+ * Queued, and taken by the main loop within a frame. A file that is not a package is refused on
+ * the screen. NULL is logged and ignored.
+ */
+void pm_machine_open_package(const char *path);
 
 /*
  * Runs the app. Does not return until it stops.
