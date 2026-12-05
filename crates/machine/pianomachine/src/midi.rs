@@ -253,6 +253,12 @@ impl MidiState {
         }
     }
 
+    /// Whether an input port is open: a keyboard of the player's own is connected and its keys
+    /// are being read.
+    pub fn input_open(&self) -> bool {
+        matches!(self.midi.input_status(), Status::Connected(_))
+    }
+
     /// The keys held on the input, one bit per key: outside the drum channel, and on it.
     pub fn held(&self) -> (u128, u128) {
         (self.midi.held(), self.midi.held_drums())

@@ -265,6 +265,11 @@ pub struct Shown<'a> {
     /// Keys held on the instrument's drum channel (10), one bit per key: their drum lanes' pads are
     /// marked as held keys are, wherever pads are drawn; otherwise they mark nothing.
     pub held_drums: u128,
+    /// The player's own instrument, from its lowest key to its highest: [a band across the foot
+    /// of the screen](Screen::input_band) draws those keys in full and marks the ones
+    /// [held](Shown::held), so a press the columns' keys do not reach still lands somewhere true.
+    /// `None` when the setting is off, or no MIDI instrument is connected to press them on.
+    pub input_keys: Option<KeyRange>,
     /// Whether [the row of drum pads](Screen::pads_band) is shown across the foot of the screen
     /// whenever the song has drums, whatever is played: every drum hit of the song lights its pad
     /// as it sounds. Off, the row shows only under [the all-parts grid](Shown::every_grid), which
@@ -419,6 +424,19 @@ impl Screen {
     /// The room [the grid's row of drum pads](Screen::pads_strip) keeps above and below a line of
     /// its labels, in pixels: the band is that line and a little more, and no taller.
     const PADS_ROOM: f32 = 9.0;
+    /// The share of the screen's height [the band of the player's own keyboard](Screen::input_band)
+    /// takes, between [`Screen::INPUT_BAND_MIN`] and [`Screen::INPUT_BAND_MAX`] pixels: a smaller
+    /// share than the columns' keys, which it stands under, since across the whole width its keys
+    /// are wide enough to read while short.
+    const INPUT_BAND_SHARE: f32 = 0.10;
+    /// The shortest [that band](Screen::input_band) is drawn, in pixels.
+    const INPUT_BAND_MIN: f32 = 40.0;
+    /// The tallest [that band](Screen::input_band) is drawn, in pixels.
+    const INPUT_BAND_MAX: f32 = 110.0;
+    /// The least that must be left for the notes to fall in, in pixels, for [that
+    /// band](Screen::input_band) to be drawn at all: under it the band is dropped, as the notes
+    /// are what the screen is for.
+    const INPUT_BAND_KEEP: f32 = 220.0;
     /// The order of the boxes of [the grid](Shown::every_grid): the melodic percussion last,
     /// under the rest. The drums themselves have no box, but [a row of
     /// pads](Screen::pads_strip).
@@ -904,14 +922,14 @@ impl Screen {
         // is drawn in what is left, so the band stands under the grid and the columns alike.
         let grid = shown.is_some_and(|s| self.grid_shows(&s));
         let band = shown.and_then(|s| self.pads_band(text, &s, (whole.w, whole.h), grid));
-        let stage = match band {
-            Some((_, row)) => FRect::new(
-                whole.x,
-                whole.y,
-                whole.w,
-                (whole.h - row.h - Self::GRID_GAP).max(1.0),
-            ),
-            None => whole,
+        let pads_taken = band.map_or(0.0, |(_, row)| row.h + Self::GRID_GAP);
+        // Then the player's own keyboard, over the pads and under everything else.
+        let keys_band = shown.and_then(|s| self.input_band(&s, (whole.w, whole.h), pads_taken));
+        let foot = pads_taken + keys_band.map_or(0.0, |row| row.h + Self::GRID_GAP);
+        let stage = if foot > 0.0 {
+            FRect::new(whole.x, whole.y, whole.w, (whole.h - foot).max(1.0))
+        } else {
+            whole
         };
         let cells = shown.and_then(|s| self.grid_cells(text, &s, (stage.w, stage.h)));
         let drawn = if let (Some(s), Some(cells)) = (shown, cells.as_ref()) {
@@ -935,9 +953,11 @@ impl Screen {
         };
         canvas.set_viewport(None);
         drawn?;
-        if let (Some(s), Some((strip, row))) = (shown, band) {
+        if let Some(s) = shown
+            && (band.is_some() || keys_band.is_some())
+        {
             canvas.set_viewport(Some(stage_rect(whole)));
-            // The room above the band in the room's own color, as between the boxes of the grid.
+            // The room above the bands in the room's own color, as between the boxes of the grid.
             canvas.set_draw_color(rgb(Self::GRID_GAP_COLOR));
             canvas.fill_rect(FRect::new(
                 0.0,
@@ -945,7 +965,16 @@ impl Screen {
                 whole.w,
                 (whole.h - stage.h).max(0.0),
             ))?;
-            let drawn = self.draw_band(canvas, text, overlay, (&s, strip, row), now_us);
+            let drawn = keys_band
+                .zip(s.input_keys)
+                .map_or(Ok(()), |(row, range)| {
+                    self.draw_input_band(canvas, range, s.held, row)
+                })
+                .and_then(|()| {
+                    band.map_or(Ok(()), |(strip, row)| {
+                        self.draw_band(canvas, text, overlay, (&s, strip, row), now_us)
+                    })
+                });
             canvas.set_viewport(None);
             drawn?;
         }
@@ -1443,6 +1472,36 @@ impl Screen {
     /// [`Screen::PADS_ROOM`].
     fn pads_h(text: &Text) -> f32 {
         text.small().line_height() + Self::PADS_ROOM
+    }
+
+    /// The band of the player's own keyboard across the foot of a screen `width` by `height`
+    /// pixels, under everything but [the row of drum pads](Screen::pads_band), which has already
+    /// taken `taken` pixels of the foot: [`Screen::INPUT_BAND_SHARE`] of the height, held between
+    /// [`Screen::INPUT_BAND_MIN`] and [`Screen::INPUT_BAND_MAX`].
+    ///
+    /// `None` where the player has no instrument connected ([`Shown::input_keys`]), and where the
+    /// notes would be left under [`Screen::INPUT_BAND_KEEP`] pixels to fall in: the band is worth
+    /// its room only while the screen still does what it is for.
+    fn input_band(&self, shown: &Shown, (width, height): (f32, f32), taken: f32) -> Option<FRect> {
+        shown.input_keys.filter(|range| range.first < range.last)?;
+        let h = (height * Self::INPUT_BAND_SHARE).clamp(Self::INPUT_BAND_MIN, Self::INPUT_BAND_MAX);
+        let foot = taken + h + Self::GRID_GAP;
+        (height - foot >= Self::INPUT_BAND_KEEP)
+            .then(|| FRect::new(0.0, height - taken - h, width, h))
+    }
+
+    /// Draws [the band of the player's own keyboard](Screen::input_band) across `row`: its whole
+    /// range of keys, centered, with the keys held on the instrument marked. No note lights it,
+    /// so it says what the player's hands are doing and nothing else.
+    fn draw_input_band(
+        &self,
+        canvas: &mut WindowCanvas,
+        range: KeyRange,
+        held: u128,
+        row: FRect,
+    ) -> Result<(), sdl3::Error> {
+        let board = Keyboard::centered(range, row.x, row.w, Self::max_white(row.h));
+        self.draw_keyboard(canvas, &board, row.y, row.h, &Lit::default(), held)
     }
 
     /// The drums lit at `now_us` for [a row of pads](Screen::pads_strip): every drum note of the
@@ -4417,6 +4476,7 @@ mod tests {
             note_strength: false,
             held: 0,
             held_drums: 0,
+            input_keys: None,
             drums_always: false,
             auto_fit: false,
             every: false,
@@ -4474,6 +4534,7 @@ mod tests {
             note_strength: false,
             held: 0,
             held_drums: 0,
+            input_keys: None,
             drums_always: false,
             auto_fit: false,
             every: false,
@@ -4628,6 +4689,7 @@ mod tests {
             note_strength: false,
             held: 0,
             held_drums: 0,
+            input_keys: None,
             drums_always: false,
             auto_fit: false,
             muted_lanes: [false; DrumLane::ALL.len()],
@@ -4801,6 +4863,7 @@ mod tests {
             note_strength: false,
             held: 0,
             held_drums: 0,
+            input_keys: None,
             drums_always,
             auto_fit: false,
             every: false,
@@ -4944,6 +5007,7 @@ mod tests {
             note_strength: false,
             held: 0,
             held_drums: 0,
+            input_keys: None,
             drums_always: false,
             auto_fit: false,
             muted_lanes: [false; DrumLane::ALL.len()],
@@ -4951,6 +5015,48 @@ mod tests {
             spotlight: None,
             lyrics_column: None,
         }
+    }
+
+    #[test]
+    fn the_players_own_keyboard_is_a_band_at_the_foot_while_the_screen_has_room_for_it() {
+        let song = Song {
+            notes: vec![note(60, 0)],
+            duration_us: 100_000,
+            ..Song::default()
+        };
+        let parts = Parts::automatic(&song);
+        let screen = Screen::for_song(&song, &parts, 0);
+        let (played, column) = ([true], [0]);
+        let off = kept_shown(&song, &parts, &played, &column, 1, false);
+        assert!(
+            screen.input_band(&off, (1280.0, 700.0), 0.0).is_none(),
+            "no instrument connected, nothing to show"
+        );
+        let on = Shown {
+            input_keys: Some(KeyRange {
+                first: 36,
+                last: 96,
+            }),
+            ..off
+        };
+        let row = screen
+            .input_band(&on, (1280.0, 700.0), 0.0)
+            .expect("a band");
+        assert_eq!(row.w, 1280.0, "across the whole width");
+        assert_eq!(row.h, 70.0, "a tenth of the height");
+        assert_eq!(row.y + row.h, 700.0, "at the foot");
+        let over = screen
+            .input_band(&on, (1280.0, 700.0), 30.0)
+            .expect("a band");
+        assert_eq!(
+            over.y + over.h,
+            670.0,
+            "over the row of drum pads, which took the foot first"
+        );
+        assert!(
+            screen.input_band(&on, (1280.0, 250.0), 0.0).is_none(),
+            "too short a screen keeps its notes falling instead"
+        );
     }
 
     #[test]

@@ -597,7 +597,37 @@ times as wide. The range follows the choice of parts, never the song's progress,
 does not move while the player plays; following the song is a switch of its own, off by default
 (below). Beside other columns, a column with no melodic part played on it is the empty column's octave;
 alone, it keeps the song's keys, so a screen with no part played is the song's keyboard, empty.
-Keys the player presses outside the range are not marked.
+Keys the player presses outside the range are not marked here; [the band of your own
+keyboard](#your-own-keyboard-can-be-a-band-across-the-foot-of-the-screen) marks every one of them.
+
+## Your own keyboard can be a band across the foot of the screen
+
+**With a MIDI instrument connected, a band across the foot of the screen draws your own keyboard in
+full, from its lowest key to its highest, and marks every key you hold** (2026-12-04). The columns'
+keys fit the parts played, so a press outside that fit is not marked there (above), and a player
+whose hands sit an octave below the part saw nothing at all. Folding such a press into the drawn
+range was weighed and refused: it breaks the shape of a chord that straddles the edge, it says you
+played a key you did not, and the chord named above the keys would read the wrong bass. The band
+answers it instead, by giving every press somewhere true to land.
+
+- **The columns keep their rule.** Their keys still fit the parts played, and a press outside them
+  is still unmarked there: what they show is the song's notes, which are right as they are.
+- **Under the columns' keys, over the row of drum pads.** Your hands belong beside the song's keys,
+  where the two can be compared, and the pads stay at the foot, where they have always been.
+- **It takes a tenth of the window, 40 to 110 pixels**, against the 18% the columns' keys take:
+  across the whole width its keys are wide enough to read while short. It is dropped when what
+  would be left for the falling notes is too little.
+- **No note lights it**: it shows what your hands are doing and nothing else. The song's notes
+  are above it.
+- **Its range is set, not guessed**: the usual sizes in the View panel (25 to 88 keys, each from
+  the note a keyboard of that size starts on), `--input-keys C2:C7` at the start, and any range at
+  all in the settings file. Asking for the lowest and highest key and learning the range from them,
+  as Synthesia does, is the better way and is not built yet.
+- **The chord held is still named above the columns' keys**, not above the band: the band is its
+  keys and nothing more, and there is no room above them for a name.
+- Off at first, and remembered when changed. With no MIDI input connected there is nothing to
+  show, so the band is not drawn; the View panel keeps its rows, so a keyboard can be set up
+  before it is plugged in.
 
 ## Auto-fit: the keys can follow the song, in sections of fifteen seconds
 
