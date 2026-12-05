@@ -617,6 +617,18 @@ hand does not change the name. Keys that spell no chord the app knows are left u
 than guessed at, and the lowest key you hold names the bass, so an inversion reads as one
 (`C/E`). It needs a MIDI instrument chosen under **MIDI in**.
 
+**Your own keyboard** (the View panel; off at first, or `--input-keyboard on`) draws every key
+your instrument has as a band across the foot of the screen, under the columns' keys and over the
+row of drum pads, and marks the keys you are holding. The columns' keys fit the parts you play, so
+a key you press outside them is not marked there: this band is where every press of yours lands,
+in its true octave. It is drawn only while a MIDI instrument is chosen under **MIDI in**, and it
+goes when the window is too short to leave the notes room to fall.
+
+Set it to your instrument with **Your keyboard**, under the switch: it steps through the usual
+sizes, 25, 37, 49, 61, 76 and 88 keys, each from the note a keyboard of that size starts on, such
+as *61 keys, C2 to C7*. `--input-keys C2:C7` sets any range at all at the start, by note name or
+by key number (`--input-keys 36:96`), for an instrument that is none of the usual sizes.
+
 **Hit line** (the View panel; off at first, or `--hit-line on`) moves the moment to play from the
 top of the keys to a thin line a little above them: play as a note crosses the line, when its key
 lights up. The note goes on falling to the keys after, so a late press still has it in sight, and so do the
@@ -679,7 +691,9 @@ you play every day is balanced once; `--midi-level 60` sets it for one run witho
 remembered.
 
 **Input.** The keys you press are marked on the on-screen keyboard with an outline and a bar, over
-the color of the note the song plays there. Nothing grades what you play. `--midi-in-channels 1-4`
+the color of the note the song plays there. Nothing grades what you play. Those keys fit the parts
+you play, so a press outside them is not marked there; **Your own keyboard** in the View panel
+draws your whole instrument across the foot of the screen, where every press of yours shows. `--midi-in-channels 1-4`
 reads only those channels: on a Yamaha arranger keyboard, channels 1 to 4 are your hands, so its
 accompaniment style does not light keys.
 

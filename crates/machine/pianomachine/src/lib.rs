@@ -149,6 +149,13 @@
 //! under the split, the left hand's (`--chord-split KEY`, middle C at first). Keys that spell no
 //! chord are left unnamed. See [`pm_song::name_held`].
 //!
+//! **Your own keyboard** (the View panel; off at first, or `--input-keyboard on`) draws every key
+//! your instrument has as a band across the foot of the screen, over the row of drum pads, and
+//! marks the keys you hold on it. The columns' keys fit the parts played, so a press outside them
+//! is not marked there; this band is where every press lands. Its range is one of the usual sizes
+//! (the View panel steps through them) or any range at all with `--input-keys C2:C7`. It is drawn
+//! only while a MIDI input is connected.
+//!
 //! **Ctrl+L**, on either screen, opens the list of languages the app speaks (US English and
 //! Brazilian Portuguese, each named in itself, after the system's): the choice takes effect at
 //! once and is remembered. `--locale TAG` chooses one for a run only, and `--language-list` draws
@@ -378,7 +385,7 @@ const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] 
                      [--column-name C:NAME]... [--speed PERCENT] \
                      [--transpose N] \
                      [--loop A,B] [--metronome] [--no-count-in] [--click-volume PERCENT] \
-                     [--lyrics on|off] [--chords on|off] [--roll-chords off|chart|detected|struck] [--beat-lines on|off] [--hit-line on|off] [--every-grid on|off] [--grid-speed on|off] [--columns-per-row N|all] [--last-chord on|off] [--played-chord on|off] [--chord-split KEY] [--note-timing MS] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--timelines] [--no-timelines] [--drums] \
+                     [--lyrics on|off] [--chords on|off] [--roll-chords off|chart|detected|struck] [--beat-lines on|off] [--hit-line on|off] [--every-grid on|off] [--grid-speed on|off] [--columns-per-row N|all] [--last-chord on|off] [--played-chord on|off] [--chord-split KEY] [--input-keyboard on|off] [--input-keys LOW:HIGH] [--note-timing MS] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--timelines] [--no-timelines] [--drums] \
                      [--colors pitch|part] [--soft-colors on|off] [--note-strength on|off] [--api | --api-port N | --no-api] [SONG.mid | PACKAGE.pmpkg]\n       \
                      pianomachine --screenshot OUT.png|OUT.bmp [--packages DIR]... [--search TEXT] [--song-language TAG] [--song-language-list] \
                      [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--every off|beside|alone] [--columns N] \
@@ -459,6 +466,13 @@ struct Args {
     played_chord: bool,
     /// The key the left hand ends below, for that chord (`--chord-split`).
     chord_split: u8,
+    /// Whether the player's own keyboard is a band across the foot of the screen at the start
+    /// (`--input-keyboard`).
+    input_keyboard: bool,
+    /// The lowest key of that keyboard, and the highest (`--input-keys`).
+    input_first: u8,
+    /// Its highest key.
+    input_last: u8,
     /// How much later than the sound the falling notes land, in milliseconds (`--note-timing`).
     note_timing_ms: i16,
     /// Whether falling notes carry their names at the start.
@@ -555,6 +569,56 @@ fn split_name(key: u8) -> String {
         pm_display::keyboard::note_name(key),
         i16::from(key / 12) - 1
     )
+}
+
+/// A keyboard from its lowest key to its highest, said in full: `61 keys, C2 to C7`.
+fn input_size_name(first: u8, last: u8) -> String {
+    let keys = u32::from(u16::from(last) - u16::from(first) + 1);
+    say_with(
+        "midi-keyboard-size",
+        &[
+            ("keys", keys.into()),
+            ("first", split_name(first).into()),
+            ("last", split_name(last).into()),
+        ],
+    )
+}
+
+/// A key from its number (`36`) or its name with an octave (`C2`); `None` for anything else, or
+/// for a name outside the 128 keys MIDI has.
+fn key_of_name(name: &str) -> Option<u8> {
+    if let Ok(key) = name.parse::<u8>() {
+        return (key < 128).then_some(key);
+    }
+    let name = name.trim();
+    let split = name.find(|c: char| c.is_ascii_digit() || c == '-')?;
+    let (note, octave) = name.split_at(split);
+    let step = match note.to_ascii_uppercase().as_str() {
+        "C" => 0,
+        "C#" | "DB" => 1,
+        "D" => 2,
+        "D#" | "EB" => 3,
+        "E" => 4,
+        "F" => 5,
+        "F#" | "GB" => 6,
+        "G" => 7,
+        "G#" | "AB" => 8,
+        "A" => 9,
+        "A#" | "BB" => 10,
+        "B" => 11,
+        _ => return None,
+    };
+    let octave: i16 = octave.parse().ok()?;
+    let key = (octave + 1) * 12 + step;
+    (0..128).contains(&key).then_some(key as u8)
+}
+
+/// The lowest and highest key of an `--input-keys LOW:HIGH` pair, such as `C2:C7` or `36:96`;
+/// `None` unless both are keys and the first is below the second.
+fn key_range_of(pair: &str) -> Option<(u8, u8)> {
+    let (low, high) = pair.split_once(':')?;
+    let (low, high) = (key_of_name(low)?, key_of_name(high)?);
+    (low < high).then_some((low, high))
 }
 
 /// Keys from a `--held` list such as `60,64,67`, one bit per key.
@@ -689,6 +753,9 @@ fn parse_args(
         last_chord: settings.display.last_chord,
         played_chord: settings.display.played_chord,
         chord_split: settings.display.chord_split,
+        input_keyboard: settings.display.input_keyboard,
+        input_first: settings.display.input_first,
+        input_last: settings.display.input_last,
         note_timing_ms: settings.display.note_timing_ms,
         note_names: settings.display.note_names,
         repeated_names: settings.display.repeated_names,
@@ -952,6 +1019,24 @@ fn parse_args(
                 let (first, last) = settings::CHORD_SPLIT_RANGE.into_inner();
                 args.chord_split = key
                     .with_context(|| format!("--chord-split needs a key from {first} to {last}"))?;
+            }
+            Some("--input-keyboard") => {
+                args.input_keyboard = match it.next().as_ref().and_then(|s| s.to_str()) {
+                    Some("on") => true,
+                    Some("off") => false,
+                    _ => bail!("--input-keyboard needs on or off"),
+                };
+            }
+            Some("--input-keys") => {
+                let keys = it
+                    .next()
+                    .as_ref()
+                    .and_then(|s| s.to_str())
+                    .and_then(key_range_of)
+                    .context(
+                        "--input-keys needs the lowest and highest key, such as C2:C7 or 36:96",
+                    )?;
+                (args.input_first, args.input_last) = keys;
             }
             Some("--chords") => {
                 args.chords = match it.next().as_ref().and_then(|s| s.to_str()) {
@@ -1972,6 +2057,7 @@ impl Loaded {
             of_row: None,
             last_chord: false,
             played_chord: None,
+            input_keys: None,
             song: &self.song,
             parts: &self.parts,
             // Alone, the every column takes the whole width, as with no part played.
@@ -2327,6 +2413,13 @@ struct App {
     played_chord: bool,
     /// The key the left hand ends below, for that chord: only keys under it are read.
     chord_split: u8,
+    /// Whether the player's own keyboard is drawn as a band across the foot of the screen (the
+    /// View panel).
+    input_keyboard: bool,
+    /// The lowest key of that keyboard, and the highest.
+    input_first: u8,
+    /// Its highest key.
+    input_last: u8,
     /// How much later than the sound measured the falling notes land, in milliseconds (the
     /// Settings panel): see [`Clock`].
     note_timing_ms: i16,
@@ -3904,6 +3997,7 @@ impl App {
             every_grid: self.every_grid,
             grid_speed: self.grid_speed,
             played_chord: self.played_chord_setting(),
+            input_keyboard: self.input_keyboard_setting(),
             screen_on: SCREEN_ON_CHOICE.then_some(self.screen_on),
             column_names: self.column_names_shown(),
             bank: self.bank_name.clone(),
@@ -4173,6 +4267,8 @@ impl App {
             SideHit::EveryGrid => self.toggle_every_grid(),
             SideHit::GridSpeed => self.toggle_grid_speed(),
             SideHit::PlayedChord => self.toggle_played_chord(),
+            SideHit::InputKeyboard => self.toggle_input_keyboard(),
+            SideHit::InputSize(larger) => self.step_input_size(larger),
             SideHit::ChordSplit(up) => self.step_chord_split(up),
             SideHit::NoteTiming(later) => self.step_note_timing(later),
             SideHit::ScreenOn(choice) => self.choose_screen_on(choice),
@@ -4268,6 +4364,7 @@ impl App {
             grid: self.shape(),
             last_chord: self.last_chord,
             played_chord: self.played_chord_name.as_deref(),
+            input_keys: self.input_range(),
             ..l.shown(
                 &self.practice,
                 self.lyrics_view(),
@@ -5726,6 +5823,88 @@ impl App {
         if name != self.played_chord_name {
             self.played_chord_name = name;
         }
+    }
+
+    /// The band of the player's own keyboard across the foot of the screen, or not (the View
+    /// panel), remembered.
+    fn toggle_input_keyboard(&mut self) {
+        self.input_keyboard = !self.input_keyboard;
+        let on = self.input_keyboard;
+        self.remember(|s| s.display.input_keyboard = on);
+        self.notify(say(if on {
+            "notice-input-keyboard-on"
+        } else {
+            "notice-input-keyboard-off"
+        }));
+    }
+
+    /// Takes the player's keyboard to the next of [the usual sizes](settings::INPUT_SIZES),
+    /// `larger` or smaller; remembered. A range of its own, set in the settings file or with
+    /// `--input-keys`, steps to the nearest size by how many keys it has.
+    fn step_input_size(&mut self, larger: bool) {
+        let keys = u16::from(self.input_last) - u16::from(self.input_first) + 1;
+        let at = settings::INPUT_SIZES
+            .iter()
+            .position(|(size, first)| u16::from(*size) == keys && *first == self.input_first);
+        let next = match at {
+            Some(at) if larger => (at + 1).min(settings::INPUT_SIZES.len() - 1),
+            Some(at) => at.saturating_sub(1),
+            // Not one of the sizes: the nearest by how many keys it has, then a step from there.
+            None => {
+                let near = settings::INPUT_SIZES
+                    .iter()
+                    .position(|(size, _)| u16::from(*size) >= keys)
+                    .unwrap_or(settings::INPUT_SIZES.len() - 1);
+                if larger { near } else { near.saturating_sub(1) }
+            }
+        };
+        let (size, first) = settings::INPUT_SIZES[next];
+        let last = first.saturating_add(size - 1).min(127);
+        if (first, last) == (self.input_first, self.input_last) {
+            return;
+        }
+        (self.input_first, self.input_last) = (first, last);
+        self.remember(|s| {
+            s.display.input_first = first;
+            s.display.input_last = last;
+        });
+        self.notify(say_with(
+            "notice-input-size",
+            &[("size", input_size_name(first, last).into())],
+        ));
+    }
+
+    /// The keys of the player's own instrument, for [the band across the foot of the
+    /// screen](pm_display::screen::Shown::input_keys): `None` while the setting is off, in a
+    /// build without MIDI, and while no input is connected, since then there is nothing to show.
+    /// A screenshot, which has no MIDI thread, draws it for the keys `--held` gives it.
+    fn input_range(&self) -> Option<pm_display::keyboard::KeyRange> {
+        #[cfg(feature = "midi")]
+        {
+            let reading = match &self.midi {
+                Some(midi) => midi.input_open(),
+                // A screenshot has no MIDI thread: its keys come from `--held`.
+                None => self.screenshot_held.0 != 0,
+            };
+            (self.input_keyboard && reading).then_some(pm_display::keyboard::KeyRange {
+                first: self.input_first,
+                last: self.input_last,
+            })
+        }
+        #[cfg(not(feature = "midi"))]
+        return None;
+    }
+
+    /// What the View panel shows for the player's own keyboard: whether its band is drawn, and
+    /// what it is set to, said in full. `None` without MIDI, where the player has no instrument.
+    fn input_keyboard_setting(&self) -> Option<(bool, String)> {
+        #[cfg(feature = "midi")]
+        return Some((
+            self.input_keyboard,
+            input_size_name(self.input_first, self.input_last),
+        ));
+        #[cfg(not(feature = "midi"))]
+        return None;
     }
 
     /// What the Settings panel shows for the chord played: whether it is named, and the split by
@@ -7482,6 +7661,9 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         columns_grid: ColumnGrid::new(&args.grid),
         last_chord: args.last_chord,
         played_chord: args.played_chord,
+        input_keyboard: args.input_keyboard,
+        input_first: args.input_first,
+        input_last: args.input_last,
         chord_split: args.chord_split,
         note_timing_ms: args.note_timing_ms,
         played_chord_name: None,
@@ -7949,6 +8131,49 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn a_key_is_read_by_its_number_or_by_its_name_with_an_octave() {
+        assert_eq!(key_of_name("36"), Some(36));
+        assert_eq!(key_of_name("C2"), Some(36));
+        assert_eq!(key_of_name("c2"), Some(36));
+        assert_eq!(key_of_name("A0"), Some(21), "the lowest key of a piano");
+        assert_eq!(key_of_name("C8"), Some(108), "and its highest");
+        assert_eq!(key_of_name("Bb3"), Some(58));
+        assert_eq!(key_of_name("A#3"), Some(58), "either spelling");
+        assert_eq!(key_of_name("C-1"), Some(0), "MIDI's own lowest");
+        assert_eq!(key_of_name("H3"), None, "no such note");
+        assert_eq!(key_of_name("C9"), Some(120), "MIDI reaches past a piano");
+        assert_eq!(key_of_name("C10"), None, "past the keys MIDI has");
+        assert_eq!(key_of_name("128"), None);
+
+        assert_eq!(key_range_of("C2:C7"), Some((36, 96)));
+        assert_eq!(key_range_of("36:96"), Some((36, 96)));
+        assert_eq!(key_range_of("C7:C2"), None, "the lowest key comes first");
+        assert_eq!(key_range_of("C2"), None, "two keys, not one");
+    }
+
+    #[test]
+    fn the_players_keyboard_steps_through_the_usual_sizes() {
+        let name = |first, last| input_size_name(first, last);
+        // The size at first: the commonest keyboard there is.
+        assert_eq!(
+            (settings::DEFAULT_INPUT_FIRST, settings::DEFAULT_INPUT_LAST),
+            (36, 96)
+        );
+        for (size, first) in settings::INPUT_SIZES {
+            let last = first + size - 1;
+            assert!(last <= 127, "{size} keys from {first} is a keyboard");
+            assert!(
+                name(first, last).contains(&size.to_string()),
+                "a size says how many keys it has"
+            );
+        }
+        // Each size is larger than the one before it, so stepping reads as a step.
+        for pair in settings::INPUT_SIZES.windows(2) {
+            assert!(pair[0].0 < pair[1].0, "the sizes are in order");
+        }
+    }
 
     #[test]
     fn the_api_is_off_unless_the_setting_or_a_switch_asks_for_it() {

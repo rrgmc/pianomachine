@@ -89,6 +89,10 @@ pub enum SideHit {
     PlayedChord,
     /// The split that says which keys are the left hand, up (`true`) or down a semitone.
     ChordSplit(bool),
+    /// The band of the player's own keyboard across the foot of the screen, on or off.
+    InputKeyboard,
+    /// That keyboard a size larger (`true`) or smaller.
+    InputSize(bool),
     /// The falling notes a step later (`true`) or earlier against the sound.
     NoteTiming(bool),
     /// When the screen is kept from sleeping.
@@ -193,6 +197,10 @@ pub struct PanelState {
     /// says which keys are the left hand, by its name (`C4`). `None` for a build without MIDI,
     /// which has no instrument to hold a chord on.
     pub played_chord: Option<(bool, String)>,
+    /// Whether the player's own keyboard is drawn as a band across the foot of the screen, and
+    /// what it is set to, said in full (`61 keys, C2 to C7`). `None` for a build without MIDI,
+    /// which has no instrument of the player's to draw.
+    pub input_keyboard: Option<(bool, String)>,
     /// The columns' names, by column from 0; empty for one with none.
     pub column_names: Vec<String>,
     /// The bank playing, by name.
@@ -769,6 +777,27 @@ fn view(rows: &mut Rows, state: &PanelState) {
             );
         }
     }
+    // Only where there is an instrument of the player's own to draw.
+    if let Some((on, size)) = &state.input_keyboard {
+        let (board, board_hint) = (w("panel-input-keyboard"), w("panel-input-keyboard-hint"));
+        rows.row(
+            &board,
+            Some(&board_hint),
+            Control::Switch(*on, SideHit::InputKeyboard),
+        );
+        if *on {
+            let (label, hint) = (w("panel-input-size"), w("panel-input-size-hint"));
+            rows.row(
+                &label,
+                Some(&hint),
+                Control::Stepper(
+                    size.clone(),
+                    SideHit::InputSize(false),
+                    SideHit::InputSize(true),
+                ),
+            );
+        }
+    }
     rows.end();
     // The columns' names. How many there are, and Rotate, are in the Parts panel.
     rows.begin();
@@ -1015,6 +1044,7 @@ mod tests {
             }),
             column_names: vec!["Left hand".into()],
             played_chord: Some((true, "C4".into())),
+            input_keyboard: Some((true, "61 keys, C2 to C7".into())),
             language: "English".into(),
             translate_instruments: true,
             views_folder: Some("~/Dropbox/PianoMachine".into()),
@@ -1105,6 +1135,52 @@ mod tests {
         let none = lay_out(&none);
         assert!(!has(&none, SideHit::PlayedChord));
         assert!(has(&none, SideHit::LastChord), "the song's own chord stays");
+    }
+
+    #[test]
+    fn the_band_of_the_players_own_keyboard_has_its_switch_and_its_size() {
+        let state = || {
+            let mut state = PanelState {
+                column_names: vec![String::new(), String::new()],
+                ..PanelState::default()
+            };
+            state.controls.columns = 2;
+            state.played_chord = Some((true, "C4".into()));
+            state.input_keyboard = Some((true, "61 keys, C2 to C7".into()));
+            state
+        };
+        let lay_out = |state: &PanelState| {
+            SidePanelLayout::new(
+                &Text::debug(),
+                (Scale::new(2.0, false), pm_locale::Locale::English),
+                FRect::new(0.0, 100.0, 2560.0, 4000.0),
+                (PanelId::View, true),
+                state,
+                0.0,
+            )
+        };
+        let has = |layout: &SidePanelLayout, hit: SideHit| {
+            layout.rows.widgets.iter().any(|w| w.hit == Some(hit))
+        };
+        let on = lay_out(&state());
+        assert!(has(&on, SideHit::InputKeyboard));
+        assert!(has(&on, SideHit::InputSize(true)));
+
+        let mut off = state();
+        off.input_keyboard = Some((false, "61 keys, C2 to C7".into()));
+        let off = lay_out(&off);
+        assert!(has(&off, SideHit::InputKeyboard), "the switch stays");
+        assert!(
+            !has(&off, SideHit::InputSize(true)),
+            "the size is for when the band is drawn"
+        );
+
+        // A build without MIDI has no instrument of the player's, and no rows for it.
+        let mut none = state();
+        none.input_keyboard = None;
+        let none = lay_out(&none);
+        assert!(!has(&none, SideHit::InputKeyboard));
+        assert!(!has(&none, SideHit::InputSize(true)));
     }
 
     #[test]

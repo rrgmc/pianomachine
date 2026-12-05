@@ -137,6 +137,26 @@ pub const NOTE_TIMING_STEP: i16 = 10;
 /// reaches.
 pub const CHORD_SPLIT_RANGE: std::ops::RangeInclusive<u8> = 21..=108;
 
+/// The usual sizes of a musical keyboard, for [the band of the player's own
+/// keyboard](crate::Args::input_keyboard): how many keys it has, and the key its lowest one is.
+/// The View panel steps through these; any other range at all is set with `--input-keys` or in
+/// the settings file.
+pub const INPUT_SIZES: [(u8, u8); 6] = [
+    (25, 48), // C3 to C5
+    (37, 36), // C2 to C5
+    (49, 36), // C2 to C6
+    (61, 36), // C2 to C7
+    (76, 28), // E1 to G7
+    (88, 21), // A0 to C8
+];
+
+/// The lowest key of the keyboard a player has at first: a 61-key instrument, C2 to C7, the
+/// commonest size.
+pub const DEFAULT_INPUT_FIRST: u8 = 36;
+
+/// Its highest key.
+pub const DEFAULT_INPUT_LAST: u8 = 96;
+
 impl Default for Settings {
     fn default() -> Self {
         Self {
@@ -307,6 +327,13 @@ pub struct DisplaySettings {
     /// The key the left hand ends below, for that chord: only keys under it are read. Middle C
     /// (60) at first.
     pub chord_split: u8,
+    /// Whether the player's own keyboard is drawn as a band across the foot of the screen, every
+    /// key it has, with the keys held on the MIDI instrument marked (the View panel).
+    pub input_keyboard: bool,
+    /// The lowest key of that keyboard, and the highest: a 61-key instrument, C2 to C7, at first.
+    pub input_first: u8,
+    /// Its highest key.
+    pub input_last: u8,
     /// How much later than the sound measured the falling notes reach the keyboard, in
     /// milliseconds; less than none is earlier (the Settings panel). For the delays the app cannot
     /// measure: the display's, Bluetooth headphones', and the person's own feel. 0 at first.
@@ -353,6 +380,9 @@ impl Default for DisplaySettings {
             last_chord: false,
             played_chord: false,
             chord_split: DEFAULT_CHORD_SPLIT,
+            input_keyboard: false,
+            input_first: DEFAULT_INPUT_FIRST,
+            input_last: DEFAULT_INPUT_LAST,
             note_timing_ms: 0,
             screen_on: ScreenOn::default().name().to_owned(),
         }
