@@ -8341,15 +8341,15 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
     let mut window = builder.build().context("opening the window")?;
     pm_display::set_window_icon(&mut window);
     let scale = window.display_scale().max(1.0);
-    let (text, font_problem) = Text::system(TEXT_PT * scale);
-    let (lyric_text, _) = Text::system(TEXT_PT * LYRICS_SCALE * scale);
+    let (text, font_problem) = pm_display::text::system(TEXT_PT * scale);
+    let (lyric_text, _) = pm_display::text::system(TEXT_PT * LYRICS_SCALE * scale);
     let mut canvas = window.into_canvas();
     let mut events = sdl.event_pump().context("SDL events")?;
 
     let (dirs, packages_dir, mut problems) = package_dirs(&args);
-    problems.extend(
-        font_problem.map(|problem| problem.said(pm_display::words::messages(words::locale()))),
-    );
+    problems.extend(font_problem.map(|problem| {
+        pm_display::text::said(&problem, pm_display::words::messages(words::locale()))
+    }));
     let folder = args
         .song_folder
         .clone()

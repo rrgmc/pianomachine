@@ -16,6 +16,8 @@ members = [
     # Turning one into sound and picture.
     "crates/playback/pm-audio",
     "crates/playback/pm-display",
+    # The widgets, pictures and text the screens are built from, kept apart as a library.
+    "crates/playback/pm-ui",
     # The General MIDI bank that comes with the apps.
     "crates/playback/pm-bank",
     # MIDI out and in, for the app's optional `midi` feature.
@@ -47,6 +49,7 @@ pm-pkg = { path = "crates/song/pm-pkg" }
 pm-suitability = { path = "crates/song/pm-suitability" }
 pm-audio = { path = "crates/playback/pm-audio" }
 pm-display = { path = "crates/playback/pm-display" }
+pm-ui = { path = "crates/playback/pm-ui" }
 pm-midi = { path = "crates/playback/pm-midi" }
 pm-bank = { path = "crates/playback/pm-bank" }
 pm-curation = { path = "crates/song/pm-curation" }
