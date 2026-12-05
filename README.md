@@ -19,7 +19,7 @@ the rest of the song plays along as your accompaniment.
 - **All parts at once**, as a grid: a box per kind of instrument, each with its own keyboard.
 - **Practice aids**: slow down or speed up, loop a passage, transpose, metronome and count-in.
 - **Lyrics**, karaoke style, with chords over them when the file has them.
-- **Drums** in lanes of their own, with pads to mute or solo each drum.
+- **Drums** in tracks of their own, with pads to mute or solo each drum.
 - **MIDI out and in**: play through a synthesizer or keyboard, and see the keys you press.
 - **Sound out of the box** with a bundled General MIDI bank; a better one downloads on first start.
 - **Song packages** (`.pmpkg`), with parts chosen by a curator, and the **PM Package Builder** to

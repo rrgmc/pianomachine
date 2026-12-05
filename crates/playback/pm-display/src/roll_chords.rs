@@ -465,7 +465,7 @@ mod tests {
     #[test]
     fn with_the_hit_line_a_chord_falls_on_past_it_to_the_keys() {
         use crate::keyboard::{KeyRange, Keyboard};
-        use crate::view::DrumLane;
+        use crate::view::DrumTrack;
         let keyboard = Keyboard::within(
             KeyRange {
                 first: 48,
@@ -483,7 +483,7 @@ mod tests {
             now_us: 1_000_000,
             lookahead_us: 1_000_000,
             drums: None,
-            muted_lanes: [false; DrumLane::ALL.len()],
+            muted_tracks: [false; DrumTrack::ALL.len()],
             names: true,
             repeated_names: true,
             chord_labels: &[],

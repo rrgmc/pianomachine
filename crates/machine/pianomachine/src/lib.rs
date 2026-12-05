@@ -83,7 +83,7 @@
 //! can be told apart by ear and eye; they are always on. In the colors by part, each part's name is
 //! drawn in its color.
 //!
-//! The drum lanes are shown while a part with drums is played; **D** keeps them shown whenever the
+//! The drum tracks are shown while a part with drums is played; **D** keeps them shown whenever the
 //! song has drums (`--drums` at the start), with the drums of the parts not played falling dimmed,
 //! to keep time by while playing another part. The choice is remembered for the next start.
 //!
@@ -128,7 +128,7 @@
 //! every note color at 45% of its brightness, for a screen that glares less;
 //! `--soft-colors on|off` at the start. The View panel's Note strength, or
 //! `--note-strength on|off`, has the falling notes say how hard they are struck, as the drum
-//! lanes always do: a white triangle across the top of a strong note, and, where the colors are
+//! tracks always do: a white triangle across the top of a strong note, and, where the colors are
 //! the pitches', a soft note lifted toward white.
 //!
 //! Built with the `midi` feature, the song can play through an external synthesizer and the keys
@@ -204,8 +204,8 @@ use std::time::{Duration, Instant};
 use anyhow::{Context, Result, bail};
 use pm_audio::{AudioOutput, Command};
 use pm_display::{
-    BrowserFrame, BrowserHit, BrowserLayout, BrowserView, ControlHit, Controls, DrumLane,
-    DrumLanes, HelpSection, HelpSheet, LyricsView, Overlay, PartLine, Scheme, Screen, Shown,
+    BrowserFrame, BrowserHit, BrowserLayout, BrowserView, ControlHit, Controls, DrumTrack,
+    DrumTracks, HelpSection, HelpSheet, LyricsView, Overlay, PartLine, Scheme, Screen, Shown,
     SongFilter, Text, draw_browser,
 };
 use pm_display::{
@@ -1543,10 +1543,10 @@ struct Loaded {
     busiest: usize,
     /// Whether each part plays the sung line, by part number: see [`singing_parts`].
     sings: Vec<bool>,
-    /// Whether each drum lane is muted, in [`DrumLane::ALL`]'s order, in every part.
-    drum_muted: [bool; DrumLane::ALL.len()],
-    /// Whether each drum lane is soloed: while any is, the other lanes are silent.
-    drum_solo: [bool; DrumLane::ALL.len()],
+    /// Whether each drum track is muted, in [`DrumTrack::ALL`]'s order, in every part.
+    drum_muted: [bool; DrumTrack::ALL.len()],
+    /// Whether each drum track is soloed: while any is, the other tracks are silent.
+    drum_solo: [bool; DrumTrack::ALL.len()],
     /// The song's id, the hash of its file's bytes, which its views are kept by; `None` when the
     /// bytes are not known.
     hash: Option<Arc<str>>,
@@ -1604,14 +1604,14 @@ impl Loaded {
             lyrics_cursor: false,
             busiest,
             sings,
-            drum_muted: [false; DrumLane::ALL.len()],
-            drum_solo: [false; DrumLane::ALL.len()],
+            drum_muted: [false; DrumTrack::ALL.len()],
+            drum_solo: [false; DrumTrack::ALL.len()],
             hash: None,
         }
     }
 
     /// Every part back as the song opened: none played, every part falling beside the columns,
-    /// none muted or soloed, one column, and every drum lane sounding. The cursor and the scroll
+    /// none muted or soloed, one column, and every drum track sounding. The cursor and the scroll
     /// stay.
     fn reset(&mut self) {
         self.set_every(Every::Beside);
@@ -1627,8 +1627,8 @@ impl Loaded {
         self.lyrics_cursor = false;
         self.column_names = vec![String::new()];
         self.column_hidden = vec![false];
-        self.drum_muted = [false; DrumLane::ALL.len()];
-        self.drum_solo = [false; DrumLane::ALL.len()];
+        self.drum_muted = [false; DrumTrack::ALL.len()];
+        self.drum_solo = [false; DrumTrack::ALL.len()];
     }
 
     /// Moves `part` to the next column, from the last column there is back to the first; with
@@ -2232,8 +2232,8 @@ impl Loaded {
             held_drums,
             drums_always,
             auto_fit,
-            muted_lanes: DrumLane::ALL.map(|lane| !self.drum_audible(lane)),
-            solo_lanes: self.drum_solo,
+            muted_tracks: DrumTrack::ALL.map(|track| !self.drum_audible(track)),
+            solo_tracks: self.drum_solo,
         }
     }
 
@@ -2303,9 +2303,9 @@ impl Loaded {
     /// pad's flash counts for that long, so a short hit still blinks.
     fn sounding(&self, now_us: u64) -> Vec<bool> {
         let mut sounding = vec![false; self.parts.parts.len()];
-        let from = now_us.saturating_sub(DrumLanes::FLASH_US);
+        let from = now_us.saturating_sub(DrumTracks::FLASH_US);
         for (i, note) in self.song.notes_between(from, now_us + 1) {
-            let lasts = note.end_us.max(note.start_us + DrumLanes::FLASH_US);
+            let lasts = note.end_us.max(note.start_us + DrumTracks::FLASH_US);
             if note.start_us > now_us || lasts <= now_us {
                 continue;
             }
@@ -2324,15 +2324,15 @@ impl Loaded {
             return false;
         };
         self.song.lyrics[line].syllables.iter().any(|s| {
-            let lasts = s.end_us.max(s.start_us + DrumLanes::FLASH_US);
+            let lasts = s.end_us.max(s.start_us + DrumTracks::FLASH_US);
             s.start_us <= now_us && now_us < lasts
         })
     }
 
-    /// Whether the drums of `lane` sound as switched: not muted, and soloed if any lane is.
-    fn drum_audible(&self, lane: DrumLane) -> bool {
+    /// Whether the drums of `track` sound as switched: not muted, and soloed if any track is.
+    fn drum_audible(&self, track: DrumTrack) -> bool {
         let soloing = self.drum_solo.contains(&true);
-        !self.drum_muted[lane as usize] && (!soloing || self.drum_solo[lane as usize])
+        !self.drum_muted[track as usize] && (!soloing || self.drum_solo[track as usize])
     }
 
     /// Whether `part` sounds as switched: not muted, and soloed if any part is.
@@ -2426,8 +2426,8 @@ impl Loaded {
             column_hidden: (0..usize::from(columns))
                 .map(|r| view.column_hidden.get(r).copied().unwrap_or(false))
                 .collect(),
-            drum_muted: [false; DrumLane::ALL.len()],
-            drum_solo: [false; DrumLane::ALL.len()],
+            drum_muted: [false; DrumTrack::ALL.len()],
+            drum_solo: [false; DrumTrack::ALL.len()],
         };
         for (setting, part) in view.parts.iter().zip(&found) {
             if let Some(part) = *part {
@@ -2445,12 +2445,12 @@ impl Loaded {
         {
             *slot = true;
         }
-        for (lanes, saved) in [
+        for (tracks, saved) in [
             (&mut switches.drum_muted, &view.drum_muted),
             (&mut switches.drum_solo, &view.drum_solo),
         ] {
-            if saved.len() == lanes.len() {
-                lanes.copy_from_slice(saved);
+            if saved.len() == tracks.len() {
+                tracks.copy_from_slice(saved);
             }
         }
         (switches, found.iter().filter(|f| f.is_none()).count())
@@ -2518,8 +2518,8 @@ struct Switches {
     column_names: Vec<String>,
     /// One a column.
     column_hidden: Vec<bool>,
-    drum_muted: [bool; DrumLane::ALL.len()],
-    drum_solo: [bool; DrumLane::ALL.len()],
+    drum_muted: [bool; DrumTrack::ALL.len()],
+    drum_solo: [bool; DrumTrack::ALL.len()],
 }
 
 /// Sets `mutes` to the parts of `loaded` that are silent as switched, and the notes in no part.
@@ -2530,7 +2530,7 @@ fn set_mutes(mutes: &pm_audio::Mutes, loaded: &Loaded) {
     }
     mutes.set(NO_PART, !loaded.audible(usize::from(NO_PART)));
     for key in 0..128 {
-        mutes.set_drum_key(key, !loaded.drum_audible(DrumLane::of_key(key)));
+        mutes.set_drum_key(key, !loaded.drum_audible(DrumTrack::of_key(key)));
     }
 }
 
@@ -3373,18 +3373,18 @@ impl App {
         }
     }
 
-    /// Mutes or unmutes the drums of `lane`, in every part. Left-click on its pad.
-    fn toggle_drum_muted(&mut self, lane: DrumLane) {
+    /// Mutes or unmutes the drums of `track`, in every part. Left-click on its pad.
+    fn toggle_drum_muted(&mut self, track: DrumTrack) {
         if let Some(loaded) = &mut self.loaded {
-            loaded.drum_muted[lane as usize] ^= true;
+            loaded.drum_muted[track as usize] ^= true;
         }
         self.sync_mutes();
     }
 
-    /// Solos or unsolos the drums of `lane`. Right-click on its pad.
-    fn toggle_drum_solo(&mut self, lane: DrumLane) {
+    /// Solos or unsolos the drums of `track`. Right-click on its pad.
+    fn toggle_drum_solo(&mut self, track: DrumTrack) {
         if let Some(loaded) = &mut self.loaded {
-            loaded.drum_solo[lane as usize] ^= true;
+            loaded.drum_solo[track as usize] ^= true;
         }
         self.sync_mutes();
     }
@@ -3403,8 +3403,8 @@ impl App {
         ))
     }
 
-    /// The drum lane whose pad is at `x`, `y` in a frame `size`, when a row of drum pads is shown.
-    fn pad_hit(&self, size: (f32, f32), x: f32, y: f32) -> Option<DrumLane> {
+    /// The drum track whose pad is at `x`, `y` in a frame `size`, when a row of drum pads is shown.
+    fn pad_hit(&self, size: (f32, f32), x: f32, y: f32) -> Option<DrumTrack> {
         let shown = self.layout_shown()?;
         let (now_us, _) = self.shown_position;
         self.screen.pad_hit(&self.text, size, shown, now_us, (x, y))
@@ -5853,7 +5853,7 @@ impl App {
             ControlHit::SoftColors => self.toggle_soft_colors(),
             ControlHit::NoteStrength => self.toggle_note_strength(),
             ControlHit::BeatLines => self.toggle_beat_lines(),
-            ControlHit::DrumLanes => self.toggle_drums_always(),
+            ControlHit::DrumTracks => self.toggle_drums_always(),
             #[cfg(feature = "midi")]
             ControlHit::MidiIn => self.open_port_list(pm_midi::Direction::In),
             #[cfg(feature = "midi")]
@@ -6102,8 +6102,8 @@ impl App {
             self.toggle_solo(part);
             return;
         }
-        if let Some(lane) = self.pad_hit(size, x, y) {
-            self.toggle_drum_solo(lane);
+        if let Some(track) = self.pad_hit(size, x, y) {
+            self.toggle_drum_solo(track);
         }
     }
 
@@ -6190,8 +6190,8 @@ impl App {
             self.start_column_naming(column);
             return;
         }
-        if let Some(lane) = self.pad_hit(size, x, y) {
-            self.toggle_drum_muted(lane);
+        if let Some(track) = self.pad_hit(size, x, y) {
+            self.toggle_drum_muted(track);
             return;
         }
         // A tap lands when the finger lifts: the part it picks is the one whose note the finger
@@ -6513,7 +6513,7 @@ impl App {
     }
 
     /// The note colors softened, or at full brightness (F3, or the View panel's Softer colors),
-    /// remembered. Every scheme is softened alike, and so are the drum lanes, the keys the notes
+    /// remembered. Every scheme is softened alike, and so are the drum tracks, the keys the notes
     /// light and the Parts panel's colors, so the screen stays of a piece.
     /// Turns the falling notes' strength on or off, and remembers it.
     fn toggle_note_strength(&mut self) {
@@ -7767,7 +7767,7 @@ impl App {
 }
 
 /// The panels' view of the practice aids, the lyrics and the note names shown or not, the
-/// chords, beat lines and drum lanes, at `now_us` of `loaded`, playing or not, and how its parts
+/// chords, beat lines and drum tracks, at `now_us` of `loaded`, playing or not, and how its parts
 /// are grouped.
 fn controls(
     practice: &Practice,
@@ -9231,7 +9231,7 @@ mod tests {
         loaded.solo[0] = true;
         loaded.columns = 2;
         loaded.column[1] = 1;
-        loaded.drum_muted[DrumLane::Kick as usize] = true;
+        loaded.drum_muted[DrumTrack::Kick as usize] = true;
         let view = loaded.capture("Hands".into(), ColumnGrid::default());
         assert!(view.by_channel, "a loose file's parts are by channel");
         let saved = (
@@ -9342,8 +9342,8 @@ mod tests {
         loaded.solo[0] = true;
         loaded.columns = 3;
         loaded.column[1] = 2;
-        loaded.drum_muted[DrumLane::Kick as usize] = true;
-        loaded.drum_solo[DrumLane::Snare as usize] = true;
+        loaded.drum_muted[DrumTrack::Kick as usize] = true;
+        loaded.drum_solo[DrumTrack::Snare as usize] = true;
         loaded.cursor = Some(1);
         loaded.toggle_play_all();
         assert!(!loaded.play_all);
@@ -9946,10 +9946,10 @@ mod tests {
     }
 
     #[test]
-    fn a_drum_lane_mutes_and_solos_its_drum_keys_in_every_part() {
+    fn a_drum_track_mutes_and_solos_its_drum_keys_in_every_part() {
         let mut loaded = two_parts();
         let mutes = pm_audio::Mutes::default();
-        let (kick, snare) = (DrumLane::Kick as usize, DrumLane::Snare as usize);
+        let (kick, snare) = (DrumTrack::Kick as usize, DrumTrack::Snare as usize);
         loaded.drum_muted[kick] = true;
         set_mutes(&mutes, &loaded);
         assert!(mutes.is_drum_key_muted(36) && mutes.is_drum_key_muted(35));
@@ -9967,8 +9967,8 @@ mod tests {
             false,
             (true, true, false),
         );
-        assert!(shown.muted_lanes[kick] && !shown.muted_lanes[snare]);
-        assert!(shown.solo_lanes[snare]);
+        assert!(shown.muted_tracks[kick] && !shown.muted_tracks[snare]);
+        assert!(shown.solo_tracks[snare]);
     }
 
     #[test]

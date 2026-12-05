@@ -55,7 +55,7 @@ scheme-part-label = Part
 scheme-pitch-name = by pitch class
 scheme-part-name = by part
 
-## The drum lanes, and their finer sounds when the drums are alone
+## The drum tracks, and their finer sounds when the drums are alone
 
 drum-hi-hat = Hi-hat
 drum-pedal-hat = Pedal hat
@@ -140,8 +140,8 @@ panel-soft-colors = Softer colors
 panel-soft-colors-hint = Every note color at 45% brightness
 panel-note-strength = Note strength
 panel-note-strength-hint = A triangle on strong, lighter on soft
-panel-drum-lanes = Drum pads
-panel-drum-lanes-hint = The row of pads always, not only under the all-parts grid
+panel-drum-tracks = Drum pads
+panel-drum-tracks-hint = The row of pads always, not only under the all-parts grid
 panel-column = Column { $column }
 panel-column-unnamed = No name
 panel-rename = Rename

@@ -118,7 +118,7 @@ pub enum ControlHit {
     /// A line across the columns at every beat or not, as the Settings list's line.
     BeatLines,
     /// The row of drum pads always shown or only under the all-parts grid, as `D`.
-    DrumLanes,
+    DrumTracks,
     /// The list of MIDI inputs, as Shift+I.
     MidiIn,
     /// The list of MIDI outputs, as Shift+O.

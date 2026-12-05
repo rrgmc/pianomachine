@@ -113,7 +113,7 @@ pub(crate) const COVER_COLORS: [Rgb; 16] = [
 /// hues evenly: a kind a person picks out first deserves a color they can name. The bass leads,
 /// as it is in nearly every song, carries the beat and is usually the first part chosen, so it
 /// takes red; the drums come last and take a dull khaki, because a drum part's notes fall
-/// in the drum lanes' own colors and this color only ever reaches its name and its chip.
+/// in the drum tracks' own colors and this color only ever reaches its name and its chip.
 ///
 /// The bass takes the lighter of its reds first and leaves the pure one to a second bass: the
 /// pure red glares over a wall of notes and leaves too little behind a note's name for it to
@@ -160,7 +160,7 @@ pub(crate) const FAMILY_SHADES: [(PartKind, &[Rgb]); 11] = [
     // kind, so tuned metal takes a quiet mauve rather than crowd the guitar and the synth.
     (PartKind::Mallets, &[(166, 143, 166), (119, 97, 119)]),
     (PartKind::Effects, &[(184, 119, 76), (135, 81, 49)]),
-    // Last of all: a drum part's notes fall in the drum lanes' own colors, so this color only
+    // Last of all: a drum part's notes fall in the drum tracks' own colors, so this color only
     // ever reaches its name and its chip.
     (PartKind::Drums, &[(157, 151, 115), (110, 105, 75)]),
 ];
@@ -288,7 +288,7 @@ impl Coloring {
     }
 
     /// `color` softened when [`Coloring::soft`] is on: for a note whose color is not the
-    /// scheme's, as a drum hit's is its lane's.
+    /// scheme's, as a drum hit's is its track's.
     pub fn soften(&self, color: Rgb) -> Rgb {
         soften(color, self.soft)
     }

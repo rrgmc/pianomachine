@@ -70,7 +70,7 @@ of the song corpus sends it, almost always to add a second drum part, which play
 drawn on the keyboard as notes, transposed, and offered as a melodic part.
 
 - **Everywhere a channel's kind matters**: the built-in synthesizer plays the drum kits on it (its
-  program choosing the kit), the roll draws it in the drum lanes, transpose leaves it alone, the
+  program choosing the kit), the roll draws it in the drum tracks, transpose leaves it alone, the
   automatic and suggested parts name it Drums, the suitability score counts it as drums, and the
   MIDI port is sent the same SysEx, so a GS instrument does what the file asks.
 - **A GS Reset or a GM System On puts the parts back as General MIDI has them**; a seek sends the

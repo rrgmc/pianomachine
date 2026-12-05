@@ -8,7 +8,7 @@
 //! being played can be muted.
 //!
 //! **Drum notes do not fall beside the keys.** Drum keys are sounds, not pitches, so they fall
-//! on no piano key: a part of drums falls in lanes of its own, a lane per drum sound, only on a
+//! on no piano key: a part of drums falls in tracks of its own, a track per drum sound, only on a
 //! column given to it ([`Shown::column`]). Everywhere else the drums are a row of pads across the
 //! foot of the screen, a pad per drum, each lighting as its drum is hit: the row is there under
 //! [the all-parts grid](Shown::every_grid), and with [`Shown::drums_always`] whenever the song has
@@ -44,7 +44,7 @@ use crate::roll_chords::{self, Layer, RollChords};
 use crate::sections::{Change, Glide, Sections};
 use crate::text::Text;
 use crate::view::{
-    self, DrumLane, DrumLanes, DrumStrip, Frame, Keys, Lit, Paint, PartView, PianoRoll, draw_label,
+    self, DrumTrack, DrumTracks, DrumStrip, Frame, Keys, Lit, Paint, PartView, PianoRoll, draw_label,
     draw_octave, pass_boxes, rgb, run_starts,
 };
 
@@ -194,7 +194,7 @@ pub struct Shown<'a> {
     pub every: bool,
     /// Whether [the every column](Shown::every) is drawn as a grid instead: a box per kind of
     /// instrument ([`PartKind`]), each with its own keys fitted to its parts, or its own drum
-    /// lanes; alone on the screen with no part played, else in the every column's place, left of
+    /// tracks; alone on the screen with no part played, else in the every column's place, left of
     /// the columns played. A song with a single kind keeps the one column.
     pub every_grid: bool,
     /// Whether, in [the grid](Shown::every_grid), notes fall as fast as on the whole stage: each
@@ -212,7 +212,7 @@ pub struct Shown<'a> {
     /// the other rows having been moved onto this one. `None` is the whole stage, which draws
     /// every column the player made, empty ones included.
     pub of_row: Option<&'a [Option<u8>]>,
-    /// Whether falling notes carry their note's name. While they do, the drum lanes narrow sooner,
+    /// Whether falling notes carry their note's name. While they do, the drum tracks narrow sooner,
     /// so the keys are wide enough for a sharp's name on one line.
     pub note_names: bool,
     /// Whether, with [`Shown::note_names`], every note of a run of one key in a part is named; off,
@@ -242,7 +242,7 @@ pub struct Shown<'a> {
     /// Whether a note says how hard it is struck: a strong note marked by a white triangle
     /// across the top of its box, and, where the colors are the pitches', a soft one lifted
     /// toward white.
-    /// The drum lanes show it whatever this says.
+    /// The drum tracks show it whatever this says.
     pub note_strength: bool,
     /// Which chords the columns show: none, the song's chart, or those
     /// detected from each part's notes.
@@ -265,7 +265,7 @@ pub struct Shown<'a> {
     /// nothing, as when the setting is off, no MIDI instrument is playing, or the keys held spell
     /// no chord.
     pub played_chord: Option<&'a str>,
-    /// Keys held on the instrument's drum channel (10), one bit per key: their drum lanes' pads are
+    /// Keys held on the instrument's drum channel (10), one bit per key: their drum tracks' pads are
     /// marked as held keys are, wherever pads are drawn; otherwise they mark nothing.
     pub held_drums: u128,
     /// The player's own instrument, from its lowest key to its highest: [a band across the foot
@@ -281,11 +281,11 @@ pub struct Shown<'a> {
     /// Whether each column's keys fit the section of the song it is in, of at least
     /// fifteen seconds, rather than the whole song.
     pub auto_fit: bool,
-    /// The drum lanes silent, muted or left out of a solo, in [`DrumLane::ALL`]'s order: their
+    /// The drum tracks silent, muted or left out of a solo, in [`DrumTrack::ALL`]'s order: their
     /// pads are drawn switched off.
-    pub muted_lanes: [bool; DrumLane::ALL.len()],
-    /// The drum lanes soloed, in [`DrumLane::ALL`]'s order: their pads are framed.
-    pub solo_lanes: [bool; DrumLane::ALL.len()],
+    pub muted_tracks: [bool; DrumTrack::ALL.len()],
+    /// The drum tracks soloed, in [`DrumTrack::ALL`]'s order: their pads are framed.
+    pub solo_tracks: [bool; DrumTrack::ALL.len()],
     /// The part picked out on the screen, on every column its notes fall on, and how far back
     /// every other part is now, from 0 to 1 ([`crate::view::spotlight_strength`]); `None` while
     /// none is. The part picked out is drawn as it always is.
@@ -349,7 +349,7 @@ pub struct Screen {
     /// next part, as a click in a box of the grid does.
     column_spots: RefCell<Vec<(FRect, Vec<usize>)>>,
     /// How notes in no part are drawn, as drum guides.
-    unassigned: DrumLanes,
+    unassigned: DrumTracks,
     /// Whether the song has lyrics, so the screen keeps a row for them.
     has_lyrics: bool,
     /// Whether the song marks chords, so the lyrics row can keep a line for them.
@@ -422,7 +422,7 @@ impl Screen {
     /// The least share of the width [the grid](Shown::every_grid) takes beside the columns played.
     const GRID_BESIDE: f32 = 0.4;
     /// The least width a pad of [the grid's row of drum pads](Screen::pads_strip) needs for its
-    /// drum to read: under it the row shows the six lanes rather than every drum sound.
+    /// drum to read: under it the row shows the six tracks rather than every drum sound.
     const PAD_W: f32 = 56.0;
     /// The room [the grid's row of drum pads](Screen::pads_strip) keeps above and below a line of
     /// its labels, in pixels: the band is that line and a little more, and no taller.
@@ -558,7 +558,7 @@ impl Screen {
             icon_spots: RefCell::new(Vec::new()),
             box_spots: RefCell::new(Vec::new()),
             column_spots: RefCell::new(Vec::new()),
-            unassigned: DrumLanes,
+            unassigned: DrumTracks,
             run_starts: Vec::new(),
             has_lyrics: false,
             has_chords: false,
@@ -593,7 +593,7 @@ impl Screen {
 
     /// A screen fitted to the keys `song` plays transposed by `transpose` (leaving out stray
     /// keys, which are not drawn: see [`Song::shown_key_range`]), with a column for
-    /// each melodic part of `parts` and drum lanes for each part with drum notes.
+    /// each melodic part of `parts` and drum tracks for each part with drum notes.
     pub fn for_song(song: &Song, parts: &Parts, transpose: i8) -> Self {
         let shift = |key: u8| (i16::from(key) + i16::from(transpose)).clamp(0, 127) as u8;
         let shown = song.shown_key_range();
@@ -653,7 +653,7 @@ impl Screen {
             .iter()
             .map(|&drums| {
                 if drums {
-                    Box::new(DrumLanes) as Box<dyn PartView>
+                    Box::new(DrumTracks) as Box<dyn PartView>
                 } else {
                     Box::new(PianoRoll)
                 }
@@ -1010,8 +1010,8 @@ impl Screen {
         let pads = Pads {
             lit: &lit,
             held: shown.held_drums,
-            muted: shown.muted_lanes,
-            solo: shown.solo_lanes,
+            muted: shown.muted_tracks,
+            solo: shown.solo_tracks,
             soft: shown.soft_colors,
         };
         draw_pads_band(canvas, text, overlay.words(), strip, row, pads)
@@ -1418,13 +1418,13 @@ impl Screen {
     }
 
     /// The row of drum pads `width` pixels wide: a pad per drum, each lighting while its drum is
-    /// being hit. `None` where the song has no drum note. Notes falling in lanes took a strip of
+    /// being hit. `None` where the song has no drum note. Notes falling in tracks took a strip of
     /// the screen the whole height, and reading them is playing them; lit pads say which drums
     /// the song has and when they play, in a band as tall as a label, and leave the height to the
     /// parts the player reads.
     ///
     /// A pad per drum sound, as a column of drums shows them, where each is
-    /// [`Screen::PAD_W`] wide; otherwise one per [`DrumLane`], the six drums the sounds group
+    /// [`Screen::PAD_W`] wide; otherwise one per [`DrumTrack`], the six drums the sounds group
     /// into.
     fn pads_strip(&self, width: f32) -> Option<DrumStrip> {
         if !self.has_drums {
@@ -1435,11 +1435,11 @@ impl Screen {
         let slots = if detailed {
             sounds
         } else {
-            DrumLane::ALL.len()
+            DrumTrack::ALL.len()
         };
         Some(DrumStrip {
             x: 0.0,
-            lane_w: width / slots as f32,
+            track_w: width / slots as f32,
             detailed,
         })
     }
@@ -1528,28 +1528,28 @@ impl Screen {
     /// The drums lit at `now_us` for [a row of pads](Screen::pads_strip): every drum note of the
     /// song sounding now lights its pad, whatever part it is in and whether or not it is played,
     /// so the row says what the whole kit is doing. A hit stays lit for
-    /// [`DrumLanes::FLASH_US`] however short it is, as it does in the lanes; a silenced part's
-    /// hits and a muted lane's light nothing.
+    /// [`DrumTracks::FLASH_US`] however short it is, as it does in the tracks; a silenced part's
+    /// hits and a muted track's light nothing.
     fn pads_lit(&self, shown: &Shown, strip: DrumStrip, now_us: u64) -> Lit {
         let mut lit = Lit::default();
-        let from = now_us.saturating_sub(DrumLanes::FLASH_US);
+        let from = now_us.saturating_sub(DrumTracks::FLASH_US);
         for (i, note) in shown.song.notes_between(from, now_us + 1) {
             if !note.drums {
                 continue;
             }
             let part = usize::from(shown.parts.note_part.get(i).copied().unwrap_or(NO_PART));
-            let lane = DrumLane::of_key(note.key);
-            if shown.muted_lanes[lane as usize]
-                || shown.solo_lanes.contains(&true) && !shown.solo_lanes[lane as usize]
+            let track = DrumTrack::of_key(note.key);
+            if shown.muted_tracks[track as usize]
+                || shown.solo_tracks.contains(&true) && !shown.solo_tracks[track as usize]
                 || silent((part < self.views.len()).then_some(part), *shown)
             {
                 continue;
             }
             if note.start_us <= now_us
-                && now_us < note.end_us.max(note.start_us + DrumLanes::FLASH_US)
+                && now_us < note.end_us.max(note.start_us + DrumTracks::FLASH_US)
             {
                 let slot = strip.slot_of_key(note.key);
-                lit.lanes[slot] = Some(crate::color::soften(lane.color(), shown.soft_colors));
+                lit.tracks[slot] = Some(crate::color::soften(track.color(), shown.soft_colors));
             }
         }
         lit
@@ -1630,7 +1630,7 @@ impl Screen {
             canvas.fill_rect(row)?;
             draw_lyrics(canvas, view, shown.song, now_us, row)?;
         }
-        // The drums have no box and no lanes of their own here: a row of pads across the foot of
+        // The drums have no box and no tracks of their own here: a row of pads across the foot of
         // the grid lights as they are hit, so they take a band rather than a strip the whole
         // height of it. With the screen's own band, drawn across the width under everything,
         // the grid keeps no row of its own: the drums are shown once.
@@ -1799,7 +1799,7 @@ impl Screen {
             None => Stage::bare(self.range, room, keys_h),
         };
         let Stage { kinds, boards, fit } = &stage;
-        // The columns whose keys are drawn; a column of drums has lanes instead.
+        // The columns whose keys are drawn; a column of drums has tracks instead.
         let drawn: Vec<&Keyboard> = boards
             .iter()
             .zip(kinds)
@@ -1833,14 +1833,14 @@ impl Screen {
         let mut lits = vec![Lit::default(); boards.len()];
         let held = shown.map_or(0, |s| s.held);
         let held_drums = shown.map_or(0, |s| s.held_drums);
-        let muted_lanes = shown.map_or([false; DrumLane::ALL.len()], |s| s.muted_lanes);
-        let solo_lanes = shown.map_or([false; DrumLane::ALL.len()], |s| s.solo_lanes);
+        let muted_tracks = shown.map_or([false; DrumTrack::ALL.len()], |s| s.muted_tracks);
+        let solo_tracks = shown.map_or([false; DrumTrack::ALL.len()], |s| s.solo_tracks);
         let soft_colors = shown.is_some_and(|s| s.soft_colors);
 
         if let Some(shown) = shown {
-            // The lanes of every column of drums.
+            // The tracks of every column of drums.
             for (strip, _) in stage.strips() {
-                draw_lane_guides(canvas, strip, top, hit_y)?;
+                draw_track_guides(canvas, strip, top, hit_y)?;
             }
             for pair in boards.windows(2) {
                 draw_column_gap(canvas, &pair[0], &pair[1], top, height)?;
@@ -1870,12 +1870,12 @@ impl Screen {
                 now_us,
                 lookahead_us: self.lookahead(),
                 drums: None,
-                muted_lanes,
+                muted_tracks,
                 names: shown.note_names,
                 repeated_names: shown.repeated_names,
                 chord_labels: &[],
             };
-            // A column's drums fall in its own lanes when it is a column of drums; on a column of
+            // A column's drums fall in its own tracks when it is a column of drums; on a column of
             // keys they fall nowhere, and are [a row of pads](Screen::pads_strip) instead.
             let plain: Vec<Frame> = boards
                 .iter()
@@ -1920,7 +1920,7 @@ impl Screen {
                         roll_chords::draw_beats(canvas, frame, &shown.song.tempo_map)?;
                     }
                 }
-                // The drum lanes too, so a hit reads against the beat.
+                // The drum tracks too, so a hit reads against the beat.
                 for (strip, _) in stage.strips() {
                     let span = (strip.x, strip.x + strip.width());
                     roll_chords::draw_beats_across(canvas, &frame, &shown.song.tempo_map, span)?;
@@ -1943,7 +1943,7 @@ impl Screen {
             }
         }
 
-        // Both lines are drawn over the keys and the drum lanes alone, not across the room left
+        // Both lines are drawn over the keys and the drum tracks alone, not across the room left
         // of them, between two columns or right of the last: a line in the dark would belong to
         // no column.
         let over_keys: Vec<(f32, f32)> = drawn
@@ -2032,19 +2032,19 @@ impl Screen {
         for board in too_narrow_boards(boards, kinds, inside, shown.is_some_and(|s| s.every)) {
             draw_too_narrow(canvas, text, overlay.words(), board, top)?;
         }
-        // Each set of lanes lights its pads from the hits of the columns whose drums fall in it.
+        // Each set of tracks lights its pads from the hits of the columns whose drums fall in it.
         for (strip, columns) in stage.strips() {
             let mut lit = Lit::default();
             for column in columns {
-                for (lane, hit) in lit.lanes.iter_mut().zip(lits[column].lanes) {
-                    *lane = lane.or(hit);
+                for (track, hit) in lit.tracks.iter_mut().zip(lits[column].tracks) {
+                    *track = track.or(hit);
                 }
             }
             let pads = Pads {
                 lit: &lit,
                 held: held_drums,
-                muted: muted_lanes,
-                solo: solo_lanes,
+                muted: muted_tracks,
+                solo: solo_tracks,
                 soft: soft_colors,
             };
             draw_pads(canvas, text, overlay.words(), strip, hit_y, keys_h, pads)?;
@@ -2165,7 +2165,7 @@ impl Screen {
         Ok(())
     }
 
-    /// The drum lane whose pad is at `(x, y)` in a frame `size` at `now_us`, when `shown` draws a
+    /// The drum track whose pad is at `(x, y)` in a frame `size` at `now_us`, when `shown` draws a
     /// pad there: [the screen's row of pads](Screen::pads_band), [the grid's own
     /// row](Screen::grid_pads_row), or a column of drums.
     pub fn pad_hit(
@@ -2175,13 +2175,13 @@ impl Screen {
         shown: Shown,
         now_us: u64,
         (x, y): (f32, f32),
-    ) -> Option<DrumLane> {
+    ) -> Option<DrumTrack> {
         let grid = self.grid_shows(&shown);
         let size = match self.pads_band(text, &shown, size, grid) {
             Some((strip, row)) => {
                 if y >= row.y && y < row.y + row.h {
-                    let slot = (x / strip.lane_w) as usize;
-                    return (slot < strip.slots()).then(|| strip.slot_lane(slot));
+                    let slot = (x / strip.track_w) as usize;
+                    return (slot < strip.slots()).then(|| strip.slot_track(slot));
                 }
                 (size.0, (row.y - Self::GRID_GAP).max(1.0))
             }
@@ -2199,7 +2199,7 @@ impl Screen {
         shown: Shown,
         now_us: u64,
         (x, y): (f32, f32),
-    ) -> Option<DrumLane> {
+    ) -> Option<DrumTrack> {
         if let Some(cells) = self.grid_cells(text, &shown, size) {
             let grid_w = self.grid_width(text, &shown, size);
             let beside = self.grid_room(&shown, size.0) < size.0;
@@ -2214,8 +2214,8 @@ impl Screen {
                 && y >= row.y
                 && y < row.y + row.h
             {
-                let slot = (x / strip.lane_w) as usize;
-                return (slot < strip.slots()).then(|| strip.slot_lane(slot));
+                let slot = (x / strip.track_w) as usize;
+                return (slot < strip.slots()).then(|| strip.slot_track(slot));
             }
             let cell = cells.iter().find(|c| {
                 x >= c.rect.x && x < c.rect.x + c.rect.w && y >= c.rect.y && y < c.rect.y + c.rect.h
@@ -2266,8 +2266,8 @@ impl Screen {
         let (strip, _) = stage
             .strips()
             .find(|(strip, _)| x >= strip.x && x < strip.x + strip.width())?;
-        let slot = ((x - strip.x) / strip.lane_w) as usize;
-        (slot < strip.slots()).then(|| strip.slot_lane(slot))
+        let slot = ((x - strip.x) / strip.track_w) as usize;
+        (slot < strip.slots()).then(|| strip.slot_track(slot))
     }
 
     /// Lays out the stage of `shown`, its columns already [kept](Screen::columns_kept), `size`
@@ -2396,7 +2396,7 @@ impl Screen {
             }
         }
         // A column of drums is drawn wherever it is, even where a row of the grid is the stage and
-        // the drums are on another row: their lanes have nowhere else to fall. The columns beside
+        // the drums are on another row: their tracks have nowhere else to fall. The columns beside
         // them stay drawn, drums alone on the screen or not, so the grid keeps its shape and a
         // drum part moved from one column to the next is seen to move.
         let drums_alone: Vec<bool> = drums.iter().zip(&melody).map(|(d, m)| *d && !m).collect();
@@ -2832,7 +2832,7 @@ impl Screen {
     /// every part's melodic notes.
     ///
     /// A drum note falls only on a [column of drums](ColumnKind::Drums) of `kinds`, which has a
-    /// lane per drum sound across it; on a column of keys the drums are [a row of
+    /// track per drum sound across it; on a column of keys the drums are [a row of
     /// pads](Screen::pads_strip) and no note falls, so none is listed.
     fn sort_notes(
         &self,
@@ -2847,7 +2847,7 @@ impl Screen {
         let until = now_us + self.lookahead();
         // From a moment back, so a drum hit shorter than a frame still lights its pad, and a note
         // past the hit line falls on to the keys.
-        let from = now_us.saturating_sub(DrumLanes::FLASH_US.max(past_us));
+        let from = now_us.saturating_sub(DrumTracks::FLASH_US.max(past_us));
         for (i, note) in shown.song.notes_between(from, until) {
             let part = shown.parts.note_part.get(i).copied().unwrap_or(NO_PART);
             let played = shown
@@ -2862,7 +2862,7 @@ impl Screen {
                 moved.key = (i16::from(moved.key) + i16::from(shown.transpose)).clamp(0, 127) as u8;
             }
             // The every column takes every part's notes; its drums only where it is a column of
-            // drums itself, as a column of keys has no lanes for them.
+            // drums itself, as a column of keys has no tracks for them.
             let on_every = shown.every
                 && list < self.views.len()
                 && (!note.drums || kinds.first() == Some(&ColumnKind::Drums));
@@ -3065,7 +3065,7 @@ enum ColumnKind {
     /// Keys, its parts' melodic notes falling onto them; its drums fall in the strip beside the
     /// keys. An empty column is one of keys too.
     Keys,
-    /// Drum lanes, a lane per [`view::DrumSound`] across the column: a column where only drum
+    /// Drum tracks, a track per [`view::DrumSound`] across the column: a column where only drum
     /// parts fall.
     Drums,
     /// The lyrics in two rows, KaraokeMachine's way: the Lyrics line's column, while no part
@@ -3096,7 +3096,7 @@ impl Stage {
         }
     }
 
-    /// Where `column`'s drum notes fall: its own lanes, across it, for a column of drums;
+    /// Where `column`'s drum notes fall: its own tracks, across it, for a column of drums;
     /// nowhere on the stage otherwise, as the drums of a column of keys are [a row of
     /// pads](Screen::pads_strip) and not falling notes.
     fn drums(&self, column: usize) -> Option<DrumStrip> {
@@ -3105,7 +3105,7 @@ impl Stage {
                 let (left, right) = self.boards[column].edges();
                 Some(DrumStrip {
                     x: left,
-                    lane_w: (right - left) / view::DrumSound::ALL.len() as f32,
+                    track_w: (right - left) / view::DrumSound::ALL.len() as f32,
                     detailed: true,
                 })
             }
@@ -3113,7 +3113,7 @@ impl Stage {
         }
     }
 
-    /// Every set of drum lanes on the stage, with the columns whose hits light its pads: each
+    /// Every set of drum tracks on the stage, with the columns whose hits light its pads: each
     /// column of drums, by itself.
     fn strips(&self) -> impl Iterator<Item = (DrumStrip, Vec<usize>)> + '_ {
         (0..self.kinds.len())
@@ -3665,8 +3665,8 @@ fn draw_held(canvas: &mut WindowCanvas, key: FRect, fill: Rgb) -> Result<(), sdl
     canvas.fill_rect(bar)
 }
 
-/// Faint lines between the drum lanes, over the falling area.
-fn draw_lane_guides(
+/// Faint lines between the drum tracks, over the falling area.
+fn draw_track_guides(
     canvas: &mut WindowCanvas,
     strip: DrumStrip,
     top: f32,
@@ -3677,7 +3677,7 @@ fn draw_lane_guides(
     canvas.set_draw_color(Color::RGB(44, 44, 56));
     for slot in 1..strip.slots() {
         // Brighter between two drums than between two sounds of one.
-        let between_drums = strip.slot_lane(slot) != strip.slot_lane(slot - 1);
+        let between_drums = strip.slot_track(slot) != strip.slot_track(slot - 1);
         let line = if between_drums {
             (44, 44, 56)
         } else {
@@ -3739,14 +3739,14 @@ fn silent(part: Option<usize>, shown: Shown) -> bool {
     on(shown.muted) || shown.solo.contains(&true) && !on(shown.solo)
 }
 
-/// What the drum pads show: the lanes lit by a hit, the drum keys held on a MIDI instrument, the
-/// lanes silent and the lanes soloed.
+/// What the drum pads show: the tracks lit by a hit, the drum keys held on a MIDI instrument, the
+/// tracks silent and the tracks soloed.
 struct Pads<'a> {
     lit: &'a Lit,
     held: u128,
-    muted: [bool; DrumLane::ALL.len()],
-    solo: [bool; DrumLane::ALL.len()],
-    /// Whether the lanes' colors are softened, as their hits are.
+    muted: [bool; DrumTrack::ALL.len()],
+    solo: [bool; DrumTrack::ALL.len()],
+    /// Whether the tracks' colors are softened, as their hits are.
     soft: bool,
 }
 
@@ -3768,7 +3768,7 @@ fn draw_pads_band(
     let widest = (0..strip.slots())
         .map(|slot| small.width(&strip.slot_name(slot, words)))
         .fold(0.0, f32::max);
-    let scale = shrink_to_fit(widest, strip.lane_w - 8.0);
+    let scale = shrink_to_fit(widest, strip.track_w - 8.0);
     let named = scale >= PAD_NAME;
     // The drum keys held on a MIDI instrument's drum channel.
     let mut held_slots = [false; view::DrumSound::ALL.len()];
@@ -3776,18 +3776,18 @@ fn draw_pads_band(
         held_slots[strip.slot_of_key(key)] = true;
     }
     for (slot, held) in held_slots.into_iter().enumerate().take(strip.slots()) {
-        let lane = strip.slot_lane(slot);
-        let rect = FRect::new(strip.slot_x(slot), row.y, strip.lane_w, row.h);
-        let muted = pads.muted[lane as usize];
-        let color = crate::color::soften(lane.color(), pads.soft);
+        let track = strip.slot_track(slot);
+        let rect = FRect::new(strip.slot_x(slot), row.y, strip.track_w, row.h);
+        let muted = pads.muted[track as usize];
+        let color = crate::color::soften(track.color(), pads.soft);
         // Unlit, the pad is its drum's own color held right down, so the row still reads as the
-        // kit laid out in order; a hit lights it in the color the lanes use.
-        let fill = pads.lit.lanes[slot].unwrap_or(shade(color, if muted { 0.12 } else { 0.22 }));
+        // kit laid out in order; a hit lights it in the color the tracks use.
+        let fill = pads.lit.tracks[slot].unwrap_or(shade(color, if muted { 0.12 } else { 0.22 }));
         canvas.set_draw_color(rgb(fill));
         canvas.fill_rect(rect)?;
         canvas.set_draw_color(Color::RGB(20, 20, 26));
         canvas.draw_rect(rect)?;
-        let ink = match (pads.lit.lanes[slot], muted) {
+        let ink = match (pads.lit.tracks[slot], muted) {
             (Some(_), _) => text_on(fill),
             (None, true) => shade(color, 0.5),
             (None, false) => tint(color, 0.45),
@@ -3806,12 +3806,12 @@ fn draw_pads_band(
                 side,
                 side,
             );
-            pictures::draw(canvas, room, lane, ink, fill)?;
+            pictures::draw(canvas, room, track, ink, fill)?;
         }
         if held {
             draw_held(canvas, rect, fill)?;
         }
-        if pads.solo[lane as usize] {
+        if pads.solo[track as usize] {
             canvas.set_draw_color(Color::RGB(110, 190, 250));
             for inset in [1.0, 2.0] {
                 let w = rect.w - 2.0 * inset;
@@ -3827,8 +3827,8 @@ fn draw_pads_band(
 /// before the pads show the drums' pictures instead.
 const PAD_NAME: f32 = 0.8;
 
-/// The drum lanes' pads under the line notes reach, each labeled with its drum and lit in the
-/// color of a hit; a silent lane's pad is dark, its stripe and picture dimmed, and a soloed one is
+/// The drum tracks' pads under the line notes reach, each labeled with its drum and lit in the
+/// color of a hit; a silent track's pad is dark, its stripe and picture dimmed, and a soloed one is
 /// framed in the parts list's Solo color.
 fn draw_pads(
     canvas: &mut WindowCanvas,
@@ -3841,24 +3841,24 @@ fn draw_pads(
 ) -> Result<(), sdl3::Error> {
     let small = text.small();
     let sideways = sideways_labels(small, words, strip, h);
-    // The lanes of the drum keys held on a MIDI instrument's drum channel.
+    // The tracks of the drum keys held on a MIDI instrument's drum channel.
     let mut held_slots = [false; view::DrumSound::ALL.len()];
     for key in (0..128u8).filter(|key| pads.held & (1u128 << key) != 0) {
         held_slots[strip.slot_of_key(key)] = true;
     }
     for (slot, held) in held_slots.into_iter().enumerate().take(strip.slots()) {
-        let lane = strip.slot_lane(slot);
-        let rect = FRect::new(strip.slot_x(slot), y, strip.lane_w, h);
-        let muted = pads.muted[lane as usize];
-        let lit = pads.lit.lanes[slot];
+        let track = strip.slot_track(slot);
+        let rect = FRect::new(strip.slot_x(slot), y, strip.track_w, h);
+        let muted = pads.muted[track as usize];
+        let lit = pads.lit.tracks[slot];
         let fill = lit.unwrap_or(if muted { (26, 26, 32) } else { (48, 48, 58) });
-        let color = crate::color::soften(lane.color(), pads.soft);
+        let color = crate::color::soften(track.color(), pads.soft);
         let stripe = if muted { shade(color, 0.35) } else { color };
         canvas.set_draw_color(rgb(fill));
         canvas.fill_rect(rect)?;
         canvas.set_draw_color(Color::RGB(20, 20, 26));
         canvas.draw_rect(rect)?;
-        // A stripe of the lane's color along the top, so an unlit pad still says which it is.
+        // A stripe of the track's color along the top, so an unlit pad still says which it is.
         canvas.set_draw_color(rgb(stripe));
         canvas.fill_rect(FRect::new(rect.x + 1.0, y, rect.w - 2.0, 4.0))?;
         let label = match (lit, muted) {
@@ -3869,7 +3869,7 @@ fn draw_pads(
         let name = &*strip.slot_name(slot, words);
         let w = small.width(name);
         let label_y = if let Some(scale) = sideways {
-            // Turned to read upward, centered across the lane, ending above the pad's foot.
+            // Turned to read upward, centered across the track, ending above the pad's foot.
             let x = rect.x + (rect.w - small.line_height() * scale) / 2.0;
             let label_y = y + h - w * scale - 6.0;
             small.draw_sideways(canvas, name, x, label_y, rgb(label), scale)?;
@@ -3881,18 +3881,18 @@ fn draw_pads(
             small.draw_scaled(canvas, name, x, label_y, rgb(label), scale)?;
             label_y
         };
-        // The drum's picture between the stripe and the name: in the lane's color on an unlit
+        // The drum's picture between the stripe and the name: in the track's color on an unlit
         // pad, lighter than the hit's color on a lit one.
         let (picture, ink) = match lit {
             Some(fill) => (tint(fill, 0.55), shade(fill, 0.3)),
             None => (stripe, (20, 20, 26)),
         };
         let room = FRect::new(rect.x + 4.0, y + 8.0, rect.w - 8.0, label_y - y - 12.0);
-        pictures::draw(canvas, room, lane, picture, ink)?;
+        pictures::draw(canvas, room, track, picture, ink)?;
         if held {
             draw_held(canvas, rect, fill)?;
         }
-        if pads.solo[lane as usize] {
+        if pads.solo[track as usize] {
             canvas.set_draw_color(Color::RGB(110, 190, 250));
             for inset in [1.0, 2.0, 3.0] {
                 let w = rect.w - 2.0 * inset;
@@ -3904,25 +3904,25 @@ fn draw_pads(
     Ok(())
 }
 
-/// The scale the pads' names are drawn turned sideways at, when `strip`'s lanes would shrink the
+/// The scale the pads' names are drawn turned sideways at, when `strip`'s tracks would shrink the
 /// widest of them below [`SIDEWAYS_BELOW`] its size across and the font can turn; `None` draws
 /// them across. Turned, every name takes one scale, so the longest fits in at most half a pad
-/// `pad_h` high and a line fits across the lane.
+/// `pad_h` high and a line fits across the track.
 fn sideways_labels(small: &Text, words: &Catalog, strip: DrumStrip, pad_h: f32) -> Option<f32> {
-    let lane_w = strip.lane_w;
+    let track_w = strip.track_w;
     let widest = (0..strip.slots())
         .map(|slot| small.width(&strip.slot_name(slot, words)))
         .fold(0.0, f32::max);
-    let across = shrink_to_fit(widest, lane_w - 4.0);
+    let across = shrink_to_fit(widest, track_w - 4.0);
     if across >= SIDEWAYS_BELOW || !small.turns() {
         return None;
     }
     let along = shrink_to_fit(widest, pad_h * 0.5);
-    let thick = shrink_to_fit(small.line_height(), lane_w - 4.0);
+    let thick = shrink_to_fit(small.line_height(), track_w - 4.0);
     Some(along.min(thick))
 }
 
-/// How far a pad's name may shrink across its lane before it is turned sideways instead.
+/// How far a pad's name may shrink across its track before it is turned sideways instead.
 const SIDEWAYS_BELOW: f32 = 0.8;
 
 /// How much lines `widest` pixels wide are shrunk to fit `room`: never grown.
@@ -4105,7 +4105,7 @@ mod tests {
             now_us: 1_000_000,
             lookahead_us: 1_000_000,
             drums: None,
-            muted_lanes: [false; DrumLane::ALL.len()],
+            muted_tracks: [false; DrumTrack::ALL.len()],
             names: true,
             repeated_names: true,
             chord_labels: &[],
@@ -4203,7 +4203,7 @@ mod tests {
             now_us: 0,
             lookahead_us: 1_000,
             drums: None,
-            muted_lanes: [false; DrumLane::ALL.len()],
+            muted_tracks: [false; DrumTrack::ALL.len()],
             names: true,
             repeated_names: true,
             chord_labels: &[],
@@ -4541,7 +4541,7 @@ mod tests {
     }
 
     #[test]
-    fn a_click_on_a_drum_pad_finds_its_lane() {
+    fn a_click_on_a_drum_pad_finds_its_track() {
         let song = Song {
             notes: vec![pm_song::Note {
                 start_us: 0,
@@ -4592,22 +4592,22 @@ mod tests {
             drums_always: false,
             auto_fit: false,
             every: false,
-            muted_lanes: [false; DrumLane::ALL.len()],
-            solo_lanes: [false; DrumLane::ALL.len()],
+            muted_tracks: [false; DrumTrack::ALL.len()],
+            solo_tracks: [false; DrumTrack::ALL.len()],
             spotlight: None,
             lyrics_column: None,
         };
         let size = (1280.0, 720.0);
         let stage = screen.stage(shown, size, 0);
         assert_eq!(stage.kinds, [ColumnKind::Drums]);
-        let strip = stage.drums(0).expect("drum lanes");
+        let strip = stage.drums(0).expect("drum tracks");
         let pad_y = size.1 - 10.0;
         let hit = |x, y| screen.pad_hit(&text, size, shown, 0, (x, y));
-        // The drums alone: a lane per sound across the width, and a pad finds its drum.
+        // The drums alone: a track per sound across the width, and a pad finds its drum.
         assert!(strip.detailed && strip.width() == size.0, "{strip:?}");
         for slot in 0..strip.slots() {
-            let x = strip.slot_x(slot) + strip.lane_w / 2.0;
-            assert_eq!(hit(x, pad_y), Some(strip.slot_lane(slot)));
+            let x = strip.slot_x(slot) + strip.track_w / 2.0;
+            assert_eq!(hit(x, pad_y), Some(strip.slot_track(slot)));
         }
         let x = strip.slot_x(0) + 2.0;
         assert_eq!(hit(x, 200.0), None, "above the pads, in the falling area");
@@ -4651,8 +4651,8 @@ mod tests {
             drums_always: false,
             auto_fit: false,
             every: false,
-            muted_lanes: [false; DrumLane::ALL.len()],
-            solo_lanes: [false; DrumLane::ALL.len()],
+            muted_tracks: [false; DrumTrack::ALL.len()],
+            solo_tracks: [false; DrumTrack::ALL.len()],
             spotlight: None,
             lyrics_column: None,
         };
@@ -4806,8 +4806,8 @@ mod tests {
             input_keys: None,
             drums_always: false,
             auto_fit: false,
-            muted_lanes: [false; DrumLane::ALL.len()],
-            solo_lanes: [false; DrumLane::ALL.len()],
+            muted_tracks: [false; DrumTrack::ALL.len()],
+            solo_tracks: [false; DrumTrack::ALL.len()],
             spotlight: None,
             lyrics_column: None,
         };
@@ -4982,8 +4982,8 @@ mod tests {
             drums_always,
             auto_fit: false,
             every: false,
-            muted_lanes: [false; DrumLane::ALL.len()],
-            solo_lanes: [false; DrumLane::ALL.len()],
+            muted_tracks: [false; DrumTrack::ALL.len()],
+            solo_tracks: [false; DrumTrack::ALL.len()],
             spotlight: None,
             lyrics_column: None,
         };
@@ -5009,7 +5009,7 @@ mod tests {
             let [_, by_part] = screen.sort_notes_of(shown(played, drums_always), 0);
             assert!(
                 by_part.notes[drums].is_empty(),
-                "the drums have no lanes beside the keys, drums always {drums_always}"
+                "the drums have no tracks beside the keys, drums always {drums_always}"
             );
             assert!(count(&by_part) > 0, "the melody falls");
         }
@@ -5126,8 +5126,8 @@ mod tests {
             input_keys: None,
             drums_always: false,
             auto_fit: false,
-            muted_lanes: [false; DrumLane::ALL.len()],
-            solo_lanes: [false; DrumLane::ALL.len()],
+            muted_tracks: [false; DrumTrack::ALL.len()],
+            solo_tracks: [false; DrumTrack::ALL.len()],
             spotlight: None,
             lyrics_column: None,
         }
@@ -5192,7 +5192,7 @@ mod tests {
         let mut column = [0u8; 2];
         column[melody] = 0;
 
-        // The drums alone on the second of three columns: all three are drawn, and the lanes are
+        // The drums alone on the second of three columns: all three are drawn, and the tracks are
         // on the second, so a part moved from one column to the next is seen to move.
         column[drums] = 1;
         let shown = kept_shown(&song, &parts, &only_drums, &column, 3, false);
@@ -5277,7 +5277,7 @@ mod tests {
     }
 
     #[test]
-    fn a_column_where_only_drums_fall_shows_their_lanes() {
+    fn a_column_where_only_drums_fall_shows_their_tracks() {
         use ColumnKind::{Drums, Keys};
         // A melody and the drums.
         let song = Song {
@@ -5298,25 +5298,25 @@ mod tests {
             kept_shown(&song, &parts, played, column, columns, every)
         };
 
-        // The drums alone on one column: their lanes across the whole width.
+        // The drums alone on one column: their tracks across the whole width.
         let stage = stage_of(&screen, shown(&only_drums, &[0, 0], 1, false), 1280.0);
         assert_eq!(stage.kinds, [Drums]);
-        let lanes = stage.drums(0).expect("lanes");
-        assert!(lanes.detailed && (lanes.width() - 1280.0).abs() < 1e-3);
+        let tracks = stage.drums(0).expect("tracks");
+        assert!(tracks.detailed && (tracks.width() - 1280.0).abs() < 1e-3);
 
         // Every part shown beside them: the every column keeps its keys, and the drums' own
-        // column shows their lanes.
+        // column shows their tracks.
         let every = shown(&only_drums, &[0, 0], 1, true);
         let stage = stage_of(&screen, every, 1280.0);
         assert_eq!(stage.kinds, [Keys, Drums]);
-        let own = stage.drums(1).expect("the drums' own lanes");
+        let own = stage.drums(1).expect("the drums' own tracks");
         assert!(own.detailed);
         assert!(
             own.x > stage.boards[0].edges().1,
             "right of the every column"
         );
         assert_eq!(stage.strips().count(), 1, "only the column of drums");
-        // Their notes fall once, on their own column: the every column has keys and no lanes.
+        // Their notes fall once, on their own column: the every column has keys and no tracks.
         let (column, numbers) = screen.columns_kept(&every);
         let kept = Shown {
             column: &column,
@@ -5333,24 +5333,24 @@ mod tests {
         assert_eq!(stage.drums(0), None);
         assert_eq!(stage.strips().count(), 0);
 
-        // Each on a column of its own: keys, then the drums' lanes.
+        // Each on a column of its own: keys, then the drums' tracks.
         let stage = stage_of(&screen, shown(&both, &apart, 2, false), 1280.0);
         let mut expected = [Keys, Keys];
         expected[usize::from(apart[drums])] = Drums;
         expected[usize::from(apart[melody])] = Keys;
         assert_eq!(stage.kinds, expected);
         // A pad of the drums' column finds its drum.
-        let lanes = stage.drums(1).expect("lanes");
+        let tracks = stage.drums(1).expect("tracks");
         let hit = screen.pad_hit(
             &Text::debug(),
             (1280.0, 720.0),
             shown(&both, &apart, 2, false),
             0,
-            (lanes.slot_x(6) + lanes.lane_w / 2.0, 715.0),
+            (tracks.slot_x(6) + tracks.track_w / 2.0, 715.0),
         );
-        assert_eq!(hit, Some(lanes.slot_lane(6)));
+        assert_eq!(hit, Some(tracks.slot_track(6)));
 
-        // The drums on their own column but not played: no lanes for them, and their column is
+        // The drums on their own column but not played: no tracks for them, and their column is
         // drawn all the same, with keys and nothing falling.
         let mut melody_only = [false; 2];
         melody_only[melody] = true;
@@ -5790,7 +5790,7 @@ mod tests {
             .grid_pads_row(&text, &grid, (400.0, 700.0))
             .expect("a row of pads");
         assert!(!few.detailed);
-        assert_eq!(few.slots(), DrumLane::ALL.len());
+        assert_eq!(few.slots(), DrumTrack::ALL.len());
         // Asked for the screen's own row of pads, the grid draws none, and its boxes take the
         // height that row would have cost them.
         let asked = Shown {
@@ -5867,7 +5867,7 @@ mod tests {
             (0.0, 600.0),
             "across the grid, not the stage"
         );
-        assert!(!narrow.detailed, "the six lanes in half the width");
+        assert!(!narrow.detailed, "the six tracks in half the width");
         assert_eq!(
             left[0].rect.x, 0.0,
             "the boxes start at the grid's left edge"

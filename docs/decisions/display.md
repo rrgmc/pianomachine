@@ -71,7 +71,7 @@ own parts (its own auto-fit too), and its name over it, so the arrangement reads
   small to read. A kind with no melodic note in the song has no box. A song of a single kind of
   melodic instrument keeps the one column, which shows the same.
 - **The drums are a row of pads across the foot of the grid, with nothing falling into them**
-  (2026-12-04; a strip of lanes down the left of the boxes since 2026-12-05, a box of their own
+  (2026-12-04; a strip of tracks down the left of the boxes since 2026-12-05, a box of their own
   since 2026-12-04). The grid is where a player looks for the part to play, and the drums are the
   one kind most of them are not looking for: as a box they filled a short last row the width of
   the whole grid, and as a strip they took a third of its width the whole height of it. Neither
@@ -88,13 +88,13 @@ own parts (its own auto-fit too), and its name over it, so the arrangement reads
   - **At the foot, not the head**: pads sit under what falls into them everywhere else in the
     app, so the eye finds them where it expects them, and the boxes' own keyboards are the same
     kind of thing on the same line.
-  - **A pad per drum sound where each is wide enough to read, otherwise the six lanes**: the row
+  - **A pad per drum sound where each is wide enough to read, otherwise the six tracks**: the row
     has the whole width of the grid, which beside a player's columns is still enough for the
     thirteen a column of drums shows; narrow, it falls back to the six drums those sounds group
     into. A pad mutes or solos its drum with a click, as any pad does.
   - **The row is there whatever *Drum pads: always* says** (2026-12-04): a grid that hid the
     drums entirely would be read as a song without them, and a band of pads costs the boxes one
-    line of text. Asked for by that switch, [the screen's own row](#drums-are-a-row-of-pads-and-fall-in-lanes-only-on-a-column-of-their-own)
+    line of text. Asked for by that switch, [the screen's own row](#drums-are-a-row-of-pads-and-fall-in-tracks-only-on-a-column-of-their-own)
     spans the width under the grid and the columns played alike, and the grid draws none of its
     own.
 - **A box's keys are shorter than a stage's, and its notes narrower** (2026-12-04). A box is read
@@ -141,15 +141,15 @@ own parts (its own auto-fit too), and its name over it, so the arrangement reads
   beside the columns played, it is the first of them and wraps with them; where it is a grid, the
   grid keeps its place and the columns played wrap in the room left.
 - **A column of drums takes a row like any other** (2026-12-04): the rows shared one strip of
-  drum lanes down their left for a day, so that each row would not draw lanes of its own and show
-  the drums once a row. With [no strip](#drums-are-a-row-of-pads-and-fall-in-lanes-only-on-a-column-of-their-own)
+  drum tracks down their left for a day, so that each row would not draw tracks of its own and show
+  the drums once a row. With [no strip](#drums-are-a-row-of-pads-and-fall-in-tracks-only-on-a-column-of-their-own)
   there is nothing to share, and a column of drums falls in its own row.
 - **In a row of columns, and in a box of the grid, every column is framed around everything it
   holds**, its keys included, in a quiet gray (2026-12-04). Side by side, one line of keys ran
   across the screen and told the columns apart; in rows and in boxes a column meets a different one
   under it or beside it, and the thin line between two columns was too little to read. The frame is
   drawn only there, so the one-row screen is unchanged.
-- **The line notes reach, and the hit line, are drawn over the keys and the drum lanes alone**
+- **The line notes reach, and the hit line, are drawn over the keys and the drum tracks alone**
   (2026-12-04), not across the room left of a column, between two columns or right of the last. A
   line in the dark belongs to no column, and with the columns in rows or boxes it ran on past the
   box it was drawn for.
@@ -423,9 +423,9 @@ stood out on a dimmed note, but hardly on a full one.
 
 ## A note can say how hard it is struck, as a drum hit does
 
-**The falling notes can show the three levels of [a drum hit](#drums-are-a-row-of-pads-and-fall-in-lanes-only-on-a-column-of-their-own): the View panel's
+**The falling notes can show the three levels of [a drum hit](#drums-are-a-row-of-pads-and-fall-in-tracks-only-on-a-column-of-their-own): the View panel's
 Note strength, or `--note-strength on|off`, remembered as the other switches are** (2026-12-04).
-The levels had been the drum lanes' alone, where ghost notes and accents are half of how a groove
+The levels had been the drum tracks' alone, where ghost notes and accents are half of how a groove
 is played; a melody's dynamics are as much of how it is played, and nothing on the screen said
 anything about them.
 
@@ -440,7 +440,7 @@ anything about them.
   the only one marked dark, and one mark read alike everywhere is worth more than the contrast
   that rule buys on that one color.
 - **A soft note is lifted toward white, never darkened** (by 0.35). Darkening is what the drum
-  lanes do, but a lane's color is its drum, while a note's is its pitch and the stage behind it is
+  tracks do, but a track's color is its drum, while a note's is its pitch and the stage behind it is
   dark: a darker note is simply harder to see, which is the opposite of what the level is for.
 - **Only where the colors are the pitches'** is a soft note lifted. By pitch there are twelve
   fixed colors, and a pale one is still read as its pitch class; by part the colors are whatever
@@ -454,7 +454,7 @@ anything about them.
 **Every melodic part is drawn as a piano roll in v1: notes falling over a keyboard**, whatever the
 instrument (2026-11-30). The renderer draws each part through a per-part view, so instrument views
 can plug in later without changing the screen; which come next is
-[the entry below](#after-v1-a-fretboard-a-pitch-lane-and-chord-boxes).
+[the entry below](#after-v1-a-fretboard-a-pitch-track-and-chord-boxes).
 
 ## The places parts fall on are columns; a piano roll is what one shows
 
@@ -463,7 +463,7 @@ can plug in later without changing the screen; which come next is
 the code and the docs. A column says where a part is drawn; the piano roll is how it is drawn, the
 melodic part's view, and other views may come (a fretboard, a staff), which would make "Roll 2"
 wrong for a column showing one. "Panel" was turned down because it already names the Parts,
-Practice, View and Settings panels; "view", "lane", "section" and "frame" were already taken too.
+Practice, View and Settings panels; "view", "track", "section" and "frame" were already taken too.
 
 - **What still names the piano roll is about the drawing**: the `PianoRoll` view, and the chords
   and beat lines drawn on it (`--roll-chords`, `roll_chords` in `settings.json`), keep their names.
@@ -471,36 +471,36 @@ Practice, View and Settings panels; "view", "lane", "section" and "frame" were a
   `--column` and `--column-name`, and a view saved with `rolls`, `roll_names` and a part's `roll`
   loads as before; views are written with the new names.
 
-## After v1, a fretboard, a pitch lane and chord boxes
+## After v1, a fretboard, a pitch track and chord boxes
 
-**The next views are a fretboard for fretted parts, a pitch lane for the sung line and other
+**The next views are a fretboard for fretted parts, a pitch track for the sung line and other
 parts without fixed pitches, and chord boxes beside the columns** (2026-12-02). They come after v1,
-which keeps the piano roll and the drum lanes
+which keeps the piano roll and the drum tracks
 ([what v1 does not do](foundations.md#what-the-first-version-does-and-does-not)). Each serves
 a whole family of instruments the keyboard tells nothing, and most of what each needs is already
 there: the parts' instrument families, the sung line's mark and the chords on the columns. Chosen
 from what other apps draw ([the research note](../research/view-modes.md)).
 
-- **A fretboard is a column's view: the strings are its lanes, and notes fall onto a neck at the
+- **A fretboard is a column's view: the strings are its tracks, and notes fall onto a neck at the
   column's foot, where the keyboard is, each carrying its fret number and lighting its fret as it
   sounds.** Falling as the piano roll falls, so one column reads like the next; it is the shape
-  Yousician's tab lane and Chordify's player give, turned to fall. Rocksmith's 3D highway was turned
-  down: perspective adds no information the flat lanes lack, and costs the room at the top.
+  Yousician's tab track and Chordify's player give, turned to fall. Rocksmith's 3D highway was turned
+  down: perspective adds no information the flat tracks lack, and costs the room at the top.
   - **For guitar, bass and ukulele**, each with its usual tuning; a part in the guitar or bass
     family opens on its fretboard and can be switched to the piano roll, and back.
   - **Each note needs a string and a fret**, as one pitch has up to five places on a guitar. Where
     a file gives each string a channel of its own (as tab software writes them), that settles it;
     otherwise they are chosen to keep the hand in one place as long as the notes allow. How is
     open, and is measured on the corpus before it is settled.
-- **A pitch lane is a column's view for the sung line: its notes fall as bars at their pitch, with
+- **A pitch track is a column's view for the sung line: its notes fall as bars at their pitch, with
   no keyboard, each with its syllable written on it.** As UltraStar and SingStar draw a song for
   singers, turned to fall with everything else, so the singer reads one time axis; a thin scale of
   note names at the foot takes the keyboard's place. It suits a part whose pitch the player makes,
   such as violin, trombone or fretless bass, as well as voice, and can be picked for any melodic
   part.
   - **No microphone, no line of the singer's own pitch**: nothing rates the player
-    ([no grading](foundations.md#no-grading-of-the-player)), so the lane is a guide only.
-  - The lyrics row above the columns is kept: it reads the line ahead, the lane the notes.
+    ([no grading](foundations.md#no-grading-of-the-player)), so the track is a guide only.
+  - The lyrics row above the columns is kept: it reads the line ahead, the track the notes.
 - **Chord boxes are finger diagrams, for guitar, ukulele or bass, of the chord sounding and the
   next, beside the columns** while chords are shown (the song's chart or detected per part, as
   [on the columns](#chords-can-be-shown-on-the-piano-rolls-from-the-chart-or-detected-per-part)).
@@ -579,7 +579,7 @@ only where its notes are drawn, never what sounds or which parts are played.
   still counted: moving a part onto it brings it back in its place. The rule above stands for a
   column whose parts are all unplayed, as it is where they fall once played. A drum part keeps its
   column only while it is played there with no melody played beside it, as a [column of
-  drums](#drums-are-a-row-of-pads-and-fall-in-lanes-only-on-a-column-of-their-own); otherwise its
+  drums](#drums-are-a-row-of-pads-and-fall-in-tracks-only-on-a-column-of-their-own); otherwise its
   notes fall nowhere and the row of pads is all that shows them. With every column empty, the
   first is drawn.
 - **Every column has the same key width**, so the room between them is shared by how many keys each
@@ -671,15 +671,15 @@ note** (2026-12-01). A broken file can put a handful of notes far from the rest,
 key 0 in one part; fitting the keyboard to them left two octaves of it empty for the whole song and
 made every other key narrower. Stray notes are still heard, but not drawn.
 
-## Drums are a row of pads, and fall in lanes only on a column of their own
+## Drums are a row of pads, and fall in tracks only on a column of their own
 
 **The drums are a row of pads across the foot of the screen; a part with drum notes falls in
-lanes only on a column given to it** (2026-12-04). The strip of lanes down the left of the
+tracks only on a column given to it** (2026-12-04). The strip of tracks down the left of the
 keyboard is gone. It was there whenever drums were drawn, and it took a third of the width from
 the keys the person is playing, for a part most people are not playing. The row of pads the
 all-parts grid had been given since 2026-12-04 said what the kit was doing in the height of one
 label, and read better than the strip did in far less room. So the pads are now how the drums are
-shown everywhere, and lanes are what a person asks for by giving the drums a column.
+shown everywhere, and tracks are what a person asks for by giving the drums a column.
 
 Drum keys are still sounds, not pitches: drawn on the piano keys they are numbered as, a kick
 would land on a B and a snare on a D, which tells the player nothing. So drum notes fall on no
@@ -693,23 +693,23 @@ keyboard; where no column of drums shows them, no drum note falls at all.
   one under the grid and one under the columns, would say the same thing twice.
 - **Every drum hit of the song lights its pad**, whatever part it is in and whether or not it is
   played: the row says what the kit is doing, not what the person is playing. A silenced part's
-  hits and a muted lane's light nothing, as before.
+  hits and a muted track's light nothing, as before.
 - **D now says whether that row is shown** (`--drums`), remembered: on, it is there whenever the
-  song has drums; off, only the grid keeps one. The switch used to keep the strip of lanes shown.
-- **Dropped with the strip** (2026-12-04): the lanes that narrowed when the keys needed the room,
-  the 60% width while no drum part was played, *Narrow drum lanes* (Shift+D, `--narrow-lanes`,
-  since 2026-12-03), the bright rule dividing the lanes from the keys, the drum guides that fell
+  song has drums; off, only the grid keeps one. The switch used to keep the strip of tracks shown.
+- **Dropped with the strip** (2026-12-04): the tracks that narrowed when the keys needed the room,
+  the 60% width while no drum part was played, *Narrow drum tracks* (Shift+D, `--narrow-tracks`,
+  since 2026-12-03), the bright rule dividing the tracks from the keys, the drum guides that fell
   dimmed for parts not played, and [the one strip the rows of columns
   shared](#every-part-can-be-a-grid-a-box-per-kind-of-instrument) (2026-12-05). Each of those was
   a way of paying for width the strip took; with no strip there is nothing to pay. A column of
   drums takes a row like any other now, and falls in it.
-- **A column of drums shows thirteen lanes across it** (2026-12-03; the screen's own rule from
-  2026-12-01, and since 2026-12-04 the only place lanes are drawn). A column is a column of drums
+- **A column of drums shows thirteen tracks across it** (2026-12-03; the screen's own rule from
+  2026-12-01, and since 2026-12-04 the only place tracks are drawn). A column is a column of drums
   when the parts played on it are all drum parts; with a melodic part played beside them it stays
   a column of keys, where no drum note falls. With the width of a column to spare, each drum is
   split into the sounds a drummer tells apart: closed, pedal and open hi-hat; side stick, snare
-  and clap; kick; high, mid and floor toms; crash and ride; other. The finer lanes keep their
-  drum's color and picture and stay in the six lanes' order, a little brighter line between two
+  and clap; kick; high, mid and floor toms; crash and ride; other. The finer tracks keep their
+  drum's color and picture and stay in the six tracks' order, a little brighter line between two
   drums; a pad still mutes or solos its whole drum, as muting is by drum. A column of drums takes
   an even share of the width, as many as there are columns, and the columns of keys share the
   rest; with no melody falling anywhere the columns of keys are drawn empty beside them, as [any
@@ -719,48 +719,48 @@ keyboard; where no column of drums shows them, no drum note falls at all.
 - **Six drums, thirteen sounds**: General MIDI's 47 drum sounds group into six drums (hi-hat,
   snare, kick, toms, cymbals, other), hi-hat to cymbals roughly as a kit is laid out from the
   drummer's seat, and those six into the thirteen sounds a column of drums and a wide row of pads
-  show. Six keeps a narrow row readable; a lane per sound would be too many to follow.
-- Each lane has its own color, in every scheme (2026-12-01; until then drums took their part's
-  color in the color-per-part scheme). The lanes already set the drums apart from the keyboard's
-  parts, and one part color over every lane hid which drum is which, the colors also tying each
+  show. Six keeps a narrow row readable; a track per sound would be too many to follow.
+- Each track has its own color, in every scheme (2026-12-01; until then drums took their part's
+  color in the color-per-part scheme). The tracks already set the drums apart from the keyboard's
+  parts, and one part color over every track hid which drum is which, the colors also tying each
   hit to its pad's picture and stripe.
-- The six were a rainbow that echoed the pitch palette of the day, lane for note: snare red, kick
+- The six were a rainbow that echoed the pitch palette of the day, track for note: snare red, kick
   orange, hi-hat yellow, toms green, cymbals blue, other purple. The pitch palette has moved twice
-  since (see [a note's color is its pitch class](#a-notes-color-is-its-pitch-class)), so each lane
+  since (see [a note's color is its pitch class](#a-notes-color-is-its-pitch-class)), so each track
   now stands beside a different note: kick is 2.1 from G where it was 2.1 from D, toms 4.8 from C
   where it was 4.8 from F, and only hi-hat still answers E. Noted (2026-12-04) so the echo is not
-  taken for a rule the next time either palette moves: nothing rests on it. The lanes, the parts
+  taken for a rule the next time either palette moves: nothing rests on it. The tracks, the parts
   and the pitches each keep to their own part of the screen, so a kick never falls beside a G, and
-  the lanes stay far apart from each other whatever the notes do (closest pair 24.1).
+  the tracks stay far apart from each other whatever the notes do (closest pair 24.1).
 - A hit stays lit on its pad for at least 150 ms, so a drum note shorter than a frame is still seen.
 - **A hit sounding lights its edge too** (2026-12-04), white and two pixels thick, exactly as [a
   note's does](#a-parts-notes-fall-in-one-color-played-or-not), for the same moment that lights
   its pad: the falling boxes had said nothing about which hit is being played, so the eye had to
-  leave the lane it was reading to find it on the pads. For that moment the box waits at the hit
-  line instead of leaving the lane the instant it reaches it, as a note held past the line does,
+  leave the track it was reading to find it on the pads. For that moment the box waits at the hit
+  line instead of leaving the track the instant it reaches it, as a note held past the line does,
   so there is something there to light; after it the hit is on the pads alone, as before.
 - **A strong hit is marked by a triangle pointing down, not a line across the top** (2026-12-04).
   The line was white along the top edge, where a lit edge also falls: lit, the two read as one
   thicker line rather than as a hit being played, and the lit edge was barely noticeable. A
   triangle is a shape rather than an edge, so it is never taken for one, and it keeps the white,
-  which reads on every lane color. Its base is the whole top of the box, inside the edge, and its
+  which reads on every track color. Its base is the whole top of the box, inside the edge, and its
   point is below the middle; it is at most ten pixels tall, and never more than two fifths of the
-  hit, since a triangle as tall as a wide lane is across would take the hit over. It sits
+  hit, since a triangle as tall as a wide track is across would take the hit over. It sits
   against the inside of the edge, with no gap: the shape is what says "strong", and a gap only
   made the mark look like a second, floating edge.
-- **Each pad shows a picture of its drum** over its name (2026-12-01), so the lanes read at a glance,
-  before the names are learned; the pictures are TickTapDrum's, one per lane.
+- **Each pad shows a picture of its drum** over its name (2026-12-01), so the tracks read at a glance,
+  before the names are learned; the pictures are TickTapDrum's, one per track.
 - **Each falling hit shows how hard it is struck, as TickTapDrum's three levels: a strong hit is
-  its lane's color lighter, with a white line across its top; a soft one darker; a normal one is
+  its track's color lighter, with a white line across its top; a soft one darker; a normal one is
   as before** (2026-12-01). Ghost notes and accents are half of
   how a groove is played, and a box of one color said nothing of them. The bands are TickTapDrum's:
   soft up to velocity 60, its soft step; strong above 100, its normal step, as it rounds any
   louder step up to an accent. The line is there so the level does not rest on color alone. One
-  to three dots in each box were tried first and dropped the same day: they cluttered the lanes
+  to three dots in each box were tried first and dropped the same day: they cluttered the tracks
   and read less at a glance than the hit's own shade.
   A strong hit is brightened in its own hue, lifted only a little toward white, and a hit too
   short to show color around the line has none (both 2026-12-01): lightening toward white and a
-  line over a short box washed the drums' colors out, so a lane could not be told by color.
+  line over a short box washed the drums' colors out, so a track could not be told by color.
   A soft hit has no line (2026-12-01): its darker shade already reads as lighter playing, and a
   second line at the bottom only added clutter; the one line marks what most needs it, a strong
   hit.
@@ -856,7 +856,7 @@ Selectable schemes come with the practice aids: pitch class (the default) and a 
     have a plain name, and had given the drums a bright green and the mallets a red while the bass
     got a dull orange, which is the opposite of what those parts are worth to a player.
   - **The last three kinds give up a color a person can name, as they are the ones that least need
-    one**: a drum part's notes fall in the drum lanes' own colors, so its color reaches only its
+    one**: a drum part's notes fall in the drum tracks' own colors, so its color reaches only its
     name and its chip, and it takes a khaki; the effects are in a tenth of songs, and take a
     brown; and nine vivid families do not fit between green and blue, so the mallets, the
     third-rarest kind, took a quiet mauve rather than crowd the guitar and the synth, where a
@@ -894,7 +894,7 @@ Selectable schemes come with the practice aids: pitch class (the default) and a 
     further than it lightens.
   - **A drum part is colored by its kind like any other, and that kind is last in line**
     (2026-12-04; from 2026-12-02 drum parts took the ranked palette from the end, for the same
-    reason). Its notes fall in the drum lanes' own colors, so the color reaches only its name and
+    reason). Its notes fall in the drum tracks' own colors, so the color reaches only its name and
     its chip, which is why the drums take the khaki and leave the named colors to the parts a
     player reads off the screen.
   - The colors stay put for a song, whatever is played or watched: a color that changed at a
@@ -927,7 +927,7 @@ or `--soft-colors on|off` at the start; off by default and remembered** (2026-12
 - **45%**: the brightness dimmed notes are already drawn at, so the softened screen is a shade
   the app is known to read well at, and the colors stay far enough apart to tell one from another.
   It scales each color, so each keeps its hue and the palette keeps its ranking.
-- **One setting, the whole screen**: both schemes, the drum hits and their lanes' pads, the keys
+- **One setting, the whole screen**: both schemes, the drum hits and their tracks' pads, the keys
   the notes light and the Parts panel's swatches, numbers and timelines. Softening the notes alone
   would leave everything that stands for them brighter than the notes themselves.
 - **Not a second palette**: the softer colors are the same colors scaled, not colors of their own,
@@ -1197,7 +1197,7 @@ on|off` at the start** (2026-12-02; experimental until 2026-12-03).
   still clicks the written beats. A file's signature is believed as it is written.
 - **Gray, and amber on the 1**: the gray is barely there, under every note color and under the
   chords' blue lines; the bar's line is warm and a little brighter, so bars read apart from beats.
-- **The drum lanes have them too** (2026-12-02): a hit reads against the beat as a note does,
+- **The drum tracks have them too** (2026-12-02): a hit reads against the beat as a note does,
   and with the drums alone on the screen.
 - **Off by default**: some find it helps and some that it clutters while playing (settled 2026-12-03: [no setting is experimental](interface.md#no-setting-is-experimental-each-is-in-its-panels-own-groups)).
 

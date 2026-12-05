@@ -2,12 +2,12 @@
 //!
 //! * [`keyboard`] lays the keys out across a width, with no drawing, so it is tested on its own.
 //! * [`color`] gives every note its color, in the scheme chosen.
-//! * [`view`] draws one part's notes: the [`PianoRoll`] on the keys, or [`DrumLanes`] for drums.
+//! * [`view`] draws one part's notes: the [`PianoRoll`] on the keys, or [`DrumTracks`] for drums.
 //! * [`screen`] draws a frame with SDL3: the notes of the parts played, the keyboard, the
 //!   parts list.
 //! * [`controls`] lays out and draws the control strip: the practice aids as buttons, and a seek
 //!   bar.
-//! * `pictures` draws a picture of each drum lane's drum on its pad.
+//! * `pictures` draws a picture of each drum track's drum on its pad.
 //! * [`choices`] draws a small list to pick from over the screen: the MIDI ports, the languages.
 //! * [`help`] lays out and draws the keys sheet, opened over the screen with H.
 //! * [`lyrics`] draws a song's lyrics in a row above the falling notes.
@@ -64,5 +64,5 @@ pub use crate::parts::{
 pub use crate::roll_chords::RollChords;
 pub use crate::screen::{Overlay, PartKind, PartLine, Screen, Shown};
 pub use crate::text::{FontProblem, Text};
-pub use crate::view::{DrumLane, DrumLanes, PartView, PianoRoll};
+pub use crate::view::{DrumTrack, DrumTracks, PartView, PianoRoll};
 pub use pm_locale::Locale;

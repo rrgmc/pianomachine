@@ -252,7 +252,7 @@ pub struct DisplaySettings {
     /// Whether the row of drum pads is shown across the foot of the screen whenever the song has
     /// drums (D), rather than only under the all-parts grid.
     ///
-    /// A key that is left unread: `narrow_lanes`, which kept the lanes of the drum strip beside
+    /// A key that is left unread: `narrow_lanes`, which kept the tracks of the drum strip beside
     /// the keys at their narrowest. That strip is gone.
     pub drums_always: bool,
     /// Whether the Parts panel shows each part's timeline faintly under its name (G). On at first.

@@ -73,7 +73,7 @@ keyboard and the text.
   the mark reads on white and black keys and over every pitch color, and a key both lit by a note
   and held shows the two. Keys outside the keyboard's range are not drawn. `Shown::held_drums`,
   the keys held on the drum channels (10, or as the instrument's own GS SysEx makes them), marks the drum pads the same way, by
-  `DrumLane::of_key`; where no pads are drawn they mark nothing.
+  `DrumTrack::of_key`; where no pads are drawn they mark nothing.
 - **The chord played** (`Shown::played_chord`, the name the app made) is drawn by the `played`
   module after the keyboards, once, on a plate at the left end of the first column's keys and
   just above the line the notes reach (`played::plate` places it and gives `None` where there is
@@ -132,7 +132,7 @@ keyboard and the text.
   of keys one white-key width,
   left to right `COLUMN_GAP` apart, centered together when capped. Each column has its own `Frame`
   and its own `Lit`, since the keyboards share key numbers; `draw_notes` sends a part's notes to its
-  column's frame, and a column of drums takes the lit lanes of its own pads (`Stage::strips`). Only parts played fall, on any column: a part's column only says where it
+  column's frame, and a column of drums takes the lit tracks of its own pads (`Stage::strips`). Only parts played fall, on any column: a part's column only says where it
   falls once played. Until 2026-12-01 a column with no part played on it watched, drawing its
   parts' notes dimmed (a `watched` list in `sort_notes`); until 2026-12-03 no part played anywhere
   put the whole screen in watch mode (`watches`, with `Shown::focus` and `Screen::focus_hidden`
@@ -228,9 +228,9 @@ transposed, the names follow.
 part by `Screen::for_song`:
 
 - `PianoRoll`: notes fall in the key's column. It skips drum notes (`Note::drums`).
-- `DrumLanes`, for a part with any drum note (and for notes in no part): drum notes
-  fall in the lane of their `DrumLane` (`DrumLane::of_key` groups the General MIDI drum keys:
-  hi-hat, snare, kick, toms, cymbals, other), in `DrumLane::color` whatever the scheme, each
+- `DrumTracks`, for a part with any drum note (and for notes in no part): drum notes
+  fall in the track of their `DrumTrack` (`DrumTrack::of_key` groups the General MIDI drum keys:
+  hi-hat, snare, kick, toms, cymbals, other), in `DrumTrack::color` whatever the scheme, each
   hit lighter or darker by its `HitLevel` (`HitLevel::fill`), with a white line at its top or
   bottom (`level_line`) when the hit is tall enough for one; its melodic notes, if any, go to the column.
 
@@ -263,22 +263,22 @@ and ends with `Screen::draw_band`; `pad_hit` answers the band first and then hit
 Where only the grid asks for pads, `Screen::grid_pads_row` puts them across the foot of the grid
 instead, and returns `None` once `drums_always` asks for the screen's own, so the pads are drawn
 once. `Screen::pads_lit` lights a pad from every drum note of the song sounding now, whatever
-part it is in and whether or not it is played; a silenced part's hits and a muted lane's light
-nothing. The pads are `detailed` (a lane per `DrumSound`, 13) where each would be at least
-`PAD_W` wide, else one per `DrumLane` (6). `draw_pads_band` draws them: a dark shade of each
+part it is in and whether or not it is played; a silenced part's hits and a muted track's light
+nothing. The pads are `detailed` (a track per `DrumSound`, 13) where each would be at least
+`PAD_W` wide, else one per `DrumTrack` (6). `draw_pads_band` draws them: a dark shade of each
 drum's color until a hit lights it, its name across it at `PAD_NAME` of its size or better and
 its picture where that does not fit.
 
-**Lanes are drawn only on a column of drums** (`Stage::drums`, `ColumnKind::Drums`): `detailed`,
-a lane per `DrumSound` across the column, with `draw_pads` under the hit line giving each pad a
+**Tracks are drawn only on a column of drums** (`Stage::drums`, `ColumnKind::Drums`): `detailed`,
+a track per `DrumSound` across the column, with `draw_pads` under the hit line giving each pad a
 name, a stripe of its color and a picture of its drum (`pictures`, shapes from TickTapDrum's drum
 pictures drawn as triangles with `render_geometry`, no image files). `Stage::strips` lists those
-lanes with the column whose `Lit` lights their pads. `sort_notes` lists a drum note only where
+tracks with the column whose `Lit` lights their pads. `sort_notes` lists a drum note only where
 such a column shows it, so a drum part played on a column of keys falls nowhere and is seen on
-the pads alone. Lanes are numbered by slot (`slot_of_key`, `slot_lane`, `slot_x`), and
-`Lit::lanes` is by slot; muting stays by `DrumLane`, so a finer pad mutes its whole drum. `Lit`
-holds the lit keys and the lit pads (`Lit::lanes`); indexing it by key number reaches the keys.
-Notes are fetched from 150 ms before `now` (`DrumLanes::FLASH_US`), so a drum hit shorter than a
+the pads alone. Tracks are numbered by slot (`slot_of_key`, `slot_track`, `slot_x`), and
+`Lit::tracks` is by slot; muting stays by `DrumTrack`, so a finer pad mutes its whole drum. `Lit`
+holds the lit keys and the lit pads (`Lit::tracks`); indexing it by key number reaches the keys.
+Notes are fetched from 150 ms before `now` (`DrumTracks::FLASH_US`), so a drum hit shorter than a
 frame still lights its pad; the column skips notes that have ended.
 
 ## The keyboard, colors and names
@@ -292,7 +292,7 @@ frame still lights its pad; the column skips notes that have ended.
   hands each part's view a `Paint` (the `Look` and the `Coloring`), and `Shown::scheme` says
   which scheme a frame uses.
 - Softer colors (`Shown::soft_colors`) scale every note color by `color::SOFT` (0.45), through
-  `color::soften`, which `Coloring` applies to the scheme's colors and to a drum hit's lane
+  `color::soften`, which `Coloring` applies to the scheme's colors and to a drum hit's track
   color; the drum pads soften their stripes and pictures the same way (`Pads::soft`). The app
   softens the Parts panel's colors in `Loaded::part_lines`, so the panel and the notes keep
   matching.
@@ -391,7 +391,7 @@ part on it (labeled 0, *Every part*, and framed in `EVERY_COLOR` by `draw_column
 other columns show), the parts' own columns after it as played. `Place` keeps a
 part's own column (`own`) apart from where it falls on the screen (`column`, one more with the
 every column); `sort_notes` gives the every column a list of its own; its drums are in it only where the every
-column is itself a column of drums, since a column of keys has no lanes for them. With no part played the every column is alone on the screen, the
+column is itself a column of drums, since a column of keys has no tracks for them. With no part played the every column is alone on the screen, the
 parts' own columns being all empty (`columns_kept`), so it takes the whole width.
 
 **The grid** (`Shown::every_grid`, the app's `App::every_grid`) replaces the every column, alone
@@ -434,7 +434,7 @@ than clearing them (`draw` clears them each frame), and `pad_hit` finds the row 
 A column of drums takes a row like any other and falls in it. The columns of a row, and of a box
 of the grid, are framed by `draw_column_frame` in `ROW_COLUMN_FRAME`, from the top of the stage to
 its foot, keys included. The line notes reach and the hit line are drawn span by span, over the
-keyboards drawn and the columns of drums' lanes (`Stage::strips`) rather than across the whole
+keyboards drawn and the columns of drums' tracks (`Stage::strips`) rather than across the whole
 width.
 
 In the Parts panel, `grid_bar` lays the bar out into `PartsLayout::head`, a layer of its own under

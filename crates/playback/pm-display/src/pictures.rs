@@ -1,6 +1,6 @@
-//! Pictures of the drums on the drum lanes' pads, so a pad says which drum it is at a glance. Each
+//! Pictures of the drums on the drum tracks' pads, so a pad says which drum it is at a glance. Each
 //! is drawn from simple shapes (filled triangles), so it is sharp at any size; there are no image
-//! files. The shapes come from TickTapDrum's drum pictures, one per lane. The parts list's lights
+//! files. The shapes come from TickTapDrum's drum pictures, one per track. The parts list's lights
 //! and check boxes are drawn with the same pen, as a [`disc`] and a [`check_box`], and so is the
 //! [`note`] that marks the part playing the sung line, each part's [`kind`], and the [`heading`]
 //! over each column of boxes.
@@ -12,14 +12,14 @@ use sdl3::render::{FPoint, FRect, Vertex, VertexIndices, WindowCanvas};
 
 use crate::color::{Rgb, shade};
 use crate::screen::PartKind;
-use crate::view::DrumLane;
+use crate::view::DrumTrack;
 
-/// Draws the picture of `lane` in the largest square that fits `rect`, filled with `color` and
+/// Draws the picture of `track` in the largest square that fits `rect`, filled with `color` and
 /// outlined with `ink`.
 pub(crate) fn draw(
     canvas: &mut WindowCanvas,
     rect: FRect,
-    lane: DrumLane,
+    track: DrumTrack,
     color: Rgb,
     ink: Rgb,
 ) -> Result<(), sdl3::Error> {
@@ -37,7 +37,7 @@ pub(crate) fn draw(
         ink_w: (side / 22.0).max(1.0),
         vertices: Vec::new(),
     };
-    pen.draw(lane);
+    pen.draw(track);
     canvas.render_geometry(&pen.vertices, None, VertexIndices::Sequential)
 }
 
@@ -337,41 +337,41 @@ impl Pen {
         }
     }
 
-    fn draw(&mut self, lane: DrumLane) {
-        match lane {
-            DrumLane::Kick => {
+    fn draw(&mut self, track: DrumTrack) {
+        match track {
+            DrumTrack::Kick => {
                 // The front head of a bass drum, with its logo ring and two short feet.
                 self.line(&[(0.22, 0.86), (0.12, 0.97)]);
                 self.line(&[(0.78, 0.86), (0.88, 0.97)]);
                 self.circle(0.5, 0.52, 0.42, self.color);
                 self.circle(0.5, 0.52, 0.2, self.dark);
             }
-            DrumLane::Snare => {
+            DrumTrack::Snare => {
                 self.drum(0.5, 0.42, 0.72, 0.4, 0.13);
                 // Tension rods round the side.
                 for x in [0.24, 0.42, 0.58, 0.76] {
                     self.line(&[(x, 0.5), (x, 0.74)]);
                 }
             }
-            DrumLane::HiHat => {
+            DrumTrack::HiHat => {
                 // A closed hi-hat: two cymbals together on a stand.
                 self.line(&[(0.5, 0.3), (0.5, 0.96)]);
                 self.line(&[(0.3, 0.96), (0.7, 0.96)]);
                 self.cymbal(0.5, 0.28, 0.44, 0.0);
                 self.cymbal(0.5, 0.36, 0.44, 0.0);
             }
-            DrumLane::Toms => {
+            DrumTrack::Toms => {
                 // A high tom beside a lower, wider one.
                 self.drum(0.3, 0.36, 0.66, 0.24, 0.09);
                 self.drum(0.7, 0.5, 0.86, 0.28, 0.1);
             }
-            DrumLane::Cymbals => {
+            DrumTrack::Cymbals => {
                 // A crash, tilted on its stand.
                 self.line(&[(0.5, 0.4), (0.5, 0.96)]);
                 self.line(&[(0.3, 0.96), (0.7, 0.96)]);
                 self.cymbal(0.5, 0.38, 0.46, 0.14);
             }
-            DrumLane::Other => {
+            DrumTrack::Other => {
                 // A cowbell, for the rest of the percussion.
                 self.polygon(
                     &[(0.36, 0.2), (0.64, 0.2), (0.82, 0.84), (0.18, 0.84)],
@@ -403,12 +403,12 @@ mod tests {
     }
 
     #[test]
-    fn every_lane_has_a_picture_inside_its_square() {
-        for lane in DrumLane::ALL {
+    fn every_track_has_a_picture_inside_its_square() {
+        for track in DrumTrack::ALL {
             let mut pen = pen();
-            pen.draw(lane);
-            assert!(!pen.vertices.is_empty(), "{lane:?}");
-            assert_eq!(pen.vertices.len() % 3, 0, "{lane:?}: whole triangles");
+            pen.draw(track);
+            assert!(!pen.vertices.is_empty(), "{track:?}");
+            assert_eq!(pen.vertices.len() % 3, 0, "{track:?}: whole triangles");
             // Outlines may reach half their width past the square.
             let slack = pen.ink_w;
             for v in &pen.vertices {
@@ -416,7 +416,7 @@ mod tests {
                 assert!(
                     (10.0 - slack..=110.0 + slack).contains(&x)
                         && (20.0 - slack..=120.0 + slack).contains(&y),
-                    "{lane:?}: ({x}, {y})"
+                    "{track:?}: ({x}, {y})"
                 );
             }
         }

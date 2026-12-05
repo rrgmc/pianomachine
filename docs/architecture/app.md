@@ -180,7 +180,7 @@ key and the text events until Enter or Esc, and a click elsewhere keeps it. The 
 part's bit in `Shared::mutes` from `Loaded::audible` (not muted, and soloed if any part is), and
 `NO_PART`'s bit while a part is soloed, so the audio thread knows nothing of solo. The same runs when
 an output opens again. `Loaded::sounding(now)` says which parts have a note sounding, or started
-within `DrumLanes::FLASH_US`, for the Parts panel's lights (`App::lights`, N). `App::drums_always` (D, `--drums`) goes to
+within `DrumTracks::FLASH_US`, for the Parts panel's lights (`App::lights`, N). `App::drums_always` (D, `--drums`) goes to
 `Shown::drums_always`, keeping the row of drum pads shown across the foot of the screen. It also holds the
 Parts panel's cursor, so a new song starts with none: Page Up and Down call `move_part_cursor`,
 which opens the panel and scrolls it to keep the cursor in view (`App::show_part`,

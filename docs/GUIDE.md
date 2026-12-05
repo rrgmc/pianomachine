@@ -110,11 +110,11 @@ of a solo, lights no keys.
   with `--colors part` to color by part.
 - **F3** (or **Softer colors** in the View panel) draws every note color at 45% of its brightness,
   for a screen that glares less in a dark room. It softens whichever scheme you use, the drum
-  lanes and their pads, the keys the notes light and the colors in the Parts panel, so everything
+  tracks and their pads, the keys the notes light and the colors in the Parts panel, so everything
   still matches.
   Start with `--soft-colors on` to have it on from the start.
 - **Note strength** in the View panel has the falling notes say how hard each is struck, as the
-  drum lanes always do: a white triangle across the top of a strong note, and, when the colors
+  drum tracks always do: a white triangle across the top of a strong note, and, when the colors
   are by pitch, a soft note lifted toward white. By part, every note of a part is one color, so only the
   triangle is drawn; a lighter note there could be read as another part. Off at first; start with
   `--note-strength on` to have it on.
@@ -181,12 +181,12 @@ its boxes, so where you are playing columns of your own they take the width the 
 need. How many boxes stand across a row follows from that: with the whole screen to itself the
 grid stands them so that they fill it, and beside your columns it stands them in the narrower
 share it has, never so tightly packed that a box loses the notes coming over its keys. The drums take no box
-and no lanes: they are a row of **drum pads** across the foot of the grid, a band one line of
+and no tracks: they are a row of **drum pads** across the foot of the grid, a band one line of
 text tall, each pad lighting up while its drum is being hit, so you can see what the kit is doing
 without giving it a quarter of the screen. Nothing falls into them. A pad carries its drum's name,
 or the drum's picture where the name would not fit across it. Where the grid is wide enough, the
 row has a pad for each of the thirteen drum sounds, as a column of drums does; narrower, it has the
-six lanes. Clicking a pad mutes that drum and right-clicking solos it, as anywhere else. The row is
+six tracks. Clicking a pad mutes that drum and right-clicking solos it, as anywhere else. The row is
 there whatever **Drum pads: always** says, since it takes so little room; with that switch on the
 row is drawn once across the whole width instead, under the grid and your columns alike. A song with a single kind of melodic
 instrument stays one
@@ -443,7 +443,7 @@ with its own keyboard, and put each part on the one you want.
   under it. A column keeps its number, its color and its name whichever row it falls on, and with
   **All parts** beside your columns it is the first of them, and since it stands on a cell of its
   own the last row can run one column longer than the grid says. A column of drums takes a place in
-  the rows like any other, its lanes falling in it. The rows are shorter than the whole
+  the rows like any other, its tracks falling in it. The rows are shorter than the whole
   screen, so with **Boxes and rows at full speed** (the View panel, on at first) each shows a
   little less of what is coming and the notes fall at the speed you are used to. PianoMachine
   remembers the choice.
@@ -455,7 +455,7 @@ with its own keyboard, and put each part on the one you want.
 
 A **view** puts the parts back as you set them, in one pick: which parts you play, which are muted
 or soloed, curated or by channel, how many columns, the shape they stand in, their names and which
-column each part is on, and the drum lanes muted or soloed. Save as many as you like for a song, such as "Right hand" or "Bass and drums".
+column each part is on, and the drum tracks muted or soloed. Save as many as you like for a song, such as "Right hand" or "Bass and drums".
 
 - **V** opens the song's views.
   Click one, or press its number, to put it back. **Save as new view** saves the parts as they
@@ -503,11 +503,11 @@ quarter of the screen. Nothing falls into the pads.
   on the screen, with the drums of parts you are not playing lighting it, to keep time by. With the
   grid and **Drum pads: always** both on, the row is drawn once across the whole width, never twice.
 - Where the screen is wide enough, the row has a pad for each of the thirteen drum sounds; narrower,
-  it has the six lanes: hi-hat, snare, kick, toms, cymbals and other drums.
+  it has the six tracks: hi-hat, snare, kick, toms, cymbals and other drums.
 - **To watch the hits coming**, give the drums a column of their own. That column shows no keys:
-  it is split into thirteen lanes, each always in its own color, for closed, pedal and open hi-hat,
+  it is split into thirteen tracks, each always in its own color, for closed, pedal and open hi-hat,
   side stick, snare, clap, kick, high, mid and floor tom, crash, ride and other. The hits fall down
-  the lanes onto that column's own pads. Put the drums on a column of their own to see them like
+  the tracks onto that column's own pads. Put the drums on a column of their own to see them like
   this beside a melody on another, or beside **Show every part**. When the drums are the only thing
   on the screen, they take the whole width.
 - A falling hit is edged in white while it sounds, its box waiting at the hit line until it stops,
@@ -515,7 +515,7 @@ quarter of the screen. Nothing falls into the pads.
   down across the top of the box; a soft one falls darker.
 - **Click a pad** to mute that drum in every part. **Right-click** it to solo it: while any drum is
   soloed, the others are silent. A silent pad is dark; a soloed pad is framed in blue. A pad of the
-  six-lane row mutes or solos its whole lane (every hi-hat, for one).
+  six-track row mutes or solos its whole track (every hi-hat, for one).
 
 Drums are not only on MIDI channel 10. When a song turns another channel into a drum part (with
 Roland GS's "Use for Rhythm Part" message), those drums play as a drum kit and show on the pads too.

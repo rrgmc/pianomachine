@@ -5,7 +5,7 @@
 # they are what is printed on the keys. Song titles, artists, part names, port names and errors
 # from the system are data and arrive as values.
 #
-# The screen's own labels (the control strip, the parts list, the drum lanes) are in
+# The screen's own labels (the control strip, the parts list, the drum tracks) are in
 # `pm-display/i18n/`.
 
 ## The keys sheet: its title, its sections, and what each key does

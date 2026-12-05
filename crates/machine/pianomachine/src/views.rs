@@ -158,7 +158,7 @@ impl Default for SongViews {
     }
 }
 
-/// One view: how the parts are grouped, each part's switches and column, and the drum lanes.
+/// One view: how the parts are grouped, each part's switches and column, and the drum tracks.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct View {
     /// What the list calls it.
@@ -195,10 +195,10 @@ pub struct View {
     /// Where the Lyrics line puts the lyrics; left out when the View panel's switch decides it.
     #[serde(default, skip_serializing_if = "LyricsPlaceSetting::is_default")]
     pub lyrics_place: LyricsPlaceSetting,
-    /// Whether each drum lane is muted, in the lanes' order.
+    /// Whether each drum track is muted, in the tracks' order.
     #[serde(default)]
     pub drum_muted: Vec<bool>,
-    /// Whether each drum lane is soloed, in the lanes' order.
+    /// Whether each drum track is soloed, in the tracks' order.
     #[serde(default)]
     pub drum_solo: Vec<bool>,
 }

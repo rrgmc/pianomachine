@@ -25,7 +25,7 @@ otherwise.
   largest button.
 - **Everything else is in four labeled panels**, opened from buttons in the title row: **Parts**,
   **Practice** (speed, transpose, metronome, count-in, the loop), **View** (lyrics, chords, note
-  names, colors, columns, drum lanes, beat lines, song views) and **Settings** (the sound bank, MIDI,
+  names, colors, columns, drum tracks, beat lines, song views) and **Settings** (the sound bank, MIDI,
   the language). A panel groups its controls under plain names, with a short line saying what each
   does where the name is not enough. Settings becomes a panel and replaces the Settings list over
   the song.
@@ -304,7 +304,7 @@ take a part off the screen the same way.
 
 **The drum pads keep their clicks: a click mutes a drum, a right-click solos it**
 (2026-12-02). The pads are where the drums light, so the eye is already there; a drums row
-in the Parts panel would add six lanes of switches to a panel kept to one row a part. Solo stays on
+in the Parts panel would add six tracks of switches to a panel kept to one row a part. Solo stays on
 the right button, which a finger lacks: soloing one drum is rare, and Reset clears it.
 
 **Song views are opened from the Parts panel**, its Views button under the rows naming the view put
@@ -322,7 +322,7 @@ panel's groups as any other setting is** (2026-12-03; replaces the Experimental 
 [the Settings list](#the-settings-list-holds-what-is-changed-less-often)). The chords over the
 lyrics sit beside the lyrics, as before; the chords on the columns, the last chord in their
 corner, the beat lines and the chord played on a MIDI instrument (with its split) are a group of
-their own, after the colors and drum lanes and before the columns' names, since they are drawn on
+their own, after the colors and drum tracks and before the columns' names, since they are drawn on
 the columns and the keys. Each keeps its default (off), its key and its command-line option.
 
 - **Why**: they had been used long enough to be kept as they are. A heading that said *still being
@@ -601,7 +601,7 @@ put. The rest of the label still names the column.
 **A right-click on a part's picture over a column, or over a box of the grid, solos the part, or
 unsolos it** (2026-12-04), as its Solo button in the Parts panel does. The picture is where the eye
 finds the part on the screen, so hearing it alone from there saves opening the panel and finding
-its row; a right-click on a drum pad solos its lane the same way.
+its row; a right-click on a drum pad solos its track the same way.
 
 **A click in a box of the grid off its notes selects the box's next part** (2026-12-04), round to
 the first after the last, or its first when the selected part is in another box. The notes fall
@@ -664,7 +664,7 @@ columns. The second row ends with room to spare, and is where a new display sett
 sound setting takes from the seek bar. The falling notes give up one row's height for it.
 
 **The strip's second row also holds the chords over the lyrics, the chords and beat lines on the
-columns, the drum lanes, and the MIDI port lists** (2026-12-02; replaced 2026-12-02 by [the layout](#one-layout-for-the-mouse-and-for-touch): the View and Settings
+columns, the drum tracks, and the MIDI port lists** (2026-12-02; replaced 2026-12-02 by [the layout](#one-layout-for-the-mouse-and-for-touch): the View and Settings
 panels). Each was only a key or a line of
 the Settings list (they stay there too), and they change what is seen or heard as a song is
 learned. Chords sit beside Lyrics, which they are drawn over; the column chords button names its
@@ -780,7 +780,7 @@ same spot is quicker than a dialog, needs nothing new on the screen, and the but
 it waits for; a notice says how to confirm. Unconfirmed, it lapses as the notice fades.
 
 **R, or the Reset button under the parts list, puts every part back as the
-song opened: only the busiest played, none muted or soloed, one column, every drum lane sounding**
+song opened: only the busiest played, none muted or soloed, one column, every drum track sounding**
 (2026-12-01). After trying parts out the switches are scattered over several columns and the drum
 pads, and undoing them one at a time, or with the four `0` keys, is a chore; one press starts over.
 It resets only the parts: the cursor, the scroll and the practice aids (speed, loop, transpose) stay,
@@ -1000,7 +1000,7 @@ something chosen once. The list is the app's own, drawn as the Views and port li
 window of the system's: it is used with the same keys and mouse as the rest of the app.
 
 - **The lines are grouped by rules**: the language and the instrument names; what the screen shows
-  (note names, repeated note names, the keys' fit, the colors, the drum lanes); the
+  (note names, repeated note names, the keys' fit, the colors, the drum tracks); the
   count-in and the click's volume; the views folder; and, under an **Experimental** heading, what
   is still being tried (2026-12-02), so a feature can be used before it is settled without being
   mistaken for one that is. A heading is no setting: the arrows and a click pass over it.
@@ -1022,8 +1022,8 @@ window of the system's: it is used with the same keys and mouse as the rest of t
 
 **The switches that are the player's are kept in `settings.json` and come back at
 the next start: the metronome, the count-in and its click volume, the lyrics, the note names, the
-repeated names, auto-fit, the drum lanes always shown (D), the drum lanes kept narrow and
-the color scheme** (2026-12-01; the drum lanes added the same day, being how the player
+repeated names, auto-fit, the drum tracks always shown (D), the drum tracks kept narrow and
+the color scheme** (2026-12-01; the drum tracks added the same day, being how the player
 likes to see every song). Those that belong to the song open
 are not: the speed, the transpose, the loop, the parts and grouping by channel, and the number of
 columns, which follow the song's parts. A player who turns the lyrics off, or auto-fit on, means it
@@ -1121,7 +1121,7 @@ key's own color, dark on light keys and light on dark ones. The key's fill alrea
 the song plays there; the mark says what the player is pressing, so where the two agree both show.
 **Keys held on the instrument's drum channel (10) mark the drum pads, not piano keys**
 (2026-11-30): an electronic drum kit sends drum sounds there, which on the piano would mark
-meaningless keys. Each held drum key marks its lane's pad (hi-hat, snare, kick...) while the drum
+meaningless keys. Each held drum key marks its track's pad (hi-hat, snare, kick...) while the drum
 strip is shown, that is while a drum part is played (or always, with D); otherwise it marks nothing.
 
 ## The app has a control API, on the loopback address only

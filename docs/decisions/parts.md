@@ -32,7 +32,7 @@ The first design had one switch, where muting a part meant playing it. Trying it
 a part wants the original still sounding at first, so the two were separated.
 
 Notes covered by no part sound unless a part is soloed. They are never drawn, but for their drum
-hits with the lanes always shown, which fall as guides.
+hits with the tracks always shown, which fall as guides.
 
 ## A part can be soloed
 
@@ -131,7 +131,7 @@ file can be picked. It also shows what the curation changed.
 
 **A view is a named setting of a song's parts that one click puts back: the grouping (curated or by
 channel), each part's play, mute and solo switches, any custom part colors, how many columns there are, the shape they
-stand in and the column each part falls on, and the drum lanes muted or soloed. The player saves as many as they like for a song, and they are the player's, kept
+stand in and the column each part falls on, and the drum tracks muted or soloed. The player saves as many as they like for a song, and they are the player's, kept
 in their views folder by the song's hash, never in the package** (2026-12-02). Setting up the same parts
 by hand every time a song is opened, such as "right hand, bass muted, drums on their own column", is
 the chore a view removes. A view stored in the package could be changed only by whoever builds it,
