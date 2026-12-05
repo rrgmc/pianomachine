@@ -1,1 +1,0 @@
-- Song list: clicking the clear (X) button in the search field now clears the search text.

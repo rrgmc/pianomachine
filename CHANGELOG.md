@@ -5,6 +5,72 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.6.0] - 2026-12-05
+
+### Added
+
+- Compact (slim) mode for the **Lanes** panel, toggled by the width button beside its close
+  button and persisted across runs, matching the Parts panel's slim mode.
+- **Ctrl+Tab** hides any open side panel and **All parts** so only your lanes remain, and
+  pressing **Ctrl+Tab** again restores what the previous one closed (falling back to **Tab** when
+  nothing was closed).
+- Right-clicking (or long-pressing on a touch screen) a part's **Solo** button solos or unsolos
+  every part of the same instrument family at once.
+- **Two-line lyrics** in the View panel (and `--lyrics-lines 2` on the command line) stacks the
+  lyrics above the notes on two lines instead of sharing one line side by side.
+- The battery's level at the bottom right of the screen on an iPad, since the app hides the
+  system's status bar.
+- A long press on a part's View or lane chip in the Parts panel, on a touch screen, puts the
+  part alone on a new lane, as a right-click does.
+- New **Lanes** top menu panel listing every lane with **Show/Hide** (without deleting it),
+  **Mute**, **Solo**, **Rename**, and a foldable panel under each lane showing its parts with
+  full part controls. Hidden lanes are saved in views.
+- Right-clicking a part's number in the Parts panel (or holding it on a touch screen) opens a
+  color picker to choose any color for that part, with a **Default** button to restore its
+  automatic kind color; custom part colors are saved in song views and cleared by **Reset**.
+- On touch devices, long-pressing the **Parts** button in the top bar clears or restores open side
+  panels and **All parts**, matching **Ctrl+Tab**.
+- **Install** in the song list (Ctrl+I) adds packages chosen in the system's file dialog. On an
+  iPad it opens the system's file browser, which reaches iCloud Drive and any cloud drive whose app
+  is installed, such as Google Drive, Dropbox or OneDrive.
+- Notes can be **colored by octave**: **F4**, **Octave** under Colors in the View panel, or
+  `--colors octave`. Each octave has its own color, and its notes get lighter from a dark C to a
+  pale B, so where a note sits on the keyboard shows at a glance.
+
+### Changed
+
+- Adding a new lane now grows horizontally into the last grid row with room before starting a
+  new row below.
+- Right-clicking a part's **View** icon in the Parts panel now puts that part alone on a new (or
+  empty last) lane instead of clearing other parts on the same lane; middle-clicking it is
+  removed.
+- The **Parts** panel now keeps each part's color visible even when notes are colored by pitch
+  class.
+- The **All parts** lane and the boxes of the **All parts** grid no longer show the "Too narrow"
+  banner.
+- **Your own keyboard** across the foot of the screen now lights held MIDI-in keys in their
+  pitch-class color.
+- **Name the chord you play** now detects chords on both sides of the split key (left hand below
+  the split, right hand from the split key up) and shows them to the left and right of **Your own
+  keyboard** when it is enabled (or above the left and right ends of the lanes' keys when it is
+  off).
+- The app uses far less power while a song is paused and on the song list: it draws the screen
+  only when something on it may have changed, instead of sixty times a second.
+- The side panels take less of the processor to draw, which saves some battery on an iPad.
+- The song screen takes less of the processor to draw while a song plays, which saves some
+  battery on an iPad.
+- On a short screen, such as an iPad in landscape, the piano keys under the falling notes are shorter,
+  which leaves more room for the notes.
+- The side-by-side places parts fall on are now called **lanes** (they were columns), and the
+  Columns panel is the **Lanes** panel; a drum lane's lanes are now **tracks**. The old
+  command-line options (`--columns`, `--column`, `--rolls` and the like) are gone.
+- The **Views** button moved from the foot of the Parts panel to the header of the Lanes panel.
+- In pitch colors, A is now magenta rather than pink, so A# no longer looks like D#.
+
+### Fixed
+
+- Song list: clicking the clear (X) button in the search field now clears the search text.
+
 ## [1.5.0] - 2026-12-05
 
 ### Added
