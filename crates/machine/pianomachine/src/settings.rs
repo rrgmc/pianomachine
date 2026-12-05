@@ -263,6 +263,10 @@ pub struct DisplaySettings {
     /// Whether the Parts panel is slim (its header's width button): names only, with the column
     /// and the role on each row. True at first on a touch screen ([`SLIM_AT_FIRST`]).
     pub parts_slim: bool,
+    /// Whether the Columns panel is slim (its header's width button): narrower width, with each
+    /// unfolded part's controls opening on a line under its name. True at first on a touch screen
+    /// ([`SLIM_AT_FIRST`]).
+    pub columns_slim: bool,
     /// Whether the panels are pinned beside the notes (the Parts panel's Pin button), rather than
     /// laid over them.
     pub panels_pinned: bool,
@@ -361,6 +365,7 @@ impl Default for DisplaySettings {
             drums_always: false,
             part_timelines_under_names: true,
             parts_slim: SLIM_AT_FIRST,
+            columns_slim: SLIM_AT_FIRST,
             panels_pinned: true,
             width: 1280,
             height: 720,
@@ -558,6 +563,7 @@ mod tests {
         settings.display.screen_on = ScreenOn::Always.name().to_owned();
         settings.display.part_timelines_under_names = false;
         settings.display.parts_slim = true;
+        settings.display.columns_slim = true;
         settings.display.panels_pinned = false;
         settings.display.set_scheme(Scheme::Part);
         settings.midi.level = 60;

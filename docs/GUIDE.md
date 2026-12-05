@@ -371,7 +371,10 @@ with its own keyboard, and put each part on the one you want.
   **Rename**, **Show/Hide** (hiding the column on the stage without deleting it or its parts,
   saved in views), **Mute**, and **Solo** all parts on that column. Click a column row to unfold
   or fold the list of parts on it, showing full part controls (roles, column chip and Solo); the
-  header button unfolds or folds every column at once.
+  header button unfolds or folds every column at once. The double arrow beside the close button
+  switches the Columns panel between **slim** and whole, remembered across runs: in slim mode
+  unfolded part rows show a single role button that opens the four roles and Solo on a line under
+  the name (right-click or hold that button to toggle Solo directly).
 
 - **Grid**, at the top of the Parts panel, is a chip that opens a picker three cells a side. The
   picker is the shape itself: a cell is a column, the lit cells are the columns you have, and you

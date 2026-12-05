@@ -2608,8 +2608,13 @@ struct App {
     parts_slim: bool,
     /// The parts whose controls the slim panel shows on a line under them.
     parts_opened: Vec<usize>,
+    /// Whether the Columns panel is slim (its header's width button): narrower width, with each
+    /// unfolded part's controls opening on a line under its name. Kept while the panel is closed.
+    columns_slim: bool,
     /// The columns whose parts list is unfolded in the Columns panel, by column index from 0.
     columns_opened: Vec<u8>,
+    /// The parts whose controls the slim Columns panel shows on a line under them.
+    columns_parts_opened: Vec<usize>,
     /// The part whose column picker is open in the Columns panel, if any.
     columns_part_picker: Option<usize>,
     /// Whether the Parts panel's grid picker is open under its chip. A click on a cell leaves it
@@ -2940,6 +2945,7 @@ impl App {
         self.refresh_lyrics();
         self.parts_opened.clear();
         self.columns_opened.clear();
+        self.columns_parts_opened.clear();
         self.columns_part_picker = None;
         self.parts_grid_open = false;
         self.parts_column_open = None;
@@ -3231,6 +3237,24 @@ impl App {
                     self.parts_column_open = None;
                     let color_was = self.parts_color_open.take().map(|s| s.part);
                     self.open_color_picker(part, color_was);
+                    return true;
+                }
+                _ => return false,
+            }
+        }
+        if self.keys_page.is_none()
+            && self.views_menu.is_none()
+            && self.favorites_menu.is_none()
+            && let Some(columns) = self.columns_panel(&frame)
+            && columns.covers(x, y)
+        {
+            match columns.hit(x, y) {
+                Some(ColumnsHit::PartOpen(part)) => {
+                    self.toggle_solo(part);
+                    return true;
+                }
+                Some(ColumnsHit::PartSolo(part)) => {
+                    self.toggle_solo_family(part);
                     return true;
                 }
                 _ => return false,
@@ -4275,7 +4299,7 @@ impl App {
         }
         if self.panel == Some(PanelId::Columns) && self.loaded.is_some() {
             return Some((
-                ColumnsLayout::width(self.scale, self.frame_size.0),
+                ColumnsLayout::width(self.scale, self.columns_slim, self.frame_size.0),
                 self.parts_over(),
             ));
         }
@@ -4674,6 +4698,8 @@ impl App {
             cursor: loaded.cursor,
             grid: self.shape(),
             opened: &self.columns_opened,
+            slim: self.columns_slim,
+            parts_opened: &self.columns_parts_opened,
             column_open: self.columns_part_picker,
         };
         Some(ColumnsLayout::new(
@@ -4695,6 +4721,11 @@ impl App {
                 self.panels_pinned = !self.panels_pinned;
                 let pinned = self.panels_pinned;
                 self.remember(|s| s.display.panels_pinned = pinned);
+            }
+            ColumnsHit::Slim => {
+                self.columns_slim = !self.columns_slim;
+                let slim = self.columns_slim;
+                self.remember(|s| s.display.columns_slim = slim);
             }
             ColumnsHit::OpenEvery => {
                 let count = self.loaded.as_ref().map_or(0, |l| l.columns);
@@ -4739,6 +4770,13 @@ impl App {
                 self.step_column(part, false);
             }
             ColumnsHit::PartRole(part, role) => self.set_role(part, role),
+            ColumnsHit::PartOpen(part) => {
+                if let Some(at) = self.columns_parts_opened.iter().position(|&p| p == part) {
+                    self.columns_parts_opened.remove(at);
+                } else {
+                    self.columns_parts_opened.push(part);
+                }
+            }
             ColumnsHit::PartSolo(part) => self.toggle_solo(part),
             ColumnsHit::PartColumn(part) => {
                 if picker_was != Some(part) {
@@ -4775,6 +4813,7 @@ impl App {
                 self.change_columns(|loaded| loaded.new_column(part));
             }
             ColumnsHit::PartSolo(part) => self.toggle_solo_family(part),
+            ColumnsHit::PartOpen(part) => self.toggle_solo(part),
             ColumnsHit::PartRole(part, Role::Play) => {
                 let (_, muted) = Role::Play.switches();
                 if let Some(loaded) = &mut self.loaded {
@@ -8296,7 +8335,9 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         panels_pinned: settings.display.panels_pinned,
         parts_slim: settings.display.parts_slim,
         parts_opened: Vec::new(),
+        columns_slim: settings.display.columns_slim,
         columns_opened: Vec::new(),
+        columns_parts_opened: Vec::new(),
         columns_part_picker: None,
         parts_grid_open: false,
         parts_column_open: None,
