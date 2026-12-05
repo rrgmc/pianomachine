@@ -1570,7 +1570,14 @@ impl RowLayout<'_> {
         // From the left, as a part's row: the square where its number is (empty, as the line is
         // no part), the light, the picture, then the name.
         let side = s.pt(if d == Density::Full { 28.0 } else { 22.0 });
-        let square = FRect::new(line.x, line.y + (line.h - side) / 2.0, side, side);
+        // In the slim panel the parts' rows start with their chevron; the line has none, as it
+        // opens nothing, but keeps its room so the squares line up.
+        let start = if self.slim {
+            line.x + s.pt(14.0).min(line.h) + s.pt(6.0)
+        } else {
+            line.x
+        };
+        let square = FRect::new(start, line.y + (line.h - side) / 2.0, side, side);
         layer.push(
             square,
             Kind::Fill {
@@ -1736,6 +1743,27 @@ impl RowLayout<'_> {
         let color = part.color.map(falling_fill);
         let swatch = color.unwrap_or(theme::RAISED);
         let mut left = line.x;
+        // The slim panel first has a chevron saying the row opens, as a lane's card does on the
+        // Lanes panel: right while closed, down while its controls are open under the name. A
+        // click on it opens or closes them as the role button does.
+        if self.slim {
+            let open = self.opened.contains(&index);
+            let chev_side = s.pt(14.0).min(line.h);
+            // The picture is drawn square in the middle of its rect, so the whole height is its.
+            layer.push(
+                FRect::new(left, line.y, chev_side, line.h),
+                Kind::Picture {
+                    glyph: if open {
+                        Glyph::ChevronDown
+                    } else {
+                        Glyph::ChevronRight
+                    },
+                    color: if open { theme::INK } else { theme::DIM },
+                },
+                Some(PartsHit::Open(index)),
+            );
+            left += chev_side + s.pt(6.0);
+        }
         let side = s.pt(if d == Density::Full { 28.0 } else { 22.0 });
         let square = FRect::new(left, line.y + (line.h - side) / 2.0, side, side);
         layer.push(
@@ -2073,15 +2101,32 @@ mod tests {
         let open = PartsHit::Open(1);
         assert_eq!(click(&shut, open), Some(open), "the button opens the part");
         let chip = rect_of(&shut, PartsHit::Lane(1));
-        let button = rect_of(&shut, open);
+        let of_open = |kind: fn(&Kind) -> bool| {
+            shut.rows
+                .widgets
+                .iter()
+                .find(|w| w.hit == Some(open) && kind(&w.kind))
+                .map(|w| (w.rect, w.kind.clone()))
+        };
+        let (button, _) = of_open(|k| matches!(k, Kind::Button { .. })).expect("the button");
         assert!(chip.x + chip.w <= button.x, "the chip is left of it");
+        // At the front, a chevron says the row opens, as a lane's card does; it opens it too.
+        let (chevron, pointing) =
+            of_open(|k| matches!(k, Kind::Picture { .. })).expect("the chevron");
+        let number = rect_of(&shut, PartsHit::Number(1));
+        assert!(chevron.x + chevron.w <= number.x, "before the number");
+        assert!(
+            matches!(
+                pointing,
+                Kind::Picture {
+                    glyph: Glyph::ChevronRight,
+                    ..
+                }
+            ),
+            "pointing right while shut"
+        );
         // Part 1 is the one played and muted: I play, so the button wears its picture.
-        let worn = shut
-            .rows
-            .widgets
-            .iter()
-            .find(|w| w.hit == Some(open))
-            .map(|w| w.kind.clone());
+        let worn = of_open(|k| matches!(k, Kind::Button { .. })).map(|(_, kind)| kind);
         assert!(
             matches!(
                 worn,
