@@ -572,6 +572,22 @@ stutter, and KaraokeMachine measured the upload as two thirds of that cost. The 
 borrow of the renderer through sdl3's `unsafe_textures` feature, so they are freed by hand: on
 eviction, while drawing, and by the renderer itself when the app ends.
 
+**The stage draws its shapes first and its names after** (`pm_ui::DebugTexts`, `pm_ui::Shapes`). SDL's
+OpenGL ES renderer joins draws in a row into one driver call only while they share a texture, a
+blend mode, a viewport and a clip; lines are calls of their own. A note's name right after the note,
+and outlines drawn as lines, broke every run. So `PianoRoll`, `DrumTracks` and the keyboard add
+their boxes to one `Shapes` (a box and its edge as two rectangles, `Shapes::framed`), draw it in
+one call, then draw the names they gathered with `queue_label` and `queue_octave`, one run per
+scale, then a part's fade with one change of the blend mode. The screenshots stayed the same pixel
+for pixel. `Shapes` and `DebugTexts` keep their buffers between frames.
+
+**A layer of widgets draws its shapes first and its words after** (`pm_ui::Layer::draw`), for the
+same reason: each button drew its fill and then its words, so every button broke the run. The
+layer adds every widget's shapes to one `Shapes` (bars included) and gathers its words; a widget
+with a shape that would lie over words already gathered draws what is gathered first, so a widget
+laid over others still covers them. Every panel's screenshot stayed the same pixel for pixel
+(2026-12-05). Each string is still its own texture, so the words remain one draw call each.
+
 Behind each face stand up to four system fonts for other scripts (`FALLBACK_CANDIDATES`, from
 KaraokeMachine's `km-display`): MS Gothic or Yu Gothic, Malgun Gothic, Microsoft YaHei and
 Leelawadee UI on Windows; Hiragino, Arial Unicode or Apple SD Gothic Neo on macOS; Noto Sans CJK on

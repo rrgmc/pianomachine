@@ -74,6 +74,8 @@ pub enum BrowserHit {
     OpenFile,
     /// Opens the folders list: the folder to read loose files from, and the ones read before.
     Folders,
+    /// Installs packages: the system's file dialog, or on a device its document picker.
+    Install,
     /// The songs as a table (`true`) or as a grid.
     Table(bool),
     /// The scroll bar at the right of the songs, which a press drags.
@@ -104,6 +106,9 @@ pub struct BrowserFrame<'a> {
     /// Whether the title row offers the folders list, which opens a folder of loose MIDI and KAR
     /// files.
     pub open_folder: bool,
+    /// Whether the title row offers to install packages chosen in the system's file dialog or
+    /// document picker.
+    pub install: bool,
     /// What the folder's chip says: the name of the folder of loose files open. `None` leaves the
     /// chip out, as when no folder is open.
     pub folder: Option<&'a str>,
@@ -230,6 +235,19 @@ impl BrowserLayout {
                 Style::Chip,
                 false,
                 BrowserHit::Folders,
+            );
+            right -= s.pt(8.0);
+        }
+        if frame.install {
+            let label = words.msg("browser-install");
+            let w = ui::button_width(text, s, &label, Some(Glyph::Plus));
+            right -= w;
+            chrome.button(
+                FRect::new(right, (title_h - t) / 2.0, w, t),
+                (&label, Some(Glyph::Plus)),
+                Style::Chip,
+                false,
+                BrowserHit::Install,
             );
         }
 
@@ -1081,6 +1099,7 @@ mod tests {
             table: false,
             open_file: true,
             open_folder: true,
+            install: true,
             folder: None,
         };
         BrowserLayout::new(&text, &frame, false)
@@ -1099,16 +1118,16 @@ mod tests {
             table: true,
             open_file: false,
             open_folder: false,
+            install: false,
             folder: None,
         };
         let table = BrowserLayout::new(&text, &frame, false);
         assert!(
-            !table
-                .chrome
-                .widgets
-                .iter()
-                .any(|w| w.hit == Some(BrowserHit::OpenFile) || w.hit == Some(BrowserHit::Folders)),
-            "no way to open a file or a folder where neither is offered"
+            !table.chrome.widgets.iter().any(|w| matches!(
+                w.hit,
+                Some(BrowserHit::OpenFile | BrowserHit::Folders | BrowserHit::Install)
+            )),
+            "no way to open a file or a folder, or to install, where none is offered"
         );
         let grid = layout((1280.0, 800.0), false, &[]);
         assert_eq!(table.cols, 1);
@@ -1141,6 +1160,30 @@ mod tests {
         assert_eq!(
             l.hit(0, r.x + r.w / 2.0, r.y + r.h / 2.0),
             Some(BrowserHit::OpenFile)
+        );
+    }
+
+    #[test]
+    fn the_title_row_offers_to_install_packages_left_of_the_rest() {
+        let l = layout((1280.0, 800.0), false, &[]);
+        let rect = |hit| {
+            l.chrome
+                .widgets
+                .iter()
+                .find(|w| w.hit == Some(hit))
+                .map(|w| w.rect)
+                .expect("a button")
+        };
+        let install = rect(BrowserHit::Install);
+        let folders = rect(BrowserHit::Folders);
+        assert!(
+            install.x + install.w <= folders.x,
+            "{install:?} {folders:?}"
+        );
+        assert!(install.y + install.h <= SongFrame::title_h(l.scale));
+        assert_eq!(
+            l.hit(0, install.x + install.w / 2.0, install.y + install.h / 2.0),
+            Some(BrowserHit::Install)
         );
     }
 

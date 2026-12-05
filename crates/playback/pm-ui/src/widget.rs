@@ -563,38 +563,81 @@ impl<H: Copy, P: Picture> Layer<H, P> {
                 .iter()
                 .rposition(|w| w.hit.is_some() && inside(w.rect, x, y))
         });
+        // Every widget's shapes into one pen, and its words gathered to be drawn after them:
+        // SDL's OpenGL ES renderer joins draws in a row into one call to the driver only while
+        // they share a texture, so a button's fill and then its words broke the run at every
+        // button. A shape that would lie over words already gathered draws what is gathered
+        // first, so widgets laid over others still cover them.
+        let mut pen = Shapes::default();
+        let mut words: Vec<Words<'_>> = Vec::new();
         for (i, widget) in self.widgets.iter().enumerate() {
-            draw_widget(canvas, text, self.scale, widget, over == Some(i))?;
+            let shaped = !matches!(widget.kind, Kind::Label { .. });
+            if shaped && words.iter().any(|w| overlaps(w.room, widget.rect)) {
+                pen.draw(canvas)?;
+                draw_words(canvas, &mut words)?;
+            }
+            let hover = over == Some(i);
+            if let Some(w) = widget_shapes(&mut pen, text, self.scale, widget, hover) {
+                words.push(w);
+            }
         }
-        Ok(())
+        pen.draw(canvas)?;
+        draw_words(canvas, &mut words)
     }
 }
 
-/// Draws one widget; `hover` while the mouse is over it.
-fn draw_widget<H, P: Picture>(
-    canvas: &mut WindowCanvas,
-    text: &Text,
+/// A widget's words, gathered by [`Layer::draw`] to be drawn after the shapes.
+struct Words<'a> {
+    font: &'a Text,
+    words: &'a str,
+    room: FRect,
+    color: Rgb,
+    align: Align,
+}
+
+/// Draws `words` and forgets them.
+fn draw_words(canvas: &mut WindowCanvas, words: &mut Vec<Words<'_>>) -> Result<(), sdl3::Error> {
+    let drawn = words
+        .iter()
+        .try_for_each(|w| draw_label(canvas, w.font, w.words, w.room, w.color, w.align));
+    words.clear();
+    drawn
+}
+
+/// Whether `a` and `b` share any area; touching edges do not.
+fn overlaps(a: FRect, b: FRect) -> bool {
+    a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
+}
+
+/// Adds one widget's shapes to `pen`, and returns its words, to be drawn after; `hover` while
+/// the mouse is over it.
+fn widget_shapes<'a, H, P: Picture>(
+    pen: &mut Shapes,
+    text: &'a Text,
     scale: Scale,
-    widget: &Widget<H, P>,
+    widget: &'a Widget<H, P>,
     hover: bool,
-) -> Result<(), sdl3::Error> {
+) -> Option<Words<'a>> {
     let r = widget.rect;
-    let mut pen = Shapes::default();
     match &widget.kind {
-        Kind::Fill { color, radius } => {
-            pen.rounded(r, *radius, *color);
-            pen.draw(canvas)
-        }
+        Kind::Fill { color, radius } => pen.rounded(r, *radius, *color),
         Kind::Outline { color, radius } => {
             pen.rounded_outline(r, *radius, scale.pt(1.0), *color);
-            pen.draw(canvas)
         }
         Kind::Label {
             text: words,
             size,
             color,
             align,
-        } => draw_label(canvas, size.of(text), words, r, *color, *align),
+        } => {
+            return Some(Words {
+                font: size.of(text),
+                words,
+                room: r,
+                color: *color,
+                align: *align,
+            });
+        }
         Kind::Picture { glyph, color } => {
             let side = r.w.min(r.h);
             let square = FRect::new(
@@ -603,23 +646,16 @@ fn draw_widget<H, P: Picture>(
                 side,
                 side,
             );
-            glyph.draw(&mut pen, square, *color);
-            pen.draw(canvas)
+            glyph.draw(pen, square, *color);
         }
         Kind::Button {
             label,
             glyph,
             style,
             on,
-        } => draw_button(
-            canvas,
-            text,
-            scale,
-            r,
-            (label, *glyph),
-            *style,
-            (*on, hover),
-        ),
+        } => {
+            return button_shapes(pen, text, scale, r, (label, *glyph), *style, (*on, hover));
+        }
         Kind::Switch { on } => {
             let track = if *on { theme::ACCENT } else { theme::LINE };
             pen.rounded(r, r.h / 2.0, track);
@@ -635,7 +671,6 @@ fn draw_widget<H, P: Picture>(
                 knob / 2.0,
                 (255, 255, 255),
             );
-            pen.draw(canvas)
         }
         Kind::Dot { color } => {
             pen.circle(
@@ -643,22 +678,16 @@ fn draw_widget<H, P: Picture>(
                 r.w.min(r.h) / 2.0,
                 *color,
             );
-            pen.draw(canvas)
         }
         Kind::Bars {
             heights,
             color,
             mark,
-        } => draw_bars(canvas, r, heights, *color, *mark),
-        Kind::ColorField { hue, sat, val } => {
-            draw_color_field(&mut pen, scale, r, *hue, *sat, *val);
-            pen.draw(canvas)
-        }
-        Kind::HueBar { hue } => {
-            draw_hue_bar(&mut pen, scale, r, *hue);
-            pen.draw(canvas)
-        }
+        } => bars_shapes(pen, r, heights, *color, *mark),
+        Kind::ColorField { hue, sat, val } => draw_color_field(pen, scale, r, *hue, *sat, *val),
+        Kind::HueBar { hue } => draw_hue_bar(pen, scale, r, *hue),
     }
+    None
 }
 
 /// Draws an HSV saturation–value gradient across `r` for `hue` with a contrasting reticle at
@@ -741,16 +770,8 @@ fn draw_hue_bar(pen: &mut Shapes, scale: Scale, r: FRect, hue: f32) {
 
 /// Draws `heights` as bars across `r`, side by side, each standing from its foot as high as its
 /// height (0 to 1) says, in `color`; and the mark, a line at its place from 0 to 1 in its color.
-fn draw_bars(
-    canvas: &mut WindowCanvas,
-    r: FRect,
-    heights: &[f32],
-    color: Rgb,
-    mark: Option<(f32, Rgb)>,
-) -> Result<(), sdl3::Error> {
-    let rgb = |(red, green, blue): Rgb| sdl3::pixels::Color::RGB(red, green, blue);
+fn bars_shapes(pen: &mut Shapes, r: FRect, heights: &[f32], color: Rgb, mark: Option<(f32, Rgb)>) {
     let bin_w = r.w / heights.len().max(1) as f32;
-    canvas.set_draw_color(rgb(color));
     // Each bar from where the last one ended, so no seams show between them.
     for (at, height) in heights.iter().copied().enumerate() {
         if height <= 0.0 {
@@ -759,27 +780,24 @@ fn draw_bars(
         let x = (r.x + at as f32 * bin_w).round();
         let w = (r.x + (at + 1) as f32 * bin_w).round() - x;
         let h = (r.h * height.min(1.0)).round().max(1.0);
-        canvas.fill_rect(FRect::new(x, r.y + r.h - h, w, h))?;
+        pen.rect(FRect::new(x, r.y + r.h - h, w, h), color);
     }
     if let Some((at, ink)) = mark {
         let x = r.x + at.clamp(0.0, 1.0) * (r.w - 1.0);
-        canvas.set_draw_color(rgb(ink));
-        canvas.fill_rect(FRect::new(x, r.y, 1.5, r.h))?;
+        pen.rect(FRect::new(x, r.y, 1.5, r.h), ink);
     }
-    Ok(())
 }
 
-/// Draws a button in `r`.
-fn draw_button<P: Picture>(
-    canvas: &mut WindowCanvas,
-    text: &Text,
+/// Adds a button in `r` to `pen`, and returns its words, to be drawn after.
+fn button_shapes<'a, P: Picture>(
+    pen: &mut Shapes,
+    text: &'a Text,
     scale: Scale,
     r: FRect,
-    (label, glyph): (&str, Option<P>),
+    (label, glyph): (&'a str, Option<P>),
     style: Style,
     (on, hover): (bool, bool),
-) -> Result<(), sdl3::Error> {
-    let mut pen = Shapes::default();
+) -> Option<Words<'a>> {
     let radius = match style {
         Style::Round | Style::Primary => r.h.min(r.w) / 2.0,
         Style::Chip | Style::ChipDisabled => r.h / 2.0,
@@ -855,18 +873,19 @@ fn draw_button<P: Picture>(
     let mut x = content_x(r, content, pad, label.is_empty());
     if let Some(glyph) = glyph {
         glyph.draw(
-            &mut pen,
+            pen,
             FRect::new(x, r.y + (r.h - side) / 2.0, side, side),
             ink,
         );
         x += side + between;
     }
-    pen.draw(canvas)?;
-    if !label.is_empty() {
-        let room = FRect::new(x, r.y, (r.x + r.w - pad - x).max(0.0), r.h);
-        draw_label(canvas, small, label, room, ink, Align::Left)?;
-    }
-    Ok(())
+    (!label.is_empty()).then(|| Words {
+        font: small,
+        words: label,
+        room: FRect::new(x, r.y, (r.x + r.w - pad - x).max(0.0), r.h),
+        color: ink,
+        align: Align::Left,
+    })
 }
 
 /// Where a button's content starts: centered in `r`, but a face carrying words that is too long
@@ -942,6 +961,18 @@ pub fn draw_debug_text_scaled(
     y: f32,
     scale: f32,
 ) -> Result<(), sdl3::Error> {
+    with_debug_scale(canvas, scale, |canvas, (ox, oy)| {
+        canvas.draw_debug_text(text, FPoint::new((ox + x) / scale, (oy + y) / scale))
+    })
+}
+
+/// Runs `draw` with the render scale at `scale`, no viewport and the clip where it was, handing
+/// it the viewport's origin, in the window's pixels; see [`draw_debug_text_scaled`].
+fn with_debug_scale(
+    canvas: &mut WindowCanvas,
+    scale: f32,
+    draw: impl FnOnce(&mut WindowCanvas, (f32, f32)) -> Result<(), sdl3::Error>,
+) -> Result<(), sdl3::Error> {
     use sdl3::rect::Rect;
     use sdl3::render::ClippingRect;
 
@@ -974,13 +1005,128 @@ pub fn draw_debug_text_scaled(
         _ => {}
     }
     canvas.set_scale(scale, scale)?;
-    let drawn = canvas.draw_debug_text(text, FPoint::new((ox + x) / scale, (oy + y) / scale));
+    let drawn = draw(canvas, (ox, oy));
     canvas.set_scale(1.0, 1.0)?;
     if moved {
         canvas.set_viewport(viewport);
     }
     canvas.set_clip_rect(clip);
     drawn
+}
+
+/// Debug-font text gathered to be drawn after the shapes under it, all at once.
+///
+/// SDL's OpenGL ES renderer joins draws in a row that share a texture, a blend mode, a viewport
+/// and a clip into one call to the driver. A note's name drawn right after the note breaks that
+/// run twice (the font's texture, and the scale and viewport [`draw_debug_text_scaled`] sets), so
+/// a stage of notes each named made hundreds of driver calls a frame. Gathered, the shapes are
+/// one run and the names another per scale. Its buffers are kept between frames, as
+/// [`crate::shapes::kept_vertices`]'.
+#[derive(Debug)]
+pub struct DebugTexts {
+    /// Every text, one after another.
+    text: String,
+    items: Vec<DebugText>,
+}
+
+#[derive(Debug, Clone, Copy)]
+struct DebugText {
+    /// Where the text ends in [`DebugTexts::text`]; it starts where the one before ends.
+    end: usize,
+    x: f32,
+    y: f32,
+    scale: f32,
+    color: Color,
+}
+
+thread_local! {
+    static DEBUG_TEXTS: std::cell::Cell<(String, Vec<DebugText>)> =
+        const { std::cell::Cell::new((String::new(), Vec::new())) };
+}
+
+impl Default for DebugTexts {
+    fn default() -> Self {
+        let (mut text, mut items) = DEBUG_TEXTS.take();
+        text.clear();
+        items.clear();
+        Self { text, items }
+    }
+}
+
+impl Drop for DebugTexts {
+    fn drop(&mut self) {
+        let kept = DEBUG_TEXTS.take();
+        DEBUG_TEXTS.set(if kept.0.capacity() > self.text.capacity() {
+            kept
+        } else {
+            (
+                std::mem::take(&mut self.text),
+                std::mem::take(&mut self.items),
+            )
+        });
+    }
+}
+
+impl DebugTexts {
+    /// Adds `text`, its top left at `(x, y)` in the current viewport's pixels, `scale` times the
+    /// font's size, in `color`.
+    pub fn push(&mut self, text: &str, x: f32, y: f32, scale: f32, color: Color) {
+        self.text.push_str(text);
+        self.items.push(DebugText {
+            end: self.text.len(),
+            x,
+            y,
+            scale,
+            color,
+        });
+    }
+
+    /// Draws what was added, one scale after another, and forgets it. Texts of one scale keep
+    /// their order; texts that overlap across scales may not.
+    pub fn draw(&mut self, canvas: &mut WindowCanvas) -> Result<(), sdl3::Error> {
+        let mut drawn = Ok(());
+        let mut scales: Vec<f32> = Vec::new();
+        for item in &self.items {
+            if !scales.contains(&item.scale) {
+                scales.push(item.scale);
+            }
+        }
+        for scale in scales {
+            let texts = self.items.iter().enumerate().filter_map(|(i, item)| {
+                let start = if i == 0 { 0 } else { self.items[i - 1].end };
+                (item.scale == scale).then(|| (&self.text[start..item.end], item))
+            });
+            let result = with_debug_scale(canvas, scale, |canvas, (ox, oy)| {
+                for (text, item) in texts {
+                    canvas.set_draw_color(item.color);
+                    canvas.draw_debug_text(
+                        text,
+                        FPoint::new((ox + item.x) / scale, (oy + item.y) / scale),
+                    )?;
+                }
+                Ok(())
+            });
+            drawn = drawn.and(result);
+        }
+        self.text.clear();
+        self.items.clear();
+        drawn
+    }
+}
+
+/// Fills a one-pixel outline just inside `r`, as [`WindowCanvas::draw_rect`] draws it, but as
+/// triangles: lines are a draw call of their own in SDL's OpenGL ES renderer, so an outline
+/// between two fills split them into three calls.
+pub fn outline_rect(canvas: &mut WindowCanvas, r: FRect) -> Result<(), sdl3::Error> {
+    if r.w <= 2.0 || r.h <= 2.0 {
+        return canvas.fill_rect(r);
+    }
+    canvas.fill_rects(&[
+        FRect::new(r.x, r.y, r.w, 1.0),
+        FRect::new(r.x, r.y + r.h - 1.0, r.w, 1.0),
+        FRect::new(r.x, r.y + 1.0, 1.0, r.h - 2.0),
+        FRect::new(r.x + r.w - 1.0, r.y + 1.0, 1.0, r.h - 2.0),
+    ])
 }
 
 /// A panel that opens at the side of the window: where it lies, its header, and the room under

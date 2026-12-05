@@ -13,8 +13,8 @@ use pm_ui::{Grid, Picture};
 pub use pm_ui::Shapes;
 pub use pm_ui::shapes::{keep_vertices, kept_vertices};
 pub use pm_ui::widget::{
-    Align, Scale, SidePanel, Size, Style, draw_debug_text_scaled, draw_label, fit, glyph_side,
-    inside, stepper_width,
+    Align, DebugTexts, Scale, SidePanel, Size, Style, draw_debug_text_scaled, draw_label, fit,
+    glyph_side, inside, outline_rect, stepper_width,
 };
 
 use crate::color::Rgb;

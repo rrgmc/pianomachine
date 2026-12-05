@@ -64,7 +64,7 @@ keys-midi-level = música mais baixa / mais alta no dispositivo
 
 ## A lista de músicas
 
-songs-keys = Digite para buscar  Setas escolher  Enter tocar  Ctrl+O abrir um arquivo  Ctrl+Shift+O uma pasta  Ctrl+D estrela  Ctrl+Esq/Dir filtro  Ctrl+Cima/Baixo idioma das músicas  Esc sair  Ctrl+L idioma
+songs-keys = Digite para buscar  Setas escolher  Enter tocar  Ctrl+O abrir um arquivo  Ctrl+Shift+O uma pasta  Ctrl+I instalar pacotes  Ctrl+D estrela  Ctrl+Esq/Dir filtro  Ctrl+Cima/Baixo idioma das músicas  Esc sair  Ctrl+L idioma
 songs-count = { $shown } de { $total ->
     [one] { $total } música
    *[other] { $total } músicas

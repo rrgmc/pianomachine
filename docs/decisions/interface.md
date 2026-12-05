@@ -445,6 +445,17 @@ one run without remembering it, for trials and screenshots. Only the file names 
 folder opens, so a folder of thousands opens at once; what each song is worth is found afterwards,
 with the check of whether it plays.
 
+**Install in the song list's title row (Ctrl+I) adds packages chosen with the system's file
+dialog, on every platform; on the iPad it is the system's document picker** (2026-12-05). A package
+otherwise reaches the app only by a drop, a double-click, or a copy into a folder the person has to
+find; one button does it from where songs are chosen. Several files can be chosen at once, and each
+is added as a dropped package is ([Opening a package adds it](distribution.md#opening-a-package-adds-it)).
+SDL has no file dialog on iOS, so the iPad shows `UIDocumentPickerViewController`, as
+KaraokeMachine's iPad app does: it reaches every file provider the device has (On My iPad, iCloud
+Drive, and Google Drive, Dropbox or OneDrive once their apps are installed), and gives the app a
+copy of each file, since a provider may grant access to the original only while it is held open. On
+a computer the dialog starts in the downloads folder, where a package usually arrives.
+
 **The song list shows each song's two scores** (2026-12-04): how well it suits playing along and
 how well its words serve singing along, 0 to 10, as *Open a file* shows them for one file. A
 collection is mostly files nobody curated, and the scores are how a person tells a full

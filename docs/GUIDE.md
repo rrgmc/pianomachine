@@ -828,9 +828,14 @@ Packages are read from:
 - any folder given with `--packages DIR`;
 - the folders listed in the `PM_PACKAGES` variable.
 
-A package you double-click, drop on the window or open from the Files app is copied into the
-`packages` folder, named after the package. Adding a newer version of a package you already have
-replaces the older one.
+**Install** at the top right of the song list, or **Ctrl+I**, adds packages: choose one or more
+`.pmpkg` files in your system's file dialog, which starts in your downloads folder. On an iPad it
+shows the system's file browser instead, where you can choose packages from the iPad itself, iCloud
+Drive, or any cloud drive whose app you have installed, such as Google Drive, Dropbox or OneDrive.
+
+A package you install, double-click, drop on the window or open from the Files app is copied into
+the `packages` folder, named after the package. Adding a newer version of a package you already
+have replaces the older one.
 
 ## Making packages
 

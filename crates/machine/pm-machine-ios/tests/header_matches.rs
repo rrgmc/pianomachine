@@ -17,6 +17,12 @@ const SURFACE: &[(&str, &str, &str)] = &[
         "void",
         "void (*show)(void)",
     ),
+    (
+        "pm_machine_set_package_picker",
+        "void",
+        "void (*show)(void)",
+    ),
+    ("pm_machine_open_package", "void", "const char *path"),
     ("SDL_main", "int", "int argc, char *argv[]"),
 ];
 

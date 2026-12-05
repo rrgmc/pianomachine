@@ -271,6 +271,12 @@ const FILE_MANAGER: bool = !cfg!(any(target_os = "android", target_os = "ios"));
 /// and Android a file is opened from the Files app or shared to the app instead.
 const SONG_FILE_DIALOG: bool = !cfg!(any(target_os = "android", target_os = "ios"));
 
+/// Whether the song list offers Install: SDL's file dialog on a computer, and on iOS the document
+/// picker the shell handed down, since SDL has no file dialog there.
+fn install_offered() -> bool {
+    SONG_FILE_DIALOG || ioscfg::has_package_picker()
+}
+
 /// The keys sheet, open on page `page`: every key of the song screen, by what it is for.
 fn keys_sheet(page: usize) -> HelpSheet {
     let section = |title: &str, keys: &[(&str, &str)]| HelpSection {
@@ -2832,6 +2838,12 @@ struct App {
     song_file_wanted: bool,
     /// The song file dialog open.
     song_file_pick: Option<Receiver<Option<PathBuf>>>,
+    /// Whether the song list asked to install packages, which the main loop asks the system's
+    /// file dialog for.
+    package_file_wanted: bool,
+    /// Whether the package file dialog is open; its callback clears it, on whatever thread SDL
+    /// answers on.
+    package_file_open: Arc<std::sync::atomic::AtomicBool>,
     /// A file picked from the song list, with its scores, until it is opened or put away.
     preview: Option<pick::Preview>,
     /// The lane whose name is being typed, from 0, and the text so far: a click on its label
@@ -5173,6 +5185,7 @@ impl App {
                 table: self.settings.display.song_table,
                 open_file: SONG_FILE_DIALOG,
                 open_folder: SONG_FILE_DIALOG,
+                install: install_offered(),
                 folder: folder.as_deref(),
             },
             self.loaded.is_some(),
@@ -5378,6 +5391,7 @@ impl App {
             Some(BrowserHit::Back) => self.browsing = false,
             Some(BrowserHit::OpenFile) => self.want_song_file(),
             Some(BrowserHit::Folders) => self.open_song_folder_list(),
+            Some(BrowserHit::Install) => self.want_package_file(),
             Some(BrowserHit::Table(table)) => self.remember(|s| s.display.song_table = table),
             Some(BrowserHit::Language) => {
                 self.song_language_list = Some(song_language::SongLanguageList::new(
@@ -5689,6 +5703,7 @@ impl App {
             }
             Keycode::O if ctrl && shift && SONG_FILE_DIALOG => self.open_song_folder_list(),
             Keycode::O if ctrl && SONG_FILE_DIALOG => self.want_song_file(),
+            Keycode::I if ctrl && install_offered() => self.want_package_file(),
             Keycode::D if ctrl => {
                 if let Some(index) = self.browser.selected_song() {
                     self.toggle_favorite(index);
@@ -7200,6 +7215,57 @@ impl App {
         }
     }
 
+    /// Asks for packages to install: on iOS the shell's document picker shows at once, which
+    /// reaches iCloud Drive and every other file provider; elsewhere the main loop shows the
+    /// system's file dialog.
+    fn want_package_file(&mut self) {
+        self.preview = None;
+        if ioscfg::has_package_picker() {
+            ioscfg::show_package_picker();
+        } else if !self.package_file_open.load(Ordering::Acquire) {
+            self.package_file_wanted = true;
+        }
+    }
+
+    /// Shows the system's file dialog on packages, when they were asked for, as KaraokeMachine's
+    /// `choose_package`. Each file chosen is queued in [`opened::open_package`], which the main
+    /// loop drains into the same [`Self::add_package`] a dropped file reaches.
+    fn ask_package_file(&mut self, window: &sdl3::video::Window) {
+        if !std::mem::take(&mut self.package_file_wanted)
+            || self.package_file_open.swap(true, Ordering::AcqRel)
+        {
+            return;
+        }
+        let open = Arc::clone(&self.package_file_open);
+        let filters = [sdl3::dialog::DialogFileFilter {
+            name: "PianoMachine package",
+            pattern: pm_pkg::EXTENSION,
+        }];
+        let start = directories::UserDirs::new()
+            .and_then(|dirs| dirs.download_dir().map(Path::to_path_buf))
+            .filter(|dir| dir.is_dir());
+        let callback: sdl3::dialog::DialogCallback = Box::new(move |chosen, _| {
+            open.store(false, Ordering::Release);
+            match chosen {
+                Ok(paths) => paths.into_iter().for_each(opened::open_package),
+                Err(sdl3::dialog::DialogError::Canceled) => {}
+                Err(e) => tracing::warn!("the package file dialog failed: {e:?}"),
+            }
+        });
+        if let Err(e) = sdl3::dialog::show_open_file_dialog(&filters, start, true, window, callback)
+        {
+            self.package_file_open.store(false, Ordering::Release);
+            tracing::warn!("no file dialog: {e:?}");
+        }
+    }
+
+    /// Adds every package chosen with Install since the last frame.
+    fn poll_opened_packages(&mut self) {
+        for path in opened::take_opened() {
+            self.add_package(&path);
+        }
+    }
+
     /// Reads and scores the file the dialog gave, once it has answered, and shows it with its
     /// scores over the song list; a cancelled dialog does nothing.
     fn poll_song_file(&mut self) {
@@ -8480,6 +8546,8 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         favorites_file_pick: None,
         song_file_wanted: false,
         song_file_pick: None,
+        package_file_wanted: false,
+        package_file_open: Arc::default(),
         preview: None,
         lane_naming: None,
         search_typing: false,
@@ -8819,6 +8887,8 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         app.poll_favorites_file();
         app.ask_song_file(canvas.window());
         app.poll_song_file();
+        app.ask_package_file(canvas.window());
+        app.poll_opened_packages();
         app.ask_song_folder(canvas.window());
         app.poll_song_folder();
         app.ask_bank_file(canvas.window());
