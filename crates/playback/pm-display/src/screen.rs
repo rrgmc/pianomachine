@@ -656,6 +656,12 @@ impl Screen {
         screen
     }
 
+    /// Replaces the per-part colors drawn in [`Scheme::Part`]: called when the player overrides a
+    /// part's color, resets parts, or applies a saved view.
+    pub fn set_part_colors(&mut self, colors: Vec<Rgb>) {
+        self.part_colors = colors;
+    }
+
     /// How far ahead the stage being drawn shows, in microseconds: the screen's lookahead, or the
     /// box of the grid's being drawn.
     fn lookahead(&self) -> u64 {

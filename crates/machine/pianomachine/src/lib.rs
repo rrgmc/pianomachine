@@ -209,8 +209,8 @@ use pm_display::{
     SongFilter, Text, draw_browser,
 };
 use pm_display::{
-    ChoiceHit, ColumnOf, Every, FrameHit, FrameView, LyricsLine, LyricsPlace, Notice, PanelId,
-    PanelState, PartsHit, PartsLayout, PartsView, Role, RollChords, ScreenOn, SideHit,
+    ChoiceHit, ColorOpen, ColumnOf, Every, FrameHit, FrameView, LyricsLine, LyricsPlace, Notice,
+    PanelId, PanelState, PartsHit, PartsLayout, PartsView, Role, RollChords, ScreenOn, SideHit,
     SidePanelLayout, SongFrame, Transport,
 };
 use pm_display::{GRID_SIDE, Grid as ColumnGrid};
@@ -1502,6 +1502,9 @@ struct Loaded {
     solo: Vec<bool>,
     /// The column each part's notes fall on, from 0, by part number: always below `columns`.
     column: Vec<u8>,
+    /// The player's color override for each part, by part number; `None` uses the part's automatic
+    /// kind shade.
+    part_color: Vec<Option<pm_display::color::Rgb>>,
     /// How many columns there are: from 1 to [`Screen::MAX_COLUMNS`].
     columns: u8,
     /// The column the Lyrics line is on, from 0, always below `columns`: alone there, with no
@@ -1576,6 +1579,7 @@ impl Loaded {
             muted: vec![false; count],
             solo: vec![false; count],
             column: vec![0; count],
+            part_color: vec![None; count],
             columns: 1,
             lyrics_column: 0,
             lyrics_place: LyricsPlace::Default,
@@ -1600,6 +1604,7 @@ impl Loaded {
             switches.fill(false);
         }
         self.column.fill(0);
+        self.part_color.fill(None);
         self.columns = 1;
         self.lyrics_column = 0;
         self.lyrics_place = LyricsPlace::Default;
@@ -2084,17 +2089,43 @@ impl Loaded {
         }
     }
 
+    /// Each part's automatic color in [`Scheme::Part`], from its kind of instrument.
+    fn default_part_colors(&self) -> Vec<pm_display::color::Rgb> {
+        pm_display::color::part_colors(
+            self.parts
+                .parts
+                .iter()
+                .map(|part| pm_display::PartKind::of_program(part.program)),
+        )
+    }
+
+    /// Each part's effective color in [`Scheme::Part`]: the player's override when set, else its
+    /// automatic kind shade.
+    fn part_colors(&self) -> Vec<pm_display::color::Rgb> {
+        let mut colors = self.default_part_colors();
+        for (slot, custom) in colors.iter_mut().zip(&self.part_color) {
+            if let Some(rgb) = custom {
+                *slot = *rgb;
+            }
+        }
+        colors
+    }
+
+    /// Sets `part`'s color override (`None` returns to its automatic kind shade). Picking the
+    /// part's own automatic shade clears the override rather than keeping a redundant one.
+    fn set_part_color(&mut self, part: usize, color: Option<pm_display::color::Rgb>) {
+        let default = self.default_part_colors().get(part).copied();
+        if let Some(slot) = self.part_color.get_mut(part) {
+            *slot = color.filter(|&rgb| Some(rgb) != default);
+        }
+    }
+
     /// The parts list at `now_us`: each part's switches, its color when `scheme` colors by part,
     /// softened with `soft`, as its notes are, the color of its kind picture, which is that color
     /// whatever `scheme` is, and whether a note of it sounds.
     fn part_lines(&self, now_us: u64, (scheme, soft): (Scheme, bool)) -> Vec<PartLine> {
         let sounding = self.sounding(now_us);
-        let colors = pm_display::color::part_colors(
-            self.parts
-                .parts
-                .iter()
-                .map(|part| pm_display::PartKind::of_program(part.program)),
-        );
+        let colors = self.part_colors();
         self.parts
             .parts
             .iter()
@@ -2187,6 +2218,7 @@ impl Loaded {
                     muted: self.muted[i],
                     solo: self.solo[i],
                     column: self.own_column(i),
+                    color: self.part_color[i],
                 })
                 .collect(),
             lyrics_column: self.lyrics_column,
@@ -2203,6 +2235,7 @@ impl Loaded {
             muted: self.muted.clone(),
             solo: self.solo.clone(),
             column: self.column.clone(),
+            part_color: self.part_color.clone(),
             columns: self.columns,
             lyrics_column: self.lyrics_column,
             lyrics_place: self.lyrics_place,
@@ -2220,11 +2253,13 @@ impl Loaded {
         let found = views::match_parts(&view.parts, &self.parts.parts);
         let count = self.parts.parts.len();
         let columns = view.columns.clamp(1, Screen::MAX_COLUMNS);
+        let defaults = self.default_part_colors();
         let mut switches = Switches {
             played: vec![false; count],
             muted: vec![false; count],
             solo: vec![false; count],
             column: vec![0; count],
+            part_color: vec![None; count],
             columns,
             lyrics_column: view.lyrics_column.min(columns - 1),
             lyrics_place: view.lyrics_place.into(),
@@ -2240,6 +2275,9 @@ impl Loaded {
                 switches.muted[part] = setting.muted;
                 switches.solo[part] = setting.solo;
                 switches.column[part] = setting.column.min(columns - 1);
+                switches.part_color[part] = setting
+                    .color
+                    .filter(|&rgb| defaults.get(part).copied() != Some(rgb));
             }
         }
         if !switches.played.contains(&true)
@@ -2268,6 +2306,7 @@ impl Loaded {
             muted: self.muted,
             solo: self.solo,
             column: self.column,
+            part_color: self.part_color,
             columns: self.columns,
             lyrics_column: self.lyrics_column,
             lyrics_place: self.lyrics_place,
@@ -2285,6 +2324,24 @@ impl Loaded {
     }
 }
 
+/// State of the open part color picker: which part, its live HSV coordinates (kept so dragging
+/// hue when saturation or value is 0 remembers the chosen hue), and any active drag.
+#[derive(Debug, Clone, Copy)]
+struct ColorPickerState {
+    part: usize,
+    hue: f32,
+    sat: f32,
+    val: f32,
+    drag: Option<ColorDrag>,
+}
+
+/// Which control of the part color picker is currently being dragged.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ColorDrag {
+    Field,
+    Hue,
+}
+
 /// The switches of a song's parts that a view keeps.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Switches {
@@ -2292,6 +2349,7 @@ struct Switches {
     muted: Vec<bool>,
     solo: Vec<bool>,
     column: Vec<u8>,
+    part_color: Vec<Option<pm_display::color::Rgb>>,
     columns: u8,
     lyrics_column: u8,
     lyrics_place: LyricsPlace,
@@ -2351,6 +2409,10 @@ struct App {
     /// chip stands for to that column and closes it, as does a click anywhere else. Never kept
     /// past the song or the panel.
     parts_column_open: Option<ColumnOf>,
+    /// Which part's number has the color picker open under it: stays open while dragging or
+    /// picking colors so changes show live, and closes on a click anywhere off it. Never kept
+    /// past the song or the panel.
+    parts_color_open: Option<ColorPickerState>,
     /// Whether the Parts panel shows each part's timeline in place of its roles (G), remembered.
     timelines: bool,
     /// When the screen is kept from sleeping (Settings, on a tablet or a phone), remembered.
@@ -2662,6 +2724,7 @@ impl App {
         self.parts_opened.clear();
         self.parts_grid_open = false;
         self.parts_column_open = None;
+        self.parts_color_open = None;
         self.restore_scheme();
         self.every_colors();
         self.reset_asked = None;
@@ -2935,11 +2998,20 @@ impl App {
             && let Some(parts) = self.parts_panel(&frame)
             && parts.covers(x, y)
         {
-            if let Some(PartsHit::Open(part)) = parts.hit(x, y) {
-                self.toggle_solo(part);
-                return true;
+            match parts.hit(x, y) {
+                Some(PartsHit::Open(part)) => {
+                    self.toggle_solo(part);
+                    return true;
+                }
+                Some(PartsHit::Number(part)) => {
+                    self.close_grid();
+                    self.parts_column_open = None;
+                    let color_was = self.parts_color_open.take().map(|s| s.part);
+                    self.open_color_picker(part, color_was);
+                    return true;
+                }
+                _ => return false,
             }
-            return false;
         }
         if frame.hit(x, y) != Some(FrameHit::Every) {
             return false;
@@ -3146,6 +3218,7 @@ impl App {
             return;
         };
         loaded.reset();
+        self.sync_part_colors();
         self.refresh_lyrics();
         self.restore_scheme();
         self.every_colors();
@@ -4089,6 +4162,24 @@ impl App {
             grid: self.shape(),
             grid_open: self.parts_grid_open,
             column_open: self.parts_column_open,
+            color_open: self.parts_color_open.and_then(|state| {
+                let loaded = loaded?;
+                let color = *loaded.part_colors().get(state.part)?;
+                let custom = loaded
+                    .part_color
+                    .get(state.part)
+                    .copied()
+                    .flatten()
+                    .is_some();
+                Some(ColorOpen {
+                    part: state.part,
+                    hue: state.hue,
+                    sat: state.sat,
+                    val: state.val,
+                    color,
+                    custom,
+                })
+            }),
             timelines: self.timelines.then(|| {
                 let (now, _) = self.shown_position;
                 (self.screen.timelines(), self.screen.progress(now))
@@ -4120,8 +4211,8 @@ impl App {
         ))
     }
 
-    /// A click on the Parts panel's `hit`.
-    fn parts_click(&mut self, hit: PartsHit) {
+    /// A click on the Parts panel's `hit`, at window pixels `(wx, wy)` inside `parts`.
+    fn parts_click(&mut self, hit: PartsHit, parts: &PartsLayout, (wx, wy): (f32, f32)) {
         // A cell leaves the grid picker open, so a shape takes as many clicks as it needs; every
         // other click closes it, the chip itself included, as does a click anywhere off it.
         if !matches!(hit, PartsHit::Grid { .. } | PartsHit::GridOpen) {
@@ -4130,6 +4221,14 @@ impl App {
         // The column picker asks one question and takes one answer, so every click closes it,
         // its own cells included.
         let column_was = self.parts_column_open.take();
+        // The color picker stays open while dragging the field/hue bar or clicking presets/Default
+        // so the player sees the color change live; any other click closes it.
+        if !matches!(
+            hit,
+            PartsHit::ColorField(_) | PartsHit::ColorHue(_) | PartsHit::ColorPick { .. }
+        ) {
+            self.parts_color_open = None;
+        }
         match hit {
             PartsHit::GridOpen => {
                 if self.parts_grid_open {
@@ -4196,6 +4295,18 @@ impl App {
                     loaded.pick(part);
                 }
             }
+            PartsHit::ColorField(part) => {
+                if let Some((sat, val)) = parts.color_field_at(wx, wy) {
+                    self.pick_color_field(part, sat, val, true);
+                }
+            }
+            PartsHit::ColorHue(part) => {
+                if let Some(hue) = parts.color_hue_at(wx) {
+                    self.pick_color_hue(part, hue, true);
+                }
+            }
+            PartsHit::ColorPick { part, color } => self.set_part_color(part, color),
+            PartsHit::ColorClose => {}
             PartsHit::Select(part) => {
                 if let Some(loaded) = &mut self.loaded {
                     loaded.pick(part);
@@ -4232,6 +4343,7 @@ impl App {
             self.close_grid();
         }
         self.parts_column_open = None;
+        let color_was = self.parts_color_open.take().map(|s| s.part);
         if self.loaded.is_none() {
             return;
         }
@@ -4243,6 +4355,7 @@ impl App {
             PartsHit::LyricsColumn => {
                 return self.change_columns(Loaded::lyrics_new_column);
             }
+            PartsHit::Number(part) => return self.open_color_picker(part, color_was),
             // The one button a row of the slim panel ends in: Solo is otherwise two clicks away,
             // behind the line the button opens.
             PartsHit::Open(part) => return self.toggle_solo(part),
@@ -5577,13 +5690,14 @@ impl App {
         if let Some(parts) = self.parts_panel(&frame) {
             if parts.covers(wx, wy) {
                 if let Some(hit) = parts.hit(wx, wy) {
-                    self.parts_click(hit);
+                    self.parts_click(hit, &parts, (wx, wy));
                 }
                 return;
             }
-            // A click off the panel closes either picker, as a click off it inside does.
+            // A click off the panel closes any open picker, as a click off it inside does.
             self.close_grid();
             self.parts_column_open = None;
+            self.parts_color_open = None;
         }
         if frame.covers(wx, wy) {
             return;
@@ -5645,7 +5759,11 @@ impl App {
         }
         let frame = self.song_frame();
         self.drag_on_panel = self.on_panel(&frame, x, y);
-        let waits = frame.hit(x, y) != Some(FrameHit::Seek);
+        let on_color_drag = self
+            .parts_panel(&frame)
+            .and_then(|parts| parts.hit(x, y))
+            .is_some_and(|hit| matches!(hit, PartsHit::ColorField(_) | PartsHit::ColorHue(_)));
+        let waits = frame.hit(x, y) != Some(FrameHit::Seek) && !on_color_drag;
         if waits {
             let stage = frame.stage;
             let at = (x - stage.x, y - stage.y);
@@ -5989,6 +6107,121 @@ impl App {
     fn open_column_picker(&mut self, of: ColumnOf, was: Option<ColumnOf>) {
         if was != Some(of) {
             self.parts_column_open = Some(of);
+        }
+    }
+
+    /// Opens the color picker under `part`'s number, over the rows; `was` closes it again where
+    /// the same number is right-clicked twice.
+    fn open_color_picker(&mut self, part: usize, was: Option<usize>) {
+        if was == Some(part) {
+            return;
+        }
+        let Some(color) = self
+            .loaded
+            .as_ref()
+            .and_then(|l| l.part_colors().get(part).copied())
+        else {
+            return;
+        };
+        let (hue, sat, val) = pm_display::color::rgb_to_hsv(color);
+        self.parts_color_open = Some(ColorPickerState {
+            part,
+            hue,
+            sat,
+            val,
+            drag: None,
+        });
+    }
+
+    /// Updates the open color picker's saturation and value (starting or continuing a drag when
+    /// `drag` is `true`) and applies the resulting RGB color live.
+    fn pick_color_field(&mut self, part: usize, sat: f32, val: f32, drag: bool) {
+        let Some(state) = &mut self.parts_color_open else {
+            return;
+        };
+        if state.part != part {
+            return;
+        }
+        state.sat = sat;
+        state.val = val;
+        if drag {
+            state.drag = Some(ColorDrag::Field);
+        }
+        let rgb = pm_display::color::hsv_to_rgb(state.hue, state.sat, state.val);
+        if let Some(loaded) = &mut self.loaded {
+            loaded.set_part_color(part, Some(rgb));
+        }
+        self.sync_part_colors();
+    }
+
+    /// Updates the open color picker's hue (starting or continuing a drag when `drag` is `true`)
+    /// and applies the resulting RGB color live.
+    fn pick_color_hue(&mut self, part: usize, hue: f32, drag: bool) {
+        let Some(state) = &mut self.parts_color_open else {
+            return;
+        };
+        if state.part != part {
+            return;
+        }
+        state.hue = hue;
+        if drag {
+            state.drag = Some(ColorDrag::Hue);
+        }
+        let rgb = pm_display::color::hsv_to_rgb(state.hue, state.sat, state.val);
+        if let Some(loaded) = &mut self.loaded {
+            loaded.set_part_color(part, Some(rgb));
+        }
+        self.sync_part_colors();
+    }
+
+    /// Continues an active drag on the color picker's SV field or hue bar at window pixels `(x, y)`.
+    fn drag_color(&mut self, x: f32, y: f32) {
+        let Some(state) = self.parts_color_open else {
+            return;
+        };
+        let Some(drag) = state.drag else {
+            return;
+        };
+        let frame = self.song_frame();
+        let Some(parts) = self.parts_panel(&frame) else {
+            return;
+        };
+        match drag {
+            ColorDrag::Field => {
+                if let Some((sat, val)) = parts.color_field_at(x, y) {
+                    self.pick_color_field(state.part, sat, val, false);
+                }
+            }
+            ColorDrag::Hue => {
+                if let Some(hue) = parts.color_hue_at(x) {
+                    self.pick_color_hue(state.part, hue, false);
+                }
+            }
+        }
+    }
+
+    /// Sets `part`'s color override (`None` returns to its automatic kind shade), updates the
+    /// open picker's HSV coordinates to match, and updates the screen's note colors.
+    fn set_part_color(&mut self, part: usize, color: Option<pm_display::color::Rgb>) {
+        if let Some(loaded) = &mut self.loaded {
+            loaded.set_part_color(part, color);
+            if let Some(state) = &mut self.parts_color_open
+                && state.part == part
+                && let Some(&effective) = loaded.part_colors().get(part)
+            {
+                let (hue, sat, val) = pm_display::color::rgb_to_hsv(effective);
+                state.hue = hue;
+                state.sat = sat;
+                state.val = val;
+            }
+        }
+        self.sync_part_colors();
+    }
+
+    /// Gives the screen the loaded song's effective per-part colors.
+    fn sync_part_colors(&mut self) {
+        if let Some(loaded) = &self.loaded {
+            self.screen.set_part_colors(loaded.part_colors());
         }
     }
 
@@ -6820,6 +7053,7 @@ impl App {
         // The columns a row are the app's, not the song's: without them a view's columns would
         // stand in whatever shape the last song left behind.
         self.set_columns_grid(view_grid(&view));
+        self.sync_part_colors();
         self.refresh_lyrics();
         self.restore_scheme();
         self.sync_mutes();
@@ -7619,6 +7853,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         parts_opened: Vec::new(),
         parts_grid_open: false,
         parts_column_open: None,
+        parts_color_open: None,
         timelines: args.timelines,
         screen_on: if SCREEN_ON_CHOICE {
             settings.display.screen_on()
@@ -7967,6 +8202,9 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                     if app.dragging.is_some() && !app.browsing {
                         app.drag_seek(pixels, x * scale);
                     }
+                    if app.parts_color_open.is_some_and(|s| s.drag.is_some()) && !app.browsing {
+                        app.drag_color(x * scale, y * scale);
+                    }
                     if app.scroll_grab.is_some() && app.browsing {
                         let layout = app.browser_layout(&canvas);
                         app.drag_scrollbar(&layout, y * scale);
@@ -8003,6 +8241,9 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                     }
                     app.dragging = None;
                     app.scroll_grab = None;
+                    if let Some(state) = &mut app.parts_color_open {
+                        state.drag = None;
+                    }
                 }
                 // A file dropped on the window, and on macOS a double-clicked one: SDL's Cocoa
                 // backend delivers LaunchServices' open-document event as a drop. On iOS a file
@@ -8544,6 +8785,7 @@ mod tests {
             muted: false,
             solo: false,
             column: 0,
+            color: None,
         });
         loaded.reset();
         assert!(!loaded.shows(&view));
@@ -9260,5 +9502,46 @@ mod tests {
         assert_eq!(notice.len(), 2);
         assert!(notice[0].starts_with("Cannot load the sound bank no-such-bank.sf2: "));
         assert!(notice[1].starts_with("Playing the bundled"));
+    }
+
+    #[test]
+    fn part_color_overrides_save_in_a_view_and_reset() {
+        let mut loaded = two_parts();
+        loaded.played[0] = true;
+        let defaults = loaded.part_colors();
+        let custom = (255, 143, 0);
+        assert_ne!(defaults[0], custom);
+
+        // Picking the part's own automatic color does not create a redundant override.
+        loaded.set_part_color(0, Some(defaults[0]));
+        assert_eq!(loaded.part_color[0], None);
+
+        // Picking a custom color updates part_colors() and part_lines().
+        loaded.set_part_color(0, Some(custom));
+        assert_eq!(loaded.part_colors()[0], custom);
+        let lines = loaded.part_lines(0, (Scheme::Part, false));
+        assert_eq!(lines[0].color, Some(custom));
+        assert_eq!(lines[0].icon_color, custom);
+
+        // Saved in a view, cleared on reset, restored on apply, and tracked by shows().
+        let view = loaded.capture("Colored".into(), ColumnGrid::default());
+        assert_eq!(view.parts[0].color, Some(custom));
+        assert_eq!(view.parts[1].color, None);
+        assert!(loaded.shows(&view));
+
+        loaded.reset();
+        assert_eq!(loaded.part_color, [None, None]);
+        assert_eq!(loaded.part_colors(), defaults);
+        assert!(!loaded.shows(&view));
+
+        assert_eq!(loaded.apply(&view), 0);
+        assert_eq!(loaded.part_colors()[0], custom);
+        assert!(loaded.shows(&view));
+
+        // Changing a part's color marks the view changed; returning to default or back tracks it.
+        loaded.set_part_color(0, None);
+        assert!(!loaded.shows(&view));
+        loaded.set_part_color(0, Some(custom));
+        assert!(loaded.shows(&view));
     }
 }

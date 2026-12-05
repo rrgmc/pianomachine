@@ -214,3 +214,4 @@ parts-reset-sure = Sure?
 parts-rotate = Rotate
 parts-views = Views
 parts-views-named = View: { $view }
+parts-color-default = Default

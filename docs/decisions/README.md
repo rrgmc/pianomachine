@@ -38,6 +38,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [A packaged song can be played by channel instead of its curated parts](parts.md#a-packaged-song-can-be-played-by-channel-instead-of-its-curated-parts)
 - [A song's parts can be saved as views, kept by the player](parts.md#a-songs-parts-can-be-saved-as-views-kept-by-the-player)
 - [Clicking a part's number picks it out on the screen](parts.md#clicking-a-parts-number-picks-it-out-on-the-screen)
+- [Right-clicking a part's number changes its color, saved in views](parts.md#right-clicking-a-parts-number-changes-its-color-saved-in-views)
 
 ## [The screen](display.md)
 

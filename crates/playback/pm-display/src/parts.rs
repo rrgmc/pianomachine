@@ -172,8 +172,24 @@ pub enum PartsHit {
         /// Which column of that row it is on, from 1.
         column: u8,
     },
-    /// A part's number: it is picked out on every column, and the cursor goes to it.
+    /// A part's number: it is picked out on every column, and the cursor goes to it. A right-click
+    /// or long press opens [the part color picker](ColorOpen) under it.
     Number(usize),
+    /// Inside the part color picker's saturation–value field: click or drag to pick saturation and
+    /// brightness.
+    ColorField(usize),
+    /// Inside the part color picker's rainbow hue bar: click or drag to pick hue.
+    ColorHue(usize),
+    /// A quick swatch or the Default button of the part color picker: `Some(rgb)` sets the part's
+    /// color, `None` returns it to its automatic kind color.
+    ColorPick {
+        /// The part, by its number.
+        part: usize,
+        /// The color picked, or `None` for the part's automatic color.
+        color: Option<Rgb>,
+    },
+    /// Anywhere else while the color picker is open: the picker closed, and nothing else done.
+    ColorClose,
     /// Anywhere else on a part's row: the cursor to it.
     Select(usize),
     /// The parts by channel or curated, for a packaged song.
@@ -194,6 +210,24 @@ pub enum ColumnOf {
     Part(usize),
     /// The Lyrics line.
     Lyrics,
+}
+
+/// The part whose color picker is open under its number: an HSV saturation–value field, a rainbow
+/// hue bar, quick-pick swatches, a live `#RRGGBB` preview, and a Default button.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ColorOpen {
+    /// The part, by its number.
+    pub part: usize,
+    /// Hue in `0.0..360.0`.
+    pub hue: f32,
+    /// Saturation in `0.0..=1.0`.
+    pub sat: f32,
+    /// Value/brightness in `0.0..=1.0`.
+    pub val: f32,
+    /// Its current RGB color, shown in the preview swatch and hex readout.
+    pub color: Rgb,
+    /// Whether the player overrode its automatic color, enabling the Default button.
+    pub custom: bool,
 }
 
 /// How much room a part's row takes.
@@ -312,8 +346,10 @@ pub struct PartsView<'a> {
     /// Whether the grid picker is open under its chip, over the rows.
     pub grid_open: bool,
     /// Whose column chip has the column picker open under it, over the rows; `None` with none
-    /// open. Only one picker is ever open: the grid's wins, where both are asked for.
+    /// open. Only one picker is ever open: the grid's wins, then the column's, then the color's.
     pub column_open: Option<ColumnOf>,
+    /// The part whose color picker is open under its number, over the rows; `None` with none open.
+    pub color_open: Option<ColorOpen>,
     /// Each part's timeline, by part number, and how far into the song the mark across them
     /// is, from 0 to 1: drawn in each part's color under its name (G). `None` draws none.
     pub timelines: Option<(&'a [[f32; TIMELINE_BINS]], f32)>,
@@ -703,9 +739,11 @@ impl PartsLayout {
             head,
             picker: if view.grid_open {
                 Some(picker(s, chip, panel.rect, view))
+            } else if let Some(of) = view.column_open {
+                column_picker(s, &rows, panel.rect, view, of)
             } else {
-                view.column_open
-                    .and_then(|of| column_picker(s, &rows, panel.rect, view, of))
+                view.color_open
+                    .and_then(|open| color_picker(text, s, &rows, panel.rect, open, words))
             },
             rows,
             panel,
@@ -778,6 +816,40 @@ impl PartsLayout {
                 .picker
                 .as_ref()
                 .is_some_and(|picker| ui::inside(picker.rect, x, y))
+    }
+
+    /// Maps `(x, y)` onto the open color picker's saturation–value field, returning `(sat, val)` in
+    /// `0.0..=1.0`; `None` when no color picker is open.
+    #[must_use]
+    pub fn color_field_at(&self, x: f32, y: f32) -> Option<(f32, f32)> {
+        let r = self
+            .picker
+            .as_ref()?
+            .layer
+            .widgets
+            .iter()
+            .find(|w| matches!(w.hit, Some(PartsHit::ColorField(_))))?
+            .rect;
+        let sat = ((x - r.x) / r.w.max(1.0)).clamp(0.0, 1.0);
+        let val = (1.0 - (y - r.y) / r.h.max(1.0)).clamp(0.0, 1.0);
+        Some((sat, val))
+    }
+
+    /// Maps `x` onto the open color picker's hue bar, returning hue in `0.0..360.0`; `None` when
+    /// no color picker is open.
+    #[must_use]
+    pub fn color_hue_at(&self, x: f32) -> Option<f32> {
+        let r = self
+            .picker
+            .as_ref()?
+            .layer
+            .widgets
+            .iter()
+            .find(|w| matches!(w.hit, Some(PartsHit::ColorHue(_))))?
+            .rect;
+        let t = ((x - r.x) / r.w.max(1.0)).clamp(0.0, 1.0);
+        // Cap just below 360 so dragging to the far right keeps the handle at the right end.
+        Some((t * 360.0).min(359.99))
     }
 
     /// Draws the panel; `pointer`, where the mouse is, lights the button under it.
@@ -1093,6 +1165,182 @@ fn column_picker(
         rect,
         layer,
         close: PartsHit::ColumnClose,
+    })
+}
+
+/// Lays the part color picker out under `open.part`'s number square, inside `panel`:
+/// - a 2D saturation–value gradient field for `open.hue`
+/// - a full-spectrum rainbow hue bar
+/// - a row of nine quick-pick preset swatches
+/// - a footer with the live preview swatch, `#RRGGBB` hex code, and a Default button
+///
+/// `None` while the part's number is scrolled out of the rows.
+fn color_picker(
+    text: &Text,
+    scale: Scale,
+    rows: &Layer<PartsHit>,
+    panel: FRect,
+    open: ColorOpen,
+    words: &Catalog,
+) -> Option<Picker> {
+    let s = scale;
+    let square = rows
+        .widgets
+        .iter()
+        .find(|w| w.hit == Some(PartsHit::Number(open.part)))
+        .map(|w| w.rect)?;
+    let pad = picker_pad(s);
+    let gap = s.pt(8.0);
+    let w = s.pt(if s.touch { 260.0 } else { 220.0 });
+    let inner_w = w - 2.0 * pad;
+    let field_h = s.pt(if s.touch { 150.0 } else { 130.0 });
+    let hue_h = s.pt(if s.touch { 28.0 } else { 18.0 });
+    let palette = crate::color::PART_PALETTE;
+    let swatch_gap = s.pt(4.0);
+    let swatch_side = ((inner_w - (palette.len() - 1) as f32 * swatch_gap) / palette.len() as f32)
+        .max(s.pt(12.0));
+    let footer_h = control_h(s, Density::Compact);
+    let h = pad + field_h + gap + hue_h + gap + swatch_side + gap + footer_h + pad;
+    // Aligned to the number square's left edge, kept inside the panel (or at the panel's left edge
+    // if narrower). Opened upward where the number is near the foot of the list.
+    let min_x = panel.x + s.pt(6.0);
+    let max_x = (panel.x + panel.w - w - s.pt(6.0)).max(min_x);
+    let x = square.x.clamp(min_x, max_x);
+    let under = square.y + square.h + s.pt(4.0);
+    let y = if under + h <= panel.y + panel.h - s.pt(6.0) {
+        under
+    } else {
+        (square.y - s.pt(4.0) - h).max(panel.y + s.pt(6.0))
+    };
+    let rect = FRect::new(x, y, w, h);
+    let mut layer = Layer::new(s);
+    let radius = s.pt(10.0);
+    layer.fill(rect, theme::RAISED, radius);
+    layer.push(
+        rect,
+        Kind::Outline {
+            color: theme::LINE,
+            radius,
+        },
+        None,
+    );
+
+    let mut cy = rect.y + pad;
+    // 1. 2D saturation–value field.
+    let field_rect = FRect::new(rect.x + pad, cy, inner_w, field_h);
+    layer.push(
+        field_rect,
+        Kind::ColorField {
+            hue: open.hue,
+            sat: open.sat,
+            val: open.val,
+        },
+        Some(PartsHit::ColorField(open.part)),
+    );
+    cy += field_h + gap;
+
+    // 2. Rainbow hue bar.
+    let hue_rect = FRect::new(rect.x + pad, cy, inner_w, hue_h);
+    layer.push(
+        hue_rect,
+        Kind::HueBar { hue: open.hue },
+        Some(PartsHit::ColorHue(open.part)),
+    );
+    cy += hue_h + gap;
+
+    // 3. Quick-pick preset swatches.
+    let swatch_radius = s.pt(4.0);
+    for (i, &color) in palette.iter().enumerate() {
+        let at = FRect::new(
+            rect.x + pad + i as f32 * (swatch_side + swatch_gap),
+            cy,
+            swatch_side,
+            swatch_side,
+        );
+        layer.push(
+            at,
+            Kind::Fill {
+                color,
+                radius: swatch_radius,
+            },
+            Some(PartsHit::ColorPick {
+                part: open.part,
+                color: Some(color),
+            }),
+        );
+        if color == open.color {
+            layer.push(
+                at,
+                Kind::Outline {
+                    color: theme::INK,
+                    radius: swatch_radius,
+                },
+                None,
+            );
+        }
+    }
+    cy += swatch_side + gap;
+
+    // 4. Footer: live preview swatch + #RRGGBB hex label + Default button.
+    let preview = FRect::new(rect.x + pad, cy, footer_h, footer_h);
+    let preview_radius = s.pt(5.0);
+    layer.push(
+        preview,
+        Kind::Fill {
+            color: open.color,
+            radius: preview_radius,
+        },
+        None,
+    );
+    layer.push(
+        preview,
+        Kind::Outline {
+            color: theme::LINE,
+            radius: preview_radius,
+        },
+        None,
+    );
+    let reset_label = words.msg("parts-color-default");
+    let reset_w = (text.small().width(&reset_label) + s.pt(18.0)).min(inner_w * 0.48);
+    let reset_rect = FRect::new(rect.x + pad + inner_w - reset_w, cy, reset_w, footer_h);
+    let hex_x = preview.x + preview.w + s.pt(8.0);
+    let hex_w = (reset_rect.x - s.pt(6.0) - hex_x).max(0.0);
+    let (r, g, b) = open.color;
+    let hex = format!("#{r:02X}{g:02X}{b:02X}");
+    layer.label(
+        FRect::new(hex_x, cy, hex_w, footer_h),
+        &hex,
+        Size::Small,
+        theme::INK,
+        Align::Left,
+    );
+    if open.custom {
+        layer.button(
+            reset_rect,
+            (&reset_label, None),
+            Style::Chip,
+            false,
+            PartsHit::ColorPick {
+                part: open.part,
+                color: None,
+            },
+        );
+    } else {
+        layer.push(
+            reset_rect,
+            Kind::Button {
+                label: reset_label.into_owned(),
+                glyph: None,
+                style: Style::ChipDisabled,
+                on: false,
+            },
+            None,
+        );
+    }
+    Some(Picker {
+        rect,
+        layer,
+        close: PartsHit::ColorClose,
     })
 }
 
@@ -1698,6 +1946,7 @@ mod tests {
             grid: Grid::of(2, 0),
             grid_open: false,
             column_open: None,
+            color_open: None,
             timelines: None,
             slim: false,
             opened: &[],
@@ -2782,6 +3031,139 @@ mod tests {
         assert_eq!(
             rect_of(&scrolled, PartsHit::Reset),
             rect_of(&over, PartsHit::Reset)
+        );
+    }
+
+    #[test]
+    fn color_picker_offers_hsv_field_hue_bar_presets_and_default() {
+        let list = parts(3);
+        let picked_color = crate::color::PART_PALETTE[0];
+        let (hue, sat, val) = crate::color::rgb_to_hsv(picked_color);
+        let default_layout = PartsLayout::new(
+            &Text::debug(),
+            (Scale::new(1.0, false), Locale::English),
+            FRect::new(0.0, 0.0, 1280.0, 720.0),
+            &PartsView {
+                color_open: Some(ColorOpen {
+                    part: 1,
+                    hue,
+                    sat,
+                    val,
+                    color: picked_color,
+                    custom: false,
+                }),
+                ..view(&list)
+            },
+            false,
+            0.0,
+        );
+        let picker = default_layout.picker.as_ref().expect("color picker opened");
+        assert_eq!(picker.close, PartsHit::ColorClose);
+        // SV field and hue bar are present and map coordinates accurately.
+        let field = picker
+            .layer
+            .widgets
+            .iter()
+            .find(|w| w.hit == Some(PartsHit::ColorField(1)))
+            .expect("SV field present")
+            .rect;
+        assert_eq!(
+            default_layout.hit(field.x + field.w / 2.0, field.y + field.h / 2.0),
+            Some(PartsHit::ColorField(1))
+        );
+        let (s_mid, v_mid) = default_layout
+            .color_field_at(field.x + field.w / 2.0, field.y + field.h / 2.0)
+            .expect("SV coords");
+        assert!((s_mid - 0.5).abs() < 0.01 && (v_mid - 0.5).abs() < 0.01);
+
+        let hue_bar = picker
+            .layer
+            .widgets
+            .iter()
+            .find(|w| w.hit == Some(PartsHit::ColorHue(1)))
+            .expect("hue bar present")
+            .rect;
+        assert_eq!(
+            default_layout.hit(hue_bar.x + hue_bar.w / 2.0, hue_bar.y + hue_bar.h / 2.0),
+            Some(PartsHit::ColorHue(1))
+        );
+        let h_mid = default_layout
+            .color_hue_at(hue_bar.x + hue_bar.w / 2.0)
+            .expect("hue value");
+        assert!((h_mid - 180.0).abs() < 1.0);
+
+        // Every quick-pick preset color is offered as a swatch.
+        for &rgb in &crate::color::PART_PALETTE {
+            let hit = PartsHit::ColorPick {
+                part: 1,
+                color: Some(rgb),
+            };
+            let swatch = picker
+                .layer
+                .widgets
+                .iter()
+                .find(|w| w.hit == Some(hit))
+                .expect("swatch present")
+                .rect;
+            assert_eq!(
+                default_layout.hit(swatch.x + swatch.w / 2.0, swatch.y + swatch.h / 2.0),
+                Some(hit)
+            );
+        }
+        // Default button is disabled while the part already uses its automatic color.
+        assert!(
+            !picker.layer.widgets.iter().any(|w| w.hit
+                == Some(PartsHit::ColorPick {
+                    part: 1,
+                    color: None
+                })),
+            "Default disabled when not custom"
+        );
+        // Clicking outside the picker returns ColorClose.
+        assert_eq!(
+            default_layout.hit(picker.rect.x - 10.0, picker.rect.y),
+            Some(PartsHit::ColorClose)
+        );
+
+        // With a custom color, the Default button is clickable.
+        let custom_layout = PartsLayout::new(
+            &Text::debug(),
+            (Scale::new(1.0, false), Locale::English),
+            FRect::new(0.0, 0.0, 1280.0, 720.0),
+            &PartsView {
+                color_open: Some(ColorOpen {
+                    part: 1,
+                    hue,
+                    sat,
+                    val,
+                    color: picked_color,
+                    custom: true,
+                }),
+                ..view(&list)
+            },
+            false,
+            0.0,
+        );
+        let picker = custom_layout.picker.as_ref().expect("color picker opened");
+        let reset = picker
+            .layer
+            .widgets
+            .iter()
+            .find(|w| {
+                w.hit
+                    == Some(PartsHit::ColorPick {
+                        part: 1,
+                        color: None,
+                    })
+            })
+            .expect("Default button enabled when custom")
+            .rect;
+        assert_eq!(
+            custom_layout.hit(reset.x + reset.w / 2.0, reset.y + reset.h / 2.0),
+            Some(PartsHit::ColorPick {
+                part: 1,
+                color: None,
+            })
         );
     }
 }

@@ -274,7 +274,9 @@ falls on, in the column's color; click it to open a picker of the columns and ch
 
 Click a part's **number** to find its notes on the screen: for two seconds every other part's
 notes fade back into the background, on every column, while this part's are left exactly as they
-are.
+are. Right-click a part's **number** (or **long-press** it on a touch screen) to open a color
+picker and choose another color for that part, or **Default** to put back its automatic color;
+custom colors are saved in [views](#views) and cleared by **Reset**.
 
 The panel fits the window. With many parts it changes to a denser layout: a single row per part
 with the roles as pictures only. When even that does not fit, the list scrolls with the mouse wheel
@@ -352,7 +354,9 @@ and brass orange. The three kinds a player reads off the screen least take quiet
 mallets mauve, effects brown, and the drums khaki, since a drum part's hits take each drum's own
 color and only its name and its chip ever carry this one. Where a song has more than
 one part of a kind, the second and later ones take that color a step paler or deeper, so three
-pianos are plainly three pianos and still tell apart.
+pianos are plainly three pianos and still tell apart. You can override any part's color by
+right-clicking (or long-pressing) its number in the Parts panel; custom colors are saved with a
+song's [views](#views).
 
 ### More columns
 
