@@ -53,7 +53,7 @@ folders come from `main.m`:
 | song views | `Documents/Views` |
 | the font | `PianoMachine.app/assets/fonts/DejaVuSans.ttf`, in the bundle |
 
-**The font is bundled**: `pm-display` finds the desktop's by path, and iOS keeps its own at paths it
+**The font is bundled**: `pm-ui` finds the desktop's by path, and iOS keeps its own at paths it
 does not document. `assets.sh` fetches DejaVu Sans 2.37, the face KaraokeMachine's iPad app carries,
 checks the archive and the file by SHA-256, caches it in `~/.cache/pianomachine`, and stages it with
 its license. `project.yml` adds the `assets` folder as a folder reference, so Xcode copies it whole
@@ -131,7 +131,7 @@ always); on iOS that is `idleTimerDisabled`.
   playing, 2026-12-05): about 15–20% of a core, nearly all the main thread; the audio thread is
   about 3%. Half the main thread is `SDL_RenderPresent` running the OpenGL ES driver, much of it
   switching between shapes and text; most of the rest is drawing. A new triangle buffer for each
-  button and picture was a tenth of it: `ui::kept_vertices` keeps one. Instruments loses the iPad
+  button and picture was a tenth of it: `pm-ui`'s `shapes::kept_vertices` keeps one. Instruments loses the iPad
   after about a second each recording (`--all-processes` still records that second), and wants a
   `devicectl` call just before it to see the iPad at all; `atos` with the app's load address
   (in the trace's `binary` element) names the app's frames.

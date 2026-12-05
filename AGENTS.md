@@ -44,7 +44,8 @@ and never copy it into a tracked file.
   [the decision](docs/decisions/repository.md#trial-runs-keep-off-the-persons-own-ports-and-data).
 - Crates: `crates/song/pm-song` (MIDI into a timeline), `crates/song/pm-pkg` (`.pmpkg` packages
   and the catalog), `crates/playback/pm-audio` (sequencer, player, cpal output),
-  `crates/playback/pm-display` (SDL3 screen and song browser), `crates/playback/pm-midi` (MIDI
+  `crates/playback/pm-display` (SDL3 screen and song browser), `crates/playback/pm-ui` (the
+  widgets, pictures and text, nothing of the app), `crates/playback/pm-midi` (MIDI
   out and in, for the app's `midi` feature), `crates/playback/pm-bank` (the bundled GM bank,
   GeneralUser GS), `crates/machine/pianomachine` (the app), `crates/machine/pm-machine-ios` (the iOS app's static
   library; the shell is `ports/machine/ios`), `crates/machine/pm-api` (the app's

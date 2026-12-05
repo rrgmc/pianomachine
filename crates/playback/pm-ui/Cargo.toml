@@ -1,0 +1,17 @@
+[package]
+name = "pm-ui"
+description = "The widgets, pictures and text the app's screens are built from, drawn with SDL3"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+sdl3 = { workspace = true }
+sdl3-ttf-sys = { workspace = true }
+tracing = { workspace = true }

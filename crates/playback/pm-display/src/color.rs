@@ -1,10 +1,9 @@
 //! Note colors, in one of the [`Scheme`]s: by pitch class (each has its own, the same in every
 //! octave) or by part, where a part's color is its kind of instrument's.
 
-use crate::screen::PartKind;
+pub use pm_ui::color::*;
 
-/// An RGB color.
-pub type Rgb = (u8, u8, u8);
+use crate::screen::PartKind;
 
 /// The color of each white note, C D E F G A B. C green, D red, E yellow and F blue are the
 /// colors MidiLearn gave them, drawn at this palette's own lightness and chroma; G follows it, A
@@ -215,54 +214,6 @@ pub const PART_PALETTE: [Rgb; 9] = [
     (254, 0, 169),   // magenta (Voice)
 ];
 
-/// Converts HSV (`hue` in `0.0..360.0`, `sat` and `val` in `0.0..=1.0`) to [`Rgb`].
-#[must_use]
-pub fn hsv_to_rgb(hue: f32, sat: f32, val: f32) -> Rgb {
-    let h = hue.rem_euclid(360.0);
-    let s = sat.clamp(0.0, 1.0);
-    let v = val.clamp(0.0, 1.0);
-    let c = v * s;
-    let x = c * (1.0 - ((h / 60.0) % 2.0 - 1.0).abs());
-    let m = v - c;
-    let (r, g, b) = match (h / 60.0) as u8 {
-        0 => (c, x, 0.0),
-        1 => (x, c, 0.0),
-        2 => (0.0, c, x),
-        3 => (0.0, x, c),
-        4 => (x, 0.0, c),
-        _ => (c, 0.0, x),
-    };
-    (
-        ((r + m) * 255.0).round().clamp(0.0, 255.0) as u8,
-        ((g + m) * 255.0).round().clamp(0.0, 255.0) as u8,
-        ((b + m) * 255.0).round().clamp(0.0, 255.0) as u8,
-    )
-}
-
-/// Converts [`Rgb`] to `(hue, sat, val)` with `hue` in `0.0..360.0` and `sat`, `val` in `0.0..=1.0`.
-#[must_use]
-pub fn rgb_to_hsv((r, g, b): Rgb) -> (f32, f32, f32) {
-    let (r, g, b) = (
-        f32::from(r) / 255.0,
-        f32::from(g) / 255.0,
-        f32::from(b) / 255.0,
-    );
-    let max = r.max(g).max(b);
-    let min = r.min(g).min(b);
-    let delta = max - min;
-    let hue = if delta == 0.0 {
-        0.0
-    } else if (max - r).abs() < f32::EPSILON {
-        60.0 * (((g - b) / delta).rem_euclid(6.0))
-    } else if (max - g).abs() < f32::EPSILON {
-        60.0 * (((b - r) / delta) + 2.0)
-    } else {
-        60.0 * (((r - g) / delta) + 4.0)
-    };
-    let sat = if max == 0.0 { 0.0 } else { delta / max };
-    (hue, sat, max)
-}
-
 /// A note in no part, in [`Scheme::Part`].
 const NO_PART_COLOR: Rgb = (150, 150, 160);
 
@@ -303,77 +254,6 @@ pub const SOFT: f32 = 0.45;
 /// while on.
 pub fn soften(color: Rgb, soft: bool) -> Rgb {
     if soft { shade(color, SOFT) } else { color }
-}
-
-/// `color` moved toward white by `amount` (0 keeps it, 1 is white).
-pub fn tint((r, g, b): Rgb, amount: f32) -> Rgb {
-    let lift = |c: u8| (f32::from(c) + (255.0 - f32::from(c)) * amount).clamp(0.0, 255.0) as u8;
-    (lift(r), lift(g), lift(b))
-}
-
-/// `color` scaled toward black by `factor` (1.0 keeps it).
-pub fn shade((r, g, b): Rgb, factor: f32) -> Rgb {
-    let scale = |c: u8| (f32::from(c) * factor).clamp(0.0, 255.0) as u8;
-    (scale(r), scale(g), scale(b))
-}
-
-/// The color to write on `fill` so the text reads: a dark shade of it on a light fill, a light
-/// gray on a dark one.
-pub fn text_on(fill: Rgb) -> Rgb {
-    let (r, g, b) = fill;
-    // Perceived brightness, 0-255 (ITU-R BT.601 weights).
-    let luma = 0.299 * f32::from(r) + 0.587 * f32::from(g) + 0.114 * f32::from(b);
-    if luma > 110.0 {
-        shade(fill, 0.3)
-    } else {
-        (225, 225, 230)
-    }
-}
-
-/// `from` moved toward `to` by `t`, from 0 (`from`) to 1 (`to`).
-#[must_use]
-pub fn mix(from: Rgb, to: Rgb, t: f32) -> Rgb {
-    let one = |a: u8, b: u8| (f32::from(a) + (f32::from(b) - f32::from(a)) * t).round() as u8;
-    (one(from.0, to.0), one(from.1, to.1), one(from.2, to.2))
-}
-
-/// The relative luminance of `color`, 0 (black) to 1 (white), as WCAG defines it.
-fn luminance((r, g, b): Rgb) -> f32 {
-    let channel = |c: u8| {
-        let c = f32::from(c) / 255.0;
-        if c <= 0.03928 {
-            c / 12.92
-        } else {
-            ((c + 0.055) / 1.055).powf(2.4)
-        }
-    };
-    0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b)
-}
-
-/// The contrast between two colors, from 1 (the same) to 21 (black on white), as WCAG defines it.
-#[must_use]
-pub fn contrast(a: Rgb, b: Rgb) -> f32 {
-    let (x, y) = (luminance(a), luminance(b));
-    let (high, low) = if x > y { (x, y) } else { (y, x) };
-    (high + 0.05) / (low + 0.05)
-}
-
-/// How far `ink` has to stand out from what is drawn behind it, for [`behind_text`]: WCAG's
-/// contrast bar for text at an ordinary size, which the panel's names are.
-const BEHIND_TEXT_CONTRAST: f32 = 4.5;
-
-/// `color` darkened toward `background` until text in `ink` reads over it: the most of `color`
-/// that still leaves [`BEHIND_TEXT_CONTRAST`] between the two. A color already dark enough is
-/// returned as it is, and `background` itself is the darkest it goes.
-#[must_use]
-pub fn behind_text(color: Rgb, background: Rgb, ink: Rgb) -> Rgb {
-    // Mixing toward a darker background only lowers the luminance, so the first amount that
-    // reads is the brightest one that does: step from all of the color to none of it.
-    const STEPS: u8 = 20;
-    (0..=STEPS)
-        .map(|step| mix(color, background, f32::from(step) / f32::from(STEPS)))
-        .find(|shade| contrast(*shade, ink) >= BEHIND_TEXT_CONTRAST)
-        .unwrap_or(background)
 }
 
 #[cfg(test)]

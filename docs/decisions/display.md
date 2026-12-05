@@ -1339,3 +1339,27 @@ stacks the lyrics above the notes on two lines instead of sharing one line side 
 (2026-12-05). Sharing one row saves vertical room for the falling notes, but long lines hide the
 waiting line; two stacked lines give each line the full width, shrinking only when needed, as the
 lyrics lane already does.
+
+## The widgets are a crate of their own, kept apart as a library
+
+**The widgets, the pictures on them, the text and the color arithmetic are `pm-ui`, a crate that
+knows nothing of the app** (2026-12-05): no song, part or language, no catalog key, no environment
+variable. `pm-display` builds the screens on it. The UI stays PianoMachine's own, drawn with SDL3
+and no widget library: egui, Dear ImGui and Slint were looked at, and each would either change the
+look or need restyling down to every widget, while a crate of our own keeps it exactly.
+
+- **One look, fixed**: the theme is constants in `pm-ui`, not a value passed in, since nothing else
+  uses the widgets. The colors of the app's own meanings (a part shown, alone or off, the MIDI
+  light) stay in `pm-display`, beside them.
+- **Pictures are split by what they show and what they mean**: `pm-ui` names its shapes for what
+  they depict (a gear, headphones, a bookmark), the app names its buttons' pictures for what they
+  stand for (Settings, Solo, Views) and maps each to a shape, drawing only the few that are its own
+  (the parts, the lanes, the timelines, the row above the notes) on `pm-ui`'s grid.
+- **Labels arrive worded**: a font problem is said by the app; a character the font lacks, as the
+  lyrics' syllable divider, is a stand-in the app asks for.
+
+It is not shared with KaraokeMachine and mirrors nothing there: KaraokeMachine's window takes
+little input and has no widgets of its kind, so there is no counterpart to follow
+([the code mirrors KaraokeMachine's](repository.md#the-code-mirrors-karaokemachines) where there is
+one). The split is for the boundary itself: the compiler, not a convention, keeps the app out of the
+widgets.

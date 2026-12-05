@@ -9,32 +9,53 @@ linked statically (`build-from-source-static`); its CMake build needs
 
 ## Widgets and the scale
 
-`ui` holds the widgets the redesigned screens are built from
-([the layout](../decisions/interface.md#one-layout-for-the-mouse-and-for-touch)). **Sizes are in points**: `ui::Scale` turns them into pixels from
+The widgets are **`pm-ui`**, a crate kept apart from the app
+([the decision](../decisions/display.md#the-widgets-are-a-crate-of-their-own-kept-apart-as-a-library)):
+it knows no song, part or language. `pm-display`'s `ui` module is the app's side of it: the app's
+pictures, the `Layer`, `Kind` and `Widget` types with them, and the theme's colors of the app's own
+meanings. The screens below name widgets through `crate::ui` as before.
+
+`pm-ui`'s `widget` module holds the widgets the redesigned screens are built from
+([the layout](../decisions/interface.md#one-layout-for-the-mouse-and-for-touch)). **Sizes are in points**: `Scale` turns them into pixels from
 the window's display scale (`Window::display_scale`, the same factor the font is sized by), and
 `Scale::touch`, set on iOS and Android, makes every target at least 44 points
 (`Scale::TOUCH_TARGET`; 30 with a mouse). The app keeps one `Scale` and hands it to every frame
 (`Overlay::scale`, `BrowserView::scale`).
 
-Widgets are laid out into a `ui::Layer<H>` with no drawing: each a rectangle, a `ui::Kind` (a
-fill, an outline, a label, a picture, a button, a switch or a dot) and what a click on it means,
-`H` being the screen's own hit type. The layer draws itself and answers `Layer::hit`, the topmost
+Widgets are laid out into a `Layer<H, P>` with no drawing: each a rectangle, a `Kind` (a
+fill, an outline, a label, a picture, a button, a switch, a dot, bars or a color picker's field
+and hue bar) and what a click on it means, `H` being the screen's own hit type and `P` its
+pictures. The layer draws itself and answers `Layer::hit`, the topmost
 widget there that takes clicks, so hits come from the layout that draws them, as everywhere in
-the crate. Helpers lay out the widgets made of pieces: `Layer::choice` (one of several on a
+the app. Helpers lay out the widgets made of pieces: `Layer::choice` (one of several on a
 track, each as wide as its words, the rest shared out; one option can take the accent),
-`Layer::stepper` (minus, value, plus), `Layer::switch`, and `ui::SidePanel` (a panel at the
+`Layer::stepper` (minus, value, plus), `Layer::switch`, and `SidePanel` (a panel at the
 right of an area, beside it or `over` it with a shadow, with a header and a body;
 `SidePanel::fit` ends one `over` the area under what it holds, a `card` with its bottom-left
 corner rounded, so a panel lays out its rows first and its frame after). Button
 `Style`s are the title row's plain buttons, chips, minis, the bottom bar's round buttons, the
 accent's primary button and the choice's segments.
 
-`ui::Glyph`s are pictures drawn as lines and fills on a 24-unit grid, lines 2 units wide, as the
-mockup's icons: no image files and no glyphs the font may lack. `ui::Shapes` gathers the
-triangles of rounded rectangles, outlines, lines and discs and draws them in one
-`render_geometry` call. Labels are cut short with an ellipsis (`ui::fit`). `ui::theme` is the one
-set of colors: the stage, the panel, a raised fill, lines, ink, dim ink and the amber accent. The
-list to pick from and the keys sheet are drawn in it too.
+**Pictures are drawn as lines and fills on a 24-unit grid** (`pm_ui::Grid`), lines 2 units wide,
+as the mockup's icons: no image files and no glyphs the font may lack. A picture is any type that
+is a `Picture`: it draws itself into the `Shapes`, and holds `pm-ui`'s own `Glyph`s (`From<Glyph>`)
+for the minus, plus and pin `pm-ui`'s own widgets put on buttons. `pm_ui::Glyph` names 32 shapes by
+what they show (`ChevronLeft`, `Gear`, `Headphones`); `pm_display::ui::Glyph` names the app's 36
+pictures by what they mean (`Back`, `Settings`, `Solo`), maps each to its shape (`Glyph::shape`)
+and draws the four that are only the app's (`Parts`, `Lanes`, `Timelines`, `Above`) itself.
+
+`Shapes` gathers the triangles of rounded rectangles, outlines, lines and discs and draws them in
+one `render_geometry` call. Labels are cut short with an ellipsis (`fit`). `pm_ui::theme` is the
+one set of colors, constants: the stage, the panel, a raised fill, lines, ink, dim ink and the
+amber accent; `pm_display::ui::theme` adds the app's (`SHOWN`, `ALONE`, `OFF`, `CONNECTED`). The
+list to pick from and the keys sheet are drawn in it too. `pm_ui::color` is the arithmetic on
+colors (HSV, tint and shade, WCAG contrast, `behind_text`); `pm_display::color` adds the notes'
+schemes and the parts' colors and re-exports it.
+
+**Text** is `pm_ui::Text`, described under [Text](#text). The app's
+`pm_display::text::system` passes `PM_FONT` as the preferred font and asks for the lyrics'
+syllable divider to be drawn as a space where the font lacks it (`Text::stand_in`), and
+`pm_display::text::said` words a `FontProblem`.
 
 `cargo run -p pm-display --example widgets -- OUT.bmp [touch]` draws every widget into a picture,
 at a desktop's sizes or a tablet's.
@@ -532,7 +553,8 @@ the MIDI section only with the `midi` feature, and `--keys PAGE` draws it in a s
 
 ## Text
 
-`Text` draws in a real font with SDL3_ttf, found by `Text::system`: `PM_FONT`, then Segoe UI, Arial
+`Text`, in `pm-ui`, draws in a real font with SDL3_ttf, found by `Text::system`: the font the app
+prefers (`PM_FONT`, through `pm_display::text::system`), then Segoe UI, Arial
 or Tahoma on Windows, Helvetica or Arial on macOS, DejaVu Sans or Noto Sans on Linux. The font is
 loaded twice, at the size asked and at 0.7 of it as `Text::small`, which the frame and the panels
 use; with no font, the small size is the debug font at scale 1. A string the font
@@ -550,7 +572,7 @@ stutter, and KaraokeMachine measured the upload as two thirds of that cost. The 
 borrow of the renderer through sdl3's `unsafe_textures` feature, so they are freed by hand: on
 eviction, while drawing, and by the renderer itself when the app ends.
 
-**The stage draws its shapes first and its names after** (`ui::DebugTexts`, `ui::Shapes`). SDL's
+**The stage draws its shapes first and its names after** (`pm_ui::DebugTexts`, `pm_ui::Shapes`). SDL's
 OpenGL ES renderer joins draws in a row into one driver call only while they share a texture, a
 blend mode, a viewport and a clip; lines are calls of their own. A note's name right after the note,
 and outlines drawn as lines, broke every run. So `PianoRoll`, `DrumTracks` and the keyboard add
@@ -566,7 +588,7 @@ Linux. `pick_fallbacks` takes a file only for a script none taken before it draw
 the face's size and attached with SDL3_ttf's `TTF_AddFallbackFont` before the face draws anything
 (its glyph cache would keep a missing-glyph box otherwise); SDL3_ttf then draws and measures each
 character in the first face that has it. The call has no safe wrapper in `sdl3` 0.18.4, so it is
-the crate's one `unsafe` block, under `#[expect(unsafe_code)]`; `Text::fallbacks` owns the faces,
+under `#[expect(unsafe_code)]`, as is freeing a texture; `Text::fallbacks` owns the faces,
 and SDL3_ttf takes a face out of every fallback list when it is closed. A whole `--screenshot` run
 with all four attached takes 0.3 s.
 
