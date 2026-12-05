@@ -109,7 +109,7 @@ impl Role {
 
     /// The color it is lit in while chosen: the accent for the part played, its own for Shown
     /// and Off; `None` for Heard, which is lit as any choice is.
-    fn tint(self) -> Option<Rgb> {
+    pub(crate) fn tint(self) -> Option<Rgb> {
         match self {
             Self::Play => Some(theme::ACCENT),
             Self::Shown => Some(theme::SHOWN),

@@ -27,6 +27,8 @@ pub enum ColumnsHit {
     Close,
     /// The header's pin button: the panel beside the notes or over them.
     Pin,
+    /// The header's width button: the slim panel, or back to the whole one.
+    Slim,
     /// Unfold every column, or fold every column once all are open.
     OpenEvery,
     /// Fold or unfold a column's parts list, by column index from 0.
@@ -41,6 +43,9 @@ pub enum ColumnsHit {
     Rename(u8),
     /// A part's role picked from an unfolded column's parts list.
     PartRole(usize, Role),
+    /// A part's controls opened on a line under it in the slim panel, or closed. A right-click or
+    /// hold toggles its Solo.
+    PartOpen(usize),
     /// A part's Solo toggled from an unfolded column's parts list.
     PartSolo(usize),
     /// A part's column chip clicked: opens or closes the column picker under it.
@@ -90,6 +95,11 @@ pub struct ColumnsView<'a> {
     pub grid: Grid,
     /// Which columns have their parts list unfolded, by column index from 0.
     pub opened: &'a [u8],
+    /// The slim panel (the header's width button): narrower width, with each unfolded part's
+    /// controls opening on a line under its name.
+    pub slim: bool,
+    /// The parts whose controls the slim panel shows on a line under them.
+    pub parts_opened: &'a [usize],
     /// The part whose column picker is open under its column chip, if any.
     pub column_open: Option<usize>,
 }
@@ -159,8 +169,13 @@ fn control_h(scale: Scale) -> f32 {
     }
 }
 
+/// How much taller a part opened in the slim panel is: the line its controls take.
+fn part_opened_h(scale: Scale) -> f32 {
+    control_h(scale) + scale.pt(8.0)
+}
+
 /// Height of a column card (header, plus unfolded parts list when open).
-fn card_h(scale: Scale, col: &ColumnLine, open: bool) -> f32 {
+fn card_h(scale: Scale, col: &ColumnLine, open: bool, view: &ColumnsView) -> f32 {
     let base = header_row_h(scale);
     if !open {
         return base;
@@ -171,17 +186,34 @@ fn card_h(scale: Scale, col: &ColumnLine, open: bool) -> f32 {
     let parts_h = if col.parts.is_empty() {
         part_row_h(scale)
     } else {
-        let n = col.parts.len() as f32;
-        n * part_row_h(scale) + (n - 1.0).max(0.0) * gap
+        let rows_h: f32 = col
+            .parts
+            .iter()
+            .map(|part_idx| {
+                let extra = if view.slim && view.parts_opened.contains(part_idx) {
+                    part_opened_h(scale)
+                } else {
+                    0.0
+                };
+                part_row_h(scale) + extra
+            })
+            .sum();
+        let gaps = (col.parts.len().saturating_sub(1)) as f32 * gap;
+        rows_h + gaps
     };
     base + pad_top + parts_h + pad_bottom
 }
 
 impl ColumnsLayout {
-    /// The panel's width in a window `width` pixels wide.
+    /// The panel's width, `slim` or not, in a window `width` pixels wide.
     #[must_use]
-    pub fn width(scale: Scale, width: f32) -> f32 {
-        let points = if scale.touch { 480.0 } else { 460.0 };
+    pub fn width(scale: Scale, slim: bool, width: f32) -> f32 {
+        let points = match (slim, scale.touch) {
+            (true, true) => 320.0,
+            (true, false) => 270.0,
+            (false, true) => 480.0,
+            (false, false) => 460.0,
+        };
         scale.pt(points).min(width * 0.6)
     }
 
@@ -198,7 +230,7 @@ impl ColumnsLayout {
     ) -> Self {
         let s = scale;
         let words = crate::words::messages(locale);
-        let width = Self::width(s, area.w);
+        let width = Self::width(s, view.slim, area.w);
         let panel = SidePanel::at_right(area, width, s, over);
         let mut rows = Layer::new(s);
         let mut kinds = Vec::new();
@@ -210,7 +242,7 @@ impl ColumnsLayout {
             .columns
             .iter()
             .enumerate()
-            .map(|(i, col)| card_h(s, col, view.opened.contains(&(i as u8))) + card_gap)
+            .map(|(i, col)| card_h(s, col, view.opened.contains(&(i as u8)), view) + card_gap)
             .sum::<f32>()
             .max(0.0);
         let scroll = scroll.min((total_h - panel.body.h).max(0.0));
@@ -222,7 +254,7 @@ impl ColumnsLayout {
         for (idx, col) in view.columns.iter().enumerate() {
             let col_u8 = idx as u8;
             let open = view.opened.contains(&col_u8);
-            let h = card_h(s, col, open);
+            let h = card_h(s, col, open, view);
             let card = FRect::new(x, y, w, h);
             lay_out_column_card(
                 &mut rows,
@@ -244,8 +276,12 @@ impl ColumnsLayout {
         let header = panel.header;
         let t = s.target();
         let pin_words = if over { "panel-pin" } else { "panel-pinned" };
-        let pin_w = ui::button_width(text, s, &words.msg(pin_words), Some(Glyph::Pin));
-        let buttons_w = 2.0f32.mul_add(t, pin_w) + 3.0 * s.gap();
+        let pin_w = if view.slim {
+            t
+        } else {
+            ui::button_width(text, s, &words.msg(pin_words), Some(Glyph::Pin))
+        };
+        let buttons_w = 3.0f32.mul_add(t, pin_w) + 4.0 * s.gap();
         let title_w = (text.width(&title) + s.gap()).min((header.w - buttons_w).max(0.0));
         panel.lay_out(&mut chrome, &title, title_w);
         let right = header.x + header.w - t;
@@ -256,13 +292,42 @@ impl ColumnsLayout {
             false,
             ColumnsHit::Close,
         );
-        let pin_x = panel.pin(
-            &mut chrome,
-            text,
-            &words.msg(pin_words),
-            right,
-            ColumnsHit::Pin,
+        // Beside Close, the panel slim or whole: arrows toward the edge it shrinks to, or away.
+        let right = right - s.gap() - t;
+        chrome.button(
+            FRect::new(right, header.y, t, t),
+            (
+                "",
+                Some(if view.slim {
+                    Glyph::Wider
+                } else {
+                    Glyph::Narrower
+                }),
+            ),
+            Style::Plain,
+            false,
+            ColumnsHit::Slim,
         );
+        let pin_x = if view.slim {
+            // Too narrow for the pin's words: its picture, lit while pinned.
+            let pin = FRect::new(right - s.gap() - t, header.y, t, t);
+            chrome.button(
+                pin,
+                ("", Some(Glyph::Pin)),
+                Style::Plain,
+                !over,
+                ColumnsHit::Pin,
+            );
+            pin.x
+        } else {
+            panel.pin(
+                &mut chrome,
+                text,
+                &words.msg(pin_words),
+                right,
+                ColumnsHit::Pin,
+            )
+        };
         let all_open = all_columns_opened(view);
         let glyph = if all_open {
             Glyph::Collapse
@@ -594,7 +659,9 @@ fn lay_out_column_card(
         let Some(part) = view.parts.get(part_idx) else {
             continue;
         };
-        let rect = FRect::new(row_x, py, row_w, prh);
+        let part_open = view.slim && view.parts_opened.contains(&part_idx);
+        let row_h = prh + if part_open { part_opened_h(s) } else { 0.0 };
+        let rect = FRect::new(row_x, py, row_w, row_h);
         lay_out_part_row(
             layer,
             text,
@@ -604,14 +671,17 @@ fn lay_out_column_card(
             (
                 view.cursor == Some(part_idx),
                 view.column_open == Some(part_idx),
+                view.slim,
+                part_open,
             ),
         );
-        py += prh + s.pt(3.0);
+        py += row_h + s.pt(3.0);
     }
 }
 
 /// Lays out one part row inside an unfolded column card, with full controls (4 role buttons,
-/// column chip, Solo) matching the Parts panel's compact row.
+/// column chip, Solo) in the whole panel or a single role button that opens them on a line under
+/// the name in the slim panel.
 fn lay_out_part_row(
     layer: &mut Layer<ColumnsHit>,
     text: &Text,
@@ -622,7 +692,7 @@ fn lay_out_part_row(
     ),
     rect: FRect,
     (index, part, total_cols): (usize, &PartLine, u8),
-    (here, picker_open): (bool, bool),
+    (here, picker_open, slim, part_open): (bool, bool, bool, bool),
 ) {
     let s = layer.scale;
     let radius = s.pt(8.0);
@@ -646,84 +716,97 @@ fn lay_out_part_row(
     }
     let pad = s.pt(6.0);
     let ch = control_h(s);
-    let line = FRect::new(rect.x + pad, rect.y, rect.w - 2.0 * pad, rect.h);
+    let line = FRect::new(rect.x + pad, rect.y, rect.w - 2.0 * pad, part_row_h(s));
     let ctrl_y = line.y + (line.h - ch) / 2.0;
 
-    // Right-side full controls: Solo, column chip, 4 role segments.
+    let role = Role::of(part.played, part.muted);
     let mut right = line.x + line.w;
 
-    // Solo
-    right -= ch;
-    layer.button(
-        FRect::new(right, ctrl_y, ch, ch),
-        ("", Some(Glyph::Solo)),
-        Style::Mini,
-        part.solo,
-        ColumnsHit::PartSolo(index),
-    );
-
-    // Column chip
-    let chip_w = ch * 0.8;
-    right -= chip_w + s.pt(4.0);
-    let chip = FRect::new(right, ctrl_y, chip_w, ch);
-    if part.played {
-        let color = Screen::column_color(part.column, total_cols);
-        let fill = if part.off_column {
-            mix(color, theme::STAGE, 0.7)
-        } else {
-            color
-        };
-        layer.push(
-            chip,
-            Kind::Fill {
-                color: fill,
-                radius: s.pt(6.0),
-            },
-            Some(ColumnsHit::PartColumn(index)),
+    if slim {
+        // One button drawn as the part's role, opening its controls on a line under the name.
+        layer.button(
+            FRect::new(right - ch, ctrl_y, ch, ch),
+            ("", Some(role.glyph())),
+            role.tint().map_or(Style::Segment, Style::SegmentTint),
+            true,
+            ColumnsHit::PartOpen(index),
         );
-        layer.label(
-            chip,
-            &(u32::from(part.column) + 1).to_string(),
-            Size::Small,
-            text_on(fill),
-            Align::Center,
-        );
-        if part.off_column {
-            layer.push(
+        right -= ch + s.pt(4.0);
+        // Column chip's room is kept on every row so names line up.
+        let chip_w = ch * 0.8;
+        right -= chip_w;
+        if part.played {
+            let chip = FRect::new(right, ctrl_y, chip_w, ch);
+            lay_out_part_chip(
+                layer,
                 chip,
-                Kind::Picture {
-                    glyph: Glyph::Close,
-                    color: theme::OFF,
-                },
-                None,
+                (index, part, total_cols),
+                picker_open,
+                chip_spot,
             );
         }
-        if picker_open {
-            *chip_spot = Some(chip);
+        if part_open {
+            // On their own line under the name: the four roles as pictures, and Solo at the right.
+            let y = line.y + line.h;
+            let end = line.x + line.w;
+            layer.button(
+                FRect::new(end - ch, y, ch, ch),
+                ("", Some(Glyph::Solo)),
+                Style::Mini,
+                part.solo,
+                ColumnsHit::PartSolo(index),
+            );
+            let items: Vec<(&str, Option<Glyph>)> =
+                Role::ALL.iter().map(|r| ("", Some(r.glyph()))).collect();
+            let seg_w = layer.segments_width(text, &items);
+            let chosen = Role::ALL.iter().position(|&r| r == role);
+            layer.segments(
+                text,
+                FRect::new(end - ch - s.pt(6.0) - seg_w, y, seg_w, ch),
+                (&items, chosen),
+                |i| Role::ALL[i].tint(),
+                |i| ColumnsHit::PartRole(index, Role::ALL[i]),
+            );
         }
+    } else {
+        // Right-side full controls: Solo, column chip, 4 role segments.
+        right -= ch;
+        layer.button(
+            FRect::new(right, ctrl_y, ch, ch),
+            ("", Some(Glyph::Solo)),
+            Style::Mini,
+            part.solo,
+            ColumnsHit::PartSolo(index),
+        );
+
+        let chip_w = ch * 0.8;
+        right -= chip_w + s.pt(4.0);
+        if part.played {
+            let chip = FRect::new(right, ctrl_y, chip_w, ch);
+            lay_out_part_chip(
+                layer,
+                chip,
+                (index, part, total_cols),
+                picker_open,
+                chip_spot,
+            );
+        }
+
+        let items: Vec<(&str, Option<Glyph>)> =
+            Role::ALL.iter().map(|r| ("", Some(r.glyph()))).collect();
+        let seg_w = layer.segments_width(text, &items);
+        right -= seg_w + s.pt(6.0);
+        let chosen = Role::ALL.iter().position(|&r| r == role);
+        layer.segments(
+            text,
+            FRect::new(right, ctrl_y, seg_w, ch),
+            (&items, chosen),
+            |i| Role::ALL[i].tint(),
+            |i| ColumnsHit::PartRole(index, Role::ALL[i]),
+        );
     }
 
-    // 4 Role segments (Play, View, Hear, Off)
-    let role = Role::of(part.played, part.muted);
-    let items: Vec<(&str, Option<Glyph>)> =
-        Role::ALL.iter().map(|r| ("", Some(r.glyph()))).collect();
-    let seg_w = layer.segments_width(text, &items);
-    right -= seg_w + s.pt(6.0);
-    let chosen = Role::ALL.iter().position(|&r| r == role);
-    layer.segments(
-        text,
-        FRect::new(right, ctrl_y, seg_w, ch),
-        (&items, chosen),
-        |i| match Role::ALL[i] {
-            Role::Play => Some(theme::ACCENT),
-            Role::Shown => Some(theme::SHOWN),
-            Role::Heard => None,
-            Role::Off => Some(theme::OFF),
-        },
-        |i| ColumnsHit::PartRole(index, Role::ALL[i]),
-    );
-
-    // Left side: part number square, sounding dot, kind icon, part name, singing note.
+    // Left side: part number square, sounding dot, solo indicator (slim), kind icon, name, note.
     let color = part.color.map(falling_fill);
     let swatch = color.unwrap_or(theme::RAISED);
     let mut left = line.x;
@@ -759,7 +842,25 @@ fn lay_out_part_row(
         left += dot_side + s.pt(6.0);
     }
 
-    if !s.touch {
+    if slim && part.solo {
+        let solo_side = s.pt(12.0).min(line.h);
+        layer.push(
+            FRect::new(
+                left,
+                line.y + (line.h - solo_side) / 2.0,
+                solo_side,
+                solo_side,
+            ),
+            Kind::Picture {
+                glyph: Glyph::Solo,
+                color: theme::ACCENT,
+            },
+            None,
+        );
+        left += solo_side + s.pt(4.0);
+    }
+
+    if !slim && !s.touch {
         let kind_side = (small_line * 0.9).max(s.pt(12.0)).min(line.h);
         kinds.push((
             FRect::new(
@@ -801,6 +902,51 @@ fn lay_out_part_row(
             note_side,
             note_side,
         ));
+    }
+}
+
+/// Lays out a part's column chip in `chip`, recording its spot when its column picker is open.
+fn lay_out_part_chip(
+    layer: &mut Layer<ColumnsHit>,
+    chip: FRect,
+    (index, part, total_cols): (usize, &PartLine, u8),
+    picker_open: bool,
+    chip_spot: &mut Option<FRect>,
+) {
+    let s = layer.scale;
+    let color = Screen::column_color(part.column, total_cols);
+    let fill = if part.off_column {
+        mix(color, theme::STAGE, 0.7)
+    } else {
+        color
+    };
+    layer.push(
+        chip,
+        Kind::Fill {
+            color: fill,
+            radius: s.pt(6.0),
+        },
+        Some(ColumnsHit::PartColumn(index)),
+    );
+    layer.label(
+        chip,
+        &(u32::from(part.column) + 1).to_string(),
+        Size::Small,
+        text_on(fill),
+        Align::Center,
+    );
+    if part.off_column {
+        layer.push(
+            chip,
+            Kind::Picture {
+                glyph: Glyph::Close,
+                color: theme::OFF,
+            },
+            None,
+        );
+    }
+    if picker_open {
+        *chip_spot = Some(chip);
     }
 }
 
@@ -970,6 +1116,8 @@ mod tests {
                 cursor: None,
                 grid: Grid::of(2, 0),
                 opened: &[],
+                slim: false,
+                parts_opened: &[],
                 column_open: None,
             },
             false,
@@ -983,6 +1131,7 @@ mod tests {
             ColumnsHit::Rename(0),
             ColumnsHit::ToggleHidden(1),
             ColumnsHit::OpenEvery,
+            ColumnsHit::Slim,
         ] {
             let (x, y) = center_of(&folded, hit).unwrap_or_else(|| panic!("missing {hit:?}"));
             assert_eq!(folded.hit(x, y), Some(hit));
@@ -1000,6 +1149,8 @@ mod tests {
                 cursor: Some(0),
                 grid: Grid::of(2, 0),
                 opened: &[0],
+                slim: false,
+                parts_opened: &[],
                 column_open: None,
             },
             false,
@@ -1054,6 +1205,8 @@ mod tests {
                 cursor: None,
                 grid: Grid::of(2, 0),
                 opened: &[0],
+                slim: false,
+                parts_opened: &[],
                 column_open: Some(0),
             },
             false,
@@ -1067,5 +1220,99 @@ mod tests {
             layout.hit(area.x + 5.0, area.y + 5.0),
             Some(ColumnsHit::PartColumnClose)
         );
+    }
+
+    #[test]
+    fn slim_mode_narrows_panel_and_opens_part_controls_below_name() {
+        let text = Text::debug();
+        let parts = sample_parts();
+        let columns = vec![ColumnLine {
+            name: "Keys".into(),
+            naming: false,
+            hidden: false,
+            muted: false,
+            solo: false,
+            parts: vec![0],
+        }];
+        let area = FRect::new(0.0, 48.0, 1280.0, 620.0);
+
+        let whole = ColumnsLayout::new(
+            &text,
+            (Scale::default(), Locale::English),
+            area,
+            &ColumnsView {
+                columns: &columns,
+                parts: &parts,
+                cursor: None,
+                grid: Grid::of(2, 0),
+                opened: &[0],
+                slim: false,
+                parts_opened: &[],
+                column_open: None,
+            },
+            false,
+            0.0,
+        );
+        let slim_closed = ColumnsLayout::new(
+            &text,
+            (Scale::default(), Locale::English),
+            area,
+            &ColumnsView {
+                columns: &columns,
+                parts: &parts,
+                cursor: None,
+                grid: Grid::of(2, 0),
+                opened: &[0],
+                slim: true,
+                parts_opened: &[],
+                column_open: None,
+            },
+            false,
+            0.0,
+        );
+        assert!(slim_closed.panel.rect.w < whole.panel.rect.w);
+        for hit in [
+            ColumnsHit::Slim,
+            ColumnsHit::Pin,
+            ColumnsHit::OpenEvery,
+            ColumnsHit::PartOpen(0),
+            ColumnsHit::PartColumn(0),
+        ] {
+            let (x, y) = center_of(&slim_closed, hit).unwrap_or_else(|| panic!("missing {hit:?}"));
+            assert_eq!(slim_closed.hit(x, y), Some(hit));
+        }
+        assert!(center_of(&slim_closed, ColumnsHit::PartRole(0, Role::Play)).is_none());
+        assert!(center_of(&slim_closed, ColumnsHit::PartSolo(0)).is_none());
+
+        let slim_opened = ColumnsLayout::new(
+            &text,
+            (Scale::default(), Locale::English),
+            area,
+            &ColumnsView {
+                columns: &columns,
+                parts: &parts,
+                cursor: None,
+                grid: Grid::of(2, 0),
+                opened: &[0],
+                slim: true,
+                parts_opened: &[0],
+                column_open: None,
+            },
+            false,
+            0.0,
+        );
+        assert!(slim_opened.content_h > slim_closed.content_h);
+        for hit in [
+            ColumnsHit::PartOpen(0),
+            ColumnsHit::PartRole(0, Role::Play),
+            ColumnsHit::PartRole(0, Role::Shown),
+            ColumnsHit::PartRole(0, Role::Heard),
+            ColumnsHit::PartRole(0, Role::Off),
+            ColumnsHit::PartSolo(0),
+            ColumnsHit::PartColumn(0),
+        ] {
+            let (x, y) = center_of(&slim_opened, hit).unwrap_or_else(|| panic!("missing {hit:?}"));
+            assert_eq!(slim_opened.hit(x, y), Some(hit));
+        }
     }
 }
