@@ -79,7 +79,7 @@ of them no longer than `MAX_CHORD_SYMBOL_CHARS` (12). Space marks are not read i
 transposes them. `spacing`: `_` between letters is
 a space and before the end a canceled one; a file that spaces every syllable (95%, short
 fragments) or, unmarked, none, gets `SYLLABLE_DIVIDER` (U+2006) between its syllables, which
-`pm-display` draws as a space where its font lacks it. `redact`: contact details are masked with an
+`pm-display` draws as a space where its font lacks it (`pm-ui`'s `Text::stand_in`). `redact`: contact details are masked with an
 em dash per syllable, times untouched. `notices`: after the lines are formed, a line that is only a
 legal notice, or only masked contact details, is dropped; then `looks_like_a_banner` lines (credits,
 labels, ornaments, telephone numbers, or any line that had contact details masked) are dropped from

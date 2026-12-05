@@ -68,6 +68,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [The moment to play can be a line above the keys](display.md#the-moment-to-play-can-be-a-line-above-the-keys)
 - [The last chord can be named in the lanes' corner](display.md#the-last-chord-can-be-named-in-the-lanes-corner)
 - [The chord played on a MIDI instrument can be named above the keys](display.md#the-chord-played-on-a-midi-instrument-can-be-named-above-the-keys)
+- [The widgets are a crate of their own, kept apart as a library](display.md#the-widgets-are-a-crate-of-their-own-kept-apart-as-a-library)
 
 ## [Playback](playback.md)
 

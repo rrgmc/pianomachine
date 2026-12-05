@@ -53,7 +53,7 @@ folders come from `main.m`:
 | song views | `Documents/Views` |
 | the font | `PianoMachine.app/assets/fonts/DejaVuSans.ttf`, in the bundle |
 
-**The font is bundled**: `pm-display` finds the desktop's by path, and iOS keeps its own at paths it
+**The font is bundled**: `pm-ui` finds the desktop's by path, and iOS keeps its own at paths it
 does not document. `assets.sh` fetches DejaVu Sans 2.37, the face KaraokeMachine's iPad app carries,
 checks the archive and the file by SHA-256, caches it in `~/.cache/pianomachine`, and stages it with
 its license. `project.yml` adds the `assets` folder as a folder reference, so Xcode copies it whole
