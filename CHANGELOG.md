@@ -5,6 +5,24 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.0] - 2026-12-05
+
+### Added
+
+- **Your own keyboard** (the View panel, off at first, or `--input-keyboard on`) draws every key
+  your instrument has as a band across the foot of the screen, over the row of drum pads, and
+  marks the keys you hold. The columns' keys fit the parts you play, so a press outside them is
+  not marked there; this band is where every press lands, in its true octave. Set it to your
+  instrument with **Your keyboard**, which steps through the usual sizes from 25 to 88 keys, or
+  with `--input-keys C2:C7` for any range at all. It needs a MIDI instrument chosen under
+  **MIDI in**.
+
+### Changed
+
+- The **hit line** is now a dashed green line instead of a solid white one. The stage is full of
+  pale things, the line at the top of the keys among them, so a white line above the keys was hard
+  to pick out; its own color and its dashes tell it apart at a glance.
+
 ## [1.4.0] - 2026-12-05
 
 ### Added
