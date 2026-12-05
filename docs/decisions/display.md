@@ -478,12 +478,9 @@ fretboard, a staff), which would make "Roll 2" wrong for a lane showing one.
   "players" one person playing two lanes.
 - **What still names the piano roll is about the drawing**: the `PianoRoll` view, and the chords
   and beat lines drawn on it (`--roll-chords`, `roll_chords` in `settings.json`), keep their names.
-- **The old names are still read**: `--columns`/`--rolls`, `--column`/`--roll`,
-  `--column-name`/`--roll-name`, `--lyrics-column`, `--columns-per-row` and `--panel columns`
-  work as their `lane` forms; a view saved with `columns`, `column_names`, `column_hidden`,
-  `lyrics_column`, a lyrics place of `column` and a part's `column` (or `rolls`, `roll_names` and
-  `roll`), and `columns_slim` and `row_columns` in `settings.json`, load as before. Both are
-  written with the new names.
+- **The old names are not read** (2026-12-05): `--columns`, `--rolls` and the rest, and views
+  and settings saved with `column` or `roll` names, stopped working with the rename; no one but
+  the app's author had used them, so keeping them only kept clutter.
 
 **The Views button is at the top of the Lanes panel** (2026-12-05; at the foot of the Parts panel
 until then). A view keeps how the parts stand on the lanes, so it is found with them, first, and

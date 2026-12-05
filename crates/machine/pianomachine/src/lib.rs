@@ -848,8 +848,7 @@ fn parse_args(
                     _ => bail!("--every needs off, beside or alone"),
                 });
             }
-            // `--rolls`, `--roll` and `--roll-name` are the names before 0.9, kept for scripts.
-            Some("--lanes" | "--columns" | "--rolls") => {
+            Some("--lanes") => {
                 args.lanes = it
                     .next()
                     .and_then(|s| s.to_str()?.parse().ok())
@@ -858,8 +857,8 @@ fn parse_args(
                         format!("--lanes needs a number from 1 to {}", Screen::MAX_LANES)
                     })?;
             }
-            Some("--lane" | "--column" | "--roll") => args.lane.extend(lane_parts(it.next())?),
-            Some("--lyrics-lane" | "--lyrics-column") => {
+            Some("--lane") => args.lane.extend(lane_parts(it.next())?),
+            Some("--lyrics-lane") => {
                 let lane: u8 = it
                     .next()
                     .and_then(|s| s.to_str()?.parse().ok())
@@ -869,9 +868,7 @@ fn parse_args(
                     })?;
                 args.lyrics_lane = Some(lane - 1);
             }
-            Some("--lane-name" | "--column-name" | "--roll-name") => {
-                args.lane_names.push(lane_name(it.next())?)
-            }
+            Some("--lane-name") => args.lane_names.push(lane_name(it.next())?),
             Some("--timelines") => args.timelines = true,
             Some("--no-timelines") => args.timelines = false,
             Some("--drums") => args.drums = true,
@@ -884,7 +881,7 @@ fn parse_args(
                 args.panel = match it.next().and_then(|s| s.into_string().ok()).as_deref() {
                     Some("none") => None,
                     Some("parts") => Some(PanelId::Parts),
-                    Some("lanes" | "columns") => Some(PanelId::Lanes),
+                    Some("lanes") => Some(PanelId::Lanes),
                     Some("slim") => {
                         args.parts_slim = Some(true);
                         Some(PanelId::Parts)
@@ -977,7 +974,7 @@ fn parse_args(
                     _ => bail!("--every-grid needs on or off"),
                 };
             }
-            Some("--lanes-per-row" | "--columns-per-row") => {
+            Some("--lanes-per-row") => {
                 let value = it.next();
                 let most = GRID_SIDE;
                 let across = match value.as_ref().and_then(|s| s.to_str()) {

@@ -266,7 +266,6 @@ pub struct DisplaySettings {
     /// Whether the Lanes panel is slim (its header's width button): narrower width, with each
     /// unfolded part's controls opening on a line under its name. True at first on a touch screen
     /// ([`SLIM_AT_FIRST`]).
-    #[serde(alias = "columns_slim")]
     pub lanes_slim: bool,
     /// Whether the panels are pinned beside the notes (the Parts panel's Pin button), rather than
     /// laid over them.
@@ -319,7 +318,7 @@ pub struct DisplaySettings {
     pub grid_speed: bool,
     /// How many lanes fall on a row, the rest wrapping onto rows under it; 0 is one row. Read
     /// from a file written before [the shape itself was kept](Self::grid), and never written.
-    #[serde(skip_serializing, alias = "row_columns")]
+    #[serde(skip_serializing)]
     pub row_lanes: u8,
     /// The shape the lanes stand in (the Parts panel): the lanes on each row, from the top.
     /// Empty, at first, is one row, and is what a file written before the shape was kept means,
@@ -571,15 +570,6 @@ mod tests {
         settings.write(&file).unwrap();
         assert_eq!(Settings::read(&file), settings);
         let _ = std::fs::remove_dir_all(file.parent().unwrap());
-    }
-
-    #[test]
-    fn settings_saved_while_lanes_were_columns_keep_them() {
-        let older: Settings =
-            serde_json::from_str(r#"{"display": {"columns_slim": true, "row_columns": 2}}"#)
-                .unwrap();
-        assert!(older.display.lanes_slim);
-        assert_eq!(older.display.row_lanes, 2);
     }
 
     #[test]

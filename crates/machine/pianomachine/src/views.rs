@@ -85,7 +85,6 @@ pub enum LyricsPlaceSetting {
     #[default]
     Default,
     /// On a lane of their own.
-    #[serde(alias = "column")]
     Lane,
     /// Nowhere.
     Off,
@@ -168,11 +167,11 @@ pub struct View {
     #[serde(default)]
     pub by_channel: bool,
     /// How many lanes there are.
-    #[serde(default = "one", alias = "columns", alias = "rolls")]
+    #[serde(default = "one")]
     pub lanes: u8,
     /// How many lanes stand on a row, the rest wrapping onto the rows under them; 0 is one row.
     /// Read from a view saved before [the shape itself was saved](Self::grid), and never written.
-    #[serde(default, skip_serializing, alias = "row_columns")]
+    #[serde(default, skip_serializing)]
     pub row_lanes: u8,
     /// The shape the lanes stand in: the lanes on each row, from the top, which together are
     /// [`Self::lanes`]. Empty is a view saved before the shape was, [`Self::row_lanes`]
@@ -181,22 +180,17 @@ pub struct View {
     pub grid: Vec<u8>,
     /// Each lane's name, by lane from the first; empty for a lane with none, and left out
     /// when no lane has one.
-    #[serde(
-        default,
-        skip_serializing_if = "Vec::is_empty",
-        alias = "column_names",
-        alias = "roll_names"
-    )]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub lane_names: Vec<String>,
     /// Whether each lane is hidden on the stage, by lane from the first; left out when every
     /// lane is shown.
-    #[serde(default, skip_serializing_if = "all_false", alias = "column_hidden")]
+    #[serde(default, skip_serializing_if = "all_false")]
     pub lane_hidden: Vec<bool>,
     /// Each part's switches, found again by its name and channels.
     #[serde(default)]
     pub parts: Vec<PartSetting>,
     /// The lane the Lyrics line is on, from 0; left out when the first.
-    #[serde(default, skip_serializing_if = "is_zero", alias = "lyrics_column")]
+    #[serde(default, skip_serializing_if = "is_zero")]
     pub lyrics_lane: u8,
     /// Where the Lyrics line puts the lyrics; left out when the View panel's switch decides it.
     #[serde(default, skip_serializing_if = "LyricsPlaceSetting::is_default")]
@@ -227,7 +221,7 @@ pub struct PartSetting {
     #[serde(default)]
     pub solo: bool,
     /// The lane it falls on, from 0.
-    #[serde(default, alias = "column", alias = "roll")]
+    #[serde(default)]
     pub lane: u8,
     /// The player's color override for this part, as `#rrggbb`; left out when using the part's
     /// automatic kind color.
@@ -752,41 +746,6 @@ mod tests {
         assert_eq!(loaded.views[0].lanes, 1);
         assert!(!loaded.views[0].parts[0].played);
         let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn a_view_saved_while_lanes_were_columns_loads_them() {
-        let saved: View = serde_json::from_str(
-            r#"{"name": "Hands", "columns": 3, "row_columns": 2,
-                "column_names": ["", "Bass"], "column_hidden": [false, true],
-                "lyrics_column": 2, "lyrics_place": "column",
-                "parts": [{"name": "Piano", "column": 1}]}"#,
-        )
-        .unwrap();
-        assert_eq!(saved.lanes, 3);
-        assert_eq!(saved.row_lanes, 2);
-        assert_eq!(saved.lane_names, ["", "Bass"]);
-        assert_eq!(saved.lane_hidden, [false, true]);
-        assert_eq!(saved.lyrics_lane, 2);
-        assert_eq!(saved.lyrics_place, LyricsPlaceSetting::Lane);
-        assert_eq!(saved.parts[0].lane, 1);
-        let written = serde_json::to_string(&saved).unwrap();
-        assert!(
-            !written.contains("column"),
-            "written with the new names: {written}"
-        );
-    }
-
-    #[test]
-    fn a_view_saved_before_lanes_were_named_so_loads_its_rolls() {
-        let saved: View = serde_json::from_str(
-            r#"{"name": "Hands", "rolls": 2, "roll_names": ["", "Bass"],
-                "parts": [{"name": "Piano", "roll": 1}]}"#,
-        )
-        .unwrap();
-        assert_eq!(saved.lanes, 2);
-        assert_eq!(saved.lane_names, ["", "Bass"]);
-        assert_eq!(saved.parts[0].lane, 1);
     }
 
     #[test]
