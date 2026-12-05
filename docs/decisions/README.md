@@ -158,3 +158,4 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [Everything is written in US English](repository.md#everything-is-written-in-us-english)
 - [PianoMachine never uses KaraokeMachine's ports](repository.md#pianomachine-never-uses-karaokemachines-ports)
 - [Trial runs keep off the person's own ports and data](repository.md#trial-runs-keep-off-the-persons-own-ports-and-data)
+- [Agent instructions live in AGENTS.md](repository.md#agent-instructions-live-in-agentsmd), which `CLAUDE.md` imports

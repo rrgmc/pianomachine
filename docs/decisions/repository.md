@@ -152,3 +152,11 @@ person's packages and downloads into none of their folders (2026-12-02).
 A person runs both apps, and their own copies of these tools, while sessions try changes in
 several worktrees at once; a trial on a default port either fails to start beside their run, or
 takes the port and has their tools talk to a build under test.
+
+## Agent instructions live in AGENTS.md
+
+**The instructions for coding agents are in `AGENTS.md`; `CLAUDE.md` holds only `@AGENTS.md`**
+(2026-12-05). Several agents work in this repository (Claude Code, Codex and others); `AGENTS.md`
+is the name they read, and Claude Code reads `CLAUDE.md`, which imports it. One file means the
+rules never drift between agents. Machine-local notes stay in the gitignored `CLAUDE.local.md`,
+which `AGENTS.md` points every agent to.
