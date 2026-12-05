@@ -1281,3 +1281,25 @@ that can be set, middle C at first; `--played-chord on|off` and `--chord-split K
   and no rows for it in the View panel.
 - **Off by default**: the split and the strict name are how it works (settled 2026-12-03: [no setting is experimental](interface.md#no-setting-is-experimental-each-is-in-its-panels-own-groups)); a name
   for keys that spell no known chord is not guessed.
+
+## The "Too narrow" warning skips the All parts side
+
+**Only the player's own columns show the "Too narrow" banner; the All parts column and the boxes
+of the All parts grid skip it** (2026-12-05). The All parts side is watched as an overview, not
+played from, and when it is squeezed the person can already see it without an amber banner covering
+the top of every box.
+
+## Part colors stay visible in the Parts panel in Pitch mode
+
+**Each part's number square and timeline in the Parts panel keep their part color even when the
+notes are colored by pitch class** (2026-12-05). The part's color identifies the part across the
+panel, the column icons, and the color picker, so dropping it to neutral gray in Pitch mode hid
+that identity without helping read the notes.
+
+## Two-line lyrics above the notes
+
+**A setting in the View panel (off by default, remembered; `--lyrics-lines 1|2` at the start)
+stacks the lyrics above the notes on two lines instead of sharing one line side by side**
+(2026-12-05). Sharing one row saves vertical room for the falling notes, but long lines hide the
+waiting line; two stacked lines give each line the full width, shrinking only when needed, as the
+lyrics column already does.

@@ -630,13 +630,14 @@ only parts played fall, so it plays the part too, as the right-clicks on Play an
 switch. A part already alone on the last column stays there, and is played if it was not. Unlike
 those right-clicks it is not a toggle: a second one does not stop playing the part.
 
-**A right-click on a part's column chip, or a middle-click on its View, also puts it on a new
-column; and a new column is the last one when no other part is played there** (2026-12-03). The
-chip is where a person looks to change a part's column, and the eye is the role a part is moved
-aside to watch; neither click had a meaning there (a right-click on View already plays the part
-alone in its column, so its middle-click is the free one). A last column whose parts are none of
-them played shows no notes and reads as empty, so another column beside it would leave a dimmed
-octave between; the part takes it instead.
+**A right-click on a part's column chip or its View puts it on a new column; and a new column is
+the last one when no other part is played there** (2026-12-03; moved from middle-click to
+right-click on View on 2026-12-05). The chip is where a person looks to change a part's column,
+and the eye is the role a part is moved aside to watch. Right-clicking View no longer clears the
+other parts on its column (right-clicking Play still does), so adding a part to a new or last
+column is a plain right-click on View rather than a middle-click. A last column whose parts are
+none of them played shows no notes and reads as empty, so another column beside it would leave a
+dimmed octave between; the part takes it instead.
 
 **Alt+`-` and Alt+`=` take a column away and add one; Alt+`0` puts every part on the first column
 and keeps the columns** (2026-12-01; the stepper moved from the control strip to the View panel on
