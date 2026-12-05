@@ -375,8 +375,9 @@ impl Default for Screen {
 #[derive(Debug)]
 struct Fitted {
     /// The parts played, each part's column, how many columns, whether the every column shows,
-    /// and the lookahead, they were made for.
-    key: (Vec<bool>, Vec<u8>, u8, bool, u64),
+    /// whether the column stands alone on the screen rather than on a row of columns, and the
+    /// lookahead, they were made for.
+    key: (Vec<bool>, Vec<u8>, u8, bool, bool, u64),
     /// Each column's sections.
     columns: Vec<Sections>,
 }
@@ -504,6 +505,16 @@ impl Screen {
     const GRID_KEYS_LIFT: f32 = 0.18;
     /// The tallest the keys of a box of [the grid](Shown::every_grid) get, in pixels.
     const GRID_KEYS_MAX: f32 = 120.0;
+    /// The shortest a box of [the grid](Shown::every_grid) is laid out, in lines of the text the
+    /// app draws: a keyboard and some three times that of notes falling over it. A box the keys
+    /// crowd shows the one thing it is read for, the notes coming, in a sliver, so rows that
+    /// short are taken only when no arrangement keeps them.
+    ///
+    /// It is counted in lines rather than in pixels because the window is drawn at the display
+    /// scale: the font the app loads is the only thing in a stage that says how large a pixel
+    /// reads to the player, so a tablet at twice the scale asks twice the pixels of a box, as it
+    /// does of a line of text.
+    const GRID_BOX_MIN_LINES: f32 = 6.0;
 
     /// A screen showing `range`.
     pub fn new(range: KeyRange) -> Self {
@@ -835,6 +846,12 @@ impl Screen {
     /// keeps its notes falling and lets the keys go down to a strip
     /// [`Screen::GRID_KEYS_MIN`] tall. A white key is capped against the keys' height
     /// ([`Screen::max_white`]), which holds it at [`NARROW_WHITE`] however short they are.
+    /// The shortest a box of [the grid](Shown::every_grid) is laid out, in pixels:
+    /// [`Screen::GRID_BOX_MIN_LINES`] lines of `text`, which the app loads at the display scale.
+    fn grid_box_min_h(text: &Text) -> f32 {
+        Self::GRID_BOX_MIN_LINES * text.line_height()
+    }
+
     fn grid_keys_h(height: f32) -> f32 {
         let want = (height * Self::GRID_KEYS_SHARE).min(Self::GRID_KEYS_MAX);
         want.max(Self::GRID_KEYS_WANT.min(height * Self::GRID_KEYS_LIFT))
@@ -1284,7 +1301,12 @@ impl Screen {
         let across = grid_across(
             groups.len(),
             area,
-            (Self::GRID_GAP, Self::GRID_SHAPE, room >= width),
+            (
+                Self::GRID_GAP,
+                Self::GRID_SHAPE,
+                Self::grid_box_min_h(text),
+                room >= width,
+            ),
             widest,
         );
         let rows = groups.len().div_ceil(across);
@@ -2187,7 +2209,11 @@ impl Screen {
                     .map(|((a, b), glide)| Keyboard::blend(a, b, glide.progress))
                     .collect()
             }
-            None => lay_out(&self.column_ranges(shown.played, Place::of(&shown))),
+            None => lay_out(&self.column_ranges(
+                shown.played,
+                Place::of(&shown),
+                shown.of_row.is_none(),
+            )),
         };
         Stage { kinds, boards, fit }
     }
@@ -2447,11 +2473,21 @@ impl Screen {
     /// [parts](Screen::column_parts): with one column, in whole octaves of at least three (the
     /// screen's range with no melodic note); with more, each C to C over only its own keys, and
     /// [`Screen::EMPTY_COLUMN`] for a column with no melodic part.
-    fn column_ranges(&self, played: &[bool], place: Place) -> Vec<KeyRange> {
+    ///
+    /// `alone` says whether that one column is the screen. A column standing by itself on [a row
+    /// of columns](Shown::of_row) is not: it has the rows above and below it to answer to, so with
+    /// no melodic part on it, it takes the empty column's octave rather than the whole song's
+    /// keys, which would give an empty column the widest keyboard on the screen.
+    fn column_ranges(&self, played: &[bool], place: Place, alone: bool) -> Vec<KeyRange> {
         let parts = self.column_parts(played, place);
         if parts.len() <= 1 {
             let keys = parts.first().and_then(|parts| self.keys_of(parts));
-            return vec![keys.map_or(self.range, |(lo, hi)| KeyRange::around(lo, hi))];
+            let empty = if alone {
+                self.range
+            } else {
+                Self::EMPTY_COLUMN
+            };
+            return vec![keys.map_or(empty, |(lo, hi)| KeyRange::around(lo, hi))];
         }
         parts
             .iter()
@@ -2485,6 +2521,7 @@ impl Screen {
             shown.column.to_vec(),
             shown.columns,
             shown.every,
+            shown.of_row.is_none(),
             self.lookahead(),
         );
         let mut fitted = self.fitted.borrow_mut();
@@ -2492,9 +2529,12 @@ impl Screen {
         let at = if let Some(at) = at {
             at
         } else {
-            let ranges = self.column_ranges(shown.played, place);
+            let alone = shown.of_row.is_none();
+            let ranges = self.column_ranges(shown.played, place, alone);
             let parts = self.column_parts(shown.played, place);
-            let several = ranges.len() > 1;
+            // A column by itself on a row of columns stands beside the other rows' columns, so it
+            // keeps to its own keys as a column beside another does.
+            let several = ranges.len() > 1 || !alone;
             let sections = |parts: &[usize], whole: KeyRange| {
                 let notes = parts
                     .iter()
@@ -3065,23 +3105,17 @@ const GRID_EMPTY_COST: f32 = 0.2;
 /// width a box does not take is theirs, so it costs the grid nothing; alone it is black.
 const GRID_SPARE_COST: f32 = 1.5;
 
-/// The shortest a box of [the grid](Shown::every_grid) is laid out: a keyboard
-/// [`Screen::GRID_KEYS_WANT`] tall and three times that of notes falling over it. Shorter rows
-/// are taken only when no arrangement keeps them, since a box the keys crowd shows the one thing
-/// it is read for, the notes coming, in a sliver.
-const GRID_BOX_MIN_H: f32 = 4.0 * Screen::GRID_KEYS_WANT;
-
 /// How many boxes [the grid](Shown::every_grid) stands across `area` for `count` of them, `gap`
 /// pixels apart: as many as make a box's width against its height nearest to `shape`, counting
 /// the places a short last row would leave empty against it, and, where the grid stands `alone`,
 /// the width left over. `widest` is how wide a box of a given height is drawn, which is no wider
 /// than its own keys need, so the shape is judged on the box as it is drawn rather than on the
-/// room it was given. An arrangement whose boxes are shorter than [`GRID_BOX_MIN_H`] comes after
-/// every one that keeps them, whatever its shape.
+/// room it was given. An arrangement whose boxes are shorter than `min_h`
+/// ([`Screen::grid_box_min_h`]) comes after every one that keeps them, whatever its shape.
 fn grid_across(
     count: usize,
     area: FRect,
-    (gap, shape, alone): (f32, f32, bool),
+    (gap, shape, min_h, alone): (f32, f32, f32, bool),
     widest: impl Fn(f32) -> f32,
 ) -> usize {
     let off = |across: usize| {
@@ -3096,7 +3130,7 @@ fn grid_across(
         };
         let cost =
             (w / h / shape).ln().abs() + GRID_EMPTY_COST * (across * rows - count) as f32 + spare;
-        (h < GRID_BOX_MIN_H, cost)
+        (h < min_h, cost)
     };
     (1..=count.max(1))
         .min_by(|&a, &b| {
@@ -4445,7 +4479,7 @@ mod tests {
             every: false,
         };
         assert_eq!(
-            screen.column_ranges(&[true, true], one),
+            screen.column_ranges(&[true, true], one, true),
             [KeyRange::around(36, 69)],
             "one column for the whole song"
         );
@@ -4455,7 +4489,7 @@ mod tests {
             every: false,
         };
         assert_eq!(
-            screen.column_ranges(&[true, true], two(&[0, 1])),
+            screen.column_ranges(&[true, true], two(&[0, 1]), true),
             [
                 KeyRange {
                     first: 36,
@@ -4469,7 +4503,7 @@ mod tests {
             "each column only the keys of its own parts"
         );
         assert_eq!(
-            screen.column_ranges(&[true, true], two(&[1, 1])),
+            screen.column_ranges(&[true, true], two(&[1, 1]), true),
             [Screen::EMPTY_COLUMN, KeyRange::fitting(36, 69)],
             "all on the second: the first is empty, an octave"
         );
@@ -4479,7 +4513,7 @@ mod tests {
             every: false,
         };
         assert_eq!(
-            screen.column_ranges(&[true, true], three),
+            screen.column_ranges(&[true, true], three, true),
             [
                 KeyRange::fitting(64, 69),
                 Screen::EMPTY_COLUMN,
@@ -4490,7 +4524,7 @@ mod tests {
         // Transposed, a column follows the keys the notes sound on.
         let screen = Screen::for_song(&song, &parts, 5);
         assert_eq!(
-            screen.column_ranges(&[true, true], two(&[0, 1]))[1],
+            screen.column_ranges(&[true, true], two(&[0, 1]), true)[1],
             KeyRange {
                 first: 60,
                 last: 84
@@ -4558,7 +4592,7 @@ mod tests {
         // The every column first, both parts' keys; then the parts' own columns as played: the
         // first holds the part not played, so it is empty, the second the bass.
         assert_eq!(
-            screen.column_ranges(&played, Place::of(&shown)),
+            screen.column_ranges(&played, Place::of(&shown), true),
             [
                 KeyRange::fitting(36, 69),
                 Screen::EMPTY_COLUMN,
@@ -4614,33 +4648,46 @@ mod tests {
             every: false,
         };
         assert_eq!(
-            screen.column_ranges(&[false, false], one),
+            screen.column_ranges(&[false, false], one, true),
             [KeyRange::around(28, 76)],
             "no part played keeps the song's keys"
         );
         assert_eq!(
-            screen.column_ranges(&[false, true], one),
+            screen.column_ranges(&[false, true], one, true),
             [KeyRange::around(64, 76)],
             "the melody's keys only"
         );
         assert_eq!(
-            screen.column_ranges(&[true, true], one),
+            screen.column_ranges(&[true, true], one, true),
             [KeyRange::around(28, 76)],
             "both parts' keys"
         );
         // With two columns, each fits the parts played on it; one with none played on it is empty.
         assert_eq!(
-            screen.column_ranges(&[false, true], two),
+            screen.column_ranges(&[false, true], two, true),
             [Screen::EMPTY_COLUMN, KeyRange::fitting(64, 76)],
         );
         assert_eq!(
-            screen.column_ranges(&[true, true], two),
+            screen.column_ranges(&[true, true], two, true),
             [KeyRange::fitting(28, 40), KeyRange::fitting(64, 76)],
         );
         assert_eq!(
-            screen.column_ranges(&[false, false], two),
+            screen.column_ranges(&[false, false], two, true),
             [Screen::EMPTY_COLUMN, Screen::EMPTY_COLUMN],
             "no part played leaves both columns empty"
+        );
+        // A column by itself on a row of columns is not the screen: with nothing played on it, it
+        // takes the empty column's octave, not the song's keys, which would make the one column
+        // with no part the widest keyboard on the screen.
+        assert_eq!(
+            screen.column_ranges(&[false, false], one, false),
+            [Screen::EMPTY_COLUMN],
+            "a row's lone column with no part is empty, not the whole song"
+        );
+        assert_eq!(
+            screen.column_ranges(&[false, true], one, false),
+            [KeyRange::around(64, 76)],
+            "with a part on it, a row's lone column keeps its own keys"
         );
         // A part played with no melodic notes leaves the column with the song's keys.
         let drums = Song {
@@ -4657,7 +4704,7 @@ mod tests {
         );
         played[usize::from(parts.note_part[2])] = true;
         assert_eq!(
-            screen.column_ranges(&played, one),
+            screen.column_ranges(&played, one, true),
             [KeyRange::around(28, 76)]
         );
     }
@@ -4763,7 +4810,7 @@ mod tests {
             every: false,
         };
         assert_eq!(
-            screen.column_ranges(&[true, true], two),
+            screen.column_ranges(&[true, true], two, true),
             [
                 KeyRange {
                     first: 36,
@@ -5099,7 +5146,7 @@ mod tests {
         // As the grid lays itself out: the shape picks how many stand across, and no box is
         // capped at a width here.
         let laid = |count: usize| {
-            let across = grid_across(count, area, (6.0, 1.6, false), |_| f32::INFINITY);
+            let across = grid_across(count, area, (6.0, 1.6, 0.0, false), |_| f32::INFINITY);
             grid_rects_across(count, across, area, 6.0, f32::INFINITY)
         };
         let rects = laid(4);
@@ -5122,7 +5169,7 @@ mod tests {
         );
         assert!(last.w > rects[0].w, "wider than a box of a full row");
         // Capped, a short last row keeps a full row's box width instead of stretching.
-        let across = grid_across(5, area, (6.0, 1.6, false), |_| f32::INFINITY);
+        let across = grid_across(5, area, (6.0, 1.6, 0.0, false), |_| f32::INFINITY);
         let capped = grid_rects_across(5, across, area, 6.0, rects[0].w);
         assert_eq!(capped[capped.len() - 1].w, capped[0].w);
         assert_eq!(laid(1)[0], FRect::new(0.0, 40.0, 1600.0, 800.0));
@@ -5203,9 +5250,10 @@ mod tests {
             let cells = screen.grid_cells(&text, &grid, size).expect("a grid");
             for cell in &cells {
                 assert!(
-                    cell.rect.h >= GRID_BOX_MIN_H,
-                    "{size:?}: a box {} tall, under {GRID_BOX_MIN_H}",
-                    cell.rect.h
+                    cell.rect.h >= Screen::grid_box_min_h(&text),
+                    "{size:?}: a box {} tall, under {}",
+                    cell.rect.h,
+                    Screen::grid_box_min_h(&text)
                 );
             }
         }

@@ -301,6 +301,11 @@ own parts (its own auto-fit too), and its name over it, so the arrangement reads
   - **A box is laid out no shorter than a keyboard and three times that of notes over it.** The
     notes coming are what a box is read for, and a row of boxes too short for them is taken only
     when no arrangement keeps them. This is what caps the rows, rather than a number of rows.
+  - **That shortest box is counted in lines of text, not in pixels** (2026-12-04): six of them.
+    The window is drawn at the display scale, and the font the app loads is the only thing in a
+    stage that says how large a pixel reads to the player. Counted in pixels, the floor asked an
+    iPad at twice the scale for half the box, so the grid stood all six kinds of an eight-part
+    song in one narrow column there while a computer kept two across.
 
 **Beside the parts' own columns, the every column is framed in its own color** (2026-12-04). Its
 falling notes looked like any other column's, so which was the whole song was told only by the
@@ -558,6 +563,11 @@ only where its notes are drawn, never what sounds or which parts are played.
   number**: it was asked for, so it stays in its place rather than vanishing, and a column that moved
   when it emptied would lose the player's sense of where each column is. With more than one column each
   is numbered at its top left, matching the digits in the parts list.
+  - **A column by itself on a row of columns counts as one of several** (2026-12-04): it keeps
+    that octave, rather than the whole song's keys. One column is given the song's keys because
+    it is the screen; a row holding one column is not the screen, it has the other rows to answer
+    to, and taking the song's keys there gave the column with nothing on it the widest keyboard
+    on the screen, over the column being played.
 - **A column with no melodic part on it at all, played or not, is not drawn** (2026-12-01): an empty
   octave with nothing that could ever fall there only took room from the columns in use. The columns
   left keep their own numbers and colors, so column 3 stays column 3 with column 2 gone, and the column is
