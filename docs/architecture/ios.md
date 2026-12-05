@@ -126,7 +126,9 @@ always); on iOS that is `idleTimerDisabled`.
   OpenGL ES's samples (170 a second against 80) and the main thread about half as many again (300
   against 190), and the Parts list scrolled unevenly. What is left is each panel's buttons drawing
   their shape and then their words, every string its own texture, a new buffer each time on Metal.
-  Try Metal again only after the panels draw their shapes before their text.
+  The panels have since drawn their shapes before their words too (2026-12-05), which took
+  `SDL_RenderPresent` from about 86 samples a second to about 63 on OpenGL ES; Metal has not been
+  measured since.
   `SDL_RENDER_DRIVER=metal` in the environment (`devicectl device process launch -e`) tries it
   with no new build.
 - **The song's time on screen** waits for the audio's first report after Play (half a second on
