@@ -89,7 +89,9 @@ one is open at a time. The panels sit beside the notes, which narrow to make roo
 the Parts or Columns panel's header moves every panel over them and back. Over the notes, a panel ends
 under its last row, so the notes still fall below it. A panel taller than the window scrolls. The **bottom bar** has
 **Restart** (back to the start, or to the loop's start), **Play**/**Pause**, the time, a seek bar
-you click or drag along, **Loop**, and the speed, which opens Practice. Messages, such as a sound
+you click or drag along, **Loop**, and the speed, which opens Practice. On an iPad, the battery
+shows at the right end of the bottom bar, and at the bottom right of the song list: its level in
+percent, green with a bolt while plugged in, and red at 20% or less. Messages, such as a sound
 problem, show at the top of the notes, with a button when there is something to do about it.
 
 Each key and each falling note is labeled with its note name (C, D, E…). Where the name is too wide,
@@ -410,7 +412,7 @@ with its own keyboard, and put each part on the one you want.
   walks every column there is, empty ones included, since every column is drawn; from the last it
   goes back to the first. Clicking a part's **I play** or **Shown** button when the part already
   has that role steps it the same way, and so does **Alt+Enter** on the part the cursor is on.
-- **Alt+Shift** + number, or a **right-click** on the part's column chip or its View, puts that part alone on a new column at the right, and plays it. When no other part is
+- **Alt+Shift** + number, or a **right-click** (a **long press** on a touch screen) on the part's column chip or its View, puts that part alone on a new column at the right, and plays it. When no other part is
   played on the last column, the part goes there instead, and no column is added.
 - **Alt+]**, or **Rotate** under the parts in the Parts panel (dimmed with one column), rotates the columns: every part
   moves to the next column, and the last column's parts to the first (column 1 to 2, 2 to 3, 3 to 1), so
