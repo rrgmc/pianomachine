@@ -1,0 +1,145 @@
+name: CI
+
+# Pull request runs are titled "PR #<number>: <title>"; every other event keeps GitHub's own title.
+run-name: >-
+  ${{ github.event_name == 'pull_request'
+  && format('PR #{0}: {1}', github.event.pull_request.number, github.event.pull_request.title)
+  || '' }}
+
+# **One workflow, and one required check: `CI ok`**, as in KaraokeMachine's ci.yml. Branch
+# protection names a check, and a check from a workflow that a path filter kept from starting never
+# reports, so a pull request waiting on it could never merge. Every job here therefore starts on
+# every event, and the expensive ones skip themselves when `changes` says nothing they read has
+# moved. GitHub counts a skipped job as passed.
+#
+# | Job       | Runs on          | Checks                                                             |
+# |-----------|------------------|--------------------------------------------------------------------|
+# | guards    | ubuntu           | formatting                                                         |
+# | linux     | ubuntu           | `task check`: clippy and the tests, then the app with `midi`       |
+# | desktop   | windows, macos   | the same, and the Package Builder's window; on master and `full`   |
+# | changelog | ubuntu           | a fragment in changelog.d/, on pull requests                       |
+#
+# Pull requests build on Linux only; Windows and macOS run on every push to master and on changes
+# that can break one platform and not another (workflows, the toolchain pin, the lockfile). The iOS
+# app is built by release.yml, from a tag.
+
+on:
+  push:
+    branches: [master]
+  # labeled/unlabeled: adding the no-changelog label re-runs the changelog check.
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new push to a pull request cancels its older run; runs on master all finish.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+  # File and line in a backtrace and none of the rest of the debug info, which is most of what a
+  # target directory holds: smaller caches and faster Windows links.
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+
+jobs:
+  # What moved: docs-only and version-only changes build nothing. `ignore` lists what no job here
+  # reads (the release scripts, developer tools, the Taskfile, which CI does not use); `code-paths`
+  # takes back the one file in them that the linux job runs. The iOS shell and its scripts are a
+  # component that only release.yml builds, so changes there skip the main build too.
+  changes:
+    uses: RangelReale/personal-ai-rules/.github/workflows/changes.yml@v0.5.1
+    with:
+      version-files: Cargo.toml
+      ignore: tools/dev/ tools/dist/ tools/platform/ Taskfile.yml
+      code-paths: tools/platform/linux/apt-deps.sh
+      components: |
+        ios: ports/machine/ios tools/port/machine/ios
+
+  # What reads the same files on every platform, once.
+  guards:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      # The toolchain, components included, comes from rust-toolchain.toml and is named nowhere else.
+      - run: rustup toolchain install --no-self-update
+      - run: cargo fmt --all --check
+
+  # SDL3 and SDL3_ttf are compiled from source, so the runner needs SDL's build packages: the list
+  # release.yml bakes into its build image, read from the same script.
+  linux:
+    needs: changes
+    if: needs.changes.outputs.main == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+      - run: bash tools/platform/linux/apt-deps.sh
+      - run: rustup toolchain install --no-self-update
+      # Saved from master only, so pull requests read one cache rather than each writing its own.
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/master' }}
+      # No separate build: `clippy --all-targets` type-checks every target and `cargo test` links them.
+      - run: cargo pm-lint
+      - run: cargo pm-test
+      - name: The app with the midi feature
+        run: |
+          cargo clippy -p pianomachine --all-targets --locked --features midi -- -D warnings
+          cargo test -p pianomachine --locked --features midi
+
+  desktop:
+    needs: changes
+    if: needs.changes.outputs.main == 'true' && needs.changes.outputs.full == 'true'
+    strategy:
+      # Both answers, always: a Windows fault and a macOS fault are rarely the same fault.
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install --no-self-update
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/master' }}
+      - run: cargo pm-lint
+      # The `desktop` feature is target-gated to the two platforms that have its webview.
+      - run: cargo clippy -p pm-package-builder --all-targets --locked --features pm-package-builder/desktop -- -D warnings
+      - run: cargo pm-test
+      - name: The app with the midi feature
+        run: |
+          cargo clippy -p pianomachine --all-targets --locked --features midi -- -D warnings
+          cargo test -p pianomachine --locked --features midi
+
+  # Fragments in changelog.d/: a change people would notice adds one, or carries `no-changelog`.
+  changelog:
+    needs: changes
+    if: github.event_name == 'pull_request'
+    uses: RangelReale/personal-ai-rules/.github/workflows/changelog-check.yml@v0.5.1
+    with:
+      kind: ${{ needs.changes.outputs.kind }}
+
+  # The one check branch protection requires. It fails when any job failed or was cancelled, and
+  # passes when the rest passed or skipped. List every other job in needs.
+  ci-ok:
+    name: CI ok
+    if: always()
+    needs: [changes, guards, linux, desktop, changelog]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1
+      - run: echo "CI ok"

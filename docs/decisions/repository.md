@@ -160,3 +160,16 @@ takes the port and has their tools talk to a build under test.
 is the name they read, and Claude Code reads `CLAUDE.md`, which imports it. One file means the
 rules never drift between agents. Machine-local notes stay in the gitignored `CLAUDE.local.md`,
 which `AGENTS.md` points every agent to.
+
+## Master is reached through pull requests that pass CI
+
+**Every change reaches `master` through a pull request, merged with a merge commit once the `CI ok`
+check passes on a branch up to date with `master`** (2026-12-05), as in KaraokeMachine. A ruleset
+on the default branch enforces it, for everybody: no direct pushes, no force pushes, no deletion.
+`.github/workflows/ci.yml` runs what `task check` runs. Pull requests build on Linux only, and
+Windows and macOS run on every push to `master` and on changes to the workflows, the toolchain pin
+or the lockfile, since CI time is the main cost and those two catch little a Linux build misses.
+Docs-only and version-only changes build nothing; the iOS app is built only by `release.yml`.
+
+Until then the repository merged locally and had no CI, which let a break on one platform reach
+`master` unseen until the next release built it.

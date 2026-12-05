@@ -1,14 +1,14 @@
 # personal-rules: what this repository opted into. /personal-rules:check audits against it, and
 # the always-on rules read `stage` to decide how work reaches master.
 version: 0.5.1  # personal-rules version last applied
-stage: early                # early: merge locally, no CI | established: PR-only master, CI result required
+stage: established          # established: PR-only master, the ci-check required
 language: rust      # the main language, which holds the version: android | rust | go | cpp | none
-features: [release, changelog, license]  # any of: ci, release, changelog, dependabot, license
+features: [ci, release, changelog, license]  # any of: ci, release, changelog, dependabot, license
 release-environment: ''  # GitHub environment holding the signing secrets; '' = repository secrets
 # Features whose workflow the repository writes itself (ci, release): check audits what the rules
 # rely on, and never replaces the file with the template.
-custom: [release]
-# ci-check: CI result       # the check branch protection requires, when not "CI result"
+custom: [ci, release]
+ci-check: CI ok             # the check branch protection requires, as KaraokeMachine's
 # Other parts of the repository, each in its own folder, built on the main code:
 # components:
 #   - name: android         # job and artifact name
@@ -21,5 +21,5 @@ custom: [release]
 components:
   - name: ios
     language: ios
-    path: tools/port/machine/ios
+    path: tools/port/machine/ios ports/machine/ios
     release-only: true
