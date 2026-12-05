@@ -378,7 +378,10 @@ buttons under them as pictures (`PartsHit::OpenEvery` first, `Glyph::Expand`, or
 once `parts::all_opened`, then `Glyph::Restart` and `Glyph::Views`), the pin as a picture, the
 header's own buttons kept, and no By channel. Each part in `PartsView::opened` is taller by `opened_h`, a line under
 its name holding the four roles as pictures (`RowLayout::roles`) and Solo at its right; the column
-chip is not repeated there, since it is on the row itself.
+chip is not repeated there, since it is on the row itself. A right-click on that button, or a long
+press on it, is `App::toggle_solo` instead: `App::parts_right_click` takes `PartsHit::Open`, and
+`App::long_press` asks the panel for its hit before the screen under it, so a press on any other
+row does nothing rather than reaching Show every part.
 `SidePanelLayout::new` takes `(id, over)`: the app passes the Parts panel's pin for every panel. Show every part is the app's `Loaded::play_all`, and `Loaded::every_alone` with it for
 `Every::Alone`; a click on its button turns it on beside the columns or off, a right-click alone
 or off; on a touch screen a tap is the click and a long press (`touch::LONG_PRESS`, fired while

@@ -246,6 +246,8 @@ phone the slim panel is what a song opens with, since the whole one takes a thir
 A part's row ends in a button drawn as its **role**, with its **column** chip at its left; a part
 soloed is marked with a small pair of headphones beside its light. Click that button to open a
 line under the part with the four roles and Solo, and again to close it; open as many as you like.
+**Hold** that button, or **right-click** it with a mouse, to turn the part's **Solo** on or off
+without opening the line: the headphones beside the light say it is on.
 A click anywhere else on the row picks the part, as in the whole panel. The first picture under the parts, a pair of chevrons, opens every part at once,
 and closes them all once all are open. The app remembers slim or whole, and the pin, for the next time it starts.
 Each part has a row with its

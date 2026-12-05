@@ -142,7 +142,9 @@ pub enum PartsHit {
     SelectLyrics,
     /// A part's Solo.
     Solo(usize),
-    /// A part's controls opened on a line under it in the slim panel, or closed.
+    /// A part's controls opened on a line under it in the slim panel, or closed. A right-click
+    /// or a long press on the same button turns the part's Solo on and off instead, which is
+    /// the app's doing: the panel reports the one hit.
     Open(usize),
     /// Every part's controls opened in the slim panel, or every part closed once all are open.
     OpenEvery,
