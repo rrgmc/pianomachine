@@ -61,6 +61,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [A note's color is its pitch class](display.md#a-notes-color-is-its-pitch-class), or its
   octave in a third scheme
 - [Every note color can be drawn softer](display.md#every-note-color-can-be-drawn-softer)
+- [A note can go dark once it sounds, so the next one stands out](display.md#a-note-can-go-dark-once-it-sounds-so-the-next-one-stands-out)
 - [Lyrics are shown as KaraokeMachine shows them](display.md#lyrics-are-shown-as-karaokemachine-shows-them)
 - [The lyrics are a line of the parts list, and can have a lane of their own](display.md#the-lyrics-are-a-line-of-the-parts-list-and-can-have-a-lane-of-their-own)
 - [A file's own chord marks are kept, and can be shown over the lyrics](display.md#a-files-own-chord-marks-are-kept-and-can-be-shown-over-the-lyrics)
