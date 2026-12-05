@@ -277,14 +277,8 @@ impl LanesLayout {
         let title = PanelId::Lanes.name(words);
         let header = panel.header;
         let t = s.target();
-        let pin_words = if over { "panel-pin" } else { "panel-pinned" };
-        let pin_w = if view.slim {
-            t
-        } else {
-            ui::button_width(text, s, &words.msg(pin_words), Some(Glyph::Pin))
-        };
-        // Views is a picture among them, as Open every is.
-        let buttons_w = 4.0f32.mul_add(t, pin_w) + 5.0 * s.gap();
+        // Every button of the header is a picture: Views, Open every, the pin, the width and Close.
+        let buttons_w = 5.0f32.mul_add(t, 5.0 * s.gap());
         let title_w = (text.width(&title) + s.gap()).min((header.w - buttons_w).max(0.0));
         panel.lay_out(&mut chrome, &title, title_w);
         let right = header.x + header.w - t;
@@ -311,26 +305,15 @@ impl LanesLayout {
             false,
             LanesHit::Slim,
         );
-        let pin_x = if view.slim {
-            // Too narrow for the pin's words: its picture, lit while pinned.
-            let pin = FRect::new(right - s.gap() - t, header.y, t, t);
-            chrome.button(
-                pin,
-                ("", Some(Glyph::Pin)),
-                Style::Plain,
-                !over,
-                LanesHit::Pin,
-            );
-            pin.x
-        } else {
-            panel.pin(
-                &mut chrome,
-                text,
-                &words.msg(pin_words),
-                right,
-                LanesHit::Pin,
-            )
-        };
+        // The pin, its picture alone, lit while pinned.
+        let pin_x = right - s.gap() - t;
+        chrome.button(
+            FRect::new(pin_x, header.y, t, t),
+            ("", Some(Glyph::Pin)),
+            Style::Plain,
+            !over,
+            LanesHit::Pin,
+        );
         let all_open = all_lanes_opened(view);
         let glyph = if all_open {
             Glyph::Collapse
@@ -1150,6 +1133,13 @@ mod tests {
         let (every_x, every_y) = center_of(&folded, LanesHit::OpenEvery).expect("open every");
         assert_eq!(views_y, every_y, "Views is in the header, with its buttons");
         assert!(views_x < every_x, "left of them");
+        for hit in [LanesHit::Views, LanesHit::Pin] {
+            assert!(
+                folded.chrome.widgets.iter().any(|w| w.hit == Some(hit)
+                    && matches!(&w.kind, Kind::Button { label, .. } if label.is_empty())),
+                "{hit:?} is its picture alone"
+            );
+        }
 
         // Unfolded: lane 0 shows full controls for part 0, lane 1 stays folded.
         let opened = LanesLayout::new(

@@ -86,7 +86,7 @@ The song fills the window between two bars. The **title row** at the top has **â
 the song list), the song's title and artist, the MIDI instruments in use, and five tabs: **Parts**,
 **Lanes**, **Practice**, **View** and **Settings**. Each tab opens a panel at the right and closes it again;
 one is open at a time. The panels sit beside the notes, which narrow to make room; **Pin** in
-the Parts or Lanes panel's header moves every panel over them and back. Over the notes, a panel ends
+the Parts or Lanes panel's header (on the Lanes panel, a pin picture, lit while pinned) moves every panel over them and back. Over the notes, a panel ends
 under its last row, so the notes still fall below it. A panel taller than the window scrolls. The **bottom bar** has
 **Restart** (back to the start, or to the loop's start), **Play**/**Pause**, the time, a seek bar
 you click or drag along, **Loop**, and the speed, which opens Practice. Messages, such as a sound

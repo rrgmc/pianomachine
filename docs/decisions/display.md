@@ -485,7 +485,8 @@ fretboard, a staff), which would make "Roll 2" wrong for a lane showing one.
 **The Views button is in the Lanes panel's header, with its other buttons** (2026-12-05; at the
 foot of the Parts panel until then). A view keeps how the parts stand on the lanes, so it is found
 with them, and the header keeps it in reach however far the lanes scroll. It is a picture alone,
-as the header's other buttons are; the view put back is named in the list it opens. The Parts panel's foot
+as the header's other buttons are; the view put back is named in the list it opens. The pin is
+its picture alone there too, lit while pinned. The Parts panel's foot
 keeps only Reset and Rotate.
 
 ## After v1, a fretboard, a pitch track and chord boxes
