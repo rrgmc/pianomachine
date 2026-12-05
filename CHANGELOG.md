@@ -5,6 +5,59 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.0] - 2026-12-05
+
+### Added
+
+- `--screenshot` writes a PNG when the file name ends in `.png`, and a BMP otherwise as before.
+- In the slim Parts panel, **holding** a part's role button, or **right-clicking** it, turns that
+  part's **Solo** on and off. Solo used to be behind the line the button opens, two taps away each
+  way; the headphones beside the part's light still say it is on.
+
+### Changed
+
+- A click on a part's **column chip** now opens a picker under it: the columns there are, laid out
+  as the grid stands them, each cell in its column's color with its number on it, so a part goes
+  straight to the column you mean instead of one click at a time. The column it is on now is
+  ringed; a click anywhere else closes the picker and moves nothing. The **Lyrics** line's chip
+  opens the same picker, and **Alt** with a part's number, **Alt+Enter** and a second click on
+  **Play** or **Shown** still step one column on.
+- The **Grid** picker is now the shape itself: a click on an empty cell lights it and adds a
+  column there, and a click on a lit cell puts that column out. From a 2 × 2, the cell beside the
+  top row makes five columns rather than taking one away, which is what the old rule did, since a
+  click filled the whole rectangle through the cell. Rows of their own widths, such as 3 + 1 + 3,
+  can now be picked, and a column added keeps the width you chose instead of evening the rows out.
+- Picking a shape on the **Grid** picker no longer says it in a notice. The picker, the chip and
+  the screen all draw the shape as you pick it, so the notice only read it back in words. A notice
+  still says when parts moved off columns you took away, and the refusal that names how many
+  columns are in use is unchanged.
+- Stepping a part's column now walks **every column there is**, empty ones included. **Alt** with
+  a part's number, **Alt+Enter** and a second click on *I play* or *Shown* go 1, 2, 3 and round to
+  1 in a three-column grid, whatever stands on them; they used to stop at the last column in use
+  and the first empty one after it, which left the rest of the grid out of reach. **View** again
+  moves the lyrics the same way.
+
+### Fixed
+
+- The drums alone on the screen no longer take the whole grid: a column where only drums are
+  played is drawn where it stands and every other column is drawn beside it, so the grid keeps its
+  shape and moving the drums from one column to the next is seen to move them. They collapsed the
+  screen to the columns of drums before, whatever the grid said.
+- **All parts as a grid** now lays its boxes out by the box you actually see. A box is never
+  wider than its own keys need, and that cap was left out of the choice, so the grid often chose
+  an arrangement whose boxes could not fill the room: six kinds on a wide stage stood two across
+  with a third of the screen left dark, and the arrangement barely moved when columns were added
+  beside it. Alone on the screen the grid now fills the width it is given, and a box is no longer
+  laid out too short to show the notes coming over its keys.
+- **All parts as a grid** no longer stands every box in one tall column on a tablet or any other
+  high-density screen. The shortest a box may be was counted in pixels, so at twice the display
+  scale it asked for half the box, and beside your columns the grid stacked all six kinds in a
+  narrow strip. It is now counted in lines of text, which follow the scale, as the rest of the
+  screen does.
+- A column with **no part on it, alone on a row of columns**, now shows the empty column's octave
+  instead of the whole song's keys, which gave the one column with nothing on it the widest
+  keyboard on the screen.
+
 ## [1.3.0] - 2026-12-04
 
 ### Changed
