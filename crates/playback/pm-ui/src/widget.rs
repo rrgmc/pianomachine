@@ -611,15 +611,19 @@ fn draw_widget<H, P: Picture>(
             glyph,
             style,
             on,
-        } => draw_button(
-            canvas,
-            text,
-            scale,
-            r,
-            (label, *glyph),
-            *style,
-            (*on, hover),
-        ),
+        } => {
+            // A button has its own pen: this one, let go first, hands it the kept buffer.
+            drop(pen);
+            draw_button(
+                canvas,
+                text,
+                scale,
+                r,
+                (label, *glyph),
+                *style,
+                (*on, hover),
+            )
+        }
         Kind::Switch { on } => {
             let track = if *on { theme::ACCENT } else { theme::LINE };
             pen.rounded(r, r.h / 2.0, track);
@@ -942,6 +946,18 @@ pub fn draw_debug_text_scaled(
     y: f32,
     scale: f32,
 ) -> Result<(), sdl3::Error> {
+    with_debug_scale(canvas, scale, |canvas, (ox, oy)| {
+        canvas.draw_debug_text(text, FPoint::new((ox + x) / scale, (oy + y) / scale))
+    })
+}
+
+/// Runs `draw` with the render scale at `scale`, no viewport and the clip where it was, handing
+/// it the viewport's origin, in the window's pixels; see [`draw_debug_text_scaled`].
+fn with_debug_scale(
+    canvas: &mut WindowCanvas,
+    scale: f32,
+    draw: impl FnOnce(&mut WindowCanvas, (f32, f32)) -> Result<(), sdl3::Error>,
+) -> Result<(), sdl3::Error> {
     use sdl3::rect::Rect;
     use sdl3::render::ClippingRect;
 
@@ -974,13 +990,128 @@ pub fn draw_debug_text_scaled(
         _ => {}
     }
     canvas.set_scale(scale, scale)?;
-    let drawn = canvas.draw_debug_text(text, FPoint::new((ox + x) / scale, (oy + y) / scale));
+    let drawn = draw(canvas, (ox, oy));
     canvas.set_scale(1.0, 1.0)?;
     if moved {
         canvas.set_viewport(viewport);
     }
     canvas.set_clip_rect(clip);
     drawn
+}
+
+/// Debug-font text gathered to be drawn after the shapes under it, all at once.
+///
+/// SDL's OpenGL ES renderer joins draws in a row that share a texture, a blend mode, a viewport
+/// and a clip into one call to the driver. A note's name drawn right after the note breaks that
+/// run twice (the font's texture, and the scale and viewport [`draw_debug_text_scaled`] sets), so
+/// a stage of notes each named made hundreds of driver calls a frame. Gathered, the shapes are
+/// one run and the names another per scale. Its buffers are kept between frames, as
+/// [`crate::shapes::kept_vertices`]'.
+#[derive(Debug)]
+pub struct DebugTexts {
+    /// Every text, one after another.
+    text: String,
+    items: Vec<DebugText>,
+}
+
+#[derive(Debug, Clone, Copy)]
+struct DebugText {
+    /// Where the text ends in [`DebugTexts::text`]; it starts where the one before ends.
+    end: usize,
+    x: f32,
+    y: f32,
+    scale: f32,
+    color: Color,
+}
+
+thread_local! {
+    static DEBUG_TEXTS: std::cell::Cell<(String, Vec<DebugText>)> =
+        const { std::cell::Cell::new((String::new(), Vec::new())) };
+}
+
+impl Default for DebugTexts {
+    fn default() -> Self {
+        let (mut text, mut items) = DEBUG_TEXTS.take();
+        text.clear();
+        items.clear();
+        Self { text, items }
+    }
+}
+
+impl Drop for DebugTexts {
+    fn drop(&mut self) {
+        let kept = DEBUG_TEXTS.take();
+        DEBUG_TEXTS.set(if kept.0.capacity() > self.text.capacity() {
+            kept
+        } else {
+            (
+                std::mem::take(&mut self.text),
+                std::mem::take(&mut self.items),
+            )
+        });
+    }
+}
+
+impl DebugTexts {
+    /// Adds `text`, its top left at `(x, y)` in the current viewport's pixels, `scale` times the
+    /// font's size, in `color`.
+    pub fn push(&mut self, text: &str, x: f32, y: f32, scale: f32, color: Color) {
+        self.text.push_str(text);
+        self.items.push(DebugText {
+            end: self.text.len(),
+            x,
+            y,
+            scale,
+            color,
+        });
+    }
+
+    /// Draws what was added, one scale after another, and forgets it. Texts of one scale keep
+    /// their order; texts that overlap across scales may not.
+    pub fn draw(&mut self, canvas: &mut WindowCanvas) -> Result<(), sdl3::Error> {
+        let mut drawn = Ok(());
+        let mut scales: Vec<f32> = Vec::new();
+        for item in &self.items {
+            if !scales.contains(&item.scale) {
+                scales.push(item.scale);
+            }
+        }
+        for scale in scales {
+            let texts = self.items.iter().enumerate().filter_map(|(i, item)| {
+                let start = if i == 0 { 0 } else { self.items[i - 1].end };
+                (item.scale == scale).then(|| (&self.text[start..item.end], item))
+            });
+            let result = with_debug_scale(canvas, scale, |canvas, (ox, oy)| {
+                for (text, item) in texts {
+                    canvas.set_draw_color(item.color);
+                    canvas.draw_debug_text(
+                        text,
+                        FPoint::new((ox + item.x) / scale, (oy + item.y) / scale),
+                    )?;
+                }
+                Ok(())
+            });
+            drawn = drawn.and(result);
+        }
+        self.text.clear();
+        self.items.clear();
+        drawn
+    }
+}
+
+/// Fills a one-pixel outline just inside `r`, as [`WindowCanvas::draw_rect`] draws it, but as
+/// triangles: lines are a draw call of their own in SDL's OpenGL ES renderer, so an outline
+/// between two fills split them into three calls.
+pub fn outline_rect(canvas: &mut WindowCanvas, r: FRect) -> Result<(), sdl3::Error> {
+    if r.w <= 2.0 || r.h <= 2.0 {
+        return canvas.fill_rect(r);
+    }
+    canvas.fill_rects(&[
+        FRect::new(r.x, r.y, r.w, 1.0),
+        FRect::new(r.x, r.y + r.h - 1.0, r.w, 1.0),
+        FRect::new(r.x, r.y + 1.0, 1.0, r.h - 2.0),
+        FRect::new(r.x + r.w - 1.0, r.y + 1.0, 1.0, r.h - 2.0),
+    ])
 }
 
 /// A panel that opens at the side of the window: where it lies, its header, and the room under

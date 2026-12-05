@@ -5,11 +5,11 @@
 
 use pm_song::Note;
 use sdl3::pixels::Color;
-use sdl3::render::{BlendMode, FPoint, FRect, WindowCanvas};
+use sdl3::render::{BlendMode, FRect, WindowCanvas};
 
 use crate::color::{Coloring, Rgb, Scheme, shade, text_on, tint};
 use crate::keyboard::{Keyboard, note_name};
-use crate::ui::draw_debug_text_scaled;
+use crate::ui::{DebugTexts, Shapes};
 
 /// How strongly a part's notes are drawn.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -331,10 +331,14 @@ pub fn spotlight_strength(since: std::time::Duration) -> Option<f32> {
 /// readable.
 const SPOTLIGHT_FADE: f32 = 0.85;
 
-/// Fades `rect` back into the stage behind it, by `strength` of [`SPOTLIGHT_FADE`], while
+/// Fades `rects` back into the stage behind them, by `strength` of [`SPOTLIGHT_FADE`], while
 /// another part is being found on the screen. Only the other parts are touched: the part picked
 /// out is drawn exactly as it always is, and the screen going dark around it is the whole cue.
-fn draw_faded(canvas: &mut WindowCanvas, rect: FRect, strength: f32) -> Result<(), sdl3::Error> {
+fn draw_faded(
+    canvas: &mut WindowCanvas,
+    rects: impl IntoIterator<Item = FRect>,
+    strength: f32,
+) -> Result<(), sdl3::Error> {
     let strength = strength.clamp(0.0, 1.0);
     if strength <= 0.0 {
         return Ok(());
@@ -347,9 +351,11 @@ fn draw_faded(canvas: &mut WindowCanvas, rect: FRect, strength: f32) -> Result<(
         b,
         (strength * SPOTLIGHT_FADE * 255.0) as u8,
     ));
-    canvas.fill_rect(rect)?;
+    let drawn = rects
+        .into_iter()
+        .try_for_each(|rect| canvas.fill_rect(rect));
     canvas.set_blend_mode(BlendMode::None);
-    Ok(())
+    drawn
 }
 
 /// Which keys' notes one draw paints. The notes are drawn in two passes over every part,
@@ -475,6 +481,10 @@ impl PartView for PianoRoll {
                 })
             })
         };
+        // The names, and the fade over the notes of a part pushed back, are drawn after every
+        // note, so the notes are one run of shapes for the renderer; see [`DebugTexts`].
+        let mut names = DebugTexts::default();
+        let mut pen = Shapes::default();
         // Only the pass's keys: the names are found over every note, so a run is named alike in
         // both passes.
         for (note, named) in notes.iter().zip(&named) {
@@ -511,15 +521,14 @@ impl PartView for PianoRoll {
                 };
             }
             let rect = note_rect(frame, span, note);
-            canvas.set_draw_color(rgb(fill));
-            canvas.fill_rect(rect)?;
-            canvas.set_draw_color(rgb(edge));
-            canvas.draw_rect(rect)?;
-            if sounding && rect.w > 4.0 && rect.h > 4.0 {
-                // A second line inside the first, so the light edge reads at a glance.
-                let inner = FRect::new(rect.x + 1.0, rect.y + 1.0, rect.w - 2.0, rect.h - 2.0);
-                canvas.draw_rect(inner)?;
-            }
+            // A second line inside the first while it sounds, so the light edge reads at a
+            // glance.
+            let lines = if sounding && rect.w > 4.0 && rect.h > 4.0 {
+                2.0
+            } else {
+                1.0
+            };
+            pen.framed(rect, fill, edge, lines);
             // A strong note is marked as a strong hit is, by a triangle across the top of the
             // box: the shape says it without touching the color, which is the note's pitch. It
             // is the white the drum tracks mark a strong hit in, on every note and whatever the
@@ -527,18 +536,28 @@ impl PartView for PianoRoll {
             if paint.strength
                 && let Some(mark) = level_mark(rect, level, if sounding { LIT_EDGE } else { 1.0 })
             {
-                canvas.set_draw_color(rgb(WHITE));
-                fill_down_triangle(canvas, mark)?;
+                fill_down_triangle(&mut pen, mark, WHITE);
             }
             // The note's name at its lower end, the end that reaches the keys first; not where a
             // chord's name is drawn over it.
             if frame.names && *named && !under_chord_label(frame, note_name(note.key), rect) {
-                draw_label(canvas, note_name(note.key), rect, rgb(text_on(fill)))?;
+                queue_label(&mut names, note_name(note.key), rect, rgb(text_on(fill)));
             }
-            // Last, over the note's name as well: a part pushed back fades whole.
-            draw_faded(canvas, rect, paint.faded)?;
         }
-        Ok(())
+        pen.draw(canvas)?;
+        names.draw(canvas)?;
+        // Last, over the notes' names as well: a part pushed back fades whole.
+        let faded = notes
+            .iter()
+            .filter(|note| !note.drums && !frame.gone(note.end_us))
+            .filter_map(|note| {
+                let span = frame.keyboard.span(note.key)?;
+                paint
+                    .keys
+                    .paints(span.black)
+                    .then(|| note_rect(frame, span, note))
+            });
+        draw_faded(canvas, faded, paint.faded)
     }
 }
 
@@ -738,6 +757,8 @@ impl PartView for DrumTracks {
         let Some(strip) = frame.drums.filter(|_| paint.keys == Keys::White) else {
             return Ok(());
         };
+        let mut faded = Vec::new();
+        let mut pen = Shapes::default();
         for note in notes.iter().filter(|n| n.drums) {
             let track = DrumTrack::of_key(note.key);
             let slot = strip.slot_of_key(note.key);
@@ -774,26 +795,30 @@ impl PartView for DrumTracks {
                 (strip.track_w - 6.0).max(1.0),
                 h,
             );
-            canvas.set_draw_color(rgb(fill));
-            canvas.fill_rect(rect)?;
-            canvas.set_draw_color(rgb(if sounding {
+            let edge = if sounding {
                 lit_edge(color, fill)
             } else {
                 shade(fill, 0.55)
-            }));
-            canvas.draw_rect(rect)?;
-            if sounding && rect.w > 4.0 && rect.h > 4.0 {
-                // A second line inside the first, so the lit edge reads at a glance.
-                let inner = FRect::new(rect.x + 1.0, rect.y + 1.0, rect.w - 2.0, rect.h - 2.0);
-                canvas.draw_rect(inner)?;
-            }
+            };
+            // A second line inside the first while it sounds, so the lit edge reads at a
+            // glance.
+            let lines = if sounding && rect.w > 4.0 && rect.h > 4.0 {
+                2.0
+            } else {
+                1.0
+            };
+            pen.framed(rect, fill, edge, lines);
             if let Some(mark) = level_mark(rect, level, if sounding { LIT_EDGE } else { 1.0 }) {
-                canvas.set_draw_color(rgb(line));
-                fill_down_triangle(canvas, mark)?;
+                fill_down_triangle(&mut pen, mark, line);
             }
-            draw_faded(canvas, rect, paint.faded)?;
+            // Faded after every hit, with one change of the blend mode; only while a part is
+            // being found on the screen.
+            if paint.faded > 0.0 {
+                faded.push(rect);
+            }
         }
-        Ok(())
+        pen.draw(canvas)?;
+        draw_faded(canvas, faded, paint.faded)
     }
 }
 
@@ -873,14 +898,16 @@ fn level_mark(rect: FRect, level: HitLevel, inset: f32) -> Option<FRect> {
 /// Fills the triangle that fits `box_`, its flat side along the top and its point at the bottom
 /// middle, as rows a pixel tall: the strip's tracks are narrow, so the mark is a few pixels and
 /// rows read as cleanly as a polygon would.
-fn fill_down_triangle(canvas: &mut WindowCanvas, box_: FRect) -> Result<(), sdl3::Error> {
+fn fill_down_triangle(pen: &mut Shapes, box_: FRect, color: Rgb) {
     let rows = box_.h.max(1.0) as u32;
     for row in 0..rows {
         let left = box_.w / 2.0 * (row as f32 / rows as f32);
         let w = (box_.w - 2.0 * left).max(1.0);
-        canvas.fill_rect(FRect::new(box_.x + left, box_.y + row as f32, w, 1.0))?;
+        pen.rect(
+            FRect::new(box_.x + left, box_.y + row as f32, w, 1.0),
+            color,
+        );
     }
-    Ok(())
 }
 
 pub(crate) fn rgb((r, g, b): Rgb) -> Color {
@@ -925,10 +952,7 @@ pub(crate) fn label_fit(text: &str, w: f32, h: f32) -> Option<LabelFit> {
         .or_else(|| [2.0, 1.0].into_iter().find(|s| stacked(*s)).map(fit(true)))
 }
 
-/// Draws `text` centered across `rect`, its last line just above `rect`'s bottom, in `color`, as
-/// large as fits, its characters stacked when it does not fit on one line; draws nothing if it
-/// does not fit at all.
-/// Where [`draw_label`] draws `text` in the note box `rect`, if it draws it at all: the letters
+/// Where [`queue_label`] puts `text` in the note box `rect`, if it draws it at all: the letters
 /// alone, at the box's lower end.
 pub(crate) fn label_box(text: &str, rect: FRect) -> Option<FRect> {
     let LabelFit { scale: s, stacked } = label_fit(text, rect.w, rect.h)?;
@@ -942,32 +966,28 @@ pub(crate) fn label_box(text: &str, rect: FRect) -> Option<FRect> {
     Some(FRect::new(rect.x + (rect.w - w) / 2.0, bottom - h, w, h))
 }
 
-pub(crate) fn draw_label(
-    canvas: &mut WindowCanvas,
-    text: &str,
-    rect: FRect,
-    color: Color,
-) -> Result<(), sdl3::Error> {
+/// Adds `text` to `texts`, centered across `rect`, its last line just above `rect`'s bottom, in
+/// `color`, as large as fits, its characters stacked when it does not fit on one line; nothing if
+/// it does not fit at all.
+pub(crate) fn queue_label(texts: &mut DebugTexts, text: &str, rect: FRect, color: Color) {
     let Some(LabelFit { scale: s, stacked }) = label_fit(text, rect.w, rect.h) else {
-        return Ok(());
+        return;
     };
     let chars = text.chars().count() as f32;
     let bottom = rect.y + rect.h - LABEL_MARGIN_Y / 2.0;
-    canvas.set_draw_color(color);
     if stacked {
         let x = rect.x + (rect.w - GLYPH * s) / 2.0;
         let mut y = bottom - chars * GLYPH * s;
         let mut buf = [0; 4];
         for c in text.chars() {
-            draw_debug_text_scaled(canvas, c.encode_utf8(&mut buf), x, y, s)?;
+            texts.push(c.encode_utf8(&mut buf), x, y, s, color);
             y += GLYPH * s;
         }
     } else {
         let x = rect.x + (rect.w - chars * GLYPH * s) / 2.0;
         let y = bottom - GLYPH * s;
-        draw_debug_text_scaled(canvas, text, x, y, s)?;
+        texts.push(text, x, y, s, color);
     }
-    Ok(())
 }
 
 /// The octave of `key`, as scientific pitch notation counts it: middle C (60) is in octave 4.
@@ -975,31 +995,24 @@ pub(crate) fn octave(key: u8) -> i8 {
     (key / 12) as i8 - 1
 }
 
-/// Draws `key`'s octave in small digits just above where [`draw_label`] puts `name` in `rect`, so
-/// the name itself is drawn exactly as on every other key; draws nothing where there is no room.
-pub(crate) fn draw_octave(
-    canvas: &mut WindowCanvas,
-    key: u8,
-    name: &str,
-    rect: FRect,
-    color: Color,
-) -> Result<(), sdl3::Error> {
+/// Adds `key`'s octave to `texts`, in small digits just above where [`queue_label`] puts `name` in `rect`, so
+/// the name itself is drawn exactly as on every other key; nothing where there is no room.
+pub(crate) fn queue_octave(texts: &mut DebugTexts, key: u8, name: &str, rect: FRect, color: Color) {
     let Some(LabelFit {
         scale,
         stacked: false,
     }) = label_fit(name, rect.w, rect.h)
     else {
-        return Ok(());
+        return;
     };
     let digits = octave(key).to_string();
     let w = digits.chars().count() as f32 * GLYPH;
     let name_top = rect.y + rect.h - LABEL_MARGIN_Y / 2.0 - GLYPH * scale;
     let y = name_top - GLYPH - 2.0;
     if w + LABEL_MARGIN_X > rect.w || y < rect.y + LABEL_MARGIN_Y / 2.0 {
-        return Ok(());
+        return;
     }
-    canvas.set_draw_color(color);
-    canvas.draw_debug_text(&digits, FPoint::new(rect.x + (rect.w - w) / 2.0, y))
+    texts.push(&digits, rect.x + (rect.w - w) / 2.0, y, 1.0, color);
 }
 
 #[cfg(test)]
