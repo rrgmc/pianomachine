@@ -1,1 +1,0 @@
-- `--screenshot` writes a PNG when the file name ends in `.png`, and a BMP otherwise as before.
