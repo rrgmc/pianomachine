@@ -89,7 +89,9 @@ one is open at a time. The panels sit beside the notes, which narrow to make roo
 the Parts or Columns panel's header moves every panel over them and back. Over the notes, a panel ends
 under its last row, so the notes still fall below it. A panel taller than the window scrolls. The **bottom bar** has
 **Restart** (back to the start, or to the loop's start), **Play**/**Pause**, the time, a seek bar
-you click or drag along, **Loop**, and the speed, which opens Practice. Messages, such as a sound
+you click or drag along, **Loop**, and the speed, which opens Practice. On an iPad, the battery
+shows at the right end of the bottom bar, and at the bottom right of the song list: its level in
+percent, green with a bolt while plugged in, and red at 20% or less. Messages, such as a sound
 problem, show at the top of the notes, with a button when there is something to do about it.
 
 Each key and each falling note is labeled with its note name (C, D, E…). Where the name is too wide,

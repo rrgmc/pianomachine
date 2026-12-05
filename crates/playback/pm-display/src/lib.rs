@@ -13,9 +13,11 @@
 //! * [`lyrics`] draws a song's lyrics in a row above the falling notes.
 //! * [`roll_chords`] draws a song's chords across the columns.
 //! * [`browser`] draws the song list.
+//! * [`battery`] draws the device's battery at the bottom right, on a device.
 //! * [`text`] draws text in a system font, or SDL's debug font when there is none.
 //! * [`words`] holds what the screen says, in each language.
 
+pub mod battery;
 pub mod browser;
 pub mod choices;
 pub mod color;

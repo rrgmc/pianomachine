@@ -5,7 +5,8 @@
 //!   part, and the four panel buttons (Parts, Practice, View, Settings), pictures only on a touch
 //!   screen.
 //! - **The bottom bar**: back to the start, play and pause, the time, the seek bar with the loop
-//!   on it, the loop button and the speed, which opens Practice.
+//!   on it, the loop button and the speed, which opens Practice; on a device, the battery at the
+//!   right end.
 //! - **Notices** lie at the top of the stage, each in the person's words with buttons to act on
 //!   it.
 //!
@@ -15,6 +16,7 @@
 use pm_locale::Catalog;
 use sdl3::render::{FRect, WindowCanvas};
 
+use crate::battery::{self, Battery};
 use crate::color::Rgb;
 use crate::text::Text;
 use crate::ui::{self, Align, Glyph, Kind, Layer, Scale, Size, Style, theme};
@@ -181,6 +183,8 @@ pub struct FrameView<'a> {
     /// The panel at the side, when one is open: its width in pixels, and whether it lies over the
     /// stage rather than beside it.
     pub side: Option<(f32, bool)>,
+    /// The device's battery, at the bottom bar's right end; `None` on a computer.
+    pub battery: Option<Battery>,
 }
 
 /// The frame laid out.
@@ -424,8 +428,12 @@ impl SongFrame {
             Align::Left,
         );
         x += time_w + gap * 2.0;
-        // The speed and the loop from the right.
+        // The battery, the speed and the loop from the right.
         let mut right = width - pad;
+        if let Some(battery) = view.battery {
+            battery::push(&mut layer, text, s, battery, (right, mid));
+            right -= battery::width(text, s, battery) + gap * 2.0;
+        }
         let speed = words.msg_with("frame-speed", &[("percent", tr.speed.into())]);
         let speed_w = ui::button_width(text, s, &speed, None);
         right -= speed_w;
@@ -643,6 +651,7 @@ mod tests {
             locale: pm_locale::Locale::English,
             scale: Scale::new(2.0, touch),
             side: None,
+            battery: None,
         }
     }
 
@@ -706,6 +715,55 @@ mod tests {
         assert!((over.stage.w - 2560.0).abs() < 0.01);
         assert!(over.covers(10.0, 10.0));
         assert!(!over.covers(100.0, 800.0));
+    }
+
+    #[test]
+    fn the_battery_takes_the_bottom_bars_right_end() {
+        let text = Text::debug();
+        let size = (2560.0, 1600.0);
+        let speed = |frame: &SongFrame| {
+            let w = frame
+                .layer
+                .widgets
+                .iter()
+                .find(|w| w.hit == Some(FrameHit::Speed))
+                .expect("the speed");
+            w.rect.x + w.rect.w
+        };
+        let without = SongFrame::new(&text, &view(true), size);
+        let battery = Battery {
+            percent: 84,
+            plugged_in: true,
+        };
+        let with = SongFrame::new(
+            &text,
+            &FrameView {
+                battery: Some(battery),
+                ..view(true)
+            },
+            size,
+        );
+        let s = Scale::new(2.0, true);
+        let room = battery::width(&text, s, battery);
+        assert!(
+            speed(&with) <= speed(&without) - room,
+            "the speed moves left of it"
+        );
+        let bolt = with
+            .layer
+            .widgets
+            .iter()
+            .find(|w| {
+                matches!(
+                    w.kind,
+                    Kind::Picture {
+                        glyph: Glyph::Bolt,
+                        ..
+                    }
+                )
+            })
+            .expect("a bolt while plugged in");
+        assert!(bolt.rect.x >= speed(&with) && bolt.rect.y > 1600.0 - SongFrame::bar_h(s));
     }
 
     #[test]

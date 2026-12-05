@@ -203,6 +203,7 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail};
 use pm_audio::{AudioOutput, Command};
+use pm_display::battery::Battery;
 use pm_display::{
     BrowserFrame, BrowserHit, BrowserLayout, BrowserView, ControlHit, Controls, DrumLane,
     DrumLanes, HelpSection, HelpSheet, LyricsView, Overlay, PartLine, Scheme, Screen, Shown,
@@ -254,6 +255,13 @@ const TEXT_PT: f32 = 20.0;
 /// Whether text input brings up an on-screen keyboard, as it does on a tablet or a phone, so the
 /// app turns it on only while something waits for typing (see `App::wants_text`).
 const ON_SCREEN_KEYBOARD: bool = cfg!(any(target_os = "android", target_os = "ios"));
+
+/// Whether the battery shows at the bottom right, as on a tablet or a phone, where the app hides
+/// the system's status bar; a computer keeps its own.
+const SHOWS_BATTERY: bool = cfg!(any(target_os = "android", target_os = "ios"));
+
+/// How often the battery is read again: its level moves slowly, and iOS gives it in 5% steps.
+const BATTERY_EVERY: Duration = Duration::from_secs(30);
 
 /// Whether F10 opens the packages folder in a file manager, as KaraokeMachine's `FILE_MANAGER`:
 /// nothing on iOS or Android takes a folder and shows it (`pm-osopen` would answer `NotFound`).
@@ -2749,6 +2757,9 @@ struct App {
     /// time is read at, so a frame's time does not wander with how long its events took. Read
     /// when the events were done, it moved up to 7 ms from frame to frame on an iPad.
     frame_at: Instant,
+    /// The device's battery and when it was read, while [`SHOWS_BATTERY`]: shown at the bottom
+    /// right.
+    battery: (Option<Battery>, Option<Instant>),
     /// Where the mouse is in the window, in pixels, for the words shown over what it points at;
     /// `None` once it leaves the window.
     pointer: Option<(f32, f32)>,
@@ -2842,6 +2853,21 @@ struct App {
 }
 
 impl App {
+    /// Reads the battery again when [`BATTERY_EVERY`] has gone by, on a device.
+    fn poll_battery(&mut self) {
+        if !SHOWS_BATTERY {
+            return;
+        }
+        let now = Instant::now();
+        if self
+            .battery
+            .1
+            .is_none_or(|at| now.duration_since(at) >= BATTERY_EVERY)
+        {
+            self.battery = (Battery::read(), Some(now));
+        }
+    }
+
     /// Shows how Colombo's download is going, and changes to it once it has loaded.
     fn poll_fetch(&mut self) {
         let Some(downloader) = &self.fetch else {
@@ -4198,6 +4224,7 @@ impl App {
             locale: words::locale(),
             scale: self.scale,
             side: self.side_width(),
+            battery: self.battery.0,
         };
         SongFrame::new(&self.text, &view, self.frame_size)
     }
@@ -5249,6 +5276,7 @@ impl App {
                 back: self.loaded.is_some(),
                 choices: choices.as_ref(),
                 pointer: self.pointer,
+                battery: self.battery.0,
             },
         )
     }
@@ -8379,6 +8407,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         scroll_grab: None,
         touch: None,
         frame_at: Instant::now(),
+        battery: (None, None),
         spotlight: None,
         pointer: None,
         lyric_text,
@@ -8800,6 +8829,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         app.poll_midi();
         app.collect_checks();
         app.poll_fetch();
+        app.poll_battery();
         if app.take_orders() {
             // A curator pressed Play in the Builder: show them the song where it plays.
             canvas.window_mut().raise();
