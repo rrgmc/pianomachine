@@ -321,7 +321,7 @@ For every part at once:
 | **Alt+]** / **Alt+[** | [Rotate the columns](#more-columns) right / left |
 | **R**, or **Reset** in the Parts panel | Put everything back as the song opened: nothing played, muted or soloed, one column, every drum sounding. Press or click it twice: the first asks "Sure?" |
 | **Tab** | Open or close the Parts panel |
-| **Ctrl+Tab** | Hide any open panel and All parts so only your columns remain, or restore what the previous Ctrl+Tab closed (opens the Parts panel if none) |
+| **Ctrl+Tab**, or **long-press Parts** on a touch screen | Hide any open panel and All parts so only your columns remain, or restore what the previous one closed (opens the Parts panel if none) |
 
 ### Curated parts or parts by channel
 
