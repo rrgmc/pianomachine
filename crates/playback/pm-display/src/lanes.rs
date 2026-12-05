@@ -31,7 +31,7 @@ pub enum LanesHit {
     Slim,
     /// Unfold every lane, or fold every lane once all are open.
     OpenEvery,
-    /// The song's views, the button over the lanes.
+    /// The song's views, the picture among the header's buttons.
     Views,
     /// Fold or unfold a lane's parts list, by lane index from 0.
     ToggleOpen(u8),
@@ -104,8 +104,6 @@ pub struct LanesView<'a> {
     pub parts_opened: &'a [usize],
     /// The part whose lane picker is open under its lane chip, if any.
     pub lane_open: Option<usize>,
-    /// The song view last put back, with ` *` once the parts have changed since.
-    pub view: Option<&'a str>,
 }
 
 /// A lane picker open under a part's lane chip, over the rows.
@@ -285,25 +283,8 @@ impl LanesLayout {
         } else {
             ui::button_width(text, s, &words.msg(pin_words), Some(Glyph::Pin))
         };
-        let buttons_w = 3.0f32.mul_add(t, pin_w) + 4.0 * s.gap();
-        // The views, with the header's other buttons: their words and the view put back where the
-        // header has room for them beside the title, their picture alone where it has not.
-        let views = view.view.map_or_else(
-            || words.msg("lanes-views").into_owned(),
-            |name| {
-                words
-                    .msg_with("lanes-views-named", &[("view", name.into())])
-                    .into_owned()
-            },
-        );
-        let views_room = header.w - buttons_w - s.gap() - text.width(&title) - s.gap();
-        let views_full = ui::button_width(text, s, &views, Some(Glyph::Views));
-        let (views_label, views_w) = if !view.slim && views_full <= views_room {
-            (views.as_str(), views_full)
-        } else {
-            ("", t)
-        };
-        let buttons_w = buttons_w + views_w + s.gap();
+        // Views is a picture among them, as Open every is.
+        let buttons_w = 4.0f32.mul_add(t, pin_w) + 5.0 * s.gap();
         let title_w = (text.width(&title) + s.gap()).min((header.w - buttons_w).max(0.0));
         panel.lay_out(&mut chrome, &title, title_w);
         let right = header.x + header.w - t;
@@ -364,15 +345,10 @@ impl LanesLayout {
             all_open,
             LanesHit::OpenEvery,
         );
-        let views_style = if views_label.is_empty() {
-            Style::Plain
-        } else {
-            Style::Chip
-        };
         chrome.button(
-            FRect::new(open_x - s.gap() - views_w, header.y, views_w, t),
-            (views_label, Some(Glyph::Views)),
-            views_style,
+            FRect::new(open_x - s.gap() - t, header.y, t, t),
+            ("", Some(Glyph::Views)),
+            Style::Plain,
             false,
             LanesHit::Views,
         );
@@ -1151,7 +1127,6 @@ mod tests {
                 slim: false,
                 parts_opened: &[],
                 lane_open: None,
-                view: None,
             },
             false,
             0.0,
@@ -1175,15 +1150,6 @@ mod tests {
         let (every_x, every_y) = center_of(&folded, LanesHit::OpenEvery).expect("open every");
         assert_eq!(views_y, every_y, "Views is in the header, with its buttons");
         assert!(views_x < every_x, "left of them");
-        assert!(
-            folded
-                .chrome
-                .widgets
-                .iter()
-                .any(|w| w.hit == Some(LanesHit::Views)
-                    && matches!(&w.kind, Kind::Button { label, .. } if label == "Views")),
-            "named where the header has room"
-        );
 
         // Unfolded: lane 0 shows full controls for part 0, lane 1 stays folded.
         let opened = LanesLayout::new(
@@ -1199,7 +1165,6 @@ mod tests {
                 slim: false,
                 parts_opened: &[],
                 lane_open: None,
-                view: None,
             },
             false,
             0.0,
@@ -1256,7 +1221,6 @@ mod tests {
                 slim: false,
                 parts_opened: &[],
                 lane_open: Some(0),
-                view: None,
             },
             false,
             0.0,
@@ -1298,7 +1262,6 @@ mod tests {
                 slim: false,
                 parts_opened: &[],
                 lane_open: None,
-                view: None,
             },
             false,
             0.0,
@@ -1316,7 +1279,6 @@ mod tests {
                 slim: true,
                 parts_opened: &[],
                 lane_open: None,
-                view: None,
             },
             false,
             0.0,
@@ -1348,7 +1310,6 @@ mod tests {
                 slim: true,
                 parts_opened: &[0],
                 lane_open: None,
-                view: None,
             },
             false,
             0.0,

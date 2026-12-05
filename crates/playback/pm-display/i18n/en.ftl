@@ -218,6 +218,4 @@ parts-rotate = Rotate
 parts-color-default = Default
 
 ## The Lanes panel.
-lanes-views = Views
-lanes-views-named = View: { $view }
 lanes-empty = No parts

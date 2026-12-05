@@ -364,9 +364,8 @@ where the name starts to the left of the row's buttons, the part's color mixed t
 is wider (460 or 480 points), never more than 60% of the window, so the names keep their room.
 Past it the rows scroll (`max_scroll`, `scroll_to` to keep a part in view). Over the rows is
 the grid picker; under them, Reset ("Sure?" while armed) and Rotate (`Glyph::Rotate`, a disabled chip with one lane; the
-Views button is on the Lanes panel, `lanes.rs`, as `LanesHit::Views` in the header left of Open every, a chip
-naming the view put back from `LanesView::view` where the header has room, its picture alone
-where it has not or the panel is slim), and at the foot the By channel switch. The header has the
+Views button is on the Lanes panel, `lanes.rs`, as `LanesHit::Views` in the header left of Open every, its picture
+(`Glyph::Views`) alone), and at the foot the By channel switch. The header has the
 title, the timelines
 button (`PartsHit::Timelines`, `Glyph::Timelines`), a Pin chip and Close.
 A width button (`PartsHit::Slim`, `Glyph::Narrower` or `Glyph::Wider`) sits beside Close.

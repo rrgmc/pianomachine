@@ -367,7 +367,7 @@ song's [views](#views).
 A part with many notes can crowd the others. You can have several lanes side by side, each
 with its own keyboard, and put each part on the one you want.
 
-- **Lanes** in the title row opens the Lanes panel, with the **Views** button among its header's buttons, listing every lane with buttons to
+- **Lanes** in the title row opens the Lanes panel, with the **Views** button (a bookmark) among its header's buttons, listing every lane with buttons to
   **Rename**, **Show/Hide** (hiding the lane on the stage without deleting it or its parts,
   saved in views), **Mute**, and **Solo** all parts on that lane. Click a lane row to unfold
   or fold the list of parts on it, showing full part controls (roles, lane chip and Solo); the
@@ -460,8 +460,7 @@ lane each part is on, and the drum tracks muted or soloed. Save as many as you l
 - **V**, or the **Views** button in the [Lanes panel](#more-lanes)'s header, opens the song's views.
   Click one, or press its number, to put it back. **Save as new view** saves the parts as they
   are now, as "View 1", "View 2" and so on.
-- The view you put back is named on the **Views** button in the Lanes panel's header (where there is room for it). Once you change a
-  part, an asterisk follows its name there and in the list, and the list offers **Save changes
+- Once you change a part after putting a view back, an asterisk follows its name in the list, and the list offers **Save changes
   to** that view. Nothing asks you to save: pick another view or carry on as you like.
 - **F2** renames the view picked: type the name and press **Enter** (**Esc** keeps the old one).
 - **Delete**, or a right-click on a view, deletes it; press or click it again to confirm.

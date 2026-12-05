@@ -4681,7 +4681,6 @@ impl App {
         let loaded = self.loaded.as_ref()?;
         let lines = self.parts_lines();
         let names = self.lane_names_shown();
-        let named = self.view_shown();
         let lanes: Vec<LaneLine> = (0..loaded.lanes)
             .map(|col| LaneLine {
                 name: names.get(usize::from(col)).cloned().unwrap_or_default(),
@@ -4701,7 +4700,6 @@ impl App {
             slim: self.lanes_slim,
             parts_opened: &self.lanes_parts_opened,
             lane_open: self.lanes_part_picker,
-            view: named.as_deref(),
         };
         Some(LanesLayout::new(
             &self.text,
@@ -7450,15 +7448,6 @@ impl App {
         let loaded = self.loaded.as_ref()?;
         let shape = self.shape() != view_grid(view);
         (!loaded.shows(view) || shape).then_some(index)
-    }
-
-    /// The view put back, as the parts list names it: with ` *` once the parts have changed.
-    fn view_shown(&self) -> Option<String> {
-        let view = self.song_views.views.get(self.applied_view?)?;
-        Some(match self.changed_view() {
-            Some(_) => format!("{} *", view.name),
-            None => view.name.clone(),
-        })
     }
 
     /// The Views list's lines as they are now.
