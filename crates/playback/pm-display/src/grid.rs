@@ -145,17 +145,35 @@ impl Grid {
         }
     }
 
-    /// The grid holding `columns` columns: the grid itself where it already holds them, else the
-    /// same width again, in the rows that width needs. The width the player picked is what is
-    /// kept, so a column added to a row of three stands under it rather than evening the rows
-    /// out.
+    /// The grid holding `columns` columns: the grid itself where it already holds them; where
+    /// columns are added, each goes horizontally into the last row with room before starting a new
+    /// row below; where columns are removed, they come off the last row first.
     #[must_use]
     pub fn holding(self, columns: u8) -> Self {
+        let columns = columns.clamp(1, Screen::MAX_COLUMNS);
         if self.columns() == columns {
-            self
-        } else {
-            Self::of(columns, self.across())
+            return self;
         }
+        let mut rows: Vec<u8> = self.rows().to_vec();
+        let mut have = self.columns();
+        while have < columns {
+            if let Some(row) = rows.iter_mut().rev().find(|row| **row < GRID_SIDE) {
+                *row += 1;
+            } else {
+                rows.push(1);
+            }
+            have += 1;
+        }
+        while have > columns {
+            if let Some(last) = rows.last_mut() {
+                *last -= 1;
+                if *last == 0 {
+                    rows.pop();
+                }
+            }
+            have -= 1;
+        }
+        Self::new(&rows)
     }
 
     /// Keeps the grid whole: closes up an empty row, and takes the columns past
@@ -233,19 +251,34 @@ mod tests {
 
     #[test]
     fn a_grid_is_made_to_hold_the_columns_there_are() {
+        assert_eq!(
+            Grid::default().holding(2).rows(),
+            [2],
+            "adding a column goes horizontal first"
+        );
+        assert_eq!(Grid::new(&[2]).holding(3).rows(), [3]);
         let grid = Grid::new(&[2, 2]);
         assert_eq!(grid.holding(4), grid, "the shape it already holds");
-        assert_eq!(grid.holding(5).rows(), [2, 2, 1], "the width is kept");
+        assert_eq!(
+            grid.holding(5).rows(),
+            [2, 3],
+            "a column added goes horizontal on the last row with room"
+        );
+        assert_eq!(
+            Grid::new(&[1, 3]).holding(5).rows(),
+            [2, 3],
+            "when the last row is full, an earlier row with room takes it before starting a new row"
+        );
         assert_eq!(grid.holding(3).rows(), [2, 1]);
         assert_eq!(
             Grid::new(&[3]).holding(4).rows(),
             [3, 1],
-            "a column added to a row of three stands under it"
+            "a column added to a full row of three stands under it"
         );
         assert_eq!(
             Grid::new(&[1, 1, 1]).holding(4).rows(),
-            [2, 2],
-            "four rows of one is one too many"
+            [1, 1, 2],
+            "adding to a vertical stack widens it horizontally"
         );
     }
 

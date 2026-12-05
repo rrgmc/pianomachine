@@ -45,6 +45,7 @@ keys-metronome = metrônomo
 keys-count-in = contagem
 keys-click-volume = clique mais baixo / mais alto
 keys-parts-panel = abrir ou fechar o painel de partes
+keys-clear-stage = ocultar ou restaurar painéis e Todas as partes
 keys-lyrics = letra
 keys-note-names = nomes das notas
 keys-repeated-names = nomes das notas repetidas
