@@ -618,6 +618,12 @@ alone, it keeps the song's keys, so a screen with no part played is the song's k
 Keys the player presses outside the range are not marked here; [the band of your own
 keyboard](#your-own-keyboard-can-be-a-band-across-the-foot-of-the-screen) marks every one of them.
 
+- **On a short screen the keys are shorter** (2026-12-05). The lanes' keys take 18% of the
+  height on a screen at least 850 points tall, going down to 11% at 600 points or less, still 60 to
+  200 pixels. Counted in points, not pixels: an iPad in landscape has as many pixels of height as
+  a desktop window but about 640 points of it, and there the keys ate the room the notes need to
+  fall in. A row of lanes is a short stage too, and its keys follow the same rule.
+
 ## Your own keyboard can be a band across the foot of the screen
 
 **With a MIDI instrument connected, a band across the foot of the screen draws your own keyboard in
