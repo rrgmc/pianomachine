@@ -91,6 +91,49 @@ impl Shapes {
         }
     }
 
+    /// `r` filled, as the two triangles [`WindowCanvas::fill_rect`] makes of it.
+    pub fn rect(&mut self, r: FRect, color: Rgb) {
+        let color = fcolor(color);
+        let corners = [
+            FPoint::new(r.x, r.y),
+            FPoint::new(r.x + r.w, r.y),
+            FPoint::new(r.x + r.w, r.y + r.h),
+            FPoint::new(r.x, r.y + r.h),
+        ];
+        self.triangle([corners[0], corners[1], corners[2]], color);
+        self.triangle([corners[0], corners[2], corners[3]], color);
+    }
+
+    /// A one-pixel outline just inside `r`, as [`crate::widget::outline_rect`] draws it.
+    pub fn outline(&mut self, r: FRect, color: Rgb) {
+        if r.w <= 2.0 || r.h <= 2.0 {
+            return self.rect(r, color);
+        }
+        self.rect(FRect::new(r.x, r.y, r.w, 1.0), color);
+        self.rect(FRect::new(r.x, r.y + r.h - 1.0, r.w, 1.0), color);
+        self.rect(FRect::new(r.x, r.y + 1.0, 1.0, r.h - 2.0), color);
+        self.rect(
+            FRect::new(r.x + r.w - 1.0, r.y + 1.0, 1.0, r.h - 2.0),
+            color,
+        );
+    }
+
+    /// `r` filled with `fill` inside an edge `lines` pixels wide in `edge`: the same pixels as
+    /// [`Shapes::rect`] and [`Shapes::outline`] each line, in two rectangles rather than one and
+    /// four for each line, which counts on a stage of hundreds of notes.
+    pub fn framed(&mut self, r: FRect, fill: Rgb, edge: Rgb, lines: f32) {
+        self.rect(r, edge);
+        let inner = FRect::new(
+            r.x + lines,
+            r.y + lines,
+            r.w - 2.0 * lines,
+            r.h - 2.0 * lines,
+        );
+        if inner.w > 0.0 && inner.h > 0.0 {
+            self.rect(inner, fill);
+        }
+    }
+
     /// A quad with per-corner colors `[top_left, top_right, bottom_right, bottom_left]`.
     pub(crate) fn quad_gradient(&mut self, points: [FPoint; 4], colors: [FColor; 4]) {
         for i in [0, 1, 2, 0, 2, 3] {
