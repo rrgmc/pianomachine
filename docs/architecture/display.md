@@ -581,6 +581,13 @@ one call, then draw the names they gathered with `queue_label` and `queue_octave
 scale, then a part's fade with one change of the blend mode. The screenshots stayed the same pixel
 for pixel. `Shapes` and `DebugTexts` keep their buffers between frames.
 
+**A layer of widgets draws its shapes first and its words after** (`pm_ui::Layer::draw`), for the
+same reason: each button drew its fill and then its words, so every button broke the run. The
+layer adds every widget's shapes to one `Shapes` (bars included) and gathers its words; a widget
+with a shape that would lie over words already gathered draws what is gathered first, so a widget
+laid over others still covers them. Every panel's screenshot stayed the same pixel for pixel
+(2026-12-05). Each string is still its own texture, so the words remain one draw call each.
+
 Behind each face stand up to four system fonts for other scripts (`FALLBACK_CANDIDATES`, from
 KaraokeMachine's `km-display`): MS Gothic or Yu Gothic, Malgun Gothic, Microsoft YaHei and
 Leelawadee UI on Windows; Hiragino, Arial Unicode or Apple SD Gothic Neo on macOS; Noto Sans CJK on

@@ -1,0 +1,1 @@
+- The side panels take less of the processor to draw, which saves some battery on an iPad.
