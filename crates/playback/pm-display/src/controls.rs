@@ -33,6 +33,8 @@ pub struct Controls {
     pub soft_colors: bool,
     /// Whether the falling notes say how hard they are struck.
     pub note_strength: bool,
+    /// Whether a note goes dark once it starts sounding.
+    pub dim_sounding: bool,
     /// The position, in microseconds.
     pub now_us: u64,
     /// The song's length, in microseconds.
@@ -96,6 +98,8 @@ pub enum ControlHit {
     SoftColors,
     /// The falling notes saying how hard they are struck, or not, as the View panel's line.
     NoteStrength,
+    /// The falling notes going dark once they sound, or not, as the View panel's line.
+    DimSounding,
     /// The seek bar, at this position in microseconds.
     Seek(u64),
     /// A packaged song's parts by channel or curated, as `C`.

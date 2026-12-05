@@ -123,6 +123,10 @@ of a solo, lights no keys.
   triangle is drawn; a lighter note there could be read as another part. By octave, too, only the
   triangle: a lighter note there would read as a higher one. Off at first; start with
   `--note-strength on` to have it on.
+- **Darken sounding notes** in the View panel draws a note dark as soon as it starts sounding,
+  until it has fallen out of sight. The notes still to play are then the brightest on the
+  screen, so the next one is easy to find, even while a long note is held. The dark note still
+  shows how long to hold it, and the key it lights keeps the full color. Off at first; start with `--dim-sounding on` to have it on.
 
 ### One part at a time
 

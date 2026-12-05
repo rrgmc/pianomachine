@@ -449,6 +449,26 @@ anything about them.
 - **Off at first**: the colors, the names and the lit edge already carry what a note is, and the
   extra mark is for someone working on dynamics.
 
+## A note can go dark once it sounds, so the next one stands out
+
+**The View panel's Darken sounding notes, or `--dim-sounding on|off`, draws a note dark from the
+moment it starts until it has fallen out of sight; off at first, remembered as the other
+switches are** (2026-12-05). At full color, a long held note is as bright as the notes coming,
+and the eye goes to it, though nothing is left to do with it but hold; a run in the other hand
+next to it is harder to read. Dark, the brightest things on the stage are the notes still to
+play. The idea is another learning app's (Keywise), tried here as a switch before deciding on it
+as the default.
+
+- **The whole note goes dark once it starts**, not only the part below the line: without the hit
+  line a note is eaten by the keys as it sounds, so there is no part below the line to darken. A
+  repeated key is a new note each time, so the next strike is still bright.
+- **Taken 0.6 of the way to the stage, with no edge** (no lit edge, no line of another color):
+  dark enough that the notes to play lead, light enough that a held note, and the low octaves'
+  dark colors, are not lost on the stage. An edge in the note's own color was tried first and
+  dropped the same day: a bright outline around a dark bar still drew the eye to it.
+- **The key it lights keeps the full color**, so what sounds now is still said, on the keys.
+- **Drum hits are left alone**: a hit is a flash, with nothing to hold.
+
 ## A piano roll for every melodic part, behind a view per part
 
 **Every melodic part is drawn as a piano roll in v1: notes falling over a keyboard**, whatever the

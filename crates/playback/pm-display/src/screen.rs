@@ -262,6 +262,9 @@ pub struct Shown<'a> {
     /// toward white.
     /// The drum tracks show it whatever this says.
     pub note_strength: bool,
+    /// Whether a note is drawn dark once it starts sounding, to the end of its fall, so the notes
+    /// still to play are the brightest on the stage; the key it lights keeps its full color.
+    pub dim_sounding: bool,
     /// Which chords the lanes show: none, the song's chart, or those
     /// detected from each part's notes.
     pub roll_chords: RollChords,
@@ -2952,6 +2955,7 @@ impl Screen {
                 },
                 keys,
                 strength: shown.note_strength,
+                dim_sounding: shown.dim_sounding,
                 // The last list is the notes in no part, so it is never the part picked out.
                 faded: match shown.spotlight {
                     Some((picked, strength)) if picked != part => strength,
@@ -4853,6 +4857,7 @@ mod tests {
             scheme: Scheme::default(),
             soft_colors: false,
             note_strength: false,
+            dim_sounding: false,
             held: 0,
             held_drums: 0,
             input_keys: None,
@@ -4914,6 +4919,7 @@ mod tests {
             scheme: Scheme::default(),
             soft_colors: false,
             note_strength: false,
+            dim_sounding: false,
             held: 0,
             held_drums: 0,
             input_keys: None,
@@ -5072,6 +5078,7 @@ mod tests {
             scheme: Scheme::default(),
             soft_colors: false,
             note_strength: false,
+            dim_sounding: false,
             held: 0,
             held_drums: 0,
             input_keys: None,
@@ -5249,6 +5256,7 @@ mod tests {
             scheme: Scheme::default(),
             soft_colors: false,
             note_strength: false,
+            dim_sounding: false,
             held: 0,
             held_drums: 0,
             input_keys: None,
@@ -5393,6 +5401,7 @@ mod tests {
             scheme: Scheme::default(),
             soft_colors: false,
             note_strength: false,
+            dim_sounding: false,
             held: 0,
             held_drums: 0,
             input_keys: None,

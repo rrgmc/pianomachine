@@ -684,6 +684,7 @@ fn view(rows: &mut Rows, state: &PanelState) {
     let colors = w("panel-colors");
     let (soft, soft_hint) = (w("panel-soft-colors"), w("panel-soft-colors-hint"));
     let (strength, strength_hint) = (w("panel-note-strength"), w("panel-note-strength-hint"));
+    let (dim, dim_hint) = (w("panel-dim-sounding"), w("panel-dim-sounding-hint"));
     let schemes: Vec<String> = Scheme::ALL.iter().map(|s| s.label(rows.words)).collect();
     let chosen = Scheme::ALL.iter().position(|&s| s == c.scheme);
     let (drums, drums_hint) = (w("panel-drum-tracks"), w("panel-drum-tracks-hint"));
@@ -709,6 +710,11 @@ fn view(rows: &mut Rows, state: &PanelState) {
         &strength,
         Some(&strength_hint),
         Control::Switch(c.note_strength, SideHit::Control(ControlHit::NoteStrength)),
+    );
+    rows.row(
+        &dim,
+        Some(&dim_hint),
+        Control::Switch(c.dim_sounding, SideHit::Control(ControlHit::DimSounding)),
     );
     rows.row(
         &drums,
