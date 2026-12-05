@@ -166,7 +166,7 @@ second click already suit a tablet read from a music stand.
 
 **Portrait** gives a tall, narrow falling area (about 820 points wide on a 10-inch iPad), where
 the parts column takes a large share; landscape-only is the simple start, and the
-[narrow-roll warning](../decisions/display.md#busy-parts-can-fall-on-columns-of-their-own)
+[narrow-roll warning](../decisions/display.md#busy-parts-can-fall-on-lanes-of-their-own)
 already exists for the rest.
 
 **The parts list may belong at the top on a tablet, as a setting** (an idea, 2026-12-02). A column at

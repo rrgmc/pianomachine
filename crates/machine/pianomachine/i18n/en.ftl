@@ -13,7 +13,7 @@
 keys-title = Keys
 keys-section-playing = Playing
 keys-section-parts = Parts
-keys-section-columns = Columns
+keys-section-lanes = Lanes
 keys-section-practice = Practice
 keys-section-view = View
 keys-section-midi = MIDI
@@ -37,14 +37,14 @@ keys-unsolo-all = unsolo all
 keys-reset-parts = reset the parts
 keys-grouping = curated / by channel
 keys-views = the song's views
-keys-next-column = part to the next column
-keys-new-column = part to a new column
-keys-picked-next-column = picked part, next column
-keys-picked-new-column = picked part, new column
-keys-fewer-more-columns = fewer / more columns
-keys-rotate-columns = rotate the columns
-keys-all-first-column = every part on column 1
-keys-name-column = name the picked part's column
+keys-next-lane = part to the next lane
+keys-new-lane = part to a new lane
+keys-picked-next-lane = picked part, next lane
+keys-picked-new-lane = picked part, new lane
+keys-fewer-more-lanes = fewer / more lanes
+keys-rotate-lanes = rotate the lanes
+keys-all-first-lane = every part on lane 1
+keys-name-lane = name the picked part's lane
 keys-speed = slower / faster
 keys-transpose = transpose
 keys-loop = loop start / end
@@ -182,7 +182,7 @@ notice-try-again = Try again
 notice-download = Download
 notice-not-now = Not now
 
-## The parts and the columns
+## The parts and the lanes
 
 parts-reset-confirm = Click Reset again (or press R) to reset every part
 parts-reset-confirm-touch = Tap Reset again to reset every part
@@ -191,22 +191,22 @@ parts-curated = Curated parts
 parts-by-channel = Parts by channel
 parts-cannot-switch = Cannot switch the parts: { $error }
 parts-loose-by-channel = A loose file's parts are already by channel
-columns-count = { $count ->
-    [one] One column
-   *[other] { $count } columns
+lanes-count = { $count ->
+    [one] One lane
+   *[other] { $count } lanes
  }
-columns-no-part = There is no part { $part }
-columns-alone = Part { $part } is alone on its column already
-columns-nothing-to-rotate = One column: nothing to rotate
-columns-at-most = { $count } columns at most
-columns-grid-moved = The parts on the columns taken away moved
-columns-grid-in-use = { $count } columns are in use; right-click the cell to take them away
-columns-at-least = One column at least
-columns-rotated-left = Columns rotated left
-columns-rotated-right = Columns rotated right
-columns-all-first = Every part on column 1
-columns-naming = Naming column { $column }: Enter keeps, Esc drops
-columns-naming-touch = Naming column { $column }: Return or a tap away keeps it
+lanes-no-part = There is no part { $part }
+lanes-alone = Part { $part } is alone on its lane already
+lanes-nothing-to-rotate = One lane: nothing to rotate
+lanes-at-most = { $count } lanes at most
+lanes-grid-moved = The parts on the lanes taken away moved
+lanes-grid-in-use = { $count } lanes are in use; right-click the cell to take them away
+lanes-at-least = One lane at least
+lanes-rotated-left = Lanes rotated left
+lanes-rotated-right = Lanes rotated right
+lanes-all-first = Every part on lane 1
+lanes-naming = Naming lane { $lane }: Enter keeps, Esc drops
+lanes-naming-touch = Naming lane { $lane }: Return or a tap away keeps it
 
 ## What a key or a button just did
 
@@ -233,17 +233,17 @@ notice-lyrics-two-lines-off = One-line lyrics
 notice-chords-on = Chords over the lyrics on
 notice-chords-off = Chords over the lyrics off
 notice-no-chords = This song marks no chords
-notice-roll-chords = Chords on the columns: { $value }
+notice-roll-chords = Chords on the lanes: { $value }
 notice-beat-lines-on = Beat lines on
 notice-beat-lines-off = Beat lines off
 notice-hit-line-on = Hit line on: play as notes cross it
 notice-hit-line-off = Hit line off: play as notes reach the keys
 notice-every-grid-on = All parts: a box per kind of instrument
-notice-grid-speed-on = Boxes and rows fall as fast as one column
+notice-grid-speed-on = Boxes and rows fall as fast as one lane
 notice-grid-speed-off = Boxes and rows show the whole lookahead
-notice-every-grid-off = All parts: one column
-notice-last-chord-on = Last chord in the columns' corner on
-notice-last-chord-off = Last chord in the columns' corner off
+notice-every-grid-off = All parts: one lane
+notice-last-chord-on = Last chord in the lanes' corner on
+notice-last-chord-off = Last chord in the lanes' corner off
 notice-played-chord-on = The chord you play named above the keys
 notice-played-chord-off = The chord you play not named
 notice-chord-split = Left hand below { $key }
@@ -280,7 +280,7 @@ language-chosen = PianoMachine is now in English
 list-hint = Up/Down choose   Enter or click pick   Esc close
 list-hint-touch = Tap to pick   Tap away to close
 
-## What the chords on the columns are, in the notice that says it
+## What the chords on the lanes are, in the notice that says it
 
 settings-off = off
 settings-roll-chords-chart = the song's chart

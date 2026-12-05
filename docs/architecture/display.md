@@ -49,7 +49,7 @@ keyboard and the text.
   per part.
 - `Screen::draw(canvas, text, shown, now_us, overlay, stage)` takes the song (`Shown`: song,
   parts, which are played) and what is drawn over it (`Overlay`: the keys sheet, the parts' pictures for the
-  columns, the lists to pick from), and draws into `stage`, the song frame's room between its bars,
+  lanes, the lists to pick from), and draws into `stage`, the song frame's room between its bars,
   through an SDL viewport: everything the screen lays out, and every hit test it answers, is in
   the stage's own pixels, and the app subtracts the stage's origin first. `Screen::draw_over`
   draws the lists and the keys sheet after the frame, so they lie over it.
@@ -62,9 +62,9 @@ keyboard and the text.
   this is what it was. A box of the all-parts grid (`Inside::Box`) keeps `line_y` at `hit_y`
   whatever the setting says, so the grid never spends its small height on the gap. They are grouped by part and each group is
   drawn by its part's view. **Only the parts played are drawn, and with none played nothing falls
-  at all** (`sort_notes`): no column shows a note, so the screen is its columns' keyboards and
+  at all** (`sort_notes`): no lane shows a note, so the screen is its lanes' keyboards and
   nothing else. Notes in no part are drawn through the view for unassigned notes. A click on a part's row in the Parts
-  panel, or on one of its notes (`column_note_hit`), brings the part into focus (`Loaded::cursor`).
+  panel, or on one of its notes (`lane_note_hit`), brings the part into focus (`Loaded::cursor`).
   Every layer of notes is drawn with `Look::Dim`: a part's notes fall in one color, played or not.
 - Keys a note is sounding on are lit in its color (`Lit`).
 - **Keys held on a MIDI instrument** (`Shown::held`, one bit per key, from the `midi` feature's
@@ -75,7 +75,7 @@ keyboard and the text.
   the keys held on the drum channels (10, or as the instrument's own GS SysEx makes them), marks the drum pads the same way, by
   `DrumTrack::of_key`; where no pads are drawn they mark nothing.
 - **The chord played** (`Shown::played_chord`, the name the app made) is drawn by the `played`
-  module after the keyboards, once, on a plate at the left end of the first column's keys and
+  module after the keyboards, once, on a plate at the left end of the first lane's keys and
   just above the line the notes reach (`played::plate` places it and gives `None` where there is
   no room). The app names it: `App::name_played_chord` masks `Midi::held` to the keys under
   `App::chord_split` and gives them to `pm_song::name_held` each frame, keeping the string so a
@@ -85,73 +85,73 @@ keyboard and the text.
   on before they reach the views, and `Screen::for_song(song, parts, transpose)` fits the keyboard
   to the transposed range; the app makes the screen again when the transpose changes.
 - The loop's A and B (`Shown::loop_marks`) are lines across the falling area as they come.
-- **The columns** (`Shown::columns` of them, and `Shown::column`, each part's, from 0; read
-  through `Place`, which clamps a column past the last to the last and puts a part past the list,
+- **The lanes** (`Shown::lanes` of them, and `Shown::lane`, each part's, from 0; read
+  through `Place`, which clamps a lane past the last to the last and puts a part past the list,
   such as the notes in no part, on the first): `for_song` records each part's
   lowest and highest melodic key, transposed, within `Song::shown_key_range` so stray keys
-  stretch no column (`part_keys`, the notes in no part last), so the
-  layout costs nothing per frame. `column_parts` lists the parts drawn on each column (its melodic
-  parts played, and none at all while no part is played), and `column_ranges` unites their keys: with one column, `KeyRange::around` them; with more,
-  each `KeyRange::fitting` (C to C, at least an octave), and `Screen::EMPTY_COLUMN` (middle C's
-  octave) for a column with no melodic part played, which `draw` shades and `draw_column_number` labels with
-  the rest. Every column, even alone, gets a `ColumnLabel` from `draw_column_number`, with its name
-  (`Overlay::column_names`) or the name being typed (`Overlay::column_naming`, drawn with a caret): the column's
-  number on a chip in its `COLUMN_COLORS` color, then its name in that color, cut short with an
-  ellipsis by `fit_name` when the column is too narrow, then `column_icons`' kind pictures of the melodic parts played on it (by `PartLine::column`, the overlay's lines being the parts by number), on a dark band, as many as the
-  column's width holds. Each label's rectangle is kept in `Screen::column_labels` as it is drawn, as a
-  column's place depends on auto-fit's glide at that moment, for `column_label_hit`. Likewise
+  stretch no lane (`part_keys`, the notes in no part last), so the
+  layout costs nothing per frame. `lane_parts` lists the parts drawn on each lane (its melodic
+  parts played, and none at all while no part is played), and `lane_ranges` unites their keys: with one lane, `KeyRange::around` them; with more,
+  each `KeyRange::fitting` (C to C, at least an octave), and `Screen::EMPTY_LANE` (middle C's
+  octave) for a lane with no melodic part played, which `draw` shades and `draw_lane_number` labels with
+  the rest. Every lane, even alone, gets a `LaneLabel` from `draw_lane_number`, with its name
+  (`Overlay::lane_names`) or the name being typed (`Overlay::lane_naming`, drawn with a caret): the lane's
+  number on a chip in its `LANE_COLORS` color, then its name in that color, cut short with an
+  ellipsis by `fit_name` when the lane is too narrow, then `lane_icons`' kind pictures of the melodic parts played on it (by `PartLine::lane`, the overlay's lines being the parts by number), on a dark band, as many as the
+  lane's width holds. Each label's rectangle is kept in `Screen::lane_labels` as it is drawn, as a
+  lane's place depends on auto-fit's glide at that moment, for `lane_label_hit`. Likewise
   `draw_notes` keeps every melodic note box of a part in `Screen::note_spots`, with the part, pass
-  by pass (`view::pass_boxes`) in the order drawn, so `column_note_hit` takes the last one under the
-  point, the note on top. `column_note_hit_near` is the same with a slop in pixels for a finger:
+  by pass (`view::pass_boxes`) in the order drawn, so `lane_note_hit` takes the last one under the
+  point, the note on top. `lane_note_hit_near` is the same with a slop in pixels for a finger:
   a note under the point first, else the nearest box within the slop, the later drawn breaking a
   tie. The app reads it when the finger comes down (`App::pressed_note`), since a tap lands only
-  when the finger lifts, by which time the notes have fallen on. How many columns there are is the app's to say, and `draw` lays out
-  every one of them, with or without a part on it: `columns_kept` renumbers the parts' columns over
+  when the finger lifts, by which time the notes have fallen on. How many lanes there are is the app's to say, and `draw` lays out
+  every one of them, with or without a part on it: `lanes_kept` renumbers the parts' lanes over
   the ones kept, and everything after works on that `Shown`, while the labels and the Parts panel
-  keep the columns' own numbers. A row of columns draws the ones it holds instead
+  keep the lanes' own numbers. A row of lanes draws the ones it holds instead
   (`Shown::of_row`), empty ones included, the other rows' parts having been moved onto it. A frame without `Shown` keeps the whole song's range. The window's width never limits
-  the columns: their keys narrow to share it, and a column whose white keys fall under `NARROW_WHITE`
+  the lanes: their keys narrow to share it, and a lane whose white keys fall under `NARROW_WHITE`
   (12 pixels) draws a warning band under its number (`too_narrow`, `draw_too_narrow`). The
   `roll_fit` example of `pm-song` (`task roll-fit`) measured this against resizing as the song
   plays: over 8,000 songs, fitting a single played part makes the keys about 1.8 times as wide,
   with no change while it plays, where the best resizing added only about 0.1 more.
-  **Auto-fit** (`Shown::auto_fit`) takes each column's keys at the frame's time from `Sections`
+  **Auto-fit** (`Shown::auto_fit`) takes each lane's keys at the frame's time from `Sections`
   (`sections.rs`): a dynamic programme over half-second steps, each needing the keys of the notes
   in view during it (`part_notes`, kept by `for_song` beside `part_keys`), that splits the song into
   sections of at least `MIN_SECTION_US` minimizing white keys shown over time plus a fixed cost per
-  change; once a stretch needs the column's whole range, every longer one does too, so a running
+  change; once a stretch needs the lane's whole range, every longer one does too, so a running
   minimum ends the inner loop (only once the stretch has a note, as a step with none takes the
-  `idle` keys: `EMPTY_COLUMN` beside other columns, the column's whole range alone). `column_parts` names the parts each column covers for both this and
-  `column_ranges`; `fitted_at` keeps the sections in a `RefCell` keyed by the parts played and
-  hidden, their columns and the number of columns, so they are made once per choice. Between sections the keys
+  `idle` keys: `EMPTY_LANE` beside other lanes, the lane's whole range alone). `lane_parts` names the parts each lane covers for both this and
+  `lane_ranges`; `fitted_at` keeps the sections in a `RefCell` keyed by the parts played and
+  hidden, their lanes and the number of lanes, so they are made once per choice. Between sections the keys
   glide: `Sections::glide_at` gives the two ranges and an eased progress over `GLIDE_US`, `draw`
-  lays the columns out at both ends and `Keyboard::blend` interpolates each column's origin and
+  lays the lanes out at both ends and `Keyboard::blend` interpolates each lane's origin and
   white-key width over the union of the two ranges, cutting key spans at the interpolated edges
   (the only clip, since every note and key is drawn through `span`). `draw_fit_change` draws
-  `Sections::change_within` the lookahead as a falling line. `lay_out_columns` gives every column
+  `Sections::change_within` the lookahead as a falling line. `lay_out_lanes` gives every lane
   of keys one white-key width,
-  left to right `COLUMN_GAP` apart, centered together when capped. Each column has its own `Frame`
+  left to right `LANE_GAP` apart, centered together when capped. Each lane has its own `Frame`
   and its own `Lit`, since the keyboards share key numbers; `draw_notes` sends a part's notes to its
-  column's frame, and a column of drums takes the lit tracks of its own pads (`Stage::strips`). Only parts played fall, on any column: a part's column only says where it
-  falls once played. Until 2026-12-01 a column with no part played on it watched, drawing its
+  lane's frame, and a lane of drums takes the lit tracks of its own pads (`Stage::strips`). Only parts played fall, on any lane: a part's lane only says where it
+  falls once played. Until 2026-12-01 a lane with no part played on it watched, drawing its
   parts' notes dimmed (a `watched` list in `sort_notes`); until 2026-12-03 no part played anywhere
   put the whole screen in watch mode (`watches`, with `Shown::focus` and `Screen::focus_hidden`
   standing in for a hide switch, and `Shown::hidden` for the app to fill). All of that is gone: a
   part not played is never drawn, and nothing but the keyboards is left when none is played.
-  `columns_kept` drops the parts' own columns, every one of them, while the every column shows and
+  `lanes_kept` drops the parts' own lanes, every one of them, while the every lane shows and
   no part is played, so it takes the whole width; `Place::count` is 0 then.
 - **Lyrics** (`Shown::lyrics`, a `LyricsView`: the font, and whether chords are drawn) are drawn
   by the `lyrics` module in a row of their own at the top of the stage, over the falling area. `Screen::with_lyrics(font, chords)` (and `set_lyrics`, when `L` or the chords setting
   toggles them) keeps the row, `lyrics::row_height` high, when the song has lyrics and a font is
   given, with a line for chords on top when `chords` is asked and the song has `chord_marks`; `Screen::top` counts it, so the notes and every hit
   test move down with it.
-- **Chords on the columns** (`Shown::roll_chords`, a `RollChords`: off, the chart, detected, struck) are
+- **Chords on the lanes** (`Shown::roll_chords`, a `RollChords`: off, the chart, detected, struck) are
   drawn by `Screen::draw_roll_chords` once the frames are laid out and after `draw_notes`, so they
-  lie over the notes; never on a column of drums. See [Chords on the columns](#chords-on-the-columns).
+  lie over the notes; never on a lane of drums. See [Chords on the lanes](#chords-on-the-lanes).
   **Beat lines** (`Shown::beat_lines`) are drawn before `draw_notes`, under the notes, by
-  `roll_chords::draw_beats`, and across every column of drums by
+  `roll_chords::draw_beats`, and across every lane of drums by
   `roll_chords::draw_beats_across`. **The last chord** (`Shown::last_chord`) is drawn by
-  `roll_chords::draw` with the chords, in the column's top-right corner (`last_passed` picks the
+  `roll_chords::draw` with the chords, in the lane's top-right corner (`last_passed` picks the
   last mark started at or before `now_us`, `draw_last` draws it on a plate).
 
 ## Lyrics
@@ -173,51 +173,51 @@ start at 0, unless a mark falls on the first syllable; and each pushed past the 
 space after. `draw_lyrics` draws them in the lyrics font's `small()` above the words, blue, dimmer
 over the line waiting.
 
-On a column of their own, `draw_lyrics_column` draws the same `visible` lines KaraokeMachine's way:
+On a lane of their own, `draw_lyrics_lane` draws the same `visible` lines KaraokeMachine's way:
 two rows one above the other, side `Left` on the first and `Right` on the second, a little above
-the middle of the column; each line centered and, when wider than the column less its margins,
+the middle of the lane; each line centered and, when wider than the lane less its margins,
 drawn smaller with `Text::draw_scaled` (`lyrics::fit`, with no SDL), its wipe and chords scaled
 with it.
 
-## Chords on the columns
+## Chords on the lanes
 
-`roll_chords::draw_beats` draws, over one column's `Frame`, a line one pixel high at each of the
+`roll_chords::draw_beats` draws, over one lane's `Frame`, a line one pixel high at each of the
 `TempoMap::beats` between now and the lookahead (`beats_in_view`, with no SDL) that
 `TempoMap::is_counted`: every beat, but in a compound meter (`TimeSignature::is_compound`: 6/8,
 9/8, 12/8) only every third, the dotted beats. Faint gray, amber at a `Beat::is_downbeat`. Drawn
 before the notes, so the notes cover them.
 
-`roll_chords::draw` draws, over one column's `Frame`, a line one pixel high across the keyboard's
+`roll_chords::draw` draws, over one lane's `Frame`, a line one pixel high across the keyboard's
 `edges` at `Frame::y_of` each mark's start, blended faint, and the mark's name in the main `Text`
-above it at `NAME_SCALE`, at the column's left on a `NAME_PLATE`, the half-clear plate that lifts
+above it at `NAME_SCALE`, at the lane's left on a `NAME_PLATE`, the half-clear plate that lifts
 it off the notes. `roll_chords::name_boxes` places the names, and `roll_chords::placed` decides
 with no SDL which marks between now and the lookahead keep theirs: a mark whose name would rise
 past the falling area's top, or overlap the name of the mark below it, keeps only its line.
 Nothing is reserved for the names, so a name and a note's own letter can meet; the note gives way.
-`Screen::draw_stage` calls `name_boxes` for each column before the notes are drawn and hands the
-plates to that column's `Frame::chord_labels`, and `PianoRoll` leaves a note's letter off where
+`Screen::draw_stage` calls `name_boxes` for each lane before the notes are drawn and hands the
+plates to that lane's `Frame::chord_labels`, and `PianoRoll` leaves a note's letter off where
 `view::label_box` says it would fall under one (`under_chord_label`).
 
-The marks each column shows come from `Screen::roll_chord_marks`, once per frame drawn, narrowed
-to the view; `draw_roll_chords` then draws a layer of them over each column, and a column whose
+The marks each lane shows come from `Screen::roll_chord_marks`, once per frame drawn, narrowed
+to the view; `draw_roll_chords` then draws a layer of them over each lane, and a lane whose
 parts name no chord draws nothing.
 
 A chord held long is named again: `roll_chords::with_repeats` adds, to the marks `in_view` gives
 (with the one before the view, the chord sounding now), the first `Beat::is_downbeat` at least half
 the lookahead after the chord's start, then half the lookahead after that, while the chord lasts
 (each mark carries its end: a detected span's, or the chart's next mark). A repeat is placed like a
-mark but draws no line. Counted from the chord's start, the repeats keep their bars as the column
+mark but draws no line. Counted from the chord's start, the repeats keep their bars as the lane
 falls.
 
 The marks come from `RollChords`. **The chart**: `Song::chord_marks` in view, as written, the same
-on every column. **Detected**: `Screen::for_song` runs `pm_song::detect_parts` (the `Detector::PART`
+on every lane. **Detected**: `Screen::for_song` runs `pm_song::detect_parts` (the `Detector::PART`
 gate, a few milliseconds a song) and keeps, per part, each chord's start, end and name transposed by
 the screen's transposition (`part_chords`), and how long the part names chords (`part_chords_us`).
 `RollChords::Struck` draws the same chords at `pm_song::struck_parts`' times instead
 (`part_chords_struck`, also kept by `for_song`): `Detector::struck` moves each span's start to the
 first note of the part, from half the beat before to the end of the span's first beat, of one of
-the chord's tones the chord before lacks, or keeps it; the times stay in order. Each column draws the
-chords of the part among its `column_parts` that names them longest, none when no part on it names any: a melody's column shows nothing. As `for_song` runs again when the song is
+the chord's tones the chord before lacks, or keeps it; the times stay in order. Each lane draws the
+chords of the part among its `lane_parts` that names them longest, none when no part on it names any: a melody's lane shows nothing. As `for_song` runs again when the song is
 transposed, the names follow.
 
 ## Part views
@@ -227,37 +227,37 @@ transposed, the names follow.
 `Look` (bright or dim), and lights keys. An instrument view implements the trait and is chosen per
 part by `Screen::for_song`:
 
-- `PianoRoll`: notes fall in the key's column. It skips drum notes (`Note::drums`).
+- `PianoRoll`: notes fall in the key's lane. It skips drum notes (`Note::drums`).
 - `DrumTracks`, for a part with any drum note (and for notes in no part): drum notes
   fall in the track of their `DrumTrack` (`DrumTrack::of_key` groups the General MIDI drum keys:
   hi-hat, snare, kick, toms, cymbals, other), in `DrumTrack::color` whatever the scheme, each
   hit lighter or darker by its `HitLevel` (`HitLevel::fill`), with a white line at its top or
-  bottom (`level_line`) when the hit is tall enough for one; its melodic notes, if any, go to the column.
+  bottom (`level_line`) when the hit is tall enough for one; its melodic notes, if any, go to the lane.
 
-**Columns have a kind** (`ColumnKind`): `Keys`, `Drums` for a column where the only parts
-falling are drum parts (`Screen::column_kinds`; the every column has every part, so it is keys in
-any song with a melody), or `Lyrics` for the Lyrics line's column (`Shown::lyrics_column`) while
+**Lanes have a kind** (`LaneKind`): `Keys`, `Drums` for a lane where the only parts
+falling are drum parts (`Screen::lane_kinds`; the every lane has every part, so it is keys in
+any song with a melody), or `Lyrics` for the Lyrics line's lane (`Shown::lyrics_lane`) while
 the lyrics are shown and no part played falls on it (`Screen::lyrics_alone`). `Screen::stage` lays the stage out once into a `Stage` (the kinds, a
-`Keyboard` per column and auto-fit's glide), which `draw` and `pad_hit`
-both use, so a click finds the pad drawn. Every column gets a `Keyboard`; for a column that is
-not of keys it is laid across the column only for its edges, so the gaps, labels, cursor frame and
+`Keyboard` per lane and auto-fit's glide), which `draw` and `pad_hit`
+both use, so a click finds the pad drawn. Every lane gets a `Keyboard`; for a lane that is
+not of keys it is laid across the lane only for its edges, so the gaps, labels, cursor frame and
 `Frame` work for any kind, and `draw` skips its keys, octave lines, beat lines, chords and fit
-changes. `lay_out_columns` gives a column of drums an even share of the width (`width / columns`)
-and the columns of keys the rest, one white-key width; with no drum column it is as before.
-`columns_kept` keeps a column where only drums are played wherever it stands, a row of the grid
-included; every column there is, is drawn beside it, with the drums alone on the screen or not.
-It keeps the lyrics' own column too, and `Screen::kept_shown` renumbers
-`lyrics_column` among the columns kept, as it does each part's column. A column of lyrics is drawn
-by `lyrics::draw_lyrics_column` from its top to the foot of the stage, over where its keys would
-be. While the lyrics have a column (`Screen::lyrics_have_column`, beside the grid as among the
-columns), `draw` sets `Screen::lyrics_apart`, so `Screen::top` gives the row above the notes back
-to them for that frame and its hit tests. A new kind is a new `ColumnKind` arm, its test in `column_kinds`, and its drawing
+changes. `lay_out_lanes` gives a lane of drums an even share of the width (`width / lanes`)
+and the lanes of keys the rest, one white-key width; with no drum lane it is as before.
+`lanes_kept` keeps a lane where only drums are played wherever it stands, a row of the grid
+included; every lane there is, is drawn beside it, with the drums alone on the screen or not.
+It keeps the lyrics' own lane too, and `Screen::kept_shown` renumbers
+`lyrics_lane` among the lanes kept, as it does each part's lane. A lane of lyrics is drawn
+by `lyrics::draw_lyrics_lane` from its top to the foot of the stage, over where its keys would
+be. While the lyrics have a lane (`Screen::lyrics_have_lane`, beside the grid as among the
+lanes), `draw` sets `Screen::lyrics_apart`, so `Screen::top` gives the row above the notes back
+to them for that frame and its hit tests. A new kind is a new `LaneKind` arm, its test in `lane_kinds`, and its drawing
 where `draw` matches on the kind.
 
 **The row of drum pads** (`DrumStrip`, from `Screen::pads_strip`) is the drums' place on every
-screen but a column of drums. `Screen::pads_band` gives the screen's own band: across the foot of
+screen but a lane of drums. `Screen::pads_band` gives the screen's own band: across the foot of
 the whole stage, `Screen::pads_h` tall (a line of the small font plus `PADS_ROOM`), with
-`Shown::drums_always`, or with the every column where no grid is drawn (`Screen::grid_shows`).
+`Shown::drums_always`, or with the every lane where no grid is drawn (`Screen::grid_shows`).
 `draw` takes that band off the stage before anything else is laid out, draws the rest above it,
 and ends with `Screen::draw_band`; `pad_hit` answers the band first and then hits what is left.
 Where only the grid asks for pads, `Screen::grid_pads_row` puts them across the foot of the grid
@@ -269,17 +269,17 @@ nothing. The pads are `detailed` (a track per `DrumSound`, 13) where each would 
 drum's color until a hit lights it, its name across it at `PAD_NAME` of its size or better and
 its picture where that does not fit.
 
-**Tracks are drawn only on a column of drums** (`Stage::drums`, `ColumnKind::Drums`): `detailed`,
-a track per `DrumSound` across the column, with `draw_pads` under the hit line giving each pad a
+**Tracks are drawn only on a lane of drums** (`Stage::drums`, `LaneKind::Drums`): `detailed`,
+a track per `DrumSound` across the lane, with `draw_pads` under the hit line giving each pad a
 name, a stripe of its color and a picture of its drum (`pictures`, shapes from TickTapDrum's drum
 pictures drawn as triangles with `render_geometry`, no image files). `Stage::strips` lists those
-tracks with the column whose `Lit` lights their pads. `sort_notes` lists a drum note only where
-such a column shows it, so a drum part played on a column of keys falls nowhere and is seen on
+tracks with the lane whose `Lit` lights their pads. `sort_notes` lists a drum note only where
+such a lane shows it, so a drum part played on a lane of keys falls nowhere and is seen on
 the pads alone. Tracks are numbered by slot (`slot_of_key`, `slot_track`, `slot_x`), and
 `Lit::tracks` is by slot; muting stays by `DrumTrack`, so a finer pad mutes its whole drum. `Lit`
 holds the lit keys and the lit pads (`Lit::tracks`); indexing it by key number reaches the keys.
 Notes are fetched from 150 ms before `now` (`DrumTracks::FLASH_US`), so a drum hit shorter than a
-frame still lights its pad; the column skips notes that have ended.
+frame still lights its pad; the lane skips notes that have ended.
 
 ## The keyboard, colors and names
 
@@ -332,24 +332,24 @@ row's words, a smaller line under them when they need explaining, and its contro
 under the words. A panel taller than the window scrolls (`max_scroll`); its rows are drawn
 clipped to the room under the header, and a click outside that room never reaches a row scrolled
 away. What the panels show arrives as `PanelState`: the practice aids and switches (`Controls`),
-the click volume, the columns' names, the bank, the MIDI settings (`None` without the `midi`
+the click volume, the lanes' names, the bank, the MIDI settings (`None` without the `midi`
 feature), the language and the views folder, each already worded by the app. A click is a
 `SideHit`; a practice aid or switch is `SideHit::Control(ControlHit)`, what its key does.
 
 `parts::PartsLayout` lays out the Parts panel in the same place, from a `PartsView`: the parts
 (`PartLine`), the cursor, whether Show every part is on, whether Reset is armed, the view put
-back, whether the song is by channel (`None` for a song with no curation to switch from), how many columns there are, and
+back, whether the song is by channel (`None` for a song with no curation to switch from), how many lanes there are, and
 whether it is pinned (`None` with a mouse, where there is no Pin). A part's **role**
 (`parts::Role`) folds the app's two switches into one choice: I play (played and muted), Shown
 (played), Heard (neither) and Off (muted only); `Role::switches` turns it back. Each row has a
 number square in the part's color, its light, its kind picture, its name with the sung note, the
-roles as a segmented choice, Solo, and the column chip in the column's `Screen::COLUMN_COLORS` color.
-The chip shows only with several columns, but its room is kept on every row so the columns line
-up. A click on it opens the **column picker** (`PartsView::column_open`, a `ColumnOf`): the
-columns there are in the grid's shape, each cell filled with its `Screen::column_color` and
+roles as a segmented choice, Solo, and the lane chip in the lane's `Screen::LANE_COLORS` color.
+The chip shows only with several lanes, but its room is kept on every row so the lanes line
+up. A click on it opens the **lane picker** (`PartsView::lane_open`, a `LaneOf`): the
+lanes there are in the grid's shape, each cell filled with its `Screen::lane_color` and
 labelled with its number, the one it stands on ringed, hung from the chip's own rect in the
 scrolled `rows` layer and flipped above it where the foot of the panel leaves no room. It answers
-`PartsHit::ColumnPick`, and anything off it `PartsHit::ColumnClose`; it shares `PartsLayout::picker`
+`PartsHit::LanePick`, and anything off it `PartsHit::LaneClose`; it shares `PartsLayout::picker`
 with the grid picker, each carrying its own `Picker::close`, so only one is ever open.
 
 The panel always fits the window, within limits. `PartsLayout::density` picks the roomiest
@@ -363,84 +363,85 @@ where the name starts to the left of the row's buttons, the part's color mixed t
 `theme::STAGE`. `Compact`
 is wider (460 or 480 points), never more than 60% of the window, so the names keep their room.
 Past it the rows scroll (`max_scroll`, `scroll_to` to keep a part in view). Over the rows is
-the grid picker; under them, Reset ("Sure?" while armed) and Views (with
-the view's name once one is put back), and at the foot the By channel switch. The header has the
+the grid picker; under them, Reset ("Sure?" while armed) and Rotate (`Glyph::Rotate`, a disabled chip with one lane; the
+Views button is on the Lanes panel, `lanes.rs`, as `LanesHit::Views` over the lane cards, the full
+width, naming the view put back from `LanesView::view`), and at the foot the By channel switch. The header has the
 title, the timelines
 button (`PartsHit::Timelines`, `Glyph::Timelines`), a Pin chip and Close.
 A width button (`PartsHit::Slim`, `Glyph::Narrower` or `Glyph::Wider`) sits beside Close.
 `PartsView::slim` lays out the slim panel (270 or 320 points, never `Full`; `SLIM_AT_FIRST` makes
 it the first run's panel on a tablet or a phone): the grid bar,
-rows of number, light, name, the column chip and one button drawn as the part's role, in the
+rows of number, light, name, the lane chip and one button drawn as the part's role, in the
 role's color (`Style::SegmentTint`) and carrying `PartsHit::Open(index)`, with a `Glyph::Solo`
 picture beside the light while the part is soloed; the name is no button, so a click on it falls
 through to the row's own `PartsHit::Select`. Then the
 buttons under them as pictures (`PartsHit::OpenEvery` first, `Glyph::Expand`, or `Glyph::Collapse`
-once `parts::all_opened`, then `Glyph::Restart` and `Glyph::Views`), the pin as a picture, the
+once `parts::all_opened`, then `Glyph::Restart` and `Glyph::Rotate`), the pin as a picture, the
 header's own buttons kept, and no By channel. Each part in `PartsView::opened` is taller by `opened_h`, a line under
-its name holding the four roles as pictures (`RowLayout::roles`) and Solo at its right; the column
+its name holding the four roles as pictures (`RowLayout::roles`) and Solo at its right; the lane
 chip is not repeated there, since it is on the row itself. A right-click on that button, or a long
 press on it, is `App::toggle_solo` instead: `App::parts_right_click` takes `PartsHit::Open`, and
 `App::long_press` asks the panel for its hit before the screen under it, so a press on any other
 row does nothing rather than reaching Show every part.
 `SidePanelLayout::new` takes `(id, over)`: the app passes the Parts panel's pin for every panel. Show every part is the app's `Loaded::play_all`, and `Loaded::every_alone` with it for
-`Every::Alone`; a click on its button turns it on beside the columns or off, a right-click alone
+`Every::Alone`; a click on its button turns it on beside the lanes or off, a right-click alone
 or off; on a touch screen a tap is the click and a long press (`touch::LONG_PRESS`, fired while
 the finger is down by `App::long_press`) the right-click. `Loaded::shown`
-sets `Shown::every` while it is on, and passes no part played while it is alone, and the screen draws a column of its own, first, with every
-part on it (labeled 0, *Every part*, and framed in `EVERY_COLOR` by `draw_column_frame` while
-other columns show), the parts' own columns after it as played. `Place` keeps a
-part's own column (`own`) apart from where it falls on the screen (`column`, one more with the
-every column); `sort_notes` gives the every column a list of its own; its drums are in it only where the every
-column is itself a column of drums, since a column of keys has no tracks for them. With no part played the every column is alone on the screen, the
-parts' own columns being all empty (`columns_kept`), so it takes the whole width.
+sets `Shown::every` while it is on, and passes no part played while it is alone, and the screen draws a lane of its own, first, with every
+part on it (labeled 0, *Every part*, and framed in `EVERY_COLOR` by `draw_lane_frame` while
+other lanes show), the parts' own lanes after it as played. `Place` keeps a
+part's own lane (`own`) apart from where it falls on the screen (`lane`, one more with the
+every lane); `sort_notes` gives the every lane a list of its own; its drums are in it only where the every
+lane is itself a lane of drums, since a lane of keys has no tracks for them. With no part played the every lane is alone on the screen, the
+parts' own lanes being all empty (`lanes_kept`), so it takes the whole width.
 
-**The grid** (`Shown::every_grid`, the app's `App::every_grid`) replaces the every column, alone
-or beside the columns played: `Screen::grid_cells` groups the parts with notes by `PartKind` (`Screen::part_kinds`,
+**The grid** (`Shown::every_grid`, the app's `App::every_grid`) replaces the every lane, alone
+or beside the lanes played: `Screen::grid_cells` groups the parts with notes by `PartKind` (`Screen::part_kinds`,
 from each part's program, kept by `for_song`) in `GRID_ORDER`, and `grid_rects` lays the boxes out
 in whole pixels. `Screen::grid_layout` settles the shape in the room the grid has
-(`grid_room`: the whole stage alone, else the every column's share, at least `GRID_BESIDE`) and
+(`grid_room`: the whole stage alone, else the every lane's share, at least `GRID_BESIDE`) and
 then trims the width to what the boxes' keys need (`grid_box_width` against `max_white`), which
 `Screen::grid_width` gives; `grid_area` is the room left under the lyrics row and over the grid's
 own row of pads. A box's keys are shorter than a stage's (`grid_keys_h`, held in `keys_h_set`
 while the box is drawn), and a white key is capped against them (`max_white`), so a short box
-keeps its notes falling. Beside, `draw_beside_grid` first draws the columns played right of it as a
-stage of their own (`beside_shown`: no every column, no lyrics), moving their spots to the stage's
+keeps its notes falling. Beside, `draw_beside_grid` first draws the lanes played right of it as a
+stage of their own (`beside_shown`: no every lane, no lyrics), moving their spots to the stage's
 pixels, and `pad_hit` sends a click right of the grid there. `draw_grid` draws the lyrics row once, then each box as a stage of its own:
-`draw_stage` in a viewport of the box with `cell_shown`, the box's parts played on one column,
+`draw_stage` in a viewport of the box with `cell_shown`, the box's parts played on one lane,
 with no lyrics or held chord, so a box gets its own keys and auto-fit from the same code as a
-column. A box's label (`ColumnLabel::chip`) is its kind's name
+lane. A box's label (`LaneLabel::chip`) is its kind's name
 (`screen-grid-*`) and is not named by a click; `note_spots` are moved from the box's pixels to the
 stage's, and `pad_hit` finds the box first; `box_spots` keeps each box's falling area and parts for `grid_box_hit`. The box holding `Overlay::parts_cursor` is framed by
 `draw_inner_frame`.
 
-**Rows of columns** (`Shown::grid`, the app's `App::columns_grid`, read through `App::shape`) are
+**Rows of lanes** (`Shown::grid`, the app's `App::lanes_grid`, read through `App::shape`) are
 the
-same trick as the boxes, over the columns rather than the kinds. `Screen::draw_columns` stands
-between `draw` (and `draw_beside_grid`) and `draw_stage`: `column_rows` chunks the columns kept,
-the every column as `None` first where it shows, and returns `None` while they fit one row, which
+same trick as the boxes, over the lanes rather than the kinds. `Screen::draw_lanes` stands
+between `draw` (and `draw_beside_grid`) and `draw_stage`: `lane_rows` chunks the lanes kept,
+the every lane as `None` first where it shows, and returns `None` while they fit one row, which
 draws as before. Otherwise it fills the room between the rows in `GRID_GAP_COLOR`, draws the
 lyrics row once across the top, and draws each row in a viewport of its own with `row_shown`.
-`row_parts` plays only the parts on the row's columns and moves every other part to the row's
-first column, and `row_shown` sets `Shown::of_row` to the row's own columns, so `columns_kept`
-inside the row drops the other rows' columns, keeps this row's empty ones and gives each of them
+`row_parts` plays only the parts on the row's lanes and moves every other part to the row's
+first lane, and `row_shown` sets `Shown::of_row` to the row's own lanes, so `lanes_kept`
+inside the row drops the other rows' lanes, keeps this row's empty ones and gives each of them
 its own number, color and name; `row_rects` gives the rows an even share of the height
-under the lyrics row, `ROW_GAP` apart. The lyrics go to the row holding the column they have to
-themselves (`lyrics_alone`), and otherwise to no row, since `draw_columns` draws their row itself. `draw_stage`'s last argument is `Inside`: a whole stage
-keeps the lyrics row and labels each column, a `Box` has its kind's label, a `Row` neither. Spots
-are moved from the row's pixels to the stage's, `draw_column_labels` adds to the labels rather
+under the lyrics row, `ROW_GAP` apart. The lyrics go to the row holding the lane they have to
+themselves (`lyrics_alone`), and otherwise to no row, since `draw_lanes` draws their row itself. `draw_stage`'s last argument is `Inside`: a whole stage
+keeps the lyrics row and labels each lane, a `Box` has its kind's label, a `Row` neither. Spots
+are moved from the row's pixels to the stage's, `draw_lane_labels` adds to the labels rather
 than clearing them (`draw` clears them each frame), and `pad_hit` finds the row first.
 `box_lookahead` shortens a row's lookahead as it does a box's.
 
-A column of drums takes a row like any other and falls in it. The columns of a row, and of a box
-of the grid, are framed by `draw_column_frame` in `ROW_COLUMN_FRAME`, from the top of the stage to
+A lane of drums takes a row like any other and falls in it. The lanes of a row, and of a box
+of the grid, are framed by `draw_lane_frame` in `ROW_LANE_FRAME`, from the top of the stage to
 its foot, keys included. The line notes reach and the hit line are drawn span by span, over the
-keyboards drawn and the columns of drums' tracks (`Stage::strips`) rather than across the whole
+keyboards drawn and the lanes of drums' tracks (`Stage::strips`) rather than across the whole
 width.
 
 In the Parts panel, `grid_bar` lays the bar out into `PartsLayout::head`, a layer of its own under
 the header: the *Grid* label, and right of it a `Style::Plain` chip carrying `PartsHit::GridOpen`,
 on which the shape is drawn small (`chip_cell`, `chip_gap`, `chip_side`; a lit cell is
-`theme::ACCENT`, the rest `theme::LINE`). The bar is a line high (`columns_h`), and the rows are
+`theme::ACCENT`, the rest `theme::LINE`). The bar is a line high (`lanes_h`), and the rows are
 laid out under it and clipped to `PartsLayout::body`, which starts below it, so the bar stays where
 it is while they scroll and `content_h` counts only the rows.
 
@@ -448,8 +449,8 @@ it is while they scroll and `content_h` counts only the rows.
 (`grid_cell`, `grid_gap`, `grid_side`; a cell is 32 points on a touch screen, where it is tapped,
 and 16 under a mouse) on a `theme::RAISED` box hung under the chip and kept inside the panel, into
 `PartsLayout::picker`, drawn last of all so it lies over the rows. Each cell is a `Style::Cell`
-button carrying `PartsHit::Grid { row, column }`, from 1, which says where the cell lies rather
-than a shape, and is on where a column stands on it (`Grid::on`, straight off `PartsView::grid`:
+button carrying `PartsHit::Grid { row, lane }`, from 1, which says where the cell lies rather
+than a shape, and is on where a lane stands on it (`Grid::on`, straight off `PartsView::grid`:
 the picker draws the shape it is given, with nothing to work out). While it is open
 `PartsLayout::hit` answers from it alone: a cell, or `PartsHit::GridClose` anywhere else, which the
 app turns into closing it and nothing more (`App::parts_grid_open`, kept across a cell's own click,
@@ -458,33 +459,33 @@ picker's own rectangle. Nothing in the bar is measured against the panel's width
 `content_height` takes only the density and `density` and `width_for` take neither the text nor the
 locale.
 
-**The grid itself** is `pm_display::Grid` (`grid.rs`), the columns on each row from the top, kept
+**The grid itself** is `pm_display::Grid` (`grid.rs`), the lanes on each row from the top, kept
 whole by `Grid::new`: no empty row, no row wider than `GRID_SIDE`, no more rows than that, and no
-more columns than `Screen::MAX_COLUMNS`. `Grid::toggle` is the whole of the picker's behavior, a
+more lanes than `Screen::MAX_LANES`. `Grid::toggle` is the whole of the picker's behavior, a
 cell lit or put out; `Grid::of(count, across)` builds one from a count and a width, which is what
-`--columns-per-row` and a view or settings file written before the grid carry; `Grid::holding`
-makes a grid hold a given count, keeping its width. The app knows it as `ColumnGrid`, since
+`--lanes-per-row` and a view or settings file written before the grid carry; `Grid::holding`
+makes a grid hold a given count, keeping its width. The app knows it as `LaneGrid`, since
 `Grid` there is the song browser's.
 
 `App::grid_cell` toggles the cell and hands the result to `App::set_grid`, where
-`Loaded::set_columns` refuses a shape with no room for `Loaded::columns_in_use` unless `force`
-(the right-click, `App::parts_right_click`), which takes the columns away one at a time so
-`remove_column` moves their parts; `Grid::holding` then settles the shape on the count the song
+`Loaded::set_lanes` refuses a shape with no room for `Loaded::lanes_in_use` unless `force`
+(the right-click, `App::parts_right_click`), which takes the lanes away one at a time so
+`remove_lane` moves their parts; `Grid::holding` then settles the shape on the count the song
 ended up with. Nothing is said about the shape, which the picker, the chip and the screen all
-draw; `columns-grid-moved` is said only where parts moved off a column, and `App::close_grid` just
+draw; `lanes-grid-moved` is said only where parts moved off a lane, and `App::close_grid` just
 closes the picker. `App::shape` keeps
-the stored grid holding the song's columns after Alt+`-` and Alt+`=` (`App::change_columns`),
-`view_grid` does the same for the shape a view carries. `Loaded::step_column` and
-`Loaded::step_lyrics_column` walk every column there is, empty ones included.
+the stored grid holding the song's lanes after Alt+`-` and Alt+`=` (`App::change_lanes`),
+`view_grid` does the same for the shape a view carries. `Loaded::step_lane` and
+`Loaded::step_lyrics_lane` walk every lane there is, empty ones included.
 
-Each picture in a column's label is an `Icon` (the part's number, its kind and ink);
-`draw_column_number` returns where it drew each, kept in `Screen::icon_spots` (moved to the stage's
-pixels for a box) for `Screen::icon_hit`, which the app checks before `column_label_hit` and
+Each picture in a lane's label is an `Icon` (the part's number, its kind and ink);
+`draw_lane_number` returns where it drew each, kept in `Screen::icon_spots` (moved to the stage's
+pixels for a box) for `Screen::icon_hit`, which the app checks before `lane_label_hit` and
 answers as a click on the part's notes (`App::show_part`). Auto-fit keeps the sections of up to `FITTED_KEPT`
 choices of parts, as the boxes ask for theirs every frame. With `Shown::grid_speed`,
 `box_lookahead` shortens a box's lookahead by its falling area against the stage's;
 `draw_grid` sets it in `Screen::box_lookahead_us` around the box's `draw_stage`, and every reader
-of the lookahead goes through `Screen::lookahead`, a row of columns included. Auto-fit's sections
+of the lookahead goes through `Screen::lookahead`, a row of lanes included. Auto-fit's sections
 are kept by lookahead too. A click is a `PartsHit`, worked out from the same
 layout that draws it.
 
@@ -514,11 +515,11 @@ or the hint) or `Outside`.
 `Overlay::help` (`HelpSheet`: a title, `HelpSection`s of `(keys, words)`, and the page shown) is
 drawn over the screen below the title, in the font's full size. The `help` module lays it out with
 no drawing (`HelpLayout`), so a click is found from the layout that draws it: one column is as
-wide as the widest keys plus the widest words, as many columns as the width holds (at most four),
-and as many rows as the height holds. Sections flow down the columns; a section starts a new
+wide as the widest keys plus the widest words, as many lanes as the width holds (at most four),
+and as many rows as the height holds. Sections flow down the lanes; a section starts a new
 column unless its heading and three of its keys fit, one carried on into the next column has
 its heading repeated there, marked "(more)" in the sheet's language, and never carries one key on alone. What does not fit goes on further pages. The panel
-takes the most columns and rows of any page, so it keeps its size as the pages turn.
+takes the most lanes and rows of any page, so it keeps its size as the pages turn.
 `Screen::help_pages` says how many pages a frame size gives, for the app to turn them round, and
 `Screen::help_hit` whether a click is on the sheet. The app fills the
 sheet (`keys_sheet`), with
@@ -574,7 +575,7 @@ debug C runtime and break the link. Complex-script shaping and SVG glyphs are no
   The title row also carries "Open a file" and "Folder" (`BrowserHit::OpenFile` and `Folders`,
   each shown when `BrowserFrame::open_file` / `open_folder` says so).
   As a table they are one column of lines (`columns` gives the title, artist, play, sing, length
-  and parts columns), under a line naming the columns. The songs lie in as many columns as fit 340
+  and parts lanes), under a line naming the lanes. The songs lie in as many lanes as fit 340
   points each (`cols`) and as many whole lines as fit (`rows`); each row is at least the touch
   target high. `hit(count, x, y)` gives a `BrowserHit`: the search field, its clear cross, a
   filter, a song or its star by its place in view, or Back.

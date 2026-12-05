@@ -40,15 +40,15 @@ pub struct Controls {
     /// Whether a packaged song's parts are grouped by channel rather than curated, its button
     /// lit; `None` for a loose file, whose parts are already by channel, which has no button.
     pub by_channel: Option<bool>,
-    /// How many columns there are.
-    pub columns: u8,
+    /// How many lanes there are.
+    pub lanes: u8,
     /// Whether the song is playing: the transport button shows Pause, else Play.
     pub playing: bool,
     /// Whether the chords a song marks are drawn over its lyrics.
     pub chords: bool,
-    /// Which chords the columns show, the button saying which and lit unless none.
+    /// Which chords the lanes show, the button saying which and lit unless none.
     pub roll_chords: RollChords,
-    /// Whether a line falls across the columns at every beat.
+    /// Whether a line falls across the lanes at every beat.
     pub beat_lines: bool,
     /// Whether the row of drum pads is shown whenever the song has drums.
     pub drums_always: bool,
@@ -100,22 +100,22 @@ pub enum ControlHit {
     Seek(u64),
     /// A packaged song's parts by channel or curated, as `C`.
     ByChannel,
-    /// One column fewer, as Alt+`-`.
-    FewerColumns,
-    /// One column more, as Alt+`=`.
-    MoreColumns,
-    /// Every part to the next column, the last column's to the first, as Alt+`]`.
-    RotateColumns,
+    /// One lane fewer, as Alt+`-`.
+    FewerLanes,
+    /// One lane more, as Alt+`=`.
+    MoreLanes,
+    /// Every part to the next lane, the last lane's to the first, as Alt+`]`.
+    RotateLanes,
     /// The song's views, as `V`.
     Views,
     /// The Settings list, as Ctrl+`,`.
     Settings,
     /// The chords a song marks drawn over its lyrics or not, as the Settings list's line.
     Chords,
-    /// The next source of the chords on the columns, as the Settings list's line; a
+    /// The next source of the chords on the lanes, as the Settings list's line; a
     /// right-click steps back.
     RollChords,
-    /// A line across the columns at every beat or not, as the Settings list's line.
+    /// A line across the lanes at every beat or not, as the Settings list's line.
     BeatLines,
     /// The row of drum pads always shown or only under the all-parts grid, as `D`.
     DrumTracks,

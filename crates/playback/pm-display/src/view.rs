@@ -47,7 +47,7 @@ pub struct Frame<'a> {
     /// Whether, with [`Frame::names`], a note repeating its key from the chord before it in its
     /// part is named too; off, only the first of such a run is.
     pub repeated_names: bool,
-    /// Where the chords' names are drawn over this column (`roll_chords::name_boxes`), their
+    /// Where the chords' names are drawn over this lane (`roll_chords::name_boxes`), their
     /// plates included. They are drawn after the notes, so a note whose own letter would fall
     /// under one of them is drawn without it: the chord's name is the one that must be read.
     pub chord_labels: &'a [FRect],
@@ -562,8 +562,8 @@ fn under_chord_label(frame: &Frame, text: &str, rect: FRect) -> bool {
 const CHORD_US: u64 = 30_000;
 
 /// Where `note`, on the key at `span`, falls in `frame`, in pixels.
-/// The boxes [`PianoRoll`] draws for `notes` on `frame`'s column in one pass, `keys`: every
-/// pitched note still falling or sounding on a key the column shows. The white keys' notes are
+/// The boxes [`PianoRoll`] draws for `notes` on `frame`'s lane in one pass, `keys`: every
+/// pitched note still falling or sounding on a key the lane shows. The white keys' notes are
 /// drawn first, so a black key's box is on top where they meet.
 pub(crate) fn pass_boxes<'a>(
     frame: &'a Frame,
@@ -1161,7 +1161,10 @@ mod tests {
         }
         // Left to right in the order of their tracks, so the drums stay where they were.
         let tracks = DrumSound::ALL.map(DrumSound::track);
-        assert!(tracks.is_sorted_by_key(|track| *track as usize), "{tracks:?}");
+        assert!(
+            tracks.is_sorted_by_key(|track| *track as usize),
+            "{tracks:?}"
+        );
         let strip = DrumStrip {
             x: 0.0,
             track_w: 40.0,

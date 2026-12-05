@@ -6,15 +6,15 @@
 //! With chords on, the chord symbols the song marks are drawn in a smaller line
 //! above the words, each over the syllable sung when it starts, as a lead sheet writes them.
 //!
-//! On a column of their own (the Lyrics line alone on a column) they are drawn as KaraokeMachine
-//! draws them: two rows, one above the other, each line centered and shrunk to fit the column's
+//! On a lane of their own (the Lyrics line alone on a lane) they are drawn as KaraokeMachine
+//! draws them: two rows, one above the other, each line centered and shrunk to fit the lane's
 //! width, the even lines on the first row and the odd on the second
-//! ([`draw_lyrics_column`]).
+//! ([`draw_lyrics_lane`]).
 //!
 //! [`visible`] decides which lines are due and how far the wipe has gone, [`arrange`] where
-//! each goes in the row, [`fit`] where and how large in a column, and [`chords_over`] where a
+//! each goes in the row, [`fit`] where and how large in a lane, and [`chords_over`] where a
 //! line's chords go over it, with no SDL, so each is tested on its own; [`draw_lyrics`] and
-//! [`draw_lyrics_column`] turn that into pixels, measuring each syllable so the wipe stays on the
+//! [`draw_lyrics_lane`] turn that into pixels, measuring each syllable so the wipe stays on the
 //! words.
 
 use pm_song::{ChordMark, LyricLine, Song};
@@ -319,11 +319,11 @@ fn draw_two_rows(
     Ok(())
 }
 
-/// Draws the lyrics of `song` at `now_us` in `rect`, a column they have to themselves:
+/// Draws the lyrics of `song` at `now_us` in `rect`, a lane they have to themselves:
 /// KaraokeMachine's two rows, a little above the middle, the even lines on the first and the odd
 /// on the second, so a line keeps its row from waiting to sung. Each line is centered and shrunk
-/// on its own to the column's width, so a long line never shrinks the other.
-pub fn draw_lyrics_column(
+/// on its own to the lane's width, so a long line never shrinks the other.
+pub fn draw_lyrics_lane(
     canvas: &mut WindowCanvas,
     view: LyricsView,
     song: &Song,
@@ -335,7 +335,7 @@ pub fn draw_lyrics_column(
     canvas.fill_rect(rect)?;
     let chords = view.chords && !song.chord_marks.is_empty();
     let row_h = one_row_height(view.font, chords);
-    // Both rows together, their middle at two fifths of the column, where the eye rests.
+    // Both rows together, their middle at two fifths of the lane, where the eye rests.
     let block = 2.0 * row_h;
     let first = (rect.y + rect.h * 0.4 - block / 2.0).max(rect.y);
     draw_two_rows(canvas, view, song, now_us, rect, first)
@@ -572,10 +572,10 @@ mod tests {
     }
 
     #[test]
-    fn a_line_on_a_column_is_centered_and_shrunk_only_to_fit() {
-        // Narrower than the column: centered, its own size.
+    fn a_line_on_a_lane_is_centered_and_shrunk_only_to_fit() {
+        // Narrower than the lane: centered, its own size.
         assert_eq!(fit(100.0, 300.0), (100.0, 1.0));
-        // Wider than the column less its margins: shrunk to them.
+        // Wider than the lane less its margins: shrunk to them.
         let (at, scale) = fit(536.0, 300.0);
         assert!((scale - 0.5).abs() < 1e-6);
         assert!((at - MARGIN).abs() < 1e-4);

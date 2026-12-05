@@ -5,7 +5,7 @@
 keys-title = Teclas
 keys-section-playing = Tocando
 keys-section-parts = Partes
-keys-section-columns = Colunas
+keys-section-lanes = Pistas
 keys-section-practice = Estudo
 keys-section-view = Visual
 keys-section-midi = MIDI
@@ -29,14 +29,14 @@ keys-unsolo-all = tirar todo solo
 keys-reset-parts = zerar as partes
 keys-grouping = curadas / por canal
 keys-views = as visões da música
-keys-next-column = parte para a próxima coluna
-keys-new-column = parte para uma coluna nova
-keys-picked-next-column = parte escolhida, próxima coluna
-keys-picked-new-column = parte escolhida, coluna nova
-keys-fewer-more-columns = menos / mais colunas
-keys-rotate-columns = girar as colunas
-keys-all-first-column = toda parte na coluna 1
-keys-name-column = dar nome à coluna da parte escolhida
+keys-next-lane = parte para a próxima pista
+keys-new-lane = parte para uma pista nova
+keys-picked-next-lane = parte escolhida, próxima pista
+keys-picked-new-lane = parte escolhida, pista nova
+keys-fewer-more-lanes = menos / mais pistas
+keys-rotate-lanes = girar as pistas
+keys-all-first-lane = toda parte na pista 1
+keys-name-lane = dar nome à pista da parte escolhida
 keys-speed = mais lento / mais rápido
 keys-transpose = transpor
 keys-loop = início / fim da repetição
@@ -177,7 +177,7 @@ notice-try-again = Tentar de novo
 notice-download = Baixar
 notice-not-now = Agora não
 
-## As partes e as colunas
+## As partes e as pistas
 
 parts-reset-confirm = Clique em Zerar de novo (ou aperte R) para zerar todas as partes
 parts-reset-confirm-touch = Toque em Recomeçar de novo para zerar todas as partes
@@ -186,22 +186,22 @@ parts-curated = Partes curadas
 parts-by-channel = Partes por canal
 parts-cannot-switch = Não foi possível trocar as partes: { $error }
 parts-loose-by-channel = As partes de um arquivo solto já são por canal
-columns-count = { $count ->
-    [one] Uma coluna
-   *[other] { $count } colunas
+lanes-count = { $count ->
+    [one] Uma pista
+   *[other] { $count } pistas
  }
-columns-no-part = Não há parte { $part }
-columns-alone = A parte { $part } já está sozinha na coluna
-columns-nothing-to-rotate = Uma coluna: nada para girar
-columns-at-most = No máximo { $count } colunas
-columns-grid-moved = As partes nas colunas retiradas foram movidas
-columns-grid-in-use = { $count } colunas em uso; clique com o botão direito na célula para tirá-las
-columns-at-least = Pelo menos uma coluna
-columns-rotated-left = Colunas giradas para a esquerda
-columns-rotated-right = Colunas giradas para a direita
-columns-all-first = Toda parte na coluna 1
-columns-naming = Nome da coluna { $column }: Enter guarda, Esc desiste
-columns-naming-touch = Nome da coluna { $column }: Return ou um toque fora guarda
+lanes-no-part = Não há parte { $part }
+lanes-alone = A parte { $part } já está sozinha na pista
+lanes-nothing-to-rotate = Uma pista: nada para girar
+lanes-at-most = No máximo { $count } pistas
+lanes-grid-moved = As partes nas pistas retiradas foram movidas
+lanes-grid-in-use = { $count } pistas em uso; clique com o botão direito na célula para tirá-las
+lanes-at-least = Pelo menos uma pista
+lanes-rotated-left = Pistas giradas para a esquerda
+lanes-rotated-right = Pistas giradas para a direita
+lanes-all-first = Toda parte na pista 1
+lanes-naming = Nome da pista { $lane }: Enter guarda, Esc desiste
+lanes-naming-touch = Nome da pista { $lane }: Return ou um toque fora guarda
 
 ## O que uma tecla ou um botão acabou de fazer
 
@@ -228,17 +228,17 @@ notice-lyrics-two-lines-off = Letra em uma linha
 notice-chords-on = Cifras sobre a letra ligadas
 notice-chords-off = Cifras sobre a letra desligadas
 notice-no-chords = Esta música não marca acordes
-notice-roll-chords = Acordes nas colunas: { $value }
+notice-roll-chords = Acordes nas pistas: { $value }
 notice-beat-lines-on = Linhas dos tempos ligadas
 notice-beat-lines-off = Linhas dos tempos desligadas
 notice-hit-line-on = Linha de toque ligada: toque quando a nota a cruza
 notice-hit-line-off = Linha de toque desligada: toque quando a nota chega às teclas
 notice-every-grid-on = Todas as partes: um quadro por tipo de instrumento
-notice-grid-speed-on = Os quadros e as linhas caem tão rápido quanto uma coluna
+notice-grid-speed-on = Os quadros e as linhas caem tão rápido quanto uma pista
 notice-grid-speed-off = Os quadros e as linhas mostram toda a antecipação
-notice-every-grid-off = Todas as partes: uma coluna
-notice-last-chord-on = Último acorde no canto das colunas ligado
-notice-last-chord-off = Último acorde no canto das colunas desligado
+notice-every-grid-off = Todas as partes: uma pista
+notice-last-chord-on = Último acorde no canto das pistas ligado
+notice-last-chord-off = Último acorde no canto das pistas desligado
 notice-played-chord-on = Acorde que você toca nomeado acima das teclas
 notice-played-chord-off = Acorde que você toca sem nome
 notice-chord-split = Mão esquerda abaixo de { $key }

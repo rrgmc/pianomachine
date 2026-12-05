@@ -1,11 +1,11 @@
-//! Chords on the columns, a setting: at each change of chord, a faint line
-//! across the column at the moment the chord starts, falling with the notes so it reaches the
+//! Chords on the lanes, a setting: at each change of chord, a faint line
+//! across the lane at the moment the chord starts, falling with the notes so it reaches the
 //! keyboard as the chord sounds, and the chord's name just above it, in the main text size scaled
 //! to [`NAME_SCALE`], a step below the note names in the falling boxes. The line is drawn before
 //! the notes, under them ([`Layer::Lines`]), so it never crosses a note's box; the name after
 //! them, over them ([`Layer::Names`]), so a long note never hides it.
 //!
-//! **Every name is drawn at the far left of its column**, always in the same place and always at
+//! **Every name is drawn at the far left of its lane**, always in the same place and always at
 //! the same size, on a [`NAME_PLATE`]: a faint, half-clear plate that lifts the name off whatever
 //! falls under it. Nothing is taken from the keys for it, so where a note box reaches the name the
 //! two would meet; the note gives way, not the name. [`name_boxes`] says where the names and their
@@ -13,21 +13,21 @@
 //! letter would fall under one of them.
 //!
 //! The chords come from one of two sources ([`RollChords`]): the song's own chart
-//! ([`Song::chord_marks`], as written, the same on every column), or chords detected from each
-//! part's own notes ([`pm_song::detect_parts`]), a column showing those of the part on it that
+//! ([`Song::chord_marks`], as written, the same on every lane), or chords detected from each
+//! part's own notes ([`pm_song::detect_parts`]), a lane showing those of the part on it that
 //! names chords longest; a detected chord's line at the beat it is named from, or where its notes
 //! are struck ([`pm_song::struck_parts`]). [`placed`] decides, with no SDL, which lines are in view
 //! and which of them have room for their name.
 //!
 //! A chord held long is named again ([`with_repeats`]): at the first bar line at least half the
-//! column's height after its name, and so on while it lasts, the name alone with no line, since the
+//! lane's height after its name, and so on while it lasts, the name alone with no line, since the
 //! chord does not change there. The repeats count from the chord's start, so they keep their bars
-//! as the column falls, and the chord sounding at the keyboard is named on the column above it too.
+//! as the lane falls, and the chord sounding at the keyboard is named on the lane above it too.
 //!
-//! The last chord to reach the keyboard can be named in the column's top-right corner too
+//! The last chord to reach the keyboard can be named in the lane's top-right corner too
 //! ([`last_passed`], [`draw_last`]), another setting: in the main text size, on a dark
 //! plate so it reads over the notes falling under it, and kept until the next chord reaches the
-//! keyboard, so it says what is sounding, or what sounded last, without looking down the column;
+//! keyboard, so it says what is sounding, or what sounded last, without looking down the lane;
 //! but gone [`LINGER_US`] after its chord ends with none after it, as in a break with no notes.
 //!
 //! Beat lines ([`draw_beats`]), another setting, are drawn the same way, before the
@@ -40,13 +40,13 @@ use sdl3::render::{BlendMode, FRect, WindowCanvas};
 use crate::text::Text;
 use crate::view::Frame;
 
-/// Which chords the columns show.
+/// Which chords the lanes show.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum RollChords {
     /// None.
     #[default]
     Off,
-    /// The song's own chart, its chord marks as written, on every column.
+    /// The song's own chart, its chord marks as written, on every lane.
     Chart,
     /// Chords detected from each part's own notes, each line at the beat the chord is named from.
     Detected,
@@ -111,7 +111,7 @@ const PAD: f32 = 3.0;
 /// so it reads without standing out over them. Every name is drawn at this size, however long it
 /// is: a name shrunk to fit a width cannot be read at a glance, which is all a name is for.
 const NAME_SCALE: f32 = 0.7;
-/// The plate under a name on a column: the stage's dark, half-clear, so the notes under it still
+/// The plate under a name on a lane: the stage's dark, half-clear, so the notes under it still
 /// read and the name over it stands away from them.
 const NAME_PLATE: Color = Color::RGBA(12, 14, 22, 170);
 
@@ -128,9 +128,9 @@ pub(crate) enum Layer {
 /// the chord's name.
 pub(crate) type PartMarks = Vec<Vec<(u64, u64, String)>>;
 
-/// The chords detected for each part of `parts`, transposed by `transpose`, as the columns label
+/// The chords detected for each part of `parts`, transposed by `transpose`, as the lanes label
 /// them, by part number: at each change's start, and where each change is struck; and how long
-/// each part names a chord, in microseconds, to choose between the parts on one column.
+/// each part names a chord, in microseconds, to choose between the parts on one lane.
 pub(crate) fn part_marks(
     song: &Song,
     parts: &Parts,
@@ -234,8 +234,8 @@ pub(crate) fn last_passed<S: AsRef<str>>(
         .filter(|name| !name.is_empty())
 }
 
-/// Draws `name` in the top-right corner of `frame`'s column, in `text`'s size, on a [`PLATE`]; not
-/// on a column too narrow for it.
+/// Draws `name` in the top-right corner of `frame`'s lane, in `text`'s size, on a [`PLATE`]; not
+/// on a lane too narrow for it.
 pub(crate) fn draw_last(
     canvas: &mut WindowCanvas,
     text: &Text,
@@ -278,8 +278,8 @@ pub(crate) fn placed<'a>(
         .collect()
 }
 
-/// Where the names of `marks` (by time, as `(start, end, name)`) go on `frame`'s column: each
-/// one's plate, at the column's left, with the name it holds. Drawn over the notes, so
+/// Where the names of `marks` (by time, as `(start, end, name)`) go on `frame`'s lane: each
+/// one's plate, at the lane's left, with the name it holds. Drawn over the notes, so
 /// `Screen::draw_notes` asks for them first and leaves off the letter of a note they cover.
 pub(crate) fn name_boxes<'a, S: AsRef<str>>(
     text: &Text,
@@ -330,7 +330,7 @@ pub(crate) fn beats_in_view(beats: &[Beat], from_us: u64, until_us: u64) -> &[Be
     &beats[first..last.max(first)]
 }
 
-/// Draws a line across `frame`'s column at each beat of `map` in view that a player counts
+/// Draws a line across `frame`'s lane at each beat of `map` in view that a player counts
 /// ([`TempoMap::is_counted`]: a dotted beat in 6/8, 9/8 or 12/8), the bar's first in [`DOWNBEAT`],
 /// the others in [`BEAT`].
 pub(crate) fn draw_beats(
@@ -342,7 +342,7 @@ pub(crate) fn draw_beats(
 }
 
 /// Draws the beat lines of `map` falling in `frame` from `left` to `right`, as [`draw_beats`]
-/// does over a column: the drum strip has them too.
+/// does over a lane: the drum strip has them too.
 pub(crate) fn draw_beats_across(
     canvas: &mut WindowCanvas,
     frame: &Frame,
@@ -361,11 +361,11 @@ pub(crate) fn draw_beats_across(
     Ok(())
 }
 
-/// Draws `layer` of `marks` (by time, as `(start, end, name)`) on `frame`'s column: the lines, or
-/// the names in `text` at [`NAME_SCALE`], each on its [`NAME_PLATE`] at the column's left, where
-/// [`name_boxes`] puts them; a chord held for more than half the column named again at the bars of
+/// Draws `layer` of `marks` (by time, as `(start, end, name)`) on `frame`'s lane: the lines, or
+/// the names in `text` at [`NAME_SCALE`], each on its [`NAME_PLATE`] at the lane's left, where
+/// [`name_boxes`] puts them; a chord held for more than half the lane named again at the bars of
 /// `map` ([`with_repeats`]); with `last`, the chord that last reached the keyboard named in the
-/// column's top-right corner too ([`draw_last`]).
+/// lane's top-right corner too ([`draw_last`]).
 pub(crate) fn draw<S: AsRef<str>>(
     canvas: &mut WindowCanvas,
     (text, layer): (&Text, Layer),

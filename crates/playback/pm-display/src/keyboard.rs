@@ -55,7 +55,7 @@ impl KeyRange {
     }
 
     /// The C at or below `lowest` to the C above `highest`: no wider than the keys need, at least
-    /// one octave. A column's keys beside others, which take only the width of the parts on it.
+    /// one octave. A lane's keys beside others, which take only the width of the parts on it.
     pub fn fitting(lowest: u8, highest: u8) -> Self {
         let (lowest, highest) = (lowest.min(highest), highest.max(lowest).min(127));
         let first = lowest - lowest % 12;

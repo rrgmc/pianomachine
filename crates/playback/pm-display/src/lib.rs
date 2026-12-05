@@ -11,7 +11,7 @@
 //! * [`choices`] draws a small list to pick from over the screen: the MIDI ports, the languages.
 //! * [`help`] lays out and draws the keys sheet, opened over the screen with H.
 //! * [`lyrics`] draws a song's lyrics in a row above the falling notes.
-//! * [`roll_chords`] draws a song's chords across the columns.
+//! * [`roll_chords`] draws a song's chords across the lanes.
 //! * [`browser`] draws the song list.
 //! * [`text`] draws text in a system font, or SDL's debug font when there is none.
 //! * [`words`] holds what the screen says, in each language.
@@ -19,13 +19,13 @@
 pub mod browser;
 pub mod choices;
 pub mod color;
-pub mod columns;
 pub mod controls;
 pub mod frame;
 pub mod grid;
 pub mod help;
 pub mod icon;
 pub mod keyboard;
+pub mod lanes;
 pub mod lyrics;
 pub mod panels;
 pub mod parts;
@@ -46,20 +46,20 @@ pub use crate::browser::{
 };
 pub use crate::choices::{ChoiceHit, ChoiceList};
 pub use crate::color::Scheme;
-pub use crate::columns::{ColumnLine, ColumnsHit, ColumnsLayout, ColumnsPicker, ColumnsView};
 pub use crate::controls::{ControlHit, Controls};
 pub use crate::frame::{Every, FrameHit, FrameView, Notice, PanelId, SongFrame, Transport};
 pub use crate::grid::{GRID_SIDE, Grid};
 pub use crate::help::{HelpSection, HelpSheet};
 pub use crate::icon::set_window_icon;
 pub use crate::keyboard::{KeyRange, Keyboard};
+pub use crate::lanes::{LaneLine, LanesHit, LanesLayout, LanesPicker, LanesView};
 pub use crate::lyrics::LyricsView;
 pub use crate::panels::{
     BankChoices, MidiSettings, PanelState, ScreenOn, SideHit, SidePanelLayout, signed_ms,
 };
 pub use crate::parts::{
-    ColorOpen, ColumnOf, Density, LyricsLine, LyricsPlace, PartsHit, PartsLayout, PartsView,
-    Picker, Role,
+    ColorOpen, Density, LaneOf, LyricsLine, LyricsPlace, PartsHit, PartsLayout, PartsView, Picker,
+    Role,
 };
 pub use crate::roll_chords::RollChords;
 pub use crate::screen::{Overlay, PartKind, PartLine, Screen, Shown};

@@ -5,7 +5,7 @@
 //! are without moving: a name that moves is a name the player has to look for.
 //!
 //! In the accent, which is what is played everywhere else in the app, so it reads apart from the
-//! song's own chords on the columns, which are blue. On a half-clear plate, so the notes about to
+//! song's own chords on the lanes, which are blue. On a half-clear plate, so the notes about to
 //! land under it still read.
 //!
 //! The name itself is [`pm_song::name_held`]'s: the keys held, as they are. What spells no chord

@@ -108,7 +108,7 @@ always); on iOS that is `idleTimerDisabled`.
 - **A tap on the title goes back to the song list**, behind a ‹, as Esc does.
 - **Text input is on only while typing is wanted** (`App::wants_text`, `ON_SCREEN_KEYBOARD`), since
   on a device it raises the on-screen keyboard: the search box once tapped
-  (`BrowserHit::Search`), a column's name, a view's name.
+  (`BrowserHit::Search`), a lane's name, a view's name.
 - **The window is borderless on a device**, which is what makes SDL's UIKit view controller hide
   the status bar over the title.
 - **The renderer is OpenGL ES, not Metal** (`SDL_RENDER_DRIVER`, set in `run` on iOS). Profiled

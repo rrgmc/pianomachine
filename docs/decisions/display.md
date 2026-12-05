@@ -23,29 +23,29 @@ falls](#with-no-part-played-nothing-falls)), and hiding stays gone: a part's rol
 
 ## With no part played, nothing falls
 
-**When the player plays no part, the columns show no notes** (2026-12-03; replaces watch mode,
+**When the player plays no part, the lanes show no notes** (2026-12-03; replaces watch mode,
 which drew the part in focus, and before 2026-12-01 every note of the song, dimmed). A song opens
 with its busiest part played, so an empty screen is something the player asked for, part by part;
-drawing a part they had just taken off the screen read as the switch not working. The columns keep
+drawing a part they had just taken off the screen read as the switch not working. The lanes keep
 their keyboards and stand empty. A
-column whose own parts are none of them played was already drawn empty, so this is the same rule
+lane whose own parts are none of them played was already drawn empty, so this is the same rule
 with nothing left out.
 
 - **Every part can be taken off the screen** (2026-12-03): the last part played is no longer kept,
   so *Heard* and *Off* are refused on no part, and no notice is needed. Until then one part always
   fell ([the layout](interface.md#one-layout-for-the-mouse-and-for-touch)).
-- **With Show every part on and no part played, the every column takes the whole width**
-  (2026-12-03). The parts' own columns would all be empty beside it, each an octave of dimmed
-  keys; the one column that has notes gets the room instead. It is the quickest way to watch a
+- **With Show every part on and no part played, the every lane takes the whole width**
+  (2026-12-03). The parts' own lanes would all be empty beside it, each an octave of dimmed
+  keys; the one lane that has notes gets the room instead. It is the quickest way to watch a
   whole song: Show every part, and no part played.
 
 ## A song opens on the whole song
 
-**A song opens with no part played, Show every part on beside the columns, and so the grid**
+**A song opens with no part played, Show every part on beside the lanes, and so the grid**
 (2026-12-04; replaces opening with the busiest part played, below). Opening a song is mostly
 looking at it first: what instruments it has and how they play together, before choosing what to
-learn. With nothing played the every column is alone on the screen, and drawn as the grid, a box
-per kind of instrument; playing a part brings its column in beside it. The notes are colored by
+learn. With nothing played the every lane is alone on the screen, and drawn as the grid, a box
+per kind of instrument; playing a part brings its lane in beside it. The notes are colored by
 part, as when Show every part is turned on by a click, and the colors before come back when it
 ends. The cursor still starts on the busiest part, so Enter and `0` act on it, and its box is
 framed while the Parts panel is open. Reset goes back to the same. A view put back keeps its own
@@ -60,7 +60,7 @@ roles.
 ## Every part can be a grid, a box per kind of instrument
 
 **A switch draws Show every part as a grid: a box per kind of
-instrument, each with its own keys** (2026-12-04). On one column every part shares one keyboard
+instrument, each with its own keys** (2026-12-04). On one lane every part shares one keyboard
 over the whole song's range, so the bass, the pianos and the strings stack on keys too narrow for
 any of them, told apart only by color. A box per kind gives each its own keyboard fitted to its
 own parts (its own auto-fit too), and its name over it, so the arrangement reads as its sections.
@@ -69,7 +69,7 @@ own parts (its own auto-fit too), and its name over it, so the arrangement reads
   mallets, guitars, bass, strings, voices, brass, winds, synths, effects), so all the pianos
   share a box and all the basses another; a 16-channel song would otherwise be sixteen boxes too
   small to read. A kind with no melodic note in the song has no box. A song of a single kind of
-  melodic instrument keeps the one column, which shows the same.
+  melodic instrument keeps the one lane, which shows the same.
 - **The drums are a row of pads across the foot of the grid, with nothing falling into them**
   (2026-12-04; a strip of tracks down the left of the boxes since 2026-12-05, a box of their own
   since 2026-12-04). The grid is where a player looks for the part to play, and the drums are the
@@ -89,13 +89,13 @@ own parts (its own auto-fit too), and its name over it, so the arrangement reads
     app, so the eye finds them where it expects them, and the boxes' own keyboards are the same
     kind of thing on the same line.
   - **A pad per drum sound where each is wide enough to read, otherwise the six tracks**: the row
-    has the whole width of the grid, which beside a player's columns is still enough for the
-    thirteen a column of drums shows; narrow, it falls back to the six drums those sounds group
+    has the whole width of the grid, which beside a player's lanes is still enough for the
+    thirteen a lane of drums shows; narrow, it falls back to the six drums those sounds group
     into. A pad mutes or solos its drum with a click, as any pad does.
   - **The row is there whatever *Drum pads: always* says** (2026-12-04): a grid that hid the
     drums entirely would be read as a song without them, and a band of pads costs the boxes one
-    line of text. Asked for by that switch, [the screen's own row](#drums-are-a-row-of-pads-and-fall-in-tracks-only-on-a-column-of-their-own)
-    spans the width under the grid and the columns played alike, and the grid draws none of its
+    line of text. Asked for by that switch, [the screen's own row](#drums-are-a-row-of-pads-and-fall-in-tracks-only-on-a-lane-of-their-own)
+    spans the width under the grid and the lanes played alike, and the grid draws none of its
     own.
 - **A box's keys are shorter than a stage's, and its notes narrower** (2026-12-04). A box is read
   to find which instrument a part one hears is on, so what has to be seen in it is notes going
@@ -113,75 +113,75 @@ own parts (its own auto-fit too), and its name over it, so the arrangement reads
     (2026-12-04). A box's keys are capped against their height, so a box given more width than
     that drew its keyboard in the middle of a band of dark, and the grid wore one such band per
     box. The boxes now take the width their keys use, the grid takes the width its boxes use, and
-    the columns played beside it take the rest. A short last row still shares the width among its
+    the lanes played beside it take the rest. A short last row still shares the width among its
     boxes, but no box past the width its keys need. The grid alone keeps the stage it is drawn
-    on: the width it does not use stays empty rather than becoming a column of its own.
+    on: the width it does not use stays empty rather than becoming a lane of its own.
   - **Short keys never make unreadable notes**: a white key is capped against the keys' height,
     so shortening them would narrow the notes without end. The cap holds at the width below which
-    a column calls itself too narrow to read, which a stage's taller keys never reach, so a box
+    a lane calls itself too narrow to read, which a stage's taller keys never reach, so a box
     warns only when it is genuinely narrow.
-- **Beside the columns too** (2026-12-04; only alone the day before): with parts played, the grid
-  takes the every column's place, left of them, an even share of the width with them but at least
-  two fifths, since it holds several boxes. Turning the grid off for every column played was a
+- **Beside the lanes too** (2026-12-04; only alone the day before): with parts played, the grid
+  takes the every lane's place, left of them, an even share of the width with them but at least
+  two fifths, since it holds several boxes. Turning the grid off for every lane played was a
   surprise: the switch says how All parts is drawn, wherever it is.
 - **A switch, remembered** (the View panel's *All parts as a grid*, Shift+A, `--every-grid`), on at
   first since 2026-12-04 (off the day before); the All parts button keeps its three states.
-- **The box of the part under the Parts panel's cursor is framed** as the cursor's column is, in
+- **The box of the part under the Parts panel's cursor is framed** as the cursor's lane is, in
   the same blue, inside the box's edges (the boxes have no gap of their own to frame in), down to
   the keys (2026-12-04).
-- **The columns can be laid out in rows of their own, as a remembered setting**
-  (`--columns-per-row N|all`, *All* at first; 2026-12-04, set with the grid picker since
+- **The lanes can be laid out in rows of their own, as a remembered setting**
+  (`--lanes-per-row N|all`, *All* at first; 2026-12-04, set with the grid picker since
   2026-12-05). Side by
-  side, every column shares one width, so four columns leave each a quarter of the keys. A player
-  who wants two wide columns over two more now sets how many stand on a row, and the rest wrap onto
+  side, every lane shares one width, so four lanes leave each a quarter of the keys. A player
+  who wants two wide lanes over two more now sets how many stand on a row, and the rest wrap onto
   rows under it, each row a stage of its own with its own keys, the lyrics still one row over them.
   *All* keeps the one row the app has always had, so nothing changes until it is asked for. The
   setting is the player's, not the song's: it is remembered like the other View choices, and a view
-  does not carry it. It is independent of *All parts as a grid*: where the every column shows
-  beside the columns played, it is the first of them and wraps with them; where it is a grid, the
-  grid keeps its place and the columns played wrap in the room left.
-- **A column of drums takes a row like any other** (2026-12-04): the rows shared one strip of
+  does not carry it. It is independent of *All parts as a grid*: where the every lane shows
+  beside the lanes played, it is the first of them and wraps with them; where it is a grid, the
+  grid keeps its place and the lanes played wrap in the room left.
+- **A lane of drums takes a row like any other** (2026-12-04): the rows shared one strip of
   drum tracks down their left for a day, so that each row would not draw tracks of its own and show
-  the drums once a row. With [no strip](#drums-are-a-row-of-pads-and-fall-in-tracks-only-on-a-column-of-their-own)
-  there is nothing to share, and a column of drums falls in its own row.
-- **In a row of columns, and in a box of the grid, every column is framed around everything it
+  the drums once a row. With [no strip](#drums-are-a-row-of-pads-and-fall-in-tracks-only-on-a-lane-of-their-own)
+  there is nothing to share, and a lane of drums falls in its own row.
+- **In a row of lanes, and in a box of the grid, every lane is framed around everything it
   holds**, its keys included, in a quiet gray (2026-12-04). Side by side, one line of keys ran
-  across the screen and told the columns apart; in rows and in boxes a column meets a different one
-  under it or beside it, and the thin line between two columns was too little to read. The frame is
+  across the screen and told the lanes apart; in rows and in boxes a lane meets a different one
+  under it or beside it, and the thin line between two lanes was too little to read. The frame is
   drawn only there, so the one-row screen is unchanged.
 - **The line notes reach, and the hit line, are drawn over the keys and the drum tracks alone**
-  (2026-12-04), not across the room left of a column, between two columns or right of the last. A
-  line in the dark belongs to no column, and with the columns in rows or boxes it ran on past the
+  (2026-12-04), not across the room left of a lane, between two lanes or right of the last. A
+  line in the dark belongs to no lane, and with the lanes in rows or boxes it ran on past the
   box it was drawn for.
 - **The hit line is dashed and green, and the line at the keys stays solid and white**
   (2026-12-04). Both lines were pale gray, and so are the note names, the edge of a hit that
   sounds and much else on the stage, so the line to play on did not stand out from the line the
-  notes fall to. Green is used nowhere else on the stage, and the dashes read even on a column too
+  notes fall to. Green is used nowhere else on the stage, and the dashes read even on a lane too
   narrow for the color to tell.
-- **The grid itself is the shape the columns stand in, and a click on a cell toggles it**
-  (*Grid* in the Parts panel, three cells a side; 2026-12-06; replaces the count and the columns a
-  row of the day before, which replaced the *Columns* and *Per row* steppers). The columns were a
-  count and a width, two numbers that cannot say which of two shapes four columns stand in: a row
-  of three with one under it, and a 2 × 2, are both *four columns*. So the picker needed rules to
+- **The grid itself is the shape the lanes stand in, and a click on a cell toggles it**
+  (*Grid* in the Parts panel, three cells a side; 2026-12-06; replaces the count and the lanes a
+  row of the day before, which replaced the *Lanes* and *Per row* steppers). The lanes were a
+  count and a width, two numbers that cannot say which of two shapes four lanes stand in: a row
+  of three with one under it, and a 2 × 2, are both *four lanes*. So the picker needed rules to
   turn a click into that pair, and the rules were what the player met: a click on an empty cell
-  beside a 2 × 2 took a column away rather than adding one, because it filled the rectangle
-  through that cell. The grid is now held as it is drawn, the columns on each row, so there are no
-  rules left: a click lights a cell, and a click on a lit cell puts it out. The columns are the
-  lit cells in reading order, and a column's number is its place among them.
-  - **Three cells a side**, which is exactly [the nine columns there can
-    be](#busy-parts-can-fall-on-columns-of-their-own); a column's number stays one digit and the
-    nine column colors are unchanged.
+  beside a 2 × 2 took a lane away rather than adding one, because it filled the rectangle
+  through that cell. The grid is now held as it is drawn, the lanes on each row, so there are no
+  rules left: a click lights a cell, and a click on a lit cell puts it out. The lanes are the
+  lit cells in reading order, and a lane's number is its place among them.
+  - **Three cells a side**, which is exactly [the nine lanes there can
+    be](#busy-parts-can-fall-on-lanes-of-their-own); a lane's number stays one digit and the
+    nine lane colors are unchanged.
   - **A row is filled from the left, and no row is empty above a full one** (2026-12-06): the
-    columns are a prefix of the cells in reading order, so there is no hole for the stage to
-    reserve room for and no column standing nowhere. Lighting a cell fills its row out to it, and
+    lanes are a prefix of the cells in reading order, so there is no hole for the stage to
+    reserve room for and no lane standing nowhere. Lighting a cell fills its row out to it, and
     a cell below the last row lands on the first row with nothing on it. Putting a cell out takes
     the rest of its row with it, and the row itself where it was the first cell on it, the rows
     under it staying where they are. So *2 + 2* and a click on the cell beside the first row is
-    *3 + 2*, five columns, and a click on the last lit cell of *2 + 2* is *2 + 1*. The last column
+    *3 + 2*, five lanes, and a click on the last lit cell of *2 + 2* is *2 + 1*. The last lane
     standing is never put out.
   - **A row of its own width is a shape the picker can now reach**, which is what the pair could
-    not hold: *3 + 1 + 3* is as pickable as *3 + 3*. More than three columns on one row is still
-    never offered, since side by side a fourth column leaves each a quarter of the keys, which is
+    not hold: *3 + 1 + 3* is as pickable as *3 + 3*. More than three lanes on one row is still
+    never offered, since side by side a fourth lane leaves each a quarter of the keys, which is
     what the rows were added for.
   - **The picker stays open while the shape is edited** (2026-12-04): a shape takes as many clicks
     as it takes cells, and closing on the first would make the second a reopening. The chip closes
@@ -190,15 +190,15 @@ own parts (its own auto-fit too), and its name over it, so the arrangement reads
     closed, from 2026-12-04, and one was said for every click before that). Three things draw the
     shape as it is picked, the picker, the chip and the screen itself, so a notice could only
     repeat them, and reading one aloud takes a shape that is plain to look at and puts it in
-    words: *5 columns, in rows of 3 + 2* says less than the five lit cells do. The parts moving
-    off a column is the one thing a click can do that none of the three shows, so that notice
-    stays (`columns-grid-moved`), and so does the refusal that names how many columns are in
+    words: *5 lanes, in rows of 3 + 2* says less than the five lit cells do. The parts moving
+    off a lane is the one thing a click can do that none of the three shows, so that notice
+    stays (`lanes-grid-moved`), and so does the refusal that names how many lanes are in
     use.
   - **The picker opens from a chip, over the rows** (2026-12-05; it stood open in the panel
     until then, and closed on a click until it became an editor). Even at 106 points a side the picker took
     a part's row and more from a panel that is a third of an iPad's screen, for a control set once
     a song. So the bar is a line: the *Grid* label, and at its right a chip drawing the shape the
-    columns stand in, small. A click opens the picker under the chip, over the rows; picking a cell
+    lanes stand in, small. A click opens the picker under the chip, over the rows; picking a cell
     sets the shape and closes it, and a click anywhere else closes it and does nothing more, as a
     click off a menu does. The shape is still read at a glance, since the chip draws it.
   - **The grid bar stays put while the parts scroll** (2026-12-05). It is laid out under the
@@ -211,80 +211,80 @@ own parts (its own auto-fit too), and its name over it, so the arrangement reads
     tap that falls short lands in a gap and does nothing rather than picking the cell beside it.
     This is the one place in the panel under the touch target, and it is a choice that is undone
     by picking again.
-  - **The grid never has fewer cells than the columns in use; a right-click takes them away all
-    the same** (2026-12-05). A click that collapsed every part onto column 1 would cost a song's
-    whole arrangement, and the first answer to it, a grid that kept the columns it no longer
-    showed, hid state the player could not see: a part would sit on a column that was nowhere on
-    the screen. So a left-click on a cell with no room for the columns in use is refused, saying
+  - **The grid never has fewer cells than the lanes in use; a right-click takes them away all
+    the same** (2026-12-05). A click that collapsed every part onto lane 1 would cost a song's
+    whole arrangement, and the first answer to it, a grid that kept the lanes it no longer
+    showed, hid state the player could not see: a part would sit on a lane that was nowhere on
+    the screen. So a left-click on a cell with no room for the lanes in use is refused, saying
     how many are in use, and a right-click on that cell does it anyway, moving the parts off the
-    columns it takes as Alt+`-` does. Nothing is remembered and nothing is hidden: what the grid
-    shows is every column there is. Rotating settles a part past the columns onto the last one,
-    since it trades the places of the columns drawn.
+    lanes it takes as Alt+`-` does. Nothing is remembered and nothing is hidden: what the grid
+    shows is every lane there is. Rotating settles a part past the lanes onto the last one,
+    since it trades the places of the lanes drawn.
   - **A shape the picker cannot draw is drawn as the nearest it can**: the flags and a view may
     still carry any count, and the panel approximates rather than refusing to show it.
-  - **A column added or taken away keeps the width the player picked** (2026-12-06; the rows were
-    evened out until then): a column added to a row of three stands under it, *3 + 1*, rather than
+  - **A lane added or taken away keeps the width the player picked** (2026-12-06; the rows were
+    evened out until then): a lane added to a row of three stands under it, *3 + 1*, rather than
     becoming *2 + 2*. The shape is the player's, so what was asked for is what is kept. Only a
-    width that cannot hold the columns in three rows gives way, and then the columns stay as wide
+    width that cannot hold the lanes in three rows gives way, and then the lanes stay as wide
     as they can.
-  - **`--columns-per-row` is a width, not a shape** (2026-12-06): the flag and a settings file
+  - **`--lanes-per-row` is a width, not a shape** (2026-12-06): the flag and a settings file
     written before the grid was kept say how wide a row is, and the rows that width needs are
     found once a song is open. *all* is as wide as a row reaches, which is three.
-- **A column is drawn because it is there, not because a part stands on it** (2026-12-04; a
-  column with nothing on it was left out of the screen until then, though it was still counted).
-  How many columns there are is now the player's own, picked on the grid, so an empty column is
+- **A lane is drawn because it is there, not because a part stands on it** (2026-12-04; a
+  lane with nothing on it was left out of the screen until then, though it was still counted).
+  How many lanes there are is now the player's own, picked on the grid, so an empty lane is
   room they made and expect to see. Hidden, it made the picker lie twice over: picking a 2 × 2
-  grid changed nothing on the screen until a part was moved, and moving a part to an empty column
-  looked like making a column rather than filling one. Every column there is, is drawn and shares
+  grid changed nothing on the screen until a part was moved, and moving a part to an empty lane
+  looked like making a lane rather than filling one. Every lane there is, is drawn and shares
   the width; the way back is to cut it on the picker, which costs one click. This holds with the
   drums alone on the screen too (2026-12-04; they kept the screen to themselves until then, the
-  other columns dropped so no keyboard would be drawn for a column played in none). Dropping them
+  other lanes dropped so no keyboard would be drawn for a lane played in none). Dropping them
   collapsed the grid the moment the last melodic part went off, and a drum part moved from one
-  column to the next was not seen to move, since the only column drawn was its own wherever it
-  stood. An empty column of keys is room the player made, which is as true with drums playing as
+  lane to the next was not seen to move, since the only lane drawn was its own wherever it
+  stood. An empty lane of keys is room the player made, which is as true with drums playing as
   without.
-- **A step walks every column there is, empty ones included** (2026-12-04; it walked only [the
-  columns in use and the first empty one after
-  them](#a-column-chip-walks-only-the-columns-in-use-and-the-first-empty-one-after-them) until
-  then). That cap was written while [a column with nothing on it was left out of the
-  screen](#a-column-is-drawn-because-it-is-there-not-because-a-part-stands-on-it): walking into
-  one meant walking off the screen. Now every column there is, is drawn, so an empty column is a
+- **A step walks every lane there is, empty ones included** (2026-12-04; it walked only [the
+  lanes in use and the first empty one after
+  them](#a-lane-chip-walks-only-the-lanes-in-use-and-the-first-empty-one-after-them) until
+  then). That cap was written while [a lane with nothing on it was left out of the
+  screen](#a-lane-is-drawn-because-it-is-there-not-because-a-part-stands-on-it): walking into
+  one meant walking off the screen. Now every lane there is, is drawn, so an empty lane is a
   place the player made and can see, and a step that skipped it would put half the grid out of
   reach of the keyboard and the role button. **Alt** with a number, **Alt+Enter** and a second
-  click on *I play* or *Shown* now go 1, 2, 3 and round to 1 in a three-column grid, whatever
-  stands on them. A step still makes no column: it never reaches past the count the grid picker
+  click on *I play* or *Shown* now go 1, 2, 3 and round to 1 in a three-lane grid, whatever
+  stands on them. A step still makes no lane: it never reaches past the count the grid picker
   set.
-- **A column chip walks only the columns in use, and the first empty one after them** (2026-12-05).
+- **A lane chip walks only the lanes in use, and the first empty one after them** (2026-12-05).
   A grid is a room to fill, not a count to step through: in a 3 × 3 grid a chip would otherwise
-  walk a part through nine columns, six of them empty, which is the count the picker was meant to
+  walk a part through nine lanes, six of them empty, which is the count the picker was meant to
   take off the player's hands. One past the last in use is always offered, so a click can still
-  open the next column; a right-click still puts a part alone on a new one. This replaces [how many
-  columns there are being set on its
-  own](#busy-parts-can-fall-on-columns-of-their-own) only for where a chip can reach: a click still
-  makes no column. The walk is now the keyboard's and the role button's, not the chip's, since [the
-  chip opens a picker](#a-column-chip-opens-a-picker-of-the-columns-rather-than-stepping-one-on).
-- **A column chip opens a picker of the columns, rather than stepping one on** (2026-12-04). The
-  columns there are, laid out as the grid stands them, each cell in its column's color with its
-  number on it and the column the part is on now ringed; a cell moves the part straight there, and
+  open the next lane; a right-click still puts a part alone on a new one. This replaces [how many
+  lanes there are being set on its
+  own](#busy-parts-can-fall-on-lanes-of-their-own) only for where a chip can reach: a click still
+  makes no lane. The walk is now the keyboard's and the role button's, not the chip's, since [the
+  chip opens a picker](#a-lane-chip-opens-a-picker-of-the-lanes-rather-than-stepping-one-on).
+- **A lane chip opens a picker of the lanes, rather than stepping one on** (2026-12-04). The
+  lanes there are, laid out as the grid stands them, each cell in its lane's color with its
+  number on it and the lane the part is on now ringed; a cell moves the part straight there, and
   a click anywhere else closes the picker and moves nothing. Stepping asked the player to click
-  once a column and count as they went, and with the grid holding up to nine columns, saying which
-  column to go to is one answer where stepping is several. The cells are the columns' own colors
-  because that is how a column is read everywhere else, on the stage and on the chip itself, so the
-  picker teaches the colors rather than adding a second way to name a column. It is laid out in the
-  grid's shape, not a row of numbers, so a cell says where on the screen the column is as well as
+  once a lane and count as they went, and with the grid holding up to nine lanes, saying which
+  lane to go to is one answer where stepping is several. The cells are the lanes' own colors
+  because that is how a lane is read everywhere else, on the stage and on the chip itself, so the
+  picker teaches the colors rather than adding a second way to name a lane. It is laid out in the
+  grid's shape, not a row of numbers, so a cell says where on the screen the lane is as well as
   which one it is, and it reads as the same thing as [the grid
-  picker](#the-columns-and-the-columns-a-row-are-set-together-by-picking-a-shape-on-a-grid-picker).
+  picker](#the-lanes-and-the-lanes-a-row-are-set-together-by-picking-a-shape-on-a-grid-picker).
   It opens under the chip, or above it where the chip is near the foot of the list, and only one
-  picker is ever open. Every row carries a column chip, in every density and in the slim panel, so
+  picker is ever open. Every row carries a lane chip, in every density and in the slim panel, so
   the picker opens the same way in all of them; wider than the slim panel, it stands at the
-  panel's right edge and reaches out over the notes, as the grid picker may. The cost is that moving a part between two columns is two clicks where it
+  panel's right edge and reaches out over the notes, as the grid picker may. The cost is that moving a part between two lanes is two clicks where it
   was one: **Alt** with the part's number, **Alt+Enter** and a second click on *I play* or *Shown*
-  all still step one column on, so the quick way is kept for the player who wants it. Only the
-  columns there are are offered, since the picker is for moving a part, not for making a column: a
-  right-click still puts the part alone on a new one, and the grid picker is where columns are
+  all still step one lane on, so the quick way is kept for the player who wants it. Only the
+  lanes there are are offered, since the picker is for moving a part, not for making a lane: a
+  right-click still puts the part alone on a new one, and the grid picker is where lanes are
   made.
 - **A box's notes fall as fast as on the whole stage, as a remembered switch** (*Boxes and rows at
-  full speed*, the View panel, `--grid-speed`, on at first; 2026-12-04). It covers a row of columns
+  full speed*, the View panel, `--grid-speed`, on at first; 2026-12-04). It covers a row of lanes
   too, which is short for the same reason a box is; one switch answers both, rather than two
   switches for one question. A note takes the lookahead to
   fall whatever the height, so in a box half as tall notes moved half as fast and the song looked
@@ -297,10 +297,10 @@ own parts (its own auto-fit too), and its name over it, so the arrangement reads
     a box is never wider than its own keys need, and that cap was left out of the choice. Six
     kinds on a wide stage stood two across in boxes trimmed to half the room, a third of the
     screen left dark, and two arrangements often came out so close that the lyrics row or a
-    pad row decided between them: a grid that jumped from two across to one as a column was
+    pad row decided between them: a grid that jumped from two across to one as a lane was
     added beside it, for no reason the player could see.
   - **Alone on the screen, width left over counts against an arrangement**, as a share of the
-    room. Beside the columns played, width the grid does not take is theirs, so it costs the
+    room. Beside the lanes played, width the grid does not take is theirs, so it costs the
     grid nothing; alone, it is only dark, and an arrangement that fills the stage is worth boxes
     further off the shape.
   - **A box is laid out no shorter than a keyboard and three times that of notes over it.** The
@@ -312,30 +312,30 @@ own parts (its own auto-fit too), and its name over it, so the arrangement reads
     iPad at twice the scale for half the box, so the grid stood all six kinds of an eight-part
     song in one narrow column there while a computer kept two across.
 
-**Beside the parts' own columns, the every column is framed in its own color** (2026-12-04). Its
-falling notes looked like any other column's, so which was the whole song was told only by the
+**Beside the parts' own lanes, the every lane is framed in its own color** (2026-12-04). Its
+falling notes looked like any other lane's, so which was the whole song was told only by the
 chip's 0. The frame runs around its falling area, down to the line notes reach, as the cursor's
-column's does, thinner and in the every column's neutral color; the keys stay unframed. Alone
+lane's does, thinner and in the every lane's neutral color; the keys stay unframed. Alone
 it is not framed: there is nothing to tell it from.
 
 **The area showing every part is backed a shade lighter than the stage** (2026-12-04): the every
-column, and each box of the grid. A frame alone still read as one more column, since every column
-in a row of columns is framed too; a different backdrop says the area is not one of the player's
-columns before any number or label is read. The wash is (31, 33, 43) against the stage's
+lane, and each box of the grid. A frame alone still read as one more lane, since every lane
+in a row of lanes is framed too; a different backdrop says the area is not one of the player's
+lanes before any number or label is read. The wash is (31, 33, 43) against the stage's
 (16, 18, 24): enough to see as its own area, not enough to lift the notes off it.
 
-**A rule divides it from the player's own columns** (2026-12-04), down the gap between the every
-column's keys and the first column's, and down the gap between the grid and the columns beside it;
-with no column of the player's shown there is nothing to divide, and none is drawn. The gap
-between two columns is the same gap wherever it falls, so the edge of the area showing every part
+**A rule divides it from the player's own lanes** (2026-12-04), down the gap between the every
+lane's keys and the first lane's, and down the gap between the grid and the lanes beside it;
+with no lane of the player's shown there is nothing to divide, and none is drawn. The gap
+between two lanes is the same gap wherever it falls, so the edge of the area showing every part
 was told only by the backdrop changing. The rule is two pixels of (140, 140, 160), the ink that
 divided the drum strip from the keys: the stage already uses it to say that what is left of it is
-not a column.
+not a lane.
 
 ## One part on the screen, the rest on a timeline
 
 **The screen shows one part at a time, the part in focus, and the rest of the song as a timeline
-in the parts list** (2026-12-01). In practice, every part falling on one column stacked instruments
+in the parts list** (2026-12-01). In practice, every part falling on one lane stacked instruments
 that are never played together onto the same keys: ten parts' notes over each other say nothing
 about any of them. Learning is one part at a time, and the screen should say so. For a few hours
 the earlier screen stayed behind a `--view all` option, to try the two in turn; once a click on
@@ -349,11 +349,11 @@ the Play heading could show every part, the option was removed (the Play all but
   are drawn as before, so playing two hands at once is still two parts played.
 - **The Play all button plays every part**, and so draws them all, as the earlier screen did,
   until it is clicked again; see [the keys for parts](interface.md#the-keys-for-parts).
-- **Only parts played fall, on any column** (2026-12-01; until then parts on any column but the
-  first fell there unplayed, as a reference beside the part in focus). A part's column says where it
-  falls, not whether: putting a part on a column and finding it drawn without its Play box checked
+- **Only parts played fall, on any lane** (2026-12-01; until then parts on any lane but the
+  first fell there unplayed, as a reference beside the part in focus). A part's lane says where it
+  falls, not whether: putting a part on a lane and finding it drawn without its Play box checked
   was one more way for the screen to change without a switch showing it. To keep a part in view
-  beside the one learned, play it on another column; playing changes nothing that is heard.
+  beside the one learned, play it on another lane; playing changes nothing that is heard.
 - **The parts list gets a timeline column: where in the song each part plays, with a line at the
   current moment** (gone 2026-12-02 with
   [the layout](interface.md#one-layout-for-the-mouse-and-for-touch), which keeps the Parts panel
@@ -382,7 +382,7 @@ the bass or the drums wants.
 - **On both layouts of the whole Parts panel, one-line included, but not the slim panel**
   (2026-12-04; until then only the roomiest, two lines a part). The slim panel's narrow rows keep
   their room for the name. The picture is how a part is found in the list at a glance, and
-  how a row is matched to the pictures over the columns and the grid's boxes; the name, cut short
+  how a row is matched to the pictures over the lanes and the grid's boxes; the name, cut short
   with an ellipsis where it must be, gives up the room.
 - A part with no program is a drum part. The picture is in the part's color when notes are colored
   by part, otherwise in its name's, and it dims with it.
@@ -423,7 +423,7 @@ stood out on a dimmed note, but hardly on a full one.
 
 ## A note can say how hard it is struck, as a drum hit does
 
-**The falling notes can show the three levels of [a drum hit](#drums-are-a-row-of-pads-and-fall-in-tracks-only-on-a-column-of-their-own): the View panel's
+**The falling notes can show the three levels of [a drum hit](#drums-are-a-row-of-pads-and-fall-in-tracks-only-on-a-lane-of-their-own): the View panel's
 Note strength, or `--note-strength on|off`, remembered as the other switches are** (2026-12-04).
 The levels had been the drum tracks' alone, where ghost notes and accents are half of how a groove
 is played; a melody's dynamics are as much of how it is played, and nothing on the screen said
@@ -456,34 +456,52 @@ instrument (2026-11-30). The renderer draws each part through a per-part view, s
 can plug in later without changing the screen; which come next is
 [the entry below](#after-v1-a-fretboard-a-pitch-track-and-chord-boxes).
 
-## The places parts fall on are columns; a piano roll is what one shows
+## The places parts fall on are lanes; a piano roll is what one shows
 
-**The side-by-side places a part falls on are called columns** (2026-12-02; "piano rolls", or
-"rolls", until then), everywhere: the screen, the Parts panel, the keys' help, the command line,
-the code and the docs. A column says where a part is drawn; the piano roll is how it is drawn, the
-melodic part's view, and other views may come (a fretboard, a staff), which would make "Roll 2"
-wrong for a column showing one. "Panel" was turned down because it already names the Parts,
-Practice, View and Settings panels; "view", "track", "section" and "frame" were already taken too.
+**The side-by-side places a part falls on are called lanes** (2026-12-05; "columns" from
+2026-12-02, and "piano rolls", or "rolls", before that), everywhere: the screen, the Lanes and
+Parts panels, the keys' help, the command line, the code and the docs. A lane says where a part
+is drawn; the piano roll is how it is drawn, the melodic part's view, and other views may come (a
+fretboard, a staff), which would make "Roll 2" wrong for a lane showing one.
 
+- **"Column" did not say what it was**: as the name of a panel's tab it read as a table's
+  columns, not as the strips the notes fall down. "Lane" is the word falling-note games use for
+  that strip, and it suits a drum lane, with pads instead of keys, as well as a keyboard's.
+- **The drums' own lanes became tracks** to free the word: a drum lane is split into thirteen
+  tracks, one a drum sound, and the six-track row of pads mutes or solos a whole track; the pitch
+  view planned for after v1 is a pitch track.
+- **Views keep their name**, though View is also a role and a panel: renaming them was weighed
+  (Layouts, Setups, Presets) and left, since the clash had not confused anyone, and "Layout"
+  would read as the grid's shape.
+- "Panel" was turned down because it already names the Parts, Practice, View and Settings panels;
+  "section" and "frame" were already taken too; "keyboards" does not fit a lane of drums, and
+  "players" one person playing two lanes.
 - **What still names the piano roll is about the drawing**: the `PianoRoll` view, and the chords
   and beat lines drawn on it (`--roll-chords`, `roll_chords` in `settings.json`), keep their names.
-- **The old names are still read**: `--rolls`, `--roll` and `--roll-name` work as `--columns`,
-  `--column` and `--column-name`, and a view saved with `rolls`, `roll_names` and a part's `roll`
-  loads as before; views are written with the new names.
+- **The old names are still read**: `--columns`/`--rolls`, `--column`/`--roll`,
+  `--column-name`/`--roll-name`, `--lyrics-column`, `--columns-per-row` and `--panel columns`
+  work as their `lane` forms; a view saved with `columns`, `column_names`, `column_hidden`,
+  `lyrics_column`, a lyrics place of `column` and a part's `column` (or `rolls`, `roll_names` and
+  `roll`), and `columns_slim` and `row_columns` in `settings.json`, load as before. Both are
+  written with the new names.
+
+**The Views button is at the top of the Lanes panel** (2026-12-05; at the foot of the Parts panel
+until then). A view keeps how the parts stand on the lanes, so it is found with them, first, and
+the Parts panel's foot keeps only Reset and Rotate.
 
 ## After v1, a fretboard, a pitch track and chord boxes
 
 **The next views are a fretboard for fretted parts, a pitch track for the sung line and other
-parts without fixed pitches, and chord boxes beside the columns** (2026-12-02). They come after v1,
+parts without fixed pitches, and chord boxes beside the lanes** (2026-12-02). They come after v1,
 which keeps the piano roll and the drum tracks
 ([what v1 does not do](foundations.md#what-the-first-version-does-and-does-not)). Each serves
 a whole family of instruments the keyboard tells nothing, and most of what each needs is already
-there: the parts' instrument families, the sung line's mark and the chords on the columns. Chosen
+there: the parts' instrument families, the sung line's mark and the chords on the lanes. Chosen
 from what other apps draw ([the research note](../research/view-modes.md)).
 
-- **A fretboard is a column's view: the strings are its tracks, and notes fall onto a neck at the
-  column's foot, where the keyboard is, each carrying its fret number and lighting its fret as it
-  sounds.** Falling as the piano roll falls, so one column reads like the next; it is the shape
+- **A fretboard is a lane's view: the strings are its tracks, and notes fall onto a neck at the
+  lane's foot, where the keyboard is, each carrying its fret number and lighting its fret as it
+  sounds.** Falling as the piano roll falls, so one lane reads like the next; it is the shape
   Yousician's tab track and Chordify's player give, turned to fall. Rocksmith's 3D highway was turned
   down: perspective adds no information the flat tracks lack, and costs the room at the top.
   - **For guitar, bass and ukulele**, each with its usual tuning; a part in the guitar or bass
@@ -492,7 +510,7 @@ from what other apps draw ([the research note](../research/view-modes.md)).
     a file gives each string a channel of its own (as tab software writes them), that settles it;
     otherwise they are chosen to keep the hand in one place as long as the notes allow. How is
     open, and is measured on the corpus before it is settled.
-- **A pitch track is a column's view for the sung line: its notes fall as bars at their pitch, with
+- **A pitch track is a lane's view for the sung line: its notes fall as bars at their pitch, with
   no keyboard, each with its syllable written on it.** As UltraStar and SingStar draw a song for
   singers, turned to fall with everything else, so the singer reads one time axis; a thin scale of
   note names at the foot takes the keyboard's place. It suits a part whose pitch the player makes,
@@ -500,93 +518,93 @@ from what other apps draw ([the research note](../research/view-modes.md)).
   part.
   - **No microphone, no line of the singer's own pitch**: nothing rates the player
     ([no grading](foundations.md#no-grading-of-the-player)), so the track is a guide only.
-  - The lyrics row above the columns is kept: it reads the line ahead, the track the notes.
+  - The lyrics row above the lanes is kept: it reads the line ahead, the track the notes.
 - **Chord boxes are finger diagrams, for guitar, ukulele or bass, of the chord sounding and the
-  next, beside the columns** while chords are shown (the song's chart or detected per part, as
-  [on the columns](#chords-can-be-shown-on-the-piano-rolls-from-the-chart-or-detected-per-part)).
+  next, beside the lanes** while chords are shown (the song's chart or detected per part, as
+  [on the lanes](#chords-can-be-shown-on-the-piano-rolls-from-the-chart-or-detected-per-part)).
   A chord name is a voicing from a table, open positions first; a chord the table lacks shows its
-  name alone. The player picks the instrument, whichever view the columns show: a guitarist can
+  name alone. The player picks the instrument, whichever view the lanes show: a guitarist can
   read a piano part's chords. Yousician, Chordify, Guitar Pro and Rocksmith+ all show them.
 
 Not decided: which comes first, and whether sheet music, wind fingering charts or a sideways view
 of the whole arrangement follow (see [the research note](../research/view-modes.md)).
 
-## Busy parts can fall on columns of their own
+## Busy parts can fall on lanes of their own
 
-**There can be several columns side by side, each with its own keyboard, and each part falls on
-one of them** (2026-12-01; a single second column until then). Some parts have so many notes that,
+**There can be several lanes side by side, each with its own keyboard, and each part falls on
+one of them** (2026-12-01; a single second lane until then). Some parts have so many notes that,
 sharing the keys with the rest, they get in the way of the part being learned; moved aside, they can
-still be followed without burying it. Several parts can share a column. Where a part falls changes
+still be followed without burying it. Several parts can share a lane. Where a part falls changes
 only where its notes are drawn, never what sounds or which parts are played.
 
-- **How many columns there are is set on its own, never as a side effect of moving a part**
-  (2026-12-01). A click that moves a part on past the last column and so makes a new one was found
-  too easy to set off by accident; so a part's left-click only cycles [the columns in
-  use](#the-columns-and-the-columns-a-row-are-set-together-by-picking-a-shape-on-a-grid-picker),
+- **How many lanes there are is set on its own, never as a side effect of moving a part**
+  (2026-12-01). A click that moves a part on past the last lane and so makes a new one was found
+  too easy to set off by accident; so a part's left-click only cycles [the lanes in
+  use](#the-lanes-and-the-lanes-a-row-are-set-together-by-picking-a-shape-on-a-grid-picker),
   and the shape they stand in is set on its own (see [the
-  keys](interface.md#the-keys-for-parts)). The one way a column is made with a part on it is the
+  keys](interface.md#the-keys-for-parts)). The one way a lane is made with a part on it is the
   right-click that asks for exactly that.
-- **Up to nine columns, whatever the window's width** (2026-12-02): the keys narrow to share the
-  room. Until then a column was added only while every white key stayed at least 22 pixels wide,
-  but the check refused a right-click's new column that was then drawn with keys well wider than
-  that, while adding an empty column and moving the part onto it went unchecked; the player can
-  judge narrow keys on the screen and take the column away. Nine keeps a column's number one digit,
+- **Up to nine lanes, whatever the window's width** (2026-12-02): the keys narrow to share the
+  room. Until then a lane was added only while every white key stayed at least 22 pixels wide,
+  but the check refused a right-click's new lane that was then drawn with keys well wider than
+  that, while adding an empty lane and moving the part onto it went unchecked; the player can
+  judge narrow keys on the screen and take the lane away. Nine keeps a lane's number one digit,
   which the parts list's column is sized for.
-- **A column whose white keys are under 12 pixels says it is too narrow** (2026-12-02): an amber
+- **A lane whose white keys are under 12 pixels says it is too narrow** (2026-12-02): an amber
   band under its number reads "Too narrow: widen the window" (shortened to fit). With nothing
-  refusing a column, the screen has to say when one has become too cramped to read, rather than
+  refusing a lane, the screen has to say when one has become too cramped to read, rather than
   leave the player to puzzle over tiny keys; 12 pixels is about where the keys' names and the
-  notes over them stop reading. It only warns: the column is drawn as usual.
-- **Taking a column away takes the rightmost empty one**; with none empty, the last column's parts
+  notes over them stop reading. It only warns: the lane is drawn as usual.
+- **Taking a lane away takes the rightmost empty one**; with none empty, the last lane's parts
   join the one before it. Nothing is lost from the screen without a place to go.
-- **The columns can be rotated as a whole** (2026-12-02): every part moves to the next column and the
-  last column's parts to the first (1 to 2, 2 to 3, 3 to 1), or the other way, so the column on the
-  right comes to the left without moving its parts one by one. Empty columns rotate too, so the
-  columns keep their order round the circle; each part takes its new column's color, as the color
-  belongs to the column's number. It never adds or removes a column.
-- **Every column is labeled, even alone** (2026-12-03; until then only with several columns or a
+- **The lanes can be rotated as a whole** (2026-12-02): every part moves to the next lane and the
+  last lane's parts to the first (1 to 2, 2 to 3, 3 to 1), or the other way, so the lane on the
+  right comes to the left without moving its parts one by one. Empty lanes rotate too, so the
+  lanes keep their order round the circle; each part takes its new lane's color, as the color
+  belongs to the lane's number. It never adds or removes a lane.
+- **Every lane is labeled, even alone** (2026-12-03; until then only with several lanes or a
   name): its number and its parts' pictures say what is falling, and the label is where a click
-  names the column.
-- **The pictures over a column are drawn in their parts' colors whatever colors the notes**
+  names the lane.
+- **The pictures over a lane are drawn in their parts' colors whatever colors the notes**
   (2026-12-04; until then a plain gray unless the notes were colored by part): the picture over the
-  column is how a part falling there is told from the next one, and coloring by pitch leaves it
+  lane is how a part falling there is told from the next one, and coloring by pitch leaves it
   nothing to tell them apart by. The color is the one the part would have were the notes colored by
   part, softened as they are, so a scheme changed on the keys does not change what the pictures say.
   The picture before a name in the parts list is not touched: the panel has the name beside it.
-- **A column can be named, and the name is drawn at its top after its number** (2026-12-02): a
-  number says nothing of what a column is for ("Right hand", "Bass"). The name is typed after a
-  click on the column's label, or Alt+N for the column of the part in focus; Enter keeps it, Esc
-  drops it, empty takes it away. The name belongs to the column's place, as its color
-  does, but moves with the parts when the columns rotate, as it names what is on it. **A view keeps
-  the names**; nothing else saves them. **A column taken away keeps its name for the next column
+- **A lane can be named, and the name is drawn at its top after its number** (2026-12-02): a
+  number says nothing of what a lane is for ("Right hand", "Bass"). The name is typed after a
+  click on the lane's label, or Alt+N for the lane of the part in focus; Enter keeps it, Esc
+  drops it, empty takes it away. The name belongs to the lane's place, as its color
+  does, but moves with the parts when the lanes rotate, as it names what is on it. **A view keeps
+  the names**; nothing else saves them. **A lane taken away keeps its name for the next lane
   added**, the most recent first, so Alt+- by mistake is undone by Alt+= with nothing retyped;
   that memory lasts only while the song is open, and Reset or a view put back clears it.
-- **Each column runs C to C over only the keys its own parts play** (of those, the parts played; see
-  below), over the whole song, so it does not move while the song plays: a column takes only the
-  width its parts need. With one column, the keyboard is those keys in whole octaves, at least three.
-- **A column with no melodic part played on it shows the octave from middle C, dimmed, with its
-  number**: it was asked for, so it stays in its place rather than vanishing, and a column that moved
-  when it emptied would lose the player's sense of where each column is. With more than one column each
+- **Each lane runs C to C over only the keys its own parts play** (of those, the parts played; see
+  below), over the whole song, so it does not move while the song plays: a lane takes only the
+  width its parts need. With one lane, the keyboard is those keys in whole octaves, at least three.
+- **A lane with no melodic part played on it shows the octave from middle C, dimmed, with its
+  number**: it was asked for, so it stays in its place rather than vanishing, and a lane that moved
+  when it emptied would lose the player's sense of where each lane is. With more than one lane each
   is numbered at its top left, matching the digits in the parts list.
-  - **A column by itself on a row of columns counts as one of several** (2026-12-04): it keeps
-    that octave, rather than the whole song's keys. One column is given the song's keys because
-    it is the screen; a row holding one column is not the screen, it has the other rows to answer
-    to, and taking the song's keys there gave the column with nothing on it the widest keyboard
-    on the screen, over the column being played.
-- **A column with no melodic part on it at all, played or not, is not drawn** (2026-12-01): an empty
-  octave with nothing that could ever fall there only took room from the columns in use. The columns
-  left keep their own numbers and colors, so column 3 stays column 3 with column 2 gone, and the column is
+  - **A lane by itself on a row of lanes counts as one of several** (2026-12-04): it keeps
+    that octave, rather than the whole song's keys. One lane is given the song's keys because
+    it is the screen; a row holding one lane is not the screen, it has the other rows to answer
+    to, and taking the song's keys there gave the lane with nothing on it the widest keyboard
+    on the screen, over the lane being played.
+- **A lane with no melodic part on it at all, played or not, is not drawn** (2026-12-01): an empty
+  octave with nothing that could ever fall there only took room from the lanes in use. The lanes
+  left keep their own numbers and colors, so lane 3 stays lane 3 with lane 2 gone, and the lane is
   still counted: moving a part onto it brings it back in its place. The rule above stands for a
-  column whose parts are all unplayed, as it is where they fall once played. A drum part keeps its
-  column only while it is played there with no melody played beside it, as a [column of
-  drums](#drums-are-a-row-of-pads-and-fall-in-tracks-only-on-a-column-of-their-own); otherwise its
-  notes fall nowhere and the row of pads is all that shows them. With every column empty, the
+  lane whose parts are all unplayed, as it is where they fall once played. A drum part keeps its
+  lane only while it is played there with no melody played beside it, as a [lane of
+  drums](#drums-are-a-row-of-pads-and-fall-in-tracks-only-on-a-lane-of-their-own); otherwise its
+  notes fall nowhere and the row of pads is all that shows them. With every lane empty, the
   first is drawn.
-- **Every column has the same key width**, so the room between them is shared by how many keys each
+- **Every lane has the same key width**, so the room between them is shared by how many keys each
   shows, and a note looks the same on any.
-- **A column with no part played on it shows no notes** (2026-12-01, the same day it was made to
-  show its parts' notes dimmed): only parts played fall, on any column (above).
-- Stray keys (below) are left out of every column, as they are out of the one.
+- **A lane with no part played on it shows no notes** (2026-12-01, the same day it was made to
+  show its parts' notes dimmed): only parts played fall, on any lane (above).
+- Stray keys (below) are left out of every lane, as they are out of the one.
 
 ## The keyboard fits the parts played
 
@@ -595,7 +613,7 @@ watch mode's own fit went with it on 2026-12-03). Only the parts played are draw
 of the rest only made every key narrower: over 8,000 songs, one part played gets keys about 1.8
 times as wide. The range follows the choice of parts, never the song's progress, so the keyboard
 does not move while the player plays; following the song is a switch of its own, off by default
-(below). Beside other columns, a column with no melodic part played on it is the empty column's octave;
+(below). Beside other lanes, a lane with no melodic part played on it is the empty lane's octave;
 alone, it keeps the song's keys, so a screen with no part played is the song's keyboard, empty.
 Keys the player presses outside the range are not marked here; [the band of your own
 keyboard](#your-own-keyboard-can-be-a-band-across-the-foot-of-the-screen) marks every one of them.
@@ -603,18 +621,18 @@ keyboard](#your-own-keyboard-can-be-a-band-across-the-foot-of-the-screen) marks 
 ## Your own keyboard can be a band across the foot of the screen
 
 **With a MIDI instrument connected, a band across the foot of the screen draws your own keyboard in
-full, from its lowest key to its highest, and marks every key you hold** (2026-12-04). The columns'
+full, from its lowest key to its highest, and marks every key you hold** (2026-12-04). The lanes'
 keys fit the parts played, so a press outside that fit is not marked there (above), and a player
 whose hands sit an octave below the part saw nothing at all. Folding such a press into the drawn
 range was weighed and refused: it breaks the shape of a chord that straddles the edge, it says you
 played a key you did not, and the chord named above the keys would read the wrong bass. The band
 answers it instead, by giving every press somewhere true to land.
 
-- **The columns keep their rule.** Their keys still fit the parts played, and a press outside them
+- **The lanes keep their rule.** Their keys still fit the parts played, and a press outside them
   is still unmarked there: what they show is the song's notes, which are right as they are.
-- **Under the columns' keys, over the row of drum pads.** Your hands belong beside the song's keys,
+- **Under the lanes' keys, over the row of drum pads.** Your hands belong beside the song's keys,
   where the two can be compared, and the pads stay at the foot, where they have always been.
-- **It takes a tenth of the window, 40 to 110 pixels**, against the 18% the columns' keys take:
+- **It takes a tenth of the window, 40 to 110 pixels**, against the 18% the lanes' keys take:
   across the whole width its keys are wide enough to read while short. It is dropped when what
   would be left for the falling notes is too little.
 - **No note lights it**: it shows what your hands are doing and nothing else. The song's notes
@@ -623,7 +641,7 @@ answers it instead, by giving every press somewhere true to land.
   the note a keyboard of that size starts on), `--input-keys C2:C7` at the start, and any range at
   all in the settings file. Asking for the lowest and highest key and learning the range from them,
   as Synthesia does, is the better way and is not built yet.
-- **The chord held is still named above the columns' keys**, not above the band: the band is its
+- **The chord held is still named above the lanes' keys**, not above the band: the band is its
   keys and nothing more, and there is no room above them for a name.
 - Off at first, and remembered when changed. With no MIDI input connected there is nothing to
   show, so the band is not drawn; the View panel keeps its rows, so a keyboard can be set up
@@ -631,7 +649,7 @@ answers it instead, by giving every press somewhere true to land.
 
 ## Auto-fit: the keys can follow the song, in sections of fifteen seconds
 
-**Z, or the Auto-fit button, fits each column's keys to the section of the song being played rather
+**Z, or the Auto-fit button, fits each lane's keys to the section of the song being played rather
 than to the whole song; on by default, remembered when changed, and `--auto-fit off` at the
 start** (2026-12-01; off by default until the same day, when it proved the better view for most
 songs, and was made one of the [switches remembered](interface.md#the-players-switches-are-remembered-a-songs-are-not)). In many
@@ -649,19 +667,19 @@ player gets in the way, so it is a switch, and it changes seldom:
   them about 1.2 times as wide with a change every forty seconds or so; with one part played,
   about 1.9 times against 1.8 for the part's own range, a change every three or four minutes.
 - **A change is announced and glides** (2026-12-01): a change swapped every key in one frame,
-  too sudden to follow. Now it falls with the notes as a blue line across the column, the keys it
+  too sudden to follow. Now it falls with the notes as a blue line across the lane, the keys it
   drops shaded above it and arrows at each end that moves, pointing out where keys come in and in
   where they go; then the keys slide and zoom to the new range over 0.7 seconds of the song. A
   change that only adds keys glides just before its section starts, so the keys are there as its
   notes arrive; any other glides just after, once the notes needing the dropped keys are past.
-- Sections are made again when the parts played or hidden, their columns or the number of columns
-  change; with several columns, each has its own, C to C.
-- **Beside other columns, a column with no note in view for a while shrinks to the empty column's
-  octave** (2026-12-02): a stretch with no notes took the column's whole-song keys, so a column whose
-  part had ended, or rested for a minute, kept its full width and squeezed the columns still
+- Sections are made again when the parts played or hidden, their lanes or the number of lanes
+  change; with several lanes, each has its own, C to C.
+- **Beside other lanes, a lane with no note in view for a while shrinks to the empty lane's
+  octave** (2026-12-02): a stretch with no notes took the lane's whole-song keys, so a lane whose
+  part had ended, or rested for a minute, kept its full width and squeezed the lanes still
   playing. Such a stretch is now a section of one octave, by the same costs, so a rest is worth it
-  once it outlasts a section and the change costs, and the time after a column's last note almost
-  always. A column alone keeps its keys over a rest, as it has no one to give the room to.
+  once it outlasts a section and the change costs, and the time after a lane's last note almost
+  always. A lane alone keeps its keys over a rest, as it has no one to give the room to.
 
 ## The keyboard leaves out stray notes
 
@@ -671,26 +689,26 @@ note** (2026-12-01). A broken file can put a handful of notes far from the rest,
 key 0 in one part; fitting the keyboard to them left two octaves of it empty for the whole song and
 made every other key narrower. Stray notes are still heard, but not drawn.
 
-## Drums are a row of pads, and fall in tracks only on a column of their own
+## Drums are a row of pads, and fall in tracks only on a lane of their own
 
 **The drums are a row of pads across the foot of the screen; a part with drum notes falls in
-tracks only on a column given to it** (2026-12-04). The strip of tracks down the left of the
+tracks only on a lane given to it** (2026-12-04). The strip of tracks down the left of the
 keyboard is gone. It was there whenever drums were drawn, and it took a third of the width from
 the keys the person is playing, for a part most people are not playing. The row of pads the
 all-parts grid had been given since 2026-12-04 said what the kit was doing in the height of one
 label, and read better than the strip did in far less room. So the pads are now how the drums are
-shown everywhere, and tracks are what a person asks for by giving the drums a column.
+shown everywhere, and tracks are what a person asks for by giving the drums a lane.
 
 Drum keys are still sounds, not pitches: drawn on the piano keys they are numbered as, a kick
 would land on a B and a snare on a D, which tells the player nothing. So drum notes fall on no
-keyboard; where no column of drums shows them, no drum note falls at all.
+keyboard; where no lane of drums shows them, no drum note falls at all.
 
 - **The row is across the foot of the whole screen, drawn once** (`Screen::pads_band`): under the
-  grid and the columns played alike, with everything else laid out in the height left above it.
+  grid and the lanes played alike, with everything else laid out in the height left above it.
   Where only the grid asks for pads, they stay [the grid's own row](#every-part-can-be-a-grid-a-box-per-kind-of-instrument)
-  across the foot of the grid, so the columns played keep their full height; asked for by the
+  across the foot of the grid, so the lanes played keep their full height; asked for by the
   switch, that row gives way to the screen's, which spans the width. Two rows of the same pads,
-  one under the grid and one under the columns, would say the same thing twice.
+  one under the grid and one under the lanes, would say the same thing twice.
 - **Every drum hit of the song lights its pad**, whatever part it is in and whether or not it is
   played: the row says what the kit is doing, not what the person is playing. A silenced part's
   hits and a muted track's light nothing, as before.
@@ -699,26 +717,26 @@ keyboard; where no column of drums shows them, no drum note falls at all.
 - **Dropped with the strip** (2026-12-04): the tracks that narrowed when the keys needed the room,
   the 60% width while no drum part was played, *Narrow drum tracks* (Shift+D, `--narrow-tracks`,
   since 2026-12-03), the bright rule dividing the tracks from the keys, the drum guides that fell
-  dimmed for parts not played, and [the one strip the rows of columns
+  dimmed for parts not played, and [the one strip the rows of lanes
   shared](#every-part-can-be-a-grid-a-box-per-kind-of-instrument) (2026-12-05). Each of those was
-  a way of paying for width the strip took; with no strip there is nothing to pay. A column of
+  a way of paying for width the strip took; with no strip there is nothing to pay. A lane of
   drums takes a row like any other now, and falls in it.
-- **A column of drums shows thirteen tracks across it** (2026-12-03; the screen's own rule from
-  2026-12-01, and since 2026-12-04 the only place tracks are drawn). A column is a column of drums
+- **A lane of drums shows thirteen tracks across it** (2026-12-03; the screen's own rule from
+  2026-12-01, and since 2026-12-04 the only place tracks are drawn). A lane is a lane of drums
   when the parts played on it are all drum parts; with a melodic part played beside them it stays
-  a column of keys, where no drum note falls. With the width of a column to spare, each drum is
+  a lane of keys, where no drum note falls. With the width of a lane to spare, each drum is
   split into the sounds a drummer tells apart: closed, pedal and open hi-hat; side stick, snare
   and clap; kick; high, mid and floor toms; crash and ride; other. The finer tracks keep their
   drum's color and picture and stay in the six tracks' order, a little brighter line between two
-  drums; a pad still mutes or solos its whole drum, as muting is by drum. A column of drums takes
-  an even share of the width, as many as there are columns, and the columns of keys share the
-  rest; with no melody falling anywhere the columns of keys are drawn empty beside them, as [any
-  empty column is](#a-column-is-drawn-because-it-is-there-not-because-a-part-stands-on-it). Its label shows the drums' picture, and the part under the cursor
-  frames it. Columns have a kind (keys or drums) so that other kinds of column can follow the
+  drums; a pad still mutes or solos its whole drum, as muting is by drum. A lane of drums takes
+  an even share of the width, as many as there are lanes, and the lanes of keys share the
+  rest; with no melody falling anywhere the lanes of keys are drawn empty beside them, as [any
+  empty lane is](#a-lane-is-drawn-because-it-is-there-not-because-a-part-stands-on-it). Its label shows the drums' picture, and the part under the cursor
+  frames it. Lanes have a kind (keys or drums) so that other kinds of lane can follow the
   same way.
 - **Six drums, thirteen sounds**: General MIDI's 47 drum sounds group into six drums (hi-hat,
   snare, kick, toms, cymbals, other), hi-hat to cymbals roughly as a kit is laid out from the
-  drummer's seat, and those six into the thirteen sounds a column of drums and a wide row of pads
+  drummer's seat, and those six into the thirteen sounds a lane of drums and a wide row of pads
   show. Six keeps a narrow row readable; a track per sound would be too many to follow.
 - Each track has its own color, in every scheme (2026-12-01; until then drums took their part's
   color in the color-per-part scheme). The tracks already set the drums apart from the keyboard's
@@ -764,7 +782,7 @@ keyboard; where no column of drums shows them, no drum note falls at all.
   A soft hit has no line (2026-12-01): its darker shade already reads as lighter playing, and a
   second line at the bottom only added clutter; the one line marks what most needs it, a strong
   hit.
-- It is the one instrument view in v1, drawn through the same per-part view as the column.
+- It is the one instrument view in v1, drawn through the same per-part view as the lane.
 
 ## A note's color is its pitch class
 
@@ -817,7 +835,7 @@ start, for a player who reads the keys by position; the keyboard's own labels st
 (2026-12-01), and `--repeated-names off` at the start; every note is named by default. A run is
 the key's notes in chord after chord of the part (starts within 30 ms are one chord), so a
 repeated E under a moving line is named once, while a key the line leaves and comes back to is
-named again. Once its first note is read, the rest of a column of one letter is noise. Where the
+named again. Once its first note is read, the rest of a lane of one letter is noise. Where the
 run's first note is too short for its name, the next with room is named, so no run is left bare.
 
 **A run's name stays on its first note, and a key back after a rest of a second starts a new run**
@@ -946,7 +964,7 @@ the falling notes** (2026-11-30; the row 2026-12-01).
   each syllable is sung. A line more than six seconds away is not shown, so an instrumental shows
   no words.
 - **Never over the notes** (2026-12-01; over the falling notes, at the top or a key away in the
-  middle, before). Words over the column hid the notes they sat on, and a dark band behind them hid
+  middle, before). Words over the lane hid the notes they sat on, and a dark band behind them hid
   more. The row is between the control strip and the falling notes, across the whole window, in
   a font 1.6 times the size of the rest of the text; it is kept only while a song with lyrics
   shows them, so a song without, or with **L** off, gives the room to the notes.
@@ -995,63 +1013,63 @@ the falling notes** (2026-11-30; the row 2026-12-01).
   it reads 49 lines, as KaraokeMachine reads it, where it read 174; over the first 60,000 files of
   the corpus, "God God on on high, high" and the like now read once.
 
-## The lyrics are a line of the parts list, and can have a column of their own
+## The lyrics are a line of the parts list, and can have a lane of their own
 
 **A song with lyrics lists a Lyrics line first in the Parts panel, before its parts, with View,
-Default and Off and a column chip** (2026-12-04). The words are a part of the song the player
+Default and Off and a lane chip** (2026-12-04). The words are a part of the song the player
 follows, as the parts are, so they are set where the parts are: shown or not, and where they go.
 The line has no Play, Hear or Solo, as words neither sound nor are played. It is not a part: it has
 no number, no key picks it and the parts keep theirs.
 
 - **The three buttons are where this song's lyrics go** (2026-12-04): **View** puts them on the
-  column its chip says, **Default** leaves them to **L** and the View panel (the row above the
+  lane its chip says, **Default** leaves them to **L** and the View panel (the row above the
   notes while those show lyrics, nothing while they hide them), and **Off** draws none, whatever
   **L** says. A song opens on Default, so **L** and the View panel still rule every song until
   the player says otherwise for one; Reset puts the line back on Default. This replaces the
-  earlier View and Off, which were the switch **L** is: a player wants the words on a column of
+  earlier View and Off, which were the switch **L** is: a player wants the words on a lane of
   their own for this song without changing what every other song does, and wants them gone for a
   song whose words are not worth the room while keeping **L** on.
-- **View again, with the lyrics on their column already, steps that column**, as a part's View
+- **View again, with the lyrics on their lane already, steps that lane**, as a part's View
   steps its own (2026-12-04): the chip and the button do the same thing, so the words move with
   whichever is under the hand. The slim panel's one button steps through the three places instead,
   as its parts' one picture steps through the roles.
-- **A column chip is struck with a cross while what it names is not drawn on that column**
-  (2026-12-04): the lyrics on View whose column a part played has, and a part of drums alone
+- **A lane chip is struck with a cross while what it names is not drawn on that lane**
+  (2026-12-04): the lyrics on View whose lane a part played has, and a part of drums alone
   played where a melody is, whose hits fall nowhere and show only on the row of pads. The
   chip says where the notes or the words would go, and without the cross it reads as a promise
-  the screen does not keep. The cross is red, over a chip darkened well past it, so the column's
+  the screen does not keep. The cross is red, over a chip darkened well past it, so the lane's
   number under it still reads.
-- **The Lyrics line takes the cursor as a part's row does, and the screen frames the column the
+- **The Lyrics line takes the cursor as a part's row does, and the screen frames the lane the
   lyrics have** (2026-12-04): the line is set like a part, so it is picked like one, and the frame
-  answers "which column is this" for the words as it does for a part. The part in focus is left as
+  answers "which lane is this" for the words as it does for a part. The part in focus is left as
   it was, since nobody plays the words: focus mode and Enter still act on the part. With the
-  lyrics not alone on a column, nothing is framed, as there is nothing of theirs to frame.
-- **Alone on a column, the lyrics are drawn there in KaraokeMachine's two rows instead of the row
+  lyrics not alone on a lane, nothing is framed, as there is nothing of theirs to frame.
+- **Alone on a lane, the lyrics are drawn there in KaraokeMachine's two rows instead of the row
   above the notes** (2026-12-04): the line being sung and the next, one above the other, the even
   lines on the first row and the odd on the second, so a line keeps its row from waiting to sung,
-  each centered and shrunk on its own to the column's width when longer, a little above the
-  middle of the column, its foot included. It is the karaoke screen beside the notes: a singer or a
+  each centered and shrunk on its own to the lane's width when longer, a little above the
+  middle of the lane, its foot included. It is the karaoke screen beside the notes: a singer or a
   player following the words reads them large, and the row above the notes goes back to the
-  notes. Alone means no part played falls on that column; while one does, the column is the
-  part's and the lyrics stay in the row, so moving a part onto the column, or the lyrics onto a
+  notes. Alone means no part played falls on that lane; while one does, the lane is the
+  part's and the lyrics stay in the row, so moving a part onto the lane, or the lyrics onto a
   part's, never hides either.
-- **The line starts on the first column**, so a song opens with its lyrics in the row as before;
-  with no part played (the column then empty), the first column is theirs, and the screen is the
+- **The line starts on the first lane**, so a song opens with its lyrics in the row as before;
+  with no part played (the lane then empty), the first lane is theirs, and the screen is the
   karaoke screen until a part is played.
-- **Its column chip moves it as a part's does**: a click opens [the column
-  picker](#a-column-chip-opens-a-picker-of-the-columns-rather-than-stepping-one-on), a right-click
-  puts it alone on a new column at the right (or on the last, when no part is played there), and
-  **View** again steps it one column on. It rotates with the
-  columns; a column holding it is not taken away as empty in a song with lyrics, and when its
-  column goes it joins the one before. A view keeps its column, Reset puts it back on the first,
-  and `--lyrics-column N` places it at the start.
-- **All parts draws no lyrics of its own**: the every column and the grid show the instruments,
-  and no box or column of theirs is for the words. The columns played beside them are columns as
+- **Its lane chip moves it as a part's does**: a click opens [the lane
+  picker](#a-lane-chip-opens-a-picker-of-the-lanes-rather-than-stepping-one-on), a right-click
+  puts it alone on a new lane at the right (or on the last, when no part is played there), and
+  **View** again steps it one lane on. It rotates with the
+  lanes; a lane holding it is not taken away as empty in a song with lyrics, and when its
+  lane goes it joins the one before. A view keeps its lane, Reset puts it back on the first,
+  and `--lyrics-lane N` places it at the start.
+- **All parts draws no lyrics of its own**: the every lane and the grid show the instruments,
+  and no box or lane of theirs is for the words. The lanes played beside them are lanes as
   any, so the lyrics can have one of those.
-- **The lyrics on View keep their column beside All parts, with no part played** (2026-12-04;
+- **The lyrics on View keep their lane beside All parts, with no part played** (2026-12-04;
   before it, All parts alone took the whole screen and the words went back to the row). The line
-  on View is set like a part played: it claims its column, so All parts draws beside it as it
-  does beside a part played, and the words are read large there. Without such a column, nothing
+  on View is set like a part played: it claims its lane, so All parts draws beside it as it
+  does beside a part played, and the words are read large there. Without such a lane, nothing
   changes: All parts alone still has the screen to itself.
 
 ## A file's own chord marks are kept, and can be shown over the lyrics
@@ -1065,7 +1083,7 @@ thrown away. **They can be drawn over the lyrics, a setting off by default**
   the notes agree with a chart only about three beats in four, and charts are aligned with the
   music (see [the research note](../research/chord-detection.md)); detection is the fallback, not
   the replacement. Keeping them is the step every later use needs: chord symbols
-  over the column or the words, a chord-complexity score.
+  over the lane or the words, a chord-complexity score.
 - **From any stream of lyric or text events, not only the words'**: most charts are elsewhere. A
   Soft Karaoke file reads its words from its text track while a converter wrote the chords into
   lyric events beside it, or a track of its own holds only the chords: of 73 `%` charts in one
@@ -1095,9 +1113,9 @@ thrown away. **They can be drawn over the lyrics, a setting off by default**
 
 ## Chords can be shown on the piano rolls, from the chart or detected per part
 
-**A column can show the song's chords as it plays: at each change, a faint line across the column at
+**A lane can show the song's chords as it plays: at each change, a faint line across the lane at
 the moment the chord starts, falling with the notes, and the chord's name just above it, always at
-the far left of the column. A setting, off by default, that cycles through off, the song's
+the far left of the lane. A setting, off by default, that cycles through off, the song's
 chart and chords detected per part** (2026-12-02; experimental until 2026-12-03).
 
 - **Why**: a chord player (a pianist's left hand, a guitarist reading along) reads the harmony,
@@ -1115,26 +1133,26 @@ chart and chords detected per part** (2026-12-02; experimental until 2026-12-03)
   name and the line where it crossed them, just where a chord player looks; the line is faint
   enough to leave the notes readable through it.
 - **The name is always at the far left, on a half-clear plate, and the note under it loses its
-  letter** (changed 2026-12-03; it slid right past the notes): a name used to go at the column's
+  letter** (changed 2026-12-03; it slid right past the notes): a name used to go at the lane's
   left, or at the first place to its right that no note box crossed, so where a chord started over
-  a low note its name jumped to the middle of the column and back again. A name that moves is a
+  a low note its name jumped to the middle of the lane and back again. A name that moves is a
   name the player has to look for, which is the one thing it exists to save. It now stays at the
   left and is drawn on a faint, half-clear plate, which lifts it off whatever falls under it. Where
   a note's own letter would fall under a name, **the note loses the letter, not the name**: the
   letter says what one key is, the name says what the bar is, and the keyboard below says the first
   anyway.
 - **Nothing is reserved for the names** (changed 2026-12-03; the keys were inset by a slot's
-  width): for a day the columns kept a three-character slot clear of the keys, and a longer name
-  was shrunk into it. Both halves were wrong. The slot took room from the keys of every column,
+  width): for a day the lanes kept a three-character slot clear of the keys, and a longer name
+  was shrunk into it. Both halves were wrong. The slot took room from the keys of every lane,
   played or not, on every song with chords; and a name shrunk to fit a width (`Cmaj7`, `D/F#`,
   which detection produces constantly) could not be read at a glance on a tablet, which is the
-  only thing a name on a falling column is for. **Every name is now drawn at one size**, and the
+  only thing a name on a falling lane is for. **Every name is now drawn at one size**, and the
   plate, not the layout, keeps it readable.
 - **The song's chart** is the `%` chord marks the lyrics show (see the decision above), as written
-  and untransposed, on every column: they are song-wide.
+  and untransposed, on every lane: they are song-wide.
 - **Detected per part** names the chords of each part from its own notes, in English (`Am7`, `F#`,
-  `C/E`), transposed with the song. A column shows those of the part on it that names chords longest:
-  a column is played as one hand. **A part that plays one note at a time is left unnamed** rather
+  `C/E`), transposed with the song. A lane shows those of the part on it that names chords longest:
+  a lane is played as one hand. **A part that plays one note at a time is left unnamed** rather
   than guessed: a beat is named only where three distinct pitch classes sound at one moment, and
   between such beats the chord holds while the part's notes are its tones, or through a rest of up
   to a bar. **Measured** on the charted files of one corpus folder (see
@@ -1147,7 +1165,7 @@ chart and chords detected per part** (2026-12-02; experimental until 2026-12-03)
   least half the beats a part sounds in hold three pitch classes at one moment, every beat it
   sounds in is named, the thin ones included; the test is the part's, taken once over the whole
   song. **Why**: a comped guitar drops to two-note double stops for a bar or two at a time, and
-  the beat-by-beat gate took its name off the column there, so the chord a player is reading
+  the beat-by-beat gate took its name off the lane there, so the chord a player is reading
   vanished mid-verse and came back. A part that plays a line never reaches half, so a melody and
   a bass line stay unnamed as before, and no part that names a chord today loses one. **Measured**
   on 1,196 files, scored against the whole arrangement's detection (see
@@ -1156,7 +1174,7 @@ chart and chords detected per part** (2026-12-02; experimental until 2026-12-03)
   major or minor 78.2% of that, against 81.0%; basses go from 1.0% named to 1.1%, reeds 3.5% to
   3.7%. The beats this adds are thin ones, and about two in five of them agree with the
   arrangement: a name held through a bar of double stops is worth more to someone reading along
-  than a gap, but it is the weakest thing on the column. **Half** of the beats: a third named 2
+  than a gap, but it is the weakest thing on the lane. **Half** of the beats: a third named 2
   points more of the song and the beats it added agreed 6 points less, and two thirds named 1.6
   points less for no better names.
 - **The whole vocabulary, sevenths and all, not major and minor alone**: major and minor alone
@@ -1176,17 +1194,17 @@ chart and chords detected per part** (2026-12-02; experimental until 2026-12-03)
   Package Builder measures against charts, are the beat's.
 
 - **A chord held long is named again at a bar** (2026-12-02): at the first bar line at least half
-  the column's height after the chord's name, and again half a column on, while it lasts; the name
+  the lane's height after the chord's name, and again half a lane on, while it lasts; the name
   alone, with no line, since nothing changes there. **Why**: a name is drawn only where the chord
   changes, so a chord held over several bars had its name far below, or already past the
   keyboard, while its notes still fell. **At a bar** so the repeat reads as a lead sheet's, and
-  stays put as the column falls; **half a column** so a column shows the chord's name at least once
+  stays put as the lane falls; **half a lane** so a lane shows the chord's name at least once
   without repeating a short one.
 
 ## Beat lines can be drawn on the piano rolls
 
-**A faint line can fall across the columns at every beat, the bar's first beat in a color of
-its own. A setting, off by default, under the chords on the columns; `--beat-lines
+**A faint line can fall across the lanes at every beat, the bar's first beat in a color of
+its own. A setting, off by default, under the chords on the lanes; `--beat-lines
 on|off` at the start** (2026-12-02; experimental until 2026-12-03).
 
 - **Why**: reading along, a grid of beats shows where in the bar each note falls, and a bar's start
@@ -1225,30 +1243,30 @@ start** (2026-12-03).
 - **The boxes of the all-parts grid never show the line** (2026-12-04): a box is small, so the
   250 ms gap would take a good part of the height it has for notes, and nobody plays from a box;
   the grid is there to watch every part at once. Notes in a box fall to its keys as they do with
-  the line off. The player's own columns show the line as always.
+  the line off. The player's own lanes show the line as always.
 
-## The last chord can be named in the columns' corner
+## The last chord can be named in the lanes' corner
 
-**With chords on the columns, the last chord to reach the keyboard can be named in each column's
+**With chords on the lanes, the last chord to reach the keyboard can be named in each lane's
 top-right corner, in the main text size on a dark plate, until the next one reaches it, or for
 two seconds past its end when none follows. A
-setting, off by default, under the chords on the columns; `--last-chord on|off` at the
+setting, off by default, under the chords on the lanes; `--last-chord on|off` at the
 start** (2026-12-02; experimental until 2026-12-03).
 
 - **Why**: a chord's name falls with its line and is gone once it passes the keyboard, so while
-  playing the chord sounding is named only low on the column, among the notes, or not at all once
+  playing the chord sounding is named only low on the lane, among the notes, or not at all once
   its name has passed. A fixed place answers "what am I playing" at a glance.
-- **The chords the columns show**: the same source as the setting above (the chart, or the part's
+- **The chords the lanes show**: the same source as the setting above (the chart, or the part's
   detected chords, at the beat or where struck), so the corner never disagrees with the lines; with
-  chords on the columns off it shows nothing.
+  chords on the lanes off it shows nothing.
 - **Kept past its end, for a while**: a detected chord ends with its notes, but the name stays
   until the next chord reaches the keyboard, as a lead sheet's chord holds until the next symbol;
   "last chord that passed" is what was asked. **Two seconds** past the end with no chord after it,
   it goes (asked the same day): a break with no notes names no chord. Two seconds bridges a chord
   played short and the gap before the next; a chart's chord lasts until the next, so its last
   chord stays until the song ends.
-- **Top-right**: the column's number and its icons hold the top-left corner.
-- **Off by default**: like the chords on the columns it builds on (settled 2026-12-03: [no setting is experimental](interface.md#no-setting-is-experimental-each-is-in-its-panels-own-groups)).
+- **Top-right**: the lane's number and its icons hold the top-left corner.
+- **Off by default**: like the chords on the lanes it builds on (settled 2026-12-03: [no setting is experimental](interface.md#no-setting-is-experimental-each-is-in-its-panels-own-groups)).
 
 ## The chord played on a MIDI instrument can be named above the keys
 
@@ -1267,16 +1285,16 @@ that can be set, middle C at first; `--played-chord on|off` and `--chord-split K
   pianist's hands part; the keys of a piano are the range it can be set to.
 - **Named exactly, or not at all**: the pitch classes held must be a chord's tones, no more and
   no fewer, and the lowest key held is the bass, so an inversion names itself (`C/E`). Three
-  pitch classes at least, as a window of a part needs on the columns. Keys that spell nothing the
+  pitch classes at least, as a window of a part needs on the lanes. Keys that spell nothing the
   app knows are left unnamed, as a part that holds no chord is: a confident wrong name is worse
   than none to someone still learning the shape. Where one set of pitch classes is two chords'
   (`Csus2` and `Gsus4`, `Cm7` and `Eb6`), the one rooted on the bass wins: the player's own
   lowest note says which they mean.
 - **Above the left end of the keys, in the accent**: at the left so it never moves, as the chord
-  names on the columns are, and just over the line the notes reach, so it is where the hands are.
+  names on the lanes are, and just over the line the notes reach, so it is where the hands are.
   In the accent, which is what is played everywhere else in the app, so it reads apart from the
-  song's own chords on the columns, which are blue; on a half-clear plate, so a note about to
-  land under it still reads. Drawn once, not per column: one pair of hands plays one instrument.
+  song's own chords on the lanes, which are blue; on a half-clear plate, so a note about to
+  land under it still reads. Drawn once, not per lane: one pair of hands plays one instrument.
 - **With MIDI only**: a build without the `midi` feature has no instrument to hold a chord on,
   and no rows for it in the View panel.
 - **Off by default**: the split and the strict name are how it works (settled 2026-12-03: [no setting is experimental](interface.md#no-setting-is-experimental-each-is-in-its-panels-own-groups)); a name
@@ -1284,7 +1302,7 @@ that can be set, middle C at first; `--played-chord on|off` and `--chord-split K
 
 ## The "Too narrow" warning skips the All parts side
 
-**Only the player's own columns show the "Too narrow" banner; the All parts column and the boxes
+**Only the player's own lanes show the "Too narrow" banner; the All parts lane and the boxes
 of the All parts grid skip it** (2026-12-05). The All parts side is watched as an overview, not
 played from, and when it is squeezed the person can already see it without an amber banner covering
 the top of every box.
@@ -1293,7 +1311,7 @@ the top of every box.
 
 **Each part's number square and timeline in the Parts panel keep their part color even when the
 notes are colored by pitch class** (2026-12-05). The part's color identifies the part across the
-panel, the column icons, and the color picker, so dropping it to neutral gray in Pitch mode hid
+panel, the lane icons, and the color picker, so dropping it to neutral gray in Pitch mode hid
 that identity without helping read the notes.
 
 ## Two-line lyrics above the notes
@@ -1302,4 +1320,4 @@ that identity without helping read the notes.
 stacks the lyrics above the notes on two lines instead of sharing one line side by side**
 (2026-12-05). Sharing one row saves vertical room for the falling notes, but long lines hide the
 waiting line; two stacked lines give each line the full width, shrinking only when needed, as the
-lyrics column already does.
+lyrics lane already does.

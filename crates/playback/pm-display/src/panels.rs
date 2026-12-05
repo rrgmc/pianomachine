@@ -83,7 +83,7 @@ pub enum SideHit {
     LastChord,
     /// The hit line above the keys on or off.
     HitLine,
-    /// All parts, alone, as a grid of a box per kind of instrument, or as one column.
+    /// All parts, alone, as a grid of a box per kind of instrument, or as one lane.
     EveryGrid,
     /// The grid's boxes falling as fast as the whole stage, or each at the whole lookahead.
     GridSpeed,
@@ -99,10 +99,10 @@ pub enum SideHit {
     NoteTiming(bool),
     /// When the screen is kept from sleeping.
     ScreenOn(ScreenOn),
-    /// The chords the columns show.
+    /// The chords the lanes show.
     RollChords(RollChords),
-    /// Name the column, from 0, as a click on its label.
-    NameColumn(u8),
+    /// Name the lane, from 0, as a click on its label.
+    NameLane(u8),
     /// The list of MIDI outputs.
     MidiOut,
     /// The list of MIDI inputs.
@@ -205,8 +205,8 @@ pub struct PanelState {
     /// what it is set to, said in full (`61 keys, C2 to C7`). `None` for a build without MIDI,
     /// which has no instrument of the player's to draw.
     pub input_keyboard: Option<(bool, String)>,
-    /// The columns' names, by column from 0; empty for one with none.
-    pub column_names: Vec<String>,
+    /// The lanes' names, by lane from 0; empty for one with none.
+    pub lane_names: Vec<String>,
     /// The bank playing, by name.
     pub bank: String,
     /// How much later than the sound the falling notes land, in milliseconds.
@@ -467,7 +467,7 @@ impl SidePanelLayout {
             PanelId::Practice => practice(&mut rows, state),
             PanelId::View => view(&mut rows, state),
             PanelId::Settings => settings(&mut rows, state),
-            PanelId::Parts | PanelId::Columns => {}
+            PanelId::Parts | PanelId::Lanes => {}
         }
         // What the rows hold: the room after the last group left out.
         let content_h = rows.y - rows.trail - top;
@@ -716,7 +716,7 @@ fn view(rows: &mut Rows, state: &PanelState) {
         Control::Switch(c.drums_always, SideHit::Control(ControlHit::DrumTracks)),
     );
     rows.end();
-    // The chords and beats drawn on the columns, and the chord played on a MIDI instrument.
+    // The chords and beats drawn on the lanes, and the chord played on a MIDI instrument.
     let (beats, roll_chords, last) = (
         w("panel-beat-lines"),
         w("panel-roll-chords"),
@@ -810,27 +810,24 @@ fn view(rows: &mut Rows, state: &PanelState) {
         }
     }
     rows.end();
-    // The columns' names. How many there are, and Rotate, are in the Parts panel.
+    // The lanes' names. How many there are, and Rotate, are in the Parts panel.
     rows.begin();
     let rename = w("panel-rename");
-    for column in 0..c.columns {
+    for lane in 0..c.lanes {
         let label = rows
             .words
-            .msg_with(
-                "panel-column",
-                &[("column", (u32::from(column) + 1).into())],
-            )
+            .msg_with("panel-lane", &[("lane", (u32::from(lane) + 1).into())])
             .into_owned();
         let name = state
-            .column_names
-            .get(usize::from(column))
+            .lane_names
+            .get(usize::from(lane))
             .filter(|n| !n.is_empty())
             .cloned()
-            .unwrap_or_else(|| w("panel-column-unnamed"));
+            .unwrap_or_else(|| w("panel-lane-unnamed"));
         rows.row(
             &label,
             Some(&name),
-            Control::Button(rename.clone(), SideHit::NameColumn(column)),
+            Control::Button(rename.clone(), SideHit::NameLane(lane)),
         );
     }
     rows.end();
@@ -1037,7 +1034,7 @@ mod tests {
         PanelState {
             controls: Controls {
                 speed: 100,
-                columns: 2,
+                lanes: 2,
                 count_in: true,
                 ..Controls::default()
             },
@@ -1053,7 +1050,7 @@ mod tests {
                 bluetooth: true,
                 ..MidiSettings::default()
             }),
-            column_names: vec!["Left hand".into()],
+            lane_names: vec!["Left hand".into()],
             played_chord: Some((true, "C4".into())),
             input_keyboard: Some((true, "61 keys, C2 to C7".into())),
             language: "English".into(),
@@ -1152,10 +1149,10 @@ mod tests {
     fn the_band_of_the_players_own_keyboard_has_its_switch_and_its_size() {
         let state = || {
             let mut state = PanelState {
-                column_names: vec![String::new(), String::new()],
+                lane_names: vec![String::new(), String::new()],
                 ..PanelState::default()
             };
-            state.controls.columns = 2;
+            state.controls.lanes = 2;
             state.played_chord = Some((true, "C4".into()));
             state.input_keyboard = Some((true, "61 keys, C2 to C7".into()));
             state

@@ -9,7 +9,7 @@
 # Back to the song list.
 frame-songs = Songs
 frame-parts = Parts
-frame-columns = Columns
+frame-lanes = Lanes
 frame-every = All parts
 frame-practice = Practice
 frame-view = View
@@ -25,14 +25,14 @@ frame-loop-span = Loop { $from }-{ $to }
 # The heading when the list scrolls: which parts are in view.
 # Reset, waiting for a second click to confirm it.
 
-## A column too narrow, longest first: the first that fits is drawn
+## A lane too narrow, longest first: the first that fits is drawn
 
 screen-too-narrow-long = Too narrow: widen the window
 screen-too-narrow-short = Too narrow
 
-## The column of its own that Show every part adds, left of the others
+## The lane of its own that Show every part adds, left of the others
 
-screen-every-column = Every part
+screen-every-lane = Every part
 
 ## The name over each box of the grid that shows every part, by kind of instrument
 
@@ -142,8 +142,8 @@ panel-note-strength = Note strength
 panel-note-strength-hint = A triangle on strong, lighter on soft
 panel-drum-tracks = Drum pads
 panel-drum-tracks-hint = The row of pads always, not only under the all-parts grid
-panel-column = Column { $column }
-panel-column-unnamed = No name
+panel-lane = Lane { $lane }
+panel-lane-unnamed = No name
 panel-rename = Rename
 panel-beat-lines = Beat lines
 panel-hit-line = Hit line
@@ -151,9 +151,9 @@ panel-hit-line-hint = Play as notes cross a line above the keys
 panel-every-grid = All parts as a grid
 panel-grid = Grid
 panel-grid-speed = Boxes and rows at full speed
-panel-grid-speed-hint = Notes fall as fast as on one column; each shows less ahead
+panel-grid-speed-hint = Notes fall as fast as on one lane; each shows less ahead
 panel-every-grid-hint = A box per kind of instrument (Shift+A)
-panel-roll-chords = Chords on the columns
+panel-roll-chords = Chords on the lanes
 panel-roll-chords-off = Off
 panel-roll-chords-chart = Chart
 panel-roll-chords-detected = Detected
@@ -215,9 +215,9 @@ parts-by-channel-hint = One part per MIDI channel
 parts-reset = Reset
 parts-reset-sure = Sure?
 parts-rotate = Rotate
-parts-views = Views
-parts-views-named = View: { $view }
 parts-color-default = Default
 
-## The Columns panel.
-columns-empty = No parts
+## The Lanes panel.
+lanes-views = Views
+lanes-views-named = View: { $view }
+lanes-empty = No parts

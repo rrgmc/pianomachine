@@ -15,7 +15,7 @@ executable, and the window gets the same drawing at run time from `pm_display::s
 
 ## Starting
 
-1. Parse the command line (`--soundfont`, `--packages`, `--play`, `--part`, `--mute`, `--solo`, `--columns`, `--column`,
+1. Parse the command line (`--soundfont`, `--packages`, `--play`, `--part`, `--mute`, `--solo`, `--lanes`, `--lane`,
    `--drums`, `--speed`,
    `--transpose`, `--loop`, `--metronome`, `--no-count-in`, `--click-volume`, `--lyrics`, `--note-names`, `--colors`, `--screenshot`,
    `--search`, `--at`, `--api-port`, `--no-api`, a song; with the `midi` feature also `--midi-out`, `--midi-in`,
@@ -159,23 +159,23 @@ disk again.
 `Loaded` holds the song, its parts and three `Vec<bool>`: `played` (drawn), `muted` and `solo`. The
 Parts panel shows the first two as one role (`pm_display::Role`); `App::set_role` sets both and
 picks the part. `Loaded::set_played` takes any part off the screen, the last played included, and
-the screen then shows no notes; a song opens with its busiest part played. Then the columns, `columns` (how many, 1 to
-`Screen::MAX_COLUMNS`) and `column` (each part's, from 0, always below `columns`), given to `Shown`.
-`step_column` cycles a part through the columns there are (a click on the *I play* or *Shown* role
-the part already has; Alt with a number, Alt+Enter), and `put_on_column` moves it straight to one
-(a cell of the column picker the chip opens, `App::parts_column_open` and `App::put_on_column`,
-with `put_lyrics_on_column` for the Lyrics line); `new_column` puts it alone on a new one, or on the last when no other part is played there, and plays it (Alt+Shift, or a right-click on the chip or View);
-`add_column` and `remove_column` (Alt+`=`/`-`, the strip's Columns stepper) change the count, the
-latter taking the rightmost empty column or merging the last into the one before; `place_columns`
-applies `--columns` and `--column`. Each refuses with a reason the app shows. `App::change_columns`
-runs one and names the new count; the window's width never refuses a column.
-`column_names` holds each column's name (`name_column`, `column_name`, `current_column_names` for the columns
-there are); past `columns` it keeps the names of the columns `remove_column` took away, most recent
-first, which `add_column` takes back. `rotate_columns` rotates the names with the parts; `reset`,
-`place_columns` and a view applied set them afresh. `App::column_naming` is the column whose name is
-being typed and the text so far (a click on `Screen::column_label_hit`, or Alt+N): it takes every
+the screen then shows no notes; a song opens with its busiest part played. Then the lanes, `lanes` (how many, 1 to
+`Screen::MAX_LANES`) and `lane` (each part's, from 0, always below `lanes`), given to `Shown`.
+`step_lane` cycles a part through the lanes there are (a click on the *I play* or *Shown* role
+the part already has; Alt with a number, Alt+Enter), and `put_on_lane` moves it straight to one
+(a cell of the lane picker the chip opens, `App::parts_lane_open` and `App::put_on_lane`,
+with `put_lyrics_on_lane` for the Lyrics line); `new_lane` puts it alone on a new one, or on the last when no other part is played there, and plays it (Alt+Shift, or a right-click on the chip or View);
+`add_lane` and `remove_lane` (Alt+`=`/`-`, the strip's Lanes stepper) change the count, the
+latter taking the rightmost empty lane or merging the last into the one before; `place_lanes`
+applies `--lanes` and `--lane`. Each refuses with a reason the app shows. `App::change_lanes`
+runs one and names the new count; the window's width never refuses a lane.
+`lane_names` holds each lane's name (`name_lane`, `lane_name`, `current_lane_names` for the lanes
+there are); past `lanes` it keeps the names of the lanes `remove_lane` took away, most recent
+first, which `add_lane` takes back. `rotate_lanes` rotates the names with the parts; `reset`,
+`place_lanes` and a view applied set them afresh. `App::lane_naming` is the lane whose name is
+being typed and the text so far (a click on `Screen::lane_label_hit`, or Alt+N): it takes every
 key and the text events until Enter or Esc, and a click elsewhere keeps it. The overlay carries
-`column_names` and `column_naming`; `--column-name R:NAME` names a column at the start.
+`lane_names` and `lane_naming`; `--lane-name R:NAME` names a lane at the start.
 `muted` and `solo` are the UI's copy; `set_muted` and `set_solo` call `sync_mutes`, which sets every
 part's bit in `Shared::mutes` from `Loaded::audible` (not muted, and soloed if any part is), and
 `NO_PART`'s bit while a part is soloed, so the audio thread knows nothing of solo. The same runs when
@@ -202,20 +202,20 @@ for a folder a cloud drive changes; they are written at once on every change, an
 with none has no file.
 
 `Loaded::capture` gives the switches as a `views::View`: the grouping, each part's play, mute,
-solo and column with its name and channels (`views::channels`), the column count, the grid the
-columns stand in (the app's own, passed in, since `Loaded` does not hold it) and the drum pads.
+solo and lane with its name and channels (`views::channels`), the lane count, the grid the
+lanes stand in (the app's own, passed in, since `Loaded` does not hold it) and the drum pads.
 `Loaded::apply` finds each saved part with `views::match_parts` (name and channels, else channels,
 else name, each only when one part answers), turns the parts it does not find off, plays the
 busiest when the view plays none, and says how many saved parts were not found.
 `App::apply_view` switches the grouping first through `set_grouping` when it differs, which shows
 the song again where it was, then applies, puts the shape back from `view_grid` (which makes the
-saved grid hold the view's own columns, and reads the columns a row from a view saved before the
+saved grid hold the view's own lanes, and reads the lanes a row from a view saved before the
 grid was) and `sync_mutes`.
 
 `Loaded::switches_of` works out the switches a view gives the song without setting them;
 `Loaded::apply` sets them, and `Loaded::shows` compares them, with the grouping, against the
 switches now. `App::changed_view` is the view put back when `shows` says the parts have changed, or when the
-columns a row are no longer the view's:
+lanes a row are no longer the view's:
 the overlay's `view` (drawn under the parts left of Play all) and its list line then carry ` *`,
 and the list has `Line::Update`, which `App::update_view` saves into it. A song shown again with
 the same hash, grouped the other way, keeps `App::applied_view`.
@@ -243,12 +243,12 @@ and asks (`Menu::moving`) whether to bring them.
 ## The panels' state
 
 `App::panel_state` fills `pm_display::PanelState` from the app's state each frame (the practice
-aids and switches through `controls`, the click volume, the columns' names, the bank in
+aids and switches through `controls`, the click volume, the lanes' names, the bank in
 `App::bank_name` and the download's line, `MidiState::panel_settings`, the language and the views
 folder), so a value changed by a key while a panel is open shows at once. `App::side_click` does
 what a row names through the same methods as the keys (`control` with a `ControlHit`,
 `toggle_instrument_names`, `step_click_volume`, `step_roll_chords`,
-`toggle_last_chord`, `start_column_naming`, `open_port_list`, `MidiState::toggle_thru` and
+`toggle_last_chord`, `start_lane_naming`, `open_port_list`, `MidiState::toggle_thru` and
 `toggle_thin`), so a setting changed either way cannot differ. The language row opens
 `language_list` over the song; the views folder row is `want_folder(Choose)`. `--panel` opens one
 in a screenshot (`--panel slim` the slim Parts panel, the part in focus opened; `--panel-over`
