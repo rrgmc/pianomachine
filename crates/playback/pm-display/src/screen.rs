@@ -570,17 +570,20 @@ impl Screen {
 
     /// Keeps a row above the falling notes for lyrics drawn in `font`, when the song has lyrics
     /// and `font` is given (the lyrics are shown); otherwise the notes take the room. With
-    /// `chords`, and a song that marks chords, the row keeps a line for them over the words.
-    pub fn with_lyrics(mut self, font: Option<&Text>, chords: bool) -> Self {
-        self.set_lyrics(font, chords);
+    /// `chords`, and a song that marks chords, the row keeps a line for them over the words; with
+    /// `two_lines`, the row is two stacked lines tall.
+    pub fn with_lyrics(mut self, font: Option<&Text>, chords: bool, two_lines: bool) -> Self {
+        self.set_lyrics(font, chords, two_lines);
         self
     }
 
-    /// As [`Screen::with_lyrics`], for the screen in place: when the lyrics or the chords are
-    /// shown or hidden.
-    pub fn set_lyrics(&mut self, font: Option<&Text>, chords: bool) {
+    /// As [`Screen::with_lyrics`], for the screen in place: when the lyrics, the chords or the
+    /// two-line setting change.
+    pub fn set_lyrics(&mut self, font: Option<&Text>, chords: bool, two_lines: bool) {
         self.lyrics_h = match font {
-            Some(font) if self.has_lyrics => lyrics::row_height(font, chords && self.has_chords),
+            Some(font) if self.has_lyrics => {
+                lyrics::row_height(font, chords && self.has_chords, two_lines)
+            }
             _ => 0.0,
         };
     }
@@ -2008,8 +2011,9 @@ impl Screen {
             }
         }
         // A column whose keys the window squeezes too narrow to read says so, rather than a column
-        // being refused: the player widens the window or takes a column away.
-        for &board in drawn.iter().filter(|b| too_narrow(b)) {
+        // being refused: the player widens the window or takes a column away. The all-parts side
+        // (both its column and the boxes of its grid) skips the warning: the person can see it.
+        for board in too_narrow_boards(boards, kinds, inside, shown.is_some_and(|s| s.every)) {
             draw_too_narrow(canvas, text, overlay.words(), board, top)?;
         }
         // Each set of lanes lights its pads from the hits of the columns whose drums fall in it.
@@ -3414,6 +3418,28 @@ fn too_narrow(board: &Keyboard) -> bool {
     board.white_width() < NARROW_WHITE
 }
 
+/// The columns in `boards` (of `kinds`) that get the "too narrow" warning: key columns narrower
+/// than [`NARROW_WHITE`], leaving out the all-parts side (its column when `every` is on, and every
+/// box of its grid).
+fn too_narrow_boards<'a>(
+    boards: &'a [Keyboard],
+    kinds: &[ColumnKind],
+    inside: Inside<'_>,
+    every: bool,
+) -> Vec<&'a Keyboard> {
+    if matches!(inside, Inside::Box(_)) {
+        return Vec::new();
+    }
+    let skip = usize::from(every);
+    boards
+        .iter()
+        .zip(kinds)
+        .skip(skip)
+        .filter(|(board, kind)| **kind == ColumnKind::Keys && too_narrow(board))
+        .map(|(board, _)| board)
+        .collect()
+}
+
 /// Warns across the top of a column too narrow, under its number: an amber band with the longest
 /// of [`TOO_NARROW`] that fits.
 fn draw_too_narrow(
@@ -4399,6 +4425,37 @@ mod tests {
         assert!(too_narrow(&column(NARROW_WHITE - 1.0)));
         assert!(!too_narrow(&column(NARROW_WHITE)));
         assert!(!too_narrow(&column(NARROW_WHITE * 2.0)));
+
+        let narrow = column(NARROW_WHITE - 1.0);
+        let wide = column(NARROW_WHITE * 2.0);
+        let boards = [narrow.clone(), narrow.clone()];
+        let kinds = [ColumnKind::Keys, ColumnKind::Keys];
+        assert_eq!(
+            too_narrow_boards(&boards, &kinds, Inside::Stage, false).len(),
+            2
+        );
+        assert_eq!(
+            too_narrow_boards(&boards, &kinds, Inside::Stage, true).len(),
+            1,
+            "the all-parts column skips the warning"
+        );
+        let label = ColumnLabel {
+            chip: String::new(),
+            name: "",
+            typing: false,
+            color: (0, 0, 0),
+            icons: &[],
+            side: 0.0,
+        };
+        assert!(
+            too_narrow_boards(&[narrow], &[ColumnKind::Keys], Inside::Box(&label), false)
+                .is_empty(),
+            "a box of the all-parts grid skips the warning"
+        );
+        assert!(
+            too_narrow_boards(&[wide], &[ColumnKind::Keys], Inside::Stage, false).is_empty(),
+            "a wide column is not warned"
+        );
     }
 
     #[test]
@@ -5123,6 +5180,7 @@ mod tests {
         let view = LyricsView {
             font: &font,
             chords: false,
+            two_lines: false,
         };
         let played = [true, false];
         let lay_out = |columns: u8, lyrics: Option<u8>, shown: bool| {

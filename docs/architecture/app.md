@@ -164,7 +164,7 @@ the screen then shows no notes; a song opens with its busiest part played. Then 
 `step_column` cycles a part through the columns there are (a click on the *I play* or *Shown* role
 the part already has; Alt with a number, Alt+Enter), and `put_on_column` moves it straight to one
 (a cell of the column picker the chip opens, `App::parts_column_open` and `App::put_on_column`,
-with `put_lyrics_on_column` for the Lyrics line); `new_column` puts it alone on a new one, or on the last when no other part is played there, and plays it (Alt+Shift, a right-click on the chip, a middle-click on View);
+with `put_lyrics_on_column` for the Lyrics line); `new_column` puts it alone on a new one, or on the last when no other part is played there, and plays it (Alt+Shift, or a right-click on the chip or View);
 `add_column` and `remove_column` (Alt+`=`/`-`, the strip's Columns stepper) change the count, the
 latter taking the rightmost empty column or merging the last into the one before; `place_columns`
 applies `--columns` and `--column`. Each refuses with a reason the app shows. `App::change_columns`

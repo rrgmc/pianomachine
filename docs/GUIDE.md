@@ -263,10 +263,11 @@ number in the part's color, a light, its name, and its **role**:
 | **Off** | a circle struck through | It neither falls nor sounds. |
 
 Click a role to give it to the part. Every part can be taken off the screen, the last one with
-Play or View included: the screen then shows no notes. **Right-click** Play or View to make that part the
-only one falling on its column: it takes the role, and every other part on the same column stops
+Play or View included: the screen then shows no notes. **Right-click** Play to make that part the
+only one falling on its column: it takes Play, and every other part on the same column stops
 falling (a part with View goes to Hear, one with Play to Off), while the other columns stay as they
-are. The role chosen lights up in its own color: Play in yellow,
+are. **Right-click** View (or the part's column chip) to put that part alone on a new column at the
+right, or on the last column if no other part is played there, and play it. The role chosen lights up in its own color: Play in yellow,
 View in blue and Off in red; Hear in gray. The
 headphones after the roles are **Solo**: they make only the soloed parts heard. With more than one
 [column](#more-columns), a small chip before them shows the number of the column the part
@@ -382,7 +383,7 @@ with its own keyboard, and put each part on the one you want.
   away on the picker.
 - **Alt+=** and **Alt+-** add a column and take one away, up to nine. The keys narrow to share the window; a column whose
   keys get too narrow to read says **Too narrow** across its top, until you widen the window or
-  take a column away.
+  take a column away (the **All parts** side skips the warning).
   Taking one away removes an empty column if there is one; otherwise the last column's parts move to
   the one before it.
 - Each part's column chip in the Parts panel shows which column it falls on, in the column's
@@ -396,8 +397,7 @@ with its own keyboard, and put each part on the one you want.
   walks every column there is, empty ones included, since every column is drawn; from the last it
   goes back to the first. Clicking a part's **I play** or **Shown** button when the part already
   has that role steps it the same way, and so does **Alt+Enter** on the part the cursor is on.
-- **Alt+Shift** + number, a **right-click** on the part's column chip or a **middle-click** on its
-  View puts that part alone on a new column at the right, and plays it. When no other part is
+- **Alt+Shift** + number, or a **right-click** on the part's column chip or its View, puts that part alone on a new column at the right, and plays it. When no other part is
   played on the last column, the part goes there instead, and no column is added.
 - **Alt+]**, or **Rotate** under the parts in the Parts panel (dimmed with one column), rotates the columns: every part
   moves to the next column, and the last column's parts to the first (column 1 to 2, 2 to 3, 3 to 1), so
@@ -532,7 +532,7 @@ The **Practice** panel has the same aids: speed and transpose − and +, the met
 count-in, the click volume, and the loop, with **Start here**, then **End here**, then **Clear**.
 The bottom bar's **Loop** button does the same three steps.
 
-The **View** panel has what the screen shows: lyrics, chords over the lyrics, note names, repeated
+The **View** panel has what the screen shows: lyrics, two-line lyrics, chords over the lyrics, note names, repeated
 note names, how the keys fit, the colors, softer colors, the drum pads, which chords the columns show, the last chord in their corner, beat lines on
 the columns, the hit line, the chord you play (with MIDI only) and its split, and a **Rename** for each column
 (how many there are, and Rotate, are in the Parts panel).
@@ -550,7 +550,9 @@ each setting still work as before, and every change is remembered.
 A KAR or MIDI file with lyrics shows them on a line of their own above the falling notes, never over
 them. The line being sung and the next one alternate between the left and right halves of the
 screen (a line too long for half the screen is shown alone), and the words turn amber as they are
-sung. **L** hides and shows the lyrics, giving their space back to the notes; `--lyrics off` starts
+sung. Turn on **Two-line lyrics** in the View panel (or start with `--lyrics-lines 2`) to stack the
+two lines one above the other instead, each centered across the full width and shrunk only when too
+long for the window. **L** hides and shows the lyrics, giving their space back to the notes; `--lyrics off` starts
 with them hidden.
 
 **The lyrics have a line of their own in the Parts panel**, first, before the parts, with three

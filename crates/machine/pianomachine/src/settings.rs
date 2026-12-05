@@ -240,6 +240,9 @@ impl Default for MidiSettings {
 pub struct DisplaySettings {
     /// Whether the lyrics are shown (L).
     pub lyrics: bool,
+    /// Whether the lyrics above the notes take two lines, one above the other, instead of one
+    /// line side by side (the View panel).
+    pub lyrics_two_lines: bool,
     /// Whether falling notes carry their names (K).
     pub note_names: bool,
     /// Whether every note of a run of one key is named, not only the first (Shift+K).
@@ -351,6 +354,7 @@ impl Default for DisplaySettings {
     fn default() -> Self {
         Self {
             lyrics: true,
+            lyrics_two_lines: false,
             note_names: true,
             repeated_names: true,
             auto_fit: true,

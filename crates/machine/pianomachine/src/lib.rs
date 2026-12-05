@@ -61,7 +61,7 @@
 //! cell moves the part straight there; Alt with its number, or
 //! Alt+Enter on the cursor, moves the part to the next column instead, walking the columns in use
 //! and the first empty one after them; Alt+Shift with its number, or
-//! Alt+Shift+Enter, a right-click on its chip or a middle-click on its View, puts it alone on a
+//! Alt+Shift+Enter, or a right-click on its chip or its View, puts it alone on a
 //! new column and plays it, or on the last column if no other part is played there. Only the parts played fall, on
 //! whichever column: each column's keys run over only the notes of its own parts played, and a
 //! column with none played shows an octave, dimmed. Alt+`]`, or the Parts panel's Rotate, rotates
@@ -442,6 +442,8 @@ struct Args {
     practice: Practice,
     /// Whether lyrics are shown at the start.
     lyrics: bool,
+    /// Whether the lyrics above the notes take two lines at the start (`--lyrics-lines`).
+    lyrics_two_lines: bool,
     /// Whether the chords a song marks are drawn over its lyrics at the start (`--chords`).
     chords: bool,
     /// Which chords the columns show at the start (`--roll-chords`).
@@ -737,6 +739,7 @@ fn parse_args(
             ..Practice::default()
         },
         lyrics: settings.display.lyrics,
+        lyrics_two_lines: settings.display.lyrics_two_lines,
         chords: settings.display.chords,
         roll_chords: settings.display.roll_chords(),
         beat_lines: settings.display.beat_lines,
@@ -942,6 +945,13 @@ fn parse_args(
                     Some("on") => true,
                     Some("off") => false,
                     _ => bail!("--lyrics needs on or off"),
+                };
+            }
+            Some("--lyrics-lines") => {
+                args.lyrics_two_lines = match it.next().as_ref().and_then(|s| s.to_str()) {
+                    Some("1") => false,
+                    Some("2") => true,
+                    _ => bail!("--lyrics-lines needs 1 or 2"),
                 };
             }
             Some("--roll-chords") => {
@@ -1721,8 +1731,8 @@ impl Loaded {
     }
 
     /// Puts `part` alone on a new column, right of the others, and plays it, as only a part
-    /// played falls: Alt+Shift with the part's number, a right-click on its column chip or a
-    /// middle-click on its View. When no other part is played on the last column, the part goes
+    /// played falls: Alt+Shift with the part's number, or a right-click on its column chip or its
+    /// View. When no other part is played on the last column, the part goes
     /// there instead, and no column is made. Refused, saying why, with as many columns as there
     /// can be, or when the part is alone on the last column and played already; alone there and
     /// not played, it is only played.
@@ -2120,30 +2130,33 @@ impl Loaded {
         }
     }
 
-    /// The parts list at `now_us`: each part's switches, its color when `scheme` colors by part,
-    /// softened with `soft`, as its notes are, the color of its kind picture, which is that color
-    /// whatever `scheme` is, and whether a note of it sounds.
-    fn part_lines(&self, now_us: u64, (scheme, soft): (Scheme, bool)) -> Vec<PartLine> {
+    /// The parts list at `now_us`: each part's switches, its part color softened with `soft`
+    /// (shown in the Parts panel and on its kind picture whatever color scheme is in use), and
+    /// whether a note of it sounds.
+    fn part_lines(&self, now_us: u64, soft: bool) -> Vec<PartLine> {
         let sounding = self.sounding(now_us);
         let colors = self.part_colors();
         self.parts
             .parts
             .iter()
             .enumerate()
-            .map(|(i, part)| PartLine {
-                name: words::instrument_name(&part.name),
-                key: char::from_digit(i as u32 + 1, 10).filter(|_| i < 9),
-                played: self.played[i],
-                muted: self.muted[i],
-                solo: self.solo[i],
-                column: self.own_column(i),
-                // The screen says which parts miss their column: see `App::parts_lines`.
-                off_column: false,
-                color: (scheme == Scheme::Part).then(|| pm_display::color::soften(colors[i], soft)),
-                icon_color: pm_display::color::soften(colors[i], soft),
-                sounding: Some(sounding[i]),
-                sings: self.sings[i],
-                kind: pm_display::PartKind::of_program(part.program),
+            .map(|(i, part)| {
+                let color = pm_display::color::soften(colors[i], soft);
+                PartLine {
+                    name: words::instrument_name(&part.name),
+                    key: char::from_digit(i as u32 + 1, 10).filter(|_| i < 9),
+                    played: self.played[i],
+                    muted: self.muted[i],
+                    solo: self.solo[i],
+                    column: self.own_column(i),
+                    // The screen says which parts miss their column: see `App::parts_lines`.
+                    off_column: false,
+                    color: Some(color),
+                    icon_color: color,
+                    sounding: Some(sounding[i]),
+                    sings: self.sings[i],
+                    kind: pm_display::PartKind::of_program(part.program),
+                }
             })
             .collect()
     }
@@ -2449,6 +2462,8 @@ struct App {
     lyric_text: Text,
     /// Whether lyrics are drawn.
     lyrics_shown: bool,
+    /// Whether the lyrics above the notes take two lines, one above the other (the View panel).
+    lyrics_two_lines: bool,
     /// Whether the chords a song marks are drawn over its lyrics (the View panel).
     chords_shown: bool,
     /// Which chords the columns show (the View panel).
@@ -2689,8 +2704,11 @@ impl App {
         self.song_number += 1;
         self.song_key = None;
         self.practice.for_new_song();
-        self.screen = Screen::for_song(&loaded.song, &loaded.parts, 0)
-            .with_lyrics(self.lyrics_font(), self.chords_shown);
+        self.screen = Screen::for_song(&loaded.song, &loaded.parts, 0).with_lyrics(
+            self.lyrics_font(),
+            self.chords_shown,
+            self.lyrics_two_lines,
+        );
         self.device.seek(0);
         if let Some(audio) = &mut self.audio {
             audio.shared().mutes.clear();
@@ -3466,7 +3484,8 @@ impl App {
     /// The row the screen keeps for the lyrics, after what draws them changed.
     fn refresh_lyrics(&mut self) {
         let font = self.lyrics_on().then_some(&self.lyric_text);
-        self.screen.set_lyrics(font, self.chords_shown);
+        self.screen
+            .set_lyrics(font, self.chords_shown, self.lyrics_two_lines);
     }
 
     /// The lyrics' font while they are shown, for the row the screen keeps for them.
@@ -3479,6 +3498,7 @@ impl App {
         self.lyrics_on().then_some(LyricsView {
             font: &self.lyric_text,
             chords: self.chords_shown,
+            two_lines: self.lyrics_two_lines,
         })
     }
 
@@ -3486,7 +3506,7 @@ impl App {
     fn refit_screen(&mut self) {
         if let Some(loaded) = &self.loaded {
             self.screen = Screen::for_song(&loaded.song, &loaded.parts, self.practice.transpose)
-                .with_lyrics(self.lyrics_font(), self.chords_shown);
+                .with_lyrics(self.lyrics_font(), self.chords_shown, self.lyrics_two_lines);
         }
     }
 
@@ -3802,9 +3822,10 @@ impl App {
 
     fn overlay(&self) -> Overlay {
         let (now, _) = self.shown_position;
-        let parts = self.loaded.as_ref().map_or_else(Vec::new, |loaded| {
-            loaded.part_lines(now, (self.scheme, self.soft_colors))
-        });
+        let parts = self
+            .loaded
+            .as_ref()
+            .map_or_else(Vec::new, |loaded| loaded.part_lines(now, self.soft_colors));
         // The cursor's column is framed while the Parts panel shows the cursor.
         let on_lyrics = self.loaded.as_ref().is_some_and(|l| l.lyrics_cursor);
         let parts_cursor = self
@@ -4065,6 +4086,7 @@ impl App {
         PanelState {
             controls,
             click_volume: self.practice.click_volume,
+            lyrics_two_lines: self.lyrics_two_lines,
             last_chord: self.last_chord,
             hit_line: self.hit_line,
             every_grid: self.every_grid,
@@ -4122,9 +4144,10 @@ impl App {
     /// The Parts panel's view of the parts as they are at `now_us`.
     fn parts_lines(&self) -> Vec<PartLine> {
         let (now, _) = self.shown_position;
-        let mut lines = self.loaded.as_ref().map_or_else(Vec::new, |loaded| {
-            loaded.part_lines(now, (self.scheme, self.soft_colors))
-        });
+        let mut lines = self
+            .loaded
+            .as_ref()
+            .map_or_else(Vec::new, |loaded| loaded.part_lines(now, self.soft_colors));
         // A part whose notes fall somewhere other than its column has its chip struck.
         let off: Vec<bool> = (0..lines.len())
             .map(|part| self.screen.off_column(&lines, part))
@@ -4333,10 +4356,11 @@ impl App {
 
     /// A right-click on the Parts panel's `hit`: on a cell of the grid picker, lays the columns
     /// out in that shape even where parts stand past it, which a left-click refuses; on a part's
-    /// Play or Shown button, gives the part that role and takes every other part on its column
-    /// off the screen, keeping whether each is heard; on the slim panel's role button, which a
-    /// left-click opens the part's line with, turns the part's Solo on or off. Any other button
-    /// does nothing.
+    /// column chip or View button, puts it alone on a new column (or on the last if no part is
+    /// played there) and plays it; on a part's Play button, gives the part that role and takes
+    /// every other part on its column off the screen, keeping whether each is heard; on the slim
+    /// panel's role button, which a left-click opens the part's line with, turns the part's Solo
+    /// on or off. Any other button does nothing.
     fn parts_right_click(&mut self, hit: PartsHit) {
         // A cell is an edit like any other, and leaves the picker open.
         if !matches!(hit, PartsHit::Grid { .. }) {
@@ -4347,9 +4371,9 @@ impl App {
         if self.loaded.is_none() {
             return;
         }
-        let (part, role) = match hit {
+        let part = match hit {
             PartsHit::Grid { row, column } => return self.grid_cell(row, column, true),
-            PartsHit::Column(part) => {
+            PartsHit::Column(part) | PartsHit::Role(part, Role::Shown) => {
                 return self.change_columns(|loaded| loaded.new_column(part));
             }
             PartsHit::LyricsColumn => {
@@ -4359,10 +4383,10 @@ impl App {
             // The one button a row of the slim panel ends in: Solo is otherwise two clicks away,
             // behind the line the button opens.
             PartsHit::Open(part) => return self.toggle_solo(part),
-            PartsHit::Role(part, role @ (Role::Play | Role::Shown)) => (part, role),
+            PartsHit::Role(part, Role::Play) => part,
             _ => return,
         };
-        let (_, muted) = role.switches();
+        let (_, muted) = Role::Play.switches();
         if let Some(loaded) = &mut self.loaded {
             loaded.play_alone_in_column(part);
         }
@@ -4375,6 +4399,7 @@ impl App {
             SideHit::Close => self.panel = None,
             SideHit::Control(control) => self.control(control),
             SideHit::ClickVolume(up) => self.step_click_volume(up),
+            SideHit::LyricsTwoLines => self.toggle_lyrics_two_lines(),
             SideHit::LastChord => self.toggle_last_chord(),
             SideHit::HitLine => self.toggle_hit_line(),
             SideHit::EveryGrid => self.toggle_every_grid(),
@@ -5567,23 +5592,9 @@ impl App {
     }
 
     /// A right-click on the song screen at `x`, `y`: on a drum pad, toggles that drum's solo; on
-    /// a view in the Views list, deletes it; on a part's Play or Shown button, makes it the only
-    /// part played on its column.
-    /// A middle-click on the song's screen at `(x, y)`, in the window's pixels: on a part's View,
-    /// the part alone on a new column, or on the last if no part is played there.
-    fn song_middle_click(&mut self, x: f32, y: f32) {
-        self.finish_column_naming(true);
-        if self.favorites_menu.is_some() || self.keys_page.is_some() || self.views_menu.is_some() {
-            return;
-        }
-        let frame = self.song_frame();
-        if let Some(parts) = self.parts_panel(&frame)
-            && let Some(PartsHit::Role(part, Role::Shown)) = parts.hit(x, y)
-        {
-            self.change_columns(|loaded| loaded.new_column(part));
-        }
-    }
-
+    /// a view in the Views list, deletes it; on a part's Play button, makes it the only part
+    /// played on its column; on a part's View button or column chip, puts it alone on a new
+    /// column, or on the last if no part is played there.
     fn song_right_click(&mut self, _window: (f32, f32), x: f32, y: f32) {
         self.finish_column_naming(true);
         if self.favorites_menu.is_some() {
@@ -6307,14 +6318,27 @@ impl App {
         }));
     }
 
+    /// The lyrics above the notes on two stacked lines or one line side by side (the View panel),
+    /// remembered.
+    fn toggle_lyrics_two_lines(&mut self) {
+        self.lyrics_two_lines = !self.lyrics_two_lines;
+        let on = self.lyrics_two_lines;
+        self.remember(|s| s.display.lyrics_two_lines = on);
+        self.refresh_lyrics();
+        self.notify(say(if on {
+            "notice-lyrics-two-lines-on"
+        } else {
+            "notice-lyrics-two-lines-off"
+        }));
+    }
+
     /// The chords a song marks drawn over its lyrics, or not (the View panel),
     /// remembered.
     fn toggle_chords(&mut self) {
         self.chords_shown = !self.chords_shown;
         let on = self.chords_shown;
         self.remember(|s| s.display.chords = on);
-        let font = self.lyrics_shown.then_some(&self.lyric_text);
-        self.screen.set_lyrics(font, on);
+        self.refresh_lyrics();
         let has_chords = self
             .loaded
             .as_ref()
@@ -7476,7 +7500,7 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
                 loaded.name_column(*column, name);
             }
             app.screen = Screen::for_song(&loaded.song, &loaded.parts, args.practice.transpose)
-                .with_lyrics(app.lyrics_font(), app.chords_shown);
+                .with_lyrics(app.lyrics_font(), app.chords_shown, app.lyrics_two_lines);
             // A package's first song by its title and artist, a loose file by its name.
             let first = opened::is_package(path)
                 .then(|| pm_pkg::Package::open(path).ok())
@@ -7887,6 +7911,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         pointer: None,
         lyric_text,
         lyrics_shown: args.lyrics,
+        lyrics_two_lines: args.lyrics_two_lines,
         chords_shown: args.chords,
         roll_chords: args.roll_chords,
         beat_lines: args.beat_lines,
@@ -8175,16 +8200,6 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                     let (points_w, _) = canvas.window().size();
                     let scale = pixels.0 / points_w.max(1) as f32;
                     app.song_right_click(pixels, x * scale, y * scale);
-                }
-                Event::MouseButtonDown {
-                    mouse_btn: MouseButton::Middle,
-                    x,
-                    y,
-                    ..
-                } if !app.browsing && app.language_list.is_none() => {
-                    let (points_w, _) = canvas.window().size();
-                    let scale = pixels.0 / points_w.max(1) as f32;
-                    app.song_middle_click(x * scale, y * scale);
                 }
                 Event::MouseMotion { x, y, .. } => {
                     let (points_w, _) = canvas.window().size();
@@ -9519,7 +9534,7 @@ mod tests {
         // Picking a custom color updates part_colors() and part_lines().
         loaded.set_part_color(0, Some(custom));
         assert_eq!(loaded.part_colors()[0], custom);
-        let lines = loaded.part_lines(0, (Scheme::Part, false));
+        let lines = loaded.part_lines(0, false);
         assert_eq!(lines[0].color, Some(custom));
         assert_eq!(lines[0].icon_color, custom);
 

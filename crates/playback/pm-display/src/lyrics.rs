@@ -30,6 +30,9 @@ pub struct LyricsView<'a> {
     pub font: &'a Text,
     /// Whether the chord symbols the song marks are drawn over the words.
     pub chords: bool,
+    /// Whether the lyrics above the notes take two lines, one above the other, instead of one
+    /// line side by side.
+    pub two_lines: bool,
 }
 
 /// Room above and below the line in the lyrics row, in pixels.
@@ -231,9 +234,17 @@ pub fn fit(width: f32, room: f32) -> (f32, f32) {
     ((room - width * scale) / 2.0, scale)
 }
 
-/// The height of the lyrics row for lyrics drawn in `font`, with a line for chords over them.
-pub fn row_height(font: &Text, chords: bool) -> f32 {
+/// The height of one line of lyrics in `font`, with a line for chords over it when `chords` is
+/// on.
+fn one_row_height(font: &Text, chords: bool) -> f32 {
     font.line_height() + 2.0 * ROW_PAD + if chords { chord_height(font) } else { 0.0 }
+}
+
+/// The height of the lyrics row above the notes for lyrics drawn in `font`, with a line for
+/// chords over them when `chords` is on, and two stacked lines when `two_lines` is on.
+pub fn row_height(font: &Text, chords: bool, two_lines: bool) -> f32 {
+    let one = one_row_height(font, chords);
+    if two_lines { 2.0 * one } else { one }
 }
 
 /// The height of the line of chords over lyrics drawn in `font`.
@@ -241,27 +252,21 @@ fn chord_height(font: &Text) -> f32 {
     font.small().line_height()
 }
 
-/// Draws the lyrics of `song` at `now_us` in `rect`, a column they have to themselves:
-/// KaraokeMachine's two rows, a little above the middle, the even lines on the first and the odd
-/// on the second, so a line keeps its row from waiting to sung. Each line is centered and shrunk
-/// on its own to the column's width, so a long line never shrinks the other.
-pub fn draw_lyrics_column(
+/// Draws the lyrics of `song` at `now_us` as two stacked lines across `rect.w`, starting at `first`
+/// vertically: even lines on the top row and odd on the bottom, each centered and shrunk on its own
+/// to fit `rect.w`.
+fn draw_two_rows(
     canvas: &mut WindowCanvas,
     view: LyricsView,
     song: &Song,
     now_us: u64,
     rect: FRect,
+    first: f32,
 ) -> Result<(), sdl3::Error> {
-    canvas.set_blend_mode(BlendMode::None);
-    canvas.set_draw_color(ROW_BACKGROUND);
-    canvas.fill_rect(rect)?;
     let font = view.font;
     let chords = view.chords && !song.chord_marks.is_empty();
     let chord_h = if chords { chord_height(font) } else { 0.0 };
-    let row_h = row_height(font, chords);
-    // Both rows together, their middle at two fifths of the column, where the eye rests.
-    let block = 2.0 * row_h;
-    let first = (rect.y + rect.h * 0.4 - block / 2.0).max(rect.y);
+    let row_h = one_row_height(font, chords);
     for visible in visible(song, now_us) {
         let line = &song.lyrics[visible.index];
         let text = line.text();
@@ -314,6 +319,28 @@ pub fn draw_lyrics_column(
     Ok(())
 }
 
+/// Draws the lyrics of `song` at `now_us` in `rect`, a column they have to themselves:
+/// KaraokeMachine's two rows, a little above the middle, the even lines on the first and the odd
+/// on the second, so a line keeps its row from waiting to sung. Each line is centered and shrunk
+/// on its own to the column's width, so a long line never shrinks the other.
+pub fn draw_lyrics_column(
+    canvas: &mut WindowCanvas,
+    view: LyricsView,
+    song: &Song,
+    now_us: u64,
+    rect: FRect,
+) -> Result<(), sdl3::Error> {
+    canvas.set_blend_mode(BlendMode::None);
+    canvas.set_draw_color(ROW_BACKGROUND);
+    canvas.fill_rect(rect)?;
+    let chords = view.chords && !song.chord_marks.is_empty();
+    let row_h = one_row_height(view.font, chords);
+    // Both rows together, their middle at two fifths of the column, where the eye rests.
+    let block = 2.0 * row_h;
+    let first = (rect.y + rect.h * 0.4 - block / 2.0).max(rect.y);
+    draw_two_rows(canvas, view, song, now_us, rect, first)
+}
+
 /// Draws the lyrics of `song` at `now_us` in `row`, the row kept for them above the notes.
 pub fn draw_lyrics(
     canvas: &mut WindowCanvas,
@@ -325,6 +352,9 @@ pub fn draw_lyrics(
     canvas.set_blend_mode(BlendMode::None);
     canvas.set_draw_color(ROW_BACKGROUND);
     canvas.fill_rect(row)?;
+    if view.two_lines {
+        return draw_two_rows(canvas, view, song, now_us, row, row.y);
+    }
 
     let lines = visible(song, now_us);
     if lines.is_empty() {
@@ -549,6 +579,19 @@ mod tests {
         let (at, scale) = fit(536.0, 300.0);
         assert!((scale - 0.5).abs() < 1e-6);
         assert!((at - MARGIN).abs() < 1e-4);
+    }
+
+    #[test]
+    fn two_line_row_is_twice_as_tall() {
+        let font = Text::debug();
+        assert_eq!(
+            row_height(&font, false, true),
+            2.0 * row_height(&font, false, false)
+        );
+        assert_eq!(
+            row_height(&font, true, true),
+            2.0 * row_height(&font, true, false)
+        );
     }
 
     #[test]

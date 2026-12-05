@@ -77,6 +77,8 @@ pub enum SideHit {
     Control(ControlHit),
     /// The click louder (`true`) or quieter, as `]` and `[`.
     ClickVolume(bool),
+    /// Whether the lyrics above the notes take two lines, one above the other, instead of one.
+    LyricsTwoLines,
     /// The chord that last reached the keys named or not.
     LastChord,
     /// The hit line above the keys on or off.
@@ -185,6 +187,8 @@ pub struct PanelState {
     pub controls: Controls,
     /// The click's volume, in percent.
     pub click_volume: u16,
+    /// Whether the lyrics above the notes take two lines, one above the other, instead of one.
+    pub lyrics_two_lines: bool,
     /// Whether the chord that last reached the keys is named.
     pub last_chord: bool,
     /// Whether notes are played as they cross a line above the keys.
@@ -635,8 +639,10 @@ fn view(rows: &mut Rows, state: &PanelState) {
     let c = &state.controls;
     let words = rows.words;
     let w = |id: &str| words.msg(id).into_owned();
-    let (lyrics, chords, names, repeats, fit, fit_hint) = (
+    let (lyrics, two_lines, two_lines_hint, chords, names, repeats, fit, fit_hint) = (
         w("panel-lyrics"),
+        w("panel-lyrics-two-lines"),
+        w("panel-lyrics-two-lines-hint"),
         w("panel-chords"),
         w("panel-note-names"),
         w("panel-repeated-names"),
@@ -648,6 +654,11 @@ fn view(rows: &mut Rows, state: &PanelState) {
         &lyrics,
         None,
         Control::Switch(c.lyrics, SideHit::Control(ControlHit::Lyrics)),
+    );
+    rows.row(
+        &two_lines,
+        Some(&two_lines_hint),
+        Control::Switch(state.lyrics_two_lines, SideHit::LyricsTwoLines),
     );
     rows.row(
         &chords,
