@@ -294,6 +294,9 @@ pub struct DisplaySettings {
     /// marked by a white triangle, and, with the colors by pitch, a soft one lighter. Off at
     /// first.
     pub note_strength: bool,
+    /// Whether a falling note goes dark once it starts sounding, so the notes still to play
+    /// stand out (the View panel). Off at first.
+    pub dim_sounding: bool,
     /// Whether the song list shows the songs as a table rather than a grid.
     pub song_table: bool,
     /// Whether the General MIDI instrument names that name a part are said in the app's language
@@ -376,6 +379,7 @@ impl Default for DisplaySettings {
             colors: scheme_name(Scheme::default()).to_owned(),
             soft_colors: false,
             note_strength: false,
+            dim_sounding: false,
             translate_instruments: true,
             song_table: false,
             chords: false,

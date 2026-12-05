@@ -7,9 +7,9 @@ use pm_song::Note;
 use sdl3::pixels::Color;
 use sdl3::render::{BlendMode, FRect, WindowCanvas};
 
-use crate::color::{Coloring, Rgb, Scheme, shade, text_on, tint};
+use crate::color::{Coloring, Rgb, Scheme, mix, shade, text_on, tint};
 use crate::keyboard::{Keyboard, note_name};
-use crate::ui::{DebugTexts, Shapes};
+use crate::ui::{DebugTexts, Shapes, theme};
 
 /// How strongly a part's notes are drawn.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -295,6 +295,9 @@ pub struct Paint {
     /// Whether a note says how hard it is struck: see [`HitLevel`]. The drum tracks always show
     /// it; on the piano roll it is the person's setting, since a note's color is its pitch.
     pub strength: bool,
+    /// Whether a note that has started is drawn dark, to the end of its fall: see
+    /// [`DIM_SOUNDING`].
+    pub dim_sounding: bool,
     /// How far these notes fade back into the stage while another part is picked out on the
     /// screen, from 0 (not at all) to 1: see [`spotlight_strength`]. The part picked out keeps
     /// its own 0 and is drawn as it always is.
@@ -520,10 +523,17 @@ impl PartView for PianoRoll {
                     shade(fill, 0.55)
                 };
             }
+            // A note that has started goes dark to the end of its fall, so the brightest notes on
+            // the stage are those still to play; its edge keeps its color, so it is still told
+            // apart while held, and the key it lights keeps the full color.
+            let dimmed = paint.dim_sounding && note.start_us <= frame.now_us;
+            if dimmed {
+                (fill, edge) = dim_sounding(fill);
+            }
             let rect = note_rect(frame, span, note);
             // A second line inside the first while it sounds, so the light edge reads at a
-            // glance.
-            let lines = if sounding && rect.w > 4.0 && rect.h > 4.0 {
+            // glance; not on a darkened note, which is not to draw the eye.
+            let lines = if sounding && !dimmed && rect.w > 4.0 && rect.h > 4.0 {
                 2.0
             } else {
                 1.0
@@ -707,6 +717,17 @@ pub(crate) fn lit_edge(color: Rgb, fill: Rgb) -> Rgb {
     } else {
         WHITE
     }
+}
+
+/// How far a note that has started is taken toward the stage with [`Paint::dim_sounding`] on:
+/// far enough that the notes still to play stand out, not so far that a held note is lost on the
+/// dark stage.
+pub(crate) const DIM_SOUNDING: f32 = 0.6;
+
+/// The fill and edge of a note of `fill` once it has started, with [`Paint::dim_sounding`] on:
+/// the fill taken [`DIM_SOUNDING`] of the way to the stage, edged in the note's own color.
+pub(crate) fn dim_sounding(fill: Rgb) -> (Rgb, Rgb) {
+    (mix(fill, theme::STAGE, DIM_SOUNDING), fill)
 }
 
 /// How far a soft note is lifted toward white while [`Paint::strength`] is on: enough to tell it
@@ -1025,6 +1046,22 @@ mod tests {
         assert_eq!(Keys::PASSES, [Keys::White, Keys::Black]);
         assert!(Keys::White.paints(false) && !Keys::White.paints(true));
         assert!(Keys::Black.paints(true) && !Keys::Black.paints(false));
+    }
+
+    #[test]
+    fn a_sounding_note_dims_between_its_color_and_the_stage_and_keeps_its_edge() {
+        use crate::color::luminance;
+        for key in 0..128u8 {
+            for color in [crate::color::pitch_class(key), crate::color::octave(key)] {
+                let (fill, edge) = dim_sounding(color);
+                assert_eq!(edge, color, "the edge keeps the note's color");
+                assert!(luminance(fill) <= luminance(color), "{color:?} darkens");
+                assert!(
+                    luminance(fill) >= luminance(theme::STAGE),
+                    "{color:?} stays off the stage"
+                );
+            }
+        }
     }
 
     #[test]

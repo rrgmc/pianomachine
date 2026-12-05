@@ -130,7 +130,9 @@
 //! `--soft-colors on|off` at the start. The View panel's Note strength, or
 //! `--note-strength on|off`, has the falling notes say how hard they are struck, as the drum
 //! tracks always do: a white triangle across the top of a strong note, and, where the colors are
-//! the pitches', a soft note lifted toward white.
+//! the pitches', a soft note lifted toward white. The View panel's Darken sounding notes, or
+//! `--dim-sounding on|off`, draws a note dark once it starts sounding, so the notes still to
+//! play are the brightest on the screen; the key it lights keeps the note's full color.
 //!
 //! Built with the `midi` feature, the song can play through an external synthesizer and the keys
 //! pressed on a MIDI instrument light up: **O** cycles the output (the built-in synthesizer, then
@@ -403,7 +405,7 @@ const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] 
                      [--transpose N] \
                      [--loop A,B] [--metronome] [--no-count-in] [--click-volume PERCENT] \
                      [--lyrics on|off] [--chords on|off] [--roll-chords off|chart|detected|struck] [--beat-lines on|off] [--hit-line on|off] [--every-grid on|off] [--grid-speed on|off] [--lanes-per-row N|all] [--last-chord on|off] [--played-chord on|off] [--chord-split KEY] [--input-keyboard on|off] [--input-keys LOW:HIGH] [--note-timing MS] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--timelines] [--no-timelines] [--drums] \
-                     [--colors pitch|part|octave] [--soft-colors on|off] [--note-strength on|off] [--api | --api-port N | --no-api] [SONG.mid | PACKAGE.pmpkg]\n       \
+                     [--colors pitch|part|octave] [--soft-colors on|off] [--note-strength on|off] [--dim-sounding on|off] [--api | --api-port N | --no-api] [SONG.mid | PACKAGE.pmpkg]\n       \
                      pianomachine --screenshot OUT.png|OUT.bmp [--packages DIR]... [--search TEXT] [--song-language TAG] [--song-language-list] \
                      [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--every off|beside|alone] [--lanes N] \
                      [--lanes-per-row N|all] [--lane C:N,N]... [--lane-name C:NAME]... \
@@ -506,6 +508,8 @@ struct Args {
     soft_colors: bool,
     /// Whether the falling notes say how hard they are struck at the start (`--note-strength`).
     note_strength: bool,
+    /// Whether a note goes dark once it starts sounding at the start (`--dim-sounding`).
+    dim_sounding: bool,
     /// The port the API listens on, on the loopback address (`--api-port`); `None` takes
     /// [`pm_api::DEFAULT_PORT`].
     api_port: Option<u16>,
@@ -796,6 +800,7 @@ fn parse_args(
         scheme: settings.display.scheme(),
         soft_colors: settings.display.soft_colors,
         note_strength: settings.display.note_strength,
+        dim_sounding: settings.display.dim_sounding,
         api_port: None,
         api: None,
         locale: None,
@@ -958,6 +963,13 @@ fn parse_args(
                     Some("on") => true,
                     Some("off") => false,
                     _ => bail!("--note-strength needs on or off"),
+                };
+            }
+            Some("--dim-sounding") => {
+                args.dim_sounding = match it.next().as_ref().and_then(|s| s.to_str()) {
+                    Some("on") => true,
+                    Some("off") => false,
+                    _ => bail!("--dim-sounding needs on or off"),
                 };
             }
             Some("--instrument-names") => {
@@ -2212,7 +2224,7 @@ impl Loaded {
         &'a self,
         practice: &Practice,
         lyrics: Option<LyricsView<'a>>,
-        (scheme, soft_colors, note_strength): (Scheme, bool, bool),
+        (scheme, soft_colors, note_strength, dim_sounding): (Scheme, bool, bool, bool),
         (held, held_drums): (u128, u128),
         drums_always: bool,
         (note_names, repeated_names, auto_fit): (bool, bool, bool),
@@ -2224,6 +2236,7 @@ impl Loaded {
             scheme,
             soft_colors,
             note_strength,
+            dim_sounding,
             roll_chords: RollChords::Off,
             beat_lines: false,
             hit_line: false,
@@ -2742,6 +2755,9 @@ struct App {
     soft_colors: bool,
     /// Whether the falling notes say how hard they are struck (the View panel).
     note_strength: bool,
+    /// Whether a note goes dark once it starts sounding, so the notes still to play stand out
+    /// (the View panel).
+    dim_sounding: bool,
     /// The scheme to go back to when the Play all mode ends, if a left-click on the Play all
     /// button began it and turned the colors to by part; `None` if it is off or a right-click
     /// began it.
@@ -3452,7 +3468,12 @@ impl App {
         Some(loaded.shown(
             &self.practice,
             None,
-            (self.scheme, self.soft_colors, self.note_strength),
+            (
+                self.scheme,
+                self.soft_colors,
+                self.note_strength,
+                self.dim_sounding,
+            ),
             (0, 0),
             self.drums_always,
             (self.note_names, self.repeated_names, self.auto_fit),
@@ -4407,7 +4428,12 @@ impl App {
                     ),
                     (self.chords_shown, self.roll_chords, self.beat_lines),
                     self.drums_always,
-                    (self.scheme, self.soft_colors, self.note_strength),
+                    (
+                        self.scheme,
+                        self.soft_colors,
+                        self.note_strength,
+                        self.dim_sounding,
+                    ),
                     (now_us, playing),
                     loaded,
                 )
@@ -5003,7 +5029,12 @@ impl App {
             ..l.shown(
                 &self.practice,
                 self.lyrics_view(),
-                (self.scheme, self.soft_colors, self.note_strength),
+                (
+                    self.scheme,
+                    self.soft_colors,
+                    self.note_strength,
+                    self.dim_sounding,
+                ),
                 held,
                 self.drums_always,
                 (self.note_names, self.repeated_names, self.auto_fit),
@@ -5914,6 +5945,7 @@ impl App {
             ControlHit::RollChords => self.step_roll_chords(true),
             ControlHit::SoftColors => self.toggle_soft_colors(),
             ControlHit::NoteStrength => self.toggle_note_strength(),
+            ControlHit::DimSounding => self.toggle_dim_sounding(),
             ControlHit::BeatLines => self.toggle_beat_lines(),
             ControlHit::DrumTracks => self.toggle_drums_always(),
             #[cfg(feature = "midi")]
@@ -6585,6 +6617,18 @@ impl App {
             "notice-note-strength-on"
         } else {
             "notice-note-strength-off"
+        }));
+    }
+
+    /// Turns the darkening of sounding notes on or off, and remembers it.
+    fn toggle_dim_sounding(&mut self) {
+        self.dim_sounding = !self.dim_sounding;
+        let on = self.dim_sounding;
+        self.remember(|s| s.display.dim_sounding = on);
+        self.notify(say(if on {
+            "notice-dim-sounding-on"
+        } else {
+            "notice-dim-sounding-off"
         }));
     }
 
@@ -7877,7 +7921,7 @@ fn controls(
     (lyrics, names, repeats, auto_fit): (bool, bool, bool, bool),
     (chords, roll_chords, beat_lines): (bool, RollChords, bool),
     drums_always: bool,
-    (scheme, soft_colors, note_strength): (Scheme, bool, bool),
+    (scheme, soft_colors, note_strength, dim_sounding): (Scheme, bool, bool, bool),
     (now_us, playing): (u64, bool),
     loaded: &Loaded,
 ) -> Controls {
@@ -7888,6 +7932,7 @@ fn controls(
         scheme,
         soft_colors,
         note_strength,
+        dim_sounding,
         speed: practice.speed,
         transpose: practice.transpose,
         loop_a: practice.loop_a,
@@ -8509,6 +8554,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         scheme: args.scheme,
         soft_colors: args.soft_colors,
         note_strength: args.note_strength,
+        dim_sounding: args.dim_sounding,
         scheme_before_play_all: None,
         reset_asked: None,
         settings,
@@ -9431,7 +9477,7 @@ mod tests {
             let shown = loaded.shown(
                 &Practice::default(),
                 None,
-                (Scheme::default(), false, false),
+                (Scheme::default(), false, false, false),
                 (0, 0),
                 false,
                 (true, true, false),
@@ -9521,7 +9567,7 @@ mod tests {
             let shown = l.shown(
                 &practice,
                 None,
-                (Scheme::default(), false, false),
+                (Scheme::default(), false, false, false),
                 (0, 0),
                 false,
                 (false, false, false),
@@ -10053,7 +10099,7 @@ mod tests {
         let shown = loaded.shown(
             &Practice::default(),
             None,
-            (Scheme::default(), false, false),
+            (Scheme::default(), false, false, false),
             (0, 0),
             false,
             (true, true, false),
