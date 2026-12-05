@@ -311,7 +311,7 @@ the right button, which a finger lacks: soloing one drum is rare, and Reset clea
 back, and with V (2026-12-02). A view saves the parts' setup, so it sits where the parts are set
 up, not in View with the display's switches. The views folder, chosen once, is in Settings.
 
-> Since 2026-12-05 the Views button is at the top of the Lanes panel, not under the Parts panel's
+> Since 2026-12-05 the Views button is in the Lanes panel's header, not under the Parts panel's
 > rows: [the decision](display.md#the-places-parts-fall-on-are-lanes-a-piano-roll-is-what-one-shows).
 > Rotate stands beside Reset, where Views was.
 

@@ -242,35 +242,16 @@ impl LanesLayout {
         let (x, w) = (panel.body.x, panel.body.w);
 
         let card_gap = s.pt(6.0);
-        // First, over the lanes: the views, which keep how the parts stand on them.
-        let views_h = s.target() + s.pt(4.0);
-        let total_h: f32 = views_h
-            + view
-                .lanes
-                .iter()
-                .enumerate()
-                .map(|(i, col)| card_h(s, col, view.opened.contains(&(i as u8)), view) + card_gap)
-                .sum::<f32>()
-                .max(0.0);
+        let total_h: f32 = view
+            .lanes
+            .iter()
+            .enumerate()
+            .map(|(i, col)| card_h(s, col, view.opened.contains(&(i as u8)), view) + card_gap)
+            .sum::<f32>()
+            .max(0.0);
         let scroll = scroll.min((total_h - panel.body.h).max(0.0));
         let top = panel.body.y - scroll;
         let mut y = top;
-        let views = view.view.map_or_else(
-            || words.msg("lanes-views").into_owned(),
-            |name| {
-                words
-                    .msg_with("lanes-views-named", &[("view", name.into())])
-                    .into_owned()
-            },
-        );
-        rows.button(
-            FRect::new(x, y, w, s.target()),
-            (&views, Some(Glyph::Views)),
-            Style::Chip,
-            false,
-            LanesHit::Views,
-        );
-        y += views_h;
         let total_cols = view.lanes.len().max(1) as u8;
         let mut chip_spot: Option<FRect> = None;
 
@@ -305,6 +286,24 @@ impl LanesLayout {
             ui::button_width(text, s, &words.msg(pin_words), Some(Glyph::Pin))
         };
         let buttons_w = 3.0f32.mul_add(t, pin_w) + 4.0 * s.gap();
+        // The views, with the header's other buttons: their words and the view put back where the
+        // header has room for them beside the title, their picture alone where it has not.
+        let views = view.view.map_or_else(
+            || words.msg("lanes-views").into_owned(),
+            |name| {
+                words
+                    .msg_with("lanes-views-named", &[("view", name.into())])
+                    .into_owned()
+            },
+        );
+        let views_room = header.w - buttons_w - s.gap() - text.width(&title) - s.gap();
+        let views_full = ui::button_width(text, s, &views, Some(Glyph::Views));
+        let (views_label, views_w) = if !view.slim && views_full <= views_room {
+            (views.as_str(), views_full)
+        } else {
+            ("", t)
+        };
+        let buttons_w = buttons_w + views_w + s.gap();
         let title_w = (text.width(&title) + s.gap()).min((header.w - buttons_w).max(0.0));
         panel.lay_out(&mut chrome, &title, title_w);
         let right = header.x + header.w - t;
@@ -357,12 +356,25 @@ impl LanesLayout {
         } else {
             Glyph::Expand
         };
+        let open_x = pin_x - s.gap() - t;
         chrome.button(
-            FRect::new(pin_x - s.gap() - t, header.y, t, t),
+            FRect::new(open_x, header.y, t, t),
             ("", Some(glyph)),
             Style::Plain,
             all_open,
             LanesHit::OpenEvery,
+        );
+        let views_style = if views_label.is_empty() {
+            Style::Plain
+        } else {
+            Style::Chip
+        };
+        chrome.button(
+            FRect::new(open_x - s.gap() - views_w, header.y, views_w, t),
+            (views_label, Some(Glyph::Views)),
+            views_style,
+            false,
+            LanesHit::Views,
         );
 
         let picker = view.lane_open.zip(chip_spot).map(|(part, chip)| {
@@ -1159,9 +1171,19 @@ mod tests {
             assert_eq!(folded.hit(x, y), Some(hit));
         }
         assert!(center_of(&folded, LanesHit::PartRole(0, Role::Play)).is_none());
-        let (_, views_y) = center_of(&folded, LanesHit::Views).expect("views");
-        let (_, first_y) = center_of(&folded, LanesHit::ToggleOpen(0)).expect("first lane");
-        assert!(views_y < first_y, "Views stands over the lanes");
+        let (views_x, views_y) = center_of(&folded, LanesHit::Views).expect("views");
+        let (every_x, every_y) = center_of(&folded, LanesHit::OpenEvery).expect("open every");
+        assert_eq!(views_y, every_y, "Views is in the header, with its buttons");
+        assert!(views_x < every_x, "left of them");
+        assert!(
+            folded
+                .chrome
+                .widgets
+                .iter()
+                .any(|w| w.hit == Some(LanesHit::Views)
+                    && matches!(&w.kind, Kind::Button { label, .. } if label == "Views")),
+            "named where the header has room"
+        );
 
         // Unfolded: lane 0 shows full controls for part 0, lane 1 stays folded.
         let opened = LanesLayout::new(

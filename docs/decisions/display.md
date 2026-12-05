@@ -482,9 +482,11 @@ fretboard, a staff), which would make "Roll 2" wrong for a lane showing one.
   and settings saved with `column` or `roll` names, stopped working with the rename; no one but
   the app's author had used them, so keeping them only kept clutter.
 
-**The Views button is at the top of the Lanes panel** (2026-12-05; at the foot of the Parts panel
-until then). A view keeps how the parts stand on the lanes, so it is found with them, first, and
-the Parts panel's foot keeps only Reset and Rotate.
+**The Views button is in the Lanes panel's header, with its other buttons** (2026-12-05; at the
+foot of the Parts panel until then). A view keeps how the parts stand on the lanes, so it is found
+with them, and the header keeps it in reach however far the lanes scroll; it names the view put
+back where the header has room, and is its picture alone where it has not. The Parts panel's foot
+keeps only Reset and Rotate.
 
 ## After v1, a fretboard, a pitch track and chord boxes
 
