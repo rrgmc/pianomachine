@@ -11,6 +11,7 @@ use sdl3::render::FRect;
 use pm_ui::{Grid, Picture};
 
 pub use pm_ui::Shapes;
+pub use pm_ui::shapes::{keep_vertices, kept_vertices};
 pub use pm_ui::widget::{
     Align, Scale, SidePanel, Size, Style, draw_debug_text_scaled, draw_label, fit, glyph_side,
     inside, stepper_width,

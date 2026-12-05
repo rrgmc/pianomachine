@@ -182,6 +182,7 @@ mod machine;
 #[cfg(feature = "midi")]
 mod midi;
 mod opened;
+mod pacing;
 mod pick;
 mod practice;
 mod register;
@@ -8599,6 +8600,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
     // SDL keeps the screen on from the start; the app keeps it on as Settings chooses, by default
     // only while a song plays.
     let mut screen_kept_on = !video.is_screen_saver_enabled();
+    let mut pacing = pacing::Pacing::default();
     'running: loop {
         let frame_start = Instant::now();
         app.frame_at = frame_start;
@@ -8614,7 +8616,9 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                 text_input.stop(canvas.window());
             }
         }
+        let mut had_events = false;
         for event in events.poll_iter() {
+            had_events = true;
             let grid = app.grid(&canvas);
             let (pixels_w, pixels_h) = canvas.output_size().unwrap_or((1280, 720));
             let pixels = (pixels_w as f32, pixels_h as f32);
@@ -8800,7 +8804,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         {
             press.held = true;
         }
-        let playing = app.position().1;
+        let (position_us, playing) = app.position();
         let keep_on = app.screen_on.keeps_on(playing);
         if keep_on != screen_kept_on {
             if keep_on {
@@ -8847,6 +8851,18 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
             }
         }
 
+        // Nothing new to show: rest instead of drawing the same picture again.
+        let busy =
+            had_events || app.fling.is_some() || app.touch.is_some() || app.spotlight.is_some();
+        let shown = pacing::Shown {
+            position_us,
+            playing,
+            held: app.held(),
+        };
+        if !pacing.draw(Instant::now(), busy, shown) {
+            std::thread::sleep(pacing::REST);
+            continue;
+        }
         let events_done = Instant::now();
         let mut song_at = None;
         if app.browsing || app.loaded.is_none() {
