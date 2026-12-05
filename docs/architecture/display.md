@@ -312,7 +312,7 @@ frame still lights its pad; the lane skips notes that have ended.
   which lays white and black keys across a width with no drawing, so it is tested on its own.
   `note_name` names a key's pitch class.
 - `color`: a fixed color per pitch class, and `text_on` to pick a readable label color on it.
-  `Scheme` is the color scheme (`PitchClass`, `Part`);
+  `Scheme` is the color scheme (`PitchClass`, `Part`, `Octave`);
   `Coloring { scheme, part, soft }` gives a note's color from its key; the screen
   hands each part's view a `Paint` (the `Look` and the `Coloring`), and `Shown::scheme` says
   which scheme a frame uses.

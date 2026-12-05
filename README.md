@@ -12,7 +12,7 @@ the rest of the song plays along as your accompaniment.
 
 ## Features
 
-- **Falling notes**, each labeled with its name and colored by pitch or by part.
+- **Falling notes**, each labeled with its name and colored by pitch, by part or by octave.
 - **Parts you take over**: give each instrument a role (play it yourself, watch it, hear it, or
   turn it off), solo or mute it, and split parts over up to nine side-by-side lanes, such as a
   right and a left hand. Save a setup as a view.

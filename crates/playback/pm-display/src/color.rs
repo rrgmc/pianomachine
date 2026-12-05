@@ -1,5 +1,6 @@
 //! Note colors, in one of the [`Scheme`]s: by pitch class (each has its own, the same in every
-//! octave) or by part, where a part's color is its kind of instrument's.
+//! octave), by part, where a part's color is its kind of instrument's, or by octave (a hue per
+//! octave, lighter from C to B).
 
 pub use pm_ui::color::*;
 
@@ -39,6 +40,63 @@ pub fn pitch_class(key: u8) -> Rgb {
     if sharp { shade(color, 0.65) } else { color }
 }
 
+/// The hue (OKLCH, degrees) of the octave starting at middle C, C4; each octave up turns the hue
+/// [`OCTAVE_HUE_STEP`] further, so neighboring octaves are far apart round the wheel.
+const OCTAVE_HUE_C4: f32 = 145.0;
+
+/// How far each octave turns the hue: 135° walks eight hues 45° apart, each next to ones it is
+/// 135° from, before an octave repeats one.
+const OCTAVE_HUE_STEP: f32 = 135.0;
+
+/// The perceived lightness (OKLab L) of each octave's C, its darkest note, and of its B, its
+/// lightest; the notes between climb in even steps. The darkest still stands clear of the stage.
+const OCTAVE_LIGHTNESS: (f32, f32) = (0.54, 0.84);
+
+/// How colorful an octave's notes are drawn (OKLCH chroma), where the gamut allows.
+const OCTAVE_CHROMA: f32 = 0.15;
+
+/// The color of `key` by its octave: each octave its own hue, and inside it the notes climbing
+/// in lightness from C, darkest, to B, lightest. C4 is middle C.
+pub fn octave(key: u8) -> Rgb {
+    let octave = f32::from(key / 12) - 5.0; // 0 for C4
+    let hue = (OCTAVE_HUE_C4 + OCTAVE_HUE_STEP * octave).rem_euclid(360.0);
+    let (dark, light) = OCTAVE_LIGHTNESS;
+    let lightness = dark + (light - dark) * f32::from(key % 12) / 11.0;
+    oklch_to_rgb(lightness, OCTAVE_CHROMA, hue)
+}
+
+/// OKLCH to sRGB, lowering the chroma until the color fits in sRGB, so its lightness and hue
+/// stay what was asked.
+fn oklch_to_rgb(lightness: f32, chroma: f32, hue: f32) -> Rgb {
+    let (sin, cos) = hue.to_radians().sin_cos();
+    let mut chroma = chroma;
+    loop {
+        let (a, b) = (chroma * cos, chroma * sin);
+        let l_ = lightness + 0.396_337_78 * a + 0.215_803_76 * b;
+        let m_ = lightness - 0.105_561_346 * a - 0.063_854_17 * b;
+        let s_ = lightness - 0.089_484_18 * a - 1.291_485_5 * b;
+        let (l, m, s) = (l_.powi(3), m_.powi(3), s_.powi(3));
+        let rgb = [
+            4.076_741_7 * l - 3.307_711_6 * m + 0.230_969_94 * s,
+            -1.268_438 * l + 2.609_757_4 * m - 0.341_319_38 * s,
+            -0.004_196_086_3 * l - 0.703_418_6 * m + 1.707_614_7 * s,
+        ];
+        if chroma <= 0.0 || rgb.iter().all(|c| (-0.000_1..=1.000_1).contains(c)) {
+            let [r, g, b] = rgb.map(|c| {
+                let c = c.clamp(0.0, 1.0);
+                let srgb = if c <= 0.003_130_8 {
+                    12.92 * c
+                } else {
+                    1.055 * c.powf(1.0 / 2.4) - 0.055
+                };
+                (srgb * 255.0).round() as u8
+            });
+            return (r, g, b);
+        }
+        chroma = (chroma - 0.005).max(0.0);
+    }
+}
+
 /// How notes are colored.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Scheme {
@@ -47,11 +105,13 @@ pub enum Scheme {
     PitchClass,
     /// A color per part.
     Part,
+    /// A hue per octave, its notes lighter from C to B.
+    Octave,
 }
 
 impl Scheme {
-    /// Every scheme, in the order the control strip shows them and F1 and F2 choose them.
-    pub const ALL: [Self; 2] = [Self::PitchClass, Self::Part];
+    /// Every scheme, in the order the control strip shows them and F1, F2 and F4 choose them.
+    pub const ALL: [Self; 3] = [Self::PitchClass, Self::Part, Self::Octave];
 
     /// Its button's label in the control strip, in `words`' language.
     pub fn label(self, words: &pm_locale::Catalog) -> String {
@@ -59,6 +119,7 @@ impl Scheme {
             .msg(match self {
                 Self::PitchClass => "scheme-pitch-label",
                 Self::Part => "scheme-part-label",
+                Self::Octave => "scheme-octave-label",
             })
             .into_owned()
     }
@@ -69,15 +130,17 @@ impl Scheme {
             .msg(match self {
                 Self::PitchClass => "scheme-pitch-name",
                 Self::Part => "scheme-part-name",
+                Self::Octave => "scheme-octave-name",
             })
             .into_owned()
     }
 
-    /// The scheme a command line names: `pitch` or `part`.
+    /// The scheme a command line names: `pitch`, `part` or `octave`.
     pub fn from_name(name: &str) -> Option<Self> {
         match name {
             "pitch" => Some(Self::PitchClass),
             "part" => Some(Self::Part),
+            "octave" => Some(Self::Octave),
             _ => None,
         }
     }
@@ -236,6 +299,7 @@ impl Coloring {
             // Every note of a part, black keys too, in its one color: the color says whose note
             // it is, and a black-key note already stands apart by its narrower width.
             Scheme::Part => self.part_color.unwrap_or(NO_PART_COLOR),
+            Scheme::Octave => octave(key),
         })
     }
 
@@ -293,7 +357,8 @@ mod tests {
     #[test]
     fn a_part_has_one_color() {
         assert_eq!(Scheme::from_name("part"), Some(Scheme::Part));
-        assert_eq!(Scheme::from_name("octave"), None);
+        assert_eq!(Scheme::from_name("octave"), Some(Scheme::Octave));
+        assert_eq!(Scheme::from_name("hand"), None);
         let colors = part_colors([PartKind::Keys, PartKind::Guitar, PartKind::Bass]);
         let coloring = |part: Option<usize>| Coloring {
             scheme: Scheme::Part,
@@ -403,7 +468,11 @@ mod tests {
             part_color: Some(colors[part]),
             soft,
         };
-        for (scheme, key) in [(Scheme::PitchClass, 60), (Scheme::Part, 60)] {
+        for (scheme, key) in [
+            (Scheme::PitchClass, 60),
+            (Scheme::Part, 60),
+            (Scheme::Octave, 60),
+        ] {
             let (plain, soft) = (
                 coloring(scheme, 0, false).of(key),
                 coloring(scheme, 0, true).of(key),
@@ -430,6 +499,37 @@ mod tests {
         assert_eq!(pitch_class(65), (55, 125, 245));
         let (r, g, b) = pitch_class(61);
         assert!(r < 60 && g < 195 && b < 80);
+    }
+
+    #[test]
+    fn an_octave_has_one_hue_and_climbs_from_a_dark_c_to_a_light_b() {
+        // Every note of a piano, A0 to C8, stands clear of the stage, the darkest Cs too.
+        for key in 21..=108 {
+            let color = octave(key);
+            assert!(
+                contrast(color, crate::ui::theme::STAGE) >= 3.0,
+                "key {key} ({color:?}) sinks into the stage"
+            );
+        }
+        for c in (24..=96).step_by(12) {
+            // Each note of the octave lighter than the one below it.
+            for key in c..c + 11 {
+                assert!(
+                    luminance(octave(key + 1)) > luminance(octave(key)),
+                    "key {} is no lighter than {key}",
+                    key + 1
+                );
+            }
+            // Neighboring octaves' hues far apart, so B and the C above it are not one color.
+            let hue = |key| rgb_to_hsv(octave(key)).0;
+            let apart = (hue(c) - hue(c + 12)).abs();
+            assert!(
+                apart.min(360.0 - apart) >= 60.0,
+                "octaves from {c} and {} are {apart}° apart",
+                c + 12
+            );
+        }
+        assert_ne!(octave(60), octave(72), "C4 and C5 differ");
     }
 
     #[test]

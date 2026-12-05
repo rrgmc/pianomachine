@@ -797,7 +797,7 @@ keyboard; where no lane of drums shows them, no drum note falls at all.
 
 ## A note's color is its pitch class
 
-**Each pitch class has a fixed color, the same in every octave**: every C one color, every F
+**By pitch class, each pitch class has a fixed color, the same in every octave**: every C one color, every F
 another (2026-11-30). Keys and falling notes are labeled with the note name.
 
 **Each white key has its own color: C green, D red, E yellow, F blue, G orange, A magenta, B teal**,
@@ -946,10 +946,31 @@ Selectable schemes come with the practice aids: pitch class (the default) and a 
     color wheel and darkened, which carried them toward the next part's color (orange toward
     yellow, red toward pink); for a few hours on 2026-12-02 they were only darkened.
 
-**Only these two schemes are offered** (2026-12-01; pitch class shaded by octave, and a color per
-hand, blue left and green right, were built 2026-11-30 and removed). Pitch class names the key to
-press and part says whose note it is; the octave shading and the hand colors added little to
-either and made four schemes to choose from where two cover what a player needs.
+**A third scheme colors the notes by octave** (2026-12-05; from 2026-12-01 only pitch class and
+part were offered, after pitch class shaded by octave, and a color per hand, blue left and green
+right, built 2026-11-30, were removed). Pitch class names the key to press and part says whose
+note it is; neither says where on the keyboard a note is, which is what a player reaching for a
+far key needs, and the old octave shading answered it only faintly under twelve pitch colors.
+The hand colors stay gone.
+
+- **Each octave has its own hue, and its notes climb in lightness from C, darkest, to B,
+  lightest.** The hue is the octave, the lightness the place in it, so a C is always an
+  octave's darkest note and a run up the keys gets steadily paler until the next C turns the
+  color. Middle C's octave is green; each octave up turns the hue 135° on, eight hues 45° apart
+  in an order that puts every pair of neighbors 135° apart, so a B never runs into the C above
+  it.
+- **The colors are worked out in OKLCH**: lightness 0.54 at C to 0.84 at B, chroma 0.15 where
+  sRGB holds it. Every hue then has the same lightness at the same note, which HSV would not
+  give (a yellow C would be far lighter than a blue one). The darkest C is kept at 0.54, not
+  darker, so it stands at a contrast of 3.4 or more against the stage; the cost is steps of
+  under 3% between neighbors, so the letters on a note, not its shade, tell E from F.
+- **B stops at 0.84, not near white** (2026-12-05; 0.92 at first, the same day): at 0.92 the
+  gamut leaves so little chroma that every octave's A and B came out nearly white, and the top of
+  an octave no longer said which octave it was.
+- **Sharps are not marked by color**: they sit in the ramp between their neighbors, and a
+  black-key note already stands apart by its narrower width.
+- **It is not the default**, and pitch class stays the one the guide teaches: naming the key is
+  what most practice needs.
 
 The colors follow the keys notes sound on, so a transposed song is colored as it sounds.
 

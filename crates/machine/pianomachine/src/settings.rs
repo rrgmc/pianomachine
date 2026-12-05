@@ -445,6 +445,7 @@ fn scheme_name(scheme: Scheme) -> &'static str {
     match scheme {
         Scheme::PitchClass => "pitch",
         Scheme::Part => "part",
+        Scheme::Octave => "octave",
     }
 }
 

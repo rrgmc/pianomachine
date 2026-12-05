@@ -106,10 +106,12 @@ of a solo, lights no keys.
 - **Shift+K** (or **Name repeated notes** in the View panel) names only the first note of a run of the same note in a
   part; after a rest of a second or more, the note is named again. Start with
   `--repeated-names off` for this.
-- **F1** and **F2** (or **Colors** in the View panel) color the notes by pitch or by part. By
-  pitch, each white key has its own color, the same in every octave: C green, D red, E yellow,
-  F blue, G orange, A magenta, B teal; a sharp is a darker shade of the note below it. Start
-  with `--colors part` to color by part.
+- **F1**, **F2** and **F4** (or **Colors** in the View panel) color the notes by pitch, by part
+  or by octave. By pitch, each white key has its own color, the same in every octave: C green,
+  D red, E yellow, F blue, G orange, A magenta, B teal; a sharp is a darker shade of the note
+  below it. By octave, each octave has its own color (middle C's is green), and its notes get
+  lighter going up, from a dark C to a pale B, so you see at a glance where on the keyboard a
+  note is. Start with `--colors part` or `--colors octave` to begin in one of those.
 - **F3** (or **Softer colors** in the View panel) draws every note color at 45% of its brightness,
   for a screen that glares less in a dark room. It softens whichever scheme you use, the drum
   tracks and their pads, the keys the notes light and the colors in the Parts panel, so everything
@@ -118,7 +120,8 @@ of a solo, lights no keys.
 - **Note strength** in the View panel has the falling notes say how hard each is struck, as the
   drum tracks always do: a white triangle across the top of a strong note, and, when the colors
   are by pitch, a soft note lifted toward white. By part, every note of a part is one color, so only the
-  triangle is drawn; a lighter note there could be read as another part. Off at first; start with
+  triangle is drawn; a lighter note there could be read as another part. By octave, too, only the
+  triangle: a lighter note there would read as a higher one. Off at first; start with
   `--note-strength on` to have it on.
 
 ### One part at a time
@@ -986,7 +989,7 @@ program, recenter a stray pitch bend) and its `default_transpose` are applied wh
 | **K** / **Shift+K** | Note names, repeated names |
 | **Shift+A** | All parts as a grid |
 | **Z** | Auto-fit the keyboard |
-| **F1** / **F2** | Color by pitch, by part |
+| **F1** / **F2** / **F4** | Color by pitch, by part, by octave |
 | **F3** | Softer note colors |
 | **O** / **I** | Next MIDI output, input |
 | **Shift+O** / **Shift+I** | List of MIDI outputs, inputs |

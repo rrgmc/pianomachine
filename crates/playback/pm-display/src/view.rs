@@ -716,7 +716,8 @@ pub(crate) const SOFT_NOTE_LIFT: f32 = 0.35;
 /// Whether a soft note is lifted toward white in `scheme`: only where a note's color says its
 /// pitch, one fixed color per pitch class, so a lifted note is still read as that pitch. With a
 /// color per part the colors are whatever the parts were given, so a lifted note of one part can
-/// land on another part's color.
+/// land on another part's color; by octave a note's lightness is its place in the octave, so a
+/// lifted note would read as a higher one.
 pub(crate) fn lifts_soft(scheme: Scheme) -> bool {
     scheme == Scheme::PitchClass
 }
@@ -1258,6 +1259,8 @@ mod tests {
         assert!(lifts_soft(Scheme::PitchClass));
         // With a color per part, a lifted note could land on another part's color.
         assert!(!lifts_soft(Scheme::Part));
+        // By octave, a lifted note would read as a higher note of its octave.
+        assert!(!lifts_soft(Scheme::Octave));
         let brightness = |(r, g, b): Rgb| u32::from(r) + u32::from(g) + u32::from(b);
         for key in [60, 61, 66, 71] {
             let color = Coloring {

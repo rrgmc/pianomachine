@@ -123,8 +123,9 @@
 //! instead (Shift+A, the View panel, `--every-grid on|off`): a box per kind of instrument, each
 //! with its own keys, alone or in its place beside the others, where one lane is framed in its own
 //! color.
-//! **F1** and **F2**, or the View panel's Colors, choose the color scheme: by pitch class or by
-//! part; `--colors pitch|part` at the start. **F3**, or the View panel's Softer colors, draws
+//! **F1**, **F2** and **F4**, or the View panel's Colors, choose the color scheme: by pitch
+//! class, by part, or by octave (a hue per octave, lighter from C to B); `--colors
+//! pitch|part|octave` at the start. **F3**, or the View panel's Softer colors, draws
 //! every note color at 45% of its brightness, for a screen that glares less;
 //! `--soft-colors on|off` at the start. The View panel's Note strength, or
 //! `--note-strength on|off`, has the falling notes say how hard they are struck, as the drum
@@ -354,7 +355,7 @@ fn keys_sheet(page: usize) -> HelpSheet {
                 ("K", "keys-note-names"),
                 ("Shift+K", "keys-repeated-names"),
                 ("Z", "keys-auto-fit"),
-                ("F1 / F2", "keys-colors"),
+                ("F1 / F2 / F4", "keys-colors"),
                 ("F3", "keys-soft-colors"),
                 ("G", "keys-part-timelines"),
                 ("Shift+A", "keys-every-grid"),
@@ -402,7 +403,7 @@ const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] 
                      [--transpose N] \
                      [--loop A,B] [--metronome] [--no-count-in] [--click-volume PERCENT] \
                      [--lyrics on|off] [--chords on|off] [--roll-chords off|chart|detected|struck] [--beat-lines on|off] [--hit-line on|off] [--every-grid on|off] [--grid-speed on|off] [--lanes-per-row N|all] [--last-chord on|off] [--played-chord on|off] [--chord-split KEY] [--input-keyboard on|off] [--input-keys LOW:HIGH] [--note-timing MS] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--timelines] [--no-timelines] [--drums] \
-                     [--colors pitch|part] [--soft-colors on|off] [--note-strength on|off] [--api | --api-port N | --no-api] [SONG.mid | PACKAGE.pmpkg]\n       \
+                     [--colors pitch|part|octave] [--soft-colors on|off] [--note-strength on|off] [--api | --api-port N | --no-api] [SONG.mid | PACKAGE.pmpkg]\n       \
                      pianomachine --screenshot OUT.png|OUT.bmp [--packages DIR]... [--search TEXT] [--song-language TAG] [--song-language-list] \
                      [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--every off|beside|alone] [--lanes N] \
                      [--lanes-per-row N|all] [--lane C:N,N]... [--lane-name C:NAME]... \
@@ -943,7 +944,7 @@ fn parse_args(
                     .as_ref()
                     .and_then(|s| s.to_str())
                     .and_then(Scheme::from_name)
-                    .context("--colors needs pitch or part")?;
+                    .context("--colors needs pitch, part or octave")?;
             }
             Some("--soft-colors" | "--soft-colours") => {
                 args.soft_colors = match it.next().as_ref().and_then(|s| s.to_str()) {
@@ -5815,6 +5816,7 @@ impl App {
             Keycode::F1 => self.control(ControlHit::Scheme(Scheme::PitchClass)),
             Keycode::F2 => self.control(ControlHit::Scheme(Scheme::Part)),
             Keycode::F3 => self.control(ControlHit::SoftColors),
+            Keycode::F4 => self.control(ControlHit::Scheme(Scheme::Octave)),
             Keycode::R => self.reset_parts(),
             Keycode::C => self.toggle_grouping(),
             Keycode::V => self.control(ControlHit::Views),
