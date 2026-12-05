@@ -63,12 +63,12 @@ mod opt_hex_color {
     }
 }
 
-/// Whether every entry of `flags` is false, as hidden columns left out when written.
+/// Whether every entry of `flags` is false, as hidden lanes left out when written.
 fn all_false(flags: &[bool]) -> bool {
     flags.iter().all(|&f| !f)
 }
 
-/// Whether `n` is 0, as a column left out when written.
+/// Whether `n` is 0, as a lane left out when written.
 #[expect(
     clippy::trivially_copy_pass_by_ref,
     reason = "serde passes a reference"
@@ -84,8 +84,8 @@ pub enum LyricsPlaceSetting {
     /// Where the View panel's switch puts them.
     #[default]
     Default,
-    /// On a column of their own.
-    Column,
+    /// On a lane of their own.
+    Lane,
     /// Nowhere.
     Off,
 }
@@ -105,7 +105,7 @@ impl From<LyricsPlace> for LyricsPlaceSetting {
     fn from(place: LyricsPlace) -> Self {
         match place {
             LyricsPlace::Default => Self::Default,
-            LyricsPlace::Column => Self::Column,
+            LyricsPlace::Lane => Self::Lane,
             LyricsPlace::Off => Self::Off,
         }
     }
@@ -115,7 +115,7 @@ impl From<LyricsPlaceSetting> for LyricsPlace {
     fn from(place: LyricsPlaceSetting) -> Self {
         match place {
             LyricsPlaceSetting::Default => Self::Default,
-            LyricsPlaceSetting::Column => Self::Column,
+            LyricsPlaceSetting::Lane => Self::Lane,
             LyricsPlaceSetting::Off => Self::Off,
         }
     }
@@ -158,7 +158,7 @@ impl Default for SongViews {
     }
 }
 
-/// One view: how the parts are grouped, each part's switches and column, and the drum lanes.
+/// One view: how the parts are grouped, each part's switches and lane, and the drum tracks.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct View {
     /// What the list calls it.
@@ -166,39 +166,39 @@ pub struct View {
     /// Whether a packaged song's parts are by channel rather than curated.
     #[serde(default)]
     pub by_channel: bool,
-    /// How many columns there are.
-    #[serde(default = "one", alias = "rolls")]
-    pub columns: u8,
-    /// How many columns stand on a row, the rest wrapping onto the rows under them; 0 is one row.
+    /// How many lanes there are.
+    #[serde(default = "one")]
+    pub lanes: u8,
+    /// How many lanes stand on a row, the rest wrapping onto the rows under them; 0 is one row.
     /// Read from a view saved before [the shape itself was saved](Self::grid), and never written.
     #[serde(default, skip_serializing)]
-    pub row_columns: u8,
-    /// The shape the columns stand in: the columns on each row, from the top, which together are
-    /// [`Self::columns`]. Empty is a view saved before the shape was, [`Self::row_columns`]
-    /// saying the width of it; left out when the columns stand on one row.
+    pub row_lanes: u8,
+    /// The shape the lanes stand in: the lanes on each row, from the top, which together are
+    /// [`Self::lanes`]. Empty is a view saved before the shape was, [`Self::row_lanes`]
+    /// saying the width of it; left out when the lanes stand on one row.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub grid: Vec<u8>,
-    /// Each column's name, by column from the first; empty for a column with none, and left out
-    /// when no column has one.
-    #[serde(default, skip_serializing_if = "Vec::is_empty", alias = "roll_names")]
-    pub column_names: Vec<String>,
-    /// Whether each column is hidden on the stage, by column from the first; left out when every
-    /// column is shown.
+    /// Each lane's name, by lane from the first; empty for a lane with none, and left out
+    /// when no lane has one.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub lane_names: Vec<String>,
+    /// Whether each lane is hidden on the stage, by lane from the first; left out when every
+    /// lane is shown.
     #[serde(default, skip_serializing_if = "all_false")]
-    pub column_hidden: Vec<bool>,
+    pub lane_hidden: Vec<bool>,
     /// Each part's switches, found again by its name and channels.
     #[serde(default)]
     pub parts: Vec<PartSetting>,
-    /// The column the Lyrics line is on, from 0; left out when the first.
+    /// The lane the Lyrics line is on, from 0; left out when the first.
     #[serde(default, skip_serializing_if = "is_zero")]
-    pub lyrics_column: u8,
+    pub lyrics_lane: u8,
     /// Where the Lyrics line puts the lyrics; left out when the View panel's switch decides it.
     #[serde(default, skip_serializing_if = "LyricsPlaceSetting::is_default")]
     pub lyrics_place: LyricsPlaceSetting,
-    /// Whether each drum lane is muted, in the lanes' order.
+    /// Whether each drum track is muted, in the tracks' order.
     #[serde(default)]
     pub drum_muted: Vec<bool>,
-    /// Whether each drum lane is soloed, in the lanes' order.
+    /// Whether each drum track is soloed, in the tracks' order.
     #[serde(default)]
     pub drum_solo: Vec<bool>,
 }
@@ -220,9 +220,9 @@ pub struct PartSetting {
     /// Whether it is soloed.
     #[serde(default)]
     pub solo: bool,
-    /// The column it falls on, from 0.
-    #[serde(default, alias = "roll")]
-    pub column: u8,
+    /// The lane it falls on, from 0.
+    #[serde(default)]
+    pub lane: u8,
     /// The player's color override for this part, as `#rrggbb`; left out when using the part's
     /// automatic kind color.
     #[serde(
@@ -598,7 +598,7 @@ mod tests {
             played: true,
             muted: false,
             solo: false,
-            column: 0,
+            lane: 0,
             color: None,
         }
     }
@@ -607,13 +607,13 @@ mod tests {
         View {
             name: name.to_owned(),
             by_channel: false,
-            columns: 1,
-            row_columns: 0,
+            lanes: 1,
+            row_lanes: 0,
             grid: Vec::new(),
-            column_names: Vec::new(),
-            column_hidden: Vec::new(),
+            lane_names: Vec::new(),
+            lane_hidden: Vec::new(),
             parts: vec![setting("Piano", &[0])],
-            lyrics_column: 0,
+            lyrics_lane: 0,
             lyrics_place: LyricsPlaceSetting::Default,
             drum_muted: Vec::new(),
             drum_solo: Vec::new(),
@@ -743,21 +743,9 @@ mod tests {
         )
         .unwrap();
         let loaded = Store::at(dir.clone()).load(A);
-        assert_eq!(loaded.views[0].columns, 1);
+        assert_eq!(loaded.views[0].lanes, 1);
         assert!(!loaded.views[0].parts[0].played);
         let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn a_view_saved_before_columns_were_named_so_loads_its_rolls() {
-        let saved: View = serde_json::from_str(
-            r#"{"name": "Hands", "rolls": 2, "roll_names": ["", "Bass"],
-                "parts": [{"name": "Piano", "roll": 1}]}"#,
-        )
-        .unwrap();
-        assert_eq!(saved.columns, 2);
-        assert_eq!(saved.column_names, ["", "Bass"]);
-        assert_eq!(saved.parts[0].column, 1);
     }
 
     #[test]
@@ -789,7 +777,7 @@ mod tests {
         let there_dir = folder("append-there");
         let there = Store::at(there_dir.clone());
         let mut other = view("Hands");
-        other.columns = 2;
+        other.lanes = 2;
         here.save(B, &views(&[view("Hands"), view("Bass")]))
             .unwrap();
         there

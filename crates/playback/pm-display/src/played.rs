@@ -3,11 +3,11 @@
 //! The keys held are already shown on the keyboard; this says what they spell, for the keys below
 //! the split (left hand) and the keys at and above it (right hand). When the player's own keyboard
 //! band is shown across the foot of the screen, the two names sit in slots to the left and right of
-//! that keyboard; otherwise they sit above the left and right ends of the columns' keys, just over
+//! that keyboard; otherwise they sit above the left and right ends of the lanes' keys, just over
 //! the line the notes reach, so they stay put without moving.
 //!
 //! In the accent, which is what is played everywhere else in the app, so it reads apart from the
-//! song's own chords on the columns, which are blue. On a half-clear plate, so the notes about to
+//! song's own chords on the lanes, which are blue. On a half-clear plate, so the notes about to
 //! land under it still read.
 //!
 //! The names themselves are [`pm_song::name_held`]'s: the keys held on each side of the split, as

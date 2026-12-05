@@ -26,8 +26,8 @@ use crate::ui::{self, Align, Glyph, Kind, Layer, Scale, Size, Style, theme};
 pub enum PanelId {
     /// The parts: what each part is for the player.
     Parts,
-    /// The columns: solo, mute, rename, hide/show, and each column's parts.
-    Columns,
+    /// The lanes: solo, mute, rename, hide/show, and each lane's parts.
+    Lanes,
     /// The practice aids: speed, transpose, metronome, count-in, the loop.
     Practice,
     /// What the screen shows.
@@ -40,7 +40,7 @@ impl PanelId {
     /// Every panel, in the order of their buttons.
     pub const ALL: [Self; 5] = [
         Self::Parts,
-        Self::Columns,
+        Self::Lanes,
         Self::Practice,
         Self::View,
         Self::Settings,
@@ -52,7 +52,7 @@ impl PanelId {
         words
             .msg(match self {
                 Self::Parts => "frame-parts",
-                Self::Columns => "frame-columns",
+                Self::Lanes => "frame-lanes",
                 Self::Practice => "frame-practice",
                 Self::View => "frame-view",
                 Self::Settings => "frame-settings",
@@ -65,7 +65,7 @@ impl PanelId {
     pub fn glyph(self) -> Glyph {
         match self {
             Self::Parts => Glyph::Parts,
-            Self::Columns => Glyph::Columns,
+            Self::Lanes => Glyph::Lanes,
             Self::Practice => Glyph::Practice,
             Self::View => Glyph::View,
             Self::Settings => Glyph::Settings,
@@ -79,14 +79,14 @@ pub enum Every {
     /// Off: only the parts played fall.
     #[default]
     Off,
-    /// A column of its own, numbered 0, left of the parts' own columns, with every part on it.
+    /// A lane of its own, numbered 0, left of the parts' own lanes, with every part on it.
     Beside,
-    /// That column alone, the whole width, the parts' own columns hidden.
+    /// That lane alone, the whole width, the parts' own lanes hidden.
     Alone,
 }
 
 impl Every {
-    /// How its button looks: plain while off, lit in the accent while beside the columns, lit in
+    /// How its button looks: plain while off, lit in the accent while beside the lanes, lit in
     /// [`theme::ALONE`](crate::ui::theme::ALONE) while alone.
     #[must_use]
     pub fn style(self) -> (Style, bool) {
@@ -105,7 +105,7 @@ pub enum FrameHit {
     Back,
     /// A panel's button: open it, or close it when open.
     Panel(PanelId),
-    /// Show every part, left of Parts: a click turns it on beside the columns or off, a
+    /// Show every part, left of Parts: a click turns it on beside the lanes or off, a
     /// right-click, or a long press on a touch screen, on alone or off.
     Every,
     /// One of the MIDI ports' tags in the title row, by its index.

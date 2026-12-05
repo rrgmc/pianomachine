@@ -111,7 +111,7 @@ pub mod theme {
     /// A part shown: its notes fall as a guide. Apart from the accent, which is the part played.
     pub const SHOWN: Rgb = (74, 144, 240);
     /// All parts alone on the screen: apart from the accent, which is All parts beside the
-    /// columns, and from the roles' colors.
+    /// lanes, and from the roles' colors.
     pub const ALONE: Rgb = (80, 200, 190);
     /// A part off: neither falling nor heard.
     pub const OFF: Rgb = (214, 84, 84);
@@ -124,8 +124,8 @@ pub enum Glyph {
     Back,
     /// Three lines, the last shorter: the parts.
     Parts,
-    /// Two vertical bars side by side: the columns.
-    Columns,
+    /// Two vertical bars side by side: the lanes.
+    Lanes,
     /// A stopwatch: practice.
     Practice,
     /// An eye: what is shown.
@@ -134,7 +134,7 @@ pub enum Glyph {
     Settings,
     /// An arrow turning back: to the start.
     Restart,
-    /// An arrow turning forward, Restart's mirrored: the columns rotated.
+    /// An arrow turning forward, Restart's mirrored: the lanes rotated.
     Rotate,
     /// Two arrows chasing each other: the loop.
     Loop,
@@ -209,10 +209,10 @@ pub enum Style {
     /// As [`Style::Chip`], dimmed: a button that does nothing now, kept in its place so the
     /// buttons beside it do not move.
     ChipDisabled,
-    /// A small rounded box, filled in ink while on: the parts' Solo and column buttons.
+    /// A small rounded box, filled in ink while on: the parts' Solo and lane buttons.
     Mini,
     /// As [`Style::Mini`], barely rounded: a cell of the Parts panel's grid picker, which stands
-    /// for a column of the stage and so is drawn as square as the column is.
+    /// for a lane of the stage and so is drawn as square as the lane is.
     Cell,
     /// A round button on a raised fill: the bottom bar's.
     Round,
@@ -1225,7 +1225,7 @@ impl Shapes {
                 self.stroke(&[p(4.0, 12.0), p(20.0, 12.0)], false, w, color);
                 self.stroke(&[p(4.0, 18.0), p(14.0, 18.0)], false, w, color);
             }
-            Glyph::Columns => {
+            Glyph::Lanes => {
                 for x in [4.0, 13.5] {
                     self.stroke(
                         &[p(x, 4.0), p(x + 6.5, 4.0), p(x + 6.5, 20.0), p(x, 20.0)],

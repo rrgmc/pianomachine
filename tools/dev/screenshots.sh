@@ -2,7 +2,7 @@
 #
 # Draws the README's four pictures in docs/images, on any machine with the toolchain (`task screenshots`):
 #
-#   song.png             a song in two columns, with the Parts panel
+#   song.png             a song in two lanes, with the Parts panel
 #   practice.png         practicing at 75% with a loop, the metronome and the drum pads
 #   all-parts-grid.png   every part in its own box
 #   song-list.png        the song list
@@ -38,8 +38,8 @@ app="$target/release/pianomachine"
 pkg="$work/pkgs/demo.pmpkg"
 shot() { "$app" --screenshot "$out/$1" --locale en --soundfont "$bank" "${@:2}"; }
 
-shot song.png --at 15 --every off --part 1,3 --columns 2 --column 1:1 --column 2:3 \
-    --column-name "1:Right hand" --column-name "2:Left hand" --panel parts "$pkg"
+shot song.png --at 15 --every off --part 1,3 --lanes 2 --lane 1:1 --lane 2:3 \
+    --lane-name "1:Right hand" --lane-name "2:Left hand" --panel parts "$pkg"
 shot practice.png --at 9 --every off --part 1 --speed 75 --loop 5,15 --metronome --drums \
     --panel practice "$pkg"
 shot all-parts-grid.png --at 22 --every alone --panel none "$pkg"

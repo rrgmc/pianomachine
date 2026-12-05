@@ -25,7 +25,7 @@ otherwise.
   largest button.
 - **Everything else is in four labeled panels**, opened from buttons in the title row: **Parts**,
   **Practice** (speed, transpose, metronome, count-in, the loop), **View** (lyrics, chords, note
-  names, colors, columns, drum lanes, beat lines, song views) and **Settings** (the sound bank, MIDI,
+  names, colors, lanes, drum tracks, beat lines, song views) and **Settings** (the sound bank, MIDI,
   the language). A panel groups its controls under plain names, with a short line saying what each
   does where the name is not enough. Settings becomes a panel and replaces the Settings list over
   the song.
@@ -47,26 +47,26 @@ the person wants: *I play* is played and muted (the notes fall and the person pl
 What goes is the meaning tied to each mouse button: a right-click that plays a part alone and a
 middle-click that plays and mutes together were quick but could not be guessed, and a finger has
 neither. Solo stays a button of its own on each part, as it changes only what sounds. A part whose
-notes fall has a **column chip** in its column's color, which a click opens [its column
-picker](display.md#a-column-chip-opens-a-picker-of-the-columns-rather-than-stepping-one-on)
+notes fall has a **lane chip** in its lane's color, which a click opens [its lane
+picker](display.md#a-lane-chip-opens-a-picker-of-the-lanes-rather-than-stepping-one-on)
 under. *I play*
 notes are drawn bright and *Shown* notes dimmer, so the part to play stands out.
 
-**A right-click on a part's *I play* or *Shown* role makes it the only part falling on its column**
-(2026-12-03). Switching from one part to another on a column took a click on the new part and
-another on the old one; the right-click does both. The other parts on that column stop falling and
-keep whether they are heard (*Shown* becomes *Heard*, *I play* becomes *Off*); the other columns
-are left alone, so a hand set up on one column is not undone by a change on another. It is a
+**A right-click on a part's *I play* or *Shown* role makes it the only part falling on its lane**
+(2026-12-03). Switching from one part to another on a lane took a click on the new part and
+another on the old one; the right-click does both. The other parts on that lane stop falling and
+keep whether they are heard (*Shown* becomes *Heard*, *I play* becomes *Off*); the other lanes
+are left alone, so a hand set up on one lane is not undone by a change on another. It is a
 shortcut only: everything it does can still be done by clicks, so the mouse and touch layout loses
 nothing for a finger having one button. *Heard* and *Off* take no right-click, as they put nothing
-on a column.
+on a lane.
 
-**A click on a part's *I play* or *Shown* role it already has moves it to the next column**
+**A click on a part's *I play* or *Shown* role it already has moves it to the next lane**
 (2026-12-03). Clicking a role already set did nothing, and the
-click now has a use, without moving the hand to the chip. It is the one step-one-column-on a mouse
+click now has a use, without moving the hand to the chip. It is the one step-one-lane-on a mouse
 has, now that [the chip opens a
-picker](display.md#a-column-chip-opens-a-picker-of-the-columns-rather-than-stepping-one-on)
-(2026-12-04), so the next column over is still one click away. (The dense layout's single role button stepped the role instead, a click there always
+picker](display.md#a-lane-chip-opens-a-picker-of-the-lanes-rather-than-stepping-one-on)
+(2026-12-04), so the next lane over is still one click away. (The dense layout's single role button stepped the role instead, a click there always
 meaning the next role; that layout is gone, 2026-12-03.)
 
 **The Parts panel always fits its parts on the screen, down to a limit** (2026-12-02). It takes
@@ -98,7 +98,7 @@ keep their own right-click.
 and the Parts panel can be pinned beside them, which it is at first** (2026-12-02). A wide window
 has room for the panel and the notes together. A tablet has less, so a panel covers the notes and
 closes when done. The Parts panel is the exception while a song is being set up: the person tries
-roles and columns and watches the notes change, which a panel over the notes would hide. So it opens
+roles and lanes and watches the notes change, which a panel over the notes would hide. So it opens
 pinned, the notes narrowing beside it, and a **Pinned** button in its header lets it slide over
 again once the song is set up.
 
@@ -124,9 +124,9 @@ shorter than the window stops after its last row, its bottom-left corner rounded
 shadow wrapping under it, and the notes fall on below it; one taller than the window fills it and
 scrolls, as before. Its height follows what it holds: the Loop row growing, or a part added, makes
 it taller. A click on the notes under it does what it does beside it (picks a note's part, mutes a
-drum, names a column) rather than closing it, so the panel behaves the same on both of its sides. A
+drum, names a lane) rather than closing it, so the panel behaves the same on both of its sides. A
 full-height panel hid the notes under the empty part of it for nothing: Practice is a third of the
-window's height. A pinned panel takes a column of its own and keeps the full height, as the notes
+window's height. A pinned panel takes a lane of its own and keeps the full height, as the notes
 never fall there.
 
 **A button beside the Parts panel's close makes it slim and back; Tab and the Parts tab only open
@@ -141,19 +141,19 @@ and two to turn off, on the layout a tablet opens with. The row's own button is 
 already is, and it is the row's only button, so the gesture has nowhere else to land. A plain
 click still opens and closes the part's line, so nothing is taken away. A long press is half a
 second and acts while the finger is still down, as [Show every
-part's](#show-every-part-is-a-picture-in-the-title-row-left-of-parts-a-right-click-on-it-or-a-long-press-on-a-touch-screen-shows-the-every-column-alone)
+part's](#show-every-part-is-a-picture-in-the-title-row-left-of-parts-a-right-click-on-it-or-a-long-press-on-a-touch-screen-shows-the-every-lane-alone)
 does, and lifting the finger then clicks nothing. The small pair of headphones beside the part's
 light already says a part is soloed, so the press has an answer without the line being opened. The
 whole panel's rows keep Solo as a button of its own, where there is room for one, and the roles
 there keep their right-click.
 
-**The slim panel keeps the columns, and each part's controls open on a line under it**
+**The slim panel keeps the lanes, and each part's controls open on a line under it**
 (2026-12-02; amends the entry below). A part's row ends in a **⋯** button that opens a line under
-the row with its roles as pictures, its column chip and Solo; any number of parts can be open, and
+the row with its roles as pictures, its lane chip and Solo; any number of parts can be open, and
 they close when another song opens. Trying a part's role is the commonest change once a song is
-set up, and the columns are set alongside it. Shown in place of the name, the controls hid which part
+set up, and the lanes are set alongside it. Shown in place of the name, the controls hid which part
 they were for and made the panel wider; under it the name stays, and a tablet has room to tap. The
-slim panel is 270 points wide (320 on a touch screen), its columns line saying only *Columns*. The
+slim panel is 290 points wide (340 on a touch screen; 270 and 320 until each row gained its chevron, 2026-12-05), its lanes line saying only *Lanes*. The
 part's kind picture does not show: tried before the name, it added little and took room from it. The
 buttons under the rows (Reset, Views) are as low as a row's own buttons, not
 a full touch target: as pictures in a narrow panel, a full target made them look heavy.
@@ -161,7 +161,7 @@ A fourth picture leads them (2026-12-03): it opens every part's controls, or clo
 all are open, so setting up a song needs no click per part; it shares their line, so the panel
 grows no taller.
 
-**The slim panel's row carries the column chip and a button drawn as the part's role, which
+**The slim panel's row carries the lane chip and a button drawn as the part's role, which
 opens its controls** (2026-12-05, amended the same day; the button first stepped through the roles
 and the name opened the line). The row ends in one button wearing the role's own picture and
 color, so the row says at a glance what the part is doing, and a click opens the line under the
@@ -169,8 +169,8 @@ name with the four roles as pictures and Solo, as the **⋯** button did; a seco
 Stepping the roles from that button was tried and dropped: the four roles are what the panel is
 for, and a button that changed the part at each click, with no way back but three more clicks, was
 read as the button that opens the part, which is what it looks like. The name is left to the
-cursor, as it is in the whole panel: a click on the row picks the part. The column chip stays on
-the row, at the button's left, since a column is set in one click without opening anything, and
+cursor, as it is in the whole panel: a click on the row picks the part. The lane chip stays on
+the row, at the button's left, since a lane is set in one click without opening anything, and
 the name is cut short before them rather than the panel widening. A part soloed is marked with a
 small pair of headphones beside its light, so a closed row still says which parts are soloed.
 Opening every part at once stays.
@@ -187,35 +187,35 @@ used the width button; only the first run differs, and only on a touch screen.
 
 **Tab steps the Parts panel through three: whole, slim and closed**, as does the Parts tab
 (2026-12-02). The slim panel keeps each part's name and Solo, and Reset and Views
-as pictures; the roles, the columns and By channel go. Once a song is set up the roles
+as pictures; the roles, the lanes and By channel go. Once a song is set up the roles
 are seldom touched, but which part is which and soloing one to hear it are still wanted, in a panel
 narrow enough to leave the notes most of the window. The tab steps too, so a tablet reaches it.
 
-**The columns' shape is set at the top of the Parts panel; By channel is at its foot**
+**The lanes' shape is set at the top of the Parts panel; By channel is at its foot**
 (2026-12-02; the stepper was in the View panel, and is [a grid
-picker](display.md#the-columns-and-the-columns-a-row-are-set-together-by-picking-a-shape-on-a-grid-picker)
-since 2026-12-05). Which column a part falls on is set in the Parts
-panel, so how the columns stand belongs beside it, above the parts. The columns'
-names stay in the View panel: they are set once a song's columns are, not while trying parts out,
-and a line of them a column would push the parts down. By channel is seldom changed once a song
+picker](display.md#the-lanes-and-the-lanes-a-row-are-set-together-by-picking-a-shape-on-a-grid-picker)
+since 2026-12-05). Which lane a part falls on is set in the Parts
+panel, so how the lanes stand belongs beside it, above the parts. The lanes'
+names stay in the View panel: they are set once a song's lanes are, not while trying parts out,
+and a line of them a lane would push the parts down. By channel is seldom changed once a song
 is set up, so it moves under Reset and Views, out of the way of the parts.
 
-**Rotate is a button under the parts, between Reset and Views, dimmed while there is one column**
+**Rotate is a button under the parts, between Reset and Views, dimmed while there is one lane**
 (2026-12-03; it was a row of the View panel). Rotating moves every part, so it is done while
 looking at the parts, beside the other buttons that act on all of them; it takes no line of its
-own, so the parts are not pushed down. With one column it stays, dimmed, rather than going: the
-buttons beside it would otherwise change width as columns come and go.
+own, so the parts are not pushed down. With one lane it stays, dimmed, rather than going: the
+buttons beside it would otherwise change width as lanes come and go.
 
 **The Parts panel's header has only its title, Pin and close** (2026-12-02; it also said how
-many parts the person plays and on how many columns). The columns' count is on the line under it, and
+many parts the person plays and on how many lanes). The lanes' count is on the line under it, and
 the parts played are lit in their rows, so the sum said nothing the panel did not show.
 
 **Show every part is a picture in the title row, left of Parts; a right-click on it, or a long
-press on a touch screen, shows the every column alone** (2026-12-03; replaces its place in
+press on a touch screen, shows the every lane alone** (2026-12-03; replaces its place in
 the Parts panel's header, below). It is turned on and off to see the whole song while a song is
 being set up and while it is played, with the panel closed as often as open, so it belongs with
-the buttons that are always there. Alone, the every column takes the whole width and the parts'
-own columns are hidden, the roles kept: the whole song as large as the screen allows, without
+the buttons that are always there. Alone, the every lane takes the whole width and the parts'
+own lanes are hidden, the roles kept: the whole song as large as the screen allows, without
 taking every part off the screen to get it. A mouse has a right-click for it, the plain click
 keeping its two states; a touch screen has none, so a long press (half a second, acting while the
 finger is still down) stands for it, a tap keeping the click's two states (2026-12-04; until then
@@ -271,14 +271,14 @@ short verb each so the four fit a row: **Play**, **View**, **Hear** and **Off**;
 the compact and dense layouts show the pictures alone. The role chosen is lit so it reads across
 the panel at a glance: *I play* in the accent, *Shown* in blue, *Off* in red, and *Heard*, the
 usual role of accompaniment, in the gray any choice has; a color each tells apart at a glance the
-parts to play, those that guide and those left out. The column chip shows only the
-column's number, in its color, so it takes the room of one character.
+parts to play, those that guide and those left out. The lane chip shows only the
+lane's number, in its color, so it takes the room of one character.
 
-**Every part played has a column chip, even where the song has a single column** (2026-12-04;
-before, the chip and its room appeared only once a song had two columns or more). With one column
-a part showed no chip at all, which read as a part belonging to no column rather than as a column
-not worth naming; and the row changed shape the moment a second column was added. The chip is how
-a part's column is read, so it reads the same way always. The first column keeps its own color,
+**Every part played has a lane chip, even where the song has a single lane** (2026-12-04;
+before, the chip and its room appeared only once a song had two lanes or more). With one lane
+a part showed no chip at all, which read as a part belonging to no lane rather than as a lane
+not worth naming; and the row changed shape the moment a second lane was added. The chip is how
+a part's lane is read, so it reads the same way always. The first lane keeps its own color,
 so the chip is a colored 1.
 
 **The song list shows each song as a row large enough to tap, with a search field and filters**
@@ -304,14 +304,18 @@ take a part off the screen the same way.
 
 **The drum pads keep their clicks: a click mutes a drum, a right-click solos it**
 (2026-12-02). The pads are where the drums light, so the eye is already there; a drums row
-in the Parts panel would add six lanes of switches to a panel kept to one row a part. Solo stays on
+in the Parts panel would add six tracks of switches to a panel kept to one row a part. Solo stays on
 the right button, which a finger lacks: soloing one drum is rare, and Reset clears it.
 
 **Song views are opened from the Parts panel**, its Views button under the rows naming the view put
 back, and with V (2026-12-02). A view saves the parts' setup, so it sits where the parts are set
 up, not in View with the display's switches. The views folder, chosen once, is in Settings.
 
-**The lyrics stay a row of their own over the notes** (2026-12-02). Drawn over the top of the columns,
+> Since 2026-12-05 the Views button is in the Lanes panel's header, not under the Parts panel's
+> rows: [the decision](display.md#the-places-parts-fall-on-are-lanes-a-piano-roll-is-what-one-shows).
+> Rotate stands beside Reset, where Views was.
+
+**The lyrics stay a row of their own over the notes** (2026-12-02). Drawn over the top of the lanes,
 the words would cover the notes arriving and be hard to read across their colors; the row costs a
 little of the notes' height only when the song has lyrics and they are on.
 
@@ -320,10 +324,10 @@ little of the notes' height only when the song has lyrics and they are on.
 **The Experimental heading at the foot of the View panel is gone; what it held is in the View
 panel's groups as any other setting is** (2026-12-03; replaces the Experimental group of
 [the Settings list](#the-settings-list-holds-what-is-changed-less-often)). The chords over the
-lyrics sit beside the lyrics, as before; the chords on the columns, the last chord in their
+lyrics sit beside the lyrics, as before; the chords on the lanes, the last chord in their
 corner, the beat lines and the chord played on a MIDI instrument (with its split) are a group of
-their own, after the colors and drum lanes and before the columns' names, since they are drawn on
-the columns and the keys. Each keeps its default (off), its key and its command-line option.
+their own, after the colors and drum tracks and before the lanes' names, since they are drawn on
+the lanes and the keys. Each keeps its default (off), its key and its command-line option.
 
 - **Why**: they had been used long enough to be kept as they are. A heading that said *still being
   tried* told the person to distrust settings that are now meant to stay, and put them apart from
@@ -391,12 +395,12 @@ plays on its own.
 
 **On a tablet the search is typed after a tap on the search box** (2026-12-02). Typing turns on
 the on-screen keyboard, which covers half of a landscape iPad, so the app asks for typed text only
-while the search box has been tapped or a name (a column's or a view's) is being typed; leaving the
+while the search box has been tapped or a name (a lane's or a view's) is being typed; leaving the
 list puts the keyboard away. A desktop keeps typing at once, as above.
 
 **Filters narrow the one list: All, Recent, Favorites, and one per package** (2026-12-02). The
 search still applies under each, and the list is still sorted by title, except Recent, which is
-most recent first. The songs lie in as many columns as the window has room for, each with its
+most recent first. The songs lie in as many lanes as the window has room for, each with its
 length and how many parts it has, so the list reads at a glance on a tablet as on a desktop. The
 arrows move through them; Ctrl+Left and Ctrl+Right step the filters, as typing takes the letters.
 
@@ -508,7 +512,7 @@ click on its Mute box, toggles mute; `0` plays none and Shift+`0` unmutes all** 
 picks it).
 
 **The mouse-button entries below, on the Play, Mute, Solo and Roll boxes, the Play heading, the
-part's name and the timelines, are replaced 2026-12-02 by [the layout](#one-layout-for-the-mouse-and-for-touch)**: the Parts panel's role buttons, Solo button and column
+part's name and the timelines, are replaced 2026-12-02 by [the layout](#one-layout-for-the-mouse-and-for-touch)**: the Parts panel's role buttons, Solo button and lane
 chip take one click each, the same on every mouse button and with a finger. Their keys still work.
 
 **Every part, past 9 too, is reached with a cursor in the parts list: Page Up and Page Down move it
@@ -537,123 +541,123 @@ the one part being played from its own box, which is exactly what taking it over
 **The Play, Mute and Solo boxes take the three mouse buttons alike** (2026-12-02; moves the two
 entries above to the middle button). A left-click toggles the box alone. A right-click checks the
 box and unchecks it on every other part: only this part muted, only this part soloed; for Play,
-only the other parts on the same column, as the parts kept on other columns are accompaniment set up on
+only the other parts on the same lane, as the parts kept on other lanes are accompaniment set up on
 purpose. A middle-click sets a second switch with the first: on Play or Mute, play and mute
 together (muting from the Mute box plays the part, unmuting stops it), on Solo, solo and play.
 Each button had meant something different on each box, so a click could not be guessed from the
 one beside it; now each button means one thing across the row. On the only part played, which
 cannot be unchecked, the middle-click toggles the other switch alone.
 
-**The Play box is also the column box: it shows the column a part falls on, and there is no
-Roll column** (2026-12-02; until then a Roll box of its own sat after Solo). Since only played
-parts fall, a part's column matters only once it is played, and the Roll box, darkened for parts not
+**The Play box is also the lane box: it shows the lane a part falls on, and there is no
+Roll lane** (2026-12-02; until then a Roll box of its own sat after Solo). Since only played
+parts fall, a part's lane matters only once it is played, and the Roll box, darkened for parts not
 on the screen, had come to say the same as the Play box beside it. One box now says both:
 
-- **Played, it is filled**: with its column's color and number when there are several columns, as the
-  Roll box was; with one column, checked as the other switches are (in the Play all mode's color
-  while that is on). This replaces the single column's quiet unfilled box below: the box is now a
+- **Played, it is filled**: with its lane's color and number when there are several lanes, as the
+  Roll box was; with one lane, checked as the other switches are (in the Play all mode's color
+  while that is on). This replaces the single lane's quiet unfilled box below: the box is now a
   switch, so looking lit is right.
-- **Not played, it is empty**, its column's number still written in the column's color with several
-  columns, so a part set up on a column keeps it while it is off; the part in focus while none is
+- **Not played, it is empty**, its lane's number still written in the lane's color with several
+  lanes, so a part set up on a lane keeps it while it is off; the part in focus while none is
   played, whose notes fall all the same, is filled darkly.
 - **The three mouse buttons keep their meaning across the row**: a click toggles play and keeps the
-  column, a right-click plays only this part on its column, a middle-click plays and mutes. **Shift+click
-  moves the part to the next column, Shift+right-click puts it alone on a new column and plays it, and
-  the wheel over the box steps the column**; the Alt keys are unchanged. Left-click does not cycle
-  through "off, column 1, column 2…": turning a part on column 3 off and on again would take a lap of
-  every column, longer at each column added, and would lose the column it was set up on.
+  lane, a right-click plays only this part on its lane, a middle-click plays and mutes. **Shift+click
+  moves the part to the next lane, Shift+right-click puts it alone on a new lane and plays it, and
+  the wheel over the box steps the lane**; the Alt keys are unchanged. Left-click does not cycle
+  through "off, lane 1, lane 2…": turning a part on lane 3 off and on again would take a lap of
+  every lane, longer at each lane added, and would lose the lane it was set up on.
 - The column keeps the play triangle as its heading and stays first; its word says Shift+click
-  moves the column.
+  moves the lane.
 
 The entries below on the Roll box, its colors, its darkening and its middle- and right-clicks are
 kept for their reasoning; where they name the Roll box, read the Play box with the clicks above.
 
-**A part's Roll box shows the number of the column it falls on; a click on it, the mouse wheel
-over it, Alt with the part's number or Alt+Enter on the cursor moves it to the next column there is,
-from the last back to the first** (2026-12-01, replaced 2026-12-02 by the Play box above; see [the columns](display.md#busy-parts-can-fall-on-columns-of-their-own)).
-One box that cycles keeps the list as narrow with any number of columns as it was with two; a column
-per column would have widened it at every column. The wheel goes up to the next column and down to the
-one before. The first column's number is dim, so the usual case stays quiet. **Moving a part does not
+**A part's Roll box shows the number of the lane it falls on; a click on it, the mouse wheel
+over it, Alt with the part's number or Alt+Enter on the cursor moves it to the next lane there is,
+from the last back to the first** (2026-12-01, replaced 2026-12-02 by the Play box above; see [the lanes](display.md#busy-parts-can-fall-on-lanes-of-their-own)).
+One box that cycles keeps the list as narrow with any number of lanes as it was with two; a lane
+per lane would have widened it at every lane. The wheel goes up to the next lane and down to the
+one before. The first lane's number is dim, so the usual case stays quiet. **Moving a part does not
 play it, and the box is never lit** (2026-12-01): it says where the part falls once played and is
-not a switch, so it is drawn as an unchecked box with the number, where past the first column it had
+not a switch, so it is drawn as an unchecked box with the number, where past the first lane it had
 been filled green like a checked box.
 
-**With more than one column, each column has a fixed color of its own, by its number: its number chip
-over the column and the Roll box of every part on it are filled with it; with one column the box stays
-unfilled** (2026-12-01). The numbers alone made a part's column slow to match to the column on screen;
-a color is matched at a glance. The colors go by the column's number, never by how many columns there
-are, so column 2 keeps its color as columns come and go. A single column has nothing to be told from, so
-it keeps the quiet unfilled box; the filled box is not a lit switch, as only several columns fill it.
+**With more than one lane, each lane has a fixed color of its own, by its number: its number chip
+over the lane and the Roll box of every part on it are filled with it; with one lane the box stays
+unfilled** (2026-12-01). The numbers alone made a part's lane slow to match to the lane on screen;
+a color is matched at a glance. The colors go by the lane's number, never by how many lanes there
+are, so lane 2 keeps its color as lanes come and go. A single lane has nothing to be told from, so
+it keeps the quiet unfilled box; the filled box is not a lit switch, as only several lanes fill it.
 
 **A part whose notes are not on the screen has its Roll box's color darkened** (2026-12-02): not
 played while others are, or out of focus while none is. The bright boxes then pick out the parts
-falling now, and the dark ones still say which column the rest would fall on.
+falling now, and the dark ones still say which lane the rest would fall on.
 
-**With more than one column, the kind pictures of the melodic parts played on a column follow its
-number at its top** (2026-12-01). Which parts a column holds could only be read from the parts list,
-one Roll box at a time; over the column it is read where the notes fall. Drum parts are left out, their notes
-falling nowhere on a column of keys. Pictures that do not fit in a narrow
-column's width are left out rather than spilling onto the next column.
+**With more than one lane, the kind pictures of the melodic parts played on a lane follow its
+number at its top** (2026-12-01). Which parts a lane holds could only be read from the parts list,
+one Roll box at a time; over the lane it is read where the notes fall. Drum parts are left out, their notes
+falling nowhere on a lane of keys. Pictures that do not fit in a narrow
+lane's width are left out rather than spilling onto the next lane.
 
-**Only the parts played show their pictures over a column** (2026-12-01, replacing every part
+**Only the parts played show their pictures over a lane** (2026-12-01, replacing every part
 shown and the unplayed ones dimmed; until 2026-12-03 every part showed dimmed while none was
-played). With a song's dozen parts spread over the columns, the dimmed pictures of parts not
+played). With a song's dozen parts spread over the lanes, the dimmed pictures of parts not
 played crowded out the few whose notes are falling, which are the ones the label is read for. With
-no part played nothing falls, so a column shows no picture either: the label says what is on the
+no part played nothing falls, so a lane shows no picture either: the label says what is on the
 screen, not what could be.
 
-**A click on a part's picture over a column, or over a box of the grid, selects the part**
+**A click on a part's picture over a lane, or over a box of the grid, selects the part**
 (2026-12-04), as a click on its notes does: the Parts panel opens on its row. The pictures say
 which parts fall there, so they are where the eye goes to pick one, and unlike the notes they stay
-put. The rest of the label still names the column.
+put. The rest of the label still names the lane.
 
-**A right-click on a part's picture over a column, or over a box of the grid, solos the part, or
+**A right-click on a part's picture over a lane, or over a box of the grid, solos the part, or
 unsolos it** (2026-12-04), as its Solo button in the Parts panel does. The picture is where the eye
 finds the part on the screen, so hearing it alone from there saves opening the panel and finding
-its row; a right-click on a drum pad solos its lane the same way.
+its row; a right-click on a drum pad solos its track the same way.
 
 **A click in a box of the grid off its notes selects the box's next part** (2026-12-04), round to
 the first after the last, or its first when the selected part is in another box. The notes fall
 and are thin, so stepping through a box's parts by clicking anywhere in it is easier than catching
 one; a click on a note still picks that note's part.
 
-**A click anywhere in a column does the same, for the parts falling on it** (2026-12-04): the
-every column, and each of the player's own. The boxes of the grid had the easy way of stepping
-through what falls there and the columns did not, which read as the grid behaving differently
+**A click anywhere in a lane does the same, for the parts falling on it** (2026-12-04): the
+every lane, and each of the player's own. The boxes of the grid had the easy way of stepping
+through what falls there and the lanes did not, which read as the grid behaving differently
 rather than as a rule; one rule for both is what a player can learn. A click on a note, on a
-part's picture in the column's label, or on the label itself (which names the column) is unchanged
+part's picture in the lane's label, or on the label itself (which names the lane) is unchanged
 and still wins.
 
-**A middle-click on a part's Roll box moves it to the next column and plays it** (2026-12-01; gone
+**A middle-click on a part's Roll box moves it to the next lane and plays it** (2026-12-01; gone
 2026-12-02 with the Roll box, Shift+click on a played part's Play box doing it in one click). With
-only parts played falling, moving a part aside to see it is two clicks, Column then Play; this is
-one. A middle-click, since the right-click on the box was taken by the new column; it has no key of
+only parts played falling, moving a part aside to see it is two clicks, Lane then Play; this is
+one. A middle-click, since the right-click on the box was taken by the new lane; it has no key of
 its own, Alt with the number and then the number alone doing the same.
 
 **A right-click on a part's Roll box, Alt+Shift with its number, or Alt+Shift+Enter puts it alone
-on a new column at the right, and plays it** (2026-12-01; Shift+right-click on the Play box since
+on a new lane at the right, and plays it** (2026-12-01; Shift+right-click on the Play box since
 2026-12-02). Moving one part clear of the rest is the
-common case; this replaced a right-click that moved every other part to the second column, which had
-no meaning once there could be more than two. A new column is asked for to see the part on it, and
+common case; this replaced a right-click that moved every other part to the second lane, which had
+no meaning once there could be more than two. A new lane is asked for to see the part on it, and
 only parts played fall, so it plays the part too, as the right-clicks on Play and Solo set a second
-switch. A part already alone on the last column stays there, and is played if it was not. Unlike
+switch. A part already alone on the last lane stays there, and is played if it was not. Unlike
 those right-clicks it is not a toggle: a second one does not stop playing the part.
 
-**A right-click on a part's column chip or its View puts it on a new column; and a new column is
+**A right-click on a part's lane chip or its View puts it on a new lane; and a new lane is
 the last one when no other part is played there** (2026-12-03; moved from middle-click to
-right-click on View on 2026-12-05). The chip is where a person looks to change a part's column,
+right-click on View on 2026-12-05). The chip is where a person looks to change a part's lane,
 and the eye is the role a part is moved aside to watch. Right-clicking View no longer clears the
-other parts on its column (right-clicking Play still does), so adding a part to a new or last
-column is a plain right-click on View rather than a middle-click. A last column whose parts are
-none of them played shows no notes and reads as empty, so another column beside it would leave a
+other parts on its lane (right-clicking Play still does), so adding a part to a new or last
+lane is a plain right-click on View rather than a middle-click. A last lane whose parts are
+none of them played shows no notes and reads as empty, so another lane beside it would leave a
 dimmed octave between; the part takes it instead.
 
-**Alt+`-` and Alt+`=` take a column away and add one; Alt+`0` puts every part on the first column
-and keeps the columns** (2026-12-01; the stepper moved from the control strip to the View panel on
+**Alt+`-` and Alt+`=` take a lane away and add one; Alt+`0` puts every part on the first lane
+and keeps the lanes** (2026-12-01; the stepper moved from the control strip to the View panel on
 2026-12-02, and to the Parts panel, as a grid picker, on 2026-12-05). Alt is
-already the columns' modifier, and `-` and `=` already step the speed: the same keys with Alt step
-the columns. They are kept beside the picker, which offers only rectangles, so every count from one
-to nine can still be asked for. `--columns N` and `--column R:N,N` (parts on column R) set them at
+already the lanes' modifier, and `-` and `=` already step the speed: the same keys with Alt step
+the lanes. They are kept beside the picker, which offers only rectangles, so every count from one
+to nine can still be asked for. `--lanes N` and `--lane R:N,N` (parts on lane R) set them at
 the start.
 
 **The control strip starts with Play/Pause and Stop, drawn as icons** (2026-12-02; replaced 2026-12-02 by [the layout](#one-layout-for-the-mouse-and-for-touch), whose
@@ -665,20 +669,20 @@ loop's A. Icons rather than words: they are understood in every language and nar
 word, and are drawn as shapes so no font has to carry the glyphs.
 
 **The control strip is two rows: what is heard and where, then what the screen shows**
-(2026-12-02; replaced 2026-12-02 by [the layout](#one-layout-for-the-mouse-and-for-touch): the Practice and View panels). One row had grown past a 1280-pixel window: the transport pushed the columns off it,
+(2026-12-02; replaced 2026-12-02 by [the layout](#one-layout-for-the-mouse-and-for-touch): the Practice and View panels). One row had grown past a 1280-pixel window: the transport pushed the lanes off it,
 and in Portuguese the note aids too. The first row holds the transport, speed, transpose,
 metronome and count-in, and the loop, then the seek bar, so the loop's buttons sit beside the bar
 that shows it; the second holds Views and Settings, the note aids, the colors, By channel and the
-columns. The second row ends with room to spare, and is where a new display setting goes; a new
+lanes. The second row ends with room to spare, and is where a new display setting goes; a new
 sound setting takes from the seek bar. The falling notes give up one row's height for it.
 
 **The strip's second row also holds the chords over the lyrics, the chords and beat lines on the
-columns, the drum lanes, and the MIDI port lists** (2026-12-02; replaced 2026-12-02 by [the layout](#one-layout-for-the-mouse-and-for-touch): the View and Settings
+lanes, the drum tracks, and the MIDI port lists** (2026-12-02; replaced 2026-12-02 by [the layout](#one-layout-for-the-mouse-and-for-touch): the View and Settings
 panels). Each was only a key or a line of
 the Settings list (they stay there too), and they change what is seen or heard as a song is
-learned. Chords sit beside Lyrics, which they are drawn over; the column chords button names its
+learned. Chords sit beside Lyrics, which they are drawn over; the lane chords button names its
 choice and steps through them, a right-click back, as the Settings line does. The two then
-experimental, column chords and beat lines, came last, so a narrow window, or a packaged song's By
+experimental, lane chords and beat lines, came last, so a narrow window, or a packaged song's By
 channel, leaves them off before the rest; MIDI in and out are there only in an app built with MIDI.
 
 **A left-click that starts the Play all mode also colors the notes by part, and its end puts
@@ -691,13 +695,13 @@ click, Reset or another song) puts back the colors from before the left-click, w
 meanwhile, as the Play boxes go back. The switch to part colors is not remembered between runs;
 only the person's own choice is.
 
-**Show every part adds a column of its own, numbered 0, left of the others, on which every part
-falls; the parts' own columns go on showing the roles** (2026-12-03; replaces the next entry, where
-every part fell on its own column). With every part falling where its role put it, column 1, where
+**Show every part adds a lane of its own, numbered 0, left of the others, on which every part
+falls; the parts' own lanes go on showing the roles** (2026-12-03; replaces the next entry, where
+every part fell on its own lane). With every part falling where its role put it, lane 1, where
 most parts are, showed everything, so the roles of the parts on it could not be seen while setting
-them, as those on columns 2 and up could. A column of its own shows the whole song beside every
-column as the roles have it. It is numbered 0 and called *Every part*, in a neutral color, as no
-part's column chip is in it; it cannot be named, is not counted among the columns, and goes away
+them, as those on lanes 2 and up could. A lane of its own shows the whole song beside every
+lane as the roles have it. It is numbered 0 and called *Every part*, in a neutral color, as no
+part's lane chip is in it; it cannot be named, is not counted among the lanes, and goes away
 with the mode. The drums of every part light the row of drum pads while it shows.
 
 **Show every part only lets every part fall: the roles keep their values and can be set while
@@ -712,7 +716,7 @@ the mode.
 played; off, every Play box goes back exactly as it was when the mode began** (2026-12-02;
 replaces the click on the Play heading, below; named *Show every part* under the Parts panel's rows
 since the layout). A click on a heading that checked or unchecked a
-whole column was confusing: nothing said it was a switch, and its second click went to the part
+whole lane was confusing: nothing said it was a switch, and its second click went to the part
 played last rather than to what was there before. A button says what it does, and a mode that
 remembers the boxes makes the round trip exact, however many parts were played. In the mode the
 Play boxes work as usual (one part is still always played), and what is switched there is
@@ -743,31 +747,31 @@ instead, so stepping through the parts one at a time is one click each rather th
 uncheck the other; the Play box moves with it, so nothing changes without a box showing it. With
 several parts played the click only selects, leaving the Play boxes alone.
 
-**The Play check a name click moves is the one on the first column** (2026-12-01; amends the entry
-above). Once only parts played fall, keeping a part in view on another column means playing it, so
+**The Play check a name click moves is the one on the first lane** (2026-12-01; amends the entry
+above). Once only parts played fall, keeping a part in view on another lane means playing it, so
 two parts are played and the click would only select: stepping through the parts stopped as soon
-as one was kept beside them. Now, when one part is played on the first column, a click on another
-part's name plays that part instead and brings it to the first column, where the part learned is;
-the parts played on other columns stay. With none played on the first column and one in all, the click
-moves it as before, the part picked staying on its own column. A click on a part played only selects
-it, and with several played on the first column the click only selects.
+as one was kept beside them. Now, when one part is played on the first lane, a click on another
+part's name plays that part instead and brings it to the first lane, where the part learned is;
+the parts played on other lanes stay. With none played on the first lane and one in all, the click
+moves it as before, the part picked staying on its own lane. A click on a part played only selects
+it, and with several played on the first lane the click only selects.
 
 **A click on a part's name only selects its line; a right-click plays that part alone**
 (2026-12-01; replaces the two entries above). Whether a click moved the Play check hung on how many
-parts were played and on which column, so the same click sometimes played and sometimes did not.
+parts were played and on which lane, so the same click sometimes played and sometimes did not.
 Now the left click never changes what is played: it moves the selection, as Page Up and Page Down
 do. A right-click on the name selects the line and plays that part and no other, however many
-were played, the Play boxes showing the change; the part keeps its column. Stepping through the parts
+were played, the Play boxes showing the change; the part keeps its lane. Stepping through the parts
 is one right-click each.
 
-**A right-click on a part's name stops only the other parts on the first column** (2026-12-01;
-amends the entry above; gone 2026-12-02 with the right-click on the name). The first column is where the part learned is; the parts played on other columns
+**A right-click on a part's name stops only the other parts on the first lane** (2026-12-01;
+amends the entry above; gone 2026-12-02 with the right-click on the name). The first lane is where the part learned is; the parts played on other lanes
 are accompaniment set up on purpose, and stopping them with every right-click meant setting them up
-again after each. Now the right-click plays the part picked and stops the others on the first column;
-parts on other columns keep their Play boxes, and the part picked keeps its column, wherever it is.
+again after each. Now the right-click plays the part picked and stops the others on the first lane;
+parts on other lanes keep their Play boxes, and the part picked keeps its lane, wherever it is.
 
-**A click on a falling note selects its part's line** (2026-12-02). With several parts on a column,
-or several columns, the parts are told apart by color, and finding a note's part meant matching it
+**A click on a falling note selects its part's line** (2026-12-02). With several parts on a lane,
+or several lanes, the parts are told apart by color, and finding a note's part meant matching it
 to the chips in the list. A left click on a note's box now selects that part's line, as a click on
 its name does: it changes nothing that is played, shows the parts list if it was hidden, and
 scrolls it to the line, as the arrow keys do (the Parts panel since 2026-12-02). Where notes overlap, the note drawn on top is the
@@ -789,8 +793,8 @@ same spot is quicker than a dialog, needs nothing new on the screen, and the but
 it waits for; a notice says how to confirm. Unconfirmed, it lapses as the notice fades.
 
 **R, or the Reset button under the parts list, puts every part back as the
-song opened: only the busiest played, none muted or soloed, one column, every drum lane sounding**
-(2026-12-01). After trying parts out the switches are scattered over several columns and the drum
+song opened: only the busiest played, none muted or soloed, one lane, every drum track sounding**
+(2026-12-01). After trying parts out the switches are scattered over several lanes and the drum
 pads, and undoing them one at a time, or with the four `0` keys, is a chore; one press starts over.
 It resets only the parts: the cursor, the scroll and the practice aids (speed, loop, transpose) stay,
 being about the passage practiced rather than whose notes are heard. R was free and reads as
@@ -844,13 +848,13 @@ keys under the title are gone** (2026-12-01; the "H: keys" button went 2026-12-0
 sheet). Those lines had grown past what a glance reads: too
 small to read from the piano, shrunk further on a narrow window, and two rows of the screen taken
 from the notes for good. The sheet is drawn in the full text size, grouped by what the keys are
-for (playing, parts, practice, view, MIDI), each key in amber beside its words, in as many columns
+for (playing, parts, practice, view, MIDI), each key in amber beside its words, in as many lanes
 as the window holds; when it does not all fit, it has pages, turned with Left and Right or a click,
 round from the last to the first. While it is open it takes every key, so the arrows turn its
 pages rather than seek, and H, ? or Esc closes it; a click outside it closes it too. The main
 screen always says how to open it: "H: keys", a small button on the title line left of the time,
 where the line has room to spare, shown whether the control strip is or not. A Keys button in the
-strip was tried first, but it cost the strip's last group (the columns) its room on a 1280-pixel
+strip was tried first, but it cost the strip's last group (the lanes) its room on a 1280-pixel
 window.
 
 ## On a touch screen the hints name no keys
@@ -865,7 +869,7 @@ nothing where neither exists.
 
 The messages written twice are the lists' hints (the song language, the song folder, the MIDI
 ports, the language and the preview lists; the views list, empty or not; the favorites list and
-the name it asks for), and the notices for a new view, a column being named, a loop's start, a
+the name it asks for), and the notices for a new view, a lane being named, a loop's start, a
 second press on Reset and a sound device that stopped. A message a finger cannot reach is left as
 it is, since nothing shows it on a touch screen: renaming a view or a favorites folder, and the
 two "Press Delete again" questions, are asked by keys only.
@@ -942,8 +946,8 @@ the switches lit amber say what is on at a glance. The strip has a row of its ow
 title and the falling notes, so it hides no note and the notes never fall behind buttons; the
 row is kept when the strip is hidden, so the falling area does not jump.
 
-**The parts list has a column of its own at the right; the columns take the width left of it**
-(2026-12-01). Until then the list was drawn over the right of the column, and
+**The parts list has a column of its own at the right; the lanes take the width left of it**
+(2026-12-01). Until then the list was drawn over the right of the lane, and
 the notes and keys under it were hidden behind it. Notes must line up with their keys, so the
 keyboard narrows with the falling area. Its switches are rounded check boxes, close together,
 checked when on in the switch's color: the plain
@@ -970,8 +974,8 @@ round of Tab. In the other views there is no timeline to show, so G does nothing
 
 **The columns of boxes are headed by pictures, not words, and are as wide as a box** (2026-12-02):
 a play triangle over Play, a crossed-out speaker over Mute, headphones over Solo, falling notes over
-Column. Each column was as wide as the longest of the four words, so the list took room from the columns
-(two columns at a 916-pixel window were both too narrow), and a longer translation would widen all
+Lane. Each column was as wide as the longest of the four words, so the list took room from the lanes
+(two lanes at a 916-pixel window were both too narrow), and a longer translation would widen all
 four. A picture is the same in every language. The words are not lost: the mouse over a column,
 heading or boxes, shows its word under the pointer. The boxes keep their size, so they are no
 harder to click; making them smaller as well was weighed and left, as it works against the touch
@@ -989,7 +993,7 @@ they made the name column as wide as the heading, Reset and the switch together,
 songs' names; in the strip they cost the list nothing. The switch is one button, lit when the parts
 are by channel, as the strip's other switches are lit when on: *Curated* and *By channel* side by
 side did not fit the strip of a 1280-pixel window. A fixed 120-pixel timeline took a tenth of a
-small window; a share of it keeps the column in step with the notes' room.
+small window; a share of it keeps the lane in step with the notes' room.
 
 **Tab hides the strip with the parts list**, when it steps it to hidden (2026-12-01): they are the two things over the song a
 player may want gone, and one key for both keeps them easy to remember. A narrow window leaves
@@ -1009,12 +1013,12 @@ something chosen once. The list is the app's own, drawn as the Views and port li
 window of the system's: it is used with the same keys and mouse as the rest of the app.
 
 - **The lines are grouped by rules**: the language and the instrument names; what the screen shows
-  (note names, repeated note names, the keys' fit, the colors, the drum lanes); the
+  (note names, repeated note names, the keys' fit, the colors, the drum tracks); the
   count-in and the click's volume; the views folder; and, under an **Experimental** heading, what
   is still being tried (2026-12-02), so a feature can be used before it is settled without being
   mistaken for one that is. A heading is no setting: the arrows and a click pass over it.
-  It holds the chords over the lyrics, the chords on the columns, the last chord in their corner and the beat lines; a setting with more than two
-  values, as the chords on the columns (off, the song's chart, detected per part at the beat or where struck), cycles: Enter,
+  It holds the chords over the lyrics, the chords on the lanes, the last chord in their corner and the beat lines; a setting with more than two
+  values, as the chords on the lanes (off, the song's chart, detected per part at the beat or where struck), cycles: Enter,
   Right or a click to the next, Left or a right-click back.
 - **Every key keeps working**, and a strip button stays where it is: the list adds a way to each
   setting, it takes none away. A change made in the list shows the same notice the key does, and is
@@ -1031,11 +1035,11 @@ window of the system's: it is used with the same keys and mouse as the rest of t
 
 **The switches that are the player's are kept in `settings.json` and come back at
 the next start: the metronome, the count-in and its click volume, the lyrics, the note names, the
-repeated names, auto-fit, the drum lanes always shown (D), the drum lanes kept narrow and
-the color scheme** (2026-12-01; the drum lanes added the same day, being how the player
+repeated names, auto-fit, the drum tracks always shown (D), the drum tracks kept narrow and
+the color scheme** (2026-12-01; the drum tracks added the same day, being how the player
 likes to see every song). Those that belong to the song open
 are not: the speed, the transpose, the loop, the parts and grouping by channel, and the number of
-columns, which follow the song's parts. A player who turns the lyrics off, or auto-fit on, means it
+lanes, which follow the song's parts. A player who turns the lyrics off, or auto-fit on, means it
 for every song, and setting them again at every start is the chore; a speed or a loop set for one
 hard passage would be wrong for the next song.
 
@@ -1130,7 +1134,7 @@ key's own color, dark on light keys and light on dark ones. The key's fill alrea
 the song plays there; the mark says what the player is pressing, so where the two agree both show.
 **Keys held on the instrument's drum channel (10) mark the drum pads, not piano keys**
 (2026-11-30): an electronic drum kit sends drum sounds there, which on the piano would mark
-meaningless keys. Each held drum key marks its lane's pad (hi-hat, snare, kick...) while the drum
+meaningless keys. Each held drum key marks its track's pad (hi-hat, snare, kick...) while the drum
 strip is shown, that is while a drum part is played (or always, with D); otherwise it marks nothing.
 
 ## The app has a control API, on the loopback address only

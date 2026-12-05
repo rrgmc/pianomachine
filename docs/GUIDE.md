@@ -84,9 +84,9 @@ if the sound does. It is remembered; `--note-timing MS` sets it for one run.
 
 The song fills the window between two bars. The **title row** at the top has **‹ Songs** (back to
 the song list), the song's title and artist, the MIDI instruments in use, and five tabs: **Parts**,
-**Columns**, **Practice**, **View** and **Settings**. Each tab opens a panel at the right and closes it again;
+**Lanes**, **Practice**, **View** and **Settings**. Each tab opens a panel at the right and closes it again;
 one is open at a time. The panels sit beside the notes, which narrow to make room; **Pin** in
-the Parts or Columns panel's header moves every panel over them and back. Over the notes, a panel ends
+the Parts or Lanes panel's header (on the Lanes panel, a pin picture, lit while pinned) moves every panel over them and back. Over the notes, a panel ends
 under its last row, so the notes still fall below it. A panel taller than the window scrolls. The **bottom bar** has
 **Restart** (back to the start, or to the loop's start), **Play**/**Pause**, the time, a seek bar
 you click or drag along, **Loop**, and the speed, which opens Practice. On an iPad, the battery
@@ -112,11 +112,11 @@ of a solo, lights no keys.
   with `--colors part` to color by part.
 - **F3** (or **Softer colors** in the View panel) draws every note color at 45% of its brightness,
   for a screen that glares less in a dark room. It softens whichever scheme you use, the drum
-  lanes and their pads, the keys the notes light and the colors in the Parts panel, so everything
+  tracks and their pads, the keys the notes light and the colors in the Parts panel, so everything
   still matches.
   Start with `--soft-colors on` to have it on from the start.
 - **Note strength** in the View panel has the falling notes say how hard each is struck, as the
-  drum lanes always do: a white triangle across the top of a strong note, and, when the colors
+  drum tracks always do: a white triangle across the top of a strong note, and, when the colors
   are by pitch, a soft note lifted toward white. By part, every note of a part is one color, so only the
   triangle is drawn; a lighter note there could be read as another part. Off at first; start with
   `--note-strength on` to have it on.
@@ -126,11 +126,11 @@ of a solo, lights no keys.
 The screen shows the parts you play. A song opens with none played and **All parts** on (below),
 so you see the whole song first, as a grid of its instruments, and the Parts panel open, whatever
 panel was open over the last song; **Reset** goes back to that.
-Clicking a part's row in the Parts panel, one of its falling notes, or its picture in a column's
-label (or a box's of the grid, below), selects it. Clicking anywhere else inside a column, or
-inside a box of the grid, selects the parts falling there one after another, a part a click. **Right-click** a part's picture in a column's label
+Clicking a part's row in the Parts panel, one of its falling notes, or its picture in a lane's
+label (or a box's of the grid, below), selects it. Clicking anywhere else inside a lane, or
+inside a box of the grid, selects the parts falling there one after another, a part a click. **Right-click** a part's picture in a lane's label
 to solo it, or unsolo it, as its Solo button does. To keep another
-part in view, play it on [another column](#more-columns), beside the one you learn. Every song
+part in view, play it on [another lane](#more-lanes), beside the one you learn. Every song
 lists its parts by kind of instrument: the keyboards first, then the tuned percussion, the
 guitars, the basses, the strings, the voices, the brass, the reeds and pipes, the synths and the
 rest, and the drums always last, wherever they start; a package's parts too, whatever order it
@@ -138,7 +138,7 @@ was saved in, by channel or not. Parts of one kind sit together, so the same pic
 back further down the list. Within a kind, parts keep the order they first play in (a package's,
 the order its curator gave them). So every song's list reads the same way.
 
-You can take every part off the screen: the columns then stand empty, with their keyboards and no
+You can take every part off the screen: the lanes then stand empty, with their keyboards and no
 notes. To watch the whole song instead, turn on **Show every part** (below), which then has the
 screen to itself.
 
@@ -153,18 +153,18 @@ KaraokeMachine's). Songs where it cannot tell show no note.
 
 To see every part fall at once, click **All parts** in the title row, left of **Parts**, with
 four squares (the squares alone when the window is narrow): while it is on, a
-column of its own, numbered **0** and called *Every part*, appears left of the others, and every
+lane of its own, numbered **0** and called *Every part*, appears left of the others, and every
 part falls on it, whatever its role; the button is lit in yellow, with a yellow border. The
-other columns, from 1, go on showing the parts as your roles say, so you can set up every column,
-the first included, while you watch all of the song beside it; click the button again and column 0
-goes away. With no part played at all, column 0 takes the whole width, since the other columns
+other lanes, from 1, go on showing the parts as your roles say, so you can set up every lane,
+the first included, while you watch all of the song beside it; click the button again and lane 0
+goes away. With no part played at all, lane 0 takes the whole width, since the other lanes
 would be empty.
 
-To watch only the whole song, **right-click** **All parts**: column 0 then takes the whole width
-and the other columns are hidden, your roles kept for when they come back; the button is lit in
-teal, with a teal border, while it lasts. Beside the others, column 0 is framed in light gray down to the keys, its
-notes fall on a lighter backdrop, and a rule divides it from column 1, so it is told from your own
-columns at a glance; each box of the grid is backed the same way, and the grid has the same rule
+To watch only the whole song, **right-click** **All parts**: lane 0 then takes the whole width
+and the other lanes are hidden, your roles kept for when they come back; the button is lit in
+teal, with a teal border, while it lasts. Beside the others, lane 0 is framed in light gray down to the keys, its
+notes fall on a lighter backdrop, and a rule divides it from lane 1, so it is told from your own
+lanes at a glance; each box of the grid is backed the same way, and the grid has the same rule
 down its right side. Right-click it again, or click it, to turn it off. On a touch screen a
 tap does what a click does, and a **long press** (half a second) what a right-click does. It also colors the notes by
 part, so you can tell the parts apart, and puts your colors back when it ends; **Pitch** still
@@ -175,29 +175,29 @@ View panel, or press **Shift+A**. Each kind of melodic instrument gets a box of 
 pianos in one, all the basses in another, the guitars, the strings, the voices and so on), each
 named at its top left with its parts' pictures, and each with its own keyboard fitted to what it
 plays, so the bass and the strings are not squeezed onto one wide keyboard. A box's keyboard is
-shorter than the one under a column of your own, and its falling notes narrower, so that most of
+shorter than the one under a lane of your own, and its falling notes narrower, so that most of
 the box is the notes coming down; where a key or a note is too small for its letter, it is drawn
 without one. In a grid of many small boxes the keyboards shrink further, down to a thin strip, so
 that the notes keep the room. A box is only as wide as its own keys, and the grid only as wide as
-its boxes, so where you are playing columns of your own they take the width the grid does not
+its boxes, so where you are playing lanes of your own they take the width the grid does not
 need. How many boxes stand across a row follows from that: with the whole screen to itself the
-grid stands them so that they fill it, and beside your columns it stands them in the narrower
+grid stands them so that they fill it, and beside your lanes it stands them in the narrower
 share it has, never so tightly packed that a box loses the notes coming over its keys. The drums take no box
-and no lanes: they are a row of **drum pads** across the foot of the grid, a band one line of
+and no tracks: they are a row of **drum pads** across the foot of the grid, a band one line of
 text tall, each pad lighting up while its drum is being hit, so you can see what the kit is doing
 without giving it a quarter of the screen. Nothing falls into them. A pad carries its drum's name,
 or the drum's picture where the name would not fit across it. Where the grid is wide enough, the
-row has a pad for each of the thirteen drum sounds, as a column of drums does; narrower, it has the
-six lanes. Clicking a pad mutes that drum and right-clicking solos it, as anywhere else. The row is
+row has a pad for each of the thirteen drum sounds, as a lane of drums does; narrower, it has the
+six tracks. Clicking a pad mutes that drum and right-clicking solos it, as anywhere else. The row is
 there whatever **Drum pads: always** says, since it takes so little room; with that switch on the
-row is drawn once across the whole width instead, under the grid and your columns alike. A song with a single kind of melodic
+row is drawn once across the whole width instead, under the grid and your lanes alike. A song with a single kind of melodic
 instrument stays one
-column, which shows the same. With parts of your own played, the grid
-takes the All parts column's place, left of your columns, in at least two fifths of the width. While the Parts panel is open, the box
-holding the selected part is framed in blue, as a column is, and every box is framed in gray, keys
+lane, which shows the same. With parts of your own played, the grid
+takes the All parts lane's place, left of your lanes, in at least two fifths of the width. While the Parts panel is open, the box
+holding the selected part is framed in blue, as a lane is, and every box is framed in gray, keys
 and all, so the boxes read apart. With **Boxes and rows at full speed**
 (the View panel; on at first, or `--grid-speed off`), notes in a box, or in a
-[row of columns](#more-columns), fall as fast as on the whole screen, each showing a little less of
+[row of lanes](#more-lanes), fall as fast as on the whole screen, each showing a little less of
 what is coming; turn it off to see the whole three seconds ahead in every one, with the notes
 falling slower. It is on at first, and PianoMachine remembers the choice; start
 with `--every-grid off` to have it off for one run.
@@ -207,7 +207,7 @@ with `--every-grid off` to have it off for one run.
 The keyboard fits the passage being played, so the keys get wider where the notes stay close
 together. **Z** (or **Fit the keyboard** in the View panel) turns this off, and the keyboard covers the range of
 the whole song. To keep the keyboard from changing all the time, it is fitted in sections of at least
-fifteen seconds. With several columns, a column whose parts have finished, or rest for a long while,
+fifteen seconds. With several lanes, a lane whose parts have finished, or rest for a long while,
 shrinks to one octave, giving its room to the others. Each change falls toward the keyboard as a blue line, with arrows showing which way
 each end will move, and then the keys slide smoothly to the new range. Start with `--auto-fit off` to
 have it off for one run.
@@ -245,9 +245,9 @@ drums last.
 The **Parts** panel opens at the right of the falling notes, beside them. **Tab**, or the
 **Parts** button, opens and closes it. A song opens with it open. The double arrow beside its
 close button makes it **slim**, and back: a narrower panel with the grid, each part's
-name, the header's buttons, and Open every part, Reset and Views as pictures. On a tablet or a
+name after a chevron (**>**, which opens the part's controls under it, as a lane's does on the Lanes panel), the header's buttons, and Open every part, Reset and Rotate as pictures. On a tablet or a
 phone the slim panel is what a song opens with, since the whole one takes a third of the screen.
-A part's row ends in a button drawn as its **role**, with its **column** chip at its left; a part
+A part's row ends in a button drawn as its **role**, with its **lane** chip at its left; a part
 soloed is marked with a small pair of headphones beside its light. Click that button to open a
 line under the part with the four roles and Solo, and again to close it; open as many as you like.
 **Hold** that button, or **right-click** it with a mouse, to turn the part's **Solo** on or off
@@ -266,19 +266,19 @@ number in the part's color, a light, its name, and its **role**:
 
 Click a role to give it to the part. Every part can be taken off the screen, the last one with
 Play or View included: the screen then shows no notes. **Right-click** Play to make that part the
-only one falling on its column: it takes Play, and every other part on the same column stops
-falling (a part with View goes to Hear, one with Play to Off), while the other columns stay as they
-are. **Right-click** View (or the part's column chip) to put that part alone on a new column at the
-right, or on the last column if no other part is played there, and play it. The role chosen lights up in its own color: Play in yellow,
+only one falling on its lane: it takes Play, and every other part on the same lane stops
+falling (a part with View goes to Hear, one with Play to Off), while the other lanes stay as they
+are. **Right-click** View (or the part's lane chip) to put that part alone on a new lane at the
+right, or on the last lane if no other part is played there, and play it. The role chosen lights up in its own color: Play in yellow,
 View in blue and Off in red; Hear in gray. The
 headphones after the roles are **Solo**: they make only the soloed parts heard. **Right-click**
 (or **long-press** on a touch screen) a part's Solo button to solo or unsolo every part of the same
 kind of instrument at once. With more than one
-[column](#more-columns), a small chip before them shows the number of the column the part
-falls on, in the column's color; click it to open a picker of the columns and choose one.
+[lane](#more-lanes), a small chip before them shows the number of the lane the part
+falls on, in the lane's color; click it to open a picker of the lanes and choose one.
 
 Click a part's **number** to find its notes on the screen: for two seconds every other part's
-notes fade back into the background, on every column, while this part's are left exactly as they
+notes fade back into the background, on every lane, while this part's are left exactly as they
 are. Right-click a part's **number** (or **long-press** it on a touch screen) to open a color
 picker and choose another color for that part, or **Default** to put back its automatic color;
 custom colors are saved in [views](#views) and cleared by **Reset**.
@@ -293,12 +293,12 @@ high as how busy it is there, with a line where the song is now. The roles and t
 timeline lines up with the others. They are on at first; press it again to hide them.
 PianoMachine remembers which you chose.
 
-Above the parts is **Grid**, a chip drawing the shape the [columns](#more-columns) stand in; it
+Above the parts is **Grid**, a chip drawing the shape the [lanes](#more-lanes) stand in; it
 stays where it is while the parts scroll. Click it for the three-by-three picker, which opens under
-it and stays open while you work: a click on an empty cell lights it and adds a column there, and a
+it and stays open while you work: a click on an empty cell lights it and adds a lane there, and a
 click on a lit cell puts it out again. Click the chip again, or anywhere else, to close it; the
 shape is already on the screen, so nothing is said about it. Under
-the parts are **Reset** and **Views**, and at the foot **By channel**, which switches to the parts
+the parts are **Reset** and **Rotate**, and at the foot **By channel**, which switches to the parts
 by channel (see below). **All parts**, which shows every part, is in the title row, left of
 **Parts**, so it is in reach with the panel closed too.
 
@@ -317,13 +317,13 @@ For every part at once:
 | **0** | Play only the part under the cursor |
 | **Shift+0** | Unmute all |
 | **Ctrl+0** | Unsolo all |
-| **Alt+0** | Put every part back on the first column |
-| **Alt+N** | [Name the column](#more-columns) of the part picked: type, then **Enter** |
-| **Alt+-** / **Alt+=** | One column fewer / more |
-| **Alt+]** / **Alt+[** | [Rotate the columns](#more-columns) right / left |
-| **R**, or **Reset** in the Parts panel | Put everything back as the song opened: nothing played, muted or soloed, one column, every drum sounding. Press or click it twice: the first asks "Sure?" |
+| **Alt+0** | Put every part back on the first lane |
+| **Alt+N** | [Name the lane](#more-lanes) of the part picked: type, then **Enter** |
+| **Alt+-** / **Alt+=** | One lane fewer / more |
+| **Alt+]** / **Alt+[** | [Rotate the lanes](#more-lanes) right / left |
+| **R**, or **Reset** in the Parts panel | Put everything back as the song opened: nothing played, muted or soloed, one lane, every drum sounding. Press or click it twice: the first asks "Sure?" |
 | **Tab** | Open or close the Parts panel |
-| **Ctrl+Tab**, or **long-press Parts** on a touch screen | Hide any open panel and All parts so only your columns remain, or restore what the previous one closed (opens the Parts panel if none) |
+| **Ctrl+Tab**, or **long-press Parts** on a touch screen | Hide any open panel and All parts so only your lanes remain, or restore what the previous one closed (opens the Parts panel if none) |
 
 ### Curated parts or parts by channel
 
@@ -343,8 +343,8 @@ Every part, including those past 9, can be reached with the panel's cursor:
 | **Enter** | Play the part under the cursor |
 | **Shift+Enter** | Mute it |
 | **Ctrl+Enter** | Solo it |
-| **Alt+Enter** | Move it to the next column |
-| **Alt+Shift+Enter** | Put it alone on a new column |
+| **Alt+Enter** | Move it to the next lane |
+| **Alt+Shift+Enter** | Put it alone on a new lane |
 
 The part under the cursor is lit and outlined. The panel scrolls to keep the cursor in view.
 
@@ -364,106 +364,105 @@ pianos are plainly three pianos and still tell apart. You can override any part'
 right-clicking (or long-pressing) its number in the Parts panel; custom colors are saved with a
 song's [views](#views).
 
-### More columns
+### More lanes
 
-A part with many notes can crowd the others. You can have several columns side by side, each
+A part with many notes can crowd the others. You can have several lanes side by side, each
 with its own keyboard, and put each part on the one you want.
 
-- **Columns** in the title row opens the Columns panel, listing every column with buttons to
-  **Rename**, **Show/Hide** (hiding the column on the stage without deleting it or its parts,
-  saved in views), **Mute**, and **Solo** all parts on that column. Click a column row to unfold
-  or fold the list of parts on it, showing full part controls (roles, column chip and Solo); the
-  header button unfolds or folds every column at once. The double arrow beside the close button
-  switches the Columns panel between **slim** and whole, remembered across runs: in slim mode
+- **Lanes** in the title row opens the Lanes panel, with the **Views** button (a bookmark) among its header's buttons, listing every lane with buttons to
+  **Rename**, **Show/Hide** (hiding the lane on the stage without deleting it or its parts,
+  saved in views), **Mute**, and **Solo** all parts on that lane. Click a lane row to unfold
+  or fold the list of parts on it, showing full part controls (roles, lane chip and Solo); the
+  header button unfolds or folds every lane at once. The double arrow beside the close button
+  switches the Lanes panel between **slim** and whole, remembered across runs: in slim mode
   unfolded part rows show a single role button that opens the four roles and Solo on a line under
   the name (right-click or hold that button to toggle Solo directly).
 
 - **Grid**, at the top of the Parts panel, is a chip that opens a picker three cells a side. The
-  picker is the shape itself: a cell is a column, the lit cells are the columns you have, and you
-  draw the shape you want by lighting them. Click an empty cell to add a column there, so from a
-  2 × 2 a click on the cell beside the top row makes five columns, three on that row and two under
-  them. One cell is one column, nine the most there can be.
+  picker is the shape itself: a cell is a lane, the lit cells are the lanes you have, and you
+  draw the shape you want by lighting them. Click an empty cell to add a lane there, so from a
+  2 × 2 a click on the cell beside the top row makes five lanes, three on that row and two under
+  them. One cell is one lane, nine the most there can be.
   The picker stays open until you close it, so a shape takes as many clicks as it takes cells.
-- **A click on a lit cell puts that column out**, together with the rest of its row: from a 2 × 2,
-  a click on the bottom-right cell leaves three columns, two on the top row and one under them,
+- **A click on a lit cell puts that lane out**, together with the rest of its row: from a 2 × 2,
+  a click on the bottom-right cell leaves three lanes, two on the top row and one under them,
   and a click on it once more brings the fourth back. A row is filled from the left, so the
-  columns never leave a gap, and the last column standing is never taken away.
-  The grid never has fewer cells than the columns you are using: picking one too small for them
-  is refused, and the notice says how many columns are in use, so a misplaced click cannot cost
-  you the arrangement. **Right-click** that cell to take those columns away anyway; the parts on
-  them move to the column before, as **Alt+-** does.
-- **Every column you make is on the screen**, with or without a part on it, sharing the width with
-  the others: an empty column is room waiting for a part. To have the room back, take the column
+  lanes never leave a gap, and the last lane standing is never taken away.
+  The grid never has fewer cells than the lanes you are using: picking one too small for them
+  is refused, and the notice says how many lanes are in use, so a misplaced click cannot cost
+  you the arrangement. **Right-click** that cell to take those lanes away anyway; the parts on
+  them move to the lane before, as **Alt+-** does.
+- **Every lane you make is on the screen**, with or without a part on it, sharing the width with
+  the others: an empty lane is room waiting for a part. To have the room back, take the lane
   away on the picker.
-- **Alt+=** and **Alt+-** add a column and take one away, up to nine. A new column is added
-  horizontally into the last row with room before starting a new row below. The keys narrow to share the window; a column whose
+- **Alt+=** and **Alt+-** add a lane and take one away, up to nine. A new lane is added
+  horizontally into the last row with room before starting a new row below. The keys narrow to share the window; a lane whose
   keys get too narrow to read says **Too narrow** across its top, until you widen the window or
-  take a column away (the **All parts** side skips the warning).
-  Taking one away removes an empty column if there is one; otherwise the last column's parts move to
+  take a lane away (the **All parts** side skips the warning).
+  Taking one away removes an empty lane if there is one; otherwise the last lane's parts move to
   the one before it.
-- Each part's column chip in the Parts panel shows which column it falls on, in the column's
-  color. Every part you play has one, even where the song has a single column, so a part's column
+- Each part's lane chip in the Parts panel shows which lane it falls on, in the lane's
+  color. Every part you play has one, even where the song has a single lane, so a part's lane
   always reads the same way.
-  Click it to open a picker under it: the columns there are, laid out as the grid stands them,
-  each cell in its column's color with its number on it, the column the part is on now ringed.
+  Click it to open a picker under it: the lanes there are, laid out as the grid stands them,
+  each cell in its lane's color with its number on it, the lane the part is on now ringed.
   Click a cell to move the part straight there; a click anywhere else closes the picker and moves
   nothing. None of this changes the part's role.
-  Press **Alt** + number to step the part to the next column instead, without the picker. Stepping
-  walks every column there is, empty ones included, since every column is drawn; from the last it
+  Press **Alt** + number to step the part to the next lane instead, without the picker. Stepping
+  walks every lane there is, empty ones included, since every lane is drawn; from the last it
   goes back to the first. Clicking a part's **I play** or **Shown** button when the part already
   has that role steps it the same way, and so does **Alt+Enter** on the part the cursor is on.
-- **Alt+Shift** + number, or a **right-click** (a **long press** on a touch screen) on the part's column chip or its View, puts that part alone on a new column at the right, and plays it. When no other part is
-  played on the last column, the part goes there instead, and no column is added.
-- **Alt+]**, or **Rotate** under the parts in the Parts panel (dimmed with one column), rotates the columns: every part
-  moves to the next column, and the last column's parts to the first (column 1 to 2, 2 to 3, 3 to 1), so
-  the rightmost column comes to the left. **Alt+[** rotates them the other way.
-- Only the parts you play fall, on whichever column they are. Each column shows only the keys of the
+- **Alt+Shift** + number, or a **right-click** (a **long press** on a touch screen) on the part's lane chip or its View, puts that part alone on a new lane at the right, and plays it. When no other part is
+  played on the last lane, the part goes there instead, and no lane is added.
+- **Alt+]**, or **Rotate** under the parts in the Parts panel (dimmed with one lane), rotates the lanes: every part
+  moves to the next lane, and the last lane's parts to the first (lane 1 to 2, 2 to 3, 3 to 1), so
+  the rightmost lane comes to the left. **Alt+[** rotates them the other way.
+- Only the parts you play fall, on whichever lane they are. Each lane shows only the keys of the
   parts you play on it, so its keys are as wide as possible. Each is numbered at its top left, even
   when there is only one, with the pictures of its parts beside the number; a
-  column with no part you play shows one octave, dimmed, and so does every column while you play
-  no part at all. A column with no part on it at all is not
-  shown until you move a part onto it; the other columns keep their numbers.
-- Each column has its own color, always the same for the same column: its
-  number at the top is in that color, and so is the column chip of every part on it. Beside the
-  number are the pictures of the parts you play on that column, each in its own part color, so you
+  lane with no part you play shows one octave, dimmed, and so does every lane while you play
+  no part at all. A lane with no part on it at all is not
+  shown until you move a part onto it; the other lanes keep their numbers.
+- Each lane has its own color, always the same for the same lane: its
+  number at the top is in that color, and so is the lane chip of every part on it. Beside the
+  number are the pictures of the parts you play on that lane, each in its own part color, so you
   can tell them apart however you have the notes colored.
-- With more than one column shown, the column of the part picked in the Parts panel is framed where its
-  notes fall, so you see which column it falls on, while that part is played. Picking a part of
-  drums frames a column only where the drums have one of their own.
-- **Name a column**, such as "Right hand": click its number at the top of the column or its
+- With more than one lane shown, the lane of the part picked in the Parts panel is framed where its
+  notes fall, so you see which lane it falls on, while that part is played. Picking a part of
+  drums frames a lane only where the drums have one of their own.
+- **Name a lane**, such as "Right hand": click its number at the top of the lane or its
   **Rename** in the View panel, or press
-  **Alt+N** for the column of the part picked in the Parts panel, type the
+  **Alt+N** for the lane of the part picked in the Parts panel, type the
   name and press **Enter**; **Esc** leaves it as it was, and an empty name takes it away. The name
-  shows at the top of the column, after its number. It moves with the column's parts when you rotate
-  the columns, and a view keeps it. If you take a column away by mistake, the next column you add gets
+  shows at the top of the lane, after its number. It moves with the lane's parts when you rotate
+  the lanes, and a view keeps it. If you take a lane away by mistake, the next lane you add gets
   its name back (until you reset the parts or close the song).
-- **Rows of columns.** A grid taller than one row stands the columns in rows: pick 2 × 2 and the
-  third column starts a row of its own under the first two; pick 3 × 1 and every column has a row to
+- **Rows of lanes.** A grid taller than one row stands the lanes in rows: pick 2 × 2 and the
+  third lane starts a row of its own under the first two; pick 3 × 1 and every lane has a row to
   itself, one under the other. Each row is a stage of its own, with its own keyboard, and the rows
   share the height evenly; the lyrics stay one row across the top. With more than one row each
-  column is framed, keys and all, since a column of one row meets a different one on the row
-  under it. A column keeps its number, its color and its name whichever row it falls on, and with
-  **All parts** beside your columns it is the first of them, and since it stands on a cell of its
-  own the last row can run one column longer than the grid says. A column of drums takes a place in
-  the rows like any other, its lanes falling in it. The rows are shorter than the whole
+  lane is framed, keys and all, since a lane of one row meets a different one on the row
+  under it. A lane keeps its number, its color and its name whichever row it falls on, and with
+  **All parts** beside your lanes it is the first of them, and since it stands on a cell of its
+  own the last row can run one lane longer than the grid says. A lane of drums takes a place in
+  the rows like any other, its tracks falling in it. The rows are shorter than the whole
   screen, so with **Boxes and rows at full speed** (the View panel, on at first) each shows a
   little less of what is coming and the notes fall at the speed you are used to. PianoMachine
   remembers the choice.
-- Start with `--columns 3`, or `--column 2:3,4` to put parts 3 and 4 on column 2; `--column-name
-  "2:Left hand"` names column 2; `--columns-per-row 2` starts with two columns a row, from 1 to 3
+- Start with `--lanes 3`, or `--lane 2:3,4` to put parts 3 and 4 on lane 2; `--lane-name
+  "2:Left hand"` names lane 2; `--lanes-per-row 2` starts with two lanes a row, from 1 to 3
   (`all` for one row, where there are no more than three).
 
 ### Views
 
 A **view** puts the parts back as you set them, in one pick: which parts you play, which are muted
-or soloed, curated or by channel, how many columns, the shape they stand in, their names and which
-column each part is on, and the drum lanes muted or soloed. Save as many as you like for a song, such as "Right hand" or "Bass and drums".
+or soloed, curated or by channel, how many lanes, the shape they stand in, their names and which
+lane each part is on, and the drum tracks muted or soloed. Save as many as you like for a song, such as "Right hand" or "Bass and drums".
 
-- **V** opens the song's views.
+- **V**, or the **Views** button in the [Lanes panel](#more-lanes)'s header, opens the song's views.
   Click one, or press its number, to put it back. **Save as new view** saves the parts as they
   are now, as "View 1", "View 2" and so on.
-- The view you put back is named on the **Views** chip at the foot of the Parts panel. Once you change a
-  part, an asterisk follows its name there and in the list, and the list offers **Save changes
+- Once you change a part after putting a view back, an asterisk follows its name in the list, and the list offers **Save changes
   to** that view. Nothing asks you to save: pick another view or carry on as you like.
 - **F2** renames the view picked: type the name and press **Enter** (**Esc** keeps the old one).
 - **Delete**, or a right-click on a view, deletes it; press or click it again to confirm.
@@ -472,7 +471,7 @@ column each part is on, and the drum lanes muted or soloed. Save as many as you 
 - A view belongs to the song's file, wherever it is: the same file in another package, or opened
   on its own, has the same views. If the song's parts have changed since, the view puts back the
   parts it still finds and says how many it did not.
-- A view saved before this version stands its columns on one row; save it again to keep the shape
+- A view saved before this version stands its lanes on one row; save it again to keep the shape
   you have now.
 - A song still opens as it always has; nothing changes until you pick a view. The speed, the
   transpose and the loop are not part of a view.
@@ -505,11 +504,11 @@ quarter of the screen. Nothing falls into the pads.
   on the screen, with the drums of parts you are not playing lighting it, to keep time by. With the
   grid and **Drum pads: always** both on, the row is drawn once across the whole width, never twice.
 - Where the screen is wide enough, the row has a pad for each of the thirteen drum sounds; narrower,
-  it has the six lanes: hi-hat, snare, kick, toms, cymbals and other drums.
-- **To watch the hits coming**, give the drums a column of their own. That column shows no keys:
-  it is split into thirteen lanes, each always in its own color, for closed, pedal and open hi-hat,
+  it has the six tracks: hi-hat, snare, kick, toms, cymbals and other drums.
+- **To watch the hits coming**, give the drums a lane of their own. That lane shows no keys:
+  it is split into thirteen tracks, each always in its own color, for closed, pedal and open hi-hat,
   side stick, snare, clap, kick, high, mid and floor tom, crash, ride and other. The hits fall down
-  the lanes onto that column's own pads. Put the drums on a column of their own to see them like
+  the tracks onto that lane's own pads. Put the drums on a lane of their own to see them like
   this beside a melody on another, or beside **Show every part**. When the drums are the only thing
   on the screen, they take the whole width.
 - A falling hit is edged in white while it sounds, its box waiting at the hit line until it stops,
@@ -517,7 +516,7 @@ quarter of the screen. Nothing falls into the pads.
   down across the top of the box; a soft one falls darker.
 - **Click a pad** to mute that drum in every part. **Right-click** it to solo it: while any drum is
   soloed, the others are silent. A silent pad is dark; a soloed pad is framed in blue. A pad of the
-  six-lane row mutes or solos its whole lane (every hi-hat, for one).
+  six-track row mutes or solos its whole track (every hi-hat, for one).
 
 Drums are not only on MIDI channel 10. When a song turns another channel into a drum part (with
 Roland GS's "Use for Rhythm Part" message), those drums play as a drum kit and show on the pads too.
@@ -548,8 +547,8 @@ count-in, the click volume, and the loop, with **Start here**, then **End here**
 The bottom bar's **Loop** button does the same three steps.
 
 The **View** panel has what the screen shows: lyrics, two-line lyrics, chords over the lyrics, note names, repeated
-note names, how the keys fit, the colors, softer colors, the drum pads, which chords the columns show, the last chord in their corner, beat lines on
-the columns, the hit line, the chord you play (with MIDI only) and its split, and a **Rename** for each column
+note names, how the keys fit, the colors, softer colors, the drum pads, which chords the lanes show, the last chord in their corner, beat lines on
+the lanes, the hit line, the chord you play (with MIDI only) and its split, and a **Rename** for each lane
 (how many there are, and Rotate, are in the Parts panel).
 
 The **Settings** panel has what you change least: the sound bank playing (**Choose…** another, and
@@ -571,35 +570,35 @@ long for the window. **L** hides and shows the lyrics, giving their space back t
 with them hidden.
 
 **The lyrics have a line of their own in the Parts panel**, first, before the parts, with three
-buttons and a column chip:
+buttons and a lane chip:
 
-- **View** puts the lyrics on a column of their own, the one its chip says, whatever **L** says.
+- **View** puts the lyrics on a lane of their own, the one its chip says, whatever **L** says.
 - **Default**, how a song opens, leaves them to **L** and the View panel: the line above the notes
   while those show lyrics, and nothing while they hide them.
 - **Off** draws no lyrics at all, whatever **L** says.
 
 Clicking the Lyrics line's row puts the parts list's cursor on it, as clicking a part's row does:
-the row lights up and the screen frames the column the lyrics have, if they have one. The part you
+the row lights up and the screen frames the lane the lyrics have, if they have one. The part you
 play is left as it was.
 
-A column chip is struck with a red cross while what it names is not drawn on that column: the
-lyrics on **View** whose column a part you play has taken, and a part of drums alone played where
+A lane chip is struck with a red cross while what it names is not drawn on that lane: the
+lyrics on **View** whose lane a part you play has taken, and a part of drums alone played where
 a melody is, whose hits show on the drum pads instead.
 
-**All parts** shows the instruments and never the words, but it draws beside the lyrics' column
+**All parts** shows the instruments and never the words, but it draws beside the lyrics' lane
 when they are on **View**, as it draws beside a part you play: with nothing played, the boxes take
-the left of the screen and the words are read large on their column at the right.
+the left of the screen and the words are read large on their lane at the right.
 
-With **View** chosen, while no part you play falls on their column, the lyrics have it to
+With **View** chosen, while no part you play falls on their lane, the lyrics have it to
 themselves and are drawn there as a karaoke screen shows them: two lines, one above the other,
-large, each shrunk only when too long for the column, and the line above the notes goes away. So to
-read the words beside the part you play, **right-click** the Lyrics line's column chip: they move
-alone onto a new column at the right. Click the chip to open the same column picker a part's chip
-opens, and pick the column they go to, or press **View** again to step them to the next column; on
-a column with a part you play, they go back to the line above the notes. With no part
-played at all, the whole screen is the karaoke screen. A view keeps their column and which of the
-three buttons is chosen, Reset puts them back on Default and the first column, and
-`--lyrics-column 2` starts with them on column 2, on View.
+large, each shrunk only when too long for the lane, and the line above the notes goes away. So to
+read the words beside the part you play, **right-click** the Lyrics line's lane chip: they move
+alone onto a new lane at the right. Click the chip to open the same lane picker a part's chip
+opens, and pick the lane they go to, or press **View** again to step them to the next lane; on
+a lane with a part you play, they go back to the line above the notes. With no part
+played at all, the whole screen is the karaoke screen. A view keeps their lane and which of the
+three buttons is chosen, Reset puts them back on Default and the first lane, and
+`--lyrics-lane 2` starts with them on lane 2, on View.
 
 Some files mark the song's chords among their lyrics. With **Chords over the lyrics** on
 (the View panel; off at first, or `--chords on`), the chords are written above the
@@ -607,41 +606,41 @@ words, each over the syllable where it starts, and the chord already sounding at
 line. They are shown as the file writes them: a file in solfège shows `LA-` for A minor, and a
 transposed song still shows the chords of the original key.
 
-**Chords on the columns** (the View panel; off at first, or `--roll-chords
-off|chart|detected|struck`) draws a faint line across a column where each chord starts, falling
-with the notes, with the chord's name above it, always at the far left of the column and always
+**Chords on the lanes** (the View panel; off at first, or `--roll-chords
+off|chart|detected|struck`) draws a faint line across a lane where each chord starts, falling
+with the notes, with the chord's name above it, always at the far left of the lane and always
 the same size, however long the name is. Each name sits on a faint, half-clear plate, so it reads
 over the notes falling under it; where a note would show its own letter under a chord's name, the
 note keeps its box and loses the letter. **The song's chart** shows the chords the
-file marks, as written, on every column. **Detected per part** names the chords each part plays
-from its own notes (`Am7`, `F#`, `C/E`, following a transposition), on the column of the part that
+file marks, as written, on every lane. **Detected per part** names the chords each part plays
+from its own notes (`Am7`, `F#`, `C/E`, following a transposition), on the lane of the part that
 holds the most chords: a part that plays one note at a time, such as the tune or the bass,
 gets none. Once a part has played chords through half the song, it is named wherever it plays, so
 a bar or two where it thins out to two notes still says what the chord is.
 A detected chord's line falls at the beat it is named from, or, with **detected per
 part, where struck**, where the chord's notes are played, so a chord played a little early or late
 lines up with its notes. A chord held for a long time is named again, with no line, at a bar line
-about half a column further up, so its name stays in sight while it lasts. Detected chords agree with
+about half a lane further up, so its name stays in sight while it lasts. Detected chords agree with
 a human chart about three beats in four.
 
-**Last chord in the columns' corner** (the View panel; off at first, or
-`--last-chord on`) names, in the top-right corner of each column, the last chord to reach the
+**Last chord in the lanes' corner** (the View panel; off at first, or
+`--last-chord on`) names, in the top-right corner of each lane, the last chord to reach the
 keyboard, in larger letters on a dark plate, until the next one does: what is sounding, without
-looking down the column. After a chord ends with none after it, as in a break, it goes away two
-seconds later. It shows the chords the columns show, so it needs **Chords on the columns** on.
+looking down the lane. After a chord ends with none after it, as in a break, it goes away two
+seconds later. It shows the chords the lanes show, so it needs **Chords on the lanes** on.
 
 **The chord you play** (the View panel; off at first, or `--played-chord on`) names the chords you
 are holding on the MIDI instrument: the keys below **Left hand below** (middle C at first,
 `--chord-split KEY`) name the left-hand chord, and the keys from that key up name the right-hand
 chord independently, so a single-note melody in one hand does not change the other hand's chord.
 When **Your own keyboard** is shown, the two chord names sit to the left and right of that piano;
-otherwise they sit just above the left and right ends of the columns' keys. Keys that spell no chord
+otherwise they sit just above the left and right ends of the lanes' keys. Keys that spell no chord
 the app knows are left unnamed rather than guessed at, and the lowest key you hold names the bass,
 so an inversion reads as one (`C/E`). It needs a MIDI instrument chosen under **MIDI in**.
 
 **Your own keyboard** (the View panel; off at first, or `--input-keyboard on`) draws every key
-your instrument has as a band across the foot of the screen, under the columns' keys and over the
-row of drum pads, lighting the keys you hold in their pitch-class color. The columns' keys fit the
+your instrument has as a band across the foot of the screen, under the lanes' keys and over the
+row of drum pads, lighting the keys you hold in their pitch-class color. The lanes' keys fit the
 parts you play, so a key you press outside them is not marked there: this band is where every press
 of yours lands, in its true octave. It is drawn only while a MIDI instrument is chosen under
 **MIDI in**, and it goes when the window is too short to leave the notes room to fall.
@@ -654,11 +653,11 @@ by key number (`--input-keys 36:96`), for an instrument that is none of the usua
 **Hit line** (the View panel; off at first, or `--hit-line on`) moves the moment to play from the
 top of the keys to a thin dashed green line a little above them: play as a note crosses the line,
 when its key lights up. The note goes on falling to the keys after, so a late press still has it in sight, and so do the
-chord names and lines on the columns. The boxes of the all-parts grid keep their notes falling all
+chord names and lines on the lanes. The boxes of the all-parts grid keep their notes falling all
 the way to their keys: a box is small and is not there to play from.
 
-**Beat lines on the columns** (the View panel; off at first, or `--beat-lines on`)
-draws a faint gray line across the columns at every beat, falling with the notes, and an amber
+**Beat lines on the lanes** (the View panel; off at first, or `--beat-lines on`)
+draws a faint gray line across the lanes at every beat, falling with the notes, and an amber
 one at the first beat of each bar. The beats are the ones the file's time signature counts, and in
 6/8, 9/8 and 12/8 the dotted beats a player counts: two, three and four to a bar.
 
@@ -737,7 +736,7 @@ thru are ended, until it returns.
 
 When started without a song, PianoMachine opens on the song list: every song of every `.pmpkg`
 package it finds. Each song shows its title, its artist, how long it plays and how many parts it
-has, side by side in as many columns as the window has room for. The two buttons at the right of
+has, side by side in as many lanes as the window has room for. The two buttons at the right of
 the filters switch between that grid and a **table**: a line a song, with a column each for the
 title, the artist, the two scores, the length and the parts. PianoMachine remembers which you chose.
 
@@ -885,7 +884,7 @@ rates them. It never counts toward the main score. A backing track, whose words 
 flagged and can be filtered. A song's page also says which channel plays the sung melody and marks
 the part that plays it.
 
-**Chords.** The scan also measures how a song's chords would show on PianoMachine's columns:
+**Chords.** The scan also measures how a song's chords would show on PianoMachine's lanes:
 how much of the song its chords are named over, and, when the file carries a chord chart, how often
 the detected chords agree with it. Filter the Songs list by **Chords** (shown over 90% of the
 song, the file has a chart, detection agrees with the chart, shown under half of it) or sort by
@@ -963,17 +962,17 @@ program, recenter a stray pitch bend) and its `default_transpose` are applied wh
 | **Ctrl+Shift+L** | Instrument names translated or in their original English |
 | **Ctrl+,** | Settings |
 | **F10** | Open the packages folder (on the song list too) |
-| **1**–**9** | Play a part (with **Shift**: mute; **Ctrl**: solo; **Alt**: next column; **Alt+Shift**: a new column) |
-| **0** | Play only the part under the cursor (with **Shift**: unmute all; **Ctrl**: unsolo all; **Alt**: all on column 1) |
+| **1**–**9** | Play a part (with **Shift**: mute; **Ctrl**: solo; **Alt**: next lane; **Alt+Shift**: a new lane) |
+| **0** | Play only the part under the cursor (with **Shift**: unmute all; **Ctrl**: unsolo all; **Alt**: all on lane 1) |
 | **Page Up** / **Page Down**, **Enter** | Move the parts cursor, play the part under it |
 | **R** | Reset every part (press twice to confirm) |
 | **C** | Curated parts or parts by channel (packaged songs) |
 | **V** | The song's views: save, rename, delete, export to or import from a folder; **1**–**9** in the list apply one |
 | **Tab** | Open or close the Parts panel |
-| **Ctrl+Tab** | Hide or restore open panels and All parts, leaving only your columns |
+| **Ctrl+Tab** | Hide or restore open panels and All parts, leaving only your lanes |
 | **G** | The parts' timelines under their names, or none |
 | **D** | Always show the drum pads |
-| **-** / **=** | Slower, faster (with **Alt**: one column fewer, more) |
+| **-** / **=** | Slower, faster (with **Alt**: one lane fewer, more) |
 | **A** / **B** / **Backspace** | Loop start, loop end, clear the loop |
 | **Up** / **Down** | Transpose |
 | **M** / **Shift+M** | Metronome, count-in |

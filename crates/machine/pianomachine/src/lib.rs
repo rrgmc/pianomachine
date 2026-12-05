@@ -2,11 +2,11 @@
 //!
 //! ```text
 //! pianomachine [--soundfont BANK.sf2] [--packages DIR]... [--play] [--part N,N] [--mute N,N]
-//!              [--solo N,N] [--columns N] [--column C:N,N]... [--lyrics-column C] [--column-name C:NAME]...
+//!              [--solo N,N] [--lanes N] [--lane C:N,N]... [--lyrics-lane C] [--lane-name C:NAME]...
 //!              [--timelines] [--no-timelines] [--drums] [SONG.mid]
 //! pianomachine --screenshot OUT.png|OUT.bmp [--packages DIR]... [--search TEXT]
-//!              [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--columns N]
-//!              [--column C:N,N]... [--column-name C:NAME]... [SONG.mid]
+//!              [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--lanes N]
+//!              [--lane C:N,N]... [--lane-name C:NAME]... [SONG.mid]
 //! ```
 //!
 //! The app opens on the **song browser**: every song of every `.pmpkg` package in the data
@@ -48,29 +48,29 @@
 //! all. `--part`, `--mute` and `--solo` set them by part number, from 1, at the start. Tab opens
 //! and closes the Parts panel.
 //!
-//! There can be **several columns** side by side, so a part with many notes does not bury the
+//! There can be **several lanes** side by side, so a part with many notes does not bury the
 //! others. The Parts panel's Grid picker, three cells a side, lays them out: a cell is on where a
-//! column stands on it, a click on a cell with no column fills the shape through it, which stands
-//! them in that many rows of that many, and a click on a cell with a column on it ends the shape
+//! lane stands on it, a click on a cell with no lane fills the shape through it, which stands
+//! them in that many rows of that many, and a click on a cell with a lane on it ends the shape
 //! just before that cell, so a shape whose last row is short is picked in two clicks. The picker
 //! stays open until the chip, or a click off it, closes it. Alt+`-` and Alt+`=` take one away and
-//! add one, as many as the window has room for; taking one away takes the rightmost empty column,
-//! or puts the last column's parts on the one before it. A part played has a column chip in the
-//! Parts panel, in its column's color with several columns: a click on it opens the column
-//! picker, the columns there are as the grid stands them, each cell in its column's color, and a
+//! add one, as many as the window has room for; taking one away takes the rightmost empty lane,
+//! or puts the last lane's parts on the one before it. A part played has a lane chip in the
+//! Parts panel, in its lane's color with several lanes: a click on it opens the lane
+//! picker, the lanes there are as the grid stands them, each cell in its lane's color, and a
 //! cell moves the part straight there; Alt with its number, or
-//! Alt+Enter on the cursor, moves the part to the next column instead, walking the columns in use
+//! Alt+Enter on the cursor, moves the part to the next lane instead, walking the lanes in use
 //! and the first empty one after them; Alt+Shift with its number, or
 //! Alt+Shift+Enter, or a right-click on its chip or its View, puts it alone on a
-//! new column and plays it, or on the last column if no other part is played there. Only the parts played fall, on
-//! whichever column: each column's keys run over only the notes of its own parts played, and a
-//! column with none played shows an octave, dimmed. Alt+`]`, or the Parts panel's Rotate, rotates
-//! the columns: every part moves to the next column and the last column's to the first, so the
-//! columns trade places (1 to 2, 2 to 3, 3 to 1); Alt+`[` rotates them the other way.
-//! Alt+`0` moves every part back to the first column; `--columns N` and `--column C:N,N` (parts on
-//! column R, from 1) set them at the start. A grid taller than one row says **how many columns
+//! new lane and plays it, or on the last lane if no other part is played there. Only the parts played fall, on
+//! whichever lane: each lane's keys run over only the notes of its own parts played, and a
+//! lane with none played shows an octave, dimmed. Alt+`]`, or the Parts panel's Rotate, rotates
+//! the lanes: every part moves to the next lane and the last lane's to the first, so the
+//! lanes trade places (1 to 2, 2 to 3, 3 to 1); Alt+`[` rotates them the other way.
+//! Alt+`0` moves every part back to the first lane; `--lanes N` and `--lane C:N,N` (parts on
+//! lane R, from 1) set them at the start. A grid taller than one row says **how many lanes
 //! stand on a row**: the rest wrap onto rows under it, each row a stage of its own
-//! with its own keys. It is remembered, and `--columns-per-row N|all` sets it at the start.
+//! with its own keys. It is remembered, and `--lanes-per-row N|all` sets it at the start.
 //! **R**, or Reset in the Parts panel, puts every part back as the song opened; the
 //! first press only asks ("Sure?"), and a second within a few seconds confirms it.
 //!
@@ -83,7 +83,7 @@
 //! can be told apart by ear and eye; they are always on. In the colors by part, each part's name is
 //! drawn in its color.
 //!
-//! The drum lanes are shown while a part with drums is played; **D** keeps them shown whenever the
+//! The drum tracks are shown while a part with drums is played; **D** keeps them shown whenever the
 //! song has drums (`--drums` at the start), with the drums of the parts not played falling dimmed,
 //! to keep time by while playing another part. The choice is remembered for the next start.
 //!
@@ -100,7 +100,7 @@
 //!
 //! A song's lyrics are drawn in a row of their own above the falling notes; **L** hides and shows
 //! them, giving the row back to the notes. `--lyrics on|off` at the start. The Parts panel's
-//! Lyrics line overrides **L** for this song: View puts the lyrics on a column of their own, Off
+//! Lyrics line overrides **L** for this song: View puts the lyrics on a lane of their own, Off
 //! draws none, and Default, how a song opens, leaves them to **L**.
 //! Each falling note carries its note's name, stacked where it is too wide for the note; **K**, or
 //! the Names button, hides and shows them. `--note-names on|off` at the start. **Shift+K**, or the
@@ -114,21 +114,21 @@
 //! count-in, click volume, lyrics, names, repeats, auto-fit, colors) are remembered in
 //! `settings.json` (see [`settings`]) when changed in the app; a command line switch is for its run
 //! only.
-//! The screen shows the parts played, with the parts on the other columns beside them. Show every
-//! part (All parts, in the title row) adds a column of its own, numbered 0, left of the others, on
-//! which every part falls; the other columns show the roles as usual, which can be changed
-//! meanwhile, and a second click takes the column away. A right-click, or a long press on a touch
-//! screen, shows that column alone, the whole width. Starting it
+//! The screen shows the parts played, with the parts on the other lanes beside them. Show every
+//! part (All parts, in the title row) adds a lane of its own, numbered 0, left of the others, on
+//! which every part falls; the other lanes show the roles as usual, which can be changed
+//! meanwhile, and a second click takes the lane away. A right-click, or a long press on a touch
+//! screen, shows that lane alone, the whole width. Starting it
 //! also colors the notes by part until it ends, then puts the colors back. It can be a grid
 //! instead (Shift+A, the View panel, `--every-grid on|off`): a box per kind of instrument, each
-//! with its own keys, alone or in its place beside the others, where one column is framed in its own
+//! with its own keys, alone or in its place beside the others, where one lane is framed in its own
 //! color.
 //! **F1** and **F2**, or the View panel's Colors, choose the color scheme: by pitch class or by
 //! part; `--colors pitch|part` at the start. **F3**, or the View panel's Softer colors, draws
 //! every note color at 45% of its brightness, for a screen that glares less;
 //! `--soft-colors on|off` at the start. The View panel's Note strength, or
 //! `--note-strength on|off`, has the falling notes say how hard they are struck, as the drum
-//! lanes always do: a white triangle across the top of a strong note, and, where the colors are
+//! tracks always do: a white triangle across the top of a strong note, and, where the colors are
 //! the pitches', a soft note lifted toward white.
 //!
 //! Built with the `midi` feature, the song can play through an external synthesizer and the keys
@@ -151,7 +151,7 @@
 //!
 //! **Your own keyboard** (the View panel; off at first, or `--input-keyboard on`) draws every key
 //! your instrument has as a band across the foot of the screen, over the row of drum pads, and
-//! marks the keys you hold on it. The columns' keys fit the parts played, so a press outside them
+//! marks the keys you hold on it. The lanes' keys fit the parts played, so a press outside them
 //! is not marked there; this band is where every press lands. Its range is one of the usual sizes
 //! (the View panel steps through them) or any range at all with `--input-keys C2:C7`. It is drawn
 //! only while a MIDI input is connected.
@@ -205,17 +205,16 @@ use anyhow::{Context, Result, bail};
 use pm_audio::{AudioOutput, Command};
 use pm_display::battery::Battery;
 use pm_display::{
-    BrowserFrame, BrowserHit, BrowserLayout, BrowserView, ControlHit, Controls, DrumLane,
-    DrumLanes, HelpSection, HelpSheet, LyricsView, Overlay, PartLine, PlayedChords, Scheme, Screen,
-    Shown, SongFilter, Text, draw_browser,
+    BrowserFrame, BrowserHit, BrowserLayout, BrowserView, ControlHit, Controls, DrumTrack,
+    DrumTracks, HelpSection, HelpSheet, LyricsView, Overlay, PartLine, PlayedChords, Scheme,
+    Screen, Shown, SongFilter, Text, draw_browser,
 };
 use pm_display::{
-    ChoiceHit, ColorOpen, ColumnLine, ColumnOf, ColumnsHit, ColumnsLayout, ColumnsView, Every,
-    FrameHit, FrameView, LyricsLine, LyricsPlace, Notice, PanelId, PanelState, PartsHit,
-    PartsLayout, PartsView, Role, RollChords, ScreenOn, SideHit, SidePanelLayout, SongFrame,
-    Transport,
+    ChoiceHit, ColorOpen, Every, FrameHit, FrameView, LaneLine, LaneOf, LanesHit, LanesLayout,
+    LanesView, LyricsLine, LyricsPlace, Notice, PanelId, PanelState, PartsHit, PartsLayout,
+    PartsView, Role, RollChords, ScreenOn, SideHit, SidePanelLayout, SongFrame, Transport,
 };
-use pm_display::{GRID_SIDE, Grid as ColumnGrid};
+use pm_display::{GRID_SIDE, Grid as LaneGrid};
 use pm_pkg::{Catalog, Grouping, SongEntry};
 use pm_song::{NO_PART, Parts, Song};
 use rustysynth::SoundFont;
@@ -237,8 +236,8 @@ const SEEK_STEP_US: u64 = 5_000_000;
 /// How much larger lyrics are than the rest of the text.
 const LYRICS_SCALE: f32 = 1.6;
 
-/// The most characters a column's name takes.
-const COLUMN_NAME_MAX: usize = 40;
+/// The most characters a lane's name takes.
+const LANE_NAME_MAX: usize = 40;
 
 /// How long a notice stays on the screen.
 const NOTICE_FOR: Duration = Duration::from_millis(2_500);
@@ -315,16 +314,16 @@ fn keys_sheet(page: usize) -> HelpSheet {
             ],
         ),
         section(
-            "keys-section-columns",
+            "keys-section-lanes",
             &[
-                ("Alt+1-9", "keys-next-column"),
-                ("Alt+Shift+1-9", "keys-new-column"),
-                ("Alt+Enter", "keys-picked-next-column"),
-                ("Alt+Shift+Enter", "keys-picked-new-column"),
-                ("Alt+- / Alt+=", "keys-fewer-more-columns"),
-                ("Alt+[ / Alt+]", "keys-rotate-columns"),
-                ("Alt+0", "keys-all-first-column"),
-                ("Alt+N", "keys-name-column"),
+                ("Alt+1-9", "keys-next-lane"),
+                ("Alt+Shift+1-9", "keys-new-lane"),
+                ("Alt+Enter", "keys-picked-next-lane"),
+                ("Alt+Shift+Enter", "keys-picked-new-lane"),
+                ("Alt+- / Alt+=", "keys-fewer-more-lanes"),
+                ("Alt+[ / Alt+]", "keys-rotate-lanes"),
+                ("Alt+0", "keys-all-first-lane"),
+                ("Alt+N", "keys-name-lane"),
             ],
         ),
         section(
@@ -391,15 +390,15 @@ const MIDI_USAGE: &str = "\n       MIDI: [--midi-out NAME] [--midi-in NAME] [--m
 const MIDI_USAGE: &str = "";
 
 const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] [--packages DIR]...                      [--play] \
-                     [--part N,N] [--mute N,N] [--solo N,N] [--columns N] [--column C:N,N]... [--lyrics-column C] \
-                     [--column-name C:NAME]... [--speed PERCENT] \
+                     [--part N,N] [--mute N,N] [--solo N,N] [--lanes N] [--lane C:N,N]... [--lyrics-lane C] \
+                     [--lane-name C:NAME]... [--speed PERCENT] \
                      [--transpose N] \
                      [--loop A,B] [--metronome] [--no-count-in] [--click-volume PERCENT] \
-                     [--lyrics on|off] [--chords on|off] [--roll-chords off|chart|detected|struck] [--beat-lines on|off] [--hit-line on|off] [--every-grid on|off] [--grid-speed on|off] [--columns-per-row N|all] [--last-chord on|off] [--played-chord on|off] [--chord-split KEY] [--input-keyboard on|off] [--input-keys LOW:HIGH] [--note-timing MS] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--timelines] [--no-timelines] [--drums] \
+                     [--lyrics on|off] [--chords on|off] [--roll-chords off|chart|detected|struck] [--beat-lines on|off] [--hit-line on|off] [--every-grid on|off] [--grid-speed on|off] [--lanes-per-row N|all] [--last-chord on|off] [--played-chord on|off] [--chord-split KEY] [--input-keyboard on|off] [--input-keys LOW:HIGH] [--note-timing MS] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--timelines] [--no-timelines] [--drums] \
                      [--colors pitch|part] [--soft-colors on|off] [--note-strength on|off] [--api | --api-port N | --no-api] [SONG.mid | PACKAGE.pmpkg]\n       \
                      pianomachine --screenshot OUT.png|OUT.bmp [--packages DIR]... [--search TEXT] [--song-language TAG] [--song-language-list] \
-                     [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--every off|beside|alone] [--columns N] \
-                     [--columns-per-row N|all] [--column C:N,N]... [--column-name C:NAME]... \
+                     [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--every off|beside|alone] [--lanes N] \
+                     [--lanes-per-row N|all] [--lane C:N,N]... [--lane-name C:NAME]... \
                      [--speed PERCENT] \
                      [--transpose N] [--loop A,B] [--keys PAGE] [--language-list] [--panel parts|practice|view|settings|none] [--panel-over] \
                      [SONG.mid | PACKAGE.pmpkg [--by-channel]]\n       \
@@ -427,15 +426,15 @@ struct Args {
     /// How Show every part stands in a screenshot (`--every off|beside|alone`); `None` leaves it
     /// as a song opens.
     every: Option<Every>,
-    /// How many columns there are at the start (`--columns`), at least as many as `column` needs.
-    columns: u8,
-    /// Parts on a column other than the first at the start (`--column`), as (part, column),
+    /// How many lanes there are at the start (`--lanes`), at least as many as `lane` needs.
+    lanes: u8,
+    /// Parts on a lane other than the first at the start (`--lane`), as (part, lane),
     /// both numbered from 0.
-    column: Vec<(usize, u8)>,
-    /// Columns named at the start (`--column-name`), as (column, name), the column numbered from 0.
-    column_names: Vec<(u8, String)>,
-    /// The column the Lyrics line is on at the start (`--lyrics-column`), from 0.
-    lyrics_column: Option<u8>,
+    lane: Vec<(usize, u8)>,
+    /// Lanes named at the start (`--lane-name`), as (lane, name), the lane numbered from 0.
+    lane_names: Vec<(u8, String)>,
+    /// The lane the Lyrics line is on at the start (`--lyrics-lane`), from 0.
+    lyrics_lane: Option<u8>,
     /// Whether the Parts panel shows the parts' timelines under their names (`--timelines`,
     /// `--no-timelines`).
     timelines: bool,
@@ -456,9 +455,9 @@ struct Args {
     lyrics_two_lines: bool,
     /// Whether the chords a song marks are drawn over its lyrics at the start (`--chords`).
     chords: bool,
-    /// Which chords the columns show at the start (`--roll-chords`).
+    /// Which chords the lanes show at the start (`--roll-chords`).
     roll_chords: RollChords,
-    /// Whether a line falls across the columns at every beat at the start (`--beat-lines`).
+    /// Whether a line falls across the lanes at every beat at the start (`--beat-lines`).
     beat_lines: bool,
     /// Whether notes are played as they cross a line above the keys at the start (`--hit-line`).
     hit_line: bool,
@@ -467,10 +466,10 @@ struct Args {
     every_grid: bool,
     /// Whether the grid's boxes fall as fast as the whole stage at the start (`--grid-speed`).
     grid_speed: bool,
-    /// The shape the columns stand in at the start: the columns on each row, from the top, as
-    /// remembered or as `--columns-per-row` says the width of. Empty is one row.
+    /// The shape the lanes stand in at the start: the lanes on each row, from the top, as
+    /// remembered or as `--lanes-per-row` says the width of. Empty is one row.
     grid: Vec<u8>,
-    /// Whether the chord that last reached the keyboard is named in each column's corner at the
+    /// Whether the chord that last reached the keyboard is named in each lane's corner at the
     /// start (`--last-chord`).
     last_chord: bool,
     /// Whether the chord held on the MIDI instrument is named above the keys at the start
@@ -664,48 +663,48 @@ fn held_keys(option: &str, list: Option<std::ffi::OsString>) -> Result<u128> {
         })
 }
 
-/// The parts a `--column` puts on a column, `C:N,N` such as `2:3,4` (parts 3 and 4 on column 2), as
-/// (part, column), both numbered from 0.
-fn column_parts(given: Option<std::ffi::OsString>) -> Result<Vec<(usize, u8)>> {
-    let given = given.context("--column needs a column and part numbers, such as 2:3,4")?;
+/// The parts a `--lane` puts on a lane, `C:N,N` such as `2:3,4` (parts 3 and 4 on lane 2), as
+/// (part, lane), both numbered from 0.
+fn lane_parts(given: Option<std::ffi::OsString>) -> Result<Vec<(usize, u8)>> {
+    let given = given.context("--lane needs a lane and part numbers, such as 2:3,4")?;
     let given = given.to_string_lossy();
-    let (column, parts) = given
+    let (lane, parts) = given
         .split_once(':')
-        .context("--column needs a column and part numbers, such as 2:3,4")?;
-    let column: u8 = column
+        .context("--lane needs a lane and part numbers, such as 2:3,4")?;
+    let lane: u8 = lane
         .trim()
         .parse()
         .ok()
-        .filter(|r| (1..=Screen::MAX_COLUMNS).contains(r))
+        .filter(|r| (1..=Screen::MAX_LANES).contains(r))
         .with_context(|| {
             format!(
-                "--column: {column} is not a column from 1 to {}",
-                Screen::MAX_COLUMNS
+                "--lane: {lane} is not a lane from 1 to {}",
+                Screen::MAX_LANES
             )
         })?;
-    let parts = part_numbers("--column", Some(parts.into()))?;
-    Ok(parts.into_iter().map(|part| (part, column - 1)).collect())
+    let parts = part_numbers("--lane", Some(parts.into()))?;
+    Ok(parts.into_iter().map(|part| (part, lane - 1)).collect())
 }
 
-/// A column and its name from `--column-name`, such as `2:Left hand`, the column numbered from 0.
-fn column_name(given: Option<std::ffi::OsString>) -> Result<(u8, String)> {
-    let given = given.context("--column-name needs a column and a name, such as 2:Left hand")?;
+/// A lane and its name from `--lane-name`, such as `2:Left hand`, the lane numbered from 0.
+fn lane_name(given: Option<std::ffi::OsString>) -> Result<(u8, String)> {
+    let given = given.context("--lane-name needs a lane and a name, such as 2:Left hand")?;
     let given = given.to_string_lossy();
-    let (column, name) = given
+    let (lane, name) = given
         .split_once(':')
-        .context("--column-name needs a column and a name, such as 2:Left hand")?;
-    let column: u8 = column
+        .context("--lane-name needs a lane and a name, such as 2:Left hand")?;
+    let lane: u8 = lane
         .trim()
         .parse()
         .ok()
-        .filter(|r| (1..=Screen::MAX_COLUMNS).contains(r))
+        .filter(|r| (1..=Screen::MAX_LANES).contains(r))
         .with_context(|| {
             format!(
-                "--column-name: {column} is not a column from 1 to {}",
-                Screen::MAX_COLUMNS
+                "--lane-name: {lane} is not a lane from 1 to {}",
+                Screen::MAX_LANES
             )
         })?;
-    Ok((column - 1, name.trim().to_owned()))
+    Ok((lane - 1, name.trim().to_owned()))
 }
 
 /// Part numbers from a `--part` or `--mute` list such as `1,3`, numbered from 0.
@@ -747,10 +746,10 @@ fn parse_args(
         mute: Vec::new(),
         solo: Vec::new(),
         every: None,
-        columns: 1,
-        column: Vec::new(),
-        column_names: Vec::new(),
-        lyrics_column: None,
+        lanes: 1,
+        lane: Vec::new(),
+        lane_names: Vec::new(),
+        lyrics_lane: None,
         timelines: settings.display.part_timelines_under_names,
         translate_instruments: settings.display.translate_instruments,
         drums: settings.display.drums_always,
@@ -770,7 +769,7 @@ fn parse_args(
         every_grid: settings.display.every_grid,
         grid_speed: settings.display.grid_speed,
         grid: if settings.display.grid.is_empty() {
-            ColumnGrid::of(Screen::MAX_COLUMNS, settings.display.row_columns)
+            LaneGrid::of(Screen::MAX_LANES, settings.display.row_lanes)
                 .rows()
                 .to_vec()
         } else {
@@ -870,33 +869,27 @@ fn parse_args(
                     _ => bail!("--every needs off, beside or alone"),
                 });
             }
-            // `--rolls`, `--roll` and `--roll-name` are the names before 0.9, kept for scripts.
-            Some("--columns" | "--rolls") => {
-                args.columns = it
+            Some("--lanes") => {
+                args.lanes = it
                     .next()
                     .and_then(|s| s.to_str()?.parse().ok())
-                    .filter(|n| (1..=Screen::MAX_COLUMNS).contains(n))
+                    .filter(|n| (1..=Screen::MAX_LANES).contains(n))
                     .with_context(|| {
-                        format!("--columns needs a number from 1 to {}", Screen::MAX_COLUMNS)
+                        format!("--lanes needs a number from 1 to {}", Screen::MAX_LANES)
                     })?;
             }
-            Some("--column" | "--roll") => args.column.extend(column_parts(it.next())?),
-            Some("--lyrics-column") => {
-                let column: u8 = it
+            Some("--lane") => args.lane.extend(lane_parts(it.next())?),
+            Some("--lyrics-lane") => {
+                let lane: u8 = it
                     .next()
                     .and_then(|s| s.to_str()?.parse().ok())
-                    .filter(|n| (1..=Screen::MAX_COLUMNS).contains(n))
+                    .filter(|n| (1..=Screen::MAX_LANES).contains(n))
                     .with_context(|| {
-                        format!(
-                            "--lyrics-column needs a column from 1 to {}",
-                            Screen::MAX_COLUMNS
-                        )
+                        format!("--lyrics-lane needs a lane from 1 to {}", Screen::MAX_LANES)
                     })?;
-                args.lyrics_column = Some(column - 1);
+                args.lyrics_lane = Some(lane - 1);
             }
-            Some("--column-name" | "--roll-name") => {
-                args.column_names.push(column_name(it.next())?)
-            }
+            Some("--lane-name") => args.lane_names.push(lane_name(it.next())?),
             Some("--timelines") => args.timelines = true,
             Some("--no-timelines") => args.timelines = false,
             Some("--drums") => args.drums = true,
@@ -909,7 +902,7 @@ fn parse_args(
                 args.panel = match it.next().and_then(|s| s.into_string().ok()).as_deref() {
                     Some("none") => None,
                     Some("parts") => Some(PanelId::Parts),
-                    Some("columns") => Some(PanelId::Columns),
+                    Some("lanes") => Some(PanelId::Lanes),
                     Some("slim") => {
                         args.parts_slim = Some(true);
                         Some(PanelId::Parts)
@@ -917,7 +910,9 @@ fn parse_args(
                     Some("practice") => Some(PanelId::Practice),
                     Some("view") => Some(PanelId::View),
                     Some("settings") => Some(PanelId::Settings),
-                    _ => bail!("--panel needs parts, slim, practice, view, settings or none"),
+                    _ => {
+                        bail!("--panel needs parts, slim, lanes, practice, view, settings or none")
+                    }
                 };
             }
             Some("--locale") => {
@@ -1000,20 +995,20 @@ fn parse_args(
                     _ => bail!("--every-grid needs on or off"),
                 };
             }
-            Some("--columns-per-row") => {
+            Some("--lanes-per-row") => {
                 let value = it.next();
                 let most = GRID_SIDE;
                 let across = match value.as_ref().and_then(|s| s.to_str()) {
                     Some("all") => 0,
                     Some(count) => match count.parse() {
                         Ok(count) if (1..=most).contains(&count) => count,
-                        _ => bail!("--columns-per-row needs all, or a number from 1 to {most}"),
+                        _ => bail!("--lanes-per-row needs all, or a number from 1 to {most}"),
                     },
-                    None => bail!("--columns-per-row needs all, or a number from 1 to {most}"),
+                    None => bail!("--lanes-per-row needs all, or a number from 1 to {most}"),
                 };
-                // A width, not a shape: the rows it stands in are the song's own columns', found
+                // A width, not a shape: the rows it stands in are the song's own lanes', found
                 // again once a song is loaded.
-                args.grid = ColumnGrid::of(Screen::MAX_COLUMNS, across).rows().to_vec();
+                args.grid = LaneGrid::of(Screen::MAX_LANES, across).rows().to_vec();
             }
             Some("--grid-speed") => {
                 args.grid_speed = match it.next().as_ref().and_then(|s| s.to_str()) {
@@ -1521,12 +1516,12 @@ struct Loaded {
     /// Whether the player plays each part, by part number: its notes are drawn. A song opens with
     /// none played, every part falling instead, and every part can be taken off the screen, which then shows no notes.
     played: Vec<bool>,
-    /// Whether every part falls for now (Show every part), whatever its role, on a column of its
+    /// Whether every part falls for now (Show every part), whatever its role, on a lane of its
     /// own left of the others: the roles keep their values, and can be changed, while it lasts,
-    /// and the other columns show them as usual.
+    /// and the other lanes show them as usual.
     play_all: bool,
-    /// Whether, while [`Loaded::play_all`], the every column is alone on the screen, the parts'
-    /// own columns hidden: a right-click on Show every part, or a long press on a touch screen.
+    /// Whether, while [`Loaded::play_all`], the every lane is alone on the screen, the parts'
+    /// own lanes hidden: a right-click on Show every part, or a long press on a touch screen.
     every_alone: bool,
     /// Whether each part is silent, by part number. The UI's copy; the audio thread reads
     /// [`pm_audio::Shared::mutes`].
@@ -1534,56 +1529,56 @@ struct Loaded {
     /// Whether each part is soloed, by part number: while any is, the others and the notes in no
     /// part are silent too. [`App::sync_mutes`] gives the audio thread what results.
     solo: Vec<bool>,
-    /// The column each part's notes fall on, from 0, by part number: always below `columns`.
-    column: Vec<u8>,
+    /// The lane each part's notes fall on, from 0, by part number: always below `lanes`.
+    lane: Vec<u8>,
     /// The player's color override for each part, by part number; `None` uses the part's automatic
     /// kind shade.
     part_color: Vec<Option<pm_display::color::Rgb>>,
-    /// How many columns there are: from 1 to [`Screen::MAX_COLUMNS`].
-    columns: u8,
-    /// The column the Lyrics line is on, from 0, always below `columns`: alone there, with no
+    /// How many lanes there are: from 1 to [`Screen::MAX_LANES`].
+    lanes: u8,
+    /// The lane the Lyrics line is on, from 0, always below `lanes`: alone there, with no
     /// part played on it, the lyrics are drawn on it rather than in the row above the notes.
-    lyrics_column: u8,
-    /// Where the Lyrics line puts the lyrics: on their column (View), where the View panel's
+    lyrics_lane: u8,
+    /// Where the Lyrics line puts the lyrics: on their lane (View), where the View panel's
     /// switch puts them (Default), or nowhere (Off).
     lyrics_place: LyricsPlace,
-    /// Each column's name, by column from 0; empty for none. At least `columns` long: past them,
-    /// the names of the columns taken away, most recent first, which a column added takes back, so
-    /// a column taken away by mistake comes back named. Never saved but in a view, and then only
-    /// the columns there are.
-    column_names: Vec<String>,
-    /// Whether each column is hidden on the stage without deleting it, by column from 0.
-    column_hidden: Vec<bool>,
+    /// Each lane's name, by lane from 0; empty for none. At least `lanes` long: past them,
+    /// the names of the lanes taken away, most recent first, which a lane added takes back, so
+    /// a lane taken away by mistake comes back named. Never saved but in a view, and then only
+    /// the lanes there are.
+    lane_names: Vec<String>,
+    /// Whether each lane is hidden on the stage without deleting it, by lane from 0.
+    lane_hidden: Vec<bool>,
     /// The part the parts list's cursor is on, once it has been moved.
     cursor: Option<usize>,
     /// Whether the cursor is on the Lyrics line rather than on a part: its row is lit and the
-    /// screen frames the column the lyrics have, while the part in focus is left as it was.
+    /// screen frames the lane the lyrics have, while the part in focus is left as it was.
     lyrics_cursor: bool,
     /// The part with the most melodic notes, or the first: in focus mode, the part in focus until
     /// the cursor moves.
     busiest: usize,
     /// Whether each part plays the sung line, by part number: see [`singing_parts`].
     sings: Vec<bool>,
-    /// Whether each drum lane is muted, in [`DrumLane::ALL`]'s order, in every part.
-    drum_muted: [bool; DrumLane::ALL.len()],
-    /// Whether each drum lane is soloed: while any is, the other lanes are silent.
-    drum_solo: [bool; DrumLane::ALL.len()],
+    /// Whether each drum track is muted, in [`DrumTrack::ALL`]'s order, in every part.
+    drum_muted: [bool; DrumTrack::ALL.len()],
+    /// Whether each drum track is soloed: while any is, the other tracks are silent.
+    drum_solo: [bool; DrumTrack::ALL.len()],
     /// The song's id, the hash of its file's bytes, which its views are kept by; `None` when the
     /// bytes are not known.
     hash: Option<Arc<str>>,
 }
 
-/// The shape `view` stands its columns in: the grid it saved, or, for a view saved before the
-/// grid was, the columns a row it saved instead. Either way it is made to hold the view's own
-/// columns, so the grid and the count cannot disagree.
-fn view_grid(view: &views::View) -> ColumnGrid {
-    let columns = view.columns.clamp(1, Screen::MAX_COLUMNS);
+/// The shape `view` stands its lanes in: the grid it saved, or, for a view saved before the
+/// grid was, the lanes a row it saved instead. Either way it is made to hold the view's own
+/// lanes, so the grid and the count cannot disagree.
+fn view_grid(view: &views::View) -> LaneGrid {
+    let lanes = view.lanes.clamp(1, Screen::MAX_LANES);
     let grid = if view.grid.is_empty() {
-        ColumnGrid::of(columns, view.row_columns)
+        LaneGrid::of(lanes, view.row_lanes)
     } else {
-        ColumnGrid::new(&view.grid)
+        LaneGrid::new(&view.grid)
     };
-    grid.holding(columns)
+    grid.holding(lanes)
 }
 
 impl Loaded {
@@ -1607,32 +1602,32 @@ impl Loaded {
             song: Arc::new(song),
             parts: Arc::new(parts),
             curation: None,
-            // A song opens with no part played and every part falling, beside the columns: the
+            // A song opens with no part played and every part falling, beside the lanes: the
             // whole song first, then the parts the player picks.
             played: vec![false; count],
             play_all: true,
             every_alone: false,
             muted: vec![false; count],
             solo: vec![false; count],
-            column: vec![0; count],
+            lane: vec![0; count],
             part_color: vec![None; count],
-            columns: 1,
-            lyrics_column: 0,
+            lanes: 1,
+            lyrics_lane: 0,
             lyrics_place: LyricsPlace::Default,
-            column_names: vec![String::new()],
-            column_hidden: vec![false],
+            lane_names: vec![String::new()],
+            lane_hidden: vec![false],
             cursor: None,
             lyrics_cursor: false,
             busiest,
             sings,
-            drum_muted: [false; DrumLane::ALL.len()],
-            drum_solo: [false; DrumLane::ALL.len()],
+            drum_muted: [false; DrumTrack::ALL.len()],
+            drum_solo: [false; DrumTrack::ALL.len()],
             hash: None,
         }
     }
 
-    /// Every part back as the song opened: none played, every part falling beside the columns,
-    /// none muted or soloed, one column, and every drum lane sounding. The cursor and the scroll
+    /// Every part back as the song opened: none played, every part falling beside the lanes,
+    /// none muted or soloed, one lane, and every drum track sounding. The cursor and the scroll
     /// stay.
     fn reset(&mut self) {
         self.set_every(Every::Beside);
@@ -1640,173 +1635,173 @@ impl Loaded {
         for switches in [&mut self.muted, &mut self.solo] {
             switches.fill(false);
         }
-        self.column.fill(0);
+        self.lane.fill(0);
         self.part_color.fill(None);
-        self.columns = 1;
-        self.lyrics_column = 0;
+        self.lanes = 1;
+        self.lyrics_lane = 0;
         self.lyrics_place = LyricsPlace::Default;
         self.lyrics_cursor = false;
-        self.column_names = vec![String::new()];
-        self.column_hidden = vec![false];
-        self.drum_muted = [false; DrumLane::ALL.len()];
-        self.drum_solo = [false; DrumLane::ALL.len()];
+        self.lane_names = vec![String::new()];
+        self.lane_hidden = vec![false];
+        self.drum_muted = [false; DrumTrack::ALL.len()];
+        self.drum_solo = [false; DrumTrack::ALL.len()];
     }
 
-    /// Moves `part` to the next column, from the last column there is back to the first; with
-    /// `back`, to the one before. Every column counts, empty or not: each one is drawn, so a
-    /// step walks the columns the player made. Never makes a column: a click on the part's
-    /// column chip, or Alt with the part's number.
-    fn step_column(&mut self, part: usize, back: bool) {
-        let round = self.columns.max(1);
-        let from = self.own_column(part) % round;
-        if let Some(column) = self.column.get_mut(part) {
+    /// Moves `part` to the next lane, from the last lane there is back to the first; with
+    /// `back`, to the one before. Every lane counts, empty or not: each one is drawn, so a
+    /// step walks the lanes the player made. Never makes a lane: a click on the part's
+    /// lane chip, or Alt with the part's number.
+    fn step_lane(&mut self, part: usize, back: bool) {
+        let round = self.lanes.max(1);
+        let from = self.own_lane(part) % round;
+        if let Some(lane) = self.lane.get_mut(part) {
             let step = if back { round - 1 } else { 1 };
-            *column = (from + step) % round;
+            *lane = (from + step) % round;
         }
     }
 
-    /// Puts `part` on `column`, from 0: a cell of the column picker. Never makes a column, so a
-    /// column past the ones there are is let be, as [stepping](Loaded::step_column) never
+    /// Puts `part` on `lane`, from 0: a cell of the lane picker. Never makes a lane, so a
+    /// lane past the ones there are is let be, as [stepping](Loaded::step_lane) never
     /// reaches one.
-    fn put_on_column(&mut self, part: usize, column: u8) {
-        if column < self.columns
-            && let Some(on) = self.column.get_mut(part)
+    fn put_on_lane(&mut self, part: usize, lane: u8) {
+        if lane < self.lanes
+            && let Some(on) = self.lane.get_mut(part)
         {
-            *on = column;
+            *on = lane;
         }
     }
 
-    /// Puts the Lyrics line on `column`, from 0: a cell of its column picker.
-    fn put_lyrics_on_column(&mut self, column: u8) {
-        if column < self.columns {
-            self.lyrics_column = column;
+    /// Puts the Lyrics line on `lane`, from 0: a cell of its lane picker.
+    fn put_lyrics_on_lane(&mut self, lane: u8) {
+        if lane < self.lanes {
+            self.lyrics_lane = lane;
         }
     }
 
-    /// Moves the Lyrics line to the next column, from the last column there is back to the
-    /// first: **View** again, while the lyrics are on a column of their own. Every column
+    /// Moves the Lyrics line to the next lane, from the last lane there is back to the
+    /// first: **View** again, while the lyrics are on a lane of their own. Every lane
     /// counts, empty or not, as a part's step does.
-    fn step_lyrics_column(&mut self) {
-        let round = self.columns.max(1);
-        self.lyrics_column = (self.own_lyrics_column() % round + 1) % round;
+    fn step_lyrics_lane(&mut self) {
+        let round = self.lanes.max(1);
+        self.lyrics_lane = (self.own_lyrics_lane() % round + 1) % round;
     }
 
-    /// How many columns are in use: one past the last column anything stands on, parts and the
-    /// Lyrics line alike, and at least one. The grid picker holds the columns to this, so no
-    /// column a part is on is ever out of sight.
-    fn columns_in_use(&self) -> u8 {
-        let lyrics = (!self.song.lyrics.is_empty()).then_some(self.lyrics_column);
-        self.column
+    /// How many lanes are in use: one past the last lane anything stands on, parts and the
+    /// Lyrics line alike, and at least one. The grid picker holds the lanes to this, so no
+    /// lane a part is on is ever out of sight.
+    fn lanes_in_use(&self) -> u8 {
+        let lyrics = (!self.song.lyrics.is_empty()).then_some(self.lyrics_lane);
+        self.lane
             .iter()
             .copied()
             .chain(lyrics)
             .max()
             .map_or(1, |last| last + 1)
-            .min(self.columns)
+            .min(self.lanes)
     }
 
-    /// Makes the columns `columns`, from [the columns in use](Loaded::columns_in_use) to
-    /// [`Screen::MAX_COLUMNS`]: a cell of the Parts panel's grid picker. Refused, saying how many
+    /// Makes the lanes `lanes`, from [the lanes in use](Loaded::lanes_in_use) to
+    /// [`Screen::MAX_LANES`]: a cell of the Parts panel's grid picker. Refused, saying how many
     /// are in use, where the grid asked for has no room for them; `force` takes them away all the
-    /// same, one at a time, so the parts on them move to the column before as Alt+`-` does.
-    fn set_columns(&mut self, columns: u8, force: bool) -> Result<(), String> {
-        let columns = columns.clamp(1, Screen::MAX_COLUMNS);
-        let in_use = self.columns_in_use();
-        if columns < in_use {
+    /// same, one at a time, so the parts on them move to the lane before as Alt+`-` does.
+    fn set_lanes(&mut self, lanes: u8, force: bool) -> Result<(), String> {
+        let lanes = lanes.clamp(1, Screen::MAX_LANES);
+        let in_use = self.lanes_in_use();
+        if lanes < in_use {
             if !force {
-                return Err(say_with("columns-grid-in-use", &[("count", in_use.into())]));
+                return Err(say_with("lanes-grid-in-use", &[("count", in_use.into())]));
             }
-            while self.columns > columns {
-                self.remove_column()?;
+            while self.lanes > lanes {
+                self.remove_lane()?;
             }
             return Ok(());
         }
-        self.columns = columns;
-        self.pad_column_names();
-        self.pad_column_hidden();
+        self.lanes = lanes;
+        self.pad_lane_names();
+        self.pad_lane_hidden();
         Ok(())
     }
 
-    /// The column `part` falls on, from 0: the one it was put on, or the last column where that
-    /// is past the columns there are, as the screen draws it. The picker keeps the columns to
-    /// [those in use](Loaded::columns_in_use), so only the command line and a view put a part
+    /// The lane `part` falls on, from 0: the one it was put on, or the last lane where that
+    /// is past the lanes there are, as the screen draws it. The picker keeps the lanes to
+    /// [those in use](Loaded::lanes_in_use), so only the command line and a view put a part
     /// past them.
-    fn own_column(&self, part: usize) -> u8 {
-        self.column
+    fn own_lane(&self, part: usize) -> u8 {
+        self.lane
             .get(part)
             .copied()
             .unwrap_or(0)
-            .min(self.columns - 1)
+            .min(self.lanes - 1)
     }
 
-    /// The column the Lyrics line falls on, from 0, the same way.
-    fn own_lyrics_column(&self) -> u8 {
-        self.lyrics_column.min(self.columns - 1)
+    /// The lane the Lyrics line falls on, from 0, the same way.
+    fn own_lyrics_lane(&self) -> u8 {
+        self.lyrics_lane.min(self.lanes - 1)
     }
 
-    /// Puts the Lyrics line alone on a column, right of the others, where the lyrics are drawn
-    /// in two rows: a right-click on its column chip. When no part is played on the last
-    /// column, it goes there and no column is made; refused, saying why, with as many columns as
+    /// Puts the Lyrics line alone on a lane, right of the others, where the lyrics are drawn
+    /// in two rows: a right-click on its lane chip. When no part is played on the last
+    /// lane, it goes there and no lane is made; refused, saying why, with as many lanes as
     /// there can be.
-    fn lyrics_new_column(&mut self) -> Result<(), String> {
-        let last = self.columns - 1;
-        let taken = (0..self.column.len()).any(|i| self.own_column(i) == last && self.played[i]);
+    fn lyrics_new_lane(&mut self) -> Result<(), String> {
+        let last = self.lanes - 1;
+        let taken = (0..self.lane.len()).any(|i| self.own_lane(i) == last && self.played[i]);
         if last == 0 || taken {
-            self.add_column()?;
+            self.add_lane()?;
         }
-        self.lyrics_column = self.columns - 1;
-        self.lyrics_place = LyricsPlace::Column;
+        self.lyrics_lane = self.lanes - 1;
+        self.lyrics_place = LyricsPlace::Lane;
         Ok(())
     }
 
-    /// Puts `part` alone on a new column, right of the others, and plays it, as only a part
-    /// played falls: Alt+Shift with the part's number, or a right-click on its column chip or its
-    /// View. When no other part is played on the last column, the part goes
-    /// there instead, and no column is made. Refused, saying why, with as many columns as there
-    /// can be, or when the part is alone on the last column and played already; alone there and
+    /// Puts `part` alone on a new lane, right of the others, and plays it, as only a part
+    /// played falls: Alt+Shift with the part's number, or a right-click on its lane chip or its
+    /// View. When no other part is played on the last lane, the part goes
+    /// there instead, and no lane is made. Refused, saying why, with as many lanes as there
+    /// can be, or when the part is alone on the last lane and played already; alone there and
     /// not played, it is only played.
-    fn new_column(&mut self, part: usize) -> Result<(), String> {
-        if part >= self.column.len() {
-            return Err(say_with("columns-no-part", &[("part", (part + 1).into())]));
+    fn new_lane(&mut self, part: usize) -> Result<(), String> {
+        if part >= self.lane.len() {
+            return Err(say_with("lanes-no-part", &[("part", (part + 1).into())]));
         }
-        let column = self.own_column(part);
-        let last = self.columns - 1;
-        let empty = !(0..self.column.len())
-            .any(|i| i != part && self.own_column(i) == last && self.played[i]);
+        let lane = self.own_lane(part);
+        let last = self.lanes - 1;
+        let empty =
+            !(0..self.lane.len()).any(|i| i != part && self.own_lane(i) == last && self.played[i]);
         if empty && last > 0 {
-            if column == last && self.played[part] {
-                return Err(say_with("columns-alone", &[("part", (part + 1).into())]));
+            if lane == last && self.played[part] {
+                return Err(say_with("lanes-alone", &[("part", (part + 1).into())]));
             }
-            self.column[part] = last;
+            self.lane[part] = last;
             self.set_played(part, true);
             return Ok(());
         }
-        self.add_column()?;
-        self.column[part] = self.columns - 1;
+        self.add_lane()?;
+        self.lane[part] = self.lanes - 1;
         self.set_played(part, true);
         Ok(())
     }
 
-    /// Moves every part to the next column, the last column's parts to the first, so each column
+    /// Moves every part to the next lane, the last lane's parts to the first, so each lane
     /// takes the place right of it (1 to 2, 2 to 3, 3 to 1) and the rightmost the first place;
-    /// with `back`, the other way. An empty column moves too. Refused with one column.
-    fn rotate_columns(&mut self, back: bool) -> Result<(), String> {
-        let columns = self.columns;
-        if columns <= 1 {
-            return Err(say("columns-nothing-to-rotate"));
+    /// with `back`, the other way. An empty lane moves too. Refused with one lane.
+    fn rotate_lanes(&mut self, back: bool) -> Result<(), String> {
+        let lanes = self.lanes;
+        if lanes <= 1 {
+            return Err(say("lanes-nothing-to-rotate"));
         }
-        let step = if back { columns - 1 } else { 1 };
-        // Rotating settles a part past the columns onto the last one: it moves the columns
+        let step = if back { lanes - 1 } else { 1 };
+        // Rotating settles a part past the lanes onto the last one: it moves the lanes
         // drawn, so a part not on one of them has nothing to trade places with.
-        for part in 0..self.column.len() {
-            self.column[part] = (self.own_column(part) + step) % columns;
+        for part in 0..self.lane.len() {
+            self.lane[part] = (self.own_lane(part) + step) % lanes;
         }
-        self.lyrics_column = (self.own_lyrics_column() + step) % columns;
-        // A name stays with its column's parts.
-        self.pad_column_names();
-        self.pad_column_hidden();
-        let names = &mut self.column_names[..usize::from(columns)];
-        let hidden = &mut self.column_hidden[..usize::from(columns)];
+        self.lyrics_lane = (self.own_lyrics_lane() + step) % lanes;
+        // A name stays with its lane's parts.
+        self.pad_lane_names();
+        self.pad_lane_hidden();
+        let names = &mut self.lane_names[..usize::from(lanes)];
+        let hidden = &mut self.lane_hidden[..usize::from(lanes)];
         if back {
             names.rotate_left(1);
             hidden.rotate_left(1);
@@ -1817,125 +1812,125 @@ impl Loaded {
         Ok(())
     }
 
-    /// One column more, with no part on it, right of the others; refused, saying why, with as
+    /// One lane more, with no part on it, right of the others; refused, saying why, with as
     /// many as there can be.
-    fn add_column(&mut self) -> Result<(), String> {
-        if self.columns >= Screen::MAX_COLUMNS {
+    fn add_lane(&mut self) -> Result<(), String> {
+        if self.lanes >= Screen::MAX_LANES {
             return Err(say_with(
-                "columns-at-most",
-                &[("count", Screen::MAX_COLUMNS.into())],
+                "lanes-at-most",
+                &[("count", Screen::MAX_LANES.into())],
             ));
         }
-        self.columns += 1;
-        // The name of the column last taken away, if any, is the new column's.
-        if self.column_names.len() < usize::from(self.columns) {
-            self.column_names.push(String::new());
+        self.lanes += 1;
+        // The name of the lane last taken away, if any, is the new lane's.
+        if self.lane_names.len() < usize::from(self.lanes) {
+            self.lane_names.push(String::new());
         }
-        self.pad_column_hidden();
-        self.column_hidden[usize::from(self.columns) - 1] = false;
+        self.pad_lane_hidden();
+        self.lane_hidden[usize::from(self.lanes) - 1] = false;
         Ok(())
     }
 
-    /// The name of column `column`, from 0; empty for none.
-    fn column_name(&self, column: u8) -> &str {
-        self.column_names
-            .get(usize::from(column))
-            .filter(|_| column < self.columns)
+    /// The name of lane `lane`, from 0; empty for none.
+    fn lane_name(&self, lane: u8) -> &str {
+        self.lane_names
+            .get(usize::from(lane))
+            .filter(|_| lane < self.lanes)
             .map_or("", String::as_str)
     }
 
-    /// Names column `column`, from 0; an empty `name` takes its name away. A column past the
-    /// columns there are is left alone.
-    fn name_column(&mut self, column: u8, name: &str) {
-        if column < self.columns {
-            self.pad_column_names();
-            self.column_names[usize::from(column)] = name.trim().to_owned();
+    /// Names lane `lane`, from 0; an empty `name` takes its name away. A lane past the
+    /// lanes there are is left alone.
+    fn name_lane(&mut self, lane: u8, name: &str) {
+        if lane < self.lanes {
+            self.pad_lane_names();
+            self.lane_names[usize::from(lane)] = name.trim().to_owned();
         }
     }
 
-    /// The columns' names, one a column.
-    fn current_column_names(&self) -> Vec<String> {
-        (0..self.columns)
-            .map(|column| self.column_name(column).to_owned())
+    /// The lanes' names, one a lane.
+    fn current_lane_names(&self) -> Vec<String> {
+        (0..self.lanes)
+            .map(|lane| self.lane_name(lane).to_owned())
             .collect()
     }
 
-    /// Makes [`Loaded::column_names`] at least as long as the columns, with no name for those it
+    /// Makes [`Loaded::lane_names`] at least as long as the lanes, with no name for those it
     /// lacked.
-    fn pad_column_names(&mut self) {
-        let columns = usize::from(self.columns);
-        if self.column_names.len() < columns {
-            self.column_names.resize(columns, String::new());
+    fn pad_lane_names(&mut self) {
+        let lanes = usize::from(self.lanes);
+        if self.lane_names.len() < lanes {
+            self.lane_names.resize(lanes, String::new());
         }
     }
 
-    /// Makes [`Loaded::column_hidden`] at least as long as the columns, visible by default.
-    fn pad_column_hidden(&mut self) {
-        let columns = usize::from(self.columns);
-        if self.column_hidden.len() < columns {
-            self.column_hidden.resize(columns, false);
+    /// Makes [`Loaded::lane_hidden`] at least as long as the lanes, visible by default.
+    fn pad_lane_hidden(&mut self) {
+        let lanes = usize::from(self.lanes);
+        if self.lane_hidden.len() < lanes {
+            self.lane_hidden.resize(lanes, false);
         }
     }
 
-    /// Whether column `column` (from 0) is hidden on the stage.
-    fn column_is_hidden(&self, column: u8) -> bool {
-        column < self.columns
+    /// Whether lane `lane` (from 0) is hidden on the stage.
+    fn lane_is_hidden(&self, lane: u8) -> bool {
+        lane < self.lanes
             && self
-                .column_hidden
-                .get(usize::from(column))
+                .lane_hidden
+                .get(usize::from(lane))
                 .copied()
                 .unwrap_or(false)
     }
 
-    /// The columns' hidden flags, one per column.
-    fn current_column_hidden(&self) -> Vec<bool> {
-        (0..self.columns)
-            .map(|column| self.column_is_hidden(column))
+    /// The lanes' hidden flags, one per lane.
+    fn current_lane_hidden(&self) -> Vec<bool> {
+        (0..self.lanes)
+            .map(|lane| self.lane_is_hidden(lane))
             .collect()
     }
 
-    /// Shows or hides column `column` (from 0) on the stage without deleting it.
-    fn toggle_column_hidden(&mut self, column: u8) {
-        if column < self.columns {
-            self.pad_column_hidden();
-            let slot = &mut self.column_hidden[usize::from(column)];
+    /// Shows or hides lane `lane` (from 0) on the stage without deleting it.
+    fn toggle_lane_hidden(&mut self, lane: u8) {
+        if lane < self.lanes {
+            self.pad_lane_hidden();
+            let slot = &mut self.lane_hidden[usize::from(lane)];
             *slot = !*slot;
         }
     }
 
-    /// The parts currently falling on column `column` (from 0), in part order.
-    fn column_parts(&self, column: u8) -> Vec<usize> {
+    /// The parts currently falling on lane `lane` (from 0), in part order.
+    fn lane_parts(&self, lane: u8) -> Vec<usize> {
         (0..self.played.len())
-            .filter(|&part| self.played[part] && self.own_column(part) == column)
+            .filter(|&part| self.played[part] && self.own_lane(part) == lane)
             .collect()
     }
 
-    /// Whether every part on column `column` is muted (`false` when the column has no parts).
-    fn column_muted(&self, column: u8) -> bool {
-        let parts = self.column_parts(column);
+    /// Whether every part on lane `lane` is muted (`false` when the lane has no parts).
+    fn lane_muted(&self, lane: u8) -> bool {
+        let parts = self.lane_parts(lane);
         !parts.is_empty()
             && parts
                 .iter()
                 .all(|&p| self.muted.get(p).copied().unwrap_or(false))
     }
 
-    /// Whether every part on column `column` is soloed (`false` when the column has no parts).
-    fn column_solo(&self, column: u8) -> bool {
-        let parts = self.column_parts(column);
+    /// Whether every part on lane `lane` is soloed (`false` when the lane has no parts).
+    fn lane_solo(&self, lane: u8) -> bool {
+        let parts = self.lane_parts(lane);
         !parts.is_empty()
             && parts
                 .iter()
                 .all(|&p| self.solo.get(p).copied().unwrap_or(false))
     }
 
-    /// Mutes or unmutes every part on column `column`: if all are muted, unmutes them all;
+    /// Mutes or unmutes every part on lane `lane`: if all are muted, unmutes them all;
     /// otherwise mutes them all.
-    fn toggle_column_mute(&mut self, column: u8) {
-        let parts = self.column_parts(column);
+    fn toggle_lane_mute(&mut self, lane: u8) {
+        let parts = self.lane_parts(lane);
         if parts.is_empty() {
             return;
         }
-        let mute = !self.column_muted(column);
+        let mute = !self.lane_muted(lane);
         for part in parts {
             if let Some(slot) = self.muted.get_mut(part) {
                 *slot = mute;
@@ -1943,14 +1938,14 @@ impl Loaded {
         }
     }
 
-    /// Solos or unsolos every part on column `column`: if all are soloed, unsolos them all;
+    /// Solos or unsolos every part on lane `lane`: if all are soloed, unsolos them all;
     /// otherwise solos them all.
-    fn toggle_column_solo(&mut self, column: u8) {
-        let parts = self.column_parts(column);
+    fn toggle_lane_solo(&mut self, lane: u8) {
+        let parts = self.lane_parts(lane);
         if parts.is_empty() {
             return;
         }
-        let solo = !self.column_solo(column);
+        let solo = !self.lane_solo(lane);
         for part in parts {
             if let Some(slot) = self.solo.get_mut(part) {
                 *slot = solo;
@@ -1958,61 +1953,61 @@ impl Loaded {
         }
     }
 
-    /// One column fewer: the rightmost with no part on it, or else the last, whose parts go to
-    /// the one before it. Refused with one column left.
-    fn remove_column(&mut self) -> Result<(), String> {
-        if self.columns <= 1 {
-            return Err(say("columns-at-least"));
+    /// One lane fewer: the rightmost with no part on it, or else the last, whose parts go to
+    /// the one before it. Refused with one lane left.
+    fn remove_lane(&mut self) -> Result<(), String> {
+        if self.lanes <= 1 {
+            return Err(say("lanes-at-least"));
         }
-        // In a song with lyrics their column is not empty: they may have it to themselves.
-        let lyrics = (!self.song.lyrics.is_empty()).then_some(self.lyrics_column);
-        let gone = (0..self.columns)
+        // In a song with lyrics their lane is not empty: they may have it to themselves.
+        let lyrics = (!self.song.lyrics.is_empty()).then_some(self.lyrics_lane);
+        let gone = (0..self.lanes)
             .rev()
-            .find(|r| !self.column.contains(r) && Some(*r) != lyrics)
-            .unwrap_or(self.columns - 1);
-        // An empty column's place closes up; the last column's parts join the one before it.
-        for column in self.column.iter_mut().chain([&mut self.lyrics_column]) {
-            if *column >= gone && *column > 0 {
-                *column -= 1;
+            .find(|r| !self.lane.contains(r) && Some(*r) != lyrics)
+            .unwrap_or(self.lanes - 1);
+        // An empty lane's place closes up; the last lane's parts join the one before it.
+        for lane in self.lane.iter_mut().chain([&mut self.lyrics_lane]) {
+            if *lane >= gone && *lane > 0 {
+                *lane -= 1;
             }
         }
-        self.columns -= 1;
-        // Its name waits past the columns for the next column added.
-        self.column_names.resize(
-            self.column_names.len().max(usize::from(gone) + 1),
+        self.lanes -= 1;
+        // Its name waits past the lanes for the next lane added.
+        self.lane_names.resize(
+            self.lane_names.len().max(usize::from(gone) + 1),
             String::new(),
         );
-        let name = self.column_names.remove(usize::from(gone));
-        self.column_names.insert(usize::from(self.columns), name);
-        if usize::from(gone) < self.column_hidden.len() {
-            self.column_hidden.remove(usize::from(gone));
+        let name = self.lane_names.remove(usize::from(gone));
+        self.lane_names.insert(usize::from(self.lanes), name);
+        if usize::from(gone) < self.lane_hidden.len() {
+            self.lane_hidden.remove(usize::from(gone));
         }
-        self.pad_column_hidden();
+        self.pad_lane_hidden();
         Ok(())
     }
 
-    /// Sets the columns as the command line gives them: `columns` of them, or as many as the
-    /// highest column in `column` or `lyrics` needs, each part of `column`, (part, column), on its
-    /// column, and the Lyrics line on `lyrics`.
-    fn place_columns(&mut self, columns: u8, column: &[(usize, u8)], lyrics: Option<u8>) {
-        let needed = column
+    /// Sets the lanes as the command line gives them: `lanes` of them, or as many as the
+    /// highest lane in `lane` or `lyrics` needs, each part of `lane`, (part, lane), on its
+    /// lane, and the Lyrics line on `lyrics`.
+    fn place_lanes(&mut self, lanes: u8, lane: &[(usize, u8)], lyrics: Option<u8>) {
+        let needed = lane
             .iter()
             .map(|&(_, r)| r)
             .chain(lyrics)
             .map(|r| r + 1)
             .max()
             .unwrap_or(1);
-        self.columns = columns.max(needed).clamp(1, Screen::MAX_COLUMNS);
-        self.column_names = vec![String::new(); usize::from(self.columns)];
-        self.column_hidden = vec![false; usize::from(self.columns)];
-        for &(part, r) in column {
-            if let Some(slot) = self.column.get_mut(part) {
-                *slot = r.min(self.columns - 1);
+        self.lanes = lanes.max(needed).clamp(1, Screen::MAX_LANES);
+        self.lane_names = vec![String::new(); usize::from(self.lanes)];
+        self.lane_hidden = vec![false; usize::from(self.lanes)];
+        for &(part, r) in lane {
+            if let Some(slot) = self.lane.get_mut(part) {
+                *slot = r.min(self.lanes - 1);
             }
         }
-        self.lyrics_column = lyrics.unwrap_or(self.lyrics_column).min(self.columns - 1);
+        self.lyrics_lane = lyrics.unwrap_or(self.lyrics_lane).min(self.lanes - 1);
         if lyrics.is_some() {
-            self.lyrics_place = LyricsPlace::Column;
+            self.lyrics_place = LyricsPlace::Lane;
         }
     }
 
@@ -2021,9 +2016,9 @@ impl Loaded {
         self.cursor.unwrap_or(self.busiest)
     }
 
-    /// Starts or ends Show every part, in which every part falls whatever its role, on a column of
+    /// Starts or ends Show every part, in which every part falls whatever its role, on a lane of
     /// its own left of the others: the Show every part button. The roles are left as they are, and
-    /// change as usual meanwhile on the other columns.
+    /// change as usual meanwhile on the other lanes.
     #[cfg(test)]
     fn toggle_play_all(&mut self) {
         self.set_every(if self.play_all {
@@ -2086,16 +2081,16 @@ impl Loaded {
         }
     }
 
-    /// Plays `part` and no other part on its column, leaving the other columns as they are: a
+    /// Plays `part` and no other part on its lane, leaving the other lanes as they are: a
     /// right-click on its Play or Shown button. Brings it into focus.
-    fn play_alone_in_column(&mut self, part: usize) {
+    fn play_alone_in_lane(&mut self, part: usize) {
         if part >= self.played.len() {
             return;
         }
-        let column_of = |i: usize| self.own_column(i);
-        let column = column_of(part);
+        let lane_of = |i: usize| self.own_lane(i);
+        let lane = lane_of(part);
         let alone: Vec<bool> = (0..self.played.len())
-            .map(|i| i == part || (self.played[i] && column_of(i) != column))
+            .map(|i| i == part || (self.played[i] && lane_of(i) != lane))
             .collect();
         self.played = alone;
         self.cursor = Some(part);
@@ -2217,7 +2212,7 @@ impl Loaded {
         Shown {
             spotlight: None,
             lyrics,
-            lyrics_column: (self.lyrics_place == LyricsPlace::Column).then_some(self.lyrics_column),
+            lyrics_lane: (self.lyrics_place == LyricsPlace::Lane).then_some(self.lyrics_lane),
             scheme,
             soft_colors,
             note_strength,
@@ -2226,22 +2221,22 @@ impl Loaded {
             hit_line: false,
             every_grid: false,
             grid_speed: false,
-            grid: ColumnGrid::of(self.columns, 0),
+            grid: LaneGrid::of(self.lanes, 0),
             of_row: None,
             last_chord: false,
             played_chords: None,
             input_keys: None,
             song: &self.song,
             parts: &self.parts,
-            // Alone, the every column takes the whole width, as with no part played.
+            // Alone, the every lane takes the whole width, as with no part played.
             played: if self.every() == Every::Alone {
                 &[]
             } else {
                 &self.played
             },
-            column: &self.column,
-            columns: self.columns,
-            column_hidden: &self.column_hidden,
+            lane: &self.lane,
+            lanes: self.lanes,
+            lane_hidden: &self.lane_hidden,
             every: self.play_all,
             note_names,
             repeated_names,
@@ -2253,8 +2248,8 @@ impl Loaded {
             held_drums,
             drums_always,
             auto_fit,
-            muted_lanes: DrumLane::ALL.map(|lane| !self.drum_audible(lane)),
-            solo_lanes: self.drum_solo,
+            muted_tracks: DrumTrack::ALL.map(|track| !self.drum_audible(track)),
+            solo_tracks: self.drum_solo,
         }
     }
 
@@ -2307,9 +2302,9 @@ impl Loaded {
                     played: self.played[i],
                     muted: self.muted[i],
                     solo: self.solo[i],
-                    column: self.own_column(i),
-                    // The screen says which parts miss their column: see `App::parts_lines`.
-                    off_column: false,
+                    lane: self.own_lane(i),
+                    // The screen says which parts miss their lane: see `App::parts_lines`.
+                    off_lane: false,
                     color: Some(color),
                     icon_color: color,
                     sounding: Some(sounding[i]),
@@ -2324,9 +2319,9 @@ impl Loaded {
     /// pad's flash counts for that long, so a short hit still blinks.
     fn sounding(&self, now_us: u64) -> Vec<bool> {
         let mut sounding = vec![false; self.parts.parts.len()];
-        let from = now_us.saturating_sub(DrumLanes::FLASH_US);
+        let from = now_us.saturating_sub(DrumTracks::FLASH_US);
         for (i, note) in self.song.notes_between(from, now_us + 1) {
-            let lasts = note.end_us.max(note.start_us + DrumLanes::FLASH_US);
+            let lasts = note.end_us.max(note.start_us + DrumTracks::FLASH_US);
             if note.start_us > now_us || lasts <= now_us {
                 continue;
             }
@@ -2345,15 +2340,15 @@ impl Loaded {
             return false;
         };
         self.song.lyrics[line].syllables.iter().any(|s| {
-            let lasts = s.end_us.max(s.start_us + DrumLanes::FLASH_US);
+            let lasts = s.end_us.max(s.start_us + DrumTracks::FLASH_US);
             s.start_us <= now_us && now_us < lasts
         })
     }
 
-    /// Whether the drums of `lane` sound as switched: not muted, and soloed if any lane is.
-    fn drum_audible(&self, lane: DrumLane) -> bool {
+    /// Whether the drums of `track` sound as switched: not muted, and soloed if any track is.
+    fn drum_audible(&self, track: DrumTrack) -> bool {
         let soloing = self.drum_solo.contains(&true);
-        !self.drum_muted[lane as usize] && (!soloing || self.drum_solo[lane as usize])
+        !self.drum_muted[track as usize] && (!soloing || self.drum_solo[track as usize])
     }
 
     /// Whether `part` sounds as switched: not muted, and soloed if any part is.
@@ -2365,23 +2360,23 @@ impl Loaded {
 
     /// The parts as they are set now, as a view called `name`, standing in the shape `grid`
     /// says, which is the app's rather than the song's.
-    fn capture(&self, name: String, grid: ColumnGrid) -> views::View {
+    fn capture(&self, name: String, grid: LaneGrid) -> views::View {
         views::View {
             name,
             // A loose file's parts are by channel.
             by_channel: self.grouping().is_none_or(|g| g == Grouping::ByChannel),
-            columns: self.columns,
-            row_columns: 0,
+            lanes: self.lanes,
+            row_lanes: 0,
             grid: grid.rows().to_vec(),
-            column_names: if self.current_column_names().iter().all(String::is_empty) {
+            lane_names: if self.current_lane_names().iter().all(String::is_empty) {
                 Vec::new()
             } else {
-                self.current_column_names()
+                self.current_lane_names()
             },
-            column_hidden: if self.current_column_hidden().iter().all(|&h| !h) {
+            lane_hidden: if self.current_lane_hidden().iter().all(|&h| !h) {
                 Vec::new()
             } else {
-                self.current_column_hidden()
+                self.current_lane_hidden()
             },
             parts: self
                 .parts
@@ -2394,11 +2389,11 @@ impl Loaded {
                     played: self.played[i],
                     muted: self.muted[i],
                     solo: self.solo[i],
-                    column: self.own_column(i),
+                    lane: self.own_lane(i),
                     color: self.part_color[i],
                 })
                 .collect(),
-            lyrics_column: self.lyrics_column,
+            lyrics_lane: self.lyrics_lane,
             lyrics_place: self.lyrics_place.into(),
             drum_muted: self.drum_muted.to_vec(),
             drum_solo: self.drum_solo.to_vec(),
@@ -2411,13 +2406,13 @@ impl Loaded {
             played: self.played.clone(),
             muted: self.muted.clone(),
             solo: self.solo.clone(),
-            column: self.column.clone(),
+            lane: self.lane.clone(),
             part_color: self.part_color.clone(),
-            columns: self.columns,
-            lyrics_column: self.lyrics_column,
+            lanes: self.lanes,
+            lyrics_lane: self.lyrics_lane,
             lyrics_place: self.lyrics_place,
-            column_names: self.current_column_names(),
-            column_hidden: self.current_column_hidden(),
+            lane_names: self.current_lane_names(),
+            lane_hidden: self.current_lane_hidden(),
             drum_muted: self.drum_muted,
             drum_solo: self.drum_solo,
         }
@@ -2425,37 +2420,37 @@ impl Loaded {
 
     /// The switches `view` gives this song, finding each part by what it is (see
     /// [`views::match_parts`]): a part of the song the view does not find is neither played,
-    /// muted nor soloed, on the first column, and the busiest is played when the view plays none.
+    /// muted nor soloed, on the first lane, and the busiest is played when the view plays none.
     /// Also how many of the view's parts the song no longer has.
     fn switches_of(&self, view: &views::View) -> (Switches, usize) {
         let found = views::match_parts(&view.parts, &self.parts.parts);
         let count = self.parts.parts.len();
-        let columns = view.columns.clamp(1, Screen::MAX_COLUMNS);
+        let lanes = view.lanes.clamp(1, Screen::MAX_LANES);
         let defaults = self.default_part_colors();
         let mut switches = Switches {
             played: vec![false; count],
             muted: vec![false; count],
             solo: vec![false; count],
-            column: vec![0; count],
+            lane: vec![0; count],
             part_color: vec![None; count],
-            columns,
-            lyrics_column: view.lyrics_column.min(columns - 1),
+            lanes,
+            lyrics_lane: view.lyrics_lane.min(lanes - 1),
             lyrics_place: view.lyrics_place.into(),
-            column_names: (0..usize::from(columns))
-                .map(|r| view.column_names.get(r).cloned().unwrap_or_default())
+            lane_names: (0..usize::from(lanes))
+                .map(|r| view.lane_names.get(r).cloned().unwrap_or_default())
                 .collect(),
-            column_hidden: (0..usize::from(columns))
-                .map(|r| view.column_hidden.get(r).copied().unwrap_or(false))
+            lane_hidden: (0..usize::from(lanes))
+                .map(|r| view.lane_hidden.get(r).copied().unwrap_or(false))
                 .collect(),
-            drum_muted: [false; DrumLane::ALL.len()],
-            drum_solo: [false; DrumLane::ALL.len()],
+            drum_muted: [false; DrumTrack::ALL.len()],
+            drum_solo: [false; DrumTrack::ALL.len()],
         };
         for (setting, part) in view.parts.iter().zip(&found) {
             if let Some(part) = *part {
                 switches.played[part] = setting.played;
                 switches.muted[part] = setting.muted;
                 switches.solo[part] = setting.solo;
-                switches.column[part] = setting.column.min(columns - 1);
+                switches.lane[part] = setting.lane.min(lanes - 1);
                 switches.part_color[part] = setting
                     .color
                     .filter(|&rgb| defaults.get(part).copied() != Some(rgb));
@@ -2466,12 +2461,12 @@ impl Loaded {
         {
             *slot = true;
         }
-        for (lanes, saved) in [
+        for (tracks, saved) in [
             (&mut switches.drum_muted, &view.drum_muted),
             (&mut switches.drum_solo, &view.drum_solo),
         ] {
-            if saved.len() == lanes.len() {
-                lanes.copy_from_slice(saved);
+            if saved.len() == tracks.len() {
+                tracks.copy_from_slice(saved);
             }
         }
         (switches, found.iter().filter(|f| f.is_none()).count())
@@ -2486,13 +2481,13 @@ impl Loaded {
             played: self.played,
             muted: self.muted,
             solo: self.solo,
-            column: self.column,
+            lane: self.lane,
             part_color: self.part_color,
-            columns: self.columns,
-            lyrics_column: self.lyrics_column,
+            lanes: self.lanes,
+            lyrics_lane: self.lyrics_lane,
             lyrics_place: self.lyrics_place,
-            column_names: self.column_names,
-            column_hidden: self.column_hidden,
+            lane_names: self.lane_names,
+            lane_hidden: self.lane_hidden,
             drum_muted: self.drum_muted,
             drum_solo: self.drum_solo,
         } = switches;
@@ -2530,17 +2525,17 @@ struct Switches {
     played: Vec<bool>,
     muted: Vec<bool>,
     solo: Vec<bool>,
-    column: Vec<u8>,
+    lane: Vec<u8>,
     part_color: Vec<Option<pm_display::color::Rgb>>,
-    columns: u8,
-    lyrics_column: u8,
+    lanes: u8,
+    lyrics_lane: u8,
     lyrics_place: LyricsPlace,
-    /// One a column.
-    column_names: Vec<String>,
-    /// One a column.
-    column_hidden: Vec<bool>,
-    drum_muted: [bool; DrumLane::ALL.len()],
-    drum_solo: [bool; DrumLane::ALL.len()],
+    /// One a lane.
+    lane_names: Vec<String>,
+    /// One a lane.
+    lane_hidden: Vec<bool>,
+    drum_muted: [bool; DrumTrack::ALL.len()],
+    drum_solo: [bool; DrumTrack::ALL.len()],
 }
 
 /// Sets `mutes` to the parts of `loaded` that are silent as switched, and the notes in no part.
@@ -2551,7 +2546,7 @@ fn set_mutes(mutes: &pm_audio::Mutes, loaded: &Loaded) {
     }
     mutes.set(NO_PART, !loaded.audible(usize::from(NO_PART)));
     for key in 0..128 {
-        mutes.set_drum_key(key, !loaded.drum_audible(DrumLane::of_key(key)));
+        mutes.set_drum_key(key, !loaded.drum_audible(DrumTrack::of_key(key)));
     }
 }
 
@@ -2629,23 +2624,23 @@ struct App {
     parts_slim: bool,
     /// The parts whose controls the slim panel shows on a line under them.
     parts_opened: Vec<usize>,
-    /// Whether the Columns panel is slim (its header's width button): narrower width, with each
+    /// Whether the Lanes panel is slim (its header's width button): narrower width, with each
     /// unfolded part's controls opening on a line under its name. Kept while the panel is closed.
-    columns_slim: bool,
-    /// The columns whose parts list is unfolded in the Columns panel, by column index from 0.
-    columns_opened: Vec<u8>,
-    /// The parts whose controls the slim Columns panel shows on a line under them.
-    columns_parts_opened: Vec<usize>,
-    /// The part whose column picker is open in the Columns panel, if any.
-    columns_part_picker: Option<usize>,
+    lanes_slim: bool,
+    /// The lanes whose parts list is unfolded in the Lanes panel, by lane index from 0.
+    lanes_opened: Vec<u8>,
+    /// The parts whose controls the slim Lanes panel shows on a line under them.
+    lanes_parts_opened: Vec<usize>,
+    /// The part whose lane picker is open in the Lanes panel, if any.
+    lanes_part_picker: Option<usize>,
     /// Whether the Parts panel's grid picker is open under its chip. A click on a cell leaves it
     /// open, the chip and a click anywhere else close it, and it is never kept past the song or
     /// the panel.
     parts_grid_open: bool,
-    /// Whose column chip has the column picker open under it: a click on a cell moves what the
-    /// chip stands for to that column and closes it, as does a click anywhere else. Never kept
+    /// Whose lane chip has the lane picker open under it: a click on a cell moves what the
+    /// chip stands for to that lane and closes it, as does a click anywhere else. Never kept
     /// past the song or the panel.
-    parts_column_open: Option<ColumnOf>,
+    parts_lane_open: Option<LaneOf>,
     /// Which part's number has the color picker open under it: stays open while dragging or
     /// picking colors so changes show live, and closes on a click anywhere off it. Never kept
     /// past the song or the panel.
@@ -2690,9 +2685,9 @@ struct App {
     lyrics_two_lines: bool,
     /// Whether the chords a song marks are drawn over its lyrics (the View panel).
     chords_shown: bool,
-    /// Which chords the columns show (the View panel).
+    /// Which chords the lanes show (the View panel).
     roll_chords: RollChords,
-    /// Whether a line falls across the columns at every beat (the View panel).
+    /// Whether a line falls across the lanes at every beat (the View panel).
     beat_lines: bool,
     /// Whether notes are played as they cross a line above the keys (the View panel).
     hit_line: bool,
@@ -2702,11 +2697,11 @@ struct App {
     /// Whether the grid's boxes fall as fast as the whole stage, each showing less ahead (the
     /// View panel).
     grid_speed: bool,
-    /// The shape the columns stand in (the Parts panel): the columns on each row, from the top.
-    /// It is the app's rather than the song's, as the columns a row were. Read through
-    /// [`App::shape`], which keeps it holding the columns the song has.
-    columns_grid: ColumnGrid,
-    /// Whether the chord that last reached the keyboard is named in each column's corner (the View
+    /// The shape the lanes stand in (the Parts panel): the lanes on each row, from the top.
+    /// It is the app's rather than the song's, as the lanes a row were. Read through
+    /// [`App::shape`], which keeps it holding the lanes the song has.
+    lanes_grid: LaneGrid,
+    /// Whether the chord that last reached the keyboard is named in each lane's corner (the View
     /// panel).
     last_chord: bool,
     /// Whether the chord held on the MIDI instrument is named above the keys (the View
@@ -2752,7 +2747,7 @@ struct App {
     /// A short notice and when it was given, shown for [`NOTICE_FOR`].
     notice: Option<(String, Instant)>,
     /// The part whose number was last clicked in the Parts panel and when: it is picked out on
-    /// every column for [`pm_display::view::SPOTLIGHT_FOR`], the other parts fading back.
+    /// every lane for [`pm_display::view::SPOTLIGHT_FOR`], the other parts fading back.
     spotlight: Option<(usize, Instant)>,
     /// While the seek bar is dragged, the last position sought.
     dragging: Option<u64>,
@@ -2814,7 +2809,7 @@ struct App {
     api_port: u16,
     /// Colombo downloading, while the bundled bank plays.
     fetch: Option<fetch::Downloader>,
-    /// The window's size in pixels as last seen, to tell whether another column has room.
+    /// The window's size in pixels as last seen, to tell whether another lane has room.
     frame_size: (f32, f32),
     /// Where the song views are kept.
     views: views::Store,
@@ -2838,9 +2833,9 @@ struct App {
     song_file_pick: Option<Receiver<Option<PathBuf>>>,
     /// A file picked from the song list, with its scores, until it is opened or put away.
     preview: Option<pick::Preview>,
-    /// The column whose name is being typed, from 0, and the text so far: a click on its label
+    /// The lane whose name is being typed, from 0, and the text so far: a click on its label
     /// or Alt+N. It takes every key until Enter keeps it or Esc drops it.
-    column_naming: Option<(u8, String)>,
+    lane_naming: Option<(u8, String)>,
     /// On a touch screen, whether the browser's search box was tapped, which shows the on-screen
     /// keyboard ([`ON_SCREEN_KEYBOARD`]).
     search_typing: bool,
@@ -2984,11 +2979,11 @@ impl App {
         // The song's own Lyrics line decides the row the screen keeps for its lyrics.
         self.refresh_lyrics();
         self.parts_opened.clear();
-        self.columns_opened.clear();
-        self.columns_parts_opened.clear();
-        self.columns_part_picker = None;
+        self.lanes_opened.clear();
+        self.lanes_parts_opened.clear();
+        self.lanes_part_picker = None;
         self.parts_grid_open = false;
-        self.parts_column_open = None;
+        self.parts_lane_open = None;
         self.parts_color_open = None;
         self.restore_scheme();
         self.every_colors();
@@ -3233,7 +3228,7 @@ impl App {
         }
     }
 
-    /// A click or a tap on Show every part in the title row: on beside the columns, or off when it
+    /// A click or a tap on Show every part in the title row: on beside the lanes, or off when it
     /// is on.
     fn every_click(&mut self) {
         let Some(now) = self.loaded.as_ref().map(Loaded::every) else {
@@ -3248,7 +3243,7 @@ impl App {
     }
 
     /// A finger held down at `(x, y)`, in pixels, long enough to be a long press: on Show every
-    /// part, on the slim panel's role button, and on a part's View or column chip it is the
+    /// part, on the slim panel's role button, and on a part's View or lane chip it is the
     /// right-click there, and on the Parts
     /// button in the top bar it clears or restores panels and All parts (same as Ctrl+Tab).
     /// Whether it acted, so lifting the finger clicks nothing.
@@ -3276,14 +3271,14 @@ impl App {
                 }
                 Some(PartsHit::Number(part)) => {
                     self.close_grid();
-                    self.parts_column_open = None;
+                    self.parts_lane_open = None;
                     let color_was = self.parts_color_open.take().map(|s| s.part);
                     self.open_color_picker(part, color_was);
                     return true;
                 }
-                // A part's View or its column chip: the part alone on a new column, as a
+                // A part's View or its lane chip: the part alone on a new lane, as a
                 // right-click does.
-                Some(hit @ (PartsHit::Role(_, Role::Shown) | PartsHit::Column(_))) => {
+                Some(hit @ (PartsHit::Role(_, Role::Shown) | PartsHit::Lane(_))) => {
                     self.parts_right_click(hit);
                     return true;
                 }
@@ -3293,15 +3288,15 @@ impl App {
         if self.keys_page.is_none()
             && self.views_menu.is_none()
             && self.favorites_menu.is_none()
-            && let Some(columns) = self.columns_panel(&frame)
-            && columns.covers(x, y)
+            && let Some(lanes) = self.lanes_panel(&frame)
+            && lanes.covers(x, y)
         {
-            match columns.hit(x, y) {
-                Some(ColumnsHit::PartOpen(part)) => {
+            match lanes.hit(x, y) {
+                Some(LanesHit::PartOpen(part)) => {
                     self.toggle_solo(part);
                     return true;
                 }
-                Some(ColumnsHit::PartSolo(part)) => {
+                Some(LanesHit::PartSolo(part)) => {
                     self.toggle_solo_family(part);
                     return true;
                 }
@@ -3314,7 +3309,7 @@ impl App {
                 true
             }
             Some(FrameHit::Panel(PanelId::Parts)) => {
-                self.finish_column_naming(true);
+                self.finish_lane_naming(true);
                 self.clear_stage();
                 true
             }
@@ -3322,7 +3317,7 @@ impl App {
         }
     }
 
-    /// A right-click, or a long press on a touch screen, on Show every part: the every column
+    /// A right-click, or a long press on a touch screen, on Show every part: the every lane
     /// alone, or off when it is alone.
     fn every_right_click(&mut self) {
         let Some(now) = self.loaded.as_ref().map(Loaded::every) else {
@@ -3420,18 +3415,18 @@ impl App {
         }
     }
 
-    /// Mutes or unmutes the drums of `lane`, in every part. Left-click on its pad.
-    fn toggle_drum_muted(&mut self, lane: DrumLane) {
+    /// Mutes or unmutes the drums of `track`, in every part. Left-click on its pad.
+    fn toggle_drum_muted(&mut self, track: DrumTrack) {
         if let Some(loaded) = &mut self.loaded {
-            loaded.drum_muted[lane as usize] ^= true;
+            loaded.drum_muted[track as usize] ^= true;
         }
         self.sync_mutes();
     }
 
-    /// Solos or unsolos the drums of `lane`. Right-click on its pad.
-    fn toggle_drum_solo(&mut self, lane: DrumLane) {
+    /// Solos or unsolos the drums of `track`. Right-click on its pad.
+    fn toggle_drum_solo(&mut self, track: DrumTrack) {
         if let Some(loaded) = &mut self.loaded {
-            loaded.drum_solo[lane as usize] ^= true;
+            loaded.drum_solo[track as usize] ^= true;
         }
         self.sync_mutes();
     }
@@ -3450,59 +3445,59 @@ impl App {
         ))
     }
 
-    /// The drum lane whose pad is at `x`, `y` in a frame `size`, when a row of drum pads is shown.
-    fn pad_hit(&self, size: (f32, f32), x: f32, y: f32) -> Option<DrumLane> {
+    /// The drum track whose pad is at `x`, `y` in a frame `size`, when a row of drum pads is shown.
+    fn pad_hit(&self, size: (f32, f32), x: f32, y: f32) -> Option<DrumTrack> {
         let shown = self.layout_shown()?;
         let (now_us, _) = self.shown_position;
         self.screen.pad_hit(&self.text, size, shown, now_us, (x, y))
     }
 
-    /// Moves `part` to the next column, or with `back` the one before.
-    fn step_column(&mut self, part: usize, back: bool) {
+    /// Moves `part` to the next lane, or with `back` the one before.
+    fn step_lane(&mut self, part: usize, back: bool) {
         if let Some(loaded) = &mut self.loaded {
-            loaded.step_column(part, back);
+            loaded.step_lane(part, back);
         }
     }
 
-    /// Changes the columns with `change`, which says why when it refuses. The window's width
-    /// never refuses a column: the keys narrow to share it.
-    fn change_columns(&mut self, change: impl FnOnce(&mut Loaded) -> Result<(), String>) {
+    /// Changes the lanes with `change`, which says why when it refuses. The window's width
+    /// never refuses a lane: the keys narrow to share it.
+    fn change_lanes(&mut self, change: impl FnOnce(&mut Loaded) -> Result<(), String>) {
         let Some(loaded) = &mut self.loaded else {
             return;
         };
-        let before = loaded.columns;
+        let before = loaded.lanes;
         if let Err(why) = change(loaded) {
             return self.notify(why);
         }
-        let columns = loaded.columns;
-        // A right-click on the Lyrics line's chip puts the lyrics on a column of their own.
+        let lanes = loaded.lanes;
+        // A right-click on the Lyrics line's chip puts the lyrics on a lane of their own.
         self.refresh_lyrics();
-        if columns != before {
-            self.set_columns_grid(self.columns_grid.holding(columns));
-            self.notify(say_with("columns-count", &[("count", columns.into())]));
+        if lanes != before {
+            self.set_lanes_grid(self.lanes_grid.holding(lanes));
+            self.notify(say_with("lanes-count", &[("count", lanes.into())]));
         }
     }
 
-    /// Moves every part one column to the right, the last column's parts to the first, so the
-    /// columns trade places: 1 to 2, 2 to 3, 3 to 1; with `back`, the other way. See
-    /// [`Loaded::rotate_columns`].
-    fn rotate_columns(&mut self, back: bool) {
+    /// Moves every part one lane to the right, the last lane's parts to the first, so the
+    /// lanes trade places: 1 to 2, 2 to 3, 3 to 1; with `back`, the other way. See
+    /// [`Loaded::rotate_lanes`].
+    fn rotate_lanes(&mut self, back: bool) {
         let Some(loaded) = &mut self.loaded else {
             return;
         };
-        match loaded.rotate_columns(back) {
-            Ok(()) if back => self.notify(say("columns-rotated-left")),
-            Ok(()) => self.notify(say("columns-rotated-right")),
+        match loaded.rotate_lanes(back) {
+            Ok(()) if back => self.notify(say("lanes-rotated-left")),
+            Ok(()) => self.notify(say("lanes-rotated-right")),
             Err(why) => self.notify(why),
         }
     }
 
-    /// Moves every part back to the first column, keeping the columns.
-    fn one_column(&mut self) {
+    /// Moves every part back to the first lane, keeping the lanes.
+    fn one_lane(&mut self) {
         if let Some(loaded) = &mut self.loaded {
-            loaded.column.fill(0);
+            loaded.lane.fill(0);
         }
-        self.notify(say("columns-all-first"));
+        self.notify(say("lanes-all-first"));
     }
 
     /// Whether Reset waits for the second click that confirms it.
@@ -3751,21 +3746,21 @@ impl App {
             .as_ref()
             .map_or(LyricsPlace::Default, |l| l.lyrics_place);
         match place {
-            LyricsPlace::Column => true,
+            LyricsPlace::Lane => true,
             LyricsPlace::Default => self.lyrics_shown,
             LyricsPlace::Off => false,
         }
     }
 
     /// The Lyrics line's place chosen in the Parts panel. View again, while the lyrics are on
-    /// their column already, steps that column, as a part's View steps its own.
+    /// their lane already, steps that lane, as a part's View steps its own.
     fn set_lyrics_place(&mut self, place: LyricsPlace) {
         let Some(loaded) = &mut self.loaded else {
             return;
         };
         if loaded.lyrics_place == place {
-            if place == LyricsPlace::Column {
-                loaded.step_lyrics_column();
+            if place == LyricsPlace::Lane {
+                loaded.step_lyrics_lane();
             }
             return;
         }
@@ -4118,7 +4113,7 @@ impl App {
             .loaded
             .as_ref()
             .map_or_else(Vec::new, |loaded| loaded.part_lines(now, self.soft_colors));
-        // The cursor's column is framed while the Parts panel shows the cursor.
+        // The cursor's lane is framed while the Parts panel shows the cursor.
         let on_lyrics = self.loaded.as_ref().is_some_and(|l| l.lyrics_cursor);
         let parts_cursor = self
             .loaded
@@ -4132,8 +4127,8 @@ impl App {
             lyrics_cursor: on_lyrics && self.panel == Some(PanelId::Parts),
             choices: self.choices(),
             locale: words::locale(),
-            column_names: self.column_names_shown(),
-            column_naming: self.column_naming.as_ref().map(|(column, _)| *column),
+            lane_names: self.lane_names_shown(),
+            lane_naming: self.lane_naming.as_ref().map(|(lane, _)| *lane),
             scale: self.scale,
         }
     }
@@ -4306,7 +4301,7 @@ impl App {
         let open = self.panel == Some(id);
         self.panel = if open { None } else { Some(id) };
         self.panel_scroll = 0.0;
-        self.columns_part_picker = None;
+        self.lanes_part_picker = None;
         if self.panel == Some(PanelId::Parts)
             && let Some(part) = self.loaded.as_ref().map(Loaded::focus)
         {
@@ -4314,7 +4309,7 @@ impl App {
         }
     }
 
-    /// Ctrl+Tab: clears everything except the columns (any open side panel and All parts), saving
+    /// Ctrl+Tab: clears everything except the lanes (any open side panel and All parts), saving
     /// what was closed so the next Ctrl+Tab restores it. When nothing is open, restores what the
     /// previous Ctrl+Tab closed; if none, opens the Parts panel, as Tab does.
     fn clear_stage(&mut self) {
@@ -4325,9 +4320,9 @@ impl App {
                 self.panel = None;
                 self.panel_scroll = 0.0;
                 self.close_grid();
-                self.parts_column_open = None;
+                self.parts_lane_open = None;
                 self.parts_color_open = None;
-                self.columns_part_picker = None;
+                self.lanes_part_picker = None;
                 if every != Every::Off {
                     self.set_every(Every::Off, false);
                 }
@@ -4353,9 +4348,9 @@ impl App {
                 self.parts_over(),
             ));
         }
-        if self.panel == Some(PanelId::Columns) && self.loaded.is_some() {
+        if self.panel == Some(PanelId::Lanes) && self.loaded.is_some() {
             return Some((
-                ColumnsLayout::width(self.scale, self.columns_slim, self.frame_size.0),
+                LanesLayout::width(self.scale, self.lanes_slim, self.frame_size.0),
                 self.parts_over(),
             ));
         }
@@ -4363,13 +4358,12 @@ impl App {
             return None;
         }
         let lines = self.parts_lines();
-        let named = self.view_shown();
         let body_h =
             self.frame_size.1 - SongFrame::title_h(self.scale) - SongFrame::bar_h(self.scale);
         let width = PartsLayout::width_for(
             self.scale,
             (self.frame_size.0, body_h),
-            &self.parts_view(&lines, named.as_deref()),
+            &self.parts_view(&lines),
         );
         Some((width, self.parts_over()))
     }
@@ -4424,7 +4418,7 @@ impl App {
             played_chord: self.played_chord_setting(),
             input_keyboard: self.input_keyboard_setting(),
             screen_on: SCREEN_ON_CHOICE.then_some(self.screen_on),
-            column_names: self.column_names_shown(),
+            lane_names: self.lane_names_shown(),
             bank: self.bank_name.clone(),
             note_timing_ms: self.note_timing_ms,
             bank_status: self
@@ -4461,8 +4455,8 @@ impl App {
             side.max_scroll()
         } else if let Some(parts) = self.parts_panel(&frame) {
             parts.max_scroll()
-        } else if let Some(columns) = self.columns_panel(&frame) {
-            columns.max_scroll()
+        } else if let Some(lanes) = self.lanes_panel(&frame) {
+            lanes.max_scroll()
         } else {
             0.0
         };
@@ -4473,7 +4467,7 @@ impl App {
     fn on_panel(&self, frame: &SongFrame, x: f32, y: f32) -> bool {
         self.side_panel(frame).is_some_and(|p| p.covers(x, y))
             || self.parts_panel(frame).is_some_and(|p| p.covers(x, y))
-            || self.columns_panel(frame).is_some_and(|p| p.covers(x, y))
+            || self.lanes_panel(frame).is_some_and(|p| p.covers(x, y))
     }
 
     /// The Parts panel's view of the parts as they are at `now_us`.
@@ -4483,18 +4477,18 @@ impl App {
             .loaded
             .as_ref()
             .map_or_else(Vec::new, |loaded| loaded.part_lines(now, self.soft_colors));
-        // A part whose notes fall somewhere other than its column has its chip struck.
+        // A part whose notes fall somewhere other than its lane has its chip struck.
         let off: Vec<bool> = (0..lines.len())
-            .map(|part| self.screen.off_column(&lines, part))
+            .map(|part| self.screen.off_lane(&lines, part))
             .collect();
         for (line, off) in lines.iter_mut().zip(off) {
-            line.off_column = off;
+            line.off_lane = off;
         }
         lines
     }
 
-    /// The Parts panel's view of `lines`, with the view put back.
-    fn parts_view<'a>(&'a self, lines: &'a [PartLine], view: Option<&'a str>) -> PartsView<'a> {
+    /// The Parts panel's view of `lines`.
+    fn parts_view<'a>(&'a self, lines: &'a [PartLine]) -> PartsView<'a> {
         let loaded = self.loaded.as_ref();
         PartsView {
             parts: lines,
@@ -4503,23 +4497,22 @@ impl App {
                 .map(|l| LyricsLine {
                     place: l.lyrics_place,
                     shown: self.lyrics_on(),
-                    column: l.lyrics_column,
-                    // A part played on their column keeps it: the lyrics go back to the row
+                    lane: l.lyrics_lane,
+                    // A part played on their lane keeps it: the lyrics go back to the row
                     // above the notes, and the chip is struck.
-                    off_column: Screen::lyrics_off_column(lines, l.lyrics_column),
+                    off_lane: Screen::lyrics_off_lane(lines, l.lyrics_lane),
                     cursor: l.lyrics_cursor,
                     sounding: Some(l.singing(self.shown_position.0)),
                 }),
             cursor: loaded.filter(|l| !l.lyrics_cursor).map(Loaded::focus),
             reset_armed: self.reset_armed(),
-            view,
             by_channel: loaded
                 .and_then(Loaded::grouping)
                 .map(|g| g == Grouping::ByChannel),
-            columns: loaded.map_or(1, |l| l.columns),
+            lanes: loaded.map_or(1, |l| l.lanes),
             grid: self.shape(),
             grid_open: self.parts_grid_open,
-            column_open: self.parts_column_open,
+            lane_open: self.parts_lane_open,
             color_open: self.parts_color_open.and_then(|state| {
                 let loaded = loaded?;
                 let color = *loaded.part_colors().get(state.part)?;
@@ -4558,12 +4551,11 @@ impl App {
             return None;
         }
         let lines = self.parts_lines();
-        let named = self.view_shown();
         Some(PartsLayout::new(
             &self.text,
             (self.scale, words::locale()),
             frame.body,
-            &self.parts_view(&lines, named.as_deref()),
+            &self.parts_view(&lines),
             self.parts_over(),
             self.panel_scroll,
         ))
@@ -4576,9 +4568,9 @@ impl App {
         if !matches!(hit, PartsHit::Grid { .. } | PartsHit::GridOpen) {
             self.close_grid();
         }
-        // The column picker asks one question and takes one answer, so every click closes it,
+        // The lane picker asks one question and takes one answer, so every click closes it,
         // its own cells included.
-        let column_was = self.parts_column_open.take();
+        let lane_was = self.parts_lane_open.take();
         // The color picker stays open while dragging the field/hue bar or clicking presets/Default
         // so the player sees the color change live; any other click closes it.
         if !matches!(
@@ -4609,15 +4601,15 @@ impl App {
                 self.remember(|s| s.display.parts_slim = slim);
             }
             // A part's Play or Shown button clicked while it already has that role steps its
-            // column, as Alt with its number does: the quick way one column on, where its chip
-            // opens the picker and names the column to go to.
+            // lane, as Alt with its number does: the quick way one lane on, where its chip
+            // opens the picker and names the lane to go to.
             PartsHit::Role(part, role @ (Role::Play | Role::Shown))
                 if self
                     .loaded
                     .as_ref()
                     .is_some_and(|l| l.role(part) == Some(role)) =>
             {
-                self.step_column(part, false);
+                self.step_lane(part, false);
             }
             PartsHit::Role(part, role) => self.set_role(part, role),
             PartsHit::Lyrics(place) => self.set_lyrics_place(place),
@@ -4626,7 +4618,7 @@ impl App {
                     loaded.pick_lyrics();
                 }
             }
-            PartsHit::LyricsColumn => self.open_column_picker(ColumnOf::Lyrics, column_was),
+            PartsHit::LyricsLane => self.open_lane_picker(LaneOf::Lyrics, lane_was),
             PartsHit::Solo(part) => self.toggle_solo(part),
             PartsHit::Open(part) => {
                 if let Some(at) = self.parts_opened.iter().position(|&p| p == part) {
@@ -4644,9 +4636,9 @@ impl App {
                     (0..count).collect()
                 };
             }
-            PartsHit::Column(part) => self.open_column_picker(ColumnOf::Part(part), column_was),
-            PartsHit::ColumnPick { of, column } => self.put_on_column(of, column),
-            PartsHit::ColumnClose => {}
+            PartsHit::Lane(part) => self.open_lane_picker(LaneOf::Part(part), lane_was),
+            PartsHit::LanePick { of, lane } => self.put_on_lane(of, lane),
+            PartsHit::LaneClose => {}
             PartsHit::Number(part) => {
                 self.spotlight = Some((part, Instant::now()));
                 if let Some(loaded) = &mut self.loaded {
@@ -4672,9 +4664,8 @@ impl App {
             }
             PartsHit::ByChannel => self.toggle_grouping(),
             PartsHit::Reset => self.reset_parts(),
-            PartsHit::Rotate => self.control(ControlHit::RotateColumns),
-            PartsHit::Views => self.open_views(),
-            PartsHit::Grid { row, column } => self.grid_cell(row, column, false),
+            PartsHit::Rotate => self.control(ControlHit::RotateLanes),
+            PartsHit::Grid { row, col } => self.grid_cell(row, col, false),
         }
     }
 
@@ -4689,11 +4680,11 @@ impl App {
         }
     }
 
-    /// A right-click on the Parts panel's `hit`: on a cell of the grid picker, lays the columns
+    /// A right-click on the Parts panel's `hit`: on a cell of the grid picker, lays the lanes
     /// out in that shape even where parts stand past it, which a left-click refuses; on a part's
-    /// column chip or View button, puts it alone on a new column (or on the last if no part is
+    /// lane chip or View button, puts it alone on a new lane (or on the last if no part is
     /// played there) and plays it; on a part's Play button, gives the part that role and takes
-    /// every other part on its column off the screen, keeping whether each is heard; on a part's
+    /// every other part on its lane off the screen, keeping whether each is heard; on a part's
     /// Solo button, solos or unsolos every part in the same instrument family; on the slim
     /// panel's role button, which a left-click opens the part's line with, turns the part's Solo
     /// on or off. Any other button does nothing.
@@ -4702,18 +4693,18 @@ impl App {
         if !matches!(hit, PartsHit::Grid { .. }) {
             self.close_grid();
         }
-        self.parts_column_open = None;
+        self.parts_lane_open = None;
         let color_was = self.parts_color_open.take().map(|s| s.part);
         if self.loaded.is_none() {
             return;
         }
         let part = match hit {
-            PartsHit::Grid { row, column } => return self.grid_cell(row, column, true),
-            PartsHit::Column(part) | PartsHit::Role(part, Role::Shown) => {
-                return self.change_columns(|loaded| loaded.new_column(part));
+            PartsHit::Grid { row, col } => return self.grid_cell(row, col, true),
+            PartsHit::Lane(part) | PartsHit::Role(part, Role::Shown) => {
+                return self.change_lanes(|loaded| loaded.new_lane(part));
             }
-            PartsHit::LyricsColumn => {
-                return self.change_columns(Loaded::lyrics_new_column);
+            PartsHit::LyricsLane => {
+                return self.change_lanes(Loaded::lyrics_new_lane);
             }
             PartsHit::Number(part) => return self.open_color_picker(part, color_was),
             // The one button a row of the slim panel ends in: Solo is otherwise two clicks away,
@@ -4725,40 +4716,40 @@ impl App {
         };
         let (_, muted) = Role::Play.switches();
         if let Some(loaded) = &mut self.loaded {
-            loaded.play_alone_in_column(part);
+            loaded.play_alone_in_lane(part);
         }
         self.set_muted(part, muted);
     }
 
-    /// The Columns panel laid out in `frame`, when it is open.
-    fn columns_panel(&self, frame: &SongFrame) -> Option<ColumnsLayout> {
-        if self.panel != Some(PanelId::Columns) {
+    /// The Lanes panel laid out in `frame`, when it is open.
+    fn lanes_panel(&self, frame: &SongFrame) -> Option<LanesLayout> {
+        if self.panel != Some(PanelId::Lanes) {
             return None;
         }
         let loaded = self.loaded.as_ref()?;
         let lines = self.parts_lines();
-        let names = self.column_names_shown();
-        let columns: Vec<ColumnLine> = (0..loaded.columns)
-            .map(|col| ColumnLine {
+        let names = self.lane_names_shown();
+        let lanes: Vec<LaneLine> = (0..loaded.lanes)
+            .map(|col| LaneLine {
                 name: names.get(usize::from(col)).cloned().unwrap_or_default(),
-                naming: self.column_naming.as_ref().is_some_and(|(c, _)| *c == col),
-                hidden: loaded.column_is_hidden(col),
-                muted: loaded.column_muted(col),
-                solo: loaded.column_solo(col),
-                parts: loaded.column_parts(col),
+                naming: self.lane_naming.as_ref().is_some_and(|(c, _)| *c == col),
+                hidden: loaded.lane_is_hidden(col),
+                muted: loaded.lane_muted(col),
+                solo: loaded.lane_solo(col),
+                parts: loaded.lane_parts(col),
             })
             .collect();
-        let view = ColumnsView {
-            columns: &columns,
+        let view = LanesView {
+            lanes: &lanes,
             parts: &lines,
             cursor: loaded.cursor,
             grid: self.shape(),
-            opened: &self.columns_opened,
-            slim: self.columns_slim,
-            parts_opened: &self.columns_parts_opened,
-            column_open: self.columns_part_picker,
+            opened: &self.lanes_opened,
+            slim: self.lanes_slim,
+            parts_opened: &self.lanes_parts_opened,
+            lane_open: self.lanes_part_picker,
         };
-        Some(ColumnsLayout::new(
+        Some(LanesLayout::new(
             &self.text,
             (self.scale, words::locale()),
             frame.body,
@@ -4768,88 +4759,89 @@ impl App {
         ))
     }
 
-    /// A click on the Columns panel's `hit`.
-    fn columns_click(&mut self, hit: ColumnsHit) {
-        let picker_was = self.columns_part_picker.take();
+    /// A click on the Lanes panel's `hit`.
+    fn lanes_click(&mut self, hit: LanesHit) {
+        let picker_was = self.lanes_part_picker.take();
         match hit {
-            ColumnsHit::Close => self.panel = None,
-            ColumnsHit::Pin => {
+            LanesHit::Close => self.panel = None,
+            LanesHit::Views => self.open_views(),
+            LanesHit::Pin => {
                 self.panels_pinned = !self.panels_pinned;
                 let pinned = self.panels_pinned;
                 self.remember(|s| s.display.panels_pinned = pinned);
             }
-            ColumnsHit::Slim => {
-                self.columns_slim = !self.columns_slim;
-                let slim = self.columns_slim;
-                self.remember(|s| s.display.columns_slim = slim);
+            LanesHit::Slim => {
+                self.lanes_slim = !self.lanes_slim;
+                let slim = self.lanes_slim;
+                self.remember(|s| s.display.lanes_slim = slim);
             }
-            ColumnsHit::OpenEvery => {
-                let count = self.loaded.as_ref().map_or(0, |l| l.columns);
-                let every = (0..count).all(|c| self.columns_opened.contains(&c));
-                self.columns_opened = if every {
+            LanesHit::OpenEvery => {
+                let count = self.loaded.as_ref().map_or(0, |l| l.lanes);
+                let every = (0..count).all(|c| self.lanes_opened.contains(&c));
+                self.lanes_opened = if every {
                     Vec::new()
                 } else {
                     (0..count).collect()
                 };
             }
-            ColumnsHit::ToggleOpen(col) => {
-                if let Some(at) = self.columns_opened.iter().position(|&c| c == col) {
-                    self.columns_opened.remove(at);
+            LanesHit::ToggleOpen(col) => {
+                if let Some(at) = self.lanes_opened.iter().position(|&c| c == col) {
+                    self.lanes_opened.remove(at);
                 } else {
-                    self.columns_opened.push(col);
+                    self.lanes_opened.push(col);
                 }
             }
-            ColumnsHit::ToggleHidden(col) => {
+            LanesHit::ToggleHidden(col) => {
                 if let Some(loaded) = &mut self.loaded {
-                    loaded.toggle_column_hidden(col);
+                    loaded.toggle_lane_hidden(col);
                 }
             }
-            ColumnsHit::Mute(col) => {
+            LanesHit::Mute(col) => {
                 if let Some(loaded) = &mut self.loaded {
-                    loaded.toggle_column_mute(col);
+                    loaded.toggle_lane_mute(col);
                     self.sync_mutes();
                 }
             }
-            ColumnsHit::Solo(col) => {
+            LanesHit::Solo(col) => {
                 if let Some(loaded) = &mut self.loaded {
-                    loaded.toggle_column_solo(col);
+                    loaded.toggle_lane_solo(col);
                     self.sync_mutes();
                 }
             }
-            ColumnsHit::Rename(col) => self.start_column_naming(col),
-            ColumnsHit::PartRole(part, role @ (Role::Play | Role::Shown))
+            LanesHit::Rename(col) => self.start_lane_naming(col),
+            LanesHit::PartRole(part, role @ (Role::Play | Role::Shown))
                 if self
                     .loaded
                     .as_ref()
                     .is_some_and(|l| l.role(part) == Some(role)) =>
             {
-                self.step_column(part, false);
+                self.step_lane(part, false);
             }
-            ColumnsHit::PartRole(part, role) => self.set_role(part, role),
-            ColumnsHit::PartOpen(part) => {
-                if let Some(at) = self.columns_parts_opened.iter().position(|&p| p == part) {
-                    self.columns_parts_opened.remove(at);
+            LanesHit::PartRole(part, role) => self.set_role(part, role),
+            LanesHit::PartOpen(part) => {
+                if let Some(at) = self.lanes_parts_opened.iter().position(|&p| p == part) {
+                    self.lanes_parts_opened.remove(at);
                 } else {
-                    self.columns_parts_opened.push(part);
+                    self.lanes_parts_opened.push(part);
                 }
             }
-            ColumnsHit::PartSolo(part) => self.toggle_solo(part),
-            ColumnsHit::PartColumn(part) => {
+            LanesHit::PartSolo(part) => self.toggle_solo(part),
+            LanesHit::PartLane(part) => {
                 if picker_was != Some(part) {
-                    self.columns_part_picker = Some(part);
+                    self.lanes_part_picker = Some(part);
                 }
             }
-            ColumnsHit::PartColumnPick { part, column } => {
-                self.put_on_column(ColumnOf::Part(part), column);
+            LanesHit::PartLanePick { part, lane } => {
+                self.put_on_lane(LaneOf::Part(part), lane);
             }
-            ColumnsHit::PartColumnClose => {}
-            ColumnsHit::PartNumber(part) => {
+            LanesHit::PartLaneClose => {}
+            LanesHit::PartNumber(part) => {
                 self.spotlight = Some((part, Instant::now()));
                 if let Some(loaded) = &mut self.loaded {
                     loaded.pick(part);
                 }
             }
-            ColumnsHit::PartSelect(part) => {
+            LanesHit::PartSelect(part) => {
                 if let Some(loaded) = &mut self.loaded {
                     loaded.pick(part);
                 }
@@ -4857,23 +4849,23 @@ impl App {
         }
     }
 
-    /// A right-click on the Columns panel's `hit`, mirroring the Parts panel's right-click
+    /// A right-click on the Lanes panel's `hit`, mirroring the Parts panel's right-click
     /// shortcuts for part rows.
-    fn columns_right_click(&mut self, hit: ColumnsHit) {
-        self.columns_part_picker = None;
+    fn lanes_right_click(&mut self, hit: LanesHit) {
+        self.lanes_part_picker = None;
         if self.loaded.is_none() {
             return;
         }
         match hit {
-            ColumnsHit::PartColumn(part) | ColumnsHit::PartRole(part, Role::Shown) => {
-                self.change_columns(|loaded| loaded.new_column(part));
+            LanesHit::PartLane(part) | LanesHit::PartRole(part, Role::Shown) => {
+                self.change_lanes(|loaded| loaded.new_lane(part));
             }
-            ColumnsHit::PartSolo(part) => self.toggle_solo_family(part),
-            ColumnsHit::PartOpen(part) => self.toggle_solo(part),
-            ColumnsHit::PartRole(part, Role::Play) => {
+            LanesHit::PartSolo(part) => self.toggle_solo_family(part),
+            LanesHit::PartOpen(part) => self.toggle_solo(part),
+            LanesHit::PartRole(part, Role::Play) => {
                 let (_, muted) = Role::Play.switches();
                 if let Some(loaded) = &mut self.loaded {
-                    loaded.play_alone_in_column(part);
+                    loaded.play_alone_in_lane(part);
                 }
                 self.set_muted(part, muted);
             }
@@ -4898,7 +4890,7 @@ impl App {
             SideHit::ChordSplit(up) => self.step_chord_split(up),
             SideHit::NoteTiming(later) => self.step_note_timing(later),
             SideHit::ScreenOn(choice) => self.choose_screen_on(choice),
-            SideHit::NameColumn(column) => self.start_column_naming(column),
+            SideHit::NameLane(lane) => self.start_lane_naming(lane),
             SideHit::RollChords(choice) => {
                 if choice != self.roll_chords {
                     // Stepped to from the one before, so it is remembered and said.
@@ -5013,61 +5005,61 @@ impl App {
         if let Some(parts) = self.parts_panel(&frame) {
             parts.draw(canvas, &self.text, self.pointer)?;
         }
-        if let Some(columns) = self.columns_panel(&frame) {
-            columns.draw(canvas, &self.text, self.pointer)?;
+        if let Some(lanes) = self.lanes_panel(&frame) {
+            lanes.draw(canvas, &self.text, self.pointer)?;
         }
         self.screen
             .draw_over(canvas, &self.text, &overlay, frame.stage)
     }
 
-    /// The columns' names as the screen draws them: the one being typed as typed so far.
-    fn column_names_shown(&self) -> Vec<String> {
+    /// The lanes' names as the screen draws them: the one being typed as typed so far.
+    fn lane_names_shown(&self) -> Vec<String> {
         let mut names = self
             .loaded
             .as_ref()
-            .map_or_else(Vec::new, Loaded::current_column_names);
-        if let Some((column, typed)) = &self.column_naming
-            && let Some(name) = names.get_mut(usize::from(*column))
+            .map_or_else(Vec::new, Loaded::current_lane_names);
+        if let Some((lane, typed)) = &self.lane_naming
+            && let Some(name) = names.get_mut(usize::from(*lane))
         {
             name.clone_from(typed);
         }
         names
     }
 
-    /// Starts typing the name of column `column`, from 0, from the name it has.
-    fn start_column_naming(&mut self, column: u8) {
+    /// Starts typing the name of lane `lane`, from 0, from the name it has.
+    fn start_lane_naming(&mut self, lane: u8) {
         let Some(loaded) = &self.loaded else {
             return;
         };
-        if column >= loaded.columns {
+        if lane >= loaded.lanes {
             return;
         }
-        self.column_naming = Some((column, loaded.column_name(column).to_owned()));
+        self.lane_naming = Some((lane, loaded.lane_name(lane).to_owned()));
         self.notify(say_hint_with(
-            "columns-naming",
-            "columns-naming-touch",
-            &[("column", (u32::from(column) + 1).into())],
+            "lanes-naming",
+            "lanes-naming-touch",
+            &[("lane", (u32::from(lane) + 1).into())],
         ));
     }
 
-    /// Ends typing a column's name: with `keep`, the text typed is its name, and empty takes its
+    /// Ends typing a lane's name: with `keep`, the text typed is its name, and empty takes its
     /// name away.
-    fn finish_column_naming(&mut self, keep: bool) {
-        let Some((column, typed)) = self.column_naming.take() else {
+    fn finish_lane_naming(&mut self, keep: bool) {
+        let Some((lane, typed)) = self.lane_naming.take() else {
             return;
         };
         if keep && let Some(loaded) = &mut self.loaded {
-            loaded.name_column(column, &typed);
+            loaded.name_lane(lane, &typed);
         }
     }
 
-    /// A key pressed while a column's name is typed: it takes every key.
-    fn column_naming_key(&mut self, key: Keycode) {
+    /// A key pressed while a lane's name is typed: it takes every key.
+    fn lane_naming_key(&mut self, key: Keycode) {
         match key {
-            Keycode::Return | Keycode::KpEnter => self.finish_column_naming(true),
-            Keycode::Escape => self.finish_column_naming(false),
+            Keycode::Return | Keycode::KpEnter => self.finish_lane_naming(true),
+            Keycode::Escape => self.finish_lane_naming(false),
             Keycode::Backspace => {
-                if let Some((_, typed)) = &mut self.column_naming {
+                if let Some((_, typed)) = &mut self.lane_naming {
                     typed.pop();
                 }
             }
@@ -5075,12 +5067,12 @@ impl App {
         }
     }
 
-    /// Text typed on the song's screen: into a column's name being typed, else a view's.
+    /// Text typed on the song's screen: into a lane's name being typed, else a view's.
     fn type_text(&mut self, text: &str) {
-        if let Some((_, typed)) = &mut self.column_naming {
+        if let Some((_, typed)) = &mut self.lane_naming {
             // Long enough for a name, short enough that it never runs on.
-            if typed.chars().count() < COLUMN_NAME_MAX {
-                typed.extend(text.chars().take(COLUMN_NAME_MAX - typed.chars().count()));
+            if typed.chars().count() < LANE_NAME_MAX {
+                typed.extend(text.chars().take(LANE_NAME_MAX - typed.chars().count()));
             }
         } else {
             self.type_view_name(text);
@@ -5128,7 +5120,7 @@ impl App {
     /// screen, so only while the search box has been tapped or a name is being typed.
     fn wants_text(&self) -> bool {
         !ON_SCREEN_KEYBOARD
-            || self.column_naming.is_some()
+            || self.lane_naming.is_some()
             || self.views_menu.as_ref().is_some_and(Menu::renaming)
             || self.naming_folder()
             || (self.browsing
@@ -5729,8 +5721,8 @@ impl App {
         let shift = keymod.intersects(Mod::LSHIFTMOD | Mod::RSHIFTMOD);
         let ctrl = keymod.intersects(Mod::LCTRLMOD | Mod::RCTRLMOD);
         let alt = keymod.intersects(Mod::LALTMOD | Mod::RALTMOD);
-        if self.column_naming.is_some() {
-            self.column_naming_key(key);
+        if self.lane_naming.is_some() {
+            self.lane_naming_key(key);
             return;
         }
         if self.keys_page.is_some() {
@@ -5743,7 +5735,7 @@ impl App {
         }
         if let Some(up) = click_volume_key(key, scancode) {
             if alt {
-                return self.rotate_columns(!up);
+                return self.rotate_lanes(!up);
             }
             #[cfg(feature = "midi")]
             if shift {
@@ -5819,7 +5811,7 @@ impl App {
             Keycode::Up => self.control(ControlHit::TransposeUp),
             Keycode::Down => self.control(ControlHit::TransposeDown),
             Keycode::Backspace => self.control(ControlHit::ClearLoop),
-            Keycode::_0 | Keycode::Kp0 if alt => self.one_column(),
+            Keycode::_0 | Keycode::Kp0 if alt => self.one_lane(),
             Keycode::_0 | Keycode::Kp0 if ctrl => self.unsolo_all(),
             Keycode::_0 | Keycode::Kp0 if shift => self.unmute_all(),
             Keycode::_0 | Keycode::Kp0 => self.play_focus_only(),
@@ -5830,9 +5822,9 @@ impl App {
             Keycode::Return | Keycode::KpEnter => {
                 if let Some(part) = self.cursor_part() {
                     if alt && shift {
-                        self.change_columns(|loaded| loaded.new_column(part));
+                        self.change_lanes(|loaded| loaded.new_lane(part));
                     } else if alt {
-                        self.step_column(part, false);
+                        self.step_lane(part, false);
                     } else if ctrl {
                         self.toggle_solo(part);
                     } else if shift {
@@ -5843,25 +5835,25 @@ impl App {
                 }
             }
             Keycode::N if alt => {
-                let column = self
+                let lane = self
                     .loaded
                     .as_ref()
-                    .map(|l| l.column.get(l.focus()).copied().unwrap_or(0));
-                if let Some(column) = column {
-                    self.start_column_naming(column);
+                    .map(|l| l.lane.get(l.focus()).copied().unwrap_or(0));
+                if let Some(lane) = lane {
+                    self.start_lane_naming(lane);
                 }
             }
             Keycode::G => self.toggle_timelines(),
             Keycode::D => self.toggle_drums_always(),
-            Keycode::Minus | Keycode::KpMinus if alt => self.control(ControlHit::FewerColumns),
+            Keycode::Minus | Keycode::KpMinus if alt => self.control(ControlHit::FewerLanes),
             Keycode::Equals | Keycode::Plus | Keycode::KpPlus if alt => {
-                self.control(ControlHit::MoreColumns);
+                self.control(ControlHit::MoreLanes);
             }
             Keycode::Minus | Keycode::KpMinus => self.control(ControlHit::Slower),
             Keycode::Equals | Keycode::Plus | Keycode::KpPlus => self.control(ControlHit::Faster),
             key => match part_key(key) {
-                Some(part) if alt && shift => self.change_columns(|loaded| loaded.new_column(part)),
-                Some(part) if alt => self.step_column(part, false),
+                Some(part) if alt && shift => self.change_lanes(|loaded| loaded.new_lane(part)),
+                Some(part) if alt => self.step_lane(part, false),
                 Some(part) if ctrl => self.toggle_solo(part),
                 Some(part) if shift => self.toggle_muted(part),
                 Some(part) => self.toggle_played(part),
@@ -5897,15 +5889,15 @@ impl App {
             ControlHit::ByChannel => self.toggle_grouping(),
             ControlHit::Views => self.open_views(),
             ControlHit::Settings => self.toggle_panel(PanelId::Settings),
-            ControlHit::FewerColumns => self.change_columns(Loaded::remove_column),
-            ControlHit::MoreColumns => self.change_columns(Loaded::add_column),
-            ControlHit::RotateColumns => self.rotate_columns(false),
+            ControlHit::FewerLanes => self.change_lanes(Loaded::remove_lane),
+            ControlHit::MoreLanes => self.change_lanes(Loaded::add_lane),
+            ControlHit::RotateLanes => self.rotate_lanes(false),
             ControlHit::Chords => self.toggle_chords(),
             ControlHit::RollChords => self.step_roll_chords(true),
             ControlHit::SoftColors => self.toggle_soft_colors(),
             ControlHit::NoteStrength => self.toggle_note_strength(),
             ControlHit::BeatLines => self.toggle_beat_lines(),
-            ControlHit::DrumLanes => self.toggle_drums_always(),
+            ControlHit::DrumTracks => self.toggle_drums_always(),
             #[cfg(feature = "midi")]
             ControlHit::MidiIn => self.open_port_list(pm_midi::Direction::In),
             #[cfg(feature = "midi")]
@@ -6093,10 +6085,10 @@ impl App {
 
     /// A right-click on the song screen at `x`, `y`: on a drum pad, toggles that drum's solo; on
     /// a view in the Views list, deletes it; on a part's Play button, makes it the only part
-    /// played on its column; on a part's View button or column chip, puts it alone on a new
-    /// column, or on the last if no part is played there.
+    /// played on its lane; on a part's View button or lane chip, puts it alone on a new
+    /// lane, or on the last if no part is played there.
     fn song_right_click(&mut self, _window: (f32, f32), x: f32, y: f32) {
-        self.finish_column_naming(true);
+        self.finish_lane_naming(true);
         if self.favorites_menu.is_some() {
             return;
         }
@@ -6113,11 +6105,11 @@ impl App {
         }
         if self.keys_page.is_none()
             && self.views_menu.is_none()
-            && let Some(columns) = self.columns_panel(&frame)
-            && columns.covers(x, y)
+            && let Some(lanes) = self.lanes_panel(&frame)
+            && lanes.covers(x, y)
         {
-            if let Some(hit) = columns.hit(x, y) {
-                self.columns_right_click(hit);
+            if let Some(hit) = lanes.hit(x, y) {
+                self.lanes_right_click(hit);
             }
             return;
         }
@@ -6149,13 +6141,13 @@ impl App {
         if self.port_list.is_some() {
             return;
         }
-        // A part's picture in a column's label solos the part, or unsolos it.
+        // A part's picture in a lane's label solos the part, or unsolos it.
         if let Some(part) = self.screen.icon_hit(x, y) {
             self.toggle_solo(part);
             return;
         }
-        if let Some(lane) = self.pad_hit(size, x, y) {
-            self.toggle_drum_solo(lane);
+        if let Some(track) = self.pad_hit(size, x, y) {
+            self.toggle_drum_solo(track);
         }
     }
 
@@ -6163,9 +6155,9 @@ impl App {
     fn song_click(&mut self, _window: (f32, f32), x: f32, y: f32) {
         // What a finger came down on, before anything else can leave it behind.
         let pressed = self.pressed_note.take();
-        // A click anywhere keeps a column's name being typed; on a column's label it names that
-        // column.
-        self.finish_column_naming(true);
+        // A click anywhere keeps a lane's name being typed; on a lane's label it names that
+        // lane.
+        self.finish_lane_naming(true);
         let frame = self.song_frame();
         let (wx, wy) = (x, y);
         let stage = frame.stage;
@@ -6217,33 +6209,33 @@ impl App {
             }
             // A click off the panel closes any open picker, as a click off it inside does.
             self.close_grid();
-            self.parts_column_open = None;
+            self.parts_lane_open = None;
             self.parts_color_open = None;
         }
-        if let Some(columns) = self.columns_panel(&frame) {
-            if columns.covers(wx, wy) {
-                if let Some(hit) = columns.hit(wx, wy) {
-                    self.columns_click(hit);
+        if let Some(lanes) = self.lanes_panel(&frame) {
+            if lanes.covers(wx, wy) {
+                if let Some(hit) = lanes.hit(wx, wy) {
+                    self.lanes_click(hit);
                 }
                 return;
             }
-            self.columns_part_picker = None;
+            self.lanes_part_picker = None;
         }
         if frame.covers(wx, wy) {
             return;
         }
-        // A part's picture in a column's label picks the part, as its notes do; the rest of the
-        // label names the column.
+        // A part's picture in a lane's label picks the part, as its notes do; the rest of the
+        // label names the lane.
         if let Some(part) = self.screen.icon_hit(x, y) {
             self.show_part(part);
             return;
         }
-        if let Some(column) = self.screen.column_label_hit(x, y) {
-            self.start_column_naming(column);
+        if let Some(lane) = self.screen.lane_label_hit(x, y) {
+            self.start_lane_naming(lane);
             return;
         }
-        if let Some(lane) = self.pad_hit(size, x, y) {
-            self.toggle_drum_muted(lane);
+        if let Some(track) = self.pad_hit(size, x, y) {
+            self.toggle_drum_muted(track);
             return;
         }
         // A tap lands when the finger lifts: the part it picks is the one whose note the finger
@@ -6251,16 +6243,16 @@ impl App {
         let pressed = pressed
             .filter(|&(at, _)| at == (x, y))
             .map(|(_, part)| part);
-        if let Some(part) = pressed.or_else(|| self.screen.column_note_hit(x, y)) {
+        if let Some(part) = pressed.or_else(|| self.screen.lane_note_hit(x, y)) {
             self.show_part(part);
             return;
         }
-        // Off a note, in a box of the grid or anywhere in a column, each click picks the next
+        // Off a note, in a box of the grid or anywhere in a lane, each click picks the next
         // part falling there, round again.
         if let Some(parts) = self
             .screen
             .grid_box_hit(x, y)
-            .or_else(|| self.screen.column_box_hit(x, y))
+            .or_else(|| self.screen.lane_box_hit(x, y))
         {
             let focus = self.loaded.as_ref().map(Loaded::focus);
             if let Some(part) = next_in_box(&parts, focus) {
@@ -6299,7 +6291,7 @@ impl App {
             let at = (x - stage.x, y - stage.y);
             self.pressed_note = self
                 .screen
-                .column_note_hit_near(at.0, at.1, self.scale.pt(TOUCH_NOTE_SLOP_POINTS))
+                .lane_note_hit_near(at.0, at.1, self.scale.pt(TOUCH_NOTE_SLOP_POINTS))
                 .map(|part| (at, part));
         }
         waits
@@ -6369,7 +6361,7 @@ enum NoticeAction {
 
 /// The switches the panels show, used less often than the practice aids.
 impl App {
-    /// The next source of the chords on the columns, `forward` or back (the View
+    /// The next source of the chords on the lanes, `forward` or back (the View
     /// panel), remembered.
     fn step_roll_chords(&mut self, forward: bool) {
         self.roll_chords = self.roll_chords.step(forward);
@@ -6390,7 +6382,7 @@ impl App {
         });
     }
 
-    /// The chord that last reached the keyboard named in each column's corner, or not (the View
+    /// The chord that last reached the keyboard named in each lane's corner, or not (the View
     /// panel), remembered.
     fn toggle_last_chord(&mut self) {
         self.last_chord = !self.last_chord;
@@ -6564,7 +6556,7 @@ impl App {
     }
 
     /// The note colors softened, or at full brightness (F3, or the View panel's Softer colors),
-    /// remembered. Every scheme is softened alike, and so are the drum lanes, the keys the notes
+    /// remembered. Every scheme is softened alike, and so are the drum tracks, the keys the notes
     /// light and the Parts panel's colors, so the screen stays of a piece.
     /// Turns the falling notes' strength on or off, and remembers it.
     fn toggle_note_strength(&mut self) {
@@ -6589,7 +6581,7 @@ impl App {
         }));
     }
 
-    /// A line across the columns at every beat, or not (the View panel), remembered.
+    /// A line across the lanes at every beat, or not (the View panel), remembered.
     /// Notes played as they cross a line above the keys, or as they reach the keys (the View
     /// panel), remembered.
     fn toggle_hit_line(&mut self) {
@@ -6603,7 +6595,7 @@ impl App {
         }));
     }
 
-    /// All parts as a grid of a box per kind of instrument or as one column (the View
+    /// All parts as a grid of a box per kind of instrument or as one lane (the View
     /// panel, Shift+A), remembered.
     fn toggle_every_grid(&mut self) {
         self.every_grid = !self.every_grid;
@@ -6616,12 +6608,12 @@ impl App {
         }));
     }
 
-    /// The shape the columns stand in, holding the columns the song has; [one
-    /// column](ColumnGrid::default) with no song open.
-    fn shape(&self) -> ColumnGrid {
+    /// The shape the lanes stand in, holding the lanes the song has; [one
+    /// lane](LaneGrid::default) with no song open.
+    fn shape(&self) -> LaneGrid {
         match &self.loaded {
-            Some(loaded) => self.columns_grid.holding(loaded.columns),
-            None => self.columns_grid,
+            Some(loaded) => self.lanes_grid.holding(loaded.lanes),
+            None => self.lanes_grid,
         }
     }
 
@@ -6630,12 +6622,12 @@ impl App {
         self.parts_grid_open = false;
     }
 
-    /// Opens the column picker under `of`'s chip, over the rows; `was`, whose picker was open as
+    /// Opens the lane picker under `of`'s chip, over the rows; `was`, whose picker was open as
     /// the click came in, closes it again where the same chip is clicked twice, as the grid
     /// chip's second click closes the grid picker.
-    fn open_column_picker(&mut self, of: ColumnOf, was: Option<ColumnOf>) {
+    fn open_lane_picker(&mut self, of: LaneOf, was: Option<LaneOf>) {
         if was != Some(of) {
-            self.parts_column_open = Some(of);
+            self.parts_lane_open = Some(of);
         }
     }
 
@@ -6754,39 +6746,39 @@ impl App {
         }
     }
 
-    /// A click on a cell of the column picker: what the chip stands for goes to that column.
-    fn put_on_column(&mut self, of: ColumnOf, column: u8) {
+    /// A click on a cell of the lane picker: what the chip stands for goes to that lane.
+    fn put_on_lane(&mut self, of: LaneOf, lane: u8) {
         let Some(loaded) = &mut self.loaded else {
             return;
         };
         match of {
-            ColumnOf::Part(part) => loaded.put_on_column(part, column),
-            ColumnOf::Lyrics => loaded.put_lyrics_on_column(column),
+            LaneOf::Part(part) => loaded.put_on_lane(part, lane),
+            LaneOf::Lyrics => loaded.put_lyrics_on_lane(lane),
         }
     }
 
-    /// A click on the cell at `row` and `column` of the grid picker, both from 1: it lights a
-    /// cell with no column on it, and puts out a cell with a column on it. See [`Grid::toggle`].
-    fn grid_cell(&mut self, row: u8, column: u8, force: bool) {
+    /// A click on the cell at `row` and `lane` of the grid picker, both from 1: it lights a
+    /// cell with no lane on it, and puts out a cell with a lane on it. See [`Grid::toggle`].
+    fn grid_cell(&mut self, row: u8, col: u8, force: bool) {
         if self.loaded.is_none() {
             return;
         }
-        let cell = (row.saturating_sub(1), column.saturating_sub(1));
+        let cell = (row.saturating_sub(1), col.saturating_sub(1));
         self.set_grid(self.shape().toggle(cell), force);
     }
 
-    /// Stands the columns in `grid`, remembered. Refused, saying how many columns are in use,
+    /// Stands the lanes in `grid`, remembered. Refused, saying how many lanes are in use,
     /// where there is no room for them; `force` (a right-click) takes them away all the same, as
     /// Alt+`-` does.
-    fn set_grid(&mut self, grid: ColumnGrid, force: bool) {
-        let count = grid.columns();
+    fn set_grid(&mut self, grid: LaneGrid, force: bool) {
+        let count = grid.lanes();
         let laid_out = {
             let Some(loaded) = &mut self.loaded else {
                 return;
             };
-            let moved = count < loaded.columns_in_use();
-            match loaded.set_columns(count, force) {
-                Ok(()) => Ok((loaded.columns, moved)),
+            let moved = count < loaded.lanes_in_use();
+            match loaded.set_lanes(count, force) {
+                Ok(()) => Ok((loaded.lanes, moved)),
                 Err(why) => Err(why),
             }
         };
@@ -6794,20 +6786,20 @@ impl App {
             Ok(both) => both,
             Err(why) => return self.notify(why),
         };
-        // The columns the song ended up with are what the shape has to hold, whatever the cell
+        // The lanes the song ended up with are what the shape has to hold, whatever the cell
         // asked for.
-        self.set_columns_grid(grid.holding(count));
+        self.set_lanes_grid(grid.holding(count));
         // The shape itself is said by the picker, the chip and the screen, all three of them
-        // drawing it as it is picked, so nothing is said about it. Parts moving off a column is
+        // drawing it as it is picked, so nothing is said about it. Parts moving off a lane is
         // the one thing a click can do that none of them shows.
         if moved {
-            self.notify(say("columns-grid-moved"));
+            self.notify(say("lanes-grid-moved"));
         }
     }
 
-    /// The shape the columns stand in, remembered.
-    fn set_columns_grid(&mut self, grid: ColumnGrid) {
-        self.columns_grid = grid;
+    /// The shape the lanes stand in, remembered.
+    fn set_lanes_grid(&mut self, grid: LaneGrid) {
+        self.lanes_grid = grid;
         let rows = grid.rows().to_vec();
         self.remember(move |s| s.display.grid = rows.clone());
     }
@@ -7509,15 +7501,6 @@ impl App {
         (!loaded.shows(view) || shape).then_some(index)
     }
 
-    /// The view put back, as the parts list names it: with ` *` once the parts have changed.
-    fn view_shown(&self) -> Option<String> {
-        let view = self.song_views.views.get(self.applied_view?)?;
-        Some(match self.changed_view() {
-            Some(_) => format!("{} *", view.name),
-            None => view.name.clone(),
-        })
-    }
-
     /// The Views list's lines as they are now.
     fn view_lines(&self) -> Vec<Line> {
         views_menu::lines(self.song_views.views.len(), self.changed_view())
@@ -7570,7 +7553,7 @@ impl App {
     }
 
     /// Puts view `index` back: the grouping first, which opens the song again where it was, then
-    /// every part's switches and column, and the shape they stand in. Closes the list.
+    /// every part's switches and lane, and the shape they stand in. Closes the list.
     fn apply_view(&mut self, index: usize) {
         let Some(view) = self.song_views.views.get(index).cloned() else {
             return;
@@ -7592,9 +7575,9 @@ impl App {
             return;
         };
         let missing = loaded.apply(&view);
-        // The columns a row are the app's, not the song's: without them a view's columns would
+        // The lanes a row are the app's, not the song's: without them a view's lanes would
         // stand in whatever shape the last song left behind.
-        self.set_columns_grid(view_grid(&view));
+        self.set_lanes_grid(view_grid(&view));
         self.sync_part_colors();
         self.refresh_lyrics();
         self.restore_scheme();
@@ -7818,7 +7801,7 @@ impl App {
 }
 
 /// The panels' view of the practice aids, the lyrics and the note names shown or not, the
-/// chords, beat lines and drum lanes, at `now_us` of `loaded`, playing or not, and how its parts
+/// chords, beat lines and drum tracks, at `now_us` of `loaded`, playing or not, and how its parts
 /// are grouped.
 fn controls(
     practice: &Practice,
@@ -7831,7 +7814,7 @@ fn controls(
 ) -> Controls {
     Controls {
         by_channel: loaded.grouping().map(|g| g == Grouping::ByChannel),
-        columns: loaded.columns,
+        lanes: loaded.lanes,
         duration_us: loaded.song.duration_us,
         scheme,
         soft_colors,
@@ -8010,12 +7993,12 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
                     *slot = true;
                 }
             }
-            loaded.place_columns(args.columns, &args.column, args.lyrics_column);
+            loaded.place_lanes(args.lanes, &args.lane, args.lyrics_lane);
             if let Some(every) = args.every {
                 loaded.set_every(every);
             }
-            for (column, name) in &args.column_names {
-                loaded.name_column(*column, name);
+            for (lane, name) in &args.lane_names {
+                loaded.name_lane(*lane, name);
             }
             app.screen = Screen::for_song(&loaded.song, &loaded.parts, args.practice.transpose)
                 .with_lyrics(app.lyrics_font(), app.chords_shown, app.lyrics_two_lines);
@@ -8394,12 +8377,12 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         panels_pinned: settings.display.panels_pinned,
         parts_slim: settings.display.parts_slim,
         parts_opened: Vec::new(),
-        columns_slim: settings.display.columns_slim,
-        columns_opened: Vec::new(),
-        columns_parts_opened: Vec::new(),
-        columns_part_picker: None,
+        lanes_slim: settings.display.lanes_slim,
+        lanes_opened: Vec::new(),
+        lanes_parts_opened: Vec::new(),
+        lanes_part_picker: None,
         parts_grid_open: false,
-        parts_column_open: None,
+        parts_lane_open: None,
         parts_color_open: None,
         timelines: args.timelines,
         screen_on: if SCREEN_ON_CHOICE {
@@ -8442,7 +8425,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         hit_line: args.hit_line,
         every_grid: args.every_grid,
         grid_speed: args.grid_speed,
-        columns_grid: ColumnGrid::new(&args.grid),
+        lanes_grid: LaneGrid::new(&args.grid),
         last_chord: args.last_chord,
         played_chord: args.played_chord,
         input_keyboard: args.input_keyboard,
@@ -8497,7 +8480,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         song_file_wanted: false,
         song_file_pick: None,
         preview: None,
-        column_naming: None,
+        lane_naming: None,
         search_typing: false,
         panel_scroll: 0.0,
         drag_on_panel: false,
@@ -8581,9 +8564,9 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
             app.set_solo(part, true);
         }
         if let Some(loaded) = &mut app.loaded {
-            loaded.place_columns(args.columns, &args.column, args.lyrics_column);
-            for (column, name) in &args.column_names {
-                loaded.name_column(*column, name);
+            loaded.place_lanes(args.lanes, &args.lane, args.lyrics_lane);
+            for (lane, name) in &args.lane_names {
+                loaded.name_lane(*lane, name);
             }
         }
         if args.practice.transpose != 0 && app.loaded.is_some() {
@@ -9282,16 +9265,16 @@ mod tests {
         loaded.played = vec![true, true];
         loaded.muted[1] = true;
         loaded.solo[0] = true;
-        loaded.columns = 2;
-        loaded.column[1] = 1;
-        loaded.drum_muted[DrumLane::Kick as usize] = true;
-        let view = loaded.capture("Hands".into(), ColumnGrid::default());
+        loaded.lanes = 2;
+        loaded.lane[1] = 1;
+        loaded.drum_muted[DrumTrack::Kick as usize] = true;
+        let view = loaded.capture("Hands".into(), LaneGrid::default());
         assert!(view.by_channel, "a loose file's parts are by channel");
         let saved = (
             loaded.played.clone(),
             loaded.muted.clone(),
             loaded.solo.clone(),
-            (loaded.column.clone(), loaded.columns),
+            (loaded.lane.clone(), loaded.lanes),
             loaded.drum_muted,
         );
         loaded.reset();
@@ -9303,7 +9286,7 @@ mod tests {
                 loaded.played,
                 loaded.muted,
                 loaded.solo,
-                (loaded.column, loaded.columns),
+                (loaded.lane, loaded.lanes),
                 loaded.drum_muted
             ),
             saved
@@ -9315,7 +9298,7 @@ mod tests {
         let mut loaded = two_parts();
         loaded.played = vec![false, true];
         loaded.muted[0] = true;
-        let mut view = loaded.capture("Second".into(), ColumnGrid::default());
+        let mut view = loaded.capture("Second".into(), LaneGrid::default());
         // Saved when the song listed its parts the other way round, and with a part since gone.
         view.parts.reverse();
         view.parts.push(views::PartSetting {
@@ -9324,7 +9307,7 @@ mod tests {
             played: true,
             muted: false,
             solo: false,
-            column: 0,
+            lane: 0,
             color: None,
         });
         loaded.reset();
@@ -9353,7 +9336,7 @@ mod tests {
     }
 
     #[test]
-    fn show_every_part_alone_hides_the_parts_own_columns_and_keeps_the_roles() {
+    fn show_every_part_alone_hides_the_parts_own_lanes_and_keeps_the_roles() {
         let mut loaded = two_parts();
         let played = loaded.played.clone();
         let shown = |loaded: &Loaded| {
@@ -9372,10 +9355,10 @@ mod tests {
             Every::Beside,
             "a song opens with every part falling"
         );
-        assert_eq!(shown(&loaded), (true, played.clone()), "beside the columns");
+        assert_eq!(shown(&loaded), (true, played.clone()), "beside the lanes");
         loaded.set_every(Every::Alone);
         assert_eq!(loaded.every(), Every::Alone);
-        assert_eq!(shown(&loaded), (true, Vec::new()), "the every column alone");
+        assert_eq!(shown(&loaded), (true, Vec::new()), "the every lane alone");
         assert_eq!(loaded.played, played, "the roles are kept");
         loaded.reset();
         assert_eq!(loaded.every(), Every::Beside, "a reset goes back to it");
@@ -9388,15 +9371,15 @@ mod tests {
             loaded.played.clone(),
             loaded.muted.clone(),
             loaded.solo.clone(),
-            (loaded.column.clone(), loaded.columns),
+            (loaded.lane.clone(), loaded.lanes),
         );
         loaded.played[1] = true;
         loaded.muted[1] = true;
         loaded.solo[0] = true;
-        loaded.columns = 3;
-        loaded.column[1] = 2;
-        loaded.drum_muted[DrumLane::Kick as usize] = true;
-        loaded.drum_solo[DrumLane::Snare as usize] = true;
+        loaded.lanes = 3;
+        loaded.lane[1] = 2;
+        loaded.drum_muted[DrumTrack::Kick as usize] = true;
+        loaded.drum_solo[DrumTrack::Snare as usize] = true;
         loaded.cursor = Some(1);
         loaded.toggle_play_all();
         assert!(!loaded.play_all);
@@ -9408,7 +9391,7 @@ mod tests {
                 loaded.played,
                 loaded.muted,
                 loaded.solo,
-                (loaded.column, loaded.columns)
+                (loaded.lane, loaded.lanes)
             ),
             opened
         );
@@ -9442,10 +9425,10 @@ mod tests {
     }
 
     #[test]
-    fn show_every_part_adds_a_column_and_keeps_the_roles() {
+    fn show_every_part_adds_a_lane_and_keeps_the_roles() {
         let mut loaded = two_parts();
         let practice = Practice::default();
-        // The parts played, and whether the every column shows.
+        // The parts played, and whether the every lane shows.
         let shown = |l: &Loaded| {
             let shown = l.shown(
                 &practice,
@@ -9455,7 +9438,7 @@ mod tests {
                 false,
                 (false, false, false),
             );
-            (shown.played.to_vec(), shown.every, shown.columns)
+            (shown.played.to_vec(), shown.every, shown.lanes)
         };
         // From the first part played, every part not falling.
         loaded.set_every(Every::Off);
@@ -9465,7 +9448,7 @@ mod tests {
         assert_eq!(
             shown(&loaded),
             (vec![true, false], true, 1),
-            "a column of its own, the roles shown on the others"
+            "a lane of its own, the roles shown on the others"
         );
         // The roles change as usual meanwhile, and stay when it ends.
         assert!(loaded.set_played(1, true));
@@ -9533,17 +9516,17 @@ mod tests {
     }
 
     #[test]
-    fn a_view_puts_back_the_shape_its_columns_stood_in() {
-        let view = |columns: u8, row_columns: u8| views::View {
+    fn a_view_puts_back_the_shape_its_lanes_stood_in() {
+        let view = |lanes: u8, row_lanes: u8| views::View {
             name: "View 1".into(),
             by_channel: false,
-            columns,
-            row_columns,
+            lanes,
+            row_lanes,
             grid: Vec::new(),
-            column_names: Vec::new(),
-            column_hidden: Vec::new(),
+            lane_names: Vec::new(),
+            lane_hidden: Vec::new(),
             parts: Vec::new(),
-            lyrics_column: 0,
+            lyrics_lane: 0,
             lyrics_place: views::LyricsPlaceSetting::Default,
             drum_muted: Vec::new(),
             drum_solo: Vec::new(),
@@ -9552,7 +9535,7 @@ mod tests {
         let mut saved = view(5, 0);
         saved.grid = vec![3, 2];
         assert_eq!(view_grid(&saved).rows(), [3, 2], "the shape it saved");
-        // A view saved before the grid was stands its columns in the width it saved instead.
+        // A view saved before the grid was stands its lanes in the width it saved instead.
         assert_eq!(view_grid(&view(3, 2)).rows(), [2, 1]);
         assert_eq!(view_grid(&view(3, 0)).rows(), [3], "one row");
         assert_eq!(view_grid(&view(9, 0)).rows(), [3, 3, 3]);
@@ -9563,203 +9546,174 @@ mod tests {
             [3, 3, 3],
             "nine rows of one is too many"
         );
-        // The grid is made to hold the view's own columns, so the two cannot disagree.
+        // The grid is made to hold the view's own lanes, so the two cannot disagree.
         let mut odd = view(4, 0);
         odd.grid = vec![3, 3, 3];
-        assert_eq!(view_grid(&odd).columns(), 4);
+        assert_eq!(view_grid(&odd).lanes(), 4);
     }
 
     #[test]
-    fn a_column_chip_steps_through_every_column_there_is() {
+    fn a_lane_chip_steps_through_every_lane_there_is() {
         let mut loaded = two_parts();
-        loaded.step_column(0, false);
-        assert_eq!(loaded.column, [0, 0], "one column: nowhere to go");
-        loaded.columns = 3;
-        loaded.step_column(0, false);
-        assert_eq!(loaded.column, [1, 0], "the next column");
-        loaded.step_column(0, false);
+        loaded.step_lane(0, false);
+        assert_eq!(loaded.lane, [0, 0], "one lane: nowhere to go");
+        loaded.lanes = 3;
+        loaded.step_lane(0, false);
+        assert_eq!(loaded.lane, [1, 0], "the next lane");
+        loaded.step_lane(0, false);
+        assert_eq!(loaded.lane, [2, 0], "the third lane, empty though it is");
+        loaded.step_lane(0, false);
+        assert_eq!(loaded.lane, [0, 0], "from the last lane back to the first");
+        assert_eq!(loaded.lanes, 3, "a click makes no lane");
+        loaded.step_lane(1, true);
+        assert_eq!(loaded.lane, [0, 2], "the wheel down steps back");
+        loaded.step_lane(5, false);
+        assert_eq!(loaded.lane, [0, 2], "no such part: nothing moves");
+    }
+
+    #[test]
+    fn a_lane_pickers_cell_puts_what_the_chip_stands_for_on_that_lane() {
+        let mut loaded = two_parts();
+        loaded.lanes = 3;
+        loaded.put_on_lane(0, 2);
+        assert_eq!(loaded.lane, [2, 0], "straight there, with no step between");
+        loaded.put_on_lane(0, 0);
+        assert_eq!(loaded.lane, [0, 0], "and straight back");
+        loaded.put_on_lane(0, 3);
         assert_eq!(
-            loaded.column,
-            [2, 0],
-            "the third column, empty though it is"
-        );
-        loaded.step_column(0, false);
-        assert_eq!(
-            loaded.column,
+            loaded.lane,
             [0, 0],
-            "from the last column back to the first"
+            "a lane there is not: the picker offers none, and nothing moves"
         );
-        assert_eq!(loaded.columns, 3, "a click makes no column");
-        loaded.step_column(1, true);
-        assert_eq!(loaded.column, [0, 2], "the wheel down steps back");
-        loaded.step_column(5, false);
-        assert_eq!(loaded.column, [0, 2], "no such part: nothing moves");
+        loaded.put_on_lane(5, 1);
+        assert_eq!(loaded.lane, [0, 0], "no such part: nothing moves");
+        assert_eq!(loaded.lanes, 3, "a cell makes no lane");
+        loaded.put_lyrics_on_lane(2);
+        assert_eq!(loaded.lyrics_lane, 2, "the Lyrics line moves the same way");
+        loaded.put_lyrics_on_lane(9);
+        assert_eq!(loaded.lyrics_lane, 2, "and stays where it is past the last");
     }
 
     #[test]
-    fn a_column_pickers_cell_puts_what_the_chip_stands_for_on_that_column() {
+    fn the_grid_is_never_smaller_than_the_lanes_in_use() {
         let mut loaded = two_parts();
-        loaded.columns = 3;
-        loaded.put_on_column(0, 2);
-        assert_eq!(
-            loaded.column,
-            [2, 0],
-            "straight there, with no step between"
-        );
-        loaded.put_on_column(0, 0);
-        assert_eq!(loaded.column, [0, 0], "and straight back");
-        loaded.put_on_column(0, 3);
-        assert_eq!(
-            loaded.column,
-            [0, 0],
-            "a column there is not: the picker offers none, and nothing moves"
-        );
-        loaded.put_on_column(5, 1);
-        assert_eq!(loaded.column, [0, 0], "no such part: nothing moves");
-        assert_eq!(loaded.columns, 3, "a cell makes no column");
-        loaded.put_lyrics_on_column(2);
-        assert_eq!(
-            loaded.lyrics_column, 2,
-            "the Lyrics line moves the same way"
-        );
-        loaded.put_lyrics_on_column(9);
-        assert_eq!(
-            loaded.lyrics_column, 2,
-            "and stays where it is past the last"
-        );
-    }
-
-    #[test]
-    fn the_grid_is_never_smaller_than_the_columns_in_use() {
-        let mut loaded = two_parts();
-        assert_eq!(loaded.set_columns(4, false), Ok(()));
-        loaded.column = vec![3, 0];
-        assert_eq!(loaded.columns_in_use(), 4, "a part stands on column 4");
+        assert_eq!(loaded.set_lanes(4, false), Ok(()));
+        loaded.lane = vec![3, 0];
+        assert_eq!(loaded.lanes_in_use(), 4, "a part stands on lane 4");
         assert!(
-            loaded.set_columns(2, false).is_err(),
-            "a smaller grid is refused rather than losing the column"
+            loaded.set_lanes(2, false).is_err(),
+            "a smaller grid is refused rather than losing the lane"
         );
-        assert_eq!(loaded.columns, 4, "nothing changed");
-        assert_eq!(loaded.set_columns(9, false), Ok(()), "a bigger one is fine");
+        assert_eq!(loaded.lanes, 4, "nothing changed");
+        assert_eq!(loaded.set_lanes(9, false), Ok(()), "a bigger one is fine");
         assert_eq!(
-            loaded.set_columns(4, false),
+            loaded.set_lanes(4, false),
             Ok(()),
             "and back to what is used"
         );
         // A right-click takes them away all the same, moving the parts as Alt+- does.
-        assert_eq!(loaded.set_columns(2, true), Ok(()));
-        assert_eq!(loaded.columns, 2);
+        assert_eq!(loaded.set_lanes(2, true), Ok(()));
+        assert_eq!(loaded.lanes, 2);
         assert!(
-            loaded.column.iter().all(|&column| column < loaded.columns),
-            "no part is left past the columns"
+            loaded.lane.iter().all(|&lane| lane < loaded.lanes),
+            "no part is left past the lanes"
         );
     }
 
     #[test]
-    fn the_columns_in_use_count_the_lyrics_and_stop_at_the_columns_there_are() {
+    fn the_lanes_in_use_count_the_lyrics_and_stop_at_the_lanes_there_are() {
         let mut loaded = two_parts();
-        assert_eq!(loaded.columns_in_use(), 1, "everything on the first column");
-        assert_eq!(loaded.set_columns(4, false), Ok(()));
-        loaded.column = vec![0, 2];
-        assert_eq!(loaded.columns_in_use(), 3);
-        loaded.column = vec![0, 0];
+        assert_eq!(loaded.lanes_in_use(), 1, "everything on the first lane");
+        assert_eq!(loaded.set_lanes(4, false), Ok(()));
+        loaded.lane = vec![0, 2];
+        assert_eq!(loaded.lanes_in_use(), 3);
+        loaded.lane = vec![0, 0];
         assert_eq!(
-            loaded.columns_in_use(),
+            loaded.lanes_in_use(),
             1,
-            "the song of this test has no lyrics, so its column counts for nothing"
+            "the song of this test has no lyrics, so its lane counts for nothing"
         );
     }
 
     #[test]
-    fn a_part_past_the_columns_steps_and_rotates_from_the_one_it_falls_on() {
+    fn a_part_past_the_lanes_steps_and_rotates_from_the_one_it_falls_on() {
         let mut loaded = two_parts();
-        assert_eq!(loaded.set_columns(4, false), Ok(()));
-        loaded.column = vec![3, 0];
-        assert_eq!(loaded.set_columns(2, true), Ok(()));
-        loaded.column = vec![3, 0];
-        loaded.step_column(0, false);
+        assert_eq!(loaded.set_lanes(4, false), Ok(()));
+        loaded.lane = vec![3, 0];
+        assert_eq!(loaded.set_lanes(2, true), Ok(()));
+        loaded.lane = vec![3, 0];
+        loaded.step_lane(0, false);
         assert_eq!(
-            loaded.column[0], 0,
-            "it falls on the last column, so the step is from there"
+            loaded.lane[0], 0,
+            "it falls on the last lane, so the step is from there"
         );
-        loaded.column = vec![3, 0];
-        assert_eq!(loaded.rotate_columns(false), Ok(()));
+        loaded.lane = vec![3, 0];
+        assert_eq!(loaded.rotate_lanes(false), Ok(()));
         assert_eq!(
-            loaded.column[0], 0,
-            "rotating settles it onto the columns drawn"
+            loaded.lane[0], 0,
+            "rotating settles it onto the lanes drawn"
         );
     }
 
     #[test]
-    fn shift_right_click_puts_a_part_alone_on_a_new_column_and_plays_it() {
+    fn shift_right_click_puts_a_part_alone_on_a_new_lane_and_plays_it() {
         let mut loaded = two_parts();
         loaded.play_only(0);
-        assert_eq!(loaded.new_column(1), Ok(()));
-        assert_eq!((loaded.column.as_slice(), loaded.columns), (&[0, 1][..], 2));
+        assert_eq!(loaded.new_lane(1), Ok(()));
+        assert_eq!((loaded.lane.as_slice(), loaded.lanes), (&[0, 1][..], 2));
         assert_eq!(loaded.played, [true, true], "only a part played falls");
         loaded.set_played(1, false);
         assert_eq!(
-            loaded.new_column(1),
+            loaded.new_lane(1),
             Ok(()),
-            "alone on the last column, not played: played"
+            "alone on the last lane, not played: played"
         );
-        assert_eq!(
-            (loaded.played[1], loaded.columns),
-            (true, 2),
-            "no column made"
-        );
+        assert_eq!((loaded.played[1], loaded.lanes), (true, 2), "no lane made");
         assert!(
-            loaded.new_column(1).is_err(),
-            "alone on the last column already"
+            loaded.new_lane(1).is_err(),
+            "alone on the last lane already"
         );
-        assert_eq!(loaded.new_column(0), Ok(()));
+        assert_eq!(loaded.new_lane(0), Ok(()));
         assert_eq!(
-            (loaded.column.as_slice(), loaded.columns),
+            (loaded.lane.as_slice(), loaded.lanes),
             (&[2, 1][..], 3),
-            "the first column is left empty"
+            "the first lane is left empty"
         );
-        assert!(loaded.new_column(7).is_err(), "no such part");
-        loaded.columns = Screen::MAX_COLUMNS;
-        let last = Screen::MAX_COLUMNS - 1;
-        loaded.column = vec![0, last];
+        assert!(loaded.new_lane(7).is_err(), "no such part");
+        loaded.lanes = Screen::MAX_LANES;
+        let last = Screen::MAX_LANES - 1;
+        loaded.lane = vec![0, last];
         loaded.played = vec![true, true];
-        assert!(
-            loaded.new_column(0).is_err(),
-            "as many columns as there can be"
-        );
-        assert_eq!(loaded.column, [0, last], "and nothing moves");
+        assert!(loaded.new_lane(0).is_err(), "as many lanes as there can be");
+        assert_eq!(loaded.lane, [0, last], "and nothing moves");
     }
 
     #[test]
-    fn a_part_played_alone_in_its_column_leaves_the_other_columns() {
+    fn a_part_played_alone_in_its_lane_leaves_the_other_lanes() {
         let mut loaded = two_parts();
         loaded.set_played(0, true);
         loaded.set_played(1, true);
-        loaded.play_alone_in_column(1);
+        loaded.play_alone_in_lane(1);
         assert_eq!(
             loaded.played,
             [false, true],
-            "one column: the other part goes"
+            "one lane: the other part goes"
         );
         assert_eq!(loaded.cursor, Some(1));
-        loaded.columns = 2;
-        loaded.column = vec![0, 1];
+        loaded.lanes = 2;
+        loaded.lane = vec![0, 1];
         loaded.set_played(0, true);
-        loaded.play_alone_in_column(1);
-        assert_eq!(
-            loaded.played,
-            [true, true],
-            "a part on another column stays"
-        );
-        loaded.column = vec![1, 1];
+        loaded.play_alone_in_lane(1);
+        assert_eq!(loaded.played, [true, true], "a part on another lane stays");
+        loaded.lane = vec![1, 1];
         loaded.set_played(1, false);
-        loaded.play_alone_in_column(1);
+        loaded.play_alone_in_lane(1);
         assert_eq!(
             loaded.played,
             [false, true],
             "not played: played, the other taken off"
         );
-        loaded.play_alone_in_column(7);
+        loaded.play_alone_in_lane(7);
         assert_eq!(
             loaded.played,
             [false, true],
@@ -9768,27 +9722,27 @@ mod tests {
     }
 
     #[test]
-    fn a_new_column_is_the_last_one_when_no_part_is_played_there() {
+    fn a_new_lane_is_the_last_one_when_no_part_is_played_there() {
         let mut loaded = two_parts();
-        loaded.columns = 3;
-        loaded.column = vec![0, 2];
+        loaded.lanes = 3;
+        loaded.lane = vec![0, 2];
         loaded.played = vec![true, false];
-        assert_eq!(loaded.new_column(0), Ok(()));
+        assert_eq!(loaded.new_lane(0), Ok(()));
         assert_eq!(
-            (loaded.column.as_slice(), loaded.columns),
+            (loaded.lane.as_slice(), loaded.lanes),
             (&[2, 2][..], 3),
-            "onto the last column, as its only part is not played"
+            "onto the last lane, as its only part is not played"
         );
         assert!(loaded.played[0]);
-        // The last column has a part played on it: a column is made.
+        // The last lane has a part played on it: a lane is made.
         loaded.set_played(1, true);
-        loaded.column = vec![0, 2];
-        assert_eq!(loaded.new_column(0), Ok(()));
-        assert_eq!((loaded.column.as_slice(), loaded.columns), (&[3, 2][..], 4));
+        loaded.lane = vec![0, 2];
+        assert_eq!(loaded.new_lane(0), Ok(()));
+        assert_eq!((loaded.lane.as_slice(), loaded.lanes), (&[3, 2][..], 4));
     }
 
     #[test]
-    fn a_part_put_on_a_new_column_in_show_every_part_is_played() {
+    fn a_part_put_on_a_new_lane_in_show_every_part_is_played() {
         // From the first part played, every part falling.
         let first_played = || {
             let mut loaded = two_parts();
@@ -9797,51 +9751,51 @@ mod tests {
         };
         let mut loaded = first_played();
         assert!(loaded.play_all);
-        assert_eq!(loaded.new_column(1), Ok(()));
+        assert_eq!(loaded.new_lane(1), Ok(()));
         loaded.toggle_play_all();
         assert_eq!(loaded.played, [true, true], "played after it ends too");
-        // Alone on the last column and falling only because every part does: played, not refused.
+        // Alone on the last lane and falling only because every part does: played, not refused.
         let mut loaded = first_played();
-        loaded.columns = 2;
-        loaded.column = vec![0, 1];
-        assert_eq!(loaded.new_column(1), Ok(()));
-        assert_eq!(loaded.columns, 2, "no column made");
+        loaded.lanes = 2;
+        loaded.lane = vec![0, 1];
+        assert_eq!(loaded.new_lane(1), Ok(()));
+        assert_eq!(loaded.lanes, 2, "no lane made");
         loaded.toggle_play_all();
         assert_eq!(loaded.played, [true, true]);
     }
 
     #[test]
-    fn fewer_columns_takes_the_rightmost_empty_one_or_merges_the_last() {
+    fn fewer_lanes_takes_the_rightmost_empty_one_or_merges_the_last() {
         let mut loaded = two_parts();
-        assert!(loaded.remove_column().is_err(), "one column at least");
-        // Four columns, parts on the first and the third: the fourth goes, then the second.
-        loaded.columns = 4;
-        loaded.column = vec![0, 2];
-        assert_eq!(loaded.remove_column(), Ok(()));
-        assert_eq!((loaded.column.as_slice(), loaded.columns), (&[0, 2][..], 3));
-        assert_eq!(loaded.remove_column(), Ok(()));
+        assert!(loaded.remove_lane().is_err(), "one lane at least");
+        // Four lanes, parts on the first and the third: the fourth goes, then the second.
+        loaded.lanes = 4;
+        loaded.lane = vec![0, 2];
+        assert_eq!(loaded.remove_lane(), Ok(()));
+        assert_eq!((loaded.lane.as_slice(), loaded.lanes), (&[0, 2][..], 3));
+        assert_eq!(loaded.remove_lane(), Ok(()));
         assert_eq!(
-            (loaded.column.as_slice(), loaded.columns),
+            (loaded.lane.as_slice(), loaded.lanes),
             (&[0, 1][..], 2),
             "the empty second closes up"
         );
-        assert_eq!(loaded.remove_column(), Ok(()));
+        assert_eq!(loaded.remove_lane(), Ok(()));
         assert_eq!(
-            (loaded.column.as_slice(), loaded.columns),
+            (loaded.lane.as_slice(), loaded.lanes),
             (&[0, 0][..], 1),
             "none empty: the last joins the one before"
         );
-        // An empty first column goes too, the rest moving left.
-        loaded.columns = 3;
-        loaded.column = vec![1, 2];
-        assert_eq!(loaded.remove_column(), Ok(()));
-        assert_eq!((loaded.column.as_slice(), loaded.columns), (&[0, 1][..], 2));
-        assert_eq!(loaded.add_column(), Ok(()));
-        assert_eq!(loaded.columns, 3, "more columns: an empty one at the right");
+        // An empty first lane goes too, the rest moving left.
+        loaded.lanes = 3;
+        loaded.lane = vec![1, 2];
+        assert_eq!(loaded.remove_lane(), Ok(()));
+        assert_eq!((loaded.lane.as_slice(), loaded.lanes), (&[0, 1][..], 2));
+        assert_eq!(loaded.add_lane(), Ok(()));
+        assert_eq!(loaded.lanes, 3, "more lanes: an empty one at the right");
     }
 
     #[test]
-    fn the_lyrics_line_moves_among_the_columns_and_keeps_one_of_its_own() {
+    fn the_lyrics_line_moves_among_the_lanes_and_keeps_one_of_its_own() {
         let mut loaded = two_parts();
         let mut song = (*loaded.song).clone();
         song.lyrics = vec![pm_song::LyricLine {
@@ -9860,149 +9814,145 @@ mod tests {
         assert!(loaded.singing(1_200_000));
         assert!(!loaded.singing(2_000_000));
         loaded.play_only(0);
-        // One column: a column of their own is made, right of the part's.
-        assert_eq!(loaded.lyrics_new_column(), Ok(()));
-        assert_eq!((loaded.columns, loaded.lyrics_column), (2, 1));
-        // Already alone on the last: no column more.
-        assert_eq!(loaded.lyrics_new_column(), Ok(()));
-        assert_eq!(loaded.columns, 2);
-        // The chip steps round the columns.
-        loaded.step_lyrics_column();
-        assert_eq!(loaded.lyrics_column, 0);
-        loaded.step_lyrics_column();
-        assert_eq!(loaded.lyrics_column, 1);
+        // One lane: a lane of their own is made, right of the part's.
+        assert_eq!(loaded.lyrics_new_lane(), Ok(()));
+        assert_eq!((loaded.lanes, loaded.lyrics_lane), (2, 1));
+        // Already alone on the last: no lane more.
+        assert_eq!(loaded.lyrics_new_lane(), Ok(()));
+        assert_eq!(loaded.lanes, 2);
+        // The chip steps round the lanes.
+        loaded.step_lyrics_lane();
+        assert_eq!(loaded.lyrics_lane, 0);
+        loaded.step_lyrics_lane();
+        assert_eq!(loaded.lyrics_lane, 1);
         // Rotating takes them along.
-        assert_eq!(loaded.rotate_columns(false), Ok(()));
-        assert_eq!((loaded.column[0], loaded.lyrics_column), (1, 0));
-        assert_eq!(loaded.rotate_columns(true), Ok(()));
-        // A third column, empty, goes before theirs; then theirs joins the one before it.
-        assert_eq!(loaded.add_column(), Ok(()));
-        assert_eq!(loaded.remove_column(), Ok(()));
-        assert_eq!((loaded.columns, loaded.lyrics_column), (2, 1));
-        assert_eq!(loaded.remove_column(), Ok(()));
-        assert_eq!((loaded.columns, loaded.lyrics_column), (1, 0));
-        // A view keeps their column.
-        assert_eq!(loaded.lyrics_new_column(), Ok(()));
-        let view = loaded.capture("Words".into(), ColumnGrid::default());
-        assert_eq!(view.lyrics_column, 1);
+        assert_eq!(loaded.rotate_lanes(false), Ok(()));
+        assert_eq!((loaded.lane[0], loaded.lyrics_lane), (1, 0));
+        assert_eq!(loaded.rotate_lanes(true), Ok(()));
+        // A third lane, empty, goes before theirs; then theirs joins the one before it.
+        assert_eq!(loaded.add_lane(), Ok(()));
+        assert_eq!(loaded.remove_lane(), Ok(()));
+        assert_eq!((loaded.lanes, loaded.lyrics_lane), (2, 1));
+        assert_eq!(loaded.remove_lane(), Ok(()));
+        assert_eq!((loaded.lanes, loaded.lyrics_lane), (1, 0));
+        // A view keeps their lane.
+        assert_eq!(loaded.lyrics_new_lane(), Ok(()));
+        let view = loaded.capture("Words".into(), LaneGrid::default());
+        assert_eq!(view.lyrics_lane, 1);
         loaded.reset();
-        assert_eq!(loaded.lyrics_column, 0, "reset puts them back on the first");
+        assert_eq!(loaded.lyrics_lane, 0, "reset puts them back on the first");
         loaded.apply(&view);
-        assert_eq!((loaded.columns, loaded.lyrics_column), (2, 1));
+        assert_eq!((loaded.lanes, loaded.lyrics_lane), (2, 1));
         assert!(loaded.shows(&view));
     }
 
     #[test]
-    fn a_column_taken_away_gives_its_name_to_the_next_column_added() {
+    fn a_lane_taken_away_gives_its_name_to_the_next_lane_added() {
         let mut loaded = two_parts();
-        loaded.name_column(0, " Melody ");
-        assert_eq!(loaded.column_name(0), "Melody", "trimmed");
-        assert_eq!(loaded.add_column(), Ok(()));
-        assert_eq!(loaded.add_column(), Ok(()));
-        loaded.name_column(1, "Left hand");
-        loaded.name_column(2, "Bass");
-        loaded.column = vec![0, 1];
+        loaded.name_lane(0, " Melody ");
+        assert_eq!(loaded.lane_name(0), "Melody", "trimmed");
+        assert_eq!(loaded.add_lane(), Ok(()));
+        assert_eq!(loaded.add_lane(), Ok(()));
+        loaded.name_lane(1, "Left hand");
+        loaded.name_lane(2, "Bass");
+        loaded.lane = vec![0, 1];
         // The third is empty and goes, then the second, whose part joins the first.
-        assert_eq!(loaded.remove_column(), Ok(()));
-        assert_eq!(loaded.remove_column(), Ok(()));
-        assert_eq!(loaded.current_column_names(), ["Melody"]);
-        assert_eq!(loaded.add_column(), Ok(()));
+        assert_eq!(loaded.remove_lane(), Ok(()));
+        assert_eq!(loaded.remove_lane(), Ok(()));
+        assert_eq!(loaded.current_lane_names(), ["Melody"]);
+        assert_eq!(loaded.add_lane(), Ok(()));
         assert_eq!(
-            loaded.column_name(1),
+            loaded.lane_name(1),
             "Left hand",
             "the last taken away comes back first"
         );
-        assert_eq!(loaded.add_column(), Ok(()));
-        assert_eq!(loaded.column_name(2), "Bass");
-        assert_eq!(loaded.add_column(), Ok(()));
-        assert_eq!(loaded.column_name(3), "", "none left to give back");
-        loaded.name_column(9, "Nowhere");
-        assert_eq!(
-            loaded.current_column_names().len(),
-            4,
-            "no column 10 to name"
-        );
+        assert_eq!(loaded.add_lane(), Ok(()));
+        assert_eq!(loaded.lane_name(2), "Bass");
+        assert_eq!(loaded.add_lane(), Ok(()));
+        assert_eq!(loaded.lane_name(3), "", "none left to give back");
+        loaded.name_lane(9, "Nowhere");
+        assert_eq!(loaded.current_lane_names().len(), 4, "no lane 10 to name");
         loaded.reset();
-        assert_eq!(loaded.current_column_names(), [""], "reset forgets them");
-        assert_eq!(loaded.add_column(), Ok(()));
-        assert_eq!(loaded.column_name(1), "");
+        assert_eq!(loaded.current_lane_names(), [""], "reset forgets them");
+        assert_eq!(loaded.add_lane(), Ok(()));
+        assert_eq!(loaded.lane_name(1), "");
     }
 
     #[test]
-    fn a_name_moves_with_its_column_and_a_view_keeps_it() {
+    fn a_name_moves_with_its_lane_and_a_view_keeps_it() {
         let mut loaded = two_parts();
-        loaded.columns = 3;
-        loaded.column = vec![0, 2];
-        loaded.name_column(0, "Right");
-        loaded.name_column(2, "Left");
-        assert_eq!(loaded.rotate_columns(false), Ok(()));
-        assert_eq!(loaded.current_column_names(), ["Left", "Right", ""]);
-        let view = loaded.capture("Hands".into(), ColumnGrid::default());
-        assert_eq!(view.column_names, ["Left", "Right", ""]);
-        loaded.name_column(0, "Other");
+        loaded.lanes = 3;
+        loaded.lane = vec![0, 2];
+        loaded.name_lane(0, "Right");
+        loaded.name_lane(2, "Left");
+        assert_eq!(loaded.rotate_lanes(false), Ok(()));
+        assert_eq!(loaded.current_lane_names(), ["Left", "Right", ""]);
+        let view = loaded.capture("Hands".into(), LaneGrid::default());
+        assert_eq!(view.lane_names, ["Left", "Right", ""]);
+        loaded.name_lane(0, "Other");
         assert!(!loaded.shows(&view), "a name changed since");
         loaded.reset();
         loaded.apply(&view);
-        assert_eq!(loaded.current_column_names(), ["Left", "Right", ""]);
+        assert_eq!(loaded.current_lane_names(), ["Left", "Right", ""]);
         assert!(loaded.shows(&view));
         loaded.reset();
         assert!(
             loaded
-                .capture("Plain".into(), ColumnGrid::default())
-                .column_names
+                .capture("Plain".into(), LaneGrid::default())
+                .lane_names
                 .is_empty(),
             "no names: none saved"
         );
     }
 
     #[test]
-    fn rotating_the_columns_moves_every_part_one_column_round() {
+    fn rotating_the_lanes_moves_every_part_one_lane_round() {
         let mut loaded = two_parts();
         assert!(
-            loaded.rotate_columns(false).is_err(),
-            "one column: nothing to rotate"
+            loaded.rotate_lanes(false).is_err(),
+            "one lane: nothing to rotate"
         );
-        // Three columns, the parts on the first and the third, the second empty.
-        loaded.columns = 3;
-        loaded.column = vec![0, 2];
-        assert_eq!(loaded.rotate_columns(false), Ok(()));
+        // Three lanes, the parts on the first and the third, the second empty.
+        loaded.lanes = 3;
+        loaded.lane = vec![0, 2];
+        assert_eq!(loaded.rotate_lanes(false), Ok(()));
         assert_eq!(
-            (loaded.column.as_slice(), loaded.columns),
+            (loaded.lane.as_slice(), loaded.lanes),
             (&[1, 0][..], 3),
-            "1 to 2, 3 to 1, and the empty column moves to 3"
+            "1 to 2, 3 to 1, and the empty lane moves to 3"
         );
-        assert_eq!(loaded.rotate_columns(true), Ok(()));
-        assert_eq!(loaded.column, [0, 2], "back undoes it");
-        assert_eq!(loaded.rotate_columns(true), Ok(()));
-        assert_eq!(loaded.column, [2, 1], "1 to 3, 3 to 2");
+        assert_eq!(loaded.rotate_lanes(true), Ok(()));
+        assert_eq!(loaded.lane, [0, 2], "back undoes it");
+        assert_eq!(loaded.rotate_lanes(true), Ok(()));
+        assert_eq!(loaded.lane, [2, 1], "1 to 3, 3 to 2");
     }
 
     #[test]
-    fn the_command_line_places_parts_on_columns() {
+    fn the_command_line_places_parts_on_lanes() {
         let mut loaded = two_parts();
-        loaded.place_columns(1, &[(1, 2)], None);
-        assert_eq!((loaded.column.as_slice(), loaded.columns), (&[0, 2][..], 3));
+        loaded.place_lanes(1, &[(1, 2)], None);
+        assert_eq!((loaded.lane.as_slice(), loaded.lanes), (&[0, 2][..], 3));
         let mut loaded = two_parts();
-        loaded.place_columns(4, &[(0, 1), (9, 3)], None);
+        loaded.place_lanes(4, &[(0, 1), (9, 3)], None);
         assert_eq!(
-            (loaded.column.as_slice(), loaded.columns),
+            (loaded.lane.as_slice(), loaded.lanes),
             (&[1, 0][..], 4),
             "a part past the list is left out"
         );
         let mut loaded = two_parts();
-        loaded.place_columns(1, &[], Some(2));
+        loaded.place_lanes(1, &[], Some(2));
         assert_eq!(
-            (loaded.columns, loaded.lyrics_column),
+            (loaded.lanes, loaded.lyrics_lane),
             (3, 2),
-            "the lyrics' column counts"
+            "the lyrics' lane counts"
         );
     }
 
     #[test]
-    fn a_drum_lane_mutes_and_solos_its_drum_keys_in_every_part() {
+    fn a_drum_track_mutes_and_solos_its_drum_keys_in_every_part() {
         let mut loaded = two_parts();
         let mutes = pm_audio::Mutes::default();
-        let (kick, snare) = (DrumLane::Kick as usize, DrumLane::Snare as usize);
+        let (kick, snare) = (DrumTrack::Kick as usize, DrumTrack::Snare as usize);
         loaded.drum_muted[kick] = true;
         set_mutes(&mutes, &loaded);
         assert!(mutes.is_drum_key_muted(36) && mutes.is_drum_key_muted(35));
@@ -10020,8 +9970,8 @@ mod tests {
             false,
             (true, true, false),
         );
-        assert!(shown.muted_lanes[kick] && !shown.muted_lanes[snare]);
-        assert!(shown.solo_lanes[snare]);
+        assert!(shown.muted_tracks[kick] && !shown.muted_tracks[snare]);
+        assert!(shown.solo_tracks[snare]);
     }
 
     #[test]
@@ -10065,7 +10015,7 @@ mod tests {
         assert_eq!(lines[0].icon_color, custom);
 
         // Saved in a view, cleared on reset, restored on apply, and tracked by shows().
-        let view = loaded.capture("Colored".into(), ColumnGrid::default());
+        let view = loaded.capture("Colored".into(), LaneGrid::default());
         assert_eq!(view.parts[0].color, Some(custom));
         assert_eq!(view.parts[1].color, None);
         assert!(loaded.shows(&view));
@@ -10198,7 +10148,7 @@ mod tests {
     }
 
     #[test]
-    fn column_mute_solo_and_hide_operate_per_column_and_save_in_views() {
+    fn lane_mute_solo_and_hide_operate_per_lane_and_save_in_views() {
         let song = Song::default();
         let parts = Parts::new(
             &song,
@@ -10221,49 +10171,49 @@ mod tests {
             ],
         );
         let mut loaded = Loaded::new(song, parts);
-        loaded.set_columns(2, false).unwrap();
+        loaded.set_lanes(2, false).unwrap();
         loaded.played = vec![true, true, true];
-        loaded.column = vec![0, 0, 1];
+        loaded.lane = vec![0, 0, 1];
 
-        assert_eq!(loaded.column_parts(0), vec![0, 1]);
-        assert_eq!(loaded.column_parts(1), vec![2]);
+        assert_eq!(loaded.lane_parts(0), vec![0, 1]);
+        assert_eq!(loaded.lane_parts(1), vec![2]);
 
-        // Mute column 0: mutes Piano and Organ, leaves Bass alone.
-        loaded.toggle_column_mute(0);
+        // Mute lane 0: mutes Piano and Organ, leaves Bass alone.
+        loaded.toggle_lane_mute(0);
         assert_eq!(loaded.muted, [true, true, false]);
-        assert!(loaded.column_muted(0));
-        assert!(!loaded.column_muted(1));
-        loaded.toggle_column_mute(0);
+        assert!(loaded.lane_muted(0));
+        assert!(!loaded.lane_muted(1));
+        loaded.toggle_lane_mute(0);
         assert_eq!(loaded.muted, [false, false, false]);
 
-        // Solo column 0: solos Piano and Organ, leaves Bass alone.
-        loaded.toggle_column_solo(0);
+        // Solo lane 0: solos Piano and Organ, leaves Bass alone.
+        loaded.toggle_lane_solo(0);
         assert_eq!(loaded.solo, [true, true, false]);
-        assert!(loaded.column_solo(0));
-        assert!(!loaded.column_solo(1));
-        loaded.toggle_column_solo(0);
+        assert!(loaded.lane_solo(0));
+        assert!(!loaded.lane_solo(1));
+        loaded.toggle_lane_solo(0);
         assert_eq!(loaded.solo, [false, false, false]);
 
-        // Hide column 1 without deleting it: keeps parts and column count, rotates with columns.
-        loaded.toggle_column_hidden(1);
-        assert_eq!(loaded.columns, 2);
-        assert!(!loaded.column_is_hidden(0));
-        assert!(loaded.column_is_hidden(1));
-        assert_eq!(loaded.column_parts(1), vec![2]);
+        // Hide lane 1 without deleting it: keeps parts and lane count, rotates with lanes.
+        loaded.toggle_lane_hidden(1);
+        assert_eq!(loaded.lanes, 2);
+        assert!(!loaded.lane_is_hidden(0));
+        assert!(loaded.lane_is_hidden(1));
+        assert_eq!(loaded.lane_parts(1), vec![2]);
 
         // Save and restore in a View.
-        let view = loaded.capture("Hidden Col 2".into(), ColumnGrid::of(2, 0));
-        assert_eq!(view.column_hidden, vec![false, true]);
-        loaded.toggle_column_hidden(1);
+        let view = loaded.capture("Hidden Col 2".into(), LaneGrid::of(2, 0));
+        assert_eq!(view.lane_hidden, vec![false, true]);
+        loaded.toggle_lane_hidden(1);
         assert!(!loaded.shows(&view));
         loaded.apply(&view);
         assert!(loaded.shows(&view));
-        assert!(loaded.column_is_hidden(1));
+        assert!(loaded.lane_is_hidden(1));
 
-        // Rotating columns carries the hidden flag with its column.
-        loaded.rotate_columns(false).unwrap();
-        assert!(loaded.column_is_hidden(0));
-        assert!(!loaded.column_is_hidden(1));
+        // Rotating lanes carries the hidden flag with its lane.
+        loaded.rotate_lanes(false).unwrap();
+        assert!(loaded.lane_is_hidden(0));
+        assert!(!loaded.lane_is_hidden(1));
     }
 
     #[test]

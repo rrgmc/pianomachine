@@ -83,7 +83,7 @@ Never try a change on the default ports (7370–7379) or with your own songs and
 tunes written for the pictures, and the spec that packs them), and draws each picture with
 `--screenshot` into a trial data folder under `target/`, with no packages, settings or views of
 yours, the bundled bank and `--locale en`. Each picture's options (the time, the parts, the
-columns, the panel) are in the script.
+lanes, the panel) are in the script.
 
 The PNGs are the same bytes for the same screen, so `git status` afterwards shows only the
 pictures whose look changed: look at those, and commit them. `task screenshots -- OUT_DIR` draws

@@ -32,7 +32,7 @@ The first design had one switch, where muting a part meant playing it. Trying it
 a part wants the original still sounding at first, so the two were separated.
 
 Notes covered by no part sound unless a part is soloed. They are never drawn, but for their drum
-hits with the lanes always shown, which fall as guides.
+hits with the tracks always shown, which fall as guides.
 
 ## A part can be soloed
 
@@ -130,10 +130,10 @@ file can be picked. It also shows what the curation changed.
 ## A song's parts can be saved as views, kept by the player
 
 **A view is a named setting of a song's parts that one click puts back: the grouping (curated or by
-channel), each part's play, mute and solo switches, any custom part colors, how many columns there are, the shape they
-stand in and the column each part falls on, and the drum lanes muted or soloed. The player saves as many as they like for a song, and they are the player's, kept
+channel), each part's play, mute and solo switches, any custom part colors, how many lanes there are, the shape they
+stand in and the lane each part falls on, and the drum tracks muted or soloed. The player saves as many as they like for a song, and they are the player's, kept
 in their views folder by the song's hash, never in the package** (2026-12-02). Setting up the same parts
-by hand every time a song is opened, such as "right hand, bass muted, drums on their own column", is
+by hand every time a song is opened, such as "right hand, bass muted, drums on their own lane", is
 the chore a view removes. A view stored in the package could be changed only by whoever builds it,
 and the player is the one who knows how they practice a song.
 
@@ -151,16 +151,16 @@ and the player is the one who knows how they practice a song.
   channel, a curated part by its name and its channels. If the song's parts have changed since the
   view was saved, the parts it no longer finds are left as they are and the view says it applied
   only in part, rather than failing.
-- **A view keeps the shape the columns stand in, not only how many there are** (2026-12-04).
-  The columns a row are the player's setting rather than the song's, so a view used to put its
-  columns back into whatever shape the song before it had left behind: a view of three columns put
+- **A view keeps the shape the lanes stand in, not only how many there are** (2026-12-04).
+  The lanes a row are the player's setting rather than the song's, so a view used to put its
+  lanes back into whatever shape the song before it had left behind: a view of three lanes put
   back while two stood on a row drew them two and one, a shape the picker itself could not pick,
-  and the player had made neither. A view written before this stands its columns on one row, and a
-  shape too wide or too tall for the picker is fitted as [adding a column
-  is](display.md#the-columns-and-the-columns-a-row-are-set-together-by-picking-a-shape-on-a-grid-picker).
+  and the player had made neither. A view written before this stands its lanes on one row, and a
+  shape too wide or too tall for the picker is fitted as [adding a lane
+  is](display.md#the-lanes-and-the-lanes-a-row-are-set-together-by-picking-a-shape-on-a-grid-picker).
 - **The views are a list over the song, opened with V or the Views button that starts the control
   strip** (2026-12-02; the button is under the Parts panel's rows since [the layout](interface.md#one-layout-for-the-mouse-and-for-touch)), as the MIDI port list is: a view is put back with a click or its number
-  (1–9) in the list. Shift, Ctrl and Alt with a number are already the parts' mute, solo and column,
+  (1–9) in the list. Shift, Ctrl and Alt with a number are already the parts' mute, solo and lane,
   so a view's number works inside the list, and the button comes first in the strip so a narrow
   window keeps it. The list is the views, then saving a new view; then importing and exporting,
   set apart by a rule (2026-12-02; the person found one run of lines confusing). The views folder
@@ -223,9 +223,9 @@ same file, and only when the same song's views change on both.
 
 ## Clicking a part's number picks it out on the screen
 
-**A click on a part's number in the Parts panel picks the part out twice, on every column it falls
-on, the every column included** (2026-12-03), and puts the cursor on the part as a click on its row
-does. With several columns and parts of similar colors, it answers "where is this part on the
+**A click on a part's number in the Parts panel picks the part out twice, on every lane it falls
+on, the every lane included** (2026-12-03), and puts the cursor on the part as a click on its row
+does. With several lanes and parts of similar colors, it answers "where is this part on the
 screen?" at a glance.
 
 - **Every other part fades back; the part itself is not drawn differently at all** (2026-12-03).
@@ -250,7 +250,7 @@ screen?" at a glance.
 **A right-click (or long press on a touch screen) on a part's number in the Parts panel opens a
 color picker under it, letting the player override the part's automatic kind color** (2026-12-05).
 A song with several parts of the same instrument family, or two lines the player wants sharply
-separated on a column, benefits from picking distinct colors by hand rather than living only with
+separated on a lane, benefits from picking distinct colors by hand rather than living only with
 the family's shades.
 
 - **Full HSV color picker with quick presets and Default**: a 2D saturation–value gradient field
@@ -258,7 +258,7 @@ the family's shades.
   of nine vivid quick-pick swatches, a live `#RRGGBB` preview, and a **Default** button to return
   to the automatic kind shade. Picking the part's own automatic shade clears the override rather
   than storing a redundant one, and clicking anywhere off the picker closes it.
-- **Saved in views, cleared by Reset**: custom part colors belong to the song's setup like columns
+- **Saved in views, cleared by Reset**: custom part colors belong to the song's setup like lanes
   and mutes, so a view captures them (as `#rrggbb` in each part's entry, omitted when default),
   restores them when applied, and marks the view changed (`*`) when a color differs. Reset returns
   every part to its automatic color.
