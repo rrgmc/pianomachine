@@ -4,7 +4,7 @@
 
 frame-songs = Músicas
 frame-parts = Partes
-frame-columns = Colunas
+frame-lanes = Pistas
 frame-every = Todas as partes
 frame-practice = Prática
 frame-view = Exibição
@@ -17,14 +17,14 @@ frame-loop-span = Repetir { $from }-{ $to }
 ## A lista de partes
 
 
-## Uma coluna estreita demais
+## Uma pista estreita demais
 
 screen-too-narrow-long = Estreita demais: alargue a janela
 screen-too-narrow-short = Estreita demais
 
-## A coluna própria que Mostrar todas acrescenta, à esquerda das outras
+## A pista própria que Mostrar todas acrescenta, à esquerda das outras
 
-screen-every-column = Todas as partes
+screen-every-lane = Todas as partes
 
 ## The name over each box of the grid that shows every part, by kind of instrument
 
@@ -132,10 +132,10 @@ panel-soft-colors = Cores mais suaves
 panel-soft-colors-hint = Cada cor de nota com 45% do brilho
 panel-note-strength = Força das notas
 panel-note-strength-hint = Triângulo na forte, clara na fraca
-panel-drum-lanes = Pads de bateria
-panel-drum-lanes-hint = A fila de pads sempre, não só sob a grade de todas as partes
-panel-column = Coluna { $column }
-panel-column-unnamed = Sem nome
+panel-drum-tracks = Pads de bateria
+panel-drum-tracks-hint = A fila de pads sempre, não só sob a grade de todas as partes
+panel-lane = Pista { $lane }
+panel-lane-unnamed = Sem nome
 panel-rename = Renomear
 panel-beat-lines = Linhas de tempo
 panel-hit-line = Linha de toque
@@ -143,9 +143,9 @@ panel-hit-line-hint = Toque quando a nota cruza a linha
 panel-every-grid = Todas as partes em grade
 panel-grid = Grade
 panel-grid-speed = Quadros e linhas na velocidade normal
-panel-grid-speed-hint = As notas caem como numa coluna; cada um mostra menos à frente
+panel-grid-speed-hint = As notas caem como numa pista; cada um mostra menos à frente
 panel-every-grid-hint = Um quadro por tipo de instrumento (Shift+A)
-panel-roll-chords = Acordes nas colunas
+panel-roll-chords = Acordes nas pistas
 panel-roll-chords-off = Nenhum
 panel-roll-chords-chart = Cifra
 panel-roll-chords-detected = Detectados
@@ -207,9 +207,7 @@ parts-by-channel-hint = Uma parte por canal MIDI
 parts-reset = Recomeçar
 parts-reset-sure = Certeza?
 parts-rotate = Girar
-parts-views = Vistas
-parts-views-named = Vista: { $view }
 parts-color-default = Padrão
 
-## The Columns panel.
-columns-empty = Nenhuma parte
+## The Lanes panel.
+lanes-empty = Nenhuma parte

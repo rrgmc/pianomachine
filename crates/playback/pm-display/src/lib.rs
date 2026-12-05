@@ -2,16 +2,16 @@
 //!
 //! * [`keyboard`] lays the keys out across a width, with no drawing, so it is tested on its own.
 //! * [`color`] gives every note its color, in the scheme chosen.
-//! * [`view`] draws one part's notes: the [`PianoRoll`] on the keys, or [`DrumLanes`] for drums.
+//! * [`view`] draws one part's notes: the [`PianoRoll`] on the keys, or [`DrumTracks`] for drums.
 //! * [`screen`] draws a frame with SDL3: the notes of the parts played, the keyboard, the
 //!   parts list.
 //! * [`controls`] lays out and draws the control strip: the practice aids as buttons, and a seek
 //!   bar.
-//! * `pictures` draws a picture of each drum lane's drum on its pad.
+//! * `pictures` draws a picture of each drum track's drum on its pad.
 //! * [`choices`] draws a small list to pick from over the screen: the MIDI ports, the languages.
 //! * [`help`] lays out and draws the keys sheet, opened over the screen with H.
 //! * [`lyrics`] draws a song's lyrics in a row above the falling notes.
-//! * [`roll_chords`] draws a song's chords across the columns.
+//! * [`roll_chords`] draws a song's chords across the lanes.
 //! * [`browser`] draws the song list.
 //! * [`battery`] draws the device's battery at the bottom right, on a device.
 //! * [`text`] draws text in a system font, or SDL's debug font when there is none.
@@ -21,13 +21,13 @@ pub mod battery;
 pub mod browser;
 pub mod choices;
 pub mod color;
-pub mod columns;
 pub mod controls;
 pub mod frame;
 pub mod grid;
 pub mod help;
 pub mod icon;
 pub mod keyboard;
+pub mod lanes;
 pub mod lyrics;
 pub mod panels;
 pub mod parts;
@@ -48,23 +48,23 @@ pub use crate::browser::{
 };
 pub use crate::choices::{ChoiceHit, ChoiceList};
 pub use crate::color::Scheme;
-pub use crate::columns::{ColumnLine, ColumnsHit, ColumnsLayout, ColumnsPicker, ColumnsView};
 pub use crate::controls::{ControlHit, Controls};
 pub use crate::frame::{Every, FrameHit, FrameView, Notice, PanelId, SongFrame, Transport};
 pub use crate::grid::{GRID_SIDE, Grid};
 pub use crate::help::{HelpSection, HelpSheet};
 pub use crate::icon::set_window_icon;
 pub use crate::keyboard::{KeyRange, Keyboard};
+pub use crate::lanes::{LaneLine, LanesHit, LanesLayout, LanesPicker, LanesView};
 pub use crate::lyrics::LyricsView;
 pub use crate::panels::{
     BankChoices, MidiSettings, PanelState, ScreenOn, SideHit, SidePanelLayout, signed_ms,
 };
 pub use crate::parts::{
-    ColorOpen, ColumnOf, Density, LyricsLine, LyricsPlace, PartsHit, PartsLayout, PartsView,
-    Picker, Role,
+    ColorOpen, Density, LaneOf, LyricsLine, LyricsPlace, PartsHit, PartsLayout, PartsView, Picker,
+    Role,
 };
 pub use crate::roll_chords::RollChords;
 pub use crate::screen::{Overlay, PartKind, PartLine, PlayedChords, Screen, Shown};
 pub use crate::text::{FontProblem, Text};
-pub use crate::view::{DrumLane, DrumLanes, PartView, PianoRoll};
+pub use crate::view::{DrumTrack, DrumTracks, PartView, PianoRoll};
 pub use pm_locale::Locale;

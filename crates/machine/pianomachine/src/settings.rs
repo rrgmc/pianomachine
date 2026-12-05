@@ -252,7 +252,7 @@ pub struct DisplaySettings {
     /// Whether the row of drum pads is shown across the foot of the screen whenever the song has
     /// drums (D), rather than only under the all-parts grid.
     ///
-    /// A key that is left unread: `narrow_lanes`, which kept the lanes of the drum strip beside
+    /// A key that is left unread: `narrow_lanes`, which kept the tracks of the drum strip beside
     /// the keys at their narrowest. That strip is gone.
     pub drums_always: bool,
     /// Whether the Parts panel shows each part's timeline faintly under its name (G). On at first.
@@ -260,13 +260,13 @@ pub struct DisplaySettings {
     /// A new key: `part_timelines`, which drew the timelines in place of the roles and was off at
     /// first, is left unread, so a file that saved it off does not hide these.
     pub part_timelines_under_names: bool,
-    /// Whether the Parts panel is slim (its header's width button): names only, with the column
+    /// Whether the Parts panel is slim (its header's width button): names only, with the lane
     /// and the role on each row. True at first on a touch screen ([`SLIM_AT_FIRST`]).
     pub parts_slim: bool,
-    /// Whether the Columns panel is slim (its header's width button): narrower width, with each
+    /// Whether the Lanes panel is slim (its header's width button): narrower width, with each
     /// unfolded part's controls opening on a line under its name. True at first on a touch screen
     /// ([`SLIM_AT_FIRST`]).
-    pub columns_slim: bool,
+    pub lanes_slim: bool,
     /// Whether the panels are pinned beside the notes (the Parts panel's Pin button), rather than
     /// laid over them.
     pub panels_pinned: bool,
@@ -301,32 +301,32 @@ pub struct DisplaySettings {
     pub translate_instruments: bool,
     /// Whether the chord symbols a song marks are drawn over its lyrics (the View panel).
     pub chords: bool,
-    /// Which chords the columns show (the View panel), as `--roll-chords` names it:
+    /// Which chords the lanes show (the View panel), as `--roll-chords` names it:
     /// `off`, `chart`, `detected` or `struck`.
     pub roll_chords: String,
-    /// Whether a line falls across the columns at every beat, the bar's first in a color of its own
+    /// Whether a line falls across the lanes at every beat, the bar's first in a color of its own
     /// (the View panel).
     pub beat_lines: bool,
     /// Whether notes are played as they cross a line a little above the keys, falling on to them
     /// after (the View panel), rather than as they reach the keys. Off at first.
     pub hit_line: bool,
     /// Whether All parts, alone, is a grid of a box per kind of instrument (the View panel),
-    /// rather than one column. On at first.
+    /// rather than one lane. On at first.
     pub every_grid: bool,
     /// Whether the grid's boxes fall as fast as the whole stage, each showing as much less of the
     /// song ahead as it is shorter (the View panel). On at first.
     pub grid_speed: bool,
-    /// How many columns fall on a row, the rest wrapping onto rows under it; 0 is one row. Read
+    /// How many lanes fall on a row, the rest wrapping onto rows under it; 0 is one row. Read
     /// from a file written before [the shape itself was kept](Self::grid), and never written.
     #[serde(skip_serializing)]
-    pub row_columns: u8,
-    /// The shape the columns stand in (the Parts panel): the columns on each row, from the top.
+    pub row_lanes: u8,
+    /// The shape the lanes stand in (the Parts panel): the lanes on each row, from the top.
     /// Empty, at first, is one row, and is what a file written before the shape was kept means,
-    /// which [`Self::row_columns`] then says the width of.
+    /// which [`Self::row_lanes`] then says the width of.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub grid: Vec<u8>,
-    /// Whether, with chords on the columns, the chord that last reached the keyboard is named in
-    /// each column's top-right corner (the View panel).
+    /// Whether, with chords on the lanes, the chord that last reached the keyboard is named in
+    /// each lane's top-right corner (the View panel).
     pub last_chord: bool,
     /// Whether the chord held on the MIDI instrument is named above the keys (the View
     /// panel).
@@ -365,7 +365,7 @@ impl Default for DisplaySettings {
             drums_always: false,
             part_timelines_under_names: true,
             parts_slim: SLIM_AT_FIRST,
-            columns_slim: SLIM_AT_FIRST,
+            lanes_slim: SLIM_AT_FIRST,
             panels_pinned: true,
             width: 1280,
             height: 720,
@@ -384,7 +384,7 @@ impl Default for DisplaySettings {
             hit_line: false,
             every_grid: true,
             grid_speed: true,
-            row_columns: 0,
+            row_lanes: 0,
             grid: Vec::new(),
             last_chord: false,
             played_chord: false,
@@ -424,7 +424,7 @@ impl DisplaySettings {
         Scheme::from_name(&self.colors).unwrap_or_default()
     }
 
-    /// Which chords the columns show; none for a name this build does not know.
+    /// Which chords the lanes show; none for a name this build does not know.
     pub fn roll_chords(&self) -> RollChords {
         RollChords::from_name(&self.roll_chords).unwrap_or_default()
     }
@@ -563,7 +563,7 @@ mod tests {
         settings.display.screen_on = ScreenOn::Always.name().to_owned();
         settings.display.part_timelines_under_names = false;
         settings.display.parts_slim = true;
-        settings.display.columns_slim = true;
+        settings.display.lanes_slim = true;
         settings.display.panels_pinned = false;
         settings.display.set_scheme(Scheme::Part);
         settings.midi.level = 60;

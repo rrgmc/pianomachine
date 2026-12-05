@@ -97,7 +97,7 @@ asks for anyway, listed in [`from-karaokemachine.md`](../architecture/from-karao
 - **The window is 1,280×720, resizable, high pixel density**; on a device SDL makes it full screen.
   Fonts scale with the display (`TEXT_PT * scale`), but the layout's paddings and gaps
   (`PAD`, `GAP`, `GROUP_GAP`, `ROLL_GAP` and others) are constants in pixels, so on a
-  density-2 or 3 screen the text grows and the space around it does not. (The drum lanes' narrowest
+  density-2 or 3 screen the text grows and the space around it does not. (The drum tracks' narrowest
   width was one of these; it now follows the small size's line height.)
 - **Most options now have a place on the screen**: the Settings list (opened from the strip) holds
   the language, names, auto-fit, colors, drums, the parts list's lights and timelines, count-in, the
@@ -138,7 +138,7 @@ asks for anyway, listed in [`from-karaokemachine.md`](../architecture/from-karao
    Each new right- or middle-click adds to what a touch screen has to offer another way.
 2. **The keys.** Tab's four views of the parts list, Esc back to the list, the keys sheet, the
    number keys, `O`/`I`/`T` for MIDI. Every practice aid has a button in the control strip, which now
-   also holds Views (song views), Settings, the chords, drum lanes, beat lines, rotating the rolls
+   also holds Views (song views), Settings, the chords, drum tracks, beat lines, rotating the rolls
    and MIDI in and out. What still has no button: the parts list's views (Tab, and Ctrl+Tab to hide
    it), going back to the song list, thru, thin and the input channels. Settings lines can take the
    last three; a back button in the title row takes Esc, which Android's BACK also maps to.
@@ -159,14 +159,14 @@ asks for anyway, listed in [`from-karaokemachine.md`](../architecture/from-karao
 7. **Hover and drop** have no meaning; the "drop a file here" wording goes (KaraokeMachine's
    `DRAG_AND_DROP` constant), and the keys hints go (`KEY_HINTS`).
 
-**What does not change**: the falling notes, the keyboard, the drum lanes, the timeline, the
+**What does not change**: the falling notes, the keyboard, the drum tracks, the timeline, the
 colors, the lyrics, the chords and beat lines on the rolls, the rolls' names and pictures. A tablet's
 landscape width is the desktop window's. The last chord named in the rolls' corner and Reset's
 second click already suit a tablet read from a music stand.
 
 **Portrait** gives a tall, narrow falling area (about 820 points wide on a 10-inch iPad), where
 the parts column takes a large share; landscape-only is the simple start, and the
-[narrow-roll warning](../decisions/display.md#busy-parts-can-fall-on-columns-of-their-own)
+[narrow-roll warning](../decisions/display.md#busy-parts-can-fall-on-lanes-of-their-own)
 already exists for the rest.
 
 **The parts list may belong at the top on a tablet, as a setting** (an idea, 2026-12-02). A column at

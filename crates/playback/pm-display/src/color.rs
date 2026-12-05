@@ -7,15 +7,16 @@ use crate::screen::PartKind;
 pub type Rgb = (u8, u8, u8);
 
 /// The color of each white note, C D E F G A B. C green, D red, E yellow and F blue are the
-/// colors MidiLearn gave them, drawn at this palette's own lightness and chroma; G and A follow
-/// it, and B takes the teal that keeps it clear of A, which MidiLearn's brown would not.
+/// colors MidiLearn gave them, drawn at this palette's own lightness and chroma; G follows it, A
+/// takes a magenta rather than its pink so that A# is not a second dark red beside D#, and B takes
+/// the teal that keeps it clear of A, which MidiLearn's brown would not.
 const WHITE_NOTES: [Rgb; 7] = [
     (60, 195, 80),  // C green
     (225, 95, 90),  // D red
     (240, 220, 50), // E yellow
     (55, 125, 245), // F blue
     (245, 145, 40), // G orange
-    (235, 90, 185), // A pink
+    (225, 85, 215), // A magenta
     (45, 185, 170), // B teal
 ];
 
@@ -113,7 +114,7 @@ pub(crate) const COVER_COLORS: [Rgb; 16] = [
 /// hues evenly: a kind a person picks out first deserves a color they can name. The bass leads,
 /// as it is in nearly every song, carries the beat and is usually the first part chosen, so it
 /// takes red; the drums come last and take a dull khaki, because a drum part's notes fall
-/// in the drum lanes' own colors and this color only ever reaches its name and its chip.
+/// in the drum tracks' own colors and this color only ever reaches its name and its chip.
 ///
 /// The bass takes the lighter of its reds first and leaves the pure one to a second bass: the
 /// pure red glares over a wall of notes and leaves too little behind a note's name for it to
@@ -160,7 +161,7 @@ pub(crate) const FAMILY_SHADES: [(PartKind, &[Rgb]); 11] = [
     // kind, so tuned metal takes a quiet mauve rather than crowd the guitar and the synth.
     (PartKind::Mallets, &[(166, 143, 166), (119, 97, 119)]),
     (PartKind::Effects, &[(184, 119, 76), (135, 81, 49)]),
-    // Last of all: a drum part's notes fall in the drum lanes' own colors, so this color only
+    // Last of all: a drum part's notes fall in the drum tracks' own colors, so this color only
     // ever reaches its name and its chip.
     (PartKind::Drums, &[(157, 151, 115), (110, 105, 75)]),
 ];
@@ -288,7 +289,7 @@ impl Coloring {
     }
 
     /// `color` softened when [`Coloring::soft`] is on: for a note whose color is not the
-    /// scheme's, as a drum hit's is its lane's.
+    /// scheme's, as a drum hit's is its track's.
     pub fn soften(&self, color: Rgb) -> Rgb {
         soften(color, self.soft)
     }

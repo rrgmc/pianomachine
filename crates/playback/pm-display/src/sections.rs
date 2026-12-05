@@ -1,4 +1,4 @@
-//! Fitting a column's keys to stretches of a song rather than to the whole of it, for the
+//! Fitting a lane's keys to stretches of a song rather than to the whole of it, for the
 //! auto-fit switch: the song is split into sections of at least [`MIN_SECTION_US`], each showing
 //! only the keys its notes need, chosen to show as few keys over the song as can be had without
 //! changing more often than that. A section's keys hold every note that falls into view while it
@@ -31,7 +31,7 @@ impl Sections {
     /// The sections of a song `duration_us` long whose notes, `(start_us, end_us, key)`, fall
     /// `lookahead_us` into view before they start, with `fit` making a section's keys from its
     /// lowest and highest, and `idle` the keys of a section with no note in view, such as a long
-    /// rest or the time after the column's last note. With no notes at all, one section of `whole`.
+    /// rest or the time after the lane's last note. With no notes at all, one section of `whole`.
     pub fn new(
         notes: impl IntoIterator<Item = (u64, u64, u8)>,
         duration_us: u64,

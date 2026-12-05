@@ -1,5 +1,5 @@
 //! How a part's notes are drawn. A melodic part uses the [`PianoRoll`]; a part with drum notes
-//! uses [`DrumLanes`], which draws them in lanes by kind of drum (kick, snare, hi-hat...) in a
+//! uses [`DrumTracks`], which draws them in tracks by kind of drum (kick, snare, hi-hat...) in a
 //! strip beside the keyboard. Another instrument view (a fretboard) implements [`PartView`] and is
 //! chosen per part.
 
@@ -39,51 +39,51 @@ pub struct Frame<'a> {
     pub lookahead_us: u64,
     /// Where drum notes fall, when the drum strip is shown.
     pub drums: Option<DrumStrip>,
-    /// The drum lanes silent, muted or left out of a solo, in [`DrumLane::ALL`]'s order: their
+    /// The drum tracks silent, muted or left out of a solo, in [`DrumTrack::ALL`]'s order: their
     /// notes fall dimmed and light nothing.
-    pub muted_lanes: [bool; DrumLane::ALL.len()],
+    pub muted_tracks: [bool; DrumTrack::ALL.len()],
     /// Whether falling notes carry their note's name.
     pub names: bool,
     /// Whether, with [`Frame::names`], a note repeating its key from the chord before it in its
     /// part is named too; off, only the first of such a run is.
     pub repeated_names: bool,
-    /// Where the chords' names are drawn over this column (`roll_chords::name_boxes`), their
+    /// Where the chords' names are drawn over this lane (`roll_chords::name_boxes`), their
     /// plates included. They are drawn after the notes, so a note whose own letter would fall
     /// under one of them is drawn without it: the chord's name is the one that must be read.
     pub chord_labels: &'a [FRect],
 }
 
-/// The strip of drum lanes beside the keyboard, in pixels: a lane per [`DrumLane`], or, when
-/// [`DrumStrip::detailed`], a lane per [`DrumSound`]. Its lanes are numbered left to right: the
-/// lane's slot.
+/// The strip of drum tracks beside the keyboard, in pixels: a track per [`DrumTrack`], or, when
+/// [`DrumStrip::detailed`], a track per [`DrumSound`]. Its tracks are numbered left to right: the
+/// track's slot.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct DrumStrip {
     /// Left edge.
     pub x: f32,
-    /// Width of a lane.
-    pub lane_w: f32,
-    /// Whether it has a lane per [`DrumSound`], as when the drums are alone on the screen.
+    /// Width of a track.
+    pub track_w: f32,
+    /// Whether it has a track per [`DrumSound`], as when the drums are alone on the screen.
     pub detailed: bool,
 }
 
 impl DrumStrip {
-    /// How many lanes it has.
+    /// How many tracks it has.
     pub fn slots(&self) -> usize {
         if self.detailed {
             DrumSound::ALL.len()
         } else {
-            DrumLane::ALL.len()
+            DrumTrack::ALL.len()
         }
     }
 
     /// Width of the whole strip.
     pub fn width(&self) -> f32 {
-        self.lane_w * self.slots() as f32
+        self.track_w * self.slots() as f32
     }
 
-    /// Left edge of the lane at `slot`.
+    /// Left edge of the track at `slot`.
     pub fn slot_x(&self, slot: usize) -> f32 {
-        self.x + slot as f32 * self.lane_w
+        self.x + slot as f32 * self.track_w
     }
 
     /// The slot General MIDI drum key `key` falls in.
@@ -91,32 +91,32 @@ impl DrumStrip {
         if self.detailed {
             DrumSound::of_key(key) as usize
         } else {
-            DrumLane::of_key(key) as usize
+            DrumTrack::of_key(key) as usize
         }
     }
 
-    /// The drum the lane at `slot` belongs to: its color, its picture, and what muting it mutes.
-    pub fn slot_lane(&self, slot: usize) -> DrumLane {
+    /// The drum the track at `slot` belongs to: its color, its picture, and what muting it mutes.
+    pub fn slot_track(&self, slot: usize) -> DrumTrack {
         if self.detailed {
-            DrumSound::ALL[slot].lane()
+            DrumSound::ALL[slot].track()
         } else {
-            DrumLane::ALL[slot]
+            DrumTrack::ALL[slot]
         }
     }
 
-    /// The label of the lane at `slot`, in `words`' language.
+    /// The label of the track at `slot`, in `words`' language.
     pub fn slot_name(&self, slot: usize, words: &pm_locale::Catalog) -> String {
         let id = if self.detailed {
             DrumSound::ALL[slot].name_id()
         } else {
-            DrumLane::ALL[slot].name_id()
+            DrumTrack::ALL[slot].name_id()
         };
         words.msg(id).into_owned()
     }
 }
 
-/// A finer lane of the drum strip, for when the drums are alone on the screen: each
-/// [`DrumLane`] split into the sounds a player tells apart, as a kit lays them out.
+/// A finer track of the drum strip, for when the drums are alone on the screen: each
+/// [`DrumTrack`] split into the sounds a player tells apart, as a kit lays them out.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DrumSound {
     /// Closed hi-hat.
@@ -148,7 +148,7 @@ pub enum DrumSound {
 }
 
 impl DrumSound {
-    /// The sounds, left to right: in the order of their [`DrumLane`]s.
+    /// The sounds, left to right: in the order of their [`DrumTrack`]s.
     pub const ALL: [Self; 13] = [
         Self::ClosedHat,
         Self::PedalHat,
@@ -185,14 +185,14 @@ impl DrumSound {
     }
 
     /// The drum it belongs to.
-    pub fn lane(self) -> DrumLane {
+    pub fn track(self) -> DrumTrack {
         match self {
-            Self::ClosedHat | Self::PedalHat | Self::OpenHat => DrumLane::HiHat,
-            Self::SideStick | Self::Snare | Self::Clap => DrumLane::Snare,
-            Self::Kick => DrumLane::Kick,
-            Self::HighTom | Self::MidTom | Self::LowTom => DrumLane::Toms,
-            Self::Crash | Self::Ride => DrumLane::Cymbals,
-            Self::Other => DrumLane::Other,
+            Self::ClosedHat | Self::PedalHat | Self::OpenHat => DrumTrack::HiHat,
+            Self::SideStick | Self::Snare | Self::Clap => DrumTrack::Snare,
+            Self::Kick => DrumTrack::Kick,
+            Self::HighTom | Self::MidTom | Self::LowTom => DrumTrack::Toms,
+            Self::Crash | Self::Ride => DrumTrack::Cymbals,
+            Self::Other => DrumTrack::Other,
         }
     }
 
@@ -216,9 +216,9 @@ impl DrumSound {
     }
 }
 
-/// A lane of the drum strip: the General MIDI drum sounds, grouped by the drum that makes them.
+/// A track of the drum strip: the General MIDI drum sounds, grouped by the drum that makes them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum DrumLane {
+pub enum DrumTrack {
     /// Closed, pedal and open hi-hat.
     HiHat,
     /// Snares, side stick and hand clap.
@@ -233,8 +233,8 @@ pub enum DrumLane {
     Other,
 }
 
-impl DrumLane {
-    /// The lanes, left to right.
+impl DrumTrack {
+    /// The tracks, left to right.
     pub const ALL: [Self; 6] = [
         Self::HiHat,
         Self::Snare,
@@ -244,7 +244,7 @@ impl DrumLane {
         Self::Other,
     ];
 
-    /// The lane of General MIDI drum key `key`.
+    /// The track of General MIDI drum key `key`.
     pub fn of_key(key: u8) -> Self {
         match key {
             42 | 44 | 46 => Self::HiHat,
@@ -292,7 +292,7 @@ pub struct Paint {
     pub coloring: Coloring,
     /// Which keys' notes this draw paints.
     pub keys: Keys,
-    /// Whether a note says how hard it is struck: see [`HitLevel`]. The drum lanes always show
+    /// Whether a note says how hard it is struck: see [`HitLevel`]. The drum tracks always show
     /// it; on the piano roll it is the person's setting, since a note's color is its pitch.
     pub strength: bool,
     /// How far these notes fade back into the stage while another part is picked out on the
@@ -396,22 +396,22 @@ impl Frame<'_> {
     }
 }
 
-/// What is lit at this moment: the keys, by key number, and the drum lanes' pads, each in the
+/// What is lit at this moment: the keys, by key number, and the drum tracks' pads, each in the
 /// color of the note lighting it. Indexing it by a key number reaches the keys.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Lit {
     /// The keys, by key number.
     pub keys: [Option<Rgb>; 128],
-    /// The drum lanes' pads, by the strip's slot: [`DrumLane::ALL`]'s order, or with a
+    /// The drum tracks' pads, by the strip's slot: [`DrumTrack::ALL`]'s order, or with a
     /// [detailed](DrumStrip::detailed) strip [`DrumSound::ALL`]'s.
-    pub lanes: [Option<Rgb>; DrumSound::ALL.len()],
+    pub tracks: [Option<Rgb>; DrumSound::ALL.len()],
 }
 
 impl Default for Lit {
     fn default() -> Self {
         Self {
             keys: [None; 128],
-            lanes: [None; DrumSound::ALL.len()],
+            tracks: [None; DrumSound::ALL.len()],
         }
     }
 }
@@ -449,7 +449,7 @@ pub trait PartView: std::fmt::Debug {
 /// Falling notes over the keyboard, colored by the scheme and named at their lower end, with
 /// [`Frame::names`], stacked where the name is too wide for the note; without
 /// [`Frame::repeated_names`], only the first of a run of the same key is named (see
-/// [`run_starts`]). Percussion is left to [`DrumLanes`]: drum keys are sounds, not pitches.
+/// [`run_starts`]). Percussion is left to [`DrumTracks`]: drum keys are sounds, not pitches.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct PianoRoll;
 
@@ -522,7 +522,7 @@ impl PartView for PianoRoll {
             }
             // A strong note is marked as a strong hit is, by a triangle across the top of the
             // box: the shape says it without touching the color, which is the note's pitch. It
-            // is the white the drum lanes mark a strong hit in, on every note and whatever the
+            // is the white the drum tracks mark a strong hit in, on every note and whatever the
             // look, so the mark is one shape in one color wherever it is met.
             if paint.strength
                 && let Some(mark) = level_mark(rect, level, if sounding { LIT_EDGE } else { 1.0 })
@@ -562,8 +562,8 @@ fn under_chord_label(frame: &Frame, text: &str, rect: FRect) -> bool {
 const CHORD_US: u64 = 30_000;
 
 /// Where `note`, on the key at `span`, falls in `frame`, in pixels.
-/// The boxes [`PianoRoll`] draws for `notes` on `frame`'s column in one pass, `keys`: every
-/// pitched note still falling or sounding on a key the column shows. The white keys' notes are
+/// The boxes [`PianoRoll`] draws for `notes` on `frame`'s lane in one pass, `keys`: every
+/// pitched note still falling or sounding on a key the lane shows. The white keys' notes are
 /// drawn first, so a black key's box is on top where they meet.
 pub(crate) fn pass_boxes<'a>(
     frame: &'a Frame,
@@ -594,7 +594,7 @@ const REST_US: u64 = 1_000_000;
 /// Whether each of `notes`, a song's in start order, starts a run of its key in its part (by
 /// `note_part`; a note past it is in no part): a run is the notes of a key in chord after chord of
 /// the part, each starting less than [`REST_US`] after the one before it ends. Drum notes each
-/// start one, as they fall in lanes.
+/// start one, as they fall in tracks.
 pub(crate) fn run_starts(notes: &[Note], note_part: &[u8]) -> Vec<bool> {
     /// One part's chords as they are read: the keys of the chord before and of the one being
     /// read, one bit per key, and when each key last ended.
@@ -639,7 +639,7 @@ pub(crate) fn run_starts(notes: &[Note], note_part: &[u8]) -> Vec<bool> {
 /// one key is, by `starts` (see [`run_starts`]): a run's first note with room for the name, by
 /// `fits`, is named, so a run is not left bare because it starts too short. A run that started
 /// before `notes` is taken as named, so its name does not move on to a later note once the first
-/// has gone. Drum notes are left out, as they fall in lanes.
+/// has gone. Drum notes are left out, as they fall in tracks.
 fn first_of_runs(notes: &[Note], starts: &[bool], fits: impl Fn(&Note) -> bool) -> Vec<bool> {
     let mut named = vec![true; notes.len()];
     // The keys whose current run has a name, one bit per key.
@@ -711,19 +711,19 @@ pub(crate) fn falling_fill(color: Rgb) -> Rgb {
     note_box(color, FALLING, false).0
 }
 
-/// A part with drum notes: they fall in the drum strip's lanes, one lane per kind of drum, and
+/// A part with drum notes: they fall in the drum strip's tracks, one track per kind of drum, and
 /// light its pads; any melodic notes the part has fall on the keys as in the [`PianoRoll`].
 #[derive(Debug, Clone, Copy, Default)]
-pub struct DrumLanes;
+pub struct DrumTracks;
 
-impl DrumLanes {
+impl DrumTracks {
     /// How long a hit stays lit after it starts, however short the note, in microseconds.
     pub const FLASH_US: u64 = 150_000;
     /// The shortest a hit is drawn, in pixels.
     const MIN_H: f32 = 6.0;
 }
 
-impl PartView for DrumLanes {
+impl PartView for DrumTracks {
     fn draw(
         &self,
         canvas: &mut WindowCanvas,
@@ -734,15 +734,15 @@ impl PartView for DrumLanes {
         lit: &mut Lit,
     ) -> Result<(), sdl3::Error> {
         PianoRoll.draw(canvas, frame, notes, starts, paint, lit)?;
-        // The strip's lanes overlap no key, so they are drawn once, in the first pass.
+        // The strip's tracks overlap no key, so they are drawn once, in the first pass.
         let Some(strip) = frame.drums.filter(|_| paint.keys == Keys::White) else {
             return Ok(());
         };
         for note in notes.iter().filter(|n| n.drums) {
-            let lane = DrumLane::of_key(note.key);
+            let track = DrumTrack::of_key(note.key);
             let slot = strip.slot_of_key(note.key);
-            let color = paint.coloring.soften(lane.color());
-            let muted = paint.silent || frame.muted_lanes[lane as usize];
+            let color = paint.coloring.soften(track.color());
+            let muted = paint.silent || frame.muted_tracks[track as usize];
             // A hit sounds from its start until it ends, or for the flash, whichever is longer:
             // the same moment that lights its pad.
             let sounding = !muted
@@ -750,10 +750,10 @@ impl PartView for DrumLanes {
                 && frame.now_us < note.end_us.max(note.start_us + Self::FLASH_US);
             if note.start_us <= frame.now_us {
                 if sounding {
-                    lit.lanes[slot] = Some(color);
+                    lit.tracks[slot] = Some(color);
                 }
                 // Past the hit line a hit falls on to the pads, except while it still sounds:
-                // its box stays at the line, lit, so the lane says which hit is being played.
+                // its box stays at the line, lit, so the track says which hit is being played.
                 if frame.gone(note.start_us) && !sounding {
                     continue;
                 }
@@ -771,7 +771,7 @@ impl PartView for DrumLanes {
             let rect = FRect::new(
                 strip.slot_x(slot) + 3.0,
                 y_bottom - h,
-                (strip.lane_w - 6.0).max(1.0),
+                (strip.track_w - 6.0).max(1.0),
                 h,
             );
             canvas.set_draw_color(rgb(fill));
@@ -819,9 +819,9 @@ impl HitLevel {
         }
     }
 
-    /// A falling hit's fill at this level, from its lane's `fill`: lighter when strong, darker
+    /// A falling hit's fill at this level, from its track's `fill`: lighter when strong, darker
     /// when soft. Strong brightens the color itself, by up to half, and only then lifts it a
-    /// little toward white: lifting it far toward white washed a dimmed lane's color out to gray.
+    /// little toward white: lifting it far toward white washed a dimmed track's color out to gray.
     pub fn fill(self, fill: Rgb) -> Rgb {
         match self {
             Self::Soft => shade(fill, 0.6),
@@ -840,7 +840,7 @@ const WHITE: Rgb = (255, 255, 255);
 const LIT_EDGE: f32 = 2.0;
 /// How tall the mark of a strong hit is beside its width.
 const LEVEL_MARK_RATIO: f32 = 0.55;
-/// The tallest the mark gets, in pixels, however wide the lane: a triangle as tall as a wide lane
+/// The tallest the mark gets, in pixels, however wide the track: a triangle as tall as a wide track
 /// is across would take the whole hit.
 const LEVEL_MARK_H: f32 = 10.0;
 /// The most of a hit's height the mark takes, so a short hit keeps its color under it.
@@ -871,7 +871,7 @@ fn level_mark(rect: FRect, level: HitLevel, inset: f32) -> Option<FRect> {
 }
 
 /// Fills the triangle that fits `box_`, its flat side along the top and its point at the bottom
-/// middle, as rows a pixel tall: the strip's lanes are narrow, so the mark is a few pixels and
+/// middle, as rows a pixel tall: the strip's tracks are narrow, so the mark is a few pixels and
 /// rows read as cleanly as a polygon would.
 fn fill_down_triangle(canvas: &mut WindowCanvas, box_: FRect) -> Result<(), sdl3::Error> {
     let rows = box_.h.max(1.0) as u32;
@@ -895,7 +895,7 @@ const LABEL_MARGIN_X: f32 = 2.0;
 const LABEL_MARGIN_Y: f32 = 4.0;
 
 /// The white key's width at which a sharp's name fits across a falling black-key note at text
-/// scale 1, so every note's name reads on one line: the room the drum lanes leave the keys while
+/// scale 1, so every note's name reads on one line: the room the drum tracks leave the keys while
 /// note names are shown.
 pub const WHITE_FOR_NAMES: f32 =
     (2.0 * GLYPH + LABEL_MARGIN_X + 3.0) / crate::keyboard::Keyboard::BLACK_WIDTH;
@@ -1133,38 +1133,41 @@ mod tests {
     }
 
     #[test]
-    fn drum_keys_fall_in_the_lane_of_their_drum() {
-        assert_eq!(DrumLane::of_key(36), DrumLane::Kick);
-        assert_eq!(DrumLane::of_key(38), DrumLane::Snare);
-        assert_eq!(DrumLane::of_key(42), DrumLane::HiHat);
-        assert_eq!(DrumLane::of_key(45), DrumLane::Toms);
-        assert_eq!(DrumLane::of_key(49), DrumLane::Cymbals);
-        assert_eq!(DrumLane::of_key(56), DrumLane::Other, "cowbell");
+    fn drum_keys_fall_in_the_track_of_their_drum() {
+        assert_eq!(DrumTrack::of_key(36), DrumTrack::Kick);
+        assert_eq!(DrumTrack::of_key(38), DrumTrack::Snare);
+        assert_eq!(DrumTrack::of_key(42), DrumTrack::HiHat);
+        assert_eq!(DrumTrack::of_key(45), DrumTrack::Toms);
+        assert_eq!(DrumTrack::of_key(49), DrumTrack::Cymbals);
+        assert_eq!(DrumTrack::of_key(56), DrumTrack::Other, "cowbell");
         let strip = DrumStrip {
             x: 10.0,
-            lane_w: 50.0,
+            track_w: 50.0,
             detailed: false,
         };
         assert_eq!(strip.width(), 300.0);
         assert_eq!(strip.slot_x(strip.slot_of_key(36)), 110.0);
-        assert_eq!(strip.slot_lane(2), DrumLane::Kick);
+        assert_eq!(strip.slot_track(2), DrumTrack::Kick);
     }
 
     #[test]
-    fn each_finer_drum_sound_belongs_to_the_lane_of_its_keys() {
+    fn each_finer_drum_sound_belongs_to_the_track_of_its_keys() {
         for key in 0..128 {
             assert_eq!(
-                DrumSound::of_key(key).lane(),
-                DrumLane::of_key(key),
+                DrumSound::of_key(key).track(),
+                DrumTrack::of_key(key),
                 "key {key}"
             );
         }
-        // Left to right in the order of their lanes, so the drums stay where they were.
-        let lanes = DrumSound::ALL.map(DrumSound::lane);
-        assert!(lanes.is_sorted_by_key(|lane| *lane as usize), "{lanes:?}");
+        // Left to right in the order of their tracks, so the drums stay where they were.
+        let tracks = DrumSound::ALL.map(DrumSound::track);
+        assert!(
+            tracks.is_sorted_by_key(|track| *track as usize),
+            "{tracks:?}"
+        );
         let strip = DrumStrip {
             x: 0.0,
-            lane_w: 40.0,
+            track_w: 40.0,
             detailed: true,
         };
         assert_eq!(strip.slots(), 13);
@@ -1175,7 +1178,7 @@ mod tests {
             ),
             "Open hat"
         );
-        assert_eq!(strip.slot_lane(strip.slot_of_key(41)), DrumLane::Toms);
+        assert_eq!(strip.slot_track(strip.slot_of_key(41)), DrumTrack::Toms);
     }
 
     #[test]
@@ -1191,13 +1194,13 @@ mod tests {
         assert_eq!(HitLevel::Normal.fill(color), color);
         assert!(brightness(HitLevel::Strong.fill(color)) > brightness(color));
         assert!(brightness(HitLevel::Soft.fill(color)) < brightness(color));
-        // A strong hit keeps its lane's hue, dimmed or not: red stays well above green and blue.
-        for lane in [color, shade(color, 0.45)] {
-            let (r, g, b) = HitLevel::Strong.fill(lane);
+        // A strong hit keeps its track's hue, dimmed or not: red stays well above green and blue.
+        for track in [color, shade(color, 0.45)] {
+            let (r, g, b) = HitLevel::Strong.fill(track);
             assert!(
                 r > g.max(b) + 80,
                 "{:?} washed out to {:?}",
-                lane,
+                track,
                 (r, g, b)
             );
         }
@@ -1220,8 +1223,8 @@ mod tests {
         assert!(mark.h > 2.0);
         // It never takes more than part of a short hit, so the color still reads under it.
         assert!(mark.y + mark.h <= rect.y + rect.h / 2.0);
-        // Its base is the whole top of the hit, inside the edge, whatever the lane's width; on a
-        // wide lane it stops growing taller, so it never takes the whole hit.
+        // Its base is the whole top of the hit, inside the edge, whatever the track's width; on a
+        // wide track it stops growing taller, so it never takes the whole hit.
         for w in [8.0, 14.0, 60.0] {
             let hit = FRect::new(0.0, 0.0, w, 40.0);
             let mark = level_mark(hit, HitLevel::Strong, 1.0).unwrap();
@@ -1268,25 +1271,25 @@ mod tests {
     fn a_hit_being_played_lights_its_edge_white_clear_of_the_strong_hits_mark() {
         let luma =
             |(r, g, b): Rgb| 0.299 * f32::from(r) + 0.587 * f32::from(g) + 0.114 * f32::from(b);
-        for lane in DrumLane::ALL {
-            let color = lane.color();
+        for track in DrumTrack::ALL {
+            let color = track.color();
             let edge = lit_edge(color, color);
             if luma(color) > 190.0 {
-                // Too light for white to show: a dark shade of the lane's own color, well darker
+                // Too light for white to show: a dark shade of the track's own color, well darker
                 // than the unlit edge, so the hit still reads as being played.
                 assert!(
                     luma(edge) < luma(shade(color, 0.55)),
-                    "{lane:?} lights in {edge:?}, no darker than its unlit edge"
+                    "{track:?} lights in {edge:?}, no darker than its unlit edge"
                 );
             } else {
-                assert_eq!(edge, WHITE, "{lane:?} does not light white");
+                assert_eq!(edge, WHITE, "{track:?} does not light white");
             }
         }
-        // Every lane dark enough for it lights white, as a note's edge does.
+        // Every track dark enough for it lights white, as a note's edge does.
         assert!(
-            DrumLane::ALL
+            DrumTrack::ALL
                 .iter()
-                .any(|lane| lit_edge(lane.color(), lane.color()) == WHITE)
+                .any(|track| lit_edge(track.color(), track.color()) == WHITE)
         );
         // While lit, the strong hit's mark sits against the thicker edge, not under it.
         let rect = FRect::new(10.0, 100.0, 14.0, 40.0);
@@ -1327,7 +1330,7 @@ mod tests {
         assert_eq!(label_fit("C#", 12.0, 30.0), stacked(1.0));
         assert_eq!(label_fit("C#", 12.0, 12.0), None, "no room either way");
         assert_eq!(label_fit("C", 60.0, 8.0), None, "a short note");
-        // At the white key's width the drum lanes leave for names, a sharp fits on one line.
+        // At the white key's width the drum tracks leave for names, a sharp fits on one line.
         let black_note = WHITE_FOR_NAMES * 0.6 - 2.0;
         assert_eq!(label_fit("C#", black_note, 40.0), across(1.0));
     }

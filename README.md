@@ -5,7 +5,7 @@ Learn to play songs from MIDI and KAR files, on any instrument.
 Notes fall toward an on-screen keyboard in time with the music. Pick the parts you play yourself;
 the rest of the song plays along as your accompaniment.
 
-![A song with two columns, lyrics and the Parts panel](docs/images/song.png)
+![A song with two lanes, lyrics and the Parts panel](docs/images/song.png)
 
 > **Status: early.** It plays, but it is still changing fast. See the
 > [release page](https://github.com/rrgmc/pianomachine/releases) for the latest version.
@@ -14,12 +14,12 @@ the rest of the song plays along as your accompaniment.
 
 - **Falling notes**, each labeled with its name and colored by pitch or by part.
 - **Parts you take over**: give each instrument a role (play it yourself, watch it, hear it, or
-  turn it off), solo or mute it, and split parts over up to nine side-by-side columns, such as a
+  turn it off), solo or mute it, and split parts over up to nine side-by-side lanes, such as a
   right and a left hand. Save a setup as a view.
 - **All parts at once**, as a grid: a box per kind of instrument, each with its own keyboard.
 - **Practice aids**: slow down or speed up, loop a passage, transpose, metronome and count-in.
 - **Lyrics**, karaoke style, with chords over them when the file has them.
-- **Drums** in lanes of their own, with pads to mute or solo each drum.
+- **Drums** in tracks of their own, with pads to mute or solo each drum.
 - **MIDI out and in**: play through a synthesizer or keyboard, and see the keys you press.
 - **Sound out of the box** with a bundled General MIDI bank; a better one downloads on first start.
 - **Song packages** (`.pmpkg`), with parts chosen by a curator, and the **PM Package Builder** to
@@ -69,7 +69,7 @@ pianomachine song.kar
 | **Esc** | Back to the song list |
 
 `pianomachine --help` lists the command-line options. **The [user guide](docs/GUIDE.md) covers
-everything**: parts, columns and views, drums, practicing, lyrics and chords, MIDI, packages
+everything**: parts, lanes and views, drums, practicing, lyrics and chords, MIDI, packages
 and the Package Builder, and every key.
 
 ## Documents
