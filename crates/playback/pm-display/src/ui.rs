@@ -1061,10 +1061,48 @@ pub(crate) fn draw_debug_text_scaled(
     drawn
 }
 
-/// Triangles to draw in one call, in pixels.
-#[derive(Debug, Default)]
+/// Triangles to draw in one call, in pixels. Its buffer is the kept one ([`kept_vertices`]),
+/// handed back when it is dropped.
+#[derive(Debug)]
 pub(crate) struct Shapes {
     vertices: Vec<Vertex>,
+}
+
+impl Default for Shapes {
+    fn default() -> Self {
+        Self {
+            vertices: kept_vertices(),
+        }
+    }
+}
+
+impl Drop for Shapes {
+    fn drop(&mut self) {
+        keep_vertices(std::mem::take(&mut self.vertices));
+    }
+}
+
+thread_local! {
+    /// A buffer of triangles kept between drawings: a frame draws dozens of buttons and
+    /// pictures, and a new buffer for each was a tenth of an iPad's drawing time (2026-12-05).
+    static VERTICES: std::cell::Cell<Vec<Vertex>> = const { std::cell::Cell::new(Vec::new()) };
+}
+
+/// The kept buffer of triangles, empty; a new one while another drawing holds it.
+pub(crate) fn kept_vertices() -> Vec<Vertex> {
+    let mut vertices = VERTICES.take();
+    vertices.clear();
+    vertices
+}
+
+/// Keeps `vertices`' buffer for the next drawing, unless a larger one is kept already.
+pub(crate) fn keep_vertices(vertices: Vec<Vertex>) {
+    let kept = VERTICES.take();
+    VERTICES.set(if kept.capacity() > vertices.capacity() {
+        kept
+    } else {
+        vertices
+    });
 }
 
 fn fcolor((r, g, b): Rgb) -> FColor {
@@ -1117,7 +1155,7 @@ impl Shapes {
     }
 
     /// The outline of `r` with corners `radius` round, as points going round.
-    fn rounded_points(r: FRect, radius: f32) -> Vec<FPoint> {
+    fn rounded_points(r: FRect, radius: f32) -> [FPoint; 28] {
         let radius = radius.min(r.w / 2.0).min(r.h / 2.0).max(0.0);
         let steps = 6;
         let corners = [
@@ -1126,15 +1164,12 @@ impl Shapes {
             (r.x + radius, r.y + radius, 0.5),
             (r.x + r.w - radius, r.y + radius, 0.75),
         ];
-        corners
-            .iter()
-            .flat_map(|&(cx, cy, start)| {
-                (0..=steps).map(move |i| {
-                    let a = (start + 0.25 * i as f32 / steps as f32) * TAU;
-                    FPoint::new(cx + radius * a.cos(), cy + radius * a.sin())
-                })
-            })
-            .collect()
+        std::array::from_fn(|n| {
+            let (cx, cy, start) = corners[n / (steps + 1)];
+            let i = n % (steps + 1);
+            let a = (start + 0.25 * i as f32 / steps as f32) * TAU;
+            FPoint::new(cx + radius * a.cos(), cy + radius * a.sin())
+        })
     }
 
     /// `r` filled, with corners `radius` round.
@@ -1188,12 +1223,10 @@ impl Shapes {
 
     /// A disc.
     pub(crate) fn circle(&mut self, (x, y): (f32, f32), r: f32, color: Rgb) {
-        let points: Vec<FPoint> = (0..32)
-            .map(|i| {
-                let a = i as f32 / 32.0 * TAU;
-                FPoint::new(x + r * a.cos(), y + r * a.sin())
-            })
-            .collect();
+        let points: [FPoint; 32] = std::array::from_fn(|i| {
+            let a = i as f32 / 32.0 * TAU;
+            FPoint::new(x + r * a.cos(), y + r * a.sin())
+        });
         self.convex(&points, color);
     }
 

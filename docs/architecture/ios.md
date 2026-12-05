@@ -125,6 +125,14 @@ always); on iOS that is `idleTimerDisabled`.
   [the audio notes](audio.md). `RUST_LOG=info,pianomachine::frames=debug` logs how evenly frames
   come every five seconds, and `pianomachine::clock=trace` the clock for two seconds after Play.
   `devicectl device process launch --console -e '{"RUST_LOG": ...}'` streams the log to the Mac.
+- **Where the power goes** (Instruments' Time Profiler, the iPad (6th generation), a song
+  playing, 2026-12-05): about 15–20% of a core, nearly all the main thread; the audio thread is
+  about 3%. Half the main thread is `SDL_RenderPresent` running the OpenGL ES driver, much of it
+  switching between shapes and text; most of the rest is drawing. A new triangle buffer for each
+  button and picture was a tenth of it: `ui::kept_vertices` keeps one. Instruments loses the iPad
+  after about a second each recording (`--all-processes` still records that second), and wants a
+  `devicectl` call just before it to see the iPad at all; `atos` with the app's load address
+  (in the trace's `binary` element) names the app's frames.
 - **Landscape only**: `SDL_ORIENTATIONS` in the app and the `Info.plist`'s list, since SDL overrules
   the list when it makes the window.
 - **A file opened in the app arrives as a drop event carrying a `file://` URL**, percent-encoded;

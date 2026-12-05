@@ -351,3 +351,12 @@ choice. A Colombo download that finishes after a file was chosen is kept on disk
 The main loop turns SDL's screen saver off while a song plays and on otherwise, and pauses the
 song on `SDL_EVENT_WILL_ENTER_BACKGROUND`
 ([the decision](../decisions/interface.md#the-screen-stays-on-while-a-song-plays)).
+
+**The main loop draws only when the screen may have changed** (`pacing.rs`, `Pacing`). A playing
+song draws every frame. Otherwise a frame is drawn while something happens (an event, a fling, a
+finger down, a spotlight fading, a key held on a MIDI instrument or let go, the song's position
+moving) and for a second after (`LINGER`), and else four times a second (`IDLE_EVERY`), which
+shows what changes on its own: a download's progress, a notice going away. Between frames not
+drawn the loop sleeps about a frame (`REST`), so input is still taken at once. Profiled on an
+iPad (6th generation), a paused song or the song list cost as much as a playing song, about 15%
+of a core with SDL presenting sixty frames a second; resting it is about 1% (2026-12-05).
