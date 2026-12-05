@@ -434,8 +434,9 @@ impl PartsLayout {
     #[must_use]
     pub fn width(scale: Scale, (density, slim): (Density, bool), width: f32) -> f32 {
         let points = match (density, scale.touch) {
-            _ if slim && scale.touch => 320.0,
-            _ if slim => 270.0,
+            // The slim widths hold the chevron at the front of each row too (14 points and 6 after).
+            _ if slim && scale.touch => 340.0,
+            _ if slim => 290.0,
             (Density::Full, false) => 360.0,
             (Density::Full, true) => 400.0,
             (_, false) => 460.0,

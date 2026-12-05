@@ -369,7 +369,7 @@ Views button is on the Lanes panel, `lanes.rs`, as `LanesHit::Views` in the head
 title, the timelines
 button (`PartsHit::Timelines`, `Glyph::Timelines`), a Pin chip and Close.
 A width button (`PartsHit::Slim`, `Glyph::Narrower` or `Glyph::Wider`) sits beside Close.
-`PartsView::slim` lays out the slim panel (270 or 320 points, never `Full`; `SLIM_AT_FIRST` makes
+`PartsView::slim` lays out the slim panel (290 or 340 points, with room for the chevron, never `Full`; `SLIM_AT_FIRST` makes
 it the first run's panel on a tablet or a phone): the grid bar,
 rows of a chevron (`Glyph::ChevronRight`, or `ChevronDown` while opened, a `Kind::Picture` carrying
 `PartsHit::Open(index)`, as the Lanes panel's cards have; the Lyrics line keeps its room empty), number, light, name, the lane chip and one button drawn as the part's role, in the

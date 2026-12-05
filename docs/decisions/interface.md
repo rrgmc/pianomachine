@@ -153,7 +153,7 @@ the row with its roles as pictures, its lane chip and Solo; any number of parts 
 they close when another song opens. Trying a part's role is the commonest change once a song is
 set up, and the lanes are set alongside it. Shown in place of the name, the controls hid which part
 they were for and made the panel wider; under it the name stays, and a tablet has room to tap. The
-slim panel is 270 points wide (320 on a touch screen), its lanes line saying only *Lanes*. The
+slim panel is 290 points wide (340 on a touch screen; 270 and 320 until each row gained its chevron, 2026-12-05), its lanes line saying only *Lanes*. The
 part's kind picture does not show: tried before the name, it added little and took room from it. The
 buttons under the rows (Reset, Views) are as low as a row's own buttons, not
 a full touch target: as pictures in a narrow panel, a full target made them look heavy.
