@@ -618,8 +618,8 @@ than guessed at, and the lowest key you hold names the bass, so an inversion rea
 (`C/E`). It needs a MIDI instrument chosen under **MIDI in**.
 
 **Hit line** (the View panel; off at first, or `--hit-line on`) moves the moment to play from the
-top of the keys to a thin line a little above them: play as a note crosses the line, when its key
-lights up. The note goes on falling to the keys after, so a late press still has it in sight, and so do the
+top of the keys to a thin dashed green line a little above them: play as a note crosses the line,
+when its key lights up. The note goes on falling to the keys after, so a late press still has it in sight, and so do the
 chord names and lines on the columns. The boxes of the all-parts grid keep their notes falling all
 the way to their keys: a box is small and is not there to play from.
 

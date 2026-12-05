@@ -153,6 +153,11 @@ own parts (its own auto-fit too), and its name over it, so the arrangement reads
   (2026-12-04), not across the room left of a column, between two columns or right of the last. A
   line in the dark belongs to no column, and with the columns in rows or boxes it ran on past the
   box it was drawn for.
+- **The hit line is dashed and green, and the line at the keys stays solid and white**
+  (2026-12-04). Both lines were pale gray, and so are the note names, the edge of a hit that
+  sounds and much else on the stage, so the line to play on did not stand out from the line the
+  notes fall to. Green is used nowhere else on the stage, and the dashes read even on a column too
+  narrow for the color to tell.
 - **The grid itself is the shape the columns stand in, and a click on a cell toggles it**
   (*Grid* in the Parts panel, three cells a side; 2026-12-06; replaces the count and the columns a
   row of the day before, which replaced the *Columns* and *Per row* steppers). The columns were a

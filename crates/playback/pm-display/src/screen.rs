@@ -1874,9 +1874,11 @@ impl Screen {
         // The hit line, over the notes crossing it, but letting their names show through.
         if line_y < hit_y {
             canvas.set_blend_mode(BlendMode::Blend);
-            canvas.set_draw_color(Color::RGBA(220, 220, 230, 170));
+            canvas.set_draw_color(HIT_LINE_COLOR);
             for &(left, right) in &over_keys {
-                canvas.fill_rect(FRect::new(left, line_y - 1.0, right - left, 2.0))?;
+                for (x, w) in hit_line_dashes(left, right) {
+                    canvas.fill_rect(FRect::new(x, line_y - 1.0, w, 2.0))?;
+                }
             }
             canvas.set_blend_mode(BlendMode::None);
         }
@@ -3187,6 +3189,30 @@ const LYRICS_INK: Rgb = (255, 193, 7);
 
 /// The color of the frame around the column, or the box of the grid, of the part under the parts
 /// list's cursor.
+/// The hit line's color: a green of its own, since the stage is full of pale things (the line at
+/// the keys, the note names, the edge of a hit that sounds) and a white line read as one of them.
+const HIT_LINE_COLOR: Color = Color::RGBA(110, 255, 150, 245);
+
+/// The hit line's dash and the gap after it, in pixels: dashed, it is told apart from the solid
+/// line at the keys even where a column is too narrow for its color to read.
+const HIT_LINE_DASH: (f32, f32) = (14.0, 9.0);
+
+/// The dashes of the hit line across a column from `left` to `right`, each `(x, width)`. A dash
+/// that would run past the right edge is cut to it, so the line never leaves the column it
+/// belongs to.
+fn hit_line_dashes(left: f32, right: f32) -> impl Iterator<Item = (f32, f32)> {
+    let (dash, gap) = HIT_LINE_DASH;
+    let mut x = left;
+    std::iter::from_fn(move || {
+        if x >= right {
+            return None;
+        }
+        let at = x;
+        x += dash + gap;
+        Some((at, dash.min(right - at)))
+    })
+}
+
 const CURSOR_FRAME_COLOR: Color = Color::RGB(150, 150, 235);
 
 /// What labels a column at its top left: its number, from 1, on a chip in its color, its name, and
@@ -3975,6 +4001,26 @@ mod tests {
         };
         assert_eq!(plain.past_us(), 0);
         assert_eq!(pass_boxes(&plain, &notes, Keys::White).count(), 0);
+    }
+
+    #[test]
+    fn the_hit_lines_dashes_stay_inside_the_column() {
+        let dashes: Vec<(f32, f32)> = hit_line_dashes(100.0, 155.0).collect();
+        let (dash, gap) = HIT_LINE_DASH;
+        assert_eq!(dashes[0], (100.0, dash));
+        assert_eq!(dashes[1].0, 100.0 + dash + gap, "a gap between two dashes");
+        for &(x, w) in &dashes {
+            assert!(x >= 100.0 && x + w <= 155.0, "{x} + {w} leaves the column");
+        }
+        assert!(
+            dashes.last().unwrap().1 < dash,
+            "the last dash is cut to the right edge"
+        );
+        assert_eq!(
+            hit_line_dashes(100.0, 100.0).count(),
+            0,
+            "a column of no width has no line"
+        );
     }
 
     #[test]
