@@ -63,6 +63,11 @@ mod opt_hex_color {
     }
 }
 
+/// Whether every entry of `flags` is false, as hidden columns left out when written.
+fn all_false(flags: &[bool]) -> bool {
+    flags.iter().all(|&f| !f)
+}
+
 /// Whether `n` is 0, as a column left out when written.
 #[expect(
     clippy::trivially_copy_pass_by_ref,
@@ -177,6 +182,10 @@ pub struct View {
     /// when no column has one.
     #[serde(default, skip_serializing_if = "Vec::is_empty", alias = "roll_names")]
     pub column_names: Vec<String>,
+    /// Whether each column is hidden on the stage, by column from the first; left out when every
+    /// column is shown.
+    #[serde(default, skip_serializing_if = "all_false")]
+    pub column_hidden: Vec<bool>,
     /// Each part's switches, found again by its name and channels.
     #[serde(default)]
     pub parts: Vec<PartSetting>,
@@ -602,6 +611,7 @@ mod tests {
             row_columns: 0,
             grid: Vec::new(),
             column_names: Vec::new(),
+            column_hidden: Vec::new(),
             parts: vec![setting("Piano", &[0])],
             lyrics_column: 0,
             lyrics_place: LyricsPlaceSetting::Default,

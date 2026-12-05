@@ -124,6 +124,8 @@ pub enum Glyph {
     Back,
     /// Three lines, the last shorter: the parts.
     Parts,
+    /// Two vertical bars side by side: the columns.
+    Columns,
     /// A stopwatch: practice.
     Practice,
     /// An eye: what is shown.
@@ -182,6 +184,12 @@ pub enum Glyph {
     Folder,
     /// A bar filled across the top over an empty box: the row above the notes.
     Above,
+    /// A diagonal pencil: rename.
+    Rename,
+    /// A chevron pointing right: folded.
+    ChevronRight,
+    /// A chevron pointing down: unfolded.
+    ChevronDown,
 }
 
 /// How a button looks.
@@ -1215,6 +1223,16 @@ impl Shapes {
                 self.stroke(&[p(4.0, 12.0), p(20.0, 12.0)], false, w, color);
                 self.stroke(&[p(4.0, 18.0), p(14.0, 18.0)], false, w, color);
             }
+            Glyph::Columns => {
+                for x in [4.0, 13.5] {
+                    self.stroke(
+                        &[p(x, 4.0), p(x + 6.5, 4.0), p(x + 6.5, 20.0), p(x, 20.0)],
+                        true,
+                        w,
+                        color,
+                    );
+                }
+            }
             Glyph::Practice => {
                 self.stroke(&ring(12.0, 13.0, 7.5), true, w, color);
                 self.stroke(&[p(12.0, 13.0), p(12.0, 9.0)], false, w, color);
@@ -1447,6 +1465,26 @@ impl Shapes {
                     w,
                     color,
                 );
+            }
+            Glyph::Rename => {
+                self.stroke(
+                    &[
+                        p(4.0, 20.0),
+                        p(5.5, 14.5),
+                        p(15.5, 4.5),
+                        p(19.5, 8.5),
+                        p(9.5, 18.5),
+                    ],
+                    true,
+                    w,
+                    color,
+                );
+            }
+            Glyph::ChevronRight => {
+                self.stroke(&[p(9.0, 6.0), p(15.0, 12.0), p(9.0, 18.0)], false, w, color);
+            }
+            Glyph::ChevronDown => {
+                self.stroke(&[p(6.0, 9.0), p(12.0, 15.0), p(18.0, 9.0)], false, w, color);
             }
         }
     }

@@ -19,6 +19,7 @@
 pub mod browser;
 pub mod choices;
 pub mod color;
+pub mod columns;
 pub mod controls;
 pub mod frame;
 pub mod grid;
@@ -45,6 +46,7 @@ pub use crate::browser::{
 };
 pub use crate::choices::{ChoiceHit, ChoiceList};
 pub use crate::color::Scheme;
+pub use crate::columns::{ColumnLine, ColumnsHit, ColumnsLayout, ColumnsPicker, ColumnsView};
 pub use crate::controls::{ControlHit, Controls};
 pub use crate::frame::{Every, FrameHit, FrameView, Notice, PanelId, SongFrame, Transport};
 pub use crate::grid::{GRID_SIDE, Grid};

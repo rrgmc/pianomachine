@@ -4,6 +4,7 @@
 
 frame-songs = Músicas
 frame-parts = Partes
+frame-columns = Colunas
 frame-every = Todas as partes
 frame-practice = Prática
 frame-view = Exibição
@@ -209,3 +210,6 @@ parts-rotate = Girar
 parts-views = Vistas
 parts-views-named = Vista: { $view }
 parts-color-default = Padrão
+
+## The Columns panel.
+columns-empty = Nenhuma parte

@@ -467,7 +467,7 @@ impl SidePanelLayout {
             PanelId::Practice => practice(&mut rows, state),
             PanelId::View => view(&mut rows, state),
             PanelId::Settings => settings(&mut rows, state),
-            PanelId::Parts => {}
+            PanelId::Parts | PanelId::Columns => {}
         }
         // What the rows hold: the room after the last group left out.
         let content_h = rows.y - rows.trail - top;
