@@ -7,6 +7,7 @@
 
 use sdl3::render::{FRect, WindowCanvas};
 
+use crate::battery::{self, Battery};
 use crate::choices::{ChoiceHit, ChoiceLayout, ChoiceList};
 use crate::color::Rgb;
 use crate::frame::{SongFrame, clock};
@@ -143,6 +144,8 @@ pub struct BrowserView<'a> {
     pub choices: Option<&'a ChoiceList>,
     /// Where the mouse is, to light what is under it.
     pub pointer: Option<(f32, f32)>,
+    /// The device's battery, at the footer's right end; `None` on a computer.
+    pub battery: Option<Battery>,
 }
 
 /// Where the song list's parts lie in a frame, in pixels.
@@ -793,13 +796,19 @@ impl BrowserLayout {
                 );
             }
         }
-        layer.label(
-            self.footer,
-            view.footer,
-            Size::Small,
-            theme::DIM,
-            Align::Left,
-        );
+        let mut footer = self.footer;
+        if let Some(battery) = view.battery {
+            let right = footer.x + footer.w;
+            battery::push(
+                &mut layer,
+                text,
+                s,
+                battery,
+                (right, footer.y + footer.h / 2.0),
+            );
+            footer.w = (footer.w - battery::width(text, s, battery) - s.gap() * 2.0).max(0.0);
+        }
+        layer.label(footer, view.footer, Size::Small, theme::DIM, Align::Left);
         layer
     }
 }
