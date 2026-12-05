@@ -42,9 +42,10 @@ use crate::played;
 use crate::roll_chords::{self, Layer, RollChords};
 use crate::sections::{Change, Glide, Sections};
 use crate::text::Text;
+use crate::ui::{DebugTexts, Shapes, outline_rect};
 use crate::view::{
     self, DrumStrip, DrumTrack, DrumTracks, Frame, Keys, Lit, Paint, PartView, PianoRoll,
-    draw_label, draw_octave, pass_boxes, rgb, run_starts,
+    pass_boxes, queue_label, queue_octave, rgb, run_starts,
 };
 
 /// The text drawn over the screen.
@@ -2920,6 +2921,10 @@ impl Screen {
         held: u128,
     ) -> Result<(), sdl3::Error> {
         let range = keyboard.range();
+        // The keys' names after every key, so the keys are one run of shapes for the renderer;
+        // see [`DebugTexts`]. A white key's name sits below the black keys, which never cover it.
+        let mut names = DebugTexts::default();
+        let mut pen = Shapes::default();
         for black_pass in [false, true] {
             for key in range.first..=range.last {
                 let Some(span) = keyboard.span(key) else {
@@ -2934,26 +2939,25 @@ impl Screen {
                 } else {
                     (FRect::new(span.x, y, span.w, h), (235, 235, 230))
                 };
-                canvas.set_draw_color(rgb(lit.unwrap_or(base)));
-                canvas.fill_rect(rect)?;
-                canvas.set_draw_color(Color::RGB(60, 60, 66));
-                canvas.draw_rect(rect)?;
+                pen.rect(rect, lit.unwrap_or(base));
+                pen.outline(rect, (60, 60, 66));
                 let label = match (lit, span.black) {
                     (Some(color), _) => text_on(color),
                     (None, true) => (150, 150, 158),
                     (None, false) => (110, 110, 118),
                 };
-                draw_label(canvas, note_name(key), rect, rgb(label))?;
+                queue_label(&mut names, note_name(key), rect, rgb(label));
                 // A C carries its octave above its name, the name itself drawn as on any key.
                 if key % 12 == 0 {
-                    draw_octave(canvas, key, note_name(key), rect, rgb(label))?;
+                    queue_octave(&mut names, key, note_name(key), rect, rgb(label));
                 }
                 if held & (1u128 << key) != 0 {
-                    draw_held(canvas, rect, lit.unwrap_or(base))?;
+                    held_mark_shapes(&mut pen, rect, lit.unwrap_or(base));
                 }
             }
         }
-        Ok(())
+        pen.draw(canvas)?;
+        names.draw(canvas)
     }
 }
 
@@ -3588,12 +3592,10 @@ fn draw_inner_frame(
     canvas.set_draw_color(color);
     for i in 0..thickness as i32 {
         let i = i as f32;
-        canvas.draw_rect(FRect::new(
-            rect.x + i,
-            rect.y + i,
-            rect.w - 2.0 * i,
-            rect.h - 2.0 * i,
-        ))?;
+        outline_rect(
+            canvas,
+            FRect::new(rect.x + i, rect.y + i, rect.w - 2.0 * i, rect.h - 2.0 * i),
+        )?;
     }
     Ok(())
 }
@@ -3627,12 +3629,15 @@ fn draw_lane_frame(
     canvas.set_draw_color(color);
     for i in 0..thickness as i32 {
         let i = i as f32 + 1.0;
-        canvas.draw_rect(FRect::new(
-            left - i,
-            top + i - 1.0,
-            right - left + 2.0 * i,
-            bottom - top - 2.0 * (i - 1.0),
-        ))?;
+        outline_rect(
+            canvas,
+            FRect::new(
+                left - i,
+                top + i - 1.0,
+                right - left + 2.0 * i,
+                bottom - top - 2.0 * (i - 1.0),
+            ),
+        )?;
     }
     Ok(())
 }
@@ -3684,18 +3689,27 @@ const HELD_LABEL_ROOM: f32 = 22.0;
 /// it above its name, in [`held_mark`]'s color. The key keeps its fill, so a key lit by a note and
 /// held shows both: the player's key matches the note's.
 fn draw_held(canvas: &mut WindowCanvas, key: FRect, fill: Rgb) -> Result<(), sdl3::Error> {
-    let mark = rgb(held_mark(fill));
-    canvas.set_draw_color(mark);
+    let mut pen = Shapes::default();
+    held_mark_shapes(&mut pen, key, fill);
+    pen.draw(canvas)
+}
+
+/// Adds to `pen` what [`draw_held`] draws.
+fn held_mark_shapes(pen: &mut Shapes, key: FRect, fill: Rgb) {
+    let mark = held_mark(fill);
     let edge = (key.w * 0.12).clamp(2.0, 4.0);
     let inner = FRect::new(key.x + 1.0, key.y + 1.0, key.w - 2.0, key.h - 2.0);
     for i in 0..edge as i32 {
         let i = i as f32;
-        canvas.draw_rect(FRect::new(
-            inner.x + i,
-            inner.y + i,
-            inner.w - 2.0 * i,
-            inner.h - 2.0 * i,
-        ))?;
+        pen.outline(
+            FRect::new(
+                inner.x + i,
+                inner.y + i,
+                inner.w - 2.0 * i,
+                inner.h - 2.0 * i,
+            ),
+            mark,
+        );
     }
     // Above the key's name, which stays readable.
     let bar_h = (key.h * 0.07).clamp(5.0, 12.0);
@@ -3705,7 +3719,7 @@ fn draw_held(canvas: &mut WindowCanvas, key: FRect, fill: Rgb) -> Result<(), sdl
         (inner.w - 2.0 * edge - 2.0).max(1.0),
         bar_h,
     );
-    canvas.fill_rect(bar)
+    pen.rect(bar, mark);
 }
 
 /// Faint lines between the drum tracks, over the falling area.
@@ -3829,7 +3843,7 @@ fn draw_pads_band(
         canvas.set_draw_color(rgb(fill));
         canvas.fill_rect(rect)?;
         canvas.set_draw_color(Color::RGB(20, 20, 26));
-        canvas.draw_rect(rect)?;
+        outline_rect(canvas, rect)?;
         let ink = match (pads.lit.tracks[slot], muted) {
             (Some(_), _) => text_on(fill),
             (None, true) => shade(color, 0.5),
@@ -3859,7 +3873,7 @@ fn draw_pads_band(
             for inset in [1.0, 2.0] {
                 let w = rect.w - 2.0 * inset;
                 let frame = FRect::new(rect.x + inset, rect.y + inset, w, rect.h - 2.0 * inset);
-                canvas.draw_rect(frame)?;
+                outline_rect(canvas, frame)?;
             }
         }
     }
@@ -3900,7 +3914,7 @@ fn draw_pads(
         canvas.set_draw_color(rgb(fill));
         canvas.fill_rect(rect)?;
         canvas.set_draw_color(Color::RGB(20, 20, 26));
-        canvas.draw_rect(rect)?;
+        outline_rect(canvas, rect)?;
         // A stripe of the track's color along the top, so an unlit pad still says which it is.
         canvas.set_draw_color(rgb(stripe));
         canvas.fill_rect(FRect::new(rect.x + 1.0, y, rect.w - 2.0, 4.0))?;
@@ -3940,7 +3954,7 @@ fn draw_pads(
             for inset in [1.0, 2.0, 3.0] {
                 let w = rect.w - 2.0 * inset;
                 let frame = FRect::new(rect.x + inset, rect.y + inset, w, rect.h - 2.0 * inset);
-                canvas.draw_rect(frame)?;
+                outline_rect(canvas, frame)?;
             }
         }
     }
