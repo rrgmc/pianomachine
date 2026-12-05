@@ -269,7 +269,9 @@ falling (a part with View goes to Hear, one with Play to Off), while the other c
 are. **Right-click** View (or the part's column chip) to put that part alone on a new column at the
 right, or on the last column if no other part is played there, and play it. The role chosen lights up in its own color: Play in yellow,
 View in blue and Off in red; Hear in gray. The
-headphones after the roles are **Solo**: they make only the soloed parts heard. With more than one
+headphones after the roles are **Solo**: they make only the soloed parts heard. **Right-click**
+(or **long-press** on a touch screen) a part's Solo button to solo or unsolo every part of the same
+kind of instrument at once. With more than one
 [column](#more-columns), a small chip before them shows the number of the column the part
 falls on, in the column's color; click it to open a picker of the columns and choose one.
 
@@ -319,6 +321,7 @@ For every part at once:
 | **Alt+]** / **Alt+[** | [Rotate the columns](#more-columns) right / left |
 | **R**, or **Reset** in the Parts panel | Put everything back as the song opened: nothing played, muted or soloed, one column, every drum sounding. Press or click it twice: the first asks "Sure?" |
 | **Tab** | Open or close the Parts panel |
+| **Ctrl+Tab** | Hide any open panel and All parts so only your columns remain, or restore what the previous Ctrl+Tab closed (opens the Parts panel if none) |
 
 ### Curated parts or parts by channel
 
@@ -381,7 +384,8 @@ with its own keyboard, and put each part on the one you want.
 - **Every column you make is on the screen**, with or without a part on it, sharing the width with
   the others: an empty column is room waiting for a part. To have the room back, take the column
   away on the picker.
-- **Alt+=** and **Alt+-** add a column and take one away, up to nine. The keys narrow to share the window; a column whose
+- **Alt+=** and **Alt+-** add a column and take one away, up to nine. A new column is added
+  horizontally into the last row with room before starting a new row below. The keys narrow to share the window; a column whose
   keys get too narrow to read says **Too narrow** across its top, until you widen the window or
   take a column away (the **All parts** side skips the warning).
   Taking one away removes an empty column if there is one; otherwise the last column's parts move to
@@ -954,6 +958,7 @@ program, recenter a stray pitch bend) and its `default_transpose` are applied wh
 | **C** | Curated parts or parts by channel (packaged songs) |
 | **V** | The song's views: save, rename, delete, export to or import from a folder; **1**–**9** in the list apply one |
 | **Tab** | Open or close the Parts panel |
+| **Ctrl+Tab** | Hide or restore open panels and All parts, leaving only your columns |
 | **G** | The parts' timelines under their names, or none |
 | **D** | Always show the drum pads |
 | **-** / **=** | Slower, faster (with **Alt**: one column fewer, more) |

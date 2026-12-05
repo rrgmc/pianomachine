@@ -334,6 +334,7 @@ fn keys_sheet(page: usize) -> HelpSheet {
             "keys-section-view",
             &[
                 ("Tab", "keys-parts-panel"),
+                ("Ctrl+Tab", "keys-clear-stage"),
                 ("L", "keys-lyrics"),
                 ("K", "keys-note-names"),
                 ("Shift+K", "keys-repeated-names"),
@@ -1919,6 +1920,35 @@ impl Loaded {
         self.every_alone = every == Every::Alone;
     }
 
+    /// Solos or unsolos every part in the same instrument family as `part`: if all parts in that
+    /// family are soloed, unsolos them all; otherwise solos them all. Parts in other families are
+    /// left alone.
+    fn toggle_solo_family(&mut self, part: usize) {
+        let Some(kind) = self
+            .parts
+            .parts
+            .get(part)
+            .map(|p| pm_display::PartKind::of_program(p.program))
+        else {
+            return;
+        };
+        let all_solo = self
+            .parts
+            .parts
+            .iter()
+            .enumerate()
+            .filter(|(_, p)| pm_display::PartKind::of_program(p.program) == kind)
+            .all(|(i, _)| self.solo.get(i).copied().unwrap_or(false));
+        let solo = !all_solo;
+        for (i, p) in self.parts.parts.iter().enumerate() {
+            if pm_display::PartKind::of_program(p.program) == kind
+                && let Some(slot) = self.solo.get_mut(i)
+            {
+                *slot = solo;
+            }
+        }
+    }
+
     /// Plays `part` and no other.
     fn play_only(&mut self, part: usize) {
         if part < self.played.len() {
@@ -2384,6 +2414,47 @@ fn set_mutes(mutes: &pm_audio::Mutes, loaded: &Loaded) {
     }
 }
 
+/// What Ctrl+Tab closed (a side panel and/or All parts) so the next Ctrl+Tab restores it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+struct ClearedStage {
+    panel: Option<PanelId>,
+    every: Every,
+    every_colors: bool,
+}
+
+/// The outcome of Ctrl+Tab: clear what is open and save it, restore what the previous Ctrl+Tab
+/// closed, or fall back to Tab (open the Parts panel) when nothing was saved.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum StageToggle {
+    Clear,
+    Restore(ClearedStage),
+    OpenParts,
+}
+
+impl ClearedStage {
+    /// Decides what Ctrl+Tab does given the current panel, All parts state, whether All parts
+    /// changed the note colors, and what the previous Ctrl+Tab saved.
+    fn step(
+        saved: &mut Option<Self>,
+        panel: Option<PanelId>,
+        every: Every,
+        every_colors: bool,
+    ) -> StageToggle {
+        if panel.is_some() || every != Every::Off {
+            *saved = Some(Self {
+                panel,
+                every,
+                every_colors,
+            });
+            StageToggle::Clear
+        } else if let Some(prev) = saved.take() {
+            StageToggle::Restore(prev)
+        } else {
+            StageToggle::OpenParts
+        }
+    }
+}
+
 struct App {
     audio: Option<AudioOutput>,
     /// Whether the audio output is open, and where the song waits while it is not.
@@ -2401,6 +2472,9 @@ struct App {
     song_key: Option<String>,
     /// The panel open at the side, if any.
     panel: Option<PanelId>,
+    /// What the previous Ctrl+Tab closed (side panel and/or All parts), to restore on the next
+    /// Ctrl+Tab when nothing is open.
+    cleared_stage: Option<ClearedStage>,
     /// Where the song was and whether it played, as [`App::position`] last read it: what the
     /// bottom bar shows.
     shown_position: (u64, bool),
@@ -2734,6 +2808,7 @@ impl App {
             // parts are what is set up first.
             self.panel = Some(PanelId::Parts);
             self.panel_scroll = 0.0;
+            self.cleared_stage = None;
         }
         self.views_menu = None;
         self.loaded = Some(loaded);
@@ -3021,6 +3096,10 @@ impl App {
                     self.toggle_solo(part);
                     return true;
                 }
+                Some(PartsHit::Solo(part)) => {
+                    self.toggle_solo_family(part);
+                    return true;
+                }
                 Some(PartsHit::Number(part)) => {
                     self.close_grid();
                     self.parts_column_open = None;
@@ -3102,6 +3181,13 @@ impl App {
         if let Some(solo) = solo {
             self.set_solo(part, !solo);
         }
+    }
+
+    fn toggle_solo_family(&mut self, part: usize) {
+        if let Some(loaded) = &mut self.loaded {
+            loaded.toggle_solo_family(part);
+        }
+        self.sync_mutes();
     }
 
     fn unsolo_all(&mut self) {
@@ -3236,6 +3322,7 @@ impl App {
             return;
         };
         loaded.reset();
+        self.cleared_stage = None;
         self.sync_part_colors();
         self.refresh_lyrics();
         self.restore_scheme();
@@ -4020,6 +4107,35 @@ impl App {
         }
     }
 
+    /// Ctrl+Tab: clears everything except the columns (any open side panel and All parts), saving
+    /// what was closed so the next Ctrl+Tab restores it. When nothing is open, restores what the
+    /// previous Ctrl+Tab closed; if none, opens the Parts panel, as Tab does.
+    fn clear_stage(&mut self) {
+        let every = self.loaded.as_ref().map_or(Every::Off, Loaded::every);
+        let every_colors = self.scheme_before_play_all.is_some();
+        match ClearedStage::step(&mut self.cleared_stage, self.panel, every, every_colors) {
+            StageToggle::Clear => {
+                self.panel = None;
+                self.panel_scroll = 0.0;
+                self.close_grid();
+                self.parts_column_open = None;
+                self.parts_color_open = None;
+                if every != Every::Off {
+                    self.set_every(Every::Off, false);
+                }
+            }
+            StageToggle::Restore(prev) => {
+                if let Some(id) = prev.panel {
+                    self.toggle_panel(id);
+                }
+                if prev.every != Every::Off {
+                    self.set_every(prev.every, prev.every_colors);
+                }
+            }
+            StageToggle::OpenParts => self.toggle_panel(PanelId::Parts),
+        }
+    }
+
     /// The panel open at the side: its width in a window as last seen, and whether it lies over
     /// the notes.
     fn side_width(&self) -> Option<(f32, bool)> {
@@ -4358,7 +4474,8 @@ impl App {
     /// out in that shape even where parts stand past it, which a left-click refuses; on a part's
     /// column chip or View button, puts it alone on a new column (or on the last if no part is
     /// played there) and plays it; on a part's Play button, gives the part that role and takes
-    /// every other part on its column off the screen, keeping whether each is heard; on the slim
+    /// every other part on its column off the screen, keeping whether each is heard; on a part's
+    /// Solo button, solos or unsolos every part in the same instrument family; on the slim
     /// panel's role button, which a left-click opens the part's line with, turns the part's Solo
     /// on or off. Any other button does nothing.
     fn parts_right_click(&mut self, hit: PartsHit) {
@@ -4383,6 +4500,7 @@ impl App {
             // The one button a row of the slim panel ends in: Solo is otherwise two clicks away,
             // behind the line the button opens.
             PartsHit::Open(part) => return self.toggle_solo(part),
+            PartsHit::Solo(part) => return self.toggle_solo_family(part),
             PartsHit::Role(part, Role::Play) => part,
             _ => return,
         };
@@ -5324,6 +5442,7 @@ impl App {
             Keycode::_0 | Keycode::Kp0 if ctrl => self.unsolo_all(),
             Keycode::_0 | Keycode::Kp0 if shift => self.unmute_all(),
             Keycode::_0 | Keycode::Kp0 => self.play_focus_only(),
+            Keycode::Tab if ctrl => self.clear_stage(),
             Keycode::Tab => self.toggle_panel(PanelId::Parts),
             Keycode::PageUp => self.move_part_cursor(-1),
             Keycode::PageDown => self.move_part_cursor(1),
@@ -7869,6 +7988,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         title: String::new(),
         artist: None,
         panel: Some(PanelId::Parts),
+        cleared_stage: None,
         shown_position: (0, false),
         screen: Screen::default(),
         clock: Clock::default(),
@@ -9558,5 +9678,116 @@ mod tests {
         assert!(!loaded.shows(&view));
         loaded.set_part_color(0, Some(custom));
         assert!(loaded.shows(&view));
+    }
+
+    #[test]
+    fn ctrl_tab_clears_panels_and_all_parts_and_restores_them() {
+        let mut saved = None;
+
+        // With nothing open and nothing saved, Ctrl+Tab falls back to Tab (opens Parts).
+        assert_eq!(
+            ClearedStage::step(&mut saved, None, Every::Off, false),
+            StageToggle::OpenParts
+        );
+        assert_eq!(saved, None);
+
+        // With Parts and All parts open, Ctrl+Tab clears both and saves them.
+        assert_eq!(
+            ClearedStage::step(&mut saved, Some(PanelId::Parts), Every::Beside, true),
+            StageToggle::Clear
+        );
+        assert_eq!(
+            saved,
+            Some(ClearedStage {
+                panel: Some(PanelId::Parts),
+                every: Every::Beside,
+                every_colors: true,
+            })
+        );
+
+        // Pressing Ctrl+Tab again with nothing open restores what was closed.
+        assert_eq!(
+            ClearedStage::step(&mut saved, None, Every::Off, false),
+            StageToggle::Restore(ClearedStage {
+                panel: Some(PanelId::Parts),
+                every: Every::Beside,
+                every_colors: true,
+            })
+        );
+        assert_eq!(saved, None);
+
+        // Works for any right panel (e.g. Settings) or All parts alone.
+        assert_eq!(
+            ClearedStage::step(&mut saved, Some(PanelId::Settings), Every::Off, false),
+            StageToggle::Clear
+        );
+        assert_eq!(
+            ClearedStage::step(&mut saved, None, Every::Off, false),
+            StageToggle::Restore(ClearedStage {
+                panel: Some(PanelId::Settings),
+                every: Every::Off,
+                every_colors: false,
+            })
+        );
+
+        assert_eq!(
+            ClearedStage::step(&mut saved, None, Every::Alone, true),
+            StageToggle::Clear
+        );
+        assert_eq!(
+            ClearedStage::step(&mut saved, None, Every::Off, false),
+            StageToggle::Restore(ClearedStage {
+                panel: None,
+                every: Every::Alone,
+                every_colors: true,
+            })
+        );
+    }
+
+    #[test]
+    fn toggle_solo_family_solos_and_unsolos_all_parts_of_the_same_family() {
+        let song = Song::default();
+        let parts = Parts::new(
+            &song,
+            vec![
+                pm_song::Part {
+                    name: "Acoustic Piano".into(),
+                    program: Some(0), // Keys
+                    selectors: vec![],
+                },
+                pm_song::Part {
+                    name: "Hammond Organ".into(),
+                    program: Some(16), // Keys (same family)
+                    selectors: vec![],
+                },
+                pm_song::Part {
+                    name: "Electric Bass".into(),
+                    program: Some(33), // Bass (different family)
+                    selectors: vec![],
+                },
+            ],
+        );
+        let mut loaded = Loaded::new(song, parts);
+
+        // None soloed -> solos every part in the Keys family, leaving Bass alone.
+        loaded.toggle_solo_family(0);
+        assert_eq!(loaded.solo, [true, true, false]);
+
+        // All in Keys soloed -> unsolos every part in Keys.
+        loaded.toggle_solo_family(1);
+        assert_eq!(loaded.solo, [false, false, false]);
+
+        // Partial family soloed (only part 0) -> solos the whole family.
+        loaded.solo[0] = true;
+        loaded.toggle_solo_family(0);
+        assert_eq!(loaded.solo, [true, true, false]);
+
+        // Soloing another family leaves Keys soloed.
+        loaded.toggle_solo_family(2);
+        assert_eq!(loaded.solo, [true, true, true]);
+
+        // Unsoloing Keys leaves Bass soloed.
+        loaded.toggle_solo_family(0);
+        assert_eq!(loaded.solo, [false, false, true]);
     }
 }

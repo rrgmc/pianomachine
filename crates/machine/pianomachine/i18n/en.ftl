@@ -53,6 +53,7 @@ keys-metronome = metronome
 keys-count-in = count-in
 keys-click-volume = click quieter / louder
 keys-parts-panel = open or close the Parts panel
+keys-clear-stage = hide or restore panels and All parts
 keys-lyrics = lyrics
 keys-note-names = note names
 keys-repeated-names = repeated note names
