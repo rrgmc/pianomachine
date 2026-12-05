@@ -2,7 +2,6 @@
 //! look at them without the app: `cargo run -p pm-display --example widgets -- OUT.bmp [touch]`.
 
 use anyhow::{Context, Result};
-use pm_display::Text;
 use pm_display::ui::{Align, Glyph, Kind, Layer, Scale, SidePanel, Size, Style, theme};
 use sdl3::pixels::Color;
 use sdl3::render::FRect;
@@ -22,7 +21,7 @@ fn main() -> Result<()> {
         .build()?;
     let px = window.display_scale().max(1.0);
     let scale = Scale::new(px, touch);
-    let (text, _) = Text::system(20.0 * px);
+    let (text, _) = pm_display::text::system(20.0 * px);
     let mut canvas = window.into_canvas();
     let (w, h) = canvas.output_size()?;
     let (w, h) = (w as f32, h as f32);

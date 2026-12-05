@@ -2623,6 +2623,7 @@ dependencies = [
  "flate2",
  "pm-locale",
  "pm-song",
+ "pm-ui",
  "sdl3",
  "sdl3-ttf-sys",
  "tracing",
@@ -2751,6 +2752,15 @@ dependencies = [
  "pm-song",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "pm-ui"
+version = "1.5.0"
+dependencies = [
+ "sdl3",
+ "sdl3-ttf-sys",
+ "tracing",
 ]
 
 [[package]]
