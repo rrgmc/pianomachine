@@ -462,10 +462,10 @@ as the default.
 - **The whole note goes dark once it starts**, not only the part below the line: without the hit
   line a note is eaten by the keys as it sounds, so there is no part below the line to darken. A
   repeated key is a new note each time, so the next strike is still bright.
-- **Taken 0.6 of the way to the stage, edged in its own color**, with the lit edge's second line
-  dropped: dark enough that the notes to play lead, light enough that a held note, and the low
-  octaves' dark colors, are not lost on the stage. The edge keeps which note it is and how long
-  it is held.
+- **Taken 0.6 of the way to the stage, with no edge** (no lit edge, no line of another color):
+  dark enough that the notes to play lead, light enough that a held note, and the low octaves'
+  dark colors, are not lost on the stage. An edge in the note's own color was tried first and
+  dropped the same day: a bright outline around a dark bar still drew the eye to it.
 - **The key it lights keeps the full color**, so what sounds now is still said, on the keys.
 - **Drum hits are left alone**: a hit is a flash, with nothing to hold.
 

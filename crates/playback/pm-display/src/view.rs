@@ -524,8 +524,8 @@ impl PartView for PianoRoll {
                 };
             }
             // A note that has started goes dark to the end of its fall, so the brightest notes on
-            // the stage are those still to play; its edge keeps its color, so it is still told
-            // apart while held, and the key it lights keeps the full color.
+            // the stage are those still to play; with no edge of its own, it reads as one dark
+            // shape, and the key it lights keeps the full color.
             let dimmed = paint.dim_sounding && note.start_us <= frame.now_us;
             if dimmed {
                 (fill, edge) = dim_sounding(fill);
@@ -725,9 +725,11 @@ pub(crate) fn lit_edge(color: Rgb, fill: Rgb) -> Rgb {
 pub(crate) const DIM_SOUNDING: f32 = 0.6;
 
 /// The fill and edge of a note of `fill` once it has started, with [`Paint::dim_sounding`] on:
-/// the fill taken [`DIM_SOUNDING`] of the way to the stage, edged in the note's own color.
+/// the fill taken [`DIM_SOUNDING`] of the way to the stage, and the edge the same, so no line
+/// draws the eye back to it.
 pub(crate) fn dim_sounding(fill: Rgb) -> (Rgb, Rgb) {
-    (mix(fill, theme::STAGE, DIM_SOUNDING), fill)
+    let dark = mix(fill, theme::STAGE, DIM_SOUNDING);
+    (dark, dark)
 }
 
 /// How far a soft note is lifted toward white while [`Paint::strength`] is on: enough to tell it
@@ -1049,12 +1051,12 @@ mod tests {
     }
 
     #[test]
-    fn a_sounding_note_dims_between_its_color_and_the_stage_and_keeps_its_edge() {
+    fn a_sounding_note_dims_between_its_color_and_the_stage_with_no_edge() {
         use crate::color::luminance;
         for key in 0..128u8 {
             for color in [crate::color::pitch_class(key), crate::color::octave(key)] {
                 let (fill, edge) = dim_sounding(color);
-                assert_eq!(edge, color, "the edge keeps the note's color");
+                assert_eq!(edge, fill, "no edge of another color");
                 assert!(luminance(fill) <= luminance(color), "{color:?} darkens");
                 assert!(
                     luminance(fill) >= luminance(theme::STAGE),

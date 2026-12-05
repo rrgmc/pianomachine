@@ -125,9 +125,8 @@ of a solo, lights no keys.
   `--note-strength on` to have it on.
 - **Darken sounding notes** in the View panel draws a note dark as soon as it starts sounding,
   until it has fallen out of sight. The notes still to play are then the brightest on the
-  screen, so the next one is easy to find, even while a long note is held. A darkened note keeps
-  an edge in its own color, so you can still see how long to hold it, and the key it lights
-  keeps the full color. Off at first; start with `--dim-sounding on` to have it on.
+  screen, so the next one is easy to find, even while a long note is held. The dark note still
+  shows how long to hold it, and the key it lights keeps the full color. Off at first; start with `--dim-sounding on` to have it on.
 
 ### One part at a time
 
