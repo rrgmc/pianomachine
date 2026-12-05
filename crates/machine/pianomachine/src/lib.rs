@@ -4988,7 +4988,11 @@ impl App {
         self.search_typing = matches!(hit, Some(BrowserHit::Search | BrowserHit::ClearSearch));
         match hit {
             Some(BrowserHit::Search) | None => {}
-            Some(BrowserHit::ClearSearch) => self.browser.set_query(&self.catalog, String::new()),
+            Some(BrowserHit::ClearSearch) => {
+                if !self.browser.query.is_empty() {
+                    self.browser.set_query(&self.catalog, String::new());
+                }
+            }
             Some(BrowserHit::Filter(filter)) => self.browser.set_filter(&self.catalog, filter),
             Some(BrowserHit::Song(cell)) => {
                 if self.browser.select_in_view(cell) {
