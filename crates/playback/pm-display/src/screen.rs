@@ -186,6 +186,9 @@ pub struct Shown<'a> {
     pub column: &'a [u8],
     /// How many columns there are, side by side: at least one.
     pub columns: u8,
+    /// Whether each column is hidden on the stage, by column number from 0: hidden columns keep
+    /// their parts and names, and are skipped when laying out the stage.
+    pub column_hidden: &'a [bool],
     /// Whether a column of its own, left of [`Shown::columns`], shows every part falling, whatever
     /// is played (Show every part): the columns after it show the parts played, as without it.
     pub every: bool,
@@ -717,6 +720,9 @@ impl Screen {
         }
         let place = Place::of(shown);
         let own = usize::from(column).min(place.count.saturating_sub(1));
+        if Self::is_column_hidden(shown, own) {
+            return None;
+        }
         let played = |part: usize| shown.played.get(part).copied().unwrap_or(false);
         let taken = (0..self.views.len()).any(|part| played(part) && place.own(part) == own);
         (!taken).then_some(own)
@@ -1272,7 +1278,13 @@ impl Screen {
     /// [as much of that room as its boxes need](Screen::grid_width).
     fn grid_room(&self, shown: &Shown, width: f32) -> f32 {
         let beside = self.beside_shown(shown);
-        if !shown.played.contains(&true) && beside.lyrics.is_none() {
+        let place = Place::of(&beside);
+        let any_visible = shown
+            .played
+            .iter()
+            .enumerate()
+            .any(|(part, &played)| played && !Self::is_column_hidden(shown, place.own(part)));
+        if !any_visible && beside.lyrics.is_none() {
             return width;
         }
         let columns = self.columns_kept(&beside).1.len().max(1);
@@ -1764,11 +1776,15 @@ impl Screen {
         // Only the columns with a part on them are drawn, numbered from 0 in their order; `numbers`
         // keeps each one's own number, from 0, for its label and color.
         let columns_set = shown.map_or(1, |s| s.columns);
-        let kept = shown.map(|s| self.columns_kept(&s));
+        let kept = shown.map(|s| {
+            let (column, numbers) = self.columns_kept(&s);
+            let played = Self::kept_played(&s, &numbers);
+            (played, column, numbers)
+        });
         let shown = shown
             .zip(kept.as_ref())
-            .map(|(s, (column, numbers))| self.kept_shown(s, column, numbers));
-        let numbers: Vec<u8> = kept.as_ref().map_or_else(|| vec![0], |(_, n)| n.clone());
+            .map(|(s, (played, column, numbers))| self.kept_shown(s, played, column, numbers));
+        let numbers: Vec<u8> = kept.as_ref().map_or_else(|| vec![0], |(_, _, n)| n.clone());
         let keys_h = self.keys_height(height);
         let hit_y = height - keys_h;
         let line_y = self.line_y(shown.is_some_and(|s| s.hit_line), inside, (top, hit_y));
@@ -2244,11 +2260,8 @@ impl Screen {
             return None;
         }
         let (column, numbers) = self.columns_kept(&shown);
-        let shown = Shown {
-            column: &column,
-            columns: numbers.len() as u8,
-            ..shown
-        };
+        let played = Self::kept_played(&shown, &numbers);
+        let shown = self.kept_shown(shown, &played, &column, &numbers);
         let stage = self.stage(shown, size, now_us);
         let (strip, _) = stage
             .strips()
@@ -2324,23 +2337,45 @@ impl Screen {
             .collect()
     }
 
-    /// The columns of `shown` drawn: every column there is, with or without a part on it, or
-    /// the columns [a row](Shown::of_row) holds where the stage is one; none at all while [the
-    /// every column](Shown::every) shows and no part is played, so it has the whole width to
-    /// itself. A column of drums is drawn wherever it is, even where a row of the grid is the
-    /// stage and the drums are on another row. As each part's column among them, from 0 in their
-    /// order, by part number; and each one's own column, from 0.
+    /// Whether column `column` (from 0) is hidden in `shown`.
+    fn is_column_hidden(shown: &Shown, column: usize) -> bool {
+        shown.column_hidden.get(column).copied().unwrap_or(false)
+    }
+
+    /// Which parts of `shown` stay played among the kept columns `numbers`: any part whose own
+    /// column was hidden is left unplayed on the stage so its notes do not fall on another column.
+    fn kept_played(shown: &Shown, numbers: &[u8]) -> Vec<bool> {
+        let place = Place::of(shown);
+        shown
+            .played
+            .iter()
+            .enumerate()
+            .map(|(part, &played)| played && numbers.contains(&(place.own(part) as u8)))
+            .collect()
+    }
+
+    /// The columns of `shown` drawn: every visible column there is, with or without a part on it,
+    /// or the columns [a row](Shown::of_row) holds where the stage is one; none at all while [the
+    /// every column](Shown::every) shows and no part is played on a visible column, so it has the
+    /// whole width to itself. A column of drums is drawn wherever it is, even where a row of the
+    /// grid is the stage and the drums are on another row, unless hidden. As each part's column
+    /// among them, from 0 in their order, by part number; and each one's own column, from 0.
     fn columns_kept(&self, shown: &Shown) -> (Vec<u8>, Vec<u8>) {
+        let place = Place::of(shown);
+        let any_visible_played = shown
+            .played
+            .iter()
+            .enumerate()
+            .any(|(part, &played)| played && !Self::is_column_hidden(shown, place.own(part)));
         // With the every column alone falling, it takes the whole width: the parts' own columns
         // would all be empty, but for one the lyrics have to themselves, which is kept beside it.
-        if shown.every && !shown.played.iter().any(|played| *played) {
+        if shown.every && !any_visible_played {
             let numbers = self
                 .lyrics_alone(shown)
                 .map(|own| vec![own as u8])
                 .unwrap_or_default();
             return (vec![0; shown.column.len()], numbers);
         }
-        let place = Place::of(shown);
         // A column is drawn because it is there, not because something stands on it: how many
         // there are is the player's own, picked on the grid, so an empty column is room kept for
         // a part rather than a column that appears once a part lands on it. A row of columns
@@ -2372,7 +2407,12 @@ impl Screen {
         if let Some(own) = self.lyrics_alone(shown) {
             used[own] = true;
         }
-        if !used.contains(&true) && !used.is_empty() {
+        for (r, u) in used.iter_mut().enumerate() {
+            if Self::is_column_hidden(shown, r) {
+                *u = false;
+            }
+        }
+        if !used.contains(&true) && !used.is_empty() && !Self::is_column_hidden(shown, 0) {
             used[0] = true;
         }
         let numbers: Vec<u8> = (0..place.count)
@@ -2390,10 +2430,16 @@ impl Screen {
         (column, numbers)
     }
 
-    /// `shown` with only its columns [kept](Screen::columns_kept): `column`, each part's among
-    /// them, and `numbers`, each one's own number; the lyrics' column too, when they have one to
-    /// themselves.
-    fn kept_shown<'a>(&self, shown: Shown<'a>, column: &'a [u8], numbers: &[u8]) -> Shown<'a> {
+    /// `shown` with only its columns [kept](Screen::columns_kept): `played` with hidden columns'
+    /// parts cleared, `column` each part's among them, and `numbers` each one's own number; the
+    /// lyrics' column too, when they have one to themselves.
+    fn kept_shown<'a>(
+        &self,
+        shown: Shown<'a>,
+        played: &'a [bool],
+        column: &'a [u8],
+        numbers: &[u8],
+    ) -> Shown<'a> {
         let lyrics_column = self.lyrics_alone(&shown).and_then(|own| {
             numbers
                 .iter()
@@ -2401,8 +2447,10 @@ impl Screen {
                 .map(|at| at as u8)
         });
         Shown {
+            played,
             column,
             columns: numbers.len() as u8,
+            column_hidden: &[],
             lyrics_column,
             ..shown
         }
@@ -4518,6 +4566,7 @@ mod tests {
             played: &played,
             column: &[],
             columns: 1,
+            column_hidden: &[],
             note_names: true,
             repeated_names: true,
             muted: &off,
@@ -4576,6 +4625,7 @@ mod tests {
             played: &off,
             column: &[],
             columns: 1,
+            column_hidden: &[],
             note_names: true,
             repeated_names: true,
             muted,
@@ -4730,6 +4780,7 @@ mod tests {
             played: &played,
             column: &column,
             columns: 2,
+            column_hidden: &[],
             every: true,
             note_names: false,
             repeated_names: true,
@@ -4905,6 +4956,7 @@ mod tests {
             played,
             column: &[],
             columns: 1,
+            column_hidden: &[],
             note_names: true,
             repeated_names: true,
             muted: off,
@@ -5048,6 +5100,7 @@ mod tests {
             played,
             column,
             columns,
+            column_hidden: &[],
             every,
             note_names: true,
             repeated_names: true,
@@ -5155,7 +5208,8 @@ mod tests {
     /// The stage of `shown` laid out as drawn: its columns kept first.
     fn stage_of(screen: &Screen, shown: Shown, width: f32) -> Stage {
         let (column, numbers) = screen.columns_kept(&shown);
-        let kept = screen.kept_shown(shown, &column, &numbers);
+        let played = Screen::kept_played(&shown, &numbers);
+        let kept = screen.kept_shown(shown, &played, &column, &numbers);
         screen.stage(kept, (width, 720.0), 0)
     }
 
@@ -5621,8 +5675,9 @@ mod tests {
         let drum_row = &rows[usize::from(wrapped.column[drums])];
         let (played_row, column_row) = Screen::row_parts(&wrapped, drum_row);
         let row = screen.row_shown(&wrapped, drum_row, (&played_row, &column_row));
-        let (column, numbers) = screen.columns_kept(&row);
-        let row = screen.kept_shown(row, &column, &numbers);
+        let (column_row, numbers) = screen.columns_kept(&row);
+        let played_kept = Screen::kept_played(&row, &numbers);
+        let row = screen.kept_shown(row, &played_kept, &column_row, &numbers);
         let kinds = screen.column_kinds(&row);
         assert_eq!(kinds, [ColumnKind::Drums]);
         let [_, by_part] = screen.sort_notes(row, &kinds, 0, 0);
@@ -6064,5 +6119,43 @@ mod tests {
         assert!(heights[0][1] > TIMELINE_HELD && heights[0][1] < heights[0][0]);
         assert_eq!(heights[0][2], TIMELINE_HELD, "a held note, none starting");
         assert_eq!(heights[0][3], 0.0, "silent");
+    }
+
+    #[test]
+    fn hidden_columns_are_skipped_without_moving_their_parts() {
+        let song = Song {
+            notes: vec![note(60, 0), note(48, 1)],
+            duration_us: 100_000,
+            ..Song::default()
+        };
+        let parts = Parts::automatic(&song);
+        let screen = Screen::for_song(&song, &parts, 0);
+        let played = [true, true];
+        let column = [0, 1];
+        let hidden = [true, false];
+        let shown = Shown {
+            column_hidden: &hidden,
+            ..kept_shown(&song, &parts, &played, &column, 2, false)
+        };
+        let (kept_col, numbers) = screen.columns_kept(&shown);
+        let kept_played = Screen::kept_played(&shown, &numbers);
+        assert_eq!(numbers, vec![1], "only column 2 is kept");
+        assert_eq!(
+            kept_played,
+            vec![false, true],
+            "part on hidden column 1 does not fall on column 2"
+        );
+        assert_eq!(kept_col[1], 0);
+
+        // Hiding every column leaves none drawn.
+        let all_hidden = [true, true];
+        let shown = Shown {
+            column_hidden: &all_hidden,
+            ..kept_shown(&song, &parts, &played, &column, 2, false)
+        };
+        let (_, numbers) = screen.columns_kept(&shown);
+        let kept_played = Screen::kept_played(&shown, &numbers);
+        assert!(numbers.is_empty());
+        assert_eq!(kept_played, vec![false, false]);
     }
 }

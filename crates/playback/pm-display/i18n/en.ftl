@@ -9,6 +9,7 @@
 # Back to the song list.
 frame-songs = Songs
 frame-parts = Parts
+frame-columns = Columns
 frame-every = All parts
 frame-practice = Practice
 frame-view = View
@@ -217,3 +218,6 @@ parts-rotate = Rotate
 parts-views = Views
 parts-views-named = View: { $view }
 parts-color-default = Default
+
+## The Columns panel.
+columns-empty = No parts

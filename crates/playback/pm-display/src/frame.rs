@@ -24,6 +24,8 @@ use crate::ui::{self, Align, Glyph, Kind, Layer, Scale, Size, Style, theme};
 pub enum PanelId {
     /// The parts: what each part is for the player.
     Parts,
+    /// The columns: solo, mute, rename, hide/show, and each column's parts.
+    Columns,
     /// The practice aids: speed, transpose, metronome, count-in, the loop.
     Practice,
     /// What the screen shows.
@@ -34,7 +36,13 @@ pub enum PanelId {
 
 impl PanelId {
     /// Every panel, in the order of their buttons.
-    pub const ALL: [Self; 4] = [Self::Parts, Self::Practice, Self::View, Self::Settings];
+    pub const ALL: [Self; 5] = [
+        Self::Parts,
+        Self::Columns,
+        Self::Practice,
+        Self::View,
+        Self::Settings,
+    ];
 
     /// The panel's name, its button's label and its header's title.
     #[must_use]
@@ -42,6 +50,7 @@ impl PanelId {
         words
             .msg(match self {
                 Self::Parts => "frame-parts",
+                Self::Columns => "frame-columns",
                 Self::Practice => "frame-practice",
                 Self::View => "frame-view",
                 Self::Settings => "frame-settings",
@@ -54,6 +63,7 @@ impl PanelId {
     pub fn glyph(self) -> Glyph {
         match self {
             Self::Parts => Glyph::Parts,
+            Self::Columns => Glyph::Columns,
             Self::Practice => Glyph::Practice,
             Self::View => Glyph::View,
             Self::Settings => Glyph::Settings,
