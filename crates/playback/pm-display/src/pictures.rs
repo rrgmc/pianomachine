@@ -35,10 +35,10 @@ pub(crate) fn draw(
         dark: fcolor(shade(color, 0.55)),
         ink: fcolor(ink),
         ink_w: (side / 22.0).max(1.0),
-        vertices: Vec::new(),
+        vertices: crate::ui::kept_vertices(),
     };
     pen.draw(lane);
-    canvas.render_geometry(&pen.vertices, None, VertexIndices::Sequential)
+    pen.finish(canvas)
 }
 
 /// An eighth note in `rect`'s largest centered square, in `ink`: a head leaning on its stem, and a
@@ -54,13 +54,13 @@ pub(crate) fn note(canvas: &mut WindowCanvas, rect: FRect, ink: Rgb) -> Result<(
         dark: fcolor(ink),
         ink: fcolor(ink),
         ink_w: (side / 9.0).max(1.0),
-        vertices: Vec::new(),
+        vertices: crate::ui::kept_vertices(),
     };
     let fill = pen.color;
     pen.ellipse(0.38, 0.78, 0.2, 0.15, fill);
     pen.line(&[(0.56, 0.76), (0.56, 0.1)]);
     pen.line(&[(0.56, 0.1), (0.8, 0.32), (0.78, 0.5)]);
-    canvas.render_geometry(&pen.vertices, None, VertexIndices::Sequential)
+    pen.finish(canvas)
 }
 
 /// The picture of a part's `kind` in `rect`'s largest centered square, in `ink`: a few bold
@@ -80,10 +80,10 @@ pub(crate) fn kind(
         dark: fcolor(shade(ink, 0.55)),
         ink: fcolor(ink),
         ink_w: (side / 8.0).max(1.2),
-        vertices: Vec::new(),
+        vertices: crate::ui::kept_vertices(),
     };
     pen.kind(kind);
-    canvas.render_geometry(&pen.vertices, None, VertexIndices::Sequential)
+    pen.finish(canvas)
 }
 
 fn fcolor((r, g, b): Rgb) -> FColor {
@@ -93,6 +93,9 @@ fn fcolor((r, g, b): Rgb) -> FColor {
         f32::from(b) / 255.0,
     )
 }
+
+/// The most points a shape has: an ellipse's.
+const MAX_POINTS: usize = 32;
 
 /// Draws in a unit square: (0, 0) is the top left and (1, 1) the bottom right. Shapes become
 /// triangles, gathered to be drawn at once in the order they were added.
@@ -110,6 +113,13 @@ struct Pen {
 }
 
 impl Pen {
+    /// Draws the triangles gathered, and keeps their buffer for the next picture.
+    fn finish(self, canvas: &mut WindowCanvas) -> Result<(), sdl3::Error> {
+        let drawn = canvas.render_geometry(&self.vertices, None, VertexIndices::Sequential);
+        crate::ui::keep_vertices(self.vertices);
+        drawn
+    }
+
     fn p(&self, (x, y): (f32, f32)) -> FPoint {
         FPoint::new(self.x + x * self.side, self.y + y * self.side)
     }
@@ -126,16 +136,31 @@ impl Pen {
 
     /// A convex polygon, filled and outlined.
     fn polygon(&mut self, points: &[(f32, f32)], fill: FColor) {
-        let points: Vec<FPoint> = points.iter().map(|&p| self.p(p)).collect();
+        let mut pixels = [FPoint::new(0.0, 0.0); MAX_POINTS];
+        let points = self.pixels(points, &mut pixels);
         for pair in points.windows(2).skip(1) {
             self.triangle([points[0], pair[0], pair[1]], fill);
         }
-        self.stroke(&points, true);
+        self.stroke(points, true);
+    }
+
+    /// `points` in pixels, written into `into`.
+    fn pixels<'a>(
+        &self,
+        points: &[(f32, f32)],
+        into: &'a mut [FPoint; MAX_POINTS],
+    ) -> &'a [FPoint] {
+        debug_assert!(points.len() <= MAX_POINTS);
+        for (to, &from) in into.iter_mut().zip(points) {
+            *to = self.p(from);
+        }
+        &into[..points.len().min(MAX_POINTS)]
     }
 
     /// A convex polygon, filled with no outline.
     fn solid(&mut self, points: &[(f32, f32)], fill: FColor) {
-        let points: Vec<FPoint> = points.iter().map(|&p| self.p(p)).collect();
+        let mut pixels = [FPoint::new(0.0, 0.0); MAX_POINTS];
+        let points = self.pixels(points, &mut pixels);
         for pair in points.windows(2).skip(1) {
             self.triangle([points[0], pair[0], pair[1]], fill);
         }
@@ -145,9 +170,8 @@ impl Pen {
     fn stroke(&mut self, points: &[FPoint], closed: bool) {
         let ends = points.iter().zip(points.iter().skip(1));
         let back = closed.then(|| (&points[points.len() - 1], &points[0]));
-        let segments: Vec<(FPoint, FPoint)> = ends.chain(back).map(|(a, b)| (*a, *b)).collect();
         let half = self.ink_w / 2.0;
-        for (a, b) in segments {
+        for (&a, &b) in ends.chain(back) {
             let (dx, dy) = (b.x - a.x, b.y - a.y);
             let len = dx.hypot(dy);
             if len == 0.0 {
@@ -170,17 +194,16 @@ impl Pen {
     }
 
     fn line(&mut self, points: &[(f32, f32)]) {
-        let points: Vec<FPoint> = points.iter().map(|&p| self.p(p)).collect();
-        self.stroke(&points, false);
+        let mut pixels = [FPoint::new(0.0, 0.0); MAX_POINTS];
+        let points = self.pixels(points, &mut pixels);
+        self.stroke(points, false);
     }
 
     fn ellipse(&mut self, x: f32, y: f32, rx: f32, ry: f32, fill: FColor) {
-        let points: Vec<(f32, f32)> = (0..32)
-            .map(|i| {
-                let a = i as f32 / 32.0 * TAU;
-                (x + rx * a.cos(), y + ry * a.sin())
-            })
-            .collect();
+        let points: [(f32, f32); 32] = std::array::from_fn(|i| {
+            let a = i as f32 / 32.0 * TAU;
+            (x + rx * a.cos(), y + ry * a.sin())
+        });
         self.polygon(&points, fill);
     }
 
@@ -207,13 +230,11 @@ impl Pen {
 
     /// A cymbal: a thin oval, tilted by `tilt` (rise from left to right, in unit lengths).
     fn cymbal(&mut self, x: f32, y: f32, rx: f32, tilt: f32) {
-        let points: Vec<(f32, f32)> = (0..24)
-            .map(|i| {
-                let a = i as f32 / 24.0 * TAU;
-                let (dx, dy) = (rx * a.cos(), 0.07 * a.sin());
-                (x + dx, y + dy - tilt * dx / rx)
-            })
-            .collect();
+        let points: [(f32, f32); 24] = std::array::from_fn(|i| {
+            let a = i as f32 / 24.0 * TAU;
+            let (dx, dy) = (rx * a.cos(), 0.07 * a.sin());
+            (x + dx, y + dy - tilt * dx / rx)
+        });
         self.polygon(&points, self.color);
     }
 
