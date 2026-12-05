@@ -514,9 +514,23 @@ impl BrowserLayout {
         ]
     }
 
+    /// The cross's place at the right of the search field.
+    fn clear_rect(&self) -> FRect {
+        let side = self.scale.target();
+        FRect::new(
+            self.search.x + self.search.w - side,
+            self.search.y + (self.search.h - side) / 2.0,
+            side,
+            side,
+        )
+    }
+
     /// What a click at `(x, y)` hits, with `count` songs in view.
     #[must_use]
     pub fn hit(&self, count: usize, x: f32, y: f32) -> Option<BrowserHit> {
+        if ui::inside(self.clear_rect(), x, y) {
+            return Some(BrowserHit::ClearSearch);
+        }
         if let Some(hit) = self.chrome.hit(x, y) {
             return Some(hit);
         }
@@ -547,8 +561,8 @@ impl BrowserLayout {
 
         // The search's words, the hint while it is empty, the caret while typing goes to it.
         let left = self.search.x + s.pt(12.0) + ui::glyph_side(s) + s.pt(10.0);
-        let clear = s.target();
-        let room = (self.search.x + self.search.w - left - clear).max(1.0);
+        let clear = self.clear_rect();
+        let room = (clear.x - left).max(1.0);
         let line = text.line_height();
         let text_y = self.search.y + (self.search.h - line) / 2.0;
         if view.query.is_empty() {
@@ -568,12 +582,7 @@ impl BrowserLayout {
                 Align::Left,
             );
             layer.button(
-                FRect::new(
-                    self.search.x + self.search.w - clear,
-                    self.search.y + (self.search.h - clear) / 2.0,
-                    clear,
-                    clear,
-                ),
+                clear,
                 ("", Some(Glyph::Close)),
                 Style::Plain,
                 false,
@@ -1154,6 +1163,11 @@ mod tests {
         assert_eq!(
             l.hit(0, l.search.x + 5.0, l.search.y + 5.0),
             Some(BrowserHit::Search)
+        );
+        let clear = l.clear_rect();
+        assert_eq!(
+            l.hit(0, clear.x + clear.w / 2.0, clear.y + clear.h / 2.0),
+            Some(BrowserHit::ClearSearch)
         );
         let filters: Vec<SongFilter> = l
             .chrome
