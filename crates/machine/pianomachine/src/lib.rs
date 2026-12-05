@@ -3248,7 +3248,8 @@ impl App {
     }
 
     /// A finger held down at `(x, y)`, in pixels, long enough to be a long press: on Show every
-    /// part and on the slim panel's role button it is the right-click there, and on the Parts
+    /// part, on the slim panel's role button, and on a part's View or column chip it is the
+    /// right-click there, and on the Parts
     /// button in the top bar it clears or restores panels and All parts (same as Ctrl+Tab).
     /// Whether it acted, so lifting the finger clicks nothing.
     fn long_press(&mut self, (x, y): (f32, f32)) -> bool {
@@ -3278,6 +3279,12 @@ impl App {
                     self.parts_column_open = None;
                     let color_was = self.parts_color_open.take().map(|s| s.part);
                     self.open_color_picker(part, color_was);
+                    return true;
+                }
+                // A part's View or its column chip: the part alone on a new column, as a
+                // right-click does.
+                Some(hit @ (PartsHit::Role(_, Role::Shown) | PartsHit::Column(_))) => {
+                    self.parts_right_click(hit);
                     return true;
                 }
                 _ => return false,

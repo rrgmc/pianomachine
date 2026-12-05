@@ -412,7 +412,7 @@ with its own keyboard, and put each part on the one you want.
   walks every column there is, empty ones included, since every column is drawn; from the last it
   goes back to the first. Clicking a part's **I play** or **Shown** button when the part already
   has that role steps it the same way, and so does **Alt+Enter** on the part the cursor is on.
-- **Alt+Shift** + number, or a **right-click** on the part's column chip or its View, puts that part alone on a new column at the right, and plays it. When no other part is
+- **Alt+Shift** + number, or a **right-click** (a **long press** on a touch screen) on the part's column chip or its View, puts that part alone on a new column at the right, and plays it. When no other part is
   played on the last column, the part goes there instead, and no column is added.
 - **Alt+]**, or **Rotate** under the parts in the Parts panel (dimmed with one column), rotates the columns: every part
   moves to the next column, and the last column's parts to the first (column 1 to 2, 2 to 3, 3 to 1), so
