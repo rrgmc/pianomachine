@@ -1257,7 +1257,10 @@ impl Screen {
     /// A box is no wider than its own keys need: the keys of a box are capped against their
     /// height ([`Screen::max_white`]), so a box given more width than that would only pad its
     /// keyboard with dark on either side. The grid keeps the width its boxes use and leaves the
-    /// rest, which the columns played beside it take.
+    /// rest, which the columns played beside it take. That cap is what
+    /// [`grid_across`] weighs the arrangements by, since it is the box the player sees; with no
+    /// column beside to take the width left over, an arrangement that fills the room is worth
+    /// boxes further off the shape.
     fn grid_layout(
         &self,
         text: &Text,
@@ -1269,27 +1272,28 @@ impl Screen {
         }
         let groups = self.grid_groups();
         let room = self.grid_room(shown, width);
-        // The shape is chosen in the room the grid has, so trimming the width never moves a box
-        // to another row: it only takes the dark off the boxes' sides.
+        let area = self.grid_area(text, shown, room, height);
+        // How wide the boxes of a row are drawn in a box `h` pixels tall: their keys are capped
+        // against their own height, so a taller row is a wider box.
+        let widest = |h: f32| {
+            let most = Self::max_white(Self::grid_keys_h(h));
+            groups
+                .iter()
+                .map(|(_, parts)| self.grid_box_width(parts, most))
+                .fold(0.0, f32::max)
+        };
+        // The arrangement is chosen in the room the grid has, on the box as it is drawn there, so
+        // trimming the width never moves a box to another row: it only takes the dark off the
+        // boxes' sides.
         let across = grid_across(
             groups.len(),
-            self.grid_area(text, shown, room, height),
-            Self::GRID_GAP,
-            Self::GRID_SHAPE,
+            area,
+            (Self::GRID_GAP, Self::GRID_SHAPE, room >= width),
+            widest,
         );
         let rows = groups.len().div_ceil(across);
-        let box_h = grid_box_size(
-            across,
-            rows,
-            self.grid_area(text, shown, room, height),
-            Self::GRID_GAP,
-        )
-        .1;
-        let most = Self::max_white(Self::grid_keys_h(box_h));
-        let box_w = groups
-            .iter()
-            .map(|(_, parts)| self.grid_box_width(parts, most))
-            .fold(0.0, f32::max);
+        let box_h = grid_box_size(across, rows, area, Self::GRID_GAP).1;
+        let box_w = widest(box_h);
         let gaps = Self::GRID_GAP * (across - 1) as f32;
         let width = (box_w * across as f32 + gaps).min(room).max(1.0).ceil();
         Some(GridLayout {
@@ -3079,18 +3083,48 @@ fn grid_name_id(kind: PartKind) -> &'static str {
 /// shape: a full grid is worth boxes a little off the shape.
 const GRID_EMPTY_COST: f32 = 0.2;
 
+/// What width left over costs [the grid](Shown::every_grid) standing alone, as a share of the
+/// room: a whole stage of it is worth boxes well off the shape. Beside the columns played the
+/// width a box does not take is theirs, so it costs the grid nothing; alone it is black.
+const GRID_SPARE_COST: f32 = 1.5;
+
+/// The shortest a box of [the grid](Shown::every_grid) is laid out: a keyboard
+/// [`Screen::GRID_KEYS_WANT`] tall and three times that of notes falling over it. Shorter rows
+/// are taken only when no arrangement keeps them, since a box the keys crowd shows the one thing
+/// it is read for, the notes coming, in a sliver.
+const GRID_BOX_MIN_H: f32 = 4.0 * Screen::GRID_KEYS_WANT;
+
 /// How many boxes [the grid](Shown::every_grid) stands across `area` for `count` of them, `gap`
 /// pixels apart: as many as make a box's width against its height nearest to `shape`, counting
-/// the places a short last row would leave empty against it.
-fn grid_across(count: usize, area: FRect, gap: f32, shape: f32) -> usize {
+/// the places a short last row would leave empty against it, and, where the grid stands `alone`,
+/// the width left over. `widest` is how wide a box of a given height is drawn, which is no wider
+/// than its own keys need, so the shape is judged on the box as it is drawn rather than on the
+/// room it was given. An arrangement whose boxes are shorter than [`GRID_BOX_MIN_H`] comes after
+/// every one that keeps them, whatever its shape.
+fn grid_across(
+    count: usize,
+    area: FRect,
+    (gap, shape, alone): (f32, f32, bool),
+    widest: impl Fn(f32) -> f32,
+) -> usize {
+    let off = |across: usize| {
+        let rows = count.div_ceil(across);
+        let (slot, h) = grid_box_size(across, rows, area, gap);
+        let w = slot.min(widest(h));
+        let used = w * across as f32 + gap * (across - 1) as f32;
+        let spare = if alone {
+            GRID_SPARE_COST * (area.w - used).max(0.0) / area.w.max(1.0)
+        } else {
+            0.0
+        };
+        let cost =
+            (w / h / shape).ln().abs() + GRID_EMPTY_COST * (across * rows - count) as f32 + spare;
+        (h < GRID_BOX_MIN_H, cost)
+    };
     (1..=count.max(1))
         .min_by(|&a, &b| {
-            let off = |across: usize| {
-                let rows = count.div_ceil(across);
-                let (w, h) = grid_box_size(across, rows, area, gap);
-                (w / h / shape).ln().abs() + GRID_EMPTY_COST * (across * rows - count) as f32
-            };
-            off(a).total_cmp(&off(b))
+            let (a, b) = (off(a), off(b));
+            a.0.cmp(&b.0).then_with(|| a.1.total_cmp(&b.1))
         })
         .unwrap_or(1)
 }
@@ -5058,7 +5092,7 @@ mod tests {
         // As the grid lays itself out: the shape picks how many stand across, and no box is
         // capped at a width here.
         let laid = |count: usize| {
-            let across = grid_across(count, area, 6.0, 1.6);
+            let across = grid_across(count, area, (6.0, 1.6, false), |_| f32::INFINITY);
             grid_rects_across(count, across, area, 6.0, f32::INFINITY)
         };
         let rects = laid(4);
@@ -5081,10 +5115,93 @@ mod tests {
         );
         assert!(last.w > rects[0].w, "wider than a box of a full row");
         // Capped, a short last row keeps a full row's box width instead of stretching.
-        let capped = grid_rects_across(5, grid_across(5, area, 6.0, 1.6), area, 6.0, rects[0].w);
+        let across = grid_across(5, area, (6.0, 1.6, false), |_| f32::INFINITY);
+        let capped = grid_rects_across(5, across, area, 6.0, rects[0].w);
         assert_eq!(capped[capped.len() - 1].w, capped[0].w);
         assert_eq!(laid(1)[0], FRect::new(0.0, 40.0, 1600.0, 800.0));
         assert!(laid(0).is_empty());
+    }
+
+    /// Six kinds, one part each: enough boxes for the arrangement to be a real choice.
+    fn six_kinds() -> (Song, Parts) {
+        let song = Song {
+            notes: (0..6).map(|channel| note(60 + channel, channel)).collect(),
+            duration_us: 100_000,
+            ..Song::default()
+        };
+        let parts = Parts::automatic(&song);
+        (song, parts)
+    }
+
+    fn six_kind_screen(song: &Song, parts: &Parts) -> Screen {
+        let mut screen = Screen::for_song(song, parts, 0);
+        let kinds = [
+            PartKind::Keys,
+            PartKind::Guitar,
+            PartKind::Bass,
+            PartKind::Strings,
+            PartKind::Brass,
+            PartKind::Winds,
+        ];
+        for (part, kind) in kinds.iter().enumerate() {
+            screen.part_kinds[part] = *kind;
+        }
+        screen
+    }
+
+    #[test]
+    fn the_grid_alone_fills_the_stage_rather_than_leaving_a_strip_of_dark() {
+        let (song, parts) = six_kinds();
+        let screen = six_kind_screen(&song, &parts);
+        let text = Text::debug();
+        let column = [0u8; 6];
+        let played = [false; 6];
+        let alone = kept_shown(&song, &parts, &played, &column, 1, true);
+        let grid = Shown {
+            every_grid: true,
+            ..alone
+        };
+        // Stages shaped like a window; on a far wider, shorter one no arrangement fills the
+        // width, since a box is capped at what its own keys need.
+        for size in [(1640.0f32, 1150.0f32), (1200.0, 700.0), (1920.0, 1080.0)] {
+            let room = screen.grid_room(&grid, size.0);
+            assert_eq!(room, size.0, "alone, the grid is given the whole stage");
+            let layout = screen.grid_layout(&text, &grid, size).expect("a grid");
+            // No further box would have fit in the width left over: with no column beside to take
+            // it, that width would only be dark.
+            assert!(
+                room - layout.width < layout.box_w + Screen::GRID_GAP,
+                "{size:?}: {} of {room} used, a box being {}",
+                layout.width,
+                layout.box_w
+            );
+        }
+    }
+
+    #[test]
+    fn a_box_of_the_grid_keeps_room_for_the_notes_over_its_keys() {
+        let (song, parts) = six_kinds();
+        let screen = six_kind_screen(&song, &parts);
+        let text = Text::debug();
+        let column = [0u8; 6];
+        // Beside three columns played, where the grid takes the narrow share of the width and
+        // stacking every box in one tall row is nearest the shape.
+        let played = [true; 6];
+        let beside = kept_shown(&song, &parts, &played, &column, 3, true);
+        let grid = Shown {
+            every_grid: true,
+            ..beside
+        };
+        for size in [(1640.0f32, 1150.0f32), (1200.0, 700.0), (820.0, 600.0)] {
+            let cells = screen.grid_cells(&text, &grid, size).expect("a grid");
+            for cell in &cells {
+                assert!(
+                    cell.rect.h >= GRID_BOX_MIN_H,
+                    "{size:?}: a box {} tall, under {GRID_BOX_MIN_H}",
+                    cell.rect.h
+                );
+            }
+        }
     }
 
     #[test]
