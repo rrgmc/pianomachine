@@ -62,7 +62,7 @@ pub use crate::parts::{
     Picker, Role,
 };
 pub use crate::roll_chords::RollChords;
-pub use crate::screen::{Overlay, PartKind, PartLine, Screen, Shown};
+pub use crate::screen::{Overlay, PartKind, PartLine, PlayedChords, Screen, Shown};
 pub use crate::text::{FontProblem, Text};
 pub use crate::view::{DrumLane, DrumLanes, PartView, PianoRoll};
 pub use pm_locale::Locale;
