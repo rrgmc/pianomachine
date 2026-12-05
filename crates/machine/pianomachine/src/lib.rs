@@ -3208,8 +3208,9 @@ impl App {
     }
 
     /// A finger held down at `(x, y)`, in pixels, long enough to be a long press: on Show every
-    /// part, and on the slim panel's role button, it is the right-click there. Whether it acted,
-    /// so lifting the finger clicks nothing.
+    /// part and on the slim panel's role button it is the right-click there, and on the Parts
+    /// button in the top bar it clears or restores panels and All parts (same as Ctrl+Tab).
+    /// Whether it acted, so lifting the finger clicks nothing.
     fn long_press(&mut self, (x, y): (f32, f32)) -> bool {
         if self.browsing || self.list_open() || self.loaded.is_none() {
             return false;
@@ -3260,11 +3261,18 @@ impl App {
                 _ => return false,
             }
         }
-        if frame.hit(x, y) != Some(FrameHit::Every) {
-            return false;
+        match frame.hit(x, y) {
+            Some(FrameHit::Every) => {
+                self.every_right_click();
+                true
+            }
+            Some(FrameHit::Panel(PanelId::Parts)) => {
+                self.finish_column_naming(true);
+                self.clear_stage();
+                true
+            }
+            _ => false,
         }
-        self.every_right_click();
-        true
     }
 
     /// A right-click, or a long press on a touch screen, on Show every part: the every column
