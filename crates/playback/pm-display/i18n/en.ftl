@@ -222,3 +222,8 @@ parts-color-default = Default
 
 ## The Lanes panel.
 lanes-empty = No parts
+# What a lane shows, on its card's button: its parts' notes, or chords voiced on its keys,
+# from the song's chart or detected from its parts.
+lanes-type-notes = Notes
+lanes-type-chart = Chart
+lanes-type-parts = Chords

@@ -214,3 +214,8 @@ parts-color-default = Padrão
 
 ## The Lanes panel.
 lanes-empty = Nenhuma parte
+# O que uma pista mostra, no botão do seu cartão: as notas das suas partes, ou acordes nas
+# suas teclas, da cifra da música ou detectados das suas partes.
+lanes-type-notes = Notas
+lanes-type-chart = Cifra
+lanes-type-parts = Acordes

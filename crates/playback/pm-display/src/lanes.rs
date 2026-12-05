@@ -1,4 +1,4 @@
-//! The Lanes panel: a row per lane, with Show/Hide, Mute, Solo and Rename, and a foldable
+//! The Lanes panel: a row per lane, with its type, Show/Hide, Mute, Solo and Rename, and a foldable
 //! list of the parts on each lane with full part controls.
 //!
 //! [`LanesLayout::new`] lays it out with no drawing, so a click is found from the layout that
@@ -7,6 +7,7 @@
 use pm_locale::{Catalog, Locale};
 use sdl3::render::{FRect, WindowCanvas};
 
+use crate::chord_lane::LaneType;
 use crate::color::{Rgb, mix, text_on};
 use crate::frame::PanelId;
 use crate::grid::{GRID_SIDE, Grid};
@@ -43,6 +44,8 @@ pub enum LanesHit {
     Solo(u8),
     /// Start renaming a lane, by lane index from 0.
     Rename(u8),
+    /// Step what a lane shows, its notes or chords, by lane index from 0.
+    Type(u8),
     /// A part's role picked from an unfolded lane's parts list.
     PartRole(usize, Role),
     /// A part's controls opened on a line under it in the slim panel, or closed. A right-click or
@@ -80,6 +83,8 @@ pub struct LaneLine {
     pub muted: bool,
     /// Whether every part on this lane is soloed (`false` when empty).
     pub solo: bool,
+    /// What the lane shows: its parts' notes, or chords.
+    pub kind: LaneType,
     /// The parts currently on this lane, by their index in [`LanesView::parts`].
     pub parts: Vec<usize>,
 }
@@ -420,7 +425,7 @@ impl LanesLayout {
     }
 }
 
-/// Lays out one lane card: its header row (chevron, number, name, Rename, Hide/Show, Mute,
+/// Lays out one lane card: its header row (chevron, number, name, type, Rename, Hide/Show, Mute,
 /// Solo) and, when `open`, its foldable list of parts with full controls.
 fn lay_out_lane_card(
     layer: &mut Layer<LanesHit>,
@@ -476,7 +481,7 @@ fn lay_out_lane_card(
     let inner = FRect::new(card.x + pad, card.y, card.w - 2.0 * pad, hh);
     let ctrl_y = inner.y + (inner.h - ch) / 2.0;
 
-    // Right-side lane buttons, laid out right to left: Solo, Mute, Show/Hide, Rename.
+    // Right-side lane buttons, laid out right to left: Solo, Mute, Show/Hide, Rename, type.
     let mut right = inner.x + inner.w;
     let btn_gap = s.pt(4.0);
 
@@ -530,6 +535,27 @@ fn lay_out_lane_card(
         Style::Mini,
         col.naming,
         LanesHit::Rename(col_idx),
+    );
+    right -= btn_gap;
+
+    // What the lane shows: its notes, or chords from the chart or its parts.
+    let kind = words.msg(match col.kind {
+        LaneType::Notes => "lanes-type-notes",
+        LaneType::Chart => "lanes-type-chart",
+        LaneType::Parts => "lanes-type-parts",
+    });
+    let kind_w = ui::button_width(text, s, &kind, None).min(s.pt(80.0));
+    right -= kind_w;
+    layer.button(
+        FRect::new(right, ctrl_y, kind_w, ch),
+        (&kind, None),
+        if col.kind.chords() {
+            Style::SegmentTint(theme::ACCENT)
+        } else {
+            Style::Mini
+        },
+        col.kind.chords(),
+        LanesHit::Type(col_idx),
     );
 
     // Left side: fold chevron, lane number square, lane name.
@@ -1083,6 +1109,7 @@ mod tests {
                 hidden: false,
                 muted: false,
                 solo: false,
+                kind: LaneType::Notes,
                 parts: vec![0],
             },
             LaneLine {
@@ -1091,6 +1118,7 @@ mod tests {
                 hidden: true,
                 muted: true,
                 solo: false,
+                kind: LaneType::Notes,
                 parts: vec![1],
             },
         ];
@@ -1186,6 +1214,7 @@ mod tests {
                 hidden: false,
                 muted: false,
                 solo: false,
+                kind: LaneType::Notes,
                 parts: vec![0],
             },
             LaneLine {
@@ -1194,6 +1223,7 @@ mod tests {
                 hidden: false,
                 muted: false,
                 solo: false,
+                kind: LaneType::Notes,
                 parts: vec![1],
             },
         ];
@@ -1235,6 +1265,7 @@ mod tests {
             hidden: false,
             muted: false,
             solo: false,
+            kind: LaneType::Notes,
             parts: vec![0],
         }];
         let area = FRect::new(0.0, 48.0, 1280.0, 620.0);

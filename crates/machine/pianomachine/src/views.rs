@@ -186,6 +186,10 @@ pub struct View {
     /// lane is shown.
     #[serde(default, skip_serializing_if = "all_false")]
     pub lane_hidden: Vec<bool>,
+    /// What each lane shows, by lane from the first, as `pm_display::LaneType` names it
+    /// (`notes`, `chart`, `parts`); left out when every lane shows its parts' notes.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub lane_types: Vec<String>,
     /// Each part's switches, found again by its name and channels.
     #[serde(default)]
     pub parts: Vec<PartSetting>,
@@ -612,6 +616,7 @@ mod tests {
             grid: Vec::new(),
             lane_names: Vec::new(),
             lane_hidden: Vec::new(),
+            lane_types: Vec::new(),
             parts: vec![setting("Piano", &[0])],
             lyrics_lane: 0,
             lyrics_place: LyricsPlaceSetting::Default,

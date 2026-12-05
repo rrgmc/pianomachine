@@ -1,0 +1,371 @@
+//! A lane of chords: a lane's own setting that shows, in place of its parts' notes, the song's
+//! chords as a pianist's left hand would play them, each a block of keys falling for as long as
+//! the chord lasts and lighting those keys as it sounds, its name on the line where it starts.
+//!
+//! The chords come from one of two sources ([`LaneType`]): the song's own chart
+//! ([`pm_song::read_chart`]), or those detected from the notes of the part on the lane that names
+//! chords longest ([`pm_song::detect_parts`]). Either way they are transposed with the song, since
+//! the keys pressed are the keys that sound, and named in English from what was read
+//! (`Am7`, `C/E`).
+//!
+//! **Each chord is voiced in the inversion nearest the one before** ([`voice`]), as a player
+//! moves from chord to chord with the least travel, its lowest key kept in the octave from
+//! [`LOW`], the left hand's octave under middle C. A slash chord's bass is one more key under the
+//! rest, so `C/E` is an E below a C chord. The same chord twice in a row is held as one.
+//!
+//! The lane's keys are fitted to every chord of the song at once ([`Voicing::range`]), so they
+//! stay still and as wide as they can be.
+
+use pm_song::{Chord, ChordSpan, ChordSymbol, Song, read_chart};
+
+use crate::keyboard::KeyRange;
+
+/// What a lane shows: its parts' notes, or chords. A lane of drums and one the lyrics have to
+/// themselves are what their parts make them, whatever this says.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum LaneType {
+    /// The notes of the parts falling on it, as played.
+    #[default]
+    Notes,
+    /// The song's own chart, voiced on its keys.
+    Chart,
+    /// The chords detected from its parts' notes, voiced on its keys.
+    Parts,
+}
+
+impl LaneType {
+    /// Every type, in the order the Lanes panel steps through them.
+    pub const ALL: [LaneType; 3] = [LaneType::Notes, LaneType::Chart, LaneType::Parts];
+
+    /// The type's name in the song's views and for `--lane-type`.
+    pub fn name(self) -> &'static str {
+        match self {
+            LaneType::Notes => "notes",
+            LaneType::Chart => "chart",
+            LaneType::Parts => "parts",
+        }
+    }
+
+    /// The type named `name`, as [`LaneType::name`] gives it.
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|t| t.name() == name)
+    }
+
+    /// Whether the lane shows chords rather than notes.
+    pub fn chords(self) -> bool {
+        self != LaneType::Notes
+    }
+
+    /// The type after this one in the Lanes panel, round from the last to the first, skipping
+    /// the chart when the song has none: notes, then chords from the chart, then chords from the
+    /// parts.
+    pub fn next(self, has_chart: bool) -> Self {
+        match self {
+            LaneType::Notes if has_chart => LaneType::Chart,
+            LaneType::Notes | LaneType::Chart => LaneType::Parts,
+            LaneType::Parts => LaneType::Notes,
+        }
+    }
+}
+
+/// The lowest key a voicing's lowest chord tone may take, C3, an octave under middle C; the
+/// highest is the B above, just under middle C.
+const LOW: u8 = 48;
+/// The key a voicing is drawn toward, its keys' middle, so a run of chords does not wander to
+/// either end of the octave: A3.
+const CENTER: f32 = 57.0;
+/// How much the pull toward [`CENTER`] counts against the travel from the chord before, per
+/// semitone: a little, so it only breaks ties.
+const PULL: f32 = 0.25;
+
+/// One chord as a lane of chords plays it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Voiced {
+    /// When it starts, in microseconds.
+    pub start_us: u64,
+    /// When it ends.
+    pub end_us: u64,
+    /// Its keys, lowest first: a slash chord's bass, then the chord.
+    pub keys: Vec<u8>,
+    /// Its name.
+    pub name: String,
+}
+
+/// A song's chords as a lane of chords plays them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Voicing {
+    /// The chords, by time.
+    pub chords: Vec<Voiced>,
+    /// The keys every chord fits in, C to C.
+    pub range: KeyRange,
+}
+
+impl Voicing {
+    /// The chords sounding between `from_us` and `until_us`.
+    pub fn between(&self, from_us: u64, until_us: u64) -> impl Iterator<Item = &Voiced> {
+        let first = self.chords.partition_point(|c| c.end_us <= from_us);
+        self.chords[first..]
+            .iter()
+            .take_while(move |c| c.start_us <= until_us)
+    }
+
+    /// The chords as the lanes name them: `(start, end, name)`, the one before `from_us`
+    /// included, as [`crate::roll_chords::in_view`] gives them.
+    pub fn marks(&self, from_us: u64, until_us: u64) -> Vec<(u64, u64, String)> {
+        let first = self.chords.partition_point(|c| c.start_us < from_us);
+        self.chords[first.saturating_sub(1)..]
+            .iter()
+            .take_while(|c| c.start_us <= until_us)
+            .map(|c| (c.start_us, c.end_us, c.name.clone()))
+            .collect()
+    }
+}
+
+/// The song's chart as chords, transposed by `transpose`: each lasting until the next symbol, the
+/// last until the song ends, and none where the chart says `N.C.`. Empty with no chart.
+pub(crate) fn chart_spans(song: &Song, transpose: i8) -> Vec<ChordSpan> {
+    let Some(chart) = read_chart(&song.chord_marks) else {
+        return Vec::new();
+    };
+    chart
+        .iter()
+        .enumerate()
+        .filter_map(|(i, &(start_us, symbol))| {
+            let ChordSymbol::Chord(chord) = symbol else {
+                return None;
+            };
+            let end_us = chart.get(i + 1).map_or(song.duration_us, |n| n.0);
+            (end_us > start_us).then(|| ChordSpan {
+                start_us,
+                end_us,
+                chord: chord.transposed(transpose),
+            })
+        })
+        .collect()
+}
+
+/// Voices `spans` (by time) on the keys, each in the inversion nearest the chord before; `None`
+/// when there is no chord to voice.
+pub(crate) fn voice(spans: &[ChordSpan]) -> Option<Voicing> {
+    let mut chords: Vec<Voiced> = Vec::new();
+    let mut before: Option<(Chord, Vec<u8>)> = None;
+    for span in spans {
+        // The same chord again straight after: held on, as one.
+        if let (Some(last), Some((chord, _))) = (chords.last_mut(), &before)
+            && *chord == span.chord
+            && last.end_us == span.start_us
+        {
+            last.end_us = span.end_us;
+            continue;
+        }
+        let keys = nearest(span.chord, before.as_ref().map(|(_, keys)| keys.as_slice()));
+        let mut all = keys.clone();
+        if span.chord.bass != span.chord.root {
+            all.insert(0, bass_under(span.chord.bass, keys[0]));
+        }
+        chords.push(Voiced {
+            start_us: span.start_us,
+            end_us: span.end_us,
+            keys: all,
+            name: span.chord.to_string(),
+        });
+        before = Some((span.chord, keys));
+    }
+    let lo = chords.iter().filter_map(|c| c.keys.first()).min()?;
+    let hi = chords.iter().filter_map(|c| c.keys.last()).max()?;
+    Some(Voicing {
+        range: KeyRange::fitting(*lo, *hi),
+        chords,
+    })
+}
+
+/// The chord's tones as pitch classes, root position.
+fn pitch_classes(chord: Chord) -> Vec<u8> {
+    chord
+        .kind
+        .tones()
+        .iter()
+        .map(|t| (chord.root + t) % 12)
+        .collect()
+}
+
+/// Every close voicing of `chord` whose lowest key is in the octave from [`LOW`]: one for each
+/// of its tones at the bottom, the rest stacked each on the next key of its pitch class above.
+fn voicings(chord: Chord) -> Vec<Vec<u8>> {
+    let pcs = pitch_classes(chord);
+    (0..pcs.len())
+        .map(|inversion| {
+            let bottom = pcs[inversion];
+            let mut key = LOW + (bottom + 12 - LOW % 12) % 12;
+            let mut keys = vec![key];
+            for step in 1..pcs.len() {
+                let pc = pcs[(inversion + step) % pcs.len()];
+                key += (pc + 12 - key % 12) % 12;
+                keys.push(key);
+            }
+            keys
+        })
+        .collect()
+}
+
+/// How far a hand moves from `from` to `to`: each key's distance to the nearest of the other's,
+/// both ways, so a chord of three and one of four compare fairly.
+fn travel(from: &[u8], to: &[u8]) -> f32 {
+    let nearest = |key: u8, among: &[u8]| {
+        among
+            .iter()
+            .map(|&k| u32::from(key.abs_diff(k)))
+            .min()
+            .unwrap_or(0)
+    };
+    let there: u32 = to.iter().map(|&k| nearest(k, from)).sum();
+    let back: u32 = from.iter().map(|&k| nearest(k, to)).sum();
+    (there + back) as f32
+}
+
+/// The voicing of `chord` nearest `before`, the chord played last, with a slight pull toward
+/// [`CENTER`]; the first chord in root position, as a player starts.
+fn nearest(chord: Chord, before: Option<&[u8]>) -> Vec<u8> {
+    let all = voicings(chord);
+    let Some(before) = before else {
+        return all.into_iter().next().unwrap_or_default();
+    };
+    let cost = |keys: &[u8]| {
+        let middle = keys.iter().map(|&k| f32::from(k)).sum::<f32>() / keys.len() as f32;
+        travel(before, keys) + (middle - CENTER).abs() * PULL
+    };
+    all.into_iter()
+        .min_by(|a, b| cost(a).total_cmp(&cost(b)))
+        .unwrap_or_default()
+}
+
+/// The key of pitch class `bass` under `lowest`: the nearest below it.
+fn bass_under(bass: u8, lowest: u8) -> u8 {
+    let down = (lowest % 12 + 12 - bass % 12) % 12;
+    lowest.saturating_sub(if down == 0 { 12 } else { down })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use pm_song::ChordKind;
+
+    fn chord(root: u8, kind: ChordKind) -> Chord {
+        Chord {
+            root,
+            kind,
+            bass: root,
+        }
+    }
+
+    fn span(start_us: u64, end_us: u64, chord: Chord) -> ChordSpan {
+        ChordSpan {
+            start_us,
+            end_us,
+            chord,
+        }
+    }
+
+    #[test]
+    fn every_inversion_starts_in_the_left_hands_octave() {
+        for root in 0..12 {
+            for kind in ChordKind::DETECTED {
+                for keys in voicings(chord(root, kind)) {
+                    assert!((LOW..LOW + 12).contains(&keys[0]), "{keys:?}");
+                    assert!(keys.windows(2).all(|w| w[0] < w[1] && w[1] - w[0] < 12));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_next_chord_takes_the_inversion_nearest_the_last() {
+        // C (C E G) then F: the F under the hand is C F A, not F A C a fourth away.
+        let c = nearest(chord(0, ChordKind::Maj), None);
+        let f = nearest(chord(5, ChordKind::Maj), Some(&c));
+        assert_eq!(c, vec![48, 52, 55], "the first chord in root position");
+        assert_eq!(f, vec![48, 53, 57], "F with its fifth at the bottom");
+        // And G from there: B D G, the hand moving the least.
+        let g = nearest(chord(7, ChordKind::Maj), Some(&f));
+        assert_eq!(g, vec![50, 55, 59]);
+    }
+
+    #[test]
+    fn a_slash_chords_bass_goes_under_the_chord() {
+        let c_over_e = Chord {
+            root: 0,
+            kind: ChordKind::Maj,
+            bass: 4,
+        };
+        let voiced = voice(&[span(0, 1_000, c_over_e)]).unwrap();
+        let keys = &voiced.chords[0].keys;
+        assert_eq!(keys[0] % 12, 4, "an E at the bottom");
+        assert!(keys[0] < keys[1]);
+        assert_eq!(voiced.chords[0].name, "C/E");
+    }
+
+    #[test]
+    fn the_same_chord_twice_is_held_as_one() {
+        let am = chord(9, ChordKind::Min);
+        let voiced = voice(&[
+            span(0, 500, am),
+            span(500, 1_000, am),
+            span(1_500, 2_000, am),
+        ])
+        .unwrap();
+        assert_eq!(
+            voiced.chords.len(),
+            2,
+            "held across the join, struck again after a gap"
+        );
+        assert_eq!(
+            (voiced.chords[0].start_us, voiced.chords[0].end_us),
+            (0, 1_000)
+        );
+    }
+
+    #[test]
+    fn the_keys_fit_every_chord_c_to_c() {
+        let voiced = voice(&[
+            span(0, 1, chord(0, ChordKind::Maj)),
+            span(1, 2, chord(11, ChordKind::Dim7)),
+        ])
+        .unwrap();
+        let range = voiced.range;
+        assert_eq!(range.first % 12, 0);
+        assert_eq!(range.last % 12, 0);
+        for c in &voiced.chords {
+            assert!(c.keys.iter().all(|&k| range.contains(k)));
+        }
+        assert!(voice(&[]).is_none());
+    }
+
+    #[test]
+    fn marks_and_chords_in_view() {
+        let voiced = voice(&[
+            span(0, 1_000, chord(0, ChordKind::Maj)),
+            span(1_000, 2_000, chord(7, ChordKind::Maj)),
+            span(2_000, 3_000, chord(9, ChordKind::Min)),
+        ])
+        .unwrap();
+        let names: Vec<_> = voiced
+            .between(1_500, 2_500)
+            .map(|c| c.name.as_str())
+            .collect();
+        assert_eq!(names, ["G", "Am"]);
+        let marks = voiced.marks(1_500, 2_500);
+        assert_eq!(marks.len(), 2, "the chord sounding, and the next");
+        assert_eq!(marks[0].2, "G");
+    }
+
+    #[test]
+    fn lane_types_step_past_a_missing_chart() {
+        assert_eq!(LaneType::Notes.next(true), LaneType::Chart);
+        assert_eq!(LaneType::Chart.next(true), LaneType::Parts);
+        assert_eq!(LaneType::Parts.next(true), LaneType::Notes);
+        assert_eq!(LaneType::Notes.next(false), LaneType::Parts);
+        for t in LaneType::ALL {
+            assert_eq!(LaneType::from_name(t.name()), Some(t));
+        }
+    }
+}

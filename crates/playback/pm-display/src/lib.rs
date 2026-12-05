@@ -12,6 +12,7 @@
 //! * [`help`] lays out and draws the keys sheet, opened over the screen with H.
 //! * [`lyrics`] draws a song's lyrics in a row above the falling notes.
 //! * [`roll_chords`] draws a song's chords across the lanes.
+//! * [`chord_lane`] voices a song's chords for a lane that shows chords in place of notes.
 //! * [`browser`] draws the song list.
 //! * [`battery`] draws the device's battery at the bottom right, on a device.
 //! * [`text`] draws text in a system font, or SDL's debug font when there is none.
@@ -20,6 +21,7 @@
 pub mod battery;
 pub mod browser;
 pub mod choices;
+pub mod chord_lane;
 pub mod color;
 pub mod controls;
 pub mod frame;
@@ -47,6 +49,7 @@ pub use crate::browser::{
     browser_choice_hit, draw_browser,
 };
 pub use crate::choices::{ChoiceHit, ChoiceList};
+pub use crate::chord_lane::LaneType;
 pub use crate::color::Scheme;
 pub use crate::controls::{ControlHit, Controls};
 pub use crate::frame::{Every, FrameHit, FrameView, Notice, PanelId, SongFrame, Transport};
