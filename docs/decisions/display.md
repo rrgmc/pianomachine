@@ -776,7 +776,7 @@ keyboard; where no column of drums shows them, no drum note falls at all.
 **Each pitch class has a fixed color, the same in every octave**: every C one color, every F
 another (2026-11-30). Keys and falling notes are labeled with the note name.
 
-**Each white key has its own color: C green, D red, E yellow, F blue, G orange, A pink, B teal**,
+**Each white key has its own color: C green, D red, E yellow, F blue, G orange, A magenta, B teal**,
 and a sharp a darker shade of the note below it (2026-12-04; before, the rainbow's colors in order
 up the scale, C red, D orange, E yellow, F green, G blue, A purple, B pink, and before that, C
 green, D yellow, E orange, F blue, G purple, A red, B cyan). C, D, E and F take the colors
@@ -810,6 +810,14 @@ already means something on a screen, whichever note it falls on. The softer red 
 drops its chroma from 78 to 58 and lifts its lightness from 53 to 57, which is enough to take the
 alarm out of it, and it costs no readability: it is in none of the palette's closest pairs. A
 darker red is the one direction ruled out, as it closes on its own sharp.
+
+**A is magenta, `#E155D7`, rather than pink, `#EB5AB9`** (2026-12-05). D# and A# were hard to tell
+apart on screen: darkened, D's red and A's pink both read as a dark red, at hues 29 and 341 and a
+CIEDE2000 distance of 20.0. Moving A from hue 342 to 330 takes D# against A# to 24.6 and leaves A#
+at 26.2 from F#, the dark blue on its other side, so it sits between the two rather than closing on
+either. The palette's closest pair stays F against F# at 18.3. A sharp is still a darker shade of
+the note below; moving A rather than A# alone keeps that rule whole. A's chroma rises from 69 to 80,
+at the top of the palette's range, and its lightness stays at 59 to 60.
 
 **Every name is shown whole: one too wide for its key or note is stacked, its letter above its
 sharp** (2026-12-01; before, a sharp's name was left off a narrow key or note). The name is what

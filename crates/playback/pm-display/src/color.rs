@@ -7,15 +7,16 @@ use crate::screen::PartKind;
 pub type Rgb = (u8, u8, u8);
 
 /// The color of each white note, C D E F G A B. C green, D red, E yellow and F blue are the
-/// colors MidiLearn gave them, drawn at this palette's own lightness and chroma; G and A follow
-/// it, and B takes the teal that keeps it clear of A, which MidiLearn's brown would not.
+/// colors MidiLearn gave them, drawn at this palette's own lightness and chroma; G follows it, A
+/// takes a magenta rather than its pink so that A# is not a second dark red beside D#, and B takes
+/// the teal that keeps it clear of A, which MidiLearn's brown would not.
 const WHITE_NOTES: [Rgb; 7] = [
     (60, 195, 80),  // C green
     (225, 95, 90),  // D red
     (240, 220, 50), // E yellow
     (55, 125, 245), // F blue
     (245, 145, 40), // G orange
-    (235, 90, 185), // A pink
+    (225, 85, 215), // A magenta
     (45, 185, 170), // B teal
 ];
 
