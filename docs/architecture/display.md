@@ -73,13 +73,17 @@ keyboard and the text.
   the mark reads on white and black keys and over every pitch color, and a key both lit by a note
   and held shows the two. Keys outside the keyboard's range are not drawn. `Shown::held_drums`,
   the keys held on the drum channels (10, or as the instrument's own GS SysEx makes them), marks the drum pads the same way, by
-  `DrumTrack::of_key`; where no pads are drawn they mark nothing.
-- **The chord played** (`Shown::played_chord`, the name the app made) is drawn by the `played`
-  module after the keyboards, once, on a plate at the left end of the first lane's keys and
-  just above the line the notes reach (`played::plate` places it and gives `None` where there is
-  no room). The app names it: `App::name_played_chord` masks `Midi::held` to the keys under
-  `App::chord_split` and gives them to `pm_song::name_held` each frame, keeping the string so a
-  frame makes none. See
+  `DrumLane::of_key`; where no pads are drawn they mark nothing.
+- **The chords played** (`Shown::played_chords`, an `Option<PlayedChords>` with `left` and `right`
+  names the app made) are drawn by the `played` module. When `Shown::input_keys` shows the input
+  keyboard band across the foot of the screen, `draw_input_band` lights held keys in their
+  pitch-class color (`input_lit`) and, when `played_chords` is `Some`, reserves flanking slots of
+  `played::slot_width` on the left and right of the centered keyboard for `left` and `right`
+  (`played::draw_in_slot`), suppressing the lane-level plates. Otherwise `played::draw` and
+  `played::draw_right` draw them on plates above the left end of the first lane's keys and the
+  right end of the last lane's keys. The app names both sides: `App::name_played_chord` splits
+  `Midi::held` at `App::chord_split` (below for left, at-or-above for right) and gives each mask to
+  `pm_song::name_held` each frame, keeping the strings so a frame allocates none. See
   [the decision](../decisions/display.md#the-chord-played-on-a-midi-instrument-can-be-named-above-the-keys).
 - **The player's transpose** (`Shown::transpose`) moves melodic notes onto the keys they sound
   on before they reach the views, and `Screen::for_song(song, parts, transpose)` fits the keyboard

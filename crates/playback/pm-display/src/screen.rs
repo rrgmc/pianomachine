@@ -32,8 +32,7 @@ use sdl3::pixels::Color;
 use sdl3::render::{BlendMode, FPoint, FRect, WindowCanvas};
 
 use crate::choices::{ChoiceHit, ChoiceLayout, ChoiceList};
-use crate::color::{Coloring, Scheme};
-use crate::color::{Rgb, shade, text_on, tint};
+use crate::color::{Coloring, Rgb, Scheme, pitch_class, shade, soften, text_on, tint};
 use crate::grid::Grid;
 use crate::help::{HelpLayout, HelpSheet};
 use crate::keyboard::{KeyRange, Keyboard, note_name};
@@ -172,6 +171,16 @@ impl PartKind {
     }
 }
 
+/// The chords the player is holding on a MIDI instrument, for the left hand (below the split) and
+/// the right hand (at and above it).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct PlayedChords<'a> {
+    /// The chord held below the split, if the keys spell one.
+    pub left: Option<&'a str>,
+    /// The chord held at and above the split, if the keys spell one.
+    pub right: Option<&'a str>,
+}
+
 /// A song as the screen shows it: its notes, its parts, and which parts the player plays.
 #[derive(Debug, Clone, Copy)]
 pub struct Shown<'a> {
@@ -260,11 +269,11 @@ pub struct Shown<'a> {
     /// Keys held down on a MIDI instrument, outside its drum channel, one bit per key: drawn with
     /// an outline and a mark, over whatever color the key has. 0 with no MIDI input.
     pub held: u128,
-    /// The chord those keys spell, named above the left end of the keys: the app's
-    /// to name, since it holds the split that says which of them are the left hand. `None` draws
-    /// nothing, as when the setting is off, no MIDI instrument is playing, or the keys held spell
-    /// no chord.
-    pub played_chord: Option<&'a str>,
+    /// The chords those keys spell, for the left hand (below the split) and right hand (at and
+    /// above it): `None` when the setting is off; `Some` when on, with each side `None` where no
+    /// chord is held. Drawn beside [the input keyboard](Shown::input_keys) when it shows, else
+    /// above the left and right ends of the lanes' keys.
+    pub played_chords: Option<PlayedChords<'a>>,
     /// Keys held on the instrument's drum channel (10), one bit per key: their drum tracks' pads are
     /// marked as held keys are, wherever pads are drawn; otherwise they mark nothing.
     pub held_drums: u128,
@@ -946,8 +955,14 @@ impl Screen {
         } else {
             whole
         };
-        let cells = shown.and_then(|s| self.grid_cells(text, &s, (stage.w, stage.h)));
-        let drawn = if let (Some(s), Some(cells)) = (shown, cells.as_ref()) {
+        let stage_shown = shown.map(|mut s| {
+            if keys_band.is_some() {
+                s.played_chords = None;
+            }
+            s
+        });
+        let cells = stage_shown.and_then(|s| self.grid_cells(text, &s, (stage.w, stage.h)));
+        let drawn = if let (Some(s), Some(cells)) = (stage_shown, cells.as_ref()) {
             let grid_w = self.grid_width(text, &s, (stage.w, stage.h));
             // The lanes played start where the grid ends, taking the room it trimmed off its
             // boxes as well as the share it was never given.
@@ -957,14 +972,14 @@ impl Screen {
                     self.draw_grid(
                         canvas,
                         text,
-                        shown,
+                        stage_shown,
                         now_us,
                         overlay,
                         (cells, stage, grid_w, beside),
                     )
                 })
         } else {
-            self.draw_lanes(canvas, text, shown, now_us, overlay, stage)
+            self.draw_lanes(canvas, text, stage_shown, now_us, overlay, stage)
         };
         canvas.set_viewport(None);
         drawn?;
@@ -983,7 +998,13 @@ impl Screen {
             let drawn = keys_band
                 .zip(s.input_keys)
                 .map_or(Ok(()), |(row, range)| {
-                    self.draw_input_band(canvas, range, s.held, row)
+                    self.draw_input_band(
+                        canvas,
+                        text,
+                        range,
+                        (s.held, s.soft_colors, s.played_chords),
+                        row,
+                    )
                 })
                 .and_then(|()| {
                     band.map_or(Ok(()), |(strip, row)| {
@@ -1512,17 +1533,36 @@ impl Screen {
     }
 
     /// Draws [the band of the player's own keyboard](Screen::input_band) across `row`: its whole
-    /// range of keys, centered, with the keys held on the instrument marked. No note lights it,
-    /// so it says what the player's hands are doing and nothing else.
+    /// range of keys, centered, with the keys held on the MIDI instrument lit in their pitch-class
+    /// colors. When played-chord naming is on, reserves slots to the left and right of the keys
+    /// for the left-hand and right-hand chord names.
     fn draw_input_band(
         &self,
         canvas: &mut WindowCanvas,
+        text: &Text,
         range: KeyRange,
-        held: u128,
+        (held, soft, chords): (u128, bool, Option<PlayedChords<'_>>),
         row: FRect,
     ) -> Result<(), sdl3::Error> {
-        let board = Keyboard::centered(range, row.x, row.w, Self::max_white(row.h));
-        self.draw_keyboard(canvas, &board, row.y, row.h, &Lit::default(), held)
+        let slot_w = chords.map_or(0.0, |_| played::slot_width(text, row.w));
+        let board_w = (row.w - 2.0 * slot_w).max(1.0);
+        let board = Keyboard::centered(range, row.x + slot_w, board_w, Self::max_white(row.h));
+        let lit = input_lit(range, held, soft);
+        self.draw_keyboard(canvas, &board, row.y, row.h, &lit, 0)?;
+        if let Some(chords) = chords
+            && slot_w > 0.0
+        {
+            let (left_edge, right_edge) = board.edges();
+            if let Some(name) = chords.left {
+                let slot = FRect::new(left_edge - slot_w, row.y, slot_w, row.h);
+                played::draw_in_slot(canvas, text, name, slot)?;
+            }
+            if let Some(name) = chords.right {
+                let slot = FRect::new(right_edge, row.y, slot_w, row.h);
+                played::draw_in_slot(canvas, text, name, slot)?;
+            }
+        }
+        Ok(())
     }
 
     /// The drums lit at `now_us` for [a row of pads](Screen::pads_strip): every drum note of the
@@ -1586,7 +1626,7 @@ impl Screen {
             grid_speed: false,
             grid: Grid::default(),
             lyrics: None,
-            played_chord: None,
+            played_chords: None,
             drums_always: false,
             ..*shown
         }
@@ -1990,10 +2030,23 @@ impl Screen {
                 }
             }
         }
-        // What the player is holding, over the left end of the keys: once, whatever the lanes,
-        // since one pair of hands plays one instrument.
-        if let (Some(name), Some(board)) = (shown.and_then(|s| s.played_chord), drawn.first()) {
-            played::draw(canvas, text, name, board.edges(), hit_y)?;
+        // What the player is holding, over the left and right ends of the keys: once, whatever
+        // the lanes, since one pair of hands plays one instrument.
+        if let Some(chords) = shown.and_then(|s| s.played_chords) {
+            let left_plate = if let (Some(name), Some(board)) = (chords.left, drawn.first()) {
+                played::draw(canvas, text, name, board.edges(), hit_y)?
+            } else {
+                None
+            };
+            if let (Some(name), Some(board)) = (chords.right, drawn.last()) {
+                let (mut left, right) = board.edges();
+                if drawn.len() == 1
+                    && let Some(plate) = left_plate
+                {
+                    left = left.max(plate.x + plate.w + 3.0);
+                }
+                played::draw_right(canvas, text, name, (left, right), hit_y)?;
+            }
         }
         // A box of the grid is labeled with its kind, and is not named by a click.
         if let Some(label) = cell {
@@ -2902,6 +2955,18 @@ impl Screen {
         }
         Ok(())
     }
+}
+
+/// Builds [`Lit`] for the input keyboard band: every key in `range` that is set in `held` lights
+/// up in its pitch-class color (softened when `soft` is on).
+fn input_lit(range: KeyRange, held: u128, soft: bool) -> Lit {
+    let mut lit = Lit::default();
+    for key in range.first..=range.last {
+        if held & (1u128 << key) != 0 {
+            lit.keys[usize::from(key)] = Some(soften(pitch_class(key), soft));
+        }
+    }
+    lit
 }
 
 /// How many stretches of the song a part's timeline marks.
@@ -4559,7 +4624,7 @@ mod tests {
             grid: Grid::default(),
             of_row: None,
             last_chord: false,
-            played_chord: None,
+            played_chords: None,
             scheme: Scheme::default(),
             soft_colors: false,
             note_strength: false,
@@ -4618,7 +4683,7 @@ mod tests {
             grid: Grid::default(),
             of_row: None,
             last_chord: false,
-            played_chord: None,
+            played_chords: None,
             scheme: Scheme::default(),
             soft_colors: false,
             note_strength: false,
@@ -4774,7 +4839,7 @@ mod tests {
             grid: Grid::of(2, 0),
             of_row: None,
             last_chord: false,
-            played_chord: None,
+            played_chords: None,
             scheme: Scheme::default(),
             soft_colors: false,
             note_strength: false,
@@ -4949,7 +5014,7 @@ mod tests {
             grid: Grid::default(),
             of_row: None,
             last_chord: false,
-            played_chord: None,
+            played_chords: None,
             scheme: Scheme::default(),
             soft_colors: false,
             note_strength: false,
@@ -5091,7 +5156,7 @@ mod tests {
             grid: Grid::of(lanes, 0),
             of_row: None,
             last_chord: false,
-            played_chord: None,
+            played_chords: None,
             scheme: Scheme::default(),
             soft_colors: false,
             note_strength: false,
@@ -5147,6 +5212,24 @@ mod tests {
             screen.input_band(&on, (1280.0, 250.0), 0.0).is_none(),
             "too short a screen keeps its notes falling instead"
         );
+    }
+
+    #[test]
+    fn held_keys_on_the_input_band_light_in_their_pitch_color() {
+        let range = KeyRange {
+            first: 36,
+            last: 96,
+        };
+        // Hold C4 (60), E4 (64), G4 (67), plus C1 (24) outside the keyboard range.
+        let held = (1u128 << 60) | (1u128 << 64) | (1u128 << 67) | (1u128 << 24);
+        let lit = input_lit(range, held, false);
+        assert_eq!(lit[60], Some(pitch_class(60)));
+        assert_eq!(lit[64], Some(pitch_class(64)));
+        assert_eq!(lit[67], Some(pitch_class(67)));
+        assert_eq!(lit[62], None, "unheld key stays unlit");
+        assert_eq!(lit[24], None, "key outside range stays unlit");
+        let soft = input_lit(range, held, true);
+        assert_eq!(soft[60], Some(soften(pitch_class(60), true)));
     }
 
     #[test]

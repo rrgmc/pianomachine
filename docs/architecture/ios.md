@@ -111,6 +111,9 @@ always); on iOS that is `idleTimerDisabled`.
   (`BrowserHit::Search`), a lane's name, a view's name.
 - **The window is borderless on a device**, which is what makes SDL's UIKit view controller hide
   the status bar over the title.
+- **The battery is read from SDL** (`SDL_GetPowerInfo`, in `pm_display::battery`, which has no
+  safe wrapper in `sdl3` 0.18.4), every 30 seconds (`BATTERY_EVERY`), on a device only
+  (`SHOWS_BATTERY`). iOS gives the level in 5% steps.
 - **The renderer is OpenGL ES, not Metal** (`SDL_RENDER_DRIVER`, set in `run` on iOS). Profiled
   on the iPad with Instruments, about 70% of the main thread was in SDL's Metal renderer, which
   makes a new buffer (a call into the kernel) each time a frame goes from shapes to text or back:

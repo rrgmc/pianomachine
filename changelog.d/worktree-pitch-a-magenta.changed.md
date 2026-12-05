@@ -1,0 +1,1 @@
+- In pitch colors, A is now magenta rather than pink, so A# no longer looks like D#.

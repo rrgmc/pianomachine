@@ -13,9 +13,11 @@
 //! * [`lyrics`] draws a song's lyrics in a row above the falling notes.
 //! * [`roll_chords`] draws a song's chords across the lanes.
 //! * [`browser`] draws the song list.
+//! * [`battery`] draws the device's battery at the bottom right, on a device.
 //! * [`text`] draws text in a system font, or SDL's debug font when there is none.
 //! * [`words`] holds what the screen says, in each language.
 
+pub mod battery;
 pub mod browser;
 pub mod choices;
 pub mod color;
@@ -62,7 +64,7 @@ pub use crate::parts::{
     Role,
 };
 pub use crate::roll_chords::RollChords;
-pub use crate::screen::{Overlay, PartKind, PartLine, Screen, Shown};
+pub use crate::screen::{Overlay, PartKind, PartLine, PlayedChords, Screen, Shown};
 pub use crate::text::{FontProblem, Text};
 pub use crate::view::{DrumTrack, DrumTracks, PartView, PianoRoll};
 pub use pm_locale::Locale;

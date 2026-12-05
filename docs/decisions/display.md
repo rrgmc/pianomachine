@@ -635,14 +635,19 @@ answers it instead, by giving every press somewhere true to land.
 - **It takes a tenth of the window, 40 to 110 pixels**, against the 18% the lanes' keys take:
   across the whole width its keys are wide enough to read while short. It is dropped when what
   would be left for the falling notes is too little.
-- **No note lights it**: it shows what your hands are doing and nothing else. The song's notes
-  are above it.
+- **Held keys light in their pitch-class color** (2026-12-05; until then drawn with the held outline
+  and bar over white/black keys): no song note lights this band, so filling each pressed key in its
+  pitch-class color (softened when *Softer colors* is on) lets the player see at a glance which notes
+  they are holding without the outline competing with narrow keys.
 - **Its range is set, not guessed**: the usual sizes in the View panel (25 to 88 keys, each from
   the note a keyboard of that size starts on), `--input-keys C2:C7` at the start, and any range at
   all in the settings file. Asking for the lowest and highest key and learning the range from them,
   as Synthesia does, is the better way and is not built yet.
-- **The chord held is still named above the lanes' keys**, not above the band: the band is its
-  keys and nothing more, and there is no room above them for a name.
+- **Played chords sit at the left and right of the band** (2026-12-05; until then only above the
+  lanes' keys): when *Name the chord you play* is on, the band reserves a slot on its left for the
+  left-hand chord (below the split) and a slot on its right for the right-hand chord (at and above
+  the split), so the keys stay still as chords come and go and the names do not overlap the lanes'
+  keyboards above.
 - Off at first, and remembered when changed. With no MIDI input connected there is nothing to
   show, so the band is not drawn; the View panel keeps its rows, so a keyboard can be set up
   before it is plugged in.
@@ -789,7 +794,7 @@ keyboard; where no lane of drums shows them, no drum note falls at all.
 **Each pitch class has a fixed color, the same in every octave**: every C one color, every F
 another (2026-11-30). Keys and falling notes are labeled with the note name.
 
-**Each white key has its own color: C green, D red, E yellow, F blue, G orange, A pink, B teal**,
+**Each white key has its own color: C green, D red, E yellow, F blue, G orange, A magenta, B teal**,
 and a sharp a darker shade of the note below it (2026-12-04; before, the rainbow's colors in order
 up the scale, C red, D orange, E yellow, F green, G blue, A purple, B pink, and before that, C
 green, D yellow, E orange, F blue, G purple, A red, B cyan). C, D, E and F take the colors
@@ -823,6 +828,14 @@ already means something on a screen, whichever note it falls on. The softer red 
 drops its chroma from 78 to 58 and lifts its lightness from 53 to 57, which is enough to take the
 alarm out of it, and it costs no readability: it is in none of the palette's closest pairs. A
 darker red is the one direction ruled out, as it closes on its own sharp.
+
+**A is magenta, `#E155D7`, rather than pink, `#EB5AB9`** (2026-12-05). D# and A# were hard to tell
+apart on screen: darkened, D's red and A's pink both read as a dark red, at hues 29 and 341 and a
+CIEDE2000 distance of 20.0. Moving A from hue 342 to 330 takes D# against A# to 24.6 and leaves A#
+at 26.2 from F#, the dark blue on its other side, so it sits between the two rather than closing on
+either. The palette's closest pair stays F against F# at 18.3. A sharp is still a darker shade of
+the note below; moving A rather than A# alone keeps that rule whole. A's chroma rises from 69 to 80,
+at the top of the palette's range, and its lightness stays at 59 to 60.
 
 **Every name is shown whole: one too wide for its key or note is stacked, its letter above its
 sharp** (2026-12-01; before, a sharp's name was left off a narrow key or note). The name is what
@@ -1278,11 +1291,13 @@ that can be set, middle C at first; `--played-chord on|off` and `--chord-split K
 - **Why**: the keys held already show on the keyboard, key by key. What a player learning to comp
   wants to know is what they add up to, and whether it is the chord the song is on. Naming them
   answers that without taking the eyes off the hands.
-- **The left hand only**: a chord player holds the harmony in the left hand and plays the tune or
-  a fill with the right, so reading every key held would rename the chord at every passing melody
-  note. **A split the player sets**, rather than a fixed one: a keyboard is split where its player
-  splits it, and the app is for any instrument, not the piano alone. Middle C to start, where a
-  pianist's hands part; the keys of a piano are the range it can be set to.
+- **Both hands, split at the setting** (2026-12-05; left hand only until then): keys below the split
+  name the left-hand chord and keys at or above the split name the right-hand chord independently, so
+  a player holding chords in either or both hands sees both names, while a single-note melody in the
+  right hand spells no chord and stays unnamed. **A split the player sets**, rather than a fixed one:
+  a keyboard is split where its player splits it, and the app is for any instrument, not the piano
+  alone. Middle C to start, where a pianist's hands part; the keys of a piano are the range it can be
+  set to.
 - **Named exactly, or not at all**: the pitch classes held must be a chord's tones, no more and
   no fewer, and the lowest key held is the bass, so an inversion names itself (`C/E`). Three
   pitch classes at least, as a window of a part needs on the lanes. Keys that spell nothing the
@@ -1290,11 +1305,14 @@ that can be set, middle C at first; `--played-chord on|off` and `--chord-split K
   than none to someone still learning the shape. Where one set of pitch classes is two chords'
   (`Csus2` and `Gsus4`, `Cm7` and `Eb6`), the one rooted on the bass wins: the player's own
   lowest note says which they mean.
-- **Above the left end of the keys, in the accent**: at the left so it never moves, as the chord
-  names on the lanes are, and just over the line the notes reach, so it is where the hands are.
-  In the accent, which is what is played everywhere else in the app, so it reads apart from the
-  song's own chords on the lanes, which are blue; on a half-clear plate, so a note about to
-  land under it still reads. Drawn once, not per lane: one pair of hands plays one instrument.
+- **Beside the input keyboard when shown, else above the left and right ends of the keys, in the
+  accent** (2026-12-05): when *Your own keyboard* is shown across the foot of the screen, the left
+  and right chords sit in fixed slots to the left and right of that keyboard; when it is off, they
+  sit above the left end of the first lane's keys and the right end of the last lane's keys, just
+  over the line the notes reach. In the accent, which is what is played everywhere else in the app,
+  so it reads apart from the song's own chords on the lanes, which are blue; on a half-clear plate,
+  so a note about to land under it still reads. Drawn once, not per lane: one pair of hands plays
+  one instrument.
 - **With MIDI only**: a build without the `midi` feature has no instrument to hold a chord on,
   and no rows for it in the View panel.
 - **Off by default**: the split and the strict name are how it works (settled 2026-12-03: [no setting is experimental](interface.md#no-setting-is-experimental-each-is-in-its-panels-own-groups)); a name

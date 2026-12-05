@@ -190,6 +190,8 @@ pub enum Glyph {
     ChevronRight,
     /// A chevron pointing down: unfolded.
     ChevronDown,
+    /// A lightning bolt, filled: plugged in.
+    Bolt,
 }
 
 /// How a button looks.
@@ -1485,6 +1487,17 @@ impl Shapes {
             }
             Glyph::ChevronDown => {
                 self.stroke(&[p(6.0, 9.0), p(12.0, 15.0), p(18.0, 9.0)], false, w, color);
+            }
+            Glyph::Bolt => {
+                // Two convex halves meeting along the bolt's waist.
+                self.convex(
+                    &[p(14.0, 2.0), p(5.0, 14.0), p(11.0, 14.0), p(13.0, 10.0)],
+                    color,
+                );
+                self.convex(
+                    &[p(13.0, 10.0), p(11.0, 14.0), p(10.0, 22.0), p(19.0, 10.0)],
+                    color,
+                );
             }
         }
     }

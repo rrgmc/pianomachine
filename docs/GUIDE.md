@@ -89,7 +89,9 @@ one is open at a time. The panels sit beside the notes, which narrow to make roo
 the Parts or Lanes panel's header (on the Lanes panel, a pin picture, lit while pinned) moves every panel over them and back. Over the notes, a panel ends
 under its last row, so the notes still fall below it. A panel taller than the window scrolls. The **bottom bar** has
 **Restart** (back to the start, or to the loop's start), **Play**/**Pause**, the time, a seek bar
-you click or drag along, **Loop**, and the speed, which opens Practice. Messages, such as a sound
+you click or drag along, **Loop**, and the speed, which opens Practice. On an iPad, the battery
+shows at the right end of the bottom bar, and at the bottom right of the song list: its level in
+percent, green with a bolt while plugged in, and red at 20% or less. Messages, such as a sound
 problem, show at the top of the notes, with a button when there is something to do about it.
 
 Each key and each falling note is labeled with its note name (C, D, E…). Where the name is too wide,
@@ -106,7 +108,7 @@ of a solo, lights no keys.
   `--repeated-names off` for this.
 - **F1** and **F2** (or **Colors** in the View panel) color the notes by pitch or by part. By
   pitch, each white key has its own color, the same in every octave: C green, D red, E yellow,
-  F blue, G orange, A pink, B teal; a sharp is a darker shade of the note below it. Start
+  F blue, G orange, A magenta, B teal; a sharp is a darker shade of the note below it. Start
   with `--colors part` to color by part.
 - **F3** (or **Softer colors** in the View panel) draws every note color at 45% of its brightness,
   for a screen that glares less in a dark room. It softens whichever scheme you use, the drum
@@ -410,7 +412,7 @@ with its own keyboard, and put each part on the one you want.
   walks every lane there is, empty ones included, since every lane is drawn; from the last it
   goes back to the first. Clicking a part's **I play** or **Shown** button when the part already
   has that role steps it the same way, and so does **Alt+Enter** on the part the cursor is on.
-- **Alt+Shift** + number, or a **right-click** on the part's lane chip or its View, puts that part alone on a new lane at the right, and plays it. When no other part is
+- **Alt+Shift** + number, or a **right-click** (a **long press** on a touch screen) on the part's lane chip or its View, puts that part alone on a new lane at the right, and plays it. When no other part is
   played on the last lane, the part goes there instead, and no lane is added.
 - **Alt+]**, or **Rotate** under the parts in the Parts panel (dimmed with one lane), rotates the lanes: every part
   moves to the next lane, and the last lane's parts to the first (lane 1 to 2, 2 to 3, 3 to 1), so
@@ -627,20 +629,21 @@ keyboard, in larger letters on a dark plate, until the next one does: what is so
 looking down the lane. After a chord ends with none after it, as in a break, it goes away two
 seconds later. It shows the chords the lanes show, so it needs **Chords on the lanes** on.
 
-**The chord you play** (the View panel; off at first, or `--played-chord on`) names,
-just above the left end of the keys, the chord you are holding on the MIDI instrument: the keys
-you hold already show on the keyboard, and this says what they spell. Only the keys under
-**Left hand below** are read (middle C at first, `--chord-split KEY`), so a melody in the right
-hand does not change the name. Keys that spell no chord the app knows are left unnamed rather
-than guessed at, and the lowest key you hold names the bass, so an inversion reads as one
-(`C/E`). It needs a MIDI instrument chosen under **MIDI in**.
+**The chord you play** (the View panel; off at first, or `--played-chord on`) names the chords you
+are holding on the MIDI instrument: the keys below **Left hand below** (middle C at first,
+`--chord-split KEY`) name the left-hand chord, and the keys from that key up name the right-hand
+chord independently, so a single-note melody in one hand does not change the other hand's chord.
+When **Your own keyboard** is shown, the two chord names sit to the left and right of that piano;
+otherwise they sit just above the left and right ends of the lanes' keys. Keys that spell no chord
+the app knows are left unnamed rather than guessed at, and the lowest key you hold names the bass,
+so an inversion reads as one (`C/E`). It needs a MIDI instrument chosen under **MIDI in**.
 
 **Your own keyboard** (the View panel; off at first, or `--input-keyboard on`) draws every key
 your instrument has as a band across the foot of the screen, under the lanes' keys and over the
-row of drum pads, and marks the keys you are holding. The lanes' keys fit the parts you play, so
-a key you press outside them is not marked there: this band is where every press of yours lands,
-in its true octave. It is drawn only while a MIDI instrument is chosen under **MIDI in**, and it
-goes when the window is too short to leave the notes room to fall.
+row of drum pads, lighting the keys you hold in their pitch-class color. The lanes' keys fit the
+parts you play, so a key you press outside them is not marked there: this band is where every press
+of yours lands, in its true octave. It is drawn only while a MIDI instrument is chosen under
+**MIDI in**, and it goes when the window is too short to leave the notes room to fall.
 
 Set it to your instrument with **Your keyboard**, under the switch: it steps through the usual
 sizes, 25, 37, 49, 61, 76 and 88 keys, each from the note a keyboard of that size starts on, such

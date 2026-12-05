@@ -351,6 +351,15 @@ practices with the song paused loses the screen in the middle of it: Always is f
 leaves the device's own sleep in charge, for one whose battery matters more. A computer has no
 choice: its sleep timeout is long and set by the person.
 
+## A tablet or a phone shows its battery at the bottom right
+
+**On a tablet or a phone, the battery shows at the bottom right: the song screen's bottom bar and
+the song list's footer** (2026-12-05). The app hides the system's status bar, which would lie over
+the title row, so the device's own battery is not seen while the app is open. A player who
+practices for an hour wants to know before the device dies. It is always shown, not only when low,
+as the status bar does. It says the level in percent, is green with a bolt while plugged in, and red
+at 20% or less. A computer shows none: its own battery stays in view.
+
 ## Songs are picked in the app's own window
 
 **The song list and the parts list are in the app window, used with the keyboard and the mouse**
