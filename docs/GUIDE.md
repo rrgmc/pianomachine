@@ -83,10 +83,10 @@ if the sound does. It is remembered; `--note-timing MS` sets it for one run.
 ## The screen
 
 The song fills the window between two bars. The **title row** at the top has **‹ Songs** (back to
-the song list), the song's title and artist, the MIDI instruments in use, and four tabs: **Parts**,
-**Practice**, **View** and **Settings**. Each tab opens a panel at the right and closes it again;
+the song list), the song's title and artist, the MIDI instruments in use, and five tabs: **Parts**,
+**Columns**, **Practice**, **View** and **Settings**. Each tab opens a panel at the right and closes it again;
 one is open at a time. The panels sit beside the notes, which narrow to make room; **Pin** in
-the Parts panel's header moves every panel over them and back. Over the notes, a panel ends
+the Parts or Columns panel's header moves every panel over them and back. Over the notes, a panel ends
 under its last row, so the notes still fall below it. A panel taller than the window scrolls. The **bottom bar** has
 **Restart** (back to the start, or to the loop's start), **Play**/**Pause**, the time, a seek bar
 you click or drag along, **Loop**, and the speed, which opens Practice. Messages, such as a sound
@@ -366,6 +366,12 @@ song's [views](#views).
 
 A part with many notes can crowd the others. You can have several columns side by side, each
 with its own keyboard, and put each part on the one you want.
+
+- **Columns** in the title row opens the Columns panel, listing every column with buttons to
+  **Rename**, **Show/Hide** (hiding the column on the stage without deleting it or its parts,
+  saved in views), **Mute**, and **Solo** all parts on that column. Click a column row to unfold
+  or fold the list of parts on it, showing full part controls (roles, column chip and Solo); the
+  header button unfolds or folds every column at once.
 
 - **Grid**, at the top of the Parts panel, is a chip that opens a picker three cells a side. The
   picker is the shape itself: a cell is a column, the lit cells are the columns you have, and you

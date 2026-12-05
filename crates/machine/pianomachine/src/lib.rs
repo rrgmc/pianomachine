@@ -209,9 +209,10 @@ use pm_display::{
     SongFilter, Text, draw_browser,
 };
 use pm_display::{
-    ChoiceHit, ColorOpen, ColumnOf, Every, FrameHit, FrameView, LyricsLine, LyricsPlace, Notice,
-    PanelId, PanelState, PartsHit, PartsLayout, PartsView, Role, RollChords, ScreenOn, SideHit,
-    SidePanelLayout, SongFrame, Transport,
+    ChoiceHit, ColorOpen, ColumnLine, ColumnOf, ColumnsHit, ColumnsLayout, ColumnsView, Every,
+    FrameHit, FrameView, LyricsLine, LyricsPlace, Notice, PanelId, PanelState, PartsHit,
+    PartsLayout, PartsView, Role, RollChords, ScreenOn, SideHit, SidePanelLayout, SongFrame,
+    Transport,
 };
 use pm_display::{GRID_SIDE, Grid as ColumnGrid};
 use pm_pkg::{Catalog, Grouping, SongEntry};
@@ -887,6 +888,7 @@ fn parse_args(
                 args.panel = match it.next().and_then(|s| s.into_string().ok()).as_deref() {
                     Some("none") => None,
                     Some("parts") => Some(PanelId::Parts),
+                    Some("columns") => Some(PanelId::Columns),
                     Some("slim") => {
                         args.parts_slim = Some(true);
                         Some(PanelId::Parts)
@@ -1529,6 +1531,8 @@ struct Loaded {
     /// a column taken away by mistake comes back named. Never saved but in a view, and then only
     /// the columns there are.
     column_names: Vec<String>,
+    /// Whether each column is hidden on the stage without deleting it, by column from 0.
+    column_hidden: Vec<bool>,
     /// The part the parts list's cursor is on, once it has been moved.
     cursor: Option<usize>,
     /// Whether the cursor is on the Lyrics line rather than on a part: its row is lit and the
@@ -1595,6 +1599,7 @@ impl Loaded {
             lyrics_column: 0,
             lyrics_place: LyricsPlace::Default,
             column_names: vec![String::new()],
+            column_hidden: vec![false],
             cursor: None,
             lyrics_cursor: false,
             busiest,
@@ -1621,6 +1626,7 @@ impl Loaded {
         self.lyrics_place = LyricsPlace::Default;
         self.lyrics_cursor = false;
         self.column_names = vec![String::new()];
+        self.column_hidden = vec![false];
         self.drum_muted = [false; DrumLane::ALL.len()];
         self.drum_solo = [false; DrumLane::ALL.len()];
     }
@@ -1696,6 +1702,7 @@ impl Loaded {
         }
         self.columns = columns;
         self.pad_column_names();
+        self.pad_column_hidden();
         Ok(())
     }
 
@@ -1776,11 +1783,15 @@ impl Loaded {
         self.lyrics_column = (self.own_lyrics_column() + step) % columns;
         // A name stays with its column's parts.
         self.pad_column_names();
+        self.pad_column_hidden();
         let names = &mut self.column_names[..usize::from(columns)];
+        let hidden = &mut self.column_hidden[..usize::from(columns)];
         if back {
             names.rotate_left(1);
+            hidden.rotate_left(1);
         } else {
             names.rotate_right(1);
+            hidden.rotate_right(1);
         }
         Ok(())
     }
@@ -1799,6 +1810,8 @@ impl Loaded {
         if self.column_names.len() < usize::from(self.columns) {
             self.column_names.push(String::new());
         }
+        self.pad_column_hidden();
+        self.column_hidden[usize::from(self.columns) - 1] = false;
         Ok(())
     }
 
@@ -1835,6 +1848,95 @@ impl Loaded {
         }
     }
 
+    /// Makes [`Loaded::column_hidden`] at least as long as the columns, visible by default.
+    fn pad_column_hidden(&mut self) {
+        let columns = usize::from(self.columns);
+        if self.column_hidden.len() < columns {
+            self.column_hidden.resize(columns, false);
+        }
+    }
+
+    /// Whether column `column` (from 0) is hidden on the stage.
+    fn column_is_hidden(&self, column: u8) -> bool {
+        column < self.columns
+            && self
+                .column_hidden
+                .get(usize::from(column))
+                .copied()
+                .unwrap_or(false)
+    }
+
+    /// The columns' hidden flags, one per column.
+    fn current_column_hidden(&self) -> Vec<bool> {
+        (0..self.columns)
+            .map(|column| self.column_is_hidden(column))
+            .collect()
+    }
+
+    /// Shows or hides column `column` (from 0) on the stage without deleting it.
+    fn toggle_column_hidden(&mut self, column: u8) {
+        if column < self.columns {
+            self.pad_column_hidden();
+            let slot = &mut self.column_hidden[usize::from(column)];
+            *slot = !*slot;
+        }
+    }
+
+    /// The parts currently falling on column `column` (from 0), in part order.
+    fn column_parts(&self, column: u8) -> Vec<usize> {
+        (0..self.played.len())
+            .filter(|&part| self.played[part] && self.own_column(part) == column)
+            .collect()
+    }
+
+    /// Whether every part on column `column` is muted (`false` when the column has no parts).
+    fn column_muted(&self, column: u8) -> bool {
+        let parts = self.column_parts(column);
+        !parts.is_empty()
+            && parts
+                .iter()
+                .all(|&p| self.muted.get(p).copied().unwrap_or(false))
+    }
+
+    /// Whether every part on column `column` is soloed (`false` when the column has no parts).
+    fn column_solo(&self, column: u8) -> bool {
+        let parts = self.column_parts(column);
+        !parts.is_empty()
+            && parts
+                .iter()
+                .all(|&p| self.solo.get(p).copied().unwrap_or(false))
+    }
+
+    /// Mutes or unmutes every part on column `column`: if all are muted, unmutes them all;
+    /// otherwise mutes them all.
+    fn toggle_column_mute(&mut self, column: u8) {
+        let parts = self.column_parts(column);
+        if parts.is_empty() {
+            return;
+        }
+        let mute = !self.column_muted(column);
+        for part in parts {
+            if let Some(slot) = self.muted.get_mut(part) {
+                *slot = mute;
+            }
+        }
+    }
+
+    /// Solos or unsolos every part on column `column`: if all are soloed, unsolos them all;
+    /// otherwise solos them all.
+    fn toggle_column_solo(&mut self, column: u8) {
+        let parts = self.column_parts(column);
+        if parts.is_empty() {
+            return;
+        }
+        let solo = !self.column_solo(column);
+        for part in parts {
+            if let Some(slot) = self.solo.get_mut(part) {
+                *slot = solo;
+            }
+        }
+    }
+
     /// One column fewer: the rightmost with no part on it, or else the last, whose parts go to
     /// the one before it. Refused with one column left.
     fn remove_column(&mut self) -> Result<(), String> {
@@ -1861,6 +1963,10 @@ impl Loaded {
         );
         let name = self.column_names.remove(usize::from(gone));
         self.column_names.insert(usize::from(self.columns), name);
+        if usize::from(gone) < self.column_hidden.len() {
+            self.column_hidden.remove(usize::from(gone));
+        }
+        self.pad_column_hidden();
         Ok(())
     }
 
@@ -1877,6 +1983,7 @@ impl Loaded {
             .unwrap_or(1);
         self.columns = columns.max(needed).clamp(1, Screen::MAX_COLUMNS);
         self.column_names = vec![String::new(); usize::from(self.columns)];
+        self.column_hidden = vec![false; usize::from(self.columns)];
         for &(part, r) in column {
             if let Some(slot) = self.column.get_mut(part) {
                 *slot = r.min(self.columns - 1);
@@ -2113,6 +2220,7 @@ impl Loaded {
             },
             column: &self.column,
             columns: self.columns,
+            column_hidden: &self.column_hidden,
             every: self.play_all,
             note_names,
             repeated_names,
@@ -2249,6 +2357,11 @@ impl Loaded {
             } else {
                 self.current_column_names()
             },
+            column_hidden: if self.current_column_hidden().iter().all(|&h| !h) {
+                Vec::new()
+            } else {
+                self.current_column_hidden()
+            },
             parts: self
                 .parts
                 .parts
@@ -2283,6 +2396,7 @@ impl Loaded {
             lyrics_column: self.lyrics_column,
             lyrics_place: self.lyrics_place,
             column_names: self.current_column_names(),
+            column_hidden: self.current_column_hidden(),
             drum_muted: self.drum_muted,
             drum_solo: self.drum_solo,
         }
@@ -2308,6 +2422,9 @@ impl Loaded {
             lyrics_place: view.lyrics_place.into(),
             column_names: (0..usize::from(columns))
                 .map(|r| view.column_names.get(r).cloned().unwrap_or_default())
+                .collect(),
+            column_hidden: (0..usize::from(columns))
+                .map(|r| view.column_hidden.get(r).copied().unwrap_or(false))
                 .collect(),
             drum_muted: [false; DrumLane::ALL.len()],
             drum_solo: [false; DrumLane::ALL.len()],
@@ -2354,6 +2471,7 @@ impl Loaded {
             lyrics_column: self.lyrics_column,
             lyrics_place: self.lyrics_place,
             column_names: self.column_names,
+            column_hidden: self.column_hidden,
             drum_muted: self.drum_muted,
             drum_solo: self.drum_solo,
         } = switches;
@@ -2398,6 +2516,8 @@ struct Switches {
     lyrics_place: LyricsPlace,
     /// One a column.
     column_names: Vec<String>,
+    /// One a column.
+    column_hidden: Vec<bool>,
     drum_muted: [bool; DrumLane::ALL.len()],
     drum_solo: [bool; DrumLane::ALL.len()],
 }
@@ -2488,6 +2608,10 @@ struct App {
     parts_slim: bool,
     /// The parts whose controls the slim panel shows on a line under them.
     parts_opened: Vec<usize>,
+    /// The columns whose parts list is unfolded in the Columns panel, by column index from 0.
+    columns_opened: Vec<u8>,
+    /// The part whose column picker is open in the Columns panel, if any.
+    columns_part_picker: Option<usize>,
     /// Whether the Parts panel's grid picker is open under its chip. A click on a cell leaves it
     /// open, the chip and a click anywhere else close it, and it is never kept past the song or
     /// the panel.
@@ -2815,6 +2939,8 @@ impl App {
         // The song's own Lyrics line decides the row the screen keeps for its lyrics.
         self.refresh_lyrics();
         self.parts_opened.clear();
+        self.columns_opened.clear();
+        self.columns_part_picker = None;
         self.parts_grid_open = false;
         self.parts_column_open = None;
         self.parts_color_open = None;
@@ -4100,6 +4226,7 @@ impl App {
         let open = self.panel == Some(id);
         self.panel = if open { None } else { Some(id) };
         self.panel_scroll = 0.0;
+        self.columns_part_picker = None;
         if self.panel == Some(PanelId::Parts)
             && let Some(part) = self.loaded.as_ref().map(Loaded::focus)
         {
@@ -4120,6 +4247,7 @@ impl App {
                 self.close_grid();
                 self.parts_column_open = None;
                 self.parts_color_open = None;
+                self.columns_part_picker = None;
                 if every != Every::Off {
                     self.set_every(Every::Off, false);
                 }
@@ -4142,6 +4270,12 @@ impl App {
         if self.side_open() {
             return Some((
                 SidePanelLayout::width(self.scale, self.frame_size.0),
+                self.parts_over(),
+            ));
+        }
+        if self.panel == Some(PanelId::Columns) && self.loaded.is_some() {
+            return Some((
+                ColumnsLayout::width(self.scale, self.frame_size.0),
                 self.parts_over(),
             ));
         }
@@ -4243,10 +4377,14 @@ impl App {
     /// Scrolls the panel open at the side down by `pixels`, held to its rows.
     fn scroll_panel(&mut self, pixels: f32) {
         let frame = self.song_frame();
-        let most = match (self.side_panel(&frame), self.parts_panel(&frame)) {
-            (Some(side), _) => side.max_scroll(),
-            (_, Some(parts)) => parts.max_scroll(),
-            _ => 0.0,
+        let most = if let Some(side) = self.side_panel(&frame) {
+            side.max_scroll()
+        } else if let Some(parts) = self.parts_panel(&frame) {
+            parts.max_scroll()
+        } else if let Some(columns) = self.columns_panel(&frame) {
+            columns.max_scroll()
+        } else {
+            0.0
         };
         self.panel_scroll = (self.panel_scroll + pixels).clamp(0.0, most);
     }
@@ -4255,6 +4393,7 @@ impl App {
     fn on_panel(&self, frame: &SongFrame, x: f32, y: f32) -> bool {
         self.side_panel(frame).is_some_and(|p| p.covers(x, y))
             || self.parts_panel(frame).is_some_and(|p| p.covers(x, y))
+            || self.columns_panel(frame).is_some_and(|p| p.covers(x, y))
     }
 
     /// The Parts panel's view of the parts as they are at `now_us`.
@@ -4511,6 +4650,142 @@ impl App {
         self.set_muted(part, muted);
     }
 
+    /// The Columns panel laid out in `frame`, when it is open.
+    fn columns_panel(&self, frame: &SongFrame) -> Option<ColumnsLayout> {
+        if self.panel != Some(PanelId::Columns) {
+            return None;
+        }
+        let loaded = self.loaded.as_ref()?;
+        let lines = self.parts_lines();
+        let names = self.column_names_shown();
+        let columns: Vec<ColumnLine> = (0..loaded.columns)
+            .map(|col| ColumnLine {
+                name: names.get(usize::from(col)).cloned().unwrap_or_default(),
+                naming: self.column_naming.as_ref().is_some_and(|(c, _)| *c == col),
+                hidden: loaded.column_is_hidden(col),
+                muted: loaded.column_muted(col),
+                solo: loaded.column_solo(col),
+                parts: loaded.column_parts(col),
+            })
+            .collect();
+        let view = ColumnsView {
+            columns: &columns,
+            parts: &lines,
+            cursor: loaded.cursor,
+            grid: self.shape(),
+            opened: &self.columns_opened,
+            column_open: self.columns_part_picker,
+        };
+        Some(ColumnsLayout::new(
+            &self.text,
+            (self.scale, words::locale()),
+            frame.body,
+            &view,
+            self.parts_over(),
+            self.panel_scroll,
+        ))
+    }
+
+    /// A click on the Columns panel's `hit`.
+    fn columns_click(&mut self, hit: ColumnsHit) {
+        let picker_was = self.columns_part_picker.take();
+        match hit {
+            ColumnsHit::Close => self.panel = None,
+            ColumnsHit::Pin => {
+                self.panels_pinned = !self.panels_pinned;
+                let pinned = self.panels_pinned;
+                self.remember(|s| s.display.panels_pinned = pinned);
+            }
+            ColumnsHit::OpenEvery => {
+                let count = self.loaded.as_ref().map_or(0, |l| l.columns);
+                let every = (0..count).all(|c| self.columns_opened.contains(&c));
+                self.columns_opened = if every {
+                    Vec::new()
+                } else {
+                    (0..count).collect()
+                };
+            }
+            ColumnsHit::ToggleOpen(col) => {
+                if let Some(at) = self.columns_opened.iter().position(|&c| c == col) {
+                    self.columns_opened.remove(at);
+                } else {
+                    self.columns_opened.push(col);
+                }
+            }
+            ColumnsHit::ToggleHidden(col) => {
+                if let Some(loaded) = &mut self.loaded {
+                    loaded.toggle_column_hidden(col);
+                }
+            }
+            ColumnsHit::Mute(col) => {
+                if let Some(loaded) = &mut self.loaded {
+                    loaded.toggle_column_mute(col);
+                    self.sync_mutes();
+                }
+            }
+            ColumnsHit::Solo(col) => {
+                if let Some(loaded) = &mut self.loaded {
+                    loaded.toggle_column_solo(col);
+                    self.sync_mutes();
+                }
+            }
+            ColumnsHit::Rename(col) => self.start_column_naming(col),
+            ColumnsHit::PartRole(part, role @ (Role::Play | Role::Shown))
+                if self
+                    .loaded
+                    .as_ref()
+                    .is_some_and(|l| l.role(part) == Some(role)) =>
+            {
+                self.step_column(part, false);
+            }
+            ColumnsHit::PartRole(part, role) => self.set_role(part, role),
+            ColumnsHit::PartSolo(part) => self.toggle_solo(part),
+            ColumnsHit::PartColumn(part) => {
+                if picker_was != Some(part) {
+                    self.columns_part_picker = Some(part);
+                }
+            }
+            ColumnsHit::PartColumnPick { part, column } => {
+                self.put_on_column(ColumnOf::Part(part), column);
+            }
+            ColumnsHit::PartColumnClose => {}
+            ColumnsHit::PartNumber(part) => {
+                self.spotlight = Some((part, Instant::now()));
+                if let Some(loaded) = &mut self.loaded {
+                    loaded.pick(part);
+                }
+            }
+            ColumnsHit::PartSelect(part) => {
+                if let Some(loaded) = &mut self.loaded {
+                    loaded.pick(part);
+                }
+            }
+        }
+    }
+
+    /// A right-click on the Columns panel's `hit`, mirroring the Parts panel's right-click
+    /// shortcuts for part rows.
+    fn columns_right_click(&mut self, hit: ColumnsHit) {
+        self.columns_part_picker = None;
+        if self.loaded.is_none() {
+            return;
+        }
+        match hit {
+            ColumnsHit::PartColumn(part) | ColumnsHit::PartRole(part, Role::Shown) => {
+                self.change_columns(|loaded| loaded.new_column(part));
+            }
+            ColumnsHit::PartSolo(part) => self.toggle_solo_family(part),
+            ColumnsHit::PartRole(part, Role::Play) => {
+                let (_, muted) = Role::Play.switches();
+                if let Some(loaded) = &mut self.loaded {
+                    loaded.play_alone_in_column(part);
+                }
+                self.set_muted(part, muted);
+            }
+            _ => {}
+        }
+    }
+
     /// A click on the side panel's `hit`.
     fn side_click(&mut self, hit: SideHit) {
         match hit {
@@ -4639,6 +4914,9 @@ impl App {
         }
         if let Some(parts) = self.parts_panel(&frame) {
             parts.draw(canvas, &self.text, self.pointer)?;
+        }
+        if let Some(columns) = self.columns_panel(&frame) {
+            columns.draw(canvas, &self.text, self.pointer)?;
         }
         self.screen
             .draw_over(canvas, &self.text, &overlay, frame.stage)
@@ -5734,6 +6012,16 @@ impl App {
             }
             return;
         }
+        if self.keys_page.is_none()
+            && self.views_menu.is_none()
+            && let Some(columns) = self.columns_panel(&frame)
+            && columns.covers(x, y)
+        {
+            if let Some(hit) = columns.hit(x, y) {
+                self.columns_right_click(hit);
+            }
+            return;
+        }
         if frame.covers(x, y) {
             if frame.hit(x, y) == Some(FrameHit::Every) {
                 self.every_right_click();
@@ -5832,6 +6120,15 @@ impl App {
             self.close_grid();
             self.parts_column_open = None;
             self.parts_color_open = None;
+        }
+        if let Some(columns) = self.columns_panel(&frame) {
+            if columns.covers(wx, wy) {
+                if let Some(hit) = columns.hit(wx, wy) {
+                    self.columns_click(hit);
+                }
+                return;
+            }
+            self.columns_part_picker = None;
         }
         if frame.covers(wx, wy) {
             return;
@@ -7999,6 +8296,8 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         panels_pinned: settings.display.panels_pinned,
         parts_slim: settings.display.parts_slim,
         parts_opened: Vec::new(),
+        columns_opened: Vec::new(),
+        columns_part_picker: None,
         parts_grid_open: false,
         parts_column_open: None,
         parts_color_open: None,
@@ -9140,6 +9439,7 @@ mod tests {
             row_columns,
             grid: Vec::new(),
             column_names: Vec::new(),
+            column_hidden: Vec::new(),
             parts: Vec::new(),
             lyrics_column: 0,
             lyrics_place: views::LyricsPlaceSetting::Default,
@@ -9793,5 +10093,74 @@ mod tests {
         // Unsoloing Keys leaves Bass soloed.
         loaded.toggle_solo_family(0);
         assert_eq!(loaded.solo, [false, false, true]);
+    }
+
+    #[test]
+    fn column_mute_solo_and_hide_operate_per_column_and_save_in_views() {
+        let song = Song::default();
+        let parts = Parts::new(
+            &song,
+            vec![
+                pm_song::Part {
+                    name: "Piano".into(),
+                    program: Some(0),
+                    selectors: vec![],
+                },
+                pm_song::Part {
+                    name: "Organ".into(),
+                    program: Some(16),
+                    selectors: vec![],
+                },
+                pm_song::Part {
+                    name: "Bass".into(),
+                    program: Some(33),
+                    selectors: vec![],
+                },
+            ],
+        );
+        let mut loaded = Loaded::new(song, parts);
+        loaded.set_columns(2, false).unwrap();
+        loaded.played = vec![true, true, true];
+        loaded.column = vec![0, 0, 1];
+
+        assert_eq!(loaded.column_parts(0), vec![0, 1]);
+        assert_eq!(loaded.column_parts(1), vec![2]);
+
+        // Mute column 0: mutes Piano and Organ, leaves Bass alone.
+        loaded.toggle_column_mute(0);
+        assert_eq!(loaded.muted, [true, true, false]);
+        assert!(loaded.column_muted(0));
+        assert!(!loaded.column_muted(1));
+        loaded.toggle_column_mute(0);
+        assert_eq!(loaded.muted, [false, false, false]);
+
+        // Solo column 0: solos Piano and Organ, leaves Bass alone.
+        loaded.toggle_column_solo(0);
+        assert_eq!(loaded.solo, [true, true, false]);
+        assert!(loaded.column_solo(0));
+        assert!(!loaded.column_solo(1));
+        loaded.toggle_column_solo(0);
+        assert_eq!(loaded.solo, [false, false, false]);
+
+        // Hide column 1 without deleting it: keeps parts and column count, rotates with columns.
+        loaded.toggle_column_hidden(1);
+        assert_eq!(loaded.columns, 2);
+        assert!(!loaded.column_is_hidden(0));
+        assert!(loaded.column_is_hidden(1));
+        assert_eq!(loaded.column_parts(1), vec![2]);
+
+        // Save and restore in a View.
+        let view = loaded.capture("Hidden Col 2".into(), ColumnGrid::of(2, 0));
+        assert_eq!(view.column_hidden, vec![false, true]);
+        loaded.toggle_column_hidden(1);
+        assert!(!loaded.shows(&view));
+        loaded.apply(&view);
+        assert!(loaded.shows(&view));
+        assert!(loaded.column_is_hidden(1));
+
+        // Rotating columns carries the hidden flag with its column.
+        loaded.rotate_columns(false).unwrap();
+        assert!(loaded.column_is_hidden(0));
+        assert!(!loaded.column_is_hidden(1));
     }
 }

@@ -374,6 +374,7 @@ mod tests {
                     row_columns: 0,
                     grid: Vec::new(),
                     column_names: Vec::new(),
+                    column_hidden: Vec::new(),
                     parts: Vec::new(),
                     lyrics_column: 0,
                     lyrics_place: LyricsPlaceSetting::default(),
