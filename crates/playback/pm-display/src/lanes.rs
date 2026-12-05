@@ -211,8 +211,8 @@ impl LanesLayout {
     #[must_use]
     pub fn width(scale: Scale, slim: bool, width: f32) -> f32 {
         let points = match (slim, scale.touch) {
-            (true, true) => 320.0,
-            (true, false) => 270.0,
+            (true, true) => 340.0,
+            (true, false) => 290.0,
             (false, true) => 480.0,
             (false, false) => 460.0,
         };
